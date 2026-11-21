@@ -88,6 +88,8 @@
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
+  /* El fondo sale de un token que cambia con el tema: sin transición no queda a medio camino. */
+  transition: none;
 }
 .admin-shell .boton-secundario {
   border: 0;

@@ -66,6 +66,9 @@
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.4;
+  /* El fondo sale de un token que cambia con el tema: sin transición, el botón nunca queda a medio
+     camino entre los dos, con el texto ya en el color nuevo. */
+  transition: none;
 }
 :is(.member-shell, .acceso-shell)
   :is(.boton-primario, .boton-calido):not(

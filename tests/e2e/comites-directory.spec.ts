@@ -1,11 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import { expect } from "@playwright/test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { t, tList } from "@/shared/copy";
-import { Button } from "@/shared/ui/Button";
-import { Chip } from "@/shared/ui/Chip";
-import { Switch } from "@/shared/ui/Choice";
+import { buttonClass } from "@/shared/ui/Button";
+import { chipClass } from "@/shared/ui/Chip";
 import { seedCommittee } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
@@ -111,16 +108,16 @@ test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devu
 }) => {
   await page.goto("/app/comites");
   await page.evaluate(() => document.fonts.ready);
-  const sampleHtml = renderToStaticMarkup(
-    createElement(
-      "div",
-      { id: "e2e-theme-controls", className: "mt-6 flex flex-wrap items-center gap-3" },
-      createElement(Button, { id: "e2e-theme-button" }, "Acción principal"),
-      createElement(Chip, { selected: true, id: "e2e-theme-chip-selected" }, "Todo"),
-      createElement(Chip, { id: "e2e-theme-chip-idle" }, "Comités"),
-      createElement(Switch, { id: "e2e-theme-switch", label: "Avisos de prueba" }),
-    ),
-  );
+  // Los controles se arman con las clases de los componentes. El lanzador corre con la condición
+  // `react-server`, donde `react-dom/server` no se puede importar para pintarlos desde el spec. La
+  // pista del interruptor lleva las clases de color y transición de `Switch` (Choice.tsx).
+  const sampleHtml = `
+    <div id="e2e-theme-controls" class="mt-6 flex flex-wrap items-center gap-3">
+      <button type="button" id="e2e-theme-button" class="${buttonClass()}">Acción principal</button>
+      <button type="button" aria-pressed="true" id="e2e-theme-chip-selected" class="${chipClass({ selected: true })}">Todo</button>
+      <button type="button" aria-pressed="false" id="e2e-theme-chip-idle" class="${chipClass()}">Comités</button>
+      <span aria-hidden="true" id="e2e-theme-switch-track" class="inline-flex h-6 w-11 rounded-full bg-tinta-secundaria transition-colors"></span>
+    </div>`;
   await page.evaluate((html) => {
     const main = document.querySelector("#member-content");
     if (!main) throw new Error("falta #member-content");
@@ -129,7 +126,7 @@ test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devu
       ["button", main.querySelector("#e2e-theme-button")],
       ["chip-selected", main.querySelector("#e2e-theme-chip-selected")],
       ["chip-idle", main.querySelector("#e2e-theme-chip-idle")],
-      ["choice", main.querySelector('#e2e-theme-switch + span[aria-hidden="true"]')],
+      ["choice", main.querySelector("#e2e-theme-switch-track")],
     ];
     for (const [name, el] of probes) {
       if (!el) throw new Error(`falta el elemento ${name}`);

@@ -176,18 +176,10 @@ describe("cambio de tema sin transiciones", () => {
     expect(attrs.has("data-theme-changing")).toBe(false);
   });
 
-  it("tokens.css suspende transiciones con data-theme-changing sin desactivar botones en las hojas de área", () => {
+  it("tokens.css suspende las transiciones del documento con data-theme-changing", () => {
     const tokens = readFileSync("src/shared/brand/tokens.css", "utf8");
     expect(tokens).toMatch(
       /:root\[data-theme-changing\],\s*:root\[data-theme-changing\] \*,\s*:root\[data-theme-changing\] \*::before,\s*:root\[data-theme-changing\] \*::after\s*\{[\s\S]*?transition:\s*none !important;\s*\}/,
-    );
-    const memberCss = readFileSync("src/app/app/member.css", "utf8");
-    expect(memberCss).not.toMatch(
-      /\.boton-primario, \.boton-secundario, \.boton-calido[^}]*transition:\s*none;/,
-    );
-    const adminCss = readFileSync("src/app/admin/admin.css", "utf8");
-    expect(adminCss).not.toMatch(
-      /\.boton-primario, \.boton-secundario, \.boton-calido[^}]*transition:\s*none;/,
     );
   });
 });
