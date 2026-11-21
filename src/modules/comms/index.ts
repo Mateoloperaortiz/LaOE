@@ -26,7 +26,6 @@ export {
 export {
   creativeMentoringFor,
   leaveCreativeFeedbackAs,
-  verifyHistoricalFeedAs,
 } from "./domain/creative-mentoring";
 export {
   countUnreadInbox,

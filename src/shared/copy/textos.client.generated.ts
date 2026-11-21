@@ -578,7 +578,7 @@ export const textosCliente = {
     "Adjunta la versión que vas a difundir. El archivo debe tener contenido y pesar hasta 20 MB.",
   "T-5181": "Cartelera del comité en Mi OE · Otro canal propio del grupo · Nombre del canal",
   "T-5186":
-    "Acompañamiento de Mercadeo · Feed de Instagram · Director de Mercadeo responsable · Observaciones del CCM · Agregar observación · Aún no hay publicaciones para acompañar. · Confirmar que se publicó en el feed",
+    "Acompañamiento de Mercadeo · Feed de Instagram · Director de Mercadeo responsable · Observaciones del CCM · Agregar observación · Aún no hay publicaciones para acompañar.",
   "T-5187": "Elige un director de Mercadeo vigente de este comité.",
   "T-5189":
     "Avales de materiales · Pedir aval de materiales · Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor · Tipo de préstamo · Aval de evento aprobado · Primer día · Último día del evento · Retiro previsto · Devolución del préstamo sin evento · Planeación y actas · Referencia del respaldo · Motivo de la solicitud tardía · Materiales autorizados · Confirmar reserva · Solicitud enviada · Reserva confirmada",

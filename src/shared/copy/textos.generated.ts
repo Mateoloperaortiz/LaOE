@@ -16954,7 +16954,7 @@ export const textos = {
   },
   "T-5186": {
     where: "Seguimiento de Mercadeo",
-    text: "Acompañamiento de Mercadeo · Feed de Instagram · Director de Mercadeo responsable · Observaciones del CCM · Agregar observación · Aún no hay publicaciones para acompañar. · Confirmar que se publicó en el feed",
+    text: "Acompañamiento de Mercadeo · Feed de Instagram · Director de Mercadeo responsable · Observaciones del CCM · Agregar observación · Aún no hay publicaciones para acompañar.",
     owner: "JUNTA",
     status: "Propuesta",
   },

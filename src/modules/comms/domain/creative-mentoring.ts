@@ -34,7 +34,7 @@ export async function marketingAttribution(
   };
 }
 
-// La posición depende de cuándo se publicó. Verificar una pieza histórica puede incorporar una anterior.
+// La posición depende de cuándo se publicó.
 // Se cuenta por persona y comité, no por nombramiento: pasar de titular a codirección en el mismo
 // comité abre otro nombramiento y no reinicia las tres primeras.
 function rankedFeed(exec: Executor, termId: string) {
@@ -210,40 +210,5 @@ export function leaveCreativeFeedbackAs(
         tList("T-5204")[1],
         `mercadeo-observacion:${input.id}`,
       );
-  });
-}
-
-export function verifyHistoricalFeedAs(
-  actor: Actor,
-  committeeId: string,
-  pieceId: string,
-  assignmentId: string,
-) {
-  return runCommand(actor, async (ctx) => {
-    const [piece] = await ctx.tx
-      .select()
-      .from(creativeApproval)
-      .where(and(eq(creativeApproval.committeeId, committeeId), eq(creativeApproval.id, pieceId)))
-      .for("update");
-    if (!piece?.publishedAt || !piece.channel || piece.status !== "APPROVED")
-      throw new DomainError(t("T-032"));
-    if (piece.channelVerified && piece.marketingAssignmentId === assignmentId) return;
-    if (piece.channelVerified) throw new DomainError(t("T-032"));
-    const attribution = await marketingAttribution(
-      committeeId,
-      assignmentId,
-      piece.publishedAt,
-      ctx.tx,
-    );
-    await ctx.tx
-      .update(creativeApproval)
-      .set({ ...attribution, channelVerified: true })
-      .where(eq(creativeApproval.id, pieceId));
-    await ctx.audit({
-      action: "creative.feed-verified",
-      entityType: "creative_approval",
-      entityId: pieceId,
-      after: attribution,
-    });
   });
 }
