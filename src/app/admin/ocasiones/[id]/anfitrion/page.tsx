@@ -58,6 +58,7 @@ export default async function AnfitrionPage({
   const [, altaBoton] = tList("T-598");
   const [queuedLabel, pendingLabel] = tList("T-5007");
   const [retryLabel, retryingLabel, uploadedLabel] = tList("T-5221");
+  const [rejectedTitle, dismissRejected, scannedAt] = tList("T-5222");
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-6">
@@ -97,6 +98,9 @@ export default async function AnfitrionPage({
                 retry: retryLabel ?? "",
                 retrying: retryingLabel ?? "",
                 uploaded: uploadedLabel ?? "",
+                rejectedTitle: rejectedTitle ?? "",
+                dismissRejected: dismissRejected ?? "",
+                scannedAt: scannedAt ?? "",
               }}
               onScan={scanAction.bind(null, id)}
               offlineKey={`oe.sin-senal.${id}`}

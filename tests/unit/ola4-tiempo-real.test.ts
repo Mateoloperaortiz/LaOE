@@ -3,6 +3,8 @@ import {
   createOfflineQueueRunner,
   dequeue,
   enqueueScan,
+  type FlushResult,
+  formatQueuedScanTime,
   OFFLINE_QUEUE_MAX,
   parseQueue,
   type QueuedScan,
@@ -260,5 +262,89 @@ describe("la cola sin señal", () => {
     await expect(authRunner.flush()).rejects.toBe(redirect);
     expect(authStorage.read()).toEqual([{ token: "oe1-sin-sesion", at: 2_000 }]);
     authRunner.stop();
+  });
+
+  it("los rechazos del servidor al subir la cola salen de la cola y llegan con su motivo y su hora", async () => {
+    const storage = memoryStorage([
+      { token: "oe1-valido", at: 1_000 },
+      { token: "oe1-vencido", at: 2_000 },
+      { token: "oe1-cerrada", at: 3_000 },
+    ]);
+    const send = vi
+      .fn<(token: string) => Promise<{ ok: boolean; message: string }>>()
+      .mockResolvedValueOnce({ ok: true, message: "Ana quedó registrada." })
+      .mockResolvedValueOnce({ ok: false, message: "Ese carnet venció." })
+      .mockResolvedValueOnce({ ok: false, message: "La ocasión ya cerró." });
+    const flushed: FlushResult[] = [];
+    const runner = createOfflineQueueRunner({
+      storage,
+      isOnline: () => true,
+      send,
+      rethrow: () => {},
+      onPendingChange: () => {},
+      onFlushed: (result) => void flushed.push(result),
+    });
+
+    const result = await runner.flush();
+    expect(storage.read()).toEqual([]);
+    expect(result).toEqual({
+      uploaded: 1,
+      lastAcceptedMessage: "Ana quedó registrada.",
+      rejected: [
+        { token: "oe1-vencido", at: 2_000, message: "Ese carnet venció." },
+        { token: "oe1-cerrada", at: 3_000, message: "La ocasión ya cerró." },
+      ],
+      pending: 0,
+      interrupted: false,
+    });
+    expect(flushed).toEqual([result]);
+    expect(formatQueuedScanTime(Date.UTC(2026, 10, 20, 19, 5))).toMatch(/2:05/);
+    expect(formatQueuedScanTime(Number.NaN)).toBe("");
+    runner.stop();
+  });
+
+  it("si un rechazo ocurre antes de un corte de red, el rechazo se avisa y lo demás sigue en la cola", async () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage([
+      { token: "oe1-revocado", at: 1_000 },
+      { token: "oe1-pendiente", at: 2_000 },
+    ]);
+    const send = vi
+      .fn<(token: string) => Promise<{ ok: boolean; message: string }>>()
+      .mockResolvedValueOnce({ ok: false, message: "Ese carnet ya no vale." })
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ ok: true, message: "Luis quedó registrado." });
+    const flushed: FlushResult[] = [];
+    const runner = createOfflineQueueRunner({
+      storage,
+      isOnline: () => true,
+      send,
+      rethrow: () => {},
+      onPendingChange: () => {},
+      onFlushed: (result) => void flushed.push(result),
+      retryDelaysMs: [3_000, 6_000],
+    });
+
+    await runner.flush();
+    expect(storage.read()).toEqual([{ token: "oe1-pendiente", at: 2_000 }]);
+    expect(flushed[0]).toEqual({
+      uploaded: 0,
+      lastAcceptedMessage: null,
+      rejected: [{ token: "oe1-revocado", at: 1_000, message: "Ese carnet ya no vale." }],
+      pending: 1,
+      interrupted: true,
+    });
+
+    // Como avanzó la cola (sacó el rechazado), el reintento vuelve a arrancar en 3 s y sube el restante.
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(storage.read()).toEqual([]);
+    expect(flushed[1]).toEqual({
+      uploaded: 1,
+      lastAcceptedMessage: "Luis quedó registrado.",
+      rejected: [],
+      pending: 0,
+      interrupted: false,
+    });
+    runner.stop();
   });
 });

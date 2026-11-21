@@ -17194,6 +17194,12 @@ export const textos = {
     owner: "MATEO",
     status: "Propuesta",
   },
+  "T-5222": {
+    where: "Modo anfitrión sin señal: rechazos al subir la cola (título · cerrar · hora)",
+    text: "Lecturas de la cola que la casa rechazó · Cerrar aviso · Escaneado a las {hora}",
+    owner: "MATEO",
+    status: "Propuesta",
+  },
   "T-523": {
     where: "Check-in: la actividad es solo para nuevos",
     text: "Esta actividad es solo para quienes entraron a la OE este semestre.",

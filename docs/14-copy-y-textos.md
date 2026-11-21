@@ -3884,3 +3884,4 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5219 | Persona 360: ayuda de «se reporta como activo» | Reportarlo como activo no lo exime del aval de la VP de Gestión Humana para un cargo de mesa: si ingresó este semestre o retoma como nuevo, lo pide desde Mi OE. | GH | Propuesta |
 | T-5220 | Aval logístico: propósitos del préstamo (en el orden del modelo) | Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor | INV | Propuesta |
 | T-5221 | Modo anfitrión sin señal: reintentar · subiendo · subidas | Reintentar ahora · Subiendo… · Se subieron {n} lecturas pendientes. | MATEO | Propuesta |
+| T-5222 | Modo anfitrión sin señal: rechazos al subir la cola (título · cerrar · hora) | Lecturas de la cola que la casa rechazó · Cerrar aviso · Escaneado a las {hora} | MATEO | Propuesta |

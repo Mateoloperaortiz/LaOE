@@ -5,10 +5,12 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   createOfflineQueueRunner,
+  formatQueuedScanTime,
   type OfflineQueueRunner,
   parseQueue,
   type QueuedScan,
   type QueueStorage,
+  type RejectedScan,
   submitScan,
 } from "./offline-queue";
 import {
@@ -46,6 +48,12 @@ type Labels = {
   retrying?: string;
   /** Confirmación cuando suben varias lecturas pendientes, con `{n}`. */
   uploaded?: string;
+  /** Título del aviso cuando la casa rechaza lecturas que venían en la cola. */
+  rejectedTitle?: string;
+  /** Botón para cerrar el aviso de rechazos de la cola. */
+  dismissRejected?: string;
+  /** Hora en que se escaneó una lectura rechazada de la cola, con `{hora}`. */
+  scannedAt?: string;
 };
 
 type Props = {
@@ -108,6 +116,7 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
   const [state, setState] = useState<ScanState>({ kind: "idle" });
   const [pending, setPending] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const [rejections, setRejections] = useState<RejectedScan[]>([]);
 
   // Al volver la señal o al reintentar con mala señal, sube lo guardado uno a uno (ADR-182). La acción
   // y los textos van por referencia para que refrescar la pantalla no reinicie la cola.
@@ -134,6 +143,9 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
       onPendingChange: setPending,
       onSyncingChange: setSyncing,
       onFlushed: (result) => {
+        if (result.rejected.length > 0) {
+          setRejections((current) => [...current, ...result.rejected]);
+        }
         if (result.uploaded > 0) {
           router.refresh();
           if (result.pending === 0) {
@@ -153,6 +165,8 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
               return { kind: "idle" };
             });
           }
+        } else if (result.rejected.length > 0 && result.pending === 0) {
+          setState((current) => (current.kind === "queued" ? { kind: "idle" } : current));
         }
       },
     });
@@ -295,6 +309,43 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
               {syncing && labels.retrying ? labels.retrying : labels.retry}
             </button>
           ) : null}
+        </div>
+      ) : null}
+      {rejections.length > 0 ? (
+        <div
+          role="alert"
+          data-cola-rechazos={rejections.length}
+          className="flex flex-col gap-2 rounded-xl border-2 border-borde bg-fondo px-4 py-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {labels.rejectedTitle ? (
+              <p className="font-semibold text-oe-orange">{labels.rejectedTitle}</p>
+            ) : null}
+            {labels.dismissRejected ? (
+              <button
+                type="button"
+                className="boton-secundario min-h-11 px-3 py-1 text-sm"
+                onClick={() => setRejections([])}
+              >
+                {labels.dismissRejected}
+              </button>
+            ) : null}
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+            {rejections.map((item, index) => {
+              const formattedTime = formatQueuedScanTime(item.at);
+              const timeLabel =
+                formattedTime && labels.scannedAt
+                  ? labels.scannedAt.replace("{hora}", formattedTime)
+                  : "";
+              return (
+                <li key={`${item.token}-${item.at}-${index}`} className="flex flex-wrap gap-x-2">
+                  {timeLabel ? <span className="text-tinta-suave">{timeLabel}:</span> : null}
+                  <span className="font-semibold text-oe-orange">{item.message}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       ) : null}
       <div className="flex flex-wrap gap-3">

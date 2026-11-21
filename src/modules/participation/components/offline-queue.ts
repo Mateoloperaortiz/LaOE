@@ -1,3 +1,4 @@
+import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
 import { type ScanResult, type ScanState, sendScan } from "./scan-loop";
 
 // La cola del registro sin señal (ADR-182): lo que el modo anfitrión escaneó sin red, guardado en el
@@ -10,6 +11,12 @@ export interface QueuedScan {
   token: string;
   /** Cuándo se escaneó en el teléfono: solo para mostrarlo; la casa registra con su propia hora. */
   at: number;
+}
+
+export interface RejectedScan {
+  token: string;
+  at: number;
+  message: string;
 }
 
 export interface QueueStorage {
@@ -42,6 +49,7 @@ export interface SubmitScanOutcome {
 export interface FlushResult {
   uploaded: number;
   lastAcceptedMessage: string | null;
+  rejected: RejectedScan[];
   pending: number;
   interrupted: boolean;
 }
@@ -146,10 +154,21 @@ export async function submitScan(options: SubmitScanOptions): Promise<SubmitScan
   };
 }
 
+/** Hora en que se escaneó un carnet en el teléfono, en la zona de la OE, para mostrarla al anfitrión. */
+export function formatQueuedScanTime(at: number): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-CO", {
+    timeZone: APP_TIME_ZONE,
+    timeStyle: "short",
+  }).format(date);
+}
+
 /**
  * Sube la cola pendiente uno a uno y programa reintentos con espera creciente cuando hay mala señal
  * aunque el navegador siga reportando conexión (`navigator.onLine === true`). Un solo envío corre a
- * la vez y `stop()` cancela los temporizadores pendientes al desmontar el lector.
+ * la vez y `stop()` cancela los temporizadores pendientes al desmontar el lector. Lo que el servidor
+ * rechaza sale de la cola (ADR-182 regla 2) pero llega en `rejected` con su motivo y su hora.
  */
 export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): OfflineQueueRunner {
   const delays = options.retryDelaysMs?.length ? options.retryDelaysMs : OFFLINE_RETRY_DELAYS_MS;
@@ -192,6 +211,7 @@ export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): Of
     options.onSyncingChange?.(true);
     let uploaded = 0;
     let lastAcceptedMessage: string | null = null;
+    const rejected: RejectedScan[] = [];
     let interrupted = false;
     const attempted = new Set<string>();
     try {
@@ -211,9 +231,11 @@ export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): Of
           interrupted = true;
           break;
         }
-        uploaded += 1;
         if (response.ok) {
+          uploaded += 1;
           lastAcceptedMessage = response.message;
+        } else {
+          rejected.push({ token: nextItem.token, at: nextItem.at, message: response.message });
         }
       }
     } finally {
@@ -222,12 +244,13 @@ export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): Of
       if (!stopped) {
         options.onSyncingChange?.(false);
         options.onPendingChange(pending);
-        options.onFlushed({ uploaded, lastAcceptedMessage, pending, interrupted });
+        options.onFlushed({ uploaded, lastAcceptedMessage, rejected, pending, interrupted });
+        const processed = uploaded + rejected.length;
         if (pending === 0) {
           attempt = 0;
           clearTimer();
         } else if (interrupted) {
-          attempt = uploaded > 0 ? 0 : Math.min(attempt + 1, delays.length - 1);
+          attempt = processed > 0 ? 0 : Math.min(attempt + 1, delays.length - 1);
           scheduleRetry();
         } else {
           attempt = 0;
@@ -238,6 +261,7 @@ export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): Of
     return {
       uploaded,
       lastAcceptedMessage,
+      rejected,
       pending: options.storage.read().length,
       interrupted,
     };

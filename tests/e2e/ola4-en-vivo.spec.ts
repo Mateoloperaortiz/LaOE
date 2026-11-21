@@ -10,6 +10,7 @@ import { person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion } from "../factories";
+import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
@@ -247,4 +248,52 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor con su motivo", async ({
+  page,
+  browser,
+}) => {
+  const { termId, memberId } = await ids();
+  const seeded = await seedOccasion(termId, { title: "e2e-Ola4 rechazos cola", points: 0 });
+  // Miembro E2E ya tiene asistencia aprobada: al subir su carnet en la cola, el servidor responde rechazo.
+  await seedCheckIn(seeded.id, memberId, "APPROVED");
+
+  const memberContext = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
+  const memberPage = await memberContext.newPage();
+  await memberPage.goto("/app/carnet");
+  const validToken =
+    (await memberPage.locator("figure[data-token]").getAttribute("data-token")) ?? "";
+  await memberContext.close();
+  expect(validToken).toMatch(/^oe1\./);
+
+  const key = `oe.sin-senal.${seeded.id}`;
+  await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
+  const scannedAt = Date.now();
+  await page.evaluate(
+    ([storageKey, memberToken, at]) =>
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify([
+          { token: "oe1-carnet-que-no-existe-0000", at },
+          { token: memberToken, at: at + 60_000 },
+        ]),
+      ),
+    [key, validToken, scannedAt] as const,
+  );
+  await page.reload();
+
+  await expect
+    .poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key))
+    .toBeNull();
+  const [rejectedTitle, dismissRejected] = tList("T-5222");
+  const alert = page.locator('[data-cola-rechazos="2"]');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText(rejectedTitle ?? "");
+  await expect(alert).toContainText(t("T-618"));
+  await expect(alert).toContainText(t("T-601", { nombre: "Miembro E2E" }));
+  await sinViolaciones(page);
+
+  await alert.getByRole("button", { name: dismissRejected, exact: true }).click();
+  await expect(page.locator("[data-cola-rechazos]")).toHaveCount(0);
 });
