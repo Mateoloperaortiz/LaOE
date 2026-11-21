@@ -638,6 +638,13 @@
       "when": 1795223804821,
       "tag": "0090_liberar_espacios",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795226041497,
+      "tag": "0091_compras_comprometidas",
+      "breakpoints": true
     }
   ]
 }

@@ -71,7 +71,7 @@ export default async function Page({
   const guardado = single(search.guardado) === "1";
   const { budget, lines, rawLines, totals, prerequests, approvals, expenses, transfers } = summary;
   const [plural] = tList("T-2200");
-  const [rubro, asignado, gastado, trasladado, disponible] = tList("T-2191");
+  const [rubro, asignado, gastado, trasladado, comprometido, disponible] = tList("T-2191");
   const [nombre, asignadoCampo, orden] = tList("T-2203");
   const [aprobaciones, sancionTitulo, presolicitudes, avales, movimientos] = tList("T-2302");
   const [registrarAprobacion, abrir, cerrar, aplicarSancion, guardarRubros] = tList("T-2303");
@@ -107,6 +107,7 @@ export default async function Page({
             {t("T-2310", {
               asignado: formatExactMoney(totals.assigned),
               gastado: formatExactMoney(totals.spent),
+              comprometido: formatExactMoney(totals.committed),
               disponible: formatExactMoney(totals.available),
             })}
           </span>
@@ -142,7 +143,7 @@ export default async function Page({
           <table className="admin-data-table w-full text-left text-sm">
             <thead className="eyebrow bg-fondo-suave text-xs">
               <tr>
-                {[rubro, asignado, gastado, trasladado, disponible].map((label) => (
+                {[rubro, asignado, gastado, trasladado, comprometido, disponible].map((label) => (
                   <th scope="col" key={label} className="px-3 py-2">
                     {label}
                   </th>
@@ -158,6 +159,7 @@ export default async function Page({
                   <td className="px-3 py-2">
                     {formatExactMoney(line.transferredIn - line.transferredOut)}
                   </td>
+                  <td className="px-3 py-2">{formatExactMoney(line.committed)}</td>
                   <td className="px-3 py-2 font-semibold">{formatExactMoney(line.available)}</td>
                 </tr>
               ))}

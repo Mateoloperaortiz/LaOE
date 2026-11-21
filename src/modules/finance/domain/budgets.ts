@@ -27,6 +27,7 @@ import {
   BUDGET_STATUSES,
   type BudgetTotals,
   canOpen,
+  committedOf,
   type LineSummary,
   summarizeLines,
   totalsOf,
@@ -544,7 +545,14 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
     ]);
   const lineName = new Map(rawLines.map((line) => [line.id, line.name]));
   const approvalTitle = new Map(approvals.map((item) => [item.id, item.title]));
-  const lines = summarizeLines(rawLines, expenses, transfers, budget.sanctionPercent);
+  // El disponible ya descuenta lo que apartan las compras aprobadas sin pago (ADR-207).
+  const lines = summarizeLines(
+    rawLines,
+    expenses,
+    transfers,
+    budget.sanctionPercent,
+    committedOf(financialApprovals),
+  );
   return {
     budget,
     financialApprovals,

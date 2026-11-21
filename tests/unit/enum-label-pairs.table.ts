@@ -57,7 +57,7 @@ import {
   RISK_LEVELS,
 } from "@/modules/finance/domain/budget-pure";
 import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budgets";
-import { CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
+import { budgetApprovalCancellation, CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
 import { FIELD_TYPES } from "@/modules/forms/domain/pure";
 import { spaceBookingRelease } from "@/modules/inventory/schema";
 import { occasionStatusCell } from "@/modules/participation/admin";
@@ -1004,6 +1004,12 @@ export const PAIRS: readonly LabelPair[] = [
     order: "boardApprovalStatus.enumValues",
     positions: { PENDING: 0, APPROVED: 1, REJECTED: 2 },
     canonical: boardApprovalStatus.enumValues,
+  },
+  {
+    code: "T-5211",
+    order: "BUDGET_APPROVAL_CANCELLATIONS",
+    positions: { WITHDRAWN: 0, CANCELLED: 1, REVOKED: 2 },
+    canonical: budgetApprovalCancellation.enumValues,
   },
   {
     code: "T-5206",

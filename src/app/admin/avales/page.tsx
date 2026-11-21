@@ -16,6 +16,7 @@ import {
   RISK_LEVELS,
   type RiskLevel,
   riskLevelLabel,
+  unpaidPurchases,
 } from "@/modules/finance";
 import {
   APPOINTMENT_KINDS,
@@ -41,7 +42,12 @@ import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../_kit/aval";
 import { ContractDetails } from "../_kit/ContractDetails";
 import { CreativeDetails } from "../_kit/CreativeDetails";
 import { AVAL_KINDS, avalParam } from "./_ui/kinds";
-import { changeRiskAction, decideAvalAction, returnAvalAction } from "./actions";
+import {
+  changeRiskAction,
+  decideAvalAction,
+  returnAvalAction,
+  revokePurchaseAction,
+} from "./actions";
 
 // Los avales de la junta (ADR-195): cada cargo ve lo que le toca decidir. El aval de evento lo decide la
 // Presidencia (A1) y las faltas por avalar, quien decide por la VP de Gestión Humana (A2, ADR-196).
@@ -65,11 +71,13 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   const decidesFinance = decides("VP_FINANCE");
   const decidesCreatives = decides("VP_COMMUNICATIONS");
   const signsContracts = decidesFinance || decidesEvents;
-  const [events, faltas, candidacies, finance, contracts, creatives] = await Promise.all([
+  const [events, faltas, candidacies, finance, unpaid, contracts, creatives] = await Promise.all([
     decidesEvents || roles.isAdmin ? listEventApprovals({}) : [],
     decidesFaltas || roles.isAdmin ? listPendingSanctions() : [],
     decidesFaltas || roles.isAdmin ? pendingCandidacies() : [],
     decidesFinance || roles.isAdmin ? pendingFinancialApprovals() : [],
+    // Las compras aprobadas sin pago siguen apartando saldo y quien decide las puede anular (ADR-207).
+    decidesFinance || roles.isAdmin ? unpaidPurchases() : [],
     signsContracts || roles.isAdmin ? listContracts({ pendingOnly: false }) : [],
     decidesCreatives || roles.isAdmin ? listCreativeApprovals({ pendingOnly: false }) : [],
   ]);
@@ -87,7 +95,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   ]);
   const selectedFalta = faltas.find((row) => row.id === single(query.falta)) ?? null;
   const selectedCandidacy = candidacies.find((row) => row.id === single(query.postulacion));
-  const financial = finance.find((row) => row.id === single(query.finanzas));
+  const financial = [...finance, ...unpaid].find((row) => row.id === single(query.finanzas));
   const contract = contracts.find((row) => row.id === single(query.contrato));
   const creative = creatives.find((row) => row.id === single(query.pieza));
   const people = await getPeopleByIds([
@@ -111,6 +119,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   const [cambiarTitulo, nivelCampo, motivoCambio, cambiar] = tList("T-5107");
   const [imprimir, , version] = tList("T-5114");
   const kinds = tLabels("T-5084", AVAL_KINDS);
+  const anularCampos = tList("T-5212");
   const cargos = tLabels("T-444", APPOINTMENT_KINDS);
   const error = single(query.error);
   const close = "/admin/avales";
@@ -156,7 +165,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
     statusLabel: boardApprovalLabel(row.status),
     risk: undefined,
   }));
-  const financialRows: Row[] = finance.map((row) => ({
+  const financialRows: Row[] = [...finance, ...unpaid].map((row) => ({
     kind: row.proposal.kind,
     id: row.id,
     title: proposalTitle(row.proposal),
@@ -188,6 +197,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
     risk: undefined,
   }));
   const recent = [
+    ...financialRows.filter((row) => row.status !== "PENDING"),
     ...creativeRows.filter((row) => row.status !== "PENDING").slice(0, 10),
     ...contractRows.filter((row) => row.status !== "PENDING").slice(0, 10),
     ...recentEvents.map(eventRow),
@@ -431,7 +441,30 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
           </dl>
         </>
       )}
-      {decision(financial.proposal.kind, financial.id, decidesFinance, cargos.VP_FINANCE)}
+      {financial.status === "PENDING" ? (
+        decision(financial.proposal.kind, financial.id, decidesFinance, cargos.VP_FINANCE)
+      ) : decidesFinance ? (
+        <form action={revokePurchaseAction} className="flex flex-col gap-3">
+          <input name="avalId" type="hidden" value={financial.id} />
+          <Field id="aval-anular" label={anularCampos[3] ?? ""}>
+            <TextArea
+              id="aval-anular"
+              name="note"
+              required
+              minLength={2}
+              maxLength={500}
+              rows={3}
+            />
+          </Field>
+          <Button type="submit" variant="secundaria" area="operacion" className="self-start">
+            {anularCampos[2]}
+          </Button>
+        </form>
+      ) : (
+        <p className="text-sm text-tinta-secundaria">
+          {(loDecide ?? "").replace("{cargo}", cargos.VP_FINANCE)}
+        </p>
+      )}
     </DetailPanel>
   ) : selectedCandidacy ? (
     <DetailPanel
@@ -496,7 +529,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
               [
                 ...faltas.map(faltaRow),
                 ...candidacyRows,
-                ...financialRows,
+                ...financialRows.filter((row) => row.status === "PENDING"),
                 ...contractRows.filter((row) => row.status === "PENDING"),
                 ...creativeRows.filter((row) => row.status === "PENDING"),
                 ...openEvents.map(eventRow),

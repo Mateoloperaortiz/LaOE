@@ -16,6 +16,7 @@ import {
   decideFinancialApprovalAs,
   RISK_LEVELS,
   returnEventApprovalAs,
+  revokePurchaseAs,
 } from "@/modules/finance";
 import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -88,6 +89,31 @@ async function runEventApproval(
   }
   revalidatePath("/admin", "layout");
   redirect(withQuery("/admin/avales", { aval: id, guardado: "1" }));
+}
+
+/**
+ * Quien decide por la VP Financiera anula una compra aprobada sin pago, con motivo (ADR-207). El dominio
+ * comprueba el cargo: ADMIN no anula por la junta.
+ */
+export async function revokePurchaseAction(formData: FormData): Promise<void> {
+  const roles = await requireAdminAreaRoles("/admin/avales");
+  const id = formText(formData, "avalId");
+  if (!ID.test(id)) redirect("/admin/avales");
+  try {
+    await revokePurchaseAs(await actorContext(roles.actor), id, {
+      note: formText(formData, "note"),
+    });
+  } catch (error) {
+    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
+    redirect(
+      withQuery("/admin/avales", {
+        finanzas: id,
+        error: error instanceof DomainError ? error.message : t("T-260"),
+      }),
+    );
+  }
+  revalidatePath("/admin", "layout");
+  redirect(withQuery("/admin/avales", { finanzas: id, guardado: "1" }));
 }
 
 export async function returnAvalAction(formData: FormData): Promise<void> {

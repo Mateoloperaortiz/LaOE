@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import {
@@ -32,9 +32,13 @@ import {
 } from "./movements";
 
 type Budget = typeof committeeBudget.$inferSelect;
-/** Una solicitud de aval financiero, con el nombre de quien la decidió para el expediente. */
+/**
+ * Una solicitud de aval financiero, con el nombre de quien la decidió y, si se anuló una compra, de
+ * quien la anuló, para el expediente (ADR-195 regla 1; ADR-207).
+ */
 export type FinancialApproval = typeof budgetApproval.$inferSelect & {
   decidedByName: string | undefined;
+  cancelledByName: string | undefined;
 };
 
 export function proposalTitle(p: BudgetProposal) {
@@ -44,15 +48,37 @@ export function proposalTitle(p: BudgetProposal) {
     : `${p.fromName} → ${p.toName} · ${formatExactMoney(p.amount)}`;
 }
 
+async function withCommitteeNames(rows: (typeof budgetApproval.$inferSelect)[]) {
+  const refs = await listCommitteesByIds([...new Set(rows.map((r) => r.committeeId))]);
+  const names = new Map(refs.map((r) => [r.id, r.name]));
+  return rows.map((r) => ({ ...r, committeeName: names.get(r.committeeId) ?? "" }));
+}
+
+/** Lo que espera la decisión de la VP. Una compra retirada por el comité ya no (ADR-207). */
 export async function pendingFinancialApprovals() {
   const rows = await getDb()
     .select()
     .from(budgetApproval)
-    .where(eq(budgetApproval.status, "PENDING"))
+    .where(and(eq(budgetApproval.status, "PENDING"), isNull(budgetApproval.cancellation)))
     .orderBy(asc(budgetApproval.requestedAt), asc(budgetApproval.id));
-  const refs = await listCommitteesByIds([...new Set(rows.map((r) => r.committeeId))]);
-  const names = new Map(refs.map((r) => [r.id, r.name]));
-  return rows.map((r) => ({ ...r, committeeName: names.get(r.committeeId) ?? "" }));
+  return withCommitteeNames(rows);
+}
+
+/** Las compras aprobadas que siguen apartando saldo: sin pago y sin anular (ADR-207). */
+export async function unpaidPurchases() {
+  const rows = await getDb()
+    .select()
+    .from(budgetApproval)
+    .where(
+      and(
+        eq(budgetApproval.status, "APPROVED"),
+        sql`${budgetApproval.proposal}->>'kind' = 'PURCHASE'`,
+        isNull(budgetApproval.expenseId),
+        isNull(budgetApproval.cancellation),
+      ),
+    )
+    .orderBy(desc(budgetApproval.decidedAt), asc(budgetApproval.id));
+  return withCommitteeNames(rows);
 }
 
 export async function budgetApprovalHistory(
@@ -65,11 +91,16 @@ export async function budgetApprovalHistory(
     .where(and(eq(budgetApproval.budgetId, budgetId), eq(budgetApproval.committeeId, committeeId)))
     .orderBy(desc(budgetApproval.requestedAt));
   const people = await getPeopleByIds([
-    ...new Set(rows.flatMap((row) => (row.decidedById ? [row.decidedById] : []))),
+    ...new Set(
+      rows.flatMap((row) =>
+        [row.decidedById, row.cancelledById].filter((id): id is string => id !== null),
+      ),
+    ),
   ]);
   return rows.map((row) => ({
     ...row,
     decidedByName: people.get(row.decidedById ?? "")?.fullName,
+    cancelledByName: people.get(row.cancelledById ?? "")?.fullName,
   }));
 }
 
@@ -216,6 +247,7 @@ export function decideFinancialApprovalAs(
       .where(eq(budgetApproval.id, id))
       .for("update");
     if (!row) throw new DomainError(t("T-032"));
+    if (row.cancellation) throw new DomainError(tList("T-5214")[3]);
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
     const p = row.proposal;
     let transferId: string | null = null;

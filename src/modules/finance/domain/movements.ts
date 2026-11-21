@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -7,6 +7,7 @@ import { formatDate, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { formatExactMoney } from "@/shared/lib/money";
 import {
+  budgetApproval,
   budgetExpense,
   budgetLine,
   budgetPrerequest,
@@ -15,11 +16,12 @@ import {
   eventApproval,
 } from "../schema";
 import { lockCommitteeBudget } from "./budget-lock";
-import { availableOf, monthKey } from "./budget-pure";
+import { availableOf, committedOf, monthKey } from "./budget-pure";
 
 // Movimientos del Financiero (ADR-059 regla 3; ADR-060 regla 12): presolicitud mensual, gasto y
 // traslado sobre un presupuesto abierto, sin superar el disponible, ligados al aval del evento cuando
-// lo hay. Nada se edita ni se borra: un error se corrige con un movimiento contrario, con motivo.
+// lo hay. Nada se edita ni se borra: un error se corrige con un movimiento contrario, con motivo. El
+// disponible descuenta lo que apartan las compras aprobadas sin pago (ADR-207).
 
 const money = z.coerce.number().positive().max(1_000_000_000_000);
 
@@ -97,7 +99,11 @@ async function approvedApproval(
   return row;
 }
 
-async function movementsOf(ctx: CommandContext, budgetId: string) {
+/**
+ * Rubros, gastos, traslados y lo comprometido por las compras aprobadas sin pago (ADR-207). `paying` es
+ * la compra cuyo pago se registra: lo que ella apartó no cuenta contra su propio pago.
+ */
+async function movementsOf(ctx: CommandContext, budgetId: string, paying?: string) {
   const lines = await ctx.tx.select().from(budgetLine).where(eq(budgetLine.budgetId, budgetId));
   const expenses = await ctx.tx
     .select()
@@ -107,7 +113,19 @@ async function movementsOf(ctx: CommandContext, budgetId: string) {
     .select()
     .from(budgetTransfer)
     .where(eq(budgetTransfer.budgetId, budgetId));
-  return { lines, expenses, transfers };
+  const approved = await ctx.tx
+    .select()
+    .from(budgetApproval)
+    .where(
+      and(
+        eq(budgetApproval.budgetId, budgetId),
+        eq(budgetApproval.status, "APPROVED"),
+        isNull(budgetApproval.expenseId),
+        isNull(budgetApproval.cancellation),
+      ),
+    );
+  const committed = committedOf(approved.filter((row) => row.id !== paying));
+  return { lines, expenses, transfers, committed };
 }
 
 /** Presolicitud del mes (Est. art. 38.3 y par. 1): una por mes y presupuesto; sin ella no hay gasto. */
@@ -154,12 +172,17 @@ export async function submitPrerequest(
   return row;
 }
 
-/** El presupuesto está tomado. La fecha corresponde a la solicitud o al pago efectivo. */
+/**
+ * El presupuesto está tomado. La fecha corresponde a la solicitud o al pago efectivo. El disponible ya
+ * descuenta lo comprometido (ADR-207); al registrar el pago, `paying` es la compra que se paga y lo
+ * que ella apartó no cuenta contra ella.
+ */
 export async function validatePurchase(
   ctx: CommandContext,
   budget: typeof committeeBudget.$inferSelect,
   input: Omit<z.output<typeof purchaseRequestSchema>, "requestId" | "budgetId">,
   on = input.plannedOn,
+  paying?: string,
 ) {
   assertOpen(budget);
   const month = monthKey(on);
@@ -174,12 +197,19 @@ export async function validatePurchase(
   if (!prerequest) {
     throw new DomainError(t("T-2292", { mes: month }));
   }
-  const { lines, expenses, transfers } = await movementsOf(ctx, budget.id);
+  const { lines, expenses, transfers, committed } = await movementsOf(ctx, budget.id, paying);
   const line = lines.find((item) => item.id === input.lineId);
   if (!line) {
     throw new DomainError(t("T-032"), "lineId");
   }
-  const available = availableOf(line.id, lines, expenses, transfers, budget.sanctionPercent);
+  const available = availableOf(
+    line.id,
+    lines,
+    expenses,
+    transfers,
+    budget.sanctionPercent,
+    committed,
+  );
   if (input.amount > available) {
     throw new DomainError(
       t("T-2196", { rubro: line.name, monto: formatExactMoney(available) }),
@@ -213,13 +243,20 @@ export async function validateTransfer(
     throw new DomainError(t("T-2293"), "toLineId");
   }
   const budget = await openBudgetOf(ctx, input.budgetId, scope);
-  const { lines, expenses, transfers } = await movementsOf(ctx, budget.id);
+  const { lines, expenses, transfers, committed } = await movementsOf(ctx, budget.id);
   const from = lines.find((item) => item.id === input.fromLineId);
   const to = lines.find((item) => item.id === input.toLineId);
   if (!from || !to) {
     throw new DomainError(t("T-032"), "fromLineId");
   }
-  const available = availableOf(from.id, lines, expenses, transfers, budget.sanctionPercent);
+  const available = availableOf(
+    from.id,
+    lines,
+    expenses,
+    transfers,
+    budget.sanctionPercent,
+    committed,
+  );
   if (input.amount > available) {
     throw new DomainError(
       t("T-2196", { rubro: from.name, monto: formatExactMoney(available) }),

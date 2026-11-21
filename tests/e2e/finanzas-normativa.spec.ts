@@ -90,6 +90,6 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
   await sinViolaciones(page);
   const summary = await getBudgetSummary(id);
   expect(summary?.expenses).toHaveLength(1);
-  expect(summary?.totals).toEqual({ assigned: 1500, spent: 100, available: 1400 });
+  expect(summary?.totals).toEqual({ assigned: 1500, spent: 100, committed: 0, available: 1400 });
   expect(summary?.transfers).toHaveLength(0);
 });

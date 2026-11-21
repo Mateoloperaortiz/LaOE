@@ -1,17 +1,24 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { getBudgetSummary, listContracts } from "@/modules/finance";
+import {
+  decideFinancialApprovalAs,
+  getBudgetSummary,
+  listContracts,
+  requestPurchaseAs,
+} from "@/modules/finance";
 import {
   approveBudgetAs,
   createBudgetAs,
   openBudgetAs,
   setBudgetLinesAs,
+  submitPrerequestAs,
 } from "@/modules/finance/domain/commands";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
+import { formatExactMoney } from "@/shared/lib/money";
 import { seedAppointment, seedApprovedBudgetEvent, seedCommittee, seedTerm } from "../factories";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
@@ -189,4 +196,87 @@ test("el presupuesto extraordinario recibe el aval de la VP y la aprobación de 
   await expect(page.getByRole("button", { name: tList("T-2303")[2], exact: true })).toBeVisible();
   expect((await getBudgetSummary(id))?.budget.status).toBe("OPEN");
   await context.close();
+});
+
+test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN solo no la anula", async ({
+  page,
+  browser,
+}) => {
+  const vp = await appointVp();
+  const committeeId = await seedCommittee("teatro-compras", "Teatro de compras");
+  const scope = { committeeId };
+  const { id } = await createBudgetAs(operator, { committeeId, year });
+  await setBudgetLinesAs(operator, id, { lines: [{ name: "Logística", assigned: 1000 }] });
+  for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const)
+    await approveBudgetAs(operator, id, { approver, on: E2E_CALENDAR.day });
+  await openBudgetAs(operator, id);
+  await submitPrerequestAs(operator, { budgetId: id, month: E2E_CALENDAR.day.slice(0, 7) }, scope);
+  const [line] = (await getBudgetSummary(id))?.rawLines ?? [];
+  if (!line) throw new Error("Falta el rubro");
+  const purchase = await requestPurchaseAs(
+    operator,
+    {
+      budgetId: id,
+      lineId: line.id,
+      plannedOn: E2E_CALENDAR.day,
+      amount: 600,
+      description: "Carpas de la obra",
+    },
+    scope,
+  );
+  await decideFinancialApprovalAs({ personId: vp.id, ip: null }, purchase.id, {
+    decision: "APPROVED",
+  });
+
+  // El comité ve lo comprometido por rubro y el disponible ya neto (ADR-207).
+  await page.goto("/admin/comites/teatro-compras?area=finanzas");
+  const row = page.getByRole("row").filter({ hasText: "Logística" });
+  await expect(row).toContainText(formatExactMoney(600));
+  await expect(row).toContainText(formatExactMoney(400));
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByRole("heading", { name: t("T-2192"), exact: true }) });
+  const [, , amount, description] = tList("T-2194");
+  await form.getByLabel(amount, { exact: true }).fill("600");
+  await form.getByLabel(description, { exact: true }).fill("Sonido de la obra");
+  await form.getByRole("button", { name: t("T-2192"), exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: t("T-2196", { rubro: "Logística", monto: formatExactMoney(400) }),
+    }),
+  ).toBeVisible();
+
+  // ADMIN ve la compra en Avales y no la anula: lo decide la VP Financiera.
+  const [, , revoke, motivo] = tList("T-5212");
+  const vpLabel = tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE;
+  await page.goto(`/admin/avales?finanzas=${purchase.id}`);
+  await expect(page.getByText(tList("T-5086")[3].replace("{cargo}", vpLabel))).toBeVisible();
+  await expect(page.getByRole("button", { name: revoke, exact: true })).toHaveCount(0);
+
+  // La VP la anula con su motivo y el saldo vuelve al rubro.
+  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
+  const desk = await context.newPage();
+  await desk.goto(new URL(`/admin/avales?finanzas=${purchase.id}`, page.url()).href);
+  await desk.getByLabel(motivo, { exact: true }).fill("El proveedor no está en la lista");
+  await desk.getByRole("button", { name: revoke, exact: true }).click();
+  await expect(desk).toHaveURL(/guardado=1/);
+  await context.close();
+  await page.goto("/admin/comites/teatro-compras?area=finanzas");
+  const history = page.getByRole("region", { name: tList("T-5159")[0], exact: true });
+  const [, , anulada] = tList("T-5211");
+  await expect(history).toContainText(`${anulada} · ${vp.fullName} · ${vpLabel}`);
+  await expect(history).toContainText("El proveedor no está en la lista");
+  await expect(row).toContainText(formatExactMoney(1000));
+  expect((await getBudgetSummary(id))?.totals).toMatchObject({ committed: 0, available: 1000 });
+
+  // El comité retira con motivo la solicitud que todavía nadie decidió.
+  await form.getByLabel(amount, { exact: true }).fill("100");
+  await form.getByLabel(description, { exact: true }).fill("Cinta de la obra");
+  await form.getByRole("button", { name: t("T-2192"), exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(t("T-2198"));
+  const pending = history.getByRole("listitem").filter({ hasText: "Cinta de la obra" });
+  await pending.getByLabel(motivo, { exact: true }).fill("Ya la donaron");
+  await pending.getByRole("button", { name: tList("T-5212")[0], exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(tList("T-5215")[0]);
+  await expect(pending).toContainText(tList("T-5211")[0]);
 });

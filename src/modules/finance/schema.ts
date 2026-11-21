@@ -59,6 +59,13 @@ export const CONTRACT_FILE_SLOTS = ["contract", "legal", "coordinator"] as const
 export type ContractFileSlot = (typeof CONTRACT_FILE_SLOTS)[number];
 export type ContractFiles = Record<ContractFileSlot, { name: string; digest: string }>;
 export const budgetStatus = pgEnum("budget_status", ["DRAFT", "OPEN", "CLOSED"]);
+// Cómo se anuló una compra (ADR-207): el comité retira la pendiente o desiste de la aprobada sin pago, y
+// quien decide por la VP Financiera anula la aprobada sin pago. La decisión de la VP no cambia.
+export const budgetApprovalCancellation = pgEnum("budget_approval_cancellation", [
+  "WITHDRAWN",
+  "CANCELLED",
+  "REVOKED",
+]);
 export const eventApprovalStatus = pgEnum("event_approval_status", [
   "PENDING",
   "APPROVED",
@@ -336,6 +343,13 @@ export const budgetApproval = pgTable(
     decisionNote: text().notNull().default(""),
     transferId: text().references(() => budgetTransfer.id),
     expenseId: text().references(() => budgetExpense.id),
+    /** La anulación de una compra, aparte de la decisión (ADR-207). */
+    cancellation: budgetApprovalCancellation(),
+    cancelledById: text().references(() => person.id, { onDelete: "set null" }),
+    /** Solo en la anulación de quien decide: la titular o la Presidencia supliendo. */
+    cancelledAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    cancelledAt: timestampTz(),
+    cancellationNote: text().notNull().default(""),
   },
   (t) => [
     index("budget_approval_queue_idx").on(t.status, t.requestedAt),
@@ -358,6 +372,18 @@ export const budgetApproval = pgTable(
     check(
       "budget_approval_posted",
       sql`(${t.status} = 'APPROVED' and ${t.proposal}->>'kind' = 'TRANSFER') = (${t.transferId} is not null)`,
+    ),
+    check(
+      "budget_approval_cancellation_complete",
+      sql`(${t.cancellation} is null) = (${t.cancelledAt} is null)`,
+    ),
+    check(
+      "budget_approval_cancellation_state",
+      sql`${t.cancellation} is null or (${t.proposal}->>'kind' = 'PURCHASE' and ${t.expenseId} is null and ((${t.cancellation} = 'WITHDRAWN' and ${t.status} = 'PENDING') or (${t.cancellation} in ('CANCELLED','REVOKED') and ${t.status} = 'APPROVED')))`,
+    ),
+    check(
+      "budget_approval_cancellation_authority",
+      sql`(${t.cancellation} is not null and ${t.cancellation} = 'REVOKED') = (${t.cancelledAs} is not null) and (${t.cancelledAs} is null or ${t.cancelledAs} in ('HOLDER','PRESIDENCY'))`,
     ),
   ],
 );

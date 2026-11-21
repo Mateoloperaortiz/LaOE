@@ -33,7 +33,29 @@ describe("presupuesto por rubros", () => {
     });
     expect(summary[0]).toMatchObject({ assigned: 500, transferredIn: 100, available: 600 });
     expect(availableOf("a", lines, expenses, transfers)).toBe(649.5);
-    expect(totalsOf(summary)).toEqual({ assigned: 1500, spent: 250.5, available: 1249.5 });
+    expect(totalsOf(summary)).toEqual({
+      assigned: 1500,
+      spent: 250.5,
+      committed: 0,
+      available: 1249.5,
+    });
+  });
+
+  it("lo comprometido por compras aprobadas sin pago descuenta el disponible de su rubro (ADR-207)", () => {
+    const committed = [
+      { lineId: "a", amount: 300 },
+      { lineId: "a", amount: 49.5 },
+    ];
+    const summary = summarizeLines(lines, expenses, transfers, 0, committed);
+    expect(summary[1]).toMatchObject({ spent: 250.5, committed: 349.5, available: 300 });
+    expect(summary[0]).toMatchObject({ committed: 0, available: 600 });
+    expect(availableOf("a", lines, expenses, transfers, 0, committed)).toBe(300);
+    expect(totalsOf(summary)).toEqual({
+      assigned: 1500,
+      spent: 250.5,
+      committed: 349.5,
+      available: 900,
+    });
   });
 
   it("la sanción del 10 % descuenta lo asignado (Regl. art. 66)", () => {

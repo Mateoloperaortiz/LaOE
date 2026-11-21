@@ -24,6 +24,7 @@ import { RiesgoBadge } from "../../../_kit/aval";
 import { ContractDetails } from "../../../_kit/ContractDetails";
 import { FinancialApprovals } from "../../../_kit/FinancialApprovals";
 import {
+  desistPurchaseAction,
   recordPurchasePaymentAction,
   requestApprovalAction,
   requestExtraordinaryAction,
@@ -31,6 +32,7 @@ import {
   requestTransferAction,
   resubmitApprovalAction,
   submitPrerequestAction,
+  withdrawPurchaseAction,
 } from "../actions";
 import { ContractForm } from "./ContractForm";
 
@@ -115,7 +117,7 @@ export function Finanzas({
 }: Props) {
   const contractFormId = createId();
   const [tituloPresupuesto, rubrosTitulo] = tList("T-2190");
-  const [rubro, asignado, gastado, trasladado, disponible] = tList("T-2191");
+  const [rubro, asignado, gastado, trasladado, comprometido, disponible] = tList("T-2191");
   const [fecha, rubroCampo, monto, descripcion] = tList("T-2194");
   const [desde, hacia, montoTraslado, motivo] = tList("T-2195");
   const [presolTitulo, mes, notas, registrarPresol, presolOk] = tList("T-2298");
@@ -136,6 +138,8 @@ export function Finanzas({
     presolicitud: presolOk,
     aval: avalOk,
     version: versionOk,
+    retirada: tList("T-5215")[0],
+    desistida: tList("T-5215")[1],
   };
 
   return (
@@ -163,6 +167,7 @@ export function Finanzas({
             {t("T-2310", {
               asignado: formatExactMoney(totals.assigned),
               gastado: formatExactMoney(totals.spent),
+              comprometido: formatExactMoney(totals.committed),
               disponible: formatExactMoney(totals.available),
             })}
             {budget.status !== "OPEN" ? (
@@ -174,6 +179,8 @@ export function Finanzas({
             history={financialApprovals}
             action={requestExtraordinaryAction}
             paymentAction={recordPurchasePaymentAction}
+            withdrawAction={withdrawPurchaseAction}
+            desistAction={desistPurchaseAction}
             slug={slug}
           />
           <AdminTableRegion
@@ -183,7 +190,7 @@ export function Finanzas({
             <table className="admin-data-table w-full text-left text-sm">
               <thead className="eyebrow bg-fondo-suave text-xs">
                 <tr>
-                  {[rubro, asignado, gastado, trasladado, disponible].map((label) => (
+                  {[rubro, asignado, gastado, trasladado, comprometido, disponible].map((label) => (
                     <th scope="col" key={label} className="px-3 py-2">
                       {label}
                     </th>
@@ -199,6 +206,7 @@ export function Finanzas({
                     <td className="px-3 py-2">
                       {formatExactMoney(line.transferredIn - line.transferredOut)}
                     </td>
+                    <td className="px-3 py-2">{formatExactMoney(line.committed)}</td>
                     <td className="px-3 py-2 font-semibold">{formatExactMoney(line.available)}</td>
                   </tr>
                 ))}

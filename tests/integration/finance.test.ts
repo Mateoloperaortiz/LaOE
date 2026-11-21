@@ -211,7 +211,7 @@ describe("presupuesto del comité", () => {
       ["Logística", 500],
       ["Alimentación", 900],
     ]);
-    expect(summary?.totals).toEqual({ assigned: 1500, spent: 100, available: 1400 });
+    expect(summary?.totals).toEqual({ assigned: 1500, spent: 100, committed: 0, available: 1400 });
     expect(summary?.expenses[0]).toMatchObject({
       supplier: "Carpas del Valle",
       lineName: "Logística",
@@ -422,7 +422,9 @@ describe("presupuesto del comité", () => {
     expect(error).toBeInstanceOf(DomainError);
   });
 
-  it("dos gastos a la vez que juntos superan el disponible de un rubro: entra uno y el otro recibe el error de dominio", async () => {
+  it("dos compras a la vez que juntas superan el disponible de un rubro: la VP aprueba una y la otra recibe el error de dominio con lo que queda", async () => {
+    // Antes de ADR-207 las dos se aprobaban y el segundo pago rebotaba con la plata ya gastada. Ahora
+    // aprobar aparta el saldo: la segunda aprobación ya ve lo comprometido por la primera.
     const a3 = await seedCommittee("a3", "A3");
     const financiero = await seedMember("fin@eafit.edu.co");
     const actor = { personId: financiero, ip: null };
@@ -442,20 +444,12 @@ describe("presupuesto del comité", () => {
         { committeeId: a3 },
       );
 
-    // Logística tiene 1000: cada gasto de 600 cabe solo, los dos juntos no.
+    // Logística tiene 1000: cada compra de 600 cabe sola, las dos juntas no. Pendientes no apartan.
     await warmPool();
     const presi = await presidencia();
     const purchases = await Promise.all([ask("Carpas"), ask("Sonido")]);
-    for (const p of purchases)
-      await decideFinancialApprovalAs(presi, p.id, { decision: "APPROVED" });
     const outcomes = await Promise.allSettled(
-      purchases.map((p) =>
-        recordPurchasePaymentAs(
-          actor,
-          { budgetId: id, purchaseId: p.id, paidOn: "2026-09-13" },
-          { committeeId: a3 },
-        ),
-      ),
+      purchases.map((p) => decideFinancialApprovalAs(presi, p.id, { decision: "APPROVED" })),
     );
 
     expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
@@ -463,16 +457,33 @@ describe("presupuesto del comité", () => {
       (outcome): outcome is PromiseRejectedResult => outcome.status === "rejected",
     );
     expect(rejections).toHaveLength(1);
-    // El que esperó el candado del presupuesto ya vio el gasto del otro: el error dice lo que queda.
+    // La que esperó el candado del presupuesto ya vio lo apartado por la otra: el error dice lo que queda.
     expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
     expect(rejections[0]?.reason).toMatchObject({
       message: t("T-2196", { rubro: "Logística", monto: formatMoney(400) }),
       field: "amount",
     });
+    const approved = (await getBudgetSummary(id))?.financialApprovals.find(
+      (row) => row.status === "APPROVED",
+    );
+    if (!approved) throw new Error("Falta la compra aprobada");
+    expect(
+      (await getBudgetSummary(id))?.lines.find((line) => line.name === "Logística"),
+    ).toMatchObject({
+      spent: 0,
+      committed: 600,
+      available: 400,
+    });
+    await recordPurchasePaymentAs(
+      actor,
+      { budgetId: id, purchaseId: approved.id, paidOn: "2026-09-13" },
+      { committeeId: a3 },
+    );
     const summary = await getBudgetSummary(id);
     expect(summary?.expenses).toHaveLength(1);
     expect(summary?.lines.find((line) => line.name === "Logística")).toMatchObject({
       spent: 600,
+      committed: 0,
       available: 400,
     });
   });

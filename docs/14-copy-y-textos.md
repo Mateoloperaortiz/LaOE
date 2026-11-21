@@ -1792,7 +1792,7 @@ Cuando un texto quede aprobado, se cambia su estado aquí y se anota la fecha en
 | Código | Dónde | Propuesta | Dueño | Estado |
 | --- | --- | --- | --- | --- |
 | T-2190 | Área Finanzas: títulos | Presupuesto {año} · Rubros · Gastos · Traslados | MATEO | Propuesta |
-| T-2191 | Área Finanzas: columnas del resumen por rubro | Rubro · Asignado · Gastado · Trasladado · Disponible | MATEO | Propuesta |
+| T-2191 | Área Finanzas: columnas del resumen por rubro | Rubro · Asignado · Gastado · Trasladado · Comprometido · Disponible | MATEO | Propuesta |
 | T-2192 | Área Finanzas, solicitud de compra | Solicitar aval de compra | MATEO | Propuesta |
 | T-2193 | Área Finanzas: botón y panel de traslado | Pedir aval de reasignación | MATEO | Propuesta |
 | T-2194 | Solicitud de compra, campos | Fecha prevista de pago · Rubro · Monto · Descripción | MATEO | Propuesta |
@@ -1914,7 +1914,7 @@ Cuando un texto quede aprobado, se cambia su estado aquí y se anota la fecha en
 | T-2307 | Gasto y traslado: campos del aval y del proveedor | Aval del evento (opcional) · Proveedor (de la lista de la Universidad, Reglamento art. 52) · Sin aval | MATEO | Propuesta |
 | T-2308 | Presupuesto (detalle): confirmación | Presupuesto actualizado. | MATEO | Propuesta |
 | T-2309 | Presupuesto extraordinario: etiqueta | Extraordinario: {actividad} | MATEO | Propuesta |
-| T-2310 | Presupuesto: totales | Asignado {asignado} · Gastado {gastado} · Disponible {disponible} | MATEO | Propuesta |
+| T-2310 | Presupuesto: totales | Asignado {asignado} · Gastado {gastado} · Comprometido {comprometido} · Disponible {disponible} | MATEO | Propuesta |
 | T-2311 | Presupuesto (detalle): sin movimientos, sin presolicitudes, sin avales | Sin movimientos todavía. · Sin presolicitudes todavía. · Sin avales pedidos. | MATEO | Propuesta |
 | T-2312 | Presupuesto (detalle): campos de la aprobación y de la sanción | Quién aprueba · Fecha · Porcentaje · Motivo · Nota de la decisión | MATEO | Propuesta |
 | T-2313 | Condición del semestre: casilla de verificación académica | Requisitos académicos verificados este semestre (Estatutos, art. 6 y 7; sin guardar promedio ni materias) | GH | Propuesta |
@@ -3874,3 +3874,8 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5208 | Avisos de liberación de espacios | Retiraron una solicitud de espacio · Cancelaron un espacio aprobado · Revocaron tu espacio aprobado | INV | Propuesta |
 | T-5209 | Guardas de la liberación de espacios | Esta solicitud ya no admite ese cambio. · Solo quien pidió el espacio, con su designación de Logística vigente, puede retirarlo o cancelarlo. · La franja ya terminó y no se puede cancelar. · Escribe el motivo de la revocación: quien pidió el espacio lo va a leer. | INV | Propuesta |
 | T-5210 | Cruce que se cierra solo | Cerrado · Se cerró solo: las actividades ya no se cruzan. · Un cruce se cerró solo | Junta | Propuesta |
+| T-5211 | Estados de la anulación de una compra (en el orden del modelo) | Retirada · Desistida · Anulada | JUNTA | Propuesta |
+| T-5212 | Anular una compra en Finanzas del comité y en Avales | Retirar la solicitud · Desistir de la compra · Anular la compra · Motivo | JUNTA | Propuesta |
+| T-5213 | Avisos de anulación de compras | Retiraron una solicitud de compra · Desistieron de una compra aprobada · Anularon tu compra aprobada | JUNTA | Propuesta |
+| T-5214 | Guardas de la anulación de compras | Esta compra ya no admite ese cambio. · Escribe el motivo: la otra parte lo va a leer. · Esta compra ya tiene un pago registrado y no se anula. · Esta compra se anuló: ya no se decide ni se paga. | JUNTA | Propuesta |
+| T-5215 | Confirmaciones de la anulación en Finanzas del comité | Solicitud retirada. · Desististe de la compra: su saldo vuelve al rubro. | JUNTA | Propuesta |

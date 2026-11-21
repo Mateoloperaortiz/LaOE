@@ -4192,7 +4192,7 @@ export const textos = {
   },
   "T-2191": {
     where: "Área Finanzas: columnas del resumen por rubro",
-    text: "Rubro · Asignado · Gastado · Trasladado · Disponible",
+    text: "Rubro · Asignado · Gastado · Trasladado · Comprometido · Disponible",
     owner: "MATEO",
     status: "Propuesta",
   },
@@ -4942,7 +4942,7 @@ export const textos = {
   },
   "T-2310": {
     where: "Presupuesto: totales",
-    text: "Asignado {asignado} · Gastado {gastado} · Disponible {disponible}",
+    text: "Asignado {asignado} · Gastado {gastado} · Comprometido {comprometido} · Disponible {disponible}",
     owner: "MATEO",
     status: "Propuesta",
   },
@@ -17119,6 +17119,36 @@ export const textos = {
     where: "Cruce que se cierra solo",
     text: "Cerrado · Se cerró solo: las actividades ya no se cruzan. · Un cruce se cerró solo",
     owner: "Junta",
+    status: "Propuesta",
+  },
+  "T-5211": {
+    where: "Estados de la anulación de una compra (en el orden del modelo)",
+    text: "Retirada · Desistida · Anulada",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
+  "T-5212": {
+    where: "Anular una compra en Finanzas del comité y en Avales",
+    text: "Retirar la solicitud · Desistir de la compra · Anular la compra · Motivo",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
+  "T-5213": {
+    where: "Avisos de anulación de compras",
+    text: "Retiraron una solicitud de compra · Desistieron de una compra aprobada · Anularon tu compra aprobada",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
+  "T-5214": {
+    where: "Guardas de la anulación de compras",
+    text: "Esta compra ya no admite ese cambio. · Escribe el motivo: la otra parte lo va a leer. · Esta compra ya tiene un pago registrado y no se anula. · Esta compra se anuló: ya no se decide ni se paga.",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
+  "T-5215": {
+    where: "Confirmaciones de la anulación en Finanzas del comité",
+    text: "Solicitud retirada. · Desististe de la compra: su saldo vuelve al rubro.",
+    owner: "JUNTA",
     status: "Propuesta",
   },
   "T-522": {
