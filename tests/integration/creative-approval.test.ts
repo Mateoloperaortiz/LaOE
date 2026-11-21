@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, expect, it, onTestFinished } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import {
@@ -24,12 +24,13 @@ import { unpublishAnnouncement, updateAnnouncement } from "@/modules/content/dom
 import { announcement } from "@/modules/content/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { auditLog, outbox } from "@/modules/system/schema";
-import { deleteObject, putObject } from "@/shared/adapters/storage";
+import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
+afterEach(() => vi.restoreAllMocks());
 afterAll(closeDb);
 
 const now = new Date("2026-09-13T15:00:00Z");
@@ -255,4 +256,62 @@ it("la cartelera conserva los avisos de texto y pide aval para imágenes en Mark
   await expect(runCommand(actor, (ctx) => publishAnnouncement(ctx, draft.id))).rejects.toThrow(
     t("T-5185"),
   );
+});
+
+it("si el cierre de la transacción falla, la pieza no deja archivos sin fila en el bucket", async () => {
+  const term = await seedTerm("2026-2");
+  const committeeId = await seedCommittee("pieza-cierre", "Teatro de cierre");
+  const author = { personId: await seedMember("pieza-cierre@eafit.edu.co"), ip: null };
+  const vp = await seedMember("vp-pieza-cierre@eafit.edu.co");
+  await seedAppointment(vp, term, "VP_COMMUNICATIONS");
+  const staged = await stagePiece(author.personId, committeeId, "Canal del comité");
+  const archivedKey = `creatives/files/${staged.id}/${staged.input.file.digest}`;
+  await putObject(staged.signed.key, staged.bytes, "application/octet-stream");
+
+  // La transacción hace todo su trabajo y falla al cerrarse, como un commit que no llega.
+  const db = getDb();
+  const transaction = db.transaction.bind(db);
+  vi.spyOn(db, "transaction").mockImplementationOnce(((work, config) =>
+    transaction(async (tx) => {
+      await work(tx);
+      throw new Error("El cierre de la transacción falló");
+    }, config)) as typeof db.transaction);
+
+  await expect(requestCreativeAs(author, committeeId, staged.input, now)).rejects.toThrow(
+    "El cierre de la transacción falló",
+  );
+  expect(await listCreativeApprovals({ committeeId })).toHaveLength(0);
+  expect(await headObject(archivedKey)).toBeNull();
+});
+
+it("si la transacción falla pero otro envío del mismo id ya dejó su fila, la limpieza no borra su archivo", async () => {
+  const term = await seedTerm("2026-2");
+  const committeeId = await seedCommittee("pieza-carrera", "Teatro de carrera");
+  const author = { personId: await seedMember("pieza-carrera@eafit.edu.co"), ip: null };
+  const vp = await seedMember("vp-pieza-carrera@eafit.edu.co");
+  await seedAppointment(vp, term, "VP_COMMUNICATIONS");
+  const staged = await stagePiece(author.personId, committeeId, "Canal del comité");
+  const archivedKey = `creatives/files/${staged.id}/${staged.input.file.digest}`;
+  await putObject(staged.signed.key, staged.bytes, "application/octet-stream");
+
+  const db = getDb();
+  const transaction = db.transaction.bind(db);
+  vi.spyOn(db, "transaction").mockImplementationOnce((async (work, config) => {
+    try {
+      await transaction(async (tx) => {
+        await work(tx);
+        throw new Error("El cierre de la transacción falló");
+      }, config);
+    } catch (error) {
+      // Otro envío del mismo id se confirma antes de que corra la limpieza del que falló.
+      await requestCreativeAs(author, committeeId, staged.input, now);
+      throw error;
+    }
+  }) as typeof db.transaction);
+
+  await expect(requestCreativeAs(author, committeeId, staged.input, now)).rejects.toThrow(
+    "El cierre de la transacción falló",
+  );
+  expect(await listCreativeApprovals({ committeeId })).toHaveLength(1);
+  expect(await headObject(archivedKey)).not.toBeNull();
 });

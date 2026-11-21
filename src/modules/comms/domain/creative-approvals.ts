@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, enqueueEvent, runCommand } from "@/db/tx";
+import { type Actor, type Executor, enqueueEvent, runCommand } from "@/db/tx";
 import { creativeUploadExpires } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { createAnnouncement, isCreativeOnBoard, publishAnnouncement } from "@/modules/content";
@@ -81,11 +81,10 @@ export async function requestCreativeAs(
   const channel = marketingAssignmentId ? tList("T-5186")[1] : rawChannel;
   if (!ownsReviewUpload(uploadPrefix(committeeId, owner, id, file.digest), file.key))
     throw new DomainError(t("T-5180"));
+  let archived: string | null = null;
   const result = await runCommand(actor, async (ctx) => {
     // Dos reintentos de la misma solicitud comparten la copia archivada y la notificación.
-    await ctx.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`creative:${id}`}, 0))`,
-    );
+    await lockCreative(ctx.tx, id);
     const [existing] = await ctx.tx
       .select()
       .from(creativeApproval)
@@ -121,31 +120,52 @@ export async function requestCreativeAs(
       requestedById: owner,
       requestedAt: now,
     };
-    try {
-      await archiveReviewFile(file.key, key, file.digest, t("T-5180"));
-      await ctx.tx.insert(creativeApproval).values(values);
-      await ctx.audit({
-        action: "creative.requested",
-        entityType: "creative_approval",
-        entityId: id,
-        after: values,
+    archived = key;
+    await archiveReviewFile(file.key, key, file.digest, t("T-5180"));
+    await ctx.tx.insert(creativeApproval).values(values);
+    await ctx.audit({
+      action: "creative.requested",
+      entityType: "creative_approval",
+      entityId: id,
+      after: values,
+    });
+    const term = await getCurrentTerm(now, ctx.tx);
+    if (term)
+      await notifyApproval(ctx, await seatDeciders("VP_COMMUNICATIONS", term.id, ctx.tx), {
+        title: tList("T-5179")[0],
+        body: title,
+        url: `/admin/avales?pieza=${id}`,
+        dedupeKey: `pieza-pedida:${id}`,
       });
-      const term = await getCurrentTerm(now, ctx.tx);
-      if (term)
-        await notifyApproval(ctx, await seatDeciders("VP_COMMUNICATIONS", term.id, ctx.tx), {
-          title: tList("T-5179")[0],
-          body: title,
-          url: `/admin/avales?pieza=${id}`,
-          dedupeKey: `pieza-pedida:${id}`,
-        });
-    } catch (error) {
-      await Promise.allSettled([deleteObject(key)]);
-      throw error;
-    }
     return { id };
+  }).catch(async (error: unknown) => {
+    // La copia se archiva antes del cierre. Si la transacción falla, también al confirmarse, se borra.
+    if (archived) await discardArchived(id, archived).catch(() => undefined);
+    throw error;
   });
   await Promise.allSettled([deleteObject(file.key)]);
   return result;
+}
+
+/** Serializa los envíos de una misma pieza, que archivan en la misma clave. */
+function lockCreative(exec: Executor, id: string) {
+  return exec.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`creative:${id}`}, 0))`);
+}
+
+/**
+ * Borra la copia archivada de un envío que no se confirmó. Toma el candado de la pieza para no
+ * cruzarse con otro envío del mismo id, que archiva en la misma clave, y no borra si ese otro envío
+ * ya dejó su fila con esa misma copia.
+ */
+async function discardArchived(id: string, key: string) {
+  await getDb().transaction(async (tx) => {
+    await lockCreative(tx, id);
+    const [row] = await tx
+      .select({ digest: creativeApproval.digest })
+      .from(creativeApproval)
+      .where(eq(creativeApproval.id, id));
+    if (!row || archiveKey(id, row.digest) !== key) await Promise.allSettled([deleteObject(key)]);
+  });
 }
 
 export async function creativeFileUrl(
