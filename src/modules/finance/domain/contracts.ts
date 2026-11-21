@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { boardApprovalStatus } from "@/db/enums";
-import { type Actor, enqueueEvent, runCommand } from "@/db/tx";
+import { type Actor, type Executor, enqueueEvent, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { contractUploadExpires } from "@/domain-events/finance";
 import {
@@ -87,10 +87,9 @@ export async function requestContractAs(
     const prefix = sourcePrefix(owner, scope, input.id, slot, attachment.digest);
     if (!ownsReviewUpload(prefix, attachment.key)) throw new DomainError(t("T-5174"));
   }
+  const archived: string[] = [];
   const result = await runCommand(actor, async (ctx) => {
-    await ctx.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`contract:${input.id}`}, 0))`,
-    );
+    await lockContract(ctx.tx, input.id);
     const [existing] = await ctx.tx
       .select()
       .from(financeContract)
@@ -107,43 +106,62 @@ export async function requestContractAs(
         throw new DomainError(t("T-5169"));
       return { id: existing.id };
     }
-    const archived: string[] = [];
-    try {
-      for (const slot of CONTRACT_FILE_SLOTS) {
-        const source = input.files[slot].key;
-        const stored = filedKey(input.id, slot, input.files[slot].digest);
-        archived.push(stored);
-        await archiveReviewFile(source, stored, input.files[slot].digest, t("T-5174"));
-      }
-      const values = { ...input, ...scope, files, requestedById: owner, requestedAt: now };
-      await ctx.tx.insert(financeContract).values(values);
-      await ctx.audit({
-        action: "contract.requested",
-        entityType: "finance_contract",
-        entityId: input.id,
-        after: values,
-      });
-      const term = await getCurrentTerm(now, ctx.tx);
-      if (term) {
-        const recipients = new Set([
-          ...(await seatDeciders("VP_FINANCE", term.id, ctx.tx)),
-          ...(await seatDeciders("PRESIDENT", term.id, ctx.tx)),
-        ]);
-        await notifyApproval(ctx, [...recipients], {
-          title: tList("T-5175")[0],
-          body: input.title,
-          url: `/admin/avales?contrato=${input.id}`,
-          dedupeKey: `contrato-pedido:${input.id}`,
-        });
-      }
-      return { id: input.id };
-    } catch (error) {
-      await Promise.allSettled(archived.map(deleteObject));
-      throw error;
+    for (const slot of CONTRACT_FILE_SLOTS) {
+      const source = input.files[slot].key;
+      const stored = filedKey(input.id, slot, input.files[slot].digest);
+      archived.push(stored);
+      await archiveReviewFile(source, stored, input.files[slot].digest, t("T-5174"));
     }
+    const values = { ...input, ...scope, files, requestedById: owner, requestedAt: now };
+    await ctx.tx.insert(financeContract).values(values);
+    await ctx.audit({
+      action: "contract.requested",
+      entityType: "finance_contract",
+      entityId: input.id,
+      after: values,
+    });
+    const term = await getCurrentTerm(now, ctx.tx);
+    if (term) {
+      const recipients = new Set([
+        ...(await seatDeciders("VP_FINANCE", term.id, ctx.tx)),
+        ...(await seatDeciders("PRESIDENT", term.id, ctx.tx)),
+      ]);
+      await notifyApproval(ctx, [...recipients], {
+        title: tList("T-5175")[0],
+        body: input.title,
+        url: `/admin/avales?contrato=${input.id}`,
+        dedupeKey: `contrato-pedido:${input.id}`,
+      });
+    }
+    return { id: input.id };
+  }).catch(async (error: unknown) => {
+    // La copia se archiva antes del cierre. Si la transacción falla, también al confirmarse, se borra.
+    if (archived.length) await discardArchived(input.id, archived).catch(() => undefined);
+    throw error;
   });
   await Promise.allSettled(CONTRACT_FILE_SLOTS.map((slot) => deleteObject(input.files[slot].key)));
   return result;
+}
+
+/** Serializa los envíos de un mismo expediente, que archivan en las mismas claves. */
+function lockContract(exec: Executor, id: string) {
+  return exec.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`contract:${id}`}, 0))`);
+}
+
+/**
+ * Borra las copias archivadas de un envío que no se confirmó. Toma el candado del expediente para no
+ * cruzarse con otro envío del mismo id, que archiva en las mismas claves, y no borra si ese otro envío
+ * ya dejó la fila.
+ */
+async function discardArchived(id: string, keys: readonly string[]) {
+  await getDb().transaction(async (tx) => {
+    await lockContract(tx, id);
+    const [row] = await tx
+      .select({ id: financeContract.id })
+      .from(financeContract)
+      .where(eq(financeContract.id, id));
+    if (!row) await Promise.allSettled(keys.map(deleteObject));
+  });
 }
 
 export async function listContracts(filter: { committeeId: string } | { pendingOnly: boolean }) {
