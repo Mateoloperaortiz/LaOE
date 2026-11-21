@@ -1,6 +1,8 @@
 import { createId } from "@paralleldrive/cuid2";
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import { closeDb } from "@/db/client";
+import { closeDb, getDb } from "@/db/client";
+import { notificationRequested } from "@/domain-events/comms";
 import {
   addSpaceAs,
   decideSpaceAs,
@@ -14,7 +16,9 @@ import {
   resolveConflictAs,
   weeklyScheduleConflicts,
 } from "@/modules/participation";
-import { listLogisticsSources } from "@/modules/people";
+import { APPOINTMENT_KINDS, listLogisticsSources } from "@/modules/people";
+import { outbox } from "@/modules/system/schema";
+import { t, tLabels } from "@/shared/copy";
 import {
   seedAppointment,
   seedCommittee,
@@ -173,4 +177,55 @@ it("los cruces sin acuerdo van a GH entre macroeventos y a Administrativa con un
   }
   expect(await reportedConflictsFor(outsider)).toHaveLength(0);
   expect((await reportedConflictsFor(director)).filter((r) => r.resolvedAt)).toHaveLength(2);
+});
+
+const notices = async () =>
+  (await getDb().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))).map(
+    (row) => notificationRequested.schema.parse(row.payload),
+  );
+const recipientsOf = async (dedupeKey: string) =>
+  (await notices())
+    .filter((notice) => notice.dedupeKey === dedupeKey)
+    .flatMap((notice) => notice.recipients.map((r) => r.personId))
+    .sort();
+
+it("el espacio de una edición del semestre siguiente lo avisa y lo decide la VP del semestre vigente", async () => {
+  const term = await seedTerm("2026-2");
+  const next = await seedTerm("2027-1");
+  const vp = await seedMember("a8-vp-vigente@eafit.edu.co"),
+    nextVp = await seedMember("a8-vp-siguiente@eafit.edu.co"),
+    director = await seedMember("a8-logistica-siguiente@eafit.edu.co");
+  await seedAppointment(vp, term, "VP_ADMIN");
+  await seedAppointment(nextVp, next, "VP_ADMIN");
+  const startsAt = new Date("2027-03-10T15:00:00Z");
+  const edition = await seedEdition(
+    await seedEvent("inventiva", "Inventiva"),
+    "inventiva-27",
+    "Inventiva 2027",
+    { startsAt },
+  );
+  await seedMacroeventDirector(director, next, edition, "LOGISTICA");
+  const [source] = await listLogisticsSources(director);
+  if (!source) throw Error("Falta Logística del macroevento");
+  expect(source.termId).toBe(next);
+  const spaceId = await addSpaceAs(actor(vp), "Auditorio sintético");
+  const id = await requestSpaceAs(actor(director), {
+    id: createId(),
+    spaceId,
+    sourceKind: source.kind,
+    sourceId: source.id,
+    startsAt,
+    endsAt: new Date(+startsAt + 7200000),
+    purpose: "Montaje sintético",
+  });
+  // ADR-195 regla 2: avisa y decide quien ejerce el cargo en el término vigente, no el de la edición.
+  expect(await recipientsOf(`espacio-pedido:${id}`)).toEqual([vp]);
+  await expect(decideSpaceAs(actor(nextVp), id, { decision: "APPROVED" })).rejects.toThrow(
+    t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN }),
+  );
+  await decideSpaceAs(actor(vp), id, { decision: "APPROVED" });
+  expect((await spaceBookingsFor(director))[0]).toMatchObject({
+    status: "APPROVED",
+    decidedById: vp,
+  });
 });

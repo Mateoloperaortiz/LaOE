@@ -13,6 +13,7 @@ import {
   resolveLogisticsSource,
   seatDeciders,
 } from "@/modules/people";
+import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventorySpace, spaceBooking } from "../schema";
@@ -121,12 +122,16 @@ export function requestSpaceAs(actor: Actor, raw: z.input<typeof bookingInput>, 
       entityId: input.id,
       after: { spaceId: space.id, sourceId: source.id },
     });
-    await notifyApproval(ctx, await seatDeciders("VP_ADMIN", source.termId, ctx.tx), {
-      title: tList("T-5201")[2],
-      body: space.name,
-      url: path + "#" + input.id,
-      dedupeKey: "espacio-pedido:" + input.id,
-    });
+    // Avisa a quien ejerce el cargo en el término vigente al pedir, el mismo que decide (ADR-195
+    // regla 2): una edición de otro semestre no manda el aviso a la junta de ese término.
+    const term = await getCurrentTerm(now, ctx.tx);
+    if (term)
+      await notifyApproval(ctx, await seatDeciders("VP_ADMIN", term.id, ctx.tx), {
+        title: tList("T-5201")[2],
+        body: space.name,
+        url: path + "#" + input.id,
+        dedupeKey: "espacio-pedido:" + input.id,
+      });
     return input.id;
   });
 }
