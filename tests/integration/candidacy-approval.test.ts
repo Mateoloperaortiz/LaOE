@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
+  APPOINTMENT_KINDS,
   decideCandidacyAs,
   myCandidacies,
   pendingCandidacies,
@@ -10,7 +11,7 @@ import {
 } from "@/modules/people";
 import { candidacyApproval, person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
-import { tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import {
   currentTermCode,
   seedAppointment,
@@ -47,17 +48,21 @@ describe("aval de postulación a la mesa", () => {
         [{ committeeId, roles: [{ roleCode, coDirector: false }] }],
         { reason: "Excepción administrativa" },
       );
+    const newMemberError = t("T-2282", { motivos: tList("T-2281")[2] });
+    const vpGhOnly = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
     expect((await pendingCandidacies()).map((r) => r.id)).toContain(a.id);
-    await expect(name(input.committeeId, "LOGISTICA")).rejects.toThrow();
-    await expect(decideCandidacyAs(actor, a.id, { decision: "APPROVED" })).rejects.toThrow();
-    await expect(
-      decideCandidacyAs(gh, a.id, { decision: "REJECTED", note: " " }),
-    ).rejects.toThrow();
+    await expect(name(input.committeeId, "LOGISTICA")).rejects.toThrow(newMemberError);
+    await expect(decideCandidacyAs(actor, a.id, { decision: "APPROVED" })).rejects.toThrow(
+      vpGhOnly,
+    );
+    await expect(decideCandidacyAs(gh, a.id, { decision: "REJECTED", note: " " })).rejects.toThrow(
+      t("T-5087"),
+    );
     await decideCandidacyAs(gh, a.id, { decision: "APPROVED" });
     await expect(name(input.committeeId, "LOGISTICA")).resolves.toBeUndefined();
-    await expect(name(input.committeeId, "GENERAL")).rejects.toThrow();
+    await expect(name(input.committeeId, "GENERAL")).rejects.toThrow(newMemberError);
     const other = await seedCommittee("cine", "Cine");
-    await expect(name(other, "LOGISTICA")).rejects.toThrow();
+    await expect(name(other, "LOGISTICA")).rejects.toThrow(newMemberError);
     const [row] = await getDb()
       .select()
       .from(candidacyApproval)
@@ -104,7 +109,7 @@ describe("aval de postulación a la mesa", () => {
     });
     await expect(
       decideCandidacyAs({ personId: president, ip: null }, id, { decision: "APPROVED" }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-2296"));
     expect((await myCandidacies(actor.personId)).history[0]).toMatchObject({
       decidedAs: "PRESIDENCY",
       decisionNote: "Revisar la postulación",

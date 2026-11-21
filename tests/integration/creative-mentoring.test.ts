@@ -13,6 +13,7 @@ import { creativeApproval } from "@/modules/comms/schema";
 import { listMarketingDirectors } from "@/modules/people";
 import { committeeRoleAssignment } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
+import { t } from "@/shared/copy";
 import {
   seedCommittee,
   seedCommitteeMembership,
@@ -82,7 +83,7 @@ it("cada nombramiento tiene sus tres publicaciones, el CCM comenta una vez y se 
   expect((await creativeMentoringFor(outsider, now)).pieces).toHaveLength(0);
   const note = { id: createId(), pieceId: first, body: "Revisa el margen del título." };
   const write = (personId: string) => leaveCreativeFeedbackAs({ personId, ip: null }, note, now);
-  await expect(write(outsider)).rejects.toThrow();
+  await expect(write(outsider)).rejects.toThrow(t("T-032"));
   await write(mentor);
   await write(mentor);
   expect(

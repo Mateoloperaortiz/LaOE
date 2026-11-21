@@ -11,8 +11,8 @@ import {
   reserveAs,
   setReservationGrantAs,
 } from "@/modules/inventory";
-import { listLogisticsSources } from "@/modules/people";
-import { t } from "@/shared/copy";
+import { APPOINTMENT_KINDS, listLogisticsSources } from "@/modules/people";
+import { t, tLabels } from "@/shared/copy";
 import {
   seedAppointment,
   seedApprovedBudgetEvent,
@@ -88,7 +88,7 @@ it("la misma autorización permite reservar solo el saldo y el rechazo no habili
   await expect(reserveAs(actor(director), confirmation)).rejects.toThrow(t("T-5192"));
   await expect(
     decideLoanApprovalAs(actor(pres), loan.id, { decision: "APPROVED" }),
-  ).rejects.toThrow();
+  ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN }));
   await decideLoanApprovalAs(actor(vp), loan.id, { decision: "APPROVED" });
   const reservation = await reserveAs(actor(director), confirmation);
   expect(await reserveAs(actor(director), confirmation)).toEqual(reservation);

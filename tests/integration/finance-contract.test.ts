@@ -77,9 +77,13 @@ it("la Presidencia puede registrar la firma con la VP titular presente, solo des
     if (!signedUrl) throw new Error("Falta el respaldo jurídico");
     await putObject(files.legal.key, "Copia temporal nueva", "application/octet-stream");
     expect(await (await fetch(signedUrl)).text()).toBe(files.legal.name);
-    await expect(decideContractAs(committee, id, { decision: "APPROVED" }, now)).rejects.toThrow();
+    await expect(decideContractAs(committee, id, { decision: "APPROVED" }, now)).rejects.toThrow(
+      t("T-5176"),
+    );
     await decideContractAs(president, id, { decision: "APPROVED" }, now);
-    await expect(decideContractAs(vp, id, { decision: "APPROVED" }, now)).rejects.toThrow();
+    await expect(decideContractAs(vp, id, { decision: "APPROVED" }, now)).rejects.toThrow(
+      t("T-2296"),
+    );
     const [row] = await listContracts(scope);
     expect(row).toMatchObject({
       id,

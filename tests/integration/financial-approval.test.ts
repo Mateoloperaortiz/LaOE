@@ -19,9 +19,10 @@ import {
   submitPrerequestAs,
   updateBudgetAs,
 } from "@/modules/finance/domain/commands";
+import { APPOINTMENT_KINDS } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
-import { t } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import {
   recordVpFinanceApprovalDate,
   seedAppointment,
@@ -88,7 +89,7 @@ describe("avales de la VP Financiera", () => {
     ).rejects.toThrow(t("T-5167"));
     await expect(
       decideFinancialApprovalAs(f.president, req.id, { decision: "APPROVED" }, now),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE }));
     await decideFinancialApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now);
     await expect(
       recordPurchasePaymentAs(f.actor, payment, { committeeId: "otro-comite" }, now),
@@ -179,7 +180,7 @@ describe("avales de la VP Financiera", () => {
     expect((await getBudgetSummary(id))?.transfers).toHaveLength(0);
     await expect(
       decideFinancialApprovalAs(f.president, a.id, { decision: "APPROVED" }, now),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE }));
     const decisions = await Promise.allSettled(
       [a, b].map((req) => decideFinancialApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now)),
     );
@@ -235,13 +236,13 @@ describe("avales de la VP Financiera", () => {
     expect(b.id).toBe(a.id);
     await expect(
       decideFinancialApprovalAs(f.actor, a.id, { decision: "APPROVED" }, now),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE }));
     await expect(
       updateBudgetAs(f.actor, id, { ...values, title: "Otra propuesta" }),
     ).rejects.toThrow(t("T-5161"));
     await expect(
       decideFinancialApprovalAs(f.president, a.id, { decision: "REJECTED" }, now),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-5087"));
     await decideFinancialApprovalAs(
       f.president,
       a.id,

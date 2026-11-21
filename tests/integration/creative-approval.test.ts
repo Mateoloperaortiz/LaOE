@@ -22,9 +22,10 @@ import {
 } from "@/modules/content";
 import { unpublishAnnouncement, updateAnnouncement } from "@/modules/content/domain/announcements";
 import { announcement } from "@/modules/content/schema";
+import { APPOINTMENT_KINDS } from "@/modules/people";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { deleteObject, putObject } from "@/shared/adapters/storage";
-import { t } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
@@ -73,14 +74,17 @@ it("la titular decide una sola vez y el comité recibe el motivo del rechazo", a
   );
   const approve = (personId: string) =>
     decideCreativeAs({ personId, ip: null }, piece.id, { decision: "APPROVED" }, now);
-  await expect(approve(president)).rejects.toThrow();
-  await expect(approve(author)).rejects.toThrow();
+  const vpCommsOnly = t("T-5088", {
+    cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_COMMUNICATIONS,
+  });
+  await expect(approve(president)).rejects.toThrow(vpCommsOnly);
+  await expect(approve(author)).rejects.toThrow(vpCommsOnly);
   await expect(
     decideCreativeAs({ personId: vp, ip: null }, piece.id, { decision: "REJECTED" }, now),
-  ).rejects.toThrow();
+  ).rejects.toThrow(t("T-5087"));
   const note = "Corrige la fecha del ensayo";
   await decideCreativeAs({ personId: vp, ip: null }, piece.id, { decision: "REJECTED", note }, now);
-  await expect(approve(vp)).rejects.toThrow();
+  await expect(approve(vp)).rejects.toThrow(t("T-2296"));
   await expect(
     publishCreativeAs({ personId: author, ip: null }, committeeId, piece.id, now),
   ).rejects.toThrow(t("T-5183"));
@@ -148,7 +152,7 @@ it.each([
   });
   expect(await listCommitteeAnnouncements(committeeId)).toHaveLength(0);
   expect(await creativeFileUrl(id, reader)).toBeNull();
-  await expect(publishCreativeAs(author, other, id, now)).rejects.toThrow();
+  await expect(publishCreativeAs(author, other, id, now)).rejects.toThrow(t("T-032"));
   await Promise.all([publish(), publish()]);
   const entries = await listCommitteeAnnouncements(committeeId);
   expect((await listCreativeApprovals({ committeeId }))[0]).toMatchObject({

@@ -70,8 +70,9 @@ it("Logística pide sin concesión de bodega y la VP serializa el uso de un mism
   await seedCommitteeMembership(dir, committee, term, "LOGISTICA");
   const [source] = await listLogisticsSources(dir);
   if (!source) throw Error("Falta Logística");
-  await expect(addSpaceAs(actor(other), "Sala de ensayo")).rejects.toThrow();
-  expect(() => addSpaceAs(actor(vp), "La valla")).toThrow();
+  const vpAdminOnly = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN });
+  await expect(addSpaceAs(actor(other), "Sala de ensayo")).rejects.toThrow(vpAdminOnly);
+  expect(() => addSpaceAs(actor(vp), "La valla")).toThrow(t("T-5200"));
   const spaceId = await addSpaceAs(actor(vp), "Sala de ensayo");
   expect(await addSpaceAs(actor(vp), "SALA DE ENSAYO")).toBe(spaceId);
   const input = {
@@ -83,7 +84,7 @@ it("Logística pide sin concesión de bodega y la VP serializa el uso de un mism
     endsAt: end,
     purpose: "Ensayo sintético",
   };
-  await expect(requestSpaceAs(actor(other), input)).rejects.toThrow();
+  await expect(requestSpaceAs(actor(other), input)).rejects.toThrow(t("T-4206"));
   expect(await requestSpaceAs(actor(dir), input)).toBe(input.id);
   expect(await requestSpaceAs(actor(dir), input)).toBe(input.id);
   const second = await requestSpaceAs(actor(dir), { ...input, id: createId() });
@@ -96,7 +97,7 @@ it("Logística pide sin concesión de bodega y la VP serializa el uso de un mism
     pending = rows.find((r) => r.status === "PENDING");
   if (!approved || !pending) throw Error("Faltan las dos solicitudes");
   await decideSpaceAs(actor(vp), approved.id, { decision: "APPROVED" });
-  expect(() => decideSpaceAs(actor(vp), pending.id, { decision: "REJECTED" })).toThrow();
+  expect(() => decideSpaceAs(actor(vp), pending.id, { decision: "REJECTED" })).toThrow(t("T-5087"));
   await decideSpaceAs(actor(vp), pending.id, {
     decision: "REJECTED",
     note: "La sala ya está ocupada",
@@ -110,7 +111,9 @@ it("Logística pide sin concesión de bodega y la VP serializa el uso de un mism
   });
   await decideSpaceAs(actor(vp), next, { decision: "APPROVED" });
   await setSpaceActiveAs(actor(vp), spaceId, false);
-  await expect(requestSpaceAs(actor(dir), { ...input, id: createId() })).rejects.toThrow();
+  await expect(requestSpaceAs(actor(dir), { ...input, id: createId() })).rejects.toThrow(
+    t("T-5200"),
+  );
   expect((await spaceBookingsFor(dir)).filter((r) => r.status === "APPROVED")).toHaveLength(2);
 });
 
@@ -170,7 +173,7 @@ it("los cruces sin acuerdo van a GH entre macroeventos y a Administrativa con un
       pairKey: pair.pairKey,
       attempts: "Las direcciones revisaron dos horarios sin acordar uno.",
     };
-    await expect(reportConflictAs(actor(outsider), report)).rejects.toThrow();
+    await expect(reportConflictAs(actor(outsider), report)).rejects.toThrow(t("T-5198"));
     const results = await Promise.all([
       reportConflictAs(actor(director), report),
       reportConflictAs(actor(director), report),
@@ -179,7 +182,7 @@ it("los cruces sin acuerdo van a GH entre macroeventos y a Administrativa con un
     expect(results[1]).toBe(id);
     await expect(
       resolveConflictAs(actor(isMacro ? vp : gh), id, "Cambiar el horario"),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS)[pair.seat] }));
     await resolveConflictAs(actor(isMacro ? gh : vp), id, "El segundo equipo moverá su reunión.");
     await resolveConflictAs(actor(isMacro ? gh : vp), id, "El segundo equipo moverá su reunión.");
     expect((await reportedConflictsFor(peer)).some((r) => r.id === id)).toBe(isMacro);
