@@ -8,7 +8,7 @@ import {
   requestCandidacyAs,
   setCommitteeMembershipsAs,
 } from "@/modules/people";
-import { candidacyApproval } from "@/modules/people/schema";
+import { candidacyApproval, person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { tList } from "@/shared/copy";
 import {
@@ -67,7 +67,15 @@ describe("aval de postulación a la mesa", () => {
       decidedById: gh.personId,
       decidedAs: "HOLDER",
     });
-    expect((await myCandidacies(actor.personId)).history[0]?.status).toBe("APPROVED");
+    const [decider] = await getDb()
+      .select({ fullName: person.fullName })
+      .from(person)
+      .where(eq(person.id, gh.personId));
+    expect((await myCandidacies(actor.personId)).history[0]).toMatchObject({
+      status: "APPROVED",
+      decidedByName: decider?.fullName,
+      decidedAs: "HOLDER",
+    });
     const notices = await getDb()
       .select({ p: outbox.payload })
       .from(outbox)

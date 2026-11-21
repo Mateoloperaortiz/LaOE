@@ -3,12 +3,13 @@ import { single } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
 import { requireActor } from "@/modules/identity";
 import {
+  APPOINTMENT_KINDS,
   boardApprovalLabel,
   getMyMembership,
   listInternalCommittees,
   myCandidacies,
 } from "@/modules/people";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { Banner } from "@/shared/ui/Banner";
 import { Button } from "@/shared/ui/Button";
@@ -31,6 +32,7 @@ export default async function ComitesInternosPage({ searchParams }: PageProps<"/
   const byId = new Map(all.map((item) => [item.id, item]));
   const [heading, intro, committeeLabel, roleLabel, submit, history, reason] = tList("T-5154");
   const [expiredLabel] = tList("T-5205");
+  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   return (
     <>
       <CommitteeDirectory
@@ -98,6 +100,13 @@ export default async function ComitesInternosPage({ searchParams }: PageProps<"/
                   <li key={row.id}>
                     {row.committeeName} · {row.roleLabel} · {formatDate(row.requestedAt)} ·{" "}
                     {row.expired ? expiredLabel : boardApprovalLabel(row.status)}
+                    {row.decidedAt && (
+                      <p>
+                        {row.decidedByName ?? "—"} ·{" "}
+                        {row.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_GH} ·{" "}
+                        {formatDate(row.decidedAt)}
+                      </p>
+                    )}
                     {row.decisionNote && (
                       <p>
                         {reason}: {row.decisionNote}

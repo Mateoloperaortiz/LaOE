@@ -15,6 +15,7 @@ import {
 } from "./board-approval";
 import { seatDeciders } from "./board-seats";
 import { isNewForLeadership } from "./inhabilities";
+import { getPeopleByIds } from "./people-reads";
 import { lockMembershipCycle } from "./wallet-member";
 
 async function candidacies(
@@ -69,9 +70,13 @@ export async function myCandidacies(personId: string, now = new Date()) {
   ]);
   // Una postulación se pide en el semestre vigente. Si su semestre ya no lo es y nadie la decidió,
   // venció: se muestra así, sale de la Mesa (que lista solo las del vigente) y no admite decisión.
+  const deciders = await getPeopleByIds([
+    ...new Set(rows.flatMap((row) => (row.decidedById ? [row.decidedById] : []))),
+  ]);
   const history = rows.map((row) => ({
     ...row,
     expired: row.status === "PENDING" && row.termId !== term?.id,
+    decidedByName: deciders.get(row.decidedById ?? "")?.fullName,
   }));
   return { term, roles, history };
 }

@@ -19,6 +19,7 @@ import {
   submitPrerequestAs,
   updateBudgetAs,
 } from "@/modules/finance/domain/commands";
+import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
@@ -114,9 +115,17 @@ describe("avales de la VP Financiera", () => {
       { id: paid.id, amount: 0.01, supplier: input.supplier },
     ]);
     expect(summary?.totals.available).toBe(49.99);
+    // El expediente enseña quién decidió, en nombre de qué cargo y cuándo (ADR-195 regla 1).
+    const [decider] = await getDb()
+      .select({ fullName: person.fullName })
+      .from(person)
+      .where(eq(person.id, f.vp.personId));
     expect(summary?.financialApprovals.find((r) => r.id === req.id)).toMatchObject({
       expenseId: paid.id,
       decidedById: f.vp.personId,
+      decidedByName: decider?.fullName,
+      decidedAs: "HOLDER",
+      decidedAt: now,
     });
     expect(await requestPurchaseAs(f.actor, input, scope, now)).toEqual(req);
     await expect(requestPurchaseAs(f.actor, { ...input, amount: 3 }, scope, now)).rejects.toThrow(

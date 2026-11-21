@@ -8,9 +8,10 @@ import {
   openBudgetAs,
   setBudgetLinesAs,
 } from "@/modules/finance/domain/commands";
+import { APPOINTMENT_KINDS } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { deleteObject } from "@/shared/adapters/storage";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedApprovedBudgetEvent, seedCommittee, seedTerm } from "../factories";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
@@ -87,11 +88,12 @@ const year = Number(E2E_CALENDAR.day.slice(0, 4));
 const operator = { personId: null, ip: null };
 async function appointVp() {
   const [vp] = await getDb()
-    .select({ id: person.id })
+    .select({ id: person.id, fullName: person.fullName })
     .from(person)
     .where(eq(person.email, E2E_MEMBER_EMAIL));
   if (!vp) throw new Error("Falta la identidad de la VP");
   await seedAppointment(vp.id, await seedTerm(), "VP_FINANCE");
+  return vp;
 }
 async function approveFromDesk(vp: Page, origin: string, name: string) {
   await vp.goto(new URL("/admin/mesa", origin).href);
@@ -104,7 +106,7 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
   page,
   browser,
 }) => {
-  await appointVp();
+  const vp = await appointVp();
   const committeeId = await seedCommittee("teatro-finanzas", "Teatro financiero");
   const { id } = await createBudgetAs(operator, { committeeId, year });
   await setBudgetLinesAs(operator, id, {
@@ -146,7 +148,12 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
   const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
   await approveFromDesk(await context.newPage(), page.url(), "Luces → Sonido");
   await page.reload();
-  await expect(page.getByRole("region", { name: tList("T-5159")[0] })).toContainText("Aprobado");
+  const history = page.getByRole("region", { name: tList("T-5159")[0] });
+  await expect(history).toContainText("Aprobado");
+  // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195 regla 1).
+  await expect(history).toContainText(
+    `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE}`,
+  );
   expect((await getBudgetSummary(id))?.lines.map((line) => line.available)).toEqual([60, 65]);
   await context.close();
 });

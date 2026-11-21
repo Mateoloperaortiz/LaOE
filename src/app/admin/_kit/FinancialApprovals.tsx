@@ -1,10 +1,10 @@
 import type { BudgetSummary } from "@/modules/finance";
 import { proposalTitle } from "@/modules/finance";
-import { boardApprovalLabel } from "@/modules/people";
+import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { tList } from "@/shared/copy";
+import { tLabels, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 
@@ -23,6 +23,7 @@ export function FinancialApprovals({
 }) {
   const [heading, ask] = tList("T-5159");
   const [register, dateLabel, awaitingPayment, paid] = tList("T-5165");
+  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const canRequest =
     budget.kind === "EXTRAORDINARY" &&
     budget.status === "DRAFT" &&
@@ -38,6 +39,13 @@ export function FinancialApprovals({
             <li key={row.id}>
               {proposalTitle(row.proposal)} · {formatDate(row.requestedAt)} ·{" "}
               {boardApprovalLabel(row.status)}
+              {row.decidedAt && (
+                <p>
+                  {row.decidedByName ?? "—"} ·{" "}
+                  {row.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_FINANCE} ·{" "}
+                  {formatDate(row.decidedAt)}
+                </p>
+              )}
               {row.decisionNote && <p>{row.decisionNote}</p>}
               {row.proposal.kind === "PURCHASE" && row.status === "APPROVED" && (
                 <>

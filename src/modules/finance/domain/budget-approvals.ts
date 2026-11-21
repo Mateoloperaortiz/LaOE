@@ -4,6 +4,7 @@ import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import {
   type BoardDecision,
   boardApprovalLabel,
+  getPeopleByIds,
   listCommitteesByIds,
   notifyApproval,
   readBoardDecision,
@@ -31,7 +32,10 @@ import {
 } from "./movements";
 
 type Budget = typeof committeeBudget.$inferSelect;
-export type FinancialApproval = typeof budgetApproval.$inferSelect;
+/** Una solicitud de aval financiero, con el nombre de quien la decidió para el expediente. */
+export type FinancialApproval = typeof budgetApproval.$inferSelect & {
+  decidedByName: string | undefined;
+};
 
 export function proposalTitle(p: BudgetProposal) {
   if (p.kind === "PURCHASE") return `${p.description} · ${formatExactMoney(p.amount)}`;
@@ -51,12 +55,22 @@ export async function pendingFinancialApprovals() {
   return rows.map((r) => ({ ...r, committeeName: names.get(r.committeeId) ?? "" }));
 }
 
-export function budgetApprovalHistory(budgetId: string, committeeId: string) {
-  return getDb()
+export async function budgetApprovalHistory(
+  budgetId: string,
+  committeeId: string,
+): Promise<FinancialApproval[]> {
+  const rows = await getDb()
     .select()
     .from(budgetApproval)
     .where(and(eq(budgetApproval.budgetId, budgetId), eq(budgetApproval.committeeId, committeeId)))
     .orderBy(desc(budgetApproval.requestedAt));
+  const people = await getPeopleByIds([
+    ...new Set(rows.flatMap((row) => (row.decidedById ? [row.decidedById] : []))),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    decidedByName: people.get(row.decidedById ?? "")?.fullName,
+  }));
 }
 
 /** El presupuesto ya está tomado. Un doble envío de la misma propuesta conserva su solicitud. */

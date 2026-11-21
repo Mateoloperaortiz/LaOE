@@ -2,9 +2,10 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
+import { APPOINTMENT_KINDS } from "@/modules/people";
 import { appointment, person } from "@/modules/people/schema";
 import { getCurrentTerm } from "@/modules/terms";
-import { tList } from "@/shared/copy";
+import { tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee } from "../factories";
 import { test } from "./fixtures";
 import { E2E_EMAIL } from "./global-setup";
@@ -16,7 +17,7 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
 }) => {
   const term = await getCurrentTerm();
   const [vp] = await getDb()
-    .select({ id: person.id })
+    .select({ id: person.id, fullName: person.fullName })
     .from(person)
     .where(eq(person.email, E2E_EMAIL));
   if (!term || !vp) throw new Error("Faltan la junta y el semestre de pruebas");
@@ -42,7 +43,12 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
     await board.getByRole("button", { name: approve, exact: true }).click();
     await expect(board.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
     await page.reload();
-    await expect(area.getByRole("listitem").filter({ hasText: name })).toContainText("Aprobado");
+    const decided = area.getByRole("listitem").filter({ hasText: name });
+    await expect(decided).toContainText("Aprobado");
+    // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195 regla 1).
+    await expect(decided).toContainText(
+      `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_GH}`,
+    );
   } finally {
     await operations.close();
     await getDb().delete(appointment).where(eq(appointment.id, seat));
