@@ -9,6 +9,10 @@ Los nombres de la interfaz van en español; los identificadores del código, en 
 | Concesión de reserva | `InventoryGrant` | Habilitación de la VP vinculada a una asignación concreta de Logística |
 | Préstamo de inventario | Reserva entregada y movimientos | Salida efectiva de materiales con responsable de recogida y cantidades pendientes de devolución |
 | Novedad de inventario | `InventoryIncident` | Registro restringido de faltantes, daños o notas, con gestión y posible remisión para revisión |
+| Aval logístico de materiales | `InventoryLoanApproval` | Lista de materiales, cantidades y fechas que presenta Logística y decide la VP Administrativa antes de confirmar reservas contra ese saldo ([ADR-204](adr/ADR-204-aval-logistico-de-materiales.md)) |
+| Espacio de la OE | `InventorySpace` | Instalación administrada por la OE que la VP Administrativa carga, retira o vuelve a ofrecer en el catálogo; excluye la valla ([ADR-205](adr/ADR-205-coordinacion-de-cruces-y-espacios.md)) |
+| Solicitud de espacio | `SpaceBooking` | Pedido de Logística para usar un espacio de la OE en una franja concreta, decidido por la VP Administrativa y con liberación auditada por retiro, cancelación o revocación ([ADR-205](adr/ADR-205-coordinacion-de-cruces-y-espacios.md), [ADR-206](adr/ADR-206-liberar-espacios-y-ajustes-a-los-avales.md)) |
+| Cruce de horarios | `ScheduleConflict` | Registro de dos actividades simultáneas sin acuerdo entre sus direcciones; lo coordina la VP de GH entre macroeventos o la VP Administrativa en los demás casos, y se cierra solo cuando dejan de cruzarse ([ADR-205](adr/ADR-205-coordinacion-de-cruces-y-espacios.md), [ADR-206](adr/ADR-206-liberar-espacios-y-ajustes-a-los-avales.md)) |
 | UID del carnet universitario | `Person.cardUid` | Cuatro pares hexadecimales normalizados; distinto de EPIK y del QR del carnet OE |
 | Persona | `Person` | Cualquier ser humano del que la OE guarda datos: estudiante o contacto externo. Eje del CRM |
 | Correo personal | `Person.personalEmail` | Contacto opcional de egresados y externos; nunca sirve para iniciar sesión |
@@ -58,6 +62,7 @@ Los nombres de la interfaz van en español; los identificadores del código, en 
 | Traslado | `BudgetTransfer` | Movimiento de disponible entre dos rubros del mismo presupuesto, con motivo ([ADR-059](adr/ADR-059-presupuesto-del-comite.md)) |
 | Contrato de la OE | `FinanceContract` | Expediente del comité con el contrato, la revisión del abogado de la Universidad, el visto bueno del coordinador del macroproceso y la decisión de la VP Financiera o la Presidencia. [ADR-201](adr/ADR-201-respaldos-y-firma-de-contratos.md) |
 | Aval de pieza de comunicación | `CreativeApproval` | Decisión de la VP de Comunicaciones sobre el archivo y el texto que el comité quiere difundir por un canal propio. Con el aval, el comité publica en su cartelera o registra la publicación en el canal elegido. [ADR-202](adr/ADR-202-aval-y-publicacion-de-piezas.md) |
+| Observación del acompañamiento de Mercadeo | `CreativeFeedback` | Comentario que el CCM deja sobre las tres primeras publicaciones del feed de Instagram de cada dirección de Mercadeo de comité en el semestre ([ADR-203](adr/ADR-203-acompanamiento-de-mercadeo.md)) |
 | Entrada de puntos | `PointEntry` | Fila del ledger: crédito por check-in, ajuste, reversión o legado |
 | GH Points | `GhPoints` | Reconocimiento principal semestral de la OE por check-ins, retos presenciales, trivias, misiones con evidencia y beneficios GH; los videojuegos no se suman a su clasificación |
 | Puntos gamer | `GamerPoints` | Premio competitivo de los videojuegos según el desempeño de la primera partida acreditable del día (primera completa en Color), con avances acumulativos de Panal; separado de GH Points |
