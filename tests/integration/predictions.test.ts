@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
@@ -13,7 +13,7 @@ import {
   placePredictionAs,
   setMatchCapAs,
 } from "@/modules/predictions";
-import { resolveMarket } from "@/modules/predictions/domain/predictions";
+import { cancelMarket, resolveMarket } from "@/modules/predictions/domain/predictions";
 import { predictionOption, predictionTicket } from "@/modules/predictions/schema";
 import { t, tList } from "@/shared/copy";
 import {
@@ -24,6 +24,7 @@ import {
   seedTerm,
   seedWorkGroup,
 } from "../factories";
+import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // Los pronósticos del Athletic (ADR-197 regla 7 y su precisión): los maneja quien lidera el Athletic;
@@ -295,5 +296,126 @@ describe("el parley", () => {
       .from(predictionTicket)
       .where(eq(predictionTicket.personId, ana.id));
     expect(ticket).toMatchObject({ status: "REFUNDED", payout: 10 });
+  });
+});
+
+/** Lo que tiene cada quien en el libro: los puntos no se crean ni se destruyen. */
+async function ledgerTotal(termId: string): Promise<number> {
+  const [row] = await getDb()
+    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
+    .from(pointEntry)
+    .where(eq(pointEntry.termId, termId));
+  return row?.total ?? 0;
+}
+
+// Las carreras se fijan con candados de la base y no con esperas (`tests/helpers/locks.ts`): la prueba
+// retiene algo que el primer comando necesita, lanza el segundo, y solo suelta cuando PostgreSQL ve a
+// los dos en cola. Si el segundo termina sin esperar al primero, nada los serializa.
+
+const retainPerson = (personId: string) =>
+  holdTransaction((tx) =>
+    tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prediction:${personId}`}))`),
+  );
+
+const retainTerm = (termId: string) =>
+  holdTransaction((tx) => tx.execute(sql`select id from term where id = ${termId} for update`));
+
+describe("los pronósticos de un partido no se cruzan", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  for (const closing of ["resolver", "cancelar"] as const) {
+    it(`una apuesta que entra mientras se va a ${closing} queda cerrada o no entra`, async () => {
+      const f = await setup();
+      await setMatchCapAs(f.gh, 30);
+      const resultado = await marketWithOptions(f, "Resultado");
+      await openMarketAs(f.leader, resultado.id);
+      const [ana, beto] = f.people;
+      if (!ana || !beto) throw new Error("faltan personas");
+      const before = await ledgerTotal(f.termId);
+      await placePredictionAs(beto.actor, {
+        occasionId: f.match,
+        stake: 10,
+        picks: [{ marketId: resultado.id, optionId: resultado.options[1] ?? "" }],
+      });
+      const later = new Date(Date.now() + 3 * 3_600_000);
+
+      // La apuesta de Ana lee los pronósticos y espera su candado por persona; el cierre llega detrás.
+      const [placed, closed] = await firstThenSecond(
+        await retainPerson(ana.id),
+        () =>
+          placePredictionAs(ana.actor, {
+            occasionId: f.match,
+            stake: 10,
+            picks: [{ marketId: resultado.id, optionId: resultado.options[0] ?? "" }],
+          }),
+        () =>
+          runCommand(f.leader, (ctx) =>
+            closing === "resolver"
+              ? resolveMarket(ctx, resultado.id, resultado.options[0] ?? "", later)
+              : cancelMarket(ctx, resultado.id, later),
+          ),
+      );
+      expect(outcome(placed)).toBe("ok");
+      expect(outcome(closed)).toBe("ok");
+
+      const open = await getDb()
+        .select({ id: predictionTicket.id })
+        .from(predictionTicket)
+        .where(and(eq(predictionTicket.occasionId, f.match), eq(predictionTicket.status, "OPEN")));
+      expect(open).toEqual([]);
+      // Cada apuesta volvió a la bolsa y la bolsa se repartió entera: el libro suma lo de antes.
+      expect(await ledgerTotal(f.termId)).toBe(before);
+    });
+  }
+
+  it("dos resultados del mismo partido van de a uno, y el parley que incluye los dos se liquida", async () => {
+    const f = await setup();
+    await setMatchCapAs(f.gh, 30);
+    const resultado = await marketWithOptions(f, "Resultado");
+    const goles = await marketWithOptions(f, "Quién mete el primer gol");
+    await openMarketAs(f.leader, resultado.id);
+    await openMarketAs(f.leader, goles.id);
+    const [ana, beto, caro, dani] = f.people;
+    if (!ana || !beto || !caro || !dani) throw new Error("faltan personas");
+    const before = await ledgerTotal(f.termId);
+    const single = (who: typeof ana, market: typeof resultado) =>
+      placePredictionAs(who.actor, {
+        occasionId: f.match,
+        stake: 10,
+        picks: [{ marketId: market.id, optionId: market.options[0] ?? "" }],
+      });
+    const parlay = (who: typeof ana, option: number) =>
+      placePredictionAs(who.actor, {
+        occasionId: f.match,
+        stake: 10,
+        picks: [
+          { marketId: resultado.id, optionId: resultado.options[0] ?? "" },
+          { marketId: goles.id, optionId: goles.options[option] ?? "" },
+        ],
+      });
+    await single(ana, resultado);
+    await single(beto, goles);
+    await parlay(caro, 0);
+    await parlay(dani, 1);
+    const later = new Date(Date.now() + 3 * 3_600_000);
+    const resolve = (market: typeof resultado) => () =>
+      runCommand(f.leader, (ctx) => resolveMarket(ctx, market.id, market.options[0] ?? "", later));
+
+    // El primer resultado espera la fila del semestre para pagar sus sencillos; el segundo, detrás.
+    const results = await firstThenSecond(
+      await retainTerm(f.termId),
+      resolve(resultado),
+      resolve(goles),
+    );
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+
+    const open = await getDb()
+      .select({ id: predictionTicket.id })
+      .from(predictionTicket)
+      .where(and(eq(predictionTicket.occasionId, f.match), eq(predictionTicket.status, "OPEN")));
+    expect(open).toEqual([]);
+    expect(await balanceFor(caro.id, f.termId)).toBe(50 + 10);
+    expect(await ledgerTotal(f.termId)).toBe(before);
   });
 });
