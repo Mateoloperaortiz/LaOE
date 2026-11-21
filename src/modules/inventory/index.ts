@@ -72,7 +72,6 @@ export {
   remainingLoanLines,
   requestLoanApprovalAs,
 } from "./domain/loan-approvals";
-
 export {
   addSpaceAs,
   cancelSpaceAs,
@@ -85,3 +84,4 @@ export {
   spaceCatalogFor,
   withdrawSpaceAs,
 } from "./domain/spaces";
+export { LOAN_PURPOSES } from "./domain/types";

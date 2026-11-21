@@ -59,6 +59,7 @@ import {
 import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budgets";
 import { budgetApprovalCancellation, CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
 import { FIELD_TYPES } from "@/modules/forms/domain/pure";
+import { LOAN_PURPOSES } from "@/modules/inventory/domain/types";
 import { spaceBookingRelease } from "@/modules/inventory/schema";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { ASSEMBLY_POLL_STATUSES } from "@/modules/participation/domain/assembly-polls";
@@ -1121,6 +1122,13 @@ export const PAIRS: readonly LabelPair[] = [
     order: "OPPORTUNITY_AUDIENCES",
     positions: { MEMBERS: 0, ALUMNI: 1, BOTH: 2 },
     canonical: OPPORTUNITY_AUDIENCES,
+  },
+  {
+    code: "T-5220",
+    order: "LOAN_PURPOSES",
+    positions: { COMMITTEE_EVENT: 0, MACROEVENT: 1, OTHER: 2, EXCEPTION: 3 },
+    canonical: LOAN_PURPOSES,
+    copies: ["src/app/app/inventario/_ui/Carrito.tsx"],
   },
 ];
 

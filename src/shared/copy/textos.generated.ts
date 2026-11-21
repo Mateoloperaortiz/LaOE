@@ -17182,6 +17182,12 @@ export const textos = {
     owner: "GH",
     status: "Propuesta",
   },
+  "T-5220": {
+    where: "Aval logístico: propósitos del préstamo (en el orden del modelo)",
+    text: "Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor",
+    owner: "INV",
+    status: "Propuesta",
+  },
   "T-523": {
     where: "Check-in: la actividad es solo para nuevos",
     text: "Esta actividad es solo para quienes entraron a la OE este semestre.",

@@ -1,4 +1,4 @@
-import type { listLoanApprovals } from "@/modules/inventory";
+import { LOAN_PURPOSES, type listLoanApprovals } from "@/modules/inventory";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -9,9 +9,7 @@ export function LoanDetails({
 }) {
   const l = tList("T-5189");
   const seats = tLabels("T-444", APPOINTMENT_KINDS);
-  const purpose = { COMMITTEE_EVENT: l[2], MACROEVENT: l[3], OTHER: l[4], EXCEPTION: l[5] }[
-    row.purpose
-  ];
+  const purpose = tLabels("T-5220", LOAN_PURPOSES)[row.purpose];
   return (
     <div className="grid gap-2">
       <h3>{row.title}</h3>

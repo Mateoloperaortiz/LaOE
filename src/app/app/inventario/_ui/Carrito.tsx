@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { t, tList } from "@/shared/copy/client";
+import { t, tLabels, tList } from "@/shared/copy/client";
+
+const LOAN_PURPOSES = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] as const;
 
 type Item = { id: string; name: string; available: number; location: string; box: string };
 type Source = {
@@ -51,6 +53,7 @@ export function Carrito({
   const [purpose, setPurpose] = useState(sources[0]?.macro ? "MACROEVENT" : "COMMITTEE_EVENT");
   const [selectedEvent, setSelectedEvent] = useState("");
   const labels = tList("T-5189");
+  const purposes = tLabels("T-5220", LOAN_PURPOSES);
   const event = source?.events.find((row) => row.id === selectedEvent);
   const total = Object.values(quantities).reduce((sum, value) => sum + value, 0);
   const [one, other] = tList("T-5069");
@@ -102,12 +105,12 @@ export function Carrito({
             }}
           >
             {source?.macro ? (
-              <option value="MACROEVENT">{labels[3]}</option>
+              <option value="MACROEVENT">{purposes.MACROEVENT}</option>
             ) : (
-              <option value="COMMITTEE_EVENT">{labels[2]}</option>
+              <option value="COMMITTEE_EVENT">{purposes.COMMITTEE_EVENT}</option>
             )}
-            <option value="OTHER">{labels[4]}</option>
-            {!source?.macro && <option value="EXCEPTION">{labels[5]}</option>}
+            <option value="OTHER">{purposes.OTHER}</option>
+            {!source?.macro && <option value="EXCEPTION">{purposes.EXCEPTION}</option>}
           </select>
         </label>
       </div>

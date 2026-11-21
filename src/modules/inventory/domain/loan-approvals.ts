@@ -24,7 +24,7 @@ import {
   inventoryReservationLine,
 } from "../schema";
 import { hasReservationGrant, lockActors } from "./access";
-import { INVENTORY_SOURCE_KINDS } from "./types";
+import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES } from "./types";
 
 const lineSchema = z.object({
   itemId: z.string().min(1).max(160),
@@ -34,7 +34,7 @@ const requestSchema = z.object({
   id: z.cuid2(),
   sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
   sourceId: z.string().min(1).max(160),
-  purpose: z.enum(["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"]),
+  purpose: z.enum(LOAN_PURPOSES),
   eventApprovalId: z.string().max(160).default(""),
   title: z.string().trim().min(2).max(180),
   eventStartsOn: z.iso.date(),

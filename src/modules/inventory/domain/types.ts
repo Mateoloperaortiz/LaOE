@@ -2,6 +2,8 @@ export const INVENTORY_MODES = ["UNIT", "QUANTITY"] as const;
 export type InventoryMode = (typeof INVENTORY_MODES)[number];
 export const INVENTORY_SOURCE_KINDS = ["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"] as const;
 export type InventorySourceKind = (typeof INVENTORY_SOURCE_KINDS)[number];
+export const LOAN_PURPOSES = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] as const;
+export type LoanPurpose = (typeof LOAN_PURPOSES)[number];
 export interface InventoryUnitView {
   id: string;
   barcode: string;

@@ -16,6 +16,7 @@ import { eventEdition } from "@/modules/events/schema";
 import { eventApproval } from "@/modules/finance/schema";
 import { committee, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
+import type { LoanPurpose } from "./domain/types";
 
 export const inventoryMode = pgEnum("inventory_mode", ["UNIT", "QUANTITY"]);
 export const inventoryUnitState = pgEnum("inventory_unit_state", [
@@ -124,7 +125,7 @@ export const inventoryLoanApproval = pgTable(
     scopeLabel: text().notNull(),
     committeeId: text().references(() => committee.id),
     editionId: text().references(() => eventEdition.id),
-    purpose: text().$type<"COMMITTEE_EVENT" | "MACROEVENT" | "OTHER" | "EXCEPTION">().notNull(),
+    purpose: text().$type<LoanPurpose>().notNull(),
     eventApprovalId: text().references(() => eventApproval.id),
     eventStartsOn: date({ mode: "string" }).notNull(),
     eventEndsOn: date({ mode: "string" }).notNull(),

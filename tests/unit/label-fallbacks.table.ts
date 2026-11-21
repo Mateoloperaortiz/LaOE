@@ -79,6 +79,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/app/gh-points/page.tsx": [1, 1, 0, 0],
   "src/app/app/gh-points/retos/[id]/page.tsx": [2, 0, 0, 0],
   "src/app/app/gh-points/retos/page.tsx": [1, 0, 0, 0],
+  "src/app/app/inventario/_ui/LoanDetails.tsx": [0, 0, 0, 1],
   "src/app/app/juegos/liga/page.tsx": [0, 1, 0, 1],
   "src/app/app/normativa/page.tsx": [1, 0, 0, 0],
   "src/app/app/oportunidades/page.tsx": [0, 0, 0, 1],
