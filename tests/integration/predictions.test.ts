@@ -2,8 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
-import { adjustPointsAs, balanceFor, cancelOccasionAs } from "@/modules/participation";
+import { adjustPointsAs, balanceFor, cancelOccasionAs, myLeague } from "@/modules/participation";
 import { checkIn, pointEntry } from "@/modules/participation/schema";
+import { setSocialVisibleAs } from "@/modules/people";
 import {
   cancelMarketAs,
   createMarketAs,
@@ -529,5 +530,41 @@ describe("los pronósticos de un partido no se cruzan", () => {
     expect(open).toEqual([]);
     expect(await balanceFor(caro.id, f.termId)).toBe(50 + 10);
     expect(await ledgerTotal(f.termId)).toBe(before);
+  });
+});
+
+describe("la liga semanal", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  it("una devolución no suma, y de un premio suma solo lo ganado de más", async () => {
+    const f = await setup();
+    await setMatchCapAs(f.gh, 30);
+    const resultado = await marketWithOptions(f, "Resultado");
+    const goles = await marketWithOptions(f, "Quién mete el primer gol");
+    await openMarketAs(f.leader, resultado.id);
+    await openMarketAs(f.leader, goles.id);
+    const [ana, beto, caro] = f.people;
+    if (!ana || !beto || !caro) throw new Error("faltan personas");
+    for (const who of [ana, beto, caro]) await setSocialVisibleAs(who.actor, true);
+    const bet = (who: typeof ana, market: typeof resultado, option: number, stake: number) =>
+      placePredictionAs(who.actor, {
+        occasionId: f.match,
+        stake,
+        picks: [{ marketId: market.id, optionId: market.options[option] ?? "" }],
+      });
+    await bet(ana, resultado, 0, 10);
+    await bet(beto, resultado, 1, 30);
+    await bet(caro, goles, 0, 20);
+    await resolveAfterKickoff(f.leader.personId, resultado.id, resultado.options[0] ?? "");
+    await cancelMarketAs(f.leader, goles.id);
+    // Ana cobró 40 por 10 apostados; a Caro le devolvieron sus 20.
+    expect(await balanceFor(ana.id, f.termId)).toBe(80);
+    expect(await balanceFor(caro.id, f.termId)).toBe(50);
+
+    // Los 50 del saldo inicial son un ajuste de esta semana y cuentan; lo apostado nunca resta.
+    expect((await myLeague(ana.id))?.myPoints).toBe(50 + 30);
+    expect((await myLeague(beto.id))?.myPoints).toBe(50);
+    expect((await myLeague(caro.id))?.myPoints).toBe(50);
   });
 });

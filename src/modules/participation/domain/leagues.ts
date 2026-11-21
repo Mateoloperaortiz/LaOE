@@ -31,6 +31,24 @@ export interface LeagueView {
   table: Array<{ personId: string; name: string; points: number; me: boolean }>;
 }
 
+/**
+ * Lo que un movimiento positivo aporta a la liga. Una devolución de un pronóstico no es ganancia, y de
+ * un premio de pronóstico cuenta solo lo ganado de más: el premio menos lo apostado en ese pronóstico,
+ * que es su movimiento PREDICTION_STAKE del mismo libro, nunca menos de cero.
+ */
+const earnedPoints = sql<number>`case
+  when ${pointEntry.kind} = 'PREDICTION_REFUND' then 0
+  when ${pointEntry.kind} = 'PREDICTION_PAYOUT' then greatest(
+    ${pointEntry.points} + coalesce((
+      select sum(stake.points) from point_entry stake
+      where stake.prediction_ticket_id = ${pointEntry.predictionTicketId}
+        and stake.kind = 'PREDICTION_STAKE'
+    ), 0),
+    0
+  )
+  else ${pointEntry.points}
+end`;
+
 /** Los GH Points ganados en una semana por estas personas. */
 async function weekPoints(personIds: string[], weekStart: string): Promise<Map<string, number>> {
   if (personIds.length === 0) return new Map();
@@ -39,7 +57,7 @@ async function weekPoints(personIds: string[], weekStart: string): Promise<Map<s
   const rows = await getDb()
     .select({
       personId: pointEntry.personId,
-      points: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int`,
+      points: sql<number>`coalesce(sum(${earnedPoints}), 0)::int`,
     })
     .from(pointEntry)
     .where(
