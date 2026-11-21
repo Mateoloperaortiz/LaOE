@@ -722,7 +722,7 @@ export default async function ConsolaPage({
 
 /** Las consultas de una asamblea (ADR-180): crear, abrir y cerrar, con los resultados en vivo. */
 async function ConsultasAsamblea({ occasionId }: { occasionId: string }) {
-  const polls = await listPolls(occasionId);
+  const polls = await listPolls(occasionId, { includeDrafts: true });
   const [titulo, pregunta, opciones, secreta, crear, abrir, cerrar, presentacion] = tList("T-4992");
   const statuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
   return (
@@ -740,7 +740,7 @@ async function ConsultasAsamblea({ occasionId }: { occasionId: string }) {
         </Link>
       </div>
       <ConsultasEnVivo
-        url={`/api/asambleas/${occasionId}/vivo`}
+        url={`/api/asambleas/${occasionId}/vivo?vista=consola`}
         initial={polls}
         labels={{
           statuses: { ...statuses },

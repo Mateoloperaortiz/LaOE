@@ -48,6 +48,12 @@ describe("modo asamblea", () => {
     });
 
     await expect(votePollAs(actor(ana), pollId, 0)).rejects.toThrow(t("T-4997"));
+    // Un borrador solo lo ve quien opera la asamblea: la lectura general y la del miembro lo excluyen.
+    expect(await listPolls(occasionId)).toEqual([]);
+    expect((await listPollsForMember(ana, occasionId)).polls).toEqual([]);
+    expect((await listPolls(occasionId, { includeDrafts: true })).map((p) => p.id)).toEqual([
+      pollId,
+    ]);
     await setPollStatusAs(actor(ana), pollId, "OPEN");
     expect(await listPendingVotes(beto)).toEqual([
       { occasionId, occasionTitle: "Asamblea ordinaria" },

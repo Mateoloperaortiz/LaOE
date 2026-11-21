@@ -16,13 +16,13 @@ export default async function PresentarAsambleaPage({
   const { id } = await params;
   const found = await requireOperator(id, `/presentar/asamblea/${id}`);
   if (!found || found.occasion.kind !== "ASSEMBLY") notFound();
-  const polls = (await listPolls(id)).filter((poll) => poll.status !== "DRAFT");
+  const polls = await listPolls(id);
   const statuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
   return (
     <>
       <h1 className="presentacion-titulo">{found.occasion.title}</h1>
       <ConsultasEnVivo
-        url={`/api/asambleas/${id}/vivo`}
+        url={`/api/asambleas/${id}/vivo?vista=proyector`}
         initial={polls}
         occasionId={id}
         labels={{ statuses: { ...statuses }, votes: t("T-5000"), secret: t("T-5001"), empty: "" }}

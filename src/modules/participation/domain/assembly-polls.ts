@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
@@ -43,12 +43,22 @@ async function tallies(pollIds: string[]): Promise<Map<string, Map<number, numbe
   return byPoll;
 }
 
-/** Las consultas de una asamblea con sus resultados; las secretas abiertas, sin resultados. */
-export async function listPolls(occasionId: string): Promise<PollView[]> {
+/**
+ * Las consultas de una asamblea con sus resultados; las secretas abiertas, sin resultados.
+ * Por defecto excluye borradores: un borrador solo lo ve quien opera la asamblea.
+ */
+export async function listPolls(
+  occasionId: string,
+  options: { includeDrafts?: boolean } = {},
+): Promise<PollView[]> {
   const polls = await getDb()
     .select()
     .from(assemblyPoll)
-    .where(eq(assemblyPoll.occasionId, occasionId))
+    .where(
+      options.includeDrafts
+        ? eq(assemblyPoll.occasionId, occasionId)
+        : and(eq(assemblyPoll.occasionId, occasionId), ne(assemblyPoll.status, "DRAFT")),
+    )
     .orderBy(asc(assemblyPoll.createdAt));
   const counts = await tallies(polls.map((poll) => poll.id));
   return polls.map((poll) => {
@@ -210,11 +220,10 @@ export async function listPollsForMember(
   personId: string,
   occasionId: string,
 ): Promise<{ present: boolean; polls: MemberPollView[] }> {
-  const [present, polls] = await Promise.all([
+  const [present, visible] = await Promise.all([
     isPresent(personId, occasionId),
     listPolls(occasionId),
   ]);
-  const visible = polls.filter((poll) => poll.status !== "DRAFT");
   const voted =
     visible.length > 0
       ? await getDb()
