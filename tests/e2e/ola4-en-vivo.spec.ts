@@ -66,6 +66,8 @@ test("una consulta se vota desde el celular y el proyector la cuenta sin recarga
   await expect(page).toHaveURL(/consultas=1/);
   await page.getByRole("button", { name: abrir, exact: true }).click();
   await expect(page).toHaveURL(/consultas=1/);
+  // La URL ya traía `consultas=1` tras crear la consulta: esperamos a que termine de abrirla.
+  await expect(page.getByRole("button", { name: abrir, exact: true })).toHaveCount(0);
 
   const projector = await page.context().newPage();
   await projector.goto(`/presentar/asamblea/${assembly.id}`);
@@ -106,6 +108,8 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await expect(page).toHaveURL(/consultas=1/);
   await page.getByRole("button", { name: abrir, exact: true }).click();
   await expect(page).toHaveURL(/consultas=1/);
+  // La URL ya traía `consultas=1` tras crear la consulta: esperamos a que termine de abrirla.
+  await expect(page.getByRole("button", { name: abrir, exact: true })).toHaveCount(0);
 
   await page
     .getByLabel(pregunta ?? "", { exact: true })
