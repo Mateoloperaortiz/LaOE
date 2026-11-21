@@ -313,6 +313,8 @@ export async function checkLoanAllowance(
       ),
     );
   if (prior) {
+    // El reenvío dice el estado real: una reserva cancelada no aparta nada y no se da por confirmada.
+    if (prior.status === "CANCELLED") throw new DomainError(t("T-5203"));
     const lines = await ctx.tx
       .select({
         itemId: inventoryReservationLine.itemId,

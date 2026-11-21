@@ -100,6 +100,9 @@ it("la misma autorización permite reservar solo el saldo y el rechazo no habili
   expect((await remainingLoanLines(approved))[0]?.remaining).toBe(1);
   await cancelReservationAs(actor(director), { reservationId: reservation.id });
   expect((await remainingLoanLines(approved))[0]?.remaining).toBe(3);
+  // Reenviar el formulario de la reserva cancelada dice que está cancelada: no responde «confirmada».
+  await expect(reserveAs(actor(director), confirmation)).rejects.toThrow(t("T-5203"));
+  expect((await remainingLoanLines(approved))[0]?.remaining).toBe(3);
   vi.setSystemTime(new Date("2026-09-17T12:00:00Z"));
   await expect(
     requestLoanApprovalAs(actor(director), { ...request, id: createId() }),

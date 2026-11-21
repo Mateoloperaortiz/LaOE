@@ -17066,6 +17066,12 @@ export const textos = {
     owner: "INV",
     status: "Propuesta",
   },
+  "T-5203": {
+    where: "Reserva cancelada reenviada",
+    text: "Esa reserva ya está cancelada y no apartó materiales. Arma una nueva para pedirlos.",
+    owner: "INV",
+    status: "Propuesta",
+  },
   "T-521": {
     where:
       "Check-in, agenda y admin: nombre de la categoría de una ocasión (en el orden del modelo)",
