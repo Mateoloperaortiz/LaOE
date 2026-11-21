@@ -4,6 +4,7 @@ Las reglas del sistema viven en [adr/](adr/README.md), una por archivo. Esta tab
 
 | ADR | Regla | Decisión en una línea | Estado |
 | --- | --- | --- | --- |
+| [209](adr/ADR-209-reportar-como-activo-no-exime-del-aval.md) | Nuevo para un cargo de mesa | Quien ingresó en el semestre o retoma como nuevo necesita el aval de la VP de GH aunque lo reporten como activo; la permanencia no cambia y el roster avisa | Propuesta |
 | [208](adr/ADR-208-admin-prepara-el-presupuesto-ordinario.md) | Presupuesto ordinario | ADMIN prepara el borrador y anota Desarrollo Estudiantil; la aprobación de la VP Financiera es un aval, y abierto no cambia montos | Propuesta |
 | [207](adr/ADR-207-la-compra-aprobada-aparta-su-saldo.md) | Compra comprometida | Aprobar una compra aparta su saldo hasta el pago; el comité la retira o desiste, y quien decide por la VP Financiera la anula, con motivo | Propuesta |
 | [206](adr/ADR-206-liberar-espacios-y-ajustes-a-los-avales.md) | Liberar espacios y cruces | Quien pidió retira o cancela, quien decide revoca con motivo; un cruce que deja de serlo se cierra solo; Mercadeo cuenta por persona y la postulación sin decidir vence con su semestre | Propuesta |

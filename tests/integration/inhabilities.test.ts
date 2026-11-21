@@ -153,11 +153,14 @@ describe("inhabilidades y topes de cargos", () => {
         { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
       ]),
     ).rejects.toThrow(motivos[2] ?? "x");
-    // La mesa de un comité nuevo se reporta como activa: deja de ser nuevo para la guarda.
+    // La mesa de un comité nuevo se reporta como activa, y eso ya no la exime del aval (ADR-209): antes
+    // dejaba de ser nueva para la guarda.
     await seedMembershipTerm(nuevo, termId, false, { reportAsVeteran: true });
-    await setCommitteeMembershipsAs(admin, nuevo, termId, [
-      { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
-    ]);
+    await expect(
+      setCommitteeMembershipsAs(admin, nuevo, termId, [
+        { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
+      ]),
+    ).rejects.toThrow(motivos[2] ?? "x");
 
     const sancionada = await veteran("sancionada@eafit.edu.co");
     await recordSanctionAs(
@@ -222,9 +225,10 @@ describe("inhabilidades y topes de cargos", () => {
 
 // Caracterización (DT-287): quién es nuevo en un término lo decidían dos copias de la misma regla,
 // la guarda de cargos (`leadershipContext`) y la permanencia (`personStanding`). Nuevo es quien
-// ingresó en este término o retoma como nuevo, salvo que GH lo reporte como activo (Est. art. 5
-// par. 1; ADR-060 reglas 8 y 11). No es el «nuevo» de la agenda, el check-in «solo nuevos» y el
-// onboarding, que miran solo el término de ingreso (decisión abierta 56).
+// ingresó en este término o retoma como nuevo (Est. art. 5 par. 1; ADR-060 reglas 8 y 11). Para la
+// permanencia, que GH lo reporte como activo lo saca de nuevo; para la guarda de cargos ya no
+// (ADR-209): las dos lecturas difieren solo en esa marca. No es el «nuevo» de la agenda, el check-in
+// «solo nuevos» y el onboarding, que miran solo el término de ingreso (decisión abierta 56).
 describe("quién es nuevo en el término, para la guarda de cargos y para la permanencia", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -235,40 +239,48 @@ describe("quién es nuevo en el término, para la guarda de cargos y para la per
       entered: "este",
       generalRow: null,
       isNew: true,
+      isNewForSeat: true,
     },
     {
       title: "quien ingresó en un término anterior no es nuevo",
       entered: "anterior",
       generalRow: null,
       isNew: false,
+      isNewForSeat: false,
     },
     {
       title: "quien retoma como nuevo es nuevo aunque haya ingresado en un término anterior",
       entered: "anterior",
       generalRow: { resumedNew: true, reportAsVeteran: false },
       isNew: true,
+      isNewForSeat: true,
     },
     {
-      title: "quien ingresó en este término y GH reporta como activo no es nuevo",
+      title:
+        "quien ingresó en este término y GH reporta como activo no es nuevo para la permanencia, pero sí para un cargo de mesa",
       entered: "este",
       generalRow: { resumedNew: false, reportAsVeteran: true },
       isNew: false,
+      isNewForSeat: true,
     },
     {
-      title: "quien retoma como nuevo y GH reporta como activo no es nuevo",
+      title:
+        "quien retoma como nuevo y GH reporta como activo no es nuevo para la permanencia, pero sí para un cargo de mesa",
       entered: "anterior",
       generalRow: { resumedNew: true, reportAsVeteran: true },
       isNew: false,
+      isNewForSeat: true,
     },
     {
       title: "una fila del término sin ninguna de las dos marcas no hace nuevo a nadie",
       entered: "anterior",
       generalRow: { resumedNew: false, reportAsVeteran: false },
       isNew: false,
+      isNewForSeat: false,
     },
   ] as const;
 
-  it.each(cases)("$title: lo dicen igual la guarda y la permanencia", async (scene) => {
+  it.each(cases)("$title", async (scene) => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
     const personId =
@@ -288,14 +300,16 @@ describe("quién es nuevo en el término, para la guarda de cargos y para la per
 
     // La guarda de cargos: lo que lee, y lo que hace el comando con eso. Un nuevo no recibe cargo de
     // mesa sin aval (el tercer motivo de T-2281).
-    expect((await leadershipContext(getDb(), personId, termId)).isNew).toBe(scene.isNew);
+    expect((await leadershipContext(getDb(), personId, termId)).isNew).toBe(scene.isNewForSeat);
     const verdict = await setCommitteeMembershipsAs(admin, personId, termId, [
       { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
     ]).then(
       () => "nombrado",
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );
-    expect(verdict).toBe(scene.isNew ? t("T-2282", { motivos: motivos[2] ?? "" }) : "nombrado");
+    expect(verdict).toBe(
+      scene.isNewForSeat ? t("T-2282", { motivos: motivos[2] ?? "" }) : "nombrado",
+    );
   });
 
   it("sin membresía ni fila del término, la guarda no cuenta a la persona como nueva", async () => {

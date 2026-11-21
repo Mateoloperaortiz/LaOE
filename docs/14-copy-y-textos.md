@@ -3881,3 +3881,5 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5215 | Confirmaciones de la anulación en Finanzas del comité | Solicitud retirada. · Desististe de la compra: su saldo vuelve al rubro. | JUNTA | Propuesta |
 | T-5216 | Aval del presupuesto ordinario: título | Presupuesto ordinario {año} | JUNTA | Propuesta |
 | T-5217 | Presupuesto (detalle): ayuda de las aprobaciones | Aquí se anota la aprobación de Desarrollo Estudiantil. La de la Vicepresidencia Financiera se pide con el aval y la decide la VP desde su Mesa. | JUNTA | Propuesta |
+| T-5218 | Roster: aviso de un cargo de mesa con ENTRADA anterior para alguien que la casa no conocía | Nombra en un cargo de mesa a alguien que la casa no conocía, con ENTRADA {entrada}. Si en verdad es nuevo, necesita el aval de la VP de Gestión Humana: revísalo antes de aplicar. | JUNTA | Propuesta |
+| T-5219 | Persona 360: ayuda de «se reporta como activo» | Reportarlo como activo no lo exime del aval de la VP de Gestión Humana para un cargo de mesa: si ingresó este semestre o retoma como nuevo, lo pide desde Mi OE. | GH | Propuesta |

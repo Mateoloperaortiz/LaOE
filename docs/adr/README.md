@@ -13,6 +13,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 
 | ADR | Título | Estado |
 | --- | --- | --- |
+| [ADR-209](ADR-209-reportar-como-activo-no-exime-del-aval.md) | «Reportar como activo» deja de eximir del aval de postulación | Propuesta |
 | [ADR-208](ADR-208-admin-prepara-el-presupuesto-ordinario.md) | ADMIN prepara el presupuesto ordinario y la VP Financiera decide | Propuesta |
 | [ADR-207](ADR-207-la-compra-aprobada-aparta-su-saldo.md) | La compra aprobada aparta su saldo y se puede anular | Propuesta |
 | [ADR-206](ADR-206-liberar-espacios-y-ajustes-a-los-avales.md) | Liberar espacios y ajustes a los avales A3, A6 y A8 | Propuesta |

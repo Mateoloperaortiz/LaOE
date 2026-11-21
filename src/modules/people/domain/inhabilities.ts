@@ -19,7 +19,7 @@ import {
   inhabilityLabels,
 } from "./inhabilities-pure";
 import { savedCondition } from "./leave-condition";
-import { isNewMemberInTerm } from "./new-member-pure";
+import { isNewForLeadershipInTerm } from "./new-member-pure";
 import { sanctionStateFor } from "./sanctions";
 
 // Inhabilidades y topes al nombrar cargos (ADR-060 regla 11): las guardas releen los datos en la
@@ -114,12 +114,15 @@ export async function leadershipContext(
   };
 }
 
+/**
+ * Nuevo para un cargo de mesa: ingresó en el término o retoma como nuevo. «Reportar como activo» no lo
+ * exime del aval de postulación (ADR-209); para la permanencia sí sigue valiendo.
+ */
 export async function isNewForLeadership(exec: Executor, personId: string, termId: string) {
   const [facts] = await exec
     .select({
       firstTermId: membership.firstTermId,
       resumedNew: membershipTerm.resumedNew,
-      reportAsVeteran: membershipTerm.reportAsVeteran,
     })
     .from(membership)
     .leftJoin(
@@ -131,19 +134,16 @@ export async function isNewForLeadership(exec: Executor, personId: string, termI
       ),
     )
     .where(eq(membership.personId, personId));
-  return isNewMemberInTerm(
-    {
-      firstTermId: facts?.firstTermId ?? null,
-      resumedNew: facts?.resumedNew ?? false,
-      reportAsVeteran: facts?.reportAsVeteran ?? false,
-    },
+  return isNewForLeadershipInTerm(
+    { firstTermId: facts?.firstTermId ?? null, resumedNew: facts?.resumedNew ?? false },
     termId,
   );
 }
 
 /**
- * La condición de nuevo con la que queda la persona si vuelve a activo en el término. Quien vuelve de
- * licencia, directo o pasando por honorario, retoma la condición guardada al salir (ADR-060 regla 10):
+ * La condición de nuevo para un cargo de mesa con la que queda la persona si vuelve a activo en el
+ * término, sin mirar «reportar como activo» (ADR-209). Quien vuelve de licencia, directo o pasando por
+ * honorario, retoma la condición guardada al salir (ADR-060 regla 10):
  * si salió en su primer semestre, vuelve como nuevo. El regreso la escribe en el término vigente, salvo
  * que el término ya tenga su propia decisión general. La vista previa del roster lo lee aquí para ver
  * lo mismo que después comprueba la aplicación.
@@ -170,12 +170,8 @@ export async function isNewAfterReturn(
     );
   if (term?.id !== termId || decided) return isNewForLeadership(exec, personId, termId);
   const general = (await savedCondition(exec, current)).find((row) => row.committeeId === null);
-  return isNewMemberInTerm(
-    {
-      firstTermId: current.firstTermId,
-      resumedNew: general?.resumedNew ?? false,
-      reportAsVeteran: general?.reportAsVeteran ?? false,
-    },
+  return isNewForLeadershipInTerm(
+    { firstTermId: current.firstTermId, resumedNew: general?.resumedNew ?? false },
     termId,
   );
 }

@@ -46,16 +46,19 @@ export function Casilla({
   id,
   name,
   label,
+  help,
   defaultChecked = false,
   disabled = false,
 }: {
   id: string;
   name: string;
   label: string;
+  /** Una ayuda debajo, que la casilla anuncia como su descripción. */
+  help?: string;
   defaultChecked?: boolean;
   disabled?: boolean;
 }) {
-  return (
+  const box = (
     <label htmlFor={id} className="flex min-h-10 items-start gap-3 text-sm">
       <input
         id={id}
@@ -63,10 +66,20 @@ export function Casilla({
         type="checkbox"
         defaultChecked={defaultChecked}
         disabled={disabled}
+        aria-describedby={help ? `${id}-ayuda` : undefined}
         className="mt-0.5 size-5 shrink-0 accent-oe-navy"
       />
       <span>{label}</span>
     </label>
+  );
+  if (!help) return box;
+  return (
+    <div className="flex flex-col gap-1">
+      {box}
+      <p id={`${id}-ayuda`} className="ml-8 text-xs text-tinta-suave">
+        {help}
+      </p>
+    </div>
   );
 }
 

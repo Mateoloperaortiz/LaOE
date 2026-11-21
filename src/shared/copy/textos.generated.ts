@@ -17163,6 +17163,19 @@ export const textos = {
     owner: "JUNTA",
     status: "Propuesta",
   },
+  "T-5218": {
+    where:
+      "Roster: aviso de un cargo de mesa con ENTRADA anterior para alguien que la casa no conocía",
+    text: "Nombra en un cargo de mesa a alguien que la casa no conocía, con ENTRADA {entrada}. Si en verdad es nuevo, necesita el aval de la VP de Gestión Humana: revísalo antes de aplicar.",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
+  "T-5219": {
+    where: "Persona 360: ayuda de «se reporta como activo»",
+    text: "Reportarlo como activo no lo exime del aval de la VP de Gestión Humana para un cargo de mesa: si ingresó este semestre o retoma como nuevo, lo pide desde Mi OE.",
+    owner: "GH",
+    status: "Propuesta",
+  },
   "T-522": {
     where: "Check-in, agenda y admin: nombre del tipo de ocasión (en el orden del modelo)",
     text: "Actividad · Asamblea · Sesión de edición",

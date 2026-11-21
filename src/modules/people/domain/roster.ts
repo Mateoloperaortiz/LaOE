@@ -287,7 +287,8 @@ interface BuiltPreview {
 
 /**
  * Aviso por fila cuando los cargos del roster chocan con una inhabilidad (ADR-060 regla 11): la
- * fila entera es el conjunto final de cargos de comité de la persona; quien no existe aún es nuevo.
+ * fila entera es el conjunto final de cargos de comité de la persona; quien no existe aún es nuevo
+ * si su ENTRADA es la del término, y si es de uno anterior la fila avisa sin bloquear (ADR-209).
  */
 async function warnInhabilities(
   rows: PreviewRow[],
@@ -347,8 +348,15 @@ async function warnInhabilities(
     if (codes.includes("NEW_MEMBER")) {
       row.group = "ERROR";
       row.errors.push(t("T-5158"));
-    } else if (codes.length > 0) {
+      continue;
+    }
+    if (codes.length > 0) {
       row.warnings.push(t("T-2285", { motivos: inhabilityLabels(codes, labels).join("; ") }));
+    }
+    // La regla no cambia: quien la casa no conocía toma su condición de la ENTRADA de la fila. Si esa
+    // ENTRADA es de un semestre anterior, la fila se aplica sin aval, pero avisa (ADR-209).
+    if ((!who || !who.entryTerm) && row.entryTerm && row.entryTerm !== termCode) {
+      row.warnings.push(t("T-5218", { entrada: row.entryTerm }));
     }
   }
 }

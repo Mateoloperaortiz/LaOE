@@ -583,6 +583,7 @@ export function Paneles({
               id="campo-reportAsVeteran"
               name="reportAsVeteran"
               label={t("T-2262")}
+              help={t("T-5219")}
               defaultChecked={asVeteran}
             />
             <Casilla
