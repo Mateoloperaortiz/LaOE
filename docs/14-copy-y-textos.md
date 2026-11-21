@@ -1810,6 +1810,8 @@ Cuando un texto quede aprobado, se cambia su estado aquí y se anota la fecha en
 
 ## Normativa 2026 (ADR-060)
 
+| Código | Dónde | Propuesta | Dueño | Estado |
+| --- | --- | --- | --- | --- |
 | T-2206 | Persona 360: reactivar a una persona expulsada | No se puede reactivar: fue expulsada de la OE y el Reglamento no admite el reingreso (art. 62). | GH | Propuesta; texto sensible |
 | T-2207 | Condición del semestre: opción del comité que aplica a todos | Todos sus comités | MATEO | Propuesta |
 | T-2208 | Importación del roster: aviso por persona expulsada | {nombre} fue expulsada de la OE y el roster no la reactiva (Reglamento, art. 62); su fila conserva el estado actual. | GH | Propuesta |
@@ -1929,7 +1931,6 @@ Cuando un texto quede aprobado, se cambia su estado aquí y se anota la fecha en
 | T-2322 | Membresía: reconocimientos (título, vacío y tipos) | Reconocimientos · Sin reconocimientos. · Destacado del mes · Otro · Premio OE | MATEO | Propuesta |
 | T-2323 | Horario preferencial: recurso (plural · singular), columnas y tipos | Horario preferencial · Horario preferencial · Nombre · Ámbito · Cargo · Junta Directiva · Mesa directiva · Macroevento | MATEO | Propuesta |
 | T-2324 | Horario preferencial: ayuda | Junta Directiva, mesas directivas de los comités (máximo seis por CIC o CE, titulares antes que codirecciones) y directores de macroevento del término (Reglamento, art. 73). La Universidad exige acreditar la asistencia a la Asamblea de Carrera; el CSV lleva el correo. | JUNTA | Propuesta |
-
 | T-2325 | Comité: fecha de desactivación | Registra la fecha de desactivación, sin usar una fecha futura. | JUNTA | Propuesta |
 | T-2326 | Comité: reactivación | Un comité desactivado vuelve en periodo de prueba, después de al menos dos meses desde su desactivación. | JUNTA | Propuesta |
 | T-2327 | Comité: límites del periodo de prueba | El periodo de prueba va de seis a doce meses desde su inicio. Conserva la fecha de inicio y espera al vencimiento antes de pasarlo a activo. | JUNTA | Propuesta |
@@ -1944,12 +1945,10 @@ Cuando un texto quede aprobado, se cambia su estado aquí y se anota la fecha en
 | T-2336 | Excusa: revisión excepcional | Si está fuera de plazo, solicito revisión excepcional de la Vicepresidencia de Gestión Humana; explico el retraso en el motivo. | GH | Propuesta |
 | T-2337 | Excusa tardía: autoridad y motivo | Una excusa presentada fuera de plazo solo la acepta ADMIN como Vicepresidencia de Gestión Humana, con motivo de la excepción. | GH | Propuesta |
 | T-2338 | Excusa: ocasión fuera de plazo | Fuera de plazo: revisión excepcional | GH | Propuesta |
-
 | T-2340 | Importación histórica: precisión de fecha | Actividad histórica del {inicio} al {fin}. La fuente solo contiene fechas; el intervalo registrado representa días completos y no un horario real. | GH | Confirmado |
 | T-2341 | Importación: grupo de decoración | Decoración de oficina | GH | Confirmado |
 | T-2342 | Importación: grupo de apoyo deportivo | Apoyo Athletic OE | GH | Confirmado |
 | T-2343 | Importación: evaluación validada | Cumplimiento validado por GH en las evidencias de la importación. | GH | Confirmado |
-
 | T-2344 | Macroeventos: sección | Macroeventos | MATEO | Confirmado |
 | T-2345 | Macroeventos: ayuda | Administrá la mesa directiva por edición y los equipos GT y GAP por semestre. | MATEO | Confirmado |
 | T-2346 | Macroeventos: abrir ficha | Gestionar macroevento | MATEO | Confirmado |

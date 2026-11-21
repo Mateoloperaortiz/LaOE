@@ -7,9 +7,6 @@ import { COPY_SOURCE } from "../../scripts/lib/copy";
 // ve como tabla, y un dueño sin leyenda no dice a quién preguntar. El generador lee igual cualquier
 // línea que empiece por «| T-», así que esto solo lo detecta una prueba del documento.
 const lines = readFileSync(COPY_SOURCE, "utf8").split("\n");
-// Filas sueltas anteriores a la revisión del 20 de noviembre de 2026, que no la tocaron: quedan
-// anotadas para corregirse aparte. Una fila suelta nueva hace fallar la prueba.
-const KNOWN_LOOSE = ["T-2206", "T-2325", "T-2340", "T-2344"];
 
 describe("tabla de textos", () => {
   it("cada fila de texto sigue a otra fila o al encabezado de su tabla", () => {
@@ -18,12 +15,7 @@ describe("tabla de textos", () => {
       if (!line.startsWith("| T-")) continue;
       const previous = lines[index - 1] ?? "";
       const code = line.slice(2).split(" ")[0] ?? "";
-      if (
-        !previous.startsWith("| T-") &&
-        !/^\|\s*-{3,}/.test(previous) &&
-        !KNOWN_LOOSE.includes(code)
-      )
-        loose.push(code);
+      if (!previous.startsWith("| T-") && !/^\|\s*-{3,}/.test(previous)) loose.push(code);
     }
     expect(loose).toEqual([]);
   });
