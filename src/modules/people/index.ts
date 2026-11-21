@@ -97,6 +97,7 @@ export {
   type EligibleMember,
   listCommitteesMissingRequiredRoles,
   listMyCommitteeCapabilities,
+  listScopeDirectorIds,
   type RosterActorContext,
   removalRequestSchema,
   rosterChangeSchema,

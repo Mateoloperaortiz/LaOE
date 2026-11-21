@@ -10,7 +10,7 @@ import {
   SYSTEM_ACTOR,
 } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { boardCalendarPush } from "@/domain-events/people";
+import { boardCalendarChanged, boardCalendarPush } from "@/domain-events/people";
 import { getCurrentTerm } from "@/modules/terms";
 import {
   deleteCalendarEvent,
@@ -81,6 +81,11 @@ function parse(raw: BoardEventInput) {
 
 async function queuePush(ctx: CommandContext, id: string) {
   await ctx.emit(eventOf(boardCalendarPush, { eventId: id }));
+}
+
+/** Avisa que la reunión cambió de hora o se quitó: sus cruces se vuelven a mirar (ADR-206 regla 3). */
+async function announceChange(ctx: CommandContext, id: string) {
+  await ctx.emit(eventOf(boardCalendarChanged, { eventId: id }));
 }
 
 /** Agenda quien tiene un cargo de la junta este semestre, por su área o por la junta en pleno. */
@@ -188,6 +193,8 @@ export async function updateBoardEvent(
     after: values,
   });
   await queuePush(ctx, id);
+  if (+row.startsAt !== +input.startsAt || +row.endsAt !== +input.endsAt)
+    await announceChange(ctx, id);
 }
 
 export async function cancelBoardEvent(ctx: CommandContext, id: string): Promise<void> {
@@ -203,6 +210,7 @@ export async function cancelBoardEvent(ctx: CommandContext, id: string): Promise
     before: { title: row.title, startsAt: row.startsAt },
   });
   await queuePush(ctx, id);
+  await announceChange(ctx, id);
 }
 
 /** Las fechas de la junta que tocan un rango, sin las quitadas, en orden. */
@@ -224,11 +232,11 @@ export async function listBoardEventsBetween(
     .orderBy(asc(boardCalendarEvent.startsAt));
 }
 
-export async function getBoardEvent(id: string): Promise<BoardEventRow | null> {
-  const [row] = await getDb()
-    .select()
-    .from(boardCalendarEvent)
-    .where(eq(boardCalendarEvent.id, id));
+export async function getBoardEvent(
+  id: string,
+  exec: Executor = getDb(),
+): Promise<BoardEventRow | null> {
+  const [row] = await exec.select().from(boardCalendarEvent).where(eq(boardCalendarEvent.id, id));
   return row ?? null;
 }
 
@@ -375,6 +383,7 @@ export async function pullBoardCalendar(
             .update(boardCalendarEvent)
             .set({ cancelledAt: now })
             .where(eq(boardCalendarEvent.id, own.id));
+          await announceChange(ctx, own.id);
         }
         continue;
       }
@@ -392,6 +401,13 @@ export async function pullBoardCalendar(
           .update(boardCalendarEvent)
           .set(values)
           .where(eq(boardCalendarEvent.id, own.id));
+        if (
+          own.cancelledAt ||
+          +own.startsAt !== +values.startsAt ||
+          +own.endsAt !== +values.endsAt ||
+          own.allDay !== values.allDay
+        )
+          await announceChange(ctx, own.id);
       } else {
         await ctx.tx.insert(boardCalendarEvent).values({
           ...values,

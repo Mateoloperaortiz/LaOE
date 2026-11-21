@@ -3873,3 +3873,4 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5207 | Liberar un espacio en Mi OE | Retirar solicitud · Cancelar el uso · Revocar aprobación · Motivo de la revocación | INV | Propuesta |
 | T-5208 | Avisos de liberación de espacios | Retiraron una solicitud de espacio · Cancelaron un espacio aprobado · Revocaron tu espacio aprobado | INV | Propuesta |
 | T-5209 | Guardas de la liberación de espacios | Esta solicitud ya no admite ese cambio. · Solo quien pidió el espacio, con su designación de Logística vigente, puede retirarlo o cancelarlo. · La franja ya terminó y no se puede cancelar. · Escribe el motivo de la revocación: quien pidió el espacio lo va a leer. | INV | Propuesta |
+| T-5210 | Cruce que se cierra solo | Cerrado · Se cerró solo: las actividades ya no se cruzan. · Un cruce se cerró solo | Junta | Propuesta |

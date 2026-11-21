@@ -21,6 +21,7 @@ import {
 } from "./occasion-pure";
 import { newPublicId } from "./public-id-pure";
 import { newRotatingSecret } from "./rotating-code-pure";
+import { settleScheduleConflicts } from "./schedule-conflicts";
 
 // Ocasiones (ADR-006, ADR-035): ciclo DRAFT → OPEN → CLOSED, CANCELLED con motivo; fuera de borrador
 // solo cambian título, descripción y lugar. Las lecturas cruzadas (término, comités, ediciones) se
@@ -267,6 +268,12 @@ export async function updateOccasion(
     before,
     after: set,
   });
+  // Cambiar la hora vuelve a mirar sus cruces pendientes (ADR-206 regla 3).
+  if (
+    before.status === "DRAFT" &&
+    (+before.startsAt !== +values.startsAt || +(before.endsAt ?? 0) !== +(values.endsAt ?? 0))
+  )
+    await settleScheduleConflicts(ctx, `o:${id}`);
 }
 
 async function transition(
@@ -381,6 +388,7 @@ export async function cancelOccasion(
     before: { status: before.status },
     after: { status: "CANCELLED", cancelReason, at: now.toISOString() },
   });
+  await settleScheduleConflicts(ctx, `o:${id}`, now);
   return before;
 }
 

@@ -17,7 +17,7 @@ import {
   termSuccessorMissing,
   wordleCompleted,
 } from "@/domain-events/participation";
-import { membershipChanged, personAnonymized } from "@/domain-events/people";
+import { boardCalendarChanged, membershipChanged, personAnonymized } from "@/domain-events/people";
 import { type JobContext, onEvent, onEvents, registerHandler } from "@/jobs/registry";
 import {
   listLiveCommitteeIds,
@@ -46,6 +46,7 @@ import { closeOccasion, getOccasion, listOccasionsForTerm } from "./domain/occas
 import { reconcilePresenceBonuses, reconcileTermPresenceBonuses } from "./domain/presence-streak";
 import { processReconciliationBatch } from "./domain/reconciliation";
 import { runReminders } from "./domain/reminders";
+import { settleScheduleConflictsAs } from "./domain/schedule-conflicts";
 import { recomputeOccasionScore } from "./domain/scores";
 import { createSurveyInvites, deleteSurveyInvitesFor } from "./domain/surveys";
 import { runWordleReminder } from "./domain/wordle-reminder";
@@ -200,6 +201,12 @@ onEvent(challengeCompleted, async ({ challengeId, personId }, ctx) => {
   if (awarded > 0) {
     ctx.log.info({ challengeId, personId, awarded }, "ediciones especiales otorgadas por el reto");
   }
+});
+
+// Una reunión de la Junta cambió de hora o se quitó: sus cruces pendientes se vuelven a mirar y se
+// cierran solos si ya no se cruzan (ADR-206 regla 3).
+onEvent(boardCalendarChanged, async ({ eventId }, ctx) => {
+  await settleScheduleConflictsAs(SYSTEM_ACTOR, `j:${eventId}`, ctx.now);
 });
 
 // Encuesta tras la ocasión (ADR-038 regla 13): al cerrar, una invitación por asistente aprobado y el

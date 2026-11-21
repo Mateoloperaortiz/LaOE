@@ -2,15 +2,17 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { getMacroeventEdition, isMacroeventSlug } from "@/modules/events";
 import {
   canParticipate,
+  getBoardEvent,
   getMembershipRef,
   getPeopleByIds,
   listBoardEventsBetween,
   listMyCommitteeCapabilities,
   listMyMacroeventSeats,
+  listScopeDirectorIds,
   lockMembershipCycles,
   notifyApproval,
   requireApprovalAuthority,
@@ -192,6 +194,93 @@ export async function weeklyScheduleConflicts(personId: string, day: string, now
   }));
 }
 
+type ConflictRow = typeof scheduleConflict.$inferSelect;
+
+/** El intervalo vigente de una actividad del cruce, o `null` si se canceló o se quitó. */
+async function intervalOf(ref: string, exec: Executor) {
+  const id = ref.slice(2);
+  if (ref.startsWith("o:")) {
+    const [row] = await exec
+      .select({ startsAt: occasion.startsAt, endsAt: occasion.endsAt, status: occasion.status })
+      .from(occasion)
+      .where(eq(occasion.id, id));
+    return row && row.status !== "CANCELLED"
+      ? { startsAt: row.startsAt, endsAt: row.endsAt ?? row.startsAt }
+      : null;
+  }
+  if (ref.startsWith("j:")) {
+    const row = await getBoardEvent(id, exec);
+    return row && !row.cancelledAt && !row.allDay
+      ? { startsAt: row.startsAt, endsAt: row.endsAt }
+      : null;
+  }
+  return null;
+}
+
+/**
+ * Avisa a quien reportó el cruce y a las direcciones de las dos actividades, salvo a quien hizo el
+ * cambio (ADR-206 regla 3). Una reunión de la Junta no tiene dirección de comité: el aviso va a quien
+ * la reportó.
+ */
+async function notifyInvolved(
+  ctx: CommandContext,
+  row: ConflictRow,
+  notice: { title: string; body: string; dedupeKey: string },
+  now: Date,
+) {
+  const term = await getCurrentTerm(now, ctx.tx);
+  const recipients = new Set([
+    row.requesterId,
+    ...(term ? await listScopeDirectorIds(term.id, row.scopeKeys, ctx.tx) : []),
+  ]);
+  if (ctx.actor.personId) recipients.delete(ctx.actor.personId);
+  await notifyApproval(ctx, [...recipients], { ...notice, url: `${path}#${row.id}` });
+}
+
+/**
+ * Vuelve a mirar los cruces pendientes de una actividad que cambió de hora o se canceló (ADR-206
+ * regla 3). Si las dos actividades ya no se cruzan, con la misma regla del Calendario, el cruce se
+ * cierra solo: sale de la Mesa y avisa. Corre en la transacción del cambio.
+ */
+export async function settleScheduleConflicts(ctx: CommandContext, ref: string, now = new Date()) {
+  const pending = await ctx.tx
+    .select()
+    .from(scheduleConflict)
+    .where(
+      and(
+        isNull(scheduleConflict.resolvedAt),
+        or(eq(scheduleConflict.firstRef, ref), eq(scheduleConflict.secondRef, ref)),
+      ),
+    )
+    .for("update");
+  const [, closedText, closedTitle] = tList("T-5210");
+  for (const row of pending) {
+    const first = await intervalOf(row.firstRef, ctx.tx);
+    const second = await intervalOf(row.secondRef, ctx.tx);
+    if (first && second && calendarOverlap(first, second)) continue;
+    await ctx.tx
+      .update(scheduleConflict)
+      .set({ resolvedAt: now })
+      .where(eq(scheduleConflict.id, row.id));
+    await ctx.audit({
+      action: "schedule.conflict-closed",
+      entityType: "schedule_conflict",
+      entityId: row.id,
+      after: { first: row.firstRef, second: row.secondRef },
+    });
+    await notifyInvolved(
+      ctx,
+      row,
+      { title: closedTitle, body: closedText, dedupeKey: `cruce-cerrado:${row.id}` },
+      now,
+    );
+  }
+}
+
+export function settleScheduleConflictsAs(actor: Actor, ref: string, now = new Date()) {
+  return runCommand(actor, (ctx) => settleScheduleConflicts(ctx, ref, now));
+}
+
 export function reportConflictAs(
   actor: Actor,
   raw: { day: string; pairKey: string; attempts: string },
@@ -212,6 +301,50 @@ export function reportConflictAs(
       (r) => r.pairKey === input.pairKey,
     );
     if (!pair || !scope.termId) throw new DomainError(t("T-5198"));
+    const [same] = await ctx.tx
+      .select({ id: scheduleConflict.id })
+      .from(scheduleConflict)
+      .where(eq(scheduleConflict.pairKey, pair.pairKey));
+    if (same) return same.id;
+    // El mismo par con otros intervalos reemplaza el pendiente: no nace un duplicado (ADR-206 regla 3).
+    const [pending] = await ctx.tx
+      .select()
+      .from(scheduleConflict)
+      .where(
+        and(
+          eq(scheduleConflict.firstRef, pair.firstRef),
+          eq(scheduleConflict.secondRef, pair.secondRef),
+          isNull(scheduleConflict.resolvedAt),
+        ),
+      )
+      .for("update");
+    if (pending) {
+      if (pending.pairKey === pair.pairKey) return pending.id;
+      const replaced = {
+        ...pair,
+        requesterId: actor.personId,
+        attempts: input.attempts,
+        requestedAt: now,
+      };
+      await ctx.tx
+        .update(scheduleConflict)
+        .set(replaced)
+        .where(eq(scheduleConflict.id, pending.id));
+      await ctx.audit({
+        action: "schedule.conflict-replaced",
+        entityType: "schedule_conflict",
+        entityId: pending.id,
+        before: { pairKey: pending.pairKey, startsAt: pending.startsAt, endsAt: pending.endsAt },
+        after: { pairKey: pair.pairKey, startsAt: pair.startsAt, endsAt: pair.endsAt },
+      });
+      await notifyApproval(ctx, await seatDeciders(pair.seat, scope.termId, ctx.tx), {
+        title: tList("T-5201")[0],
+        body: pair.firstTitle + " · " + pair.secondTitle,
+        url: path + "#" + pending.id,
+        dedupeKey: `cruce-enviado:${pending.id}:${pair.pairKey.slice(0, 16)}`,
+      });
+      return pending.id;
+    }
     const [row] = await ctx.tx
       .insert(scheduleConflict)
       .values({ ...pair, requesterId: actor.personId, attempts: input.attempts, requestedAt: now })
@@ -265,12 +398,12 @@ export function resolveConflictAs(actor: Actor, id: string, raw: string, now = n
       entityId: id,
       after: { seat: row.seat, as, resolution: note },
     });
-    await notifyApproval(ctx, [row.requesterId], {
-      title: tList("T-5201")[1],
-      body: note,
-      url: path + "#" + id,
-      dedupeKey: "cruce-resuelto:" + id,
-    });
+    await notifyInvolved(
+      ctx,
+      row,
+      { title: tList("T-5201")[1], body: note, dedupeKey: `cruce-resuelto:${id}` },
+      now,
+    );
   });
 }
 

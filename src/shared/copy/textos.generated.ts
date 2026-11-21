@@ -17115,6 +17115,12 @@ export const textos = {
     owner: "GH",
     status: "Propuesta",
   },
+  "T-5210": {
+    where: "Cruce que se cierra solo",
+    text: "Cerrado · Se cerró solo: las actividades ya no se cruzan. · Un cruce se cerró solo",
+    owner: "Junta",
+    status: "Propuesta",
+  },
   "T-522": {
     where: "Check-in, agenda y admin: nombre del tipo de ocasión (en el orden del modelo)",
     text: "Actividad · Asamblea · Sesión de edición",

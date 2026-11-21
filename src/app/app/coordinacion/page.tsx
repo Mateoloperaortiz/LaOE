@@ -34,6 +34,7 @@ export default async function CoordinationPage({ searchParams }: PageProps<"/app
     emptyReports,
   ] = tList("T-5195");
   const [, , , , saved] = tList("T-5201");
+  const [closedLabel, closedText] = tList("T-5210");
   const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const reportedKeys = new Set(reported.map((r) => r.pairKey));
   const open = pairs.filter((p) => !reportedKeys.has(p.pairKey));
@@ -91,13 +92,18 @@ export default async function CoordinationPage({ searchParams }: PageProps<"/app
               {r.firstTitle} · {r.secondTitle}
             </h4>
             <p>
-              {r.resolvedAt ? resolved : pending} · {seats[r.seat]} · {formatDateTime(r.startsAt)} –{" "}
-              {formatDateTime(r.endsAt)}
+              {!r.resolvedAt ? pending : r.resolvedById ? resolved : closedLabel} · {seats[r.seat]}{" "}
+              · {formatDateTime(r.startsAt)} – {formatDateTime(r.endsAt)}
             </p>
             <p>
               {r.requesterName} · {r.attempts}
             </p>
-            {r.resolvedAt && (
+            {r.resolvedAt && !r.resolvedById && (
+              <p>
+                {closedText} · {formatDateTime(r.resolvedAt)}
+              </p>
+            )}
+            {r.resolvedAt && r.resolvedById && (
               <p>
                 {r.resolvedByName} ·{" "}
                 {r.resolvedAs === "PRESIDENCY" ? seats.PRESIDENT : seats[r.seat]} ·{" "}

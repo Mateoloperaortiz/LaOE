@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { overlappingIds } from "@/app/admin/_kit/calendar-grid";
 import { closeDb, getDb } from "@/db/client";
 import { notificationRequested } from "@/domain-events/comms";
 import {
@@ -15,15 +16,23 @@ import {
   withdrawSpaceAs,
 } from "@/modules/inventory";
 import {
+  cancelOccasionAs,
   reportConflictAs,
   reportedConflictsFor,
   resolveConflictAs,
   weeklyScheduleConflicts,
 } from "@/modules/participation";
-import { APPOINTMENT_KINDS, listLogisticsSources } from "@/modules/people";
+import { occasion, scheduleConflict } from "@/modules/participation/schema";
+import {
+  APPOINTMENT_KINDS,
+  createBoardEventAs,
+  listLogisticsSources,
+  updateBoardEventAs,
+} from "@/modules/people";
 import { appointment, committeeRoleAssignment } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { t, tLabels, tList } from "@/shared/copy";
+import { APP_TIME_ZONE, utcToZonedInput } from "@/shared/lib/dates-pure";
 import {
   seedAppointment,
   seedCommittee,
@@ -36,6 +45,7 @@ import {
   seedPermission,
   seedTerm,
 } from "../factories";
+import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-16T14:00:00Z");
@@ -349,4 +359,147 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
     releasedAs: "PRESIDENCY",
     releasedById: president,
   });
+});
+
+/** Dos comités con su dirección y una actividad de cada uno a la misma hora. */
+async function twoCommittees() {
+  const term = await seedTerm("2026-2");
+  const vp = await seedMember("cruce-vp@eafit.edu.co"),
+    dX = await seedMember("cruce-x@eafit.edu.co"),
+    dY = await seedMember("cruce-y@eafit.edu.co");
+  await seedAppointment(vp, term, "VP_ADMIN");
+  const x = await seedCommittee("cruce-x"),
+    y = await seedCommittee("cruce-y");
+  await seedCommitteeMembership(dX, x, term, "GENERAL");
+  await seedCommitteeMembership(dY, y, term, "GENERAL");
+  const ox = await seedOccasion(term, {
+    committeeId: x,
+    title: "Plan X",
+    startsAt: start,
+    endsAt: end,
+  });
+  const oy = await seedOccasion(term, {
+    committeeId: y,
+    title: "Plan Y",
+    startsAt: start,
+    endsAt: end,
+  });
+  return { term, vp, dX, dY, x, y, ox: ox.id, oy: oy.id };
+}
+const day = "2026-09-14";
+const attempts = "Las direcciones revisaron dos horarios sin acordar uno.";
+
+it("un cruce pendiente se cierra solo al cancelarse o moverse una actividad, sale de la Mesa y avisa a las direcciones", async () => {
+  const f = await twoCommittees();
+  const [pair] = await weeklyScheduleConflicts(f.dX, day);
+  if (!pair) throw Error("Falta el cruce");
+  const id = await reportConflictAs(actor(f.dX), { day, pairKey: pair.pairKey, attempts });
+  expect((await reportedConflictsFor(f.vp, true)).map((r) => r.id)).toEqual([id]);
+  await cancelOccasionAs({ personId: null, ip: null }, f.oy, "Se canceló la actividad");
+  expect(await reportedConflictsFor(f.vp, true)).toEqual([]);
+  const [closed] = await reportedConflictsFor(f.dX);
+  expect(closed).toMatchObject({ id, resolvedById: null, resolution: null });
+  expect(closed?.resolvedAt).toBeInstanceOf(Date);
+  expect(await recipientsOf(`cruce-cerrado:${id}`)).toEqual([f.dX, f.dY].sort());
+
+  // Una reunión de la Junta que se mueve fuera de la franja también cierra el cruce.
+  const meetingStart = new Date(+end + 3 * 3600000);
+  const meetingEnd = new Date(+meetingStart + 3600000);
+  await seedOccasion(f.term, {
+    committeeId: f.x,
+    title: "Plan X de la tarde",
+    startsAt: meetingStart,
+    endsAt: meetingEnd,
+  });
+  const local = (at: Date) => utcToZonedInput(at, APP_TIME_ZONE);
+  const meeting = await createBoardEventAs(actor(f.vp), {
+    title: "Junta sintética",
+    area: "VP_ADMIN",
+    startsAt: local(meetingStart),
+    endsAt: local(meetingEnd),
+  });
+  const withBoard = (await weeklyScheduleConflicts(f.vp, day)).find(
+    (row) => row.firstRef === `j:${meeting.id}` || row.secondRef === `j:${meeting.id}`,
+  );
+  if (!withBoard) throw Error("Falta el cruce con la Junta");
+  const boardCase = await reportConflictAs(actor(f.vp), {
+    day,
+    pairKey: withBoard.pairKey,
+    attempts,
+  });
+  await updateBoardEventAs(actor(f.vp), meeting.id, {
+    title: "Junta sintética",
+    area: "VP_ADMIN",
+    startsAt: local(new Date(+meetingEnd + 3600000)),
+    endsAt: local(new Date(+meetingEnd + 7200000)),
+  });
+  await drainOutbox();
+  expect((await reportedConflictsFor(f.vp, true)).map((r) => r.id)).not.toContain(boardCase);
+  expect(await recipientsOf(`cruce-cerrado:${boardCase}`)).toEqual([f.vp]);
+});
+
+it("volver a reportar el par con otros intervalos reemplaza el pendiente y la resolución avisa a las dos direcciones", async () => {
+  const f = await twoCommittees();
+  const [first] = await weeklyScheduleConflicts(f.dX, day);
+  if (!first) throw Error("Falta el cruce");
+  const id = await reportConflictAs(actor(f.dX), { day, pairKey: first.pairKey, attempts });
+  // La actividad Y se corre media hora y sigue cruzándose: el par es el mismo, con otro intervalo.
+  await getDb()
+    .update(occasion)
+    .set({ startsAt: new Date(+start + 1800000), endsAt: new Date(+end + 1800000) })
+    .where(eq(occasion.id, f.oy));
+  const [moved] = await weeklyScheduleConflicts(f.dY, day);
+  if (!moved) throw Error("Falta el cruce movido");
+  expect(moved.pairKey).not.toBe(first.pairKey);
+  const again = await reportConflictAs(actor(f.dY), {
+    day,
+    pairKey: moved.pairKey,
+    attempts: "Volvimos a intentarlo con la nueva hora.",
+  });
+  expect(again).toBe(id);
+  const rows = await getDb().select().from(scheduleConflict);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    pairKey: moved.pairKey,
+    attempts: "Volvimos a intentarlo con la nueva hora.",
+    startsAt: new Date(+start + 1800000),
+  });
+  await resolveConflictAs(actor(f.vp), id, "Y se corre a la tarde.");
+  expect(await recipientsOf(`cruce-resuelto:${id}`)).toEqual([f.dX, f.dY].sort());
+});
+
+it("una actividad sin hora de fin se cruza igual sin importar cuál de las dos sea, como en el Calendario", async () => {
+  const middle = new Date((+start + +end) / 2);
+  for (const at of [start, middle, end])
+    for (const ownWithoutEnd of [true, false]) {
+      await truncateAll();
+      const term = await seedTerm("2026-2");
+      const dX = await seedMember("sin-fin-x@eafit.edu.co");
+      const x = await seedCommittee("sin-fin-x"),
+        y = await seedCommittee("sin-fin-y");
+      await seedCommitteeMembership(dX, x, term, "GENERAL");
+      const instant = await seedOccasion(term, {
+        committeeId: ownWithoutEnd ? x : y,
+        title: "Sin hora de fin",
+        startsAt: at,
+        endsAt: null,
+      });
+      const span = await seedOccasion(term, {
+        committeeId: ownWithoutEnd ? y : x,
+        title: "Con hora de fin",
+        startsAt: start,
+        endsAt: end,
+      });
+      const marked = overlappingIds([
+        { id: instant.id, startsAt: at, endsAt: at },
+        { id: span.id, startsAt: start, endsAt: end },
+      ]);
+      expect({ at, ownWithoutEnd, pairs: (await weeklyScheduleConflicts(dX, day)).length }).toEqual(
+        {
+          at,
+          ownWithoutEnd,
+          pairs: marked.size === 2 ? 1 : 0,
+        },
+      );
+    }
 });

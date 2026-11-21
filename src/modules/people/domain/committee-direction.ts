@@ -9,6 +9,7 @@ import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
+  appointment,
   committee,
   committeeMembership,
   committeeRole,
@@ -130,6 +131,55 @@ export const listMyCommitteeCapabilities = cache(
     return [...byCommittee.values()];
   },
 );
+
+/**
+ * Quiénes dirigen en el término cada ámbito de un calendario: «c:<comité>» son los cargos vivos de
+ * dirección del comité, los mismos de `listMyCommitteeCapabilities`, y «m:<edición>» la mesa de esa
+ * edición, la misma de `listMyMacroeventSeats`. Otro ámbito no tiene dirección. Los avisos de los
+ * cruces van a estas direcciones (ADR-206 regla 3).
+ */
+export async function listScopeDirectorIds(
+  termId: string,
+  scopes: readonly string[],
+  exec: Executor = getDb(),
+): Promise<string[]> {
+  const committees = scopes.flatMap((scope) => (scope.startsWith("c:") ? [scope.slice(2)] : []));
+  const editions = scopes.flatMap((scope) => (scope.startsWith("m:") ? [scope.slice(2)] : []));
+  const ids = new Set<string>();
+  if (committees.length > 0) {
+    const rows = await exec
+      .selectDistinct({ personId: committeeRoleAssignment.personId })
+      .from(committeeRoleAssignment)
+      .innerJoin(committeeRole, eq(committeeRole.code, committeeRoleAssignment.roleCode))
+      .innerJoin(committee, eq(committee.id, committeeRoleAssignment.committeeId))
+      .innerJoin(membership, eq(membership.personId, committeeRoleAssignment.personId))
+      .where(
+        and(
+          inArray(committeeRoleAssignment.committeeId, committees),
+          eq(committeeRoleAssignment.termId, termId),
+          isNull(committeeRoleAssignment.endedAt),
+          eq(committeeRole.isLeadership, true),
+          inArray(committee.status, ["ACTIVE", "ON_TRIAL"]),
+          inArray(membership.status, [...DIRECTION_STATUSES]),
+        ),
+      );
+    for (const row of rows) ids.add(row.personId);
+  }
+  if (editions.length > 0) {
+    const rows = await exec
+      .selectDistinct({ personId: appointment.personId })
+      .from(appointment)
+      .where(
+        and(
+          inArray(appointment.editionId, editions),
+          eq(appointment.kind, "MACROEVENT_DIRECTOR"),
+          eq(appointment.termId, termId),
+        ),
+      );
+    for (const row of rows) ids.add(row.personId);
+  }
+  return [...ids].sort();
+}
 
 export interface MissingRequiredRoles {
   committee: CommitteeRef;
