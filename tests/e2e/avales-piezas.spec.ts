@@ -156,15 +156,13 @@ test("un aviso del comité con imagen en una nota al pie GFM se rechaza y uno so
   await page.getByRole("link", { name: nuevoAnuncio, exact: true }).click();
   await page.getByLabel(t("T-335"), { exact: true }).fill("Aviso con nota al pie");
   await page
-    .getByLabel(t("T-336"), { exact: true })
+    .getByLabel(t("T-336"))
     .fill("Ver detalles[^1].\n\n[^1]: ![Afiche](/api/media/archivo)");
   await page.getByRole("button", { name: t("T-342"), exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(t("T-5185"));
+  await expect(page.getByRole("alert").filter({ hasText: t("T-5185") })).toBeVisible();
 
   await page.getByLabel(t("T-335"), { exact: true }).fill("Aviso de texto con nota al pie");
-  await page
-    .getByLabel(t("T-336"), { exact: true })
-    .fill("Ver detalles[^1].\n\n[^1]: Solo texto en la nota.");
+  await page.getByLabel(t("T-336")).fill("Ver detalles[^1].\n\n[^1]: Solo texto en la nota.");
   await page.getByRole("button", { name: t("T-342"), exact: true }).click();
   await expect(page.getByText("Aviso de texto con nota al pie", { exact: true })).toBeVisible();
 });
