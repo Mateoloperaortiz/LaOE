@@ -1,10 +1,16 @@
 import { mkdir } from "node:fs/promises";
 import { expect } from "@playwright/test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { t, tList } from "@/shared/copy";
+import { Button } from "@/shared/ui/Button";
+import { Chip } from "@/shared/ui/Chip";
+import { Switch } from "@/shared/ui/Choice";
 import { seedCommittee } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
+import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -56,18 +62,26 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
     [1979, "light", "user-1979"],
   ] as const) {
     await page.setViewportSize({ width, height: 1000 });
-    const hasColorTransition = await requestButton.evaluate((button, value) => {
-      document.documentElement.dataset.theme = value;
-      window.scrollTo(0, 0);
-      return button
+    await switchTheme(page, theme);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const transitionState = await requestButton.evaluate((button) => {
+      const style = getComputedStyle(button);
+      const running = button
         .getAnimations()
         .some(
           (animation) =>
             animation instanceof CSSTransition &&
             ["color", "background-color"].includes(animation.transitionProperty),
         );
-    }, theme);
-    expect(hasColorTransition).toBe(false);
+      return {
+        running,
+        property: style.transitionProperty,
+        durationMs: Number.parseFloat(style.transitionDuration) * 1000,
+      };
+    });
+    expect(transitionState.running).toBe(false);
+    expect(transitionState.property).toContain("background-color");
+    expect(transitionState.durationMs).toBeGreaterThan(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-309"));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -89,6 +103,116 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByRole("searchbox")).toBeVisible();
+  await sinViolaciones(page);
+});
+
+test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devuelve después", async ({
+  page,
+}) => {
+  await page.goto("/app/comites");
+  await page.evaluate(() => document.fonts.ready);
+  const sampleHtml = renderToStaticMarkup(
+    createElement(
+      "div",
+      { id: "e2e-theme-controls", className: "mt-6 flex flex-wrap items-center gap-3" },
+      createElement(Button, { id: "e2e-theme-button" }, "Acción principal"),
+      createElement(Chip, { selected: true, id: "e2e-theme-chip-selected" }, "Todo"),
+      createElement(Chip, { id: "e2e-theme-chip-idle" }, "Comités"),
+      createElement(Switch, { id: "e2e-theme-switch", label: "Avisos de prueba" }),
+    ),
+  );
+  await page.evaluate((html) => {
+    const main = document.querySelector("#member-content");
+    if (!main) throw new Error("falta #member-content");
+    main.insertAdjacentHTML("beforeend", html);
+    const probes: [string, Element | null][] = [
+      ["button", main.querySelector("#e2e-theme-button")],
+      ["chip-selected", main.querySelector("#e2e-theme-chip-selected")],
+      ["chip-idle", main.querySelector("#e2e-theme-chip-idle")],
+      ["choice", main.querySelector('#e2e-theme-switch + span[aria-hidden="true"]')],
+    ];
+    for (const [name, el] of probes) {
+      if (!el) throw new Error(`falta el elemento ${name}`);
+      el.setAttribute("data-theme-probe", name);
+    }
+  }, sampleHtml);
+
+  const readProbes = () =>
+    page.evaluate(() => {
+      const names = ["button", "chip-selected", "chip-idle", "choice"] as const;
+      return Object.fromEntries(
+        names.map((name) => {
+          const el = document.querySelector(`[data-theme-probe="${name}"]`);
+          if (!el) throw new Error(`falta sonda ${name}`);
+          const style = getComputedStyle(el);
+          const running = el
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation instanceof CSSTransition &&
+                ["color", "background-color"].includes(animation.transitionProperty),
+            ).length;
+          return [
+            name,
+            {
+              backgroundColor: style.backgroundColor,
+              property: style.transitionProperty,
+              durationMs: Number.parseFloat(style.transitionDuration) * 1000,
+              running,
+            },
+          ];
+        }),
+      );
+    });
+
+  await switchTheme(page, "light");
+  const light = await readProbes();
+  for (const probe of Object.values(light)) {
+    expect(probe.property).toContain("background-color");
+    expect(probe.durationMs).toBeGreaterThan(0);
+    expect(probe.running).toBe(0);
+  }
+
+  await page.evaluate(() => {
+    const events: string[] = [];
+    (window as unknown as { __themeTransitionEvents?: string[] }).__themeTransitionEvents = events;
+    for (const el of document.querySelectorAll("[data-theme-probe]")) {
+      el.addEventListener("transitionrun", (event) => {
+        events.push(
+          `${el.getAttribute("data-theme-probe")}:${(event as TransitionEvent).propertyName}`,
+        );
+      });
+    }
+  });
+
+  await switchTheme(page, "dark");
+  const dark = await readProbes();
+  const darkEvents = await page.evaluate(
+    () =>
+      (window as unknown as { __themeTransitionEvents?: string[] }).__themeTransitionEvents ?? [],
+  );
+  expect(darkEvents).toEqual([]);
+  for (const [name, probe] of Object.entries(dark)) {
+    expect(probe.running).toBe(0);
+    expect(probe.property).toContain("background-color");
+    expect(probe.durationMs).toBeGreaterThan(0);
+    expect(probe.backgroundColor).not.toBe(light[name]?.backgroundColor);
+  }
+  await sinViolaciones(page);
+
+  await switchTheme(page, "light");
+  const restored = await readProbes();
+  const allEvents = await page.evaluate(
+    () =>
+      (window as unknown as { __themeTransitionEvents?: string[] }).__themeTransitionEvents ?? [],
+  );
+  expect(allEvents).toEqual([]);
+  for (const [name, probe] of Object.entries(restored)) {
+    expect(probe.running).toBe(0);
+    expect(probe.property).toContain("background-color");
+    expect(probe.durationMs).toBeGreaterThan(0);
+    expect(probe.backgroundColor).toBe(light[name]?.backgroundColor);
+  }
   await sinViolaciones(page);
 });
 

@@ -22,6 +22,7 @@ import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -276,13 +277,10 @@ test("GH cambia el puesto con asistencia igual y el detalle es legible en ambos 
     [360, "dark", "100%", "mobile-dark"],
   ] as const) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.evaluate(
-      ({ theme, scale }) => {
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.fontSize = scale;
-      },
-      { theme, scale },
-    );
+    await switchTheme(page, theme);
+    await page.evaluate((fontSize) => {
+      document.documentElement.style.fontSize = fontSize;
+    }, scale);
     await podium.scrollIntoViewIfNeeded();
     expect(await podium.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
     await sinViolaciones(page);

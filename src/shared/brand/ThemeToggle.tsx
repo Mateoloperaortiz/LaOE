@@ -8,6 +8,24 @@ type Tema = "light" | "dark";
 
 const CLAVE = "oe-tema";
 
+type ThemeRoot = Pick<HTMLElement, "setAttribute" | "removeAttribute" | "offsetHeight">;
+
+const CHANGING_ATTR = "data-theme-changing";
+
+/**
+ * Cambia el tema suspendiendo las transiciones del documento durante el recalculo de estilos,
+ * para que ningún control pase 150 ms con colores a medio camino entre claro y oscuro.
+ */
+export function applyTheme(theme: Tema, root: ThemeRoot = document.documentElement): void {
+  root.setAttribute(CHANGING_ATTR, "");
+  try {
+    root.setAttribute("data-theme", theme);
+    void root.offsetHeight;
+  } finally {
+    root.removeAttribute(CHANGING_ATTR);
+  }
+}
+
 function temaActual(): Tema {
   const explicito = document.documentElement.getAttribute("data-theme");
   if (explicito === "dark" || explicito === "light") {
@@ -35,7 +53,7 @@ export function ThemeToggle({ etiquetas }: Props) {
 
   function alternar() {
     const siguiente: Tema = temaActual() === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", siguiente);
+    applyTheme(siguiente);
     try {
       localStorage.setItem(CLAVE, siguiente);
     } catch {

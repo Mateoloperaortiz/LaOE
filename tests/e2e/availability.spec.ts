@@ -4,6 +4,7 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
+import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -87,12 +88,10 @@ async function inspectLayouts(page: Page, surface: string) {
   const dir = process.env.AVAILABILITY_REVIEW_DIR;
   if (dir) await mkdir(dir, { recursive: true });
   for (const width of [390, 1440]) {
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 1000 });
-      await page.evaluate((value) => {
-        document.documentElement.dataset.theme = value;
-        window.scrollTo(0, 0);
-      }, theme);
+      await switchTheme(page, theme);
+      await page.evaluate(() => window.scrollTo(0, 0));
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );

@@ -761,3 +761,13 @@
     transition: none;
   }
 }
+
+/* Suspende las transiciones del documento mientras cambia el tema para que ningún color quede a
+   medio camino entre claro y oscuro; ThemeToggle las devuelve apenas asienta el estilo nuevo. */
+:root[data-theme-changing],
+:root[data-theme-changing] *,
+:root[data-theme-changing] *::before,
+:root[data-theme-changing] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: debe suspender cualquier transición del documento, incluidas las reglas de hojas de área. */
+  transition: none !important;
+}
