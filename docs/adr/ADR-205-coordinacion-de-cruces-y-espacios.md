@@ -1,6 +1,14 @@
-# ADR-205 · Coordinación de horarios y espacios de la OE
+# ADR-205: Coordinación de horarios y espacios de la OE
 
-Aceptada el 18 de noviembre de 2026. Desarrolla A8 de [ADR-195](ADR-195-los-avales-de-la-junta.md) y el calendario de [ADR-197](ADR-197-las-herramientas-de-presidencia.md). Fuentes de la OE: Estatutos, arts. 24.5, 24.6 y 37.5, y propuesta de Gestión Humana, págs. 10–11 y 14.
+- Estado: Aceptada (2026-11-18)
+- Fecha: 2026-11-18
+- Desarrolla A8 de [ADR-195](ADR-195-los-avales-de-la-junta.md) y el calendario de [ADR-197](ADR-197-las-herramientas-de-presidencia.md).
+
+## Contexto
+
+Fuentes de la OE: Estatutos, arts. 24.5, 24.6 y 37.5, y propuesta de Gestión Humana, págs. 10–11 y 14.
+
+## Decisión
 
 1. Las direcciones intentan acordar el horario. Si el cruce persiste, una dirección involucrada registra qué intentaron. La casa exige que los horarios del calendario aún se crucen. Cuando ambas sesiones pertenecen a macroeventos distintos decide la VP de Gestión Humana. La VP Administrativa coordina los demás cruces. La Junta también puede registrar un cruce desde su calendario.
 2. En Mi OE las direcciones pueden comparar la semana de sus actividades con las sesiones de macroevento. Las reuniones de la Junta solo entran en la vista de la Junta. Un cruce queda identificado por las dos actividades y sus intervalos. La persona responsable registra la resolución y las direcciones aplican los cambios en el calendario. Las direcciones involucradas pueden consultar la resolución. La Junta ve los títulos completos para coordinar. Cada dirección de comité conserva el ámbito de su calendario.

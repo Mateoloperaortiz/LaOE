@@ -55,8 +55,8 @@ Hasta hoy ningún cargo de la junta decide nada por su nombramiento, salvo la VP
 ## Preguntas que se resuelven antes de su tramo
 
 - **A2.** ¿Una falta que registra ADMIN también espera el aval de la VP de GH, o solo las que anotan las direcciones de GH de los comités?
-- **A5.** Toda compra necesita aval antes del pago, por cualquier monto. El comité adjunta el contrato, el análisis del abogado de la Universidad y el visto bueno del coordinador del macroproceso. La VP Financiera o la Presidencia registra su firma. [ADR-200](ADR-200-aval-de-cada-compra.md) y [ADR-201](ADR-201-respaldos-y-firma-de-contratos.md)
-- **A6.** El comité pide el aval para todos los canales propios del grupo, incluida su cartelera de Mi OE. Después del aval, el comité publica manualmente en el canal elegido. [ADR-202](ADR-202-aval-y-publicacion-de-piezas.md)
+- **A5.** ¿Toda compra pide aval, o solo desde un monto? ¿Qué debe traer un contrato (documento, proveedor, monto, visto bueno del abogado) y quién lo firma: la VP Financiera, la Presidencia o cualquiera de las dos?
+- **A6.** ¿Para qué canales se piden las piezas, y la pieza aprobada se publica sola o la publica el comité?
 - **A7.** ¿Toda reserva pide aval, o solo las que la VP marque, por material o por cantidad?
 - **A8.** ¿Qué espacios administra la OE? ¿«Cruce de planes» es un aviso cuando dos actividades caen a la misma hora, o un aval que pide quien agenda?
 
@@ -72,6 +72,10 @@ Hasta hoy ningún cargo de la junta decide nada por su nombramiento, salvo la VP
 Regla 1: la Presidencia puede devolver el aval de evento con comentarios antes de decidirlo. Devolver no decide: el comité lo corrige y lo envía otra vez como una versión nueva, y queda la historia de versiones y comentarios. Aprobar o rechazar sigue siendo una sola vez ([ADR-197](ADR-197-las-herramientas-de-presidencia.md) regla 1).
 
 ## Resoluciones del 18 de noviembre de 2026
+
+**A5.** [ADR-200](ADR-200-aval-de-cada-compra.md) establece que toda compra necesita aval antes del pago, por cualquier monto; [ADR-201](ADR-201-respaldos-y-firma-de-contratos.md) fija el contrato y sus dos respaldos y la firma de la VP Financiera o la Presidencia.
+
+**A6.** [ADR-202](ADR-202-aval-y-publicacion-de-piezas.md) define el aval para todos los canales propios del comité, incluida su cartelera en Mi OE, y la publicación manual posterior.
 
 **A7.** [ADR-204](ADR-204-aval-logistico-de-materiales.md) establece que aprobar la lista, cantidades y fechas es el aval puntual de la VP para confirmar las existencias.
 

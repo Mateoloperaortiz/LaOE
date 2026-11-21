@@ -1,6 +1,14 @@
-# ADR-204 · La VP autoriza la lista de materiales del préstamo
+# ADR-204: La VP autoriza la lista de materiales del préstamo
 
-Aceptada el 18 de noviembre de 2026. Desarrolla A7 de [ADR-195](ADR-195-los-avales-de-la-junta.md) y enmienda la confirmación directa de [ADR-150](ADR-150-inventario-reservas-y-operacion-logistica.md). Fuentes de la OE: Reglamento, arts. 36 y 54, y propuesta de Administrativa, págs. 8 y 12–13.
+- Estado: Aceptada (2026-11-18)
+- Fecha: 2026-11-18
+- Desarrolla A7 de [ADR-195](ADR-195-los-avales-de-la-junta.md) y enmienda la confirmación directa de [ADR-150](ADR-150-inventario-reservas-y-operacion-logistica.md).
+
+## Contexto
+
+Fuentes de la OE: Reglamento, arts. 36 y 54, y propuesta de Administrativa, págs. 8 y 12–13.
+
+## Decisión
 
 1. Logística presenta el aval del evento de su comité aprobado por Presidencia, las actas o su referencia, los materiales y las fechas. Para macroeventos y préstamos sin evento registra un respaldo identificable. En la excepción por fuerza mayor referencia la respuesta escrita de la Junta. Las solicitudes a menos de quince días del evento llevan motivo para revisión de la VP.
 2. La VP Administrativa decide la lista una vez. La Presidencia la suple cuando el cargo está ausente. La decisión incluye el cargo, la persona, la fecha y el motivo de rechazo. Solicitud y resultado producen avisos.

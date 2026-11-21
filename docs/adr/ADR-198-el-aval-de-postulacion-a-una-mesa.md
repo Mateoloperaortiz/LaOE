@@ -1,4 +1,4 @@
-# ADR-198 · El aval de postulación a una mesa
+# ADR-198: El aval de postulación a una mesa
 
 - Estado: Propuesta
 - Fecha: 2026-11-18

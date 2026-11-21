@@ -1,4 +1,4 @@
-# ADR-199 · Los avales de la VP Financiera
+# ADR-199: Los avales de la VP Financiera
 
 - Estado: Propuesta
 - Fecha: 2026-11-18

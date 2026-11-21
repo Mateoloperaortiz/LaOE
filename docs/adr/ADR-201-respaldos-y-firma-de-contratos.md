@@ -1,11 +1,14 @@
-# ADR-201 · El contrato y sus dos respaldos para la firma
+# ADR-201: El contrato y sus dos respaldos para la firma
 
 - Estado: Aceptada (2026-11-18)
+- Fecha: 2026-11-18
 - Desarrolla los contratos de A5 en [ADR-195](ADR-195-los-avales-de-la-junta.md). La aprobación de cada compra se rige por [ADR-200](ADR-200-aval-de-cada-compra.md).
 
-## Decisión
+## Contexto
 
 El art. 75 del Reglamento exige el análisis del abogado de la Universidad y el visto bueno del coordinador del macroproceso interesado antes de que la VP Financiera o la Presidencia firme en nombre de la OE. Mateo confirmó que el comité adjunta el contrato y los dos respaldos en la casa.
+
+## Decisión
 
 1. Finanzas del comité identifica el objeto, el proveedor y el monto. Adjunta un archivo en cada uno de los tres campos y envía el expediente a la Mesa de ambos cargos.
 2. La VP Financiera o la Presidencia pueden registrar su propia firma, aun cuando ambos cargos tengan titular. También pueden rechazar con motivo. La primera decisión queda en el expediente con persona, cargo y fecha. Se trata del registro de una firma hecha por la persona en el contrato. Para corregir los documentos se presenta otra solicitud.
