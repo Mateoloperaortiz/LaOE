@@ -4,6 +4,7 @@ Las reglas del sistema viven en [adr/](adr/README.md), una por archivo. Esta tab
 
 | ADR | Regla | Decisión en una línea | Estado |
 | --- | --- | --- | --- |
+| [206](adr/ADR-206-liberar-espacios-y-ajustes-a-los-avales.md) | Liberar espacios y cruces | Quien pidió retira o cancela, quien decide revoca con motivo; un cruce que deja de serlo se cierra solo; Mercadeo cuenta por persona y la postulación sin decidir vence con su semestre | Propuesta |
 | [202](adr/ADR-202-aval-y-publicacion-de-piezas.md) | Piezas de comunicación | La VP avala la pieza para el canal propio elegido y el comité la publica manualmente | Aceptada |
 | [201](adr/ADR-201-respaldos-y-firma-de-contratos.md) | Contratos | El comité adjunta el contrato y ambos respaldos para que la VP Financiera o la Presidencia registre su firma | Aceptada |
 | [200](adr/ADR-200-aval-de-cada-compra.md) | Compras y pagos | La VP Financiera aprueba cada compra antes de que Finanzas registre el pago | Aceptada |

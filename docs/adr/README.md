@@ -13,6 +13,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 
 | ADR | Título | Estado |
 | --- | --- | --- |
+| [ADR-206](ADR-206-liberar-espacios-y-ajustes-a-los-avales.md) | Liberar espacios y ajustes a los avales A3, A6 y A8 | Propuesta |
 | [ADR-205](ADR-205-coordinacion-de-cruces-y-espacios.md) | VP competente en un cruce y reserva de espacios de la OE | Aceptada |
 | [ADR-204](ADR-204-aval-logistico-de-materiales.md) | Aval logístico y saldo autorizado para reservar materiales | Aceptada |
 | [ADR-203](ADR-203-acompanamiento-de-mercadeo.md) | Acompañamiento del CCM a las tres primeras publicaciones de cada dirección de Mercadeo | Aceptada |
