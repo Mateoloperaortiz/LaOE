@@ -25,7 +25,7 @@ vi.mock("@/modules/wallet", async () => {
 beforeEach(() => {
   vi.resetAllMocks();
   state.available.mockReturnValue({ apple: true, google: true });
-  state.actor.mockResolvedValue({ personId: "persona-sintetica" });
+  state.actor.mockResolvedValue({ personId: "persona-sintetica", access: "MEMBER" });
 });
 
 /** La emisión falla con `error`: la respuesta de la ruta y lo que dejó en el registro. */
