@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { boardCalendarPush } from "@/domain-events/people";
+import { boardCalendarChanged, boardCalendarPush } from "@/domain-events/people";
 import { type Env, getEnv } from "@/env";
 import {
+  boardCalendarStatus,
   cancelBoardEventAs,
   createBoardEventAs,
   listBoardEventsBetween,
@@ -107,6 +108,12 @@ async function rowOf(id: string) {
 async function pushes(): Promise<string[]> {
   return (
     await getDb().select().from(outbox).where(eq(outbox.eventType, boardCalendarPush.type))
+  ).map((row) => (row.payload as { eventId: string }).eventId);
+}
+
+async function changedEvents(): Promise<string[]> {
+  return (
+    await getDb().select().from(outbox).where(eq(outbox.eventType, boardCalendarChanged.type))
   ).map((row) => (row.payload as { eventId: string }).eventId);
 }
 
@@ -299,5 +306,183 @@ describe("la sincronización con Google Calendar", () => {
 
     await expect(pushBoardEvent(id)).rejects.toThrow();
     expect(await rowOf(id)).toMatchObject({ googleEventId: null, syncError: "REJECTED 500" });
+  });
+
+  it("si Google responde 410 por marcador vencido, rehace la lectura completa, guarda marcador nuevo y conserva board-calendar.changed", async () => {
+    const t0 = new Date("2099-02-01T12:00:00Z");
+    const t1 = new Date("2099-03-01T12:00:00Z");
+    const t2 = new Date("2099-03-01T12:05:00Z");
+
+    google.put({
+      id: "ext-pasada",
+      status: "confirmed",
+      summary: "Reunión histórica fuera de ventana",
+      start: { dateTime: "2099-01-10T14:00:00-05:00" },
+      end: { dateTime: "2099-01-10T15:00:00-05:00" },
+    });
+    google.put({
+      id: "ext-movida",
+      status: "confirmed",
+      summary: "Reunión que cambia de hora",
+      start: { dateTime: "2099-03-03T14:00:00-05:00" },
+      end: { dateTime: "2099-03-03T15:00:00-05:00" },
+    });
+    google.put({
+      id: "ext-cancelada",
+      status: "confirmed",
+      summary: "Reunión que se cancela",
+      start: { dateTime: "2099-03-04T14:00:00-05:00" },
+      end: { dateTime: "2099-03-04T15:00:00-05:00" },
+    });
+    google.put({
+      id: "ext-purgada",
+      status: "confirmed",
+      summary: "Reunión borrada y purgada en Google",
+      start: { dateTime: "2099-03-05T14:00:00-05:00" },
+      end: { dateTime: "2099-03-05T15:00:00-05:00" },
+    });
+
+    expect(await pullBoardCalendar(t0)).toEqual({ read: 4, queued: 0 });
+    expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t0, lastError: "" });
+
+    const byGoogleId = async (googleEventId: string) => {
+      const [row] = await getDb()
+        .select()
+        .from(boardCalendarEvent)
+        .where(eq(boardCalendarEvent.googleEventId, googleEventId));
+      return row;
+    };
+    const pastRow = await byGoogleId("ext-pasada");
+    const movedRow = await byGoogleId("ext-movida");
+    const cancelledRow = await byGoogleId("ext-cancelada");
+    const purgedRow = await byGoogleId("ext-purgada");
+    expect(pastRow && movedRow && cancelledRow && purgedRow).toBeTruthy();
+
+    // Durante la pausa larga: una cambia de hora, una queda cancelada, una desaparece y nace una nueva.
+    google.put({
+      ...(google.events.get("ext-movida") as GoogleCalendarEvent),
+      start: { dateTime: "2099-03-03T16:00:00-05:00" },
+      end: { dateTime: "2099-03-03T17:00:00-05:00" },
+    });
+    google.put({
+      ...(google.events.get("ext-cancelada") as GoogleCalendarEvent),
+      status: "cancelled",
+    });
+    google.events.delete("ext-purgada");
+    google.events.delete("ext-pasada");
+    google.put({
+      id: "ext-nueva",
+      status: "confirmed",
+      summary: "Reunión nueva tras la pausa",
+      start: { dateTime: "2099-03-06T14:00:00-05:00" },
+      end: { dateTime: "2099-03-06T15:00:00-05:00" },
+    });
+
+    // Doble de Google: rechaza con 410 cualquier `updatedMin` anterior al 2099-02-15.
+    const listQueries: Array<{ updatedMin: string | null; status: number }> = [];
+    const expiredBefore = new Date("2099-02-15T00:00:00Z").getTime();
+    setGoogleCalendarTransport(async (url, init) => {
+      if (
+        !url.startsWith("https://oauth2.googleapis.com/token") &&
+        (init.method ?? "GET") === "GET"
+      ) {
+        const updatedMin = new URL(url).searchParams.get("updatedMin");
+        if (updatedMin && new Date(updatedMin).getTime() < expiredBefore) {
+          listQueries.push({ updatedMin, status: 410 });
+          return new Response(null, { status: 410 });
+        }
+        listQueries.push({ updatedMin, status: 200 });
+      }
+      return google.transport(url, init);
+    });
+
+    // Se recupera en la misma llamada: primero 410 con updatedMin viejo, luego lectura completa sin updatedMin.
+    expect(await pullBoardCalendar(t1)).toEqual({ read: 3, queued: 0 });
+    expect(listQueries).toEqual([
+      { updatedMin: new Date(t0.getTime() - 2 * 60 * 1000).toISOString(), status: 410 },
+      { updatedMin: null, status: 200 },
+    ]);
+    expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t1, lastError: "" });
+
+    // Se actualizó la movida, se cancelaron la cancelada y la purgada, la histórica fuera de ventana sigue viva y entró la nueva.
+    expect((await byGoogleId("ext-movida"))?.startsAt).toEqual(new Date("2099-03-03T21:00:00Z"));
+    expect((await byGoogleId("ext-cancelada"))?.cancelledAt).toBeInstanceOf(Date);
+    expect((await byGoogleId("ext-purgada"))?.cancelledAt).toBeInstanceOf(Date);
+    expect((await byGoogleId("ext-pasada"))?.cancelledAt).toBeNull();
+    expect((await byGoogleId("ext-nueva"))?.title).toBe("Reunión nueva tras la pausa");
+
+    // El aviso `board-calendar.changed` se emitió para las tres que cambiaron o se quitaron (y no para la histórica ni la nueva).
+    const emitted = await changedEvents();
+    expect(emitted.sort()).toEqual([movedRow?.id, cancelledRow?.id, purgedRow?.id].sort());
+
+    // La lectura siguiente ya manda el marcador nuevo (t1) y entra sin 410.
+    expect(await pullBoardCalendar(t2)).toEqual({ read: 3, queued: 0 });
+    expect(listQueries.at(-1)).toEqual({
+      updatedMin: new Date(t1.getTime() - 2 * 60 * 1000).toISOString(),
+      status: 200,
+    });
+    expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t2, lastError: "" });
+  });
+
+  it("si la lectura completa tras un 410 falla, limpia el marcador vencido y no entra en bucle ante 410 sin marcador", async () => {
+    const t0 = new Date("2099-02-01T12:00:00Z");
+    const t1 = new Date("2099-03-01T12:00:00Z");
+    const t2 = new Date("2099-03-01T12:05:00Z");
+
+    await pullBoardCalendar(t0);
+    expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t0, lastError: "" });
+
+    // Primer 410 (updatedMin viejo) seguido de un fallo transitorio 503 en la lectura completa.
+    const seen: Array<{ updatedMin: string | null; status: number }> = [];
+    let attempt = 0;
+    setGoogleCalendarTransport(async (url, init) => {
+      if (url.startsWith("https://oauth2.googleapis.com/token")) {
+        return Response.json({ access_token: "token-sintetico", expires_in: 3600 });
+      }
+      const updatedMin = new URL(url).searchParams.get("updatedMin");
+      attempt += 1;
+      if (attempt === 1) {
+        seen.push({ updatedMin, status: 410 });
+        return new Response(null, { status: 410 });
+      }
+      if (attempt === 2) {
+        seen.push({ updatedMin, status: 503 });
+        return new Response(null, { status: 503 });
+      }
+      seen.push({ updatedMin, status: 200 });
+      return google.transport(url, init);
+    });
+
+    await expect(pullBoardCalendar(t1)).rejects.toThrow("Google Calendar rechazó la lectura");
+    expect(await boardCalendarStatus()).toMatchObject({
+      lastPulledAt: null,
+      lastError: "REJECTED 503",
+    });
+
+    // Como el marcador vencido quedó limpio, el siguiente turno va directo a lectura completa y se recupera.
+    expect(await pullBoardCalendar(t2)).toEqual({ read: 0, queued: 0 });
+    expect(seen).toEqual([
+      { updatedMin: new Date(t0.getTime() - 2 * 60 * 1000).toISOString(), status: 410 },
+      { updatedMin: null, status: 503 },
+      { updatedMin: null, status: 200 },
+    ]);
+    expect(await boardCalendarStatus()).toMatchObject({ lastPulledAt: t2, lastError: "" });
+
+    // Si Google responde 410 incluso sin marcador, no reintenta en bucle.
+    await truncateAll();
+    let callsWithoutMarker = 0;
+    setGoogleCalendarTransport(async (url) => {
+      if (url.startsWith("https://oauth2.googleapis.com/token")) {
+        return Response.json({ access_token: "token-sintetico", expires_in: 3600 });
+      }
+      callsWithoutMarker += 1;
+      return new Response(null, { status: 410 });
+    });
+    await expect(pullBoardCalendar(t2)).rejects.toThrow("Google Calendar rechazó la lectura");
+    expect(callsWithoutMarker).toBe(1);
+    expect(await boardCalendarStatus()).toMatchObject({
+      lastPulledAt: null,
+      lastError: "REJECTED 410",
+    });
   });
 });

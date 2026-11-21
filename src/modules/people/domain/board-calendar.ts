@@ -331,22 +331,43 @@ export async function pullBoardCalendar(
     .select()
     .from(boardCalendarSync)
     .where(eq(boardCalendarSync.id, SYNC_ID));
-  let events: Awaited<ReturnType<typeof listCalendarEvents>>;
+  const timeMin = new Date(now.getTime() - PULL_BACK_DAYS * 86_400_000);
+  const timeMax = new Date(now.getTime() + PULL_AHEAD_DAYS * 86_400_000);
+  const updatedMin = state?.lastPulledAt
+    ? new Date(state.lastPulledAt.getTime() - PULL_OVERLAP_MS)
+    : undefined;
+  let fullPull = !updatedMin;
+  let listed: Awaited<ReturnType<typeof listCalendarEvents>>;
   try {
-    events = await listCalendarEvents({
-      timeMin: new Date(now.getTime() - PULL_BACK_DAYS * 86_400_000),
-      timeMax: new Date(now.getTime() + PULL_AHEAD_DAYS * 86_400_000),
-      updatedMin: state?.lastPulledAt
-        ? new Date(state.lastPulledAt.getTime() - PULL_OVERLAP_MS)
-        : undefined,
-    });
+    listed = await listCalendarEvents({ timeMin, timeMax, updatedMin });
   } catch (error) {
-    await saveSyncState({ lastError: syncErrorOf(error) });
-    throw error;
+    if (
+      updatedMin &&
+      error instanceof GoogleCalendarError &&
+      error.code === "REJECTED" &&
+      error.status === 410
+    ) {
+      // El marcador de lectura venció en Google tras una pausa larga: se limpia y se rehace la
+      // lectura completa para dejar un marcador nuevo y no quedar fallando para siempre.
+      await saveSyncState({ lastPulledAt: null, lastError: syncErrorOf(error) });
+      fullPull = true;
+      try {
+        listed = await listCalendarEvents({ timeMin, timeMax });
+      } catch (retryError) {
+        await saveSyncState({ lastPulledAt: null, lastError: syncErrorOf(retryError) });
+        throw retryError;
+      }
+    } else {
+      await saveSyncState({ lastError: syncErrorOf(error) });
+      throw error;
+    }
   }
+  const { events, complete } = listed;
   let queued = 0;
   await runCommand(SYSTEM_ACTOR, async (ctx) => {
+    const seenGoogleIds = new Set<string>();
     for (const event of events) {
+      seenGoogleIds.add(event.id);
       const casaId = event.extendedProperties?.private?.[CASA_ID_PROPERTY];
       const [own] = await ctx.tx
         .select()
@@ -417,12 +438,36 @@ export async function pullBoardCalendar(
         });
       }
     }
+    if (fullPull && complete) {
+      // En una lectura completa sin truncar, una reunión de Google dentro de la ventana que ya no
+      // aparece fue borrada y purgada allá: se marca cancelada y avisa a sus cruces pendientes.
+      const windowGoogleRows = await ctx.tx
+        .select()
+        .from(boardCalendarEvent)
+        .where(
+          and(
+            eq(boardCalendarEvent.origin, "GOOGLE"),
+            isNull(boardCalendarEvent.cancelledAt),
+            lt(boardCalendarEvent.startsAt, timeMax),
+            gt(boardCalendarEvent.endsAt, timeMin),
+          ),
+        )
+        .for("update");
+      for (const row of windowGoogleRows) {
+        if (row.googleEventId && seenGoogleIds.has(row.googleEventId)) continue;
+        await ctx.tx
+          .update(boardCalendarEvent)
+          .set({ cancelledAt: now })
+          .where(eq(boardCalendarEvent.id, row.id));
+        await announceChange(ctx, row.id);
+      }
+    }
   });
   await saveSyncState({ lastPulledAt: now, lastError: "" });
   return { read: events.length, queued };
 }
 
-async function saveSyncState(values: { lastPulledAt?: Date; lastError: string }) {
+async function saveSyncState(values: { lastPulledAt?: Date | null; lastError: string }) {
   await getDb()
     .insert(boardCalendarSync)
     .values({ id: SYNC_ID, ...values })

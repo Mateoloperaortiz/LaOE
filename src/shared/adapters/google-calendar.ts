@@ -164,6 +164,12 @@ export async function deleteCalendarEvent(id: string): Promise<void> {
   }
 }
 
+interface CalendarEventsList {
+  events: GoogleCalendarEvent[];
+  /** `false` si se llegó al tope de páginas y quedaron eventos sin leer en la ventana. */
+  complete: boolean;
+}
+
 /**
  * Los eventos que cambiaron desde `updatedMin` dentro de la ventana, con los borrados, página por
  * página. Los recurrentes llegan expandidos en sus instancias.
@@ -172,7 +178,7 @@ export async function listCalendarEvents(params: {
   timeMin: Date;
   timeMax: Date;
   updatedMin?: Date | undefined;
-}): Promise<GoogleCalendarEvent[]> {
+}): Promise<CalendarEventsList> {
   const events: GoogleCalendarEvent[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < 20; page += 1) {
@@ -198,5 +204,5 @@ export async function listCalendarEvents(params: {
     pageToken = body.nextPageToken;
     if (!pageToken) break;
   }
-  return events;
+  return { events, complete: !pageToken };
 }
