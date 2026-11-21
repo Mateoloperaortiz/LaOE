@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { Executor } from "@/db/tx";
 import {
   canParticipate,
   getMembershipRef,
@@ -50,11 +51,15 @@ const earnedPoints = sql<number>`case
 end`;
 
 /** Los GH Points ganados en una semana por estas personas. */
-async function weekPoints(personIds: string[], weekStart: string): Promise<Map<string, number>> {
+async function weekPoints(
+  personIds: string[],
+  weekStart: string,
+  exec: Executor = getDb(),
+): Promise<Map<string, number>> {
   if (personIds.length === 0) return new Map();
   const from = atHourIn(GAMIFICATION_TIMEZONE, weekStart, 0);
   const to = atHourIn(GAMIFICATION_TIMEZONE, addDays(weekStart, 7), 0);
-  const rows = await getDb()
+  const rows = await exec
     .select({
       personId: pointEntry.personId,
       points: sql<number>`coalesce(sum(${earnedPoints}), 0)::int`,
@@ -73,26 +78,34 @@ async function weekPoints(personIds: string[], weekStart: string): Promise<Map<s
   return new Map(rows.map((row) => [row.personId, row.points]));
 }
 
-/** La liga de la persona esta semana: la crea si falta, con la de la semana anterior o Bronce. */
-async function ensureStanding(personId: string, weekStart: string): Promise<LeagueTier> {
-  const db = getDb();
-  const [current] = await db
+async function standingTier(
+  personId: string,
+  weekStart: string,
+  exec: Executor = getDb(),
+): Promise<LeagueTier | null> {
+  const [row] = await exec
     .select({ tier: leagueStanding.tier })
     .from(leagueStanding)
     .where(and(eq(leagueStanding.personId, personId), eq(leagueStanding.weekStart, weekStart)));
-  if (current) return current.tier;
-  const [previous] = await db
-    .select({ tier: leagueStanding.tier })
-    .from(leagueStanding)
-    .where(
-      and(
-        eq(leagueStanding.personId, personId),
-        eq(leagueStanding.weekStart, addDays(weekStart, -7)),
-      ),
-    );
-  const tier = previous?.tier ?? "BRONCE";
-  await db.insert(leagueStanding).values({ personId, weekStart, tier }).onConflictDoNothing();
-  return tier;
+  return row?.tier ?? null;
+}
+
+/**
+ * La liga de la persona esta semana. Si falta y estuvo la semana anterior, primero se cierra esa
+ * semana: quien abre su liga el lunes antes del cierre programado sube o baja igual. Si no estuvo,
+ * empieza en Bronce.
+ */
+async function ensureStanding(personId: string, weekStart: string): Promise<LeagueTier> {
+  const current = await standingTier(personId, weekStart);
+  if (current) return current;
+  const previous = await standingTier(personId, addDays(weekStart, -7));
+  if (previous) await closeWeek(weekStart);
+  await getDb()
+    .insert(leagueStanding)
+    .values({ personId, weekStart, tier: previous ?? "BRONCE" })
+    .onConflictDoNothing();
+  // Lo que quedó escrito, sea de este llamado o de un cierre que llegó a la vez.
+  return (await standingTier(personId, weekStart)) ?? previous ?? "BRONCE";
 }
 
 /**
@@ -148,32 +161,44 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
  * persona para la semana actual. Es idempotente: una liga ya puesta para esta semana no se toca.
  */
 export async function closeLeagueWeek(now = new Date()): Promise<{ moved: number }> {
-  const weekStart = leagueWeekOf(dayKeyFor(now));
+  return closeWeek(leagueWeekOf(dayKeyFor(now)));
+}
+
+/**
+ * El cierre de la semana anterior a `weekStart`. Lo corren el programado del lunes y quien abre su liga
+ * antes que él, de a uno por semana: el segundo encuentra puestas las ligas del primero y no escribe
+ * nada, así que el resultado se aplica una sola vez, llegue quien llegue primero.
+ */
+async function closeWeek(weekStart: string): Promise<{ moved: number }> {
   const previousWeek = addDays(weekStart, -7);
-  const rows = await getDb()
-    .select({ personId: leagueStanding.personId, tier: leagueStanding.tier })
-    .from(leagueStanding)
-    .where(eq(leagueStanding.weekStart, previousWeek));
-  if (rows.length === 0) return { moved: 0 };
-  const visible = await socialVisibleIds(rows.map((row) => row.personId));
-  const stillIn = rows.filter((row) => visible.has(row.personId));
-  const points = await weekPoints(
-    stillIn.map((row) => row.personId),
-    previousWeek,
-  );
-  const standings: LeagueRow[] = stillIn.map((row) => ({
-    personId: row.personId,
-    tier: row.tier,
-    points: points.get(row.personId) ?? 0,
-  }));
-  const next = nextTiers(standings);
-  if (next.size === 0) return { moved: 0 };
-  const inserted = await getDb()
-    .insert(leagueStanding)
-    .values([...next].map(([personId, tier]) => ({ personId, weekStart, tier })))
-    .onConflictDoNothing()
-    .returning({ personId: leagueStanding.personId });
-  return { moved: inserted.length };
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`league-close:${weekStart}`}))`);
+    const rows = await tx
+      .select({ personId: leagueStanding.personId, tier: leagueStanding.tier })
+      .from(leagueStanding)
+      .where(eq(leagueStanding.weekStart, previousWeek));
+    if (rows.length === 0) return { moved: 0 };
+    const visible = await socialVisibleIds(rows.map((row) => row.personId));
+    const stillIn = rows.filter((row) => visible.has(row.personId));
+    const points = await weekPoints(
+      stillIn.map((row) => row.personId),
+      previousWeek,
+      tx,
+    );
+    const standings: LeagueRow[] = stillIn.map((row) => ({
+      personId: row.personId,
+      tier: row.tier,
+      points: points.get(row.personId) ?? 0,
+    }));
+    const next = nextTiers(standings);
+    if (next.size === 0) return { moved: 0 };
+    const inserted = await tx
+      .insert(leagueStanding)
+      .values([...next].map(([personId, tier]) => ({ personId, weekStart, tier })))
+      .onConflictDoNothing()
+      .returning({ personId: leagueStanding.personId });
+    return { moved: inserted.length };
+  });
 }
 
 /** Al anonimizar a la persona se van sus ligas (ADR-175 regla 4). */

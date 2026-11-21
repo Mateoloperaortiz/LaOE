@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
@@ -12,12 +13,14 @@ import {
   myLeague,
 } from "@/modules/participation";
 import { deleteApplauseFor } from "@/modules/participation/domain/applause";
+import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import {
   createGoal,
   createReward,
   listRewardClaims,
   markRewardDelivered,
 } from "@/modules/participation/domain/goals";
+import { leagueWeekOf } from "@/modules/participation/domain/league-pure";
 import { closeLeagueWeek } from "@/modules/participation/domain/leagues";
 import { setSocialVisibleAs } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -30,6 +33,7 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // La capa social (ADR-175 a ADR-178): aplausos con su tope y su comité, el muro que respeta la
@@ -191,4 +195,56 @@ describe("ligas semanales (ADR-178)", () => {
     expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
     expect(await myLeague(beto, nextWeek)).toMatchObject({ tier: "BRONCE", promoted: false });
   });
+
+  it("quien abre su liga antes del cierre del lunes no pierde su ascenso", async () => {
+    const termId = await seedTerm();
+    const ana = await seedMember("ana.madruga@eafit.edu.co");
+    const beto = await seedMember("beto.madruga@eafit.edu.co");
+    await setSocialVisibleAs(actor(ana), true);
+    await setSocialVisibleAs(actor(beto), true);
+    await adjustPointsAs(actor(ana), { personId: ana, termId, points: 15, reason: "Sintético" });
+    const now = new Date();
+    await myLeague(beto, now);
+    await myLeague(ana, now);
+
+    // El lunes siguiente Ana abre su liga antes de que corra el cierre programado.
+    const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
+    expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
+    // El cierre que llega después encuentra la semana ya cerrada y no cambia nada.
+    expect(await closeLeagueWeek(nextWeek)).toEqual({ moved: 0 });
+    expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
+    expect(await myLeague(beto, nextWeek)).toMatchObject({ tier: "BRONCE", promoted: false });
+  });
+
+  for (const first of ["el cierre", "la persona"] as const) {
+    it(`si ${first} llega primero y el otro a la vez, el resultado se aplica una sola vez`, async () => {
+      const termId = await seedTerm();
+      const ana = await seedMember("ana.alavez@eafit.edu.co");
+      const beto = await seedMember("beto.alavez@eafit.edu.co");
+      await setSocialVisibleAs(actor(ana), true);
+      await setSocialVisibleAs(actor(beto), true);
+      await adjustPointsAs(actor(ana), { personId: ana, termId, points: 15, reason: "Sintético" });
+      const now = new Date();
+      await myLeague(beto, now);
+      await myLeague(ana, now);
+
+      const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
+      const weekStart = leagueWeekOf(dayKeyFor(nextWeek));
+      const closing = () => closeLeagueWeek(nextWeek);
+      const opening = () => myLeague(ana, nextWeek);
+      // Se retiene el cierre de esa semana: los dos hacen cola y entran de a uno.
+      const held = await holdTransaction((tx) =>
+        tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`league-close:${weekStart}`}))`),
+      );
+      const results =
+        first === "el cierre"
+          ? await firstThenSecond(held, closing, opening)
+          : await firstThenSecond(held, opening, closing);
+      expect(results.map(outcome)).toEqual(["ok", "ok"]);
+
+      expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
+      expect(await myLeague(beto, nextWeek)).toMatchObject({ tier: "BRONCE", promoted: false });
+      expect(await closeLeagueWeek(nextWeek)).toEqual({ moved: 0 });
+    });
+  }
 });
