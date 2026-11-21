@@ -2,7 +2,7 @@
 
 Inventario de **todos los textos que la app necesita**, para que GH, comunicaciones, la junta y los comités pongan lo que quieran antes de que exista código. Cada texto tiene un código (`T-…`), dónde aparece, una propuesta escrita en la voz de la OE, quién es su dueño y su estado. Lo que diga "Propuesta" es un borrador de Mateo que se puede reemplazar; lo que diga "Aprobado" ya lo validó su dueño. Nada de esto se inventa en el código: el código lee de aquí.
 
-Dueños: **GH** (Gestión Humana), **COM** (comunicaciones y relaciones públicas), **JUNTA**, **COMITÉ** (cada comité escribe lo suyo), **MATEO** (textos del sistema que no cambian el sentido institucional).
+Dueños: **GH** (Gestión Humana), **COM** (comunicaciones y relaciones públicas), **JUNTA**, **COMITÉ** (cada comité escribe lo suyo), **MATEO** (textos del sistema que no cambian el sentido institucional), **INV** (inventario, bodega y espacios de la OE, con la VP Administrativa) y **Junta** (coordinación de horarios y avisos de la junta; mismo dueño que JUNTA).
 
 ## 1. Voz y reglas
 
@@ -3825,7 +3825,7 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5159 | Solicitudes a la VP Financiera | Avales financieros · Pedir aval del presupuesto extraordinario · Solicitud enviada a la VP Financiera. | JUNTA | Propuesta |
 | T-5160 | Presupuesto extraordinario listo para solicitar | Para pedir este aval, el presupuesto extraordinario debe estar en borrador, con fecha de presentación y sin aprobación financiera previa. | JUNTA | Propuesta |
 | T-5161 | Cambios durante el aval | La VP Financiera tiene esta propuesta por decidir. Podrás cambiarla una vez que decida. | JUNTA | Propuesta |
-| T-5162 | Avisos de aval financiero | Tienes una solicitud de aval financiero · Ya decidieron la solicitud de aval financiero | JUNTA | Propuesta |
+| T-5162 | Avisos de aval financiero | Tienes una solicitud de aval financiero · Ya decidieron tu aval financiero | JUNTA | Propuesta |
 | T-5163 | Decisión del extraordinario | La VP Financiera decide este aval desde su Mesa. | JUNTA | Propuesta |
 | T-5164 | Rubros de un extraordinario abierto | Los rubros son los aprobados por la VP Financiera. Para mover saldo entre ellos, solicita una reasignación. | JUNTA | Propuesta |
 | T-5165 | Compra aprobada, registro del pago | Registrar pago · Fecha de pago · Pendiente de pago · Pago registrado | JUNTA | Propuesta |
@@ -3858,7 +3858,6 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5192 | Autorización de materiales | La reserva debe ajustarse a los materiales, cantidades y fechas aprobados por la VP. | INV | Propuesta |
 | T-5193 | Avisos de la bodega | Hay un aval de materiales pendiente · Ya decidieron tu aval de materiales · La reserva del evento se habilita 15 días antes. · Puedes reservar los materiales disponibles con tu aval aprobado. · Pedir aval · Selecciona el evento · Cantidad por reservar | INV | Propuesta |
 | T-5194 | Fechas y estado del préstamo | Devolución prevista · Decidir aval de materiales | INV | Propuesta |
-
 | T-5195 | Coordinación en Mi OE | Coordinación de horarios y espacios · Cruces de la semana · Semana del · Ver semana · Qué intentaron acordar las direcciones · Enviar el cruce · Cruces enviados · Resolución · Registrar resolución · Pendiente · Resuelto · No hay cruces que puedas enviar esta semana. · Actividad de otro comité · No hay cruces enviados. | Junta | Propuesta |
 | T-5196 | Catálogo de instalaciones | Espacios de la OE · Nombre del espacio · Agregar espacio · Retirar del catálogo · Volver a ofrecer · Disponible · Retirado · No hay espacios cargados. | INV | Propuesta |
 | T-5197 | Solicitudes de espacios | Pedir un espacio · Espacio · Dirección logística · Desde · Hasta · Para qué lo necesitas · Enviar solicitud · Solicitudes de espacios · No hay solicitudes de espacios. · Motivo de la decisión · Aprobar espacio · Rechazar solicitud | INV | Propuesta |

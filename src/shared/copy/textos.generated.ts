@@ -16798,7 +16798,7 @@ export const textos = {
   },
   "T-5162": {
     where: "Avisos de aval financiero",
-    text: "Tienes una solicitud de aval financiero · Ya decidieron la solicitud de aval financiero",
+    text: "Tienes una solicitud de aval financiero · Ya decidieron tu aval financiero",
     owner: "JUNTA",
     status: "Propuesta",
   },
