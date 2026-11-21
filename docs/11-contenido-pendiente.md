@@ -191,3 +191,4 @@ Confirmado por la OE: 30 equipos, 15 bases y 15 rotaciones por jornada. Ganar da
 ## Avales de la junta · 2026-11-20 ([ADR-210](adr/ADR-210-reserva-al-aprobar-avisos-gfm-centavos-y-limpieza.md))
 
 - [ ] Confirmar con la VP Administrativa la lectura de su propuesta (pág. 12: «la reserva se podrá hacer 15 días antes»): hoy la reserva se abre en cuanto la VP aprueba la lista y los 15 días quedan como anticipación mínima para enviar la lista (con motivo obligatorio si es tardía). Si la VP prefiere bloquear la reserva hasta 15 días antes del evento, se reajusta la regla.
+- [ ] Macroeventos (tramo pendiente A10 de [09-roadmap.md](09-roadmap.md)): definir si cada macroevento lleva presupuesto propio en la casa y qué cargo de su mesa directiva pide cada aval (financieros, contratos y piezas; Regl. arts. 33.2, 51.2 y 75).
