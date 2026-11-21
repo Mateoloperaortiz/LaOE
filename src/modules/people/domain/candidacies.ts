@@ -57,7 +57,7 @@ export async function myCandidacies(personId: string, now = new Date()) {
     .where(eq(membership.personId, personId));
   const canRequest =
     term && member?.status === "ACTIVE" && (await isNewForLeadership(db, personId, term.id));
-  const [history, roles] = await Promise.all([
+  const [rows, roles] = await Promise.all([
     candidacies({ personId }),
     canRequest
       ? db
@@ -67,6 +67,12 @@ export async function myCandidacies(personId: string, now = new Date()) {
           .orderBy(asc(committeeRole.sortOrder))
       : [],
   ]);
+  // Una postulación se pide en el semestre vigente. Si su semestre ya no lo es y nadie la decidió,
+  // venció: se muestra así, sale de la Mesa (que lista solo las del vigente) y no admite decisión.
+  const history = rows.map((row) => ({
+    ...row,
+    expired: row.status === "PENDING" && row.termId !== term?.id,
+  }));
   return { term, roles, history };
 }
 
@@ -157,10 +163,11 @@ export function decideCandidacyAs(actor: Actor, id: string, raw: BoardDecision, 
       .from(candidacyApproval)
       .innerJoin(committee, eq(committee.id, candidacyApproval.committeeId))
       .innerJoin(committeeRole, eq(committeeRole.code, candidacyApproval.roleCode))
-      .where(and(eq(candidacyApproval.id, id), eq(candidacyApproval.termId, term.id)))
+      .where(eq(candidacyApproval.id, id))
       .for("update", { of: candidacyApproval });
     if (!row) throw new DomainError(t("T-032"));
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
+    if (row.termId !== term.id) throw new DomainError(tList("T-5205")[1]);
     if (input.decision === "APPROVED") {
       await assertBenefitsAvailable(ctx.tx, row.personId, term.id, now);
       const [member] = await ctx.tx

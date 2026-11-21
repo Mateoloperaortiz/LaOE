@@ -10,7 +10,14 @@ import {
 } from "@/modules/people";
 import { candidacyApproval } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { tList } from "@/shared/copy";
+import {
+  currentTermCode,
+  seedAppointment,
+  seedCommittee,
+  seedMember,
+  seedTerm,
+} from "../factories";
 import { ghActor } from "../helpers/gh";
 import { truncateAll } from "./db";
 
@@ -95,5 +102,32 @@ describe("aval de postulación a la mesa", () => {
       decisionNote: "Revisar la postulación",
     });
     expect((await requestCandidacyAs(actor, input)).id).not.toBe(id);
+  });
+  it("una postulación pendiente al terminar su semestre se lee vencida, sale de la Mesa y no admite decisión", async () => {
+    const { actor, input } = await setup();
+    const gh = await ghActor();
+    const { id } = await requestCandidacyAs(actor, input);
+    const code = currentTermCode();
+    const year = Number(code.slice(0, 4));
+    const next = code.endsWith("-1") ? `${year}-2` : `${year + 1}-1`;
+    const nextTerm = await seedTerm(next);
+    await seedAppointment(gh.personId, nextTerm, "VP_GH");
+    const later = new Date(
+      `${next.endsWith("-1") ? `${year + 1}-01-20` : `${year}-07-20`}T15:00:00Z`,
+    );
+    expect((await myCandidacies(actor.personId)).history[0]).toMatchObject({
+      id,
+      status: "PENDING",
+      expired: false,
+    });
+    expect((await myCandidacies(actor.personId, later)).history[0]).toMatchObject({
+      id,
+      status: "PENDING",
+      expired: true,
+    });
+    expect((await pendingCandidacies(later)).map((row) => row.id)).not.toContain(id);
+    await expect(decideCandidacyAs(gh, id, { decision: "APPROVED" }, later)).rejects.toThrow(
+      tList("T-5205")[1],
+    );
   });
 });

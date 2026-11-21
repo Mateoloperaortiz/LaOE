@@ -30,6 +30,7 @@ export default async function ComitesInternosPage({ searchParams }: PageProps<"/
   const mineIds = new Set(mine.committees.map((item) => item.committeeId));
   const byId = new Map(all.map((item) => [item.id, item]));
   const [heading, intro, committeeLabel, roleLabel, submit, history, reason] = tList("T-5154");
+  const [expiredLabel] = tList("T-5205");
   return (
     <>
       <CommitteeDirectory
@@ -96,7 +97,7 @@ export default async function ComitesInternosPage({ searchParams }: PageProps<"/
                 {candidacies.history.map((row) => (
                   <li key={row.id}>
                     {row.committeeName} · {row.roleLabel} · {formatDate(row.requestedAt)} ·{" "}
-                    {boardApprovalLabel(row.status)}
+                    {row.expired ? expiredLabel : boardApprovalLabel(row.status)}
                     {row.decisionNote && (
                       <p>
                         {reason}: {row.decisionNote}

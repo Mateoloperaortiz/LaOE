@@ -17078,6 +17078,12 @@ export const textos = {
     owner: "JUNTA",
     status: "Propuesta",
   },
+  "T-5205": {
+    where: "Postulación vencida",
+    text: "Vencida · Esta postulación venció al terminar su semestre y ya no se puede decidir.",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
   "T-521": {
     where:
       "Check-in, agenda y admin: nombre de la categoría de una ocasión (en el orden del modelo)",
