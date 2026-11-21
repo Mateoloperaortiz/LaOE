@@ -241,10 +241,12 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   });
 
   // El comité ve lo comprometido por rubro y el disponible ya neto (ADR-207).
+  // Los montos enteros salen sin centavos (ADR-210).
   await page.goto("/admin/comites/teatro-compras?area=finanzas");
   const row = page.getByRole("row").filter({ hasText: "Logística" });
   await expect(row).toContainText(formatExactMoney(600));
   await expect(row).toContainText(formatExactMoney(400));
+  await expect(row).not.toContainText(",");
   const form = page
     .locator("form")
     .filter({ has: page.getByRole("heading", { name: t("T-2192"), exact: true }) });
@@ -291,6 +293,15 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   await pending.getByRole("button", { name: tList("T-5212")[0], exact: true }).click();
   await expect(page.getByRole("status")).toContainText(tList("T-5215")[0]);
   await expect(pending).toContainText(tList("T-5211")[0]);
+
+  // Una compra con centavos muestra sus dos decimales ("$ 25,50") en el historial (ADR-210).
+  await form.getByLabel(amount, { exact: true }).fill("25.5");
+  await form.getByLabel(description, { exact: true }).fill("Tornillos de la obra");
+  await form.getByRole("button", { name: t("T-2192"), exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(t("T-2198"));
+  await expect(
+    history.getByRole("listitem").filter({ hasText: "Tornillos de la obra" }),
+  ).toContainText(formatExactMoney(25.5));
 });
 
 test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; abierto no cambia montos", async ({

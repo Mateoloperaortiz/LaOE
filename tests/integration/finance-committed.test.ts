@@ -210,6 +210,23 @@ describe("lo comprometido por las compras aprobadas", () => {
       available: 0,
     });
   });
+
+  it("los mensajes de disponible y propuestas muestran enteros sin centavos y decimales con dos dígitos sin alterar el cálculo exacto", async () => {
+    const f = await fixture();
+    const whole = await f.purchase(600, "Carpas");
+    await f.approve(whole.id);
+    // Disponible entero: "$ 400", sin coma ni ",00".
+    await expect(f.purchase(500, "Exceso entero")).rejects.toThrow(/\$\s*400(?!,)/);
+
+    const fractional = await f.purchase(100.5, "Cables");
+    await f.approve(fractional.id);
+    expect(await logisticaOf(f.budgetId)).toMatchObject({
+      committed: 700.5,
+      available: 299.5,
+    });
+    // Disponible con centavos: "$ 299,50" (dos decimales exactos).
+    await expect(f.purchase(300, "Exceso con centavos")).rejects.toThrow(/\$\s*299,50\b/);
+  });
 });
 
 describe("anular una compra", () => {

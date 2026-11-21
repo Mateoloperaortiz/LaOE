@@ -5,11 +5,14 @@ const pesos = new Intl.NumberFormat("es-CO", {
   maximumFractionDigits: 0,
 });
 
+// Presupuestos y avales financieros (ADR-210): sin centavos cuando el monto es entero y con dos
+// decimales cuando los tiene ("$ 1.000.000" o "$ 1.000.000,50").
 const pesosConCentavos = new Intl.NumberFormat("es-CO", {
   style: "currency",
   currency: "COP",
-  minimumFractionDigits: 0,
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  trailingZeroDisplay: "stripIfInteger",
 });
 
 export function formatMoney(amount: number): string {
@@ -17,5 +20,6 @@ export function formatMoney(amount: number): string {
 }
 
 export function formatExactMoney(amount: number): string {
-  return pesosConCentavos.format(amount);
+  const normalized = Math.round(amount * 100) === 0 ? 0 : amount;
+  return pesosConCentavos.format(normalized);
 }
