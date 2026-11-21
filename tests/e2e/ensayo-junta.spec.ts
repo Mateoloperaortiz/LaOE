@@ -175,6 +175,15 @@ test("el préstamo del ensayo pasa de la Mesa a Logística y el CML recibe una d
   );
 });
 
+test("la VP Financiera abre directamente el enlace de /admin/avales sin caer en Mi OE", async ({
+  browser,
+}) => {
+  test.slow();
+  const session = await prepareBoardScenarios();
+  const vp = await signIn(browser, session, "finance", "/admin/avales");
+  await expect(vp.getByRole("heading", { level: 1, name: tList("T-5083")[0] })).toBeVisible();
+});
+
 test("dos solicitudes de ensayo para la misma sala conservan la ocupación y ambos resultados", async ({
   browser,
 }) => {
