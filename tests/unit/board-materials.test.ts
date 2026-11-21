@@ -41,6 +41,7 @@ describe("acta de revisión de la Junta", () => {
           {
             key: "finance",
             label: "VP Financiera",
+            id: "p-finance",
             email: "vp.finanzas@oe.test",
             password: "clave",
           },
