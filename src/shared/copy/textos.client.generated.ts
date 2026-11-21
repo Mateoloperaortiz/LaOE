@@ -583,7 +583,7 @@ export const textosCliente = {
   "T-5189":
     "Avales de materiales · Pedir aval de materiales · Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor · Tipo de préstamo · Aval de evento aprobado · Primer día · Último día del evento · Retiro previsto · Devolución del préstamo sin evento · Planeación y actas · Referencia del respaldo · Motivo de la solicitud tardía · Materiales autorizados · Confirmar reserva · Solicitud enviada · Reserva confirmada",
   "T-5193":
-    "Hay un aval de materiales pendiente · Ya decidieron tu aval de materiales · La reserva del evento se habilita 15 días antes. · Puedes reservar los materiales disponibles con tu aval aprobado. · Pedir aval · Selecciona el evento · Cantidad por reservar",
+    "Hay un aval de materiales pendiente · Ya decidieron tu aval de materiales · La reserva del evento se habilita al aprobar la lista. · Puedes reservar los materiales disponibles con tu aval aprobado. · Pedir aval · Selecciona el evento · Cantidad por reservar",
   "T-5220":
     "Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor",
   "T-585": "Registrados · Pendientes · Rechazados · Anulados",

@@ -17002,7 +17002,7 @@ export const textos = {
   },
   "T-5193": {
     where: "Avisos de la bodega",
-    text: "Hay un aval de materiales pendiente · Ya decidieron tu aval de materiales · La reserva del evento se habilita 15 días antes. · Puedes reservar los materiales disponibles con tu aval aprobado. · Pedir aval · Selecciona el evento · Cantidad por reservar",
+    text: "Hay un aval de materiales pendiente · Ya decidieron tu aval de materiales · La reserva del evento se habilita al aprobar la lista. · Puedes reservar los materiales disponibles con tu aval aprobado. · Pedir aval · Selecciona el evento · Cantidad por reservar",
     owner: "INV",
     status: "Propuesta",
   },
