@@ -104,6 +104,37 @@ test("Favoritos y Recientes conservan el nombre cuando el título del documento 
   await sinViolaciones(page);
 });
 
+test("Recientes no guarda la pantalla nueva con el nombre de la pantalla anterior si el título tarda", async ({
+  page,
+}) => {
+  await page.goto("/admin/personas");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/\S/);
+  const previousTitle = await page.title();
+  // Congela document.title en el nombre de la pantalla anterior para simular metadata tardía.
+  await page.evaluate((frozen) => {
+    Object.defineProperty(document, "title", {
+      configurable: true,
+      get: () => frozen,
+      set: () => {},
+    });
+  }, previousTitle);
+  await page.locator(".admin-sidebar").getByRole("link", { name: etiquetas, exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/etiquetas$/);
+  const heading = page.getByRole("heading", { level: 1, name: etiquetas });
+  await expect(heading).toBeVisible();
+  const name = await heading.innerText();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("oe.operacion.recientes")))
+    .toContain("/admin/etiquetas");
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("oe.operacion.recientes") ?? "[]"),
+  );
+  const entry = (stored as { href: string; label: string }[]).find(
+    (item) => item.href === "/admin/etiquetas",
+  );
+  expect(entry).toEqual({ href: "/admin/etiquetas", label: name });
+});
+
 test("las columnas elegidas viajan en la dirección y la búsqueda es una ficha", async ({
   page,
 }) => {

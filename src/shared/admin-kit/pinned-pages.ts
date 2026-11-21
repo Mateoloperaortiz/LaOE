@@ -25,6 +25,32 @@ export function labelFromTitle(title: string): string {
   return title.split(" · ")[0]?.trim() || title.trim();
 }
 
+/**
+ * El nombre de la pantalla actual: prefiere el encabezado visible de la pantalla ya pintada; si no
+ * hay encabezado, usa el título del documento solo si no quedó del recorrido anterior.
+ */
+export function resolvePageLabel({
+  heading,
+  title,
+  previousTitle,
+  href,
+}: {
+  heading?: string | null | undefined;
+  title: string;
+  previousTitle?: string | null | undefined;
+  href: string;
+}): string {
+  const fromHeading = heading?.trim();
+  if (fromHeading) return fromHeading;
+  const normalizedTitle = title.trim();
+  const normalizedPrevious = previousTitle?.trim();
+  if (normalizedTitle && normalizedTitle !== normalizedPrevious) {
+    const fromTitle = labelFromTitle(normalizedTitle);
+    if (fromTitle) return fromTitle;
+  }
+  return href;
+}
+
 /** Lee una lista guardada; lo que no tenga la forma esperada se descarta. */
 export function parsePinned(raw: string | null): PinnedPage[] {
   if (!raw) return [];

@@ -7,6 +7,7 @@ import {
   MAX_RECENTS,
   parsePinned,
   pinnableHref,
+  resolvePageLabel,
   toggleFavorite,
 } from "@/shared/admin-kit/pinned-pages";
 import { buildHref, visibleColumnKeys } from "@/shared/admin-kit/table-view";
@@ -88,6 +89,33 @@ describe("Favoritos y Recientes (regla 3)", () => {
   it("el nombre sale del título del documento, sin el nombre del sitio", () => {
     expect(labelFromTitle("Personas · Casa digital de la OE")).toBe("Personas");
     expect(labelFromTitle("Mesa")).toBe("Mesa");
+  });
+
+  it("prefiere el encabezado visible de la pantalla y nunca guarda el título de la pantalla anterior", () => {
+    expect(
+      resolvePageLabel({
+        heading: "Etiquetas",
+        title: "Personas · Casa digital de la OE",
+        previousTitle: "Personas · Casa digital de la OE",
+        href: "/admin/etiquetas",
+      }),
+    ).toBe("Etiquetas");
+    expect(
+      resolvePageLabel({
+        heading: null,
+        title: "Personas · Casa digital de la OE",
+        previousTitle: "Personas · Casa digital de la OE",
+        href: "/admin/etiquetas",
+      }),
+    ).toBe("/admin/etiquetas");
+    expect(
+      resolvePageLabel({
+        heading: "  ",
+        title: "Etiquetas · Casa digital de la OE",
+        previousTitle: "Personas · Casa digital de la OE",
+        href: "/admin/etiquetas",
+      }),
+    ).toBe("Etiquetas");
   });
 
   it("lo guardado que no tiene la forma esperada, o que no es de la Operación, se descarta", () => {

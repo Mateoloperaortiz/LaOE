@@ -1,15 +1,15 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   addRecent,
   FAVORITES_KEY,
-  labelFromTitle,
   type PinnedPage,
   parsePinned,
   pinnableHref,
   RECENTS_KEY,
+  resolvePageLabel,
   toggleFavorite,
 } from "@/shared/admin-kit/pinned-pages";
 import { tList } from "@/shared/copy/client";
@@ -59,26 +59,63 @@ function useStored(key: string): PinnedPage[] {
   return parsePinned(raw);
 }
 
+function usePreviousRouteTitle(pathname: string | null): RefObject<string | null> {
+  const previousTitle = useRef<string | null>(null);
+  const settledPath = useRef<string | null>(null);
+  const settledTitle = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!pathname) return;
+    if (settledPath.current !== null && settledPath.current !== pathname) {
+      previousTitle.current = settledTitle.current;
+    }
+    settledPath.current = pathname;
+    const syncTitle = () => {
+      const current = document.title.trim();
+      if (current && current !== previousTitle.current) {
+        settledTitle.current = current;
+      }
+    };
+    syncTitle();
+    const head = document.head;
+    if (!head || typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(syncTitle);
+    observer.observe(head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [pathname]);
+
+  return previousTitle;
+}
+
 function currentPage(
   href = pinnableHref(window.location.pathname, window.location.search),
+  previousTitle?: string | null,
 ): PinnedPage {
-  // Next puede entregar la metadata después del contenido de la pantalla.
-  const label =
-    labelFromTitle(document.title) ||
-    document.querySelector("#admin-content h1")?.textContent?.trim();
-  return { href, label: label || href };
+  // Next puede entregar la metadata después del contenido: el encabezado visible ya pertenece a la
+  // pantalla actual, y el título del documento solo sirve si no quedó de la pantalla anterior.
+  const label = resolvePageLabel({
+    heading: document.querySelector("#admin-content h1")?.textContent,
+    title: document.title,
+    previousTitle,
+    href,
+  });
+  return { href, label };
 }
 
 /** Anota la visita en Recientes cuando cambia la pantalla, con sus filtros vigentes. */
 export function RecentTracker() {
   const pathname = usePathname();
+  const previousTitle = usePreviousRouteTitle(pathname);
   useEffect(() => {
     if (!pathname || ALWAYS_THERE.has(pathname)) return;
     const timer = window.setTimeout(() => {
-      write(RECENTS_KEY, addRecent(parsePinned(read(RECENTS_KEY)), currentPage()));
+      write(
+        RECENTS_KEY,
+        addRecent(parsePinned(read(RECENTS_KEY)), currentPage(undefined, previousTitle.current)),
+      );
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [pathname]);
+  }, [pathname, previousTitle]);
   return null;
 }
 
@@ -86,6 +123,7 @@ export function RecentTracker() {
 export function FavoriteToggle() {
   const favorites = useStored(FAVORITES_KEY);
   const pathname = usePathname();
+  const previousTitle = usePreviousRouteTitle(pathname);
   const search = useSearchParams();
   const [fijar, soltar] = tList("T-4898");
   if (!pathname || ALWAYS_THERE.has(pathname)) return null;
@@ -99,7 +137,9 @@ export function FavoriteToggle() {
       aria-pressed={pinned}
       aria-label={label}
       title={label}
-      onClick={() => write(FAVORITES_KEY, toggleFavorite(favorites, currentPage(href)))}
+      onClick={() =>
+        write(FAVORITES_KEY, toggleFavorite(favorites, currentPage(href, previousTitle.current)))
+      }
     >
       {pinned ? <StarFilledIcon size={18} /> : <StarIcon size={18} />}
     </button>
