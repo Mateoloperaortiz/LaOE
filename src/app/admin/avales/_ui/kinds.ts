@@ -8,6 +8,7 @@ export const AVAL_KINDS = [
   "PURCHASE",
   "CONTRACT",
   "CREATIVE",
+  "ORDINARY",
 ] as const;
 const params = {
   EVENT: "aval",
@@ -18,6 +19,7 @@ const params = {
   PURCHASE: "finanzas",
   CONTRACT: "contrato",
   CREATIVE: "pieza",
+  ORDINARY: "finanzas",
 } as const;
 export function avalParam(kind: (typeof AVAL_KINDS)[number]) {
   return params[kind];

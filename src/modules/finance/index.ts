@@ -16,7 +16,7 @@ export {
   decideFinancialApprovalAs,
   pendingFinancialApprovals,
   proposalTitle,
-  requestExtraordinaryAs,
+  requestBudgetApprovalAs,
   requestTransferAs,
   unpaidPurchases,
 } from "./domain/budget-approvals";

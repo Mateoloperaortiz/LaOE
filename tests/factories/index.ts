@@ -22,7 +22,7 @@ import {
   task,
 } from "@/modules/crm/schema";
 import { event, eventEdition } from "@/modules/events/schema";
-import { eventApproval } from "@/modules/finance/schema";
+import { committeeBudget, eventApproval } from "@/modules/finance/schema";
 import { form, formSubmission } from "@/modules/forms/schema";
 import { createWalletCarnetToken } from "@/modules/identity/domain/carnet-pure";
 import { hashPassword } from "@/modules/identity/domain/pure";
@@ -372,6 +372,18 @@ export async function seedCommittee(
     .returning({ id: committee.id });
   if (!row) throw new Error("seed committee");
   return row.id;
+}
+
+/**
+ * La fecha de aprobación de la VP Financiera escrita como registro, igual que las que ADMIN anotó antes
+ * de ADR-208 y se conservan: para las pruebas que solo necesitan un presupuesto que se pueda abrir. La
+ * aprobación de hoy se pide como aval y la decide la VP (`requestBudgetApprovalAs`).
+ */
+export async function recordVpFinanceApprovalDate(budgetId: string, on: string): Promise<void> {
+  await db()
+    .update(committeeBudget)
+    .set({ vpFinanceApprovedOn: on })
+    .where(eq(committeeBudget.id, budgetId));
 }
 
 /** Aval de evento ya concedido para probar los movimientos financieros posteriores. */

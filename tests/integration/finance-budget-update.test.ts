@@ -82,15 +82,12 @@ async function opened(f: Fixture, overrides: Partial<BudgetInput> = {}): Promise
     lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
   });
   await approveBudgetAs(actor(f.admin), id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  if (overrides.kind === "EXTRAORDINARY") {
-    // Expediente anterior a A4: ya tenía registrada la aprobación de la VP cuando empezó a operar.
-    await db()
-      .update(committeeBudget)
-      .set({ vpFinanceApprovedOn: "2026-01-10" })
-      .where(eq(committeeBudget.id, id));
-  } else {
-    await approveBudgetAs(actor(f.admin), id, { approver: "VP_FINANCE", on: "2026-01-10" });
-  }
+  // Expediente anterior a A4 y a ADR-208: ya tenía registrada la aprobación de la VP cuando empezó a
+  // operar, y se conserva como registro.
+  await db()
+    .update(committeeBudget)
+    .set({ vpFinanceApprovedOn: "2026-01-10" })
+    .where(eq(committeeBudget.id, id));
   await openBudgetAs(actor(f.admin), id);
   return id;
 }

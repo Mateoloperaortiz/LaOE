@@ -2,9 +2,11 @@ import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
+  APPROVERS,
   decideFinancialApprovalAs,
   getBudgetSummary,
   listContracts,
+  requestBudgetApprovalAs,
   requestPurchaseAs,
 } from "@/modules/finance";
 import {
@@ -102,6 +104,26 @@ async function appointVp() {
   await seedAppointment(vp.id, await seedTerm(), "VP_FINANCE");
   return vp;
 }
+/** ADMIN prepara el ordinario y anota Desarrollo Estudiantil; la VP decide su aval (ADR-208). */
+async function openOrdinary(
+  committeeId: string,
+  vpId: string,
+  lines: { name: string; assigned: number }[],
+) {
+  const { id } = await createBudgetAs(operator, {
+    committeeId,
+    year,
+    submittedOn: E2E_CALENDAR.day,
+  });
+  await setBudgetLinesAs(operator, id, { lines });
+  await approveBudgetAs(operator, id, { approver: "STUDENT_DEVELOPMENT", on: E2E_CALENDAR.day });
+  const ordinary = await requestBudgetApprovalAs(operator, id, { committeeId });
+  await decideFinancialApprovalAs({ personId: vpId, ip: null }, ordinary.id, {
+    decision: "APPROVED",
+  });
+  await openBudgetAs(operator, id);
+  return id;
+}
 async function approveFromDesk(vp: Page, origin: string, name: string) {
   await vp.goto(new URL("/admin/mesa", origin).href);
   await vp.getByRole("link").filter({ hasText: name }).click();
@@ -115,16 +137,10 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
 }) => {
   const vp = await appointVp();
   const committeeId = await seedCommittee("teatro-finanzas", "Teatro financiero");
-  const { id } = await createBudgetAs(operator, { committeeId, year });
-  await setBudgetLinesAs(operator, id, {
-    lines: [
-      { name: "Luces", assigned: 100 },
-      { name: "Sonido", assigned: 25 },
-    ],
-  });
-  for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const)
-    await approveBudgetAs(operator, id, { approver, on: E2E_CALENDAR.day });
-  await openBudgetAs(operator, id);
+  const id = await openOrdinary(committeeId, vp.id, [
+    { name: "Luces", assigned: 100 },
+    { name: "Sonido", assigned: 25 },
+  ]);
   const eventOn = `${year}-12-31`;
   const event = await seedApprovedBudgetEvent({
     committeeId,
@@ -205,11 +221,7 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   const vp = await appointVp();
   const committeeId = await seedCommittee("teatro-compras", "Teatro de compras");
   const scope = { committeeId };
-  const { id } = await createBudgetAs(operator, { committeeId, year });
-  await setBudgetLinesAs(operator, id, { lines: [{ name: "Logística", assigned: 1000 }] });
-  for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const)
-    await approveBudgetAs(operator, id, { approver, on: E2E_CALENDAR.day });
-  await openBudgetAs(operator, id);
+  const id = await openOrdinary(committeeId, vp.id, [{ name: "Logística", assigned: 1000 }]);
   await submitPrerequestAs(operator, { budgetId: id, month: E2E_CALENDAR.day.slice(0, 7) }, scope);
   const [line] = (await getBudgetSummary(id))?.rawLines ?? [];
   if (!line) throw new Error("Falta el rubro");
@@ -279,4 +291,60 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   await pending.getByRole("button", { name: tList("T-5212")[0], exact: true }).click();
   await expect(page.getByRole("status")).toContainText(tList("T-5215")[0]);
   await expect(pending).toContainText(tList("T-5211")[0]);
+});
+
+test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; abierto no cambia montos", async ({
+  page,
+  browser,
+}) => {
+  const vp = await appointVp();
+  const committeeId = await seedCommittee("danza-finanzas", "Danza financiera");
+  const { id } = await createBudgetAs(operator, {
+    committeeId,
+    year,
+    submittedOn: E2E_CALENDAR.day,
+  });
+  await setBudgetLinesAs(operator, id, { lines: [{ name: "Vestuario", assigned: 700 }] });
+  await page.goto(`/admin/presupuestos/${id}`);
+  // ADMIN solo anota Desarrollo Estudiantil: la aprobación de la VP ya no se registra aquí.
+  const [register, open, close, , saveLines] = tList("T-2303");
+  const [whoApproves] = tList("T-2312");
+  const approvers = tLabels("T-2304", APPROVERS);
+  await expect(page.getByText(t("T-5217"))).toBeVisible();
+  const select = page.getByLabel(whoApproves ?? "", { exact: true });
+  await expect(select.locator("option")).toHaveText([approvers.STUDENT_DEVELOPMENT]);
+  await page.getByRole("button", { name: register, exact: true }).click();
+  await expect(page).toHaveURL(/guardado=1/);
+  await page.getByRole("button", { name: open, exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: t("T-2290") })).toBeVisible();
+  expect((await getBudgetSummary(id))?.budget.status).toBe("DRAFT");
+
+  // ADMIN pide el aval con la misma acción que el extraordinario y la VP lo decide en su Mesa.
+  const [heading, ask] = tList("T-5159");
+  await page.getByRole("button", { name: ask, exact: true }).click();
+  const history = page.getByRole("region", { name: heading, exact: true });
+  await expect(history).toContainText("Pendiente");
+  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
+  await approveFromDesk(await context.newPage(), page.url(), t("T-5216", { año: year }));
+  await context.close();
+  await page.reload();
+  await expect(history).toContainText(
+    `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE}`,
+  );
+  await page.getByRole("button", { name: open, exact: true }).click();
+  await expect(page.getByRole("button", { name: close, exact: true })).toBeVisible();
+  expect((await getBudgetSummary(id))?.budget).toMatchObject({
+    status: "OPEN",
+    vpFinanceApprovedOn: E2E_CALENDAR.day,
+  });
+
+  // Abierto, el monto aprobado no cambia: se remite a la reasignación o a un extraordinario.
+  await expect(page.getByText(t("T-5164"))).toBeVisible();
+  await page
+    .getByLabel(tList("T-2203")[1] ?? "", { exact: true })
+    .first()
+    .fill("900");
+  await page.getByRole("button", { name: saveLines, exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: t("T-5164") })).toBeVisible();
+  expect((await getBudgetSummary(id))?.totals.assigned).toBe(700);
 });

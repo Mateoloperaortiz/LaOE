@@ -13,6 +13,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 
 | ADR | Título | Estado |
 | --- | --- | --- |
+| [ADR-208](ADR-208-admin-prepara-el-presupuesto-ordinario.md) | ADMIN prepara el presupuesto ordinario y la VP Financiera decide | Propuesta |
 | [ADR-207](ADR-207-la-compra-aprobada-aparta-su-saldo.md) | La compra aprobada aparta su saldo y se puede anular | Propuesta |
 | [ADR-206](ADR-206-liberar-espacios-y-ajustes-a-los-avales.md) | Liberar espacios y ajustes a los avales A3, A6 y A8 | Propuesta |
 | [ADR-205](ADR-205-coordinacion-de-cruces-y-espacios.md) | VP competente en un cruce y reserva de espacios de la OE | Aceptada |

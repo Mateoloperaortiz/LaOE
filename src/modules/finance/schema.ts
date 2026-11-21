@@ -52,6 +52,14 @@ export type BudgetProposal =
       submittedOn: string;
       notes: string;
       lines: { id: string; name: string; assigned: number }[];
+    }
+  | {
+      /** El aval de la VP para el presupuesto ordinario en borrador (ADR-208). */
+      kind: "ORDINARY";
+      year: number;
+      submittedOn: string;
+      notes: string;
+      lines: { id: string; name: string; assigned: number }[];
     };
 
 export const budgetKind = pgEnum("budget_kind", ["ORDINARY", "EXTRAORDINARY"]);
@@ -358,7 +366,7 @@ export const budgetApproval = pgTable(
     uniqueIndex("budget_approval_expense_unique").on(t.expenseId),
     check(
       "budget_approval_kind",
-      sql`${t.proposal}->>'kind' in ('TRANSFER','EXTRAORDINARY','PURCHASE')`,
+      sql`${t.proposal}->>'kind' in ('TRANSFER','EXTRAORDINARY','PURCHASE','ORDINARY')`,
     ),
     check(
       "budget_approval_purchase_paid",

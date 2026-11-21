@@ -9,7 +9,7 @@ import {
   setBudgetLinesAs,
 } from "@/modules/finance/domain/commands";
 import { tList } from "@/shared/copy";
-import { seedCommittee, seedMember } from "../factories";
+import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
 import { truncateAll } from "./db";
 
 // El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con su
@@ -80,7 +80,7 @@ describe("el CSV de presupuestos", () => {
       lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
     });
     await approveBudgetAs(admin, open.id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-    await approveBudgetAs(admin, open.id, { approver: "VP_FINANCE", on: "2026-01-10" });
+    await recordVpFinanceApprovalDate(open.id, "2026-01-10");
     await openBudgetAs(admin, open.id);
     const closed = await createBudgetAs(admin, {
       committeeId: cerrado,

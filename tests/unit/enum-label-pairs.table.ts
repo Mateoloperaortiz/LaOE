@@ -984,6 +984,7 @@ export const PAIRS: readonly LabelPair[] = [
       PURCHASE: 5,
       CONTRACT: 6,
       CREATIVE: 7,
+      ORDINARY: 8,
     },
     canonical: AVAL_KINDS,
   },

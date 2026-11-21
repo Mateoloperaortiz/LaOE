@@ -645,6 +645,13 @@
       "when": 1795226041497,
       "tag": "0091_compras_comprometidas",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795226900480,
+      "tag": "0092_aval_del_presupuesto_ordinario",
+      "breakpoints": true
     }
   ]
 }

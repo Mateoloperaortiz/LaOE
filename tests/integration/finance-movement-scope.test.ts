@@ -20,7 +20,13 @@ import {
 } from "@/modules/finance/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import {
+  recordVpFinanceApprovalDate,
+  seedAppointment,
+  seedCommittee,
+  seedMember,
+  seedTerm,
+} from "../factories";
 import { holdTransaction, whileHeld } from "../helpers/locks";
 import { truncateAll } from "./db";
 
@@ -40,7 +46,7 @@ async function openBudgetFor(committeeId: string) {
     ],
   });
   await approveBudgetAs(admin, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  await approveBudgetAs(admin, id, { approver: "VP_FINANCE", on: "2026-01-10" });
+  await recordVpFinanceApprovalDate(id, "2026-01-10");
   await openBudgetAs(admin, id);
   const lines = (await getBudgetSummary(id))?.rawLines ?? [];
   return {

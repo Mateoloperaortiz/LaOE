@@ -53,6 +53,7 @@ export async function decideAvalAction(formData: FormData): Promise<void> {
       PURCHASE: decideFinancialApprovalAs,
       CONTRACT: decideContractAs,
       CREATIVE: decideCreativeAs,
+      ORDINARY: decideFinancialApprovalAs,
     };
     await decide[kind](actor, id, input);
   } catch (error) {

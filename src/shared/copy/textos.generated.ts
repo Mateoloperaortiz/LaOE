@@ -16266,7 +16266,7 @@ export const textos = {
   },
   "T-5084": {
     where: "Avales: tipos (en el orden del modelo)",
-    text: "Aval de evento · Falta por avalar · Aval de postulación · Reasignación entre rubros · Presupuesto extraordinario · Compra · Contrato · Pieza de comunicación",
+    text: "Aval de evento · Falta por avalar · Aval de postulación · Reasignación entre rubros · Presupuesto extraordinario · Compra · Contrato · Pieza de comunicación · Presupuesto ordinario",
     owner: "MATEO",
     status: "Propuesta",
   },
@@ -16774,7 +16774,7 @@ export const textos = {
   },
   "T-5159": {
     where: "Solicitudes a la VP Financiera",
-    text: "Avales financieros · Pedir aval del presupuesto extraordinario · Solicitud enviada a la VP Financiera.",
+    text: "Avales financieros · Pedir el aval de la VP Financiera · Solicitud enviada a la VP Financiera.",
     owner: "JUNTA",
     status: "Propuesta",
   },
@@ -16785,8 +16785,8 @@ export const textos = {
     status: "Propuesta",
   },
   "T-5160": {
-    where: "Presupuesto extraordinario listo para solicitar",
-    text: "Para pedir este aval, el presupuesto extraordinario debe estar en borrador, con fecha de presentación y sin aprobación financiera previa.",
+    where: "Presupuesto listo para solicitar el aval de la VP",
+    text: "Para pedir este aval, el presupuesto debe estar en borrador, con fecha de presentación y sin aprobación financiera previa.",
     owner: "JUNTA",
     status: "Propuesta",
   },
@@ -16809,8 +16809,8 @@ export const textos = {
     status: "Propuesta",
   },
   "T-5164": {
-    where: "Rubros de un extraordinario abierto",
-    text: "Los rubros son los aprobados por la VP Financiera. Para mover saldo entre ellos, solicita una reasignación.",
+    where: "Rubros de un presupuesto abierto",
+    text: "En un presupuesto abierto no se cambia el monto de un rubro, no se borra un rubro ni se crea uno con monto. Para mover saldo, pide una reasignación con el aval de la VP Financiera; para plata nueva, un presupuesto extraordinario. Sí puedes renombrar, ordenar o crear un rubro en cero.",
     owner: "JUNTA",
     status: "Propuesta",
   },
@@ -17148,6 +17148,18 @@ export const textos = {
   "T-5215": {
     where: "Confirmaciones de la anulación en Finanzas del comité",
     text: "Solicitud retirada. · Desististe de la compra: su saldo vuelve al rubro.",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
+  "T-5216": {
+    where: "Aval del presupuesto ordinario: título",
+    text: "Presupuesto ordinario {año}",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
+  "T-5217": {
+    where: "Presupuesto (detalle): ayuda de las aprobaciones",
+    text: "Aquí se anota la aprobación de Desarrollo Estudiantil. La de la Vicepresidencia Financiera se pide con el aval y la decide la VP desde su Mesa.",
     owner: "JUNTA",
     status: "Propuesta",
   },

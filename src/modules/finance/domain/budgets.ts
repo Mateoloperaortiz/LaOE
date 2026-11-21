@@ -7,7 +7,6 @@ import { listCommitteesByIds } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
-  budgetApproval,
   budgetExpense,
   budgetLine,
   budgetPrerequest,
@@ -16,7 +15,7 @@ import {
   eventApproval,
 } from "../schema";
 import {
-  assertNoPendingExtraordinary,
+  assertNoPendingBudgetApproval,
   budgetApprovalHistory,
   type FinancialApproval,
 } from "./budget-approvals";
@@ -33,9 +32,11 @@ import {
   totalsOf,
 } from "./budget-pure";
 
-// Presupuestos (ADR-059, ADR-060 regla 12): ADMIN (la junta) crea el ordinario del año y los
-// extraordinarios, registra las aprobaciones, fija los rubros, abre, cierra y anota la sanción; nada se
-// borra ni se edita una vez hay movimientos. Cada comando audita `budget.*`; no emite eventos.
+// Presupuestos (ADR-059, ADR-060 regla 12): ADMIN crea el ordinario del año y los extraordinarios, fija
+// los rubros del borrador, anota la aprobación de Desarrollo Estudiantil, abre, cierra y anota la
+// sanción; nada se borra ni se edita una vez hay movimientos. La aprobación de la VP Financiera se pide
+// como aval y la decide quien ejerce el cargo, y un presupuesto abierto conserva los montos aprobados
+// (ADR-208). Cada comando audita `budget.*`; no emite eventos.
 
 export type BudgetRow = typeof committeeBudget.$inferSelect;
 export type BudgetLineRow = typeof budgetLine.$inferSelect;
@@ -252,18 +253,15 @@ export async function updateBudget(
     current.title !== values.title ||
     current.notes !== values.notes ||
     current.submittedOn !== values.submittedOn;
-  const revisesExtraordinary =
-    current.status === "DRAFT" &&
-    materialChange &&
-    (current.kind === "EXTRAORDINARY" || values.kind === "EXTRAORDINARY");
-  if (revisesExtraordinary) await assertNoPendingExtraordinary(ctx, id);
+  // Un borrador que cambia lo que se le presentó a la VP, ordinario o extraordinario, pide el aval de
+  // nuevo; mientras la VP decide no cambia (ADR-199 regla 2, ADR-208).
+  const revisesDraft = current.status === "DRAFT" && materialChange;
+  if (revisesDraft) await assertNoPendingBudgetApproval(ctx, id);
   const patch =
     current.status === "DRAFT"
       ? {
           ...values,
-          ...(revisesExtraordinary && current.vpFinanceApprovedOn
-            ? { vpFinanceApprovedOn: null }
-            : {}),
+          ...(revisesDraft && current.vpFinanceApprovedOn ? { vpFinanceApprovedOn: null } : {}),
         }
       : {
           notes: values.notes,
@@ -289,7 +287,7 @@ export async function updateBudget(
     // con las dos puntas se reconstruye qué fecha de presentación, año o comité había (ADR-122 regla 8).
     before: {
       status: current.status,
-      ...(revisesExtraordinary && current.vpFinanceApprovedOn
+      ...(revisesDraft && current.vpFinanceApprovedOn
         ? { vpFinanceApprovedOn: current.vpFinanceApprovedOn }
         : {}),
       committeeId: current.committeeId,
@@ -303,7 +301,30 @@ export async function updateBudget(
   });
 }
 
-/** Fija los rubros (ADMIN): actualiza los que siguen, crea los nuevos y borra solo los sin movimientos. */
+/**
+ * Un presupuesto abierto conserva los montos aprobados (ADR-208, la misma regla del extraordinario de
+ * ADR-199 regla 2): no cambia el monto de un rubro, no borra uno ni crea uno con monto. Sí se renombra,
+ * se reordena y se crea un rubro en cero, que sirve de destino de una reasignación.
+ */
+function keepsApprovedAmounts(
+  current: readonly BudgetLineRow[],
+  lines: z.output<typeof budgetLinesInputSchema>["lines"],
+): boolean {
+  const byId = new Map(current.map((line) => [line.id, line]));
+  const kept = new Set(lines.flatMap((line) => (line.id && byId.has(line.id) ? [line.id] : [])));
+  return (
+    kept.size === current.length &&
+    lines.every((line) => {
+      const previous = line.id ? byId.get(line.id) : undefined;
+      return previous ? previous.assigned === line.assigned : line.assigned === 0;
+    })
+  );
+}
+
+/**
+ * Fija los rubros (ADMIN): actualiza los que siguen, crea los nuevos y borra solo los sin movimientos.
+ * En borrador, cambiarlos con el aval de la VP ya dado lo deja sin aval (ADR-208).
+ */
 export async function setBudgetLines(
   ctx: CommandContext,
   budgetId: string,
@@ -315,30 +336,21 @@ export async function setBudgetLines(
   }
   const { lines } = budgetLinesInputSchema.parse(raw);
   const current = await ctx.tx.select().from(budgetLine).where(eq(budgetLine.budgetId, budgetId));
-  if (budget.kind === "EXTRAORDINARY") {
-    const byId = new Map(current.map((line) => [line.id, line]));
-    const changed =
-      lines.length !== current.length ||
-      new Set(lines.map((line) => line.id)).size !== current.length ||
-      lines.some((line) => {
-        const previous = line.id ? byId.get(line.id) : undefined;
-        return !previous || previous.name !== line.name || previous.assigned !== line.assigned;
-      });
-    if (changed) {
-      if (budget.status === "OPEN") {
-        const approved = await ctx.tx
-          .select({ proposal: budgetApproval.proposal })
-          .from(budgetApproval)
-          .where(and(eq(budgetApproval.budgetId, budgetId), eq(budgetApproval.status, "APPROVED")));
-        if (approved.some((r) => r.proposal.kind === "EXTRAORDINARY"))
-          throw new DomainError(t("T-5164"));
-      } else await assertNoPendingExtraordinary(ctx, budgetId);
-      if (budget.status === "DRAFT" && budget.vpFinanceApprovedOn)
-        await ctx.tx
-          .update(committeeBudget)
-          .set({ vpFinanceApprovedOn: null })
-          .where(eq(committeeBudget.id, budgetId));
-    }
+  const byId = new Map(current.map((line) => [line.id, line]));
+  const changed =
+    lines.length !== current.length ||
+    new Set(lines.map((line) => line.id)).size !== current.length ||
+    lines.some((line) => {
+      const previous = line.id ? byId.get(line.id) : undefined;
+      return !previous || previous.name !== line.name || previous.assigned !== line.assigned;
+    });
+  if (budget.status === "DRAFT" && changed) {
+    await assertNoPendingBudgetApproval(ctx, budgetId);
+    if (budget.vpFinanceApprovedOn)
+      await ctx.tx
+        .update(committeeBudget)
+        .set({ vpFinanceApprovedOn: null })
+        .where(eq(committeeBudget.id, budgetId));
   }
   const keep = new Set(lines.map((line) => line.id).filter((id): id is string => Boolean(id)));
   const removed = current.filter((line) => !keep.has(line.id));
@@ -355,7 +367,17 @@ export async function setBudgetLines(
     if ((used?.n ?? 0) > 0 || (moved?.n ?? 0) > 0) {
       throw new DomainError(t("T-2289", { rubro: removed[0]?.name ?? "" }), "lines");
     }
-    await ctx.tx.delete(budgetLine).where(inArray(budgetLine.id, ids));
+  }
+  if (budget.status === "OPEN" && !keepsApprovedAmounts(current, lines)) {
+    throw new DomainError(t("T-5164"), "lines");
+  }
+  if (removed.length > 0) {
+    await ctx.tx.delete(budgetLine).where(
+      inArray(
+        budgetLine.id,
+        removed.map((line) => line.id),
+      ),
+    );
   }
   for (const [index, line] of lines.entries()) {
     const values = { name: line.name, assigned: line.assigned, sortOrder: line.sortOrder || index };
@@ -374,19 +396,19 @@ export async function setBudgetLines(
   });
 }
 
-/** Aprobación de Desarrollo Estudiantil o de la Vicepresidencia Financiera (Regl. art. 51 par. 1). */
+/**
+ * ADMIN anota la aprobación de Desarrollo Estudiantil, que es un hecho externo a la casa (Regl. art. 51
+ * par. 1). La de la Vicepresidencia Financiera ya no la registra ADMIN en ningún presupuesto: se pide
+ * como aval y la decide quien ejerce el cargo (ADR-195, ADR-208).
+ */
 export async function approveBudget(
   ctx: CommandContext,
   id: string,
   input: ApproveBudgetInput,
 ): Promise<void> {
-  const budget = await lockBudget(ctx, id);
-  if (budget.kind === "EXTRAORDINARY" && input.approver === "VP_FINANCE")
-    throw new DomainError(t("T-5163"));
-  const patch =
-    input.approver === "STUDENT_DEVELOPMENT"
-      ? { studentDevelopmentApprovedOn: input.on }
-      : { vpFinanceApprovedOn: input.on };
+  await lockBudget(ctx, id);
+  if (input.approver === "VP_FINANCE") throw new DomainError(t("T-5163"));
+  const patch = { studentDevelopmentApprovedOn: input.on };
   await ctx.tx.update(committeeBudget).set(patch).where(eq(committeeBudget.id, id));
   await ctx.audit({
     action: "budget.approved",

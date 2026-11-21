@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { asc, eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
+import { decideFinancialApprovalAs, requestBudgetApprovalAs } from "@/modules/finance";
 import { getBudgetSummary } from "@/modules/finance/domain/budgets";
 import {
   approveBudgetAs,
@@ -40,6 +41,7 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
   const { id } = await createBudgetAs(actor, {
     committeeId: home.id,
     year: Number(E2E_CALENDAR.day.slice(0, 4)),
+    submittedOn: E2E_CALENDAR.day,
   });
   await setBudgetLinesAs(actor, id, {
     lines: [
@@ -47,9 +49,12 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
       { name: "Alimentación", assigned: 500 },
     ],
   });
-  for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const) {
-    await approveBudgetAs(actor, id, { approver, on: E2E_CALENDAR.day });
-  }
+  // ADMIN anota Desarrollo Estudiantil y la VP Financiera decide su aval (ADR-208).
+  await approveBudgetAs(actor, id, { approver: "STUDENT_DEVELOPMENT", on: E2E_CALENDAR.day });
+  const ordinary = await requestBudgetApprovalAs(actor, id, { committeeId: home.id });
+  await decideFinancialApprovalAs({ personId: vp.id, ip: null }, ordinary.id, {
+    decision: "APPROVED",
+  });
   await openBudgetAs(actor, id);
   await closeDb();
   await page.goto(`/admin/comites/${home.slug}?area=finanzas`);

@@ -41,8 +41,16 @@ export type FinancialApproval = typeof budgetApproval.$inferSelect & {
   cancelledByName: string | undefined;
 };
 
+type BudgetDraftProposal = Extract<BudgetProposal, { kind: "EXTRAORDINARY" | "ORDINARY" }>;
+
+/** El aval de un presupuesto en borrador, ordinario (ADR-208) o extraordinario (ADR-199 regla 2). */
+function isBudgetDraftProposal(p: BudgetProposal): p is BudgetDraftProposal {
+  return p.kind === "EXTRAORDINARY" || p.kind === "ORDINARY";
+}
+
 export function proposalTitle(p: BudgetProposal) {
   if (p.kind === "PURCHASE") return `${p.description} · ${formatExactMoney(p.amount)}`;
+  if (p.kind === "ORDINARY") return t("T-5216", { año: p.year });
   return p.kind === "EXTRAORDINARY"
     ? p.title
     : `${p.fromName} → ${p.toName} · ${formatExactMoney(p.amount)}`;
@@ -116,8 +124,8 @@ async function request(
     .from(budgetApproval)
     .where(and(eq(budgetApproval.budgetId, budget.id), eq(budgetApproval.status, "PENDING")));
   const existing = pending.find(({ proposal: p }) =>
-    proposal.kind === "EXTRAORDINARY"
-      ? p.kind === "EXTRAORDINARY"
+    isBudgetDraftProposal(proposal)
+      ? isBudgetDraftProposal(p)
       : p.kind === "TRANSFER" &&
         p.fromLineId === proposal.fromLineId &&
         p.toLineId === proposal.toLineId &&
@@ -180,7 +188,12 @@ export function requestTransferAs(
   });
 }
 
-export function requestExtraordinaryAs(
+/**
+ * Pide el aval de la VP Financiera para un presupuesto en borrador, ordinario (ADR-208) o extraordinario
+ * (ADR-199 regla 2): la misma acción desde el detalle del presupuesto y desde el área del comité. El
+ * borrador necesita fecha de presentación y rubros, y la solicitud guarda lo que se presentó.
+ */
+export function requestBudgetApprovalAs(
   actor: Actor,
   id: string,
   scope: MovementScope,
@@ -188,12 +201,7 @@ export function requestExtraordinaryAs(
 ) {
   return runCommand(actor, async (ctx) => {
     const budget = await lockCommitteeBudget(ctx, id, scope);
-    if (
-      budget.kind !== "EXTRAORDINARY" ||
-      budget.status !== "DRAFT" ||
-      budget.vpFinanceApprovedOn ||
-      !budget.submittedOn
-    )
+    if (budget.status !== "DRAFT" || budget.vpFinanceApprovedOn || !budget.submittedOn)
       throw new DomainError(t("T-5160"));
     const lines = await ctx.tx
       .select({ id: budgetLine.id, name: budgetLine.name, assigned: budgetLine.assigned })
@@ -201,28 +209,25 @@ export function requestExtraordinaryAs(
       .where(eq(budgetLine.budgetId, id))
       .orderBy(asc(budgetLine.sortOrder), asc(budgetLine.id));
     if (!lines.length) throw new DomainError(t("T-2291"));
+    const presented = { submittedOn: budget.submittedOn, notes: budget.notes, lines };
     return request(
       ctx,
       budget,
-      {
-        kind: "EXTRAORDINARY",
-        title: budget.title,
-        submittedOn: budget.submittedOn,
-        notes: budget.notes,
-        lines,
-      },
+      budget.kind === "EXTRAORDINARY"
+        ? { kind: "EXTRAORDINARY", title: budget.title, ...presented }
+        : { kind: "ORDINARY", year: budget.year, ...presented },
       now,
     );
   });
 }
 
-/** El comité conserva en el historial la versión que envió a la VP. */
-export async function assertNoPendingExtraordinary(ctx: CommandContext, id: string) {
+/** El comité conserva en el historial la versión del borrador que envió a la VP. */
+export async function assertNoPendingBudgetApproval(ctx: CommandContext, id: string) {
   const rows = await ctx.tx
     .select({ proposal: budgetApproval.proposal })
     .from(budgetApproval)
     .where(and(eq(budgetApproval.budgetId, id), eq(budgetApproval.status, "PENDING")));
-  if (rows.some(({ proposal }) => proposal.kind === "EXTRAORDINARY"))
+  if (rows.some(({ proposal }) => isBudgetDraftProposal(proposal)))
     throw new DomainError(t("T-5161"));
 }
 
@@ -284,9 +289,10 @@ export function decideFinancialApprovalAs(
           after: { ...values, transferId, approvalRequestId: id },
         });
       } else {
+        // El aval de un borrador, ordinario o extraordinario: registra la fecha de la VP (ADR-208).
         if (
           budget.status !== "DRAFT" ||
-          budget.kind !== "EXTRAORDINARY" ||
+          budget.kind !== p.kind ||
           budget.committeeId !== row.committeeId ||
           budget.vpFinanceApprovedOn
         )

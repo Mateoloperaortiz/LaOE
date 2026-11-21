@@ -3747,7 +3747,7 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5081 | Junta del semestre: avisos | Vacante · No está activo · Hay una cosa por revisar · Hay {n} cosas por revisar · La junta y sus comités de trabajo están al día · Sembrar los que faltan | MATEO | Propuesta |
 | T-5082 | Menú de la Operación: la junta del semestre | Junta del semestre | MATEO | Propuesta |
 | T-5083 | Avales: pantalla (título · texto) | Avales · Lo que te toca decidir por tu cargo en la junta, con el riesgo más alto primero. Puedes devolver un aval con comentarios para que el comité lo corrija; si lo rechazas, di por qué: el comité lo ve. | MATEO | Propuesta |
-| T-5084 | Avales: tipos (en el orden del modelo) | Aval de evento · Falta por avalar · Aval de postulación · Reasignación entre rubros · Presupuesto extraordinario · Compra · Contrato · Pieza de comunicación | MATEO | Propuesta |
+| T-5084 | Avales: tipos (en el orden del modelo) | Aval de evento · Falta por avalar · Aval de postulación · Reasignación entre rubros · Presupuesto extraordinario · Compra · Contrato · Pieza de comunicación · Presupuesto ordinario | MATEO | Propuesta |
 | T-5085 | Avales: campos | Comité · Evento · Fecha del evento · Lo pidió · Estado · Pedido el · Motivo | MATEO | Propuesta |
 | T-5086 | Avales: decisión | Aprobar · Rechazar · Motivo (obligatorio para rechazar) · Lo decide la {cargo} · Decides como Presidencia mientras falte la {cargo} · No hay avales por decidir. · Decididos hace poco · Volver a los avales | MATEO | Propuesta |
 | T-5087 | Aval: rechazo sin motivo | Para rechazar un aval escribe el motivo: el comité lo va a leer. | MATEO | Propuesta |
@@ -3822,12 +3822,12 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5156 | Postulación por avalar y decisión | Tienes una postulación por avalar · Hay una solicitud para la mesa de {comité}. · Ya decidieron tu postulación · Tu aval para {cargo} en {comité} quedó {estado}. | JUNTA | Propuesta |
 | T-5157 | Estados del aval de la junta | Pendiente · Aprobado · Rechazado | JUNTA | Propuesta |
 | T-5158 | Roster sin aval de postulación | Falta el aval de la VP de Gestión Humana para el cargo de mesa. Esta fila queda pendiente de corregir. | JUNTA | Propuesta |
-| T-5159 | Solicitudes a la VP Financiera | Avales financieros · Pedir aval del presupuesto extraordinario · Solicitud enviada a la VP Financiera. | JUNTA | Propuesta |
-| T-5160 | Presupuesto extraordinario listo para solicitar | Para pedir este aval, el presupuesto extraordinario debe estar en borrador, con fecha de presentación y sin aprobación financiera previa. | JUNTA | Propuesta |
+| T-5159 | Solicitudes a la VP Financiera | Avales financieros · Pedir el aval de la VP Financiera · Solicitud enviada a la VP Financiera. | JUNTA | Propuesta |
+| T-5160 | Presupuesto listo para solicitar el aval de la VP | Para pedir este aval, el presupuesto debe estar en borrador, con fecha de presentación y sin aprobación financiera previa. | JUNTA | Propuesta |
 | T-5161 | Cambios durante el aval | La VP Financiera tiene esta propuesta por decidir. Podrás cambiarla una vez que decida. | JUNTA | Propuesta |
 | T-5162 | Avisos de aval financiero | Tienes una solicitud de aval financiero · Ya decidieron tu aval financiero | JUNTA | Propuesta |
 | T-5163 | Decisión del extraordinario | La VP Financiera decide este aval desde su Mesa. | JUNTA | Propuesta |
-| T-5164 | Rubros de un extraordinario abierto | Los rubros son los aprobados por la VP Financiera. Para mover saldo entre ellos, solicita una reasignación. | JUNTA | Propuesta |
+| T-5164 | Rubros de un presupuesto abierto | En un presupuesto abierto no se cambia el monto de un rubro, no se borra un rubro ni se crea uno con monto. Para mover saldo, pide una reasignación con el aval de la VP Financiera; para plata nueva, un presupuesto extraordinario. Sí puedes renombrar, ordenar o crear un rubro en cero. | JUNTA | Propuesta |
 | T-5165 | Compra aprobada, registro del pago | Registrar pago · Fecha de pago · Pendiente de pago · Pago registrado | JUNTA | Propuesta |
 | T-5166 | Confirmación del registro | Pago registrado en el rubro de la compra. | JUNTA | Propuesta |
 | T-5167 | Pago sin aprobación | Para registrar el pago, la compra necesita el aval de la VP Financiera. | JUNTA | Propuesta |
@@ -3879,3 +3879,5 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5213 | Avisos de anulación de compras | Retiraron una solicitud de compra · Desistieron de una compra aprobada · Anularon tu compra aprobada | JUNTA | Propuesta |
 | T-5214 | Guardas de la anulación de compras | Esta compra ya no admite ese cambio. · Escribe el motivo: la otra parte lo va a leer. · Esta compra ya tiene un pago registrado y no se anula. · Esta compra se anuló: ya no se decide ni se paga. | JUNTA | Propuesta |
 | T-5215 | Confirmaciones de la anulación en Finanzas del comité | Solicitud retirada. · Desististe de la compra: su saldo vuelve al rubro. | JUNTA | Propuesta |
+| T-5216 | Aval del presupuesto ordinario: título | Presupuesto ordinario {año} | JUNTA | Propuesta |
+| T-5217 | Presupuesto (detalle): ayuda de las aprobaciones | Aquí se anota la aprobación de Desarrollo Estudiantil. La de la Vicepresidencia Financiera se pide con el aval y la decide la VP desde su Mesa. | JUNTA | Propuesta |

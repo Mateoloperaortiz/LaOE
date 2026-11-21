@@ -25,7 +25,13 @@ import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { formatMoney } from "@/shared/lib/money";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import {
+  recordVpFinanceApprovalDate,
+  seedAppointment,
+  seedCommittee,
+  seedMember,
+  seedTerm,
+} from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -53,7 +59,7 @@ async function openBudgetFor(committeeId: string, year = 2026): Promise<string> 
     ],
   });
   await approveBudgetAs(admin, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  await approveBudgetAs(admin, id, { approver: "VP_FINANCE", on: "2026-01-10" });
+  await recordVpFinanceApprovalDate(id, "2026-01-10");
   await openBudgetAs(admin, id);
   return id;
 }
@@ -96,9 +102,16 @@ describe("presupuesto del comité", () => {
 
     await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2290"));
     await approveBudgetAs(admin, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-    await approveBudgetAs(admin, id, { approver: "VP_FINANCE", on: "2026-01-10" });
+    // La aprobación de la VP ya no la anota ADMIN: se pide como aval (ADR-208).
+    await expect(
+      approveBudgetAs(admin, id, { approver: "VP_FINANCE", on: "2026-01-10" }),
+    ).rejects.toThrow(t("T-5163"));
+    await recordVpFinanceApprovalDate(id, "2026-01-10");
     await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2291"));
     await setBudgetLinesAs(admin, id, { lines: [{ name: "Logística", assigned: 1000 }] });
+    // Cambiar los rubros del borrador aprobado lo deja sin el aval de la VP (ADR-208).
+    await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2290"));
+    await recordVpFinanceApprovalDate(id, "2026-01-10");
     await openBudgetAs(admin, id);
     expect((await getBudgetSummary(id))?.budget.status).toBe("OPEN");
   });

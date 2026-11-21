@@ -26,9 +26,9 @@ import {
   purchasePaymentSchema,
   purchaseRequestSchema,
   recordPurchasePaymentAs,
+  requestBudgetApprovalAs,
   requestContractAs,
   requestEventApprovalAs,
-  requestExtraordinaryAs,
   requestPurchaseAs,
   requestTransferAs,
   resubmitEventApprovalAs,
@@ -574,12 +574,12 @@ export async function desistPurchaseAction(formData: FormData): Promise<void> {
   await cancelPurchase(formData, "desistida");
 }
 
-export async function requestExtraordinaryAction(formData: FormData): Promise<void> {
+export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
   const slug = slugSchema.parse(formData.get("slug"));
   const id = formText(formData, "budgetId");
   const { actor, committee } = await financeOf(slug, id);
-  await runFinance(slug, "extraordinario", () =>
-    requestExtraordinaryAs(actor, id, { committeeId: committee.id }),
+  await runFinance(slug, "aval-presupuesto", () =>
+    requestBudgetApprovalAs(actor, id, { committeeId: committee.id }),
   );
 }
 

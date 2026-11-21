@@ -26,13 +26,14 @@ import {
   approveAction,
   closeAction,
   openAction,
-  requestExtraordinaryAction,
+  requestBudgetApprovalAction,
   sanctionAction,
   setLinesAction,
 } from "./actions";
 
 // Detalle de un presupuesto (ADR-059, ADR-060 regla 12): rubros, aprobaciones, apertura y cierre,
-// sanción, presolicitudes, avales (la Presidencia decide) y movimientos.
+// sanción, presolicitudes, avales (la Presidencia decide) y movimientos. ADMIN anota la aprobación de
+// Desarrollo Estudiantil y pide el aval de la VP Financiera, que lo decide en su Mesa (ADR-208).
 
 const ID = /^[a-z0-9-]{10,40}$/;
 const BLANK_LINES = 3;
@@ -166,14 +167,10 @@ export default async function Page({
             </tbody>
           </table>
         </AdminTableRegion>
-        {editable &&
-        !(
-          budget.kind === "EXTRAORDINARY" &&
-          budget.status === "OPEN" &&
-          summary.financialApprovals.some(
-            (r) => r.proposal.kind === "EXTRAORDINARY" && r.status === "APPROVED",
-          )
-        ) ? (
+        {budget.status === "OPEN" ? (
+          <p className="max-w-prose text-sm text-tinta-suave">{t("T-5164")}</p>
+        ) : null}
+        {editable ? (
           <ActionForm action={setLinesAction} className="flex flex-col gap-3">
             <AdminFormBody>
               <input type="hidden" name="budgetId" value={budget.id} />
@@ -235,6 +232,7 @@ export default async function Page({
           {aprobaciones}
         </h2>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-2305")}</p>
+        <p className="max-w-prose text-sm text-tinta-suave">{t("T-5217")}</p>
         <p className="text-sm">
           {aprobDE}:{" "}
           {budget.studentDevelopmentApprovedOn ? civil(budget.studentDevelopmentApprovedOn) : "—"} ·{" "}
@@ -243,7 +241,7 @@ export default async function Page({
         <FinancialApprovals
           budget={budget}
           history={summary.financialApprovals}
-          action={requestExtraordinaryAction}
+          action={requestBudgetApprovalAction}
         />
         {editable ? (
           <div className="flex flex-wrap items-end gap-4">
@@ -252,9 +250,7 @@ export default async function Page({
                 <input type="hidden" name="budgetId" value={budget.id} />
                 <Campo id="aprobacion-approver" label={quienAprueba ?? ""}>
                   <select id="aprobacion-approver" name="approver" required className={inputClass}>
-                    {APPROVERS.filter(
-                      (code) => budget.kind !== "EXTRAORDINARY" || code === "STUDENT_DEVELOPMENT",
-                    ).map((code) => (
+                    {APPROVERS.filter((code) => code === "STUDENT_DEVELOPMENT").map((code) => (
                       <option key={code} value={code}>
                         {aprobadores[code] ?? code}
                       </option>

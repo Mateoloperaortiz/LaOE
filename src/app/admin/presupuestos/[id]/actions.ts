@@ -11,15 +11,16 @@ import {
   budgetLinesInputSchema,
   closeBudgetAs,
   openBudgetAs,
-  requestExtraordinaryAs,
+  requestBudgetApprovalAs,
   sanctionBudgetAs,
   sanctionBudgetSchema,
   setBudgetLinesAs,
 } from "@/modules/finance";
 import { DomainError } from "@/shared/lib/errors";
 
-// Detalle de un presupuesto (ADR-059 regla 2, ADR-060 regla 12): ADMIN fija rubros, registra las
-// aprobaciones, abre, cierra, anota la sanción y decide los avales como Presidencia.
+// Detalle de un presupuesto (ADR-059 regla 2, ADR-060 regla 12): ADMIN fija rubros, anota la aprobación
+// de Desarrollo Estudiantil, pide el aval de la VP Financiera, abre, cierra y anota la sanción. Los avales
+// los decide el cargo de la junta, no ADMIN (ADR-195, ADR-208).
 
 const ID = /^[a-z0-9-]{10,40}$/;
 const MAX_LINES = 40;
@@ -86,11 +87,11 @@ export async function approveAction(formData: FormData): Promise<void> {
   await run(id, () => approveBudgetAs(actor, id, parsed.data));
 }
 
-export async function requestExtraordinaryAction(formData: FormData): Promise<void> {
+export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
   const id = budgetId(formData);
   const actor = await requireAdminContext(base(id));
   await run(id, () =>
-    requestExtraordinaryAs(actor, id, { committeeId: formText(formData, "committeeId") }),
+    requestBudgetApprovalAs(actor, id, { committeeId: formText(formData, "committeeId") }),
   );
 }
 

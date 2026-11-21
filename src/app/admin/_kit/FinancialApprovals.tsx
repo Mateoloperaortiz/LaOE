@@ -74,11 +74,15 @@ export function FinancialApprovals({
   const [withdraw, desist] = tList("T-5212");
   const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const cancellations = tLabels("T-5211", BUDGET_APPROVAL_CANCELLATIONS);
+  // El aval de la VP para el borrador, ordinario (ADR-208) o extraordinario (ADR-199 regla 2).
   const canRequest =
-    budget.kind === "EXTRAORDINARY" &&
     budget.status === "DRAFT" &&
     !budget.vpFinanceApprovedOn &&
-    !history.some((r) => r.proposal.kind === "EXTRAORDINARY" && r.status === "PENDING");
+    !history.some(
+      (r) =>
+        (r.proposal.kind === "EXTRAORDINARY" || r.proposal.kind === "ORDINARY") &&
+        r.status === "PENDING",
+    );
   if (!canRequest && !history.length) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={heading}>

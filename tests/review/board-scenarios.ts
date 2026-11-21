@@ -6,7 +6,9 @@ import { event } from "@/modules/events/schema";
 import {
   approveBudgetAs,
   decideEventApprovalAs,
+  decideFinancialApprovalAs,
   openBudgetAs,
+  requestBudgetApprovalAs,
   requestEventApprovalAs,
   setBudgetLinesAs,
 } from "@/modules/finance";
@@ -177,15 +179,19 @@ export async function prepareBoardScenarios() {
     endsAt: end,
   });
   const operator = actor(who("support"));
-  const { id: budgetId } = await createBudgetAs(operator, { committeeId, year });
+  const { id: budgetId } = await createBudgetAs(operator, { committeeId, year, submittedOn: day });
   await setBudgetLinesAs(operator, budgetId, {
     lines: [
       { name: "Escenario", assigned: 600000 },
       { name: "Materiales", assigned: 200000 },
     ],
   });
-  for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const)
-    await approveBudgetAs(operator, budgetId, { approver, on: day });
+  // ADMIN anota Desarrollo Estudiantil y la VP Financiera decide su aval (ADR-208).
+  await approveBudgetAs(operator, budgetId, { approver: "STUDENT_DEVELOPMENT", on: day });
+  const ordinaryApproval = await requestBudgetApprovalAs(operator, budgetId, { committeeId });
+  await decideFinancialApprovalAs(actor(who("finance")), ordinaryApproval.id, {
+    decision: "APPROVED",
+  });
   await openBudgetAs(operator, budgetId);
   const { id: extraId } = await createBudgetAs(operator, {
     committeeId,

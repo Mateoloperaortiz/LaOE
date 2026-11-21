@@ -27,6 +27,7 @@ import { auditLog, outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
 import {
+  recordVpFinanceApprovalDate,
   seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
@@ -61,8 +62,8 @@ async function fixture({ withVp = true } = {}) {
       { name: "Alimentación", assigned: 500, sortOrder: 2 },
     ],
   });
-  for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const)
-    await approveBudgetAs(finance, budgetId, { approver, on: "2026-09-01" });
+  await approveBudgetAs(finance, budgetId, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
+  await recordVpFinanceApprovalDate(budgetId, "2026-09-01");
   await openBudgetAs(finance, budgetId);
   await submitPrerequestAs(finance, { budgetId, month: "2026-09" }, scope);
   const summary = await getBudgetSummary(budgetId);

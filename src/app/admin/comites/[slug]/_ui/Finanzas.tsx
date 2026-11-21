@@ -27,7 +27,7 @@ import {
   desistPurchaseAction,
   recordPurchasePaymentAction,
   requestApprovalAction,
-  requestExtraordinaryAction,
+  requestBudgetApprovalAction,
   requestPurchaseAction,
   requestTransferAction,
   resubmitApprovalAction,
@@ -134,7 +134,7 @@ export function Finanzas({
     pago: t("T-5166"),
     contrato: tList("T-5175")[2],
     traslado: t("T-2199"),
-    extraordinario: tList("T-5159")[2],
+    "aval-presupuesto": tList("T-5159")[2],
     presolicitud: presolOk,
     aval: avalOk,
     version: versionOk,
@@ -177,7 +177,7 @@ export function Finanzas({
           <FinancialApprovals
             budget={budget}
             history={financialApprovals}
-            action={requestExtraordinaryAction}
+            action={requestBudgetApprovalAction}
             paymentAction={recordPurchasePaymentAction}
             withdrawAction={withdrawPurchaseAction}
             desistAction={desistPurchaseAction}

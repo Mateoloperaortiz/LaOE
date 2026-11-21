@@ -7,7 +7,7 @@ import {
   getBudgetSummary,
   pendingFinancialApprovals,
   recordPurchasePaymentAs,
-  requestExtraordinaryAs,
+  requestBudgetApprovalAs,
   requestPurchaseAs,
   requestTransferAs,
 } from "@/modules/finance";
@@ -23,6 +23,7 @@ import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
+  recordVpFinanceApprovalDate,
   seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
@@ -50,8 +51,8 @@ describe("avales de la VP Financiera", () => {
     const scope = { committeeId: f.committeeId };
     const { id: budgetId } = await createBudgetAs(f.actor, { ...scope, year: 2026 });
     await setBudgetLinesAs(f.actor, budgetId, { lines: [{ name: "Escenario", assigned: 50 }] });
-    for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const)
-      await approveBudgetAs(f.actor, budgetId, { approver, on: "2026-09-01" });
+    await approveBudgetAs(f.actor, budgetId, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
+    await recordVpFinanceApprovalDate(budgetId, "2026-09-01");
     await openBudgetAs(f.actor, budgetId);
     await submitPrerequestAs(f.actor, { budgetId, month: "2026-09" }, scope);
     const [line] = (await getBudgetSummary(budgetId))?.rawLines ?? [];
@@ -142,8 +143,8 @@ describe("avales de la VP Financiera", () => {
         { name: "Sonido", assigned: 20 },
       ],
     });
-    for (const approver of ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const)
-      await approveBudgetAs(f.actor, id, { approver, on: "2026-09-01" });
+    await approveBudgetAs(f.actor, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
+    await recordVpFinanceApprovalDate(id, "2026-09-01");
     await openBudgetAs(f.actor, id);
     const summary = await getBudgetSummary(id);
     const [from, to] = summary?.rawLines ?? [];
@@ -224,7 +225,7 @@ describe("avales de la VP Financiera", () => {
       submittedOn: "2026-09-11",
     };
     const { id } = await createBudgetAs(f.actor, values);
-    const ask = () => requestExtraordinaryAs(f.actor, id, { committeeId: f.committeeId }, now);
+    const ask = () => requestBudgetApprovalAs(f.actor, id, { committeeId: f.committeeId }, now);
     await expect(ask()).rejects.toThrow(t("T-2291"));
     await setBudgetLinesAs(f.actor, id, { lines: [{ name: "Teatro", assigned: 500 }] });
     await expect(
