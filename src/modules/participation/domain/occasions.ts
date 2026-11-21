@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { occasionClosed, scoreRecompute } from "@/domain-events/participation";
+import { occasionCancelled, occasionClosed, scoreRecompute } from "@/domain-events/participation";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
@@ -388,6 +388,13 @@ export async function cancelOccasion(
     before: { status: before.status },
     after: { status: "CANCELLED", cancelReason, at: now.toISOString() },
   });
+  await ctx.emit(
+    eventOf(occasionCancelled, {
+      occasionId: id,
+      termId: before.termId,
+      category: before.category,
+    }),
+  );
   await settleScheduleConflicts(ctx, `o:${id}`, now);
   return before;
 }

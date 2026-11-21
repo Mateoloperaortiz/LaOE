@@ -45,6 +45,15 @@ export const occasionClosed = defineEvent(
   z.object({ occasionId: id, termId: id, points: z.number().int() }),
 );
 
+/**
+ * Una ocasión cancelada, con sus asistencias ya anuladas en la misma transacción: quien tenía algo
+ * atado a ella lo anula. Los pronósticos de un partido del Athletic devuelven lo apostado (ADR-197).
+ */
+export const occasionCancelled = defineEvent(
+  "occasion.cancelled",
+  z.object({ occasionId: id, termId: id, category: z.string() }),
+);
+
 /** Se cerraron los puntos del término. */
 export const termPointsClosed = defineEvent("term.points-closed", z.object({ termId: id }));
 

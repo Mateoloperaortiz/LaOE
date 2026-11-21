@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
-import { adjustPointsAs, balanceFor } from "@/modules/participation";
+import { adjustPointsAs, balanceFor, cancelOccasionAs } from "@/modules/participation";
 import { checkIn, pointEntry } from "@/modules/participation/schema";
 import {
   cancelMarketAs,
@@ -14,7 +14,7 @@ import {
   setMatchCapAs,
 } from "@/modules/predictions";
 import { cancelMarket, resolveMarket } from "@/modules/predictions/domain/predictions";
-import { predictionOption, predictionTicket } from "@/modules/predictions/schema";
+import { predictionMarket, predictionOption, predictionTicket } from "@/modules/predictions/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -25,6 +25,7 @@ import {
   seedWorkGroup,
 } from "../factories";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
+import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // Los pronósticos del Athletic (ADR-197 regla 7 y su precisión): los maneja quien lidera el Athletic;
@@ -307,6 +308,78 @@ async function ledgerTotal(termId: string): Promise<number> {
     .where(eq(pointEntry.termId, termId));
   return row?.total ?? 0;
 }
+
+async function ticketsOf(personId: string) {
+  return getDb().select().from(predictionTicket).where(eq(predictionTicket.personId, personId));
+}
+
+describe("cancelar el partido", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  it("anula sus pronósticos abiertos y devuelve lo apostado, una sola vez", async () => {
+    const f = await setup();
+    await setMatchCapAs(f.gh, 30);
+    const resultado = await marketWithOptions(f, "Resultado");
+    const goles = await marketWithOptions(f, "Quién mete el primer gol");
+    const borrador = await marketWithOptions(f, "Tarjetas amarillas");
+    await openMarketAs(f.leader, resultado.id);
+    await openMarketAs(f.leader, goles.id);
+    const [ana, beto, caro] = f.people;
+    if (!ana || !beto || !caro) throw new Error("faltan personas");
+    await placePredictionAs(ana.actor, {
+      occasionId: f.match,
+      stake: 10,
+      picks: [{ marketId: resultado.id, optionId: resultado.options[0] ?? "" }],
+    });
+    await placePredictionAs(beto.actor, {
+      occasionId: f.match,
+      stake: 20,
+      picks: [
+        { marketId: resultado.id, optionId: resultado.options[1] ?? "" },
+        { marketId: goles.id, optionId: goles.options[0] ?? "" },
+      ],
+    });
+    await placePredictionAs(caro.actor, {
+      occasionId: f.match,
+      stake: 5,
+      picks: [{ marketId: goles.id, optionId: goles.options[2] ?? "" }],
+    });
+    const before = await ledgerTotal(f.termId);
+
+    await cancelOccasionAs(f.gh, f.match, "Se suspendió por lluvia");
+    await drainOutbox();
+
+    expect(await balanceFor(ana.id, f.termId)).toBe(50);
+    expect(await balanceFor(beto.id, f.termId)).toBe(50);
+    expect(await balanceFor(caro.id, f.termId)).toBe(50);
+    expect(await ledgerTotal(f.termId)).toBe(before + 35);
+    for (const who of [ana, beto, caro]) {
+      const [ticket] = await ticketsOf(who.id);
+      expect(ticket).toMatchObject({ status: "REFUNDED" });
+      expect(ticket?.payout).toBe(ticket?.stake);
+    }
+    const markets = await getDb()
+      .select({ id: predictionMarket.id, status: predictionMarket.status })
+      .from(predictionMarket)
+      .where(eq(predictionMarket.occasionId, f.match));
+    expect(new Set(markets.map((market) => market.status))).toEqual(new Set(["CANCELLED"]));
+    expect(markets.map((market) => market.id).sort()).toEqual(
+      [resultado.id, goles.id, borrador.id].sort(),
+    );
+
+    // Otra vuelta del aviso, o cancelar a mano lo ya anulado, no devuelve dos veces.
+    await expect(cancelOccasionAs(f.gh, f.match, "Otra vez")).rejects.toThrow();
+    await expect(cancelMarketAs(f.leader, resultado.id)).rejects.toThrow(guard(5));
+    await drainOutbox();
+    expect(await balanceFor(beto.id, f.termId)).toBe(50);
+    const refunds = await getDb()
+      .select({ id: pointEntry.id })
+      .from(pointEntry)
+      .where(and(eq(pointEntry.termId, f.termId), eq(pointEntry.kind, "PREDICTION_REFUND")));
+    expect(refunds).toHaveLength(3);
+  });
+});
 
 // Las carreras se fijan con candados de la base y no con esperas (`tests/helpers/locks.ts`): la prueba
 // retiene algo que el primer comando necesita, lanza el segundo, y solo suelta cuando PostgreSQL ve a

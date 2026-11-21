@@ -240,21 +240,63 @@ export async function cancelMarket(
   await assertAthleticLeader(ctx);
   const market = await lockMarketOfMatch(ctx, id);
   if (market.status !== "DRAFT" && market.status !== "OPEN") throw new DomainError(guard(5));
-  const match = await getOccasion(market.occasionId);
-  await ctx.tx
-    .update(predictionMarket)
-    .set({ status: "CANCELLED" })
-    .where(eq(predictionMarket.id, id));
-  await ctx.audit({
-    action: "prediction.market-cancelled",
-    entityType: "prediction_market",
-    entityId: id,
-    before: { status: market.status },
-    after: { status: "CANCELLED" },
-  });
+  await refundCancelled(ctx, market.occasionId, [market], now);
+}
+
+/**
+ * Al cancelar el partido se anulan sus pronósticos en borrador o abiertos, y cada persona recibe lo que
+ * apostó en ellos (ADR-197, precisión de la regla 7: si se cancela, se devuelve todo). Lo dispara el
+ * aviso de la ocasión cancelada. Lo ya resuelto se queda como está. Repetirlo no devuelve dos veces:
+ * no encuentra pronósticos por anular ni apuestas abiertas, y el libro admite un solo movimiento por
+ * apuesta y tipo.
+ */
+export async function cancelMatchPredictions(
+  ctx: CommandContext,
+  occasionId: string,
+  now = new Date(),
+): Promise<number> {
+  await lockMatch(ctx, occasionId);
+  const markets = await ctx.tx
+    .select()
+    .from(predictionMarket)
+    .where(
+      and(
+        eq(predictionMarket.occasionId, occasionId),
+        inArray(predictionMarket.status, ["DRAFT", "OPEN"]),
+      ),
+    )
+    .orderBy(asc(predictionMarket.id))
+    .for("update");
+  if (markets.length > 0) await refundCancelled(ctx, occasionId, markets, now);
+  return markets.length;
+}
+
+/** Anula estos pronósticos (ya tomados, del mismo partido) y devuelve sus apuestas y sus parleys. */
+async function refundCancelled(
+  ctx: CommandContext,
+  occasionId: string,
+  markets: MarketRow[],
+  now: Date,
+): Promise<void> {
+  for (const market of markets) {
+    await ctx.tx
+      .update(predictionMarket)
+      .set({ status: "CANCELLED" })
+      .where(eq(predictionMarket.id, market.id));
+    await ctx.audit({
+      action: "prediction.market-cancelled",
+      entityType: "prediction_market",
+      entityId: market.id,
+      before: { status: market.status },
+      after: { status: "CANCELLED" },
+    });
+  }
+  const match = await getOccasion(occasionId);
   const title = match?.title ?? "";
-  await settleSingles(ctx, { ...market, status: "CANCELLED" }, title, now);
-  await settleParlays(ctx, market.occasionId, title, now);
+  for (const market of markets) {
+    await settleSingles(ctx, { ...market, status: "CANCELLED" }, title, now);
+  }
+  await settleParlays(ctx, occasionId, title, now);
 }
 
 // --- Pronosticar ---

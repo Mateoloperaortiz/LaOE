@@ -9,6 +9,7 @@ import "@/modules/inventory/jobs";
 import "@/modules/participation/jobs";
 import "@/modules/people/jobs";
 import "@/modules/permanence/jobs";
+import "@/modules/predictions/jobs";
 import "@/modules/system/jobs";
 import "@/modules/wallet/jobs";
 // `content` va de último a propósito: los handlers de un evento corren en el orden en que se registran,
