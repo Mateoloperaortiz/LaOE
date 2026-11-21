@@ -28,7 +28,11 @@ import { deleteObject, presignRead } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { creativeApproval } from "../schema";
-import { canReadMentoredPiece, marketingAttribution } from "./creative-mentoring";
+import {
+  canReadMentoredPiece,
+  marketingAttribution,
+  notifyPublishedForMentoring,
+} from "./creative-mentoring";
 
 export const creativeRequestSchema = z.object({
   id: reviewId,
@@ -196,6 +200,7 @@ export function publishCreativeAs(actor: Actor, committeeId: string, id: string,
       entityId: id,
       after: { ...publication, channel: row.channel },
     });
+    if (row.marketingAssignmentId) await notifyPublishedForMentoring(ctx, id);
   });
 }
 

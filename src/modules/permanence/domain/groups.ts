@@ -899,6 +899,37 @@ export async function hasWorkCommitteeMembership(
 }
 
 /**
+ * Quiénes están en el término en el comité de trabajo de ese código, con la misma regla que
+ * `hasWorkCommitteeMembership`: pertenencia viva y membresía activa u honoraria. Los avisos del
+ * acompañamiento de Mercadeo van al CCM (ADR-203).
+ */
+export async function listWorkCommitteeMemberIds(
+  termId: string,
+  code: "CCM" | "CML",
+  exec: Executor = getDb(),
+): Promise<string[]> {
+  const rows = await exec
+    .selectDistinct({ personId: workGroupMembership.personId })
+    .from(workGroupMembership)
+    .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
+    .where(
+      and(
+        eq(workGroup.termId, termId),
+        eq(workGroup.kind, "WORK_COMMITTEE"),
+        eq(workGroup.code, code),
+        isNull(workGroupMembership.leftAt),
+      ),
+    )
+    .orderBy(asc(workGroupMembership.personId));
+  const members: string[] = [];
+  for (const { personId } of rows) {
+    const member = await getMembershipRef(personId, exec);
+    if (member && ["ACTIVE", "HONORARY"].includes(member.status)) members.push(personId);
+  }
+  return members;
+}
+
+/**
  * Si la persona lidera en el término el comité de trabajo de ese código. Quien lidera el Athletic
  * maneja sus pronósticos (ADR-197 regla 7).
  */

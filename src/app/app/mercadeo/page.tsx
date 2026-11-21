@@ -19,7 +19,11 @@ export default async function MarketingPage({ searchParams }: PageProps<"/app/me
       {single(query.guardado) && <output>{saved}</output>}
       {!pieces.length && <p>{empty}</p>}
       {pieces.map((piece) => (
-        <article key={piece.id} className="grid gap-3 rounded-tarjeta bg-superficie p-4">
+        <article
+          id={piece.id}
+          key={piece.id}
+          className="grid gap-3 rounded-tarjeta bg-superficie p-4"
+        >
           <h2>{piece.title}</h2>
           <p>
             {piece.directorName} · {position?.replace("{n}", String(piece.position))}

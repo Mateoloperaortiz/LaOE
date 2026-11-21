@@ -17072,6 +17072,12 @@ export const textos = {
     owner: "INV",
     status: "Propuesta",
   },
+  "T-5204": {
+    where: "Avisos del acompañamiento de Mercadeo",
+    text: "Hay una publicación para acompañar · El CCM dejó una observación",
+    owner: "JUNTA",
+    status: "Propuesta",
+  },
   "T-521": {
     where:
       "Check-in, agenda y admin: nombre de la categoría de una ocasión (en el orden del modelo)",

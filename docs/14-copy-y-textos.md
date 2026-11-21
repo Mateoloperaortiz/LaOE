@@ -3867,3 +3867,4 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5201 | Avisos de coordinación | Hay un cruce de horarios por resolver · Tu cruce tiene resolución · Hay una solicitud de espacio · Ya decidieron tu solicitud de espacio · Cambio registrado · Franja del cruce | Junta | Propuesta |
 | T-5202 | Agenda de espacios | Espacios ocupados en la semana elegida | INV | Propuesta |
 | T-5203 | Reserva cancelada reenviada | Esa reserva ya está cancelada y no apartó materiales. Arma una nueva para pedirlos. | INV | Propuesta |
+| T-5204 | Avisos del acompañamiento de Mercadeo | Hay una publicación para acompañar · El CCM dejó una observación | JUNTA | Propuesta |

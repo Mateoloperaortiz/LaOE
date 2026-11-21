@@ -76,6 +76,7 @@ export {
   listGroupRefs,
   listGroups,
   listMyGroupRoles,
+  listWorkCommitteeMemberIds,
   listWorkCommitteeTermIds,
   previewMemberImport,
   removeMemberAs,

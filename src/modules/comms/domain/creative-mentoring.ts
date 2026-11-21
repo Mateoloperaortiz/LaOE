@@ -1,11 +1,16 @@
 import { and, asc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand } from "@/db/tx";
-import { currentSeatAuthority, getPeopleByIds, listMarketingDirectors } from "@/modules/people";
-import { hasWorkCommitteeMembership } from "@/modules/permanence";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import {
+  currentSeatAuthority,
+  getPeopleByIds,
+  listMarketingDirectors,
+  notifyApproval,
+} from "@/modules/people";
+import { hasWorkCommitteeMembership, listWorkCommitteeMemberIds } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
-import { t } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { creativeApproval, creativeFeedback } from "../schema";
 
@@ -30,6 +35,8 @@ export async function marketingAttribution(
 }
 
 // La posición depende de cuándo se publicó. Verificar una pieza histórica puede incorporar una anterior.
+// Se cuenta por persona y comité, no por nombramiento: pasar de titular a codirección en el mismo
+// comité abre otro nombramiento y no reinicia las tres primeras.
 function rankedFeed(exec: Executor, termId: string) {
   return exec
     .select({
@@ -39,7 +46,7 @@ function rankedFeed(exec: Executor, termId: string) {
       directorId: creativeApproval.marketingDirectorId,
       publishedAt: creativeApproval.publishedAt,
       position:
-        sql<number>`row_number() over (partition by ${creativeApproval.marketingAssignmentId} order by ${creativeApproval.publishedAt}, ${creativeApproval.id})`
+        sql<number>`row_number() over (partition by ${creativeApproval.committeeId}, ${creativeApproval.marketingDirectorId} order by ${creativeApproval.publishedAt}, ${creativeApproval.id})`
           .mapWith(Number)
           .as("position"),
     })
@@ -48,6 +55,7 @@ function rankedFeed(exec: Executor, termId: string) {
       and(
         eq(creativeApproval.marketingTermId, termId),
         isNotNull(creativeApproval.marketingAssignmentId),
+        isNotNull(creativeApproval.marketingDirectorId),
         isNotNull(creativeApproval.publishedAt),
         eq(creativeApproval.status, "APPROVED"),
       ),
@@ -74,6 +82,49 @@ async function mentoringRows(personId: string, now: Date, exec: Executor, pieceI
     )
     .orderBy(asc(feed.publishedAt), asc(feed.id));
   return { canComment, rows };
+}
+
+/** Avisa al CCM del término y a la dirección de Mercadeo responsable, salvo a quien hizo el cambio. */
+async function notifyMentoring(
+  ctx: CommandContext,
+  piece: { id: string; title: string; directorId: string | null },
+  termId: string,
+  title: string,
+  dedupeKey: string,
+) {
+  const recipients = new Set([
+    ...(piece.directorId ? [piece.directorId] : []),
+    ...(await listWorkCommitteeMemberIds(termId, "CCM", ctx.tx)),
+  ]);
+  if (ctx.actor.personId) recipients.delete(ctx.actor.personId);
+  await notifyApproval(ctx, [...recipients], {
+    title,
+    body: piece.title,
+    url: `/app/mercadeo#${piece.id}`,
+    dedupeKey,
+  });
+}
+
+/**
+ * Registrar la publicación de una pieza del feed avisa al CCM y a la dirección de Mercadeo cuando es
+ * una de sus tres primeras del semestre (ADR-203 regla 2). Corre en la transacción del registro.
+ */
+export async function notifyPublishedForMentoring(ctx: CommandContext, pieceId: string) {
+  const [piece] = await ctx.tx
+    .select({ termId: creativeApproval.marketingTermId })
+    .from(creativeApproval)
+    .where(eq(creativeApproval.id, pieceId));
+  if (!piece?.termId) return;
+  const feed = rankedFeed(ctx.tx, piece.termId);
+  const [ranked] = await ctx.tx.select().from(feed).where(eq(feed.id, pieceId));
+  if (!ranked || ranked.position > 3) return;
+  await notifyMentoring(
+    ctx,
+    ranked,
+    piece.termId,
+    tList("T-5204")[0],
+    `mercadeo-publicacion:${pieceId}`,
+  );
 }
 
 export async function canReadMentoredPiece(personId: string, id: string) {
@@ -149,6 +200,16 @@ export function leaveCreativeFeedbackAs(
       entityId: input.pieceId,
       after: { feedbackId: input.id },
     });
+    const [piece] = access.rows;
+    const term = await getCurrentTerm(now, ctx.tx);
+    if (piece && term)
+      await notifyMentoring(
+        ctx,
+        piece,
+        term.id,
+        tList("T-5204")[1],
+        `mercadeo-observacion:${input.id}`,
+      );
   });
 }
 
