@@ -381,6 +381,45 @@ describe("cancelar el partido", () => {
   });
 });
 
+describe("el tope por partido", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  it("lo devuelto no cuenta contra el tope", async () => {
+    const f = await setup();
+    await setMatchCapAs(f.gh, 20);
+    const resultado = await marketWithOptions(f, "Resultado");
+    const goles = await marketWithOptions(f, "Quién mete el primer gol");
+    await openMarketAs(f.leader, resultado.id);
+    await openMarketAs(f.leader, goles.id);
+    const [ana] = f.people;
+    if (!ana) throw new Error("falta Ana");
+    await placePredictionAs(ana.actor, {
+      occasionId: f.match,
+      stake: 20,
+      picks: [{ marketId: resultado.id, optionId: resultado.options[0] ?? "" }],
+    });
+    await cancelMarketAs(f.leader, resultado.id);
+    expect(await balanceFor(ana.id, f.termId)).toBe(50);
+    expect((await myPredictions(ana.id)).matches[0]?.spent).toBe(0);
+
+    await placePredictionAs(ana.actor, {
+      occasionId: f.match,
+      stake: 20,
+      picks: [{ marketId: goles.id, optionId: goles.options[0] ?? "" }],
+    });
+    expect(await balanceFor(ana.id, f.termId)).toBe(30);
+    expect((await myPredictions(ana.id)).matches[0]?.spent).toBe(20);
+    await expect(
+      placePredictionAs(ana.actor, {
+        occasionId: f.match,
+        stake: 1,
+        picks: [{ marketId: goles.id, optionId: goles.options[1] ?? "" }],
+      }),
+    ).rejects.toThrow(t("T-5153", { n: 0 }));
+  });
+});
+
 // Las carreras se fijan con candados de la base y no con esperas (`tests/helpers/locks.ts`): la prueba
 // retiene algo que el primer comando necesita, lanza el segundo, y solo suelta cuando PostgreSQL ve a
 // los dos en cola. Si el segundo termina sin esperar al primero, nada los serializa.

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
@@ -366,6 +366,7 @@ export async function placePrediction(
   await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prediction:${personId}`}))`);
   const cap = await getMatchCap(ctx.tx);
   if (cap === null) throw new DomainError(guard(6));
+  // Lo devuelto ya volvió al saldo y no cuenta contra el tope del partido.
   const [spent] = await ctx.tx
     .select({ total: sql<number>`coalesce(sum(${predictionTicket.stake}), 0)::int` })
     .from(predictionTicket)
@@ -373,6 +374,7 @@ export async function placePrediction(
       and(
         eq(predictionTicket.personId, personId),
         eq(predictionTicket.occasionId, input.occasionId),
+        ne(predictionTicket.status, "REFUNDED"),
       ),
     );
   const used = spent?.total ?? 0;
@@ -717,7 +719,7 @@ export async function myPredictions(personId: string, now = new Date()): Promise
     const checkIn = await findCheckIn(match.id, personId);
     if (!checkIn || !(REGISTERED as readonly string[]).includes(checkIn.status)) continue;
     const spent = tickets
-      .filter((ticket) => ticket.occasionId === match.id)
+      .filter((ticket) => ticket.occasionId === match.id && ticket.status !== "REFUNDED")
       .reduce((sum, ticket) => sum + ticket.stake, 0);
     upcoming.push({ ...match, spent });
   }
