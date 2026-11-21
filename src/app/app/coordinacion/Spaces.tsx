@@ -1,10 +1,18 @@
 import { createId } from "@paralleldrive/cuid2";
-import { spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
+import { SPACE_BOOKING_RELEASES, spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
-import { addSpaceAction, decideSpaceAction, requestSpaceAction, setSpaceAction } from "./actions";
+import {
+  addSpaceAction,
+  cancelSpaceAction,
+  decideSpaceAction,
+  requestSpaceAction,
+  revokeSpaceAction,
+  setSpaceAction,
+  withdrawSpaceAction,
+} from "./actions";
 
 export async function Spaces({ personId, day }: { personId: string; day: string }) {
   const [catalog, bookings] = await Promise.all([
@@ -41,6 +49,9 @@ export async function Spaces({ personId, day }: { personId: string; day: string 
     rejectRequest,
   ] = tList("T-5197");
   const seats = tLabels("T-444", APPOINTMENT_KINDS);
+  const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES);
+  const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
+  const now = new Date();
   const offered = catalog.spaces.filter((s) => s.active);
   return (
     <section className="grid gap-5" aria-labelledby="espacios">
@@ -142,7 +153,7 @@ export async function Spaces({ personId, day }: { personId: string; day: string 
       {bookings.map((r) => (
         <article id={r.id} key={r.id} className="grid gap-2 rounded-tarjeta bg-superficie p-4">
           <h4>
-            {r.name} · {boardApprovalLabel(r.status)}
+            {r.name} · {r.release ? releases[r.release] : boardApprovalLabel(r.status)}
           </h4>
           <p>
             {r.scopeLabel} · {r.requesterName}
@@ -157,7 +168,53 @@ export async function Spaces({ personId, day }: { personId: string; day: string 
               · {formatDateTime(r.decidedAt)} {r.decisionNote}
             </p>
           )}
-          {catalog.manager && r.status === "PENDING" && (
+          {r.release && r.releasedAt && (
+            <p>
+              {releases[r.release]} · {r.releasedByName} ·{" "}
+              {r.release === "REVOKED"
+                ? `${r.releasedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN} · `
+                : ""}
+              {formatDateTime(r.releasedAt)} {r.releaseNote}
+            </p>
+          )}
+          {!r.release && r.requesterId === personId && r.status === "PENDING" && (
+            <form action={withdrawSpaceAction}>
+              <input type="hidden" name="id" value={r.id} />
+              <button type="submit" className="boton-secundario">
+                {withdraw}
+              </button>
+            </form>
+          )}
+          {!r.release &&
+            r.requesterId === personId &&
+            r.status === "APPROVED" &&
+            r.endsAt > now && (
+              <form action={cancelSpaceAction}>
+                <input type="hidden" name="id" value={r.id} />
+                <button type="submit" className="boton-secundario">
+                  {cancel}
+                </button>
+              </form>
+            )}
+          {!r.release && catalog.manager && r.status === "APPROVED" && (
+            <form action={revokeSpaceAction} className="grid gap-2">
+              <input type="hidden" name="id" value={r.id} />
+              <label>
+                {revokeNote}
+                <textarea
+                  className="campo w-full"
+                  name="note"
+                  required
+                  minLength={2}
+                  maxLength={500}
+                />
+              </label>
+              <button type="submit" className="boton-secundario justify-self-start">
+                {revoke}
+              </button>
+            </form>
+          )}
+          {!r.release && catalog.manager && r.status === "PENDING" && (
             <form action={decideSpaceAction} className="grid gap-2">
               <input type="hidden" name="id" value={r.id} />
               <label>

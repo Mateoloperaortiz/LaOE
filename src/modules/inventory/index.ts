@@ -75,9 +75,13 @@ export {
 
 export {
   addSpaceAs,
+  cancelSpaceAs,
   decideSpaceAs,
   requestSpaceAs,
+  revokeSpaceAs,
+  SPACE_BOOKING_RELEASES,
   setSpaceActiveAs,
   spaceBookingsFor,
   spaceCatalogFor,
+  withdrawSpaceAs,
 } from "./domain/spaces";

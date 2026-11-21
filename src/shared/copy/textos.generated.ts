@@ -17084,6 +17084,30 @@ export const textos = {
     owner: "JUNTA",
     status: "Propuesta",
   },
+  "T-5206": {
+    where: "Estados de la liberación de un espacio",
+    text: "Retirada · Cancelada · Revocada",
+    owner: "INV",
+    status: "Propuesta",
+  },
+  "T-5207": {
+    where: "Liberar un espacio en Mi OE",
+    text: "Retirar solicitud · Cancelar el uso · Revocar aprobación · Motivo de la revocación",
+    owner: "INV",
+    status: "Propuesta",
+  },
+  "T-5208": {
+    where: "Avisos de liberación de espacios",
+    text: "Retiraron una solicitud de espacio · Cancelaron un espacio aprobado · Revocaron tu espacio aprobado",
+    owner: "INV",
+    status: "Propuesta",
+  },
+  "T-5209": {
+    where: "Guardas de la liberación de espacios",
+    text: "Esta solicitud ya no admite ese cambio. · Solo quien pidió el espacio, con su designación de Logística vigente, puede retirarlo o cancelarlo. · La franja ya terminó y no se puede cancelar. · Escribe el motivo de la revocación: quien pidió el espacio lo va a leer.",
+    owner: "INV",
+    status: "Propuesta",
+  },
   "T-521": {
     where:
       "Check-in, agenda y admin: nombre de la categoría de una ocasión (en el orden del modelo)",

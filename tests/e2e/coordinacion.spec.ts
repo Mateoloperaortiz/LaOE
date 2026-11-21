@@ -1,7 +1,10 @@
+import { createId } from "@paralleldrive/cuid2";
 import { expect } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
+import { addSpaceAs, decideSpaceAs, requestSpaceAs } from "@/modules/inventory";
+import { listLogisticsSources } from "@/modules/people";
 import { appointment, person } from "@/modules/people/schema";
 import { tList } from "@/shared/copy";
 import {
@@ -129,6 +132,79 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
     await expect(reported).toContainText(decision);
     await page.reload();
     await expect(page.locator("article").filter({ hasText: caseTitle })).toContainText(decision);
+  } finally {
+    await board.close();
+    if (roles.length) await getDb().delete(appointment).where(inArray(appointment.id, roles));
+    await closeDb();
+  }
+});
+
+test("Logística cancela un espacio aprobado y la VP revoca otro con motivo desde Mi OE", async ({
+  page,
+  browser,
+}) => {
+  const term = await seedTerm();
+  const [admin] = await getDb()
+    .select({ id: person.id })
+    .from(person)
+    .where(eq(person.email, E2E_EMAIL));
+  const [member] = await getDb()
+    .select({ id: person.id })
+    .from(person)
+    .where(eq(person.email, E2E_MEMBER_EMAIL));
+  if (!admin || !member) throw Error("Faltan las sesiones de prueba");
+  const stamp = Date.now().toString(36);
+  const day = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), 3),
+    start = atHourIn(APP_TIME_ZONE, day, 14),
+    end = atHourIn(APP_TIME_ZONE, day, 15);
+  const roles: string[] = [];
+  const board = await browser.newContext({ storageState: "tests/e2e/.auth/admin.json" });
+  const [, cancelled, revoked] = tList("T-5206");
+  const [, cancel, revoke, revokeNote] = tList("T-5207");
+  try {
+    roles.push(await seedAppointment(admin.id, term, "VP_ADMIN"));
+    const committee = await seedCommittee("log-libera-" + stamp);
+    await seedCommitteeMembership(member.id, committee, term, "LOGISTICA");
+    const [source] = await listLogisticsSources(member.id);
+    if (!source) throw Error("Falta Logística");
+    const vpActor = { personId: admin.id, ip: null };
+    const names = ["Sala cancelada " + stamp, "Sala revocada " + stamp];
+    for (const name of names) {
+      const spaceId = await addSpaceAs(vpActor, name);
+      const id = await requestSpaceAs(
+        { personId: member.id, ip: null },
+        {
+          id: createId(),
+          spaceId,
+          sourceKind: source.kind,
+          sourceId: source.id,
+          startsAt: start,
+          endsAt: end,
+          purpose: "Ensayo de liberación",
+        },
+      );
+      await decideSpaceAs(vpActor, id, { decision: "APPROVED" });
+    }
+    const [toCancel = "", toRevoke = ""] = names;
+    await page.goto("/app/coordinacion");
+    await page
+      .locator("article")
+      .filter({ hasText: toCancel })
+      .getByRole("button", { name: cancel, exact: true })
+      .click();
+    await expect(page.getByRole("heading", { name: `${toCancel} · ${cancelled}` })).toBeVisible();
+    const vp = await board.newPage();
+    await vp.goto(new URL("/app/coordinacion", page.url()).href);
+    await expect(vp.getByRole("heading", { name: `${toCancel} · ${cancelled}` })).toBeVisible();
+    const approved = vp.locator("article").filter({ hasText: toRevoke });
+    await approved.getByLabel(revokeNote, { exact: true }).fill("La sala entra a mantenimiento");
+    await approved.getByRole("button", { name: revoke, exact: true }).click();
+    await expect(vp.getByRole("heading", { name: `${toRevoke} · ${revoked}` })).toBeVisible();
+    await page.reload();
+    const mine = page.locator("article").filter({ hasText: toRevoke });
+    await expect(page.getByRole("heading", { name: `${toRevoke} · ${revoked}` })).toBeVisible();
+    await expect(mine).toContainText("La sala entra a mantenimiento");
+    await expect(mine.getByRole("button", { name: cancel, exact: true })).toHaveCount(0);
   } finally {
     await board.close();
     if (roles.length) await getDb().delete(appointment).where(inArray(appointment.id, roles));

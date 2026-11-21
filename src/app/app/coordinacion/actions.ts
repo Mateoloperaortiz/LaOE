@@ -6,7 +6,15 @@ import { ZodError, z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { requireActor } from "@/modules/identity";
-import { addSpaceAs, decideSpaceAs, requestSpaceAs, setSpaceActiveAs } from "@/modules/inventory";
+import {
+  addSpaceAs,
+  cancelSpaceAs,
+  decideSpaceAs,
+  requestSpaceAs,
+  revokeSpaceAs,
+  setSpaceActiveAs,
+  withdrawSpaceAs,
+} from "@/modules/inventory";
 import { reportConflictAs, resolveConflictAs } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -69,6 +77,17 @@ export async function decideSpaceAction(form: FormData) {
       decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(form, "decision")),
       note: formText(form, "note"),
     }),
+  );
+}
+export async function withdrawSpaceAction(form: FormData) {
+  return submit(form, (actor) => withdrawSpaceAs(actor, formText(form, "id")));
+}
+export async function cancelSpaceAction(form: FormData) {
+  return submit(form, (actor) => cancelSpaceAs(actor, formText(form, "id")));
+}
+export async function revokeSpaceAction(form: FormData) {
+  return submit(form, (actor) =>
+    revokeSpaceAs(actor, formText(form, "id"), formText(form, "note")),
   );
 }
 export async function reportConflictAction(form: FormData) {

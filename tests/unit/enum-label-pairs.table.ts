@@ -59,6 +59,7 @@ import {
 import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budgets";
 import { CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
 import { FIELD_TYPES } from "@/modules/forms/domain/pure";
+import { spaceBookingRelease } from "@/modules/inventory/schema";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { ASSEMBLY_POLL_STATUSES } from "@/modules/participation/domain/assembly-polls";
 import {
@@ -1003,6 +1004,12 @@ export const PAIRS: readonly LabelPair[] = [
     order: "boardApprovalStatus.enumValues",
     positions: { PENDING: 0, APPROVED: 1, REJECTED: 2 },
     canonical: boardApprovalStatus.enumValues,
+  },
+  {
+    code: "T-5206",
+    order: "SPACE_BOOKING_RELEASES",
+    positions: { WITHDRAWN: 0, CANCELLED: 1, REVOKED: 2 },
+    canonical: spaceBookingRelease.enumValues,
   },
   {
     code: "T-5148",

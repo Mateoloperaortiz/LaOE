@@ -29,6 +29,15 @@ export const inventoryReservationStatus = pgEnum("inventory_reservation_status",
   "RETURNED",
   "CANCELLED",
 ]);
+/**
+ * Cómo se liberó una solicitud de espacio (ADR-206 regla 1): quien pidió retira la pendiente o cancela
+ * la aprobada; quien decide revoca la aprobada. La decisión que tuviera se conserva.
+ */
+export const spaceBookingRelease = pgEnum("space_booking_release", [
+  "WITHDRAWN",
+  "CANCELLED",
+  "REVOKED",
+]);
 export const inventoryIncidentStatus = pgEnum("inventory_incident_status", [
   "OPEN",
   "RESOLVED",
@@ -306,9 +315,18 @@ export const spaceBooking = pgTable(
     decidedAs: text().$type<"HOLDER" | "PRESIDENCY">(),
     decidedAt: timestampTz(),
     decisionNote: text(),
+    release: spaceBookingRelease(),
+    releasedById: text().references(() => person.id),
+    releasedAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    releasedAt: timestampTz(),
+    releaseNote: text(),
   },
   (s) => [
     index("space_booking_calendar_idx").on(s.spaceId, s.status, s.startsAt),
     check("space_booking_interval", sql`${s.startsAt} < ${s.endsAt}`),
+    check(
+      "space_booking_release_complete",
+      sql`(${s.release} is null) = (${s.releasedAt} is null) and (${s.release} is null) = (${s.releasedById} is null)`,
+    ),
   ],
 );

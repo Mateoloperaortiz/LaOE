@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import {
   type BoardDecision,
   currentInventoryManagerRole,
@@ -16,11 +16,15 @@ import {
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { inventorySpace, spaceBooking } from "../schema";
+import { inventorySpace, spaceBooking, spaceBookingRelease } from "../schema";
 import { lockActors } from "./access";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
 const path = "/app/coordinacion";
+/** Cómo se liberó una solicitud, en el orden de su etiqueta (T-5206). */
+export const SPACE_BOOKING_RELEASES = spaceBookingRelease.enumValues;
+/** Una solicitud liberada conserva su historia, pero ya no ocupa la franja ni espera decisión. */
+const unreleased = isNull(spaceBooking.release);
 const bookingInput = z.object({
   id: z.cuid2(),
   spaceId: z.cuid2(),
@@ -155,6 +159,7 @@ export function decideSpaceAs(actor: Actor, id: string, raw: BoardDecision, now 
         return;
       throw new DomainError(t("T-5169"));
     }
+    if (row.release) throw new DomainError(tList("T-5209")[0]);
     // Todas las decisiones del mismo espacio comparten este bloqueo, incluso si las piden direcciones distintas.
     const [space] = await ctx.tx
       .select()
@@ -171,6 +176,7 @@ export function decideSpaceAs(actor: Actor, id: string, raw: BoardDecision, now 
           and(
             eq(spaceBooking.spaceId, row.spaceId),
             eq(spaceBooking.status, "APPROVED"),
+            unreleased,
             lt(spaceBooking.startsAt, row.endsAt),
             gt(spaceBooking.endsAt, row.startsAt),
           ),
@@ -203,6 +209,130 @@ export function decideSpaceAs(actor: Actor, id: string, raw: BoardDecision, now 
   });
 }
 
+type Booking = typeof spaceBooking.$inferSelect;
+
+/** Toma la solicitud y después el espacio, en el orden de `decideSpaceAs`. */
+async function lockBooking(ctx: CommandContext, id: string) {
+  const [row] = await ctx.tx
+    .select()
+    .from(spaceBooking)
+    .where(eq(spaceBooking.id, id))
+    .for("update");
+  if (!row) throw new DomainError(t("T-032"));
+  return row;
+}
+
+async function release(
+  ctx: CommandContext,
+  row: Booking,
+  change: {
+    kind: (typeof SPACE_BOOKING_RELEASES)[number];
+    as: "HOLDER" | "PRESIDENCY" | null;
+    note: string | null;
+    now: Date;
+  },
+) {
+  const [space] = await ctx.tx
+    .select()
+    .from(inventorySpace)
+    .where(eq(inventorySpace.id, row.spaceId))
+    .for("update");
+  if (!space) throw new DomainError(t("T-5200"));
+  const after = {
+    release: change.kind,
+    releasedById: ctx.actor.personId,
+    releasedAs: change.as,
+    releasedAt: change.now,
+    releaseNote: change.note,
+  };
+  await ctx.tx.update(spaceBooking).set(after).where(eq(spaceBooking.id, row.id));
+  await ctx.audit({
+    action: "inventory.space-released",
+    entityType: "space_booking",
+    entityId: row.id,
+    before: { status: row.status },
+    after,
+  });
+  const [withdrawn, cancelled, revoked] = tList("T-5208");
+  // La otra parte recibe el aviso: quien decide, si quien pidió se retira; quien pidió, si se revoca.
+  const term = change.kind === "REVOKED" ? null : await getCurrentTerm(change.now, ctx.tx);
+  const recipients =
+    change.kind === "REVOKED"
+      ? [row.requesterId]
+      : term
+        ? await seatDeciders("VP_ADMIN", term.id, ctx.tx)
+        : [];
+  await notifyApproval(ctx, recipients, {
+    title:
+      change.kind === "WITHDRAWN" ? withdrawn : change.kind === "CANCELLED" ? cancelled : revoked,
+    body: change.note ? `${space.name} · ${change.note}` : space.name,
+    url: `${path}#${row.id}`,
+    dedupeKey: `espacio-liberado:${row.id}`,
+  });
+}
+
+/**
+ * Quien pidió el espacio, con su designación de Logística vigente en ese ámbito, retira la solicitud
+ * pendiente o cancela la aprobada mientras la franja no haya terminado (ADR-206 regla 1). Repetirlo
+ * no cambia nada.
+ */
+function releaseAsRequester(actor: Actor, id: string, kind: "WITHDRAWN" | "CANCELLED", now: Date) {
+  return runCommand(actor, async (ctx) => {
+    const [stale, onlyRequester, ended] = tList("T-5209");
+    const personId = await lockActors(ctx.tx, actor);
+    const row = await lockBooking(ctx, id);
+    if (row.requesterId !== personId) throw new DomainError(onlyRequester);
+    if (row.release) {
+      if (row.release === kind && row.releasedById === personId) return;
+      throw new DomainError(stale);
+    }
+    if (row.status !== (kind === "WITHDRAWN" ? "PENDING" : "APPROVED"))
+      throw new DomainError(stale);
+    if (kind === "CANCELLED" && row.endsAt <= now) throw new DomainError(ended);
+    const source = await resolveLogisticsSource(
+      { kind: z.enum(INVENTORY_SOURCE_KINDS).parse(row.sourceKind), id: row.sourceId },
+      ctx.tx,
+      now,
+    );
+    if (!source?.live || source.personId !== personId) throw new DomainError(onlyRequester);
+    await release(ctx, row, { kind, as: null, note: null, now });
+  });
+}
+
+export function withdrawSpaceAs(actor: Actor, id: string, now = new Date()) {
+  return releaseAsRequester(actor, id, "WITHDRAWN", now);
+}
+
+export function cancelSpaceAs(actor: Actor, id: string, now = new Date()) {
+  return releaseAsRequester(actor, id, "CANCELLED", now);
+}
+
+/**
+ * Quien decide por la VP Administrativa (la titular o la Presidencia supliendo, ADR-195 regla 2)
+ * revoca una solicitud aprobada con su motivo. ADMIN no decide por la junta. Repetirla con el mismo
+ * motivo no cambia nada.
+ */
+export function revokeSpaceAs(actor: Actor, id: string, rawNote: string, now = new Date()) {
+  const [stale, , , noteRequired] = tList("T-5209");
+  const note = z.string().trim().max(500).parse(rawNote);
+  if (note.length < 2) throw new DomainError(noteRequired, "note");
+  return runCommand(actor, async (ctx) => {
+    const as = await requireApprovalAuthority(ctx, "VP_ADMIN", now);
+    const row = await lockBooking(ctx, id);
+    if (row.release) {
+      if (
+        row.release === "REVOKED" &&
+        row.releasedById === actor.personId &&
+        row.releaseNote === note
+      )
+        return;
+      throw new DomainError(stale);
+    }
+    if (row.status !== "APPROVED") throw new DomainError(stale);
+    await release(ctx, row, { kind: "REVOKED", as, note, now });
+  });
+}
+
 export async function spaceBookingsFor(personId: string, pendingOnly = false) {
   const manager = await currentInventoryManagerRole(personId);
   const rows = await getDb()
@@ -212,14 +342,14 @@ export async function spaceBookingsFor(personId: string, pendingOnly = false) {
     .where(
       and(
         manager ? undefined : eq(spaceBooking.requesterId, personId),
-        pendingOnly ? eq(spaceBooking.status, "PENDING") : undefined,
+        pendingOnly ? and(eq(spaceBooking.status, "PENDING"), unreleased) : undefined,
       ),
     )
     .orderBy(desc(spaceBooking.requestedAt));
   const people = await getPeopleByIds([
     ...new Set(
       rows.flatMap(({ booking: r }) =>
-        r.decidedById ? [r.requesterId, r.decidedById] : [r.requesterId],
+        [r.requesterId, r.decidedById, r.releasedById].filter((id): id is string => id !== null),
       ),
     ),
   ]);
@@ -228,6 +358,7 @@ export async function spaceBookingsFor(personId: string, pendingOnly = false) {
     name,
     requesterName: people.get(r.requesterId)?.fullName,
     decidedByName: people.get(r.decidedById ?? "")?.fullName,
+    releasedByName: people.get(r.releasedById ?? "")?.fullName,
   }));
 }
 
@@ -258,6 +389,7 @@ export async function spaceCatalogFor(personId: string, from: Date, to: Date) {
           .where(
             and(
               eq(spaceBooking.status, "APPROVED"),
+              unreleased,
               lt(spaceBooking.startsAt, to),
               gt(spaceBooking.endsAt, from),
             ),

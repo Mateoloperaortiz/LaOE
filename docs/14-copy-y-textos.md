@@ -3869,3 +3869,7 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5203 | Reserva cancelada reenviada | Esa reserva ya está cancelada y no apartó materiales. Arma una nueva para pedirlos. | INV | Propuesta |
 | T-5204 | Avisos del acompañamiento de Mercadeo | Hay una publicación para acompañar · El CCM dejó una observación | JUNTA | Propuesta |
 | T-5205 | Postulación vencida | Vencida · Esta postulación venció al terminar su semestre y ya no se puede decidir. | JUNTA | Propuesta |
+| T-5206 | Estados de la liberación de un espacio | Retirada · Cancelada · Revocada | INV | Propuesta |
+| T-5207 | Liberar un espacio en Mi OE | Retirar solicitud · Cancelar el uso · Revocar aprobación · Motivo de la revocación | INV | Propuesta |
+| T-5208 | Avisos de liberación de espacios | Retiraron una solicitud de espacio · Cancelaron un espacio aprobado · Revocaron tu espacio aprobado | INV | Propuesta |
+| T-5209 | Guardas de la liberación de espacios | Esta solicitud ya no admite ese cambio. · Solo quien pidió el espacio, con su designación de Logística vigente, puede retirarlo o cancelarlo. · La franja ya terminó y no se puede cancelar. · Escribe el motivo de la revocación: quien pidió el espacio lo va a leer. | INV | Propuesta |

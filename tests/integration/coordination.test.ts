@@ -5,10 +5,14 @@ import { closeDb, getDb } from "@/db/client";
 import { notificationRequested } from "@/domain-events/comms";
 import {
   addSpaceAs,
+  cancelSpaceAs,
   decideSpaceAs,
   requestSpaceAs,
+  revokeSpaceAs,
   setSpaceActiveAs,
   spaceBookingsFor,
+  spaceCatalogFor,
+  withdrawSpaceAs,
 } from "@/modules/inventory";
 import {
   reportConflictAs,
@@ -17,8 +21,9 @@ import {
   weeklyScheduleConflicts,
 } from "@/modules/participation";
 import { APPOINTMENT_KINDS, listLogisticsSources } from "@/modules/people";
-import { outbox } from "@/modules/system/schema";
-import { t, tLabels } from "@/shared/copy";
+import { appointment, committeeRoleAssignment } from "@/modules/people/schema";
+import { auditLog, outbox } from "@/modules/system/schema";
+import { t, tLabels, tList } from "@/shared/copy";
 import {
   seedAppointment,
   seedCommittee,
@@ -28,6 +33,7 @@ import {
   seedMacroeventDirector,
   seedMember,
   seedOccasion,
+  seedPermission,
   seedTerm,
 } from "../factories";
 import { truncateAll } from "./db";
@@ -227,5 +233,120 @@ it("el espacio de una edición del semestre siguiente lo avisa y lo decide la VP
   expect((await spaceBookingsFor(director))[0]).toMatchObject({
     status: "APPROVED",
     decidedById: vp,
+  });
+});
+
+it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja queda libre con su historia", async () => {
+  const term = await seedTerm("2026-2"),
+    committee = await seedCommittee("a8-libera");
+  const vp = await seedMember("libera-vp@eafit.edu.co"),
+    president = await seedMember("libera-presidencia@eafit.edu.co"),
+    admin = await seedMember("libera-admin@eafit.edu.co"),
+    dir = await seedMember("libera-logistica@eafit.edu.co"),
+    other = await seedMember("libera-otra@eafit.edu.co");
+  const vpSeat = await seedAppointment(vp, term, "VP_ADMIN");
+  await seedAppointment(president, term, "PRESIDENT");
+  await seedPermission(admin, "ADMIN");
+  await seedCommitteeMembership(dir, committee, term, "LOGISTICA");
+  const [source] = await listLogisticsSources(dir);
+  if (!source) throw Error("Falta Logística");
+  const spaceId = await addSpaceAs(actor(vp), "Sala de liberación");
+  const ask = (startsAt = start, endsAt = end) =>
+    requestSpaceAs(actor(dir), {
+      id: createId(),
+      spaceId,
+      sourceKind: source.kind,
+      sourceId: source.id,
+      startsAt,
+      endsAt,
+      purpose: "Ensayo sintético",
+    });
+  const [stale, onlyRequester, ended, noteRequired] = tList("T-5209");
+  const releases = async (id: string) =>
+    (await getDb().select().from(auditLog).where(eq(auditLog.entityId, id))).filter(
+      (row) => row.action === "inventory.space-released",
+    );
+  const booking = async (id: string) => (await spaceBookingsFor(vp)).find((row) => row.id === id);
+
+  // Retirar una pendiente: solo quien pidió; sale de la Mesa, ya no se decide y la VP recibe aviso.
+  const pending = await ask();
+  await expect(withdrawSpaceAs(actor(other), pending)).rejects.toThrow(onlyRequester);
+  await withdrawSpaceAs(actor(dir), pending);
+  await withdrawSpaceAs(actor(dir), pending);
+  expect(await releases(pending)).toHaveLength(1);
+  expect((await spaceBookingsFor(vp, true)).map((row) => row.id)).not.toContain(pending);
+  await expect(decideSpaceAs(actor(vp), pending, { decision: "APPROVED" })).rejects.toThrow(stale);
+  await expect(cancelSpaceAs(actor(dir), pending)).rejects.toThrow(stale);
+  expect(await recipientsOf(`espacio-liberado:${pending}`)).toEqual([vp]);
+
+  // Cancelar una aprobada libera la franja y conserva la decisión.
+  const approved = await ask();
+  const waiting = await ask();
+  await decideSpaceAs(actor(vp), approved, { decision: "APPROVED" });
+  await expect(decideSpaceAs(actor(vp), waiting, { decision: "APPROVED" })).rejects.toThrow(
+    t("T-5199"),
+  );
+  await expect(withdrawSpaceAs(actor(dir), approved)).rejects.toThrow(stale);
+  await cancelSpaceAs(actor(dir), approved);
+  await cancelSpaceAs(actor(dir), approved);
+  expect(await releases(approved)).toHaveLength(1);
+  expect(await booking(approved)).toMatchObject({
+    status: "APPROVED",
+    decidedById: vp,
+    release: "CANCELLED",
+    releasedById: dir,
+  });
+  expect(await recipientsOf(`espacio-liberado:${approved}`)).toEqual([vp]);
+  await decideSpaceAs(actor(vp), waiting, { decision: "APPROVED" });
+
+  // Revocar: lo decide la VP (no ADMIN), con motivo; quien pidió recibe el aviso con el motivo.
+  const cargo = tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN;
+  await expect(revokeSpaceAs(actor(admin), waiting, "Se cruzó con mantenimiento")).rejects.toThrow(
+    t("T-5088", { cargo }),
+  );
+  await expect(revokeSpaceAs(actor(dir), waiting, "Se cruzó con mantenimiento")).rejects.toThrow(
+    t("T-5088", { cargo }),
+  );
+  expect(() => revokeSpaceAs(actor(vp), waiting, " ")).toThrow(noteRequired);
+  await revokeSpaceAs(actor(vp), waiting, "Se cruzó con mantenimiento");
+  await revokeSpaceAs(actor(vp), waiting, "Se cruzó con mantenimiento");
+  await expect(revokeSpaceAs(actor(vp), waiting, "Otro motivo")).rejects.toThrow(stale);
+  expect(await releases(waiting)).toHaveLength(1);
+  expect(await booking(waiting)).toMatchObject({
+    status: "APPROVED",
+    release: "REVOKED",
+    releasedAs: "HOLDER",
+    releaseNote: "Se cruzó con mantenimiento",
+  });
+  const [revoked] = (await notices()).filter(
+    (notice) => notice.dedupeKey === `espacio-liberado:${waiting}`,
+  );
+  expect(revoked).toMatchObject({
+    recipients: [{ personId: dir }],
+    body: expect.stringContaining("Se cruzó con mantenimiento"),
+  });
+  const day = new Date("2026-09-14T05:00:00Z");
+  expect(
+    (await spaceCatalogFor(vp, day, new Date(+day + 7 * 86400000))).booked.map((row) => row.id),
+  ).toEqual([]);
+
+  // Sin designación vigente, quien pidió ya no cancela.
+  const later = await ask(new Date(+end + 3600000), new Date(+end + 7200000));
+  await decideSpaceAs(actor(vp), later, { decision: "APPROVED" });
+  await getDb()
+    .update(committeeRoleAssignment)
+    .set({ endedAt: now })
+    .where(eq(committeeRoleAssignment.personId, dir));
+  await expect(cancelSpaceAs(actor(dir), later)).rejects.toThrow(onlyRequester);
+
+  // Con la franja terminada ya no se cancela. Sin VP titular, revoca la Presidencia supliendo.
+  vi.setSystemTime(new Date(+end + 7200000));
+  await expect(cancelSpaceAs(actor(dir), later)).rejects.toThrow(ended);
+  await getDb().delete(appointment).where(eq(appointment.id, vpSeat));
+  await revokeSpaceAs(actor(president), later, "El evento no se hizo");
+  expect((await spaceBookingsFor(president)).find((row) => row.id === later)).toMatchObject({
+    release: "REVOKED",
+    releasedAs: "PRESIDENCY",
+    releasedById: president,
   });
 });
