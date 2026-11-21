@@ -54,5 +54,7 @@ describe("acta de revisión de la Junta", () => {
     expect(minutes).toContain("(http://127.0.0.1:3651/admin/avales)");
     expect(minutes).not.toContain("/admin/presupuestos/");
     expect(minutes).toContain("(http://127.0.0.1:3651/admin/comites/comite-ensayo?area=finanzas)");
+    expect(minutes).toContain("la reserva se podrá hacer 15 días antes");
+    expect(minutes).toContain("VP Administrativa");
   });
 });

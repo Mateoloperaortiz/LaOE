@@ -145,7 +145,7 @@ export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{
   const actorId = await lockActors(ctx.tx, ctx.actor, input.collectorId ? [input.collectorId] : []);
   const startsAt = new Date(input.startsAt);
   const endsAt = new Date(input.endsAt);
-  const previousId = await checkLoanAllowance(ctx, input, new Date());
+  const previousId = await checkLoanAllowance(ctx, input);
   if (previousId) return { id: previousId };
   if (startsAt >= endsAt || endsAt <= new Date()) throw new DomainError(t("T-4201"));
   if (new Set(input.lines.map((line) => line.itemId)).size !== input.lines.length)

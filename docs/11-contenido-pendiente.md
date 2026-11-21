@@ -187,3 +187,7 @@ Confirmado por la OE: 30 equipos, 15 bases y 15 rotaciones por jornada. Ganar da
 - [ ] Los campos del formato de aval de evento de la Presidencia. La hoja de propuestas no los trae; hasta tenerlos, el aval lleva evento, fecha, edición, descripción y el semáforo de riesgo con su porqué.
 - [ ] El protocolo de crisis, en PDF, para publicarlo en la Normativa con el tipo «Protocolo de crisis». Hasta que se publique, el semáforo rojo dice que todavía no está.
 - [ ] Qué significa cada nivel del semáforo (verde, amarillo y rojo), si la Presidencia quiere fijarlo. Hoy el comité declara el nivel y lo justifica con sus palabras.
+
+## Avales de la junta · 2026-11-20 ([ADR-210](adr/ADR-210-reserva-al-aprobar-avisos-gfm-centavos-y-limpieza.md))
+
+- [ ] Confirmar con la VP Administrativa la lectura de su propuesta (pág. 12: «la reserva se podrá hacer 15 días antes»): hoy la reserva se abre en cuanto la VP aprueba la lista y los 15 días quedan como anticipación mínima para enviar la lista (con motivo obligatorio si es tardía). Si la VP prefiere bloquear la reserva hasta 15 días antes del evento, se reajusta la regla.

@@ -286,7 +286,6 @@ export async function checkLoanAllowance(
     lines: RequestLine[];
     collectorId?: string | undefined;
   },
-  now: Date,
 ) {
   const [approval] = await ctx.tx
     .select()
@@ -329,11 +328,6 @@ export async function checkLoanAllowance(
       throw new DomainError(t("T-5169"));
     return prior.id;
   }
-  if (
-    approval.purpose !== "OTHER" &&
-    dateKeyIn(APP_TIME_ZONE, now) < addDays(approval.eventStartsOn, -15)
-  )
-    throw new DomainError(tList("T-5193")[2]);
   const used = await consumedQuantities(approval.id, ctx.tx);
   for (const requested of input.lines) {
     const limit = approval.lines.find((line) => line.itemId === requested.itemId)?.quantity ?? 0;

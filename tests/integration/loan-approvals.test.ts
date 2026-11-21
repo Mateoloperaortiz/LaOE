@@ -184,3 +184,79 @@ it("la Presidencia suplente puede avalar un macroevento tardío con respaldo; el
   const confirmed = await reserveAs(actor(director), reserve);
   expect(await reserveAs(actor(director), reserve)).toEqual(confirmed);
 });
+
+it("la reserva se abre al aprobar la lista incluso a más de 15 días del evento, y la solicitud tardía sigue pidiendo motivo", async () => {
+  const term = await seedTerm("2026-2");
+  const vp = await seedMember("vp-anticipada@eafit.edu.co");
+  const director = await seedMember("logistica-anticipada@eafit.edu.co");
+  await seedAppointment(vp, term, "VP_ADMIN");
+  const committee = await seedCommittee("anticipada-prueba");
+  await seedCommitteeMembership(director, committee, term, "LOGISTICA");
+  const [source] = await listLogisticsSources(director);
+  if (!source) throw new Error("Falta Logística");
+  const ref = { sourceKind: source.kind, sourceId: source.id };
+  await setReservationGrantAs(actor(vp), { ...ref, enabled: true });
+  const item = await createItemAs(actor(vp), {
+    name: "Parlante",
+    mode: "QUANTITY",
+    total: 4,
+    box: "C",
+    location: "Bodega",
+  });
+  const futureEvent = await seedApprovedBudgetEvent({
+    committeeId: committee,
+    budgetId: null,
+    title: "Jornada lejana",
+    eventOn: "2026-10-20",
+    decidedAt: now,
+  });
+  const loan = await requestLoanApprovalAs(actor(director), {
+    ...ref,
+    id: createId(),
+    purpose: "COMMITTEE_EVENT",
+    eventApprovalId: futureEvent.id,
+    eventStartsOn: "2026-10-20",
+    eventEndsOn: "2026-10-21",
+    title: "Jornada lejana",
+    minutes: "Acta de planeación con más de un mes de anticipación",
+    startsAt: "2026-10-19T15:00:00Z",
+    lines: [{ itemId: item.id, quantity: 2 }],
+  });
+  await decideLoanApprovalAs(actor(vp), loan.id, { decision: "APPROVED" });
+  const reservation = await reserveAs(actor(director), {
+    ...ref,
+    approvalId: loan.id,
+    requestKey: createId(),
+    startsAt: loan.startsAt.toISOString(),
+    endsAt: loan.endsAt.toISOString(),
+    lines: [{ itemId: item.id, quantity: 2 }],
+  });
+  expect(reservation.id).toBeTruthy();
+
+  const soonEvent = await seedApprovedBudgetEvent({
+    committeeId: committee,
+    budgetId: null,
+    title: "Jornada próxima",
+    eventOn: "2026-09-25",
+    decidedAt: now,
+  });
+  const lateRequest = {
+    ...ref,
+    id: createId(),
+    purpose: "COMMITTEE_EVENT" as const,
+    eventApprovalId: soonEvent.id,
+    eventStartsOn: "2026-09-25",
+    eventEndsOn: "2026-09-25",
+    title: "Jornada próxima",
+    minutes: "Acta de planeación tardía",
+    startsAt: "2026-09-24T15:00:00Z",
+    lines: [{ itemId: item.id, quantity: 1 }],
+  };
+  await expect(requestLoanApprovalAs(actor(director), lateRequest)).rejects.toThrow(t("T-5191"));
+  const lateLoan = await requestLoanApprovalAs(actor(director), {
+    ...lateRequest,
+    id: createId(),
+    lateReason: "Nos asignaron el espacio esta semana",
+  });
+  expect(lateLoan.id).toBeTruthy();
+});
