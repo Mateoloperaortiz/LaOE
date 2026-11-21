@@ -106,6 +106,44 @@ describe("importación del roster", () => {
     expect((await applyRosterImportAs(admin, second.jobId)).proposals).toHaveLength(1);
   });
 
+  it("quien vuelve de licencia como nuevo con un cargo queda en error y las demás filas se aplican", async () => {
+    const termId = await seedTerm();
+    const code = currentTermCode();
+    const year = Number(code.slice(0, 4));
+    const previous = code.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
+    await seedCommittee("a3");
+    const adminId = await seedMember("gh.regreso@eafit.edu.co");
+    const back = await seedMember("vuelve.regreso@eafit.edu.co", { entryTermCode: previous });
+    // Salió a licencia en su primer semestre: la condición guardada lo hace volver como nuevo
+    // (ADR-060 regla 10), y como nuevo su cargo de mesa pide el aval de la VP de GH (ADR-198).
+    await db()
+      .update(membership)
+      .set({
+        status: "ON_LEAVE",
+        leaveUntil: todayKey(),
+        leaveCondition: [
+          { committeeId: null, probation: false, reportAsVeteran: false, resumedNew: true },
+        ],
+      })
+      .where(eq(membership.personId, back));
+    const file = csv([
+      `Vuelve;De Licencia;vuelve.regreso@eafit.edu.co;;Derecho;A3;${previous};Activo;General de A3`,
+      `Otra;Persona;otra.regreso@eafit.edu.co;;Derecho;A3;${code};Activo;`,
+    ]);
+    const draft = await preview(adminId, termId, file);
+    expect(draft.rows.find((row) => row.email === "vuelve.regreso@eafit.edu.co")).toMatchObject({
+      group: "ERROR",
+      errors: [expect.stringMatching(copyPattern("T-5158"))],
+    });
+    const summary = await applyRosterImportAs({ personId: adminId, ip: null }, draft.jobId);
+    expect(summary).toMatchObject({ created: 1, skipped: 1 });
+    const [kept] = await db()
+      .select({ status: membership.status })
+      .from(membership)
+      .where(eq(membership.personId, back));
+    expect(kept?.status).toBe("ON_LEAVE");
+  });
+
   it("importa A–L, conserva vacíos opcionales e historia y repite sin duplicar", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();

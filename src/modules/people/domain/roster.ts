@@ -37,7 +37,7 @@ import {
   setCommitteeMembershipsIfChanged,
 } from "./committee-memberships";
 import { listAllCommittees } from "./committees";
-import { lacksCandidacyApproval, leadershipContext } from "./inhabilities";
+import { isNewAfterReturn, lacksCandidacyApproval, leadershipContext } from "./inhabilities";
 import {
   type HeldRole,
   INHABILITY_CODES,
@@ -326,8 +326,14 @@ async function warnInhabilities(
         };
     const willWrite = committeesToWrite(who, row);
     if (!willWrite) continue;
+    // Quien la fila vuelve a activo retoma la condición de su licencia: si vuelve como nuevo, su
+    // cargo pide el aval igual que en la aplicación, y la fila queda en error sin tumbar las demás.
     const isNew =
-      who && !who.entryTerm ? !row.entryTerm || row.entryTerm === termCode : context.isNew;
+      who && !who.entryTerm
+        ? !row.entryTerm || row.entryTerm === termCode
+        : who && row.status === "ACTIVE"
+          ? await isNewAfterReturn(getDb(), who.personId, termId)
+          : context.isNew;
     const codes = inhabilities({
       existing: context.existing.filter((role) => role.kind === "MACROEVENT"),
       wanted,

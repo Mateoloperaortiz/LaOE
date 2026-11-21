@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { CommandContext, Executor } from "@/db/tx";
+import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -17,6 +18,7 @@ import {
   inhabilities,
   inhabilityLabels,
 } from "./inhabilities-pure";
+import { savedCondition } from "./leave-condition";
 import { isNewMemberInTerm } from "./new-member-pure";
 import { sanctionStateFor } from "./sanctions";
 
@@ -134,6 +136,45 @@ export async function isNewForLeadership(exec: Executor, personId: string, termI
       firstTermId: facts?.firstTermId ?? null,
       resumedNew: facts?.resumedNew ?? false,
       reportAsVeteran: facts?.reportAsVeteran ?? false,
+    },
+    termId,
+  );
+}
+
+/**
+ * La condición de nuevo con la que queda la persona si vuelve a activo en el término. Quien vuelve de
+ * licencia, directo o pasando por honorario, retoma la condición guardada al salir (ADR-060 regla 10):
+ * si salió en su primer semestre, vuelve como nuevo. El regreso la escribe en el término vigente, salvo
+ * que el término ya tenga su propia decisión general. La vista previa del roster lo lee aquí para ver
+ * lo mismo que después comprueba la aplicación.
+ */
+export async function isNewAfterReturn(
+  exec: Executor,
+  personId: string,
+  termId: string,
+  now = new Date(),
+): Promise<boolean> {
+  const [current] = await exec.select().from(membership).where(eq(membership.personId, personId));
+  if (!current || (current.status !== "ON_LEAVE" && current.leaveCondition === null))
+    return isNewForLeadership(exec, personId, termId);
+  const term = await getCurrentTerm(now, exec);
+  const [decided] = await exec
+    .select({ id: membershipTerm.id })
+    .from(membershipTerm)
+    .where(
+      and(
+        eq(membershipTerm.personId, personId),
+        eq(membershipTerm.termId, termId),
+        isNull(membershipTerm.committeeId),
+      ),
+    );
+  if (term?.id !== termId || decided) return isNewForLeadership(exec, personId, termId);
+  const general = (await savedCondition(exec, current)).find((row) => row.committeeId === null);
+  return isNewMemberInTerm(
+    {
+      firstTermId: current.firstTermId,
+      resumedNew: general?.resumedNew ?? false,
+      reportAsVeteran: general?.reportAsVeteran ?? false,
     },
     termId,
   );
