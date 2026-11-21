@@ -13,6 +13,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 
 | ADR | Título | Estado |
 | --- | --- | --- |
+| [ADR-210](ADR-210-reserva-al-aprobar-avisos-gfm-centavos-y-limpieza.md) | Reserva al aprobar la lista, avisos con sintaxis compartida, centavos solo cuando existen y limpieza de Mercadeo | Propuesta |
 | [ADR-209](ADR-209-reportar-como-activo-no-exime-del-aval.md) | «Reportar como activo» deja de eximir del aval de postulación | Propuesta |
 | [ADR-208](ADR-208-admin-prepara-el-presupuesto-ordinario.md) | ADMIN prepara el presupuesto ordinario y la VP Financiera decide | Propuesta |
 | [ADR-207](ADR-207-la-compra-aprobada-aparta-su-saldo.md) | La compra aprobada aparta su saldo y se puede anular | Propuesta |

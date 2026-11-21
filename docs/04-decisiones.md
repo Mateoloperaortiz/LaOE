@@ -4,6 +4,7 @@ Las reglas del sistema viven en [adr/](adr/README.md), una por archivo. Esta tab
 
 | ADR | Regla | Decisión en una línea | Estado |
 | --- | --- | --- | --- |
+| [210](adr/ADR-210-reserva-al-aprobar-avisos-gfm-centavos-y-limpieza.md) | Reserva, avisos, centavos y Mercadeo | La reserva se abre al aprobar la lista y los 15 días quedan como anticipación mínima; avisos y cartelera comparten sintaxis GFM; presupuestos muestran centavos solo cuando existen (siempre dos dígitos); sale `verifyHistoricalFeedAs` | Propuesta |
 | [209](adr/ADR-209-reportar-como-activo-no-exime-del-aval.md) | Nuevo para un cargo de mesa | Quien ingresó en el semestre o retoma como nuevo necesita el aval de la VP de GH aunque lo reporten como activo; la permanencia no cambia y el roster avisa | Propuesta |
 | [208](adr/ADR-208-admin-prepara-el-presupuesto-ordinario.md) | Presupuesto ordinario | ADMIN prepara el borrador y anota Desarrollo Estudiantil; la aprobación de la VP Financiera es un aval, y abierto no cambia montos | Propuesta |
 | [207](adr/ADR-207-la-compra-aprobada-aparta-su-saldo.md) | Compra comprometida | Aprobar una compra aparta su saldo hasta el pago; el comité la retira o desiste, y quien decide por la VP Financiera la anula, con motivo | Propuesta |
