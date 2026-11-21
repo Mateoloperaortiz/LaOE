@@ -3521,7 +3521,7 @@ El inicio de Mi OE ordena sus bloques por urgencia y un bloque sin contenido no 
 | T-5004 | Tabla de The Games en vivo: unidad · sin equipos | puntos · Todavía no hay equipos en la tabla. | MATEO | Propuesta |
 | T-5005 | Operación: abrir una pantalla en el proyector | Abrir en el proyector | MATEO | Propuesta |
 | T-5006 | The Games: sala de operación (título · la tabla está oculta para el público) | Sala de operación · La tabla está oculta para el público; aquí la ves igual. | MATEO | Propuesta |
-| T-5007 | Modo anfitrión sin señal: guardado · cuántos esperan | Sin señal: quedó guardado y sube solo cuando vuelva la red. · {n} esperan para subir | MATEO | Propuesta |
+| T-5007 | Modo anfitrión sin señal: pendiente · cuántos esperan | Pendiente de subir: no llegó a la casa, quedó en la cola de este teléfono y se reintenta solo. · {n} esperan para subir | MATEO | Propuesta |
 
 
 ### Ola 5: hacia afuera (ADR-184 a ADR-187)
@@ -3883,3 +3883,4 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-5218 | Roster: aviso de un cargo de mesa con ENTRADA anterior para alguien que la casa no conocía | Nombra en un cargo de mesa a alguien que la casa no conocía, con ENTRADA {entrada}. Si en verdad es nuevo, necesita el aval de la VP de Gestión Humana: revísalo antes de aplicar. | JUNTA | Propuesta |
 | T-5219 | Persona 360: ayuda de «se reporta como activo» | Reportarlo como activo no lo exime del aval de la VP de Gestión Humana para un cargo de mesa: si ingresó este semestre o retoma como nuevo, lo pide desde Mi OE. | GH | Propuesta |
 | T-5220 | Aval logístico: propósitos del préstamo (en el orden del modelo) | Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor | INV | Propuesta |
+| T-5221 | Modo anfitrión sin señal: reintentar · subiendo · subidas | Reintentar ahora · Subiendo… · Se subieron {n} lecturas pendientes. | MATEO | Propuesta |

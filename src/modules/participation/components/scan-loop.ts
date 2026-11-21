@@ -7,6 +7,7 @@ export type ScanState =
   | { kind: "idle" }
   | { kind: "scanning" }
   | { kind: "busy" }
+  | { kind: "queued"; message: string }
   | { kind: "result"; ok: boolean; message: string }
   | { kind: "error"; message: string };
 

@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  createOfflineQueueRunner,
   dequeue,
   enqueueScan,
   OFFLINE_QUEUE_MAX,
   parseQueue,
+  type QueuedScan,
+  type QueueStorage,
+  submitScan,
 } from "@/modules/participation/components/offline-queue";
 import { sseComment, sseEvent, sseStream } from "@/shared/lib/sse";
 
@@ -68,7 +72,23 @@ describe("el flujo SSE", () => {
   });
 });
 
+function memoryStorage(initial: QueuedScan[] = [], writable = true): QueueStorage {
+  let current = [...initial];
+  return {
+    read: () => [...current],
+    write: (next) => {
+      if (!writable) return false;
+      current = [...next];
+      return true;
+    },
+  };
+}
+
 describe("la cola sin señal", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("el mismo carnet dos veces cuenta una y se quita al subir", () => {
     let queue = enqueueScan([], "oe1-a", 1);
     queue = enqueueScan(queue, "oe1-a", 2);
@@ -87,5 +107,158 @@ describe("la cola sin señal", () => {
       { token: "oe1-x", at: 1 },
     ]);
     expect(parseQueue("{roto")).toEqual([]);
+  });
+
+  it("con mala señal la lectura queda pendiente en la cola, no como guardada, y pide reintentar", async () => {
+    const storage = memoryStorage();
+    const outcome = await submitScan({
+      token: "oe1-mala-senal",
+      now: 1_000,
+      isOnline: true,
+      storage,
+      send: async () => {
+        throw new TypeError("Failed to fetch");
+      },
+      rethrow: () => {},
+      messages: {
+        scanError: "No llegó.",
+        queued: "Pendiente de subir.",
+      },
+    });
+
+    expect(outcome.state).toEqual({ kind: "queued", message: "Pendiente de subir." });
+    expect(outcome.pending).toBe(1);
+    expect(outcome.shouldRefresh).toBe(false);
+    expect(outcome.shouldScheduleRetry).toBe(true);
+    expect(storage.read()).toEqual([{ token: "oe1-mala-senal", at: 1_000 }]);
+  });
+
+  it("sin señal también queda pendiente y si el navegador no guarda la cola muestra el error", async () => {
+    const okStorage = memoryStorage();
+    const queued = await submitScan({
+      token: "oe1-sin-red",
+      now: 2_000,
+      isOnline: false,
+      storage: okStorage,
+      send: async () => ({ ok: true, message: "No debería correr" }),
+      rethrow: () => {},
+      messages: { scanError: "No llegó.", queued: "Pendiente de subir." },
+    });
+    expect(queued.state).toEqual({ kind: "queued", message: "Pendiente de subir." });
+    expect(queued.pending).toBe(1);
+    expect(queued.shouldScheduleRetry).toBe(true);
+
+    const brokenStorage = memoryStorage([], false);
+    const failed = await submitScan({
+      token: "oe1-sin-espacio",
+      now: 3_000,
+      isOnline: true,
+      storage: brokenStorage,
+      send: async () => {
+        throw new TypeError("Failed to fetch");
+      },
+      rethrow: () => {},
+      messages: { scanError: "No llegó.", queued: "Pendiente de subir." },
+    });
+    expect(failed.state).toEqual({ kind: "error", message: "No llegó." });
+    expect(failed.pending).toBe(0);
+    expect(failed.shouldScheduleRetry).toBe(false);
+  });
+
+  it("cuando una lectura posterior llega al servidor con la cola pendiente, dispara la subida", async () => {
+    const storage = memoryStorage([{ token: "oe1-pendiente", at: 1_000 }]);
+    const outcome = await submitScan({
+      token: "oe1-en-vivo",
+      now: 2_000,
+      isOnline: true,
+      storage,
+      send: async () => ({ ok: true, message: "Ana quedó registrada." }),
+      rethrow: () => {},
+      messages: { scanError: "No llegó.", queued: "Pendiente de subir." },
+    });
+
+    expect(outcome.state).toEqual({ kind: "result", ok: true, message: "Ana quedó registrada." });
+    expect(outcome.shouldRefresh).toBe(true);
+    expect(outcome.shouldFlush).toBe(true);
+  });
+
+  it("la cola se reintenta sola con mala señal aunque el navegador siga marcando conexión", async () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage([{ token: "oe1-mala-senal", at: 1_000 }]);
+    const send = vi
+      .fn<(token: string) => Promise<{ ok: boolean; message: string }>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ ok: true, message: "Ana quedó registrada." });
+    const pendingSeen: number[] = [];
+    const flushed: { uploaded: number; lastAcceptedMessage: string | null; pending: number }[] = [];
+    const runner = createOfflineQueueRunner({
+      storage,
+      isOnline: () => true,
+      send,
+      rethrow: () => {},
+      onPendingChange: (n) => void pendingSeen.push(n),
+      onFlushed: (result) =>
+        void flushed.push({
+          uploaded: result.uploaded,
+          lastAcceptedMessage: result.lastAcceptedMessage,
+          pending: result.pending,
+        }),
+      retryDelaysMs: [3_000, 6_000],
+    });
+
+    // Entra a la cola mientras navigator.onLine sigue en true: programa el reintento.
+    runner.scheduleRetry();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(storage.read()).toHaveLength(1);
+
+    // El primer reintento falló: programa el siguiente y al volver la señal sube y vacía la cola.
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(storage.read()).toEqual([]);
+    expect(flushed.at(-1)).toEqual({
+      uploaded: 1,
+      lastAcceptedMessage: "Ana quedó registrada.",
+      pending: 0,
+    });
+    expect(pendingSeen.at(-1)).toBe(0);
+    runner.stop();
+  });
+
+  it("detener el corredor cancela el reintento pendiente y una señal del framework no borra la cola", async () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage([{ token: "oe1-espera", at: 1_000 }]);
+    const send = vi.fn(async () => ({ ok: true, message: "OK" }));
+    const runner = createOfflineQueueRunner({
+      storage,
+      isOnline: () => true,
+      send,
+      rethrow: () => {},
+      onPendingChange: () => {},
+      onFlushed: () => {},
+      retryDelaysMs: [3_000],
+    });
+    runner.scheduleRetry();
+    runner.stop();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(send).not.toHaveBeenCalled();
+
+    const redirect = new Error("NEXT_REDIRECT");
+    const authStorage = memoryStorage([{ token: "oe1-sin-sesion", at: 2_000 }]);
+    const authRunner = createOfflineQueueRunner({
+      storage: authStorage,
+      isOnline: () => true,
+      send: async () => {
+        throw redirect;
+      },
+      rethrow: (error) => {
+        if (error === redirect) throw error;
+      },
+      onPendingChange: () => {},
+      onFlushed: () => {},
+    });
+    await expect(authRunner.flush()).rejects.toBe(redirect);
+    expect(authStorage.read()).toEqual([{ token: "oe1-sin-sesion", at: 2_000 }]);
+    authRunner.stop();
   });
 });

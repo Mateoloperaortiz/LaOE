@@ -1,7 +1,11 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect } from "@playwright/test";
-import { eq, like } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
+import QRCode from "qrcode";
 import { closeDb, getDb } from "@/db/client";
-import { occasion } from "@/modules/participation/schema";
+import { checkIn, occasion } from "@/modules/participation/schema";
 import { person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
@@ -174,4 +178,73 @@ test("el modo anfitrión sube solo lo que guardó sin señal y vacía su cola", 
   await expect
     .poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key))
     .toBeNull();
+});
+
+test("un carnet leído con mala señal queda pendiente y se reintenta solo al volver la red", async ({
+  page,
+  browser,
+}) => {
+  const { termId, memberId } = await ids();
+  const seeded = await seedOccasion(termId, { title: "e2e-Ola4 mala señal", points: 0 });
+  const key = `oe.sin-senal.${seeded.id}`;
+
+  const memberContext = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
+  const memberPage = await memberContext.newPage();
+  await memberPage.goto("/app/carnet");
+  const token = (await memberPage.locator("figure[data-token]").getAttribute("data-token")) ?? "";
+  await memberContext.close();
+  expect(token).toMatch(/^oe1\./);
+
+  const dir = mkdtempSync(join(tmpdir(), "carnet-mala-senal-"));
+  const foto = join(dir, "carnet.png");
+  try {
+    await QRCode.toFile(foto, token, { width: 480, margin: 2 });
+    await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
+
+    // Simula mala señal mientras el navegador sigue marcando conexión (`navigator.onLine === true`).
+    let failPost = true;
+    const urlPattern = `**/admin/ocasiones/${seeded.id}/anfitrion`;
+    await page.route(urlPattern, async (route) => {
+      if (route.request().method() === "POST" && failPost) {
+        await route.abort("failed");
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.locator("input[type=file]").setInputFiles(foto);
+
+    const [queuedCopy, pendingCopy] = tList("T-5007");
+    await expect(page.locator('[data-estado="pendiente"]')).toHaveText(queuedCopy ?? "");
+    await expect(page.locator('[data-cola-pendiente="1"]')).toContainText(
+      (pendingCopy ?? "").replace("{n}", "1"),
+    );
+    const stored = await page.evaluate(
+      (storageKey) => window.localStorage.getItem(storageKey),
+      key,
+    );
+    expect(stored).toContain(token);
+
+    // La señal vuelve sin recargar la página ni disparar un evento `online`.
+    failPost = false;
+    await page.unroute(urlPattern);
+
+    await expect
+      .poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key), {
+        timeout: 15_000,
+      })
+      .toBeNull();
+    await expect(page.locator("[data-cola-pendiente]")).toHaveCount(0);
+    await expect(page.getByText(t("T-602", { nombre: "Miembro E2E" })).first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const [saved] = await getDb()
+      .select({ status: checkIn.status })
+      .from(checkIn)
+      .where(and(eq(checkIn.occasionId, seeded.id), eq(checkIn.personId, memberId)));
+    expect(saved?.status).toBe("APPROVED");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -56,6 +56,8 @@ export default async function AnfitrionPage({
   const [aprobar, rechazar] = tList("T-592");
   const [scan, stop, upload] = tList("T-616");
   const [, altaBoton] = tList("T-598");
+  const [queuedLabel, pendingLabel] = tList("T-5007");
+  const [retryLabel, retryingLabel, uploadedLabel] = tList("T-5221");
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-6">
@@ -90,8 +92,11 @@ export default async function AnfitrionPage({
                 cameraError: t("T-617"),
                 photoError: t("T-3256"),
                 scanError: t("T-3251"),
-                queued: tList("T-5007")[0] ?? "",
-                pending: tList("T-5007")[1] ?? "",
+                queued: queuedLabel ?? "",
+                pending: pendingLabel ?? "",
+                retry: retryLabel ?? "",
+                retrying: retryingLabel ?? "",
+                uploaded: uploadedLabel ?? "",
               }}
               onScan={scanAction.bind(null, id)}
               offlineKey={`oe.sin-senal.${id}`}

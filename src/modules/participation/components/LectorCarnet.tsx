@@ -3,14 +3,20 @@
 import jsQR from "jsqr";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { dequeue, enqueueScan, parseQueue, type QueuedScan } from "./offline-queue";
+import {
+  createOfflineQueueRunner,
+  type OfflineQueueRunner,
+  parseQueue,
+  type QueuedScan,
+  type QueueStorage,
+  submitScan,
+} from "./offline-queue";
 import {
   createCamera,
   createStartGate,
   readPhoto,
   type ScanResult,
   type ScanState,
-  sendScan,
   startScanLoop,
 } from "./scan-loop";
 
@@ -30,10 +36,16 @@ type Labels = {
   photoError: string;
   /** La acción no respondió: se cayó la red o el servidor falló. */
   scanError: string;
-  /** Sin señal (ADR-182): lo escaneado quedó guardado para subirlo cuando vuelva la red. */
+  /** Sin señal o con mala señal (ADR-182): la lectura quedó pendiente en la cola de este teléfono. */
   queued?: string;
   /** Cuántos esperan para subir, con `{n}`. */
   pending?: string;
+  /** Botón para reintentar la subida de la cola ahora mismo. */
+  retry?: string;
+  /** Etiqueta mientras la cola se está subiendo. */
+  retrying?: string;
+  /** Confirmación cuando suben varias lecturas pendientes, con `{n}`. */
+  uploaded?: string;
 };
 
 type Props = {
@@ -43,21 +55,25 @@ type Props = {
   offlineKey?: string;
 };
 
-function readQueue(key: string): QueuedScan[] {
-  try {
-    return parseQueue(window.localStorage.getItem(key));
-  } catch {
-    return [];
-  }
-}
-
-function writeQueue(key: string, queue: QueuedScan[]): void {
-  try {
-    if (queue.length === 0) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify(queue));
-  } catch {
-    // Sin almacenamiento no hay cola: el lector sigue como antes.
-  }
+function createLocalQueueStorage(key: string): QueueStorage {
+  return {
+    read: () => {
+      try {
+        return parseQueue(window.localStorage.getItem(key));
+      } catch {
+        return [];
+      }
+    },
+    write: (queue: QueuedScan[]) => {
+      try {
+        if (queue.length === 0) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, JSON.stringify(queue));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
 }
 
 interface DetectedBarcode {
@@ -91,41 +107,72 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
   const [startOnce] = useState(createStartGate);
   const [state, setState] = useState<ScanState>({ kind: "idle" });
   const [pending, setPending] = useState(0);
+  const [syncing, setSyncing] = useState(false);
 
-  // Al volver la señal, sube lo guardado, uno a uno y con la hora de la casa (ADR-182). La acción va
-  // por referencia: refrescar la pantalla trae otra y no debe volver a disparar la subida.
+  // Al volver la señal o al reintentar con mala señal, sube lo guardado uno a uno (ADR-182). La acción
+  // y los textos van por referencia para que refrescar la pantalla no reinicie la cola.
   const scan = useRef(onScan);
+  const labelsRef = useRef(labels);
+  const runnerRef = useRef<OfflineQueueRunner | null>(null);
   useEffect(() => {
     scan.current = onScan;
   }, [onScan]);
   useEffect(() => {
-    if (!offlineKey) return;
-    const key = offlineKey;
-    let flushing = false;
-    async function flush() {
-      if (flushing || !navigator.onLine) return;
-      flushing = true;
-      let uploaded = 0;
-      try {
-        for (const item of readQueue(key)) {
-          try {
-            await scan.current(item.token);
-          } catch {
-            break;
-          }
-          writeQueue(key, dequeue(readQueue(key), item.token));
-          uploaded += 1;
-        }
-      } finally {
-        flushing = false;
-        setPending(readQueue(key).length);
-        if (uploaded > 0) router.refresh();
-      }
+    labelsRef.current = labels;
+  }, [labels]);
+  useEffect(() => {
+    if (!offlineKey) {
+      runnerRef.current = null;
+      return;
     }
-    setPending(readQueue(key).length);
-    flush();
-    window.addEventListener("online", flush);
-    return () => window.removeEventListener("online", flush);
+    const storage = createLocalQueueStorage(offlineKey);
+    const runner = createOfflineQueueRunner({
+      storage,
+      isOnline: () => navigator.onLine,
+      send: (token) => scan.current(token),
+      rethrow: unstable_rethrow,
+      onPendingChange: setPending,
+      onSyncingChange: setSyncing,
+      onFlushed: (result) => {
+        if (result.uploaded > 0) {
+          router.refresh();
+          if (result.pending === 0) {
+            const uploadedTemplate = labelsRef.current.uploaded;
+            setState((current) => {
+              if (current.kind !== "queued") return current;
+              if (result.uploaded === 1 && result.lastAcceptedMessage) {
+                return { kind: "result", ok: true, message: result.lastAcceptedMessage };
+              }
+              if (uploadedTemplate) {
+                return {
+                  kind: "result",
+                  ok: true,
+                  message: uploadedTemplate.replace("{n}", String(result.uploaded)),
+                };
+              }
+              return { kind: "idle" };
+            });
+          }
+        }
+      },
+    });
+    runnerRef.current = runner;
+    setPending(storage.read().length);
+    void runner.flush({ resetBackoff: true });
+    const onOnline = () => void runner.flush({ resetBackoff: true });
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void runner.flush({ resetBackoff: true });
+      }
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisibility);
+      runner.stop();
+      runnerRef.current = null;
+    };
   }, [offlineKey, router]);
 
   // Salir de la pantalla detiene el lector, como «Detener»: apaga la cámara y cancela el arranque que
@@ -134,26 +181,32 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
 
   async function handleToken(token: string) {
     camera.stop();
-    // Sin señal: se guarda en el teléfono y se sube cuando vuelva (ADR-182).
-    if (offlineKey && !navigator.onLine) {
-      const queue = enqueueScan(readQueue(offlineKey), token, Date.now());
-      writeQueue(offlineKey, queue);
-      setPending(queue.length);
-      setState({ kind: "result", ok: true, message: labels.queued ?? "" });
-      return;
+    const storage = offlineKey ? createLocalQueueStorage(offlineKey) : null;
+    if (!storage || navigator.onLine) {
+      setState({ kind: "busy" });
     }
-    setState({ kind: "busy" });
-    const next = await sendScan(onScan, token, labels.scanError, unstable_rethrow);
-    if (offlineKey && next.kind === "error") {
-      const queue = enqueueScan(readQueue(offlineKey), token, Date.now());
-      writeQueue(offlineKey, queue);
-      setPending(queue.length);
-      setState({ kind: "result", ok: true, message: labels.queued ?? next.message });
-      return;
-    }
-    setState(next);
-    if (next.kind === "result") {
+    const outcome = await submitScan({
+      token,
+      now: Date.now(),
+      isOnline: navigator.onLine,
+      storage,
+      send: (value) => scan.current(value),
+      rethrow: unstable_rethrow,
+      messages: {
+        scanError: labels.scanError,
+        queued: labels.queued,
+      },
+    });
+    setPending(outcome.pending);
+    setState(outcome.state);
+    if (outcome.shouldRefresh) {
       router.refresh();
+    }
+    if (outcome.shouldScheduleRetry) {
+      runnerRef.current?.scheduleRetry();
+    }
+    if (outcome.shouldFlush) {
+      void runnerRef.current?.flush({ resetBackoff: true });
     }
   }
 
@@ -227,9 +280,22 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
   return (
     <div className="flex flex-col gap-4">
       {pending > 0 && labels.pending ? (
-        <output className="block rounded-xl bg-oe-yellow-soft px-4 py-2 font-semibold text-oe-navy">
-          {labels.pending.replace("{n}", String(pending))}
-        </output>
+        <div
+          data-cola-pendiente={pending}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-oe-yellow-soft px-4 py-2 font-semibold text-oe-navy"
+        >
+          <output>{labels.pending.replace("{n}", String(pending))}</output>
+          {labels.retry ? (
+            <button
+              type="button"
+              className="boton-secundario min-h-11 px-3 py-1 text-sm"
+              disabled={syncing}
+              onClick={() => void runnerRef.current?.flush({ resetBackoff: true })}
+            >
+              {syncing && labels.retrying ? labels.retrying : labels.retry}
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <div className="flex flex-wrap gap-3">
         {state.kind === "scanning" ? (
@@ -279,6 +345,14 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
         <track kind="captions" />
       </video>
       <canvas ref={canvas} className="hidden" />
+      {state.kind === "queued" ? (
+        <output
+          data-estado="pendiente"
+          className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 font-semibold text-oe-navy"
+        >
+          {state.message}
+        </output>
+      ) : null}
       {state.kind === "result" ? (
         <output className={`block text-lg font-semibold ${state.ok ? "" : "text-oe-orange"}`}>
           {state.message}

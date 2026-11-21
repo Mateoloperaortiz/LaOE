@@ -15753,8 +15753,8 @@ export const textos = {
     status: "Propuesta",
   },
   "T-5007": {
-    where: "Modo anfitrión sin señal: guardado · cuántos esperan",
-    text: "Sin señal: quedó guardado y sube solo cuando vuelva la red. · {n} esperan para subir",
+    where: "Modo anfitrión sin señal: pendiente · cuántos esperan",
+    text: "Pendiente de subir: no llegó a la casa, quedó en la cola de este teléfono y se reintenta solo. · {n} esperan para subir",
     owner: "MATEO",
     status: "Propuesta",
   },
@@ -17186,6 +17186,12 @@ export const textos = {
     where: "Aval logístico: propósitos del préstamo (en el orden del modelo)",
     text: "Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor",
     owner: "INV",
+    status: "Propuesta",
+  },
+  "T-5221": {
+    where: "Modo anfitrión sin señal: reintentar · subiendo · subidas",
+    text: "Reintentar ahora · Subiendo… · Se subieron {n} lecturas pendientes.",
+    owner: "MATEO",
     status: "Propuesta",
   },
   "T-523": {
