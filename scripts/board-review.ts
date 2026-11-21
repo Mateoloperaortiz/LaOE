@@ -6,7 +6,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Client } from "pg";
 import { z } from "zod";
 import { parseEnv } from "@/env";
-import { reviewTarget } from "./lib/board-review-environment";
+import { reviewTarget, verifyReviewSession } from "./lib/board-review-environment";
 import { allowCorsOrigin, bucketClient } from "./lib/bucket-cors";
 
 const sessionSchema = z.object({
@@ -39,6 +39,10 @@ async function runNode(args: string[], env: NodeJS.ProcessEnv, server = false) {
     process.off("SIGTERM", stop);
   }
 }
+function currentRevision(): string {
+  return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim();
+}
+
 async function prepare(parent: string, port: number) {
   const database = `casa_junta_${randomBytes(8).toString("hex")}`;
   const target = reviewTarget(database, port);
@@ -49,9 +53,7 @@ async function prepare(parent: string, port: number) {
     distance = relative(root, base);
   if (!isAbsolute(distance) && !(distance === ".." || distance.startsWith(`..${sep}`)))
     throw new Error("Elige una carpeta privada fuera del checkout para los accesos.");
-  const revision = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
-    encoding: "utf8",
-  }).trim();
+  const revision = currentRevision();
   const dir = await mkdtemp(join(base, "junta-"));
   const admin = new Client({ connectionString: target.adminUrl });
   let created = false;
@@ -95,6 +97,11 @@ async function prepare(parent: string, port: number) {
 async function openReview(dir: string) {
   const session = sessionSchema.parse(JSON.parse(await readFile(join(dir, "sesion.json"), "utf8")));
   const target = reviewTarget(session.database, session.port);
+  await verifyReviewSession({
+    sessionRevision: session.revision,
+    currentRevision: currentRevision(),
+    databaseUrl: target.env.DATABASE_URL,
+  });
   const runtime: NodeJS.ProcessEnv = { ...target.env, NODE_ENV: "production" };
   const config = parseEnv(runtime);
   const lock = new Client({ connectionString: target.adminUrl });

@@ -17,7 +17,7 @@ El segundo comando crea una base nueva y muestra una carpeta privada de sesión.
 npm run junta:ensayo -- abrir "/ruta/a/la/carpeta/junta-…"
 ```
 
-Al abrir se compila la revisión actual de la casa y se inicia el servidor en este equipo. Entrar desde el enlace de Mi OE del acta. Usar perfiles de navegador distintos para los cargos que trabajan a la vez, o cerrar sesión antes de cambiar de cuenta. `Ctrl+C` detiene el servidor. Volver a abrir la misma carpeta conserva la actividad y el acta.
+Al abrir se comprueba que el checkout siga en la misma revisión con la que se preparó la sesión y que la base de la sesión no tenga migraciones pendientes. Si la revisión cambió o entraron migraciones nuevas, `abrir` se detiene sin migrar la base e indica preparar una sesión nueva con `npm run junta:ensayo -- preparar`. Cuando coincide, compila la revisión actual de la casa e inicia el servidor en este equipo. Entrar desde el enlace de Mi OE del acta. Usar perfiles de navegador distintos para los cargos que trabajan a la vez, o cerrar sesión antes de cambiar de cuenta. `Ctrl+C` detiene el servidor. Volver a abrir la misma carpeta en la misma revisión conserva la actividad y el acta.
 
 En 2027, preparar la sesión el día de la revisión. El semestre, los nombramientos, los horarios que se cruzan y los vencimientos se calculan para ese día en Colombia. Una nueva preparación conserva las sesiones anteriores y las bases de desarrollo.
 
