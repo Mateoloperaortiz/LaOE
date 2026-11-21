@@ -7,7 +7,7 @@ import { listMarketingDirectors } from "@/modules/people";
 import { appointment, person } from "@/modules/people/schema";
 import { workGroup } from "@/modules/permanence/schema";
 import { deleteObject } from "@/shared/adapters/storage";
-import { tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
   seedCommittee,
@@ -144,4 +144,27 @@ test("un integrante del CCM comenta la primera publicación desde Mi OE", async 
   } finally {
     await ctx.close();
   }
+});
+
+test("un aviso del comité con imagen en una nota al pie GFM se rechaza y uno solo de texto pasa", async ({
+  page,
+}) => {
+  const slug = "teatro-avisos-gfm";
+  await seedCommittee(slug, "Teatro avisos GFM");
+  await page.goto(`/admin/comites/${slug}?area=comunicacion`);
+  const [, nuevoAnuncio] = tList("T-2182");
+  await page.getByRole("link", { name: nuevoAnuncio, exact: true }).click();
+  await page.getByLabel(t("T-335"), { exact: true }).fill("Aviso con nota al pie");
+  await page
+    .getByLabel(t("T-336"), { exact: true })
+    .fill("Ver detalles[^1].\n\n[^1]: ![Afiche](/api/media/archivo)");
+  await page.getByRole("button", { name: t("T-342"), exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(t("T-5185"));
+
+  await page.getByLabel(t("T-335"), { exact: true }).fill("Aviso de texto con nota al pie");
+  await page
+    .getByLabel(t("T-336"), { exact: true })
+    .fill("Ver detalles[^1].\n\n[^1]: Solo texto en la nota.");
+  await page.getByRole("button", { name: t("T-342"), exact: true }).click();
+  await expect(page.getByText("Aviso de texto con nota al pie", { exact: true })).toBeVisible();
 });

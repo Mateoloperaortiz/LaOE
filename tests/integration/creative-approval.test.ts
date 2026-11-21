@@ -224,8 +224,20 @@ it("la cartelera conserva los avisos de texto y pide aval para imágenes en Mark
       push: false,
     });
   await expect(send("![Afiche][arte]\n\n[arte]: /api/media/archivo")).rejects.toThrow(t("T-5185"));
+  await expect(send("![arte]\n\n[arte]: /api/media/archivo")).rejects.toThrow(t("T-5185"));
+  await expect(send("Ver detalles[^1].\n\n[^1]: ![Afiche](/api/media/archivo)")).rejects.toThrow(
+    t("T-5185"),
+  );
+  await expect(
+    send("Ver detalles[^1].\n\n[^1]: ![Afiche][arte]\n\n[arte]: /api/media/archivo"),
+  ).rejects.toThrow(t("T-5185"));
+  await expect(send('<img src="/api/media/archivo" alt="Afiche" />')).rejects.toThrow(t("T-5185"));
+  await expect(send('Aviso con <img src="/api/media/archivo"> adentro')).rejects.toThrow(
+    t("T-5185"),
+  );
   await send("El ensayo es a las cuatro. [Agenda](/app/agenda)");
-  expect(await listCommitteeAnnouncements(committeeId)).toHaveLength(1);
+  await send("Ver detalles[^1].\n\n[^1]: Sin imágenes en la nota.");
+  expect(await listCommitteeAnnouncements(committeeId)).toHaveLength(2);
   const draft = await runCommand(actor, (ctx) =>
     createAnnouncement(ctx, {
       committeeId,

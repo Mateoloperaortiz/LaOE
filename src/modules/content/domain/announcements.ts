@@ -1,5 +1,4 @@
 import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, lte } from "drizzle-orm";
-import { fromMarkdown } from "mdast-util-from-markdown";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -8,6 +7,7 @@ import { announcementPushRequested } from "@/domain-events/content";
 import { eventOf } from "@/domain-events/define";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { hasMarkdownImage } from "@/shared/lib/markdown";
 import { announcement } from "../schema";
 import { excerpt } from "./markdown-pure";
 
@@ -87,13 +87,7 @@ function toValues(input: AnnouncementInput) {
 
 /** La cartelera puede publicar avisos de texto directamente. Las imágenes se presentan como pieza. */
 function checkCommitteeNotice(committeeId: string | null, body: string) {
-  if (!committeeId || !body.includes("!")) return;
-  type Node = { type: string; children?: Node[] };
-  const containsImage = (node: Node): boolean =>
-    node.type === "image" ||
-    node.type === "imageReference" ||
-    (node.children?.some(containsImage) ?? false);
-  if (containsImage(fromMarkdown(body))) throw new DomainError(t("T-5185"), "body");
+  if (committeeId && hasMarkdownImage(body)) throw new DomainError(t("T-5185"), "body");
 }
 
 export async function createAnnouncement(
