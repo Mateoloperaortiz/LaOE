@@ -52,6 +52,7 @@ const ONE_CLICK =
 const CALENDAR_APP =
   "La URL con su token se copia de /app/ajustes (`CalendarLink`) a una aplicación de calendario, que se suscribe y no le muestra el cuerpo a nadie.";
 const MEDIA_LINK =
+  // impeccable-disable-next-line broken-image: frase explicativa de la prueba que menciona la etiqueta img; no renderiza HTML.
   "El nombre de cada archivo de /admin/medios enlaza a esta ruta y el navegador pinta el cuerpo; un `<img>` no lo muestra.";
 const DOCUMENT_LINKS =
   "Los lectores de /app/normativa/[id] y de /admin/documentos/[id] enlazan a esta ruta y el navegador pinta el cuerpo.";
