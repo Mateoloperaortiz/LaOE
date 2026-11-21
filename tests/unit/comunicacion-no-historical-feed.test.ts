@@ -33,6 +33,8 @@ describe("Comunicación del comité sin verificación histórica de piezas (ADR-
           name: "Teatro",
           presentation: "",
           contactUrl: "",
+          logoKey: null,
+          memberCount: 0,
         },
         announcements: [],
         directors: [{ id: "dir-1", name: "Dirección de prueba" }],
