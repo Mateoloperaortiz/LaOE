@@ -12,6 +12,7 @@ export async function GET() {
   const actor = await getActor();
   // El pase se pide desde el carnet (ADR-113, regla 10).
   if (!actor) return redirectFromDownload("SIGN_IN", "/app/carnet");
+  if (actor.access !== "MEMBER") return new Response(null, { status: 403, headers: noStore });
   try {
     const url = await issueGoogleSaveUrl(actor.personId);
     return new Response(null, { status: 302, headers: { ...noStore, location: url } });

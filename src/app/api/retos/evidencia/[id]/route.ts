@@ -27,6 +27,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/retos
       namedScreen(new URL(request.url).searchParams, REVIEW_SCREEN, "/admin/gamificacion/revision"),
     );
   }
+  if (actor.access !== "MEMBER") {
+    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+  }
   const result = await resolveEvidenceRedirect(id, {
     personId: actor.personId,
     isAdmin: actor.isAdmin,

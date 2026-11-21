@@ -25,6 +25,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/docum
       namedScreen(url.searchParams, readers, `/app/normativa/${id}`),
     );
   }
+  if (actor.access !== "MEMBER") {
+    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+  }
   const result = await resolveDocumentRedirect(id, {
     authenticated: true,
     isAdmin: actor.isAdmin,

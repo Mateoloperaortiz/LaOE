@@ -12,6 +12,7 @@ export async function GET() {
   const actor = await getActor();
   // El pase se pide desde el carnet (ADR-113, regla 10).
   if (!actor) return redirectFromDownload("SIGN_IN", "/app/carnet");
+  if (actor.access !== "MEMBER") return new Response(null, { status: 403, headers: noStore });
   try {
     const pass = await buildApplePass(actor.personId);
     return new Response(new Uint8Array(pass), {

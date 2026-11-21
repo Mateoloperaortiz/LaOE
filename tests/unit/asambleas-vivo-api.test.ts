@@ -32,6 +32,12 @@ const OPERATOR = {
   recentStepUpAt: null,
 };
 const MEMBER = { ...OPERATOR, personId: "miembro1", isAdmin: false };
+const ALUMNI = {
+  ...MEMBER,
+  personId: "egresado1",
+  membershipStatus: "INACTIVE" as const,
+  access: "ALUMNI" as const,
+};
 
 const DRAFT_POLL = {
   id: "poll-draft",
@@ -134,5 +140,16 @@ describe("flujo SSE de asambleas (/api/asambleas/[id]/vivo)", () => {
     mocks.canOperateOccasion.mockResolvedValue(false);
     expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=consola`)).status).toBe(403);
     expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=proyector`)).status).toBe(403);
+  });
+
+  it("un egresado no alcanza el flujo de asambleas (ADR-184 regla 4)", async () => {
+    mocks.getActor.mockResolvedValue(ALUMNI);
+    mocks.canOperateOccasion.mockResolvedValue(false);
+
+    expect((await call(`/api/asambleas/${OCCASION.id}/vivo`)).status).toBe(403);
+    expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=proyector`)).status).toBe(403);
+    expect((await call(`/api/asambleas/${OCCASION.id}/vivo?vista=consola`)).status).toBe(403);
+    expect(mocks.listPolls).not.toHaveBeenCalled();
+    expect(mocks.listPollsForMember).not.toHaveBeenCalled();
   });
 });

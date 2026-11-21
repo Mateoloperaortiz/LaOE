@@ -16,6 +16,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/asamb
   if (!actor) {
     return Response.json({ error: "sin sesión" }, { status: 401 });
   }
+  if (actor.access !== "MEMBER") {
+    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+  }
   const occasion = await getOccasion(id);
   if (!occasion || occasion.kind !== "ASSEMBLY") {
     return Response.json({ error: "no existe" }, { status: 404 });
