@@ -478,10 +478,11 @@ describe("los defectos que la caracterización le encontró al lote", () => {
       // byte nulo): el registro en `message` falla después del envío y el lote no termina.
       setTransports({ overflow: (_mail, call) => (call === 3 ? "ses_\u0000" : `ses_${call}`) });
 
-      await settle(runCampaignTick(minute(0)));
+      expect(await settle(runCampaignTick(minute(0)))).toEqual(expect.any(String));
       // Los dos primeros salieron, quedaron registrados y marcados antes de la caída.
       const [first, second] = delivered.overflow.map((mail) => mail.to);
-      await runCampaignTick(minute(1));
+      // Antes de que venza el reclamo del lote caído no se le escribe a nadie.
+      expect(await runCampaignTick(minute(CLAIM_MINUTES))).toEqual({ started: 0, sent: 3 });
 
       const copiesOf = (address: string | undefined) =>
         delivered.overflow.filter((mail) => mail.to === address).length;
@@ -584,10 +585,13 @@ describe("los defectos que la caracterización le encontró al lote", () => {
         () => runCampaignTick(minute(1)),
       );
       expect(ticks.map(outcome)).toEqual(["ok", "ok"]);
-      // Un tick posterior ya no encuentra a quién escribirle.
-      await runCampaignTick(minute(2));
 
-      expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 6 });
+      // Sin otro tick en el medio: el siguiente también cerraría la que los dos dejaron trabada.
+      expect(await getCampaign(id)).toMatchObject({
+        status: "SENT",
+        finishedAt: minute(1),
+        sentCount: 6,
+      });
       expect(await recipientStatuses(id)).toEqual({ SENT: 6 });
       expect(delivered.overflow).toHaveLength(6);
     },
