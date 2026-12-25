@@ -1,26 +1,13 @@
-import { type Option, SelectField, TextField } from "@/app/admin/_kit/fields";
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { listOrganizationOptions } from "@/modules/crm";
-import { listEditionOptions } from "@/modules/events";
-import { searchPeople } from "@/modules/people";
-import { ResourcePanel } from "@/shared/admin-kit";
+import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { ErrorNotice } from "@/shared/ui/Notice";
 import { createCardAction } from "../actions";
-
-type NewCardChoices = Awaited<ReturnType<typeof loadNewCardChoices>>;
-
-export async function loadNewCardChoices(q: string) {
-  const [people, organizations, editions] = await Promise.all([
-    q ? searchPeople(q) : [],
-    listOrganizationOptions(),
-    listEditionOptions(),
-  ]);
-  return { people, organizations, editions };
-}
+import type { NewCardChoices } from "./card-data";
 
 /** Tarjeta nueva: el buscador de personas y el formulario con el sujeto que se elija. */
 export function NewCardPanel({
@@ -33,14 +20,13 @@ export function NewCardPanel({
   pipelineId: string;
   q: string;
   choices: NewCardChoices;
-  assignees: readonly Option[];
+  assignees: readonly FilterOption[];
   error: string;
 }) {
   const base = `/admin/pipelines/${pipelineId}`;
   const [person, , edition, title, owner, due] = tList("T-973");
   return (
-    <ResourcePanel title={t("T-972")} closeHref={base} closeLabel={t("T-291")}>
-      <ErrorNotice look="box">{error}</ErrorNotice>
+    <RecordPanel title={t("T-972")} closeHref={base} error={error}>
       <ActionForm key={q} action={base} method="get" className="flex flex-col gap-2">
         <input type="hidden" name="nueva" value="1" />
         <TextField
@@ -66,7 +52,7 @@ export function NewCardPanel({
         <TextField id="n-due" label={due} name="dueAt" type="datetime-local" />
         <AdminSubmitButton className="boton-calido self-start">{t("T-253")}</AdminSubmitButton>
       </RecordForm>
-    </ResourcePanel>
+    </RecordPanel>
   );
 }
 

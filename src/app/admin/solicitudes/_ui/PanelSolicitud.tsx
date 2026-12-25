@@ -1,5 +1,5 @@
+import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { RequestView } from "@/modules/crm";
-import { ResourcePanel } from "@/shared/admin-kit";
 import { Campo, Dato, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -8,7 +8,6 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { ErrorNotice } from "@/shared/ui/Notice";
 import { decideRequestAction } from "../actions";
 
 // Panel de una solicitud: detalle, texto de lo que pasa al aprobar y los dos botones; rechazar pide
@@ -16,19 +15,24 @@ import { decideRequestAction } from "../actions";
 
 /** Qué va a pasar si se aprueba. */
 function approvalEffect(request: RequestView, nextTermCode: string | null): string {
-  const { personName: nombre, detail: detalle } = request;
+  const { personName, detail } = request;
   switch (request.kind) {
     case "LEAVE":
-      return t("T-1004", { nombre });
+      return t("T-1004", { nombre: personName });
     case "RESIGNATION":
-      return t("T-1005", { nombre });
+      return t("T-1005", { nombre: personName });
     case "EXCUSE":
-      return t("T-2217", { nombre, detalle });
+      return t("T-2217", { nombre: personName, detalle: detail });
     case "TRANSFER": {
-      const [deja = "", entra = ""] = detalle
+      const [leaves = "", joins = ""] = detail
         .split(" · ")
         .map((part) => part.replace(/^[^:]*:\s*/, ""));
-      return t("T-1006", { nombre, término: nextTermCode ?? "", deja, entra });
+      return t("T-1006", {
+        nombre: personName,
+        término: nextTermCode ?? "",
+        deja: leaves,
+        entra: joins,
+      });
     }
   }
 }
@@ -87,12 +91,11 @@ export function PanelSolicitud({
 }) {
   const [aprobar, rechazar] = tList("T-1001");
   return (
-    <ResourcePanel
+    <RecordPanel
       title={`${request.kindLabel} · ${request.personName}`}
       closeHref={closeHref}
-      closeLabel={t("T-291")}
+      error={error}
     >
-      <ErrorNotice look="box">{error}</ErrorNotice>
       <RequestFacts request={request} />
       {request.status === "PENDING" ? (
         <div className="flex flex-col gap-4">
@@ -146,6 +149,6 @@ export function PanelSolicitud({
       ) : (
         <p className="text-sm text-tinta-suave">{t("T-1007")}</p>
       )}
-    </ResourcePanel>
+    </RecordPanel>
   );
 }

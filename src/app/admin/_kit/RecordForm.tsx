@@ -5,7 +5,6 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;
-  /** Los ids del registro, que viajan ocultos. */
   hidden: Readonly<Record<string, string>>;
   children: ReactNode;
 };

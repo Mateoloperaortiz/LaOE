@@ -1,16 +1,14 @@
 import { TextField } from "@/app/admin/_kit/fields";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
+import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { getBoard } from "@/modules/crm";
-import { ResourcePanel } from "@/shared/admin-kit";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { ErrorNotice } from "@/shared/ui/Notice";
 import { deleteStageAction, moveStageAction, saveStageAction } from "../actions";
 
 type Stage = Awaited<ReturnType<typeof getBoard>>[number];
 
-/** Las etapas del pipeline: renombrar, marcar ganada o perdida, ordenar, borrar y agregar. */
 export function StagesPanel({
   pipelineId,
   stages,
@@ -22,12 +20,7 @@ export function StagesPanel({
 }) {
   const [up, down, remove] = tList("T-929");
   return (
-    <ResourcePanel
-      title={t("T-977")}
-      closeHref={`/admin/pipelines/${pipelineId}`}
-      closeLabel={t("T-291")}
-    >
-      <ErrorNotice look="box">{error}</ErrorNotice>
+    <RecordPanel title={t("T-977")} closeHref={`/admin/pipelines/${pipelineId}`} error={error}>
       <ol className="flex list-none flex-col gap-4 p-0">
         {stages.map((stage, index) => {
           const ids = { pipelineId, stageId: stage.id };
@@ -66,7 +59,7 @@ export function StagesPanel({
         <StageFields />
         <AdminSubmitButton className="boton-calido self-start">{t("T-251")}</AdminSubmitButton>
       </RecordForm>
-    </ResourcePanel>
+    </RecordPanel>
   );
 }
 

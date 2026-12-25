@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import {
   getOrganization,
   listCardsByOrganization,
@@ -13,7 +14,6 @@ import {
 import { assigneeOptions } from "@/modules/crm/admin";
 import { requireAdminActor } from "@/modules/identity";
 import { listAllTags, searchPeople } from "@/modules/people";
-import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminActionsMenu } from "@/shared/admin-kit/AdminActionsMenu";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -82,8 +82,7 @@ export default async function Page({
       </div>
 
       {accion ? (
-        <ResourcePanel title={panelTitle(accion)} closeHref={base} closeLabel={t("T-291")}>
-          <ErrorNotice look="box">{error}</ErrorNotice>
+        <RecordPanel title={panelTitle(accion)} closeHref={base} error={error}>
           {accion === "contacto" ? <NewContactForm organizationId={id} /> : null}
           {accion === "vincular" ? (
             <LinkContact organizationId={id} q={q} candidates={candidates} />
@@ -93,7 +92,7 @@ export default async function Page({
           {accion === "etiquetas" ? (
             <TagsForm organizationId={id} tags={tags} selected={tagIds} />
           ) : null}
-        </ResourcePanel>
+        </RecordPanel>
       ) : null}
     </div>
   );

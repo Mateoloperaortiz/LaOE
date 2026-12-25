@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import type {
+  InteractionView,
   listCardsByOrganization,
   listContacts,
-  listOrganizationInteractions,
   TaskRow,
 } from "@/modules/crm";
 import { Insignia } from "@/shared/brand";
@@ -13,8 +13,7 @@ import { formatMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { removeContactAction, setPrimaryAction } from "../actions";
 
-type Rows<List extends (id: string) => Promise<unknown>> = Awaited<ReturnType<List>>;
-type Contacts = Rows<typeof listContacts>;
+type Contacts = Awaited<ReturnType<typeof listContacts>>;
 
 function Section({
   id,
@@ -50,18 +49,18 @@ function Section({
 
 function PanelLink({
   organizationId,
-  accion,
+  panel,
   look = "boton-secundario",
   children,
 }: {
   organizationId: string;
-  accion: string;
+  panel: string;
   look?: "boton-secundario" | "boton-calido";
   children: ReactNode;
 }) {
   return (
     <Link
-      href={`/admin/organizaciones/${organizationId}?accion=${accion}`}
+      href={`/admin/organizaciones/${organizationId}?accion=${panel}`}
       className={`${look} min-h-10 px-4 py-2 text-sm`}
     >
       {children}
@@ -87,10 +86,10 @@ export function ContactsSection({
       }
       action={
         <div className="flex flex-wrap gap-2">
-          <PanelLink organizationId={organizationId} accion="contacto" look="boton-calido">
+          <PanelLink organizationId={organizationId} panel="contacto" look="boton-calido">
             {add}
           </PanelLink>
-          <PanelLink organizationId={organizationId} accion="vincular">
+          <PanelLink organizationId={organizationId} panel="vincular">
             {link}
           </PanelLink>
         </div>
@@ -150,14 +149,14 @@ export function TimelineSection({
   interactions,
 }: {
   organizationId: string;
-  interactions: Rows<typeof listOrganizationInteractions>;
+  interactions: readonly InteractionView[];
 }) {
   return (
     <Section
       id="linea"
       title={tList("T-951")[1]}
       action={
-        <PanelLink organizationId={organizationId} accion="nota">
+        <PanelLink organizationId={organizationId} panel="nota">
           {tList("T-456")[0]}
         </PanelLink>
       }
@@ -197,7 +196,7 @@ export function TasksSection({
       id="tareas"
       title={tList("T-951")[2]}
       action={
-        <PanelLink organizationId={organizationId} accion="tarea">
+        <PanelLink organizationId={organizationId} panel="tarea">
           {t("T-251")}
         </PanelLink>
       }
@@ -227,7 +226,11 @@ export function TasksSection({
   );
 }
 
-export function CardsSection({ cards }: { cards: Rows<typeof listCardsByOrganization> }) {
+export function CardsSection({
+  cards,
+}: {
+  cards: Awaited<ReturnType<typeof listCardsByOrganization>>;
+}) {
   return (
     <Section id="tarjetas" title={tList("T-951")[3]}>
       {cards.length === 0 ? (

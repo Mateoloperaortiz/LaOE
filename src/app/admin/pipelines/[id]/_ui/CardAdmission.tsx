@@ -5,7 +5,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { admitFromCardAction } from "../actions";
-import type { AdmissionChoices, Card } from "./card";
+import type { AdmissionChoices, Card } from "./card-data";
 
 /** Dar de alta desde la tarjeta: el botón y, con `choices` cargadas, el formulario. */
 export function CardAdmission({
