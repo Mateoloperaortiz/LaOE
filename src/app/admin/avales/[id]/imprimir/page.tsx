@@ -11,6 +11,7 @@ import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
+import { approvalHref } from "../../../_kit/approval-kinds";
 import { Fact } from "../../../_kit/facts";
 import { DecisionFacts } from "../../_ui/DecisionFacts";
 
@@ -47,7 +48,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
   const backLabel = tList("T-5086")[7];
   const back =
     roles.isAdmin || isPresidency
-      ? `/admin/avales?aval=${approval.id}`
+      ? approvalHref("EVENT", approval.id)
       : `/admin/comites/${approval.committeeSlug}?area=finanzas`;
 
   return (

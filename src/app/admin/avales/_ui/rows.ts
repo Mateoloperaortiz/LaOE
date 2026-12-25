@@ -14,7 +14,7 @@ import {
   type SanctionListRow,
 } from "@/modules/people";
 import { todayKey } from "@/shared/lib/dates";
-import type { ApprovalKind } from "./kinds";
+import type { ApprovalKind } from "../../_kit/approval-kinds";
 
 /** Una fila de la lista, venga del aval que venga; solo los de evento llevan semáforo. */
 export type ApprovalRow = {

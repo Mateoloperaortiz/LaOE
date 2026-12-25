@@ -27,6 +27,7 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { SplitView } from "@/shared/ui/SplitView";
+import { APPROVAL_PARAMS, type ApprovalKind } from "../_kit/approval-kinds";
 import { ResultBanner } from "../_kit/ResultBanner";
 import { ApprovalList } from "./_ui/ApprovalList";
 import { ApprovalPanel } from "./_ui/ApprovalPanel";
@@ -34,7 +35,6 @@ import { Decision } from "./_ui/Decision";
 import { EventDetail } from "./_ui/EventDetail";
 import { FinancialDetail } from "./_ui/FinancialDetail";
 import { CandidacyDetail, SanctionDetail } from "./_ui/GhDetails";
-import { approvalParam } from "./_ui/kinds";
 import {
   type ApprovalRow,
   candidacyRow,
@@ -112,60 +112,39 @@ function splitRows(approvals: Approvals) {
   };
 }
 
-/** El aval que pide la dirección, con lo que su ficha muestra además de la fila. */
-async function loadSelection(approvals: Approvals, query: SearchParams, roles: AdminAreaRoles) {
-  const selected = <T extends { id: string }>(rows: T[], param: ReturnType<typeof approvalParam>) =>
-    rows.find((row) => row.id === single(query[param]));
-  const eventId = selected(approvals.events, "aval")?.id;
-  const [event, protocol] = eventId
-    ? await Promise.all([getEventApprovalDetail(eventId), findPublishedCrisisProtocol()])
-    : [null, null];
-  const sanction = selected(approvals.sanctions, "falta");
-  const candidacy = selected(approvals.candidacies, "postulacion");
-  const financial = selected(approvals.financial, "finanzas");
-  const contract = selected(approvals.contracts, "contrato");
-  const creative = selected(approvals.creatives, "pieza");
-  const rubric =
-    decidesAs(roles, "VP_GH") && (candidacy || sanction)
-      ? await getGhReviewRubric(roles.actor.personId, candidacy ? "CANDIDACY" : "SANCTION")
-      : null;
-  const names = await personNames([
-    financial?.requestedById,
-    event?.requestedById,
-    ...(event?.entries ?? []).map((entry) => entry.authorId),
-  ]);
-  return {
-    event,
-    protocol,
-    sanction,
-    candidacy,
-    financial,
-    contract,
-    creative,
-    rubric,
-    names,
-  };
-}
-
-/** La ficha del aval elegido, si hay; quien no lo decide la ve sin botones. */
-function approvalDetail(
-  selection: Awaited<ReturnType<typeof loadSelection>>,
+/** La ficha del aval que pide la dirección, si hay; quien no lo decide la ve sin botones. */
+async function selectedApproval(
+  approvals: Approvals,
+  query: SearchParams,
   roles: AdminAreaRoles,
   notice: ReactNode,
 ) {
-  const { event, protocol, sanction, candidacy, financial, contract, creative, rubric, names } =
-    selection;
+  const selected = <Row extends { id: string }>(rows: Row[], kind: ApprovalKind) =>
+    rows.find((row) => row.id === single(query[APPROVAL_PARAMS[kind]]));
+
+  const event = selected(approvals.events, "EVENT");
   if (event) {
-    return (
-      <EventDetail
-        approval={event}
-        protocol={protocol}
-        names={names}
-        canDecide={decidesAs(roles, "PRESIDENT")}
-        notice={notice}
-      />
-    );
+    const [approval, protocol] = await Promise.all([
+      getEventApprovalDetail(event.id),
+      findPublishedCrisisProtocol(),
+    ]);
+    if (approval) {
+      const names = await personNames([
+        approval.requestedById,
+        ...approval.entries.map((entry) => entry.authorId),
+      ]);
+      return (
+        <EventDetail
+          approval={approval}
+          protocol={protocol}
+          names={names}
+          canDecide={decidesAs(roles, "PRESIDENT")}
+          notice={notice}
+        />
+      );
+    }
   }
+  const creative = selected(approvals.creatives, "CREATIVE");
   if (creative) {
     return (
       <ApprovalPanel kind="CREATIVE" title={creative.title} notice={notice}>
@@ -181,6 +160,7 @@ function approvalDetail(
       </ApprovalPanel>
     );
   }
+  const contract = selected(approvals.contracts, "CONTRACT");
   if (contract) {
     return (
       <ApprovalPanel kind="CONTRACT" title={contract.title} notice={notice}>
@@ -194,7 +174,10 @@ function approvalDetail(
       </ApprovalPanel>
     );
   }
+  // Los cuatro tipos financieros comparten parámetro.
+  const financial = selected(approvals.financial, "PURCHASE");
   if (financial) {
+    const names = await personNames([financial.requestedById]);
     return (
       <FinancialDetail
         approval={financial}
@@ -204,9 +187,23 @@ function approvalDetail(
       />
     );
   }
-  const gh = { rubric, canDecide: decidesAs(roles, "VP_GH"), notice };
-  if (candidacy) return <CandidacyDetail approval={candidacy} {...gh} />;
-  if (sanction) return <SanctionDetail approval={sanction} {...gh} />;
+  const canDecide = decidesAs(roles, "VP_GH");
+  const rubricFor = (kind: "CANDIDACY" | "SANCTION") =>
+    canDecide ? getGhReviewRubric(roles.actor.personId, kind) : null;
+  const candidacy = selected(approvals.candidacies, "CANDIDACY");
+  if (candidacy) {
+    const rubric = await rubricFor("CANDIDACY");
+    return (
+      <CandidacyDetail approval={candidacy} rubric={rubric} canDecide={canDecide} notice={notice} />
+    );
+  }
+  const sanction = selected(approvals.sanctions, "SANCTION");
+  if (sanction) {
+    const rubric = await rubricFor("SANCTION");
+    return (
+      <SanctionDetail approval={sanction} rubric={rubric} canDecide={canDecide} notice={notice} />
+    );
+  }
   return null;
 }
 
@@ -215,11 +212,10 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   if (!roles.isAdmin && roles.boardSeats.length === 0) redirect("/admin");
   const query = await searchParams;
   const approvals = await loadApprovals(roles);
-  const selection = await loadSelection(approvals, query, roles);
   const { open, hasOpenEvents, recent } = splitRows(approvals);
-  const isSelected = (row: ApprovalRow) => single(query[approvalParam(row.kind)]) === row.id;
+  const isSelected = (row: ApprovalRow) => single(query[APPROVAL_PARAMS[row.kind]]) === row.id;
   const notice = <ResultBanner query={query} />;
-  const detail = approvalDetail(selection, roles, notice);
+  const detail = await selectedApproval(approvals, query, roles, notice);
 
   return (
     <div className="flex flex-col gap-6">

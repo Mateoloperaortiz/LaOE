@@ -9,8 +9,8 @@ import { BOARDS, HREFS } from "@/app/_lib/point-routes";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
 import { TODO_KINDS } from "@/app/_lib/today-items";
+import { APPROVAL_KINDS } from "@/app/admin/_kit/approval-kinds";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
-import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
 import { MACROEVENT_TABS } from "@/app/admin/macroeventos/[slug]/_ui/tabs";
@@ -1783,6 +1783,11 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
 
 /** Lo que tiene la forma de esas lecturas y no es la etiqueta de un valor. */
 export const INDEXED_BUT_NOT_LABELS: readonly { file: string; order: string; why: string }[] = [
+  {
+    file: "src/app/admin/avales/page.tsx",
+    order: "APPROVAL_PARAMS",
+    why: "elige el parámetro de la URL que abre la ficha de cada tipo de aval",
+  },
   {
     file: "src/modules/participation/domain/ledger.ts",
     order: "GAME_RUN_COLUMN",
