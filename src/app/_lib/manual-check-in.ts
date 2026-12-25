@@ -18,21 +18,18 @@ export function canRegisterByHand(
 
 export const attendanceChoiceSchema = z.enum(ATTENDANCE_CHOICES);
 
-/** Quién da fe del registro a mano y qué listas firmó la persona. */
-function manualAttendance({ isAdmin }: Pick<Actor, "isAdmin">, choice: AttendanceChoice) {
-  const source = isAdmin ? "ADMIN" : "HOST";
-  return choice === "FULL"
-    ? ({ source, attendanceExtent: "FULL", attendanceList: null } as const)
-    : ({ source, attendanceExtent: "PARTIAL", attendanceList: choice } as const);
-}
-
+/** Registra a mano a una persona, con quién da fe y las listas que firmó. */
 export function registerByHandAs(
   who: CommandActor,
-  actor: Pick<Actor, "isAdmin">,
+  { isAdmin }: Pick<Actor, "isAdmin">,
   {
     choice,
     ...checkIn
   }: { occasionId: string; personId: string; personName: string; choice: AttendanceChoice },
 ) {
-  return hostCheckInAs(who, { ...checkIn, ...manualAttendance(actor, choice) });
+  const lists =
+    choice === "FULL"
+      ? ({ attendanceExtent: "FULL", attendanceList: null } as const)
+      : ({ attendanceExtent: "PARTIAL", attendanceList: choice } as const);
+  return hostCheckInAs(who, { ...checkIn, source: isAdmin ? "ADMIN" : "HOST", ...lists });
 }
