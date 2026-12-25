@@ -90,14 +90,15 @@ function attempt(email: string, code: string, now = new Date()): Promise<VerifyO
   return verifyOtp({ email, code, ip: null, userAgent: null, remember: false, now });
 }
 
+afterAll(async () => {
+  setMailTransportsForTests(undefined);
+  await closeDb();
+});
+
 describe("requestOtp", () => {
   beforeEach(async () => {
     await truncateAll();
     captureMail();
-  });
-  afterAll(async () => {
-    setMailTransportsForTests(undefined);
-    await closeDb();
   });
 
   it("deja un reto señuelo y no envía correo si el correo no está en el roster", async () => {
