@@ -230,8 +230,7 @@ export type LabelPair = {
   copies?: readonly string[];
 };
 
-/** Los pares uno a uno que salen de las expresiones de la spec #242 (indexOf en el subíndice,
- * recorrido por índice de una constante en mayúsculas, índice en constante y `zip`). */
+/** Los pares uno a uno: la lista trae una pieza por cada valor del orden. */
 export const PAIRS: readonly LabelPair[] = [
   {
     code: "T-085",
@@ -1210,11 +1209,6 @@ export const PAIRS: readonly LabelPair[] = [
     canonical: LOAN_PURPOSES,
     copies: ["src/app/app/inventario/_ui/LoanCart.tsx"],
   },
-];
-
-/** Recorridos por índice que las expresiones de la spec no ven: el orden está escrito en el sitio,
- * llega por parámetro o el recorrido no llama `index` a su índice. */
-export const UNSEEN_PAIRS: readonly LabelPair[] = [
   {
     code: "T-454",
     order: "TIMELINE_FILTERS",
@@ -1445,25 +1439,19 @@ export type UnevenPair = {
   positions: Record<string, number>;
   /** Cómo empieza la lectura en el archivo, sin espacios. */
   read: string;
-  /** Si lo ve alguna de las expresiones de la spec. */
-  seen: boolean;
 };
 
 /** Los pares que no son uno a uno: la lista y el orden tienen distinto largo. Quedan fuera de
- * `tLabels` (spec #242, «Implementation Decisions»): ninguno se recorta ni se alarga. */
-// La consola ya nombra los cinco estados conocidos de CHECK_IN_STATUSES (ADR-137).
+ * `tLabels` (ADR-126 regla 2): ninguno se recorta ni se alarga. */
 export const UNEVEN_PAIRS: readonly UnevenPair[] = [];
 
 /**
- * El par de largo distinto que armaba la pestaña de permanencia de la Persona 360: los seis motivos
- * automáticos del cierre (T-801) con las cuatro decisiones. Tres decisiones leían su posición y
- * `EXIT_OE` la 3 o la 4 según la asamblea obligatoria. No era la etiqueta de un valor: era una copia
- * de la regla con la que el cierre propone, y a la sexta pieza no llegaba. La pestaña ya no
- * arma el subíndice: lee el número que el dominio le da con cada decisión, como la página del cierre
- * (ADR-128), y esa lectura es de las de «un número que calcula el dominio» (ADR-126 regla
- * 13). Acá queda la posición que leía cada propuesta que se leía por su posición, que es el motivo
- * que hoy le da el dominio (lo fija tests/unit/permanence-pure.test.ts), y lo que la pestaña ya no
- * escribe.
+ * Los seis motivos automáticos del cierre (T-801) y las cuatro decisiones no son un par: el motivo es
+ * un número que calcula el dominio (ADR-126 regla 13), y la pestaña de permanencia de la Persona 360
+ * lee el que viene con cada decisión, como la página del cierre (ADR-128). La posición de la decisión
+ * de subíndice sería una copia de la regla con la que el cierre propone, y no llegaría a la sexta
+ * pieza. `positions` trae el motivo de las tres decisiones que siempre llevan el mismo; el de
+ * `EXIT_OE` depende del resultado y lo fija tests/unit/permanence-pure.test.ts.
  */
 export const DOMAIN_REASONS: {
   code: ListCode;
@@ -1471,13 +1459,11 @@ export const DOMAIN_REASONS: {
   file: string;
   /** Cuántas piezas trae hoy la lista. */
   pieces: number;
-  /** La posición que leía cada decisión que se leía por su posición en el orden. */
+  /** El motivo de cada decisión que siempre lleva el mismo. */
   positions: Record<string, number>;
-  /** Cómo lee hoy el archivo, y lo que ya no escribe. */
+  /** Cómo lee el archivo, y lo que no puede escribir. */
   read: string;
   gone: readonly string[];
-  /** Si lo veía alguna de las expresiones de la spec. */
-  seen: boolean;
 } = {
   code: "T-801",
   order: "DECISIONS",
@@ -1486,33 +1472,26 @@ export const DOMAIN_REASONS: {
   positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2 },
   read: "reasonLabels[decision.proposalReason]",
   gone: ["DECISIONS.indexOf", "mandatory.met"],
-  seen: true,
 };
 
 /**
- * Los pares de largo distinto que la migración deshizo: sus valores son parte de los de un par uno
- * a uno de la misma lista y leen en él la misma pieza. La página del cierre leía los tres estados
- * finales con `3 + FINAL_STATES.indexOf` de subíndice: las tres últimas piezas de los seis estados
- * de cumplimiento. Ahora lee T-791 por valor con la tupla de los seis (ticket #319), por
- * `complianceLabel`. El formulario
- * de reglas recorría por índice las siete categorías que admite una regla, las ocho de una ocasión
- * menos `INDUCTION`: ahora lee T-566 por valor con la tupla de las ocho (revisión de la rama). Acá
- * queda la posición literal que leía cada valor, para que siga leyendo esa.
+ * Órdenes que traen solo una parte de los valores de su lista y la leen por valor con la tupla
+ * completa: los tres estados finales del cierre, que son las tres últimas piezas de los seis estados
+ * de cumplimiento, y las siete categorías que admite una regla, las ocho de una ocasión menos
+ * `INDUCTION`. `positions` es la posición literal de cada valor en la lista completa.
  */
 export const UNDONE_UNEVEN_PAIRS: readonly {
   code: ListCode;
   order: string;
   file: string;
-  /** El orden con el que el archivo lee hoy la lista por valor, y su tupla. */
+  /** El orden con el que el archivo lee la lista por valor, y su tupla. */
   by: string;
   canonical: readonly string[];
-  /** La posición que leía cada valor con el desplazamiento. */
+  /** La posición de cada valor en la lista completa. */
   positions: Record<string, number>;
-  /** Cómo lee hoy el archivo, y lo que ya no escribe. */
+  /** Cómo lee el archivo, y lo que no puede escribir. */
   read: string;
   gone: readonly string[];
-  /** Si lo veía alguna de las expresiones de la spec. */
-  seen: boolean;
 }[] = [
   {
     code: "T-791",
@@ -1523,7 +1502,6 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
     positions: { CUMPLE: 3, PRUEBA: 4, NO_CUMPLE: 5 },
     read: 'tLabels("T-791", COMPLIANCE_STATES)[state] ?? state',
     gone: ["FINAL_STATES", ".indexOf("],
-    seen: true,
   },
   {
     code: "T-566",
@@ -1542,16 +1520,13 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
     },
     read: 'categories: optionsOf(RULE_CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
     gone: ["function options(", "labels[index]"],
-    seen: false,
   },
 ];
 
 /**
- * El par de largo distinto que armaba el `zip` de crm/jobs.ts (T-427 con `FIELD_KEYS`, ADR-126).
- * T-427 trae once piezas, porque también da las columnas de Personas, y los campos de un evento de
- * persona son ocho: no hay par uno a uno con el que leerlo por valor. Desde la revisión de la rama
- * cada campo lee su posición escrita, que la tupla de `tList` cuida, y el `zip` ya no existe. Acá
- * queda la posición literal que leía cada campo, para que siga leyendo esa.
+ * Los campos de un evento de persona en la línea de tiempo (crm/jobs.ts). T-427 trae once piezas,
+ * porque también da las columnas de Personas, y los campos son ocho: no hay par uno a uno con el que
+ * leerla por valor, y cada campo lee su posición escrita, que la tupla de `tList` cuida (ADR-126).
  */
 export const UNZIPPED_FIELDS = {
   code: "T-427",
@@ -1568,15 +1543,14 @@ export const UNZIPPED_FIELDS = {
     program: 6,
     kind: 7,
   } as Record<string, number>,
-  /** Lo que el archivo ya no escribe. */
+  /** Lo que el archivo no puede escribir. */
   gone: ["function zip(", "FIELD_KEYS"],
 } satisfies { code: ListCode; [key: string]: unknown };
 
-/** Los diez pares que `labels()` de crm/jobs.ts armaba con su `zip`: la clave de las etiquetas de
- * la línea de tiempo y el orden que usaba.
- * Desde el ticket #318 nueve se leen por valor con `tLabels`; `fields`, el de largo distinto, lee
- * posiciones escritas desde la revisión de la rama (`UNZIPPED_FIELDS`). Qué etiqueta le toca a cada
- * valor lo fija, pasando por `labels()`, tests/integration/crm-timeline-labels.test.ts. */
+/** Las etiquetas por valor que arma `timelineLabels()` en crm/jobs.ts: la clave, el orden y la lista.
+ * Nueve se leen con `tLabels`; `fields`, el de largo distinto, lee posiciones escritas
+ * (`UNZIPPED_FIELDS`). Qué etiqueta le toca a cada valor lo fija
+ * tests/integration/crm-timeline-labels.test.ts, que lee el resumen guardado. */
 export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode }[] = [
   { key: "sanctionKinds", order: "SANCTION_KINDS", code: "T-2229" },
   { key: "stages", order: "PERSON_STAGES", code: "T-1047" },
@@ -1593,17 +1567,9 @@ export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode }[
 const BREAKDOWN_FILE = "src/modules/permanence/components/PermanenceBreakdown.tsx";
 const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
 
-/** Los cinco sitios que escribían el orden en el subíndice de la lectura (`lista[["A", "B"].indexOf(`)
- * y que el ticket #318 pasó a leer por valor con una constante con nombre. Con el orden en el
- * subíndice la prueba fijaba también qué lista leía el archivo con él; con la constante ese caso ya
- * no aplica, y `tLabels` solo compara largos: otra lista del mismo largo compila. Ninguna prueba lee
- * el texto de estos cinco, así que acá queda, leído del código, qué lista lee cada archivo con ese
- * orden y si el orden es una constante suya (`own`) o una tupla exportada. El ticket #319 suma los
- * sitios del admin de The Games, de permanencia y de comités que dejan el subíndice de la misma
- * forma, y la página del cierre, que deja de leer los estados finales con un desplazamiento. El
- * ticket #320 suma los dos sitios que quedaban con el orden en el subíndice (`Team.tsx` del
- * macroevento y la ruta de búsqueda), las dos páginas de retos que guardaban el índice en una
- * función y nueve archivos que leen su lista con un orden propio, que antes recorrían por índice. */
+/** Lecturas por valor con una constante con nombre. `tLabels` solo compara largos, así que otra lista
+ * del mismo largo compila: acá queda qué lista lee cada archivo con ese orden y si el orden es una
+ * constante suya (`own`) o una tupla exportada. */
 export const NAMED_READS: readonly { file: string; order: string; code: ListCode; own: boolean }[] =
   [
     { file: BREAKDOWN_FILE, order: "ASSEMBLY_KINDS", code: "T-546", own: false },
@@ -1655,14 +1621,13 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       code: "T-2639",
       own: true,
     },
-    // Las categorías del formulario de reglas: un par de largo distinto que la migración deshizo.
+    // Las siete categorías del formulario de reglas, con la tupla de las ocho.
     {
       file: "src/app/admin/_kit/rule-form.ts",
       order: "OCCASION_CATEGORIES",
       code: "T-566",
       own: false,
     },
-    // Los contadores de la consola en vivo: recibían la lista por props y la recorrían por índice.
     {
       file: "src/modules/participation/components/LiveConsole.tsx",
       order: "COUNTER_ORDER",
@@ -1757,11 +1722,7 @@ export type IndexPair = {
   literal: boolean;
 };
 
-/**
- * Las constantes que guardan la posición de cada valor (`lista[KIND_INDEX[valor]] ?? valor`). No
- * llevan `indexOf`, así que no las ve ninguna expresión de la spec #242 ni las cuenta entre sus
- * sitios: ningún ticket de la migración las toca.
- */
+/** Las constantes que guardan la posición de cada valor (`lista[KIND_INDEX[valor]] ?? valor`). */
 export const INDEX_PAIRS: readonly IndexPair[] = [
   // Los cuatro estados de una campaña leen las piezas 1 a 4 de los estados de un RETO: `ACTIVE`
   // lee la de `OPEN` y `ENDED` la de `CLOSED`.

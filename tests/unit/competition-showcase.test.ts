@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { showcaseSchema, toShowcase } from "@/modules/competition/domain/showcase-pure";
 import { corsHeaders } from "@/shared/lib/cors";
+import { DIAS } from "../helpers/hub";
 
 // Vitrina pública de The Games (ADR-090): JSON versionado sin datos personales, CORS de origen fijo.
 
@@ -178,8 +179,8 @@ describe("vitrina", () => {
 
 describe("CORS de la API v1", () => {
   it("con un solo origen lo devuelve fijo, sin importar quién pide", () => {
-    const headers = corsHeaders(["https://dias.oeeafit.com"], "https://otro.example");
-    expect(headers["access-control-allow-origin"]).toBe("https://dias.oeeafit.com");
+    const headers = corsHeaders([DIAS], "https://otro.example");
+    expect(headers["access-control-allow-origin"]).toBe(DIAS);
     expect(headers.vary).toBeUndefined();
     expect(headers["access-control-allow-methods"]).toBe("GET, OPTIONS");
   });
@@ -197,14 +198,14 @@ describe("CORS de la API v1", () => {
 
 const competitionModule = vi.hoisted(() => ({ getShowcase: vi.fn() }));
 vi.mock("@/modules/competition", () => competitionModule);
-vi.mock("@/env", () => ({ getEnv: () => ({ PUBLIC_API_ORIGINS: ["https://dias.oeeafit.com"] }) }));
+vi.mock("@/env", () => import("../helpers/hub"));
 
 describe("ruta GET /api/v1/the-games/[slug]", async () => {
   const { GET, OPTIONS } = await import("@/app/api/v1/the-games/[slug]/route");
   const call = (slug: string) =>
     GET(
       new Request(`http://localhost/api/v1/the-games/${slug}`, {
-        headers: { origin: "https://dias.oeeafit.com" },
+        headers: { origin: DIAS },
       }),
       {
         params: Promise.resolve({ slug }),
@@ -220,7 +221,7 @@ describe("ruta GET /api/v1/the-games/[slug]", async () => {
     expect(response.headers.get("cache-control")).toBe(
       "public, max-age=5, s-maxage=5, stale-while-revalidate=30",
     );
-    expect(response.headers.get("access-control-allow-origin")).toBe("https://dias.oeeafit.com");
+    expect(response.headers.get("access-control-allow-origin")).toBe(DIAS);
     expect(await response.json()).toEqual({ version: 1 });
   });
 

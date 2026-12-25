@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { proxy } from "@/proxy";
+import { redirectTarget } from "../helpers/redirects";
 
 vi.mock("@/env", () => ({
   getEnv: () => ({
@@ -35,7 +36,7 @@ describe("proxy y autenticación de Mi OE", () => {
     { path: "/admin/personas", method: "POST", headers: { "Next-Action": "accion-sintetica" } },
   ])("conserva la redirección optimista de $method $path", ({ path, method, headers }) => {
     const response = proxy(new NextRequest(`http://localhost:3105${path}`, { method, headers }));
-    const target = new URL(response.headers.get("location") ?? "http://sin-redireccion.invalid");
+    const target = redirectTarget(response);
     expect(response.status).toBe(307);
     expect(target.pathname).toBe("/ingresar");
     expect(target.searchParams.get("next")).toBe(path);

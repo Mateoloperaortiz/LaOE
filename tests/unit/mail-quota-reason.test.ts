@@ -1,7 +1,7 @@
 import type { CreateEmailResponse } from "resend";
-import { describe, expect, it, vi } from "vitest";
-import { QuotaExceededError, ResendTransport } from "@/shared/adapters/mail";
-import { resendFailure } from "../helpers/resend";
+import { describe, expect, it } from "vitest";
+import { QuotaExceededError } from "@/shared/adapters/mail";
+import { resendFailure, resendTransport } from "../helpers/resend";
 
 // El error de cuota dice su causa desde el adaptador, y la ráfaga que no cedió lleva lo que el
 // proveedor pidió esperar en su último rechazo (ADR-116).
@@ -10,9 +10,8 @@ const message = { to: "persona@example.test", subject: "Prueba", text: "Mensaje 
 
 /** El rechazo por cuota con el que termina un envío al que el proveedor siempre le responde eso. */
 async function rejection(response: CreateEmailResponse): Promise<QuotaExceededError> {
-  const send = vi.fn<(_: unknown) => Promise<CreateEmailResponse>>().mockResolvedValue(response);
-  const wait = vi.fn<(_: number) => Promise<void>>().mockResolvedValue(undefined);
-  const mail = new ResendTransport("re_prueba", "OE <noreply@example.test>", { send, wait });
+  const { mail, send } = resendTransport();
+  send.mockResolvedValue(response);
   const error = await mail.send(message).catch((caught: unknown) => caught);
   if (!(error instanceof QuotaExceededError)) {
     throw new Error("se esperaba un rechazo por cuota");

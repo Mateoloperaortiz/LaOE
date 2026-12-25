@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { proposalReason } from "@/modules/permanence/domain/permanence-pure";
 import { tList } from "@/shared/copy";
 import { HAND_WRITTEN, sourceFiles } from "../helpers/ratchet";
+import { STRANGERS } from "../helpers/strangers";
 import {
   DOMAIN_REASONS,
   INDEX_PAIRS,
@@ -14,7 +15,6 @@ import {
   PAIRS,
   UNDONE_UNEVEN_PAIRS,
   UNEVEN_PAIRS,
-  UNSEEN_PAIRS,
   UNZIPPED_FIELDS,
   ZIP_PAIRS,
 } from "./enum-label-pairs.table";
@@ -25,7 +25,6 @@ import {
 // misma lista. Las constantes que guardan a mano la posición de cada valor van en su propia tabla,
 // `INDEX_PAIRS`.
 
-const ONE_TO_ONE = [...PAIRS, ...UNSEEN_PAIRS];
 const JOBS = "src/modules/crm/jobs.ts";
 
 /** Los valores de un par, en el orden de sus posiciones. */
@@ -103,13 +102,13 @@ function named(pair: IndexPair): string {
   return `${pair.code} × ${pair.order} de ${pair.file}`;
 }
 
-const withCanonical = ONE_TO_ONE.filter(
+const withCanonical = PAIRS.filter(
   (pair): pair is LabelPair & { canonical: readonly string[] } => pair.canonical !== undefined,
 );
-const withLabel = ONE_TO_ONE.filter(
+const withLabel = PAIRS.filter(
   (pair): pair is LabelPair & { label: (value: string) => string } => pair.label !== undefined,
 );
-const copies = ONE_TO_ONE.flatMap((pair) =>
+const copies = PAIRS.flatMap((pair) =>
   (pair.copies ?? []).map((file) => ({ file, code: pair.code, order: pair.order, pair })),
 );
 /** Las copias que están escritas en el subíndice de la lectura, y no en una constante aparte. */
@@ -118,25 +117,17 @@ const inlineCopies = copies.filter(
 );
 
 describe("la tabla de los pares", () => {
-  it("trae los pares históricos de la spec, los de asistencia y excusa separadas y los de inventario, marcadores, mercadeo y seguimiento financiero", () => {
-    expect(PAIRS).toHaveLength(114);
-    expect(UNEVEN_PAIRS.filter((pair) => pair.seen)).toHaveLength(0);
-    // Los que completan los 93 son el par de largo distinto de T-791, que la migración deshizo, el
-    // de T-427, que dejó el `zip` por posiciones escritas, y el de T-801, que dejó de ser un par: la
-    // pestaña de permanencia lee el número que le da el dominio.
-    expect(UNDONE_UNEVEN_PAIRS.filter((pair) => pair.seen)).toHaveLength(1);
+  it("no gana ni pierde un par sin que cambie su cuenta", () => {
+    expect(PAIRS).toHaveLength(145);
+    expect(UNEVEN_PAIRS).toHaveLength(0);
+    expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
     expect(UNZIPPED_FIELDS.code).toBe("T-427");
-    expect(DOMAIN_REASONS).toMatchObject({ code: "T-801", seen: true });
-    // El Wordle lee T-1240 con el orden que también usa la app.
-    // Los tipos de base y de extra de The Games, que sus selectores leían por posición.
-    expect(UNSEEN_PAIRS).toHaveLength(31);
-    expect(UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(0);
-    expect(UNDONE_UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(1);
+    expect(DOMAIN_REASONS.code).toBe("T-801");
   });
 
   it("no repite un par", () => {
     const keys = [
-      ...ONE_TO_ONE.map((pair) => `${pair.code} × ${valuesOf(pair).join(",")}`),
+      ...PAIRS.map((pair) => `${pair.code} × ${valuesOf(pair).join(",")}`),
       ...UNEVEN_PAIRS.map((pair) => `${pair.code} × ${pair.tuple.join(",")}`),
     ];
     expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
@@ -144,13 +135,13 @@ describe("la tabla de los pares", () => {
 
   it("dice de dónde sale el orden de cada par: una tupla exportada o una copia escrita en un archivo", () => {
     expect(
-      ONE_TO_ONE.filter((pair) => !pair.canonical && !pair.copies?.length).map((pair) => pair.code),
+      PAIRS.filter((pair) => !pair.canonical && !pair.copies?.length).map((pair) => pair.code),
     ).toEqual([]);
   });
 });
 
 describe("cada valor lee una posición literal de su lista", () => {
-  it.each(ONE_TO_ONE)("$code trae una pieza por cada valor de $order", (pair) => {
+  it.each(PAIRS)("$code trae una pieza por cada valor de $order", (pair) => {
     const positions = Object.values(pair.positions).sort((a, b) => a - b);
     expect(positions).toEqual(positions.map((_, index) => index));
     expect(tList(pair.code)).toHaveLength(positions.length);
@@ -187,7 +178,7 @@ describe("cada valor lee una posición literal de su lista", () => {
     pair,
   }) => {
     const values = valuesOf(pair);
-    const paired: string[] = ONE_TO_ONE.filter(
+    const paired: string[] = PAIRS.filter(
       (item) => item.copies?.includes(file) && valuesOf(item).join() === values.join(),
     ).map((item) => item.code);
     const read = listsReadInline(file, values);
@@ -206,13 +197,11 @@ describe("cada valor lee una posición literal de su lista", () => {
   });
 
   // Lo que ve la persona cuando no hay etiqueta espera la decisión abierta 75: hasta entonces el
-  // respaldo es el de hoy, el valor crudo. Un `Record` literal que herede de `Object.prototype`
-  // devolvería una función para `constructor` o `toString` y el respaldo no entraría.
+  // respaldo es el de hoy, el valor crudo.
   it.each(
     withLabel,
   )("un valor que $order no trae sale tal cual, sin etiqueta de $code (decisión abierta 75)", (pair) => {
-    const strangers = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
-    expect(strangers.map((value) => pair.label(value))).toEqual(strangers);
+    expect(STRANGERS.map((value) => pair.label(value))).toEqual(STRANGERS);
   });
 });
 
@@ -233,7 +222,7 @@ describe("los pares que no son uno a uno", () => {
 
   it("donde la misma lista tiene un par uno a uno, cada valor lee la misma posición en los dos", () => {
     const shared = UNEVEN_PAIRS.flatMap((uneven) =>
-      ONE_TO_ONE.filter((pair) => pair.code === uneven.code).map((pair) => ({ uneven, pair })),
+      PAIRS.filter((pair) => pair.code === uneven.code).map((pair) => ({ uneven, pair })),
     );
     expect(shared.map(({ uneven }) => `${uneven.code} × ${uneven.order}`)).toEqual([]);
     for (const { uneven, pair } of shared) {
@@ -242,8 +231,8 @@ describe("los pares que no son uno a uno", () => {
   });
 });
 
-describe("el par de largo distinto de T-801 que armaba la pestaña de permanencia", () => {
-  it("la pestaña ya no arma el subíndice con la posición de la decisión: lee el número que le da el dominio", () => {
+describe("los motivos del cierre (T-801) en la pestaña de permanencia", () => {
+  it("la pestaña no arma el subíndice con la posición de la decisión: lee el número que le da el dominio", () => {
     const source = sourceOf(DOMAIN_REASONS.file);
     for (const written of DOMAIN_REASONS.gone) {
       expect(source).not.toContain(squash(written));
@@ -252,7 +241,7 @@ describe("el par de largo distinto de T-801 que armaba la pestaña de permanenci
     expect(UNEVEN_PAIRS.map((pair) => pair.code)).not.toContain(DOMAIN_REASONS.code);
   });
 
-  it("la lista sigue trayendo sus seis motivos, y la posición que leía cada decisión es el motivo que hoy le da el dominio", () => {
+  it("la lista trae seis motivos, y a cada decisión con un motivo fijo el dominio le da el de la tabla", () => {
     expect(tList(DOMAIN_REASONS.code)).toHaveLength(DOMAIN_REASONS.pieces);
     const positions = Object.values(DOMAIN_REASONS.positions);
     expect(new Set(positions).size).toBe(positions.length);
@@ -270,10 +259,10 @@ describe("el par de largo distinto de T-801 que armaba la pestaña de permanenci
   });
 });
 
-describe("los pares de largo distinto que la migración deshizo", () => {
+describe("los órdenes con solo una parte de los valores de su lista", () => {
   it.each(
     UNDONE_UNEVEN_PAIRS,
-  )("$file ya no lee $code por la posición de $order: cada valor lee por valor la pieza que leía", (pair) => {
+  )("$file no lee $code por la posición de $order: cada valor lee por valor su pieza de la lista completa", (pair) => {
     const source = sourceOf(pair.file);
     for (const written of pair.gone) {
       expect(source).not.toContain(squash(written));
@@ -285,9 +274,7 @@ describe("los pares de largo distinto que la migración deshizo", () => {
       code: pair.code,
       own: false,
     });
-    const twin = ONE_TO_ONE.find(
-      (item) => item.code === pair.code && item.canonical === pair.canonical,
-    );
+    const twin = PAIRS.find((item) => item.code === pair.code && item.canonical === pair.canonical);
     expect(twin?.positions).toMatchObject(pair.positions);
     expect(tList(pair.code)).toHaveLength(pair.canonical.length);
   });
@@ -342,7 +329,7 @@ describe("las constantes que guardan la posición de cada valor", () => {
 
   it("donde la lista tiene un par uno a uno con esos valores, la constante les da la misma posición", () => {
     const twin = (index: IndexPair) =>
-      ONE_TO_ONE.find(
+      PAIRS.find(
         (pair) =>
           pair.code === index.code &&
           Object.keys(index.positions).every((value) => valuesOf(pair).includes(value)),
@@ -355,7 +342,7 @@ describe("las constantes que guardan la posición de cada valor", () => {
     }
   });
 
-  it("una tiene menos valores que piezas trae su lista: con ella se cuentan los pares de largo distinto que quedan y los que la migración deshizo", () => {
+  it("una tiene menos valores que piezas trae su lista: con ella se cuentan los pares de largo distinto y los que se leen con la tupla completa", () => {
     const uneven = INDEX_PAIRS.filter((pair) => Object.keys(pair.positions).length !== pair.pieces);
     expect(uneven.map(named)).toEqual([
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
@@ -369,7 +356,7 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
   // Qué etiqueta le toca a cada valor lo fija tests/integration/crm-timeline-labels.test.ts, que lee
   // el resumen guardado. Acá queda lo que solo se ve en el texto: que no hay `zip`, qué posición
   // escrita lee cada campo del par de largo distinto y que ningún orden se declara en el archivo.
-  it("nueve de los diez pares se leen por valor y el de largo distinto ya no pasa por un zip", () => {
+  it("nueve de los diez pares se leen por valor y el de largo distinto no pasa por un zip", () => {
     const source = sourceOf(JOBS);
     expect(ZIP_PAIRS).toHaveLength(10);
     for (const { key, order, code } of ZIP_PAIRS) {
@@ -401,7 +388,7 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
     ZIP_PAIRS.filter((pair) => pair.code !== UNZIPPED_FIELDS.code),
   )("$key lee $code con $order, en el orden de la tabla", ({ order, code }) => {
     const source = sourceOf(JOBS);
-    const pair = ONE_TO_ONE.find((item) => item.code === code);
+    const pair = PAIRS.find((item) => item.code === code);
     const values = pair ? valuesOf(pair) : [];
     expect(values.length).toBeGreaterThan(0);
     // El orden es una tupla exportada, de otro módulo o del propio `crm`: la fila de la tabla lo
@@ -411,7 +398,7 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
   });
 });
 
-describe("los sitios que dejaron el orden del subíndice por una constante con nombre", () => {
+describe("las lecturas por valor con una constante con nombre", () => {
   // `tLabels` solo compara largos, así que `tLabels("T-750", ASSEMBLY_KINDS)` compila: acá queda que
   // cada archivo lee con ese orden la lista de su par, y que el orden es el de la tabla.
   it.each(NAMED_READS)("$file lee $code, y ninguna otra lista, por valor con $order", ({
@@ -422,7 +409,7 @@ describe("los sitios que dejaron el orden del subíndice por una constante con n
   }) => {
     const source = sourceOf(file);
     const reads = [...source.matchAll(new RegExp(`tLabels\\("(T-\\d+)",${order}\\)`, "g"))];
-    const pair = ONE_TO_ONE.find((item) => item.code === code);
+    const pair = PAIRS.find((item) => item.code === code);
     expect(reads.map(([, read]) => read)).toEqual([code]);
     expect(pair).toBeDefined();
     if (own) {

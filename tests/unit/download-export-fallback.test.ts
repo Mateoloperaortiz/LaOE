@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { getResource } from "@/app/admin/_kit/registry";
 import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
+import { redirectTarget } from "../helpers/redirects";
 
 // Con el registro real de recursos: a qué pantalla vuelve un enlace de exporte que la interfaz arma
 // a mano (ADR-113). El resto de la regla está en `download-redirects.test.ts`.
@@ -12,8 +13,6 @@ vi.mock("@/env", () => ({
     DATABASE_URL: "postgres://sintetico:sintetico@127.0.0.1:1/sintetico",
   }),
 }));
-// El barrel de marca carga next/font, que no existe fuera de Next.
-vi.mock("@/shared/brand", () => ({}));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: async () => null,
@@ -26,7 +25,7 @@ async function comeBack(href: string): Promise<string> {
     params: Promise.resolve({ tipo: kind }),
   });
   expect(response.status).toBe(302);
-  const location = new URL(response.headers.get("location") ?? "http://sin-redireccion.invalid");
+  const location = redirectTarget(response);
   expect(`${location.origin}${location.pathname}`).toBe("https://oe-sintetica.example/ingresar");
   return location.searchParams.get("next") ?? "";
 }

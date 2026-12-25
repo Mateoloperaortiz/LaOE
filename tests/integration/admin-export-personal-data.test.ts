@@ -13,6 +13,7 @@ import { adminActor } from "../factories/actor";
 import { exportAudits, requestExport } from "../helpers/admin-export";
 import { IP } from "../helpers/admin-session";
 import { session } from "../helpers/current-actor";
+import { redirectTarget } from "../helpers/redirects";
 import { truncateAll } from "./db";
 
 // Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
@@ -45,7 +46,7 @@ describe("exportes del admin con nombres de personas", () => {
     const response = await requestExport(key);
 
     expect(response.status).toBe(302);
-    const location = new URL(response.headers.get("location") ?? "http://sin-destino.invalid");
+    const location = redirectTarget(response);
     expect(location.pathname).toBe("/ingresar/paso");
     expect(location.searchParams.get("next")).toBe(`${screen}?descarga=1`);
     expect(await exportAudits(key)).toEqual([]);

@@ -4,6 +4,7 @@ import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { GET as personalData } from "@/app/api/mis-datos/route";
 import { GET as evidenceFile } from "@/app/api/retos/evidencia/[id]/route";
 import { safeNextPath } from "@/modules/identity/domain/pure";
+import { redirectTarget } from "../helpers/redirects";
 
 const identity = vi.hoisted(() => ({
   getActor: vi.fn(),
@@ -57,7 +58,7 @@ function evidenceRequest(screen?: string): Promise<Response> {
 
 /** A dónde manda la ruta y qué destino de vuelta nombra, siempre en el origen público y sin caché. */
 function gate(response: Response): { path: string; next: string } {
-  const location = new URL(response.headers.get("location") ?? "http://sin-redireccion.invalid");
+  const location = redirectTarget(response);
   expect(response.status).toBe(302);
   expect(location.origin).toBe("https://oe-sintetica.example");
   expect(response.headers.get("cache-control")).toBe("no-store");

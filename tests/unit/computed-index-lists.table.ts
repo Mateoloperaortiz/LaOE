@@ -22,7 +22,7 @@ export interface ComputedIndexRead {
 }
 
 const DOMAIN_NUMBER =
-  "El subíndice es un número que calcula el dominio o que está escrito en el sitio, no un valor de un enum (DT-369):";
+  "El subíndice es un número que calcula el dominio o que está escrito en el sitio, no un valor de un enum:";
 
 export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
   {

@@ -3,6 +3,7 @@ import { liveConsoleLabels } from "@/modules/participation/admin";
 import { CHECK_IN_STATUSES } from "@/modules/participation/domain/check-in-pure";
 import { tList } from "@/shared/copy";
 import { labelsFromProps } from "@/shared/copy/client";
+import { STRANGERS } from "../helpers/strangers";
 
 // Las etiquetas que la consola en vivo de una ocasión recibe por props, una por cada valor (ADR-126):
 // las cuatro fuentes y los cinco estados, incluida una excusa aceptada. Como la tabla de
@@ -49,9 +50,8 @@ describe("las etiquetas que la consola en vivo recibe por props", () => {
 
   it("leídas como las lee la consola, un valor ajeno cae al respaldo aunque se llame como una propiedad de Object", () => {
     const { sources, statuses } = liveConsoleLabels();
-    const strangers = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
 
-    expect(strangers.map((value) => labelsFromProps(sources)[value] ?? value)).toEqual(strangers);
-    expect(strangers.map((value) => labelsFromProps(statuses)[value] ?? value)).toEqual(strangers);
+    expect(STRANGERS.map((value) => labelsFromProps(sources)[value] ?? value)).toEqual(STRANGERS);
+    expect(STRANGERS.map((value) => labelsFromProps(statuses)[value] ?? value)).toEqual(STRANGERS);
   });
 });

@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ledgerResource, occasionKindLabel } from "@/modules/participation/admin";
 import { tList } from "@/shared/copy";
+import { STRANGERS } from "../helpers/strangers";
 
 // Dos etiquetas de `participation` que salen de la casa en un CSV del admin: el tipo de una ocasión
 // (`occasionKindLabel`, columna `tipo` del exporte de ocasiones) y el movimiento de una fila del
 // ledger de GH Points. Cada valor lleva la pieza de su posición en la lista, escrita acá como número
 // para no comparar el código consigo mismo, y un valor que el enum no trae tiene su propio respaldo.
-
-/** Valores que ningún enum trae; los cuatro últimos son propiedades de `Object.prototype`. */
-const STRANGERS = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
 
 type OccasionNaming = Parameters<typeof occasionKindLabel>[0];
 type LedgerRow = Parameters<NonNullable<typeof ledgerResource.exportRow>>[0];

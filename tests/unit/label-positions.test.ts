@@ -21,7 +21,7 @@ import {
 } from "../../scripts/lib/label-position-metrics";
 import { sourceFiles } from "../helpers/ratchet";
 import { COMPUTED_INDEX_READS } from "./computed-index-lists.table";
-import { PAIRS, UNSEEN_PAIRS } from "./enum-label-pairs.table";
+import { PAIRS } from "./enum-label-pairs.table";
 import { FALLBACKS_BY_FILE } from "./label-fallbacks.table";
 
 // La etiqueta de un valor de un enum se lee por valor, con `tLabels(código, ENUM)[valor]`, y no por
@@ -560,7 +560,6 @@ describe("lo que la regla deja pasar", () => {
 // tabla de pares dice qué lista lee cada orden; acá se comprueba que cada llamada de `src` arma uno
 // de esos pares. Donde el orden está escrito en el archivo se comparan sus valores con las
 // posiciones de la tabla; donde se importa, su nombre con el del par.
-const TABLE = [...PAIRS, ...UNSEEN_PAIRS];
 
 // Los órdenes que el código nombra distinto que la tabla y que no están escritos en el archivo que
 // los usa: acá va la tupla de verdad, y lo que se compara son sus valores.
@@ -581,7 +580,7 @@ const namedOtherwise = (call: LabelCall) =>
 
 function paired(call: LabelCall): boolean {
   const values = call.values ?? namedOtherwise(call)?.tuple;
-  return TABLE.some((pair) => {
+  return PAIRS.some((pair) => {
     if (pair.code !== call.code) {
       return false;
     }
