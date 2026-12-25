@@ -41,7 +41,7 @@ function subscribe(onChange: () => void): () => void {
 function useStored(key: string): PinnedPage[] {
   const raw = useSyncExternalStore(
     subscribe,
-    () => readStored(key) ?? null,
+    () => readStored(key),
     () => null,
   );
   return parsePinned(raw);
@@ -93,7 +93,7 @@ export function RecentTracker() {
     const timer = window.setTimeout(() => {
       const href = pinnableHref(window.location.pathname, window.location.search);
       const page = currentPage(href, previousTitle.current);
-      write(RECENTS_KEY, addRecent(parsePinned(readStored(RECENTS_KEY) ?? null), page));
+      write(RECENTS_KEY, addRecent(parsePinned(readStored(RECENTS_KEY)), page));
     }, 400);
     return () => window.clearTimeout(timer);
   }, [pathname, previousTitle]);

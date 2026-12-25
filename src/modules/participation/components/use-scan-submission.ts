@@ -16,7 +16,7 @@ import type { ScanResult, ScanState } from "./scan-loop";
 
 function createLocalQueueStorage(key: string): QueueStorage {
   return {
-    read: () => parseQueue(readStored(key) ?? null),
+    read: () => parseQueue(readStored(key)),
     write: (queue) => writeStored(key, queue.length === 0 ? null : JSON.stringify(queue)),
   };
 }

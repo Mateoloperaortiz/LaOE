@@ -49,7 +49,7 @@ export function resolvePageLabel({
   return currentTitle && !isStale ? labelFromTitle(currentTitle) : href;
 }
 
-export function parsePinned(raw: string | null): PinnedPage[] {
+export function parsePinned(raw: string | null | undefined): PinnedPage[] {
   return parseStoredList<PinnedPage>(
     raw,
     ({ href, label }) =>
