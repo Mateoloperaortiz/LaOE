@@ -430,10 +430,11 @@ export function resolveConflictAs(actor: Actor, id: string, raw: string) {
 
 export async function reportedConflictsFor(
   personId: string,
-  { pendingOnly }: { pendingOnly?: boolean } = {},
+  { pendingOnly = false } = {},
+  now = new Date(),
 ) {
   const exec = getDb();
-  const scope = await scopeFor(personId, exec, new Date());
+  const scope = await scopeFor(personId, exec, now);
   const groups = [...scope.groups];
   const involved = groups.length
     ? sql`${scheduleConflict.scopeKeys} ?| array[${sql.join(

@@ -298,10 +298,7 @@ export function revokeSpaceAs(actor: Actor, id: string, rawNote: string, now = n
   });
 }
 
-export async function spaceBookingsFor(
-  personId: string,
-  { pendingOnly }: { pendingOnly?: boolean } = {},
-) {
+export async function spaceBookingsFor(personId: string, { pendingOnly = false } = {}) {
   const manager = await currentInventoryManagerRole(personId);
   const rows = await getDb()
     .select({ booking: spaceBooking, name: inventorySpace.name })

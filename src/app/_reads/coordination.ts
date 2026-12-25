@@ -41,7 +41,7 @@ export async function loadSpaces(personId: string, day: string) {
   };
 }
 
-export type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
+type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
 
 /** Qué se puede hacer con una reserva: quien la pidió y quien maneja los espacios. */
 export function bookingActions(booking: Booking, personId: string, manager: boolean) {
