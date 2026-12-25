@@ -33,9 +33,8 @@ interface LeagueView {
 }
 
 /**
- * Lo que un movimiento positivo aporta a la liga. Una devolución de un pronóstico no es ganancia, y de
- * un premio de pronóstico cuenta solo lo ganado de más: el premio menos lo apostado en ese pronóstico,
- * que es su movimiento PREDICTION_STAKE del mismo libro, nunca menos de cero.
+ * Una devolución de un pronóstico no es ganancia, y de un premio cuenta solo lo ganado de más: menos
+ * lo apostado (su PREDICTION_STAKE del mismo libro), nunca menos de cero.
  */
 const earnedPoints = sql<number>`case
   when ${pointEntry.kind} = 'PREDICTION_REFUND' then 0
@@ -91,9 +90,8 @@ async function standingTier(
 }
 
 /**
- * La liga de la persona esta semana. Si falta y estuvo la semana anterior, primero se cierra esa
- * semana: quien abre su liga el lunes antes del cierre programado sube o baja igual. Si no estuvo,
- * empieza en Bronce.
+ * La liga de la persona esta semana. Si falta y estuvo la anterior, primero cierra esa semana: quien
+ * abre su liga el lunes antes del programado sube o baja igual. Si no estuvo, empieza en Bronce.
  */
 async function ensureStanding(personId: string, weekStart: string): Promise<LeagueTier> {
   const current = await standingTier(personId, weekStart);
@@ -121,23 +119,16 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
   const weekStart = leagueWeekOf(dayKeyFor(now));
   const tier = await ensureStanding(personId, weekStart);
   const db = getDb();
-  const [peers, previous] = await Promise.all([
+  const [peers, previousTier] = await Promise.all([
     db
       .select({ personId: leagueStanding.personId })
       .from(leagueStanding)
       .where(and(eq(leagueStanding.weekStart, weekStart), eq(leagueStanding.tier, tier))),
-    db
-      .select({ tier: leagueStanding.tier })
-      .from(leagueStanding)
-      .where(
-        and(
-          eq(leagueStanding.personId, personId),
-          eq(leagueStanding.weekStart, addDays(weekStart, -7)),
-        ),
-      ),
+    standingTier(personId, addDays(weekStart, -7)),
   ]);
-  const shown = await socialVisibleIds(peers.map((row) => row.personId));
-  const ids = peers.map((row) => row.personId).filter((id) => shown.has(id));
+  const peerIds = peers.map((row) => row.personId);
+  const shown = await socialVisibleIds(peerIds);
+  const ids = peerIds.filter((id) => shown.has(id));
   const [points, people] = await Promise.all([weekPoints(ids, weekStart), getPeopleByIds(ids)]);
   const table = leagueTable(
     ids.map((id) => ({ personId: id, tier, points: points.get(id) ?? 0 })),
@@ -150,7 +141,7 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
   return {
     weekStart,
     tier,
-    promoted: promoted(previous[0]?.tier ?? null, tier),
+    promoted: promoted(previousTier, tier),
     myPoints: points.get(personId) ?? 0,
     table,
   };
@@ -165,9 +156,8 @@ export async function closeLeagueWeek(now = new Date()): Promise<{ moved: number
 }
 
 /**
- * El cierre de la semana anterior a `weekStart`. Lo corren el programado del lunes y quien abre su liga
- * antes que él, de a uno por semana: el segundo encuentra puestas las ligas del primero y no escribe
- * nada, así que el resultado se aplica una sola vez, llegue quien llegue primero.
+ * El cierre de la semana anterior a `weekStart`. Lo corren el programado del lunes y quien abre su
+ * liga antes que él, de a uno por semana: el segundo no escribe nada.
  */
 async function closeWeek(weekStart: string): Promise<{ moved: number }> {
   const previousWeek = addDays(weekStart, -7);

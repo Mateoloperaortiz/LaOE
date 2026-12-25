@@ -1,13 +1,10 @@
 import { SUDOKU_PEERS, SUDOKU_UNITS } from "../sudoku-engine";
 import type { SudokuDifficulty } from "../sudoku-types";
 
-// Generador y solver lógico del Sudoku (ADR-078). Solo corre en el servidor: el navegador recibe
-// las dadas y nunca genera ni resuelve. Todo es aritmética entera, y el orden de los sorteos es
-// parte de las reglas: cambiarlo es una versión de reglas nueva.
-//
-// La dificultad es la técnica más cara que el tablero exige. Como las tres técnicas son deducciones
-// correctas, que `logicSolve` llegue al final implica que la solución es única: en producción no
-// corre ningún backtracking de unicidad, y nunca se exige adivinar.
+// Generador y solver lógico del Sudoku (ADR-078). Todo es aritmética entera, y el orden de los sorteos
+// es parte de las reglas: cambiarlo es una versión de reglas nueva. La dificultad es la técnica más
+// cara que el tablero exige; como las tres son deducciones correctas, que `logicSolve` llegue al final
+// implica que la solución es única.
 
 export const SUDOKU_MAX_ATTEMPTS = 200;
 
@@ -153,47 +150,47 @@ function strike(board: Board, cell: number, mask: number): boolean {
   return true;
 }
 
+/** Si dentro de `from` el dígito solo cabe en el cruce con `into`, lo quita del resto de `into`. */
+function strikeBeyond(
+  board: Board,
+  bit: number,
+  from: readonly number[],
+  into: readonly number[],
+): boolean {
+  const cells = from.filter((cell) => (board.candidates[cell] as number) & bit);
+  if (cells.length < 2 || !cells.every((cell) => into.includes(cell))) {
+    return false;
+  }
+  let progress = false;
+  for (const cell of into) {
+    if (!from.includes(cell) && strike(board, cell, bit)) {
+      progress = true;
+    }
+  }
+  return progress;
+}
+
 /** Candidatos bloqueados: apuntar (de la caja a la línea) y reclamar (de la línea a la caja). */
 function strikeLocked(board: Board): boolean {
   let progress = false;
+  const strikeFrom = (
+    bit: number,
+    from: readonly number[],
+    intoOf: (cell: number) => readonly number[],
+  ) => {
+    const first = from.find((cell) => (board.candidates[cell] as number) & bit);
+    if (first !== undefined && strikeBeyond(board, bit, from, intoOf(first))) {
+      progress = true;
+    }
+  };
   for (let digit = 1; digit <= 9; digit += 1) {
     const bit = 1 << (digit - 1);
-    for (let box = 0; box < 9; box += 1) {
-      const cells = (BOX_UNITS[box] as readonly number[]).filter(
-        (cell) => (board.candidates[cell] as number) & bit,
-      );
-      if (cells.length < 2) {
-        continue;
-      }
-      const first = cells[0] as number;
-      if (cells.every((cell) => rowOf(cell) === rowOf(first))) {
-        for (const cell of ROW_UNITS[rowOf(first)] as readonly number[]) {
-          if (boxOf(cell) !== box && strike(board, cell, bit)) {
-            progress = true;
-          }
-        }
-      }
-      if (cells.every((cell) => columnOf(cell) === columnOf(first))) {
-        for (const cell of COLUMN_UNITS[columnOf(first)] as readonly number[]) {
-          if (boxOf(cell) !== box && strike(board, cell, bit)) {
-            progress = true;
-          }
-        }
-      }
+    for (const box of BOX_UNITS) {
+      strikeFrom(bit, box, (cell) => ROW_UNITS[rowOf(cell)] as readonly number[]);
+      strikeFrom(bit, box, (cell) => COLUMN_UNITS[columnOf(cell)] as readonly number[]);
     }
     for (const line of LINE_UNITS) {
-      const cells = line.filter((cell) => (board.candidates[cell] as number) & bit);
-      if (cells.length < 2) {
-        continue;
-      }
-      const box = boxOf(cells[0] as number);
-      if (cells.every((cell) => boxOf(cell) === box)) {
-        for (const cell of BOX_UNITS[box] as readonly number[]) {
-          if (!line.includes(cell) && strike(board, cell, bit)) {
-            progress = true;
-          }
-        }
-      }
+      strikeFrom(bit, line, (cell) => BOX_UNITS[boxOf(cell)] as readonly number[]);
     }
   }
   return progress;
@@ -262,9 +259,8 @@ function strikeHiddenPairs(board: Board): boolean {
 }
 
 /**
- * Aplica siempre la técnica más barata primero y vuelve a la primera tras cada avance. Las
- * deducciones son monótonas, así que el nivel usado es el mínimo que el tablero exige y no depende
- * del orden de recorrido dentro de cada nivel.
+ * Aplica la técnica más barata y vuelve a la primera tras cada avance. Las deducciones son monótonas:
+ * el nivel usado es el mínimo que el tablero exige y no depende del orden de recorrido.
  */
 function solveBoard(board: Board, maxTier: SudokuTier): 0 | SudokuTier {
   let used: 0 | SudokuTier = 0;
@@ -374,10 +370,39 @@ interface GeneratedSudoku {
   attempts: number;
 }
 
+/** Vacía de a pares simétricos mientras el tablero siga saliendo con las técnicas de `tier`. */
+function dig(
+  solution: readonly number[],
+  pairs: readonly number[],
+  tier: SudokuTier,
+  floor: number,
+) {
+  const givens = [...solution];
+  let left = CELLS;
+  for (const pair of pairs) {
+    const mirror = 80 - pair;
+    const removed = pair === mirror ? 1 : 2;
+    if (left - removed < floor) {
+      continue;
+    }
+    givens[pair] = 0;
+    givens[mirror] = 0;
+    const probe = boardFrom(givens);
+    solveBoard(probe, tier);
+    if (probe.empty === 0) {
+      left -= removed;
+    } else {
+      givens[pair] = solution[pair] as number;
+      givens[mirror] = solution[mirror] as number;
+    }
+  }
+  return givens;
+}
+
 /**
  * Un tablero de la dificultad pedida, o `null` si la semilla agota sus intentos. Cada intento consume
- * 72 sorteos del mismo flujo, en este orden: las cajas diagonales 0, 4 y 8 (8 sorteos cada una), el
- * orden de dígitos (8) y el orden de cavado de los 41 pares `{i, 80 - i}` (40).
+ * 72 sorteos en este orden: las cajas diagonales 0, 4 y 8 (8 cada una), el orden de dígitos (8) y el
+ * de cavado de los 41 pares `{i, 80 - i}` (40).
  */
 export function generateSudoku(
   seed: string,
@@ -389,7 +414,6 @@ export function generateSudoku(
   }
   const draw = createDraw(seed);
   const tier = TIER[difficulty];
-  const floor = FLOOR[difficulty];
   const maxAttempts = options.maxAttempts ?? SUDOKU_MAX_ATTEMPTS;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -408,27 +432,7 @@ export function generateSudoku(
       continue;
     }
 
-    const givens = [...solved.grid];
-    let left = CELLS;
-    for (const pair of pairs) {
-      const mirror = 80 - pair;
-      const removed = pair === mirror ? 1 : 2;
-      if (left - removed < floor) {
-        continue;
-      }
-      const held = [givens[pair] as number, givens[mirror] as number];
-      givens[pair] = 0;
-      givens[mirror] = 0;
-      const probe = boardFrom(givens);
-      solveBoard(probe, tier);
-      if (probe.empty === 0) {
-        left -= removed;
-      } else {
-        givens[pair] = held[0] as number;
-        givens[mirror] = held[1] as number;
-      }
-    }
-
+    const givens = dig(solved.grid, pairs, tier, FLOOR[difficulty]);
     const graded = boardFrom(givens);
     if (solveBoard(graded, tier) === tier && graded.empty === 0) {
       return { givens: givens.join(""), solution: solved.grid.join(""), attempts: attempt };

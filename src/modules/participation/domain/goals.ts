@@ -1,5 +1,18 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  type SQL,
+} from "drizzle-orm";
+import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -33,13 +46,17 @@ interface GoalProgress extends CollectiveGoalRow {
   done: boolean;
 }
 
+async function countRows(table: PgTable, where?: SQL): Promise<number> {
+  const [row] = await getDb().select({ n: count() }).from(table).where(where);
+  return row?.n ?? 0;
+}
+
 /** Lo sumado en una meta: el conteo de su métrica en su rango de días, en la hora de la OE. */
 async function progressOf(goal: CollectiveGoalRow): Promise<number> {
-  const db = getDb();
   const from = atHourIn(GAMIFICATION_TIMEZONE, goal.startsOn, 0);
   const to = atHourIn(GAMIFICATION_TIMEZONE, addDays(goal.endsOn, 1), 0);
   if (goal.metric === "CHECKINS") {
-    const [row] = await db
+    const [row] = await getDb()
       .select({ n: count() })
       .from(checkIn)
       .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
@@ -54,35 +71,23 @@ async function progressOf(goal: CollectiveGoalRow): Promise<number> {
     return row?.n ?? 0;
   }
   if (goal.metric === "CHALLENGES") {
-    const [row] = await db
-      .select({ n: count() })
-      .from(challengeParticipation)
-      .where(
-        and(
-          eq(challengeParticipation.status, "COMPLETED"),
-          gte(challengeParticipation.submittedAt, from),
-          lt(challengeParticipation.submittedAt, to),
-        ),
-      );
-    return row?.n ?? 0;
+    return countRows(
+      challengeParticipation,
+      and(
+        eq(challengeParticipation.status, "COMPLETED"),
+        gte(challengeParticipation.submittedAt, from),
+        lt(challengeParticipation.submittedAt, to),
+      ),
+    );
   }
   const inDays = (day: AnyPgColumn) => and(gte(day, goal.startsOn), lte(day, goal.endsOn));
-  const [wordle, sudoku, color, panal] = await Promise.all([
-    db
-      .select({ n: count() })
-      .from(wordleGame)
-      .where(and(inDays(wordleGame.day), isNotNull(wordleGame.completedAt))),
-    db
-      .select({ n: count() })
-      .from(sudokuRun)
-      .where(and(inDays(sudokuRun.day), isNotNull(sudokuRun.finishedAt))),
-    db
-      .select({ n: count() })
-      .from(colorRun)
-      .where(and(inDays(colorRun.day), isNotNull(colorRun.finishedAt))),
-    db.select({ n: count() }).from(panalGame).where(inDays(panalGame.day)),
+  const played = await Promise.all([
+    countRows(wordleGame, and(inDays(wordleGame.day), isNotNull(wordleGame.completedAt))),
+    countRows(sudokuRun, and(inDays(sudokuRun.day), isNotNull(sudokuRun.finishedAt))),
+    countRows(colorRun, and(inDays(colorRun.day), isNotNull(colorRun.finishedAt))),
+    countRows(panalGame, inDays(panalGame.day)),
   ]);
-  return [wordle, sudoku, color, panal].reduce((sum, rows) => sum + (rows[0]?.n ?? 0), 0);
+  return played.reduce((sum, n) => sum + n, 0);
 }
 
 /**
@@ -201,47 +206,8 @@ export interface RewardClaimRow {
   deliveredAt: Date | null;
 }
 
-/** Las entregas por hacer y hechas, para el kit del admin. */
-export async function listRewardClaims(params: {
-  pending: boolean | null;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: RewardClaimRow[]; total: number }> {
-  const where =
-    params.pending === null
-      ? undefined
-      : params.pending
-        ? isNull(thresholdRewardClaim.deliveredAt)
-        : isNotNull(thresholdRewardClaim.deliveredAt);
-  const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select({
-        id: thresholdRewardClaim.id,
-        personId: thresholdRewardClaim.personId,
-        rewardTitle: thresholdReward.title,
-        points: thresholdReward.points,
-        claimedAt: thresholdRewardClaim.claimedAt,
-        deliveredAt: thresholdRewardClaim.deliveredAt,
-      })
-      .from(thresholdRewardClaim)
-      .innerJoin(thresholdReward, eq(thresholdReward.id, thresholdRewardClaim.rewardId))
-      .where(where)
-      .orderBy(desc(thresholdRewardClaim.claimedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(thresholdRewardClaim).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
-}
-
-export async function getRewardClaim(id: string): Promise<RewardClaimRow | null> {
-  const { rows } = await listRewardClaimsById([id]);
-  return rows[0] ?? null;
-}
-
-async function listRewardClaimsById(ids: string[]): Promise<{ rows: RewardClaimRow[] }> {
-  const rows = await getDb()
+function claimRows() {
+  return getDb()
     .select({
       id: thresholdRewardClaim.id,
       personId: thresholdRewardClaim.personId,
@@ -251,9 +217,32 @@ async function listRewardClaimsById(ids: string[]): Promise<{ rows: RewardClaimR
       deliveredAt: thresholdRewardClaim.deliveredAt,
     })
     .from(thresholdRewardClaim)
-    .innerJoin(thresholdReward, eq(thresholdReward.id, thresholdRewardClaim.rewardId))
-    .where(inArray(thresholdRewardClaim.id, ids));
-  return { rows };
+    .innerJoin(thresholdReward, eq(thresholdReward.id, thresholdRewardClaim.rewardId));
+}
+
+/** Las entregas por hacer y hechas, para el kit del admin. */
+export async function listRewardClaims(params: {
+  pending: boolean | null;
+  page: number;
+  pageSize: number;
+}): Promise<{ rows: RewardClaimRow[]; total: number }> {
+  const { deliveredAt } = thresholdRewardClaim;
+  const byPending = params.pending ? isNull(deliveredAt) : isNotNull(deliveredAt);
+  const where = params.pending === null ? undefined : byPending;
+  const [rows, total] = await Promise.all([
+    claimRows()
+      .where(where)
+      .orderBy(desc(thresholdRewardClaim.claimedAt))
+      .limit(params.pageSize)
+      .offset((params.page - 1) * params.pageSize),
+    countRows(thresholdRewardClaim, where),
+  ]);
+  return { rows, total };
+}
+
+export async function getRewardClaim(id: string): Promise<RewardClaimRow | null> {
+  const [row] = await claimRows().where(eq(thresholdRewardClaim.id, id));
+  return row ?? null;
 }
 
 export interface GoalInput {
@@ -308,17 +297,16 @@ export async function listGoals(params: {
   page: number;
   pageSize: number;
 }): Promise<{ rows: CollectiveGoalRow[]; total: number }> {
-  const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
+  const [rows, total] = await Promise.all([
+    getDb()
       .select()
       .from(collectiveGoal)
       .orderBy(desc(collectiveGoal.startsOn))
       .limit(params.pageSize)
       .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(collectiveGoal),
+    countRows(collectiveGoal),
   ]);
-  return { rows, total: total?.n ?? 0 };
+  return { rows, total };
 }
 
 export async function getGoal(id: string): Promise<CollectiveGoalRow | null> {
@@ -374,17 +362,16 @@ export async function listRewards(params: {
   page: number;
   pageSize: number;
 }): Promise<{ rows: ThresholdRewardRow[]; total: number }> {
-  const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
+  const [rows, total] = await Promise.all([
+    getDb()
       .select()
       .from(thresholdReward)
       .orderBy(desc(thresholdReward.createdAt))
       .limit(params.pageSize)
       .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(thresholdReward),
+    countRows(thresholdReward),
   ]);
-  return { rows, total: total?.n ?? 0 };
+  return { rows, total };
 }
 
 export async function getReward(id: string): Promise<ThresholdRewardRow | null> {

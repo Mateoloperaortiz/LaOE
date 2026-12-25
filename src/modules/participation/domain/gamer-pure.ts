@@ -76,9 +76,9 @@ export function rankGamer(
 }
 
 /**
- * El comodín cubre automáticamente un día cerrado por semana, después de iniciar una racha.
- * Conserva el contador, sin incrementarlo. Hoy sigue pendiente hasta la medianoche de Colombia.
- * La ventana del semestre impide arrastrar rachas o comodines de la temporada anterior.
+ * El comodín cubre un día cerrado por semana, después de iniciar una racha: conserva el contador sin
+ * incrementarlo. Hoy sigue pendiente hasta la medianoche de Colombia, y nada pasa de un semestre a
+ * otro.
  */
 export function gamerStreak(
   days: readonly string[],
@@ -93,26 +93,25 @@ export function gamerStreak(
   nextMilestone: number | null;
 } {
   const active = new Set(days.filter((day) => day >= startsOn && day <= endsOn && day <= today));
-  const milestones: GamerMilestone[] = [3, 7, 30].map((days) => ({
-    days: days as 3 | 7 | 30,
+  const milestones: GamerMilestone[] = ([3, 7, 30] as const).map((days) => ({
+    days,
     reachedOn: null,
   }));
   let currentStreak = 0;
   let longestStreak = 0;
   let wildcardWeek: string | null = null;
+  const last = endsOn < today ? endsOn : today;
   const first = [...active].sort()[0];
-  if (first) {
-    for (let key = first; key <= (endsOn < today ? endsOn : today); key = addDays(key, 1)) {
-      if (active.has(key)) {
-        currentStreak += 1;
-        longestStreak = Math.max(longestStreak, currentStreak);
-        for (const milestone of milestones) {
-          if (currentStreak >= milestone.days && !milestone.reachedOn) milestone.reachedOn = key;
-        }
-      } else if (key < today) {
-        if (currentStreak > 0 && wildcardWeek !== monday(key)) wildcardWeek = monday(key);
-        else currentStreak = 0;
+  for (let key = first; key !== undefined && key <= last; key = addDays(key, 1)) {
+    if (active.has(key)) {
+      currentStreak += 1;
+      longestStreak = Math.max(longestStreak, currentStreak);
+      for (const milestone of milestones) {
+        if (currentStreak >= milestone.days) milestone.reachedOn ??= key;
       }
+    } else if (key < today) {
+      if (currentStreak > 0 && wildcardWeek !== monday(key)) wildcardWeek = monday(key);
+      else currentStreak = 0;
     }
   }
   return {
