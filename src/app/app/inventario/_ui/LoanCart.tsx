@@ -24,7 +24,7 @@ function LabeledInput({ label, ...input }: { label: string } & ComponentProps<"i
   );
 }
 
-function SubmitButton({ count }: { count: number }) {
+function LoanSubmitButton({ count }: { count: number }) {
   const { pending } = useFormStatus();
   return (
     <button
@@ -281,7 +281,7 @@ export function LoanCart({
         <p aria-live="polite" className="font-semibold">
           {formatCount(total, { one, other })}
         </p>
-        <SubmitButton count={total} />
+        <LoanSubmitButton count={total} />
       </div>
     </form>
   );
