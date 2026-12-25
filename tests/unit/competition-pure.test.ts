@@ -13,7 +13,7 @@ import {
   TEAM_CODE_LOCK_MS,
   teamCodeMatches,
 } from "@/modules/competition/domain/codes-pure";
-import { pointsFor } from "@/modules/competition/domain/scoring-pure";
+import { officialOutcomeOf, pointsFor } from "@/modules/competition/domain/scoring-pure";
 import { computeStandings } from "@/modules/competition/domain/standings-pure";
 
 // Reglas de The Games sin I/O (ADR-089, ADR-091): puntos, posiciones, bolsa y códigos.
@@ -25,6 +25,11 @@ describe("puntos por enfrentamiento", () => {
     expect(pointsFor("NORMAL", "DRAW")).toEqual({ a: 500, b: 500 });
     expect(pointsFor("MACRO", "A_WIN")).toEqual({ a: 2000, b: 0 });
     expect(pointsFor("MACRO", "DRAW")).toEqual({ a: 1000, b: 1000 });
+  });
+
+  it("el resultado oficial es el de los poderes o, sin ellos, el de la cancha (ADR-098)", () => {
+    expect(officialOutcomeOf({ outcome: "A_WIN", officialOutcome: "B_WIN" })).toBe("B_WIN");
+    expect(officialOutcomeOf({ outcome: "A_WIN", officialOutcome: null })).toBe("A_WIN");
   });
 });
 

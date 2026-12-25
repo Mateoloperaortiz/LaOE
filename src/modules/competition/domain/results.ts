@@ -16,7 +16,7 @@ import { idField, openCompetition, writableCompetition } from "./command-scope";
 import { powerName } from "./labels";
 import { type PowerUseInput, resolvePowers } from "./powers-pure";
 import { activePowerUses } from "./powers-reads";
-import { OUTCOMES, type Outcome, pointsFor } from "./scoring-pure";
+import { OUTCOMES, type Outcome, officialOutcomeOf, pointsFor } from "./scoring-pure";
 
 const resultInputSchema = z.object({
   matchupId: idField,
@@ -204,7 +204,7 @@ export async function recordResult(
     entityType: "competition_matchup",
     entityId: matchup.id,
     before: previous
-      ? { outcome: previous.outcome, official: previous.officialOutcome ?? previous.outcome }
+      ? { outcome: previous.outcome, official: officialOutcomeOf(previous) }
       : undefined,
     after: {
       outcome: input.outcome,
@@ -269,7 +269,7 @@ export async function rescoreMatchup(
     action: "competition.result.rescore",
     entityType: "competition_matchup",
     entityId: matchupId,
-    before: { official: previous.officialOutcome ?? previous.outcome },
+    before: { official: officialOutcomeOf(previous) },
     after: {
       official: written.resolution?.official ?? previous.outcome,
       points: written.points,

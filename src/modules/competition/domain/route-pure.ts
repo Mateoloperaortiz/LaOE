@@ -52,25 +52,22 @@ interface RouteSource {
     base: { name: string; kind: BaseKind; location: string | null };
     teamA: PublicTeam & { id: string };
     teamB: PublicTeam & { id: string };
-    /** El resultado de la cancha. */
-    outcome: Outcome | null;
-    /** Con poderes: el resultado oficial y los puntos de cada lado. */
-    official?: Outcome | null;
-    points?: { a: number; b: number } | null;
+    official: Outcome | null;
+    /** Los puntos de cada lado con poderes; sin ellos, `null` y salen del tipo de base. */
+    points: { a: number; b: number } | null;
   }>;
 }
 
-/** Cómo le fue al equipo en un enfrentamiento, con el resultado oficial si hubo poderes. */
+/** Cómo le fue al equipo en un enfrentamiento, según el resultado oficial. */
 function resultFor(
-  matchup: RouteSource["matchups"][number],
+  { base, official, points }: RouteSource["matchups"][number],
   isA: boolean,
 ): Pick<RouteStop, "result" | "points"> {
-  if (matchup.outcome === null) return { result: null, points: null };
-  const outcome = matchup.official ?? matchup.outcome;
-  const { a, b } = matchup.points ?? pointsFor(matchup.base.kind, outcome);
-  const points = isA ? a : b;
-  if (outcome === "DRAW") return { result: "DRAW", points };
-  return { result: (outcome === "A_WIN") === isA ? "WIN" : "LOSS", points };
+  if (official === null) return { result: null, points: null };
+  const { a, b } = points ?? pointsFor(base.kind, official);
+  const own = isA ? a : b;
+  if (official === "DRAW") return { result: "DRAW", points: own };
+  return { result: (official === "A_WIN") === isA ? "WIN" : "LOSS", points: own };
 }
 
 /** Las paradas del equipo, por jornada y número de rotación. */

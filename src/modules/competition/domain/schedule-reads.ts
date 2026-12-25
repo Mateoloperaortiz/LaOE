@@ -12,7 +12,7 @@ import type { PowerDetail } from "./powers-pure";
 import { listBases, listTeams } from "./reads";
 import { type RouteStop, toRouteStops } from "./route-pure";
 import { nextPendingRotation, toSchedule } from "./schedule-pure";
-import type { BaseKind, Outcome } from "./scoring-pure";
+import { type BaseKind, type Outcome, officialOutcomeOf } from "./scoring-pure";
 import { type PublicTeam, publicTeamLookup } from "./team-pure";
 
 type RotationRow = typeof competitionRotation.$inferSelect;
@@ -89,7 +89,7 @@ async function matchupsOf(rotationIds: string[]): Promise<MatchupView[]> {
       teamA: teamOf(matchup.teamAId),
       teamB: teamOf(matchup.teamBId),
       outcome: result?.outcome ?? null,
-      official: result ? (result.officialOutcome ?? result.outcome) : null,
+      official: result ? officialOutcomeOf(result) : null,
       powerDetail: result?.powerDetail ?? null,
       startedAt: matchup.startedAt,
       notes: result?.notes ?? "",
@@ -134,8 +134,7 @@ export async function listRouteStops(competitionId: string, teamId: string): Pro
         base: { name: base.name, kind: base.kind, location: base.location },
         teamA: teamOf(matchup.teamAId),
         teamB: teamOf(matchup.teamBId),
-        outcome: result?.outcome ?? null,
-        official: result?.officialOutcome ?? null,
+        official: result ? officialOutcomeOf(result) : null,
         points: totals ? { a: totals.A.total, b: totals.B.total } : null,
       };
     }),

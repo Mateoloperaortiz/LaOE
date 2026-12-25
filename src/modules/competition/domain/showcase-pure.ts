@@ -131,9 +131,8 @@ interface ShowcaseSource {
         base: { name: string; kind: BaseKind; location: string | null };
         teamA: { id: string };
         teamB: { id: string };
-        outcome: Outcome | null;
-        /** Con poderes, el resultado oficial (ADR-098); la vitrina publica este. */
-        official?: Outcome | null;
+        /** El resultado oficial (ADR-098), que es el que publica la vitrina. */
+        official: Outcome | null;
       }>;
     } | null
   >;
@@ -174,7 +173,7 @@ function toRotation(
       base: matchup.base,
       teamA: teamOf(matchup.teamA.id),
       teamB: teamOf(matchup.teamB.id),
-      outcome: matchup.outcome === null ? null : (matchup.official ?? matchup.outcome),
+      outcome: matchup.official,
     })),
   };
 }

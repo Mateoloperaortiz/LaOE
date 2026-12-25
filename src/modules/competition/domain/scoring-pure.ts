@@ -13,6 +13,14 @@ export const POINTS: Record<BaseKind, { win: number; draw: number; loss: number 
   MACRO: { win: 2000, draw: 1000, loss: 0 },
 };
 
+/** Sin poderes, el oficial es el de la cancha (ADR-098). */
+export function officialOutcomeOf(result: {
+  outcome: Outcome;
+  officialOutcome: Outcome | null;
+}): Outcome {
+  return result.officialOutcome ?? result.outcome;
+}
+
 /** Los puntos de cada lado de un enfrentamiento. */
 export function pointsFor(kind: BaseKind, outcome: Outcome): { a: number; b: number } {
   const table = POINTS[kind];
