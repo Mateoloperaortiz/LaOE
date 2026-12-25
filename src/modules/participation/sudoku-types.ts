@@ -1,5 +1,7 @@
 // Contrato serializable del Sudoku (ADR-078); los componentes no importan dominio ni base de datos.
 
+import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
+
 export type SudokuDifficulty = "EASY" | "MEDIUM" | "HARD";
 export type SudokuStatus = "IN_PROGRESS" | "SOLVED" | "ABANDONED" | "EXPIRED";
 
@@ -25,11 +27,7 @@ export interface SudokuStartedView extends SudokuRunView {
   rulesVersion: string;
 }
 
-export interface TodaySudoku {
-  day: string;
-  nextAvailableAt: string;
-  termId: string | null;
-  availability: "AVAILABLE" | "NO_TERM" | "TERM_CLOSED" | "NOT_ELIGIBLE";
+export interface TodaySudoku extends DailyGameToday {
   /** La partida abierta de hoy, si quedó una a medias. */
   open: SudokuStartedView | null;
   /** La partida de hoy que acreditó, si ya hay una. */
@@ -66,12 +64,7 @@ export interface SudokuPlay {
 }
 
 export type SudokuDenial =
-  | "INVALID_INPUT"
-  | "NOT_FOUND"
-  | "NOT_ELIGIBLE"
-  | "NO_TERM"
-  | "TERM_CLOSED"
-  | "EXPIRED"
+  | DailyGameDenial
   | "FINISHED"
   | "OPEN_RUN"
   | "NOT_SOLVED"

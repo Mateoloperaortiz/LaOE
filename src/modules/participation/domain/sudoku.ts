@@ -9,7 +9,12 @@ import { sudokuCompleted } from "@/domain-events/participation";
 import { t, tLabels } from "@/shared/copy";
 import { logger } from "@/shared/log";
 import { sudokuRun } from "../schema";
-import { SUDOKU_DIFFICULTIES, SUDOKU_RULES_VERSION, sudokuReward } from "../sudoku-engine";
+import {
+  isSudokuGrid,
+  SUDOKU_DIFFICULTIES,
+  SUDOKU_RULES_VERSION,
+  sudokuReward,
+} from "../sudoku-engine";
 import type {
   SudokuDifficulty,
   SudokuResult,
@@ -31,6 +36,7 @@ import {
   refusalToContinue,
   runsOf,
   startDailyGame,
+  todayRunsOf,
   visibleStatus,
 } from "./daily-game-guard";
 import { dayKeyFor } from "./gamification-pure";
@@ -54,7 +60,7 @@ const startSchema = z.object({
 });
 const finishSchema = z.object({
   runId,
-  grid: z.string().regex(/^[1-9]{81}$/),
+  grid: z.string().refine(isSudokuGrid),
   requestId: gameRequestId,
 });
 const abandonSchema = z.object({ runId });
@@ -109,13 +115,11 @@ function newBoard(difficulty: SudokuDifficulty) {
 
 /** Lectura sin crear partidas; el personId siempre lo resuelve el servidor desde la sesión. */
 export async function getTodaySudoku(personId: string): Promise<TodaySudoku> {
-  return readToday(personId, async (db, { now, day, term, header }) => {
-    const mine = await runsOf(db, sudokuRun, personId);
-    const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day);
-    const credited = mine.find((row) => row.day === day && row.creditedAt !== null);
+  return readToday(personId, async (db, { now, header }) => {
+    const { open, credited, ofTerm } = await todayRunsOf(db, sudokuRun, personId, header);
     const solved: Record<SudokuDifficulty, number> = { EASY: 0, MEDIUM: 0, HARD: 0 };
-    for (const row of mine) {
-      if (row.status === "SOLVED" && row.termId === term?.id) {
+    for (const row of ofTerm) {
+      if (row.status === "SOLVED") {
         solved[row.difficulty] += 1;
       }
     }
@@ -328,10 +332,7 @@ export async function finishSudokuAs(actor: MemberActor, input: unknown): Promis
   return runCommand(actor, async (ctx) => {
     // El reloj se lee al llegar, antes de los candados.
     const now = new Date();
-    const open = await lockDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      termId: stored.termId,
-    });
+    const open = await lockDailyGame(ctx, DAILY_RULES, stored);
     const [row] = await ctx.tx.select().from(sudokuRun).where(own).limit(1).for("update");
     if (!row) {
       return { ok: false, reason: "NOT_FOUND" };
@@ -355,12 +356,7 @@ export async function finishSudokuAs(actor: MemberActor, input: unknown): Promis
     if (reused) {
       return { ok: false, reason: "REQUEST_CONFLICT", run: runView(row, now) };
     }
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
     if (refusal) {
       const expired = await closeRun(ctx, row, "EXPIRED", now);
       return { ok: false, reason: refusal, run: runView(expired, now) };

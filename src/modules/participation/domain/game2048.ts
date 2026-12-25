@@ -8,7 +8,6 @@ import { eventOf } from "@/domain-events/define";
 import { game2048Completed } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
 import {
-  GAME2048_MAX_MOVES,
   GAME2048_RULES_VERSION,
   game2048Reward,
   isGame2048Moves,
@@ -34,6 +33,7 @@ import {
   refusalToContinue,
   runsOf,
   startDailyGame,
+  todayRunsOf,
   visibleStatus,
 } from "./daily-game-guard";
 import { creditGame } from "./ledger";
@@ -47,10 +47,7 @@ type RunRow = typeof game2048Run.$inferSelect;
 const startSchema = z.object({ requestId: gameRequestId });
 const finishSchema = z.object({
   runId: z.string().min(1).max(80),
-  moves: z
-    .string()
-    .max(GAME2048_MAX_MOVES)
-    .regex(/^[UDLR]*$/),
+  moves: z.string().refine(isGame2048Moves),
   requestId: gameRequestId,
 });
 
@@ -83,18 +80,13 @@ function startedView(row: RunRow, now: Date): Game2048StartedView {
 
 /** Lectura sin crear partidas; el personId siempre lo resuelve el servidor desde la sesión. */
 export async function getTodayGame2048(personId: string): Promise<TodayGame2048> {
-  return readToday(personId, async (db, { now, day, term, header }) => {
-    const mine = await runsOf(db, game2048Run, personId);
-    const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day);
-    const credited = mine.find((row) => row.day === day && row.creditedAt !== null);
-    const best = mine
-      .filter((row) => row.termId === term?.id)
-      .reduce((top, row) => Math.max(top, row.score), 0);
+  return readToday(personId, async (db, { now, header }) => {
+    const { open, credited, ofTerm } = await todayRunsOf(db, game2048Run, personId, header);
     return {
       ...header,
       open: open ? startedView(open, now) : null,
       credited: credited ? runView(credited, now) : null,
-      best,
+      best: ofTerm.reduce((best, row) => Math.max(best, row.score), 0),
     };
   });
 }
@@ -237,7 +229,7 @@ export async function finishGame2048As(
   input: unknown,
 ): Promise<Game2048Result> {
   const parsed = finishSchema.safeParse(input);
-  if (!parsed.success || !isGame2048Moves(parsed.data.moves)) {
+  if (!parsed.success) {
     return { ok: false, reason: "INVALID_INPUT" };
   }
   const { runId, requestId } = parsed.data;
@@ -262,10 +254,7 @@ export async function finishGame2048As(
   return runCommand(actor, async (ctx) => {
     // El reloj se lee al llegar, antes de los candados.
     const now = new Date();
-    const open = await lockDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      termId: stored.termId,
-    });
+    const open = await lockDailyGame(ctx, DAILY_RULES, stored);
     const [row] = await ctx.tx.select().from(game2048Run).where(own).limit(1).for("update");
     if (!row) {
       return { ok: false, reason: "NOT_FOUND" };
@@ -274,12 +263,7 @@ export async function finishGame2048As(
     if (closed) {
       return closed;
     }
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
     if (refusal) {
       const expired = await expireRun(ctx, row, now);
       return { ok: false, reason: refusal, run: runView(expired, now) };

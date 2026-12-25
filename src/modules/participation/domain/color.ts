@@ -25,6 +25,7 @@ import {
   refusalToContinue,
   runsOf,
   startDailyGame,
+  todayRunsOf,
   visibleStatus,
 } from "./daily-game-guard";
 import { creditGame } from "./ledger";
@@ -81,18 +82,14 @@ function played(row: RunRow, now: Date): ColorResult {
 }
 
 export async function getTodayColor(personId: string): Promise<TodayColor> {
-  return readToday(personId, async (tx, { now, day, term, header }) => {
-    const mine = await runsOf(tx, colorRun, personId);
-    const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day);
-    const credited = mine.find((row) => row.day === day && row.creditedAt !== null);
+  return readToday(personId, async (db, { now, header }) => {
+    const { open, credited, ofTerm } = await todayRunsOf(db, colorRun, personId, header);
     return {
       serverNow: now.toISOString(),
       ...header,
       open: open ? runView(open, now) : null,
       credited: credited ? runView(credited, now) : null,
-      best: mine
-        .filter((row) => row.termId === term?.id)
-        .reduce((best, row) => Math.max(best, row.average ?? 0), 0),
+      best: ofTerm.reduce((best, row) => Math.max(best, row.average ?? 0), 0),
     };
   });
 }
@@ -188,12 +185,7 @@ async function expireIfRefused(
   const reason =
     row.rulesVersion !== COLOR_RULES_VERSION
       ? "EXPIRED"
-      : await refusalToContinue(ctx, DAILY_RULES, {
-          personId: row.personId,
-          game: row,
-          open,
-          now,
-        });
+      : await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
   if (reason)
     await ctx.tx
       .update(colorRun)

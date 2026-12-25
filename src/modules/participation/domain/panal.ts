@@ -278,12 +278,7 @@ export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promi
     // La palabra es la clave idempotente: también reconoce una respuesta de red perdida.
     if (game.words.includes(word)) return { ok: true, game, added: false };
     const now = new Date();
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
     if (refusal) return { ok: false, reason: refusal, game };
     const puzzle = playablePuzzle(row);
     if (!puzzle) return { ok: false, reason: "DICTIONARY_UNAVAILABLE", game };

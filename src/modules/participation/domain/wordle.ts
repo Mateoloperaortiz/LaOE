@@ -262,12 +262,7 @@ export async function submitWordleGuessAs(
     const game = gameView(row, attempts, now);
     if (row.status !== "IN_PROGRESS")
       return { ok: false, reason: row.status === "EXPIRED" ? "EXPIRED" : "FINISHED", game };
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
     // Sin elegibilidad la partida sigue abierta; vencida o con el semestre cerrado, termina.
     if (refusal === "NOT_ELIGIBLE") return { ok: false, reason: refusal, game };
     if (refusal) {
