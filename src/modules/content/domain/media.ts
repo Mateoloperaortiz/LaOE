@@ -9,7 +9,13 @@ import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
 import { eventOf } from "@/domain-events/define";
-import { deleteObject, headObject, presignRead, presignUpload } from "@/shared/adapters/storage";
+import {
+  deleteObject,
+  headObject,
+  type PresignUploadInput,
+  presignRead,
+  presignUpload,
+} from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { type MediaVariants, mediaAsset } from "../schema";
@@ -29,6 +35,7 @@ import {
   pickVariant,
   UPLOAD_EXPIRY_SECONDS,
   UPLOAD_KEY_PATTERN,
+  type UploadPurpose,
   type UploadScope,
   uploadKey,
 } from "./media-pure";
@@ -50,7 +57,7 @@ export const prepareUploadSchema = z.object({
 
 // Sin `purpose` es una subida del admin.
 type PrepareUploadInput = Omit<z.infer<typeof prepareUploadSchema>, "purpose"> & {
-  purpose?: "media" | "photo";
+  purpose?: UploadPurpose;
 };
 
 export interface PreparedUpload {
@@ -61,7 +68,7 @@ export interface PreparedUpload {
 }
 
 export async function signUpload(
-  input: Omit<Parameters<typeof presignUpload>[0], "expiresInSeconds">,
+  input: Omit<PresignUploadInput, "expiresInSeconds">,
 ): Promise<PreparedUpload> {
   const upload = await presignUpload({ ...input, expiresInSeconds: UPLOAD_EXPIRY_SECONDS });
   return {
@@ -72,17 +79,18 @@ export async function signUpload(
   };
 }
 
-const maxBytesFor = (photo: boolean) => (photo ? PHOTO_MAX_BYTES : MEDIA_MAX_BYTES);
+const MAX_BYTES: Record<UploadPurpose, number> = { media: MEDIA_MAX_BYTES, photo: PHOTO_MAX_BYTES };
 
 function uploadRejection(
   contentType: string,
   byteSize: number,
-  photo: boolean,
+  purpose: UploadPurpose,
 ): DomainError | null {
+  const photo = purpose === "photo";
   if (!isAllowedType(contentType)) {
     return new DomainError(t(photo ? "T-419" : "T-361"), "file");
   }
-  if (!isAllowedSize(byteSize, maxBytesFor(photo))) {
+  if (!isAllowedSize(byteSize, MAX_BYTES[purpose])) {
     return new DomainError(t(photo ? "T-419" : "T-362"), "file");
   }
   return null;
@@ -96,23 +104,24 @@ export async function prepareUpload(
   input: PrepareUploadInput,
   owner?: { personId: string },
 ): Promise<PreparedUpload> {
-  const photo = input.purpose === "photo";
+  const { contentType, byteSize, purpose = "media" } = input;
+  const photo = purpose === "photo";
   if (photo && !owner) {
     throw new DomainError(t("T-363"), "file");
   }
-  const rejection = uploadRejection(input.contentType, input.byteSize, photo);
+  const rejection = uploadRejection(contentType, byteSize, purpose);
   if (rejection) {
     throw rejection;
   }
   const key =
     photo && owner
-      ? photoKey(owner.personId, input.contentType, createId())
-      : uploadKey(input.contentType, createId());
+      ? photoKey(owner.personId, contentType, createId())
+      : uploadKey(contentType, createId());
   return signUpload({
     key,
-    contentType: input.contentType,
+    contentType,
     minBytes: MEDIA_MIN_BYTES,
-    maxBytes: maxBytesFor(photo),
+    maxBytes: MAX_BYTES[purpose],
   });
 }
 
@@ -183,7 +192,7 @@ export async function confirmUpload(
     throw new DomainError(t("T-363"), "file");
   }
   const contentType = info.contentType ?? "";
-  const rejection = uploadRejection(contentType, info.byteSize, photo);
+  const rejection = uploadRejection(contentType, info.byteSize, purpose);
   if (rejection) {
     await deleteObject(input.key);
     throw rejection;

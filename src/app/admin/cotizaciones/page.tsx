@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { type SearchParams, single, withQuery } from "@/app/_lib/search";
+import { single, withQuery } from "@/app/_lib/search";
 import { getQuoteWorkspace } from "@/modules/finance";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -12,7 +12,7 @@ import { Companions, Suppliers } from "./Directory";
 
 export const metadata: Metadata = { title: t("T-5660") };
 
-export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
+export default async function Page({ searchParams }: PageProps<"/admin/cotizaciones">) {
   const query = await searchParams;
   const { actor, grants } = await financeAccess();
   const view = single(query.vista);

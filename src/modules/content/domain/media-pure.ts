@@ -31,7 +31,7 @@ export const UPLOAD_KEY_PATTERN =
   /^(uploads\/\d{4}\/\d{2}\/[a-z0-9]{10,40}|photos\/[a-z0-9]{10,40}\/[a-z0-9]{10,40})\.(jpg|png|webp)$/;
 
 /** "media" es la subida del admin; "photo" la foto propia de un miembro. */
-type UploadPurpose = "media" | "photo";
+export type UploadPurpose = "media" | "photo";
 
 /**
  * Quién autorizó la confirmación (ADR-113). Lo declara quien llama, que es quien conoce la sesión:
