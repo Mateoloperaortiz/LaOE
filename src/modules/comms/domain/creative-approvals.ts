@@ -6,7 +6,7 @@ import { type Actor, type Executor, enqueueEvent, runCommand, type Tx } from "@/
 import { creativeUploadExpires } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { createAnnouncement, isCreativeOnBoard, publishAnnouncement } from "@/modules/content";
-import { listEditionRefs } from "@/modules/events";
+import { editionLabel, listEditionRefs } from "@/modules/events";
 import {
   type BoardDecision,
   boardApprovalLabel,
@@ -309,9 +309,7 @@ export async function listCreativeApprovals(filter: CreativeFilter, now = new Da
     ),
   ]);
   const names = new Map(committees.map((c) => [c.id, c.name]));
-  const originNames = new Map(
-    [...editions].map(([id, edition]) => [id, `${edition.eventName} · ${edition.name}`]),
-  );
+  const originNames = new Map([...editions].map(([id, edition]) => [id, editionLabel(edition)]));
   return rows.map((row) => ({
     ...row,
     committeeName: row.committeeId

@@ -4,7 +4,7 @@ import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { personNames } from "@/app/admin/_kit/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { Section } from "@/app/admin/_kit/Section";
-import { listEditionRefs } from "@/modules/events";
+import { editionLabel, listEditionRefs } from "@/modules/events";
 import { currentSeatAuthority } from "@/modules/people";
 import {
   editionClosure,
@@ -108,7 +108,7 @@ export default async function Page({
 
   return (
     <div className="flex flex-col gap-6">
-      <ScreenHeader title={`${edition.eventName} · ${edition.name}`} description={titulo} />
+      <ScreenHeader title={editionLabel(edition)} description={titulo} />
       <p className="text-sm">
         <Link href="/admin/cap/ediciones">{textos[12]}</Link>
       </p>

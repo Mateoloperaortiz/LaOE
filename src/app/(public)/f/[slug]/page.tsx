@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import type { SearchParams } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
-import { getEdition } from "@/modules/events";
+import { editionLabel, getEdition } from "@/modules/events";
 import { getPublicForm, HONEYPOT_FIELD } from "@/modules/forms";
 import { type Actor, getActor, loginUrl } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
@@ -65,11 +65,7 @@ function Enviado({
   return (
     <section aria-live="polite" className="flex max-w-2xl flex-col gap-4">
       {gracias ? <Markdown source={gracias} /> : <p className="text-display-md">{t("T-859")}</p>}
-      {edicion ? (
-        <p className="text-lg">
-          {t("T-867", { edición: `${edicion.eventName} · ${edicion.name}` })}
-        </p>
-      ) : null}
+      {edicion ? <p className="text-lg">{t("T-867", { edición: editionLabel(edicion) })}</p> : null}
       {edicion && entrada ? (
         <p className="flex flex-col gap-1">
           <Link href={`/entrada/${entrada}`} className="self-start text-lg font-semibold underline">

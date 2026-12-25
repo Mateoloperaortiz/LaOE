@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { editionLabel } from "@/modules/events";
 import { registrationsResource } from "@/modules/forms/admin";
 import { ResourcePage } from "../../../../../_kit/ResourcePage";
 import { findEdition, requireEdition } from "../edition";
@@ -29,7 +30,7 @@ export default async function Page({
       searchParams={await searchParams}
       basePath={`/admin/eventos/${id}/ediciones/${edicion.id}/inscritos`}
       fixedFilters={{ editionId: edicion.id }}
-      title={`${registrationsResource.names.plural} · ${edicion.eventName} · ${edicion.name}`}
+      title={`${registrationsResource.names.plural} · ${editionLabel(edicion)}`}
     />
   );
 }

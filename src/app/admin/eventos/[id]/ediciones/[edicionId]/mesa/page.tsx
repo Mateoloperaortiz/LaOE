@@ -4,6 +4,7 @@ import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { memberOptions, selectableMembers } from "@/app/admin/_kit/members";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { TableHead } from "@/app/admin/_kit/table";
+import { editionLabel } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
@@ -151,7 +152,7 @@ export default async function Page({
           {t("T-318", { evento: edicion.eventName })}
         </Link>
         <h1 className="text-display-lg">
-          {t("T-2266")} · {edicion.eventName} · {edicion.name}
+          {t("T-2266")} · {editionLabel(edicion)}
         </h1>
         <p className="text-sm text-tinta-suave">{formatDateTime(edicion.startsAt)}</p>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-2267")}</p>

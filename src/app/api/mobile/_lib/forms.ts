@@ -1,4 +1,4 @@
-import { getEdition } from "@/modules/events";
+import { editionLabel, getEdition } from "@/modules/events";
 import { getPublicForm, HONEYPOT_FIELD, submitFormAs } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
 import { answerSurveyAs, getSurveyInviteForActor } from "@/modules/participation";
@@ -77,9 +77,7 @@ async function thanksRows(form: PublicForm, params: URLSearchParams): Promise<Mo
   const { editionId } = form.parsedActions;
   const edition = params.get("inscrito") === "1" && editionId ? await getEdition(editionId) : null;
   if (!edition) return rows;
-  rows.push(
-    textRow("registered", t("T-867", { edición: `${edition.eventName} · ${edition.name}` })),
-  );
+  rows.push(textRow("registered", t("T-867", { edición: editionLabel(edition) })));
   const ticket = params.get("entrada") ?? "";
   if (/^[A-Za-z0-9_-]{24}$/.test(ticket)) {
     const [open, save] = tList("T-5032");
