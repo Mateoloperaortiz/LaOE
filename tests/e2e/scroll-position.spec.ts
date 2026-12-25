@@ -1,6 +1,5 @@
 import { expect } from "@playwright/test";
 import sharp from "sharp";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import {
   seedMediaAsset,
@@ -28,7 +27,6 @@ async function seedLongOccasionList(prefix: string): Promise<void> {
       checkInClosesAt: new Date(startsAt + 3_600_000),
     });
   }
-  await closeDb();
 }
 
 test("actualizar una fila al final del listado conserva la posición de la página", async ({
@@ -61,7 +59,6 @@ test("subir una imagen conserva la posición al volver al listado de medios", as
   for (let index = 0; index < 20; index += 1) {
     await seedMediaAsset(`scroll/${prefix}-${index}.jpg`);
   }
-  await closeDb();
   await page.goto(`/admin/medios?q=${prefix}&nuevo=1`);
   const panel = page.getByRole("dialog");
   await expect(panel).toBeVisible();
@@ -187,7 +184,6 @@ for (const width of [390, 1440]) {
       await seedWorkGroupMembership(groupId, personId, "GOOD", admin.id);
       lastPersonId = personId;
     }
-    await closeDb();
 
     await page.goto(`/admin/permanencia/evaluaciones?termId=${current.id}`);
     const group = page.getByRole("region", { name: groupName, exact: true });

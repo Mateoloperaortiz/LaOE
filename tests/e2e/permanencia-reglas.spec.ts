@@ -1,8 +1,6 @@
 import { expect } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
-import { permanenceTable } from "@/modules/permanence/schema";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedPermission, seedRule, seedTable } from "../factories";
@@ -10,7 +8,6 @@ import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, E2E_CLOSING_TERM, homeCommittee, memberPerson } from "./identities";
-import { drenarOutbox } from "./outbox";
 
 // Tablas de permanencia (ADR-036): GH carga la referencia sobre el término de pruebas, crea un
 // criterio de comité y bloquea la tabla; el líder edita la suya, no abre un criterio de otra tabla
@@ -34,7 +31,6 @@ test.describe("GH", () => {
     const home = await homeCommittee();
     slug = home.slug;
     name = home.name;
-    await closeDb();
   });
 
   test("carga la referencia, crea un criterio de comité y bloquea la tabla", async ({ page }) => {
@@ -129,25 +125,6 @@ test.describe("líder", () => {
     committeeId = home.id;
     currentTermId = current.id;
     await seedPermission(member.id, "COMMITTEE_LEADER", home.id);
-    await closeDb();
-  });
-
-  test.afterEach(async () => {
-    await drenarOutbox();
-    const db = getDb();
-    const member = await memberPerson();
-    if (member) {
-      await db.delete(permission).where(eq(permission.personId, member.id));
-    }
-    await db
-      .delete(permanenceTable)
-      .where(
-        and(
-          eq(permanenceTable.termId, currentTermId),
-          eq(permanenceTable.committeeId, committeeId),
-        ),
-      );
-    await closeDb();
   });
 
   test("edita la tabla de su comité y respeta el bloqueo de GH", async ({ page }) => {
@@ -184,7 +161,6 @@ test.describe("líder", () => {
         params: {},
       }),
     };
-    await closeDb();
     await page.goto(`/admin/comites/${slug}/permanencia?accion=editar&regla=${ajena.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(copyPattern("T-818"));
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -192,7 +168,6 @@ test.describe("líder", () => {
 
     // GH bloquea la tabla (por SQL, como lo haría desde /admin/permanencia/reglas).
     await seedTable(currentTermId, committeeId, { lockedAt: new Date(), comment: "e2e-bloqueo" });
-    await closeDb();
     await page.reload();
     await expect(page.getByText(copyPattern("T-731"))).toBeVisible();
     await expect(page.getByRole("link", { name: tList("T-715")[0] })).toHaveCount(0);

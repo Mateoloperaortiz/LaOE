@@ -1,9 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { inventoryItem } from "@/modules/inventory/schema";
-import { appointment } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import {
   seedAppointment,
@@ -23,19 +22,11 @@ import { currentTerm, memberPerson } from "./identities";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const marca = randomBytes(3).toString("hex");
-let vpId = "";
 
 test.beforeEach(async () => {
   const member = await memberPerson();
   const current = await currentTerm();
-  vpId = await seedAppointment(member.id, current.id, "VP_ADMIN");
-});
-
-test.afterEach(async () => {
-  await getDb()
-    .delete(appointment)
-    .where(and(eq(appointment.id, vpId)));
-  await closeDb();
+  await seedAppointment(member.id, current.id, "VP_ADMIN");
 });
 
 test("la VP crea un material, ve sus etiquetas y no entra a Personas", async ({ page }) => {

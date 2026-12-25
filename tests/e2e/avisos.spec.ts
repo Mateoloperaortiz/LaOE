@@ -38,7 +38,7 @@ test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído
   expect(unread).toBeGreaterThanOrEqual(2);
   const [, uno, varios] = tList("T-4889");
   const campana = page.getByRole("link", {
-    name: (unread === 1 ? uno : varios)?.replace("{n}", String(unread)) ?? "",
+    name: (unread === 1 ? uno : varios)?.replace("{n}", String(unread)),
     exact: true,
   });
   await expect(campana).toBeVisible();

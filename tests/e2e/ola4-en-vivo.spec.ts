@@ -1,16 +1,17 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect } from "@playwright/test";
-import { and, eq, like } from "drizzle-orm";
+import { expect, type Page } from "@playwright/test";
+import { and, eq } from "drizzle-orm";
 import QRCode from "qrcode";
-import { closeDb, getDb } from "@/db/client";
-import { checkIn, occasion } from "@/modules/participation/schema";
+import { getDb } from "@/db/client";
+import { checkIn } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, memberIds } from "./identities";
+import { openAs } from "./sessions";
 
 // La ola 4 (ADR-179, ADR-182): una consulta de asamblea que se crea en la consola, se vota desde el
 // celular y se ve en el proyector sin recargar; la consola de una ocasión en el proyector; y la
@@ -21,10 +22,18 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 const [, pregunta, opciones, , crear, abrir] = tList("T-4992");
 const [, yaVotaste, , votar] = tList("T-5002");
 
-test.afterAll(async () => {
-  await getDb().delete(occasion).where(like(occasion.title, "e2e-Ola4%"));
-  await closeDb();
-});
+/** Crea la consulta y la abre desde la consola de la ocasión. */
+async function abrirConsulta(page: Page, occasionId: string, texto: string): Promise<void> {
+  await page.goto(`/admin/ocasiones/${occasionId}`);
+  await page.getByLabel(pregunta, { exact: true }).fill(texto);
+  await page.getByLabel(opciones, { exact: true }).fill("Sí\nNo");
+  await page.getByRole("button", { name: crear, exact: true }).click();
+  await expect(page).toHaveURL(/consultas=1/);
+  await page.getByRole("button", { name: abrir, exact: true }).click();
+  await expect(page).toHaveURL(/consultas=1/);
+  // La URL ya traía `consultas=1` tras crear la consulta: esperamos a que termine de abrirla.
+  await expect(page.getByRole("button", { name: abrir, exact: true })).toHaveCount(0);
+}
 
 test("una consulta se vota desde el celular y el proyector la cuenta sin recargar", async ({
   page,
@@ -39,30 +48,17 @@ test("una consulta se vota desde el celular y el proyector la cuenta sin recarga
   });
   await seedCheckIn(assembly.id, memberId, "APPROVED");
 
-  await page.goto(`/admin/ocasiones/${assembly.id}`);
-  await page
-    .getByLabel(pregunta ?? "", { exact: true })
-    .fill("¿Hacemos la integración el viernes?");
-  await page.getByLabel(opciones ?? "", { exact: true }).fill("Sí\nNo");
-  await page.getByRole("button", { name: crear, exact: true }).click();
-  await expect(page).toHaveURL(/consultas=1/);
-  await page.getByRole("button", { name: abrir, exact: true }).click();
-  await expect(page).toHaveURL(/consultas=1/);
-  // La URL ya traía `consultas=1` tras crear la consulta: esperamos a que termine de abrirla.
-  await expect(page.getByRole("button", { name: abrir, exact: true })).toHaveCount(0);
+  await abrirConsulta(page, assembly.id, "¿Hacemos la integración el viernes?");
 
   const projector = await page.context().newPage();
   await projector.goto(`/presentar/asamblea/${assembly.id}`);
   await expect(projector.getByText("¿Hacemos la integración el viernes?")).toBeVisible();
   await expect(projector.getByText(t("T-5000", { n: 0 })).first()).toBeVisible();
-
-  const memberContext = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const phone = await memberContext.newPage();
+  const phone = await openAs(browser, "member");
   await phone.goto(`/app/asamblea/${assembly.id}`);
   await phone.getByRole("radio", { name: "Sí", exact: true }).check();
   await phone.getByRole("button", { name: votar, exact: true }).click();
-  await expect(phone.getByText(yaVotaste ?? "", { exact: true }).first()).toBeVisible();
-  await memberContext.close();
+  await expect(phone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
 
   // El proyector se entera por el flujo en vivo, sin que nadie lo recargue.
   await expect(projector.getByText(t("T-5000", { n: 1 })).first()).toBeVisible({ timeout: 15_000 });
@@ -84,20 +80,10 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await seedCheckIn(assembly.id, memberId, "APPROVED");
 
   // Quien opera crea una consulta abierta y deja otra en borrador.
-  await page.goto(`/admin/ocasiones/${assembly.id}`);
-  await page.getByLabel(pregunta ?? "", { exact: true }).fill("¿Seguimos con el segundo punto?");
-  await page.getByLabel(opciones ?? "", { exact: true }).fill("Sí\nNo");
-  await page.getByRole("button", { name: crear, exact: true }).click();
-  await expect(page).toHaveURL(/consultas=1/);
-  await page.getByRole("button", { name: abrir, exact: true }).click();
-  await expect(page).toHaveURL(/consultas=1/);
-  // La URL ya traía `consultas=1` tras crear la consulta: esperamos a que termine de abrirla.
-  await expect(page.getByRole("button", { name: abrir, exact: true })).toHaveCount(0);
+  await abrirConsulta(page, assembly.id, "¿Seguimos con el segundo punto?");
 
-  await page
-    .getByLabel(pregunta ?? "", { exact: true })
-    .fill("Borrador interno que no se proyecta");
-  await page.getByLabel(opciones ?? "", { exact: true }).fill("Opción 1\nOpción 2");
+  await page.getByLabel(pregunta, { exact: true }).fill("Borrador interno que no se proyecta");
+  await page.getByLabel(opciones, { exact: true }).fill("Opción 1\nOpción 2");
   await page.getByRole("button", { name: crear, exact: true }).click();
   await expect(page.getByText("Borrador interno que no se proyecta")).toBeVisible();
 
@@ -112,16 +98,12 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await expect(operatorPhone.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
   await operatorPhone.getByRole("radio", { name: "Sí", exact: true }).check();
   await operatorPhone.getByRole("button", { name: votar, exact: true }).click();
-  await expect(operatorPhone.getByText(yaVotaste ?? "", { exact: true }).first()).toBeVisible();
-
-  // Otro miembro vota y fuerza un nuevo evento SSE en el proyector y en el celular del operador.
-  const memberContext = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const memberPhone = await memberContext.newPage();
+  await expect(operatorPhone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
+  const memberPhone = await openAs(browser, "member");
   await memberPhone.goto(`/app/asamblea/${assembly.id}`);
   await memberPhone.getByRole("radio", { name: "No", exact: true }).check();
   await memberPhone.getByRole("button", { name: votar, exact: true }).click();
-  await expect(memberPhone.getByText(yaVotaste ?? "", { exact: true }).first()).toBeVisible();
-  await memberContext.close();
+  await expect(memberPhone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
 
   await expect(projector.getByText(t("T-5000", { n: 2 })).first()).toBeVisible({ timeout: 15_000 });
   await expect(projector.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
@@ -129,7 +111,7 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await expect(operatorPhone.getByText(t("T-5000", { n: 2 })).first()).toBeVisible({
     timeout: 15_000,
   });
-  await expect(operatorPhone.getByText(yaVotaste ?? "", { exact: true }).first()).toBeVisible();
+  await expect(operatorPhone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
   await expect(operatorPhone.getByRole("button", { name: votar, exact: true })).toHaveCount(0);
   await expect(operatorPhone.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
 });
@@ -175,12 +157,9 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
   const { termId, memberId } = await memberIds();
   const seeded = await seedOccasion(termId, { title: "e2e-Ola4 mala señal", points: 0 });
   const key = `oe.sin-senal.${seeded.id}`;
-
-  const memberContext = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const memberPage = await memberContext.newPage();
+  const memberPage = await openAs(browser, "member");
   await memberPage.goto("/app/carnet");
   const token = (await memberPage.locator("figure[data-token]").getAttribute("data-token")) ?? "";
-  await memberContext.close();
   expect(token).toMatch(/^oe1\./);
 
   const dir = mkdtempSync(join(tmpdir(), "carnet-mala-senal-"));
@@ -203,9 +182,9 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
     await page.locator("input[type=file]").setInputFiles(foto);
 
     const [queuedCopy, pendingCopy] = tList("T-5007");
-    await expect(page.locator('[data-estado="pendiente"]')).toHaveText(queuedCopy ?? "");
+    await expect(page.locator('[data-estado="pendiente"]')).toHaveText(queuedCopy);
     await expect(page.locator('[data-cola-pendiente="1"]')).toContainText(
-      (pendingCopy ?? "").replace("{n}", "1"),
+      pendingCopy.replace("{n}", "1"),
     );
     const stored = await page.evaluate(
       (storageKey) => window.localStorage.getItem(storageKey),
@@ -245,13 +224,10 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
   const seeded = await seedOccasion(termId, { title: "e2e-Ola4 rechazos cola", points: 0 });
   // Miembro E2E ya tiene asistencia aprobada: al subir su carnet en la cola, el servidor responde rechazo.
   await seedCheckIn(seeded.id, memberId, "APPROVED");
-
-  const memberContext = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const memberPage = await memberContext.newPage();
+  const memberPage = await openAs(browser, "member");
   await memberPage.goto("/app/carnet");
   const validToken =
     (await memberPage.locator("figure[data-token]").getAttribute("data-token")) ?? "";
-  await memberContext.close();
   expect(validToken).toMatch(/^oe1\./);
 
   const key = `oe.sin-senal.${seeded.id}`;
@@ -276,7 +252,7 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
   const [rejectedTitle, dismissRejected] = tList("T-5222");
   const alert = page.locator('[data-cola-rechazos="2"]');
   await expect(alert).toBeVisible();
-  await expect(alert).toContainText(rejectedTitle ?? "");
+  await expect(alert).toContainText(rejectedTitle);
   await expect(alert).toContainText(t("T-618"));
   await expect(alert).toContainText(t("T-601", { nombre: "Miembro E2E" }));
   await sinViolaciones(page);

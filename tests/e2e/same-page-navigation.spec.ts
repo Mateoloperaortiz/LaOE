@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { adjustPointsAs } from "@/modules/participation";
 import { t, tList } from "@/shared/copy";
 import {
@@ -68,7 +67,6 @@ async function seedLongPointsPage(): Promise<string> {
     });
     await seedCheckIn(assembly.id, member.id);
   }
-  await closeDb();
   return current.id;
 }
 

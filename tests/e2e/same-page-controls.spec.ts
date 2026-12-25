@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedCommittee } from "../factories";
 import { test } from "./fixtures";
@@ -19,7 +18,6 @@ async function seedLongCommitteeList(): Promise<{ id: string; slug: string; name
   const slug = "e2e-control-zafirox";
   const name = "Comité sintético ZafiroX";
   const id = await seedCommittee(slug, name, { publicationStatus: "DRAFT" });
-  await closeDb();
   return { id, slug, name };
 }
 

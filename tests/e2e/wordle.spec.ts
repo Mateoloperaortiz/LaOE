@@ -1,13 +1,12 @@
 import { expect } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { pointEntry, wordleGame } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
-import { drenarOutbox } from "./outbox";
 import { downloadOwnData } from "./own-data";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -28,10 +27,6 @@ test.beforeEach(async () => {
     .delete(pointEntry)
     .where(and(eq(pointEntry.personId, id), eq(pointEntry.kind, "WORDLE")));
   await getDb().delete(wordleGame).where(eq(wordleGame.personId, id));
-});
-test.afterEach(async () => {
-  await drenarOutbox();
-  await closeDb();
 });
 
 test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una sola victoria", async ({

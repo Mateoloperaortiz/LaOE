@@ -2,14 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { campaign, emailTemplate } from "@/modules/comms/schema";
-import { document as documentTable } from "@/modules/content/schema";
-import { card, organization, pipeline } from "@/modules/crm/schema";
-import { event } from "@/modules/events/schema";
-import { form } from "@/modules/forms/schema";
-import { occasion } from "@/modules/participation/schema";
-import { committee, segment } from "@/modules/people/schema";
-import { workGroup } from "@/modules/permanence/schema";
+import { committee } from "@/modules/people/schema";
 import {
   seedCall,
   seedCampaign,
@@ -41,7 +34,6 @@ function first<T>(rows: T[]): T {
 export interface AdminDetails {
   routes: string[];
   pipelineId: string;
-  remove: () => Promise<void>;
 }
 
 export async function seedAdminDetails(): Promise<AdminDetails> {
@@ -134,21 +126,7 @@ export async function seedAdminDetails(): Promise<AdminDetails> {
     `/admin/pipelines/${flow.id}`,
     `/admin/plantillas/${template.id}`,
   ];
-  const remove = async () => {
-    const db = getDb();
-    await db.delete(campaign).where(eq(campaign.id, mail.id));
-    await db.delete(emailTemplate).where(eq(emailTemplate.id, template.id));
-    await db.delete(segment).where(eq(segment.id, audience.id));
-    await db.delete(card).where(eq(card.pipelineId, flow.id));
-    await db.delete(pipeline).where(eq(pipeline.id, flow.id));
-    await db.delete(organization).where(eq(organization.id, org.id));
-    await db.delete(workGroup).where(eq(workGroup.id, group.id));
-    await db.delete(form).where(eq(form.id, questionnaire.id));
-    await db.delete(occasion).where(eq(occasion.id, activity.id));
-    await db.delete(event).where(eq(event.id, permanent.id));
-    await db.delete(documentTable).where(eq(documentTable.id, pdf.id));
-  };
-  return { routes, pipelineId: flow.id, remove };
+  return { routes, pipelineId: flow.id };
 }
 
 /** Cada detalle responde, tiene un solo título, no desborda el ancho y pasa axe en ese tema. */

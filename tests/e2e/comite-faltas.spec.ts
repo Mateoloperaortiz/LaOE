@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { person, sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { E2E_CALENDAR } from "./calendar";
@@ -89,7 +89,6 @@ test("la dirección registra una falta leve a un miembro de su comité y queda a
     .select()
     .from(sanction)
     .where(eq(sanction.personId, scenario.memberId));
-  await closeDb();
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({
     personId: scenario.memberId,

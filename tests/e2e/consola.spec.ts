@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
@@ -50,7 +49,6 @@ test.beforeEach(async () => {
     checkInClosesAt: new Date(now + 3_600_000),
   });
   occasionId = row.id;
-  await closeDb();
 });
 
 test("la consola muestra el QR y el contador, y el modo anfitrión registra por nombre", async ({
@@ -68,30 +66,27 @@ test("la consola muestra el QR y el contador, y el modo anfitrión registra por 
   await sinViolaciones(page);
 
   // Anfitrión: buscar por nombre y registrar a una persona sin sesión.
+  const registrar = async () => {
+    await page.getByRole("textbox", { name: t("T-599") }).fill("Miembro E2E");
+    await page.getByRole("button", { name: t("T-250"), exact: true }).click();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Miembro E2E" })
+      .getByRole("button", { name: tList("T-598")[1], exact: true })
+      .click();
+  };
   await page.goto(`/admin/ocasiones/${occasionId}/anfitrion`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     t("T-614", { título: "e2e-Consola de prueba" }),
   );
   await expect(page.getByRole("button", { name: tList("T-616")[0] })).toBeVisible();
-  await page.getByRole("textbox", { name: t("T-599") }).fill("Miembro E2E");
-  await page.getByRole("button", { name: t("T-250"), exact: true }).click();
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: "Miembro E2E" })
-    .getByRole("button", { name: tList("T-598")[1], exact: true })
-    .click();
+  await registrar();
   await expect(page.getByText(t("T-602", { nombre: "Miembro E2E" }))).toBeVisible();
   await expect(page.locator("main")).not.toContainText("@eafit.edu.co");
   await sinViolaciones(page);
 
   // Otra vez: ya estaba registrado.
-  await page.getByRole("textbox", { name: t("T-599") }).fill("Miembro E2E");
-  await page.getByRole("button", { name: t("T-250"), exact: true }).click();
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: "Miembro E2E" })
-    .getByRole("button", { name: tList("T-598")[1], exact: true })
-    .click();
+  await registrar();
   await expect(page.getByText(t("T-601", { nombre: "Miembro E2E" }))).toBeVisible();
 
   // La consola refleja el registro y el código rotativo se activa desde ahí.
@@ -197,7 +192,7 @@ test("una foto que llega mientras el navegador pide el permiso deja la cámara s
   const stop = page.getByRole("button", { name: tList("T-616")[1], exact: true });
 
   // Una foto apaga la cámara antes de responder (ADR-120), traiga lo que traiga. Esta no abre.
-  await page.getByLabel(tList("T-616")[2] ?? "").setInputFiles({
+  await page.getByLabel(tList("T-616")[2]).setInputFiles({
     name: "e2e-foto-que-no-abre.png",
     mimeType: "image/png",
     buffer: Buffer.from("e2e: esto no es una imagen"),

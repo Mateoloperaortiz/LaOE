@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { copyPattern, itemPattern } from "../helpers/copy";
@@ -28,7 +27,6 @@ test.beforeEach(async () => {
     checkInOpensAt: new Date(now + 11 * 3_600_000),
     checkInClosesAt: new Date(now + 14 * 3_600_000),
   });
-  await closeDb();
 });
 
 test("el miembro ve el aviso de la asamblea obligatoria en el inicio y en su permanencia", async ({

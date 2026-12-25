@@ -1,7 +1,4 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
 import { evaluateAs, grantManualCreditAs } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import {
@@ -41,7 +38,6 @@ test.describe("director de GH", () => {
       evaluatorIds: [admin.id],
     });
     await seedWorkGroupMembership(groupId, member.id);
-    await closeDb();
   });
 
   test("evalúa buen desempeño en el GAP desde la bandeja", async ({ page }) => {
@@ -68,7 +64,6 @@ test.describe("director de GH", () => {
       params: {},
       sortOrder: 9,
     });
-    await closeDb();
     await page.goto(`/admin/personas/${member.id}?pestana=permanencia&accion=credito`);
     const panel = page.getByRole("dialog");
     await panel
@@ -144,15 +139,6 @@ test.describe("líder", () => {
     const { member, home } = await ids();
     slug = home.slug;
     await seedPermission(member.id, "COMMITTEE_LEADER", home.id);
-    await closeDb();
-  });
-
-  test.afterEach(async () => {
-    await drenarOutbox();
-    const { member } = await ids();
-    const db = getDb();
-    await db.delete(permission).where(eq(permission.personId, member.id));
-    await closeDb();
   });
 
   test("pone un puntaje con observación y nombra al destacado del mes", async ({ page }) => {
@@ -163,7 +149,6 @@ test.describe("líder", () => {
     });
     await seedMembership(director, current.id);
     await seedCommitteeMembership(director, home.id, current.id, "GESTION_HUMANA");
-    await closeDb();
 
     await page.goto(`/admin/comites/${slug}/permanencia`);
     const scores = page.getByRole("region", { name: tList("T-819")[1], exact: true });

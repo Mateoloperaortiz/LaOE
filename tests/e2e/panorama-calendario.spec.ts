@@ -1,8 +1,5 @@
 import { expect } from "@playwright/test";
-import { like } from "drizzle-orm";
 import { CALENDAR_LAYERS } from "@/app/admin/_kit/calendar-grid";
-import { closeDb, getDb } from "@/db/client";
-import { occasion } from "@/modules/participation/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
@@ -18,11 +15,6 @@ const [calendarioTitulo, , mesLabel, , , , , aplicar] = tList("T-4918");
 const capas = tLabels("T-4919", CALENDAR_LAYERS);
 const [actividadTitulo, propiedadesTitulo, verLinea] = tList("T-4917");
 
-test.afterAll(async () => {
-  await getDb().delete(occasion).where(like(occasion.title, "e2e-Calendario%"));
-  await closeDb();
-});
-
 test("el Panorama de ADMIN trae los bloques de junta, gestión humana y comunicaciones", async ({
   page,
 }) => {
@@ -32,9 +24,7 @@ test("el Panorama de ADMIN trae los bloques de junta, gestión humana y comunica
     await expect(page.getByRole("region", { name: titulo, exact: true })).toBeVisible();
   }
   await expect(
-    page
-      .getByRole("region", { name: juntaTitulo, exact: true })
-      .getByText(tList("T-4923")[0] ?? ""),
+    page.getByRole("region", { name: juntaTitulo, exact: true }).getByText(tList("T-4923")[0]),
   ).toBeVisible();
   await sinViolaciones(page);
 });
@@ -50,7 +40,7 @@ test("el Calendario muestra lo de hoy por semana y por mes, y apaga una capa", a
   });
 
   await page.goto("/admin/calendario");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(calendarioTitulo ?? "");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(calendarioTitulo);
   const hoy = page.locator(".admin-calendar-day[data-hoy='true']");
   await expect(hoy.getByRole("link", { name: /e2e-Calendario actividad/ })).toBeVisible();
   await expect(hoy.getByRole("link", { name: /e2e-Calendario asamblea/ })).toBeVisible();

@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { appointment, sanction } from "@/modules/people/schema";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -23,7 +23,6 @@ import { currentTerm, memberPerson } from "./identities";
 const marca = randomBytes(3).toString("hex");
 const CAUSE = "e2e-Incumplió un compromiso con un aliado y presentó descargos por escrito";
 const REASON = "e2e-La junta revisó los descargos y levantó la sanción";
-const limpiar: string[] = [];
 
 async function sancionable() {
   const current = await currentTerm();
@@ -38,14 +37,6 @@ async function sancionable() {
   return { termId: current.id, target, name: `Persona Sancionable ${marca}` };
 }
 
-test.afterEach(async () => {
-  if (limpiar.length > 0)
-    await getDb()
-      .delete(appointment)
-      .where(inArray(appointment.id, limpiar.splice(0)));
-  await closeDb();
-});
-
 test.describe("la VP de Gestión Humana", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -54,8 +45,7 @@ test.describe("la VP de Gestión Humana", () => {
   }) => {
     const f = await sancionable();
     const member = await memberPerson();
-    limpiar.push(await seedAppointment(member.id, f.termId, "VP_GH"));
-    await closeDb();
+    await seedAppointment(member.id, f.termId, "VP_GH");
 
     const [recordLabel = "", revokeLabel = ""] = tList("T-2232");
     const [personField = ""] = tList("T-5098");
@@ -73,7 +63,6 @@ test.describe("la VP de Gestión Humana", () => {
 
     // Lo que registra la VP de GH queda avalado de una vez, a su nombre y por su cargo.
     const [recorded] = await getDb().select().from(sanction).where(eq(sanction.personId, f.target));
-    await closeDb();
     expect(recorded).toMatchObject({
       kind: "MAJOR",
       cause: CAUSE,
@@ -109,7 +98,6 @@ test.describe("ADMIN", () => {
     page,
   }) => {
     const f = await sancionable();
-    await closeDb();
 
     await page.goto(`/admin/personas/${f.target}?pestana=membresia`);
     const [recordLabel = "", revokeLabel = ""] = tList("T-2232");

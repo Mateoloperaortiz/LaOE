@@ -8,6 +8,7 @@ import { sinViolaciones } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -95,9 +96,7 @@ test("catálogos por macroevento y acceso reservado a ADMIN", async ({ page, bro
     await page.goto(`/admin/macroeventos/${slug}`);
     await expect(page.getByRole("heading", { level: 3 })).toHaveCount(count);
   }
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const memberPage = await context.newPage();
+  const memberPage = await openAs(browser, "member");
   await memberPage.goto("/admin/macroeventos/inventiva");
   await expect(memberPage).toHaveURL(/\/app$/);
-  await context.close();
 });

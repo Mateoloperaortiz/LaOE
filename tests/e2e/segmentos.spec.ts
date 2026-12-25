@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { sql } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
@@ -32,7 +32,6 @@ test("un segmento se crea con filtros, cuenta personas y su export exige step-up
   );
   // Los límites de OTP por correo (5 cada 15 minutos) no deben depender de las pruebas anteriores.
   await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
-  await closeDb();
   const blocked = await page.request.get(href ?? "", { maxRedirects: 0 });
   expect(blocked.status()).toBe(302);
   expect(blocked.headers().location).toContain("/ingresar/paso");

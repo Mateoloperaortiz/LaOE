@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { copyPattern } from "../helpers/copy";
@@ -30,7 +29,6 @@ test.describe("miembro", () => {
       checkInClosesAt: new Date(now + 3_600_000),
     });
     publicId = row.publicId;
-    await closeDb();
   });
 
   test("ve su permanencia y el criterio sube tras un check-in de integración", async ({ page }) => {
@@ -78,7 +76,6 @@ test.describe("miembro", () => {
       id: await seedWorkGroup(current.id, "e2e-GT que cumple el GAP", { kind: "GT_MACROEVENT" }),
     };
     await seedWorkGroupMembership(grupo.id, member.id, "GOOD", member.id);
-    await closeDb();
 
     await page.goto("/app/permanencia");
     const gap = page
@@ -98,7 +95,6 @@ test.describe("GH", () => {
     page,
   }) => {
     const member = await memberPerson();
-    await closeDb();
 
     await page.goto("/admin/permanencia/cumplimiento");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-788"));

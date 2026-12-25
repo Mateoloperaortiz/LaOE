@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedWorkGroup } from "../factories";
 import { copyPattern } from "../helpers/copy";
@@ -62,7 +61,6 @@ test.describe("líder de grupo", () => {
       kind: "GT_MACROEVENT",
       leaderPersonId: member.id,
     });
-    await closeDb();
   });
 
   test("entra derecho a su grupo y no ve el resto del admin", async ({ page }) => {

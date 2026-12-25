@@ -1,8 +1,8 @@
 import { expect } from "@playwright/test";
-import { eq, like } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { request } from "@/modules/crm/schema";
-import { checkIn, occasion } from "@/modules/participation/schema";
+import { checkIn } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion, seedRequest } from "../factories";
 import { sinViolaciones } from "./axe";
@@ -19,20 +19,6 @@ const [, escanear] = tList("T-4910");
 const [excusasTitulo, aprobarExcusa] = tList("T-4912");
 const [aprobar] = tList("T-592");
 
-test.afterAll(async () => {
-  const db = getDb();
-  const seeded = await db
-    .select({ id: occasion.id })
-    .from(occasion)
-    .where(like(occasion.title, "e2e-Campo%"));
-  for (const row of seeded) {
-    await db.delete(request).where(eq(request.occasionId, row.id));
-    await db.delete(checkIn).where(eq(checkIn.occasionId, row.id));
-    await db.delete(occasion).where(eq(occasion.id, row.id));
-  }
-  await closeDb();
-});
-
 test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente", async ({
   page,
 }) => {
@@ -44,7 +30,7 @@ test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente
   await seedCheckIn(seeded.id, memberId, "PENDING");
 
   await page.goto("/admin/campo");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(campoTitulo ?? "");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(campoTitulo);
   const tarjeta = page
     .locator(".admin-campo-tarjeta")
     .filter({ hasText: "e2e-Campo ocasión de hoy" });

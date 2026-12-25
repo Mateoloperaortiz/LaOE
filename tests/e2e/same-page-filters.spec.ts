@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import {
   seedMembership,
@@ -30,7 +29,6 @@ async function seedLongOccasions(): Promise<void> {
       checkInClosesAt: new Date(startsAt.getTime() + 3_600_000),
     });
   }
-  await closeDb();
 }
 
 async function seedLongGroup(): Promise<{ groupId: string; candidate: string; query: string }> {
@@ -53,7 +51,6 @@ async function seedLongGroup(): Promise<{ groupId: string; candidate: string; qu
     source: "E2E",
   });
   await seedMembership(candidateId, current.id);
-  await closeDb();
   return { groupId, candidate, query };
 }
 

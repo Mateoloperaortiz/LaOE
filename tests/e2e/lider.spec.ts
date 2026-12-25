@@ -1,14 +1,10 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
 import { t, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { homeCommittee, memberPerson } from "./identities";
-import { drenarOutbox } from "./outbox";
 
 // Vista de líder (ADR-035): el miembro de pruebas recibe COMMITTEE_LEADER de su comité por SQL (el
 // global-setup lo revoca en cada corrida), entra al admin recortado y crea la serie semanal.
@@ -23,18 +19,6 @@ test.beforeEach(async () => {
   slug = home.slug;
   name = home.name;
   await seedPermission(member.id, "COMMITTEE_LEADER", home.id);
-  await closeDb();
-});
-
-// El permiso es solo de este spec: se revoca al terminar para que el miembro siga sin permisos.
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  const member = await memberPerson();
-  if (member) {
-    await db.delete(permission).where(eq(permission.personId, member.id));
-  }
-  await closeDb();
 });
 
 test("el líder entra a su comité, crea la serie semanal y no ve el resto del admin", async ({

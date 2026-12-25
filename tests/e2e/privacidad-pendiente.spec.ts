@@ -1,17 +1,15 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { form, formSubmission } from "@/modules/forms/schema";
+import { getDb } from "@/db/client";
+import { formSubmission } from "@/modules/forms/schema";
 import { person } from "@/modules/people/schema";
 import { appConfig } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { seedForm } from "../factories";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-let originalVersion: unknown;
 let formId: string;
 const slug = "e2e-politica-pendiente";
 
@@ -20,11 +18,6 @@ async function policy(value: unknown) {
 }
 
 test.beforeEach(async () => {
-  const [config] = await getDb()
-    .select()
-    .from(appConfig)
-    .where(eq(appConfig.key, "privacy.policyVersion"));
-  originalVersion = config?.value ?? "prueba-v1";
   formId = await seedForm(slug, {
     title: "Política de prueba E2E",
     audience: "PUBLIC",
@@ -33,15 +26,6 @@ test.beforeEach(async () => {
     fields: [],
     actions: { createPerson: true },
   });
-});
-test.afterEach(async () => {
-  await drenarOutbox();
-  return policy(originalVersion);
-});
-test.afterEach(async () => {
-  await drenarOutbox();
-  await getDb().delete(form).where(eq(form.id, formId));
-  await closeDb();
 });
 
 test("la política pendiente mantiene Mi OE y deshabilita nuevas autorizaciones y formularios", async ({

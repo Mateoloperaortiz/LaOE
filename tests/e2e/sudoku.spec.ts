@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { pointEntry, sudokuRun } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { copyExact, copyPattern } from "../helpers/copy";
@@ -8,7 +8,6 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-test.afterAll(() => closeDb());
 
 const [FACIL, MEDIO, DIFICIL] = tList("T-2681");
 const [SIN_AYUDAS, CON_AYUDAS] = tList("T-2683");

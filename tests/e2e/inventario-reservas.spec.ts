@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { createItemAs, setReservationGrantAs } from "@/modules/inventory";
 import { inventoryReservation } from "@/modules/inventory/schema";
 import { listLogisticsSources } from "@/modules/people";
-import { appointment, person } from "@/modules/people/schema";
+import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -18,6 +18,7 @@ import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
+import { openAs } from "./sessions";
 
 // Reservar desde Mi OE (ADR-191) y verlo en la Operación: el miembro de pruebas es dirección
 // logística de un comité sintético con el permiso de la VP; reserva con el carrito, «Hoy» le
@@ -27,7 +28,6 @@ import { adminPerson, currentTerm, memberPerson } from "./identities";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const marca = randomBytes(3).toString("hex");
-const appointments: string[] = [];
 
 async function preparar() {
   const member = await memberPerson();
@@ -39,7 +39,7 @@ async function preparar() {
     source: "E2E",
   });
   await seedMembership(vp, current.id);
-  appointments.push(await seedAppointment(vp, current.id, "VP_ADMIN"));
+  await seedAppointment(vp, current.id, "VP_ADMIN");
   const comite = await seedCommittee(`e2e-reservas-${marca}`, `Comité de reservas ${marca}`);
   await seedCommitteeMembership(member.id, comite, current.id, "LOGISTICA");
   const source = (await listLogisticsSources(member.id)).find(
@@ -58,20 +58,11 @@ async function preparar() {
   return { member, current, source, material, itemId: item.id };
 }
 
-test.afterEach(async () => {
-  if (appointments.length > 0)
-    await getDb()
-      .delete(appointment)
-      .where(inArray(appointment.id, appointments.splice(0)));
-  await closeDb();
-});
-
 test("la dirección logística reserva con el carrito y «Hoy» le recuerda recoger", async ({
   page,
   browser,
 }) => {
   const preparado = await preparar();
-  await closeDb();
   await page.goto("/app/inventario");
   await expect(page.getByRole("heading", { level: 1, name: t("T-4300") })).toBeVisible();
   const agregar = page.getByRole("button", {
@@ -80,7 +71,7 @@ test("la dirección logística reserva con el carrito y «Hoy» le recuerda reco
   await agregar.click();
   await agregar.click();
   const [, varios] = tList("T-5069");
-  await expect(page.getByText((varios ?? "").replace("{n}", "2"))).toBeVisible();
+  await expect(page.getByText(varios.replace("{n}", "2"))).toBeVisible();
   await sinViolaciones(page);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -92,20 +83,15 @@ test("la dirección logística reserva con el carrito y «Hoy» le recuerda reco
   await page.getByRole("button", { name: labels[1], exact: true }).click();
   await expect(page.getByText(labels[17], { exact: true })).toBeVisible();
   const admin = await adminPerson();
-  appointments.push(await seedAppointment(admin.id, preparado.current.id, "VP_ADMIN"));
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/admin.json" });
-  try {
-    const vp = await context.newPage();
-    await vp.goto("/admin/inventario/prestamos");
-    await vp
-      .getByRole("article")
-      .filter({ hasText: "Préstamo sintético del comité" })
-      .getByRole("button", { name: tList("T-5086")[0], exact: true })
-      .click();
-    await expect(vp).toHaveURL(/guardado=1/);
-  } finally {
-    await context.close();
-  }
+  await seedAppointment(admin.id, preparado.current.id, "VP_ADMIN");
+  const vp = await openAs(browser, "admin");
+  await vp.goto("/admin/inventario/prestamos");
+  await vp
+    .getByRole("article")
+    .filter({ hasText: "Préstamo sintético del comité" })
+    .getByRole("button", { name: tList("T-5086")[0], exact: true })
+    .click();
+  await expect(vp).toHaveURL(/guardado=1/);
   await page.reload();
   await page.getByRole("button", { name: labels[16], exact: true }).click();
   await expect(page.getByText(t("T-4302"), { exact: true })).toBeVisible();
@@ -128,10 +114,9 @@ test("la dirección logística reserva con el carrito y «Hoy» le recuerda reco
       lines: [{ itemId: preparado.itemId, quantity: 1 }],
     },
   );
-  await closeDb();
   await page.goto("/app");
   const [, teToca] = tList("T-4890");
-  const recoger = (tList("T-4891")[7] ?? "").replace("{asunto}", preparado.source.label);
+  const recoger = tList("T-4891")[7].replace("{asunto}", preparado.source.label);
   await expect(
     page
       .getByRole("region", { name: teToca, exact: true })
@@ -142,7 +127,7 @@ test("la dirección logística reserva con el carrito y «Hoy» le recuerda reco
 
 test("la VP ve la reserva en la línea de tiempo y en el Calendario", async ({ page }) => {
   const preparado = await preparar();
-  appointments.push(await seedAppointment(preparado.member.id, preparado.current.id, "VP_ADMIN"));
+  await seedAppointment(preparado.member.id, preparado.current.id, "VP_ADMIN");
   const inicio = new Date(Date.now() + 26 * 3_600_000);
   await reserveFromApprovedList(
     { personId: preparado.member.id, ip: null },
@@ -154,7 +139,6 @@ test("la VP ve la reserva en la línea de tiempo y en el Calendario", async ({ p
       lines: [{ itemId: preparado.itemId, quantity: 1 }],
     },
   );
-  await closeDb();
 
   await page.goto("/admin/inventario/prestamos");
   const [lineaDeTiempo] = tList("T-5065");

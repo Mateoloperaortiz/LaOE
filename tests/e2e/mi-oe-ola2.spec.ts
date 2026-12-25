@@ -1,10 +1,8 @@
 import { expect } from "@playwright/test";
-import { eq, like } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { trajectoryCredential } from "@/modules/crm/schema";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { createSurveyInvites } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
-import { committee, handoverDoc } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedCheckIn,
@@ -25,21 +23,6 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const [publicar, despublicar, verPagina, linkedin] = tList("T-4948");
 const [guardar, verificar] = tList("T-4955");
-
-test.afterAll(async () => {
-  const db = getDb();
-  const { memberId } = await memberIds();
-  await db.delete(trajectoryCredential).where(eq(trajectoryCredential.personId, memberId));
-  const committees = await db
-    .select({ id: committee.id })
-    .from(committee)
-    .where(like(committee.slug, "e2e-ola2%"));
-  for (const row of committees) {
-    await db.delete(handoverDoc).where(eq(handoverDoc.committeeId, row.id));
-  }
-  await db.delete(occasion).where(like(occasion.title, "e2e-Ola2%"));
-  await closeDb();
-});
 
 test("la trayectoria publica un comité, su página lo verifica y se deja de publicar", async ({
   page,

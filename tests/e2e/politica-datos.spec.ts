@@ -1,22 +1,17 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { page as contentPage } from "@/modules/content/schema";
+import { getDb } from "@/db/client";
 import { session } from "@/modules/identity/schema";
 import { appConfig } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { seedConfig, seedPage } from "../factories";
 import { test } from "./fixtures";
 import { adminPerson } from "./identities";
-import { drenarOutbox } from "./outbox";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const PATH = "/admin/sistema/politica";
-let originalPage: typeof contentPage.$inferSelect | undefined;
-let originalConfig: typeof appConfig.$inferSelect | undefined;
-let originalSessions: Array<{ id: string; otpVerifiedAt: Date }> = [];
-let policyId: string;
 
 async function currentVersion() {
   const [row] = await getDb()
@@ -27,57 +22,18 @@ async function currentVersion() {
 }
 
 test.beforeEach(async () => {
-  [originalPage] = await getDb()
-    .select()
-    .from(contentPage)
-    .where(eq(contentPage.slug, "privacidad"));
-  [originalConfig] = await getDb()
-    .select()
-    .from(appConfig)
-    .where(eq(appConfig.key, "privacy.policyVersion"));
   const admin = await adminPerson();
-  originalSessions = await getDb()
-    .select({ id: session.id, otpVerifiedAt: session.otpVerifiedAt })
-    .from(session)
-    .where(eq(session.personId, admin.id));
   // Cada caso arranca dentro de la ventana; uno la vence después de abrir el formulario.
   await getDb()
     .update(session)
     .set({ otpVerifiedAt: new Date() })
     .where(eq(session.personId, admin.id));
   await seedConfig("privacy.policyVersion", "pendiente");
-  policyId = await seedPage("privacidad", "Privacidad de prueba", {
+  await seedPage("privacidad", "Privacidad de prueba", {
     body: "",
     status: "DRAFT",
     audience: "PUBLIC",
   });
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  if (originalPage) {
-    await getDb().update(contentPage).set(originalPage).where(eq(contentPage.id, policyId));
-  } else {
-    await getDb().delete(contentPage).where(eq(contentPage.id, policyId));
-  }
-  if (originalConfig) {
-    await getDb()
-      .update(appConfig)
-      .set(originalConfig)
-      .where(eq(appConfig.key, "privacy.policyVersion"));
-  } else {
-    await getDb().delete(appConfig).where(eq(appConfig.key, "privacy.policyVersion"));
-  }
-  for (const original of originalSessions) {
-    await getDb()
-      .update(session)
-      .set({ otpVerifiedAt: original.otpVerifiedAt })
-      .where(eq(session.id, original.id));
-  }
-});
-test.afterEach(async () => {
-  await drenarOutbox();
-  await closeDb();
 });
 
 test("publica primero, habilita desde el control y vuelve a bloquear de inmediato", async ({
@@ -138,12 +94,10 @@ test("publica primero, habilita desde el control y vuelve a bloquear de inmediat
 
 test("un formulario abierto no guarda cuando vence el step-up", async ({ page }) => {
   await page.goto(PATH);
-  for (const original of originalSessions) {
-    await getDb()
-      .update(session)
-      .set({ otpVerifiedAt: new Date(Date.now() - 20 * 60_000) })
-      .where(eq(session.id, original.id));
-  }
+  await getDb()
+    .update(session)
+    .set({ otpVerifiedAt: new Date(Date.now() - 20 * 60_000) })
+    .where(eq(session.personId, (await adminPerson()).id));
   await page.getByLabel(t("T-1182")).fill("e2e-no-se-guarda");
   await page.getByRole("button", { name: t("T-253"), exact: true }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso\?next=/);
@@ -151,14 +105,9 @@ test("un formulario abierto no guarda cuando vence el step-up", async ({ page })
 });
 
 test("un miembro sin ADMIN no abre el control", async ({ browser }) => {
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  try {
-    const page = await context.newPage();
-    await page.goto(PATH);
-    await expect(page).toHaveURL(/\/app$/);
-    await expect(page.getByRole("heading", { level: 1, name: t("T-1180") })).toHaveCount(0);
-    expect(await currentVersion()).toBe("pendiente");
-  } finally {
-    await context.close();
-  }
+  const page = await openAs(browser, "member");
+  await page.goto(PATH);
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { level: 1, name: t("T-1180") })).toHaveCount(0);
+  expect(await currentVersion()).toBe("pendiente");
 });

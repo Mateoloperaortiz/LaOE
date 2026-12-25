@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
@@ -15,7 +14,6 @@ let memberId = "";
 test.beforeEach(async () => {
   const member = await memberPerson();
   memberId = member.id;
-  await closeDb();
 });
 
 test("GH ajusta puntos desde la 360, los ve en el ledger, los revierte y el ranking lista el término", async ({

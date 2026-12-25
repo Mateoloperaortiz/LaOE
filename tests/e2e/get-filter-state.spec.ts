@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { seedCommittee, seedCommitteeMembership, seedMembership, seedPerson } from "../factories";
 import { test } from "./fixtures";
@@ -26,7 +25,6 @@ test.describe("filtro público", () => {
     const other = "Comité sintético CuarzoEstado";
     await seedCommittee("e2e-estado-zafiro", target);
     await seedCommittee("e2e-estado-cuarzo", other);
-    await closeDb();
     await page.goto("/comites");
     const input = page.getByRole("searchbox", { name: t("T-1544"), exact: true });
     const targetResult = page.getByRole("heading", { name: target, exact: true });
@@ -35,35 +33,33 @@ test.describe("filtro público", () => {
     await expect(otherResult).toBeAttached();
     const marker = await markDocument(page);
     const query = "ZafiroEstado";
+    const expectFiltered = async () => {
+      await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(query);
+      await expect(targetResult).toBeAttached();
+      await expect(otherResult).toHaveCount(0);
+      await expect(input).toHaveValue(query);
+      await expectSameDocument(page, marker);
+    };
+    const expectCleared = async () => {
+      await expect(page).toHaveURL(/\/comites$/);
+      await expect(targetResult).toBeAttached();
+      await expect(otherResult).toBeAttached();
+      await expect(input).toHaveValue("");
+      await expectSameDocument(page, marker);
+    };
 
     await input.fill(query);
     await page.getByRole("button", { name: t("T-1545"), exact: true }).click();
-    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(query);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toHaveCount(0);
-    await expect(input).toHaveValue(query);
-    await expectSameDocument(page, marker);
+    await expectFiltered();
 
     await page.getByRole("link", { name: t("T-1474"), exact: true }).click();
-    await expect(page).toHaveURL(/\/comites$/);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toBeAttached();
-    await expect(input).toHaveValue("");
-    await expectSameDocument(page, marker);
+    await expectCleared();
 
     await page.goBack();
-    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(query);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toHaveCount(0);
-    await expect(input).toHaveValue(query);
-    await expectSameDocument(page, marker);
+    await expectFiltered();
 
     await page.goForward();
-    await expect(page).toHaveURL(/\/comites$/);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toBeAttached();
-    await expect(input).toHaveValue("");
-    await expectSameDocument(page, marker);
+    await expectCleared();
   });
 
   test("una búsqueda pendiente bloquea sus controles y permite editar la siguiente al terminar", async ({
@@ -74,7 +70,6 @@ test.describe("filtro público", () => {
     const second = { query: "CuarzoSiguiente", name: "Comité sintético CuarzoSiguiente" };
     await seedCommittee("e2e-estado-pendiente", first.name);
     await seedCommittee("e2e-estado-siguiente", second.name);
-    await closeDb();
     await page.goto("/comites");
     const search = page.getByRole("search", { name: t("T-1544"), exact: true });
     const form = search.locator("form");
@@ -162,7 +157,6 @@ test.describe("directorio de miembros", () => {
       await seedMembership(personId, current.id);
       if (ownCommittee) await seedCommitteeMembership(personId, committeeId, current.id);
     }
-    await closeDb();
     await page.goto("/app/personas");
     const input = page.getByRole("searchbox", { name: t("T-071"), exact: true });
     const committee = page.getByRole("combobox", { name: t("T-372"), exact: true });
@@ -172,41 +166,36 @@ test.describe("directorio de miembros", () => {
     await expect(otherResult).toBeAttached();
     const marker = await markDocument(page);
     const query = "ZafiroEstado";
+    const expectFiltered = async () => {
+      await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(query);
+      expect(new URL(page.url()).searchParams.get("comite")).toBe(committeeId);
+      await expect(targetResult).toBeAttached();
+      await expect(otherResult).toHaveCount(0);
+      await expect(input).toHaveValue(query);
+      await expect(committee).toHaveValue(committeeId);
+      await expectSameDocument(page, marker);
+    };
+    const expectCleared = async () => {
+      await expect(page).toHaveURL(/\/app\/personas$/);
+      await expect(targetResult).toBeAttached();
+      await expect(otherResult).toBeAttached();
+      await expect(input).toHaveValue("");
+      await expect(committee).toHaveValue("");
+      await expectSameDocument(page, marker);
+    };
 
     await input.fill(query);
     await committee.selectOption(committeeId);
     await page.getByRole("button", { name: t("T-250"), exact: true }).click();
-    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(query);
-    expect(new URL(page.url()).searchParams.get("comite")).toBe(committeeId);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toHaveCount(0);
-    await expect(input).toHaveValue(query);
-    await expect(committee).toHaveValue(committeeId);
-    await expectSameDocument(page, marker);
+    await expectFiltered();
 
     await page.getByRole("link", { name: t("T-1680"), exact: true }).click();
-    await expect(page).toHaveURL(/\/app\/personas$/);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toBeAttached();
-    await expect(input).toHaveValue("");
-    await expect(committee).toHaveValue("");
-    await expectSameDocument(page, marker);
+    await expectCleared();
 
     await page.goBack();
-    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(query);
-    expect(new URL(page.url()).searchParams.get("comite")).toBe(committeeId);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toHaveCount(0);
-    await expect(input).toHaveValue(query);
-    await expect(committee).toHaveValue(committeeId);
-    await expectSameDocument(page, marker);
+    await expectFiltered();
 
     await page.goForward();
-    await expect(page).toHaveURL(/\/app\/personas$/);
-    await expect(targetResult).toBeAttached();
-    await expect(otherResult).toBeAttached();
-    await expect(input).toHaveValue("");
-    await expect(committee).toHaveValue("");
-    await expectSameDocument(page, marker);
+    await expectCleared();
   });
 });

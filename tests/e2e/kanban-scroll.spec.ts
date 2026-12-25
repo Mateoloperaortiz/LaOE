@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { seedCard, seedOrganization, seedPipeline } from "../factories";
 import { test } from "./fixtures";
@@ -29,7 +28,6 @@ async function seedLongBoard() {
       if (stage.id === origin.id && index === 12) movedCard = { id, title };
     }
   }
-  await closeDb();
   return { pipelineId: pipeline.id, origin, destination, movedCard };
 }
 

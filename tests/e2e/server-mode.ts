@@ -46,6 +46,13 @@ const VALUE_OPTIONS = new Set([
 /** Se lleva todos los argumentos que sigan hasta la próxima opción. */
 const VARIADIC_OPTIONS = new Set(["--project"]);
 
+/** Cuántos de los argumentos que siguen a una opción son su valor y no un archivo. */
+function argumentsTakenBy(option: string): "none" | "next" | "rest" {
+  if (option.includes("=")) return "none";
+  if (VARIADIC_OPTIONS.has(option)) return "rest";
+  return VALUE_OPTIONS.has(option) ? "next" : "none";
+}
+
 /**
  * Un filtro de archivos o de nombre: `E2E_FILES`, un archivo posicional, `--grep` o `-g`. Lo demás
  * que recorta una corrida (`--grep-invert`, `--last-failed`, `--shard`) no cuenta: puede dejarla
@@ -60,24 +67,14 @@ function hasFilter(env: Env, args: readonly string[]): boolean {
   let taken: "none" | "next" | "rest" = "none";
   for (const [index, arg] of args.entries()) {
     if (arg === "--") return args.slice(index + 1).some((file) => file !== "");
-    if (arg === "-g" || arg === "--grep") {
-      if (args[index + 1] !== "") return true;
-      taken = "next";
-      continue;
-    }
-    if (arg.startsWith("--grep=")) {
-      if (arg !== "--grep=") return true;
-      taken = "none";
-      continue;
-    }
+    if ((arg === "-g" || arg === "--grep") && args[index + 1] !== "") return true;
+    if (arg.startsWith("--grep=") && arg !== "--grep=") return true;
     if (arg.startsWith("-")) {
-      if (arg.includes("=")) taken = "none";
-      else if (VARIADIC_OPTIONS.has(arg)) taken = "rest";
-      else taken = VALUE_OPTIONS.has(arg) ? "next" : "none";
-      continue;
+      taken = argumentsTakenBy(arg);
+    } else {
+      if (taken === "none" && arg !== "") return true;
+      if (taken === "next") taken = "none";
     }
-    if (taken === "none" && arg !== "") return true;
-    if (taken === "next") taken = "none";
   }
   return false;
 }

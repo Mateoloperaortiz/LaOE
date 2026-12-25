@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { processMedia } from "@/modules/content/domain/media-process";
 import { document as documentTable, mediaAsset } from "@/modules/content/schema";
 import { onboardingProgress } from "@/modules/crm/schema";
@@ -20,7 +20,7 @@ import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
 import { E2E_EMAIL } from "./identities";
 import { prepareReaderDocument } from "./normativa-fixture";
-import { drenarOutbox } from "./outbox";
+import { openAs } from "./sessions";
 
 // Normativa (ADR-034): el admin sube un PDF sintético y carga tres artículos; el miembro busca,
 // abre el artículo y el PDF original responde 302 al bucket.
@@ -28,11 +28,6 @@ import { drenarOutbox } from "./outbox";
 // Cada lector prepara su versión después de restaurar la base; no depende de las cargas por UI.
 const titulo = "e2e-estatutos-prueba";
 const tituloV2 = "e2e-estatutos-completos-de-la-organización-de-prueba";
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  return closeDb();
-});
 
 async function adminOnboarding() {
   return getDb()
@@ -344,31 +339,21 @@ test.describe("como admin", () => {
     expect(
       (await page.request.get(`/api/documentos/${id}/pdf`, { maxRedirects: 0 })).status(),
     ).toBe(302);
-
-    const member = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-    const memberPage = await member.newPage();
-    try {
-      await memberPage.goto(`/admin/documentos/${id}`);
-      await expect(memberPage).toHaveURL(/\/app$/);
-      await expect(memberPage.getByRole("heading", { name: tituloV2 })).toHaveCount(0);
-      await memberPage.goto(`/app/normativa/${id}`);
-      await expect(memberPage.getByRole("heading", { name: tituloV2 })).toHaveCount(0);
-      expect(
-        (await memberPage.request.get(`/api/documentos/${id}/pdf`, { maxRedirects: 0 })).status(),
-      ).toBe(404);
-      await memberPage.goto("/app/normativa?q=luciérnagas");
-      await expect(memberPage.getByRole("link", { name: new RegExp(tituloV2) })).toHaveCount(0);
-    } finally {
-      await member.close();
-    }
-    const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    try {
-      expect(
-        (await anonymous.request.get(`/api/media/${assetId}`, { maxRedirects: 0 })).status(),
-      ).toBe(403);
-    } finally {
-      await anonymous.close();
-    }
+    const memberPage = await openAs(browser, "member");
+    await memberPage.goto(`/admin/documentos/${id}`);
+    await expect(memberPage).toHaveURL(/\/app$/);
+    await expect(memberPage.getByRole("heading", { name: tituloV2 })).toHaveCount(0);
+    await memberPage.goto(`/app/normativa/${id}`);
+    await expect(memberPage.getByRole("heading", { name: tituloV2 })).toHaveCount(0);
+    expect(
+      (await memberPage.request.get(`/api/documentos/${id}/pdf`, { maxRedirects: 0 })).status(),
+    ).toBe(404);
+    await memberPage.goto("/app/normativa?q=luciérnagas");
+    await expect(memberPage.getByRole("link", { name: new RegExp(tituloV2) })).toHaveCount(0);
+    const anonymous = await openAs(browser, "visitor");
+    expect(
+      (await anonymous.request.get(`/api/media/${assetId}`, { maxRedirects: 0 })).status(),
+    ).toBe(403);
     // Publica la misma versión que se acaba de revisar, con su checksum oculto.
     await page.getByRole("button", { name: t("T-342"), exact: true }).click();
     await expect(

@@ -1,13 +1,15 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { createSurveyInvites } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
+import { addFormField } from "./form-fields";
 import { drenarOutbox } from "./outbox";
+import { openAs } from "./sessions";
 
 // Encuesta tras la ocasión (ADR-038, "listo cuando" de la fase 6): ADMIN arma un formulario e2e-
 // con calificación y texto y una ocasión con encuesta; el miembro registra asistencia; ADMIN
@@ -40,21 +42,13 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await page.getByRole("link", { name: `e2e Encuesta ${marca}` }).click();
-  await page.getByRole("link", { name: t("T-922") }).click();
-  const campo = page.getByRole("dialog");
-  await campo.getByLabel(tList("T-923")[0]).fill("calif");
-  await campo.getByLabel(tList("T-923")[1]).fill("¿Cómo estuvo?");
-  await campo.getByLabel(tList("T-923")[2]).selectOption("RATING");
-  await campo.getByLabel(tList("T-923")[3]).check();
-  await campo.getByRole("button", { name: t("T-253") }).click();
-  await expect(page.getByText(tList("T-933")[0])).toBeVisible();
-  await page.getByRole("link", { name: t("T-922") }).click();
-  const segundo = page.getByRole("dialog");
-  await segundo.getByLabel(tList("T-923")[0]).fill("comentario");
-  await segundo.getByLabel(tList("T-923")[1]).fill("Comentario");
-  await segundo.getByLabel(tList("T-923")[2]).selectOption("TEXTAREA");
-  await segundo.getByRole("button", { name: t("T-253") }).click();
-  await expect(page.getByText(tList("T-933")[0])).toBeVisible();
+  await addFormField(page, {
+    key: "calif",
+    label: "¿Cómo estuvo?",
+    type: "RATING",
+    required: true,
+  });
+  await addFormField(page, { key: "comentario", label: "Comentario", type: "TEXTAREA" });
 
   // 2. ADMIN: la ocasión con esa encuesta, abierta y con el registro en ventana.
   await page.goto("/admin/ocasiones");
@@ -75,12 +69,7 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
     .from(occasion)
     .where(eq(occasion.title, OCASION));
   expect(row).toBeDefined();
-
-  // 3. El miembro, con su sesión guardada, registra asistencia.
-  const contextoMiembro = await browser.newContext({
-    storageState: "tests/e2e/.auth/member.json",
-  });
-  const miembro = await contextoMiembro.newPage();
+  const miembro = await openAs(browser, "member");
   await miembro.goto(`/a/${row?.publicId}`);
   await miembro.getByRole("button", { name: t("T-091") }).click();
   await expect(
@@ -107,7 +96,6 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
   const invites = await createSurveyInvites(row?.id ?? "");
   const token = invites.created[0]?.token ?? "";
   expect(token).not.toBe("");
-  await closeDb();
   await drenarOutbox();
 
   // 5. El miembro responde: 5 y un comentario; una segunda visita dice que ya respondió.
@@ -122,7 +110,6 @@ test("la encuesta de una ocasión cerrada llega a su asistente y el agregado apa
   await expect(miembro.getByText(copyPattern("T-1098"))).toBeVisible();
   await miembro.goto(`/app/encuesta/${token}`);
   await expect(miembro.getByText(t("T-1099"))).toBeVisible();
-  await contextoMiembro.close();
 
   // 6. ADMIN: la consola muestra el agregado y esconde el comentario por pocas respuestas.
   await page.goto(`/admin/ocasiones/${row?.id}`);

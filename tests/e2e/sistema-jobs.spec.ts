@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { MAX_ATTEMPTS } from "@/jobs/backoff";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
@@ -34,7 +34,6 @@ test("ADMIN reintenta un evento en dead letter y la fila vuelve a la cola sin in
       lastError: LAST_ERROR,
     })
     .returning({ id: outbox.id });
-  await closeDb();
   if (!dead) throw new Error("No se pudo sembrar el evento en dead letter");
 
   await page.goto("/admin/sistema/jobs");
@@ -57,7 +56,6 @@ test("ADMIN reintenta un evento en dead letter y la fila vuelve a la cola sin in
     .select({ actorId: auditLog.actorId, entityId: auditLog.entityId })
     .from(auditLog)
     .where(eq(auditLog.action, "outbox.retried"));
-  await closeDb();
   expect(requeued).toMatchObject({
     eventType: EVENT_TYPE,
     attempts: 0,

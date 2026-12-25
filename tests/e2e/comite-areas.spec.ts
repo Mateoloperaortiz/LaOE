@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
 import { membership, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
@@ -88,7 +88,6 @@ test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH"
     .from(person)
     .where(eq(person.email, E2E_LEAVE_EMAIL));
   const tasks = leaver ? await db.select().from(task).where(eq(task.personId, leaver.id)) : [];
-  await closeDb();
   expect(tasks.map((row) => [row.kind, row.status, row.assigneeId])).toEqual([
     ["COMMITTEE_REMOVAL", "OPEN", null],
   ]);
@@ -147,7 +146,6 @@ test("la codirección del General ve las cinco áreas y no deja un cargo obligat
     .update(membership)
     .set({ firstTermId: previous.id })
     .where(eq(membership.personId, target.id));
-  await closeDb();
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByRole("row", { name: /Licencia E2E/ })).toContainText("Financiero");

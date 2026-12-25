@@ -1,7 +1,4 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
@@ -43,18 +40,10 @@ test.describe("como ADMIN", () => {
 
 test.describe("con BOARD y sin ADMIN", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
-  let concedido: string | null = null;
-
-  test.afterEach(async () => {
-    if (concedido) await getDb().delete(permission).where(eq(permission.id, concedido));
-    concedido = null;
-    await closeDb();
-  });
 
   test("no entra a la vista con nombres", async ({ page }) => {
     const member = await memberPerson();
-    concedido = await seedPermission(member.id, "BOARD");
-    await closeDb();
+    await seedPermission(member.id, "BOARD");
     await page.goto("/admin/junta/composicion");
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByRole("heading", { name: titulo })).toHaveCount(0);

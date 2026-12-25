@@ -1,6 +1,6 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { sql } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { test } from "./fixtures";
 import { E2E_EMAIL } from "./identities";
@@ -46,6 +46,34 @@ test("el formulario del kit sin conexión conserva lo escrito y lo elegido en su
   await expect(saved.getByLabel(t("T-279"))).toHaveValue("DRAFT");
 });
 
+/**
+ * Envía el formulario tres veces: incompleto, con lo que falta pero sin conexión, y el reintento que
+ * guarda. Lo elegido sigue a la vista después de los dos rechazos.
+ */
+async function rejectThenSave(
+  page: Page,
+  panel: Locator,
+  expectChosen: () => Promise<void>,
+  complete: () => Promise<void>,
+): Promise<void> {
+  await panel.getByRole("button", { name: t("T-253") }).click();
+  await expect(panel.getByRole("alert").filter({ hasText: t("T-260") })).toBeVisible();
+  await expectChosen();
+
+  await complete();
+  await page.context().setOffline(true);
+  try {
+    await panel.getByRole("button", { name: t("T-253") }).click();
+    await expect(panel.getByRole("alert").filter({ hasText: t("T-3252") })).toBeVisible();
+    await expectChosen();
+  } finally {
+    await page.context().setOffline(false);
+  }
+
+  await panel.getByRole("button", { name: t("T-253") }).click();
+  await expect(page.getByText(t("T-259"))).toBeVisible();
+}
+
 // El multiselect del kit y una lista, con los dos rechazos: primero la acción responde un error de
 // validación y después no responde. Lo marcado y lo elegido siguen a la vista las dos veces, y el
 // reintento los guarda.
@@ -61,7 +89,7 @@ test("el formulario del kit conserva sus casillas y su lista cuando la acción r
   const active = statuses.getByRole("checkbox", { name: statusLabels[0], exact: true });
   const onLeave = statuses.getByRole("checkbox", { name: statusLabels[1], exact: true });
   const honorary = statuses.getByRole("checkbox", { name: statusLabels[2], exact: true });
-  const entry = panel.getByLabel(fields[3] ?? "", { exact: true });
+  const entry = panel.getByLabel(fields[3], { exact: true });
   const expectChosen = async () => {
     await expect(active).toBeChecked();
     await expect(onLeave).not.toBeChecked();
@@ -73,29 +101,15 @@ test("el formulario del kit conserva sus casillas y su lista cuando la acción r
   await honorary.check();
   await entry.selectOption("VETERAN");
 
-  // Sin nombre, la acción responde con el error del campo.
-  await panel.getByRole("button", { name: t("T-253") }).click();
-  await expect(panel.getByRole("alert").filter({ hasText: t("T-260") })).toBeVisible();
-  await expectChosen();
-
-  await panel.getByLabel(fields[0] ?? "", { exact: true }).fill("e2e-listas");
-  await page.context().setOffline(true);
-  try {
-    await panel.getByRole("button", { name: t("T-253") }).click();
-    await expect(panel.getByRole("alert").filter({ hasText: t("T-3252") })).toBeVisible();
-    await expectChosen();
-  } finally {
-    await page.context().setOffline(false);
-  }
-
-  await panel.getByRole("button", { name: t("T-253") }).click();
-  await expect(page.getByText(t("T-259"))).toBeVisible();
+  await rejectThenSave(page, panel, expectChosen, async () => {
+    await panel.getByLabel(fields[0], { exact: true }).fill("e2e-listas");
+  });
   await page
     .getByRole("row", { name: /e2e-listas/ })
     .getByRole("link", { name: t("T-252") })
     .click();
   const saved = page.getByRole("dialog");
-  await expect(saved.getByLabel(fields[0] ?? "", { exact: true })).toHaveValue("e2e-listas");
+  await expect(saved.getByLabel(fields[0], { exact: true })).toHaveValue("e2e-listas");
   const savedStatuses = saved.getByRole("group", { name: fields[2] });
   await expect(
     savedStatuses.getByRole("checkbox", { name: statusLabels[0], exact: true }),
@@ -106,7 +120,7 @@ test("el formulario del kit conserva sus casillas y su lista cuando la acción r
   await expect(
     savedStatuses.getByRole("checkbox", { name: statusLabels[2], exact: true }),
   ).toBeChecked();
-  await expect(saved.getByLabel(fields[3] ?? "", { exact: true })).toHaveValue("VETERAN");
+  await expect(saved.getByLabel(fields[3], { exact: true })).toHaveValue("VETERAN");
 });
 
 // Los otros dos campos del kit que no son texto ni lista: una casilla suelta, que React también
@@ -120,7 +134,7 @@ test("el formulario del kit conserva una casilla suelta y un número cuando la a
   const panel = page.getByRole("dialog");
   const leadership = panel.getByRole("checkbox", { name: fields[2], exact: true });
   const mandatory = panel.getByRole("checkbox", { name: fields[3], exact: true });
-  const order = panel.getByLabel(fields[5] ?? "", { exact: true });
+  const order = panel.getByLabel(fields[5], { exact: true });
   const expectChosen = async () => {
     await expect(leadership).toBeChecked();
     await expect(mandatory).not.toBeChecked();
@@ -129,34 +143,20 @@ test("el formulario del kit conserva una casilla suelta y un número cuando la a
   await leadership.check();
   await order.fill("42");
 
-  // Sin código ni nombre, la acción responde con el error de los campos.
-  await panel.getByRole("button", { name: t("T-253") }).click();
-  await expect(panel.getByRole("alert").filter({ hasText: t("T-260") })).toBeVisible();
-  await expectChosen();
-
-  await panel.getByLabel(fields[0] ?? "", { exact: true }).fill("E2E_CASILLA");
-  await panel.getByLabel(fields[1] ?? "", { exact: true }).fill("e2e casilla suelta");
-  await page.context().setOffline(true);
-  try {
-    await panel.getByRole("button", { name: t("T-253") }).click();
-    await expect(panel.getByRole("alert").filter({ hasText: t("T-3252") })).toBeVisible();
-    await expectChosen();
-  } finally {
-    await page.context().setOffline(false);
-  }
-
-  await panel.getByRole("button", { name: t("T-253") }).click();
-  await expect(page.getByText(t("T-259"))).toBeVisible();
+  await rejectThenSave(page, panel, expectChosen, async () => {
+    await panel.getByLabel(fields[0], { exact: true }).fill("E2E_CASILLA");
+    await panel.getByLabel(fields[1], { exact: true }).fill("e2e casilla suelta");
+  });
   await page.goto("/admin/cargos?q=E2E_CASILLA");
   await page
     .getByRole("link", { name: t("T-252") })
     .first()
     .click();
   const saved = page.getByRole("dialog");
-  await expect(saved.getByLabel(fields[0] ?? "", { exact: true })).toHaveValue("E2E_CASILLA");
+  await expect(saved.getByLabel(fields[0], { exact: true })).toHaveValue("E2E_CASILLA");
   await expect(saved.getByRole("checkbox", { name: fields[2], exact: true })).toBeChecked();
   await expect(saved.getByRole("checkbox", { name: fields[3], exact: true })).not.toBeChecked();
-  await expect(saved.getByLabel(fields[5] ?? "", { exact: true })).toHaveValue("42");
+  await expect(saved.getByLabel(fields[5], { exact: true })).toHaveValue("42");
 });
 
 test("un ADMIN crea y edita un comité desde el panel y lo exporta", async ({ page }) => {
@@ -211,7 +211,6 @@ test("otorgar un permiso exige step-up y queda en la lista", async ({ page }) =>
   await getDb().execute(
     sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
   );
-  await closeDb();
 
   await page.goto("/admin/permisos");
   await page.getByRole("link", { name: t("T-251") }).click();

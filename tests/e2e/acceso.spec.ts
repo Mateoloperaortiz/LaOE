@@ -1,8 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { committee, person } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import {
   seedCommittee,
@@ -15,11 +12,11 @@ import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
-import { drenarOutbox } from "./outbox";
+import { openAs } from "./sessions";
 import { pasarStepUpSiHaceFalta } from "./stepup";
 
 // Acceso sin correo (ADR-051): la junta emite el enlace, la persona elige su contraseña, entra y
-// después la cambia desde Ajustes. Todo con una persona desechable que se borra al terminar.
+// después la cambia desde Ajustes. Todo con una persona desechable.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -29,7 +26,6 @@ const CLAVE = "caracol de tinta 91";
 const OTRA = "bulevar sin nombre 77";
 let personId: string;
 let committeeId: string;
-let fuera: string[] = [];
 
 test.beforeEach(async () => {
   const current = await currentTerm();
@@ -62,7 +58,6 @@ test.beforeEach(async () => {
       source: "E2E",
     }),
   };
-  fuera = [cambio.id, baja.id];
   await seedMembership(cambio.id, current.id);
   await seedMembership(baja.id, current.id, "INACTIVE", { endReason: "RESIGNATION" });
   await seedCommitteeMembership(cambio.id, committeeId, current.id, "MIEMBRO", {
@@ -70,14 +65,6 @@ test.beforeEach(async () => {
     leftAt: new Date(),
   });
   await seedCommitteeMembership(baja.id, committeeId, current.id, "MIEMBRO", { joinedAt: null });
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  await db.delete(person).where(inArray(person.id, [personId, ...fuera]));
-  await db.delete(committee).where(eq(committee.id, committeeId));
-  await closeDb();
 });
 
 test("la junta emite el enlace, la persona elige su contraseña y después la cambia", async ({
@@ -105,11 +92,7 @@ test("la junta emite el enlace, la persona elige su contraseña y después la ca
   expect(enlace).toContain("/activar/");
 
   // Contexto nuevo: quien recibe el enlace no tiene sesión.
-  const contexto = await browser.newContext({
-    baseURL: process.env.APP_URL ?? "http://localhost:3000",
-    storageState: { cookies: [], origins: [] },
-  });
-  const suya = await contexto.newPage();
+  const suya = await openAs(browser, "visitor");
   await suya.goto(enlace);
   await expect(suya.getByRole("heading", { level: 1 })).toHaveText(t("T-2101"));
   await expect(suya.getByText(t("T-2102", { nombre: "Acceso" }))).toBeVisible();
@@ -130,7 +113,7 @@ test("la junta emite el enlace, la persona elige su contraseña y después la ca
   );
 
   // El enlace ya no sirve.
-  const otra = await contexto.newPage();
+  const otra = await suya.context().newPage();
   await otra.goto(enlace);
   await expect(otra.getByText(t("T-2107"))).toBeVisible();
   await otra.close();
@@ -143,7 +126,7 @@ test("la junta emite el enlace, la persona elige su contraseña y después la ca
   await suya.getByRole("button", { name: t("T-253"), exact: true }).click();
   await expect(suya.getByText(t("T-2116"))).toBeVisible();
 
-  await contexto.close();
+  await suya.context().close();
 
   // De vuelta en la jornada, la persona ya no lleva la insignia y su comité queda completo.
   await page.goto(`/admin/personas/activacion?comite=${prefix}`);

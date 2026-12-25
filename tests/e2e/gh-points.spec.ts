@@ -1,9 +1,6 @@
 import { expect } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { adjustPointsAs } from "@/modules/participation";
-import { pointEntry } from "@/modules/participation/schema";
 import { closeTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { seedTerm, seedTermStanding } from "../factories";
@@ -17,30 +14,13 @@ import { adminPerson, currentTerm, memberPerson } from "./identities";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test.beforeEach(async () => {
-  const db = getDb();
   const current = await currentTerm();
   const member = await memberPerson();
   const admin = await adminPerson();
-  // El worker puede reintentar la prueba; el ajuste sintético sigue siendo uno solo. Lo escribe el
-  // libro, que es el único escritor de los puntos (ADR-119), y por eso no se borra y se vuelve a
-  // escribir: si ya está, se deja.
-  const [adjusted] = await db
-    .select({ id: pointEntry.id })
-    .from(pointEntry)
-    .where(
-      and(
-        eq(pointEntry.personId, member.id),
-        eq(pointEntry.termId, current.id),
-        eq(pointEntry.reason, "e2e-Ajuste de prueba"),
-      ),
-    );
-  if (!adjusted) {
-    await adjustPointsAs(
-      { personId: admin.id, ip: null },
-      { personId: member.id, termId: current.id, points: 15, reason: "e2e-Ajuste de prueba" },
-    );
-  }
-  await closeDb();
+  await adjustPointsAs(
+    { personId: admin.id, ip: null },
+    { personId: member.id, termId: current.id, points: 15, reason: "e2e-Ajuste de prueba" },
+  );
 });
 
 test("el miembro ve su saldo, su nivel, sus movimientos y los rankings", async ({ page }) => {
@@ -73,7 +53,7 @@ test("el semestre histórico conserva Pilar con 500 GH y distingue un cierre sin
   );
   await page.goto(`/app/gh-points?semestre=${historicalId}`);
   await expect(
-    page.getByText(t("T-535", { nivel: tList("T-082")[3] ?? "" }), { exact: false }),
+    page.getByText(t("T-535", { nivel: tList("T-082")[3] }), { exact: false }),
   ).toBeVisible();
   await page.getByText(t("T-3435"), { exact: true }).click();
   await expect(page.getByText(t("T-3436", { n: 1000 }), { exact: true })).toBeVisible();
@@ -94,5 +74,4 @@ test("el semestre histórico conserva Pilar con 500 GH y distingue un cierre sin
   await expect(page.getByText(t("T-3462"), { exact: true })).toHaveCount(0);
   await expect(page.getByText(t("T-3447", { n: 0 }), { exact: true })).toHaveCount(0);
   await sinViolaciones(page);
-  await closeDb();
 });

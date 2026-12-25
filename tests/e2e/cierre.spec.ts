@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { termStanding } from "@/modules/participation/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
@@ -21,7 +21,6 @@ test.beforeEach(async () => {
   const [row] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_CLOSING_TERM));
   if (!row) throw new Error("sin término de pruebas");
   termId = row.id;
-  await closeDb();
 });
 
 test.beforeEach(async () => {
@@ -30,7 +29,6 @@ test.beforeEach(async () => {
     await tx.update(term).set({ pointsClosedAt: null }).where(eq(term.id, termId));
     await tx.delete(termStanding).where(eq(termStanding.termId, termId));
   });
-  await closeDb();
 });
 
 test("GH ve las asambleas del término y cierra los puntos con el standing congelado", async ({

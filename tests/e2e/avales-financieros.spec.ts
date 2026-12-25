@@ -22,6 +22,7 @@ import { seedAppointment, seedApprovedBudgetEvent, seedCommittee, seedTerm } fro
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -51,9 +52,8 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
   try {
     await section.getByRole("button", { name: fields[4], exact: true }).click();
     await expect(page.getByRole("status")).toContainText(tList("T-5175")[2]);
-    const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-    const vp = await context.newPage();
-    const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const vp = await openAs(browser, "member");
+    const visitor = await openAs(browser, "visitor");
     await vp.goto(new URL("/admin/mesa", page.url()).href);
     await vp.getByRole("link").filter({ hasText: title }).click();
     for (const [index, slot] of slots.entries()) {
@@ -68,7 +68,6 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
       expect(response.headers()["content-disposition"]).toContain("attachment");
       expect((await visitor.request.get(url, { maxRedirects: 0 })).status()).toBe(401);
     }
-    await visitor.close();
     await vp.getByRole("button", { name: fields[5], exact: true }).click();
     await expect(vp).toHaveURL(/guardado=1/);
     await page.reload();
@@ -78,7 +77,6 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
       status: "APPROVED",
       decidedSeat: "VP_FINANCE",
     });
-    await context.close();
   } finally {
     for (const row of await listContracts(scope)) {
       await Promise.all(
@@ -161,8 +159,7 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
   await form.getByRole("button", { name: t("T-2193"), exact: true }).click();
   await expect(page.getByRole("status")).toContainText(t("T-2199"));
   expect((await getBudgetSummary(id))?.transfers).toHaveLength(0);
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  await approveFromDesk(await context.newPage(), page.url(), "Luces → Sonido");
+  await approveFromDesk(await openAs(browser, "member"), page.url(), "Luces → Sonido");
   await page.reload();
   const history = page.getByRole("region", { name: tList("T-5159")[0] });
   await expect(history).toContainText("Aprobado");
@@ -171,7 +168,6 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
     `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE}`,
   );
   expect((await getBudgetSummary(id))?.lines.map((line) => line.available)).toEqual([60, 65]);
-  await context.close();
 });
 
 test("el presupuesto extraordinario recibe el aval de la VP y la aprobación de Desarrollo Estudiantil antes de abrir", async ({
@@ -193,8 +189,7 @@ test("el presupuesto extraordinario recibe el aval de la VP y la aprobación de 
   await page.getByRole("button", { name: ask, exact: true }).click();
   const history = page.getByRole("region", { name: heading, exact: true });
   await expect(history).toContainText("Pendiente");
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  await approveFromDesk(await context.newPage(), page.url(), "Función adicional");
+  await approveFromDesk(await openAs(browser, "member"), page.url(), "Función adicional");
   await page.reload();
   await expect(history).toContainText("Aprobado");
   const [register, open] = tList("T-2303");
@@ -204,7 +199,6 @@ test("el presupuesto extraordinario recibe el aval de la VP y la aprobación de 
   await page.getByRole("button", { name: open, exact: true }).click();
   await expect(page.getByRole("button", { name: tList("T-2303")[2], exact: true })).toBeVisible();
   expect((await getBudgetSummary(id))?.budget.status).toBe("OPEN");
-  await context.close();
 });
 
 test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN solo no la anula", async ({
@@ -259,15 +253,11 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   await page.goto(`/admin/avales?finanzas=${purchase.id}`);
   await expect(page.getByText(tList("T-5086")[3].replace("{cargo}", vpLabel))).toBeVisible();
   await expect(page.getByRole("button", { name: revoke, exact: true })).toHaveCount(0);
-
-  // La VP la anula con su motivo y el saldo vuelve al rubro.
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const desk = await context.newPage();
+  const desk = await openAs(browser, "member");
   await desk.goto(new URL(`/admin/avales?finanzas=${purchase.id}`, page.url()).href);
   await desk.getByLabel(motivo, { exact: true }).fill("El proveedor no está en la lista");
   await desk.getByRole("button", { name: revoke, exact: true }).click();
   await expect(desk).toHaveURL(/guardado=1/);
-  await context.close();
   await page.goto("/admin/comites/teatro-compras?area=finanzas");
   const history = page.getByRole("region", { name: tList("T-5159")[0], exact: true });
   const [, , anulada] = tList("T-5211");
@@ -315,7 +305,7 @@ test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; 
   const [whoApproves] = tList("T-2312");
   const approvers = tLabels("T-2304", APPROVERS);
   await expect(page.getByText(t("T-5217"))).toBeVisible();
-  const select = page.getByLabel(whoApproves ?? "", { exact: true });
+  const select = page.getByLabel(whoApproves, { exact: true });
   await expect(select.locator("option")).toHaveText([approvers.STUDENT_DEVELOPMENT]);
   await page.getByRole("button", { name: register, exact: true }).click();
   await expect(page).toHaveURL(/guardado=1/);
@@ -328,9 +318,7 @@ test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; 
   await page.getByRole("button", { name: ask, exact: true }).click();
   const history = page.getByRole("region", { name: heading, exact: true });
   await expect(history).toContainText("Pendiente");
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  await approveFromDesk(await context.newPage(), page.url(), t("T-5216", { año: year }));
-  await context.close();
+  await approveFromDesk(await openAs(browser, "member"), page.url(), t("T-5216", { año: year }));
   await page.reload();
   await expect(history).toContainText(
     `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE}`,
@@ -344,10 +332,7 @@ test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; 
 
   // Abierto, el monto aprobado no cambia: se remite a la reasignación o a un extraordinario.
   await expect(page.getByText(t("T-5164"))).toBeVisible();
-  await page
-    .getByLabel(tList("T-2203")[1] ?? "", { exact: true })
-    .first()
-    .fill("900");
+  await page.getByLabel(tList("T-2203")[1], { exact: true }).first().fill("900");
   await page.getByRole("button", { name: saveLines, exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: t("T-5164") })).toBeVisible();
   expect((await getBudgetSummary(id))?.totals.assigned).toBe(700);

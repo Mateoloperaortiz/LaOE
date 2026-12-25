@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { requestEventApprovalAs, returnEventApprovalAs } from "@/modules/finance";
 import { eventApproval } from "@/modules/finance/schema";
 import { recordSanctionAs } from "@/modules/people";
-import { appointment, sanction } from "@/modules/people/schema";
+import { sanction } from "@/modules/people/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -27,7 +27,6 @@ import { currentTerm, memberPerson } from "./identities";
 
 const marca = randomBytes(3).toString("hex");
 const enUnMes = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-const limpiar: string[] = [];
 let pedidos = 0;
 
 async function avalPedido(titulo: string) {
@@ -54,14 +53,6 @@ async function avalPedido(titulo: string) {
   return { id, termId: current.id, slug };
 }
 
-test.afterEach(async () => {
-  if (limpiar.length > 0)
-    await getDb()
-      .delete(appointment)
-      .where(inArray(appointment.id, limpiar.splice(0)));
-  await closeDb();
-});
-
 test.describe("la Presidencia", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -69,8 +60,7 @@ test.describe("la Presidencia", () => {
     const titulo = `Feria de talentos ${marca}`;
     const aval = await avalPedido(titulo);
     const member = await memberPerson();
-    limpiar.push(await seedAppointment(member.id, aval.termId, "PRESIDENT"));
-    await closeDb();
+    await seedAppointment(member.id, aval.termId, "PRESIDENT");
 
     await page.goto("/admin/mesa");
     const porDecidir = tLabels("T-5046", DESK_SECTIONS).avales;
@@ -84,7 +74,7 @@ test.describe("la Presidencia", () => {
     await page.getByRole("button", { name: rechazar, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-5087"))).toBeVisible();
 
-    await page.getByLabel(motivo ?? "", { exact: true }).fill("Se cruza con la asamblea");
+    await page.getByLabel(motivo, { exact: true }).fill("Se cruza con la asamblea");
     await page.getByRole("button", { name: rechazar, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
     const [decidido] = await getDb()
@@ -108,24 +98,21 @@ test.describe("la Presidencia, con la ida y vuelta", () => {
     const titulo = `Concierto al aire libre ${marca}`;
     const aval = await avalPedido(titulo);
     const member = await memberPerson();
-    limpiar.push(await seedAppointment(member.id, aval.termId, "PRESIDENT"));
-    await closeDb();
+    await seedAppointment(member.id, aval.termId, "PRESIDENT");
 
     await page.goto(`/admin/avales?aval=${aval.id}`);
     const [devolver, comentarios] = tList("T-5106");
-    await page.getByLabel(comentarios ?? "", { exact: true }).fill("Falta el plan de la tarima");
+    await page.getByLabel(comentarios, { exact: true }).fill("Falta el plan de la tarima");
     await page.getByRole("button", { name: devolver, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
 
     const [, nivel, porQue, cambiar] = tList("T-5107");
-    await page.getByLabel(nivel ?? "", { exact: true }).selectOption("RED");
-    await page
-      .getByLabel(porQue ?? "", { exact: true })
-      .fill("Se publica en redes con un tema sensible");
+    await page.getByLabel(nivel, { exact: true }).selectOption("RED");
+    await page.getByLabel(porQue, { exact: true }).fill("Se publica en redes con un tema sensible");
     await page.getByRole("button", { name: cambiar, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
     const [riesgoRojo] = tList("T-5105");
-    await expect(page.getByText(riesgoRojo ?? "", { exact: true })).toBeVisible();
+    await expect(page.getByText(riesgoRojo, { exact: true })).toBeVisible();
     await sinViolaciones(page);
 
     const [devuelto] = await getDb()
@@ -150,27 +137,24 @@ test.describe("ADMIN", () => {
     const titulo = `Cine foro ${marca}`;
     const aval = await avalPedido(titulo);
     const member = await memberPerson();
-    limpiar.push(await seedAppointment(member.id, aval.termId, "PRESIDENT"));
+    await seedAppointment(member.id, aval.termId, "PRESIDENT");
     await returnEventApprovalAs({ personId: member.id, ip: null }, aval.id, {
       note: "Cambien la fecha: se cruza con parciales",
     });
-    await closeDb();
 
     await page.goto(`/admin/comites/${aval.slug}?area=finanzas`);
     const item = page.getByRole("listitem").filter({ hasText: titulo });
     await expect(item.getByText("Cambien la fecha: se cruza con parciales")).toBeVisible();
     const [, enviar, enviada, corregir] = tList("T-5109");
-    await item.getByText(corregir ?? "", { exact: true }).click();
+    await item.getByText(corregir, { exact: true }).click();
     const [, evento] = tList("T-2299");
-    await item.getByLabel(evento ?? "", { exact: true }).fill(`${titulo} (corregido)`);
+    await item.getByLabel(evento, { exact: true }).fill(`${titulo} (corregido)`);
     const [riesgo, porQue] = tList("T-5103");
-    await item.getByLabel(riesgo ?? "", { exact: true }).selectOption("YELLOW");
-    await item
-      .getByLabel(porQue ?? "", { exact: true })
-      .fill("Se proyecta una película con público");
+    await item.getByLabel(riesgo, { exact: true }).selectOption("YELLOW");
+    await item.getByLabel(porQue, { exact: true }).fill("Se proyecta una película con público");
     await sinViolaciones(page);
     await item.getByRole("button", { name: enviar, exact: true }).click();
-    await expect(page.getByText(enviada ?? "", { exact: true })).toBeVisible();
+    await expect(page.getByText(enviada, { exact: true })).toBeVisible();
 
     const [nueva] = await getDb().select().from(eventApproval).where(eq(eventApproval.id, aval.id));
     expect(nueva).toMatchObject({
@@ -186,14 +170,13 @@ test.describe("ADMIN", () => {
   }) => {
     const titulo = `Torneo de debate ${marca}`;
     const aval = await avalPedido(titulo);
-    await closeDb();
 
     await page.goto(`/admin/avales?aval=${aval.id}`);
     await expect(page.getByRole("heading", { name: titulo })).toBeVisible();
     const [aprobar, , , loDecide] = tList("T-5086");
     await expect(page.getByRole("button", { name: aprobar, exact: true })).toHaveCount(0);
     await expect(
-      page.getByText((loDecide ?? "").replace("{cargo}", "Presidencia"), { exact: true }),
+      page.getByText(loDecide.replace("{cargo}", "Presidencia"), { exact: true }),
     ).toBeVisible();
   });
 });
@@ -214,7 +197,7 @@ test.describe("la VP de Gestión Humana", () => {
     });
     await seedMembership(anotada, current.id);
     await seedCommitteeMembership(anotada, comite, current.id);
-    limpiar.push(await seedAppointment(member.id, current.id, "VP_GH"));
+    await seedAppointment(member.id, current.id, "VP_GH");
     const { id } = await recordSanctionAs(
       { personId: direccion, ip: null },
       anotada,
@@ -226,7 +209,6 @@ test.describe("la VP de Gestión Humana", () => {
       },
       { by: "COMMITTEE", committeeId: comite, termId: current.id },
     );
-    await closeDb();
 
     await page.goto("/admin/mesa");
     const seccion = page.getByRole("region", {

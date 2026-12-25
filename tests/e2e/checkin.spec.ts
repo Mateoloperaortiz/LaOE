@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { legacyAlias } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
@@ -8,7 +8,6 @@ import { seedAlias, seedCheckIn, seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, E2E_MEMBER_EMAIL, memberPerson } from "./identities";
-import { drenarOutbox } from "./outbox";
 
 // El "listo cuando" del QR (10-verificacion): sin sesión → ingreso → vuelve al QR → puntos acreditados.
 // Contexto sin sesión: la persona escanea el QR con el celular limpio.
@@ -35,13 +34,6 @@ test.beforeEach(async () => {
   });
   await db.delete(legacyAlias).where(eq(legacyAlias.path, `/asamblea/${LEGACY_ID}`));
   await seedAlias(`/asamblea/${LEGACY_ID}`, row.id);
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  await db.delete(legacyAlias).where(eq(legacyAlias.path, `/asamblea/${LEGACY_ID}`));
-  await closeDb();
 });
 
 test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una sola vez", async ({

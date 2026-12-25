@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page, type Request } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
@@ -69,7 +68,6 @@ async function openOccasion(page: Page): Promise<{ content: Locator; submit: Loc
     checkInOpensAt: new Date(now - 3_600_000),
     checkInClosesAt: new Date(now + 3_600_000),
   });
-  await closeDb();
 
   await page.goto(`/admin/ocasiones/${row.id}`);
   const content = page.locator("#admin-content");

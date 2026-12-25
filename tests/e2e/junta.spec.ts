@@ -1,13 +1,9 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { permission } from "@/modules/identity/schema";
 import { t, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
-import { drenarOutbox } from "./outbox";
 
 // Panel de la junta (ADR-036): el miembro de pruebas recibe BOARD por SQL solo durante este spec,
 // entra derecho al panel sin ver nombres ni correos, descarga el CSV sin step-up y el resto del
@@ -17,17 +13,6 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 test.beforeEach(async () => {
   const member = await memberPerson();
   await seedPermission(member.id, "BOARD");
-  await closeDb();
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  const member = await memberPerson();
-  if (member) {
-    await db.delete(permission).where(eq(permission.personId, member.id));
-  }
-  await closeDb();
 });
 
 test("la junta ve agregados sin nombres, exporta el CSV y no entra al resto del admin", async ({

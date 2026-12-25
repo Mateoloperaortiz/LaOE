@@ -44,10 +44,10 @@ function view(id: string, overrides: Partial<SanctionView>): SanctionView {
     decidedAs: null,
     decisionNote: "",
     createdAt: new Date("2026-09-05T15:00:00Z"),
-    kindLabel: tList("T-2229")[3] ?? "",
+    kindLabel: tList("T-2229")[3],
     committeeName: null,
     state: "LIVE",
-    stateLabel: live ?? "",
+    stateLabel: live,
     ...overrides,
   };
 }
@@ -63,11 +63,11 @@ describe("faltas y sanciones en la Persona 360", () => {
     const [first, second, third] = lines([
       view("revocada", {
         state: "REVOKED",
-        stateLabel: revoked ?? "",
+        stateLabel: revoked,
         revokedAt: new Date("2026-09-10T15:00:00Z"),
         revokeReason: "La junta aceptó la revisión de los descargos",
       }),
-      view("vencida", { state: "EXPIRED", stateLabel: expired ?? "", expiresOn: "2026-09-30" }),
+      view("vencida", { state: "EXPIRED", stateLabel: expired, expiresOn: "2026-09-30" }),
       view("vigente", {}),
     ]);
 
@@ -87,7 +87,7 @@ describe("faltas y sanciones en la Persona 360", () => {
     const [line] = lines([
       view("grave", {
         kind: "MAJOR",
-        kindLabel: tList("T-2229")[2] ?? "",
+        kindLabel: tList("T-2229")[2],
         suspendedFrom: null,
         suspendedUntil: null,
       }),
