@@ -1,10 +1,23 @@
-import type { Actor, Executor } from "@/db/tx";
-import { listAvailabilityCommittees, listAvailabilityPeople } from "@/modules/people";
+import { z } from "zod";
+import type { Actor, CommandContext, Executor } from "@/db/tx";
+import {
+  listAvailabilityCommittees,
+  listAvailabilityPeople,
+  lockMembershipCycle,
+} from "@/modules/people";
 import { listAvailabilityWorkGroups } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type { AvailabilityGroup } from "../types";
+
+/** La versión que la persona tenía a la vista; 0 si todavía no había guardado. */
+export const revisionInput = z.union([z.literal(0), z.string().min(1).max(100)]);
+
+export async function lockOwnMembership({ tx, actor }: CommandContext): Promise<void> {
+  if (!actor.personId) throw new DomainError(t("T-4609"));
+  await lockMembershipCycle(tx, actor.personId);
+}
 
 export async function availabilityContext(exec: Executor, actor: Actor) {
   if (!actor.personId) throw new DomainError(t("T-4609"));

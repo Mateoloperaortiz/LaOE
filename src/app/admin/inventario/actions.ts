@@ -51,6 +51,10 @@ async function run<T>(
   redirect(withQuery(path, { ...volver.keep, ...after?.(result), guardado: "1" }));
 }
 
+function selectedUnits(formData: FormData): string[] {
+  return z.array(z.string().min(1).max(80)).max(10000).parse(formData.getAll("unitId"));
+}
+
 export async function createItemAction(formData: FormData): Promise<void> {
   const { actor } = await requireInventoryAccess("/admin/inventario", "MANAGE");
   await run(
@@ -85,7 +89,7 @@ export async function adjustStockAction(formData: FormData): Promise<void> {
   const { actor } = await requireInventoryAccess("/admin/inventario", "MANAGE");
   const itemId = formText(formData, "itemId");
   await run({ tab: "materiales", keep: { material: itemId } }, () => {
-    const unitIds = z.array(z.string().min(1).max(80)).max(10000).parse(formData.getAll("unitId"));
+    const unitIds = selectedUnits(formData);
     const intent = formText(formData, "intent");
     return adjustStockAs(actor, {
       itemId,
@@ -153,7 +157,7 @@ export async function writeOffAction(formData: FormData): Promise<void> {
   const { actor } = await requireInventoryAccess("/admin/inventario/prestamos", "MANAGE");
   const reservationId = formText(formData, "reservationId");
   await run({ tab: "prestamos", keep: { reserva: reservationId } }, () => {
-    const unitIds = z.array(z.string().min(1).max(80)).max(10000).parse(formData.getAll("unitId"));
+    const unitIds = selectedUnits(formData);
     return writeOffAs(actor, {
       reservationId,
       requestId: formText(formData, "requestId"),

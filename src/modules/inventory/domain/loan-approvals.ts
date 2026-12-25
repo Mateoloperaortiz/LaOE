@@ -10,10 +10,7 @@ import {
   notifyApproval,
   readBoardDecision,
   requireApprovalAuthority,
-  resolveLogisticsSource,
-  seatDeciders,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
@@ -23,7 +20,7 @@ import {
   inventoryReservation,
   inventoryReservationLine,
 } from "../schema";
-import { hasReservationGrant, lockActors } from "./access";
+import { grantedSource, lockActors, notifyManagers, repeatsDecision } from "./access";
 import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES } from "./types";
 
 const lineSchema = z.object({
@@ -47,9 +44,46 @@ const requestSchema = z.object({
   lines: z.array(lineSchema).min(1).max(100),
 });
 type LoanRequest = z.input<typeof requestSchema>;
+type LoanInput = z.output<typeof requestSchema>;
 type RequestLine = z.infer<typeof lineSchema>;
 function orderedLines(lines: RequestLine[]) {
   return [...lines].sort((a, b) => a.itemId.localeCompare(b.itemId));
+}
+
+/** Cada propósito pide su respaldo: un evento de comité, su aval; los demás, el acta que los sustenta. */
+function fitsPurpose(
+  input: LoanInput,
+  source: Awaited<ReturnType<typeof grantedSource>>,
+  hasApprovedEvent: boolean,
+): boolean {
+  if (input.purpose === "COMMITTEE_EVENT") return hasApprovedEvent && !source.editionId;
+  if (input.eventApprovalId || input.supportingRecord.length < 3) return false;
+  if (input.purpose === "MACROEVENT") return source.editionId !== null;
+  if (input.purpose === "EXCEPTION") return source.committeeId !== null && !source.editionId;
+  return true;
+}
+
+/** La franja del préstamo, semiabierta: un evento devuelve hasta el final de su quinto día. */
+function loanWindow(input: LoanInput, eventStartsOn: string, now: Date) {
+  const isEvent = input.purpose !== "OTHER";
+  const startsAt = new Date(input.startsAt);
+  const endsAt = isEvent
+    ? atHourIn(APP_TIME_ZONE, addDays(input.eventEndsOn, 6), 0)
+    : input.returnAt
+      ? new Date(input.returnAt)
+      : null;
+  if (
+    !endsAt ||
+    startsAt >= endsAt ||
+    startsAt <= now ||
+    input.eventStartsOn !== eventStartsOn ||
+    eventStartsOn > input.eventEndsOn ||
+    (isEvent && dateKeyIn(APP_TIME_ZONE, startsAt) > input.eventEndsOn)
+  )
+    throw new DomainError(t("T-5190"));
+  const late = isEvent && dateKeyIn(APP_TIME_ZONE, now) > addDays(eventStartsOn, -15);
+  if (late && input.lateReason.length < 3) throw new DomainError(t("T-5191"));
+  return { startsAt, endsAt };
 }
 
 export function requestLoanApprovalAs(actor: Actor, raw: LoanRequest, now = new Date()) {
@@ -68,55 +102,14 @@ export function requestLoanApprovalAs(actor: Actor, raw: LoanRequest, now = new 
         throw new DomainError(t("T-5169"));
       return { id: prior.id, startsAt: prior.startsAt, endsAt: prior.endsAt };
     }
-    const source = await resolveLogisticsSource(
-      { kind: input.sourceKind, id: input.sourceId },
-      ctx.tx,
-      now,
-    );
-    if (
-      !source?.live ||
-      source.personId !== personId ||
-      !(await hasReservationGrant(personId, source.kind, source.id, ctx.tx))
-    )
-      throw new DomainError(t("T-4206"));
-    const ordinary = input.purpose === "COMMITTEE_EVENT";
+    const source = await grantedSource(ctx.tx, personId, input, now);
     const event =
-      ordinary && source.committeeId
+      input.purpose === "COMMITTEE_EVENT" && source.committeeId
         ? await approvedEventForCommittee(input.eventApprovalId, source.committeeId, ctx.tx)
         : null;
-    if (
-      (ordinary && !event) ||
-      (!ordinary && (input.eventApprovalId || input.supportingRecord.length < 3)) ||
-      (input.purpose === "MACROEVENT" && !source.editionId) ||
-      (input.purpose === "EXCEPTION" && !source.committeeId) ||
-      (source.editionId && input.purpose !== "MACROEVENT" && input.purpose !== "OTHER")
-    )
-      throw new DomainError(t("T-5190"));
+    if (!fitsPurpose(input, source, event !== null)) throw new DomainError(t("T-5190"));
     const eventStartsOn = event?.eventOn ?? input.eventStartsOn;
-    const isEvent = input.purpose !== "OTHER";
-    const startsAt = new Date(input.startsAt);
-    // El intervalo es semiabierto. La devolución puede hacerse durante todo el quinto día en Colombia.
-    const endsAt = isEvent
-      ? atHourIn(APP_TIME_ZONE, addDays(input.eventEndsOn, 6), 0)
-      : input.returnAt
-        ? new Date(input.returnAt)
-        : null;
-    if (
-      !endsAt ||
-      startsAt >= endsAt ||
-      endsAt <= now ||
-      startsAt <= now ||
-      eventStartsOn > input.eventEndsOn ||
-      (ordinary && input.eventStartsOn !== eventStartsOn) ||
-      (isEvent && dateKeyIn(APP_TIME_ZONE, startsAt) > input.eventEndsOn)
-    )
-      throw new DomainError(t("T-5190"));
-    if (
-      isEvent &&
-      dateKeyIn(APP_TIME_ZONE, now) > addDays(eventStartsOn, -15) &&
-      input.lateReason.length < 3
-    )
-      throw new DomainError(t("T-5191"));
+    const { startsAt, endsAt } = loanWindow(input, eventStartsOn, now);
     const items = await ctx.tx
       .select({ id: inventoryItem.id, name: inventoryItem.name })
       .from(inventoryItem)
@@ -162,14 +155,12 @@ export function requestLoanApprovalAs(actor: Actor, raw: LoanRequest, now = new 
       entityId: input.id,
       after: { sourceId: source.id, eventApprovalId: event?.id, lines },
     });
-    const term = await getCurrentTerm(now, ctx.tx);
-    if (term)
-      await notifyApproval(ctx, await seatDeciders("VP_ADMIN", term.id, ctx.tx), {
-        title: tList("T-5193")[0],
-        body: event?.title ?? input.title,
-        url: `/admin/inventario/prestamos#${input.id}`,
-        dedupeKey: `materiales-pedidos:${input.id}`,
-      });
+    await notifyManagers(ctx, now, {
+      title: tList("T-5193")[0],
+      body: event?.title ?? input.title,
+      url: `/admin/inventario/prestamos#${input.id}`,
+      dedupeKey: `materiales-pedidos:${input.id}`,
+    });
     return { id: input.id, startsAt, endsAt };
   });
 }
@@ -190,12 +181,7 @@ export function decideLoanApprovalAs(
       .for("update");
     if (!row) throw new DomainError(t("T-032"));
     if (row.status !== "PENDING") {
-      if (
-        row.status === input.decision &&
-        row.decidedById === actor.personId &&
-        row.decisionNote === input.note
-      )
-        return;
+      if (repeatsDecision(row, actor, input)) return;
       throw new DomainError(t("T-2296"));
     }
     const decision = {
@@ -273,20 +259,49 @@ async function consumedQuantities(approvalId: string, exec: Executor) {
   return new Map(used.map((line) => [line.itemId, line.quantity]));
 }
 
-// La decisión cubre esta lista. La fila serializa el consumo entre confirmaciones, aunque el carrito tenga artículos diferentes.
-export async function checkLoanAllowance(
-  ctx: CommandContext,
-  input: {
-    approvalId: string;
-    requestKey: string;
-    sourceKind: string;
-    sourceId: string;
-    startsAt: string;
-    endsAt: string;
-    lines: RequestLine[];
-    collectorId?: string | undefined;
-  },
-) {
+type AllowanceInput = {
+  approvalId: string;
+  requestKey: string;
+  sourceKind: string;
+  sourceId: string;
+  startsAt: string;
+  endsAt: string;
+  lines: RequestLine[];
+  collectorId?: string | undefined;
+};
+
+/** El reenvío de una reserva ya confirmada: su id, o `null` si es la primera vez. */
+async function confirmedBefore(ctx: CommandContext, input: AllowanceInput): Promise<string | null> {
+  const [prior] = await ctx.tx
+    .select()
+    .from(inventoryReservation)
+    .where(
+      and(
+        eq(inventoryReservation.approvalId, input.approvalId),
+        eq(inventoryReservation.requestKey, input.requestKey),
+      ),
+    );
+  if (!prior) return null;
+  // El reenvío dice el estado real: una reserva cancelada no aparta nada y no se da por confirmada.
+  if (prior.status === "CANCELLED") throw new DomainError(t("T-5203"));
+  const lines = await ctx.tx
+    .select({
+      itemId: inventoryReservationLine.itemId,
+      quantity: inventoryReservationLine.quantity,
+    })
+    .from(inventoryReservationLine)
+    .where(eq(inventoryReservationLine.reservationId, prior.id));
+  if (
+    prior.collectorId !== (input.collectorId ?? ctx.actor.personId) ||
+    JSON.stringify(orderedLines(input.lines)) !== JSON.stringify(orderedLines(lines))
+  )
+    throw new DomainError(t("T-5169"));
+  return prior.id;
+}
+
+// El bloqueo del aval serializa el consumo entre confirmaciones, aunque los carritos tengan artículos
+// diferentes.
+export async function checkLoanAllowance(ctx: CommandContext, input: AllowanceInput) {
   const [approval] = await ctx.tx
     .select()
     .from(inventoryLoanApproval)
@@ -302,32 +317,8 @@ export async function checkLoanAllowance(
     approval.endsAt.getTime() !== Date.parse(input.endsAt)
   )
     throw new DomainError(t("T-5192"));
-  const [prior] = await ctx.tx
-    .select()
-    .from(inventoryReservation)
-    .where(
-      and(
-        eq(inventoryReservation.approvalId, approval.id),
-        eq(inventoryReservation.requestKey, input.requestKey),
-      ),
-    );
-  if (prior) {
-    // El reenvío dice el estado real: una reserva cancelada no aparta nada y no se da por confirmada.
-    if (prior.status === "CANCELLED") throw new DomainError(t("T-5203"));
-    const lines = await ctx.tx
-      .select({
-        itemId: inventoryReservationLine.itemId,
-        quantity: inventoryReservationLine.quantity,
-      })
-      .from(inventoryReservationLine)
-      .where(eq(inventoryReservationLine.reservationId, prior.id));
-    if (
-      prior.collectorId !== (input.collectorId ?? ctx.actor.personId) ||
-      JSON.stringify(orderedLines(input.lines)) !== JSON.stringify(orderedLines(lines))
-    )
-      throw new DomainError(t("T-5169"));
-    return prior.id;
-  }
+  const prior = await confirmedBefore(ctx, input);
+  if (prior) return prior;
   const used = await consumedQuantities(approval.id, ctx.tx);
   for (const requested of input.lines) {
     const limit = approval.lines.find((line) => line.itemId === requested.itemId)?.quantity ?? 0;

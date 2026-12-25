@@ -49,6 +49,54 @@ function lastDay(endsAt: Date, timeZone: string): string {
   return dateKeyIn(timeZone, new Date(endsAt.getTime() - 1));
 }
 
+type UnplacedBar = Omit<TimelineBar, "lane">;
+
+/** La barra de una reserva dentro de la ventana, o `null` si no la toca o no lleva el material. */
+function barFor(
+  itemId: string,
+  reservation: TimelineReservation,
+  days: string[],
+  timeZone: string,
+  now: Date,
+): UnplacedBar | null {
+  const quantity = reservation.lines
+    .filter((line) => line.itemId === itemId)
+    .reduce((sum, line) => sum + line.quantity, 0);
+  if (quantity === 0) return null;
+  const out = reservation.status === "OUT";
+  const startDay = dateKeyIn(timeZone, reservation.startsAt);
+  // Un préstamo vencido sigue ocupando el material hasta hoy.
+  const endDay = lastDay(out && reservation.endsAt < now ? now : reservation.endsAt, timeZone);
+  const start = days.findIndex((day) => day >= startDay);
+  const end = days.findLastIndex((day) => day <= endDay);
+  if (start === -1 || end === -1) return null;
+  return {
+    reservationId: reservation.id,
+    scopeLabel: reservation.scopeLabel,
+    requesterName: reservation.requesterName,
+    quantity,
+    startsAt: reservation.startsAt,
+    endsAt: reservation.endsAt,
+    start,
+    span: Math.max(1, end - start + 1),
+    tone: out ? (reservation.overdue ? "error" : "info") : "exito",
+  };
+}
+
+/** Cada barra en el primer carril libre, de la que empieza antes y dura más a la que menos. */
+function placeInLanes(bars: UnplacedBar[]): { lanes: number; bars: TimelineBar[] } {
+  const laneEnds: number[] = [];
+  const placed = bars
+    .sort((a, b) => a.start - b.start || b.span - a.span)
+    .map((bar) => {
+      const free = laneEnds.findIndex((end) => end < bar.start);
+      const lane = free === -1 ? laneEnds.length : free;
+      laneEnds[lane] = bar.start + bar.span - 1;
+      return { ...bar, lane };
+    });
+  return { lanes: Math.max(1, laneEnds.length), bars: placed };
+}
+
 export function buildTimeline(
   items: Array<{ id: string; name: string }>,
   reservations: TimelineReservation[],
@@ -56,53 +104,12 @@ export function buildTimeline(
   timeZone: string,
   now = new Date(),
 ): TimelineRow[] {
-  const first = days[0];
-  const last = days[days.length - 1];
-  if (!first || !last) return [];
   const live = reservations.filter((row) => row.status === "CONFIRMED" || row.status === "OUT");
-  return items.map((item) => {
-    const bars: Omit<TimelineBar, "lane">[] = [];
-    for (const reservation of live) {
-      const quantity = reservation.lines
-        .filter((line) => line.itemId === item.id)
-        .reduce((sum, line) => sum + line.quantity, 0);
-      if (quantity === 0) continue;
-      const startDay = dateKeyIn(timeZone, reservation.startsAt);
-      // Un préstamo vencido sigue ocupando el material hasta hoy (ADR-150).
-      const endsAt =
-        reservation.status === "OUT" && reservation.endsAt < now ? now : reservation.endsAt;
-      const endDay = lastDay(endsAt, timeZone);
-      if (endDay < first || startDay > last) continue;
-      const start = startDay < first ? 0 : days.indexOf(startDay);
-      const end = endDay > last ? days.length - 1 : days.indexOf(endDay);
-      bars.push({
-        reservationId: reservation.id,
-        scopeLabel: reservation.scopeLabel,
-        requesterName: reservation.requesterName,
-        quantity,
-        startsAt: reservation.startsAt,
-        endsAt: reservation.endsAt,
-        start,
-        span: Math.max(1, end - start + 1),
-        tone: reservation.status === "OUT" ? (reservation.overdue ? "error" : "info") : "exito",
-      });
-    }
-    bars.sort((a, b) => a.start - b.start || b.span - a.span);
-    const laneEnds: number[] = [];
-    const placed = bars.map((bar) => {
-      let lane = laneEnds.findIndex((end) => end < bar.start);
-      if (lane === -1) {
-        lane = laneEnds.length;
-        laneEnds.push(0);
-      }
-      laneEnds[lane] = bar.start + bar.span - 1;
-      return { ...bar, lane };
-    });
-    return {
-      itemId: item.id,
-      itemName: item.name,
-      lanes: Math.max(1, laneEnds.length),
-      bars: placed,
-    };
-  });
+  return days.length === 0
+    ? []
+    : items.map((item) => ({
+        itemId: item.id,
+        itemName: item.name,
+        ...placeInLanes(live.flatMap((row) => barFor(item.id, row, days, timeZone, now) ?? [])),
+      }));
 }

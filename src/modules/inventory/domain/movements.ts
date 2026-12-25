@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { CommandContext } from "@/db/tx";
-import { lockPersonAnonymization } from "@/modules/people";
+import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -14,10 +13,11 @@ import {
   inventoryReservationUnit,
   inventoryUnit,
 } from "../schema";
-import { assertManager, assertOperator, lockActors } from "./access";
+import { assertNotAnonymized, lockManager, lockOperator } from "./access";
 import { outstanding } from "./availability-pure";
-import { allocationsFor } from "./reads";
-import { assertCollector, lockItems } from "./reservations";
+import { lockItems } from "./catalog";
+import { allocationsFor, unitsStillOut } from "./reads";
+import { assertCollector, lockReservation, reservationLines } from "./reservations";
 
 const checkoutSchema = z.object({
   reservationId: z.string().min(1).max(160),
@@ -54,56 +54,84 @@ const writeOffSchema = z.object({
 });
 export type WriteOffInput = z.input<typeof writeOffSchema>;
 
-async function movementAlreadyRecorded(
-  ctx: CommandContext,
-  requestId: string,
-  reservationId: string,
-  kind: string,
-  fingerprint: string,
-): Promise<boolean> {
+type Movement = {
+  requestId: string;
+  reservationId: string;
+  kind: "CHECKOUT" | "RETURN" | "LOSS";
+  fingerprint: string;
+  actorId: string;
+};
+
+const fingerprintOf = (facts: unknown) =>
+  createHash("sha256").update(JSON.stringify(facts)).digest("hex");
+
+const sorted = (ids: string[]) => [...ids].sort();
+
+const isDistinct = (ids: string[], count: number) =>
+  ids.length === count && new Set(ids).size === count;
+
+/** `true` si es el reenvío del mismo movimiento; la misma clave con otro contenido se rechaza. */
+async function alreadyRecorded(ctx: CommandContext, movement: Movement): Promise<boolean> {
   await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`inventory-movement:${requestId}`}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${`inventory-movement:${movement.requestId}`}, 0))`,
   );
   const [existing] = await ctx.tx
     .select()
     .from(inventoryMovement)
-    .where(eq(inventoryMovement.requestId, requestId));
+    .where(eq(inventoryMovement.requestId, movement.requestId));
   if (!existing) return false;
   if (
-    existing.reservationId !== reservationId ||
-    existing.kind !== kind ||
-    existing.fingerprint !== fingerprint ||
-    existing.actorId !== ctx.actor.personId
+    existing.reservationId !== movement.reservationId ||
+    existing.kind !== movement.kind ||
+    existing.fingerprint !== movement.fingerprint ||
+    existing.actorId !== movement.actorId
   )
     throw new DomainError(t("T-4210"));
   return true;
 }
 
-async function recordMovement(
-  ctx: CommandContext,
-  requestId: string,
-  reservationId: string,
-  kind: string,
-  fingerprint: string,
-  actorId: string,
-  facts: unknown,
-) {
-  await ctx.tx
-    .insert(inventoryMovement)
-    .values({ requestId, reservationId, kind, fingerprint, actorId });
+async function recordMovement(ctx: CommandContext, movement: Movement, details: unknown) {
+  await ctx.tx.insert(inventoryMovement).values(movement);
   await ctx.audit({
-    action: `inventory.${kind.toLowerCase()}`,
+    action: `inventory.${movement.kind.toLowerCase()}`,
     entityType: "inventory_reservation",
-    entityId: reservationId,
-    after: { requestId, details: facts },
+    entityId: movement.reservationId,
+    after: { requestId: movement.requestId, details },
   });
 }
 
-async function closeIfReturned(ctx: CommandContext, reservationId: string): Promise<void> {
-  const lines = await ctx.tx
+/** Cierra unas unidades de la línea que siguen afuera, devueltas o perdidas; deben estar todas. */
+async function closeUnits(
+  tx: Tx,
+  lineId: string,
+  unitIds: string[],
+  outcome: "returnedAt" | "lostAt",
+): Promise<void> {
+  const assignments = await tx
     .select()
-    .from(inventoryReservationLine)
-    .where(eq(inventoryReservationLine.reservationId, reservationId));
+    .from(inventoryReservationUnit)
+    .where(
+      and(
+        eq(inventoryReservationUnit.lineId, lineId),
+        inArray(inventoryReservationUnit.unitId, unitIds),
+        isNull(inventoryReservationUnit.returnedAt),
+        isNull(inventoryReservationUnit.lostAt),
+      ),
+    );
+  if (assignments.length !== unitIds.length) throw new DomainError(t("T-4211"));
+  await tx
+    .update(inventoryReservationUnit)
+    .set({ [outcome]: new Date() })
+    .where(
+      inArray(
+        inventoryReservationUnit.id,
+        assignments.map((row) => row.id),
+      ),
+    );
+}
+
+async function closeIfReturned(ctx: CommandContext, reservationId: string): Promise<void> {
+  const lines = await reservationLines(ctx.tx, reservationId);
   if (lines.every((line) => outstanding(line.quantity, line.returned, line.lost) === 0))
     await ctx.tx
       .update(inventoryReservation)
@@ -111,39 +139,53 @@ async function closeIfReturned(ctx: CommandContext, reservationId: string): Prom
       .where(eq(inventoryReservation.id, reservationId));
 }
 
+type Line = typeof inventoryReservationLine.$inferSelect;
+type Item = typeof inventoryItem.$inferSelect;
+
+/** Los códigos que hay que leer para entregar la línea, si el material sigue estando de verdad. */
+async function barcodesToDeliver(tx: Tx, line: Line, item: Item): Promise<string[]> {
+  const out = (await allocationsFor(item.id, tx)).filter((row) => row.status === "OUT");
+  const physicallyOut = out.reduce((total, row) => total + row.quantity, 0);
+  if (item.total - item.quarantined - physicallyOut < line.quantity)
+    throw new DomainError(t("T-4203"));
+  if (item.mode !== "UNIT") return [item.barcode];
+  const assignments = await tx
+    .select({ unit: inventoryUnit })
+    .from(inventoryReservationUnit)
+    .innerJoin(inventoryUnit, eq(inventoryUnit.id, inventoryReservationUnit.unitId))
+    .where(eq(inventoryReservationUnit.lineId, line.id));
+  if (
+    assignments.length !== line.quantity ||
+    assignments.some(({ unit }) => unit.state !== "AVAILABLE")
+  )
+    throw new DomainError(t("T-4203"));
+  const busy = await unitsStillOut(
+    out.map((row) => row.id),
+    tx,
+  );
+  if (assignments.some(({ unit }) => busy.has(unit.id))) throw new DomainError(t("T-4203"));
+  return assignments.map(({ unit }) => unit.barcode);
+}
+
 export async function checkout(ctx: CommandContext, raw: CheckoutInput): Promise<void> {
   const input = checkoutSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor, [input.collectorId]);
-  await assertOperator(actorId, ctx.tx);
-  const facts = {
-    collectorId: input.collectorId,
-    barcodes: [...input.barcodes].sort(),
+  const actorId = await lockOperator(ctx, [input.collectorId]);
+  const facts = { collectorId: input.collectorId, barcodes: sorted(input.barcodes) };
+  const movement: Movement = {
+    requestId: input.requestId,
+    reservationId: input.reservationId,
+    kind: "CHECKOUT",
+    fingerprint: fingerprintOf(facts),
+    actorId,
   };
-  const fingerprint = createHash("sha256").update(JSON.stringify(facts)).digest("hex");
-  if (
-    await movementAlreadyRecorded(
-      ctx,
-      input.requestId,
-      input.reservationId,
-      "CHECKOUT",
-      fingerprint,
-    )
-  )
-    return;
-  const [reservation] = await ctx.tx
-    .select()
-    .from(inventoryReservation)
-    .where(eq(inventoryReservation.id, input.reservationId))
-    .for("update");
+  if (await alreadyRecorded(ctx, movement)) return;
+  const reservation = await lockReservation(ctx.tx, input.reservationId);
   if (!reservation) throw new DomainError(t("T-032"));
   const now = new Date();
   if (reservation.status !== "CONFIRMED" || reservation.startsAt > now || reservation.endsAt <= now)
     throw new DomainError(t("T-4207"));
   const collectorName = await assertCollector(ctx.tx, input.collectorId, reservation, true);
-  const lines = await ctx.tx
-    .select()
-    .from(inventoryReservationLine)
-    .where(eq(inventoryReservationLine.reservationId, reservation.id));
+  const lines = await reservationLines(ctx.tx, reservation.id);
   const items = await lockItems(
     ctx.tx,
     lines.map((line) => line.itemId),
@@ -152,44 +194,10 @@ export async function checkout(ctx: CommandContext, raw: CheckoutInput): Promise
   for (const line of lines) {
     const item = items.find((row) => row.id === line.itemId);
     if (!item) throw new DomainError(t("T-032"));
-    const allocations = await allocationsFor(item.id, ctx.tx);
-    const physicallyOut = allocations
-      .filter((row) => row.status === "OUT")
-      .reduce((total, row) => total + row.quantity, 0);
-    if (item.total - item.quarantined - physicallyOut < line.quantity)
-      throw new DomainError(t("T-4203"));
-    if (item.mode === "UNIT") {
-      const assignments = await ctx.tx
-        .select({ unit: inventoryUnit })
-        .from(inventoryReservationUnit)
-        .innerJoin(inventoryUnit, eq(inventoryUnit.id, inventoryReservationUnit.unitId))
-        .where(eq(inventoryReservationUnit.lineId, line.id));
-      if (
-        assignments.length !== line.quantity ||
-        assignments.some(({ unit }) => unit.state !== "AVAILABLE")
-      )
-        throw new DomainError(t("T-4203"));
-      const otherOut = allocations.filter((row) => row.status === "OUT").map((row) => row.id);
-      if (otherOut.length) {
-        const busy = await ctx.tx
-          .select({ unitId: inventoryReservationUnit.unitId })
-          .from(inventoryReservationUnit)
-          .where(
-            and(
-              inArray(inventoryReservationUnit.lineId, otherOut),
-              isNull(inventoryReservationUnit.returnedAt),
-              isNull(inventoryReservationUnit.lostAt),
-            ),
-          );
-        if (assignments.some(({ unit }) => busy.some((row) => row.unitId === unit.id)))
-          throw new DomainError(t("T-4203"));
-      }
-      expected.push(...assignments.map(({ unit }) => unit.barcode));
-    } else expected.push(item.barcode);
+    expected.push(...(await barcodesToDeliver(ctx.tx, line, item)));
   }
   if (
-    input.barcodes.length !== expected.length ||
-    new Set(input.barcodes).size !== expected.length ||
+    !isDistinct(input.barcodes, expected.length) ||
     expected.some((barcode) => !input.barcodes.includes(barcode))
   )
     throw new DomainError(t("T-4211"));
@@ -197,52 +205,81 @@ export async function checkout(ctx: CommandContext, raw: CheckoutInput): Promise
     .update(inventoryReservation)
     .set({ status: "OUT", checkedOutAt: now, collectorId: input.collectorId, collectorName })
     .where(eq(inventoryReservation.id, reservation.id));
-  await recordMovement(
-    ctx,
-    input.requestId,
-    reservation.id,
-    "CHECKOUT",
-    fingerprint,
-    actorId,
-    facts,
-  );
+  await recordMovement(ctx, movement, facts);
+}
+
+type ReturnedLine = z.output<typeof returnSchema>["lines"][number];
+
+function assertReturnedUnits({ quantity, damagedQuantity, unitIds, damagedUnitIds }: ReturnedLine) {
+  if (
+    !isDistinct(unitIds, quantity) ||
+    !isDistinct(damagedUnitIds, damagedQuantity) ||
+    damagedUnitIds.some((id) => !unitIds.includes(id))
+  )
+    throw new DomainError(t("T-4211"));
+}
+
+/** Recibe una línea: cierra sus unidades y deja en revisión lo que volvió dañado. */
+async function returnLine(
+  tx: Tx,
+  line: Line,
+  item: Item,
+  returned: ReturnedLine,
+  note = "",
+): Promise<void> {
+  if (
+    returned.quantity > outstanding(line.quantity, line.returned, line.lost) ||
+    returned.damagedQuantity > returned.quantity
+  )
+    throw new DomainError(t("T-4202"));
+  if (returned.damagedQuantity && note.length < 5) throw new DomainError(t("T-4209"));
+  if (item.mode === "UNIT") {
+    assertReturnedUnits(returned);
+    await closeUnits(tx, line.id, returned.unitIds, "returnedAt");
+    if (returned.damagedUnitIds.length)
+      await tx
+        .update(inventoryUnit)
+        .set({ state: "QUARANTINED" })
+        .where(inArray(inventoryUnit.id, returned.damagedUnitIds));
+  } else if (returned.unitIds.length || returned.damagedUnitIds.length)
+    throw new DomainError(t("T-4202"));
+  await tx
+    .update(inventoryReservationLine)
+    .set({ returned: line.returned + returned.quantity })
+    .where(eq(inventoryReservationLine.id, line.id));
+  if (returned.damagedQuantity)
+    await tx
+      .update(inventoryItem)
+      .set({ quarantined: item.quarantined + returned.damagedQuantity })
+      .where(eq(inventoryItem.id, item.id));
 }
 
 export async function returnItems(ctx: CommandContext, raw: ReturnInput): Promise<void> {
   const input = returnSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertOperator(actorId, ctx.tx);
-  const fingerprint = createHash("sha256")
-    .update(
-      JSON.stringify({
-        note: input.note ?? "",
-        lines: input.lines
-          .map((line) => ({
-            ...line,
-            unitIds: [...line.unitIds].sort(),
-            damagedUnitIds: [...line.damagedUnitIds].sort(),
-          }))
-          .sort((a, b) => a.lineId.localeCompare(b.lineId)),
-      }),
-    )
-    .digest("hex");
-  if (
-    await movementAlreadyRecorded(ctx, input.requestId, input.reservationId, "RETURN", fingerprint)
-  )
-    return;
-  const [reservation] = await ctx.tx
-    .select()
-    .from(inventoryReservation)
-    .where(eq(inventoryReservation.id, input.reservationId))
-    .for("update");
+  const actorId = await lockOperator(ctx);
+  const movement: Movement = {
+    requestId: input.requestId,
+    reservationId: input.reservationId,
+    kind: "RETURN",
+    fingerprint: fingerprintOf({
+      note: input.note ?? "",
+      lines: input.lines
+        .map((line) => ({
+          ...line,
+          unitIds: sorted(line.unitIds),
+          damagedUnitIds: sorted(line.damagedUnitIds),
+        }))
+        .sort((a, b) => a.lineId.localeCompare(b.lineId)),
+    }),
+    actorId,
+  };
+  if (await alreadyRecorded(ctx, movement)) return;
+  const reservation = await lockReservation(ctx.tx, input.reservationId);
   if (!reservation) throw new DomainError(t("T-032"));
   if (reservation.status !== "OUT") throw new DomainError(t("T-4207"));
   if (new Set(input.lines.map((line) => line.lineId)).size !== input.lines.length)
     throw new DomainError(t("T-4202"));
-  const lines = await ctx.tx
-    .select()
-    .from(inventoryReservationLine)
-    .where(eq(inventoryReservationLine.reservationId, reservation.id));
+  const lines = await reservationLines(ctx.tx, reservation.id);
   const items = await lockItems(
     ctx.tx,
     lines.map((line) => line.itemId),
@@ -252,64 +289,10 @@ export async function returnItems(ctx: CommandContext, raw: ReturnInput): Promis
     if (!line) throw new DomainError(t("T-032"));
     const item = items.find((row) => row.id === line.itemId);
     if (!item) throw new DomainError(t("T-032"));
-    if (
-      returned.quantity > outstanding(line.quantity, line.returned, line.lost) ||
-      returned.damagedQuantity > returned.quantity
-    )
-      throw new DomainError(t("T-4202"));
-    if (returned.damagedQuantity && (!input.note || input.note.length < 5))
-      throw new DomainError(t("T-4209"));
-    if (item.mode === "UNIT") {
-      if (
-        new Set(returned.unitIds).size !== returned.quantity ||
-        returned.unitIds.length !== returned.quantity ||
-        new Set(returned.damagedUnitIds).size !== returned.damagedQuantity ||
-        returned.damagedUnitIds.length !== returned.damagedQuantity ||
-        returned.damagedUnitIds.some((id) => !returned.unitIds.includes(id))
-      )
-        throw new DomainError(t("T-4211"));
-      const assignments = await ctx.tx
-        .select()
-        .from(inventoryReservationUnit)
-        .where(
-          and(
-            eq(inventoryReservationUnit.lineId, line.id),
-            inArray(inventoryReservationUnit.unitId, returned.unitIds),
-            isNull(inventoryReservationUnit.returnedAt),
-            isNull(inventoryReservationUnit.lostAt),
-          ),
-        );
-      if (assignments.length !== returned.quantity) throw new DomainError(t("T-4211"));
-      await ctx.tx
-        .update(inventoryReservationUnit)
-        .set({ returnedAt: new Date() })
-        .where(
-          inArray(
-            inventoryReservationUnit.id,
-            assignments.map((row) => row.id),
-          ),
-        );
-      const damagedIds = returned.damagedUnitIds;
-      if (damagedIds.length)
-        await ctx.tx
-          .update(inventoryUnit)
-          .set({ state: "QUARANTINED" })
-          .where(inArray(inventoryUnit.id, damagedIds));
-    } else if (returned.unitIds.length || returned.damagedUnitIds.length)
-      throw new DomainError(t("T-4202"));
-    await ctx.tx
-      .update(inventoryReservationLine)
-      .set({ returned: line.returned + returned.quantity })
-      .where(eq(inventoryReservationLine.id, line.id));
-    if (returned.damagedQuantity)
-      await ctx.tx
-        .update(inventoryItem)
-        .set({ quarantined: item.quarantined + returned.damagedQuantity })
-        .where(eq(inventoryItem.id, item.id));
+    await returnLine(ctx.tx, line, item, returned, input.note);
   }
   if (input.note) {
-    const subject = await lockPersonAnonymization(ctx.tx, reservation.collectorId);
-    if (!subject || subject.anonymized) throw new DomainError(t("T-032"));
+    await assertNotAnonymized(ctx.tx, reservation.collectorId);
     await ctx.tx.insert(inventoryIncident).values({
       reservationId: reservation.id,
       personId: reservation.collectorId,
@@ -318,25 +301,21 @@ export async function returnItems(ctx: CommandContext, raw: ReturnInput): Promis
     });
   }
   await closeIfReturned(ctx, reservation.id);
-  await recordMovement(ctx, input.requestId, reservation.id, "RETURN", fingerprint, actorId, {
-    lines: input.lines,
-  });
+  await recordMovement(ctx, movement, { lines: input.lines });
 }
 
 export async function writeOff(ctx: CommandContext, raw: WriteOffInput): Promise<void> {
   const input = writeOffSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertManager(actorId, ctx.tx);
-  const fingerprint = createHash("sha256")
-    .update(JSON.stringify({ ...input, unitIds: [...input.unitIds].sort() }))
-    .digest("hex");
-  if (await movementAlreadyRecorded(ctx, input.requestId, input.reservationId, "LOSS", fingerprint))
-    return;
-  const [reservation] = await ctx.tx
-    .select()
-    .from(inventoryReservation)
-    .where(eq(inventoryReservation.id, input.reservationId))
-    .for("update");
+  const actorId = await lockManager(ctx);
+  const movement: Movement = {
+    requestId: input.requestId,
+    reservationId: input.reservationId,
+    kind: "LOSS",
+    fingerprint: fingerprintOf({ ...input, unitIds: sorted(input.unitIds) }),
+    actorId,
+  };
+  if (await alreadyRecorded(ctx, movement)) return;
+  const reservation = await lockReservation(ctx.tx, input.reservationId);
   if (!reservation || reservation.status !== "OUT") throw new DomainError(t("T-4207"));
   const [line] = await ctx.tx
     .select()
@@ -352,29 +331,8 @@ export async function writeOff(ctx: CommandContext, raw: WriteOffInput): Promise
   if (!item || input.quantity > outstanding(line.quantity, line.returned, line.lost))
     throw new DomainError(t("T-4202"));
   if (item.mode === "UNIT") {
-    if (new Set(input.unitIds).size !== input.quantity || input.unitIds.length !== input.quantity)
-      throw new DomainError(t("T-4211"));
-    const units = await ctx.tx
-      .select()
-      .from(inventoryReservationUnit)
-      .where(
-        and(
-          eq(inventoryReservationUnit.lineId, line.id),
-          inArray(inventoryReservationUnit.unitId, input.unitIds),
-          isNull(inventoryReservationUnit.returnedAt),
-          isNull(inventoryReservationUnit.lostAt),
-        ),
-      );
-    if (units.length !== input.quantity) throw new DomainError(t("T-4211"));
-    await ctx.tx
-      .update(inventoryReservationUnit)
-      .set({ lostAt: new Date() })
-      .where(
-        inArray(
-          inventoryReservationUnit.id,
-          units.map((unit) => unit.id),
-        ),
-      );
+    if (!isDistinct(input.unitIds, input.quantity)) throw new DomainError(t("T-4211"));
+    await closeUnits(ctx.tx, line.id, input.unitIds, "lostAt");
     await ctx.tx
       .update(inventoryUnit)
       .set({ state: "LOST" })
@@ -389,7 +347,7 @@ export async function writeOff(ctx: CommandContext, raw: WriteOffInput): Promise
     .set({ lost: line.lost + input.quantity })
     .where(eq(inventoryReservationLine.id, line.id));
   await closeIfReturned(ctx, reservation.id);
-  await recordMovement(ctx, input.requestId, reservation.id, "LOSS", fingerprint, actorId, {
+  await recordMovement(ctx, movement, {
     lineId: line.id,
     quantity: input.quantity,
     unitIds: input.unitIds,

@@ -3,8 +3,9 @@
 import { useId, useState } from "react";
 import type { AvailabilityComparison } from "@/modules/availability";
 import { t } from "@/shared/copy/client";
+import { SLOTS_PER_DAY, timeLabel } from "../slots";
 import styles from "./availability.module.css";
-import { type GridWindow, SlotGrid, timeLabel } from "./SlotGrid";
+import { type GridWindow, SlotGrid } from "./SlotGrid";
 
 export function GroupComparison({
   comparison,
@@ -44,8 +45,8 @@ export function GroupComparison({
         ) : (
           <>
             <h3>
-              {days[Math.floor(slot / 48)]} · {timeLabel((slot % 48) * 30)}–
-              {timeLabel(((slot % 48) + 1) * 30)}
+              {days[Math.floor(slot / SLOTS_PER_DAY)]} · {timeLabel((slot % SLOTS_PER_DAY) * 30)}–
+              {timeLabel(((slot % SLOTS_PER_DAY) + 1) * 30)}
             </h3>
             <p>{t("T-4618", { n: available.length, total: comparison.total })}</p>
             {available.length ? (

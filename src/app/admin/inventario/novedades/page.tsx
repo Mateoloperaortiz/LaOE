@@ -12,6 +12,7 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventarioMarco } from "../_ui/Marco";
+import { INVENTORY_PATHS } from "../_ui/tabs";
 import { manageIncidentAction, referIncidentAction } from "../actions";
 
 // Las novedades de los préstamos (ADR-150): quién sacó qué, la nota y la gestión de la VP. La VP
@@ -25,75 +26,7 @@ export default async function InventarioNovedadesPage({
     "MANAGE",
   );
   const [query, incidents] = await Promise.all([searchParams, listIncidents(session.personId)]);
-  const labels = tLabels("T-4403", ["OPEN", "RESOLVED", "REFERRED"] as const);
   const selected = incidents.find((row) => row.id === single(query.novedad));
-  const close = "/admin/inventario/novedades";
-  const tone = { OPEN: "aviso", RESOLVED: "exito", REFERRED: "info" } as const;
-
-  const detail = selected ? (
-    <DetailPanel
-      title={`${selected.personName} · ${selected.scopeLabel}`}
-      eyebrow={
-        <Badge tone={tone[selected.status]} className="whitespace-nowrap">
-          {labels[selected.status]}
-        </Badge>
-      }
-      closeHref={close}
-      closeLabel={t("T-4407")}
-    >
-      <p className="text-sm text-tinta-secundaria">
-        <time dateTime={selected.createdAt.toISOString()}>
-          {formatDateTime(selected.createdAt)}
-        </time>
-      </p>
-      <p>{selected.note}</p>
-      <form action={manageIncidentAction} className="flex flex-col gap-3">
-        <input name="incidentId" type="hidden" value={selected.id} />
-        <Field id="novedad-gestion" label={t("T-4353")}>
-          <TextArea
-            id="novedad-gestion"
-            name="management"
-            minLength={5}
-            maxLength={3000}
-            required
-            rows={4}
-            defaultValue={selected.management}
-          />
-        </Field>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" name="intent" value="save" area="operacion">
-            {t("T-4342")}
-          </Button>
-          {selected.status !== "REFERRED" ? (
-            <Button
-              type="submit"
-              name="intent"
-              value="resolve"
-              variant="secundaria"
-              area="operacion"
-            >
-              {t("T-4355")}
-            </Button>
-          ) : null}
-        </div>
-      </form>
-      {selected.status !== "REFERRED" ? (
-        <form action={referIncidentAction} className="flex flex-col gap-2">
-          <input name="incidentId" type="hidden" value={selected.id} />
-          <p className="text-sm text-tinta-secundaria">{t("T-4402")}</p>
-          <Button
-            type="submit"
-            variant="secundaria"
-            area="operacion"
-            disabled={!selected.management.trim()}
-            className="self-start"
-          >
-            {t("T-4356")}
-          </Button>
-        </form>
-      ) : null}
-    </DetailPanel>
-  ) : null;
 
   return (
     <InventarioMarco active="novedades" managerRole={context.managerRole} query={query}>
@@ -113,7 +46,7 @@ export default async function InventarioNovedadesPage({
               cells: {
                 persona: (
                   <Link
-                    href={withQuery(close, { novedad: row.id })}
+                    href={withQuery(INVENTORY_PATHS.novedades, { novedad: row.id })}
                     scroll={false}
                     className="font-semibold text-tinta no-underline hover:underline"
                   >
@@ -122,18 +55,90 @@ export default async function InventarioNovedadesPage({
                 ),
                 frente: row.scopeLabel,
                 fecha: formatDateTime(row.createdAt),
-                estado: (
-                  <Badge tone={tone[row.status]} className="whitespace-nowrap">
-                    {labels[row.status]}
-                  </Badge>
-                ),
+                estado: <IncidentBadge status={row.status} />,
               },
             }))}
             empty={<EmptyState title={t("T-4398")} />}
           />
         }
-        detail={detail}
+        detail={selected ? <IncidentPanel incident={selected} /> : null}
       />
     </InventarioMarco>
+  );
+}
+
+type Incident = Awaited<ReturnType<typeof listIncidents>>[number];
+
+function IncidentBadge({ status }: { status: Incident["status"] }) {
+  const tone = { OPEN: "aviso", RESOLVED: "exito", REFERRED: "info" } as const;
+  const labels = tLabels("T-4403", ["OPEN", "RESOLVED", "REFERRED"] as const);
+  return (
+    <Badge tone={tone[status]} className="whitespace-nowrap">
+      {labels[status]}
+    </Badge>
+  );
+}
+
+function IncidentPanel({ incident }: { incident: Incident }) {
+  const referable = incident.status !== "REFERRED";
+  return (
+    <DetailPanel
+      title={`${incident.personName} · ${incident.scopeLabel}`}
+      eyebrow={<IncidentBadge status={incident.status} />}
+      closeHref={INVENTORY_PATHS.novedades}
+      closeLabel={t("T-4407")}
+    >
+      <p className="text-sm text-tinta-secundaria">
+        <time dateTime={incident.createdAt.toISOString()}>
+          {formatDateTime(incident.createdAt)}
+        </time>
+      </p>
+      <p>{incident.note}</p>
+      <form action={manageIncidentAction} className="flex flex-col gap-3">
+        <input name="incidentId" type="hidden" value={incident.id} />
+        <Field id="novedad-gestion" label={t("T-4353")}>
+          <TextArea
+            id="novedad-gestion"
+            name="management"
+            minLength={5}
+            maxLength={3000}
+            required
+            rows={4}
+            defaultValue={incident.management}
+          />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" name="intent" value="save" area="operacion">
+            {t("T-4342")}
+          </Button>
+          {referable ? (
+            <Button
+              type="submit"
+              name="intent"
+              value="resolve"
+              variant="secundaria"
+              area="operacion"
+            >
+              {t("T-4355")}
+            </Button>
+          ) : null}
+        </div>
+      </form>
+      {referable ? (
+        <form action={referIncidentAction} className="flex flex-col gap-2">
+          <input name="incidentId" type="hidden" value={incident.id} />
+          <p className="text-sm text-tinta-secundaria">{t("T-4402")}</p>
+          <Button
+            type="submit"
+            variant="secundaria"
+            area="operacion"
+            disabled={!incident.management.trim()}
+            className="self-start"
+          >
+            {t("T-4356")}
+          </Button>
+        </form>
+      ) : null}
+    </DetailPanel>
   );
 }

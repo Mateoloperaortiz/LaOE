@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import {
   type BoardDecision,
   currentInventoryManagerRole,
@@ -11,13 +11,11 @@ import {
   readBoardDecision,
   requireApprovalAuthority,
   resolveLogisticsSource,
-  seatDeciders,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventorySpace, spaceBooking, spaceBookingRelease } from "../schema";
-import { lockActors } from "./access";
+import { lockActors, notifyManagers, repeatsDecision } from "./access";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
 const path = "/app/coordinacion";
@@ -25,6 +23,8 @@ const path = "/app/coordinacion";
 export const SPACE_BOOKING_RELEASES = spaceBookingRelease.enumValues;
 /** Una solicitud liberada conserva su historia, pero ya no ocupa la franja ni espera decisión. */
 const unreleased = isNull(spaceBooking.release);
+type Booking = typeof spaceBooking.$inferSelect;
+
 const bookingInput = z.object({
   id: z.cuid2(),
   spaceId: z.cuid2(),
@@ -66,12 +66,7 @@ export function addSpaceAs(actor: Actor, rawName: string) {
 export function setSpaceActiveAs(actor: Actor, id: string, active: boolean) {
   return runCommand(actor, async (ctx) => {
     await requireApprovalAuthority(ctx, "VP_ADMIN", new Date());
-    const [row] = await ctx.tx
-      .select()
-      .from(inventorySpace)
-      .where(eq(inventorySpace.id, id))
-      .for("update");
-    if (!row) throw new DomainError(t("T-5200"));
+    const row = await lockSpace(ctx.tx, id);
     if (Boolean(row.active) === active) return;
     await ctx.tx
       .update(inventorySpace)
@@ -126,47 +121,46 @@ export function requestSpaceAs(actor: Actor, raw: z.input<typeof bookingInput>, 
       entityId: input.id,
       after: { spaceId: space.id, sourceId: source.id },
     });
-    // Avisa a quien ejerce el cargo en el término vigente al pedir, el mismo que decide (ADR-195):
-    // una edición de otro semestre no manda el aviso a la junta de ese término.
-    const term = await getCurrentTerm(now, ctx.tx);
-    if (term)
-      await notifyApproval(ctx, await seatDeciders("VP_ADMIN", term.id, ctx.tx), {
-        title: tList("T-5201")[2],
-        body: space.name,
-        url: path + "#" + input.id,
-        dedupeKey: "espacio-pedido:" + input.id,
-      });
+    // El aviso va a la junta vigente al pedir, aunque la edición sea de otro semestre.
+    await notifyManagers(ctx, now, {
+      title: tList("T-5201")[2],
+      body: space.name,
+      url: `${path}#${input.id}`,
+      dedupeKey: `espacio-pedido:${input.id}`,
+    });
     return input.id;
   });
+}
+
+async function lockBooking(tx: Tx, id: string): Promise<Booking> {
+  const [row] = await tx.select().from(spaceBooking).where(eq(spaceBooking.id, id)).for("update");
+  if (!row) throw new DomainError(t("T-032"));
+  return row;
+}
+
+/** Quien decide o libera toma primero la solicitud y después su espacio. */
+async function lockSpace(tx: Tx, id: string) {
+  const [space] = await tx
+    .select()
+    .from(inventorySpace)
+    .where(eq(inventorySpace.id, id))
+    .for("update");
+  if (!space) throw new DomainError(t("T-5200"));
+  return space;
 }
 
 export function decideSpaceAs(actor: Actor, id: string, raw: BoardDecision, now = new Date()) {
   const input = readBoardDecision(raw);
   return runCommand(actor, async (ctx) => {
     const as = await requireApprovalAuthority(ctx, "VP_ADMIN", now);
-    const [row] = await ctx.tx
-      .select()
-      .from(spaceBooking)
-      .where(eq(spaceBooking.id, id))
-      .for("update");
-    if (!row) throw new DomainError(t("T-032"));
+    const row = await lockBooking(ctx.tx, id);
     if (row.status !== "PENDING") {
-      if (
-        row.status === input.decision &&
-        row.decidedById === actor.personId &&
-        row.decisionNote === input.note
-      )
-        return;
+      if (repeatsDecision(row, actor, input)) return;
       throw new DomainError(t("T-5169"));
     }
     if (row.release) throw new DomainError(tList("T-5209")[0]);
     // Todas las decisiones del mismo espacio comparten este bloqueo, incluso si las piden direcciones distintas.
-    const [space] = await ctx.tx
-      .select()
-      .from(inventorySpace)
-      .where(eq(inventorySpace.id, row.spaceId))
-      .for("update");
-    if (!space) throw new DomainError(t("T-5200"));
+    const space = await lockSpace(ctx.tx, row.spaceId);
     if (input.decision === "APPROVED") {
       if (!space.active || row.endsAt <= now) throw new DomainError(t("T-5200"));
       const [busy] = await ctx.tx
@@ -203,23 +197,10 @@ export function decideSpaceAs(actor: Actor, id: string, raw: BoardDecision, now 
     await notifyApproval(ctx, [row.requesterId], {
       title: tList("T-5201")[3],
       body: space.name,
-      url: path + "#" + id,
-      dedupeKey: "espacio-decidido:" + id,
+      url: `${path}#${id}`,
+      dedupeKey: `espacio-decidido:${id}`,
     });
   });
-}
-
-type Booking = typeof spaceBooking.$inferSelect;
-
-/** Toma la solicitud y después el espacio, en el orden de `decideSpaceAs`. */
-async function lockBooking(ctx: CommandContext, id: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(spaceBooking)
-    .where(eq(spaceBooking.id, id))
-    .for("update");
-  if (!row) throw new DomainError(t("T-032"));
-  return row;
 }
 
 async function release(
@@ -232,12 +213,7 @@ async function release(
     now: Date;
   },
 ) {
-  const [space] = await ctx.tx
-    .select()
-    .from(inventorySpace)
-    .where(eq(inventorySpace.id, row.spaceId))
-    .for("update");
-  if (!space) throw new DomainError(t("T-5200"));
+  const space = await lockSpace(ctx.tx, row.spaceId);
   const after = {
     release: change.kind,
     releasedById: ctx.actor.personId,
@@ -253,34 +229,27 @@ async function release(
     before: { status: row.status },
     after,
   });
-  const [withdrawn, cancelled, revoked] = tList("T-5208");
-  // La otra parte recibe el aviso: quien decide, si quien pidió se retira; quien pidió, si se revoca.
-  const term = change.kind === "REVOKED" ? null : await getCurrentTerm(change.now, ctx.tx);
-  const recipients =
-    change.kind === "REVOKED"
-      ? [row.requesterId]
-      : term
-        ? await seatDeciders("VP_ADMIN", term.id, ctx.tx)
-        : [];
-  await notifyApproval(ctx, recipients, {
-    title:
-      change.kind === "WITHDRAWN" ? withdrawn : change.kind === "CANCELLED" ? cancelled : revoked,
+  const [WITHDRAWN, CANCELLED, REVOKED] = tList("T-5208");
+  const notice = {
+    title: { WITHDRAWN, CANCELLED, REVOKED }[change.kind],
     body: change.note ? `${space.name} · ${change.note}` : space.name,
     url: `${path}#${row.id}`,
     dedupeKey: `espacio-liberado:${row.id}`,
-  });
+  };
+  // La otra parte recibe el aviso: quien decide, si quien pidió se retira; quien pidió, si se revoca.
+  if (change.kind === "REVOKED") await notifyApproval(ctx, [row.requesterId], notice);
+  else await notifyManagers(ctx, change.now, notice);
 }
 
 /**
- * Quien pidió el espacio, con su designación de Logística vigente en ese ámbito, retira la
- * solicitud pendiente o cancela la aprobada mientras la franja no haya terminado (ADR-206).
- * Repetirlo no cambia nada.
+ * Quien pidió el espacio, con su cargo de Logística vigente en ese ámbito, retira la solicitud
+ * pendiente o cancela la aprobada mientras la franja no termine (ADR-206). Repetirlo no cambia nada.
  */
 function releaseAsRequester(actor: Actor, id: string, kind: "WITHDRAWN" | "CANCELLED", now: Date) {
   return runCommand(actor, async (ctx) => {
     const [stale, onlyRequester, ended] = tList("T-5209");
     const personId = await lockActors(ctx.tx, actor);
-    const row = await lockBooking(ctx, id);
+    const row = await lockBooking(ctx.tx, id);
     if (row.requesterId !== personId) throw new DomainError(onlyRequester);
     if (row.release) {
       if (row.release === kind && row.releasedById === personId) return;
@@ -307,18 +276,14 @@ export function cancelSpaceAs(actor: Actor, id: string, now = new Date()) {
   return releaseAsRequester(actor, id, "CANCELLED", now);
 }
 
-/**
- * Quien decide por la VP Administrativa (la titular o la Presidencia supliendo, ADR-195) revoca una
- * solicitud aprobada con su motivo. ADMIN no decide por la junta. Repetirla con el mismo motivo no
- * cambia nada.
- */
+/** Quien decide por la VP Administrativa revoca una aprobada con su motivo; repetirlo no cambia nada. */
 export function revokeSpaceAs(actor: Actor, id: string, rawNote: string, now = new Date()) {
   const [stale, , , noteRequired] = tList("T-5209");
   const note = z.string().trim().max(500).parse(rawNote);
   if (note.length < 2) throw new DomainError(noteRequired, "note");
   return runCommand(actor, async (ctx) => {
     const as = await requireApprovalAuthority(ctx, "VP_ADMIN", now);
-    const row = await lockBooking(ctx, id);
+    const row = await lockBooking(ctx.tx, id);
     if (row.release) {
       if (
         row.release === "REVOKED" &&
@@ -367,34 +332,29 @@ export async function spaceCatalogFor(personId: string, from: Date, to: Date) {
     currentInventoryManagerRole(personId),
     listLogisticsSources(personId),
   ]);
-  const spaces =
-    manager || sources.length
-      ? await getDb()
-          .select()
-          .from(inventorySpace)
-          .where(manager ? undefined : eq(inventorySpace.active, 1))
-          .orderBy(asc(inventorySpace.name))
-      : [];
-  const booked =
-    manager || sources.length
-      ? await getDb()
-          .select({
-            id: spaceBooking.id,
-            name: inventorySpace.name,
-            startsAt: spaceBooking.startsAt,
-            endsAt: spaceBooking.endsAt,
-          })
-          .from(spaceBooking)
-          .innerJoin(inventorySpace, eq(spaceBooking.spaceId, inventorySpace.id))
-          .where(
-            and(
-              eq(spaceBooking.status, "APPROVED"),
-              unreleased,
-              lt(spaceBooking.startsAt, to),
-              gt(spaceBooking.endsAt, from),
-            ),
-          )
-          .orderBy(asc(spaceBooking.startsAt), asc(inventorySpace.name))
-      : [];
+  if (!manager && sources.length === 0) return { manager, sources, spaces: [], booked: [] };
+  const spaces = await getDb()
+    .select()
+    .from(inventorySpace)
+    .where(manager ? undefined : eq(inventorySpace.active, 1))
+    .orderBy(asc(inventorySpace.name));
+  const booked = await getDb()
+    .select({
+      id: spaceBooking.id,
+      name: inventorySpace.name,
+      startsAt: spaceBooking.startsAt,
+      endsAt: spaceBooking.endsAt,
+    })
+    .from(spaceBooking)
+    .innerJoin(inventorySpace, eq(spaceBooking.spaceId, inventorySpace.id))
+    .where(
+      and(
+        eq(spaceBooking.status, "APPROVED"),
+        unreleased,
+        lt(spaceBooking.startsAt, to),
+        gt(spaceBooking.endsAt, from),
+      ),
+    )
+    .orderBy(asc(spaceBooking.startsAt), asc(inventorySpace.name));
   return { manager, sources, spaces, booked };
 }

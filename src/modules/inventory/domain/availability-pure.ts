@@ -1,3 +1,6 @@
+/** El fin de lo que no tiene fecha de regreso: la última que admite `Date`. */
+export const FOREVER = new Date(8640000000000000);
+
 /** Los finales se procesan antes de los inicios: los intervalos son [inicio, fin). */
 export function peakReserved(
   intervals: readonly { startsAt: Date; endsAt: Date; quantity: number }[],
@@ -23,6 +26,28 @@ export function peakReserved(
 
 export function outstanding(quantity: number, returned: number, lost: number): number {
   return quantity - returned - lost;
+}
+
+type Lending = { startsAt: Date; endsAt: Date };
+
+/** Lo que una línea viva ocupa: un préstamo vencido sigue afuera hasta que lo devuelvan. */
+export function allocationOf<
+  Line extends { quantity: number; returned: number; lost: number },
+  Status extends string,
+>(line: Line, reservation: Lending & { status: Status }, now: Date) {
+  const { status, startsAt, endsAt } = reservation;
+  const out = status === "OUT";
+  return {
+    ...line,
+    status,
+    startsAt,
+    endsAt: out && endsAt <= now ? FOREVER : endsAt,
+    quantity: out ? outstanding(line.quantity, line.returned, line.lost) : line.quantity,
+  };
+}
+
+export function overlaps(row: Lending & { quantity: number }, window: Lending): boolean {
+  return row.quantity > 0 && row.startsAt < window.endsAt && row.endsAt > window.startsAt;
 }
 
 type ReservationAvailability = {
@@ -65,67 +90,52 @@ export function conflictedReservationIds(
   const byReservation = new Map(reservations.map((row) => [row.id, row]));
   const byItem = new Map(items.map((row) => [row.id, row]));
   const byUnit = new Map(units.map((row) => [row.id, row]));
-  const activeLines = lines.flatMap((line) => {
+  const allocations = lines.flatMap((line) => {
     const reservation = byReservation.get(line.reservationId);
-    if (!reservation || (reservation.status !== "CONFIRMED" && reservation.status !== "OUT"))
-      return [];
-    return [
-      {
-        ...line,
-        status: reservation.status,
-        startsAt: reservation.startsAt,
-        endsAt:
-          reservation.status === "OUT" && reservation.endsAt <= now
-            ? new Date(8640000000000000)
-            : reservation.endsAt,
-        quantity:
-          reservation.status === "OUT"
-            ? outstanding(line.quantity, line.returned, line.lost)
-            : line.quantity,
-      },
-    ];
+    return reservation?.status === "CONFIRMED" || reservation?.status === "OUT"
+      ? [allocationOf(line, reservation, now)]
+      : [];
   });
   const liveAssignments = assignments.filter((row) => !row.returnedAt && !row.lostAt);
-  const conflicts = new Set<string>();
-  for (const reservation of reservations) {
-    if (reservation.status !== "CONFIRMED" || reservation.endsAt <= now) continue;
-    for (const line of lines.filter((row) => row.reservationId === reservation.id)) {
-      const item = byItem.get(line.itemId);
-      const allocations = activeLines.filter((row) => row.itemId === line.itemId);
-      if (
-        !item ||
-        peakReserved(allocations, reservation.startsAt, reservation.endsAt) >
-          item.total - item.quarantined
-      ) {
-        conflicts.add(reservation.id);
-        break;
-      }
-      if (item.mode !== "UNIT") continue;
-      const allocatedUnits = liveAssignments.filter((row) => row.lineId === line.id);
-      const occupiedLines = new Set(
-        allocations
-          .filter(
-            (row) =>
-              row.status === "OUT" &&
-              row.quantity > 0 &&
-              row.startsAt < reservation.endsAt &&
-              row.endsAt > reservation.startsAt,
-          )
-          .map((row) => row.id),
-      );
-      const occupiedUnits = new Set(
-        liveAssignments.filter((row) => occupiedLines.has(row.lineId)).map((row) => row.unitId),
-      );
-      if (
-        allocatedUnits.length !== line.quantity ||
-        allocatedUnits.some(
-          (row) => byUnit.get(row.unitId)?.state !== "AVAILABLE" || occupiedUnits.has(row.unitId),
+
+  function hasItsUnits(reservation: ReservationAvailability, line: LineAvailability): boolean {
+    const linesOut = new Set(
+      allocations
+        .filter(
+          (row) => row.itemId === line.itemId && row.status === "OUT" && overlaps(row, reservation),
         )
-      ) {
-        conflicts.add(reservation.id);
-        break;
-      }
-    }
+        .map((row) => row.id),
+    );
+    const unitsOut = new Set(
+      liveAssignments.filter((row) => linesOut.has(row.lineId)).map((row) => row.unitId),
+    );
+    const own = liveAssignments.filter((row) => row.lineId === line.id);
+    return (
+      own.length === line.quantity &&
+      own.every(({ unitId }) => byUnit.get(unitId)?.state === "AVAILABLE" && !unitsOut.has(unitId))
+    );
   }
-  return conflicts;
+
+  function isCovered(reservation: ReservationAvailability, line: LineAvailability): boolean {
+    const item = byItem.get(line.itemId);
+    if (!item) return false;
+    const reserved = peakReserved(
+      allocations.filter((row) => row.itemId === line.itemId),
+      reservation.startsAt,
+      reservation.endsAt,
+    );
+    if (reserved > item.total - item.quarantined) return false;
+    return item.mode === "QUANTITY" || hasItsUnits(reservation, line);
+  }
+
+  return new Set(
+    reservations
+      .filter(
+        (row) =>
+          row.status === "CONFIRMED" &&
+          row.endsAt > now &&
+          lines.some((line) => line.reservationId === row.id && !isCovered(row, line)),
+      )
+      .map((row) => row.id),
+  );
 }

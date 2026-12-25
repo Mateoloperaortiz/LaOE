@@ -2,14 +2,21 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand } from "@/db/tx";
-import { canParticipate, listAvailabilityPeople, lockMembershipCycle } from "@/modules/people";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { canParticipate, listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { meetingAvailability, meetingPoll } from "../schema";
+import { SLOTS_PER_DAY, sortedSlots } from "../slots";
 import type { AvailabilityGroup } from "../types";
-import { availabilityContext, availabilityGroups, requireAvailabilityGroup } from "./access";
+import {
+  availabilityContext,
+  availabilityGroups,
+  lockOwnMembership,
+  requireAvailabilityGroup,
+  revisionInput,
+} from "./access";
 import { compareAvailability } from "./comparison";
 
 const pollInput = z
@@ -26,7 +33,7 @@ const pollInput = z
 const responseInput = z.object({
   pollId: z.string().min(1).max(100),
   slots: z.array(z.number().int().min(0).max(671)).max(672),
-  revision: z.union([z.literal(0), z.string().min(1).max(100)]),
+  revision: revisionInput,
 });
 
 function pollGroup(poll: typeof meetingPoll.$inferSelect): Pick<AvailabilityGroup, "type" | "id"> {
@@ -49,6 +56,17 @@ async function authorizedPoll(exec: Executor, actor: Actor, pollId: string) {
     pollGroup(poll),
   );
   return { poll, group, member };
+}
+
+/** La fila de la propuesta serializa respuestas y cierre, siempre después del candado de membresía. */
+async function lockPoll(ctx: CommandContext, pollId: string) {
+  await lockOwnMembership(ctx);
+  await ctx.tx
+    .select({ id: meetingPoll.id })
+    .from(meetingPoll)
+    .where(eq(meetingPoll.id, pollId))
+    .for("update");
+  return authorizedPoll(ctx.tx, ctx.actor, pollId);
 }
 
 export async function listMeetingPolls(exec: Executor, termId: string, group: AvailabilityGroup) {
@@ -76,8 +94,7 @@ export async function createMeetingPollAs(actor: Actor, input: unknown) {
   const parsed = pollInput.safeParse(input);
   if (!parsed.success) throw new DomainError(t("T-4640"));
   return runCommand(actor, async (ctx) => {
-    if (!actor.personId) throw new DomainError(t("T-4609"));
-    await lockMembershipCycle(ctx.tx, actor.personId);
+    await lockOwnMembership(ctx);
     const { member, term } = await availabilityContext(ctx.tx, actor);
     if (!canParticipate(member.status)) throw new DomainError(t("T-4660"));
     if (!term || term.id !== parsed.data.termId) throw new DomainError(t("T-4610"));
@@ -144,7 +161,7 @@ export async function getMeetingPollAs(actor: Actor, pollId: string) {
         },
         group: { type: group.type, id: group.id, name: group.name },
         own: responses.find((response) => response.personId === member.personId) ?? null,
-        comparison: compareAvailability(people, responses, poll.dates.length * 48),
+        comparison: compareAvailability(people, responses, poll.dates.length * SLOTS_PER_DAY),
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -155,23 +172,15 @@ export async function saveMeetingAvailabilityAs(actor: Actor, input: unknown) {
   const parsed = responseInput.safeParse(input);
   if (!parsed.success) throw new DomainError(t("T-4608"));
   return runCommand(actor, async (ctx) => {
-    if (!actor.personId) throw new DomainError(t("T-4609"));
-    await lockMembershipCycle(ctx.tx, actor.personId);
-    // La fila de propuesta serializa respuestas y cierre, sin invertir el candado de membresía.
-    await ctx.tx
-      .select({ id: meetingPoll.id })
-      .from(meetingPoll)
-      .where(eq(meetingPoll.id, parsed.data.pollId))
-      .for("update");
-    const { poll, member } = await authorizedPoll(ctx.tx, actor, parsed.data.pollId);
+    const { poll, member } = await lockPoll(ctx, parsed.data.pollId);
     if (pollIsClosed(poll)) throw new DomainError(t("T-4639"));
-    const slots = [...new Set(parsed.data.slots)].sort((a, b) => a - b);
+    const slots = sortedSlots(parsed.data.slots);
     if (
       slots.some(
         (slot) =>
-          slot >= poll.dates.length * 48 ||
-          (slot % 48) * 30 < poll.startMinute ||
-          (slot % 48) * 30 >= poll.endMinute,
+          slot >= poll.dates.length * SLOTS_PER_DAY ||
+          (slot % SLOTS_PER_DAY) * 30 < poll.startMinute ||
+          (slot % SLOTS_PER_DAY) * 30 >= poll.endMinute,
       )
     )
       throw new DomainError(t("T-4608"));
@@ -201,14 +210,7 @@ export async function saveMeetingAvailabilityAs(actor: Actor, input: unknown) {
 
 export async function closeMeetingPollAs(actor: Actor, pollId: string) {
   return runCommand(actor, async (ctx) => {
-    if (!actor.personId) throw new DomainError(t("T-4609"));
-    await lockMembershipCycle(ctx.tx, actor.personId);
-    await ctx.tx
-      .select({ id: meetingPoll.id })
-      .from(meetingPoll)
-      .where(eq(meetingPoll.id, pollId))
-      .for("update");
-    const { poll, member } = await authorizedPoll(ctx.tx, actor, pollId);
+    const { poll, member } = await lockPoll(ctx, pollId);
     if (poll.createdById !== member.personId || !canParticipate(member.status))
       throw new DomainError(t("T-4609"));
     if (poll.closedAt) return;

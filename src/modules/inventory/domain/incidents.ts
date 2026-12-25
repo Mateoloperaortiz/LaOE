@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import type { CommandContext } from "@/db/tx";
+import type { CommandContext, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
-import { lockPersonAnonymization } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventoryIncident, inventoryReservation } from "../schema";
-import { assertManager, assertOperator, lockActors } from "./access";
+import { assertNotAnonymized, lockManager, lockOperator } from "./access";
 
 const noteSchema = z.object({
   reservationId: z.string().min(1).max(160),
@@ -26,16 +25,14 @@ export async function recordIncident(
   raw: RecordIncidentInput,
 ): Promise<{ id: string }> {
   const input = noteSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertOperator(actorId, ctx.tx);
+  const actorId = await lockOperator(ctx);
   const [reservation] = await ctx.tx
     .select()
     .from(inventoryReservation)
     .where(eq(inventoryReservation.id, input.reservationId));
   if (!reservation || !["OUT", "RETURNED"].includes(reservation.status))
     throw new DomainError(t("T-4207"));
-  const subject = await lockPersonAnonymization(ctx.tx, reservation.collectorId);
-  if (!subject || subject.anonymized) throw new DomainError(t("T-032"));
+  await assertNotAnonymized(ctx.tx, reservation.collectorId);
   const [incident] = await ctx.tx
     .insert(inventoryIncident)
     .values({ ...input, personId: reservation.collectorId, createdById: actorId })
@@ -50,18 +47,21 @@ export async function recordIncident(
   return incident;
 }
 
-export async function manageIncident(ctx: CommandContext, raw: ManageIncidentInput): Promise<void> {
-  const input = managementSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertManager(actorId, ctx.tx);
-  const [incident] = await ctx.tx
+async function lockIncident(tx: Tx, id: string) {
+  const [incident] = await tx
     .select()
     .from(inventoryIncident)
-    .where(eq(inventoryIncident.id, input.incidentId))
+    .where(eq(inventoryIncident.id, id))
     .for("update");
   if (!incident) throw new DomainError(t("T-032"));
-  const subject = await lockPersonAnonymization(ctx.tx, incident.personId);
-  if (!subject || subject.anonymized) throw new DomainError(t("T-032"));
+  return incident;
+}
+
+export async function manageIncident(ctx: CommandContext, raw: ManageIncidentInput): Promise<void> {
+  const input = managementSchema.parse(raw);
+  await lockManager(ctx);
+  const incident = await lockIncident(ctx.tx, input.incidentId);
+  await assertNotAnonymized(ctx.tx, incident.personId);
   const status = incident.referredAt ? "REFERRED" : (input.status ?? incident.status);
   await ctx.tx
     .update(inventoryIncident)
@@ -79,14 +79,8 @@ export async function referIncident(
   ctx: CommandContext,
   input: { incidentId: string },
 ): Promise<void> {
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertManager(actorId, ctx.tx);
-  const [incident] = await ctx.tx
-    .select()
-    .from(inventoryIncident)
-    .where(eq(inventoryIncident.id, input.incidentId))
-    .for("update");
-  if (!incident) throw new DomainError(t("T-032"));
+  const actorId = await lockManager(ctx);
+  const incident = await lockIncident(ctx.tx, input.incidentId);
   if (incident.referredAt) return;
   if (!incident.management.trim()) throw new DomainError(t("T-4212"));
   const [reservation] = await ctx.tx

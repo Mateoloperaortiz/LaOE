@@ -80,57 +80,86 @@ export function LineaDeTiempo({ rows, days, today, timeZone, basePath }: Props) 
             </div>
           ))}
           {rows.map((row) => (
-            <div key={row.itemId} className="contents">
-              <div className="sticky left-0 z-10 flex items-center border-b border-linea-tenue bg-superficie p-2 text-sm font-semibold">
-                {row.itemName}
-              </div>
-              <div
-                className="relative border-b border-linea-tenue"
-                style={{
-                  gridColumn: `2 / span ${days.length}`,
-                  height: `${row.lanes * LANE_REM + 0.5}rem`,
-                }}
-              >
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 grid"
-                  style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
-                >
-                  {days.map((day) => (
-                    <span
-                      key={day}
-                      className={`border-l border-linea-tenue ${day === today ? "bg-relleno" : ""}`}
-                    />
-                  ))}
-                </div>
-                {row.bars.map((bar) => (
-                  <Link
-                    key={`${bar.reservationId}-${row.itemId}`}
-                    href={withQuery(basePath, { reserva: bar.reservationId })}
-                    scroll={false}
-                    aria-label={t("T-5066", {
-                      frente: bar.scopeLabel,
-                      persona: bar.requesterName,
-                      cantidad: String(bar.quantity),
-                      material: row.itemName,
-                      desde: formatDateTime(bar.startsAt),
-                      hasta: formatDateTime(bar.endsAt),
-                    })}
-                    className={`absolute flex min-h-6 items-center overflow-hidden whitespace-nowrap rounded-full px-2 text-xs font-semibold no-underline ${TONE[bar.tone]}`}
-                    style={{
-                      left: `calc(${(bar.start / days.length) * 100}% + 2px)`,
-                      width: `calc(${(bar.span / days.length) * 100}% - 4px)`,
-                      top: `${bar.lane * LANE_REM + 0.25}rem`,
-                    }}
-                  >
-                    {bar.quantity} · {bar.scopeLabel}
-                  </Link>
-                ))}
-              </div>
-            </div>
+            <ItemRow key={row.itemId} row={row} days={days} today={today} basePath={basePath} />
           ))}
         </div>
       </div>
     </section>
+  );
+}
+
+type RowProps = Pick<Props, "days" | "today" | "basePath"> & { row: TimelineRow };
+
+function ItemRow({ row, days, today, basePath }: RowProps) {
+  return (
+    <div className="contents">
+      <div className="sticky left-0 z-10 flex items-center border-b border-linea-tenue bg-superficie p-2 text-sm font-semibold">
+        {row.itemName}
+      </div>
+      <div
+        className="relative border-b border-linea-tenue"
+        style={{
+          gridColumn: `2 / span ${days.length}`,
+          height: `${row.lanes * LANE_REM + 0.5}rem`,
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 grid"
+          style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+        >
+          {days.map((day) => (
+            <span
+              key={day}
+              className={`border-l border-linea-tenue ${day === today ? "bg-relleno" : ""}`}
+            />
+          ))}
+        </div>
+        {row.bars.map((bar) => (
+          <BarLink
+            key={bar.reservationId}
+            bar={bar}
+            itemName={row.itemName}
+            dayCount={days.length}
+            basePath={basePath}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BarLink({
+  bar,
+  itemName,
+  dayCount,
+  basePath,
+}: {
+  bar: TimelineRow["bars"][number];
+  itemName: string;
+  dayCount: number;
+  basePath: string;
+}) {
+  return (
+    <Link
+      href={withQuery(basePath, { reserva: bar.reservationId })}
+      scroll={false}
+      aria-label={t("T-5066", {
+        frente: bar.scopeLabel,
+        persona: bar.requesterName,
+        cantidad: String(bar.quantity),
+        material: itemName,
+        desde: formatDateTime(bar.startsAt),
+        hasta: formatDateTime(bar.endsAt),
+      })}
+      className={`absolute flex min-h-6 items-center overflow-hidden whitespace-nowrap rounded-full px-2 text-xs font-semibold no-underline ${TONE[bar.tone]}`}
+      style={{
+        left: `calc(${(bar.start / dayCount) * 100}% + 2px)`,
+        width: `calc(${(bar.span / dayCount) * 100}% - 4px)`,
+        top: `${bar.lane * LANE_REM + 0.25}rem`,
+      }}
+    >
+      {bar.quantity} · {bar.scopeLabel}
+    </Link>
   );
 }
