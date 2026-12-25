@@ -74,6 +74,14 @@ export async function listSnapshots(
   return rows.map(toView);
 }
 
+/** Cuándo se calculó el más reciente; nulo si no hay ninguno. */
+export function latestComputedAt(snapshots: readonly SnapshotView[]): Date | null {
+  return snapshots.reduce<Date | null>(
+    (latest, item) => (latest === null || item.computedAt > latest ? item.computedAt : latest),
+    null,
+  );
+}
+
 /**
  * El candado del término que serializa a quien escribe sus snapshots: cada recálculo y el cierre
  * (ADR-116). Dura hasta que termina la transacción que lo toma.

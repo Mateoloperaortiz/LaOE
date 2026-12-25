@@ -1,9 +1,10 @@
 import { cache } from "react";
-import { getPeopleByIds, listCommitteesByIds } from "@/modules/people";
+import { getPeopleByIds } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { mandatoryCounts } from "./mandatory-counts";
+import { loadCommitteeNames, type NameOf } from "./names";
 import type { CommitteeResult, PermanenceState } from "./permanence-types";
-import { listSnapshots, type SnapshotView } from "./snapshots";
+import { latestComputedAt, listSnapshots, type SnapshotView } from "./snapshots";
 
 // Cumplimiento (12-permanencia, "Lo que ve GH"): una fila por persona y comité a partir de los
 // snapshots, con nombres resueltos, filtros de GH y el CSV con datos personales.
@@ -70,7 +71,7 @@ const snapshotsForRender = cache((termId: string) => listSnapshots(termId));
 function complianceRows(
   view: SnapshotView,
   person: { fullName: string; email: string } | undefined,
-  committees: ReadonlyMap<string, string>,
+  committeeName: NameOf,
 ): ComplianceRow[] {
   const mandatory = mandatoryCounts(view.mandatory);
   const base = {
@@ -107,7 +108,7 @@ function complianceRows(
     ...base,
     id: `${view.personId}:${result.committeeId}`,
     committeeId: result.committeeId,
-    committeeName: committees.get(result.committeeId) ?? "",
+    committeeName: committeeName(result.committeeId),
     condition: result.condition,
     committeeTotal: result.committeeTotal,
     total: result.total,
@@ -124,14 +125,11 @@ export async function listCompliance(
 ): Promise<ComplianceRow[]> {
   const snapshots = await snapshotsForRender(termId);
   const people = await getPeopleByIds(snapshots.map((item) => item.personId));
-  const committeeIds = [
-    ...new Set(snapshots.flatMap((item) => item.results.map((result) => result.committeeId))),
-  ];
-  const committees = new Map(
-    (await listCommitteesByIds(committeeIds)).map((item) => [item.id, item.name]),
+  const committeeName = await loadCommitteeNames(
+    snapshots.flatMap((item) => item.results.map((result) => result.committeeId)),
   );
   const rows = snapshots.flatMap((view) =>
-    complianceRows(view, people.get(view.personId), committees),
+    complianceRows(view, people.get(view.personId), committeeName),
   );
   return rows
     .filter((row) => matches(row, filter))
@@ -149,11 +147,7 @@ interface ComplianceSummary {
 
 export async function complianceSummary(termId: string): Promise<ComplianceSummary> {
   const snapshots = await snapshotsForRender(termId);
-  const latest = snapshots.reduce<Date | null>(
-    (acc, item) => (acc === null || item.computedAt > acc ? item.computedAt : acc),
-    null,
-  );
-  return { computedAt: latest, people: snapshots.length };
+  return { computedAt: latestComputedAt(snapshots), people: snapshots.length };
 }
 
 /** Para el kit: filtra por término (obligatorio) y por el filtro de GH, con búsqueda por nombre. */

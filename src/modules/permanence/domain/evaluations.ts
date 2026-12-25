@@ -10,6 +10,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
+import { loadPersonNames } from "./names";
 import { evaluationWindow } from "./permanence-pure";
 import { requestRecompute } from "./recompute";
 
@@ -198,10 +199,7 @@ export async function listEvaluationTray(
       ),
     )
     .orderBy(asc(workGroupMembership.evaluation), asc(workGroupMembership.joinedAt));
-  const people = await getPeopleByIds([
-    ...new Set(members.flatMap((row) => [row.personId, row.evaluatedById ?? ""])),
-  ]);
-  const name = (id: string | null) => (id ? (people.get(id)?.fullName ?? "") : "");
+  const name = await loadPersonNames(members.flatMap((row) => [row.personId, row.evaluatedById]));
   return groups.map((group) => {
     const rows = members.filter((row) => row.groupId === group.id);
     return {
