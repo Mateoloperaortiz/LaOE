@@ -3,6 +3,13 @@ import { t } from "@/shared/copy";
 import type { GamerProfile, GamerStanding } from "../gamer-types";
 import { GamerPodium } from "./GamerPodium";
 
+/** Cómo va el día: los cinco juegos, y si la racha ya cuenta. */
+function dayStatus({ todayGames, launched }: GamerProfile) {
+  if (todayGames.length === 5) return "T-3468";
+  if (launched) return todayGames.length ? "T-3414" : "T-3415";
+  return todayGames.length ? "T-3466" : "T-3467";
+}
+
 export function GamerSeason({
   profile,
   termCode,
@@ -12,16 +19,6 @@ export function GamerSeason({
   termCode: string;
   closed: boolean;
 }) {
-  const dayStatus =
-    profile.todayGames.length === 5
-      ? "T-3468"
-      : profile.launched
-        ? profile.todayGames.length
-          ? "T-3414"
-          : "T-3415"
-        : profile.todayGames.length
-          ? "T-3466"
-          : "T-3467";
   return (
     <section aria-labelledby="gamer-season" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-borde pb-3">
@@ -58,7 +55,7 @@ export function GamerSeason({
               </div>
             ))}
           </dl>
-          <p className="max-w-prose text-sm">{t(closed ? "T-3417" : dayStatus)}</p>
+          <p className="max-w-prose text-sm">{t(closed ? "T-3417" : dayStatus(profile))}</p>
         </>
       )}
     </section>

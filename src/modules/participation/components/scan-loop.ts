@@ -19,10 +19,8 @@ type ScanLoopOptions = {
 };
 
 /**
- * Sondeo del lector (ADR-118). Una lectura a la vez: un tick no arranca mientras el anterior sigue
- * esperando al detector. Al primer token el sondeo se detiene solo y lo entrega una vez; lo que
- * termine de leerse después de detenerlo se descarta. Un cuadro que falla cuenta como cuadro sin
- * código. Devuelve cómo detenerlo.
+ * Sondeo del lector (ADR-118). Un tick no arranca mientras el anterior sigue leyendo. Al primer token
+ * se detiene solo y lo entrega una vez. Un cuadro que falla cuenta como cuadro sin código.
  */
 export function startScanLoop({ read, onToken, intervalMs }: ScanLoopOptions): () => void {
   let stopped = false;
@@ -54,10 +52,8 @@ export function startScanLoop({ read, onToken, intervalMs }: ScanLoopOptions): (
 }
 
 /**
- * Manda una lectura. Si la acción rechaza (se cayó la red, o el servidor lanzó algo que no atrapó),
- * el lector no se queda ocupado: responde un error con el texto del inventario, que no deshabilita
- * el botón de escanear. `rethrow` deja pasar las señales del framework, como la redirección al
- * ingreso de una sesión vencida.
+ * Manda una lectura. Un fallo de la red o del servidor responde un error que se puede pintar;
+ * `rethrow` deja pasar las señales del framework, como la redirección de una sesión vencida.
  */
 export async function sendScan(
   onScan: (token: string) => Promise<ScanResult>,
@@ -77,14 +73,9 @@ export async function sendScan(
 type PhotoScan = { kind: "token"; token: string } | { kind: "error"; message: string };
 
 /**
- * Lee el carnet de una foto (ADR-120). `decode` abre la imagen y busca el QR: responde el token,
- * o `null` si la foto no trae ninguno. Si el navegador no puede abrirla (un HEIC en Chrome, un archivo
- * dañado), `decode` rechaza y el lector responde un error con su texto en vez de quedarse callado. Nunca
- * rechaza: quien llama siempre tiene un estado que pintar.
- *
- * Antes de responder apaga la cámara (`stopCamera`), traiga lo que traiga la foto, como una lectura la
- * apaga antes de mandarse. Un error pinta el botón de «Escanear» en vez del de «Detener»: con la cámara
- * encendida debajo, nadie la detiene y el sondeo sigue mandando lecturas.
+ * Lee el carnet de una foto (ADR-120). `decode` rechaza si el navegador no puede abrirla (un HEIC en
+ * Chrome, un archivo dañado). Apaga la cámara antes de responder: un error pinta «Escanear» en vez de
+ * «Detener», y con la cámara encendida debajo nadie podría detenerla.
  */
 export async function readPhoto(
   decode: () => Promise<string | null>,
@@ -103,14 +94,9 @@ export async function readPhoto(
 }
 
 /**
- * Un arranque de la cámara a la vez. Mientras `task` no termine, porque el navegador
- * sigue pidiendo el permiso, otro toque no arranca nada y responde `false`: no se pide un segundo flujo
- * de video, que pisaría la referencia del primero y lo dejaría encendido. Al terminar, también si falló,
- * vuelve a dejar pasar.
- *
- * El toque que pasa apaga primero lo que hubiera encendido (`stopCamera`): la guardia se abre apenas el
- * arranque termina, antes de que el botón cambie a «Detener», y un toque en ese instante abriría otra
- * cámara encima de la primera. El que no pasa no apaga nada: la cámara del primero está arrancando.
+ * Un arranque de la cámara a la vez: mientras el navegador pide el permiso, otro toque responde
+ * `false`. El que pasa apaga primero lo que hubiera encendido, porque la guardia se abre un instante
+ * antes de que el botón cambie a «Detener».
  */
 export function createStartGate(): (
   task: () => Promise<void>,
@@ -152,22 +138,11 @@ type CameraSteps<Stream> = {
 };
 
 /**
- * La cámara del lector (ADR-127): el flujo de video encendido y su sondeo. `start` pide el flujo,
- * lo engancha al video, pinta «Detener» y arranca el sondeo; `stop` apaga el sondeo y el flujo.
+ * La cámara del lector (ADR-127): el flujo de video encendido y su sondeo. `stop` cancela también el
+ * arranque que siga esperando el permiso: por eso `start` mira la tanda al volver de cada espera, y un
+ * flujo que llega a un lector detenido se apaga ahí mismo. Nadie más podría apagarlo.
  *
- * `stop` cancela también el arranque que siga en vuelo. Pedir el flujo espera a que la persona conteste
- * el permiso, y mientras tanto el lector se puede detener: la pantalla se desmonta, o llega una foto, que
- * apaga la cámara antes de responder. En ese momento todavía no hay flujo que apagar,
- * así que el arranque lo mira al volver de cada espera: el flujo que llega a un lector detenido se apaga
- * ahí mismo, sin engancharlo, sin pintar «Detener» y sin arrancar el sondeo. Si nadie lo apagara, quedaría
- * encendido sin un botón que lo detenga.
- *
- * Detener no deja la cámara inservible: cancela el arranque de ese momento, y el siguiente arranca como
- * siempre. El permiso que se niega pinta su error aunque el lector ya se haya detenido, como antes: qué
- * ve ahí el anfitrión espera la decisión abierta 76.
- *
- * `start` no se defiende de dos arranques en la misma tanda: el segundo pisaría el flujo guardado del
- * primero y lo dejaría encendido. Lo impide `createStartGate`, por donde pasa el único llamador.
+ * `start` no se defiende de dos arranques en la misma tanda: eso lo impide `createStartGate`.
  */
 export function createCamera<Stream extends VideoStream>(): {
   start: (steps: CameraSteps<Stream>) => Promise<void>;

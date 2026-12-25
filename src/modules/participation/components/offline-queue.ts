@@ -101,56 +101,40 @@ export function dequeue(queue: QueuedScan[], token: string): QueuedScan[] {
   return queue.filter((item) => item.token !== token);
 }
 
+const QUIET = { shouldRefresh: false, shouldScheduleRetry: false, shouldFlush: false };
+
 /**
- * Envía una lectura del carnet y, cuando el modo anfitrión tiene cola local, guarda lo que no llegó
- * a la casa como pendiente (nunca como registrado) y pide programar su reintento. Si el navegador
- * no pudo persistir la cola, devuelve el error real para no mentirle al anfitrión.
+ * Envía una lectura del carnet. Con cola local, lo que no llegó a la casa queda pendiente (nunca
+ * como registrado) y pide su reintento; si el navegador no pudo guardarlo, responde el error real.
  */
 export async function submitScan(options: SubmitScanOptions): Promise<SubmitScanOutcome> {
   const { token, now, isOnline, storage, send, rethrow, messages } = options;
-  const enqueuePending = (fallbackMessage: string): SubmitScanOutcome => {
-    if (!storage) {
-      return {
-        state: { kind: "error", message: fallbackMessage },
-        pending: 0,
-        shouldRefresh: false,
-        shouldScheduleRetry: false,
-        shouldFlush: false,
-      };
-    }
-    const queue = enqueueScan(storage.read(), token, now);
-    if (!storage.write(queue)) {
-      return {
-        state: { kind: "error", message: fallbackMessage },
-        pending: storage.read().length,
-        shouldRefresh: false,
-        shouldScheduleRetry: false,
-        shouldFlush: false,
-      };
+
+  function keep(queueStorage: QueueStorage, message: string): SubmitScanOutcome {
+    const queue = enqueueScan(queueStorage.read(), token, now);
+    if (!queueStorage.write(queue)) {
+      const pending = queueStorage.read().length;
+      return { ...QUIET, state: { kind: "error", message }, pending };
     }
     return {
-      state: { kind: "queued", message: messages.queued ?? fallbackMessage },
+      ...QUIET,
+      state: { kind: "queued", message: messages.queued ?? message },
       pending: queue.length,
-      shouldRefresh: false,
       shouldScheduleRetry: true,
-      shouldFlush: false,
     };
-  };
+  }
 
-  if (storage && !isOnline) {
-    return enqueuePending(messages.scanError);
-  }
-  const next = await sendScan(send, token, messages.scanError, rethrow);
-  if (storage && next.kind === "error") {
-    return enqueuePending(next.message);
-  }
+  if (storage && !isOnline) return keep(storage, messages.scanError);
+  const state = await sendScan(send, token, messages.scanError, rethrow);
+  if (storage && state.kind === "error") return keep(storage, state.message);
   const pending = storage ? storage.read().length : 0;
+  const answered = state.kind === "result";
   return {
-    state: next,
+    ...QUIET,
+    state,
     pending,
-    shouldRefresh: next.kind === "result",
-    shouldScheduleRetry: false,
-    shouldFlush: next.kind === "result" && pending > 0,
+    shouldRefresh: answered,
+    shouldFlush: answered && pending > 0,
   };
 }
 
@@ -165,10 +149,9 @@ export function formatQueuedScanTime(at: number): string {
 }
 
 /**
- * Sube la cola pendiente uno a uno y programa reintentos con espera creciente cuando hay mala señal
- * aunque el navegador siga reportando conexión (`navigator.onLine === true`). Un solo envío corre a
- * la vez y `stop()` cancela los temporizadores pendientes al desmontar el lector. Lo que el
- * servidor rechaza sale de la cola pero llega en `rejected` con su motivo y su hora.
+ * Sube la cola de a uno y reintenta con espera creciente cuando hay mala señal aunque
+ * `navigator.onLine` siga en `true`. Lo que el servidor rechaza sale de la cola pero llega en
+ * `rejected` con su motivo y su hora. `stop()` es para siempre.
  */
 export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): OfflineQueueRunner {
   const delays = options.retryDelaysMs?.length ? options.retryDelaysMs : OFFLINE_RETRY_DELAYS_MS;
@@ -176,6 +159,8 @@ export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): Of
   let stopped = false;
   let attempt = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const pendingCount = () => options.storage.read().length;
 
   function clearTimer(): void {
     if (timer !== null) {
@@ -186,12 +171,54 @@ export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): Of
 
   function scheduleRetry(): void {
     if (stopped || timer !== null || !options.isOnline()) return;
-    if (options.storage.read().length === 0) return;
+    if (pendingCount() === 0) return;
     const delay = delays[Math.min(attempt, delays.length - 1)] ?? OFFLINE_RETRY_DELAYS_MS[0];
     timer = setTimeout(() => {
       timer = null;
       void flush();
     }, delay);
+  }
+
+  /** Anota en `result` a medida que avanza: `rethrow` puede cortar la subida a la mitad. */
+  async function drain(result: Omit<FlushResult, "pending">): Promise<void> {
+    const attempted = new Set<string>();
+    while (!stopped && options.isOnline()) {
+      const next = options.storage.read().find((item) => !attempted.has(item.token));
+      if (!next) return;
+      attempted.add(next.token);
+      let response: ScanResult;
+      try {
+        response = await options.send(next.token);
+      } catch (error) {
+        options.rethrow(error);
+        result.interrupted = true;
+        return;
+      }
+      if (!options.storage.write(dequeue(options.storage.read(), next.token))) {
+        result.interrupted = true;
+        return;
+      }
+      if (response.ok) {
+        result.uploaded += 1;
+        result.lastAcceptedMessage = response.message;
+      } else {
+        result.rejected.push({ ...next, message: response.message });
+      }
+    }
+  }
+
+  function settle(result: FlushResult): void {
+    options.onSyncingChange?.(false);
+    options.onPendingChange(result.pending);
+    options.onFlushed(result);
+    if (result.pending === 0) {
+      attempt = 0;
+      clearTimer();
+      return;
+    }
+    const stuck = result.interrupted && result.uploaded + result.rejected.length === 0;
+    attempt = stuck ? Math.min(attempt + 1, delays.length - 1) : 0;
+    scheduleRetry();
   }
 
   async function flush(flushOptions?: { resetBackoff?: boolean }): Promise<FlushResult | null> {
@@ -201,70 +228,26 @@ export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): Of
       attempt = 0;
     }
     if (flushing || !options.isOnline()) return null;
-    if (options.storage.read().length === 0) {
-      clearTimer();
+    clearTimer();
+    if (pendingCount() === 0) {
       attempt = 0;
       return null;
     }
-    clearTimer();
     flushing = true;
     options.onSyncingChange?.(true);
-    let uploaded = 0;
-    let lastAcceptedMessage: string | null = null;
-    const rejected: RejectedScan[] = [];
-    let interrupted = false;
-    const attempted = new Set<string>();
+    const result: Omit<FlushResult, "pending"> = {
+      uploaded: 0,
+      lastAcceptedMessage: null,
+      rejected: [],
+      interrupted: false,
+    };
     try {
-      while (!stopped && options.isOnline()) {
-        const nextItem = options.storage.read().find((item) => !attempted.has(item.token));
-        if (!nextItem) break;
-        attempted.add(nextItem.token);
-        let response: ScanResult;
-        try {
-          response = await options.send(nextItem.token);
-        } catch (error) {
-          options.rethrow(error);
-          interrupted = true;
-          break;
-        }
-        if (!options.storage.write(dequeue(options.storage.read(), nextItem.token))) {
-          interrupted = true;
-          break;
-        }
-        if (response.ok) {
-          uploaded += 1;
-          lastAcceptedMessage = response.message;
-        } else {
-          rejected.push({ token: nextItem.token, at: nextItem.at, message: response.message });
-        }
-      }
+      await drain(result);
     } finally {
       flushing = false;
-      const pending = options.storage.read().length;
-      if (!stopped) {
-        options.onSyncingChange?.(false);
-        options.onPendingChange(pending);
-        options.onFlushed({ uploaded, lastAcceptedMessage, rejected, pending, interrupted });
-        const processed = uploaded + rejected.length;
-        if (pending === 0) {
-          attempt = 0;
-          clearTimer();
-        } else if (interrupted) {
-          attempt = processed > 0 ? 0 : Math.min(attempt + 1, delays.length - 1);
-          scheduleRetry();
-        } else {
-          attempt = 0;
-          scheduleRetry();
-        }
-      }
+      if (!stopped) settle({ ...result, pending: pendingCount() });
     }
-    return {
-      uploaded,
-      lastAcceptedMessage,
-      rejected,
-      pending: options.storage.read().length,
-      interrupted,
-    };
+    return { ...result, pending: pendingCount() };
   }
 
   function stop(): void {

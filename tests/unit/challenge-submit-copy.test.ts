@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import { t } from "@/shared/copy";
 
 // Qué texto pinta el envío de un reto cuando la acción no responde (ADR-118). Las unitarias no
-// montan componentes: se lee qué código de copy pone el `catch` del envío.
+// montan componentes: se lee qué código de copy pone el `catch` del envío, que los dos formularios
+// comparten.
 
 const COMPONENTS = ["Trivia.tsx", "EvidenceUploader.tsx"].map(
   (name) => `src/modules/participation/components/${name}`,
 );
+
+const SUBMISSION = "src/modules/participation/components/challenge-submission.tsx";
 
 function submitCatchCopy(path: string): string | undefined {
   const source = readFileSync(path, "utf8");
@@ -18,8 +21,9 @@ function submitCatchCopy(path: string): string | undefined {
 
 describe("envío de un reto sin respuesta", () => {
   it("trivia y evidencia avisan que no hubo confirmación, no que faltan respuestas", () => {
+    expect(submitCatchCopy(SUBMISSION)).toBe("T-3253");
     for (const path of COMPONENTS) {
-      expect(submitCatchCopy(path), path).toBe("T-3253");
+      expect(readFileSync(path, "utf8"), path).toContain("useChallengeSubmission(");
     }
   });
 });

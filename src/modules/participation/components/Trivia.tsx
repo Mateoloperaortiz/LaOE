@@ -1,13 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import type { ChallengeSubmitReply, SubmitDenial } from "../gamification-types";
+import type { SubmitDenial } from "../gamification-types";
+import {
+  type SubmissionProps,
+  SubmissionStatus,
+  useChallengeSubmission,
+} from "./challenge-submission";
 
-// Trivia de un reto en Mi OE (ADR-067): un envío, radios accesibles por pregunta y requestId
-// estable en sessionStorage para que un reintento sea replay y no doble entrega.
+// Trivia de un reto en Mi OE (ADR-067): un solo envío y radios accesibles por pregunta.
 
 const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
   DISABLED: "T-2442",
@@ -27,65 +30,21 @@ interface TriviaQuestion {
   options: string[];
 }
 
-export function Trivia({
-  challengeId,
-  questions,
-  passPercent,
-  onSubmit,
-}: {
-  challengeId: string;
-  questions: TriviaQuestion[];
-  passPercent: number;
-  onSubmit: (input: unknown) => Promise<ChallengeSubmitReply>;
-}) {
-  const router = useRouter();
+type Props = SubmissionProps & { questions: TriviaQuestion[]; passPercent: number };
+
+export function Trivia({ questions, passPercent, ...submission }: Props) {
   const groupId = useId();
   const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null));
-  const [requestId, setRequestId] = useState("");
-  const [message, setMessage] = useState("");
-  const [reply, setReply] = useState<ChallengeSubmitReply | null>(null);
-  const [pending, startTransition] = useTransition();
-  const answered = answers.every((answer) => answer !== null);
-
-  useEffect(() => {
-    const key = `reto:${challengeId}:request`;
-    const existing = sessionStorage.getItem(key);
-    if (existing) {
-      setRequestId(existing);
-    } else {
-      const id = crypto.randomUUID();
-      sessionStorage.setItem(key, id);
-      setRequestId(id);
-    }
-  }, [challengeId]);
+  const { ready, pending, message, setMessage, reply, send } = useChallengeSubmission(
+    submission,
+    ERROR_COPY,
+  );
 
   function submit() {
-    if (pending || !requestId) {
-      return;
-    }
-    if (!answered) {
-      setMessage(t("T-2426"));
-      return;
-    }
-    setMessage("");
-    startTransition(async () => {
-      try {
-        const result = await onSubmit({
-          challengeId,
-          requestId,
-          answers: answers.map((answer) => answer ?? 0),
-        });
-        setReply(result);
-        if (result.ok) {
-          router.refresh();
-        } else {
-          setMessage(t(ERROR_COPY[result.reason]));
-        }
-      } catch {
-        // La acción no respondió (ADR-118): no es que falten respuestas.
-        setMessage(t("T-3253"));
-      }
-    });
+    if (!ready) return;
+    const chosen = answers.filter((answer) => answer !== null);
+    if (chosen.length < answers.length) return setMessage(t("T-2426"));
+    send({ answers: chosen });
   }
 
   if (reply?.ok) {
@@ -130,9 +89,7 @@ export function Trivia({
                   type="radio"
                   name={`${groupId}-q-${qIndex + 1}`}
                   checked={answers[qIndex] === oIndex}
-                  onChange={() =>
-                    setAnswers(answers.map((answer, i) => (i === qIndex ? oIndex : answer)))
-                  }
+                  onChange={() => setAnswers(answers.with(qIndex, oIndex))}
                 />
                 {option}
               </label>
@@ -140,20 +97,10 @@ export function Trivia({
           </div>
         </fieldset>
       ))}
-      <output className="block min-h-6 text-sm font-semibold" aria-live="polite" aria-atomic="true">
-        {pending ? tList("T-2410")[1] : null}
-        {message ? (
-          <span
-            role="alert"
-            className="inline-block rounded-lg bg-oe-orange px-2 py-1 text-oe-navy"
-          >
-            {message}
-          </span>
-        ) : null}
-      </output>
+      <SubmissionStatus pending={pending} message={message} />
       <button
         type="submit"
-        disabled={pending || !requestId}
+        disabled={!ready}
         className="boton-primario self-start disabled:opacity-60"
       >
         {tList("T-2420")[1]}
