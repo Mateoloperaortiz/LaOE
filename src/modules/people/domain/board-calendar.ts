@@ -1,14 +1,7 @@
 import { and, asc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import {
-  type Actor,
-  type CommandContext,
-  type Executor,
-  enqueueEvent,
-  runCommand,
-  SYSTEM_ACTOR,
-} from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { boardCalendarChanged, boardCalendarPush } from "@/domain-events/people";
 import { getCurrentTerm } from "@/modules/terms";
@@ -234,10 +227,7 @@ interface BoardCalendarStatus {
 }
 
 export async function boardCalendarStatus(): Promise<BoardCalendarStatus> {
-  const [state] = await getDb()
-    .select()
-    .from(boardCalendarSync)
-    .where(eq(boardCalendarSync.id, SYNC_ID));
+  const state = await readSyncState();
   return {
     configured: isGoogleCalendarConfigured(),
     lastPulledAt: state?.lastPulledAt ?? null,
@@ -352,7 +342,7 @@ async function reassertOwnEvent(
       .set({ googleEventId: null })
       .where(eq(boardCalendarEvent.id, own.id));
   }
-  await enqueueEvent(ctx.tx, eventOf(boardCalendarPush, { eventId: own.id }));
+  await queuePush(ctx, own.id);
   return true;
 }
 
@@ -430,10 +420,7 @@ export async function pullBoardCalendar(
   now = new Date(),
 ): Promise<{ read: number; queued: number }> {
   if (!isGoogleCalendarConfigured()) return { read: 0, queued: 0 };
-  const [state] = await getDb()
-    .select()
-    .from(boardCalendarSync)
-    .where(eq(boardCalendarSync.id, SYNC_ID));
+  const state = await readSyncState();
   const window = {
     timeMin: new Date(now.getTime() - PULL_BACK_DAYS * 86_400_000),
     timeMax: new Date(now.getTime() + PULL_AHEAD_DAYS * 86_400_000),
@@ -464,6 +451,14 @@ export async function pullBoardCalendar(
   });
   await saveSyncState({ lastPulledAt: now, lastError: "" });
   return { read: events.length, queued };
+}
+
+async function readSyncState() {
+  const [state] = await getDb()
+    .select()
+    .from(boardCalendarSync)
+    .where(eq(boardCalendarSync.id, SYNC_ID));
+  return state;
 }
 
 async function saveSyncState(values: { lastPulledAt?: Date | null; lastError: string }) {

@@ -270,13 +270,7 @@ async function existingByEmail(
   return map;
 }
 
-interface BuiltPreview {
-  headers: string[];
-  mapping: Array<RosterColumn | null>;
-  validation: ReturnType<typeof validateRoster>;
-  rows: PreviewRow[];
-  proposals: LeaderProposal[];
-}
+type BuiltPreview = Omit<z.infer<typeof previewPayloadSchema>, "format">;
 
 type RowCommittees = NonNullable<PreviewRow["committees"]>;
 
@@ -417,20 +411,16 @@ async function buildPreview(
   ]);
   const validation = validateRoster(inputs, resolvedMapping, {
     committees,
-    roles: roles.map((role) => ({
-      code: role.code,
-      label: role.label,
-      retired: role.retired,
-      replacedByCode: role.replacedByCode,
-    })),
+    roles,
     termCodes: terms.map((term) => term.code),
     domains: getEnv().INSTITUTIONAL_EMAIL_DOMAINS,
     existing,
     ...(rejected ? { rejected } : {}),
   });
-  const rows: PreviewRow[] = diffRoster(validation.rows, existing).map(
-    ({ row, group, changes }) => ({ ...row, values: { ...row.values }, group, changes }),
-  );
+  const rows: PreviewRow[] = diffRoster(validation.rows, existing).map(({ row, ...diff }) => ({
+    ...row,
+    ...diff,
+  }));
   await warnInhabilities(
     rows,
     existing,
@@ -445,21 +435,7 @@ async function buildPreview(
     const current = existing.get(row.email);
     return leaderProposalsOf(row, proposalName(row, current), committeesToWrite(current, row));
   });
-  return { headers, mapping: resolvedMapping, validation, rows, proposals };
-}
-
-function payloadOf(built: BuiltPreview, format: "csv" | "xlsx") {
-  return {
-    headers: built.headers,
-    mapping: built.mapping,
-    format,
-    updateMode: built.validation.updateMode,
-    missingRequired: built.validation.missingRequired,
-    missingTerms: built.validation.missingTerms,
-    unknownRoles: built.validation.unknownRoles,
-    rows: built.rows,
-    proposals: built.proposals,
-  };
+  return { ...validation, headers, mapping: resolvedMapping, rows, proposals };
 }
 
 function countGroups(rows: PreviewRow[]): Record<DiffGroup, number> {
@@ -522,7 +498,7 @@ export async function createRosterPreviewAs(
       fileKey,
       termId: term.id,
       mapping: { columns: built.mapping },
-      payload: payloadOf(built, format),
+      payload: { ...built, format },
       summary: countGroups(built.rows),
     }),
   );
@@ -589,7 +565,7 @@ export async function remapRosterPreviewAs(
     await takeImportJobInPreview(ctx, jobId, ROSTER_JOB);
     await updateImportJob(ctx, jobId, {
       mapping: { columns: built.mapping },
-      payload: payloadOf(built, format),
+      payload: { ...built, format },
       summary: countGroups(built.rows),
     });
   });
@@ -694,6 +670,16 @@ async function insertRosterMembership(
       ? { endedAt: new Date(), endReason: "OTHER" as const, lastTermId: termId }
       : {}),
   });
+}
+
+/** Lo que comparten todas las filas de una importación. */
+interface RosterRun {
+  jobId: string;
+  termId: string;
+  termCode: string;
+  termsByCode: Map<string, string>;
+  /** Motivo con el que queda todo lo que la importación cambia. */
+  reason: string;
 }
 
 /**
@@ -843,16 +829,6 @@ async function writeTermProbation(
       set: { probation, reason },
     });
   return true;
-}
-
-/** Lo que comparten todas las filas de una importación. */
-interface RosterRun {
-  jobId: string;
-  termId: string;
-  termCode: string;
-  termsByCode: Map<string, string>;
-  /** Motivo con el que queda todo lo que la importación cambia. */
-  reason: string;
 }
 
 /** Lo que una fila dejó hecho al aplicarse. */
@@ -1006,7 +982,7 @@ export async function applyRosterImportAs(actor: Actor, jobId: string): Promise<
     // antes que el consultivo de cualquiera.
     const prepared = await buildPreview(cells, mapping, termId);
     await requirePrivacyPolicyVersion(ctx, "admin");
-    const termsByCode = await ensureTerms(ctx, prepared.validation.missingTerms);
+    const termsByCode = await ensureTerms(ctx, prepared.missingTerms);
     const rolesCreated = await ensureRoles(ctx, prepared.rows);
     await lockRosterMembers(ctx, prepared.rows);
     const decided = await buildPreview(cells, mapping, termId, rejectedIn(prepared.rows));
@@ -1016,7 +992,7 @@ export async function applyRosterImportAs(actor: Actor, jobId: string): Promise<
       unchanged: 0,
       skipped: 0,
       // Los que de verdad se crearon, también los que solo pedía una fila que la segunda pasada sacó.
-      termsCreated: prepared.validation.missingTerms,
+      termsCreated: prepared.missingTerms,
       rolesCreated,
       proposals: [],
     };
@@ -1035,7 +1011,7 @@ export async function applyRosterImportAs(actor: Actor, jobId: string): Promise<
     await updateImportJob(ctx, jobId, {
       status: "APPLIED",
       appliedAt: new Date(),
-      payload: { ...payloadOf(decided, format), proposals: summary.proposals },
+      payload: { ...decided, format, proposals: summary.proposals },
       summary: { ...summary, leaders: { granted: [], failed: [] } },
     });
     return summary;

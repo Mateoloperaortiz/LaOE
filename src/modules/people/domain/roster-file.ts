@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { t } from "@/shared/copy";
+import { parseCsv } from "@/shared/lib/csv";
 import { DomainError } from "@/shared/lib/errors";
-import { parseCsv } from "./roster-pure";
 
 // Lee el archivo del roster (CSV o la primera hoja de un XLSX) como celdas de texto.
 
@@ -60,6 +60,7 @@ export async function readRosterCells(
   const rows: string[][] = [];
   sheet.eachRow({ includeEmpty: false }, (row) => {
     const cells = Array.isArray(row.values) ? row.values.slice(1) : [];
+    // ExcelJS deja huecos en las celdas vacías: Array.from los recorre y .map no.
     rows.push(Array.from(cells, (value) => cellText(value).trim()));
   });
   return rows;
