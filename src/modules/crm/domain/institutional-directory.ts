@@ -31,10 +31,12 @@ const unitInputSchema = z.object({ name: z.string().trim().min(2).max(120) });
 type UnitInput = z.input<typeof unitInputSchema>;
 
 /** Una dependencia de la Universidad, como organización «Unidad EAFIT» del CRM. */
-async function createUnit(ctx: CommandContext, raw: UnitInput): Promise<{ id: string }> {
-  const input = unitInputSchema.parse(raw);
-  await assertPresidency(ctx);
-  return createOrganization(ctx, { name: input.name, kind: "EAFIT_UNIT", notes: "" });
+export function createUnitAs(actor: Actor, raw: UnitInput): Promise<{ id: string }> {
+  return runCommand(actor, async (ctx) => {
+    const input = unitInputSchema.parse(raw);
+    await assertPresidency(ctx);
+    return createOrganization(ctx, { name: input.name, kind: "EAFIT_UNIT", notes: "" });
+  });
 }
 
 /** Nombre, correo de trabajo (para no duplicar a la persona en el CRM) y cargo; el correo no se publica. */
@@ -44,16 +46,21 @@ const unitContactInputSchema = externalContactSchema
 type UnitContactInput = z.input<typeof unitContactInputSchema>;
 
 /** Una persona de una dependencia: queda como contacto externo del CRM, con su cargo. */
-async function addUnitContact(
-  ctx: CommandContext,
+export function addUnitContactAs(
+  actor: Actor,
   organizationId: string,
   raw: UnitContactInput,
 ): Promise<{ id: string }> {
-  const input = unitContactInputSchema.parse(raw);
-  await assertPresidency(ctx);
-  await assertUnit(ctx, organizationId);
-  const created = await createExternalContact(ctx, organizationId, { ...input, isPrimary: false });
-  return { id: created.id };
+  return runCommand(actor, async (ctx) => {
+    const input = unitContactInputSchema.parse(raw);
+    await assertPresidency(ctx);
+    await assertUnit(ctx, organizationId);
+    const created = await createExternalContact(ctx, organizationId, {
+      ...input,
+      isPrimary: false,
+    });
+    return { id: created.id };
+  });
 }
 
 const directoryEntryInputSchema = z.object({
@@ -66,46 +73,47 @@ const directoryEntryInputSchema = z.object({
 type DirectoryEntryInput = z.input<typeof directoryEntryInputSchema>;
 
 /** Lo que el directorio dice de una persona; la foto exige su autorización. */
-async function saveDirectoryEntry(
-  ctx: CommandContext,
+export function saveDirectoryEntryAs(
+  actor: Actor,
   contactId: string,
   raw: DirectoryEntryInput,
-  now = new Date(),
 ): Promise<void> {
-  const input = directoryEntryInputSchema.parse(raw);
-  await assertPresidency(ctx);
-  const contact = await requireRow(
-    ctx.tx
-      .select({ organizationId: organizationContact.organizationId })
-      .from(organizationContact)
-      .where(eq(organizationContact.id, contactId)),
-    errorText(1),
-  );
-  await assertUnit(ctx, contact.organizationId);
-  if (input.photoAssetId && !input.photoAuthorized)
-    throw new DomainError(errorText(2), "photoAssetId");
-  const [before] = await ctx.tx
-    .select()
-    .from(institutionalDirectoryEntry)
-    .where(eq(institutionalDirectoryEntry.contactId, contactId));
-  const values = {
-    functions: input.functions,
-    handles: input.handles,
-    published: input.published,
-    photoAssetId: input.photoAuthorized ? input.photoAssetId : null,
-    photoAuthorizedAt: input.photoAuthorized ? (before?.photoAuthorizedAt ?? now) : null,
-    updatedById: ctx.actor.personId,
-  };
-  await ctx.tx
-    .insert(institutionalDirectoryEntry)
-    .values({ contactId, ...values })
-    .onConflictDoUpdate({ target: institutionalDirectoryEntry.contactId, set: values });
-  await ctx.audit({
-    action: "directory.entry-saved",
-    entityType: "organization_contact",
-    entityId: contactId,
-    before,
-    after: values,
+  return runCommand(actor, async (ctx) => {
+    const input = directoryEntryInputSchema.parse(raw);
+    await assertPresidency(ctx);
+    const contact = await requireRow(
+      ctx.tx
+        .select({ organizationId: organizationContact.organizationId })
+        .from(organizationContact)
+        .where(eq(organizationContact.id, contactId)),
+      errorText(1),
+    );
+    await assertUnit(ctx, contact.organizationId);
+    if (input.photoAssetId && !input.photoAuthorized)
+      throw new DomainError(errorText(2), "photoAssetId");
+    const [before] = await ctx.tx
+      .select()
+      .from(institutionalDirectoryEntry)
+      .where(eq(institutionalDirectoryEntry.contactId, contactId));
+    const values = {
+      functions: input.functions,
+      handles: input.handles,
+      published: input.published,
+      photoAssetId: input.photoAuthorized ? input.photoAssetId : null,
+      photoAuthorizedAt: input.photoAuthorized ? (before?.photoAuthorizedAt ?? new Date()) : null,
+      updatedById: ctx.actor.personId,
+    };
+    await ctx.tx
+      .insert(institutionalDirectoryEntry)
+      .values({ contactId, ...values })
+      .onConflictDoUpdate({ target: institutionalDirectoryEntry.contactId, set: values });
+    await ctx.audit({
+      action: "directory.entry-saved",
+      entityType: "organization_contact",
+      entityId: contactId,
+      before,
+      after: values,
+    });
   });
 }
 
@@ -181,24 +189,4 @@ export async function listInstitutionalDirectory(
         .sort((a, b) => a.fullName.localeCompare(b.fullName)),
     }))
     .filter((unit) => !options.publishedOnly || unit.people.length > 0);
-}
-
-export function createUnitAs(actor: Actor, input: UnitInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createUnit(ctx, input));
-}
-
-export function addUnitContactAs(
-  actor: Actor,
-  organizationId: string,
-  input: UnitContactInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => addUnitContact(ctx, organizationId, input));
-}
-
-export function saveDirectoryEntryAs(
-  actor: Actor,
-  contactId: string,
-  input: DirectoryEntryInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => saveDirectoryEntry(ctx, contactId, input));
 }

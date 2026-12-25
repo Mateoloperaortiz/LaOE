@@ -1,7 +1,7 @@
 import { and, desc, eq, max, notInArray, type SQL } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import type { CommandContext } from "@/db/tx";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -112,6 +112,10 @@ export async function addNote(
   return insertNote(ctx, { personId, organizationId: null }, body);
 }
 
+export function addNoteAs(actor: Actor, personId: string, body: string): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => addNote(ctx, personId, body));
+}
+
 /** Nota sobre una organización: mismo ciclo que la de una persona. */
 export async function addOrganizationNote(
   ctx: CommandContext,
@@ -119,6 +123,14 @@ export async function addOrganizationNote(
   body: string,
 ): Promise<{ id: string }> {
   return insertNote(ctx, { personId: null, organizationId }, body);
+}
+
+export function addOrganizationNoteAs(
+  actor: Actor,
+  organizationId: string,
+  body: string,
+): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => addOrganizationNote(ctx, organizationId, body));
 }
 
 async function insertNote(
@@ -175,6 +187,15 @@ export async function editNote(
     entityId: id,
     after: { personId: row.personId },
   });
+}
+
+export function editNoteAs(
+  actor: Actor,
+  id: string,
+  body: string,
+  scope: PersonScope,
+): Promise<void> {
+  return runCommand(actor, (ctx) => editNote(ctx, id, body, scope));
 }
 
 export async function latestContact(personId: string): Promise<Date | null> {

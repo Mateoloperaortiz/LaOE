@@ -277,36 +277,47 @@ export async function saveStage(
     : createStage(ctx, pipelineId, input);
 }
 
+export function saveStageAs(
+  actor: Actor,
+  pipelineId: string,
+  stageId: string | null,
+  input: StageInput,
+): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => saveStage(ctx, pipelineId, stageId, input));
+}
+
 /** Sube o baja una etapa intercambiando su orden con la vecina. */
-async function moveStage(
-  ctx: CommandContext,
+export function moveStageAs(
+  actor: Actor,
   stageId: string,
   direction: "up" | "down",
   scope: PipelineScope,
 ): Promise<void> {
-  const stage = await requireStage(ctx, stageId, scope);
-  const stages = await listStages(stage.pipelineId, ctx.tx);
-  const index = stages.findIndex((item) => item.id === stageId);
-  const target = direction === "up" ? index - 1 : index + 1;
-  const neighbour = stages[target];
-  if (index < 0 || !neighbour) {
-    return;
-  }
-  // Se renumeran todas para que el orden sea denso aunque la plantilla haya dejado huecos.
-  const reordered = [...stages];
-  reordered[index] = neighbour;
-  reordered[target] = stage;
-  for (const [order, item] of reordered.entries()) {
-    await ctx.tx
-      .update(pipelineStage)
-      .set({ sortOrder: order })
-      .where(eq(pipelineStage.id, item.id));
-  }
-  await ctx.audit({
-    action: "pipeline.stage-moved",
-    entityType: "pipeline",
-    entityId: stage.pipelineId,
-    after: { stageId, direction },
+  return runCommand(actor, async (ctx) => {
+    const stage = await requireStage(ctx, stageId, scope);
+    const stages = await listStages(stage.pipelineId, ctx.tx);
+    const index = stages.findIndex((item) => item.id === stageId);
+    const target = direction === "up" ? index - 1 : index + 1;
+    const neighbour = stages[target];
+    if (index < 0 || !neighbour) {
+      return;
+    }
+    // Se renumeran todas para que el orden sea denso aunque la plantilla haya dejado huecos.
+    const reordered = [...stages];
+    reordered[index] = neighbour;
+    reordered[target] = stage;
+    for (const [order, item] of reordered.entries()) {
+      await ctx.tx
+        .update(pipelineStage)
+        .set({ sortOrder: order })
+        .where(eq(pipelineStage.id, item.id));
+    }
+    await ctx.audit({
+      action: "pipeline.stage-moved",
+      entityType: "pipeline",
+      entityId: stage.pipelineId,
+      after: { stageId, direction },
+    });
   });
 }
 
@@ -344,26 +355,6 @@ export async function deleteStage(
     entityId: stage.pipelineId,
     before: { name: stage.name },
   });
-}
-
-// Wrappers con transacción para las páginas.
-
-export function saveStageAs(
-  actor: Actor,
-  pipelineId: string,
-  stageId: string | null,
-  input: StageInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => saveStage(ctx, pipelineId, stageId, input));
-}
-
-export function moveStageAs(
-  actor: Actor,
-  stageId: string,
-  direction: "up" | "down",
-  scope: PipelineScope,
-): Promise<void> {
-  return runCommand(actor, (ctx) => moveStage(ctx, stageId, direction, scope));
 }
 
 export function deleteStageAs(actor: Actor, stageId: string, scope: PipelineScope): Promise<void> {

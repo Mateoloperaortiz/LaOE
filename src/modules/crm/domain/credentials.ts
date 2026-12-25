@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, runCommand } from "@/db/tx";
 import {
   getPeopleByIds,
   listCommitteeMembershipsByTerm,
@@ -88,62 +88,56 @@ export async function listTrajectory(personId: string): Promise<TrajectoryItem[]
   });
 }
 
-async function publishCredential(
-  ctx: CommandContext,
-  input: { kind: CredentialKind; sourceId: string },
-  now: Date,
-): Promise<{ publicId: string }> {
-  const personId = ctx.actor.personId;
-  if (!personId) throw new DomainError(t("T-032"));
-  // Solo lo propio: el elemento tiene que salir de la trayectoria de quien publica.
-  const item = (await trajectorySources(personId)).find(
-    (entry) => entry.kind === input.kind && entry.sourceId === input.sourceId,
-  );
-  if (!item) throw new DomainError(t("T-032"));
-  const [existing] = await ctx.tx
-    .select()
-    .from(credential)
-    .where(
-      and(
-        eq(credential.personId, personId),
-        eq(credential.kind, input.kind),
-        eq(credential.sourceId, input.sourceId),
-      ),
-    )
-    .for("update");
-  const publicId = existing?.publicId ?? randomBytes(16).toString("base64url");
-  if (existing) {
-    await ctx.tx
-      .update(credential)
-      .set({ title: item.title, termCode: item.termCode, publishedAt: now, revokedAt: null })
-      .where(eq(credential.id, existing.id));
-  } else {
-    await ctx.tx.insert(credential).values({
-      publicId,
-      personId,
-      kind: input.kind,
-      sourceId: input.sourceId,
-      title: item.title,
-      termCode: item.termCode,
-      publishedAt: now,
-    });
-  }
-  await ctx.audit({
-    action: "credential.published",
-    entityType: "credential",
-    entityId: publicId,
-    after: { kind: input.kind, title: item.title, termCode: item.termCode },
-  });
-  return { publicId };
-}
-
 /** Publicar un elemento propio de la trayectoria. */
 export function publishCredentialAs(
   actor: Actor,
   input: { kind: CredentialKind; sourceId: string },
   now = new Date(),
 ): Promise<{ publicId: string }> {
-  return runCommand(actor, (ctx) => publishCredential(ctx, input, now));
+  return runCommand(actor, async (ctx) => {
+    const personId = ctx.actor.personId;
+    if (!personId) throw new DomainError(t("T-032"));
+    // Solo lo propio: el elemento tiene que salir de la trayectoria de quien publica.
+    const item = (await trajectorySources(personId)).find(
+      (entry) => entry.kind === input.kind && entry.sourceId === input.sourceId,
+    );
+    if (!item) throw new DomainError(t("T-032"));
+    const [existing] = await ctx.tx
+      .select()
+      .from(credential)
+      .where(
+        and(
+          eq(credential.personId, personId),
+          eq(credential.kind, input.kind),
+          eq(credential.sourceId, input.sourceId),
+        ),
+      )
+      .for("update");
+    const publicId = existing?.publicId ?? randomBytes(16).toString("base64url");
+    if (existing) {
+      await ctx.tx
+        .update(credential)
+        .set({ title: item.title, termCode: item.termCode, publishedAt: now, revokedAt: null })
+        .where(eq(credential.id, existing.id));
+    } else {
+      await ctx.tx.insert(credential).values({
+        publicId,
+        personId,
+        kind: input.kind,
+        sourceId: input.sourceId,
+        title: item.title,
+        termCode: item.termCode,
+        publishedAt: now,
+      });
+    }
+    await ctx.audit({
+      action: "credential.published",
+      entityType: "credential",
+      entityId: publicId,
+      after: { kind: input.kind, title: item.title, termCode: item.termCode },
+    });
+    return { publicId };
+  });
 }
 
 /** Dejar de publicar una credencial propia: su página dice que ya no está publicada. */

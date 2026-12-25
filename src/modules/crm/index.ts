@@ -44,14 +44,6 @@ export {
   updateCardAs,
 } from "./domain/cards";
 export {
-  addNoteAs,
-  addOrganizationNoteAs,
-  completePersonTaskAs,
-  createTaskAs,
-  editNoteAs,
-  markOnboardingStepAs,
-} from "./domain/commands";
-export {
   getPublicCredential,
   listTrajectory,
   publishCredentialAs,
@@ -67,6 +59,9 @@ export {
   saveDirectoryEntryAs,
 } from "./domain/institutional-directory";
 export {
+  addNoteAs,
+  addOrganizationNoteAs,
+  editNoteAs,
   type InteractionView,
   latestContact,
   listInteractions,
@@ -75,6 +70,7 @@ export {
 } from "./domain/interactions";
 export {
   getOnboarding,
+  markOnboardingStepAs,
   recordOnboardingEvidence,
 } from "./domain/onboarding";
 export { listOpenOpportunitiesFor, OPPORTUNITY_KINDS } from "./domain/opportunities";
@@ -151,7 +147,9 @@ export {
   type RequestKind,
 } from "./domain/requests-pure";
 export {
+  completePersonTaskAs,
   countOpenTasksFor,
+  createTaskAs,
   listTasks,
   type TaskRow,
   taskInputSchema,
