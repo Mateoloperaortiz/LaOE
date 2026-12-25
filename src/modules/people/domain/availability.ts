@@ -1,10 +1,10 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
 import { committee, committeeMembership, membership, person } from "../schema";
+import { SIGN_IN_STATUSES } from "./access-pure";
 import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
 import { listCommitteeIdsForPersonInTerm } from "./people-reads";
-import { SIGN_IN_STATUSES } from "./reads";
 
 /** Proyección mínima para disponibilidad: nunca entrega correo, foto ni datos de contacto. */
 export async function listAvailabilityPeople(exec: Executor, personIds: string[]) {

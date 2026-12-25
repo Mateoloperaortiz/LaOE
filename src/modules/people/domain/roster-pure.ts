@@ -1,6 +1,8 @@
 import { t, tList } from "@/shared/copy";
 import { type CopyValues, fillCopy } from "@/shared/copy/format";
-import { parseCsv } from "@/shared/lib/csv";
+import type { MembershipStatus } from "./access-pure";
+import { MEMBER_ROLE } from "./committee-direction-pure";
+import type { CommitteeStatus } from "./committees";
 import {
   documentTypeSchema,
   hasInstitutionalDomain,
@@ -17,7 +19,6 @@ import {
   normalizeText,
   parseEntryTerm,
   parseStatus,
-  type RosterStatus,
   similarity,
   splitList,
   tally,
@@ -62,7 +63,7 @@ export interface RosterCommittee {
   slug: string;
   name: string;
   /** Un comité desactivado se reconoce por su sigla, pero no recibe gente (ADR-073). */
-  status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
+  status: CommitteeStatus;
 }
 
 interface RosterRole {
@@ -127,7 +128,7 @@ export interface ValidatedRow {
   birthDate?: string;
   committees?: ParsedCommittee[];
   entryTerm?: string;
-  status?: RosterStatus;
+  status?: MembershipStatus;
   probation?: boolean;
   transferSlug?: string | null;
   errors: string[];
@@ -227,7 +228,7 @@ interface RowContext {
 }
 
 /** El error de T-165 en esa posición, contada desde 0. */
-function text(index: number, values: CopyValues = {}): string {
+function errorText(index: number, values: CopyValues = {}): string {
   const errorTexts: string[] = tList("T-165");
   return fillCopy(errorTexts[index] ?? "", values);
 }
@@ -237,7 +238,10 @@ function unknownCommittee(acronym: string, committees: RosterCommittee[]): strin
   const liveAcronyms = committees
     .filter((item) => item.status !== "INACTIVE")
     .map((item) => item.slug);
-  return text(2, { sigla: acronym, sugerencia: suggestCommittee(acronym, liveAcronyms) ?? "—" });
+  return errorText(2, {
+    sigla: acronym,
+    sugerencia: suggestCommittee(acronym, liveAcronyms) ?? "—",
+  });
 }
 
 /** El correo de una fila como se guarda, o `null` si no lo trae. */
@@ -311,7 +315,7 @@ function readStatus(row: ValidatedRow, current: ExistingPerson | undefined): voi
   }
   const parsed = parseStatus(raw);
   if (!parsed) {
-    row.errors.push(normalizeText(raw) === "graduado" ? t("T-2083") : text(5));
+    row.errors.push(normalizeText(raw) === "graduado" ? t("T-2083") : errorText(5));
     return;
   }
   row.status = parsed.status;
@@ -335,7 +339,7 @@ function readEntry(row: ValidatedRow, current: ExistingPerson | undefined): void
   }
   const term = parseEntryTerm(row.values.entry);
   if (!term) {
-    row.errors.push(text(4));
+    row.errors.push(errorText(4));
     return;
   }
   row.entryTerm = term;
@@ -363,10 +367,10 @@ function listedCommittees(
     }
   }
   if (listed.size > 3) {
-    errors.push(text(3));
+    errors.push(errorText(3));
   }
   if (listed.size === 0 && row.status !== "INACTIVE" && !updateMode) {
-    errors.push(text(9));
+    errors.push(errorText(9));
   }
   // Sin columna ESTADO el roster no reactiva a nadie, y a quien está de baja no se le cambian los
   // comités (ADR-118). Con la columna, el caso que no vuelve es el de T-2208.
@@ -387,7 +391,7 @@ function assignedRoles(
   }
   const assignments = parseRoleAssignments(values.role, committees, targets);
   if (assignments.error !== null) {
-    errors.push(text(assignments.error, { sigla: values.role, sugerencia: "—" }));
+    errors.push(errorText(assignments.error, { sigla: values.role, sugerencia: "—" }));
   }
   return assignments.bySlug;
 }
@@ -414,8 +418,7 @@ function resolveRole(
 }
 
 function heldRoles(current: ExistingPerson | undefined, slug: string): ParsedRole[] {
-  const held = current?.committees.find((item) => item.slug === slug);
-  return held ? existingRoles(held) : [];
+  return current?.committees.find((item) => item.slug === slug)?.roles ?? [];
 }
 
 function readCommittees(row: ValidatedRow, context: RowContext): void {
@@ -443,7 +446,7 @@ function readCommittees(row: ValidatedRow, context: RowContext): void {
       committeeId: target.id,
       slug: target.slug,
       name: target.name,
-      roleCode: main?.roleCode ?? "MIEMBRO",
+      roleCode: main?.roleCode ?? MEMBER_ROLE,
       roles,
       ...(newRoleLabel !== undefined ? { newRoleLabel } : {}),
     };
@@ -478,7 +481,7 @@ function rejectSharedRoles(rows: ValidatedRow[], roles: RosterRole[]): void {
     if ((holders.get(key) ?? 0) > 1) {
       const label = roles.find((known) => known.code === role.roleCode)?.label;
       row.errors.push(
-        text(8, { comité: item.name, cargo: label ?? role.newLabel ?? role.roleCode }),
+        errorText(8, { comité: item.name, cargo: label ?? role.newLabel ?? role.roleCode }),
       );
     }
   }
@@ -496,16 +499,16 @@ function validateRow(
   const current = email ? catalog.existing.get(email) : undefined;
   const context = { catalog, updateMode, current };
   if (!email || !isInstitutional(email, catalog.domains)) {
-    errors.push(text(1));
+    errors.push(errorText(1));
   } else if ((emailCounts.get(email) ?? 0) > 1) {
-    errors.push(text(0));
+    errors.push(errorText(0));
   }
   if (updateMode && !current) {
-    errors.push(text(9));
+    errors.push(errorText(9));
   }
   readPersonalData(row);
   if (!updateMode && (!row.firstName || !row.lastName)) {
-    errors.push(text(9));
+    errors.push(errorText(9));
   }
   readIdentityData(row);
   readStatus(row, current);
@@ -567,7 +570,7 @@ export interface ExistingPerson {
   entryTerm?: string | null;
   /** Motivo de la salida cuando está retirada; una expulsión no se reactiva por el roster. */
   endReason?: string | null;
-  status: RosterStatus | null;
+  status: MembershipStatus | null;
   probation: boolean;
   /**
    * El comando le rechazaría hoy el paso a honorario: en prueba, con los derechos suspendidos o con
@@ -578,20 +581,10 @@ export interface ExistingPerson {
   committees: Array<{
     slug: string;
     roleCode: string;
-    /** Todos los cargos vivos; si falta, se deriva del cargo principal. */
-    roles?: ParsedRole[];
+    /** Los cargos vivos. */
+    roles: ParsedRole[];
     transferredIn: boolean;
   }>;
-}
-
-/** Los cargos de una pertenencia existente, derivados del principal cuando la lectura no los trae. */
-export function existingRoles(
-  item: Pick<ExistingPerson["committees"][number], "roleCode" | "roles">,
-): ParsedRole[] {
-  if (item.roles) {
-    return item.roles;
-  }
-  return item.roleCode !== "MIEMBRO" ? [{ roleCode: item.roleCode, coDirector: false }] : [];
 }
 
 /**
@@ -600,7 +593,7 @@ export function existingRoles(
  */
 export function staysInactive(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
-  wanted: RosterStatus | undefined,
+  wanted: MembershipStatus | undefined,
 ): boolean {
   if (current?.status !== "INACTIVE") {
     return false;
@@ -625,5 +618,3 @@ function honoraryRejected(current: ExistingPerson | undefined): boolean {
     current.status !== null && current.status !== "HONORARY" && !staysInactive(current, "HONORARY")
   );
 }
-
-export { parseCsv };

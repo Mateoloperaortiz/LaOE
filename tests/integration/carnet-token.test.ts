@@ -9,11 +9,11 @@ import {
   getCarnetCredential,
   getCarnetMetadata,
   getOrCreateCarnetCredential,
-  getOrCreateCarnetToken,
   resolveCarnetToken,
   rotateCarnetTokenAs,
 } from "@/modules/identity/domain/carnet-token";
 import { ForbiddenError } from "@/modules/identity/domain/errors";
+import { getOrCreateCarnetToken } from "../helpers/carnet-token";
 import { drainOutbox } from "../helpers/outbox";
 import "@/modules/identity/jobs";
 import { carnetToken } from "@/modules/identity/schema";

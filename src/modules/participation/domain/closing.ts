@@ -5,7 +5,7 @@ import { writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { termPointsClosed } from "@/domain-events/participation";
-import type { ActiveMemberRef } from "@/modules/people";
+import type { ActiveMemberRef, CommitteeStatus } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import type { CommitteeStanding } from "../committee-ranking-types";
@@ -116,7 +116,7 @@ export async function buildStanding(
     gamerMembers: readonly ActiveMemberRef[];
     presenceRecognitions: PresenceRecognitionSnapshot[];
     evaluatedAt: Date;
-    committees: readonly { id: string; name: string; status: "ACTIVE" | "INACTIVE" | "ON_TRIAL" }[];
+    committees: readonly { id: string; name: string; status: CommitteeStatus }[];
   },
 ): Promise<Omit<TermStandingView, "termId" | "createdAt">> {
   const { exec: db, members, committees } = context;

@@ -18,8 +18,7 @@ export const TABS = [
 export type Tab = (typeof TABS)[number];
 
 export function tabLabels(): Record<Tab, string> {
-  const names = tLabels("T-432", TABS);
-  return Object.fromEntries(TABS.map((tab) => [tab, names[tab] ?? tab])) as Record<Tab, string>;
+  return tLabels("T-432", TABS);
 }
 
 /** El permiso como lo lee GH; el del líder técnico dice de qué comité. */
@@ -37,15 +36,6 @@ export function permissionLabel(
       return `${leader} · ${committeeNames.get(permission.committeeId ?? "") ?? ""}`;
   }
 }
-
-export const END_REASONS = [
-  "GRADUATION",
-  "RESIGNATION",
-  "PERMANENCE",
-  "EXPULSION",
-  "STUDENT_STATUS_LOST",
-  "OTHER",
-] as const;
 
 /** Filtros de la línea de tiempo en el orden de T-454. */
 export const TIMELINE_FILTERS = [

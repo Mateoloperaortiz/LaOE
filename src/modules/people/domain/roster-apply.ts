@@ -12,12 +12,12 @@ import {
 import { conventionalTermDates, createTerm, getTerm, listAllTerms } from "@/modules/terms";
 import { todayKey } from "@/shared/lib/dates";
 import { committeeRole, membership, membershipTerm, person } from "../schema";
+import type { MembershipStatus } from "./access-pure";
 import { setCommitteeMembershipsIfChanged } from "./committee-memberships";
 import { leaveWindow } from "./leave-pure";
 import { changeMembershipStatus, endMembership, reactivateMembership } from "./membership";
 import { createCommitteeRole } from "./roles";
 import { committeesToWrite } from "./roster-diff-pure";
-import type { RosterStatus } from "./roster-parse-pure";
 import {
   buildPreview,
   type LeaderProposal,
@@ -96,7 +96,7 @@ async function ensureRoles(ctx: CommandContext, rows: PreviewRow[]): Promise<str
  */
 async function rosterLeaveUntil(
   ctx: CommandContext,
-  status: RosterStatus,
+  status: MembershipStatus,
   termId: string,
 ): Promise<{ leaveUntil?: string }> {
   if (status !== "ON_LEAVE") {
@@ -119,7 +119,7 @@ async function insertRosterMembership(
   ctx: CommandContext,
   input: {
     personId: string;
-    status: RosterStatus;
+    status: MembershipStatus;
     entryTermId: string;
     termId: string;
   },
@@ -149,10 +149,8 @@ interface RosterRun {
 /**
  * La persona de un correo, tomada en el orden del ciclo de membresía (ADR-120): primero el consultivo
  * `wallet-member:<persona>` y después su fila. Si mientras se esperaba el correo dejó de ser de esa
- * persona, se vuelve a buscar.
- *
- * La fila va con `for no key update` y no con `for update`: el comando de GH sobre otra persona
- * referencia por clave foránea a quien actúa, y con el candado fuerte los dos se quedaban esperando.
+ * persona, se vuelve a buscar. La fila va con `for no key update`: con `for update`, el comando de GH
+ * que referencia a esa persona por clave foránea y este se esperarían entre sí.
  */
 async function lockPersonByEmail(
   ctx: CommandContext,
@@ -234,7 +232,7 @@ async function changeRosterStatus(
   ctx: CommandContext,
   personId: string,
   current: Pick<typeof membership.$inferSelect, "status" | "endReason">,
-  status: RosterStatus,
+  status: MembershipStatus,
   { termId, reason }: RosterRun,
 ): Promise<void> {
   if (status === "INACTIVE") {
@@ -441,11 +439,9 @@ function rejectedIn(rows: readonly PreviewRow[]): Map<number, string[]> {
 }
 
 /**
- * Paso 3: relee el archivo, vuelve a validar contra la base de hoy y aplica todo en una transacción.
- *
- * Valida dos veces: la primera pasada, sin candados, dice de quién tomar el consultivo y qué términos
- * y cargos crear; la segunda, con los consultivos tomados, decide qué filas se aplican. Las propuestas
- * de líder no salen de ninguna de las dos, sino de los comités que cada fila escribió (`applyRow`).
+ * Paso 3: relee el archivo y aplica todo en una transacción. Valida dos veces: la primera, sin
+ * candados, dice de quién tomar el consultivo y qué términos y cargos crear; la segunda, con ellos
+ * tomados, decide qué filas se aplican. Las propuestas de líder salen de los comités ya escritos.
  */
 export async function applyRosterImportAs(actor: Actor, jobId: string): Promise<ApplySummary> {
   const { cells, format, termId } = await readRosterJob(jobId);

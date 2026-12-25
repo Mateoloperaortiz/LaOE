@@ -10,8 +10,8 @@ import {
   admitPersonAs,
   endMembershipAs,
   findOrCreatePersonFromForm,
+  getCurrentMembership,
   getMembershipRef,
-  getMyMembership,
   hasLiveConsent,
 } from "@/modules/people";
 import { consent, membership, person, personTag } from "@/modules/people/schema";
@@ -121,7 +121,7 @@ describe("dar de alta", () => {
     expect(ref).toMatchObject({ status: "ACTIVE", firstTermId: termId });
     const [who] = await getDb().select().from(person).where(eq(person.id, personId));
     expect(who?.stage).toBe("MEMBER");
-    const mine = await getMyMembership(personId);
+    const mine = await getCurrentMembership(personId);
     expect(mine?.committees.map((row) => row.committeeSlug).sort()).toEqual(["a3", "pixel"]);
     expect(mine?.isNew).toBe(true);
     expect(await hasLiveConsent(personId, "MEMBERSHIP")).toBe(true);

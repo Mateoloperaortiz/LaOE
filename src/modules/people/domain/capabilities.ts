@@ -20,34 +20,23 @@ export type CommitteeCapability = (typeof COMMITTEE_CAPABILITIES)[number];
 export const capabilitySchema = z.enum(COMMITTEE_CAPABILITIES);
 
 /** Áreas de la vista del comité, en el orden de las pestañas (T-2174). */
-export const COMMITTEE_AREAS = [
-  { key: "personas", capabilities: ["ROSTER", "DIRECTION", "PERMANENCE"] },
-  { key: "actividades", capabilities: ["OCCASIONS", "EVENTS"] },
-  { key: "comunicacion", capabilities: ["BOARD", "PROFILE"] },
-  { key: "aliados", capabilities: ["PARTNERS"] },
-  { key: "finanzas", capabilities: ["FINANCE"] },
-] as const satisfies ReadonlyArray<{
-  key: string;
-  capabilities: ReadonlyArray<CommitteeCapability>;
-}>;
-
-export type CommitteeArea = (typeof COMMITTEE_AREAS)[number]["key"];
-
-type AreaKeys<Areas> = {
-  readonly [Position in keyof Areas]: Areas[Position] extends { key: infer Key } ? Key : never;
-};
-
-/**
- * Las claves de las áreas en el orden de las pestañas: la tupla con la que se lee T-2174 por valor
- * (ADR-126). `satisfies` no compila si se aparta del orden de `COMMITTEE_AREAS`.
- */
 export const COMMITTEE_AREA_KEYS = [
   "personas",
   "actividades",
   "comunicacion",
   "aliados",
   "finanzas",
-] as const satisfies AreaKeys<typeof COMMITTEE_AREAS>;
+] as const;
+
+export type CommitteeArea = (typeof COMMITTEE_AREA_KEYS)[number];
+
+const AREA_CAPABILITIES: Record<CommitteeArea, readonly CommitteeCapability[]> = {
+  personas: ["ROSTER", "DIRECTION", "PERMANENCE"],
+  actividades: ["OCCASIONS", "EVENTS"],
+  comunicacion: ["BOARD", "PROFILE"],
+  aliados: ["PARTNERS"],
+  finanzas: ["FINANCE"],
+};
 
 /** Filtra lo que no está en el vocabulario y devuelve las capacidades sin repetir, en su orden. */
 export function parseCapabilities(values: Iterable<string>): CommitteeCapability[] {
@@ -55,14 +44,10 @@ export function parseCapabilities(values: Iterable<string>): CommitteeCapability
   return COMMITTEE_CAPABILITIES.filter((capability) => wanted.has(capability));
 }
 
-export function hasCapability(granted: Iterable<string>, capability: CommitteeCapability): boolean {
-  return [...granted].includes(capability);
-}
-
 /** Las áreas donde el actor tiene al menos una capacidad, en el orden de las pestañas. */
 export function areasFor(granted: Iterable<string>): CommitteeArea[] {
-  const set = new Set(granted);
-  return COMMITTEE_AREAS.filter((area) =>
-    area.capabilities.some((capability) => set.has(capability)),
-  ).map((area) => area.key);
+  const held = new Set(granted);
+  return COMMITTEE_AREA_KEYS.filter((area) =>
+    AREA_CAPABILITIES[area].some((capability) => held.has(capability)),
+  );
 }

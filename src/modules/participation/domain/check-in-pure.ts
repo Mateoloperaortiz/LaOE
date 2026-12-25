@@ -1,3 +1,4 @@
+import type { MembershipStatus } from "@/modules/people";
 import { type OccasionStatus, windowState } from "./occasion-pure";
 
 // Estados del check-in (ADR-035): reaprobar un rechazo es válido porque nunca tuvo crédito; anular
@@ -101,7 +102,7 @@ export function outcomeFor(status: CheckInStatus, points: number): CheckInOutcom
 
 /** Lo que el check-in mira de la membresía de una persona. */
 export interface MembershipRef {
-  status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
+  status: MembershipStatus;
   firstTermId: string;
 }
 

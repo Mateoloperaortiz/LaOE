@@ -3,12 +3,15 @@ import {
   APPOINTMENT_KINDS,
   BOARD_APPOINTMENT_KINDS,
   type CommitteeRoleRow,
+  type CurrentMembership,
   listCommitteeRoles,
   listCommitteesForSelection,
-  type MyMembershipView,
+  MEMBER_ROLE,
+  MEMBERSHIP_END_REASONS,
+  MEMBERSHIP_STATUSES,
+  membershipStatusLabel,
   type Person360,
 } from "@/modules/people";
-import { STATUS_CODES, statusLabel } from "@/modules/people/admin";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import type { TermRow } from "@/modules/terms";
@@ -30,13 +33,12 @@ import {
 } from "../actions";
 import { type PanelFrame, PersonPanel } from "./PersonPanel";
 import { fullName, MAX_COMMITTEES, type Person } from "./person";
-import { END_REASONS } from "./person-tabs";
 
 type Membership = NonNullable<Person360["membership"]>;
 
 /** Para elegir, los comités vivos más los que la persona ya tiene (ADR-073). */
-function selectableCommittees(my: MyMembershipView) {
-  return listCommitteesForSelection(my.committees.map((item) => item.committeeId));
+function selectableCommittees(currentMembership: CurrentMembership) {
+  return listCommitteesForSelection(currentMembership.committees.map((item) => item.committeeId));
 }
 
 /** El motivo de una excepción de la junta a las inhabilidades. */
@@ -62,8 +64,8 @@ export function StatusPanel({
         required
         defaultValue=""
         blank="—"
-        options={STATUS_CODES.filter((code) => code !== "INACTIVE" && code !== status).map(
-          (code) => ({ value: code, label: statusLabel(code) }),
+        options={MEMBERSHIP_STATUSES.filter((code) => code !== "INACTIVE" && code !== status).map(
+          (code) => ({ value: code, label: membershipStatusLabel(code) }),
         )}
       />
       <TextField
@@ -87,7 +89,7 @@ export function EndPanel({
   person: Person;
   policyReady: boolean;
 }) {
-  const reasonLabels = tLabels("T-436", END_REASONS);
+  const reasonLabels = tLabels("T-436", MEMBERSHIP_END_REASONS);
   const [galleryLabel, contactLabel] = tList("T-437");
   return (
     <PersonPanel
@@ -105,7 +107,7 @@ export function EndPanel({
         required
         defaultValue=""
         blank="—"
-        options={optionsOf(END_REASONS, reasonLabels)}
+        options={optionsOf(MEMBERSHIP_END_REASONS, reasonLabels)}
       />
       <AdminCheckbox
         id="campo-memorialConsent"
@@ -155,16 +157,16 @@ export function ReactivatePanel({ frame, person }: { frame: PanelFrame; person: 
 export async function AdmitPanel({
   frame,
   person,
-  my,
+  currentMembership,
   policyReady,
 }: {
   frame: PanelFrame;
   person: Person;
-  my: MyMembershipView;
+  currentMembership: CurrentMembership;
   policyReady: boolean;
 }) {
-  const committees = await selectableCommittees(my);
-  const { term } = my;
+  const committees = await selectableCommittees(currentMembership);
+  const { term } = currentMembership;
   return (
     <PersonPanel
       frame={frame}
@@ -198,16 +200,22 @@ export async function AdmitPanel({
 
 export async function CommitteesPanel({
   frame,
-  my,
+  currentMembership,
   term,
 }: {
   frame: PanelFrame;
-  my: MyMembershipView;
+  currentMembership: CurrentMembership;
   term: TermRow;
 }) {
-  const [committees, roles] = await Promise.all([selectableCommittees(my), listCommitteeRoles()]);
+  const [committees, roles] = await Promise.all([
+    selectableCommittees(currentMembership),
+    listCommitteeRoles(),
+  ]);
   const committeeOptions = namedOptions(committees);
-  const rows = Array.from({ length: MAX_COMMITTEES }, (_, index) => my.committees[index] ?? null);
+  const rows = Array.from(
+    { length: MAX_COMMITTEES },
+    (_, index) => currentMembership.committees[index] ?? null,
+  );
   return (
     <PersonPanel
       frame={frame}
@@ -240,14 +248,14 @@ function CommitteeFields({
   roles,
 }: {
   position: number;
-  row: MyMembershipView["committees"][number] | null;
+  row: CurrentMembership["committees"][number] | null;
   committees: FilterOption[];
   roles: CommitteeRoleRow[];
 }) {
   const [committeeLabel, roleLabel, transferLabel] = tList("T-450");
   const held = new Map(row?.roles.map((role) => [role.roleCode, role]));
   const offered = roles.filter(
-    (role) => role.code !== "MIEMBRO" && (!role.retired || held.has(role.code)),
+    (role) => role.code !== MEMBER_ROLE && (!role.retired || held.has(role.code)),
   );
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-borde p-3">
@@ -304,7 +312,7 @@ export function ProbationPanel({
   term: TermRow | null;
 }) {
   const [probationLabel, committeeLabel] = tList("T-449");
-  const current = data.probation.filter(
+  const general = data.probation.filter(
     (item) => item.termId === term?.id && item.committeeId === null,
   );
   const personCommittees = new Map(
@@ -339,20 +347,20 @@ export function ProbationPanel({
         id="campo-probation"
         name="probation"
         label={probationLabel}
-        defaultChecked={current.some((item) => item.probation)}
+        defaultChecked={general.some((item) => item.probation)}
       />
       <AdminCheckbox
         id="campo-reportAsVeteran"
         name="reportAsVeteran"
         label={t("T-2262")}
         help={t("T-5219")}
-        defaultChecked={current.some((item) => item.reportAsVeteran)}
+        defaultChecked={general.some((item) => item.reportAsVeteran)}
       />
       <AdminCheckbox
         id="campo-academicVerified"
         name="academicVerified"
         label={t("T-2313")}
-        defaultChecked={current.some((item) => item.academicVerifiedOn !== null)}
+        defaultChecked={general.some((item) => item.academicVerifiedOn !== null)}
       />
       <TextAreaField
         id="campo-reason-condicion"
@@ -367,14 +375,14 @@ export function ProbationPanel({
 
 export async function AppointmentPanel({
   frame,
-  my,
+  currentMembership,
   terms,
 }: {
   frame: PanelFrame;
-  my: MyMembershipView;
+  currentMembership: CurrentMembership;
   terms: TermRow[];
 }) {
-  const committees = await selectableCommittees(my);
+  const committees = await selectableCommittees(currentMembership);
   const kinds = tLabels("T-444", APPOINTMENT_KINDS);
   const [add] = tList("T-447");
   return (
@@ -399,7 +407,7 @@ export async function AppointmentPanel({
         label={tList("T-262")[1]}
         name="termId"
         required
-        defaultValue={my.term?.id ?? ""}
+        defaultValue={currentMembership.term?.id ?? ""}
         blank="—"
         options={termOptions(terms)}
       />
@@ -421,11 +429,11 @@ export async function AppointmentPanel({
 /** Premios OE (Regl. art. 71): ADMIN registra la categoría del año. */
 export function AwardPanel({
   frame,
-  my,
+  currentMembership,
   terms,
 }: {
   frame: PanelFrame;
-  my: MyMembershipView;
+  currentMembership: CurrentMembership;
   terms: TermRow[];
 }) {
   const [title, category, grant] = tList("T-2321");
@@ -446,7 +454,7 @@ export function AwardPanel({
         label={tList("T-262")[1]}
         name="termId"
         required
-        defaultValue={my.term?.id ?? ""}
+        defaultValue={currentMembership.term?.id ?? ""}
         options={termOptions(terms)}
       />
     </PersonPanel>

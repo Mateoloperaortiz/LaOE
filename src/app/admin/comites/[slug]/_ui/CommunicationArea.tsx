@@ -21,8 +21,6 @@ export async function CommunicationArea({ access, term, search }: AreaProps) {
   ]);
   return (
     <CommunicationView
-      slug={committee.slug}
-      base={`/admin/comites/${committee.slug}`}
       committee={committee}
       announcements={announcements}
       directors={directors}

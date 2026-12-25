@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Actor } from "@/modules/identity/domain/actor";
 import { ForbiddenError } from "@/modules/identity/domain/errors";
-import {
-  assertAdmin,
-  assertBoard,
-  assertLeader,
-  hasPermission,
-} from "@/modules/identity/domain/guards";
+import { assertAdmin, assertBoard, hasPermission } from "@/modules/identity/domain/guards";
 import { canParticipate } from "@/modules/people/domain/access-pure";
 
 const actor: Actor = {
@@ -32,7 +27,6 @@ describe("licencia con permisos almacenados", () => {
   it("ningún permiso habilita operaciones en un actor de consulta", () => {
     expect(hasPermission(actor, "BOARD")).toBe(false);
     expect(() => assertAdmin(actor)).toThrow(ForbiddenError);
-    expect(() => assertLeader(actor, "comite")).toThrow(ForbiddenError);
     expect(() => assertBoard(actor)).toThrow(ForbiddenError);
   });
   it("conserva participación y permisos para activos y honorarios", () => {

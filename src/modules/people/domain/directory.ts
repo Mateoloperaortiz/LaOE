@@ -13,6 +13,7 @@ import {
   membership,
   person,
 } from "../schema";
+import type { MembershipStatus } from "./access-pure";
 import {
   type AppointmentLabelInput,
   appointmentLabelInput,
@@ -24,7 +25,6 @@ import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
 import { countPeople, inCommittee } from "./persons";
-import type { MembershipStatus } from "./reads";
 
 // Directorio y comités internos de Mi OE (06-mapa-del-sitio.md): nombre, foto con consentimiento,
 // comités del término con el cargo y cargos de junta. Nunca correos ni celulares.

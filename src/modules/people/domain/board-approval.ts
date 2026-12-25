@@ -6,8 +6,8 @@ import { eventOf } from "@/domain-events/define";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type { SeatAuthority } from "../schema";
-import { APPOINTMENT_KINDS } from "./appointment-kinds";
-import { type BoardSeat, currentSeatAuthority, currentSeatDeciders } from "./board-seats";
+import { APPOINTMENT_KINDS, type BoardSeat } from "./appointment-kinds";
+import { currentSeatAuthority, currentSeatDeciders } from "./board-seats";
 
 /** Lo que un cargo decide sobre un aval. */
 export const BOARD_DECISIONS = ["APPROVED", "REJECTED"] as const;

@@ -17,6 +17,7 @@ import {
 } from "@/modules/identity";
 import {
   getPersonRecord,
+  OPTIONAL_PURPOSES,
   ownContactSchema,
   recordConsentAs,
   requestDeletionAs,
@@ -113,7 +114,7 @@ export async function setPhotoAction(
 }
 
 const consentSchema = z.object({
-  purpose: z.enum(["COMMUNICATIONS", "DIRECTORY_PHOTO", "MEMORIAL"]),
+  purpose: z.enum(OPTIONAL_PURPOSES),
   intent: z.enum(["grant", "revoke"]),
 });
 

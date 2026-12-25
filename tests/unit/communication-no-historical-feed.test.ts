@@ -24,8 +24,6 @@ describe("Comunicación del comité sin verificación histórica de piezas (ADR-
     const now = new Date("2026-09-13T15:00:00Z");
     const html = renderToStaticMarkup(
       createElement(CommunicationView, {
-        slug: "teatro",
-        base: "/admin/comites/teatro",
         committee: {
           id: "com-1",
           slug: "teatro",

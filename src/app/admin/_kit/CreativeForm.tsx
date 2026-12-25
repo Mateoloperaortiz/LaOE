@@ -7,27 +7,29 @@ import { Button } from "@/shared/ui/Button";
 import { uploadReviewFile } from "@/shared/ui/bucket-upload";
 import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
 import { UploadError } from "@/shared/ui/upload-error";
-import { submitCreativeAction } from "../actions";
-import { areaHref } from "./href";
 import { pickedFile, useReviewSubmit } from "./use-review-submit";
 
-type Owner =
-  | {
-      slug: string;
-      directors: { id: string; name: string | null }[];
-    }
-  | {
-      editionId: string;
-      channelHelp: string;
-      submitAction: (editionId: string, raw: unknown) => Promise<{ error?: string }>;
-    };
-
-export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
-  const { id: initialId, maxBytes } = props;
-  const edition = "editionId" in props;
+/** Pedir el aval de una pieza. Sin `directors` es la de una edición, que siempre sale por otro canal. */
+export function CreativeForm({
+  id: initialId,
+  maxBytes,
+  uploadPath,
+  successPath,
+  submitAction,
+  directors,
+  channelHelp,
+}: {
+  id: string;
+  maxBytes: number;
+  uploadPath: string;
+  successPath: string;
+  submitAction: (raw: unknown) => Promise<{ error?: string }>;
+  directors?: { id: string; name: string | null }[];
+  channelHelp?: string;
+}) {
   const router = useRouter();
   const [id] = useState(initialId);
-  const [destination, setDestination] = useState(edition ? "other" : "board");
+  const [destination, setDestination] = useState(directors ? "board" : "other");
   const [, title, channel, caption, attachment, send] = tList("T-5178");
   const [, feed, director] = tList("T-5186");
   const [board, other, channelName] = tList("T-5181");
@@ -40,26 +42,17 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
     const file = pickedFile(data, "file", maxBytes);
     if (!file) return fail(t("T-5180"));
     await run(async () => {
-      const uploadPath = edition
-        ? `/api/piezas/subidas/edicion/${props.editionId}`
-        : `/api/piezas/subidas/${props.slug}`;
       const uploaded = await uploadReviewFile(file, uploadPath, { id });
-      const request = {
+      const response = await submitAction({
         id,
         title: data.get("title"),
         caption: data.get("caption"),
         channel: destination === "other" ? data.get("channel") : null,
         marketingAssignmentId: destination === "feed" ? data.get("director") : undefined,
         file: uploaded,
-      };
-      const response = edition
-        ? await props.submitAction(props.editionId, request)
-        : await submitCreativeAction(props.slug, request);
+      });
       if (response.error) throw new UploadError(response.error);
-      const next = edition
-        ? `/app/macroeventos/${props.editionId}/piezas?guardado=pieza`
-        : areaHref(props.slug, "comunicacion", { guardado: "pieza" });
-      router.replace(next, { scroll: edition });
+      router.replace(successPath, { scroll: !directors });
       router.refresh();
     });
   }
@@ -70,7 +63,7 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
         <Field id="pieza-titulo" label={title}>
           <TextInput id="pieza-titulo" name="title" required minLength={2} maxLength={140} />
         </Field>
-        {!edition && (
+        {directors && (
           <Field id="pieza-destino" label={channel}>
             <Select
               id="pieza-destino"
@@ -84,11 +77,11 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
             </Select>
           </Field>
         )}
-        {!edition && destination === "feed" && (
+        {directors && destination === "feed" && (
           <Field id="pieza-direccion" label={director}>
             <Select id="pieza-direccion" name="director" required defaultValue="">
               <option value="">{t("T-5187")}</option>
-              {props.directors.map((row) => (
+              {directors.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.name}
                 </option>
@@ -97,11 +90,7 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
           </Field>
         )}
         {destination === "other" && (
-          <Field
-            id="pieza-canal"
-            label={channelName}
-            help={edition ? props.channelHelp : undefined}
-          >
+          <Field id="pieza-canal" label={channelName} help={channelHelp}>
             <TextInput id="pieza-canal" name="channel" required minLength={2} maxLength={120} />
           </Field>
         )}
@@ -112,7 +101,11 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
           <TextInput id="pieza-archivo" type="file" name="file" required />
         </Field>
         {error && <p role="alert">{error}</p>}
-        <Button type="submit" area={edition ? "mi-oe" : "operacion"} className="justify-self-start">
+        <Button
+          type="submit"
+          area={directors ? "operacion" : "mi-oe"}
+          className="justify-self-start"
+        >
           {loading ? progress : send}
         </Button>
       </fieldset>

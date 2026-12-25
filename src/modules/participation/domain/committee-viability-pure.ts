@@ -1,3 +1,4 @@
+import type { CommitteeStatus } from "@/modules/people";
 import { daysBetween } from "@/shared/lib/dates-pure";
 
 // Viabilidad de un comité sin I/O (Regl. art. 25 y 26; ADR-060): las causales de desactivación que
@@ -25,7 +26,7 @@ const TRIAL_MIN_ATTENDANCE = 0.9;
 export const TRIAL_ENDING_DAYS = 30;
 
 export interface ViabilityInput {
-  status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
+  status: CommitteeStatus;
   /** Cargos de dirección distintos con titular vivo. */
   directions: number;
   /** Cargos obligatorios sin titular. */

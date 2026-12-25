@@ -1,5 +1,4 @@
-import { statusLabel } from "@/app/_lib/person-labels";
-import type { MembershipStatus } from "@/modules/people";
+import { type MembershipStatus, membershipStatusLabel } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
@@ -78,7 +77,7 @@ export function PersonCard({
           <h3 className="text-display-md leading-tight">{name}</h3>
           {status !== "ACTIVE" ? (
             <span>
-              <Insignia background="amarillo">{statusLabel(status)}</Insignia>
+              <Insignia background="amarillo">{membershipStatusLabel(status)}</Insignia>
             </span>
           ) : null}
         </div>

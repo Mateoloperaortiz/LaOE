@@ -102,7 +102,7 @@ describe("consulta de Mi OE en licencia", () => {
   });
 
   // DT-383. `committeeCapabilities` y `canOperateOccasion` le dan todo a `actor.isAdmin` sin
-  // preguntar `canOperate`, que es lo que `assertLeader` sí pregunta. Hoy eso no abre nada: a quien
+  // preguntar si participa, que es lo que `assertBoard` sí pregunta. Hoy eso no abre nada: a quien
   // no participa `resolveActor` no le carga permisos, y sin permisos no hay `isAdmin`. Acá queda
   // fijado por el camino de la sesión, que es por donde llega el actor de todo request. La persona
   // no tiene cargo de dirección: lo que conserva un cargo en licencia es la decisión abierta 7.

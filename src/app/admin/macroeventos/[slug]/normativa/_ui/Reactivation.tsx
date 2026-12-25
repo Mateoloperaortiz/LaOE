@@ -1,8 +1,9 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
 import {
+  type ActiveMemberRef,
   type getMacroeventGovernance,
-  type listActiveMemberRefs,
+  MACROEVENT_YEARS,
   REACTIVATION_STATUSES,
 } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
@@ -11,7 +12,6 @@ import { GovernanceForm, type GovernanceTarget, LongText } from "./GovernanceFor
 import { type Roles, roleLabel } from "./role-label";
 
 type Proposal = Awaited<ReturnType<typeof getMacroeventGovernance>>["proposals"][number];
-type Members = Awaited<ReturnType<typeof listActiveMemberRefs>>;
 
 /** La propuesta para reactivar el macroevento, con su plan y su mesa completa. */
 export function ProposalForm({
@@ -21,7 +21,7 @@ export function ProposalForm({
 }: {
   target: GovernanceTarget;
   roles: Roles;
-  members: Members;
+  members: ActiveMemberRef[];
 }) {
   const memberChoices = memberOptions(members.filter((member) => !member.anonymized));
   return (
@@ -34,8 +34,8 @@ export function ProposalForm({
           label={t("T-4810")}
           name="targetYear"
           type="number"
-          min={2026}
-          max={2100}
+          min={MACROEVENT_YEARS.min}
+          max={MACROEVENT_YEARS.max}
           defaultValue={target.year + 1}
           required
         />
@@ -98,7 +98,7 @@ export function ProposalItem({
   target: GovernanceTarget;
   proposal: Proposal;
   roles: Roles;
-  members: Members;
+  members: ActiveMemberRef[];
 }) {
   const statuses = tLabels("T-4813", REACTIVATION_STATUSES);
   return (

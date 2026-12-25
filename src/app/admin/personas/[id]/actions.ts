@@ -42,6 +42,7 @@ import {
   endMembershipSchema,
   getPersonRecord,
   listCommitteeRoles,
+  MEMBER_ROLE,
   personInputSchema,
   probationInputSchema,
   reactivateMembershipAs,
@@ -49,6 +50,7 @@ import {
   recordConsentAs,
   removeAppointmentAs,
   revokeConsentAs,
+  SELF_MANAGED_PURPOSES,
   setCommitteeMembershipsAs,
   setPersonTagsAs,
   setProbationAs,
@@ -196,7 +198,8 @@ export async function setCommitteesAction(formData: FormData): Promise<void> {
         committeeId,
         roles: catalog
           .filter(
-            (role) => role.code !== "MIEMBRO" && formChecked(formData, `role${index}-${role.code}`),
+            (role) =>
+              role.code !== MEMBER_ROLE && formChecked(formData, `role${index}-${role.code}`),
           )
           .map((role) => ({
             roleCode: role.code,
@@ -267,7 +270,7 @@ export async function removeAppointmentAction(formData: FormData): Promise<void>
 }
 
 const consentSchema = z.object({
-  purpose: z.enum(["MEMBERSHIP", "COMMUNICATIONS", "DIRECTORY_PHOTO", "MEMORIAL"]),
+  purpose: z.enum(SELF_MANAGED_PURPOSES),
   intent: z.enum(["grant", "revoke"]),
 });
 

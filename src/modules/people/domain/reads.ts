@@ -10,8 +10,6 @@ import {
 
 // Lecturas explícitas que otros módulos pueden usar (ADR-001).
 
-export { type MembershipStatus, SIGN_IN_STATUSES };
-
 interface MemberSummary {
   personId: string;
   email: string;
@@ -23,7 +21,6 @@ interface MemberSummary {
   sessionsRevokedAt: Date | null;
   /** Con qué entra: miembro, egresado o `null` si no entra. */
   access: SignInAccess | null;
-  canSignIn: boolean;
 }
 
 const summaryColumns = {
@@ -38,14 +35,16 @@ const summaryColumns = {
   anonymizedAt: person.anonymizedAt,
 };
 
-type SummaryRow = Omit<MemberSummary, "canSignIn" | "access"> & {
+type SummaryRow = Omit<MemberSummary, "access"> & {
   endReason: string | null;
   anonymizedAt: Date | null;
 };
 
-function withSignIn({ endReason, anonymizedAt, ...row }: SummaryRow): MemberSummary {
-  const access = signInAccess({ status: row.membershipStatus, endReason, anonymizedAt });
-  return { ...row, access, canSignIn: access !== null };
+function withAccess({ endReason, anonymizedAt, ...row }: SummaryRow): MemberSummary {
+  return {
+    ...row,
+    access: signInAccess({ status: row.membershipStatus, endReason, anonymizedAt }),
+  };
 }
 
 /** Persona del roster que puede entrar, por su correo institucional en minúsculas. */
@@ -68,7 +67,7 @@ export async function findEligibleMemberByEmail(email: string): Promise<MemberSu
       ),
     )
     .limit(1);
-  return row ? withSignIn(row) : null;
+  return row ? withAccess(row) : null;
 }
 
 export async function getMemberSummary(personId: string): Promise<MemberSummary | null> {
@@ -78,5 +77,5 @@ export async function getMemberSummary(personId: string): Promise<MemberSummary 
     .innerJoin(membership, eq(membership.personId, person.id))
     .where(eq(person.id, personId))
     .limit(1);
-  return row ? withSignIn(row) : null;
+  return row ? withAccess(row) : null;
 }

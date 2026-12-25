@@ -1,9 +1,8 @@
+import type { MembershipStatus } from "./access-pure";
 import { rolesKey } from "./committee-direction-pure";
 import type { RosterColumn } from "./roster-file-pure";
-import type { RosterStatus } from "./roster-parse-pure";
 import {
   type ExistingPerson,
-  existingRoles,
   type ParsedRole,
   PERSON_FIELDS,
   staysInactive,
@@ -17,7 +16,7 @@ import {
  */
 export function committeesToWrite<Listed>(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
-  row: { status?: RosterStatus | undefined; committees?: Listed[] | undefined },
+  row: { status?: MembershipStatus | undefined; committees?: Listed[] | undefined },
 ): Listed[] | null {
   if (row.committees === undefined || row.status === "INACTIVE") {
     return null;
@@ -25,7 +24,8 @@ export function committeesToWrite<Listed>(
   return staysInactive(current, row.status) ? null : row.committees;
 }
 
-export type DiffGroup = "NEW" | "CHANGED" | "UNCHANGED" | "ERROR";
+export const DIFF_GROUPS = ["NEW", "CHANGED", "UNCHANGED", "ERROR"] as const;
+export type DiffGroup = (typeof DIFF_GROUPS)[number];
 
 interface DiffRow {
   row: ValidatedRow;
@@ -61,8 +61,7 @@ function changedColumns(row: ValidatedRow, current: ExistingPerson): RosterColum
     ...item,
     transferredIn: row.transferSlug === item.slug,
   }));
-  const held = current.committees.map((item) => ({ ...item, roles: existingRoles(item) }));
-  if (written && committeesKey(written) !== committeesKey(held)) {
+  if (written && committeesKey(written) !== committeesKey(current.committees)) {
     changes.push("committees");
   }
   return changes;

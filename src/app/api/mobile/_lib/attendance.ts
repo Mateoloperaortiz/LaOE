@@ -4,7 +4,7 @@ import { type CheckIn, checkInView, resolveOccasion } from "@/app/_reads/check-i
 import { type Actor, getCarnetMetadata, issueCarnet } from "@/modules/identity";
 import { boosterName, boosterOptions, type OccasionRow } from "@/modules/participation";
 import { excuseCell } from "@/modules/participation/admin";
-import { canParticipate, getMyMembership, getPersonRecord } from "@/modules/people";
+import { canParticipate, getCurrentMembership, getPersonRecord } from "@/modules/people";
 import { listPassesFor, walletAvailability } from "@/modules/wallet";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
@@ -70,7 +70,7 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
       sections: [{ id: "home", rows: [link("/app", t("T-2043"))] }],
     };
   const [mine, person, card, credential, passes] = await Promise.all([
-    getMyMembership(actor.personId),
+    getCurrentMembership(actor.personId),
     getPersonRecord(actor.personId),
     issueCarnet(actor.personId),
     getCarnetMetadata(actor.personId),

@@ -4,7 +4,7 @@ import { roleInCommittee } from "@/app/_lib/person-labels";
 import { loadCommittee } from "@/app/_reads/committee";
 import { BarSection } from "@/app/_ui/BarSection";
 import { requireActor } from "@/modules/identity";
-import { listInternalRoster } from "@/modules/people";
+import { type InternalRoster, listInternalRoster } from "@/modules/people";
 import { Cartel } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
@@ -94,9 +94,13 @@ export default async function CommitteePage({ params }: PageProps<"/app/comites/
   );
 }
 
-type Roster = NonNullable<Awaited<ReturnType<typeof listInternalRoster>>>;
-
-function Presentation({ committee, wall }: { committee: Roster["committee"]; wall: boolean }) {
+function Presentation({
+  committee,
+  wall,
+}: {
+  committee: InternalRoster["committee"];
+  wall: boolean;
+}) {
   return (
     <section className="flex flex-col gap-4">
       {committee.presentation ? (

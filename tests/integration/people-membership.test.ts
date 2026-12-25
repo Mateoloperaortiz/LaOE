@@ -8,7 +8,7 @@ import { drainOutbox } from "../helpers/outbox";
 import "@/modules/identity/jobs";
 import { permission, session } from "@/modules/identity/schema";
 import {
-  getMyMembership,
+  getCurrentMembership,
   setCommitteeMemberships,
 } from "@/modules/people/domain/committee-memberships";
 import { listConsents } from "@/modules/people/domain/consents";
@@ -589,7 +589,7 @@ describe("comités del término", () => {
         { committeeId: eco, roleCode: "MIEMBRO", transferredIn: false },
       ]),
     );
-    const mine = await getMyMembership(personId);
+    const mine = await getCurrentMembership(personId);
     expect(mine.term?.id).toBe(termId);
     expect(mine.committees.map((item) => `${item.committeeName}:${item.roleCode}`)).toEqual([
       "IUS:LOGISTICA",

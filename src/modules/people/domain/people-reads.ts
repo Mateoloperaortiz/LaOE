@@ -14,14 +14,18 @@ import {
   membershipTerm,
   person,
 } from "../schema";
-import { canParticipate, OPERATING_STATUSES } from "./access-pure";
+import {
+  canParticipate,
+  type MembershipStatus,
+  OPERATING_STATUSES,
+  SIGN_IN_STATUSES,
+} from "./access-pure";
 import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 import {
   presenceCommitteeIntervals,
   presenceStatusChanges,
 } from "./presence-membership-history-pure";
-import { type MembershipStatus, SIGN_IN_STATUSES } from "./reads";
 
 // Lecturas de personas para otros módulos y para la paleta.
 

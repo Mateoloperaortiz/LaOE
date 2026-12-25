@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { mentorshipsFor } from "@/modules/people";
 import { anonymizePerson } from "@/modules/people/domain/membership";
 import {
-  assignMentorAs,
+  assignMentor,
   MENTEES_PER_MENTOR,
+  type MentorshipInput,
   removeMentorship,
 } from "@/modules/people/domain/mentorship";
 import { mentorship, person } from "@/modules/people/schema";
@@ -26,7 +27,8 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 afterAll(() => closeDb());
 
-const admin = { personId: null, ip: null };
+const assign = (input: MentorshipInput) =>
+  runCommand(SYSTEM_ACTOR, (ctx) => assignMentor(ctx, input));
 
 async function setup() {
   const previous = await seedTerm("2026-1", { startsOn: "2026-01-19", endsOn: "2026-06-05" });
@@ -58,7 +60,7 @@ describe("padrinos", () => {
     const veteran = await member("veterano@eafit.edu.co", previous);
     const alumna = await alumnus("egresada@eafit.edu.co", "GRADUATION");
 
-    await assignMentorAs(admin, { menteeId: newcomer, mentorId: veteran });
+    await assign({ menteeId: newcomer, mentorId: veteran });
     expect((await mentorshipsFor(newcomer)).mentor).toMatchObject({
       personId: veteran,
       alumni: false,
@@ -68,7 +70,7 @@ describe("padrinos", () => {
     ]);
 
     // Cambiar el padrino deja una sola relación para el nuevo.
-    await assignMentorAs(admin, { menteeId: newcomer, mentorId: alumna });
+    await assign({ menteeId: newcomer, mentorId: alumna });
     expect((await mentorshipsFor(newcomer)).mentor).toMatchObject({
       personId: alumna,
       alumni: true,
@@ -93,18 +95,12 @@ describe("padrinos", () => {
     const veteran = await member("veterano2@eafit.edu.co", previous);
     const resigned = await alumnus("renuncio@eafit.edu.co", "RESIGNATION");
 
-    await expect(assignMentorAs(admin, { menteeId: veteran, mentorId: newcomer })).rejects.toThrow(
-      t("T-5010"),
-    );
-    await expect(
-      assignMentorAs(admin, { menteeId: newcomer, mentorId: otherNewcomer }),
-    ).rejects.toThrow(t("T-5011"));
-    await expect(assignMentorAs(admin, { menteeId: newcomer, mentorId: resigned })).rejects.toThrow(
+    await expect(assign({ menteeId: veteran, mentorId: newcomer })).rejects.toThrow(t("T-5010"));
+    await expect(assign({ menteeId: newcomer, mentorId: otherNewcomer })).rejects.toThrow(
       t("T-5011"),
     );
-    await expect(assignMentorAs(admin, { menteeId: newcomer, mentorId: newcomer })).rejects.toThrow(
-      t("T-5011"),
-    );
+    await expect(assign({ menteeId: newcomer, mentorId: resigned })).rejects.toThrow(t("T-5011"));
+    await expect(assign({ menteeId: newcomer, mentorId: newcomer })).rejects.toThrow(t("T-5011"));
   });
 
   it("un padrino acompaña a lo sumo a tres nuevos por semestre", async () => {
@@ -115,10 +111,10 @@ describe("padrinos", () => {
       newcomers.push(await member(`nuevo${index}@eafit.edu.co`, current));
     }
     for (const newcomer of newcomers.slice(0, MENTEES_PER_MENTOR)) {
-      await assignMentorAs(admin, { menteeId: newcomer, mentorId: veteran });
+      await assign({ menteeId: newcomer, mentorId: veteran });
     }
     const last = newcomers[MENTEES_PER_MENTOR] ?? "";
-    await expect(assignMentorAs(admin, { menteeId: last, mentorId: veteran })).rejects.toThrow(
+    await expect(assign({ menteeId: last, mentorId: veteran })).rejects.toThrow(
       t("T-5012", { n: MENTEES_PER_MENTOR }),
     );
   });
@@ -128,17 +124,17 @@ describe("padrinos", () => {
     const newcomer = await member("nueva3@eafit.edu.co", current);
     const other = await member("otra3@eafit.edu.co", current);
     const veteran = await member("veterano3@eafit.edu.co", previous);
-    const { id } = await assignMentorAs(admin, { menteeId: newcomer, mentorId: veteran });
-    await assignMentorAs(admin, { menteeId: other, mentorId: veteran });
+    const { id } = await assign({ menteeId: newcomer, mentorId: veteran });
+    await assign({ menteeId: other, mentorId: veteran });
 
-    await runCommand(admin, (ctx) => removeMentorship(ctx, id));
+    await runCommand(SYSTEM_ACTOR, (ctx) => removeMentorship(ctx, id));
     expect((await mentorshipsFor(newcomer)).mentor).toBeNull();
 
     await getDb()
       .update(person)
       .set({ deletionRequestedAt: new Date() })
       .where(eq(person.id, veteran));
-    await runCommand(admin, (ctx) => anonymizePerson(ctx, veteran));
+    await runCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, veteran));
     expect(await getDb().select().from(mentorship)).toEqual([]);
   });
 });

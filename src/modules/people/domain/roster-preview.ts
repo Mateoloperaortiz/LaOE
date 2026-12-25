@@ -18,6 +18,7 @@ import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { committee, committeeMembership, membership, membershipTerm, person } from "../schema";
+import { MEMBERSHIP_STATUSES } from "./access-pure";
 import { type CommitteeRoleRow, listCommitteeRoles } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { listAllCommittees, liveMembershipIn } from "./committees";
@@ -30,8 +31,14 @@ import {
   inhabilityLabels,
 } from "./inhabilities-pure";
 import { honoraryBlockedAmong } from "./membership";
-import { committeesToWrite, type DiffGroup, diffRoster } from "./roster-diff-pure";
-import { ROSTER_MAX_BYTES, readRosterCells, rosterFormat } from "./roster-file";
+import { committeesToWrite, DIFF_GROUPS, type DiffGroup, diffRoster } from "./roster-diff-pure";
+import {
+  ROSTER_FORMATS,
+  ROSTER_MAX_BYTES,
+  type RosterFormat,
+  readRosterCells,
+  rosterFormat,
+} from "./roster-file";
 import {
   detectMapping,
   ROSTER_COLUMNS,
@@ -89,12 +96,12 @@ const previewRowSchema = z.object({
     )
     .optional(),
   entryTerm: z.string().optional(),
-  status: z.enum(["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"]).optional(),
+  status: z.enum(MEMBERSHIP_STATUSES).optional(),
   probation: z.boolean().optional(),
   transferSlug: z.string().nullable().optional(),
   errors: z.array(z.string()),
   warnings: z.array(z.string()),
-  group: z.enum(["NEW", "CHANGED", "UNCHANGED", "ERROR"]),
+  group: z.enum(DIFF_GROUPS),
   changes: z.array(z.enum(ROSTER_COLUMNS)),
 });
 
@@ -110,7 +117,7 @@ const leaderProposalSchema = z.object({
 const previewPayloadSchema = z.object({
   headers: z.array(z.string()),
   mapping: mappingSchema,
-  format: z.enum(["csv", "xlsx"]),
+  format: z.enum(ROSTER_FORMATS),
   updateMode: z.boolean(),
   missingRequired: z.array(z.enum(ROSTER_COLUMNS)),
   missingTerms: z.array(z.string()),
@@ -404,7 +411,7 @@ interface CreatePreviewInput {
   termId: string;
 }
 
-function fileKeyFor(fileId: string, format: "csv" | "xlsx"): string {
+function fileKeyFor(fileId: string, format: RosterFormat): string {
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");

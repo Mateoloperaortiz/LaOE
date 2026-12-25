@@ -31,7 +31,7 @@ vi.mock("@/modules/identity", () => ({
 }));
 vi.mock("@/modules/people", async () => {
   const { canParticipate } = await import("@/modules/people/domain/access-pure");
-  return { canParticipate, getMyMembership: state.membership, getPersonRecord: state.person };
+  return { canParticipate, getCurrentMembership: state.membership, getPersonRecord: state.person };
 });
 vi.mock("@/modules/wallet", async () => {
   const { isStalePass } = await import("@/modules/wallet/domain/pass-pure");

@@ -8,17 +8,13 @@ import { STEP_UP_WINDOW_MS } from "./pure";
 // alcance y no vuelve a llamar un guard, salvo `rotateCarnetTokenAs` para el carnet ajeno.
 
 /** Los permisos guardados no habilitan operaciones mientras la persona está en licencia. */
-export function canOperate(actor: Actor): boolean {
-  return canParticipate(actor.membershipStatus);
-}
-
 export function hasPermission(
   actor: Actor,
   code: ActorPermission["code"],
   committeeId?: string,
 ): boolean {
   return (
-    canOperate(actor) &&
+    canParticipate(actor.membershipStatus) &&
     actor.permissions.some(
       (permission) =>
         permission.code === code &&
@@ -28,24 +24,17 @@ export function hasPermission(
 }
 
 export function assertAdmin(actor: Actor): void {
-  if (!canOperate(actor) || !actor.isAdmin) {
+  if (!canParticipate(actor.membershipStatus) || !actor.isAdmin) {
     throw new ForbiddenError("Solo ADMIN");
-  }
-}
-
-/** Líder del comité o ADMIN. */
-export function assertLeader(actor: Actor, committeeId: string): void {
-  if (
-    !canOperate(actor) ||
-    (!actor.isAdmin && !hasPermission(actor, "COMMITTEE_LEADER", committeeId))
-  ) {
-    throw new ForbiddenError("Solo el líder del comité");
   }
 }
 
 /** Junta o ADMIN (ADR-036): agregados sin nombres. */
 export function assertBoard(actor: Actor): void {
-  if (!canOperate(actor) || (!actor.isAdmin && !hasPermission(actor, "BOARD"))) {
+  if (
+    !canParticipate(actor.membershipStatus) ||
+    (!actor.isAdmin && !hasPermission(actor, "BOARD"))
+  ) {
     throw new ForbiddenError("Solo la junta");
   }
 }

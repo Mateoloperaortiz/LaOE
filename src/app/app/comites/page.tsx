@@ -3,7 +3,7 @@ import { roleInCommittee } from "@/app/_lib/person-labels";
 import { single } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
 import { requireActor } from "@/modules/identity";
-import { getMyMembership, listInternalCommittees, myCandidacies } from "@/modules/people";
+import { getCurrentMembership, listInternalCommittees, myCandidacies } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { Candidacies } from "./_ui/Candidacies";
 import { CommitteeDirectory } from "./CommitteeDirectory";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: t("T-309") };
 export default async function CommitteesPage({ searchParams }: PageProps<"/app/comites">) {
   const actor = await requireActor("/app/comites");
   const [mine, all, candidacies, query] = await Promise.all([
-    getMyMembership(actor.personId),
+    getCurrentMembership(actor.personId),
     listInternalCommittees(),
     myCandidacies(actor.personId),
     searchParams,

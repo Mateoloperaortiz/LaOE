@@ -1,13 +1,13 @@
 import { listRecognitionsFor, type RecognitionView } from "@/modules/crm";
 import {
+  type CurrentMembership,
   committeeRolesLabel,
   type HonoraryEligibility,
   honoraryEligibility,
   honoraryFacts,
-  type MyMembershipView,
+  membershipStatusLabel,
   type Person360,
 } from "@/modules/people";
-import { statusLabel } from "@/modules/people/admin";
 import { listWorkCommitteeTermIds } from "@/modules/permanence";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
@@ -22,7 +22,13 @@ import { liveMembership, personHref } from "./person";
 import { RoleHistory } from "./RoleHistory";
 import { Sanctions } from "./Sanctions";
 
-export async function MembershipTab({ data, my }: { data: Person360; my: MyMembershipView }) {
+export async function MembershipTab({
+  data,
+  currentMembership,
+}: {
+  data: Person360;
+  currentMembership: CurrentMembership;
+}) {
   const personId = data.person.id;
   const [facts, workCommitteeTermIds, recognitions] = await Promise.all([
     honoraryFacts(personId),
@@ -32,8 +38,8 @@ export async function MembershipTab({ data, my }: { data: Person360; my: MyMembe
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <StatusHistory data={data} />
-      <TermCommittees data={data} my={my} />
-      <RoleHistory data={data} my={my} />
+      <TermCommittees data={data} currentMembership={currentMembership} />
+      <RoleHistory data={data} currentMembership={currentMembership} />
       <Condition data={data} />
       <Honorary honorary={honoraryEligibility({ ...facts, workCommitteeTermIds })} />
       <Recognitions
@@ -64,8 +70,8 @@ function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
             <li key={event.id} className="flex flex-wrap items-baseline gap-2">
               <span className="text-tinta-suave">{formatDateTime(event.at)}</span>
               <span className="font-semibold">
-                {event.fromStatus ? statusLabel(event.fromStatus) : "—"} →{" "}
-                {statusLabel(event.toStatus)}
+                {event.fromStatus ? membershipStatusLabel(event.fromStatus) : "—"} →{" "}
+                {membershipStatusLabel(event.toStatus)}
               </span>
               {event.reason ? <span>· {event.reason}</span> : null}
               <span className="text-tinta-suave">· {event.actorName ?? t("T-515")}</span>
@@ -77,7 +83,13 @@ function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
   );
 }
 
-function TermCommittees({ data, my }: { data: Person360; my: MyMembershipView }) {
+function TermCommittees({
+  data,
+  currentMembership,
+}: {
+  data: Person360;
+  currentMembership: CurrentMembership;
+}) {
   const personId = data.person.id;
   return (
     <AdminBlock title={tList("T-443")[1]}>
@@ -92,9 +104,9 @@ function TermCommittees({ data, my }: { data: Person360; my: MyMembershipView })
           </Link>
         </div>
       ) : null}
-      {my.term && data.membership ? (
+      {currentMembership.term && data.membership ? (
         <PanelLink href={personHref(personId, "membresia", { accion: "comites" })}>
-          {t("T-448", { término: my.term.code })}
+          {t("T-448", { término: currentMembership.term.code })}
         </PanelLink>
       ) : null}
       {data.committeesByTerm.length === 0 ? (

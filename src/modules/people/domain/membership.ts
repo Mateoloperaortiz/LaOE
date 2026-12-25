@@ -17,6 +17,7 @@ import {
   committeeMembership,
   type LeaveCondition,
   membership,
+  membershipEndReason,
   membershipEvent,
   membershipTerm,
   mentorship,
@@ -51,15 +52,10 @@ export const changeStatusSchema = z.object({
   leaveUntil: z.iso.date().optional(),
 });
 
+export const MEMBERSHIP_END_REASONS = membershipEndReason.enumValues;
+
 export const endMembershipSchema = z.object({
-  endReason: z.enum([
-    "GRADUATION",
-    "RESIGNATION",
-    "PERMANENCE",
-    "EXPULSION",
-    "STUDENT_STATUS_LOST",
-    "OTHER",
-  ]),
+  endReason: z.enum(MEMBERSHIP_END_REASONS),
   note: z.string().trim().max(500).optional(),
   memorialConsent: z.boolean().default(false),
   contactConsent: z.boolean().default(false),
@@ -127,7 +123,7 @@ export async function leftOnProbationOf(personId: string): Promise<boolean> {
 /**
  * De estas membresías, las que no pueden pasar a honorario (ADR-061): en prueba o con los derechos
  * suspendidos en el término vigente, o con la prueba guardada al salir a licencia (ADR-120), que
- * `blockedBenefits` ya cuenta; sin término vigente se mira acá. `saved` es con qué se lee esa condición.
+ * `blockedBenefits` ya cuenta; sin término vigente se mira acá, con `readSavedCondition`.
  */
 async function honoraryBlocked(
   exec: Executor,

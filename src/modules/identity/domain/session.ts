@@ -9,7 +9,7 @@ import { canParticipate, getMemberSummary } from "@/modules/people";
 import { permission, session } from "../schema";
 import type { Actor, ActorPermission } from "./actor";
 import {
-  generateSessionToken,
+  generateToken,
   hashToken,
   SESSION_REMEMBERED_MS,
   SESSION_SHORT_MS,
@@ -42,7 +42,7 @@ export async function createSession(
   input: CreateSessionInput,
 ): Promise<{ token: string; sessionId: string; expiresAt: Date }> {
   const now = input.now ?? new Date();
-  const token = generateSessionToken();
+  const token = generateToken();
   const expiresAt = new Date(
     now.getTime() + (input.remember ? SESSION_REMEMBERED_MS : SESSION_SHORT_MS),
   );

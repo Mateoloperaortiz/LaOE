@@ -3,8 +3,8 @@ import type { Executor } from "@/db/tx";
 import { getCarnetCredential } from "@/modules/identity";
 import {
   committeeRolesLabel,
+  getCurrentMembership,
   getMembershipRef,
-  getMyMembership,
   getPersonRecord,
   getWalletMemberState,
 } from "@/modules/people";
@@ -32,7 +32,7 @@ export async function loadCarnetData(
   }
   const person = await getPersonRecord(personId, exec);
   const membershipRef = await getMembershipRef(personId, exec);
-  const myMembership = await getMyMembership(personId, exec, now);
+  const current = await getCurrentMembership(personId, exec, now);
   if (!person || !membershipRef) {
     throw new DomainError(t("T-032"));
   }
@@ -41,11 +41,11 @@ export async function loadCarnetData(
     personId,
     fullName:
       person.fullName?.trim() || [person.firstName, person.lastName].filter(Boolean).join(" "),
-    committees: myMembership.committees.map((item) => ({
+    committees: current.committees.map((item) => ({
       name: item.committeeName,
       role: committeeRolesLabel(item.roles, item.roleLabel),
     })),
-    term: myMembership.term ? { id: myMembership.term.id, code: myMembership.term.code } : null,
+    term: current.term ? { id: current.term.id, code: current.term.code } : null,
     firstTermCode: firstTerm?.code ?? null,
     token: credential.token,
     walletEpoch: credential.walletEpoch,

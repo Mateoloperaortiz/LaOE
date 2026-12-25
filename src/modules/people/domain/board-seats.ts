@@ -4,25 +4,11 @@ import type { Executor } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { appointment, membership, person, type SeatAuthority } from "../schema";
 import { OPERATING_STATUSES } from "./access-pure";
+import { BOARD_SEATS, type BoardSeat } from "./appointment-kinds";
 
 // Quién decide por un cargo de la junta (ADR-195): quien tiene el nombramiento en el término vigente y
 // la membresía activa u honoraria. Si una vicepresidencia no tiene a nadie así, decide la Presidencia;
 // si falta la Presidencia, sus decisiones esperan. Nunca se presta ADMIN.
-
-/** Los seis cargos de la junta, en el orden de los Estatutos (art. 21). */
-export const BOARD_SEATS = [
-  "PRESIDENT",
-  "VP_ADMIN",
-  "VP_FINANCE",
-  "VP_PUBLIC_RELATIONS",
-  "VP_COMMUNICATIONS",
-  "VP_GH",
-] as const;
-export type BoardSeat = (typeof BOARD_SEATS)[number];
-
-export function isBoardSeat(kind: string): kind is BoardSeat {
-  return BOARD_SEATS.some((seat) => seat === kind);
-}
 
 /** Las personas con ese nombramiento en el término y la membresía activa u honoraria. */
 async function operatingHolders(

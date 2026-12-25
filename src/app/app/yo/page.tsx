@@ -10,7 +10,7 @@ import {
   listApplauseReceived,
 } from "@/modules/participation";
 import { BadgeArt } from "@/modules/participation/components/BadgeArt";
-import { getMyMembership, myEditionOffices } from "@/modules/people";
+import { getCurrentMembership, myEditionOffices } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AdjustmentsIcon } from "@/shared/ui/icons/AdjustmentsIcon";
@@ -77,7 +77,7 @@ function Group({
 export default async function MePage() {
   const actor = await requireActor("/app/yo");
   const [mine, roles, achievements, applause, canAccessBrands, offices] = await Promise.all([
-    getMyMembership(actor.personId),
+    getCurrentMembership(actor.personId),
     adminAreaRoles(actor),
     listAchievementsForPerson(actor.personId),
     listApplauseReceived(actor.personId, 5),

@@ -7,7 +7,7 @@ import {
   findNextPublicEditions,
   listPublishedEvents,
 } from "@/modules/events";
-import { listPublishedCommittees } from "@/modules/people";
+import { listPublishedCommittees, type PublicCommittee } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { pageMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -26,9 +26,7 @@ export const metadata: Metadata = {
   title: { absolute: t("T-001") },
 };
 
-type Committee = Awaited<ReturnType<typeof listPublishedCommittees>>[number];
-
-function CommitteeStrip({ committees }: { committees: Committee[] }) {
+function CommitteeStrip({ committees }: { committees: PublicCommittee[] }) {
   return (
     <section
       aria-label={t("T-309")}

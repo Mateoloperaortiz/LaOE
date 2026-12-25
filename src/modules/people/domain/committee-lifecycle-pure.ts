@@ -1,11 +1,10 @@
-import { addMonths } from "./sanction-pure";
+import { addMonths } from "@/shared/lib/dates-pure";
+import type { committee } from "../schema";
 
-interface Lifecycle {
-  status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
-  trialStartsOn: string | null;
-  trialEndsOn: string | null;
-  deactivatedOn: string | null;
-}
+type Lifecycle = Pick<
+  typeof committee.$inferSelect,
+  "status" | "trialStartsOn" | "trialEndsOn" | "deactivatedOn"
+>;
 
 /** Vuelve un comité desactivado: a prueba, y dos meses o más después de la desactivación (art. 26). */
 function canReactivate(next: Lifecycle, deactivatedOn: string | null, today: string): boolean {

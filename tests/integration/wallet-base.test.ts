@@ -5,7 +5,6 @@ import { type Env, getEnv } from "@/env";
 import {
   getCarnetCredential,
   getOrCreateCarnetCredential,
-  getOrCreateCarnetToken,
   rotateCarnetTokenAs,
 } from "@/modules/identity";
 import { membership, person } from "@/modules/people/schema";
@@ -22,6 +21,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { getOrCreateCarnetToken } from "../helpers/carnet-token";
 import { truncateAll } from "./db";
 import { walletActor } from "./wallet-fixtures";
 

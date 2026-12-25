@@ -3,20 +3,13 @@ import type {
   GoogleCalendarEventBody,
 } from "@/shared/adapters/google-calendar";
 import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
+import { BOARD_SEATS } from "./appointment-kinds";
 
 // Reglas puras del calendario de la junta (ADR-197): las áreas que dan color, de dónde nació cada
 // fecha y cómo se ve un evento en Google Calendar. Sin base, para probarlas solas.
 
-/** La junta en pleno y cada uno de sus seis cargos, en el orden de los Estatutos (art. 21). */
-export const BOARD_CALENDAR_AREAS = [
-  "BOARD",
-  "PRESIDENT",
-  "VP_ADMIN",
-  "VP_FINANCE",
-  "VP_PUBLIC_RELATIONS",
-  "VP_COMMUNICATIONS",
-  "VP_GH",
-] as const;
+/** La junta en pleno y cada uno de sus seis cargos. */
+export const BOARD_CALENDAR_AREAS = ["BOARD", ...BOARD_SEATS] as const;
 export type BoardCalendarArea = (typeof BOARD_CALENDAR_AREAS)[number];
 
 /** La marca con la que la casa reconoce en Google lo que nació en ella. */

@@ -24,7 +24,7 @@ import {
   windowState,
 } from "@/modules/participation";
 import { challengeNotes } from "@/modules/participation/components/ChallengeCard";
-import { canParticipate, getMyMembership } from "@/modules/people";
+import { canParticipate, getCurrentMembership } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
 import {
@@ -346,7 +346,7 @@ export async function homeScreen(actor: Actor): Promise<MobileScreen> {
 
 export async function profileScreen(actor: Actor): Promise<MobileScreen> {
   const [mine, roles, badges, applause] = await Promise.all([
-    getMyMembership(actor.personId),
+    getCurrentMembership(actor.personId),
     adminAreaRoles(actor),
     listAchievementsForPerson(actor.personId),
     listApplauseReceived(actor.personId, 5),

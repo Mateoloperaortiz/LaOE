@@ -23,7 +23,8 @@ import {
   startMatchupAs,
   teamOn,
 } from "@/modules/competition";
-import { type Actor, canOperate } from "@/modules/identity";
+import type { Actor } from "@/modules/identity";
+import { canParticipate } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { generatedIdSchema } from "@/shared/lib/record-id";
@@ -41,7 +42,7 @@ import {
 
 const judgePath = (id: string) => `/admin/the-games/${id}/juez`;
 async function judgeAccess(actor: Actor, id: string) {
-  if (!canOperate(actor)) return null;
+  if (!canParticipate(actor.membershipStatus)) return null;
   const game = await getCompetition(id);
   if (!game) return null;
   const roles = await competitionRoles(actor, id);

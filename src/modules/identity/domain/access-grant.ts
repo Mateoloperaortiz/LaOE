@@ -15,12 +15,12 @@ import {
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { logger } from "@/shared/log";
-import { accessGrant, permission } from "../schema";
+import { accessGrant, accessGrantKind, permission } from "../schema";
 import { savePasswordHash } from "./password";
 import {
   ACCESS_GRANT_TTL_MS,
   checkPassword,
-  generateAccessToken,
+  generateToken,
   hashPassword,
   hashToken,
   type PasswordProblem,
@@ -31,7 +31,8 @@ import { createSession, destroySessionsFor } from "./session";
 // únicamente en la URL y en la pantalla de quien lo emite: en base va solo su SHA-256, y nunca
 // pasa por `message`, por los logs ni por un exporte.
 
-export type AccessGrantKind = "ACTIVATION" | "RECOVERY";
+export const ACCESS_GRANT_KINDS = accessGrantKind.enumValues;
+export type AccessGrantKind = (typeof ACCESS_GRANT_KINDS)[number];
 
 interface IssueAccessGrantInput {
   personId: string;
@@ -87,7 +88,7 @@ export async function issueAccessGrant(
     .update(accessGrant)
     .set({ consumedAt: now })
     .where(and(eq(accessGrant.personId, input.personId), ...alive(now)));
-  const token = generateAccessToken();
+  const token = generateToken();
   const expiresAt = new Date(now.getTime() + ACCESS_GRANT_TTL_MS);
   const row = await writtenRow(
     ctx.tx
@@ -127,10 +128,9 @@ export function issueAccessGrantAs(
 /**
  * Quien emite ve el enlace y puede entrar como su destinatario: si este tiene algún permiso que
  * quien emite no, solo ADMIN emite (ADR-113). De quien emite cuentan los que hoy operan; del
- * destinatario, todos los guardados, porque vuelven a operar con él.
- * Los permisos se leen acá y no de la sesión, después del `wallet-member` de quien emite, que es el
- * que toma una revocación: la que va en vuelo termina primero. Ese candado va después de
- * `lockAccessGrantsOf`, y ningún camino toma los dos en el otro orden.
+ * destinatario, todos los guardados, porque vuelven a operar con él. Se leen después del
+ * `wallet-member` de quien emite, para que una revocación en vuelo termine primero; ese candado va
+ * siempre después de `lockAccessGrantsOf`.
  */
 async function assertNoPrivilegeGain(
   ctx: CommandContext,
@@ -223,7 +223,7 @@ export async function resolveAccessGrant(
     return null;
   }
   const member = await getMemberSummary(row.personId);
-  if (!member?.canSignIn) {
+  if (!member?.access) {
     return null;
   }
   return {

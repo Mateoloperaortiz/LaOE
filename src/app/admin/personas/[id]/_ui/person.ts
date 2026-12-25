@@ -1,4 +1,4 @@
-import type { Person360 } from "@/modules/people";
+import { type CurrentMembership, type Person360, partitionRoleHistory } from "@/modules/people";
 import type { Tab } from "./person-tabs";
 
 export type Person = Person360["person"];
@@ -14,6 +14,11 @@ export function personHref(id: string, tab: Tab, extra: Record<string, string> =
 /** La membresía que no está inactiva: en licencia y honoraria también cuentan. */
 export function liveMembership({ membership }: Person360): Person360["membership"] {
   return membership?.status === "INACTIVE" ? null : membership;
+}
+
+/** Los cargos de ahora, los pasados y los que vienen. */
+export function roleHistoryOf(data: Person360, { term }: CurrentMembership) {
+  return partitionRoleHistory(data.roleHistory, term, liveMembership(data) !== null);
 }
 
 export function fullName(person: Person): string {

@@ -1,6 +1,5 @@
 "use server";
 
-import { siteUrl } from "@/shared/lib/site-url";
 import "server-only";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
@@ -9,12 +8,14 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { idSchema } from "@/app/_lib/form";
 import {
+  ACCESS_GRANT_KINDS,
   assertBoard,
   ForbiddenError,
   issueAccessGrantAs,
   requireSignedIn,
 } from "@/modules/identity";
 import { t } from "@/shared/copy";
+import { siteUrl } from "@/shared/lib/site-url";
 import { type IssueGrantState, initialIssueGrantState } from "./access-state";
 
 // Emisión del enlace de acceso (ADR-051). Vive en src/app porque compone identity —actor, guard y
@@ -23,7 +24,7 @@ import { type IssueGrantState, initialIssueGrantState } from "./access-state";
 
 const inputSchema = z.object({
   personId: idSchema,
-  kind: z.enum(["ACTIVATION", "RECOVERY"]),
+  kind: z.enum(ACCESS_GRANT_KINDS),
 });
 
 export async function issueGrantAction(
@@ -54,7 +55,6 @@ export async function issueGrantAction(
     // El QR se dibuja en el servidor, en el mismo paso: así el enlace no viaja por ningún otro lado.
     const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
     return {
-      personId: parsed.data.personId,
       url,
       qrSvg,
       expiresAt: expiresAt.toISOString(),

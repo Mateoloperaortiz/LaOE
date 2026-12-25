@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { shortAdvisoryLock } from "@/db/locks";
 import type { Executor, Tx } from "@/db/tx";
 import { membership, person } from "../schema";
-import type { MembershipStatus } from "./reads";
+import type { MembershipStatus } from "./access-pure";
 
 /** Estado vigente que identity y wallet usan sin conocer las tablas de people. */
 export interface WalletMemberState {

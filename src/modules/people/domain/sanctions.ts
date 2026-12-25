@@ -27,6 +27,7 @@ import {
   expulsionWarning,
   hasOfficeBan,
   SANCTION_KINDS,
+  SANCTION_STATES,
   type SanctionKind,
   type SanctionScope,
   type SanctionState,
@@ -65,15 +66,6 @@ export const sanctionInputSchema = z.object({
 });
 
 export type SanctionInput = z.input<typeof sanctionInputSchema>;
-
-/** Los estados de una sanción en el orden de T-2243. */
-const SANCTION_STATES = [
-  "LIVE",
-  "EXPIRED",
-  "REVOKED",
-  "PENDING",
-  "REJECTED",
-] as const satisfies readonly SanctionState[];
 
 async function personName(exec: Executor, personId: string): Promise<string> {
   const [row] = await exec

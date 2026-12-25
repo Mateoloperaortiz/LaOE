@@ -15,9 +15,9 @@ import {
 import {
   changeMembershipStatus,
   endMembership,
+  getCurrentMembership,
+  getCurrentMembershipForUpdate,
   getMembershipRef,
-  getMyMembership,
-  getMyMembershipForUpdate,
   getPersonRecord,
   leaveUntilError,
   leaveWindow,
@@ -92,7 +92,7 @@ function assertLeaveWindow({ until }: LeavePayload): void {
 }
 
 async function assertTransferable(personId: string, payload: TransferPayload): Promise<void> {
-  const mine = await getMyMembership(personId);
+  const mine = await getCurrentMembership(personId);
   const limits = await committeeLimits();
   const change = resultingCommittees(mine.committees, payload, limits);
   if (change.error) {
@@ -425,7 +425,7 @@ async function applyTransfer(
   const next = await ensureNextTerm(ctx, term);
   // Los comités se leen con la fila de la membresía tomada: leídos antes de la transacción, un
   // cambio de comités que confirmara en el medio quedaría fuera del término siguiente.
-  const mine = await getMyMembershipForUpdate(ctx.tx, row.personId);
+  const mine = await getCurrentMembershipForUpdate(ctx.tx, row.personId);
   const change = resultingCommittees(mine.committees, payload, limits);
   if (change.error) {
     throw new DomainError(t(change.error, limits));

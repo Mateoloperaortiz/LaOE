@@ -16,6 +16,7 @@ import {
 import {
   canParticipate,
   getPersonRecord,
+  OPTIONAL_PURPOSES,
   recordConsentAs,
   requestDeletionAs,
   revokeConsentAs,
@@ -38,7 +39,7 @@ const notificationsPath = `${base}/notificaciones`;
 const consentPath = `${base}/consentimientos`;
 const ownDataPath = `${base}/mis-datos`;
 const calendarPath = `${base}/calendario`;
-const optionalPurpose = z.enum(["COMMUNICATIONS", "DIRECTORY_PHOTO", "MEMORIAL"]);
+const optionalPurpose = z.enum(OPTIONAL_PURPOSES);
 export const preferenceNames = [
   "pushAnnouncements",
   "pushPoints",

@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { isDownloadPending } from "@/app/_lib/download";
 import { roleInCommittee } from "@/app/_lib/person-labels";
 import { getCarnetMetadata, issueCarnet, requireActor } from "@/modules/identity";
-import { canParticipate, getMyMembership, getPersonRecord } from "@/modules/people";
+import { canParticipate, getCurrentMembership, getPersonRecord } from "@/modules/people";
 import { listPassesFor } from "@/modules/wallet";
 import { Elemento } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -35,7 +35,7 @@ export default async function CarnetPage({ searchParams }: PageProps<"/app/carne
   const { error } = params;
   const downloadPending = isDownloadPending(params);
   const [mine, who, credential, passes] = await Promise.all([
-    getMyMembership(actor.personId),
+    getCurrentMembership(actor.personId),
     getPersonRecord(actor.personId),
     getCarnetMetadata(actor.personId),
     listPassesFor(actor.personId),

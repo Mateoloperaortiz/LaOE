@@ -1,4 +1,5 @@
 import { deviceName } from "@/app/_lib/device-name";
+import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
 import { getEnv } from "@/env";
 import { getPreferences, listSubscriptionsFor } from "@/modules/comms";
 import {
@@ -15,8 +16,8 @@ import {
   formatBirthDate,
   getPersonRecord,
   getSocialVisible,
+  isSelfManagedPurpose,
   listConsents,
-  SELF_MANAGED_PURPOSES,
 } from "@/modules/people";
 import { getPrivacyPolicyState, requireConfig } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -38,15 +39,7 @@ import {
 import { stepReturnKey } from "./step-return";
 
 const base = "/app/ajustes";
-const sections = [
-  "mis-datos",
-  "notificaciones",
-  "calendario",
-  "sesiones",
-  "consentimientos",
-  "privacidad",
-] as const;
-const labels = () => tLabels("T-133", sections);
+const labels = () => tLabels("T-133", SETTINGS_SECTIONS);
 function yesNoField(name: string, label: string): MobileField {
   const [yes, no] = tList("T-1058");
   return selectField(name, label, [
@@ -64,9 +57,9 @@ async function settingsScreen(actor: Actor): Promise<MobileScreen> {
     sections: [
       {
         id: "settings",
-        rows: sections
-          .filter((s) => s !== "calendario" || canParticipate(actor.membershipStatus))
-          .map((s) => link(`${base}/${s}`, names[s])),
+        rows: SETTINGS_SECTIONS.filter(
+          (s) => s !== "calendario" || canParticipate(actor.membershipStatus),
+        ).map((s) => link(`${base}/${s}`, names[s])),
       },
     ],
   };
@@ -337,7 +330,7 @@ async function consentScreen(actor: Actor): Promise<MobileScreen> {
   if (!policy.ready) rows.push(link("/privacidad", t("T-865"), t("T-1178")));
   for (const state of states) {
     const key = state.purpose;
-    if (!SELF_MANAGED_PURPOSES.includes(key)) continue;
+    if (!isSelfManagedPurpose(key)) continue;
     const version = policy.version ?? "—";
     const label = state.live ? revoke : grant;
     rows.push({

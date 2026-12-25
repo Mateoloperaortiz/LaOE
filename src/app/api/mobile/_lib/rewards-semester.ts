@@ -5,7 +5,7 @@ import { loadPermanence } from "@/app/_reads/permanence";
 import { loadSemester } from "@/app/_reads/semester";
 import type { Actor } from "@/modules/identity";
 import { ASSEMBLY_KINDS } from "@/modules/participation";
-import { membershipTitle } from "@/modules/people";
+import { membershipStatusLabel, membershipTitle } from "@/modules/people";
 import { type CriterionResult, type GroupStanding, mandatoryCounts } from "@/modules/permanence";
 import {
   groupTexts,
@@ -116,8 +116,7 @@ function resultSections(
 ): MobileSection[] {
   if (!result) return [emptySection(t("T-548"))];
   if (!result.evaluated) {
-    const statuses = tLabels("T-381", ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const);
-    const status = t("T-680", { estado: statuses[result.status] });
+    const status = t("T-680", { estado: membershipStatusLabel(result.status) });
     return [{ id: "status", rows: [textRow("status", status)] }];
   }
   const { attended, total } = mandatoryCounts(result.mandatory);

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { CreativeDetails } from "@/app/_ui/CreativeDetails";
 import { APPROVAL_TONE } from "@/app/_ui/event-approval";
-import { CreativeForm } from "@/app/admin/comites/[slug]/_ui/CreativeForm";
+import { CreativeForm } from "@/app/admin/_kit/CreativeForm";
 import { type CreativeApprovalView, listCreativeApprovals } from "@/modules/comms";
 import { getMacroeventEdition } from "@/modules/events";
 import { requireActor } from "@/modules/identity";
@@ -94,12 +94,13 @@ export default async function EditionPieces({
               )}
             </div>
             <CreativeForm
-              editionId={editionId}
               key={id}
               id={id}
               maxBytes={REVIEW_FILE_MAX_BYTES}
+              uploadPath={`/api/piezas/subidas/edicion/${editionId}`}
+              successPath={`${path}?guardado=pieza`}
+              submitAction={submitEditionPieceAction.bind(null, editionId)}
               channelHelp={t("T-5902")}
-              submitAction={submitEditionPieceAction}
             />
           </section>
         )}

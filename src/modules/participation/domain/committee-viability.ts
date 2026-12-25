@@ -1,6 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
+  type CommitteeStatus,
   listAllCommittees,
   listCommitteeRoles,
   listLiveDirectionForTerm,
@@ -24,7 +25,7 @@ export interface CommitteeViability {
   committeeId: string;
   committeeSlug: string;
   committeeName: string;
-  status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
+  status: CommitteeStatus;
   trialEndsOn: string | null;
   input: ViabilityInput;
   alerts: ViabilityAlert[];

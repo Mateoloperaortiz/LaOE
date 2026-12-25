@@ -6,13 +6,11 @@ import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
-import { assignedRoleLabel, sameRole } from "./committee-direction-pure";
+import { assignedRoleLabel, MEMBER_ROLE, sameRole } from "./committee-direction-pure";
 
 // Cargos asignados de una pertenencia (ADR-058): una fila por cargo, titular o codirección, con
 // inicio y fin. `committee_membership.roleCode` guarda el cargo principal (el vivo de menor orden,
 // MIEMBRO si no hay ninguno) y se recalcula aquí en cada escritura.
-
-const MEMBER_ROLE = "MIEMBRO";
 
 export const roleAssignmentInputSchema = z.object({
   roleCode: z.string().trim().min(1).max(40),

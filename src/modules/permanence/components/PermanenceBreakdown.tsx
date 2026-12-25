@@ -1,4 +1,5 @@
 import { ASSEMBLY_KINDS } from "@/modules/participation";
+import { membershipStatusLabel } from "@/modules/people";
 import {
   COMPLIANCE_STATES,
   type CommitteeResult,
@@ -54,7 +55,6 @@ export function ProjectionPending({
 }
 
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
-const MEMBER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
 const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 
 function CompositeDetail({
@@ -336,12 +336,9 @@ export function PermanenceBreakdown({
   voice,
 }: Props) {
   if (!result.evaluated) {
-    const statusLabel = tLabels("T-381", MEMBER_STATUSES)[result.status] ?? result.status;
     return (
       <p className="text-tinta-suave">
-        {voice === "self"
-          ? t("T-680", { estado: statusLabel })
-          : t("T-830", { estado: statusLabel })}
+        {t(voice === "self" ? "T-680" : "T-830", { estado: membershipStatusLabel(result.status) })}
       </p>
     );
   }

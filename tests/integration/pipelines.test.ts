@@ -19,7 +19,7 @@ import { createCard, moveCard } from "@/modules/crm/domain/cards";
 import { deleteStage, saveStage } from "@/modules/crm/domain/pipelines";
 import { card, interaction, task } from "@/modules/crm/schema";
 import { submitFormAs } from "@/modules/forms";
-import { getMembershipRef, getMyMembership } from "@/modules/people";
+import { getCurrentMembership, getMembershipRef } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
@@ -455,9 +455,9 @@ describe("pipelines y tarjetas", () => {
     const view = await getCard(created.id);
     expect(view).toMatchObject({ stageName: tList("T-965")[3], stageIsWon: true });
     expect(view?.closedAt).toBeInstanceOf(Date);
-    expect((await getMyMembership(personId)).committees.map((row) => row.committeeSlug)).toEqual([
-      "a3",
-    ]);
+    expect(
+      (await getCurrentMembership(personId)).committees.map((row) => row.committeeSlug),
+    ).toEqual(["a3"]);
     // Una segunda alta se rechaza (ya tiene membresía) y un externo o un correo ajeno también.
     await expect(
       admitFromCardAs(admin, created.id, { termId, committeeIds: [a3] }, { pipelineId: id }),

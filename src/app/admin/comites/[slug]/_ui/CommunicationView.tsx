@@ -1,5 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { CreativeDetails } from "@/app/_ui/CreativeDetails";
+import { CreativeForm } from "@/app/admin/_kit/CreativeForm";
 import type { CreativeApprovalView } from "@/modules/comms";
 import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";
@@ -18,19 +19,18 @@ import { ErrorNotice } from "@/shared/ui/Notice";
 import {
   createCommitteeAnnouncementAction,
   publishCreativeAction,
+  submitCreativeAction,
   updateProfileAction,
 } from "../actions";
 import { AreaSection, DatedList } from "./AreaSection";
 import { CommitteePanel } from "./CommitteePanel";
-import { CreativeForm } from "./CreativeForm";
+import { areaHref } from "./href";
 
 /**
  * Área Comunicación (ADR-058): las piezas y la cartelera interna (BOARD), y la presentación y el contacto
  * de la ficha (PROFILE); publicar la ficha y el logo siguen con ADMIN.
  */
 export function CommunicationView({
-  slug,
-  base,
   committee,
   announcements,
   pieces,
@@ -40,8 +40,6 @@ export function CommunicationView({
   action,
   error,
 }: {
-  slug: string;
-  base: string;
   committee: InternalCommittee;
   announcements: MemberAnnouncement[];
   directors: { id: string; name: string | null }[];
@@ -51,50 +49,42 @@ export function CommunicationView({
   action: string;
   error: string;
 }) {
-  const areaPath = `${base}?area=comunicacion`;
+  const { slug } = committee;
   const panel = canManageBoard ? action : "";
   return (
     <div className="flex flex-col gap-8">
-      {canManageBoard ? <Pieces slug={slug} areaPath={areaPath} pieces={pieces} /> : null}
+      {canManageBoard ? <Pieces slug={slug} pieces={pieces} /> : null}
       {panel === "pieza" ? (
-        <ResourcePanel title={tList("T-5178")[5]} closeHref={areaPath} closeLabel={t("T-291")}>
+        <ResourcePanel
+          title={tList("T-5178")[5]}
+          closeHref={areaHref(slug, "comunicacion")}
+          closeLabel={t("T-291")}
+        >
           <CreativeForm
             directors={directors}
             id={createId()}
-            slug={slug}
             maxBytes={REVIEW_FILE_MAX_BYTES}
+            uploadPath={`/api/piezas/subidas/${slug}`}
+            successPath={areaHref(slug, "comunicacion", { guardado: "pieza" })}
+            submitAction={submitCreativeAction.bind(null, slug)}
           />
         </ResourcePanel>
       ) : null}
-      {canManageBoard ? (
-        <Board name={committee.name} areaPath={areaPath} announcements={announcements} />
-      ) : null}
-      {canEditProfile ? (
-        <Profile slug={slug} committee={committee} error={action === "" ? error : ""} />
-      ) : null}
-      {panel === "anuncio" ? (
-        <AnnouncementPanel slug={slug} name={committee.name} error={error} />
-      ) : null}
+      {canManageBoard ? <Board committee={committee} announcements={announcements} /> : null}
+      {canEditProfile ? <Profile committee={committee} error={action === "" ? error : ""} /> : null}
+      {panel === "anuncio" ? <AnnouncementPanel committee={committee} error={error} /> : null}
     </div>
   );
 }
 
-function Pieces({
-  slug,
-  areaPath,
-  pieces,
-}: {
-  slug: string;
-  areaPath: string;
-  pieces: CreativeApprovalView[];
-}) {
+function Pieces({ slug, pieces }: { slug: string; pieces: CreativeApprovalView[] }) {
   const [title, , , , , request] = tList("T-5178");
   const [publish, record] = tList("T-5182");
   return (
     <AreaSection
       title={title}
       action={
-        <Link href={`${areaPath}&accion=pieza`} className="boton-primario">
+        <Link href={areaHref(slug, "comunicacion", { accion: "pieza" })} className="boton-primario">
           {request}
         </Link>
       }
@@ -127,12 +117,10 @@ function Pieces({
 }
 
 function Board({
-  name,
-  areaPath,
+  committee,
   announcements,
 }: {
-  name: string;
-  areaPath: string;
+  committee: InternalCommittee;
   announcements: MemberAnnouncement[];
 }) {
   const [title, newAnnouncement] = tList("T-2182");
@@ -140,13 +128,16 @@ function Board({
     <AreaSection
       title={title}
       action={
-        <Link href={`${areaPath}&accion=anuncio`} className="boton-primario">
+        <Link
+          href={areaHref(committee.slug, "comunicacion", { accion: "anuncio" })}
+          className="boton-primario"
+        >
           {newAnnouncement}
         </Link>
       }
     >
       <DatedList
-        empty={t("T-702", { comité: name })}
+        empty={t("T-702", { comité: committee.name })}
         items={announcements.map((row) => ({
           id: row.id,
           title: row.title,
@@ -157,20 +148,12 @@ function Board({
   );
 }
 
-function Profile({
-  slug,
-  committee,
-  error,
-}: {
-  slug: string;
-  committee: InternalCommittee;
-  error: string;
-}) {
+function Profile({ committee, error }: { committee: InternalCommittee; error: string }) {
   return (
     <AreaSection title={tList("T-2182")[2]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2184")}</p>
       <ActionForm action={updateProfileAction} className="flex max-w-prose flex-col gap-4">
-        <input type="hidden" name="slug" value={slug} />
+        <input type="hidden" name="slug" value={committee.slug} />
         <ErrorNotice>{error}</ErrorNotice>
         <LabeledField label={t("T-277")}>
           <textarea
@@ -198,7 +181,13 @@ function Profile({
   );
 }
 
-function AnnouncementPanel({ slug, name, error }: { slug: string; name: string; error: string }) {
+function AnnouncementPanel({
+  committee: { slug, name },
+  error,
+}: {
+  committee: InternalCommittee;
+  error: string;
+}) {
   return (
     <CommitteePanel
       frame={{ slug, area: "comunicacion", error }}

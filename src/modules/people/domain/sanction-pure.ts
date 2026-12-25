@@ -1,4 +1,5 @@
-import { addDays } from "@/shared/lib/dates-pure";
+import { addDays, addMonths, addYears } from "@/shared/lib/dates-pure";
+import type { sanction } from "../schema";
 
 // Faltas y sanciones sin I/O (Regl. cap. 9 y Anexo 1; ADR-060): duraciones, vigencia, suspensión de
 // derechos y la advertencia de expulsión que el cierre convierte en propuesta.
@@ -19,9 +20,6 @@ export const COMMITTEE_SANCTION_KINDS: readonly SanctionKind[] = ["WARNING", "MI
  */
 export type SanctionScope = { by: "GH" } | { by: "COMMITTEE"; committeeId: string; termId: string };
 
-/** Estados de una sanción: solo la avalada tiene efecto. */
-type SanctionStatus = "PENDING" | "APPROVED" | "REJECTED";
-
 /** Días calendario de suspensión de derechos y beneficios (Regl. art. 70.1 y 70.2). */
 export const SUSPENSION_DAYS: Partial<Record<SanctionKind, number>> = { WARNING: 7, MINOR: 20 };
 
@@ -33,27 +31,13 @@ const VALIDITY_YEARS = 1;
 
 export interface SanctionLike {
   kind: SanctionKind;
-  /** Sin estado se toma como avalada: las lecturas de efectos ya filtran por estado. */
-  status?: SanctionStatus;
+  /** Solo la avalada tiene efecto; sin estado se toma como avalada, porque esas lecturas ya filtran. */
+  status?: (typeof sanction.$inferSelect)["status"];
   occurredOn: string;
   suspendedFrom: string | null;
   suspendedUntil: string | null;
   expiresOn: string;
   revokedAt: Date | null;
-}
-
-export function addMonths(key: string, months: number): string {
-  const date = new Date(`${key}T00:00:00Z`);
-  const day = date.getUTCDate();
-  date.setUTCDate(1);
-  date.setUTCMonth(date.getUTCMonth() + months);
-  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-  date.setUTCDate(Math.min(day, lastDay));
-  return date.toISOString().slice(0, 10);
-}
-
-export function addYears(key: string, years: number): string {
-  return addMonths(key, years * 12);
 }
 
 export interface DerivedDates {
@@ -124,7 +108,9 @@ export function expulsionWarning(items: ReadonlyArray<SanctionLike>, onKey: stri
   return live.some((item) => item.kind === "MAJOR") && live.length >= 2;
 }
 
-export type SanctionState = "LIVE" | "EXPIRED" | "REVOKED" | "PENDING" | "REJECTED";
+/** En el orden de T-2243. */
+export const SANCTION_STATES = ["LIVE", "EXPIRED", "REVOKED", "PENDING", "REJECTED"] as const;
+export type SanctionState = (typeof SANCTION_STATES)[number];
 
 export function sanctionState(item: SanctionLike, onKey: string): SanctionState {
   if (item.status === "PENDING" || item.status === "REJECTED") {

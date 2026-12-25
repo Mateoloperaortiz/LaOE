@@ -1,7 +1,7 @@
 import {
   boardApprovalLabel,
   boardSeatLabel,
-  type listInternalCommittees,
+  type InternalCommittee,
   type myCandidacies,
 } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
@@ -12,7 +12,6 @@ import { Field, Select } from "@/shared/ui/Field";
 import { requestCandidacyAction } from "../actions";
 
 type MyCandidacies = Awaited<ReturnType<typeof myCandidacies>>;
-type Committee = Awaited<ReturnType<typeof listInternalCommittees>>[number];
 
 /** Las postulaciones a cargos de comité: el formulario mientras haya cargos abiertos y lo ya enviado. */
 export function Candidacies({
@@ -22,7 +21,7 @@ export function Candidacies({
   saved,
 }: {
   candidacies: MyCandidacies;
-  committees: Committee[];
+  committees: InternalCommittee[];
   error: string;
   saved: boolean;
 }) {
@@ -64,7 +63,7 @@ function CandidacyForm({
 }: {
   termId: string;
   roles: MyCandidacies["roles"];
-  committees: Committee[];
+  committees: InternalCommittee[];
 }) {
   const [, intro, committeeLabel, roleLabel, submit] = tList("T-5154");
   return (

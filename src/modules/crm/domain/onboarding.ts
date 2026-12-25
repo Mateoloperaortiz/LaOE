@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type CommandContext, runCommand } from "@/db/tx";
-import { getMyMembership, isOperative } from "@/modules/people";
+import { getCurrentMembership, isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -96,7 +96,7 @@ export async function recordOnboardingEvidence(
 ): Promise<number> {
   const [term, membership, steps] = await Promise.all([
     getCurrentTerm(),
-    getMyMembership(personId),
+    getCurrentMembership(personId),
     requireConfig("onboarding.steps"),
   ]);
   const matching = steps.filter((step) => step.auto === auto);

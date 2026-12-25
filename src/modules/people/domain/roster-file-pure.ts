@@ -1,7 +1,7 @@
 import { stripAccents } from "@/shared/lib/accents";
 
-// Reglas puras del roster (13-importacion-del-roster.md, ADR-029, ADR-034): lectura del CSV, mapeo de
-// columnas, validación fila por fila y diff contra lo existente. Sin I/O.
+// Las columnas del roster (13-importacion-del-roster.md, ADR-034) y las filas del archivo leídas con
+// ellas. Sin I/O.
 
 export const ROSTER_COLUMNS = [
   "firstName",

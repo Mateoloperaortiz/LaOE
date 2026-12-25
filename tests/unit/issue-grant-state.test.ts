@@ -34,7 +34,6 @@ describe("el panel del enlace de acceso cuando la emisión no tuvo respuesta", (
 
   it("conserva el enlace que ya estaba a la vista", async () => {
     const issued: IssueGrantState = {
-      personId: "persona-de-prueba",
       url: "https://casa.test/activar/abc",
       qrSvg: "<svg />",
       expiresAt: "2026-10-08T15:00:00.000Z",

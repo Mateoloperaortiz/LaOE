@@ -10,6 +10,7 @@ import {
 } from "@/domain-events/people";
 import { evaluationRecorded, groupAdmissionFailed } from "@/domain-events/permanence";
 import { onEvent, registerHandler } from "@/jobs/registry";
+import { PERMISSION_CODES } from "@/modules/identity";
 import { BOOSTER_KINDS } from "@/modules/participation";
 import {
   APPOINTMENT_KINDS,
@@ -19,7 +20,9 @@ import {
   listAllCommittees,
   listCommitteeRoles,
   listExpiredLeaves,
+  MEMBERSHIP_STATUSES,
   onMembershipEnded,
+  PERSON_STAGES,
   personNameOf,
   SANCTION_KINDS,
 } from "@/modules/people";
@@ -45,9 +48,6 @@ import {
 // La línea de tiempo se alimenta sola (01-arquitectura.md): cada evento de dominio produce una
 // interacción, idempotente por la fila del outbox. Salir o anonimizarse borra tareas y notas (ADR-030).
 
-const STATUS_CODES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
-const STAGE_CODES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as const;
-const PERMISSION_CODES = ["ADMIN", "COMMITTEE_LEADER", "BOARD"] as const;
 const DECISION_KINDS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 
 // T-427 trae once piezas y los campos de un evento de persona son ocho: no es un par uno a uno y no
@@ -80,11 +80,11 @@ function timelineLabels(): TimelineLabels {
     directionTexts: tList("T-2171"),
     sanctionTexts: tList("T-2234"),
     sanctionKinds: tLabels("T-2229", SANCTION_KINDS),
-    stages: tLabels("T-1047", STAGE_CODES),
+    stages: tLabels("T-1047", PERSON_STAGES),
     requestStatuses: tLabels("T-876", REQUEST_STATUSES),
     callEntryStatuses: tLabels("T-899", CALL_ENTRY_STATUSES),
     decisions: tLabels("T-802", DECISION_KINDS),
-    statuses: tLabels("T-381", STATUS_CODES),
+    statuses: tLabels("T-381", MEMBERSHIP_STATUSES),
     appointmentKinds: tLabels("T-444", APPOINTMENT_KINDS),
     permissions: tLabels("T-289", PERMISSION_CODES),
     purposes: tLabels("T-516", CONSENT_PURPOSES),

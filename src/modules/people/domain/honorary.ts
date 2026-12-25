@@ -8,8 +8,8 @@ import {
   committeeRole,
   committeeRoleAssignment,
 } from "../schema";
+import { isBoardSeat } from "./appointment-kinds";
 import { blockedBenefits } from "./benefits";
-import { isBoardSeat } from "./board-seats";
 import type { HonoraryFacts } from "./honorary-pure";
 import { leftOnProbationOf } from "./membership";
 

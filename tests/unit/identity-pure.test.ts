@@ -7,8 +7,8 @@ import {
   decoyCodeHash,
   describeUserAgent,
   emailLogDigest,
-  generateAccessToken,
   generateCode,
+  generateToken,
   hashCode,
   hashPassword,
   hashToken,
@@ -214,10 +214,10 @@ describe("checkPassword", () => {
   });
 });
 
-describe("generateAccessToken", () => {
+describe("generateToken", () => {
   it("da tokens opacos distintos y sin caracteres de URL", () => {
-    const one = generateAccessToken();
-    expect(one).not.toBe(generateAccessToken());
+    const one = generateToken();
+    expect(one).not.toBe(generateToken());
     expect(one).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 });

@@ -134,7 +134,6 @@ const EXCEPTIONS: Exceptions = {
   identity: {
     "solo-pruebas": `
       CarnetMetadata
-      getOrCreateCarnetToken
       grantPermission
       resolveActor
       revokePermission

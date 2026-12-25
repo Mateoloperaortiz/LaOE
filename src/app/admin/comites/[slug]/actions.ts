@@ -45,7 +45,9 @@ import {
   committeeProfileSchema,
   getPeopleByIds,
   listCommitteeRoles,
+  MEMBER_ROLE,
   personNameOf,
+  REPRESENTATIVE_ROLES,
   type RoleView,
   removalRequestSchema,
   requestCommitteeRemovalAs,
@@ -203,7 +205,7 @@ function rolesFromForm(
   canDirect: boolean,
 ): Array<{ roleCode: string; coDirector: boolean }> {
   return catalog.flatMap(({ code, isLeadership }) => {
-    if (code === "MIEMBRO") return [];
+    if (code === MEMBER_ROLE) return [];
     if (isLeadership && !canDirect) {
       return current
         .filter((role) => role.roleCode === code)
@@ -273,7 +275,7 @@ export async function setRepresentativesAction(formData: FormData): Promise<void
   await run(
     origin,
     async () => {
-      for (const role of ["TITULAR", "SUPLENTE"] as const) {
+      for (const role of REPRESENTATIVE_ROLES) {
         const personId = formOptional(formData, role.toLowerCase());
         await setRepresentativeAs(actor, {
           committeeId,

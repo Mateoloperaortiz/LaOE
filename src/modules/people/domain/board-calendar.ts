@@ -7,10 +7,10 @@ import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTO
 import { eventOf } from "@/domain-events/define";
 import { boardCalendarChanged, boardCalendarPush } from "@/domain-events/people";
 import { getCurrentTerm } from "@/modules/terms";
+import type { GoogleCalendarEvent } from "@/shared/adapters/google-calendar";
 import {
   deleteCalendarEvent,
   GoogleCalendarError,
-  type GoogleCalendarEvent,
   insertCalendarEvent,
   isGoogleCalendarConfigured,
   listCalendarEvents,
@@ -21,6 +21,7 @@ import { bogotaInputToUtc } from "@/shared/lib/dates";
 import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { boardCalendarEvent, boardCalendarSync } from "../schema";
+import type { BoardSeat } from "./appointment-kinds";
 import {
   BOARD_CALENDAR_AREAS,
   type BoardCalendarArea,
@@ -29,7 +30,7 @@ import {
   googleBodyFor,
   sameContent,
 } from "./board-calendar-pure";
-import { type BoardSeat, currentSeatAuthority, seatsDecidedBy } from "./board-seats";
+import { currentSeatAuthority, seatsDecidedBy } from "./board-seats";
 
 // El calendario de la junta (ADR-197), sincronizado en los dos sentidos con su Google Calendar: lo de
 // la casa se escribe allá por el outbox y lo de allá se lee cada pocos minutos. Cada evento se edita

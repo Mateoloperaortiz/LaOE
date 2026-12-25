@@ -1,24 +1,21 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import {
-  type MyMembershipView,
-  type Person360,
-  partitionRoleHistory,
-  type RoleHistoryEntry,
-} from "@/modules/people";
+import type { CurrentMembership, Person360, RoleHistoryEntry } from "@/modules/people";
 import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { removeAppointmentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
-import { liveMembership, personHref } from "./person";
+import { personHref, roleHistoryOf } from "./person";
 
-export function RoleHistory({ data, my }: { data: Person360; my: MyMembershipView }) {
-  const { current, past, upcoming } = partitionRoleHistory(
-    data.roleHistory,
-    my.term,
-    liveMembership(data) !== null,
-  );
+export function RoleHistory({
+  data,
+  currentMembership,
+}: {
+  data: Person360;
+  currentMembership: CurrentMembership;
+}) {
+  const { current, past, upcoming } = roleHistoryOf(data, currentMembership);
   const [add, remove] = tList("T-447");
   const actions = (entry: RoleHistoryEntry) =>
     entry.appointmentId ? (

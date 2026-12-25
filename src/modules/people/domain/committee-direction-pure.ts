@@ -3,6 +3,9 @@ import { t } from "@/shared/copy";
 // Reglas puras de la dirección del comité (ADR-058): cómo se leen varios cargos y qué cambio de
 // cargos puede hacer cada quien. Sin I/O: el comando trae los estados y traduce el código a texto.
 
+/** El código de quien está en el comité sin ningún cargo. */
+export const MEMBER_ROLE = "MIEMBRO";
+
 export interface RoleView {
   roleCode: string;
   roleLabel: string;

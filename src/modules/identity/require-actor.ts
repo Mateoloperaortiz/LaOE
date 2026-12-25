@@ -1,7 +1,7 @@
+import { canParticipate } from "@/modules/people";
 import { getActor } from "./current";
 import type { Actor } from "./domain/actor";
 import { ALUMNI_HOME, alumniMayOpen } from "./domain/alumni-routes";
-import { canOperate } from "./domain/guards";
 
 // Quién puede seguir en una página o en una acción, y a dónde va quien no puede.
 
@@ -59,7 +59,7 @@ export async function requireMemberActor(nextPath: string): Promise<Actor> {
  */
 export async function requireAdminActor(nextPath: string): Promise<Actor> {
   const actor = await requireActor(nextPath);
-  if (!canOperate(actor) || !actor.isAdmin) {
+  if (!canParticipate(actor.membershipStatus) || !actor.isAdmin) {
     return redirectRequest("/app");
   }
   return actor;

@@ -4,7 +4,7 @@ import { termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
 import { type AppointmentView, appointmentLabel } from "./appointments";
-import { assignedRoleLabel } from "./committee-direction-pure";
+import { assignedRoleLabel, MEMBER_ROLE } from "./committee-direction-pure";
 
 /** Presentación del cargo: no cambia su tipo, sus permisos ni la acreditación institucional. */
 export interface RoleHistoryEntry {
@@ -81,7 +81,7 @@ export async function listCommitteeRoleHistory(personId: string): Promise<RoleHi
     )
     .where(eq(committeeRoleAssignment.personId, personId));
   return rows
-    .filter((row) => row.roleCode !== "MIEMBRO")
+    .filter((row) => row.roleCode !== MEMBER_ROLE)
     .map((row) => ({
       id: `committee-role:${row.id}`,
       appointmentId: null,

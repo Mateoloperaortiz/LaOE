@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { ContractDetails } from "@/app/_ui/ContractDetails";
 import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
+import { ContractForm } from "@/app/admin/_kit/ContractForm";
 import { FinancialApprovals } from "@/app/admin/_kit/FinancialApprovals";
 import {
   type BudgetSummary,
@@ -27,7 +28,6 @@ import {
   withdrawPurchaseAction,
 } from "../actions";
 import { PrerequestForm, PurchaseForm, TransferForm } from "./BudgetForms";
-import { ContractForm } from "./ContractForm";
 import { EventApprovals } from "./EventApprovals";
 import { areaHref } from "./href";
 

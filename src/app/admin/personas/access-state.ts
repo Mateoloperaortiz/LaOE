@@ -3,7 +3,6 @@ import type { ActionFailure } from "@/shared/ui/use-guarded-action-state";
 
 // Un archivo "use server" solo exporta funciones, así que el estado del formulario vive acá.
 export interface IssueGrantState {
-  personId: string | null;
   url: string | null;
   qrSvg: string | null;
   expiresAt: string | null;
@@ -16,7 +15,6 @@ export interface IssueGrantState {
 }
 
 export const initialIssueGrantState: IssueGrantState = {
-  personId: null,
   url: null,
   qrSvg: null,
   expiresAt: null,

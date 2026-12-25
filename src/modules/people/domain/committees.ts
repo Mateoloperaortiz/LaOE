@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { publicationStatus } from "@/db/enums";
 import { duplicateError } from "@/db/errors";
 import { containsText, resembles } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
@@ -10,15 +11,16 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
-import { committee, committeeMembership } from "../schema";
+import { committee, committeeMembership, committeeStatus } from "../schema";
 import { committeeLifecycleError } from "./committee-lifecycle-pure";
 
 // Comités: ficha editorial con logo, presentación y contacto (03-modelo-de-datos.md).
 
 export type CommitteeRow = typeof committee.$inferSelect;
+export type CommitteeStatus = CommitteeRow["status"];
 
-const COMMITTEE_STATUSES = ["ACTIVE", "INACTIVE", "ON_TRIAL"] as const;
-const PUBLICATION_STATUSES = ["DRAFT", "PUBLISHED"] as const;
+const COMMITTEE_STATUSES = committeeStatus.enumValues;
+const PUBLICATION_STATUSES = publicationStatus.enumValues;
 
 export const committeeInputSchema = z.object({
   slug: z
@@ -150,7 +152,7 @@ export async function searchCommittees(
 }
 
 /** Ficha editorial pública: logo, presentación y contacto; el roster nunca sale (ADR-014). */
-interface PublicCommittee {
+export interface PublicCommittee {
   id: string;
   slug: string;
   name: string;

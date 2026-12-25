@@ -8,7 +8,7 @@ import {
   subscriptionSummaryFor,
 } from "@/modules/comms";
 import { channelLabel, kindLabel, statusLabel } from "@/modules/comms/admin";
-import { type Actor, getCarnetMetadata } from "@/modules/identity";
+import { getCarnetMetadata } from "@/modules/identity";
 import { canParticipate, type Person360 } from "@/modules/people";
 import { listPassesFor, type WalletPassRecord } from "@/modules/wallet";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -19,7 +19,7 @@ import { IssueGrantPanel } from "../../IssueGrantPanel";
 import { revokeCarnetAction } from "../actions";
 import { personHref } from "./person";
 
-export async function CommunicationsTab({ data, actor }: { data: Person360; actor: Actor }) {
+export async function CommunicationsTab({ data, viewerId }: { data: Person360; viewerId: string }) {
   const personId = data.person.id;
   const [messages, preferences, subscriptions, passes, carnet] = await Promise.all([
     listMessagesFor(personId),
@@ -28,10 +28,6 @@ export async function CommunicationsTab({ data, actor }: { data: Person360; acto
     listPassesFor(personId),
     getCarnetMetadata(personId),
   ]);
-  // Emiten ADMIN y BOARD, y nunca para sí mismos (ADR-051).
-  const canIssue =
-    (actor.isAdmin || actor.permissions.some((item) => item.code === "BOARD")) &&
-    actor.personId !== personId;
   return (
     <div className="flex flex-col gap-6">
       <Preferences preferences={preferences} {...subscriptions} />
@@ -39,7 +35,8 @@ export async function CommunicationsTab({ data, actor }: { data: Person360; acto
         personId={personId}
         passes={passes}
         canRevoke={carnet !== null && canParticipate(data.membership?.status)}
-        canIssue={canIssue}
+        // La ficha es de ADMIN, que emite accesos, pero nunca para sí mismo (ADR-051).
+        canIssue={viewerId !== personId}
       />
       {messages.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1154")}</p>

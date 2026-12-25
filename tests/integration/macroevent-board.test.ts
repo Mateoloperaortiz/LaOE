@@ -11,7 +11,6 @@ import {
 import {
   addMacroeventDirector,
   listMacroeventBoard,
-  listMacroeventDirectorsForTerm,
   listMacroeventRoles,
 } from "@/modules/people/domain/macroevent-seats";
 import { appointment } from "@/modules/people/schema";
@@ -140,9 +139,6 @@ describe("mesa directiva de macroevento", () => {
     expect(appointmentLabel(coDirection as NonNullable<typeof coDirection>)).toBe(
       t("T-2269", { cargo: "Dirección General", edición: "Inventiva · 2026" }),
     );
-
-    const live = await listMacroeventDirectorsForTerm(termId, [general, co, "nadie"]);
-    expect(live).toHaveLength(2);
 
     const roles = await listMacroeventRoles();
     expect(roles.map((role) => role.code)).toEqual([

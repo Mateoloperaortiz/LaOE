@@ -1,4 +1,4 @@
-import type { listInternalCommittees } from "@/modules/people";
+import type { InternalCommittee } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -12,7 +12,7 @@ export function DirectoryFilter({
 }: {
   q: string;
   committeeId: string;
-  committees: Awaited<ReturnType<typeof listInternalCommittees>>;
+  committees: InternalCommittee[];
 }) {
   return (
     <ActionForm key={JSON.stringify([q, committeeId])} method="get" className="member-filter">

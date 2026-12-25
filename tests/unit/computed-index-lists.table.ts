@@ -93,7 +93,7 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
   },
   {
     path: "src/modules/people/domain/roster-pure.ts",
-    read: 'text(assignments.error,{sigla:values.role,sugerencia:"—"})',
+    read: 'errorText(assignments.error,{sigla:values.role,sugerencia:"—"})',
     reason: `${DOMAIN_NUMBER} la posición del error que devuelve el validador de asignaciones.`,
     lists: ["T-165"],
   },

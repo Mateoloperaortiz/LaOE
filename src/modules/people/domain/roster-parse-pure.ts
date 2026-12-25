@@ -1,4 +1,5 @@
 import { stripAccents } from "@/shared/lib/accents";
+import type { MembershipStatus } from "./access-pure";
 
 export function normalizeText(raw: string): string {
   return stripAccents(raw).replace(/\s+/g, " ").trim().toLowerCase();
@@ -26,9 +27,7 @@ export function parseEntryTerm(raw: string): string | null {
   return null;
 }
 
-export type RosterStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-
-const STATUS_WORDS: Record<string, { status: RosterStatus; probation: boolean }> = {
+const STATUS_WORDS: Record<string, { status: MembershipStatus; probation: boolean }> = {
   activo: { status: "ACTIVE", probation: false },
   activa: { status: "ACTIVE", probation: false },
   nuevo: { status: "ACTIVE", probation: false },
@@ -47,7 +46,7 @@ const STATUS_WORDS: Record<string, { status: RosterStatus; probation: boolean }>
   "periodo de prueba": { status: "ACTIVE", probation: true },
 };
 
-export function parseStatus(raw: string): { status: RosterStatus; probation: boolean } | null {
+export function parseStatus(raw: string): { status: MembershipStatus; probation: boolean } | null {
   return STATUS_WORDS[normalizeText(raw)] ?? null;
 }
 

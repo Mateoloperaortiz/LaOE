@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   areasFor,
   COMMITTEE_AREA_KEYS,
-  COMMITTEE_AREAS,
   COMMITTEE_CAPABILITIES,
   capabilitySchema,
-  hasCapability,
   parseCapabilities,
 } from "@/modules/people/domain/capabilities";
 import { tList } from "@/shared/copy";
@@ -15,13 +13,10 @@ import { tList } from "@/shared/copy";
 describe("capacidades por cargo", () => {
   it("tiene una etiqueta por capacidad (T-2179) y un área por pestaña (T-2174)", () => {
     expect(tList("T-2179")).toHaveLength(COMMITTEE_CAPABILITIES.length);
-    expect(tList("T-2174")).toHaveLength(COMMITTEE_AREAS.length);
-    const covered = COMMITTEE_AREAS.flatMap((area) => area.capabilities);
-    expect([...covered].sort()).toEqual([...COMMITTEE_CAPABILITIES].sort());
-  });
-
-  it("la tupla de las claves de las áreas va en el orden de las pestañas", () => {
-    expect([...COMMITTEE_AREA_KEYS]).toEqual(COMMITTEE_AREAS.map((area) => area.key));
+    expect(tList("T-2174")).toHaveLength(COMMITTEE_AREA_KEYS.length);
+    for (const capability of COMMITTEE_CAPABILITIES) {
+      expect(areasFor([capability])).toHaveLength(1);
+    }
   });
 
   it("filtra lo que no está en el vocabulario y ordena sin repetir", () => {
@@ -41,7 +36,5 @@ describe("capacidades por cargo", () => {
       "finanzas",
     ]);
     expect(areasFor([])).toEqual([]);
-    expect(hasCapability(new Set(["BOARD"]), "BOARD")).toBe(true);
-    expect(hasCapability(["BOARD"], "FINANCE")).toBe(false);
   });
 });

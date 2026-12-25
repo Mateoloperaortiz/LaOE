@@ -11,7 +11,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { committee, committeeMembership, committeeRole, membership } from "../schema";
-import { type RoleView, rolesKey } from "./committee-direction-pure";
+import type { MembershipStatus } from "./access-pure";
+import { MEMBER_ROLE, type RoleView, rolesKey } from "./committee-direction-pure";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
   type LiveRole,
@@ -25,7 +26,6 @@ import {
 import { liveMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf, type Override } from "./inhabilities";
 import type { HeldRole } from "./inhabilities-pure";
-import type { MembershipStatus } from "./reads";
 import { lockMembershipCycle } from "./wallet-member";
 
 // Pertenencia a comité por término (ADR-005): de 1 a 3 para activos. Los cargos viven en
@@ -35,7 +35,7 @@ import { lockMembershipCycle } from "./wallet-member";
 export const committeeMembershipInputSchema = z.object({
   committeeId: z.string().trim().min(1),
   /** Cargo suelto (ADR-029), para quien todavía manda uno solo; si viene `roles`, manda `roles`. */
-  roleCode: z.string().trim().min(1).max(40).default("MIEMBRO"),
+  roleCode: z.string().trim().min(1).max(40).default(MEMBER_ROLE),
   roles: z.array(roleAssignmentInputSchema).default([]),
   transferredIn: z.boolean().default(false),
 });
@@ -153,7 +153,7 @@ export async function listCommitteeMembershipsByTerm(personId: string): Promise<
     .sort((a, b) => startsOn(b.termId).localeCompare(startsOn(a.termId)));
 }
 
-export interface MyMembership {
+export interface CurrentMembership {
   term: TermRow | null;
   committees: (CommitteeMembershipView & { logoKey: string | null })[];
   /** Entró en el término actual: el inicio le muestra el onboarding. */
@@ -161,11 +161,11 @@ export interface MyMembership {
 }
 
 /** Los comités vivos de la persona en el término actual (inicio de Mi OE, directorio, carnet). */
-export async function getMyMembership(
+export async function getCurrentMembership(
   personId: string,
   exec: Executor = getDb(),
   now = new Date(),
-): Promise<MyMembership> {
+): Promise<CurrentMembership> {
   const current = await getCurrentTerm(now, exec);
   if (!current) {
     return { term: null, committees: [], isNew: false };
@@ -211,13 +211,13 @@ export async function lockCommitteeChanges(tx: Tx, personId: string): Promise<vo
  * Los mismos comités vivos, para quien va a armar un cambio sobre ellos dentro de su comando: lo que
  * devuelve no cambia hasta que la transacción confirme (ADR-121 regla 15).
  */
-export async function getMyMembershipForUpdate(
+export async function getCurrentMembershipForUpdate(
   tx: Tx,
   personId: string,
   now = new Date(),
-): Promise<MyMembership> {
+): Promise<CurrentMembership> {
   await lockCommitteeChanges(tx, personId);
-  return getMyMembership(personId, tx, now);
+  return getCurrentMembership(personId, tx, now);
 }
 
 interface LiveCommitteePayload {
@@ -342,10 +342,8 @@ const COMMITTEE_CHANGE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LE
 
 /**
  * Deja las pertenencias de la persona en un término como dice la lista: cierra las que ya no figuran
- * (con sus cargos), actualiza transferencia y cargos en las que siguen y crea las nuevas.
- *
- * No toma el consultivo del ciclo de membresía: lo trae quien la llama. La admisión no lo tiene: llega
- * con la fila de `person` tomada, y pedirlo acá sería el orden al revés del de la anonimización.
+ * (con sus cargos), actualiza las que siguen y crea las nuevas. No toma el candado del ciclo de
+ * membresía: la admisión llega con la fila de `person`, y pedirlo acá invertiría el orden.
  */
 export async function setCommitteeMemberships(
   ctx: CommandContext,

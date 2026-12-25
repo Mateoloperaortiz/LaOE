@@ -17,13 +17,14 @@ import {
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { permission } from "../schema";
+import { permission, permissionCode } from "../schema";
 import { deleteAccessGrantsFor, lockAccessGrantsOf } from "./access-grant";
+import type { ActorPermission } from "./actor";
 import { normalizeEmail } from "./pure";
 
 // Permisos técnicos (ADR-011): ADMIN, líder de comité y junta. Se conceden con step-up y quedan auditados.
 
-export const PERMISSION_CODES = ["ADMIN", "COMMITTEE_LEADER", "BOARD"] as const;
+export const PERMISSION_CODES = permissionCode.enumValues;
 
 export const permissionInputSchema = z
   .object({
@@ -43,7 +44,7 @@ export interface PermissionRow {
   personId: string;
   personName: string;
   personEmail: string;
-  code: (typeof PERMISSION_CODES)[number];
+  code: ActorPermission["code"];
   committeeId: string | null;
   committeeName: string | null;
   grantedById: string | null;

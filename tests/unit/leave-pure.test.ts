@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leaveExpired, leaveUntilError, leaveWindow } from "@/modules/people/domain/leave-pure";
+import { leaveUntilError, leaveWindow } from "@/modules/people/domain/leave-pure";
 
 // Licencia con vencimiento (Est. art. 5.4 y 11.3; ADR-060).
 
@@ -12,11 +12,5 @@ describe("licencia con vencimiento", () => {
     expect(leaveUntilError("2026-09-14", "2026-09-13")).toBeNull();
     expect(leaveUntilError("2027-09-13", "2026-09-13")).toBeNull();
     expect(leaveUntilError("2027-09-14", "2026-09-13")).toBe("T-2275");
-  });
-
-  it("vence el día siguiente al regreso previsto", () => {
-    expect(leaveExpired(null, "2026-09-13")).toBe(false);
-    expect(leaveExpired("2026-09-13", "2026-09-13")).toBe(false);
-    expect(leaveExpired("2026-09-12", "2026-09-13")).toBe(true);
   });
 });
