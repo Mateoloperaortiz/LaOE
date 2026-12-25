@@ -17,7 +17,7 @@ import {
   submitTriviaAs,
 } from "@/modules/participation";
 import { setCommitteeMembershipsAs } from "@/modules/people";
-import { writeConfig } from "@/modules/system";
+import { setConfigAs } from "@/modules/system";
 import { getTerm } from "@/modules/terms";
 import {
   seedChallenge,
@@ -86,7 +86,7 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     await truncateAll();
-    await writeConfig(SYSTEM_ACTOR, "score.shrinkK", 0);
+    await setConfigAs(SYSTEM_ACTOR, "score.shrinkK", 0);
   });
   afterEach(() => vi.useRealTimers());
   afterAll(() => closeDb());

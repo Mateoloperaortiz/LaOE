@@ -2,7 +2,7 @@ import { and, count, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type Executor, SYSTEM_ACTOR } from "@/db/tx";
 import { getEnv } from "@/env";
-import { getConfig, readConfigNow, resetConfig, reviseConfig, writeConfig } from "@/modules/system";
+import { getConfig, readConfigNow, resetConfig, reviseConfig, setConfigAs } from "@/modules/system";
 import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -267,7 +267,7 @@ export async function setTransactionalReserveAs(
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new DomainError(t("T-3235"), "reserve");
   }
-  await writeConfig(actor, RESERVE_KEY, value);
+  await setConfigAs(actor, RESERVE_KEY, value);
 }
 
 /** Vuelve al margen por defecto y responde si había uno fijado. */

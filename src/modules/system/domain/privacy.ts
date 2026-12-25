@@ -4,13 +4,13 @@ import type { Actor, CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { appConfig } from "../schema";
-import { writeConfig } from "./config";
+import { setConfigAs } from "./config";
 import { isPrivacyPolicyReady, privacyPolicyVersionSchema } from "./privacy-pure";
 
 /** La acción administrativa resuelve ADMIN/step-up y publicación; system solo guarda y audita. */
 export async function setPrivacyPolicyVersionAs(actor: Actor, value: unknown): Promise<void> {
   const version = privacyPolicyVersionSchema.parse(value);
-  await writeConfig(actor, "privacy.policyVersion", version);
+  await setConfigAs(actor, "privacy.policyVersion", version);
 }
 
 export class PrivacyPolicyPendingError extends DomainError {

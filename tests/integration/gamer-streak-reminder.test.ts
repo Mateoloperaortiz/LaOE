@@ -18,7 +18,7 @@ import {
 } from "@/modules/participation";
 import { runGamerStreakReminder } from "@/modules/participation/domain/gamer-streak-reminder";
 import { wordleGame } from "@/modules/participation/schema";
-import { writeConfig } from "@/modules/system";
+import { setConfigAs } from "@/modules/system";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedMember, seedPerson, seedTerm } from "../factories";
@@ -173,7 +173,7 @@ describe("aviso nocturno de racha gamer", () => {
     vi.setSystemTime(NOW);
     await subscribe(personId, "sin-primer-lanzamiento");
     // La bandera sola no sustituye la activación de dominio ni fija una fecha de lanzamiento.
-    await writeConfig(SYSTEM_ACTOR, "gamification.enabled", true);
+    await setConfigAs(SYSTEM_ACTOR, "gamification.enabled", true);
     expect(await runGamerStreakReminder(NOW)).toEqual({
       day: "2026-10-13",
       audience: 0,

@@ -113,3 +113,7 @@ Regla 1: dejó abierto que conceder un permiso no consumía los enlaces vivos de
 ## Enmienda (2026-10-10, ADR-120)
 
 Regla 1: decía que `issueAccessGrant` relee los permisos de los dos en la transacción. Los permisos sí; el estado de la membresía de quien emite, que decide si esos permisos cuentan, se leía por otra conexión y sin tomar nada, así que la emisión no veía una licencia o una baja de quien emite que confirmara en ese instante (DT-292). Ahora ese estado se lee en la transacción y con el candado del ciclo de membresía de quien emite tomado, después del candado del destinatario: la emisión que llega durante el cambio espera y decide con el estado confirmado. Lo demás de la regla queda igual. Ver [ADR-120](ADR-120-reglas-de-correccion-del-octavo-ciclo.md) regla 5.
+
+## Enmienda (2026-12-25)
+
+Regla 9: `writeConfig` se llama ahora `setConfigAs`, que era la misma función con otro nombre, y la caché la suelta `changeConfig` al terminar el comando. Lo demás de la regla queda igual.

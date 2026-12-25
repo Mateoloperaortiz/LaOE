@@ -2,7 +2,7 @@ import { and, isNotNull, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { outbox } from "../schema";
-import { readConfigNow, writeConfig } from "./config";
+import { readConfigNow, setConfigAs } from "./config";
 
 // Depuración del outbox procesado y verificación de la copia externa (ADR-023).
 
@@ -52,6 +52,6 @@ export async function getBackupStatus(now = new Date()): Promise<BackupStatus> {
 /** Control diario auditado: conserva su snapshot sin condicionar la lectura del tablero. */
 export async function checkBackup(now = new Date()): Promise<BackupStatus> {
   const status = await getBackupStatus(now);
-  await writeConfig(SYSTEM_ACTOR, "backup.status", status);
+  await setConfigAs(SYSTEM_ACTOR, "backup.status", status);
   return status;
 }
