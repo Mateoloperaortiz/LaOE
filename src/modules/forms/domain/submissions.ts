@@ -1,5 +1,6 @@
-import { and, desc, eq, getTableColumns, gt, ilike, inArray, or } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText, hasValue } from "@/db/filters";
 import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -398,21 +399,10 @@ async function withPeople(
 export async function listSubmissions(
   params: SubmissionListParams,
 ): Promise<Page<SubmissionListRow>> {
-  const conditions = [];
-  if (params.formId) {
-    conditions.push(eq(formSubmission.formId, params.formId));
-  }
-  if (params.q) {
-    const pattern = `%${params.q}%`;
-    conditions.push(
-      or(
-        ilike(formSubmission.email, pattern),
-        ilike(formSubmission.firstName, pattern),
-        ilike(formSubmission.lastName, pattern),
-      ),
-    );
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(
+    hasValue(formSubmission.formId, params.formId),
+    containsText(params.q, formSubmission.email, formSubmission.firstName, formSubmission.lastName),
+  );
   const db = getDb();
   const [{ rows, total }, target] = await Promise.all([
     readPage(

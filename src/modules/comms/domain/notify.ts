@@ -7,6 +7,7 @@ import {
   sendPush,
 } from "@/shared/adapters/pusher";
 import { t, tList } from "@/shared/copy";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { logger } from "@/shared/log";
 import { recordInbox } from "./inbox";
 import { findRecordedMessage, listAlreadyNotified } from "./messages";
@@ -220,7 +221,7 @@ export async function deliverNotification(raw: unknown, now = new Date()): Promi
     stats.expired = request.recipients.length;
     return stats;
   }
-  const personIds = [...new Set(request.recipients.map((item) => item.personId))];
+  const personIds = uniqueIds(request.recipients.map((item) => item.personId));
   const [already, preferences, subscriptions] = await Promise.all([
     listAlreadyNotified(personIds, request.dedupeKey),
     listPreferencesFor(personIds),

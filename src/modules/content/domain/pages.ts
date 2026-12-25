@@ -1,8 +1,9 @@
-import { and, asc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText, hasValue } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -31,17 +32,11 @@ interface PageListParams extends PageRequest {
 }
 
 export async function listPages(params: PageListParams): Promise<Page<PageRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(or(ilike(page.title, `%${params.q}%`), ilike(page.slug, `%${params.q}%`)));
-  }
-  if (params.status === "DRAFT" || params.status === "PUBLISHED") {
-    conditions.push(eq(page.status, params.status));
-  }
-  if (params.audience === "PUBLIC" || params.audience === "MEMBERS") {
-    conditions.push(eq(page.audience, params.audience));
-  }
-  const where = and(...conditions);
+  const where = and(
+    containsText(params.q, page.title, page.slug),
+    hasValue(page.status, params.status),
+    hasValue(page.audience, params.audience),
+  );
   const db = getDb();
   return readPage(
     params,
@@ -61,9 +56,7 @@ export async function createPage(ctx: CommandContext, input: PageInput): Promise
       .insert(page)
       .values(input)
       .returning({ id: page.id })
-      .catch((error: unknown) => {
-        throw duplicateError(error, "page_slug_unique", t("T-367"), "slug");
-      }),
+      .catch(onDuplicate("page_slug_unique", t("T-367"), "slug")),
   );
   await ctx.audit({
     action: "page.created",

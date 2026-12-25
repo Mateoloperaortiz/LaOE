@@ -19,6 +19,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { brandCommitment, brandCommitmentUpdate } from "../schema";
 import {
   allowedBrandUpdates,
@@ -178,14 +179,14 @@ export async function getBrandCommitment(personId: string, id: string, now = new
     .where(eq(brandCommitmentUpdate.commitmentId, row.id))
     .orderBy(desc(brandCommitmentUpdate.revision));
   const [people, committees, contracts, pieces] = await Promise.all([
-    getPeopleByIds([
-      ...new Set([
+    getPeopleByIds(
+      uniqueIds([
         row.marketingId,
         row.liaisonId,
         row.createdById,
         ...history.map((item) => item.authorId),
       ]),
-    ]),
+    ),
     listAllCommittees(),
     row.contractId ? signedContracts(row.committeeId) : [],
     allowed.DELIVER || history.some((entry) => entry.creativeId)

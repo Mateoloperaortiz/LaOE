@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, ilike, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText, hasValue } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
@@ -72,10 +73,9 @@ export async function listPipelineOptions(): Promise<
 }
 
 export async function listPipelines(params: PipelineListParams): Promise<Page<PipelineListRow>> {
-  const kind = PIPELINE_KINDS.find((item) => item === params.kind);
   const where = and(
-    params.q ? ilike(pipeline.name, `%${params.q}%`) : undefined,
-    kind && eq(pipeline.kind, kind),
+    containsText(params.q, pipeline.name),
+    hasValue(pipeline.kind, params.kind),
     params.archived === "yes" || params.archived === "no"
       ? eq(pipeline.isArchived, params.archived === "yes")
       : undefined,

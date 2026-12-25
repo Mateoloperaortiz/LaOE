@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, ilike, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText, hasValue } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
@@ -8,6 +9,7 @@ import { requireConfigIn } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { addBusinessDays, bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { task } from "../schema";
 import { organizationNames } from "./organizations";
 import { type PersonScope, scopedPersonId } from "./person-scope";
@@ -68,13 +70,10 @@ interface TaskListParams extends PageRequest {
 }
 
 async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow[]> {
-  const people = await getPeopleByIds([
-    ...rows.flatMap((row) => (row.assigneeId ? [row.assigneeId] : [])),
-    ...rows.flatMap((row) => (row.personId ? [row.personId] : [])),
-  ]);
-  const organizations = await organizationNames(
-    rows.flatMap((row) => (row.organizationId ? [row.organizationId] : [])),
+  const people = await getPeopleByIds(
+    uniqueIds(rows.flatMap((row) => [row.assigneeId, row.personId])),
   );
+  const organizations = await organizationNames(uniqueIds(rows.map((row) => row.organizationId)));
   const name = (id: string | null) => (id ? (people.get(id)?.fullName.trim() ?? null) : null);
   return rows.map((row) => ({
     id: row.id,
@@ -106,12 +105,10 @@ function assignedTo({ assignee, actorId }: TaskListParams): SQL | undefined {
 
 export async function listTasks(params: TaskListParams): Promise<Page<TaskRow>> {
   const where = and(
-    params.q ? ilike(task.title, `%${params.q}%`) : undefined,
-    params.status === "OPEN" || params.status === "DONE"
-      ? eq(task.status, params.status)
-      : undefined,
-    params.personId ? eq(task.personId, params.personId) : undefined,
-    params.organizationId ? eq(task.organizationId, params.organizationId) : undefined,
+    containsText(params.q, task.title),
+    hasValue(task.status, params.status),
+    hasValue(task.personId, params.personId),
+    hasValue(task.organizationId, params.organizationId),
     params.overdue ? and(eq(task.status, "OPEN"), lt(task.dueAt, new Date())) : undefined,
     assignedTo(params),
   );

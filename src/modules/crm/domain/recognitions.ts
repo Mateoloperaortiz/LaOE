@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
 import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { recognitionGranted } from "@/domain-events/crm";
@@ -17,6 +17,7 @@ import {
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { interaction, recognition } from "../schema";
 
 // Reconocimientos (ADR-031, ADR-036): el destacado del mes que nombra el líder desde su tabla. Con
@@ -169,14 +170,13 @@ async function grantRecognition(
         grantedById: ctx.actor.personId,
       })
       .returning({ id: recognition.id })
-      .catch((error: unknown) => {
-        throw duplicateError(
-          error,
+      .catch(
+        onDuplicate(
           "recognition_month_unique",
           t("T-780", { comité: context.committeeName, mes }),
           "month",
-        );
-      }),
+        ),
+      ),
   );
   await ctx.audit({
     action: "recognition.granted",
@@ -278,7 +278,7 @@ export async function listRecognitionsByPeople(
   personIds: string[],
   termId: string,
 ): Promise<Map<string, RecognitionView[]>> {
-  const ids = [...new Set(personIds)];
+  const ids = uniqueIds(personIds);
   if (ids.length === 0) {
     return new Map();
   }

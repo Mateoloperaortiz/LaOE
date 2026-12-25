@@ -1,13 +1,15 @@
-import { asc, desc, eq, ilike, or } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getEnv } from "@/env";
 import { listCommitteesByIds, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { emailTemplate } from "../schema";
 import { sendTransactionalEmail } from "./send";
 import {
@@ -38,9 +40,7 @@ export type TemplateInput = z.infer<typeof templateInputSchema>;
 export async function listTemplates(
   params: PageRequest & { q: string },
 ): Promise<Page<TemplateRow>> {
-  const where = params.q
-    ? or(ilike(emailTemplate.name, `%${params.q}%`), ilike(emailTemplate.slug, `%${params.q}%`))
-    : undefined;
+  const where = containsText(params.q, emailTemplate.name, emailTemplate.slug);
   const db = getDb();
   return readPage(
     params,
@@ -61,9 +61,7 @@ export async function listTemplateOptions(): Promise<Array<{ id: string; name: s
     .orderBy(asc(emailTemplate.name));
 }
 
-function rejectTakenSlug(error: unknown): never {
-  throw duplicateError(error, "email_template_slug_unique", t("T-1122"), "slug");
-}
+const rejectTakenSlug = onDuplicate("email_template_slug_unique", t("T-1122"), "slug");
 
 export async function createTemplate(
   ctx: CommandContext,
@@ -146,7 +144,7 @@ export async function loadCommitteeIndex(personIds: string[]): Promise<Map<strin
     (row) => wanted.has(row.personId) && row.leftAt === null,
   );
   const names = new Map(
-    (await listCommitteesByIds([...new Set(rows.map((row) => row.committeeId))])).map((item) => [
+    (await listCommitteesByIds(uniqueIds(rows.map((row) => row.committeeId)))).map((item) => [
       item.id,
       item.name,
     ]),

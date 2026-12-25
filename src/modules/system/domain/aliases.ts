@@ -1,6 +1,7 @@
-import { desc, eq, ilike } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -27,29 +28,26 @@ export async function createAlias(
   if (!ALIAS_PATH.test(path)) {
     throw new DomainError(t("T-661"), "path");
   }
-  try {
-    const row = await writtenRow(
-      ctx.tx
-        .insert(legacyAlias)
-        .values({ path, targetId: input.targetId, targetType: input.targetType ?? "OCCASION" })
-        .returning({ id: legacyAlias.id }),
-    );
-    await ctx.audit({
-      action: "legacy-alias.created",
-      entityType: "legacy_alias",
-      entityId: row.id,
-      after: { path, targetId: input.targetId },
-    });
-    return row;
-  } catch (error) {
-    throw duplicateError(error, "legacy_alias_path_unique", t("T-660"), "path");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(legacyAlias)
+      .values({ path, targetId: input.targetId, targetType: input.targetType ?? "OCCASION" })
+      .returning({ id: legacyAlias.id })
+      .catch(onDuplicate("legacy_alias_path_unique", t("T-660"), "path")),
+  );
+  await ctx.audit({
+    action: "legacy-alias.created",
+    entityType: "legacy_alias",
+    entityId: row.id,
+    after: { path, targetId: input.targetId },
+  });
+  return row;
 }
 
 export async function listAliases(
   params: PageRequest & { q: string },
 ): Promise<Page<LegacyAliasRow>> {
-  const where = params.q ? ilike(legacyAlias.path, `%${params.q}%`) : undefined;
+  const where = containsText(params.q, legacyAlias.path);
   const db = getDb();
   return readPage(
     params,

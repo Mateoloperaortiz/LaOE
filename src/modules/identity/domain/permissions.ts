@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { hasValue } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -15,6 +16,7 @@ import {
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { permission } from "../schema";
 import { deleteAccessGrantsFor, lockAccessGrantsOf } from "./access-grant";
 import { normalizeEmail } from "./pure";
@@ -53,23 +55,14 @@ interface PermissionListParams extends PageRequest {
 }
 
 export async function listPermissions(params: PermissionListParams): Promise<Page<PermissionRow>> {
-  const conditions = [];
-  if (params.q) {
-    const people = await searchPeople(params.q, 50);
-    if (people.length === 0) {
-      return { rows: [], total: 0 };
-    }
-    conditions.push(
-      inArray(
-        permission.personId,
-        people.map((item) => item.id),
-      ),
-    );
+  const matches = params.q ? (await searchPeople(params.q, 50)).map((item) => item.id) : undefined;
+  if (matches?.length === 0) {
+    return { rows: [], total: 0 };
   }
-  if (params.code === "ADMIN" || params.code === "COMMITTEE_LEADER" || params.code === "BOARD") {
-    conditions.push(eq(permission.code, params.code));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(
+    matches && inArray(permission.personId, matches),
+    hasValue(permission.code, params.code),
+  );
   const db = getDb();
   const [{ rows, total }, committees] = await Promise.all([
     readPage(
@@ -88,7 +81,7 @@ async function describePermissions(
   committees: { id: string; name: string }[],
 ): Promise<PermissionRow[]> {
   const people = await getPeopleByIds(
-    rows.flatMap((row) => (row.grantedById ? [row.personId, row.grantedById] : [row.personId])),
+    uniqueIds(rows.flatMap((row) => [row.personId, row.grantedById])),
   );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   return rows.map((row) => ({

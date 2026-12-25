@@ -12,6 +12,7 @@ import { hasWorkCommitteeMembership, listWorkCommitteeMemberIds } from "@/module
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { creativeApproval, creativeFeedback } from "../schema";
 
 export async function marketingAttribution(
@@ -91,12 +92,9 @@ async function notifyMentoring(
   title: string,
   dedupeKey: string,
 ) {
-  const recipients = new Set([
-    ...(piece.directorId ? [piece.directorId] : []),
-    ...(await listWorkCommitteeMemberIds(termId, "CCM", ctx.tx)),
-  ]);
-  if (ctx.actor.personId) recipients.delete(ctx.actor.personId);
-  await notifyApproval(ctx, [...recipients], {
+  const team = [piece.directorId, ...(await listWorkCommitteeMemberIds(termId, "CCM", ctx.tx))];
+  const recipients = uniqueIds(team).filter((id) => id !== ctx.actor.personId);
+  await notifyApproval(ctx, recipients, {
     title,
     body: piece.title,
     url: `/app/mercadeo#${piece.id}`,
@@ -141,13 +139,9 @@ export async function creativeMentoringFor(personId: string, now = new Date()) {
         )
         .orderBy(asc(creativeFeedback.createdAt), asc(creativeFeedback.id))
     : [];
-  const people = await getPeopleByIds([
-    ...new Set(
-      [...rows.map((row) => row.directorId), ...notes.map((row) => row.authorId)].filter(
-        (id) => id !== null,
-      ),
-    ),
-  ]);
+  const people = await getPeopleByIds(
+    uniqueIds([...rows.map((row) => row.directorId), ...notes.map((row) => row.authorId)]),
+  );
   return {
     canComment,
     pieces: rows.map((row) => ({

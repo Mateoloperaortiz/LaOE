@@ -5,6 +5,7 @@ import type { CommandContext } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { type InteractionKind, interaction } from "../schema";
 import { type PersonScope, scopedPersonId } from "./person-scope";
 import type { TimelineEntry } from "./timeline-pure";
@@ -63,7 +64,7 @@ async function listWhere(where: SQL | undefined, limit: number): Promise<Interac
     .where(where)
     .orderBy(desc(interaction.occurredAt), desc(interaction.createdAt))
     .limit(limit);
-  const people = await getPeopleByIds(rows.flatMap((row) => (row.actorId ? [row.actorId] : [])));
+  const people = await getPeopleByIds(uniqueIds(rows.map((row) => row.actorId)));
   return rows.map((row) => ({
     id: row.id,
     kind: row.kind,

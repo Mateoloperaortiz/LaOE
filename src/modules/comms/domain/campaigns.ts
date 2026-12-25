@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText, hasValue } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -31,7 +32,6 @@ import { campaignEligibility, type SkipReason } from "./templates-pure";
 // `campaign-batch.ts`.
 
 export type CampaignRow = typeof campaign.$inferSelect;
-type CampaignStatus = CampaignRow["status"];
 
 export const CAMPAIGN_STATUSES = ["DRAFT", "SCHEDULED", "SENDING", "SENT", "CANCELLED"] as const;
 export const RECIPIENT_STATUSES = ["PENDING", "SENT", "FAILED", "SKIPPED"] as const;
@@ -59,14 +59,10 @@ export interface CampaignListRow extends CampaignRow {
 export async function listCampaigns(
   params: PageRequest & { q: string; status?: string | undefined },
 ): Promise<Page<CampaignListRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(campaign.name, `%${params.q}%`));
-  }
-  if (params.status && (CAMPAIGN_STATUSES as readonly string[]).includes(params.status)) {
-    conditions.push(eq(campaign.status, params.status as CampaignStatus));
-  }
-  const where = and(...conditions);
+  const where = and(
+    containsText(params.q, campaign.name),
+    hasValue(campaign.status, params.status),
+  );
   const db = getDb();
   const { rows, total } = await readPage(
     params,

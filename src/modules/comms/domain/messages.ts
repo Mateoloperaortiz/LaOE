@@ -1,8 +1,10 @@
-import { and, desc, eq, exists, ilike, inArray, isNotNull, notExists, or } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNotNull, notExists, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText, hasValue } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, searchPeople } from "@/modules/people";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { campaign, message, pushDelivery } from "../schema";
 
 // Lo enviado a una persona (pestaña Comunicaciones de la Persona 360 y "mis datos") y el registro
@@ -185,7 +187,6 @@ interface MessageListParams extends PageRequest {
   campaignId?: string | undefined;
 }
 
-const CHANNELS = ["EMAIL", "PUSH"] as const;
 const KINDS = [
   "TRANSACTIONAL",
   "ANNOUNCEMENT",
@@ -194,34 +195,24 @@ const KINDS = [
   "SURVEY",
   "CAMPAIGN",
 ] as const;
-const STATUSES = ["SENT", "FAILED"] as const;
-
-function isOneOf<T extends string>(list: readonly T[], value: string | undefined): value is T {
-  return value !== undefined && (list as readonly string[]).includes(value);
-}
 
 export async function listMessages(params: MessageListParams): Promise<Page<MessageAdminRow>> {
-  const conditions = [];
-  if (params.q) {
-    // Los nombres viven en people: la búsqueda cruza sus coincidencias con el asunto (ADR-001).
-    const matches = await searchPeople(params.q, 50);
-    const ids = matches.map((item) => item.id);
-    const bySubject = ilike(message.subject, `%${params.q}%`);
-    conditions.push(ids.length > 0 ? or(bySubject, inArray(message.personId, ids)) : bySubject);
-  }
-  if (isOneOf(CHANNELS, params.channel)) {
-    conditions.push(eq(message.channel, params.channel));
-  }
-  if (isOneOf(KINDS, params.kind)) {
-    conditions.push(eq(message.kind, params.kind));
-  }
-  if (isOneOf(STATUSES, params.status)) {
-    conditions.push(eq(message.status, params.status));
-  }
-  if (params.campaignId) {
-    conditions.push(eq(message.campaignId, params.campaignId));
-  }
-  const where = and(...conditions);
+  // Los nombres viven en people: la búsqueda cruza sus coincidencias con el asunto (ADR-001).
+  const matches = params.q ? await searchPeople(params.q, 50) : [];
+  const ids = matches.map((item) => item.id);
+  const where = and(
+    or(
+      containsText(params.q, message.subject),
+      ids.length > 0 ? inArray(message.personId, ids) : undefined,
+    ),
+    hasValue(message.channel, params.channel),
+    hasValue(
+      message.kind,
+      KINDS.find((kind) => kind === params.kind),
+    ),
+    hasValue(message.status, params.status),
+    hasValue(message.campaignId, params.campaignId),
+  );
   const db = getDb();
   const { rows, total } = await readPage(
     params,
@@ -238,7 +229,7 @@ export async function listMessages(params: MessageListParams): Promise<Page<Mess
       .orderBy(desc(message.createdAt)),
     db.$count(message, where),
   );
-  const people = await getPeopleByIds([...new Set(rows.map((row) => row.personId))]);
+  const people = await getPeopleByIds(uniqueIds(rows.map((row) => row.personId)));
   return {
     rows: rows.map((row) => ({
       ...row,

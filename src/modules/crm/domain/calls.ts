@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText, hasValue } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -23,8 +24,9 @@ import {
 } from "@/modules/forms";
 import { getMembershipRef, getPeopleByIds, getPersonRecord } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { internalCall, internalCallEntry } from "../schema";
 import {
   CALL_SELECTIONS,
@@ -41,11 +43,6 @@ import {
 type CallRecord = typeof internalCall.$inferSelect;
 type CallEntryRecord = typeof internalCallEntry.$inferSelect;
 
-const localDateTime = z
-  .string()
-  .trim()
-  .regex(LOCAL_INPUT, { message: t("T-298") });
-
 export const callInputSchema = z
   .object({
     termId: z.string().trim().min(1),
@@ -53,8 +50,8 @@ export const callInputSchema = z
     formId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(2).max(120),
     description: z.string().max(20_000).default(""),
-    opensAt: localDateTime.transform(bogotaInputToUtc),
-    closesAt: localDateTime.transform(bogotaInputToUtc),
+    opensAt: bogotaDateTime,
+    closesAt: bogotaDateTime,
     capacity: z.coerce.number().int().min(1).max(10_000).optional(),
     selection: z.enum(CALL_SELECTIONS).default("FIRST_COME"),
     status: z.enum(CALL_STATUSES).default("DRAFT"),
@@ -91,7 +88,7 @@ const withCounts = { row: internalCall, entries, accepted };
 async function toListRows(
   rows: Array<{ row: CallRecord; entries: number; accepted: number }>,
 ): Promise<CallListRow[]> {
-  const forms = await getFormsByIds(rows.flatMap(({ row }) => (row.formId ? [row.formId] : [])));
+  const forms = await getFormsByIds(uniqueIds(rows.map(({ row }) => row.formId)));
   return rows.map(({ row, ...counts }) => ({
     ...row,
     ...counts,
@@ -100,12 +97,11 @@ async function toListRows(
 }
 
 export async function listCalls(params: CallListParams): Promise<Page<CallListRow>> {
-  const status = CALL_STATUSES.find((item) => item === params.status);
   const where = and(
-    params.q ? ilike(internalCall.title, `%${params.q}%`) : undefined,
-    params.termId ? eq(internalCall.termId, params.termId) : undefined,
-    params.groupId ? eq(internalCall.groupId, params.groupId) : undefined,
-    status && eq(internalCall.status, status),
+    containsText(params.q, internalCall.title),
+    hasValue(internalCall.termId, params.termId),
+    hasValue(internalCall.groupId, params.groupId),
+    hasValue(internalCall.status, params.status),
   );
   const db = getDb();
   const { rows, total } = await readPage(
@@ -148,9 +144,7 @@ export async function listCallEntries(callId: string): Promise<CallEntryView[]> 
     .where(eq(internalCallEntry.callId, callId))
     .orderBy(asc(internalCallEntry.createdAt));
   const people = await getPeopleByIds(rows.map((row) => row.personId));
-  const submissions = await getSubmissionsByIds(
-    rows.flatMap((row) => (row.submissionId ? [row.submissionId] : [])),
-  );
+  const submissions = await getSubmissionsByIds(uniqueIds(rows.map((row) => row.submissionId)));
   return rows.map((row) => ({
     ...row,
     fullName: people.get(row.personId)?.fullName ?? "",
@@ -431,9 +425,7 @@ export async function applyToCallAs(
           decidedAt: status === "APPLIED" ? null : now,
         })
         .returning({ id: internalCallEntry.id })
-        .catch((error: unknown) => {
-          throw duplicateError(error, "internal_call_entry_unique", t("T-903"));
-        }),
+        .catch(onDuplicate("internal_call_entry_unique", t("T-903"))),
     );
     await ctx.audit({
       action: "call.applied",

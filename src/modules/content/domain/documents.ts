@@ -1,13 +1,15 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { sha256Hex } from "@/shared/lib/sha256";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { document, documentArticle, mediaAsset } from "../schema";
 import {
   ARTICLES_FORMAT,
@@ -138,7 +140,7 @@ export async function listDocuments(
   params: PageRequest & { q: string },
 ): Promise<Page<DocumentListRow>> {
   const db = getDb();
-  const where = params.q ? ilike(document.title, `%${params.q}%`) : undefined;
+  const where = containsText(params.q, document.title);
   const { rows, total } = await readPage(
     params,
     db
@@ -229,13 +231,11 @@ export function documentContentChecksum(json: ArticlesJson): string {
 }
 
 async function validateImageReferences(ctx: CommandContext, units: Pick<ArticleRow, "blocks">[]) {
-  const ids = [
-    ...new Set(
-      units.flatMap((unit) =>
-        unit.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
-      ),
+  const ids = uniqueIds(
+    units.flatMap((unit) =>
+      unit.blocks.map((block) => (block.type === "image" ? block.assetId : undefined)),
     ),
-  ];
+  );
   if (!ids.length) return;
   const assets = await ctx.tx
     .select({ id: mediaAsset.id })
