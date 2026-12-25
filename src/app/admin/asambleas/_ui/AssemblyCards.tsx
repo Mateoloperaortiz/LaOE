@@ -28,7 +28,7 @@ function AssemblyCard({
   const status = occasionStatusCell(assembly.status);
   const { represented = 0, total = 0 } = representation.get(assembly.id) ?? {};
   return (
-    <li className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <li className="flex flex-col gap-2 rounded-cartel border border-borde bg-fondo p-4">
       <span className="flex flex-wrap gap-2">
         <Insignia background="naranja">
           {kindLabels[assembly.assemblyKind ?? "ORDINARY"] ?? ""}

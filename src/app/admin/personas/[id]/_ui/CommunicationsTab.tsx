@@ -159,7 +159,7 @@ function Messages({ messages }: { messages: MessageView[] }) {
       aria-label={t("T-1142")}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: región desplazable que debe poder recorrerse con teclado
       tabIndex={0}
-      className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
+      className="overflow-x-auto rounded-cartel border border-borde focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
     >
       <table className="admin-data-table text-left">
         <TableHead columns={columns} />

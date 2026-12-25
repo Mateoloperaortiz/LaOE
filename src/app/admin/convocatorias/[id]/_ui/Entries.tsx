@@ -68,7 +68,7 @@ export function Entries({
             {section.rows.map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+                className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4"
               >
                 <EntrySummary entry={entry} isAdmin={isAdmin} />
                 {form && entry.answers ? (

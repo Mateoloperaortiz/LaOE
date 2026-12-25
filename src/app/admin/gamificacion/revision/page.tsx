@@ -52,7 +52,7 @@ function submission(row: PendingReview, back: string, recentStepUp: boolean) {
   return (
     <li
       key={participation.id}
-      className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+      className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>

@@ -98,7 +98,7 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
         event.preventDefault();
         close();
       }}
-      className="m-auto w-full max-w-md rounded-[var(--radius-cartel)] border border-borde bg-fondo p-6 text-tinta shadow-2xl backdrop:bg-oe-navy/50"
+      className="m-auto w-full max-w-md rounded-cartel border border-borde bg-fondo p-6 text-tinta shadow-2xl backdrop:bg-oe-navy/50"
     >
       <div className="flex flex-col gap-4">
         <h2 id={titleId} className="text-display-md">

@@ -79,7 +79,7 @@ export function RulesTable({
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+      className="flex flex-col gap-4 rounded-cartel border border-borde bg-fondo p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">

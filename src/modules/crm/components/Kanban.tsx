@@ -157,7 +157,7 @@ export function Kanban({ columns, returnTo, moveAction }: KanbanProps) {
             event.preventDefault();
             drop(column.id);
           }}
-          className={`flex w-72 shrink-0 flex-col gap-3 rounded-[var(--radius-cartel)] border bg-fondo-suave p-3 ${
+          className={`flex w-72 shrink-0 flex-col gap-3 rounded-cartel border bg-fondo-suave p-3 ${
             over === column.id ? "border-oe-blue" : "border-borde"
           }`}
         >

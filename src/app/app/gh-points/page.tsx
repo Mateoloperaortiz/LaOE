@@ -112,7 +112,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
                 <li
                   key={`${rank}-${name}`}
                   aria-current={mine ? "true" : undefined}
-                  className={`flex items-center gap-4 rounded-[var(--radius-cartel)] border border-borde p-3 ${mine ? "bg-oe-yellow-soft text-oe-navy" : "bg-fondo"}`}
+                  className={`flex items-center gap-4 rounded-cartel border border-borde p-3 ${mine ? "bg-oe-yellow-soft text-oe-navy" : "bg-fondo"}`}
                 >
                   <Numeral
                     value={rank}

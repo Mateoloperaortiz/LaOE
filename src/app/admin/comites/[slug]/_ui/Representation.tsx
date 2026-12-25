@@ -39,7 +39,7 @@ export async function Representation({
   return (
     <section
       aria-labelledby="representacion-asamblea"
-      className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+      className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4"
     >
       <h3 id="representacion-asamblea" className="text-display-md">
         {t("T-2247")}

@@ -14,7 +14,7 @@ export function EditionStatus({ past }: { past: boolean }) {
 
 export function EditionCard({ edition, now }: { edition: PublicEdition; now: Date }) {
   return (
-    <article className="relative flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-5 textura-granito transition-colors hover:bg-fondo-alterno">
+    <article className="relative flex flex-col gap-3 rounded-cartel border border-borde bg-fondo-suave p-5 textura-granito transition-colors hover:bg-fondo-alterno">
       <div className="flex flex-wrap items-center gap-2">
         <EditionStatus past={isPastEdition(edition, now)} />
       </div>

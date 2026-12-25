@@ -300,7 +300,7 @@ export function QrReader(props: Props) {
         ref={video}
         playsInline
         muted
-        className={`w-full max-w-md rounded-[var(--radius-cartel)] bg-black ${state.kind === "scanning" ? "" : "hidden"}`}
+        className={`w-full max-w-md rounded-cartel bg-black ${state.kind === "scanning" ? "" : "hidden"}`}
       >
         <track kind="captions" />
       </video>

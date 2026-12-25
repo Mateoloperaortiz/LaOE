@@ -30,7 +30,7 @@ export function RecipientsSection({
       {recipients.rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1138")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
+        <div className="overflow-x-auto rounded-cartel border border-borde">
           <table className="admin-data-table text-left">
             <TableHead columns={[person, status, reason, sentAt]} />
             <tbody>

@@ -103,7 +103,7 @@ function OccasionStats({ label, stats }: { label: string; stats: Indicators["int
     [stats.average ?? "—", t("T-850")],
   ];
   return (
-    <div className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <div className="flex flex-col gap-1 rounded-cartel border border-borde bg-fondo p-4">
       <dt className="eyebrow text-xs">{label}</dt>
       <dd className="flex flex-wrap gap-4 tabular-nums">
         {figures.map(([value, name]) => (

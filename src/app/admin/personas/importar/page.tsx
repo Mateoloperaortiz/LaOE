@@ -111,7 +111,7 @@ function RowGroup({
         <Numeral value={rows.length} className="text-2xl" />
         {title}
       </h3>
-      <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
+      <div className="overflow-x-auto rounded-cartel border border-borde">
         <table className="admin-data-table text-left">
           <TableHead columns={["#", fields[0], fields[2], t("T-431"), fields[9], result]} />
           <tbody>
@@ -243,7 +243,7 @@ function ConfirmStep({
         className="flex flex-col gap-4"
       >
         {preview.proposals.length > 0 ? (
-          <fieldset className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde p-4">
+          <fieldset className="flex flex-col gap-2 rounded-cartel border border-borde p-4">
             <legend className="eyebrow px-1 text-xs">{t("T-484")}</legend>
             {preview.proposals.map((proposal, index) => {
               const id = `proposal-${proposal.email}-${proposal.committeeId}`;

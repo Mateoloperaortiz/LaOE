@@ -86,7 +86,7 @@ export default async function BadgesPage({
             {revokedUsed.map((item) => (
               <li
                 key={item.achievement.id}
-                className="rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4 text-sm"
+                className="rounded-cartel border border-borde bg-fondo p-4 text-sm"
               >
                 <span className="font-semibold">{item.personName}</span> · {item.badge.name}{" "}
                 {t("T-2482", { nivel: item.badge.level })}

@@ -23,7 +23,7 @@ export function PersonDecision({
 }) {
   const reasonLabels = tList("T-801");
   return (
-    <li className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <li className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Link

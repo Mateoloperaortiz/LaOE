@@ -78,7 +78,7 @@ function EditionFacts({
 }) {
   const [, , organizedBy] = tList("T-307");
   return (
-    <dl className="grid gap-x-8 gap-y-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito sm:grid-cols-[auto_1fr]">
+    <dl className="grid gap-x-8 gap-y-3 rounded-cartel border border-borde bg-fondo-suave p-6 textura-granito sm:grid-cols-[auto_1fr]">
       <EditionWhenWhere
         edition={edition}
         labelClass="eyebrow text-xs text-tinta-suave"

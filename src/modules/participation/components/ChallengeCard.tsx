@@ -94,7 +94,7 @@ export function challengeNotes(card: ChallengeCardData) {
 export function ChallengeCard({ card }: { card: ChallengeCardData }) {
   const { pending, prize, campaign, booster } = challengeNotes(card);
   return (
-    <article className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <article className="flex flex-col gap-2 rounded-cartel border border-borde bg-fondo p-4">
       <Tags card={card} />
       <h3 className="font-semibold text-titulo">{card.title}</h3>
       <p className="text-sm text-tinta-suave">

@@ -70,7 +70,7 @@ export function SurveyResults({ survey }: { survey: OccasionSurveySummary | null
                   {survey.questions.map((question) => (
                     <li
                       key={question.key}
-                      className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+                      className="flex flex-col gap-2 rounded-cartel border border-borde bg-fondo p-4"
                     >
                       <h3 className="font-semibold">{question.label}</h3>
                       <Answers question={question} />

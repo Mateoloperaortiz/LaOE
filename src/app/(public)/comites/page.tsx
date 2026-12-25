@@ -75,7 +75,7 @@ export default async function CommitteesPage({ searchParams }: PageProps<"/comit
             : t("T-5551", { n: committees.length })}
         </output>
         {matching.length === 0 ? (
-          <p className="rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
+          <p className="rounded-cartel border border-borde bg-fondo-suave p-6 textura-granito">
             {t(q ? "T-1550" : "T-1551")}
           </p>
         ) : null}

@@ -139,7 +139,7 @@ export function GamerStreak({ profile, closed }: { profile: GamerProfile; closed
   }
   return (
     <section aria-labelledby="gamer-streak">
-      <div className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo-alterno p-4 sm:p-5">
+      <div className="flex flex-col gap-4 rounded-cartel border border-borde bg-fondo-alterno p-4 sm:p-5">
         <h2 id="gamer-streak" className="text-display-md">
           {t("T-3410")}
         </h2>

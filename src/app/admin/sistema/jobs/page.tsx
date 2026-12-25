@@ -25,7 +25,7 @@ function OutboxTable({ rows, retry = false }: { rows: OutboxRow[]; retry?: boole
   const detailLabel = retry ? lastErrorLabel : nextAttemptLabel;
   const dateLabel = retry ? createdLabel : processedLabel;
   return (
-    <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
+    <div className="overflow-x-auto rounded-cartel border border-borde">
       <table className="admin-data-table text-left">
         <TableHead columns={[eventLabel, attemptsLabel, detailLabel, dateLabel]}>
           {retry ? (

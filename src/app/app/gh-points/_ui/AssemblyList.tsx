@@ -15,7 +15,7 @@ function AssemblyRow({
   const signed = status === "APPROVED";
   const missed = !signed && occasion.checkInClosesAt < new Date();
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-3">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-cartel border border-borde bg-fondo p-3">
       <span className="flex flex-col">
         <span className="font-semibold">{occasion.title}</span>
         <span className="text-sm text-tinta-suave">

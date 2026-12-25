@@ -66,7 +66,7 @@ export default async function EvaluationsPage({
           <section
             key={group.id}
             aria-label={group.name}
-            className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+            className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4"
           >
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-display-md">{group.name}</h2>

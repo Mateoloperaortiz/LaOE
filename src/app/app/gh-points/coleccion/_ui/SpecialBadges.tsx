@@ -13,7 +13,7 @@ export function SpecialBadges({ specials }: { specials: readonly Special[] }) {
         {specials.map((item) => (
           <li
             key={item.achievement.id}
-            className="flex items-start gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+            className="flex items-start gap-4 rounded-cartel border border-borde bg-fondo p-4"
           >
             <BadgeArt family="SPECIAL" level={1} unlocked className="mt-1" />
             <div className="flex min-w-0 flex-col gap-1">

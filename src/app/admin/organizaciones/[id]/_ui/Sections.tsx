@@ -107,7 +107,7 @@ function ContactItem({
 }) {
   const ids = { organizationId, personId: contact.personId };
   return (
-    <li className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-2 rounded-cartel border border-borde bg-fondo p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/admin/personas/${contact.personId}`} className="font-semibold underline">
