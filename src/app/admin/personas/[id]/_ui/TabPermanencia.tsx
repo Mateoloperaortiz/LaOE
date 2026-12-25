@@ -58,6 +58,9 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
   );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const closed = view.term.permanenceClosedAt !== null;
+  const [resultado, , decisiones] = tList("T-829");
+  const decisionLabels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
+  const reasonLabels = tList("T-801");
   return (
     <div className="flex flex-col gap-6">
       <TermFilter
@@ -70,7 +73,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
       >
         <input type="hidden" name="pestana" value="permanencia" />
       </TermFilter>
-      <Bloque titulo={tList("T-829")[0]}>
+      <Bloque titulo={resultado}>
         <Desglose
           result={view.result}
           closed={closed}
@@ -83,7 +86,25 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
           {t("T-796", { fecha: formatDateTime(view.computedAt) })}
         </p>
       </Bloque>
-      <Decisions decisions={decisions} />
+      {decisions.length > 0 ? (
+        <Bloque titulo={decisiones}>
+          <ul className="flex list-none flex-col gap-2 p-0">
+            {decisions.map((decision) => (
+              <li key={decision.committeeId ?? "persona"} className="text-sm">
+                {decision.committeeName ? (
+                  <span className="font-semibold">{decision.committeeName} · </span>
+                ) : null}
+                {t("T-831", {
+                  decisión: decisionLabels[decision.decision] ?? decision.decision,
+                  motivo: decision.reason || reasonLabels[decision.proposalReason],
+                  quien: decision.decidedByName,
+                  fecha: formatDateTime(decision.decidedAt),
+                })}
+              </li>
+            ))}
+          </ul>
+        </Bloque>
+      ) : null}
       <Credits personId={personId} credits={credits} canGrant={!closed && manualRules.length > 0} />
       {accion === "credito" && !closed ? (
         <CreditPanel
@@ -96,31 +117,6 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
         />
       ) : null}
     </div>
-  );
-}
-
-function Decisions({ decisions }: { decisions: Awaited<ReturnType<typeof listPersonDecisions>> }) {
-  if (decisions.length === 0) return null;
-  const labels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
-  const reasons = tList("T-801");
-  return (
-    <Bloque titulo={tList("T-829")[2]}>
-      <ul className="flex list-none flex-col gap-2 p-0">
-        {decisions.map((decision) => (
-          <li key={decision.committeeId ?? "persona"} className="text-sm">
-            {decision.committeeName ? (
-              <span className="font-semibold">{decision.committeeName} · </span>
-            ) : null}
-            {t("T-831", {
-              decisión: labels[decision.decision] ?? decision.decision,
-              motivo: decision.reason || reasons[decision.proposalReason],
-              quien: decision.decidedByName,
-              fecha: formatDateTime(decision.decidedAt),
-            })}
-          </li>
-        ))}
-      </ul>
-    </Bloque>
   );
 }
 
