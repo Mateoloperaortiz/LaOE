@@ -90,9 +90,7 @@ export function mandatoryFor(facts: TermFacts, person: PersonFacts, now: Date): 
   };
   const requirement = person.assemblyRequirement;
   const runoffs = ofKind("RUNOFF");
-  const requiredRunoffs = requirement.requiresRunoff
-    ? Math.max(1, runoffs.length, requirement.requiredRunoffs ?? 0)
-    : 0;
+  const { requiredRunoffs } = requirement;
   const standings: Record<AssemblyKind, Standing> = {
     ORDINARY: replaceableStanding(tallies.ORDINARY, requirement.requiredOrdinary),
     BOARD_ELECTION: replaceableStanding(

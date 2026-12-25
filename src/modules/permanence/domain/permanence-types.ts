@@ -106,7 +106,7 @@ export interface AssemblyRequirementFact {
   requiredOrdinary: number;
   requiresBoardElection: boolean;
   requiresRunoff: boolean;
-  requiredRunoffs?: number | undefined;
+  requiredRunoffs: number;
 }
 
 export interface PersonFacts {
