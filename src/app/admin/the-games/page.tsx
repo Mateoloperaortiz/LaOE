@@ -6,6 +6,7 @@ import { listCompetitions } from "@/modules/competition";
 import { listEditionOptions } from "@/modules/events";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -71,7 +72,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
               label={edicion}
               name="editionId"
               required
-              options={editions.map((item) => ({ value: item.id, label: item.label }))}
+              options={labeledOptions(editions)}
             />
             <TextField id="slug" label={direccion} name="slug" required pattern="[a-z0-9-]{2,40}" />
             <TextField id="name" label={nombre} name="name" required maxLength={80} />

@@ -41,9 +41,9 @@ import { boardResource, complianceResource, workGroupsResource } from "@/modules
 import { listAllTerms } from "@/modules/terms";
 import { termsResource } from "@/modules/terms/admin";
 import type { AnyResource } from "@/shared/admin-kit";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { indexResources, type ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
-import { namedOptions } from "./fields";
 import { resourceFields } from "./resource-fields";
 
 async function committeeOptions() {

@@ -10,6 +10,7 @@ import {
   listCommitteeApplause,
 } from "@/modules/participation";
 import { isCommitteeSlug, listCommitteeMates, listInternalRoster } from "@/modules/people";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { denied } from "./commands";
@@ -52,9 +53,7 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
   ]);
   const [give, who, message, received, awards, targets, empty, remove] = tList("T-4972");
   const sections: MobileSection[] = [];
-  const options = mates
-    .filter((mate) => mate.id !== actor.personId)
-    .map((mate) => ({ value: mate.id, label: mate.name }));
+  const options = namedOptions(mates.filter((mate) => mate.id !== actor.personId));
   if (options.length)
     sections.push({
       id: "give",

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { listEditionOptions } from "@/modules/events";
 import { findMembersByEmails } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
-import { optionsOf } from "@/shared/admin-kit/options";
+import { labeledOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -31,14 +31,10 @@ import { COMPLIANCE_STATES } from "./domain/snapshot-pure";
 type Empty = Record<string, never>;
 const emptySchema = z.object({}) as unknown as z.ZodType<Empty, unknown>;
 
-async function termOptions() {
-  return (await listAllTerms()).map((term) => ({ value: term.id, label: term.code }));
-}
-
 const termFilter = async () => ({
   key: "termId",
   label: tList("T-570")[0],
-  options: await termOptions(),
+  options: termOptions(await listAllTerms()),
 });
 
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
@@ -152,7 +148,7 @@ async function toGroupInput(form: GroupForm): Promise<GroupInput> {
 }
 
 async function groupFields(): Promise<FieldDefinition[]> {
-  const [terms, editions] = await Promise.all([termOptions(), listEditionOptions()]);
+  const [terms, editions] = await Promise.all([listAllTerms(), listEditionOptions()]);
   const label = (index: number) => groupFieldLabels[index] ?? "";
   return [
     {
@@ -161,7 +157,7 @@ async function groupFields(): Promise<FieldDefinition[]> {
       type: "select",
       required: true,
       lockedOnEdit: true,
-      options: terms,
+      options: termOptions(terms),
     },
     { name: "kind", label: label(1), type: "select", required: true, options: kindOptions },
     { name: "name", label: label(2), type: "text", required: true },
@@ -171,7 +167,7 @@ async function groupFields(): Promise<FieldDefinition[]> {
       label: label(4),
       type: "select",
       emptyOption: t("T-583"),
-      options: editions.map((item) => ({ value: item.id, label: item.label })),
+      options: labeledOptions(editions),
     },
     { name: "leaderEmail", label: label(6), type: "email", emptyOption: t("T-840") },
   ];
@@ -203,7 +199,7 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
     { key: "pending", label: groupColumnLabels[6], render: (row) => row.pending },
   ],
   filters: async () => [
-    { key: "termId", label: groupFilterLabels[0], options: await termOptions() },
+    { key: "termId", label: groupFilterLabels[0], options: termOptions(await listAllTerms()) },
     { key: "kind", label: groupFilterLabels[1], options: kindOptions },
   ],
   schema: groupFormSchema,

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { exportLimitWarning } from "@/shared/admin-kit/export-limit";
-import { optionsOf } from "@/shared/admin-kit/options";
+import { namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import {
   statusCell as publicationCell,
   statusOptions as publicationOptions,
@@ -95,10 +95,6 @@ const statusOptions: FilterOption[] = [
   { value: "INACTIVE", label: inactivo },
   { value: "ON_TRIAL", label: enPrueba },
 ];
-
-function namedOptions(items: ReadonlyArray<{ id: string; name: string }>): FilterOption[] {
-  return items.map((item) => ({ value: item.id, label: item.name }));
-}
 
 const checkboxValue = (on: boolean) => (on ? "true" : "");
 
@@ -649,7 +645,7 @@ export const preferentialScheduleResource: ResourceDefinition<
     {
       key: "termId",
       label: tList("T-262")[1],
-      options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
+      options: termOptions(await listAllTerms()),
     },
   ],
   schema: preferencialEmpty,

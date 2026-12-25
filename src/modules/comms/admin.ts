@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { listAllSegments } from "@/modules/people";
-import { optionsOf } from "@/shared/admin-kit/options";
+import { namedOptions, optionsOf } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -133,7 +133,7 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
     {
       key: "campaignId",
       label: fCampaña,
-      options: (await listCampaignOptions()).map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(await listCampaignOptions()),
     },
   ],
   schema: emptySchema,
@@ -310,14 +310,14 @@ export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInpu
       label: fPlantilla,
       type: "select",
       required: true,
-      options: (await listTemplateOptions()).map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(await listTemplateOptions()),
     },
     {
       name: "segmentId",
       label: fSegmento,
       type: "select",
       required: true,
-      options: (await listAllSegments()).map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(await listAllSegments()),
     },
   ],
   list: ({ filters, ...params }) => listCampaigns({ ...params, status: filters.status }),

@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { namedOptions, TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
+import { TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { searchPeople, TagRow } from "@/modules/people";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { namedOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";

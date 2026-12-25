@@ -9,6 +9,7 @@ import { CHALLENGE_KINDS, type ChallengeState, listChallengesAdmin } from "@/mod
 import { Pagination } from "@/shared/admin-kit";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
+import { termOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -158,7 +159,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
           name="termId"
           label={filters[0]}
           value={term?.id ?? ""}
-          options={terms.map((item) => ({ value: item.id, label: item.code }))}
+          options={termOptions(terms)}
         />
         <FilterSelect
           name="estado"

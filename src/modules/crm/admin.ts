@@ -2,7 +2,7 @@ import { runCommand } from "@/db/tx";
 import { listFormOptions } from "@/modules/forms";
 import { listPermissions } from "@/modules/identity";
 import { listAllTerms } from "@/modules/terms";
-import { optionsOf } from "@/shared/admin-kit/options";
+import { labeledOptions, namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import { statusOptions as publicationOptions } from "@/shared/admin-kit/publication";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -398,7 +398,7 @@ async function callFields(): Promise<FieldDefinition[]> {
       label: tList("T-262")[1],
       type: "select",
       required: true,
-      options: terms.map((term) => ({ value: term.id, label: term.code })),
+      options: termOptions(terms),
     },
     // El grupo lo agrega el registro de la app con las opciones de permanence.
     { name: "title", label: cTitulo, type: "text", required: true },
@@ -407,9 +407,7 @@ async function callFields(): Promise<FieldDefinition[]> {
       label: cFormulario,
       type: "select",
       emptyOption: t("T-1021"),
-      options: forms
-        .filter((form) => form.audience === "MEMBERS")
-        .map((form) => ({ value: form.id, label: form.label })),
+      options: labeledOptions(forms.filter((form) => form.audience === "MEMBERS")),
     },
     {
       name: "description",
@@ -580,7 +578,7 @@ export const opportunitiesResource: ResourceDefinition<OpportunityRow, Opportuni
         label: oportunidadOrganizacion,
         type: "select",
         required: true,
-        options: organizations.map((item) => ({ value: item.id, label: item.name })),
+        options: namedOptions(organizations),
       },
       {
         name: "kind",

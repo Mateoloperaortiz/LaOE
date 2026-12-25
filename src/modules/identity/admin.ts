@@ -1,6 +1,6 @@
 import { runCommand } from "@/db/tx";
 import { listCommitteesForSelection } from "@/modules/people";
-import { optionsOf } from "@/shared/admin-kit/options";
+import { namedOptions, optionsOf } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -35,7 +35,7 @@ async function fields(): Promise<FieldDefinition[]> {
       name: "committeeId",
       label: t("T-271"),
       type: "select",
-      options: committees.map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(committees),
     },
   ];
 }

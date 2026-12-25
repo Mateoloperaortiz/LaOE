@@ -15,6 +15,7 @@ import {
   requestCandidacyAs,
 } from "@/modules/people";
 import { listTeamParticipations } from "@/modules/permanence";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { stripAccents } from "@/shared/lib/accents";
 import { formatDate } from "@/shared/lib/dates";
@@ -147,10 +148,7 @@ export async function peopleScreen(url: URL): Promise<MobileScreen> {
         name: "comite",
         label: t("T-372"),
         type: "select",
-        options: [
-          { value: "", label: t("T-373") },
-          ...committees.map((c) => ({ value: c.id, label: c.name })),
-        ],
+        options: [{ value: "", label: t("T-373") }, ...namedOptions(committees)],
       },
     ]),
   ];
@@ -178,11 +176,7 @@ function candidacySections(
       values: { termId },
       label: submit,
       fields: [
-        selectField(
-          "committeeId",
-          committeeLabel,
-          all.map((c) => ({ value: c.id, label: c.name })),
-        ),
+        selectField("committeeId", committeeLabel, namedOptions(all)),
         selectField(
           "roleCode",
           roleLabel,

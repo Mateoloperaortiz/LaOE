@@ -1,6 +1,7 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { type BaseRow, COMPETITION_STATUSES, type CompetitionRow } from "@/modules/competition";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
+import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { OperationForm, type PanelContext, Section, Submit } from "./shared";
@@ -33,7 +34,7 @@ function SettingsForm({
         name="registrationFormId"
         defaultValue={competition.registrationFormId ?? ""}
         blank="—"
-        options={forms.map((form) => ({ value: form.id, label: form.label }))}
+        options={labeledOptions(forms)}
       />
       <TextField
         id="firstDayOn"

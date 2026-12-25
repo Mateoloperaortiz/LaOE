@@ -1,4 +1,5 @@
 import { listAllCommittees, listCommitteesForSelection } from "@/modules/people";
+import { namedOptions } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
@@ -35,7 +36,7 @@ async function fields(): Promise<FieldDefinition[]> {
       type: "select",
       required: true,
       lockedOnEdit: true,
-      options: committees.map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(committees),
     },
     { name: "year", label: año, type: "number", required: true, lockedOnEdit: true },
     {
@@ -90,7 +91,7 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
     {
       key: "committeeId",
       label: comite,
-      options: (await listAllCommittees()).map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(await listAllCommittees()),
     },
   ],
   schema: budgetInputSchema,
