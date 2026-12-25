@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { adminNavGroups } from "@/app/admin/_kit/nav";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { checkAdminResponsive } from "./admin-responsive-check";
@@ -54,6 +55,11 @@ test("todos los destinos administrativos funcionan en móvil", async ({ page }) 
   const hrefs = await page
     .locator(".admin-sidebar nav a")
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") as string));
+  // El inventario solo lo ve quien lo maneja, ni siquiera ADMIN.
+  const destinations = adminNavGroups()
+    .flatMap((group) => group.items.map((item) => item.href))
+    .filter((href) => href !== "/admin/inventario");
+  expect(hrefs).toEqual(expect.arrayContaining(destinations));
   await page.setViewportSize({ width: 390, height: 844 });
   for (const href of hrefs) {
     const response = await page.goto(href);

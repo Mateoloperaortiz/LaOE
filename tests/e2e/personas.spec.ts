@@ -154,11 +154,10 @@ test("la Persona 360 cambia el estado, deja una nota y crea una tarea", async ({
   await task.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByRole("cell", { name: `Tarea e2e ${stamp}` })).toBeVisible();
-  await page
-    .getByRole("row", { name: new RegExp(`Tarea e2e ${stamp}`) })
-    .getByRole("button", { name: t("T-462") })
-    .click();
-  await expect(page.getByText(t("T-259"))).toBeVisible();
+  const row = page.getByRole("row", { name: new RegExp(`Tarea e2e ${stamp}`) });
+  await row.getByRole("button", { name: t("T-462") }).click();
+  await expect(row.getByText(tList("T-460")[1], { exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: t("T-462") })).toHaveCount(0);
 });
 
 test("la ficha separa cargos vigentes e históricos y agrupa GH dentro de Junta Directiva", async ({

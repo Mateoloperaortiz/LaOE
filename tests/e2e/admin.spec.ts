@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { test } from "./fixtures";
-import { adminPerson, E2E_EMAIL } from "./identities";
+import { adminPerson, E2E_EMAIL, homeCommittee } from "./identities";
 import { expireStepUp, passStepUp } from "./stepup";
 
 // Sesión de ADMIN guardada por auth.setup.ts: una sola entrada para toda la suite del admin.
@@ -202,6 +202,12 @@ test("la paleta busca comités y personas", async ({ page }) => {
   }).toPass({ timeout: 10_000 });
   await input.fill("prueba");
   await expect(page.getByRole("link", { name: /Prueba E2E/ })).toBeVisible();
+
+  const home = await homeCommittee();
+  await input.fill(home.name);
+  await expect(
+    page.getByRole("dialog").getByRole("link", { name: `${home.name} ${home.slug}` }),
+  ).toHaveAttribute("href", `/admin/comites?editar=${home.id}`);
 });
 
 test("otorgar un permiso exige step-up y queda en la lista", async ({ page }) => {

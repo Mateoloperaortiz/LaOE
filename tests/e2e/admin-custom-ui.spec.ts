@@ -40,6 +40,7 @@ test("las matrices de junta se recorren con teclado sin desbordar la página mó
   await matrix.focus();
   await expect(matrix).toBeFocused();
   await page.keyboard.press("ArrowRight");
+  await expect.poll(() => matrix.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
   await expectNoOverflow(page);
   await expectNoViolations(page);
 });

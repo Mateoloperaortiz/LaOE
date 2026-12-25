@@ -24,7 +24,9 @@ test("el carnet muestra un QR con un token firmado de 24 horas", async ({ page }
   const result = verifyCarnet(token, { secret: process.env.SESSION_SECRET ?? "" });
   expect(result.ok).toBe(true);
   if (result.ok) {
-    expect(result.expiresAt.getTime() - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
+    const remaining = result.expiresAt.getTime() - Date.now();
+    expect(remaining).toBeGreaterThan(23 * 60 * 60 * 1000);
+    expect(remaining).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
   }
   await expectNoViolations(page);
 });

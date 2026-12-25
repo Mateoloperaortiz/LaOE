@@ -59,5 +59,5 @@ test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído
     .select({ readAt: inboxItem.readAt })
     .from(inboxItem)
     .where(eq(inboxItem.dedupeKey, "e2e-aviso-wordle"));
-  expect(read?.readAt).not.toBeNull();
+  expect(read?.readAt).toBeInstanceOf(Date);
 });

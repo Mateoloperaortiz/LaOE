@@ -48,6 +48,9 @@ test.describe("GH", () => {
     await expect(page.getByText(t("T-259"))).toBeVisible();
     await expect(page.getByRole("cell", { name: "e2e-Asistencia a reuniones" })).toBeVisible();
     await expect(page.getByText(t("T-713", { v: 15, n: 15, nominal: 60 }))).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: t("T-121", { comité: name }), exact: true }),
+    ).toBeVisible();
 
     await page.getByRole("button", { name: tList("T-715")[4], exact: true }).click();
     await expect(
@@ -58,7 +61,6 @@ test.describe("GH", () => {
 
     await page.getByRole("link", { name: tList("T-715")[3] }).click();
     await expect(page.getByRole("dialog")).toContainText(tList("T-737")[0]);
-    expect(name).not.toBe("");
   });
 
   test("un GAP nuevo trae marcado el GT de macroevento y GH lo puede quitar", async ({ page }) => {

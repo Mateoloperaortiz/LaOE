@@ -4,7 +4,13 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
+import {
+  seedAppointment,
+  seedCommittee,
+  seedCommitteeMembership,
+  seedMember,
+  seedSanction,
+} from "../factories";
 import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
@@ -97,11 +103,17 @@ test.describe("ADMIN", () => {
     page,
   }) => {
     const scenario = await seedSanctionable();
+    await seedSanction(scenario.target, scenario.termId, "MAJOR", {
+      occurredOn: E2E_CALENDAR.day,
+      cause: CAUSE,
+    });
 
     await page.goto(`/admin/personas/${scenario.target}?pestana=membresia`);
-    const [recordLabel, revokeLabel] = tList("T-2232");
+    await expect(page.getByText(CAUSE)).toBeVisible();
     await expect(page.getByText(t("T-5100"), { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: recordLabel, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: revokeLabel, exact: true })).toHaveCount(0);
+    for (const name of tList("T-2232")) {
+      await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
   });
 });
