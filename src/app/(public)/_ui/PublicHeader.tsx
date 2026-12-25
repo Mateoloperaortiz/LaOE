@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { trapFocus } from "@/app/_ui/trap-focus";
 import { LogoOE, ThemeToggle } from "@/shared/brand";
 import { t, tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -115,21 +116,7 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
           setOpen(false);
           if (trigger.current?.getClientRects().length) trigger.current.focus();
         }}
-        onKeyDown={(event) => {
-          if (event.key !== "Tab") return;
-          const elements = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
-          );
-          const first = elements[0];
-          const last = elements.at(-1);
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }}
+        onKeyDown={(event) => trapFocus(event, "a[href], button:not([disabled])")}
       >
         <div className="portal-menu-heading">
           <h2 id={titleId}>{t("T-1540")}</h2>
