@@ -1,29 +1,24 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { requireEvaluator } from "@/app/_authz/group";
 import { single } from "@/app/_lib/search";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
-import {
-  evaluationWindow,
-  listEvaluationTray,
-  loadPermanenceConfig,
-  WORK_GROUP_KINDS,
-} from "@/modules/permanence";
+import { evaluationWindow, listEvaluationTray, loadPermanenceConfig } from "@/modules/permanence";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { t, tList } from "@/shared/copy";
+import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../_ui/groups";
 import { evaluateAction } from "./actions";
 
 // Bandeja de evaluaciones (12-permanencia, "Lo que ve el director de GH"): los grupos que evalúa el
 // actor (todos para ADMIN) con sus miembros; los botones de T-167 dentro de la ventana.
 
 export const metadata: Metadata = { title: t("T-761") };
-
-const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
 
 export default async function EvaluacionesPage({
   searchParams,
@@ -40,10 +35,6 @@ export default async function EvaluacionesPage({
   const window = evaluationWindow(term, config, new Date());
   const canEvaluate = isAdmin || window.open;
   const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
-  const [bueno, insuficiente] = tList("T-167");
-  const evaluationLabels: Readonly<Record<string, string>> = tLabels("T-750", EVALUATIONS);
-  const kindLabels: Readonly<Record<string, string>> = tLabels("T-725", WORK_GROUP_KINDS);
   const pending = groups.reduce((acc, group) => acc + group.pending, 0);
   const opensOn = formatDate(new Date(`${window.opensOn}T12:00:00Z`));
 
@@ -58,8 +49,8 @@ export default async function EvaluacionesPage({
               ? t("T-764", { n: pending })
               : t("T-763", { término: term.code, fecha: opensOn })}
           </p>
-          <DoneNotice look="box">{guardado ? t("T-259") : null}</DoneNotice>
-          <ErrorNotice>{error ? (error === "T-260" ? t("T-260") : error) : null}</ErrorNotice>
+          <DoneNotice look="box">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{error === "T-260" ? t("T-260") : error}</ErrorNotice>
         </div>
         {isAdmin ? (
           <TermFilter
@@ -82,7 +73,7 @@ export default async function EvaluacionesPage({
           >
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-display-md">{group.name}</h2>
-              <Insignia fondo="sky">{kindLabels[group.kind] ?? ""}</Insignia>
+              <GroupKindBadge kind={group.kind} />
               {group.pending > 0 ? <Insignia fondo="naranja">{group.pending}</Insignia> : null}
             </div>
             {group.members.length === 0 ? (
@@ -90,76 +81,11 @@ export default async function EvaluacionesPage({
             ) : (
               <ul className="flex list-none flex-col gap-3 p-0">
                 {group.members.map((member) => (
-                  <li
-                    key={member.personId}
-                    className="flex min-w-0 flex-col gap-3 border-b border-borde py-4 last:border-b-0"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">{member.name}</span>
-                      <Insignia
-                        fondo={
-                          member.evaluation === "GOOD"
-                            ? "amarillo"
-                            : member.evaluation === "INSUFFICIENT"
-                              ? "naranja"
-                              : "paper"
-                        }
-                      >
-                        {evaluationLabels[member.evaluation] ?? ""}
-                      </Insignia>
-                    </div>
-                    {member.evaluatedAt ? (
-                      <p className="text-sm text-tinta-suave">
-                        {t("T-770", {
-                          evaluador: member.evaluatedByName,
-                          fecha: formatDateTime(member.evaluatedAt),
-                        })}
-                        {member.note ? ` · ${member.note}` : ""}
-                      </p>
-                    ) : null}
+                  <EvaluatedMember key={member.personId} member={member}>
                     {canEvaluate ? (
-                      <ActionForm
-                        action={evaluateAction}
-                        className="flex flex-wrap items-end gap-2"
-                      >
-                        <AdminFormBody>
-                          <input type="hidden" name="groupId" value={group.id} />
-                          <input type="hidden" name="termId" value={term.id} />
-                          <input type="hidden" name="personId" value={member.personId} />
-                          <div className="flex min-w-0 basis-full flex-col gap-1 sm:flex-1 sm:basis-auto">
-                            <label
-                              htmlFor={`nota-${group.id}-${member.personId}`}
-                              className="eyebrow text-xs"
-                            >
-                              {t("T-769")}
-                            </label>
-                            <input
-                              id={`nota-${group.id}-${member.personId}`}
-                              name="note"
-                              defaultValue={member.note ?? ""}
-                              className={inputClass}
-                            />
-                          </div>
-                          <AdminSubmitButton
-                            type="submit"
-                            name="evaluation"
-                            value="GOOD"
-                            className="boton-calido min-h-10 px-4 py-2 text-sm"
-                          >
-                            {bueno}
-                          </AdminSubmitButton>
-                          <AdminSubmitButton
-                            type="submit"
-                            name="evaluation"
-                            value="INSUFFICIENT"
-                            className="boton-secundario min-h-10 px-4 py-2 text-sm"
-                          >
-                            {insuficiente}
-                          </AdminSubmitButton>
-                        </AdminFormBody>
-                      </ActionForm>
+                      <EvaluationForm groupId={group.id} termId={term.id} member={member} />
                     ) : null}
-                  </li>
+                  </EvaluatedMember>
                 ))}
               </ul>
             )}
@@ -167,5 +93,69 @@ export default async function EvaluacionesPage({
         ))
       )}
     </div>
+  );
+}
+
+type Member = Awaited<ReturnType<typeof listEvaluationTray>>[number]["members"][number];
+
+function EvaluatedMember({ member, children }: { member: Member; children: ReactNode }) {
+  return (
+    <li className="flex min-w-0 flex-col gap-3 border-b border-borde py-4 last:border-b-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold">{member.name}</span>
+        <EvaluationBadge evaluation={member.evaluation} />
+      </div>
+      {member.evaluatedAt ? (
+        <p className="text-sm text-tinta-suave">
+          {evaluatedBy(member.evaluatedByName, member.evaluatedAt)}
+          {member.note ? ` · ${member.note}` : ""}
+        </p>
+      ) : null}
+      {children}
+    </li>
+  );
+}
+
+function EvaluationForm({
+  groupId,
+  termId,
+  member,
+}: {
+  groupId: string;
+  termId: string;
+  member: Member;
+}) {
+  const [good, insufficient] = tList("T-167");
+  const noteId = `nota-${groupId}-${member.personId}`;
+  return (
+    <ActionForm action={evaluateAction} className="flex flex-wrap items-end gap-2">
+      <AdminFormBody>
+        <input type="hidden" name="groupId" value={groupId} />
+        <input type="hidden" name="termId" value={termId} />
+        <input type="hidden" name="personId" value={member.personId} />
+        <div className="flex min-w-0 basis-full flex-col gap-1 sm:flex-1 sm:basis-auto">
+          <label htmlFor={noteId} className="eyebrow text-xs">
+            {t("T-769")}
+          </label>
+          <input id={noteId} name="note" defaultValue={member.note ?? ""} className={inputClass} />
+        </div>
+        <AdminSubmitButton
+          type="submit"
+          name="evaluation"
+          value="GOOD"
+          className="boton-calido min-h-10 px-4 py-2 text-sm"
+        >
+          {good}
+        </AdminSubmitButton>
+        <AdminSubmitButton
+          type="submit"
+          name="evaluation"
+          value="INSUFFICIENT"
+          className="boton-secundario min-h-10 px-4 py-2 text-sm"
+        >
+          {insufficient}
+        </AdminSubmitButton>
+      </AdminFormBody>
+    </ActionForm>
   );
 }

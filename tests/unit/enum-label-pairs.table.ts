@@ -448,8 +448,7 @@ export const PAIRS: readonly LabelPair[] = [
       "src/modules/permanence/components/Desglose.tsx",
       "src/modules/permanence/components/TeamParticipations.tsx",
       "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
-      "src/app/admin/permanencia/evaluaciones/page.tsx",
-      "src/app/admin/permanencia/grupos/[id]/page.tsx",
+      "src/app/admin/permanencia/_ui/groups.tsx",
     ],
   },
   {
@@ -1611,13 +1610,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/permanencia/evaluaciones/page.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
-    },
-    {
-      file: "src/app/admin/permanencia/grupos/[id]/page.tsx",
+      file: "src/app/admin/permanencia/_ui/groups.tsx",
       order: "EVALUATIONS",
       code: "T-750",
       own: true,
