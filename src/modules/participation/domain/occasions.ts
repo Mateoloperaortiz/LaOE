@@ -1,10 +1,15 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { occasionCancelled, occasionClosed, scoreRecompute } from "@/domain-events/participation";
+import {
+  occasionCancelled,
+  occasionClosed,
+  scoreRecompute,
+  sportsMatchUpdated,
+} from "@/domain-events/participation";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
@@ -25,7 +30,6 @@ import type { OccasionRow } from "./occasion-reads";
 import { newPublicId } from "./public-id-pure";
 import { newRotatingSecret } from "./rotating-code-pure";
 import { settleScheduleConflicts } from "./schedule-conflicts";
-import { touchSportMatch } from "./sport-events";
 
 const localDateTime = z
   .string()
@@ -172,6 +176,19 @@ function editedValues(before: OccasionRow, values: OccasionValues): Partial<Occa
 
 const isPublishedMatch = (row: OccasionRow) =>
   row.kind === "ACTIVITY" && row.category === "ATHLETIC_MATCH" && row.status !== "DRAFT";
+
+/** También versiona un cambio de ficha o una cancelación en la misma transacción de la ocasión. */
+async function touchSportMatch(ctx: CommandContext, matchId: string) {
+  const [row] = await ctx.tx
+    .insert(sportMatchBoard)
+    .values({ matchId, version: 1 })
+    .onConflictDoUpdate({
+      target: sportMatchBoard.matchId,
+      set: { version: sql`${sportMatchBoard.version} + 1` },
+    })
+    .returning({ version: sportMatchBoard.version });
+  if (row) await ctx.emit(eventOf(sportsMatchUpdated, { matchId, version: row.version }));
+}
 
 /** Editar un partido publicado avisa a su marcador, que en juego ya no cambia de modalidad. */
 async function syncEditedMatch(
