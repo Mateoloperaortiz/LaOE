@@ -22,7 +22,7 @@ import { useLoanReminderSession } from "./src/logistics/loanReminders";
 import { MemberApp } from "./src/MemberApp";
 import { useNativePush } from "./src/Push";
 import { verifiedDestination } from "./src/routes";
-import { useSportsSession } from "./src/sports/feed";
+import { useSportsSession } from "./src/sports/useSportsSession";
 import { isTabletDevice } from "./src/tabletDevice";
 import { Background, ThemeOverride, useColors } from "./src/theme";
 

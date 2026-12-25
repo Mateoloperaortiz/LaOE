@@ -8,8 +8,8 @@ import type {
 import { ApiError, errorMessage, request } from "../api";
 import { onForeground } from "../appState";
 import { tList } from "../copy";
-import { sportsEndpoint } from "./feed";
 import { prepareMatchFollow } from "./surfaces";
+import { sportsEndpoint } from "./useSportsSession";
 
 const hasStatus = (e: unknown, statuses: number[]) =>
   e instanceof ApiError && statuses.includes(e.status);
