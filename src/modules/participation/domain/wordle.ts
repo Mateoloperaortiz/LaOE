@@ -10,10 +10,10 @@ import { t } from "@/shared/copy";
 import { logger } from "@/shared/log";
 import { normalizeGameWord } from "../game-word";
 import { wordleAttempt, wordleGame } from "../schema";
-import type { SubmitWordleInput, TodayWordle, WordleGameView, WordleResult } from "../wordle-types";
+import { isWordleWord, WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
+import type { TodayWordle, WordleGameView, WordleResult } from "../wordle-types";
 import {
   type DailyGameRules,
-  gameRequestId,
   lockDailyGame,
   type MemberActor,
   readSnapshot,
@@ -30,21 +30,15 @@ import {
   WORDLE_ANSWERS,
   WORDLE_DICTIONARY_VERSION,
 } from "./wordle-dictionary";
-import {
-  isWordleWord,
-  scoreWordleGuess,
-  WORDLE_MAX_ATTEMPTS,
-  WORDLE_RULES_VERSION,
-  wordleReward,
-} from "./wordle-pure";
+import { scoreWordleGuess, WORDLE_RULES_VERSION } from "./wordle-pure";
 
 type GameRow = typeof wordleGame.$inferSelect;
 type AttemptRow = typeof wordleAttempt.$inferSelect;
 
 const submitSchema = z.object({
   gameId: z.string().min(1).max(80),
-  guess: z.string().min(1).max(40),
-  requestId: gameRequestId,
+  guess: z.string().min(1).max(32),
+  requestId: z.uuid(),
   expectedAttempt: z.number().int().min(1).max(WORDLE_MAX_ATTEMPTS),
 });
 
@@ -226,10 +220,7 @@ async function saveAttempt(
 }
 
 /** Toda regla, comparación y acreditación se decide en servidor bajo la misma transacción. */
-export async function submitWordleGuessAs(
-  actor: MemberActor,
-  raw: SubmitWordleInput,
-): Promise<WordleResult> {
+export async function submitWordleGuessAs(actor: MemberActor, raw: unknown): Promise<WordleResult> {
   const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { gameId, requestId, expectedAttempt } = parsed.data;

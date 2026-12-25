@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { submitWordleGuess } from "@/app/_lib/wordle-guess";
 import {
   abandonSudokuAs,
   finishGame2048As,
@@ -18,6 +17,7 @@ import {
   startWordleAs,
   submitColorRoundAs,
   submitPanalWordAs,
+  submitWordleGuessAs,
 } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
@@ -45,7 +45,7 @@ const message = z.object({ command: z.string(), input: z.record(z.string(), z.un
 type GameCommand = (who: CommandActor, input: Record<string, unknown>) => unknown;
 const commands: Record<string, GameCommand> = {
   "wordle/start": (who) => startWordleAs(who),
-  "wordle/guess": submitWordleGuess,
+  "wordle/guess": submitWordleGuessAs,
   "panal/start": (who, { day }) =>
     typeof day === "string" ? startPanalAs(who, day) : { ok: false, reason: "INVALID_INPUT" },
   "panal/word": submitPanalWordAs,

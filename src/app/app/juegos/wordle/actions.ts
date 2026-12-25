@@ -3,8 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { requireActorContext } from "@/app/_lib/actor";
-import { submitWordleGuess } from "@/app/_lib/wordle-guess";
-import { startWordleAs } from "@/modules/participation";
+import { startWordleAs, submitWordleGuessAs } from "@/modules/participation";
 import type { WordleResult } from "@/modules/participation/wordle-types";
 
 const PAGE = "/app/juegos/wordle";
@@ -24,7 +23,7 @@ export async function startWordleAction(): Promise<WordleResult> {
 }
 
 export async function submitWordleAction(input: unknown): Promise<WordleResult> {
-  const result = await submitWordleGuess(await requireActorContext(PAGE), input);
+  const result = await submitWordleGuessAs(await requireActorContext(PAGE), input);
   if (result.ok || result.game) revalidateWordle(result.ok && result.game.status === "WON");
   return result;
 }

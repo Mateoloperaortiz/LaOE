@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  isWordleWord,
-  scoreWordleGuess,
-  wordleReward,
-} from "@/modules/participation/domain/wordle-pure";
+import { scoreWordleGuess } from "@/modules/participation/domain/wordle-pure";
 import { normalizeGameWord } from "@/modules/participation/game-word";
+import { isWordleWord, wordleReward } from "@/modules/participation/wordle-rules";
 
 describe("reglas de Wordle", () => {
   it("acepta vocales con tilde y diéresis, y preserva la Ñ compuesta o descompuesta", () => {

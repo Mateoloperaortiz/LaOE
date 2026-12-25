@@ -2,7 +2,6 @@ import { isWordleWord } from "../wordle-rules";
 import type { WordleLetterState } from "../wordle-types";
 
 export const WORDLE_RULES_VERSION = "es-5x6-v1";
-export { isWordleWord, WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
 
 /** Primero consume coincidencias exactas; después reparte las letras que quedan. */
 export function scoreWordleGuess(guess: string, answer: string): WordleLetterState[] {
