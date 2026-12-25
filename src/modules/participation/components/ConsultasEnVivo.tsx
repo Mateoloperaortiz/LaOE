@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLiveData } from "@/shared/ui/use-live-data";
 import styles from "./consultas.module.css";
 
 // Las consultas de una asamblea, en vivo por SSE (ADR-179, ADR-180). La misma pieza sirve a la consola
@@ -113,20 +113,7 @@ export function ConsultasEnVivo({
   member,
   big = false,
 }: Props) {
-  const [polls, setPolls] = useState(initial);
-  useEffect(() => {
-    if (typeof EventSource === "undefined") return;
-    const source = new EventSource(url);
-    source.onmessage = (event) => {
-      try {
-        setPolls(JSON.parse(event.data) as LivePoll[]);
-      } catch {
-        // Un evento mal formado no borra lo que se ve.
-      }
-    };
-    return () => source.close();
-  }, [url]);
-
+  const polls = useLiveData(url, initial);
   if (polls.length === 0) {
     return <p className="text-tinta-secundaria">{labels.empty}</p>;
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLiveData } from "@/shared/ui/use-live-data";
 
 // La consola de una ocasión en el proyector (ADR-181): el QR, el código rotativo y cuántos van
 // registrados, en vivo por SSE (ADR-179). Nunca muestra nombres: está a la vista de todos.
@@ -20,20 +20,7 @@ export function PresentacionOcasion({
   initial: PresentationSnapshot;
   labels: { scan: string; registered: string };
 }) {
-  const [data, setData] = useState(initial);
-  useEffect(() => {
-    if (typeof EventSource === "undefined") return;
-    const source = new EventSource(`/api/ocasiones/${occasionId}/vivo`);
-    source.onmessage = (event) => {
-      try {
-        const next = JSON.parse(event.data) as PresentationSnapshot;
-        setData({ qrSvg: next.qrSvg, code: next.code, counts: next.counts });
-      } catch {
-        // Un evento mal formado no borra la pantalla.
-      }
-    };
-    return () => source.close();
-  }, [occasionId]);
+  const data = useLiveData(`/api/ocasiones/${occasionId}/vivo`, initial);
   const registered = (data.counts.APPROVED ?? 0) + (data.counts.PENDING ?? 0);
   return (
     <div className="presentacion-qr">
