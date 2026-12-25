@@ -1,6 +1,5 @@
 // La cuadrícula del Calendario de la Operación (ADR-169): semanas de lunes a domingo y meses de
-// seis semanas, en días "AAAA-MM-DD" de la hora de la OE. Lógica pura, para probarla sin base. La
-// suma de días es la única de la casa (`addDays`, ADR-121).
+// seis semanas, en días "AAAA-MM-DD" de la hora de la OE. Lógica pura, para probarla sin base.
 
 import { addDays, calendarOverlap } from "@/shared/lib/dates-pure";
 
@@ -80,11 +79,7 @@ export function daysCovered(
   return visible.filter((day) => day >= firstDay && day <= lastDay);
 }
 
-/**
- * Los cruces de la vista (ADR-197, ADR-195): los elementos con hora que caen a la misma hora que
- * otro. Dos se cruzan si uno empieza antes de que el otro termine; uno sin hora de fin solo se
- * cruza con lo que empieza a su misma hora o lo contiene.
- */
+/** Los elementos con hora que se cruzan con otro de la vista, según `calendarOverlap` (ADR-197). */
 export function overlappingIds(
   items: ReadonlyArray<{ id: string; startsAt: Date; endsAt: Date }>,
 ): Set<string> {
