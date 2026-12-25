@@ -12,8 +12,7 @@ import {
   moveCardAs,
 } from "@/modules/crm";
 import { tasksResource } from "@/modules/crm/admin";
-import { openTaskForReasonAs } from "@/modules/crm/domain/commands";
-import { ReasonTaskInputError } from "@/modules/crm/domain/tasks";
+import { openTaskForReasonAs, ReasonTaskInputError } from "@/modules/crm/domain/tasks";
 import { request, task } from "@/modules/crm/schema";
 import { anonymizePersonAs, requestCommitteeRemovalAs, requestDeletionAs } from "@/modules/people";
 import { membership } from "@/modules/people/schema";

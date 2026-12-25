@@ -16,12 +16,12 @@ import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
 import { card, pipeline, pipelineStage } from "../schema";
-import { type CardRecord, isOpenStage } from "./boards";
+import type { CardRecord } from "./boards";
 import { addNote, addOrganizationNote } from "./interactions";
 import { organizationNames } from "./organizations";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import { listStages } from "./pipelines";
-import { closedAtForStage } from "./pipelines-pure";
+import { closedAtForStage, isOpenStage } from "./pipelines-pure";
 import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
 export const cardInputSchema = z
@@ -213,6 +213,14 @@ export async function createCard(
   return { id: created.id };
 }
 
+export function createCardAs(
+  actor: Actor,
+  pipelineId: string,
+  input: CardInput,
+): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => createCard(ctx, pipelineId, input));
+}
+
 /**
  * Tarjeta desde una respuesta de formulario (handler de `submission.received`): idempotente por
  * `card_submission_unique`; un pipeline archivado o inexistente no crea nada.
@@ -314,40 +322,46 @@ export async function moveCard(
   );
 }
 
-async function updateCard(
-  ctx: CommandContext,
+export function moveCardAs(actor: Actor, cardId: string, stageId: string): Promise<void> {
+  return runCommand(actor, (ctx) => moveCard(ctx, cardId, stageId));
+}
+
+export function updateCardAs(
+  actor: Actor,
   cardId: string,
   input: CardUpdateInput,
   scope: PipelineScope,
 ): Promise<void> {
-  const row = await requireCard(ctx, cardId);
-  assertInPipeline(row, scope);
-  const fields = {
-    ...row.fields,
-    ...(input.counterpart !== undefined ? { counterpart: input.counterpart } : {}),
-  };
-  await ctx.tx
-    .update(card)
-    .set({
-      title: input.title,
-      ownerId: input.ownerId ?? null,
-      dueAt: input.dueAt ?? null,
-      amount: input.amount ?? null,
-      fields,
-    })
-    .where(eq(card.id, cardId));
-  await ctx.audit({
-    action: "card.updated",
-    entityType: "card",
-    entityId: cardId,
-    before: {
-      title: row.title,
-      ownerId: row.ownerId,
-      dueAt: row.dueAt,
-      amount: row.amount,
-      fields: row.fields,
-    },
-    after: { ...input, fields },
+  return runCommand(actor, async (ctx) => {
+    const row = await requireCard(ctx, cardId);
+    assertInPipeline(row, scope);
+    const fields = {
+      ...row.fields,
+      ...(input.counterpart !== undefined ? { counterpart: input.counterpart } : {}),
+    };
+    await ctx.tx
+      .update(card)
+      .set({
+        title: input.title,
+        ownerId: input.ownerId ?? null,
+        dueAt: input.dueAt ?? null,
+        amount: input.amount ?? null,
+        fields,
+      })
+      .where(eq(card.id, cardId));
+    await ctx.audit({
+      action: "card.updated",
+      entityType: "card",
+      entityId: cardId,
+      before: {
+        title: row.title,
+        ownerId: row.ownerId,
+        dueAt: row.dueAt,
+        amount: row.amount,
+        fields: row.fields,
+      },
+      after: { ...input, fields },
+    });
   });
 }
 
@@ -355,29 +369,34 @@ async function updateCard(
  * "Dar de alta" desde la tarjeta: `people.admitPerson` y la tarjeta a la etapa ganada en la misma
  * transacción.
  */
-async function admitFromCard(
-  ctx: CommandContext,
+export function admitFromCardAs(
+  actor: Actor,
   cardId: string,
   input: AdmitInput,
   scope: PipelineScope,
 ): Promise<{ membershipId: string }> {
-  const row = await requireCard(ctx, cardId);
-  assertInPipeline(row, scope);
-  const [pipelineRow] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, row.pipelineId));
-  if (!pipelineRow || pipelineRow.kind !== "ADMISSION" || !row.personId) {
-    throw new DomainError(t("T-032"));
-  }
-  const result = await admitPerson(ctx, row.personId, input);
-  const [won] = await ctx.tx
-    .select()
-    .from(pipelineStage)
-    .where(and(eq(pipelineStage.pipelineId, pipelineRow.id), eq(pipelineStage.isWon, true)))
-    .orderBy(asc(pipelineStage.sortOrder))
-    .limit(1);
-  if (won) {
-    await moveCard(ctx, cardId, won.id, { knownMember: true });
-  }
-  return result;
+  return runCommand(actor, async (ctx) => {
+    const row = await requireCard(ctx, cardId);
+    assertInPipeline(row, scope);
+    const [pipelineRow] = await ctx.tx
+      .select()
+      .from(pipeline)
+      .where(eq(pipeline.id, row.pipelineId));
+    if (!pipelineRow || pipelineRow.kind !== "ADMISSION" || !row.personId) {
+      throw new DomainError(t("T-032"));
+    }
+    const result = await admitPerson(ctx, row.personId, input);
+    const [won] = await ctx.tx
+      .select()
+      .from(pipelineStage)
+      .where(and(eq(pipelineStage.pipelineId, pipelineRow.id), eq(pipelineStage.isWon, true)))
+      .orderBy(asc(pipelineStage.sortOrder))
+      .limit(1);
+    if (won) {
+      await moveCard(ctx, cardId, won.id, { knownMember: true });
+    }
+    return result;
+  });
 }
 
 /** La tarjeta de la página, leída sin tomarla: ni su pipeline ni su sujeto cambian nunca. */
@@ -392,21 +411,23 @@ async function cardOfPage(
 }
 
 /** Nota sobre el sujeto de la tarjeta, persona u organización, desde la página de su pipeline. */
-async function addCardNote(
-  ctx: CommandContext,
+export function addCardNoteAs(
+  actor: Actor,
   cardId: string,
   body: string,
   scope: PipelineScope,
 ): Promise<{ id: string }> {
-  const row = await cardOfPage(ctx, cardId, scope);
-  if (row.personId) {
-    return addNote(ctx, row.personId, body);
-  }
-  if (row.organizationId) {
-    return addOrganizationNote(ctx, row.organizationId, body);
-  }
-  // `card_one_subject` no deja una tarjeta sin sujeto: si apareciera, no hay ficha donde escribir.
-  throw new DomainError(t("T-032"));
+  return runCommand(actor, async (ctx) => {
+    const row = await cardOfPage(ctx, cardId, scope);
+    if (row.personId) {
+      return addNote(ctx, row.personId, body);
+    }
+    if (row.organizationId) {
+      return addOrganizationNote(ctx, row.organizationId, body);
+    }
+    // `card_one_subject` no deja una tarjeta sin sujeto: si apareciera, no hay ficha donde escribir.
+    throw new DomainError(t("T-032"));
+  });
 }
 
 /** Lo que la página escribe de una tarea de la tarjeta; el sujeto y la tarjeta los pone el comando. */
@@ -419,70 +440,22 @@ export const cardTaskInputSchema = taskInputSchema.pick({
 type CardTaskInput = z.infer<typeof cardTaskInputSchema>;
 
 /** Tarea ligada a la tarjeta y a su sujeto, desde la página de su pipeline. */
-async function createCardTask(
-  ctx: CommandContext,
-  cardId: string,
-  input: CardTaskInput,
-  scope: PipelineScope,
-): Promise<{ id: string }> {
-  const row = await cardOfPage(ctx, cardId, scope);
-  return createTask(ctx, {
-    title: input.title,
-    kind: "GENERAL",
-    assigneeId: input.assigneeId,
-    dueAt: input.dueAt,
-    personId: row.personId ?? undefined,
-    organizationId: row.organizationId ?? undefined,
-    cardId: row.id,
-  });
-}
-
-// Wrappers con transacción para las páginas.
-
-export function createCardAs(
-  actor: Actor,
-  pipelineId: string,
-  input: CardInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createCard(ctx, pipelineId, input));
-}
-
-export function moveCardAs(actor: Actor, cardId: string, stageId: string): Promise<void> {
-  return runCommand(actor, (ctx) => moveCard(ctx, cardId, stageId));
-}
-
-export function updateCardAs(
-  actor: Actor,
-  cardId: string,
-  input: CardUpdateInput,
-  scope: PipelineScope,
-): Promise<void> {
-  return runCommand(actor, (ctx) => updateCard(ctx, cardId, input, scope));
-}
-
-export function admitFromCardAs(
-  actor: Actor,
-  cardId: string,
-  input: AdmitInput,
-  scope: PipelineScope,
-): Promise<{ membershipId: string }> {
-  return runCommand(actor, (ctx) => admitFromCard(ctx, cardId, input, scope));
-}
-
-export function addCardNoteAs(
-  actor: Actor,
-  cardId: string,
-  body: string,
-  scope: PipelineScope,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => addCardNote(ctx, cardId, body, scope));
-}
-
 export function createCardTaskAs(
   actor: Actor,
   cardId: string,
   input: CardTaskInput,
   scope: PipelineScope,
 ): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createCardTask(ctx, cardId, input, scope));
+  return runCommand(actor, async (ctx) => {
+    const row = await cardOfPage(ctx, cardId, scope);
+    return createTask(ctx, {
+      title: input.title,
+      kind: "GENERAL",
+      assigneeId: input.assigneeId,
+      dueAt: input.dueAt,
+      personId: row.personId ?? undefined,
+      organizationId: row.organizationId ?? undefined,
+      cardId: row.id,
+    });
+  });
 }

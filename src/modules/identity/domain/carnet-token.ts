@@ -4,17 +4,13 @@ import { writtenRow } from "@/db/rows";
 import { type Executor, runCommand, SYSTEM_ACTOR, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { carnetTokenRotated } from "@/domain-events/identity";
-import {
-  canParticipate,
-  getWalletMemberState,
-  lockMembershipCycle,
-  type WalletMemberState,
-} from "@/modules/people";
+import { belongsToday, getWalletMemberState, lockMembershipCycle } from "@/modules/people";
 import { carnetToken } from "../schema";
 import type { Actor } from "./actor";
 import { createWalletCarnetToken, WALLET_CARNET_TOKEN } from "./carnet-pure";
 import { ForbiddenError } from "./errors";
 import { assertAdmin } from "./guards";
+import { lockParticipant } from "./participant";
 
 interface CarnetCredential {
   personId: string;
@@ -56,7 +52,7 @@ export async function getCarnetMetadata(
   exec: Executor = getDb(),
 ): Promise<CarnetMetadata | null> {
   const state = await getWalletMemberState(exec, personId);
-  if (!state || state.anonymizedAt || state.status === "INACTIVE") {
+  if (!belongsToday(state)) {
     return null;
   }
   const [row] = await exec
@@ -65,13 +61,6 @@ export async function getCarnetMetadata(
     .where(eq(carnetToken.personId, personId))
     .limit(1);
   return row?.walletEpoch === state.walletEpoch ? row : null;
-}
-
-function requireMember(state: WalletMemberState | null): WalletMemberState {
-  if (!state || state.anonymizedAt || !canParticipate(state.status)) {
-    throw new ForbiddenError();
-  }
-  return state;
 }
 
 /** El llamador ya sostiene el lock corto de la persona dentro de esta misma transacción. */
@@ -105,7 +94,7 @@ export async function getOrCreateCarnetCredential(
   tx: Tx,
   personId: string,
 ): Promise<CarnetCredential> {
-  const state = requireMember(await lockMembershipCycle(tx, personId));
+  const state = await lockParticipant(tx, personId);
   const existing = await getCarnetCredential(personId, tx);
   if (existing?.walletEpoch === state.walletEpoch) {
     return existing;
@@ -125,7 +114,7 @@ export async function rotateCarnetTokenAs(
     assertAdmin(actor);
   }
   return runCommand(actor, async (ctx) => {
-    const state = requireMember(await lockMembershipCycle(ctx.tx, personId));
+    const state = await lockParticipant(ctx.tx, personId);
     const previous = await getCarnetCredential(personId, ctx.tx);
     // Revocar solo renueva una credencial vigente; la primera emisión siempre exige agregar el pase.
     if (!previous || previous.walletEpoch !== state.walletEpoch) {
@@ -166,12 +155,7 @@ export async function resolveCarnetToken(token: string, now = new Date()): Promi
     return null;
   }
   const state = await getWalletMemberState(db, row.personId);
-  if (
-    !state ||
-    state.anonymizedAt ||
-    state.status === "INACTIVE" ||
-    state.walletEpoch !== row.walletEpoch
-  ) {
+  if (!belongsToday(state) || state.walletEpoch !== row.walletEpoch) {
     return null;
   }
   return row.personId;

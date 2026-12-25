@@ -14,7 +14,7 @@ import { deleteAccessGrantsFor } from "./domain/access-grant";
 import { deleteCalendarTokenFor } from "./domain/calendar-token";
 import { deleteCarnetTokenFor } from "./domain/carnet-token";
 import { pruneIdentity } from "./domain/maintenance";
-import { deleteCredentialFor } from "./domain/password";
+import { deletePasswordFor } from "./domain/password";
 import { revokeAllPermissionsFor } from "./domain/permissions";
 import { destroySessionsFor } from "./domain/session";
 
@@ -80,7 +80,7 @@ onEvent(membershipChanged, async ({ personId, to }, ctx) => {
     // para qué existir y no son historia institucional (ADR-030, ADR-051). Un egresado vuelve con
     // un enlace nuevo de la junta, y lo nuevo no se toca.
     const upTo = purgeUpTo(await getWalletMemberState(command.tx, personId));
-    const credentials = await deleteCredentialFor(command.tx, personId, upTo);
+    const credentials = await deletePasswordFor(command.tx, personId, upTo);
     const grants = await deleteAccessGrantsFor(command.tx, personId, upTo);
     const permissions = await revokeAllPermissionsFor(command, personId);
     return { calendarTokens, credentials, grants, ...permissions };
@@ -104,7 +104,7 @@ onEvent(personEmailChanged, async ({ personId }, ctx) => {
 onEvent(personAnonymized, async ({ personId }, ctx) => {
   await deleteCarnetTokenFor(personId);
   await deleteCalendarTokenFor(getDb(), personId);
-  await deleteCredentialFor(getDb(), personId);
+  await deletePasswordFor(getDb(), personId);
   await deleteAccessGrantsFor(getDb(), personId);
   await destroySessionsFor(getDb(), personId);
   const result = await runCommand(SYSTEM_ACTOR, (command) =>

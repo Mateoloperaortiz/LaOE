@@ -1,10 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand, SYSTEM_ACTOR, type Tx } from "@/db/tx";
-import { canParticipate, getMembershipRef, lockMembershipCycle } from "@/modules/people";
+import { type Actor, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import {
+  belongsToday,
+  canParticipate,
+  getMembershipRef,
+  lockMembershipCycle,
+} from "@/modules/people";
 import { calendarToken } from "../schema";
 import { ForbiddenError } from "./errors";
+import { lockParticipant } from "./participant";
 
 // Token del calendario personal (ADR-038): una capacidad de solo lectura sobre la agenda propia, en
 // claro para que Ajustes muestre siempre la URL; regenerarlo invalida el anterior.
@@ -13,18 +19,6 @@ const CALENDAR_TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
 
 function newToken(): string {
   return randomBytes(24).toString("base64url");
-}
-
-/**
- * Toma el candado del ciclo de membresía y exige que la persona participe hoy. La baja y la
- * anonimización lo toman antes de confirmar, así que un token no nace de una membresía que ya no es
- * activa (ADR-116).
- */
-async function lockTokenHolder(tx: Tx, personId: string): Promise<void> {
-  const state = await lockMembershipCycle(tx, personId);
-  if (!state || state.anonymizedAt || !canParticipate(state.status)) {
-    throw new ForbiddenError();
-  }
 }
 
 /** El token vigente de la persona; se crea al primer uso. */
@@ -42,7 +36,7 @@ export async function getOrCreateCalendarToken(personId: string): Promise<string
   }
   // Leer no toma el candado; crear sí, y vuelve a mirar la membresía con él tomado.
   return runCommand(SYSTEM_ACTOR, async (ctx) => {
-    await lockTokenHolder(ctx.tx, personId);
+    await lockParticipant(ctx.tx, personId);
     const token = newToken();
     await ctx.tx
       .insert(calendarToken)
@@ -62,7 +56,7 @@ export async function rotateCalendarTokenAs(actor: Actor & { personId: string })
   const { personId } = actor;
   const token = newToken();
   await runCommand(actor, async (ctx) => {
-    await lockTokenHolder(ctx.tx, personId);
+    await lockParticipant(ctx.tx, personId);
     await ctx.tx
       .insert(calendarToken)
       .values({ personId, token })
@@ -123,7 +117,7 @@ export async function pruneCalendarTokens(): Promise<number> {
   for (const { personId } of holders) {
     deleted += await runCommand(SYSTEM_ACTOR, async (ctx) => {
       const state = await lockMembershipCycle(ctx.tx, personId);
-      if (state && !state.anonymizedAt && state.status !== "INACTIVE") {
+      if (belongsToday(state)) {
         return 0;
       }
       return deleteCalendarTokenFor(ctx.tx, personId);

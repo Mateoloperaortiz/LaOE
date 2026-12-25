@@ -7,7 +7,7 @@ import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   leaveCreativeFeedbackAs,
-  recordMarketingCheckinAs,
+  recordMarketingMeetingAs,
   recordTrainingAs,
 } from "@/modules/comms";
 import { t } from "@/shared/copy";
@@ -45,7 +45,7 @@ export async function recordTrainingAction(form: FormData) {
         await recordTrainingAs(actor, { personId, day, workshop });
       } else if (kind === "meeting") {
         const agreement = formText(form, "agreement");
-        await recordMarketingCheckinAs(actor, { personId, day, agreement });
+        await recordMarketingMeetingAs(actor, { personId, day, agreement });
       } else throw new DomainError(t("T-260"));
     },
     t("T-260"),

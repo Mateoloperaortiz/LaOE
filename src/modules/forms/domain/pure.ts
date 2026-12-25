@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizePhone } from "@/modules/people";
 import type { CopyCode } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 
 // Formularios propios sin I/O (ADR-013, ADR-037). Los textos de error viajan como códigos de copy y
 // los resuelve quien pinta.
@@ -121,7 +122,6 @@ type AnswersResult =
   | { ok: true; answers: Record<string, AnswerValue> }
   | { ok: false; errors: FieldErrors };
 
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PHONE_VALUE = /^\+?[\d\s().-]{7,20}$/;
 

@@ -1,7 +1,7 @@
-import { canParticipate } from "@/modules/people";
 import { getActor } from "./current";
 import type { Actor } from "./domain/actor";
 import { ALUMNI_HOME, alumniMayOpen } from "./domain/alumni-routes";
+import { operatesAsAdmin, operatesAsBoard } from "./domain/guards";
 
 // Quién puede seguir en una página o en una acción, y a dónde va quien no puede.
 
@@ -53,13 +53,10 @@ export async function requireMemberActor(nextPath: string): Promise<Actor> {
   return actor?.access === "MEMBER" ? actor : redirectRequest(loginUrl(nextPath));
 }
 
-/**
- * Para el área de administración: sin permiso ADMIN, a Mi OE. Misma regla que `assertAdmin`: una
- * concesión guardada no habilita operaciones mientras la persona está en licencia (ADR-082).
- */
+/** Para el área de administración: quien no opera como ADMIN va a Mi OE. */
 export async function requireAdminActor(nextPath: string): Promise<Actor> {
   const actor = await requireActor(nextPath);
-  if (!canParticipate(actor.membershipStatus) || !actor.isAdmin) {
+  if (!operatesAsAdmin(actor)) {
     return redirectRequest("/app");
   }
   return actor;
@@ -68,7 +65,7 @@ export async function requireAdminActor(nextPath: string): Promise<Actor> {
 /** Para el panel de la junta (ADR-036): ADMIN o BOARD. */
 export async function requireBoardActor(nextPath: string): Promise<Actor> {
   const actor = await requireActor(nextPath);
-  if (!actor.isAdmin && !actor.permissions.some((item) => item.code === "BOARD")) {
+  if (!operatesAsBoard(actor)) {
     return redirectRequest("/app");
   }
   return actor;

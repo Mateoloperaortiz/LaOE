@@ -1,16 +1,15 @@
-import { runCommand } from "@/db/tx";
 import { optionsOf } from "@/shared/admin-kit/options";
 import type { ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
-  createOrganization,
+  createOrganizationAs,
   getOrganization,
   listOrganizations,
   ORGANIZATION_KINDS,
   type OrganizationInput,
   type OrganizationListRow,
   organizationInputSchema,
-  updateOrganization,
+  updateOrganizationAs,
 } from "../domain/organizations";
 
 // Organizaciones (ADR-037): el kit lista, crea y edita; el detalle a medida lleva contactos, notas,
@@ -68,8 +67,8 @@ export const organizationsResource: ResourceDefinition<OrganizationListRow, Orga
     website: row.website ?? "",
     notes: row.notes,
   }),
-  create: (actor, input) => runCommand(actor, (ctx) => createOrganization(ctx, input)),
-  update: (actor, id, input) => runCommand(actor, (ctx) => updateOrganization(ctx, id, input)),
+  create: createOrganizationAs,
+  update: updateOrganizationAs,
   inlineEdit: { name: "name", kind: "kind", website: "website" },
   personalData: false,
   exportRow: (row) => ({

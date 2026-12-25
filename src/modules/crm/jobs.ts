@@ -32,12 +32,11 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { atHourIn, bogotaHourToUtc, formatDate, todayKey } from "@/shared/lib/dates";
 import { CALL_ENTRY_STATUSES } from "./domain/calls-pure";
 import { createCardFromSubmission } from "./domain/cards";
-import { openTaskForReasonAs } from "./domain/commands";
 import { deleteCredentialsFor } from "./domain/credentials";
 import { deleteNotesFor, recordAutomaticInteraction } from "./domain/interactions";
 import { recordOnboardingEvidence } from "./domain/onboarding";
 import { REQUEST_STATUSES } from "./domain/requests-pure";
-import { deleteTasksFor } from "./domain/tasks";
+import { deleteTasksFor, openTaskForReasonAs } from "./domain/tasks";
 import {
   entryFor,
   TIMELINE_RULES,

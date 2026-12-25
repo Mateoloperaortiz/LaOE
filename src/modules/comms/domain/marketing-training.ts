@@ -34,7 +34,7 @@ async function managedScope(actor: Actor, now: Date, exec: Executor) {
   return access;
 }
 
-export async function communicationsTrainingFor(personId: string, now = new Date()) {
+export async function marketingTrainingFor(personId: string, now = new Date()) {
   const db = getDb();
   const access = await scope(personId, now, db);
   if (!access) return null;
@@ -132,15 +132,15 @@ export async function recordTrainingAs(
   });
 }
 
-const checkin = z
+const meeting = z
   .object({ personId: z.cuid2(), day: z.iso.date(), agreement: z.string().trim().min(1).max(1200) })
   .strict();
-export async function recordMarketingCheckinAs(
+export async function recordMarketingMeetingAs(
   actor: Actor,
-  raw: z.input<typeof checkin>,
+  raw: z.input<typeof meeting>,
   now = new Date(),
 ) {
-  const input = checkin.parse(raw);
+  const input = meeting.parse(raw);
   return runCommand(actor, async (ctx) => {
     const access = await managedScope(actor, now, ctx.tx);
     if (!access.macro.includes(input.personId)) throw new DomainError(t("T-032"));

@@ -1,12 +1,12 @@
 import { runCommand } from "@/db/tx";
 import { creditGame } from "@/modules/participation/domain/ledger";
-import { writeConfig } from "@/modules/system";
+import { setConfigAs } from "@/modules/system";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { seedChallenge, seedQuestion } from "../factories";
 
 /** Enciende retos, insignias y boosters, que nacen apagados, a nombre de esa persona o del sistema. */
 export async function enableGamification(personId: string | null = null): Promise<void> {
-  await writeConfig({ personId, ip: null }, "gamification.enabled", true);
+  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
 }
 
 /** Trivia publicada con una pregunta de dos opciones; la correcta es la 0. */

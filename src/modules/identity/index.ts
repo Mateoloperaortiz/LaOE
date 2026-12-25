@@ -27,6 +27,7 @@ export {
   assertBoard,
   hasPermission,
   hasRecentStepUp,
+  operatesAsAdmin,
 } from "./domain/guards";
 export { requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 export { collectOwnIdentityData } from "./domain/own-data";
@@ -65,3 +66,8 @@ export {
   stepUpUrl,
 } from "./require-actor";
 export { closeCurrentSession, writeSessionCookie } from "./session-cookie";
+export {
+  initialCodeLoginState,
+  initialLoginState,
+  initialStepUpState,
+} from "./sign-in-state";

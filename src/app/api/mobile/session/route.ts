@@ -10,15 +10,15 @@ import {
 } from "@/modules/identity";
 import { hasLiveConsent } from "@/modules/people";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { ipFromHeaders } from "@/shared/lib/request";
 import { mobileJson, mobileWriteAllowed } from "../_lib/access";
 
-const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 const login = z.discriminatedUnion("method", [
-  z.object({ method: z.literal("requestCode"), email }),
+  z.object({ method: z.literal("requestCode"), email: emailSchema }),
   z.object({
     method: z.literal("code"),
-    email,
+    email: emailSchema,
     code: z
       .string()
       .trim()
@@ -27,7 +27,7 @@ const login = z.discriminatedUnion("method", [
   }),
   z.object({
     method: z.literal("password"),
-    email,
+    email: emailSchema,
     password: z.string().min(1),
     remember: z.boolean(),
   }),

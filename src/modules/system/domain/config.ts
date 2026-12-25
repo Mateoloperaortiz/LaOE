@@ -17,7 +17,7 @@ const quotaCutSchema = z.object({
   until: z.string().datetime({ offset: true }),
 });
 
-export const CONFIG = {
+const CONFIG = {
   "committees.min": z.number().int().min(1),
   "committees.max": z.number().int().min(1),
   "assemblies.requiredOrdinary": z.number().int().min(0),
@@ -209,21 +209,12 @@ async function changeConfig<Result>(
   }
 }
 
-export function writeConfig<K extends ConfigKey>(
+export function setConfigAs<K extends ConfigKey>(
   actor: Actor,
   key: K,
   value: ConfigValue<K>,
 ): Promise<void> {
   return changeConfig(actor, key, (ctx) => setConfig(ctx, key, value));
-}
-
-/** `writeConfig` para las acciones: el tipo exige que el actor sea una persona y no el sistema. */
-export function setConfigAs<K extends ConfigKey>(
-  actor: Actor & { personId: string },
-  key: K,
-  value: ConfigValue<K>,
-): Promise<void> {
-  return writeConfig(actor, key, value);
 }
 
 /** Las claves que no se siembran y cuyo valor por defecto lo pone el código cuando no hay fila. */

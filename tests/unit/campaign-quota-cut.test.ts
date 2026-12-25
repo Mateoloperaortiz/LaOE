@@ -6,7 +6,7 @@ import {
   quotaCutFor,
   quotaCutUntil,
   readQuotaCut,
-} from "@/modules/comms/domain/pure";
+} from "@/modules/comms/domain/quota-pure";
 
 // Cuánto dura el corte de las campañas según la causa del rechazo, y cómo se lee lo que quedó
 // guardado en `campaigns.quotaExhaustedAt` (ADR-116).

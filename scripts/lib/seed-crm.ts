@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { requestKindLabel, templateStages } from "@/modules/crm";
+import { closedAtForStage } from "@/modules/crm/domain/pipelines-pure";
 import {
   card,
   internalCall,
@@ -273,7 +274,7 @@ async function upsertCard(
     pipelineId: pipe.id,
     stageId: stage.id,
     enteredStageAt: at,
-    closedAt: stage.isWon || stage.isLost ? at : null,
+    closedAt: closedAtForStage(stage, at),
     createdAt: at,
   });
 }

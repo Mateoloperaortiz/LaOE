@@ -27,6 +27,7 @@ export {
   creativeMentoringFor,
   leaveCreativeFeedbackAs,
 } from "./domain/creative-mentoring";
+export { DEFAULT_PREFERENCES } from "./domain/delivery-pure";
 export {
   countUnreadInbox,
   INBOX_FILTER_KEYS,
@@ -37,8 +38,8 @@ export {
   openInboxItem,
 } from "./domain/inbox";
 export {
-  communicationsTrainingFor,
-  recordMarketingCheckinAs,
+  marketingTrainingFor,
+  recordMarketingMeetingAs,
   recordTrainingAs,
 } from "./domain/marketing-training";
 export { listMessagesFor, type MessageView } from "./domain/messages";
@@ -58,7 +59,6 @@ export {
   unsubscribeTokenExists,
   updatePreferencesAs,
 } from "./domain/preferences";
-export { DEFAULT_PREFERENCES, splitPush } from "./domain/pure";
 export {
   type CampaignHold,
   type CampaignQuotaStatus,

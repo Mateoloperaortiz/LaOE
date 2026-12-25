@@ -1,3 +1,4 @@
+import { type NotificationRequested, notificationRequestedSchema } from "@/domain-events/comms";
 import { sendNativePush } from "@/shared/adapters/native-push";
 import {
   buildPushPayload,
@@ -9,15 +10,10 @@ import {
 import { t, tList } from "@/shared/copy";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { logger } from "@/shared/log";
+import { notificationExpired, shouldDeliver } from "./delivery-pure";
 import { recordInbox } from "./inbox";
 import { findRecordedMessage, listAlreadyNotified } from "./messages";
 import { listPreferencesFor } from "./preferences";
-import {
-  type NotificationRequested,
-  notificationExpired,
-  notificationRequestedSchema,
-  shouldDeliver,
-} from "./pure";
 import { lockPushNotification, reservePushDeliveries, sendPushDelivery } from "./push-deliveries";
 import {
   canAddressDevice,

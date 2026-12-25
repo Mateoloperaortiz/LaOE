@@ -23,12 +23,10 @@ import { type JobContext, onEvent, registerHandler } from "@/jobs/registry";
 import { onMembershipEnded } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
-import { renderHtml, renderPlain, splitTitleBody } from "@/shared/copy/render";
 import { siteUrl } from "@/shared/lib/site-url";
 import { runCampaignTick } from "./domain/campaign-batch";
+import { emailPermanenceOutcome, sendEventEmail } from "./domain/event-emails";
 import {
-  emailPermanenceOutcome,
-  plainMailFooter,
   pushAccessGrantIssued,
   pushAnnouncement,
   pushBadgeUnlocked,
@@ -44,7 +42,6 @@ import { deleteInboxFor, pruneInbox, recordInbox } from "./domain/inbox";
 import { deleteMessagesFor } from "./domain/messages";
 import { type DeliveryStats, deliverNotification } from "./domain/notify";
 import { deletePreferencesFor } from "./domain/preferences";
-import { sendTransactionalEmail } from "./domain/send";
 import { deliverSportSurfaces } from "./domain/sport-surfaces";
 import { deleteSubscriptionsFor } from "./domain/subscriptions";
 import { unlessAnonymized } from "./domain/unless-anonymized";
@@ -170,39 +167,17 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
   );
 });
 
-/**
- * El correo de un evento sale una sola vez (ADR-115): su clave es el id de la fila del outbox, el mismo
- * en cada reintento. Quien lo llama lo envuelve en `unlessAnonymized`, porque el registro que evita el
- * reenvío se borra al anonimizar (ADR-116).
- */
-async function sendEventEmail(
-  ctx: JobContext,
-  personId: string,
-  to: string,
-  code: "T-200" | "T-205",
-  values: Record<string, string>,
-) {
-  const { title: subject, body } = splitTitleBody(t(code, values));
-  const footer = plainMailFooter();
-  return sendTransactionalEmail(
-    {
-      personId,
-      to,
-      subject,
-      text: `${renderPlain(body)}\n\n${footer.text}`,
-      html: `<p>${renderHtml(body)}</p>${footer.html}`,
-    },
-    new Date(),
-    { dedupeKey: `event:${ctx.id}:${code}` },
-  );
-}
-
 onEvent(personAdmitted, async ({ personId, email, firstName, committees }, ctx) => {
   const receipt = await unlessAnonymized(personId, () =>
-    sendEventEmail(ctx, personId, email, "T-200", {
-      nombre: firstName || t("T-1056"),
-      url: siteUrl("/ingresar"),
-      comités: committees.join(", "),
+    sendEventEmail({
+      personId,
+      to: email,
+      copy: t("T-200", {
+        nombre: firstName || t("T-1056"),
+        url: siteUrl("/ingresar"),
+        comités: committees.join(", "),
+      }),
+      dedupeKey: `event:${ctx.id}:T-200`,
     }),
   );
   if (!receipt) {
@@ -225,11 +200,16 @@ onEvent(requestDecided, async (payload, ctx) => {
   }
   const [approvedLabel, rejectedLabel] = tList("T-1061");
   const delivered = await unlessAnonymized(personId, async () => {
-    const receipt = await sendEventEmail(ctx, personId, email, "T-205", {
-      nombre: firstName || t("T-1056"),
-      tipo: kindLabel,
-      decisión: status === "APPROVED" ? approvedLabel : rejectedLabel,
-      motivo: reason ? ` ${t("T-1062", { motivo: reason })}` : "",
+    const receipt = await sendEventEmail({
+      personId,
+      to: email,
+      copy: t("T-205", {
+        nombre: firstName || t("T-1056"),
+        tipo: kindLabel,
+        decisión: status === "APPROVED" ? approvedLabel : rejectedLabel,
+        motivo: reason ? ` ${t("T-1062", { motivo: reason })}` : "",
+      }),
+      dedupeKey: `event:${ctx.id}:T-205`,
     });
     return { receipt, stats: await pushRequestDecided(payload) };
   });

@@ -12,7 +12,6 @@ import {
   sendTransactionalEmail,
   setMailTransportsForTests,
   setPushSenderForTests,
-  splitPush,
 } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { createRequestAs, decideRequestAs } from "@/modules/crm";
@@ -20,6 +19,7 @@ import { issueAccessGrantAs } from "@/modules/identity";
 import { admitPersonAs } from "@/modules/people";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
+import { splitTitleBody } from "@/shared/copy/render";
 import { logger } from "@/shared/log";
 import {
   leaveUntilSoon,
@@ -187,7 +187,7 @@ describe("correos de un evento que el poller reintenta", () => {
     expect(afterRetry[0]).toMatchObject({
       status: "SENT",
       kind: "TRANSACTIONAL",
-      subject: splitPush(t("T-2132")).title,
+      subject: splitTitleBody(t("T-2132")).title,
     });
 
     // Otro enlace para la misma persona es otro evento: avisa otra vez.

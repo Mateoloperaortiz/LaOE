@@ -128,6 +128,9 @@ export function markdownToPlain(markdown: string): string {
     .replace(/(^|[^_\w])_([^_\n]+?)_(?!\w)/g, "$1$2");
 }
 
+/** El hueco del pie legal (T-208) donde va el enlace de baja. */
+export const UNSUBSCRIBE_SLOT = "{enlace de baja si aplica}";
+
 interface EmailWrap {
   /** Cabecera del correo (T-001). */
   siteName: string;
@@ -135,7 +138,7 @@ interface EmailWrap {
   bodyText: string;
   /** Cierre "Lo hacemos por vos" (T-002). */
   closing: string;
-  /** Pie legal (T-208) con `{enlace de baja si aplica}` sin resolver. */
+  /** Pie legal (T-208) con `UNSUBSCRIBE_SLOT` sin resolver. */
   footer: string;
   /** Texto del enlace de baja (T-210) y su URL; sin URL el pie no lleva enlace. */
   unsubscribe?: { label: string; url: string };
@@ -144,13 +147,13 @@ interface EmailWrap {
 /** Envoltorio de T-207: cabecera textual, cuerpo, cierre y pie legal con el enlace de baja. */
 export function wrapEmail(wrap: EmailWrap): { html: string; text: string; preview: string } {
   const footerHtml = escapeHtml(wrap.footer).replace(
-    "{enlace de baja si aplica}",
+    UNSUBSCRIBE_SLOT,
     wrap.unsubscribe
       ? `<a href="${wrap.unsubscribe.url}" style="color:#001f3e;text-decoration:underline">${escapeHtml(wrap.unsubscribe.label)}</a>`
       : "",
   );
   const footerText = wrap.footer.replace(
-    "{enlace de baja si aplica}",
+    UNSUBSCRIBE_SLOT,
     wrap.unsubscribe ? `${wrap.unsubscribe.label}: ${wrap.unsubscribe.url}` : "",
   );
   // `preview` es el fragmento sin `html` ni `body`: la vista previa del admin lo inserta en la página

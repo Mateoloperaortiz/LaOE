@@ -166,7 +166,7 @@ export async function signInWithPassword(input: SignInInput): Promise<SignInResu
  * Borra la contraseña de una persona: la llaman el retiro y la anonimización (ADR-014, ADR-030).
  * Con `upTo`, solo la fijada hasta ese instante (la baja de un egresado; ADR-184).
  */
-export async function deleteCredentialFor(
+export async function deletePasswordFor(
   exec: Executor,
   personId: string,
   upTo?: Date,

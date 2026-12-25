@@ -4,7 +4,8 @@ import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { type StepUpState, stepUpAction } from "../actions";
+import { stepUpAction } from "../actions";
+import type { StepUpState } from "../sign-in-state";
 import { CurrentPassword } from "./CurrentPassword";
 import { CodeField } from "./SignInFields";
 

@@ -13,7 +13,7 @@ import {
   createCall,
   getCall,
   listCalls,
-  setCallStatus,
+  setCallStatusAs,
   updateCall,
 } from "../domain/calls";
 import { CALL_SELECTIONS, CALL_STATUSES } from "../domain/calls-pure";
@@ -190,9 +190,7 @@ export const callsResource: ResourceDefinition<CallRow, CallInput> = {
   ],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "open" || actionKey === "close") {
-      await runCommand(actor, (ctx) =>
-        setCallStatus(ctx, id, actionKey === "open" ? "OPEN" : "CLOSED"),
-      );
+      await setCallStatusAs(actor, id, actionKey === "open" ? "OPEN" : "CLOSED");
     }
   },
   personalData: false,

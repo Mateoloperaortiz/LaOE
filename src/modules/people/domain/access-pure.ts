@@ -22,6 +22,21 @@ export function canParticipate(status: MembershipStatus | null | undefined): boo
   return status != null && OPERATING_STATUSES.includes(status);
 }
 
+interface MemberState {
+  status: MembershipStatus;
+  anonymizedAt: Date | null;
+}
+
+/** Sigue en la OE: tiene membresía sin terminar, aunque esté en licencia, y no fue anonimizada. */
+export function belongsToday<S extends MemberState>(state: S | null): state is S {
+  return state !== null && !state.anonymizedAt && state.status !== "INACTIVE";
+}
+
+/** Además de seguir en la OE, hoy participa: una licencia no alcanza. */
+export function participatesToday<S extends MemberState>(state: S | null): state is S {
+  return state !== null && !state.anonymizedAt && canParticipate(state.status);
+}
+
 /** Con qué entra una persona: como miembro, como egresado (ADR-184) o no entra. */
 export type SignInAccess = "MEMBER" | "ALUMNI";
 

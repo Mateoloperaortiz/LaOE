@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getCurrentMembership, isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
@@ -77,6 +77,14 @@ export async function markOnboardingStep(
     after: { stepKey, source },
   });
   return true;
+}
+
+export function markOnboardingStepAs(
+  actor: Actor & { personId: string },
+  termId: string,
+  stepKey: string,
+): Promise<boolean> {
+  return runCommand(actor, (ctx) => markOnboardingStep(ctx, actor.personId, termId, stepKey));
 }
 
 type OnboardingEvidence =

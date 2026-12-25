@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gt, inArray, isNull, lte, type SQL } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
-import type { Executor, Tx } from "@/db/tx";
+import type { Tx } from "@/db/tx";
 import { listLiveConsentHolders, listMailingRefs } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
@@ -13,15 +13,18 @@ import { campaign, campaignRecipient } from "../schema";
 import { type CampaignRow, lockCampaignRow, resolveAudience } from "./campaigns";
 import { recordInbox } from "./inbox";
 import { ensureUnsubscribeToken } from "./preferences";
-import { campaignRoom } from "./pure";
+import {
+  type CampaignQuota,
+  campaignQuota,
+  campaignQuotaCut,
+  countClaimed,
+  markCampaignQuotaExhausted,
+} from "./quota";
+import { campaignRoom } from "./quota-pure";
 import {
   type CampaignDeferral,
   type CampaignEmail,
-  type CampaignQuota,
   type CampaignReceipt,
-  campaignQuota,
-  campaignQuotaCut,
-  markCampaignQuotaExhausted,
   recordedCampaignEmail,
   sendCampaignEmail,
   sentTodayVia,
@@ -110,21 +113,6 @@ interface QuotaRoom {
   retake: number;
   /** Destinatarios sin reclamo que puede tomar: lo que queda después de todas las reservas. */
   fresh: number;
-}
-
-/** Destinatarios reclamados y sin resultado de las campañas en curso, según la condición del reclamo. */
-export async function countClaimed(db: Executor, claim: SQL): Promise<number> {
-  return db.$count(
-    campaignRecipient,
-    and(
-      eq(campaignRecipient.status, "PENDING"),
-      claim,
-      inArray(
-        campaignRecipient.campaignId,
-        db.select({ id: campaign.id }).from(campaign).where(eq(campaign.status, "SENDING")),
-      ),
-    ),
-  );
 }
 
 /**

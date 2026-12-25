@@ -1,8 +1,8 @@
 import { listInteractions } from "@/modules/crm";
-import { assigneeOptions } from "@/modules/crm/admin";
+import { assigneeOptions, taskKindLabels } from "@/modules/crm/admin";
 import { DOCUMENT_TYPE_CODES, listAllTags } from "@/modules/people";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
-import { namedOptions } from "@/shared/admin-kit/options";
+import { namedOptions, optionsOf } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
 import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
@@ -181,7 +181,6 @@ export async function NotePanel({ frame, noteId }: { frame: PanelFrame; noteId: 
 export async function TaskPanel({ frame }: { frame: PanelFrame }) {
   const assignees = await assigneeOptions();
   const [title, assignee, due, , , kind] = tList("T-459");
-  const [general, deletion] = tList("T-461");
   return (
     <PersonPanel frame={frame} title={tList("T-433")[6]} action={createTaskAction}>
       <TextField id="campo-title" label={title} name="title" required />
@@ -199,10 +198,7 @@ export async function TaskPanel({ frame }: { frame: PanelFrame }) {
         label={kind}
         name="kind"
         defaultValue="GENERAL"
-        options={[
-          { value: "GENERAL", label: general },
-          { value: "DELETION_REQUEST", label: deletion },
-        ]}
+        options={optionsOf(["GENERAL", "DELETION_REQUEST"], taskKindLabels)}
       />
     </PersonPanel>
   );

@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { containsText, filterBy } from "@/db/filters";
 import { advisoryLock } from "@/db/locks";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import type { CommandContext, Executor } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
 import { requireConfigIn } from "@/modules/system";
 import { t } from "@/shared/copy";
@@ -19,7 +19,7 @@ import { type PersonScope, scopedPersonId } from "./person-scope";
 // por dos entradas (ADR-115): `createTask`, a mano desde una ficha, y `openTaskForReason`, la que
 // abre el sistema, una sola por motivo y sujeto mientras siga abierta.
 
-const TASK_KINDS = [
+export const TASK_KINDS = [
   "GENERAL",
   "DELETION_REQUEST",
   "REQUEST",
@@ -145,6 +145,10 @@ export async function createTask(ctx: CommandContext, input: TaskInput): Promise
   return row;
 }
 
+export function createTaskAs(actor: Actor, input: TaskInput): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => createTask(ctx, input));
+}
+
 /**
  * Por qué abre el sistema una tarea, y sobre quién o qué: un conjunto cerrado. El motivo y su
  * sujeto son la identidad de la tarea mientras siga abierta; el título es solo lo que se lee.
@@ -180,7 +184,7 @@ function isInstant(value: unknown): value is Date {
   return value instanceof Date && !Number.isNaN(value.getTime());
 }
 
-export interface ReasonTaskInput {
+interface ReasonTaskInput {
   reason: TaskReason;
   title: string;
   assigneeId: string | null;
@@ -391,6 +395,14 @@ export async function openTaskForReason(
   return { id: row.id, created: true };
 }
 
+/** La tarea de un motivo en su propia transacción: así la abren los handlers, a nombre del sistema. */
+export function openTaskForReasonAs(
+  actor: Actor,
+  input: ReasonTaskInput,
+): Promise<{ id: string; created: boolean }> {
+  return runCommand(actor, (ctx) => openTaskForReason(ctx, input));
+}
+
 export async function completeTask(ctx: CommandContext, id: string): Promise<void> {
   const row = await requireRow(ctx.tx.select().from(task).where(eq(task.id, id)));
   if (row.status === "DONE") {
@@ -413,17 +425,18 @@ export async function completeTask(ctx: CommandContext, id: string): Promise<voi
  * Completa una tarea desde la ficha de su persona, que es obligatoria (ADR-122): la tarea sobre
  * otra persona responde como una que no existe.
  */
-export async function completePersonTask(
-  ctx: CommandContext,
-  id: string,
-  scope: PersonScope,
-): Promise<void> {
-  const personId = scopedPersonId(scope);
-  const [row] = await ctx.tx.select({ personId: task.personId }).from(task).where(eq(task.id, id));
-  if (!row || personId === null || row.personId !== personId) {
-    throw new DomainError(t("T-032"));
-  }
-  await completeTask(ctx, id);
+export function completePersonTaskAs(actor: Actor, id: string, scope: PersonScope): Promise<void> {
+  return runCommand(actor, async (ctx) => {
+    const personId = scopedPersonId(scope);
+    const [row] = await ctx.tx
+      .select({ personId: task.personId })
+      .from(task)
+      .where(eq(task.id, id));
+    if (!row || personId === null || row.personId !== personId) {
+      throw new DomainError(t("T-032"));
+    }
+    await completeTask(ctx, id);
+  });
 }
 
 export async function countOpenTasksFor(personId: string): Promise<number> {

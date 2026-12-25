@@ -32,6 +32,12 @@ import { DELIVERY } from "./media-pure";
 export type DocumentRow = typeof document.$inferSelect;
 export type ArticleRow = typeof documentArticle.$inferSelect;
 
+export function unitTitle(unit: Pick<ArticleRow, "unitType" | "number" | "title">): string {
+  if (unit.unitType === "SECTION") return unit.title;
+  const article = t("T-397", { n: unit.number ?? "" });
+  return unit.title ? `${article} · ${unit.title}` : article;
+}
+
 export const prepareDocumentSchema = z.object({
   filename: z.string().trim().min(1).max(200),
   byteSize: z.number().int().positive(),

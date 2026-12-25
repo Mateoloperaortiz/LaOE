@@ -11,8 +11,8 @@ import {
   HIGHLIGHT,
   listPublishedDocuments,
   searchArticles,
+  unitTitle,
 } from "@/modules/content";
-import { unitTitle } from "@/modules/content/components/DocumentReader";
 import { recordOnboardingEvidence } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emailSchema } from "@/shared/lib/email";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 
 // Solicitudes sin I/O (ADR-031, ADR-037): un payload por tipo y el conjunto de comités que resulta de un
@@ -13,7 +14,6 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const REQUEST_STATUSES_AND_ALL = [...REQUEST_STATUSES, "ALL"] as const;
 
 const reason = z.string().trim().min(2).max(500);
-const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
 export const leavePayloadSchema = z.object({
   reason,
@@ -25,7 +25,7 @@ export const resignationPayloadSchema = z.object({
   reason,
   memorialConsent: z.boolean().default(false),
   contactConsent: z.boolean().default(false),
-  personalEmail: email.optional(),
+  personalEmail: emailSchema.optional(),
 });
 
 /** Causales de excusa válida del Anexo 1 del Reglamento, en el orden de T-2215. */

@@ -6,7 +6,7 @@ import { uniqueIds } from "@/shared/lib/unique-ids";
 import { card, pipeline, pipelineStage } from "../schema";
 import { organizationNames } from "./organizations";
 import { listStages } from "./pipelines";
-import type { PipelineKind } from "./pipelines-pure";
+import { isOpenStage, type PipelineKind } from "./pipelines-pure";
 
 // Tarjetas (02-crm.md, ADR-037): una persona o una organización avanzando por un pipeline.
 
@@ -160,6 +160,3 @@ export async function listBoardSummaries(): Promise<BoardSummary[]> {
       .map((stage) => ({ name: stage.name, open: counts.get(stage.id) ?? 0 })),
   }));
 }
-
-export const isOpenStage = (stage: { isWon: boolean; isLost: boolean }) =>
-  !stage.isWon && !stage.isLost;

@@ -11,6 +11,7 @@ import { redactAuditEntries } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
+import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
 import {
   candidacyApproval,
@@ -42,8 +43,6 @@ import { lockMembershipCycle } from "./wallet-member";
 // historial y emite `membership.changed`; salir y anonimizar siguen ADR-030 y ADR-034.
 
 export type MembershipRecord = typeof membership.$inferSelect;
-
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
 export const changeStatusSchema = z.object({
   to: z.enum(["ACTIVE", "ON_LEAVE", "HONORARY"]),

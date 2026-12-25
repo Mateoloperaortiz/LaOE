@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getActor, safeNextPath } from "@/modules/identity";
-import { initialLoginState } from "@/modules/identity/actions";
+import { getActor, initialLoginState, safeNextPath } from "@/modules/identity";
 import { LoginForm } from "@/modules/identity/components/LoginForm";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -22,7 +21,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/ingresar">
         <p className="sign-in-notice">{next.startsWith("/a/") ? t("T-100") : t("T-864")}</p>
       ) : null}
       <p>{t("T-2093")}</p>
-      <LoginForm initialState={await initialLoginState(next)} />
+      <LoginForm initialState={initialLoginState(next)} />
       <Link href={`/ingresar/codigo?next=${encodeURIComponent(next)}`} className="boton-secundario">
         {t("T-2099")}
       </Link>

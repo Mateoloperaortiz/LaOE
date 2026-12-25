@@ -20,6 +20,7 @@ import {
   normalizePhone,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { organization, organizationContact, organizationTag } from "../schema";
@@ -48,8 +49,6 @@ const contactInputSchema = z.object({
 });
 
 type ContactInput = z.infer<typeof contactInputSchema>;
-
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
 export const externalContactSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -255,26 +254,35 @@ export async function createOrganization(
   return row;
 }
 
-export async function updateOrganization(
-  ctx: CommandContext,
+export function createOrganizationAs(
+  actor: Actor,
+  input: OrganizationInput,
+): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => createOrganization(ctx, input));
+}
+
+export function updateOrganizationAs(
+  actor: Actor,
   id: string,
   input: OrganizationInput,
 ): Promise<void> {
-  const before = await requireRow(
-    ctx.tx.select().from(organization).where(eq(organization.id, id)),
-  );
-  const values = toValues(input);
-  await ctx.tx
-    .update(organization)
-    .set(values)
-    .where(eq(organization.id, id))
-    .catch(rejectTakenName);
-  await ctx.audit({
-    action: "organization.updated",
-    entityType: "organization",
-    entityId: id,
-    before,
-    after: values,
+  return runCommand(actor, async (ctx) => {
+    const before = await requireRow(
+      ctx.tx.select().from(organization).where(eq(organization.id, id)),
+    );
+    const values = toValues(input);
+    await ctx.tx
+      .update(organization)
+      .set(values)
+      .where(eq(organization.id, id))
+      .catch(rejectTakenName);
+    await ctx.audit({
+      action: "organization.updated",
+      entityType: "organization",
+      entityId: id,
+      before,
+      after: values,
+    });
   });
 }
 
@@ -334,6 +342,14 @@ async function addContact(
   return row;
 }
 
+export function addContactAs(
+  actor: Actor,
+  organizationId: string,
+  input: ContactInput,
+): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => addContact(ctx, organizationId, input));
+}
+
 /** Crea la persona externa y la vincula en la misma transacción. */
 export async function createExternalContact(
   ctx: CommandContext,
@@ -356,91 +372,6 @@ export async function createExternalContact(
   return { id: contact.id, personId: created.id };
 }
 
-async function removeContact(
-  ctx: CommandContext,
-  organizationId: string,
-  personId: string,
-): Promise<boolean> {
-  const deleted = await ctx.tx
-    .delete(organizationContact)
-    .where(contactOf(organizationId, personId))
-    .returning({ id: organizationContact.id });
-  if (deleted.length > 0) {
-    await ctx.audit({
-      action: "organization.contact-removed",
-      entityType: "organization",
-      entityId: organizationId,
-      after: { personId },
-    });
-  }
-  return deleted.length > 0;
-}
-
-async function setPrimaryContact(
-  ctx: CommandContext,
-  organizationId: string,
-  personId: string,
-): Promise<void> {
-  await clearPrimary(ctx, organizationId);
-  await ctx.tx
-    .update(organizationContact)
-    .set({ isPrimary: true })
-    .where(contactOf(organizationId, personId));
-  await ctx.audit({
-    action: "organization.primary-set",
-    entityType: "organization",
-    entityId: organizationId,
-    after: { personId },
-  });
-}
-
-/** Deja las etiquetas de la organización exactamente como dice la lista. */
-async function setOrganizationTags(
-  ctx: CommandContext,
-  organizationId: string,
-  tagIds: string[],
-): Promise<void> {
-  const wanted = uniqueIds(tagIds);
-  await ctx.tx.delete(organizationTag).where(eq(organizationTag.organizationId, organizationId));
-  if (wanted.length > 0) {
-    await ctx.tx
-      .insert(organizationTag)
-      .values(wanted.map((tagId) => ({ organizationId, tagId })))
-      .onConflictDoNothing();
-  }
-  await ctx.audit({
-    action: "organization.tags-set",
-    entityType: "organization",
-    entityId: organizationId,
-    after: wanted,
-  });
-}
-
-// Wrappers con transacción para las páginas.
-
-export function createOrganizationAs(
-  actor: Actor,
-  input: OrganizationInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createOrganization(ctx, input));
-}
-
-export function updateOrganizationAs(
-  actor: Actor,
-  id: string,
-  input: OrganizationInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => updateOrganization(ctx, id, input));
-}
-
-export function addContactAs(
-  actor: Actor,
-  organizationId: string,
-  input: ContactInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => addContact(ctx, organizationId, input));
-}
-
 export function createExternalContactAs(
   actor: Actor,
   organizationId: string,
@@ -454,7 +385,21 @@ export function removeContactAs(
   organizationId: string,
   personId: string,
 ): Promise<boolean> {
-  return runCommand(actor, (ctx) => removeContact(ctx, organizationId, personId));
+  return runCommand(actor, async (ctx) => {
+    const deleted = await ctx.tx
+      .delete(organizationContact)
+      .where(contactOf(organizationId, personId))
+      .returning({ id: organizationContact.id });
+    if (deleted.length > 0) {
+      await ctx.audit({
+        action: "organization.contact-removed",
+        entityType: "organization",
+        entityId: organizationId,
+        after: { personId },
+      });
+    }
+    return deleted.length > 0;
+  });
 }
 
 export function setPrimaryContactAs(
@@ -462,13 +407,41 @@ export function setPrimaryContactAs(
   organizationId: string,
   personId: string,
 ): Promise<void> {
-  return runCommand(actor, (ctx) => setPrimaryContact(ctx, organizationId, personId));
+  return runCommand(actor, async (ctx) => {
+    await clearPrimary(ctx, organizationId);
+    await ctx.tx
+      .update(organizationContact)
+      .set({ isPrimary: true })
+      .where(contactOf(organizationId, personId));
+    await ctx.audit({
+      action: "organization.primary-set",
+      entityType: "organization",
+      entityId: organizationId,
+      after: { personId },
+    });
+  });
 }
 
+/** Deja las etiquetas de la organización exactamente como dice la lista. */
 export function setOrganizationTagsAs(
   actor: Actor,
   organizationId: string,
   tagIds: string[],
 ): Promise<void> {
-  return runCommand(actor, (ctx) => setOrganizationTags(ctx, organizationId, tagIds));
+  return runCommand(actor, async (ctx) => {
+    const wanted = uniqueIds(tagIds);
+    await ctx.tx.delete(organizationTag).where(eq(organizationTag.organizationId, organizationId));
+    if (wanted.length > 0) {
+      await ctx.tx
+        .insert(organizationTag)
+        .values(wanted.map((tagId) => ({ organizationId, tagId })))
+        .onConflictDoNothing();
+    }
+    await ctx.audit({
+      action: "organization.tags-set",
+      entityType: "organization",
+      entityId: organizationId,
+      after: wanted,
+    });
+  });
 }
