@@ -8,6 +8,7 @@ import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { pct } from "../_kit/figures";
 
 // Los panoramas por rol (ADR-169): un bloque por cada rol del actor, con numerales grandes en la
 // letra condensada. Son agregados sin nombres, salvo la dirección de un comité, que ya ve a su
@@ -67,10 +68,6 @@ function Cifra({ label, value, href }: { label: string; value: number | string; 
       )}
     </li>
   );
-}
-
-function pct(value: number | null): string {
-  return value === null ? "—" : `${value} %`;
 }
 
 /** Las personas en riesgo de un comité o de toda la OE, contando a las que ya no alcanzan. */

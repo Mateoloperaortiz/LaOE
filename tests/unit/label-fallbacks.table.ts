@@ -18,7 +18,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/avales/_ui/AvalList.tsx": [0, 0, 0, 1],
   "src/app/admin/avales/_ui/AvalPanel.tsx": [0, 0, 0, 1],
   "src/app/admin/avales/_ui/Decision.tsx": [0, 0, 0, 1],
-  "src/app/admin/faltas/page.tsx": [0, 0, 0, 1],
+  "src/app/admin/faltas/_ui/RecordSanction.tsx": [0, 0, 0, 1],
   "src/app/admin/_kit/ContractDetails.tsx": [0, 0, 0, 2],
   "src/app/admin/_kit/FinancialApprovals.tsx": [0, 0, 0, 2],
   "src/app/admin/_kit/desk.ts": [1, 0, 0, 0],

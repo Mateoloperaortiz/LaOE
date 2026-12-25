@@ -2,217 +2,71 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { single, withQuery } from "@/app/_lib/search";
-import {
-  getPeopleByIds,
-  listSanctionsOfTerm,
-  listTermRoster,
-  SANCTION_KINDS,
-} from "@/modules/people";
+import { listSanctionsOfTerm } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
-import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, todayKey } from "@/shared/lib/dates";
+import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Badge } from "@/shared/ui/Badge";
-import { Banner } from "@/shared/ui/Banner";
-import { Button, buttonClass } from "@/shared/ui/Button";
-import { DetailPanel } from "@/shared/ui/DetailPanel";
-import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
+import { buttonClass } from "@/shared/ui/Button";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { recordGhSanctionAction, revokeGhSanctionAction } from "./actions";
+import { formatDay } from "../_kit/facts";
+import { SavedBanner } from "../_kit/SavedBanner";
+import { decidesAs } from "../_kit/seats";
+import { listCandidates, RecordSanction } from "./_ui/RecordSanction";
+import { SanctionDetail, StateBadge } from "./_ui/SanctionDetail";
 
 // Faltas y sanciones de Gestión Humana (ADR-196): quien decide por la VP de GH registra cualquier
 // sanción, que vale de una vez, y anula una avalada con su motivo. Las faltas que anotan los
 // comités le llegan a «Avales». ADMIN ve la lista sin botones: no sanciona.
 
-const [titulo] = tList("T-5097");
+const [titulo, intro] = tList("T-5097");
 export const metadata: Metadata = { title: titulo };
 
-const TONE = {
-  LIVE: "error",
-  EXPIRED: "neutral",
-  REVOKED: "neutral",
-  PENDING: "aviso",
-  REJECTED: "neutral",
-} as const;
+const PATH = "/admin/faltas";
 
 export default async function Page({ searchParams }: PageProps<"/admin/faltas">) {
-  const roles = await requireAdminAreaRoles("/admin/faltas");
-  const canAct = roles.boardSeats.some((item) => item.seat === "VP_GH");
+  const roles = await requireAdminAreaRoles(PATH);
+  const canAct = decidesAs(roles, "VP_GH");
   if (!roles.isAdmin && !canAct) redirect("/admin");
   const query = await searchParams;
   const term = await getCurrentTerm();
-  const [heading, intro] = tList("T-5097");
-  const [persona, eligePersona, vacio, volver] = tList("T-5098");
-  const [, causa, referencia, fechaFalta, , comite] = tList("T-5096");
-  const [campoTipo, campoCausal, campoReferencia, campoFecha, campoHasta] = tList("T-2230");
-  const [registrar, anular] = tList("T-2232");
-  const kinds = tLabels("T-2229", SANCTION_KINDS);
-  const columnas = tList("T-5101");
-  const error = single(query.error);
-  const close = "/admin/faltas";
-  const day = (key: string) => formatDate(new Date(`${key}T12:00:00Z`));
-  if (!term) {
-    return <ScreenHeader title={heading} description={t("T-827")} />;
-  }
+  if (!term) return <ScreenHeader title={titulo} description={t("T-827")} />;
 
   const sanctions = await listSanctionsOfTerm(term.id);
-  const selected = sanctions.find((row) => row.id === single(query.sancion)) ?? null;
-  const creating = canAct && single(query.nueva) === "1";
-  const roster = creating ? await listTermRoster(term.id) : [];
-  const candidates = creating
-    ? [
-        ...(
-          await getPeopleByIds([
-            ...new Set(
-              roster
-                .filter((row) => row.status !== "INACTIVE" && row.leftAt === null)
-                .map((row) => row.personId),
-            ),
-          ])
-        ).values(),
-      ].sort((a, b) => a.fullName.localeCompare(b.fullName, "es-CO"))
-    : [];
-
-  const form = creating ? (
-    <DetailPanel title={registrar} closeHref={close} closeLabel={volver}>
-      <p className="text-sm text-tinta-secundaria">{t("T-2231")}</p>
-      <form action={recordGhSanctionAction} className="flex flex-col gap-3">
-        <Field id="falta-persona" label={persona}>
-          <Select id="falta-persona" name="personId" required defaultValue="">
-            <option value="" disabled>
-              {eligePersona}
-            </option>
-            {candidates.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.fullName || item.email}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="falta-tipo" label={campoTipo}>
-          <Select id="falta-tipo" name="kind" required>
-            {SANCTION_KINDS.map((code) => (
-              <option key={code} value={code}>
-                {kinds[code]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="falta-causa" label={campoCausal}>
-          <TextArea
-            id="falta-causa"
-            name="cause"
-            required
-            minLength={5}
-            maxLength={1000}
-            rows={4}
-          />
-        </Field>
-        <Field id="falta-referencia" label={campoReferencia}>
-          <TextInput id="falta-referencia" name="reference" maxLength={120} />
-        </Field>
-        <Field id="falta-fecha" label={campoFecha}>
-          <TextInput
-            id="falta-fecha"
-            name="occurredOn"
-            type="date"
-            required
-            defaultValue={todayKey()}
-          />
-        </Field>
-        <Field id="falta-hasta" label={campoHasta}>
-          <TextInput id="falta-hasta" name="suspendedUntil" type="date" />
-        </Field>
-        <Button type="submit" area="operacion" className="self-start">
-          {registrar}
-        </Button>
-      </form>
-    </DetailPanel>
-  ) : null;
-
-  const detail = selected ? (
-    <DetailPanel
-      title={selected.personName}
-      eyebrow={selected.kindLabel}
-      closeHref={close}
-      closeLabel={volver}
-    >
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-tinta-secundaria">{fechaFalta}</dt>
-        <dd>{day(selected.occurredOn)}</dd>
-        <dt className="text-tinta-secundaria">{comite}</dt>
-        <dd>{selected.committeeName ?? "—"}</dd>
-        {selected.reference ? (
-          <>
-            <dt className="text-tinta-secundaria">{referencia}</dt>
-            <dd>{selected.reference}</dd>
-          </>
-        ) : null}
-        <dt className="text-tinta-secundaria">{columnas[4]}</dt>
-        <dd>
-          <Badge tone={TONE[selected.state]} className="whitespace-nowrap">
-            {selected.stateLabel}
-          </Badge>
-        </dd>
-      </dl>
-      <p className="text-sm">
-        <span className="text-tinta-secundaria">{causa}: </span>
-        {selected.cause}
-      </p>
-      {selected.decisionNote || selected.revokeReason ? (
-        <p className="text-sm text-tinta-secundaria">
-          {selected.revokeReason ?? selected.decisionNote}
-        </p>
-      ) : null}
-      {canAct && selected.state === "LIVE" ? (
-        <form action={revokeGhSanctionAction} className="flex flex-col gap-3">
-          <input name="sanctionId" type="hidden" value={selected.id} />
-          <input name="personId" type="hidden" value={selected.personId} />
-          <Field id="falta-anular" label={t("T-2240")}>
-            <TextArea id="falta-anular" name="reason" required minLength={2} rows={3} />
-          </Field>
-          <Button type="submit" variant="secundaria" area="operacion" className="self-start">
-            {anular}
-          </Button>
-        </form>
-      ) : null}
-    </DetailPanel>
-  ) : null;
+  const selected = sanctions.find((row) => row.id === single(query.sancion));
+  const candidates = canAct && single(query.nueva) === "1" ? await listCandidates(term.id) : null;
+  const [person, , empty] = tList("T-5098");
+  const [, kind, committee, date, state] = tList("T-5101");
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader
-        title={heading}
+        title={titulo}
         description={intro}
         actions={
           canAct ? (
             <Link
-              href={withQuery(close, { nueva: "1" })}
+              href={withQuery(PATH, { nueva: "1" })}
               className={buttonClass({ area: "operacion" })}
             >
-              {registrar}
+              {tList("T-2232")[0]}
             </Link>
           ) : null
         }
       />
-      {error ? (
-        <Banner tone="error" title={error} />
-      ) : query.guardado === "1" ? (
-        <Banner tone="exito" title={t("T-4302")} />
-      ) : null}
+      <SavedBanner error={single(query.error)} saved={query.guardado === "1"} />
       <SplitView
         list={
           <WorkTable
-            caption={heading}
+            caption={titulo}
             columns={[
-              { key: "persona", label: persona },
-              { key: "tipo", label: columnas[1] },
-              { key: "comite", label: columnas[2] },
-              { key: "fecha", label: columnas[3] },
-              { key: "estado", label: columnas[4] },
+              { key: "persona", label: person },
+              { key: "tipo", label: kind },
+              { key: "comite", label: committee },
+              { key: "fecha", label: date },
+              { key: "estado", label: state },
             ]}
             rows={sanctions.map((row) => ({
               id: row.id,
@@ -220,7 +74,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
               cells: {
                 persona: (
                   <Link
-                    href={withQuery(close, { sancion: row.id })}
+                    href={withQuery(PATH, { sancion: row.id })}
                     scroll={false}
                     className="font-semibold text-tinta no-underline hover:underline"
                   >
@@ -229,18 +83,20 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
                 ),
                 tipo: row.kindLabel,
                 comite: row.committeeName ?? "—",
-                fecha: day(row.occurredOn),
-                estado: (
-                  <Badge tone={TONE[row.state]} className="whitespace-nowrap">
-                    {row.stateLabel}
-                  </Badge>
-                ),
+                fecha: formatDay(row.occurredOn),
+                estado: <StateBadge sanction={row} />,
               },
             }))}
-            empty={<EmptyState title={vacio} />}
+            empty={<EmptyState title={empty} />}
           />
         }
-        detail={form ?? detail}
+        detail={
+          candidates ? (
+            <RecordSanction candidates={candidates} />
+          ) : selected ? (
+            <SanctionDetail sanction={selected} canRevoke={canAct} />
+          ) : null
+        }
       />
     </div>
   );
