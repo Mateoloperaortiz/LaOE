@@ -12,7 +12,6 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { type AdjustRequirementInput, adjustRequirement } from "./assemblies";
-import { lockParticipationBatch } from "./batch-lock";
 import { AlreadyCheckedIn, BoosterDenied } from "./check-in-transition";
 import {
   type BatchDecision,
@@ -28,6 +27,7 @@ import {
 } from "./check-ins";
 import { buildStanding, writeTermStanding } from "./closing";
 import { adjustPoints, reverseEntry } from "./ledger";
+import { lockParticipationBatch } from "./locks";
 import { loadGamificationSettings, resolveMemberContext } from "./member-context";
 import {
   cancelOccasion,

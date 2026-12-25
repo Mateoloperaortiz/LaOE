@@ -3,7 +3,7 @@ import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { listEntityAuditFacts } from "@/modules/system";
 import { listAllTerms, lockOpenTermPoints } from "@/modules/terms";
 import { occasion, presenceNoticePolicy } from "../schema";
-import { lockParticipationBatch } from "./batch-lock";
+import { lockParticipationBatch } from "./locks";
 import { verifiedNoticePublication } from "./notice-publication-pure";
 
 const POLICY_ID = "NOTICE_24H";

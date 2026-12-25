@@ -21,7 +21,6 @@ import {
   type checkIn,
   reward,
 } from "../schema";
-import { lockTermIfOpen } from "./batch-lock";
 import {
   type AdminParticipantRow,
   breakdownOf,
@@ -31,6 +30,7 @@ import {
   type ParticipationRow,
 } from "./challenges";
 import { audienceIncludes, challengeState, gradeTrivia } from "./gamification-pure";
+import { lockTermIfOpen } from "./locks";
 import type { GamificationSettings, MemberContext } from "./member-context";
 import { resolveMemberContext } from "./member-context";
 import type { OccasionRow } from "./occasions";

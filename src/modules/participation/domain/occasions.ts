@@ -18,7 +18,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { occasion, occasionKind, sportMatchBoard, sportScoreMode } from "../schema";
-import { lockParticipationBatch } from "./batch-lock";
+import { lockParticipationBatch } from "./locks";
 import {
   ASSEMBLY_KINDS,
   canOpenOccasion,

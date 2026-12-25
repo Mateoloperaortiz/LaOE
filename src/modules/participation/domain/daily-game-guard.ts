@@ -5,8 +5,8 @@ import type { Actor, CommandContext, Executor } from "@/db/tx";
 import { getMembershipRef } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
-import { lockTermIfOpen } from "./batch-lock";
 import { dayKeyFor, nextDayAt } from "./gamification-pure";
+import { lockTermIfOpen } from "./locks";
 
 // La guardia de la partida diaria (ADR-119): el día, el término, los candados, la elegibilidad y el
 // vencimiento, en un solo lugar para los juegos. Cada juego conserva su tabla, sus reglas y su

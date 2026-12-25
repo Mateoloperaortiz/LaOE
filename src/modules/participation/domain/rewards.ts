@@ -16,9 +16,9 @@ import type {
   RewardSource,
 } from "../gamification-types";
 import { boosterItem, challenge, challengeParticipation, reward, rewardStatus } from "../schema";
-import { lockPersonRewards } from "./batch-lock";
 import { boosterPercent, computeReward, dayKeyFor, weekKeyFor } from "./gamification-pure";
 import { creditReward, reverseRewardCredits } from "./ledger";
+import { lockPersonRewards } from "./locks";
 
 // Premios de la gamificación (ADR-067): reservar calcula contra el cupo sin tocar el libro,
 // confirmar escribe las entradas CHALLENGE/BOOST, liberar devuelve el booster y revertir anula los

@@ -9,7 +9,6 @@ import { DomainError } from "@/shared/lib/errors";
 import { asScopeId } from "@/shared/lib/scope-id";
 import { checkIn, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
-import { lockParticipationBatch, lockTermIfOpen } from "./batch-lock";
 import {
   type AttendanceExtent,
   type AttendanceList,
@@ -29,6 +28,7 @@ import {
   statusForDecision,
 } from "./check-in-pure";
 import { AlreadyCheckedIn, checkInStatusLabel, transitionCheckIn } from "./check-in-transition";
+import { lockParticipationBatch, lockTermIfOpen } from "./locks";
 import type { GamificationSettings, MemberContext } from "./member-context";
 import { type OccasionRow, occasionStateError } from "./occasions";
 import { verifyRotatingCode } from "./rotating-code-pure";
