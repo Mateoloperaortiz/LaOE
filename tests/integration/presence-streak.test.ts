@@ -16,13 +16,14 @@ import {
   listPresenceHistoryFor,
   loadGamificationSettings,
 } from "@/modules/participation";
-import { lockParticipationBatch } from "@/modules/participation/domain/locks";
+import { lockParticipationBatch, lockPersonRewards } from "@/modules/participation/domain/locks";
 import { reconcilePresenceBonuses } from "@/modules/participation/domain/presence-streak";
 import { checkIn, pointEntry, presenceBonus } from "@/modules/participation/schema";
 import { changeMembershipStatus, endMembership } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { requireConfig } from "@/modules/system";
 import { closeTermPoints, lockOpenTermPoints } from "@/modules/terms";
+import { t } from "@/shared/copy";
 import {
   seedCheckIn,
   seedConfig,
@@ -36,6 +37,7 @@ import {
   backendPid,
   deferred,
   firstThenSecond,
+  holdPerson,
   holdTransaction,
   launch,
   outcome,
@@ -528,23 +530,41 @@ describe("bonos por constancia presencial", () => {
     ]);
   });
 
-  it("una asistencia que compite con el cierre queda completa en el snapshot o no escribe nada", async () => {
+  it.each([
+    { first: "la asistencia", outcomes: ["ok", "ok"], expected: 2, written: 1 },
+    { first: "el cierre", outcomes: ["ok", t("T-629")], expected: 0, written: 0 },
+  ])("una asistencia que compite con el cierre queda completa en el snapshot o no escribe nada: primero $first", async ({
+    first,
+    outcomes,
+    expected,
+    written,
+  }) => {
     const { personId, termId, actor } = await setup();
     await attend(personId, (await activity(termId, "2026-09-08")).id);
     const second = await activity(termId, "2026-09-15");
-    const [attendance, closing] = await Promise.allSettled([
-      attend(personId, second.id),
-      closeTermPointsAs(actor, termId),
-    ]);
-    expect(closing.status).toBe("fulfilled");
-    const expected = attendance.status === "fulfilled" ? 2 : 0;
+    const attendance = () => attend(personId, second.id);
+    const closing = () => closeTermPointsAs(actor, termId);
+    // Cada primero se detiene en algo que toma después del término: la asistencia, en la fila de la
+    // persona, que el cierre no necesita; el cierre, en su premio.
+    const held =
+      first === "la asistencia"
+        ? await holdPerson(personId)
+        : await holdTransaction((tx) => lockPersonRewards(tx, personId));
+    const results =
+      first === "la asistencia"
+        ? await firstThenSecond(held, attendance, closing)
+        : await firstThenSecond(held, closing, attendance);
+    expect(results.map(outcome)).toEqual(outcomes);
+    expect(await db().select().from(checkIn).where(eq(checkIn.occasionId, second.id))).toHaveLength(
+      written,
+    );
     expect((await getTermStanding(termId))?.stats.pointsAwarded).toBe(expected);
     expect(await balanceFor(personId, termId)).toBe(expected);
     const bonuses = await db()
       .select()
       .from(presenceBonus)
       .where(eq(presenceBonus.personId, personId));
-    expect(bonuses).toHaveLength(expected > 0 ? 1 : 0);
+    expect(bonuses).toHaveLength(written);
   });
 
   it("los cortes nuevos y el lanzamiento son configuración de migración", async () => {
