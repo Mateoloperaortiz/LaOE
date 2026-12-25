@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { DownloadNotice } from "@/app/admin/_kit/notices";
 import { ResourcePage } from "@/app/admin/_kit/ResourcePage";
 import { ResourceToolbar } from "@/shared/admin-kit";
 import { type AnyResource, EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";

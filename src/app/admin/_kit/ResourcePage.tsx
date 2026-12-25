@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { DOWNLOAD_SCREEN_PARAM } from "@/app/_lib/download";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
 import { requireAdminActor } from "@/modules/identity";
 import { listSavedViews, savedViewQuery } from "@/modules/system";
 import {
@@ -16,9 +15,8 @@ import { t } from "@/shared/copy";
 import { pageCount } from "@/shared/lib/pages";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { deleteViewAction, saveViewAction } from "./actions";
-import { DownloadNotice } from "./DownloadNotice";
-import { listNotice } from "./list-notice";
 import { batchActionsOf, type ListView, readListView } from "./list-view";
+import { DownloadNotice, exportLimitNotice, listNotice } from "./notices";
 import { BatchControls, ResourceRows } from "./ResourceRows";
 import { resourceFields } from "./resource-fields";
 import { batchPanel, formPanel } from "./resource-panels";
