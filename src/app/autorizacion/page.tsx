@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { findPublicPage } from "@/modules/content";
-import { getActor } from "@/modules/identity";
+import { requireSignedIn } from "@/modules/identity";
 import { SignOutForm } from "@/modules/identity/components/SignOutForm";
 import { hasLiveConsent } from "@/modules/people";
 import { getPrivacyPolicyState } from "@/modules/system";
@@ -17,10 +17,7 @@ export const metadata: Metadata = { title: t("T-2085"), robots: { index: false }
 // Puerta de entrada a Mi OE (ADR-048): sin autorización viva no se llega al resto, pero los
 // derechos del titular —leer la política y descargar sus datos— siguen disponibles acá.
 export default async function AutorizacionPage() {
-  const actor = await getActor();
-  if (!actor) {
-    redirect("/ingresar?next=%2Fapp");
-  }
+  const actor = await requireSignedIn("/app");
   if (await hasLiveConsent(actor.personId, "MEMBERSHIP")) {
     redirect("/app");
   }

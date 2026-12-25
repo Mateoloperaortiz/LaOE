@@ -6,7 +6,7 @@ import { eventOf } from "@/domain-events/define";
 import { listTermRoster } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { splitTitleBody } from "@/shared/copy/render";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDay } from "@/shared/lib/dates";
 import { workGroup, workGroupEvaluator } from "../schema";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
@@ -35,7 +35,7 @@ function withReadableDate(notice: Notice): Notice {
   if (typeof fecha !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
     return notice;
   }
-  const readable = formatDate(new Date(`${fecha}T12:00:00Z`));
+  const readable = formatDay(fecha);
   return { ...notice, values: { ...notice.values, fecha: readable } };
 }
 

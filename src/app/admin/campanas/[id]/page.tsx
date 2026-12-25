@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
 import { estimateAudience, getCampaign, getCampaignBacklog, listRecipients } from "@/modules/comms";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import { requireConfig } from "@/modules/system";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -52,8 +53,8 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const testedTo = single(search.prueba);
   const testRejectedBy = single(search.pruebaRechazada);
   const editable = campaign.status === "DRAFT" || campaign.status === "SCHEDULED";
-  if (confirming && editable && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${base}?accion=enviar`)}`);
+  if (confirming && editable) {
+    requireStepUp(actor, `${base}?accion=enviar`);
   }
   const [estimate, recipients, perMinute, backlog] = await Promise.all([
     editable ? estimateAudience(campaign.segmentId) : null,

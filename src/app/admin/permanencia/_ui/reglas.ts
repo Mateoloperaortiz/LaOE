@@ -1,5 +1,5 @@
 import "server-only";
-import { formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formOptional, formText } from "@/app/_lib/form";
 import { OCCASION_CATEGORIES } from "@/modules/participation";
 import {
   APPLIES_TO,
@@ -186,7 +186,7 @@ function paramsFromForm(
     }
     case "COMPOSITE":
       return {
-        eitherEvidence: formData.get("eitherEvidence") === "on" ? true : undefined,
+        eitherEvidence: formChecked(formData, "eitherEvidence") ? true : undefined,
         checkIns: {
           ...occasionFilter(formData, committeeScoped),
           minCount: optionalNumber(formData, "minCount"),
@@ -197,7 +197,7 @@ function paramsFromForm(
         },
       };
     case "LEADER_SCORE":
-      return { mandatory: formData.get("mandatory") === "on" };
+      return { mandatory: formChecked(formData, "mandatory") };
     default:
       return {};
   }

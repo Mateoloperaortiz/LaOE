@@ -4,7 +4,7 @@ import type { SearchParams } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
 import { getEdition } from "@/modules/events";
 import { getPublicForm, HONEYPOT_FIELD } from "@/modules/forms";
-import { type Actor, getActor } from "@/modules/identity";
+import { type Actor, getActor, loginUrl } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { SelloOE } from "@/shared/brand";
@@ -135,7 +135,7 @@ export default async function FormularioPage({ params, searchParams }: PageProps
   const actor = await getActor();
   const policy = await getPrivacyPolicyState();
   if (formulario.audience === "MEMBERS" && !actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(`/f/${slug}`)}`);
+    redirect(loginUrl(`/f/${slug}`));
   }
   const enviado = search.ok === "1" ? await comprobante(formulario, search) : null;
   return (

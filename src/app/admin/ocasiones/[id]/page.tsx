@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
+import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
-import { requireStepUp } from "@/app/admin/_kit/admin-action";
 import { getEnv } from "@/env";
 import { listExcuseStates } from "@/modules/crm";
 import {

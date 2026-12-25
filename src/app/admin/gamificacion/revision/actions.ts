@@ -5,16 +5,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { formText, idSchema } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import { annulParticipationAs, reviewParticipationAs } from "@/modules/participation";
 
 // Revisión de evidencias y anulación de premios (ADR-067): solo ADMIN; anular un premio entregado
 // exige step-up (T-2586).
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function reviewBack(formData: FormData): string {
   return safeBack(formText(formData, "back"), "/admin", "/admin/gamificacion/revision");
@@ -42,11 +40,7 @@ export async function annulAction(formData: FormData): Promise<void> {
   const participationId = idSchema.parse(formData.get("participationId"));
   const back = reviewBack(formData);
   const actor = await requireAdminActor(back);
-  if (!hasRecentStepUp(actor)) {
-    redirect(
-      `/ingresar/paso?next=${encodeURIComponent(withQuery(back, { accion: "anular", participationId }))}`,
-    );
-  }
+  requireStepUp(actor, withQuery(back, { accion: "anular", participationId }));
   try {
     await annulParticipationAs(
       await actorContext(actor),

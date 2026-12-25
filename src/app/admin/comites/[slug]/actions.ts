@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formOptional, formRaw, formText } from "@/app/_lib/form";
+import { formChecked, formOptional, formRaw, formText, idSchema } from "@/app/_lib/form";
 import { creativeRequestSchema, publishCreativeAs, requestCreativeAs } from "@/modules/comms";
 import { committeeAnnouncementSchema, createCommitteeAnnouncementAs } from "@/modules/content";
 import {
@@ -58,8 +58,6 @@ import { areaHref } from "./_ui/href";
 
 // Acciones de la vista del comité (ADR-058): cada una exige la capacidad de su área, que tienen ADMIN,
 // el líder técnico y la dirección por sus cargos, y vuelve al área con un aviso o con el error.
-
-const slugSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 type Params = Record<string, string>;
 
@@ -133,7 +131,7 @@ async function requestApproval(
 // crea reuniones abiertas sin puntos (ADR-035).
 
 export async function proposeOccasionAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const origin: Origin = { slug, area: "actividades", panel: { accion: "nueva" } };
   const access = await requireCommitteeCapability(slug, "OCCASIONS", originHref(origin));
   const parsed = occasionInputSchema.safeParse({
@@ -166,7 +164,7 @@ const seriesSchema = z.object({
 });
 
 export async function createSeriesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const origin: Origin = { slug, area: "actividades", panel: { accion: "serie" } };
   const access = await requireCommitteeCapability(slug, "OCCASIONS", originHref(origin));
   const input = valid(
@@ -232,14 +230,14 @@ function rolesFromForm(
         .filter((role) => role.roleCode === code)
         .map(({ roleCode, coDirector }) => ({ roleCode, coDirector }));
     }
-    return formData.get(`role-${code}`) === "on"
-      ? [{ roleCode: code, coDirector: formData.get(`co-${code}`) === "on" }]
+    return formChecked(formData, `role-${code}`)
+      ? [{ roleCode: code, coDirector: formChecked(formData, `co-${code}`) }]
       : [];
   });
 }
 
 export async function addMemberAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const q = formText(formData, "q");
   const origin: Origin = {
     slug,
@@ -260,7 +258,7 @@ export async function addMemberAction(formData: FormData): Promise<void> {
 }
 
 export async function setRolesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const personId = formText(formData, "personId");
   const origin: Origin = {
     slug,
@@ -280,7 +278,7 @@ export async function setRolesAction(formData: FormData): Promise<void> {
 }
 
 export async function requestRemovalAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const personId = formText(formData, "personId");
   const origin: Origin = {
     slug,
@@ -301,7 +299,7 @@ const representativeIdSchema = z.string().regex(/^[a-z0-9-]*$/);
 
 /** El titular y el suplente del término ante la Asamblea Directiva, entre los miembros activos (ADR-060). */
 export async function setRepresentativesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const origin: Origin = { slug, area: "personas" };
   const access = await requireCommitteeCapability(slug, "ROSTER", originHref(origin));
   const term = await getCurrentTerm();
@@ -332,7 +330,7 @@ export async function submitCreativeAction(
   slug: string,
   raw: unknown,
 ): Promise<{ error?: string }> {
-  const validSlug = slugSchema.parse(slug);
+  const validSlug = idSchema.parse(slug);
   const access = await requireCommitteeCapability(
     validSlug,
     "BOARD",
@@ -346,7 +344,7 @@ export async function submitCreativeAction(
 }
 
 export async function publishCreativeAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const origin: Origin = { slug, area: "comunicacion" };
   const access = await requireCommitteeCapability(slug, "BOARD", originHref(origin));
   const id = valid(origin, z.cuid2().safeParse(formData.get("pieceId")));
@@ -359,7 +357,7 @@ export async function publishCreativeAction(formData: FormData): Promise<void> {
 }
 
 export async function createCommitteeAnnouncementAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const origin: Origin = { slug, area: "comunicacion", panel: { accion: "anuncio" } };
   const access = await requireCommitteeCapability(slug, "BOARD", originHref(origin));
   const input = valid(
@@ -367,7 +365,7 @@ export async function createCommitteeAnnouncementAction(formData: FormData): Pro
     committeeAnnouncementSchema.safeParse({
       title: formText(formData, "title"),
       body: formRaw(formData, "body"),
-      push: formData.get("push") === "on",
+      push: formChecked(formData, "push"),
     }),
   );
   await run(origin, async () =>
@@ -380,7 +378,7 @@ export async function createCommitteeAnnouncementAction(formData: FormData): Pro
 }
 
 export async function updateProfileAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const origin: Origin = { slug, area: "comunicacion" };
   const access = await requireCommitteeCapability(slug, "PROFILE", originHref(origin));
   const input = valid(
@@ -410,7 +408,7 @@ async function financeOf(slug: string, budgetId: string) {
 }
 
 function financeForm(formData: FormData) {
-  return financeOf(slugSchema.parse(formData.get("slug")), formText(formData, "budgetId"));
+  return financeOf(idSchema.parse(formData.get("slug")), formText(formData, "budgetId"));
 }
 
 export async function submitPrerequestAction(formData: FormData): Promise<void> {
@@ -448,7 +446,7 @@ export async function submitContractAction(
   slug: string,
   raw: unknown,
 ): Promise<{ error?: string }> {
-  const validSlug = slugSchema.parse(slug);
+  const validSlug = idSchema.parse(slug);
   const { actor, scope } = await financeOf(validSlug, "");
   const parsed = contractRequestSchema.safeParse(raw);
   if (!parsed.success) return { error: t("T-260") };
@@ -544,7 +542,7 @@ export async function requestApprovalAction(formData: FormData): Promise<void> {
 
 /** La versión nueva de un aval que la Presidencia devolvió con comentarios (ADR-197). */
 export async function resubmitApprovalAction(formData: FormData): Promise<void> {
-  const { origin, actor, scope } = await financeOf(slugSchema.parse(formData.get("slug")), "");
+  const { origin, actor, scope } = await financeOf(idSchema.parse(formData.get("slug")), "");
   const approvalId = formText(formData, "approvalId");
   const input = valid(origin, approvalVersionSchema.safeParse(eventFields(formData)));
   if (!/^[a-z0-9-]{10,40}$/.test(approvalId)) {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { requireStepUp } from "@/app/_lib/actor";
 import { downloadHref } from "@/app/_lib/download";
 import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
@@ -66,10 +66,8 @@ export default async function RevisionPage({
 
   // Anular un premio entregado exige step-up: la página vuelve a pedirlo antes de abrir el
   // formulario, como /admin/cierre (T-2586).
-  if (accion === "anular" && participationId && !hasRecentStepUp(actor)) {
-    redirect(
-      `/ingresar/paso?next=${encodeURIComponent(`${base}&accion=anular&participationId=${participationId}`)}`,
-    );
+  if (accion === "anular" && participationId) {
+    requireStepUp(actor, `${base}&accion=anular&participationId=${participationId}`);
   }
 
   return (

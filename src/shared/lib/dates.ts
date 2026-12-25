@@ -2,6 +2,7 @@ import { getEnv } from "@/env";
 import {
   addBusinessDaysIn,
   atHourIn,
+  civilNoon,
   dateKeyIn,
   utcToZonedInput,
   zonedInputToUtc,
@@ -10,6 +11,7 @@ import {
 export {
   APP_TIME_ZONE,
   atHourIn,
+  civilNoon,
   dateKeyIn,
   hourIn,
   LOCAL_INPUT,
@@ -34,6 +36,11 @@ export function formatDate(date: Date): string {
     timeZone: getEnv().APP_TIMEZONE,
     dateStyle: "long",
   }).format(date);
+}
+
+/** Un día «AAAA-MM-DD», que no tiene hora, con el formato de `formatDate`. */
+export function formatDay(day: string): string {
+  return formatDate(civilNoon(day));
 }
 
 /** El día y el mes, sin año ("3 de septiembre"), en la zona de la app: para un afiche. */

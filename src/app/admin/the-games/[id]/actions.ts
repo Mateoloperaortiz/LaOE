@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCompetitionOperator, requireCompetitionStaff } from "@/app/_authz/competition";
 import { rejectionMessage } from "@/app/_lib/action";
-import { formOptional, formRaw, formText } from "@/app/_lib/form";
+import { formChecked, formOptional, formRaw, formText } from "@/app/_lib/form";
 import {
   type CompetitionActor,
   dayName,
@@ -203,7 +203,7 @@ export async function importDayAction(
       day,
       plannedMinutes: Number(state.minutes),
       text: state.text,
-      confirmWarnings: form.get("confirmWarnings") === "on",
+      confirmWarnings: formChecked(form, "confirmWarnings"),
     });
     if (!result.saved) return { ...state, errors: result.errors, warnings: result.warnings };
     redirectWithNotice(

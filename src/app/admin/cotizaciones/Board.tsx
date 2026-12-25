@@ -3,7 +3,7 @@ import { QUOTE_STATES, type QuoteWorkspace, quoteCheckDate } from "@/modules/fin
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDate, formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
@@ -109,7 +109,7 @@ function QuoteGroup({
     <section className="min-w-0 border-borde border-t pt-5">
       <div className="rounded-control bg-fondo-suave p-4">
         <p className="mb-1 text-sm text-tinta-suave">
-          {committee.name} · {formatDate(new Date(`${item.eventOn}T12:00:00Z`))}
+          {committee.name} · {formatDay(item.eventOn)}
         </p>
         <h2>
           {item.eventTitle} · {item.line}

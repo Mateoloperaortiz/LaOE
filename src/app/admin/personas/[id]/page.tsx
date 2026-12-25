@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { requireStepUp } from "@/app/_lib/actor";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { countOpenTasksFor, latestContact, listInteractions } from "@/modules/crm";
 import {
   type Actor,
   type ActorPermission,
-  hasRecentStepUp,
   listPermissionsFor,
   requireAdminActor,
 } from "@/modules/identity";
@@ -72,8 +72,8 @@ export default async function PersonaPage({
   const requested = single(search.pestana);
   const tab: Tab = isTab(requested) ? requested : "resumen";
   const accion = single(search.accion);
-  if (accion === "anonimizar" && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(personHref(id, tab, { accion }))}`);
+  if (accion === "anonimizar") {
+    requireStepUp(actor, personHref(id, tab, { accion }));
   }
   const [my, permissions, committees, terms, tags, policy] = await Promise.all([
     getMyMembership(id),

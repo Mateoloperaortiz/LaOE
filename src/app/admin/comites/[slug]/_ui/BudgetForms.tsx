@@ -4,9 +4,8 @@ import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { civilDate } from "../../../personas/_ui/civil-date";
 import { namedOptions, type Option, SelectField, TextField } from "../../../personas/_ui/fields";
 import { requestPurchaseAction, requestTransferAction, submitPrerequestAction } from "../actions";
 
@@ -56,7 +55,7 @@ function approvalOptions(
         (!item.budgetId || item.budgetId === budget.id) &&
         Number(item.eventOn.slice(0, 4)) === budget.year,
     )
-    .map((item) => ({ value: item.id, label: `${item.title} · ${civilDate(item.eventOn)}` }));
+    .map((item) => ({ value: item.id, label: `${item.title} · ${formatDay(item.eventOn)}` }));
 }
 
 export function PrerequestForm({

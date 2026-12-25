@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formChecked, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { addUnitContactAs, createUnitAs, saveDirectoryEntryAs } from "@/modules/crm";
 import { t } from "@/shared/copy";
@@ -54,8 +54,8 @@ export async function saveDirectoryEntryAction(formData: FormData): Promise<void
     saveDirectoryEntryAs(actor, contactId, {
       functions: formText(formData, "functions"),
       handles: formText(formData, "handles"),
-      published: formData.get("published") === "on",
-      photoAuthorized: formData.get("photoAuthorized") === "on",
+      published: formChecked(formData, "published"),
+      photoAuthorized: formChecked(formData, "photoAuthorized"),
       photoAssetId: formText(formData, "photoAssetId") || null,
     }),
   );

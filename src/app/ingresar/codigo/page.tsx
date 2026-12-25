@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getActor, safeNextPath } from "@/modules/identity";
+import { getActor, loginUrl, safeNextPath } from "@/modules/identity";
 import { initialCodeLoginState } from "@/modules/identity/actions";
 import { CodeLoginForm } from "@/modules/identity/components/CodeLoginForm";
 import { t } from "@/shared/copy";
@@ -35,7 +35,7 @@ export default async function IngresarPorCodigoPage({
           restartButton: t("T-237"),
         }}
       />
-      <Link href={`/ingresar?next=${encodeURIComponent(next)}`} className="boton-secundario">
+      <Link href={loginUrl(next)} className="boton-secundario">
         {t("T-2133")}
       </Link>
     </SignIn>

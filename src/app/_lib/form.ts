@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Lectura de FormData en las server actions (ADR-082). Una sola definición de cada regla: antes había
 // 23 copias de `text`, dos de ellas sin recortar, y la diferencia importa.
 
@@ -17,3 +19,18 @@ export function formRaw(formData: FormData, name: string): string {
 export function formOptional(formData: FormData, name: string): string | undefined {
   return formText(formData, name) || undefined;
 }
+
+/** Una casilla marcada: el navegador solo manda las que lo están. */
+export function formChecked(formData: FormData, name: string): boolean {
+  return formData.get(name) === "on";
+}
+
+/** Los valores de un campo que se repite, sin los vacíos: casillas o selección múltiple de ids. */
+export function formIds(formData: FormData, name: string): string[] {
+  return formData
+    .getAll(name)
+    .filter((value): value is string => typeof value === "string" && value !== "");
+}
+
+/** Un id o un slug que llega de la ruta o de un campo oculto. */
+export const idSchema = z.string().regex(/^[a-z0-9-]+$/);

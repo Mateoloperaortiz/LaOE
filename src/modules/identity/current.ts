@@ -24,8 +24,14 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   return actor;
 });
 
-function loginUrl(nextPath: string): string {
+/** A dónde va quien no tiene sesión, para volver a `nextPath` cuando entre. */
+export function loginUrl(nextPath: string): string {
   return `/ingresar?next=${encodeURIComponent(nextPath)}`;
+}
+
+/** A dónde va quien debe confirmar que es él antes de una operación sensible. */
+export function stepUpUrl(nextPath: string): string {
+  return `/ingresar/paso?next=${encodeURIComponent(nextPath)}`;
 }
 
 async function redirectRequest(path: string): Promise<never> {
@@ -64,6 +70,11 @@ export async function requireActor(nextPath: string): Promise<Actor> {
 export async function getMemberActor(): Promise<Actor | null> {
   const actor = await getActor();
   return actor?.access === "MEMBER" ? actor : null;
+}
+
+/** Lo mismo, llevando a /ingresar a quien no es miembro; vuelve a `nextPath`. */
+export async function requireMemberActor(nextPath: string): Promise<Actor> {
+  return (await getMemberActor()) ?? redirectRequest(loginUrl(nextPath));
 }
 
 /**

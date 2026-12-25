@@ -11,7 +11,7 @@ import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { base } from "./access";
@@ -217,7 +217,7 @@ export function Suppliers({
                 {item.supplier} · {item.service}
               </h3>
               <span className="text-sm text-tinta-suave">
-                {formatDate(new Date(`${item.occurredOn}T12:00:00Z`))} · {role[item.role]}
+                {formatDay(item.occurredOn)} · {role[item.role]}
               </span>
             </div>
             <p className="font-semibold text-sm">

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import { adjustPointsAs, reverseEntryAs } from "@/modules/participation";
@@ -14,7 +14,6 @@ import { adjustPointsAs, reverseEntryAs } from "@/modules/participation";
 // Ajustes y reversiones del ledger (ADR-007, ADR-035): solo ADMIN, siempre con motivo; vuelven al
 // ledger (o a la Persona 360 si se abrió desde ahí) con `guardado=1` o con el error del dominio.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 const adjustSchema = z.object({
   personId: idSchema,
   termId: idSchema,

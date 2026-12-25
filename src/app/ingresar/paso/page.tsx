@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getActor, hasRecentStepUp, safeNextPath } from "@/modules/identity";
+import { getActor, hasRecentStepUp, loginUrl, safeNextPath } from "@/modules/identity";
 import { initialStepUpState } from "@/modules/identity/actions";
 import { StepUpForm } from "@/modules/identity/components/StepUpForm";
 import { t, tList } from "@/shared/copy";
@@ -17,7 +17,7 @@ export default async function PasoPage({ searchParams }: PageProps<"/ingresar/pa
   const actor = await getActor();
   if (!actor) {
     // Sin sesión: al entrar, esa credencial ya cuenta como step-up, así que vuelve al destino.
-    redirect(`/ingresar?next=${encodeURIComponent(next)}`);
+    redirect(loginUrl(next));
   }
   if (hasRecentStepUp(actor)) {
     redirect(next);

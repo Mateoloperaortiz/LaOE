@@ -2,7 +2,7 @@ import type { AchievementRow, CollectionFamily } from "@/modules/participation";
 import { BadgeArt } from "@/modules/participation/components/BadgeArt";
 import { Insignia, Progreso } from "@/shared/brand";
 import { type CopyCode, t, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDate, formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { badgeCondition } from "../../point-labels";
 import { setFeaturedAction } from "../actions";
@@ -33,7 +33,7 @@ function originText(achievement: AchievementRow, origin: string): string {
       return origins[1].replace("{reto}", origin);
     case "WORDLE":
       // El hecho guarda el día civil ("2026-01-15"); mediodía UTC cae en el día correcto en Bogotá.
-      return origins[2].replace("{fecha}", formatDate(new Date(`${origin}T12:00:00Z`)));
+      return origins[2].replace("{fecha}", formatDay(origin));
     case "HISTORICAL":
       return origins[3];
     default:

@@ -6,19 +6,17 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { getMemberActor } from "@/modules/identity";
+import { idSchema } from "@/app/_lib/form";
+import { requireMemberActor } from "@/modules/identity";
 import { votePollAs } from "@/modules/participation";
 
 // Votar en una consulta de la asamblea (ADR-180): el dominio comprueba la asistencia aprobada, que la
 // consulta esté abierta y que sea el primer voto de la persona.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-
 export async function voteAction(formData: FormData): Promise<void> {
   const occasionId = idSchema.parse(formData.get("occasionId"));
   const back = `/app/asamblea/${occasionId}`;
-  const actor = await getMemberActor();
-  if (!actor) redirect(`/ingresar?next=${encodeURIComponent(back)}`);
+  const actor = await requireMemberActor(back);
   try {
     await votePollAs(
       await actorContext(actor),

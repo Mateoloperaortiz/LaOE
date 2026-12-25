@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formOptional, formText } from "@/app/_lib/form";
 import { getMacroeventEdition, listMacroevents } from "@/modules/events";
 import { assertAdmin, requireAdminActor } from "@/modules/identity";
 import {
@@ -75,7 +75,7 @@ async function changeBoard(
         termId: editionTerm.id,
         personId: id.parse(formText(form, "personId")),
         roleCode,
-        coDirector: form.get("coDirector") === "on",
+        coDirector: formChecked(form, "coDirector"),
       },
       reason ? { reason } : undefined,
     );
@@ -114,7 +114,7 @@ async function changeGroup(
         teamMemberInputSchema.parse({
           personId: id.parse(formText(form, "personId")),
           areas: form.getAll("areas"),
-          credit: operation === "add-member" && form.get("credit") === "on",
+          credit: operation === "add-member" && formChecked(form, "credit"),
         }),
         grants,
       );

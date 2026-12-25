@@ -6,9 +6,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireOperator } from "@/app/_authz/occasion";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
-import { requireStepUp } from "@/app/admin/_kit/admin-action";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { formChecked, formText, idSchema } from "@/app/_lib/form";
 import {
   CHECK_IN_STATUSES,
   cancelOccasionAs,
@@ -34,7 +33,6 @@ import { recordHostScan } from "./scan";
 // (actor, permisos, step-up, carnet) y participation. Aprobar, rechazar, anular y cancelar son de
 // ADMIN; abrir (solo sin puntos), cerrar, registrar y el código rotativo también del líder.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 const backSchema = z.enum(["consola", "anfitrion"]).catch("consola");
 const attendanceChoiceSchema = z.enum(["FULL", "FIRST", "SECOND"]);
 
@@ -225,7 +223,7 @@ export async function createPollAction(formData: FormData): Promise<void> {
       occasionId: id,
       question: formText(formData, "question"),
       options,
-      secret: formData.get("secret") === "on",
+      secret: formChecked(formData, "secret"),
     });
     return { consultas: "1" };
   });

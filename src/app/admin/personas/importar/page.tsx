@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { requireStepUp } from "@/app/_lib/actor";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { type Actor, hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { type Actor, requireAdminActor } from "@/modules/identity";
 import {
   committeeRolesLabel,
   getRosterPreview,
@@ -404,10 +405,7 @@ function jobStep(
   if (requested !== "confirmacion") {
     return { step: 1, content: <Mapeo preview={preview} /> };
   }
-  if (!hasRecentStepUp(actor)) {
-    const returnTo = jobHref(preview.jobId, "confirmacion", selection.query);
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  requireStepUp(actor, jobHref(preview.jobId, "confirmacion", selection.query));
   return {
     step: 3,
     content: (

@@ -3,10 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireGroupOperator } from "@/app/_authz/group";
 import { rejectionMessage } from "@/app/_lib/action";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { findMembersByEmails } from "@/modules/people";
 import {
@@ -24,7 +23,6 @@ import type { AltaOutcome } from "./alta";
 // Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
 // CSV; los evaluadores los fija ADMIN.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 const MAX_CSV_BYTES = 1024 * 1024;
 
 function back(groupId: string, extra: Record<string, string> = {}): string {

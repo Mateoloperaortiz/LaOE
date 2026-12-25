@@ -20,7 +20,7 @@ import {
 } from "@/modules/permanence";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
 import {
   emptySection,
   link,
@@ -92,8 +92,6 @@ type Permanence = NonNullable<Awaited<ReturnType<typeof getPersonPermanence>>>;
 type Result = NonNullable<Permanence["result"]>;
 type Detail = CriterionResult["detail"];
 type Group = Extract<Detail, { type: "GROUP_EVALUATED" }>["groups"][number];
-
-const dateOf = (day: string) => formatDate(new Date(`${day}T12:00:00Z`));
 
 function attendanceLine(
   d: Extract<Detail, { type: "CHECKIN_COUNT" | "CHECKIN_THRESHOLD" }>,
@@ -244,9 +242,9 @@ function sanctionsSection(
         s.id,
         t("T-2236", {
           tipo: s.kindLabel,
-          fecha: dateOf(s.occurredOn),
+          fecha: formatDay(s.occurredOn),
           causal: s.cause,
-          vence: dateOf(s.expiresOn),
+          vence: formatDay(s.expiresOn),
         }),
       ),
     );
@@ -277,7 +275,7 @@ export async function permanenceScreen(actor: Actor, url: URL): Promise<MobileSc
   );
   const alerts = notices.map((n, i) => textRow(`notice-${i}`, noticeText(n, committeeNames)));
   if (state.suspendedUntil)
-    alerts.push(textRow("rights", t("T-2237", { fecha: dateOf(state.suspendedUntil) })));
+    alerts.push(textRow("rights", t("T-2237", { fecha: formatDay(state.suspendedUntil) })));
   const steps = (onboarding ?? []).filter((s) => !s.doneAt).map((s) => textRow(s.key, s.label));
   const sections: MobileSection[] = [
     {

@@ -12,7 +12,7 @@ import {
 } from "@/modules/availability";
 import type { Actor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
-import { todayKey } from "@/shared/lib/dates";
+import { civilNoon, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { link, type MobileCommand, rowsOr } from "./model";
 
@@ -116,7 +116,7 @@ async function meetingScreen(who: CommandActor, pollId: string) {
       termLabel: null,
       today: todayKey(),
       endsOn: null,
-      days: poll.dates.map((date) => dayFormat.format(new Date(`${date}T12:00:00Z`))),
+      days: poll.dates.map((date) => dayFormat.format(civilNoon(date))),
       startMinute: poll.startMinute,
       endMinute: poll.endMinute,
       ...ownData(data.own),

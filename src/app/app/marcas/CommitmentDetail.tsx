@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BRAND_UPDATES, type getBrandCommitment } from "@/modules/crm";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
@@ -160,15 +160,14 @@ function UpdateHistory({ row }: { row: RecordView }) {
 }
 
 export function CommitmentDetail({ row, status }: { row: RecordView; status: ReactNode }) {
-  const date = (key: string) => formatDate(new Date(`${key}T12:00:00Z`));
   const instructions = row.freeRein ? free : row.requirements;
   const fields = [
-    [due, date(row.dueOn)],
+    [due, formatDay(row.dueOn)],
     [channel, row.channel],
     [marketing, row.marketing],
     [liaison, row.liaison],
     [row.contractId ? contract : external, row.contract ?? row.agreementRef],
-    [signature, date(row.signedOn)],
+    [signature, formatDay(row.signedOn)],
   ];
   // Solo los datos acordados. No se copian al resumen identificadores, expedientes ni notas internas.
   const publicSummary = [
@@ -176,7 +175,7 @@ export function CommitmentDetail({ row, status }: { row: RecordView; status: Rea
     [committee, row.committee],
     [content, row.title],
     [channel, row.channel],
-    [due, date(row.dueOn)],
+    [due, formatDay(row.dueOn)],
     [brief, instructions],
   ]
     .map((parts) => parts.join(" · "))

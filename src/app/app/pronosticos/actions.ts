@@ -7,7 +7,7 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { getMemberActor } from "@/modules/identity";
+import { requireMemberActor } from "@/modules/identity";
 import { placePredictionAs } from "@/modules/predictions";
 import { t } from "@/shared/copy";
 
@@ -22,8 +22,7 @@ function pickOf(value: string) {
 }
 
 async function place(formData: FormData, picks: Array<{ marketId: string; optionId: string }>) {
-  const actor = await getMemberActor();
-  if (!actor) redirect(`/ingresar?next=${encodeURIComponent(PAGE)}`);
+  const actor = await requireMemberActor(PAGE);
   const occasionId = formText(formData, "occasionId");
   try {
     await placePredictionAs(await actorContext(actor), {

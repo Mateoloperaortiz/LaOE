@@ -1,6 +1,6 @@
 import type { Notice } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
 
 // Avisos de permanencia en Mi OE (ADR-036): los mismos textos del push, con título y cuerpo unidos.
 
@@ -30,9 +30,7 @@ export function asksForEvaluation({ kind }: Notice): boolean {
 /** Una fecha del aviso: con hora si es un instante; un día civil, sin ella. */
 function noticeDate(value: string | number | undefined): string {
   if (typeof value !== "string") return "";
-  return value.includes("T")
-    ? formatDateTime(new Date(value))
-    : formatDate(new Date(`${value}T12:00:00Z`));
+  return value.includes("T") ? formatDateTime(new Date(value)) : formatDay(value);
 }
 
 /** Texto de un aviso: título y cuerpo de T-183 a T-188 unidos con un punto. */

@@ -3,15 +3,12 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireEvaluator } from "@/app/_authz/group";
 import { rejectionMessage } from "@/app/_lib/action";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { evaluateAs, evaluationInputSchema, getGroup } from "@/modules/permanence";
 
 // Evaluar a un miembro de un grupo (ADR-028, ADR-036): evaluador dentro de la ventana o ADMIN.
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 export async function evaluateAction(formData: FormData): Promise<void> {
   const groupId = idSchema.parse(formData.get("groupId"));

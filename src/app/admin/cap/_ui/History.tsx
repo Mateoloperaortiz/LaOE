@@ -1,6 +1,6 @@
 import { Section } from "@/app/admin/_kit/Section";
 import type { listCommitteeLog } from "@/modules/permanence";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { EmptyState } from "@/shared/ui/States";
 import { type People, personName } from "./person-name";
 
@@ -31,10 +31,7 @@ export function History({
               <p className="m-0 font-semibold">
                 {entry.kind.endsWith("_PLAN")
                   ? plan.replace("{mes}", entry.month ?? "")
-                  : meeting.replace(
-                      "{fecha}",
-                      formatDate(new Date(`${entry.occurredOn}T12:00:00Z`)),
-                    )}
+                  : meeting.replace("{fecha}", formatDay(entry.occurredOn))}
               </p>
               <p className="m-0 text-sm text-tinta-secundaria">
                 {personName(people, entry.authorId)} · {formatDateTime(entry.updatedAt)}

@@ -4,7 +4,7 @@ import { type InternalCommittee, listCommitteesMissingRequiredRoles } from "@/mo
 import type { TermRow } from "@/modules/terms";
 import { Insignia, LogoComite } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
-import { civilDate } from "../../../personas/_ui/civil-date";
+import { formatDay } from "@/shared/lib/dates";
 
 /** El comité y el término, con sus avisos de viabilidad (Regl. art. 25 y 26) y de cargos por llenar. */
 export async function CommitteeHeader({
@@ -48,7 +48,7 @@ async function Viability({ committeeId, termId }: { committeeId: string; termId:
   return (
     <>
       {row.status === "ON_TRIAL" && row.trialEndsOn ? (
-        <Insignia fondo="sky">{t("T-2265", { fecha: civilDate(row.trialEndsOn) })}</Insignia>
+        <Insignia fondo="sky">{t("T-2265", { fecha: formatDay(row.trialEndsOn) })}</Insignia>
       ) : null}
       {alerts.length > 0 ? (
         <ul className="flex list-none flex-wrap gap-2 p-0">

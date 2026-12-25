@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formChecked, formIds, formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { FIELD_TYPES, getFormView, setFormActionsAs, setFormFieldsAs } from "@/modules/forms";
 import { requireAdminActor } from "@/modules/identity";
@@ -15,7 +15,6 @@ import { t } from "@/shared/copy";
 // Constructor de formularios (ADR-037): campos y acciones se guardan completos en cada escritura;
 // el dominio valida claves únicas, opciones y las acciones que exigen crear la persona.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 const keySchema = z.string().regex(/^[a-z0-9_]{1,40}$/);
 
 function back(formId: string, extra: Record<string, string> = {}): string {
@@ -75,7 +74,7 @@ export async function saveFieldAction(formData: FormData): Promise<void> {
     key: parsedKey.data,
     label: formText(formData, "label"),
     type: (FIELD_TYPES as readonly string[]).includes(type) ? type : "TEXT",
-    required: formData.get("required") === "on",
+    required: formChecked(formData, "required"),
     help: formText(formData, "help") || undefined,
     options: formText(formData, "options")
       .split("\n")
@@ -122,12 +121,10 @@ export async function saveActionsAction(formData: FormData): Promise<void> {
   const formId = idSchema.parse(formData.get("formId"));
   const { actor } = await load(formId);
   const actions = {
-    createPerson: formData.get("createPerson") === "on",
+    createPerson: formChecked(formData, "createPerson"),
     pipelineId: formText(formData, "pipelineId") || undefined,
     editionId: formText(formData, "editionId") || undefined,
-    tagIds: formData
-      .getAll("tagIds")
-      .filter((item): item is string => typeof item === "string" && item !== ""),
+    tagIds: formIds(formData, "tagIds"),
   };
   await finish(formId, "acciones", async () =>
     setFormActionsAs(await actorContext(actor), formId, actions),

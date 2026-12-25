@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { safeNextPath } from "@/modules/identity";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { formChecked } from "@/app/_lib/form";
+import { requireAdminActor, safeNextPath } from "@/modules/identity";
 import { deleteSavedViewAs, savedViewQuery, saveViewAs } from "@/modules/system";
 import {
   type AnyResource,
@@ -20,7 +21,6 @@ import {
 import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { requireAdminForAction, requireStepUp } from "./admin-action";
 import { BATCH_LIMIT } from "./list-view";
 import { getResource } from "./registry";
 import { resourceFields } from "./resource-fields";
@@ -30,7 +30,7 @@ import { resourceFields } from "./resource-fields";
 
 /** ADMIN y, si el recurso lo pide, el paso de seguridad reciente. */
 async function requireResourceActor(resource: AnyResource, returnTo: string) {
-  const actor = await requireAdminForAction(returnTo);
+  const actor = await requireAdminActor(returnTo);
   if (resource.stepUp) requireStepUp(actor, returnTo);
   return actor;
 }
@@ -205,9 +205,9 @@ export async function saveViewAction(formData: FormData): Promise<void> {
       .parse(formData.get("__query") ?? ""),
   );
   const name = z.string().parse(formData.get("name") ?? "");
-  const shared = formData.get("shared") === "on";
+  const shared = formChecked(formData, "shared");
   const back = query ? `${basePath}?${query}` : basePath;
-  const actor = await requireAdminForAction(back);
+  const actor = await requireAdminActor(back);
   try {
     await saveViewAs(await actorContext(actor), { basePath, name, query, shared });
   } catch (error) {
@@ -220,7 +220,7 @@ export async function saveViewAction(formData: FormData): Promise<void> {
 export async function deleteViewAction(formData: FormData): Promise<void> {
   const id = z.string().min(1).parse(formData.get("__id"));
   const returnTo = safeNextPath(formData.get("__returnTo"), "/admin");
-  const actor = await requireAdminForAction(returnTo);
+  const actor = await requireAdminActor(returnTo);
   try {
     await deleteSavedViewAs(await actorContext(actor), id);
   } catch (error) {

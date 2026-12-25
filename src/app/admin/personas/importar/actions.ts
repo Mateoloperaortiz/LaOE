@@ -3,10 +3,10 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { grantPermissionAs, hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { idSchema } from "@/app/_lib/form";
+import { grantPermissionAs, requireAdminActor } from "@/modules/identity";
 import {
   applyRosterImportAs,
   discardRosterImportAs,
@@ -22,8 +22,6 @@ import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
 // Acciones del asistente del roster (ADR-034): corregir el mapeo, aplicar con step-up y descartar. Los
 // permisos de líder se otorgan después del commit, uno por uno, con el comando de identity.
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function jobUrl(jobId: string, extra: Record<string, string> = {}): string {
   const query = new URLSearchParams({ job: jobId, ...extra });
@@ -79,9 +77,7 @@ export async function applyAction(formData: FormData): Promise<void> {
   };
   const returnTo = jobUrl(jobId, selectionParams);
   const actor = await requireAdminActor(returnTo);
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  requireStepUp(actor, returnTo);
   const preview = await getRosterPreview(jobId);
   if (!preview || proposalSelectionVersion(preview.proposals) !== submittedVersion) {
     redirect(jobUrl(jobId, { paso: "confirmacion", seleccion: "", error: t("T-1490") }));

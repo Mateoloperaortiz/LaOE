@@ -1,4 +1,5 @@
 import { stripAccents } from "@/shared/lib/accents";
+import { civilNoon } from "@/shared/lib/dates-pure";
 
 export const QUOTE_STATES = ["PENDING", "CHANGES", "REVIEWED"] as const;
 export const QUOTE_REVIEWERS = ["CAF", "VP_FINANCE"] as const;
@@ -20,7 +21,7 @@ export function quoteState(
 
 /** Tres semanas civiles, sin adelantar ni retrasar un día por el huso del navegador. */
 export function quoteCheckDate(eventOn: string) {
-  const day = new Date(`${eventOn}T12:00:00Z`);
+  const day = civilNoon(eventOn);
   day.setUTCDate(day.getUTCDate() - 21);
   return day;
 }

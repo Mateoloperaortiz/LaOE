@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { formatDate, todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { formatExactMoney } from "@/shared/lib/money";
 import {
@@ -255,10 +255,7 @@ export async function validateTransfer(
   }
   const approval = await approvedApproval(ctx, input.approvalId, budget);
   if (approval.eventOn <= todayKey(now)) {
-    throw new DomainError(
-      t("T-2295", { fecha: formatDate(new Date(`${approval.eventOn}T12:00:00Z`)) }),
-      "approvalId",
-    );
+    throw new DomainError(t("T-2295", { fecha: formatDay(approval.eventOn) }), "approvalId");
   }
   return {
     budget,

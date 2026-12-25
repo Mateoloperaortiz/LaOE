@@ -13,7 +13,7 @@ import {
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { committeeBudget, eventApproval, eventApprovalEntry } from "../schema";
 import { APPROVAL_STATUSES, RISK_LEVELS, type RiskLevel } from "./budget-pure";
@@ -82,7 +82,6 @@ export interface EventApprovalDetail extends EventApprovalListRow {
   entries: EventApprovalEntryRow[];
 }
 
-const civilDate = (day: string) => formatDate(new Date(`${day}T12:00:00Z`));
 const guard = (index: number) => tList("T-5113")[index] ?? "";
 
 export function riskLevelLabel(level: RiskLevel): string {
@@ -214,7 +213,7 @@ async function notifyPresidency(
       body: body
         .replace("{comité}", committee?.name ?? "")
         .replace("{evento}", row.title)
-        .replace("{fecha}", civilDate(row.eventOn))
+        .replace("{fecha}", formatDay(row.eventOn))
         .replace("{versión}", String(row.version)),
       url: `/admin/avales?aval=${row.id}`,
       tag: `aval-${row.id}`,

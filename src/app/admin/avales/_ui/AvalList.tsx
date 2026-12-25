@@ -1,11 +1,11 @@
 import { withQuery } from "@/app/_lib/search";
 import { t, tLabels, tList } from "@/shared/copy";
+import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { RiesgoBadge } from "../../_kit/aval";
-import { formatDay } from "../../_kit/facts";
 import { AVAL_KINDS, avalParam } from "./kinds";
 import type { AvalRow } from "./rows";
 

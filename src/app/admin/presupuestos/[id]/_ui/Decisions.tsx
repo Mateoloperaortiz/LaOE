@@ -5,7 +5,7 @@ import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
-import { todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import {
   approveAction,
@@ -14,7 +14,6 @@ import {
   requestBudgetApprovalAction,
   sanctionAction,
 } from "../actions";
-import { civil } from "./format";
 
 type Budget = BudgetSummary["budget"];
 
@@ -68,7 +67,7 @@ function StatusForm({ budget }: { budget: Budget }) {
 
 export function Approvals({ summary: { budget, financialApprovals } }: { summary: BudgetSummary }) {
   const campos = tList("T-2288");
-  const approvedOn = (key: string | null) => (key ? civil(key) : "—");
+  const approvedOn = (key: string | null) => (key ? formatDay(key) : "—");
   return (
     <Section id="aprobaciones" title={tList("T-2302")[0]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2305")}</p>

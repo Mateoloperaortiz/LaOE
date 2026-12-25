@@ -5,13 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { formRaw } from "@/app/_lib/form";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { formChecked, formRaw } from "@/app/_lib/form";
 import { removeSubscriptionAs, updatePreferencesAs } from "@/modules/comms";
 import {
   findPasswordHash,
-  getActor,
-  hasRecentStepUp,
+  requireSignedIn,
   rotateCalendarTokenAs,
   setOwnPassword,
 } from "@/modules/identity";
@@ -33,15 +32,7 @@ import { clientIp } from "@/shared/lib/request";
 // Acciones de Ajustes (ADR-034): la persona sobre sus propios datos. Cada una vuelve a su sección
 // con `guardado=<sección>` o con el error del dominio.
 
-const LOGIN = "/ingresar?next=%2Fapp%2Fajustes";
-
-async function requireOwnActor() {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(LOGIN);
-  }
-  return actor;
-}
+const requireOwnActor = () => requireSignedIn("/app/ajustes");
 
 function back(section: string, extra: Record<string, string> = {}): never {
   const query = new URLSearchParams(extra);
@@ -173,12 +164,12 @@ export async function updatePreferencesAction(
 ): Promise<PreferencesState> {
   const actor = await requireOwnActor();
   await updatePreferencesAs(await actorContext(actor), {
-    pushAnnouncements: formData.get("pushAnnouncements") === "on",
-    pushPoints: formData.get("pushPoints") === "on",
-    pushReminders: formData.get("pushReminders") === "on",
-    pushWordle: formData.get("pushWordle") === "on",
-    pushGamerStreak: formData.get("pushGamerStreak") === "on",
-    emailCampaigns: formData.get("emailCampaigns") === "on",
+    pushAnnouncements: formChecked(formData, "pushAnnouncements"),
+    pushPoints: formChecked(formData, "pushPoints"),
+    pushReminders: formChecked(formData, "pushReminders"),
+    pushWordle: formChecked(formData, "pushWordle"),
+    pushGamerStreak: formChecked(formData, "pushGamerStreak"),
+    emailCampaigns: formChecked(formData, "emailCampaigns"),
   });
   revalidatePath("/app/ajustes");
   return { status: "done" };
@@ -223,8 +214,8 @@ export async function changePasswordAction(
 ): Promise<PasswordState> {
   const actor = await requireOwnActor();
   const tiene = (await findPasswordHash(actor.personId)) !== null;
-  if (!tiene && !hasRecentStepUp(actor)) {
-    redirect("/ingresar/paso?next=%2Fapp%2Fajustes");
+  if (!tiene) {
+    requireStepUp(actor, "/app/ajustes");
   }
   const current = formRaw(formData, "current");
   const password = formRaw(formData, "password");

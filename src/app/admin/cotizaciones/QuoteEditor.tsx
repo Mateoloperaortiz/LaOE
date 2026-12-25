@@ -4,7 +4,7 @@ import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { sendQuoteAction } from "./actions";
@@ -32,7 +32,7 @@ export function QuoteEditor({
   const events = data.options.map((e) => ({
     committeeId: e.committeeId,
     id: e.id,
-    label: `${e.title} · ${formatDate(new Date(`${e.eventOn}T12:00:00Z`))}`,
+    label: `${e.title} · ${formatDay(e.eventOn)}`,
     lines: e.lines.map((l) => ({
       id: l.id,
       label: [l.name, l.budget].filter(Boolean).join(" · "),

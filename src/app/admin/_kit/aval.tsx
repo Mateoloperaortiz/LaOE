@@ -1,11 +1,10 @@
 import type { EventApprovalDetail, RiskLevel } from "@/modules/finance";
 import { riskLevelLabel } from "@/modules/finance";
 import { tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
-import { formatDay } from "./facts";
 
 // Piezas del aval de evento que comparten «Avales», la página de finanzas del comité y la hoja para
 // imprimir (ADR-197): el semáforo, el aviso del rojo y la historia de versiones.

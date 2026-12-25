@@ -8,7 +8,7 @@ import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -37,7 +37,7 @@ export default async function EvaluacionesPage({
   const canEvaluate = isAdmin || window.open;
   const error = single(search.error);
   const pending = groups.reduce((acc, group) => acc + group.pending, 0);
-  const opensOn = formatDate(new Date(`${window.opensOn}T12:00:00Z`));
+  const opensOn = formatDay(window.opensOn);
 
   return (
     <div className="flex flex-col gap-8">

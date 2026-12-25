@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requireStepUp } from "@/app/_lib/actor";
 import type { SearchParams } from "@/app/_lib/search";
 import type { Actor } from "@/modules/identity";
 import { buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
@@ -6,7 +7,6 @@ import type { RowAction } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { batchRowAction, saveResourceAction } from "./actions";
-import { requireStepUp } from "./admin-action";
 import { BATCH_LIMIT, type ListView, rowName } from "./list-view";
 import { resourceFields } from "./resource-fields";
 

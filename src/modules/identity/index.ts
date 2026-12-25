@@ -2,10 +2,13 @@
 export {
   getActor,
   getMemberActor,
+  loginUrl,
   requireActor,
   requireAdminActor,
   requireBoardActor,
+  requireMemberActor,
   requireSignedIn,
+  stepUpUrl,
 } from "./current";
 export {
   type AccessGrantKind,

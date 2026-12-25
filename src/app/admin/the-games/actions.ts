@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { rejectionMessage } from "@/app/_lib/action";
-import { formText } from "@/app/_lib/form";
+import { formChecked, formText } from "@/app/_lib/form";
 import { createCompetitionAs } from "@/modules/competition";
 import { requireAdminActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
@@ -19,7 +19,7 @@ export async function createCompetitionAction(form: FormData): Promise<void> {
         editionId: formText(form, "editionId"),
         slug: formText(form, "slug"),
         name: formText(form, "name"),
-        isRehearsal: form.get("isRehearsal") === "on",
+        isRehearsal: formChecked(form, "isRehearsal"),
       },
     );
     target = `/admin/the-games/${id}`;

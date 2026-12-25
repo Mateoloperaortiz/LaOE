@@ -2,11 +2,9 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import {
   createRequestAs,
   REQUEST_KINDS,
@@ -14,28 +12,17 @@ import {
   type RequestKind,
   withdrawRequestAs,
 } from "@/modules/crm";
-import { getMemberActor } from "@/modules/identity";
+import { requireMemberActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type { RequestActionState } from "./form-state";
 
-const LOGIN = "/ingresar?next=%2Fapp%2Fsolicitudes";
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-
 async function requireOwnActor() {
-  const actor = await getMemberActor();
-  if (!actor) redirect(LOGIN);
-  return await actorContext(actor);
+  return actorContext(await requireMemberActor("/app/solicitudes"));
 }
 
 function isRequestKind(value: string): value is RequestKind {
   return (REQUEST_KINDS as readonly string[]).includes(value);
-}
-
-function formIds(formData: FormData, name: string): string[] {
-  return formData
-    .getAll(name)
-    .filter((item): item is string => typeof item === "string" && item !== "");
 }
 
 function requestPayload(kind: RequestKind, formData: FormData) {
@@ -49,13 +36,13 @@ function requestPayload(kind: RequestKind, formData: FormData) {
         cause: formText(formData, "cause"),
         reason,
         evidence: formOptional(formData, "evidence"),
-        lateSubmission: formData.get("lateSubmission") === "on",
+        lateSubmission: formChecked(formData, "lateSubmission"),
       };
     case "RESIGNATION":
       return {
         reason,
-        memorialConsent: formData.get("memorialConsent") === "on",
-        contactConsent: formData.get("contactConsent") === "on",
+        memorialConsent: formChecked(formData, "memorialConsent"),
+        contactConsent: formChecked(formData, "contactConsent"),
         personalEmail: formOptional(formData, "personalEmail"),
       };
     case "TRANSFER":

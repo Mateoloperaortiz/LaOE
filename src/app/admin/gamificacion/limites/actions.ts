@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
-import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import { setGamificationEnabledAs } from "@/modules/participation";
 import { setConfigAs } from "@/modules/system";
 
@@ -26,18 +26,7 @@ const defaultsSchema = z.object({
 const BACK = "/admin/gamificacion/limites";
 
 export async function saveLimitsAction(formData: FormData): Promise<void> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(BACK)}`);
-  }
-  try {
-    assertAdmin(actor);
-  } catch (error) {
-    if (error instanceof ForbiddenError) {
-      redirect("/app");
-    }
-    throw error;
-  }
+  const actor = await requireAdminActor(BACK);
   const caps = capsSchema.safeParse({
     daily: formData.get("daily"),
     weekly: formData.get("weekly"),

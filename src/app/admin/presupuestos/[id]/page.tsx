@@ -10,10 +10,10 @@ import {
 import { requireAdminActor } from "@/modules/identity";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
+import { formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Approvals, Sanction } from "./_ui/Decisions";
-import { civil } from "./_ui/format";
 import { Lines } from "./_ui/Lines";
 import { EventApprovals, Movements, Prerequests } from "./_ui/Records";
 
@@ -62,7 +62,7 @@ function Header({ budget, totals }: Pick<BudgetSummary, "budget" | "totals">) {
         </span>
         {budget.submittedOn ? (
           <span className="text-tinta-suave">
-            · {tList("T-2288")[2]}: {civil(budget.submittedOn)}
+            · {tList("T-2288")[2]}: {formatDay(budget.submittedOn)}
           </span>
         ) : null}
       </p>

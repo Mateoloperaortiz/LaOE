@@ -3,10 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireAdminContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import {
@@ -18,8 +17,6 @@ import { t } from "@/shared/copy";
 import { parseBonusTotal } from "./bonus-input";
 
 // Recalcular ahora (ADR-036): encola el recompute del término con su clave; el poller lo corre.
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 export async function grantBonusAction(
   termId: string,

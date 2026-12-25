@@ -13,10 +13,10 @@ import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
+import { formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { RiesgoBadge } from "../../../_kit/aval";
-import { civilDate } from "../../../personas/_ui/civil-date";
 import { SelectField, TextAreaField, TextField } from "../../../personas/_ui/fields";
 import { requestApprovalAction, resubmitApprovalAction } from "../actions";
 
@@ -84,7 +84,7 @@ const STATUS_COLOR: Partial<Record<EventApprovalListRow["status"], "azul" | "nar
 function Approval({ slug, item }: { slug: string; item: EventApprovalListRow }) {
   return (
     <li className="flex flex-wrap items-center gap-2">
-      <span className="font-semibold">{item.title}</span> · {civilDate(item.eventOn)}
+      <span className="font-semibold">{item.title}</span> · {formatDay(item.eventOn)}
       <Insignia fondo={STATUS_COLOR[item.status] ?? "paper"}>
         {approvalStatusLabel(item.status)}
       </Insignia>

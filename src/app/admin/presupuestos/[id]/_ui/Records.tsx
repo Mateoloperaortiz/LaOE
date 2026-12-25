@@ -3,9 +3,8 @@ import { approvalStatusLabel, type BudgetSummary } from "@/modules/finance";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
-import { civil } from "./format";
 
 const APPROVAL_COLORS = {
   PENDING: "paper",
@@ -23,7 +22,7 @@ export function Prerequests({ prerequests }: { prerequests: BudgetSummary["prere
         <ul className="flex list-none flex-col gap-1 p-0 text-sm">
           {prerequests.map((item) => (
             <li key={item.id}>
-              {item.month} · {civil(item.submittedOn)}
+              {item.month} · {formatDay(item.submittedOn)}
               {item.notes ? ` · ${item.notes}` : ""}
             </li>
           ))}
@@ -52,7 +51,7 @@ export function EventApprovals({ approvals }: { approvals: BudgetSummary["approv
               className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde p-3"
             >
               <p>
-                <span className="font-semibold">{item.title}</span> · {civil(item.eventOn)}{" "}
+                <span className="font-semibold">{item.title}</span> · {formatDay(item.eventOn)}{" "}
                 <Insignia fondo={APPROVAL_COLORS[item.status]}>
                   {approvalStatusLabel(item.status)}
                 </Insignia>
@@ -78,7 +77,7 @@ export function Movements({ summary: { expenses, transfers } }: { summary: Budge
         <ul className="flex list-none flex-col gap-1 p-0 text-sm">
           {expenses.map((item) => (
             <li key={item.id}>
-              {civil(item.spentOn)} · {item.lineName} · {formatExactMoney(item.amount)} ·{" "}
+              {formatDay(item.spentOn)} · {item.lineName} · {formatExactMoney(item.amount)} ·{" "}
               {item.description}
               {item.supplier ? ` · ${item.supplier}` : ""}
               {item.approvalTitle ? ` · ${item.approvalTitle}` : ""}

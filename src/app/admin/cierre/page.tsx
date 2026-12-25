@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
@@ -7,7 +8,6 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { requireStepUp } from "../_kit/admin-action";
 import { PanelForm } from "../_kit/PanelForm";
 import { StatCard } from "../_kit/StatCard";
 import { StandingBoards } from "./_ui/StandingBoards";
