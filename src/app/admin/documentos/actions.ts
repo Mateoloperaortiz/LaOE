@@ -24,6 +24,13 @@ function back(id?: string, extra: Record<string, string> = {}): never {
   redirect(`/admin/documentos${id ? `/${id}` : ""}${qs ? `?${qs}` : ""}`);
 }
 
+function revalidateDocument(id: string): void {
+  revalidatePath("/admin/documentos");
+  revalidatePath(`/admin/documentos/${id}`);
+  revalidatePath("/app/normativa");
+  revalidatePath(`/app/normativa/${id}`);
+}
+
 export async function publicationAction(formData: FormData): Promise<void> {
   const actor = await requireAdminActor("/admin/documentos");
   const id = idSchema.safeParse(formData.get("id"));
@@ -45,10 +52,7 @@ export async function publicationAction(formData: FormData): Promise<void> {
   } catch (error) {
     back(id.data, { error: rejectionMessage(error) });
   }
-  revalidatePath("/admin/documentos");
-  revalidatePath(`/admin/documentos/${id.data}`);
-  revalidatePath("/app/normativa");
-  revalidatePath(`/app/normativa/${id.data}`);
+  revalidateDocument(id.data);
   back(id.data, { estado: intent === "publish" ? "publicado" : "borrador" });
 }
 
@@ -65,10 +69,7 @@ export async function loadArticlesAction(formData: FormData): Promise<void> {
   }
   try {
     const loaded = await replaceArticlesAs(await actorContext(actor), id.data, parsed.data);
-    revalidatePath("/admin/documentos");
-    revalidatePath(`/admin/documentos/${id.data}`);
-    revalidatePath("/app/normativa");
-    revalidatePath(`/app/normativa/${id.data}`);
+    revalidateDocument(id.data);
     back(id.data, { cargado: String(loaded) });
   } catch (error) {
     back(id.data, { error: rejectionMessage(error) });
