@@ -71,11 +71,12 @@ export interface InventoryReservationView {
   conflicted: boolean;
   lines: ReservationLineView[];
 }
-/** La reserva que todavía aparta material: confirmada o en préstamo. */
+/** Los estados en que una reserva todavía aparta material: confirmada o en préstamo. */
+export const LIVE_RESERVATION_STATUSES = ["CONFIRMED", "OUT"] as const;
 export function isLiveReservation<T extends Pick<InventoryReservationView, "status">>(
   row: T,
-): row is T & { status: "CONFIRMED" | "OUT" } {
-  return row.status === "CONFIRMED" || row.status === "OUT";
+): row is T & { status: (typeof LIVE_RESERVATION_STATUSES)[number] } {
+  return LIVE_RESERVATION_STATUSES.some((status) => status === row.status);
 }
 export interface InventoryIncidentView {
   id: string;

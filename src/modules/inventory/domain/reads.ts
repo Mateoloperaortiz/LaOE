@@ -21,7 +21,12 @@ import {
   overlaps,
   peakReserved,
 } from "./availability-pure";
-import type { InventoryIncidentView, InventoryItemView, InventoryReservationView } from "./types";
+import {
+  type InventoryIncidentView,
+  type InventoryItemView,
+  type InventoryReservationView,
+  LIVE_RESERVATION_STATUSES,
+} from "./types";
 
 const unitView = ({ id, barcode, state }: typeof inventoryUnit.$inferSelect) => ({
   id,
@@ -52,7 +57,7 @@ export async function allocationsFor(itemId: string, exec: Executor, now = new D
     .where(
       and(
         eq(inventoryReservationLine.itemId, itemId),
-        inArray(inventoryReservation.status, ["CONFIRMED", "OUT"]),
+        inArray(inventoryReservation.status, LIVE_RESERVATION_STATUSES),
       ),
     );
   return rows.map(({ reservation, line }) => allocationOf(line, reservation, now));
@@ -180,7 +185,7 @@ export async function listMyLiveReservations(personId: string, exec: Executor = 
     .from(inventoryReservation)
     .where(
       and(
-        inArray(inventoryReservation.status, ["CONFIRMED", "OUT"]),
+        inArray(inventoryReservation.status, LIVE_RESERVATION_STATUSES),
         or(
           eq(inventoryReservation.requesterId, personId),
           eq(inventoryReservation.collectorId, personId),
