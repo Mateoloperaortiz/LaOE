@@ -14,7 +14,7 @@ import {
   requireApprovalAuthority,
 } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
-import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, dayKeyFor } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { sha256Hex } from "@/shared/lib/sha256";
 import {
@@ -82,10 +82,10 @@ function loanWindow(input: LoanInput, eventStartsOn: string, now: Date) {
     startsAt <= now ||
     input.eventStartsOn !== eventStartsOn ||
     eventStartsOn > input.eventEndsOn ||
-    (isEvent && dateKeyIn(APP_TIME_ZONE, startsAt) > input.eventEndsOn)
+    (isEvent && dayKeyFor(startsAt) > input.eventEndsOn)
   )
     throw new DomainError(t("T-5190"));
-  const late = isEvent && dateKeyIn(APP_TIME_ZONE, now) > addDays(eventStartsOn, -15);
+  const late = isEvent && dayKeyFor(now) > addDays(eventStartsOn, -15);
   if (late && input.lateReason.length < 3) throw new DomainError(t("T-5191"));
   return { startsAt, endsAt };
 }

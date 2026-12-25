@@ -56,6 +56,15 @@ export function dateKeyIn(timeZone: string, at: Date): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/**
+ * El día civil de Colombia de un instante, con la zona fija, para código que no lee el entorno:
+ * recortarlo en UTC adelanta el día de 19:00 a 24:00. Es también la clave de los topes y de las
+ * partidas (ADR-119).
+ */
+export function dayKeyFor(at: Date): string {
+  return dateKeyIn(APP_TIME_ZONE, at);
+}
+
 /** Hora (0 a 23) de un instante en la zona dada. */
 export function hourIn(timeZone: string, at: Date): number {
   return Number(zonedParts(timeZone, at)("hour"));

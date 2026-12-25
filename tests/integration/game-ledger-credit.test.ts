@@ -12,7 +12,6 @@ import {
   submitPanalWordAs,
   submitWordleGuessAs,
 } from "@/modules/participation";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { panalPuzzleForDay } from "@/modules/participation/domain/panal-dictionary";
 import { WORDLE_ANSWERS } from "@/modules/participation/domain/wordle-dictionary";
 import { game2048Reward } from "@/modules/participation/game2048-engine";
@@ -24,6 +23,7 @@ import {
   wordleGame,
 } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { seedMember } from "../factories";
 import { playOut, SEED_OVER_THRESHOLD } from "../helpers/game2048";
 import { db, truncateAll } from "./db";

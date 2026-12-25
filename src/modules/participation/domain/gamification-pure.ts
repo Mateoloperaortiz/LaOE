@@ -3,7 +3,7 @@ import {
   APP_TIME_ZONE,
   addDays,
   atHourIn,
-  dateKeyIn,
+  dayKeyFor,
   daysBetween,
   mondayOf,
   zonedInputToUtc,
@@ -79,14 +79,6 @@ export function badgeBoosterKind(badge: {
 }): BoosterKind | null {
   if (badge.family === "PALABRA_A_PALABRA") return null;
   return badge.level >= 3 ? "PLUS_100" : "PLUS_50";
-}
-
-/**
- * "AAAA-MM-DD" del día civil de `at` en Colombia. Es el único cálculo del día de la
- * gamificación: la clave de los topes diarios y el `day` de las partidas (ADR-119).
- */
-export function dayKeyFor(at: Date): string {
-  return dateKeyIn(APP_TIME_ZONE, at);
 }
 
 /** El primer día de la biblioteca de juegos (ADR-075): su edición 1. */

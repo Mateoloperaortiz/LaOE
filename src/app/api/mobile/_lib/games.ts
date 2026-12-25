@@ -1,7 +1,6 @@
 import { GAME_CATALOGUE, gameStatus, loadGames } from "@/app/_reads/games";
 import type { Actor } from "@/modules/identity";
 import {
-  dayKeyFor,
   type GamerProfile,
   type GamerStanding,
   gameEditionFor,
@@ -11,6 +10,7 @@ import {
 } from "@/modules/participation";
 import { gamerSeasonFigures } from "@/modules/participation/components/gamer-season-figures";
 import { t, tLabels, tList } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import {
   dots,
   link,

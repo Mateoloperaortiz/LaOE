@@ -3,8 +3,9 @@ import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
 import { listRequests } from "@/modules/crm";
 import { listReservations } from "@/modules/inventory";
-import { dayKeyFor, listCheckIns, listOccasionsForTerm } from "@/modules/participation";
+import { listCheckIns, listOccasionsForTerm } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 
 const QUICK_REQUESTS = 5;
 

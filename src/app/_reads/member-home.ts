@@ -7,7 +7,6 @@ import { findUpcomingEditionsForMembers } from "@/modules/events";
 import type { Actor } from "@/modules/identity";
 import {
   balanceFor,
-  dayKeyFor,
   listActiveGoals,
   listMemberAgenda,
   loadGamificationSettings,
@@ -15,6 +14,7 @@ import {
 } from "@/modules/participation";
 import { canParticipate, getCurrentCommittees } from "@/modules/people";
 import { getPersonPermanence, listTeamParticipations } from "@/modules/permanence";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 
 export type MemberHome = Awaited<ReturnType<typeof loadMemberHome>>;
 

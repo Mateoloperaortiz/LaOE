@@ -6,6 +6,7 @@ import { eventOf } from "@/domain-events/define";
 import { challengeRewardReversed } from "@/domain-events/participation";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import type {
   BoosterKind,
@@ -17,7 +18,7 @@ import type {
   RewardSource,
 } from "../gamification-types";
 import { boosterItem, challenge, challengeParticipation, reward, rewardStatus } from "../schema";
-import { boosterPercent, computeReward, dayKeyFor, weekKeyFor } from "./gamification-pure";
+import { boosterPercent, computeReward, weekKeyFor } from "./gamification-pure";
 import { creditReward, reverseRewardCredits } from "./ledger";
 import { lockPersonRewards } from "./locks";
 

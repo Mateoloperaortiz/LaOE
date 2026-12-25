@@ -7,7 +7,6 @@ import { interaction } from "@/modules/crm/schema";
 import { getGamerProfile } from "@/modules/participation";
 import { getTermStanding } from "@/modules/participation/domain/closing";
 import { closeTermPointsAs } from "@/modules/participation/domain/commands";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
   getTodayWordle,
@@ -26,6 +25,7 @@ import { membership } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import {
   seedMember,
   seedMembership,

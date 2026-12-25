@@ -176,7 +176,6 @@ export { getGamificationLaunch, setGamificationEnabledAs } from "./domain/gamifi
 export { gamificationOverview } from "./domain/gamification-metrics";
 export {
   challengeTakesBooster,
-  dayKeyFor,
   gameEditionFor,
   occasionTakesBoost,
 } from "./domain/gamification-pure";

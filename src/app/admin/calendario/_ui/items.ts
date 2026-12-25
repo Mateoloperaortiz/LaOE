@@ -2,10 +2,10 @@ import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { type CalendarLayer, daysCovered } from "@/app/_lib/calendar-grid";
 import { editionLabel, listEditionsBetween } from "@/modules/events";
 import { isLiveReservation, listReservations } from "@/modules/inventory";
-import { dayKeyFor, listOccasionsBetween } from "@/modules/participation";
+import { listOccasionsBetween } from "@/modules/participation";
 import { type BoardCalendarArea, listBoardEventsBetween } from "@/modules/people";
 import { formatTime } from "@/shared/lib/dates";
-import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, dayKeyFor } from "@/shared/lib/dates-pure";
 import { areaLabel } from "./board-area";
 
 const OCCASION_LAYERS: CalendarLayer[] = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"];

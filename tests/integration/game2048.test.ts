@@ -12,7 +12,6 @@ import {
   listGame2048RunsFor,
   startGame2048As,
 } from "@/modules/participation/domain/game2048";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
   applyGame2048Move,
@@ -23,6 +22,7 @@ import {
 import { game2048Run, pointEntry } from "@/modules/participation/schema";
 import { auditLog } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { playOut, SEED_OVER_THRESHOLD } from "../helpers/game2048";
 import { drainOutbox, redeliver } from "../helpers/outbox";

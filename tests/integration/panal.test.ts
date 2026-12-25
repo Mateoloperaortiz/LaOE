@@ -4,7 +4,6 @@ import { closeDb } from "@/db/client";
 import { interaction } from "@/modules/crm/schema";
 import { getTermStanding } from "@/modules/participation/domain/closing";
 import { closeTermPointsAs } from "@/modules/participation/domain/commands";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import {
   getTodayPanal,
   listPanalGamesFor,
@@ -19,6 +18,7 @@ import { panalWordScore } from "@/modules/participation/panal-engine";
 import { panalGame, panalWord, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { seedMember, seedPerson } from "../factories";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";

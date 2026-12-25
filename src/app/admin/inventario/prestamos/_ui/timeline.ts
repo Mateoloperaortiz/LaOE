@@ -1,5 +1,5 @@
 import { type InventoryReservationView, isLiveReservation } from "@/modules/inventory";
-import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
+import { addDays, dayKeyFor } from "@/shared/lib/dates-pure";
 
 // La línea de tiempo del inventario (ADR-191): una fila por material y una columna por día, con
 // cada reserva como una barra. Las reservas que se cruzan en el mismo material bajan a otro carril,
@@ -44,7 +44,7 @@ export function timelineDays(first: string, count = TIMELINE_DAYS): string[] {
 
 /** El último instante de la reserva cae en el día anterior a su fin cuando termina a medianoche. */
 function lastDay(endsAt: Date): string {
-  return dateKeyIn(APP_TIME_ZONE, new Date(endsAt.getTime() - 1));
+  return dayKeyFor(new Date(endsAt.getTime() - 1));
 }
 
 type UnplacedBar = Omit<TimelineBar, "lane">;
@@ -64,7 +64,7 @@ function barFor(
     .reduce((sum, line) => sum + line.quantity, 0);
   if (quantity === 0) return null;
   const out = reservation.status === "OUT";
-  const startDay = dateKeyIn(APP_TIME_ZONE, reservation.startsAt);
+  const startDay = dayKeyFor(reservation.startsAt);
   // Un préstamo vencido sigue ocupando el material hasta hoy.
   const endDay = lastDay(out && reservation.endsAt < now ? now : reservation.endsAt);
   const start = days.findIndex((day) => day >= startDay);

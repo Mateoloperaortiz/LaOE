@@ -11,7 +11,7 @@ import {
   macroeventRoleCodes,
 } from "@/modules/events";
 import { t } from "@/shared/copy";
-import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import {
   appointment,
@@ -34,7 +34,7 @@ import {
 } from "./macroevent-governance-pure";
 import { lockMacroeventGovernance } from "./macroevent-lock";
 
-const today = () => dateKeyIn(APP_TIME_ZONE, new Date());
+const today = () => dayKeyFor(new Date());
 
 async function requireMacroevent(eventId: string, exec: Executor) {
   const event = await getEventRef(eventId, exec);
@@ -94,7 +94,7 @@ async function annualBoard(eventId: string, year: number, exec: Executor) {
     const verified = JSON.stringify(pair) === JSON.stringify(row.evidence?.appointmentIds);
     const edition = row.editionId ? editions.get(row.editionId) : undefined;
     return edition?.eventId === eventId &&
-      Number(dateKeyIn(APP_TIME_ZONE, edition.startsAt).slice(0, 4)) === year &&
+      Number(dayKeyFor(edition.startsAt).slice(0, 4)) === year &&
       row.roleCode
       ? [
           {

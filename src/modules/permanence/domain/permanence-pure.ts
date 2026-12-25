@@ -1,10 +1,4 @@
-import {
-  APP_TIME_ZONE,
-  addDays,
-  dateKeyIn,
-  daysBetween,
-  midpointDay,
-} from "@/shared/lib/dates-pure";
+import { addDays, dayKeyFor, daysBetween, midpointDay } from "@/shared/lib/dates-pure";
 import { criterionResult, round2, sum } from "./criteria-pure";
 import { mandatoryFor } from "./mandatory-pure";
 import type { AppliesTo, Rule } from "./params";
@@ -48,11 +42,6 @@ export function resultEvaluatorIds(result: ScoredTables): string[] {
     return detail.type === "COMPOSITE" ? (detail.group?.evaluatorIds ?? []) : [];
   });
   return [...new Set(ids)];
-}
-
-/** El «hoy» de ADR-020: recortar el instante en UTC adelanta el día de 19:00 a 24:00 de Colombia. */
-function dayKey(at: Date): string {
-  return dateKeyIn(APP_TIME_ZONE, at);
 }
 
 /** Condición de la persona en un comité: nuevo, en prueba, transferencia o activo. */
@@ -136,7 +125,7 @@ export function evaluationWindow(
   now: Date,
 ): { opensOn: string; open: boolean } {
   const opensOn = addDays(term.endsOn, -config.evaluationWindowDays);
-  return { opensOn, open: term.permanenceClosedAt === null && dayKey(now) >= opensOn };
+  return { opensOn, open: term.permanenceClosedAt === null && dayKeyFor(now) >= opensOn };
 }
 
 /**
@@ -523,7 +512,7 @@ function evaluatorNotices(
   if (pendingEvaluations <= 0) {
     return [];
   }
-  const justOpened = dayKey(now) <= addDays(opensOn, WINDOW_OPENED_DAYS);
+  const justOpened = dayKeyFor(now) <= addDays(opensOn, WINDOW_OPENED_DAYS);
   return [
     {
       kind: justOpened ? "EVALUATION_WINDOW_OPENED" : "EVALUATIONS_PENDING",
@@ -543,7 +532,7 @@ export function noticesFor(
   const progress =
     term.permanenceClosedAt === null
       ? [
-          ...committeeNotices(result.results, term, config, dayKey(now)),
+          ...committeeNotices(result.results, term, config, dayKeyFor(now)),
           ...assemblyNotices(result.mandatory.upcoming, now),
         ]
       : closedNotices(term, result.evaluated, now);

@@ -5,7 +5,8 @@ import type { InventoryContext } from "@/modules/inventory";
 import { type ActiveMemberRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { APP_TIME_ZONE, dateKeyIn, todayKey } from "@/shared/lib/dates";
+import { todayKey } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select } from "@/shared/ui/Field";
@@ -37,7 +38,7 @@ export default async function InventoryLogisticsPage({
   const today = todayKey();
   const openTerms = terms.filter((term) => term.endsOn >= today);
   const eligibleEditions = editions.rows.filter((edition) => {
-    const day = dateKeyIn(APP_TIME_ZONE, edition.startsAt);
+    const day = dayKeyFor(edition.startsAt);
     return (
       macroIds.has(edition.eventId) &&
       openTerms.some((term) => term.startsOn <= day && term.endsOn >= day)

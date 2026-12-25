@@ -9,7 +9,6 @@ import {
 } from "./dates-pure";
 
 export {
-  APP_TIME_ZONE,
   atHourIn,
   civilNoon,
   dateKeyIn,

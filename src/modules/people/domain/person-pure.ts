@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { APP_TIME_ZONE, civilNoon, dateKeyIn } from "@/shared/lib/dates-pure";
+import { civilNoon, dayKeyFor } from "@/shared/lib/dates-pure";
 
 // Reglas puras sobre datos de la persona (sin I/O).
 
@@ -28,10 +28,7 @@ export const DOCUMENT_TYPE_CODES = ["CC", "TI", "CE", "PPT"] as const;
 export const documentTypeSchema = z.enum(DOCUMENT_TYPE_CODES);
 
 /** Fecha civil ISO real y no futura; no convierte el nacimiento a un instante en Bogotá. */
-export function parseBirthDate(
-  value: string,
-  today = dateKeyIn(APP_TIME_ZONE, new Date()),
-): string | null {
+export function parseBirthDate(value: string, today = dayKeyFor(new Date())): string | null {
   const date = value.trim();
   if (!z.iso.date().safeParse(date).success || date.startsWith("0000-") || date > today) {
     return null;

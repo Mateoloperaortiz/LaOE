@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseParams, ruleInputSchema } from "@/modules/permanence/domain/params";
 import { stripAccents } from "@/shared/lib/accents";
-import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates-pure";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { sha256Hex } from "@/shared/lib/sha256";
 
 export class GhImportError extends Error {}
@@ -216,7 +216,7 @@ const normalize = (value: string) =>
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();
-const dayInBogota = (value: string) => dateKeyIn(APP_TIME_ZONE, new Date(value));
+const dayInBogota = (value: string) => dayKeyFor(new Date(value));
 export function dayWindow(period: Pick<GhActivity, "date" | "endDate">) {
   const startsAt = new Date(`${period.date}T00:00:00-05:00`);
   const endsAt = new Date(new Date(`${period.endDate}T00:00:00-05:00`).getTime() + 86_400_000);

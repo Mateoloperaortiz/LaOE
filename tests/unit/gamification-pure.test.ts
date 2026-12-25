@@ -7,7 +7,6 @@ import {
   challengeState,
   challengeTakesBooster,
   computeReward,
-  dayKeyFor,
   gradeTrivia,
   isVoluntaryOccasion,
   memberChallengeStatus,
@@ -20,6 +19,7 @@ import {
   type ChallengeState,
   type RewardBreakdown,
 } from "@/modules/participation/gamification-types";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 
 const CAPS = { daily: 20, weekly: 60 };
 

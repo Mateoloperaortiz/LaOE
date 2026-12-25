@@ -6,7 +6,7 @@ import type { CommandContext, Executor } from "@/db/tx";
 import { getEditionRef, isMacroeventSlug, macroeventRoleCodes } from "@/modules/events";
 import { findTermContaining, getCurrentTerm, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
-import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { appointment, macroeventRole, person } from "../schema";
 import { insertAppointment } from "./appointments";
@@ -124,7 +124,7 @@ export async function listDirectedEditionIds(
  * cae al vigente, donde las inhabilidades y el directorio de la edición no la verían (ADR-118).
  */
 export async function requireEditionTerm(startsAt: Date): Promise<TermRow> {
-  return requireFound(await findTermContaining(dateKeyIn(APP_TIME_ZONE, startsAt)), t("T-3244"));
+  return requireFound(await findTermContaining(dayKeyFor(startsAt)), t("T-3244"));
 }
 
 /** Nombra a un miembro activo en la mesa de una edición, con un solo cargo en ella (Regl. art. 27 par. 3). */

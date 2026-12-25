@@ -6,7 +6,8 @@ import { type Actor, type CommandContext, type Executor, runCommand } from "@/db
 import { getEditionRef, isMacroeventSlug } from "@/modules/events";
 import { findTermContaining, getCurrentTerm, getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { APP_TIME_ZONE, dateKeyIn, todayKey } from "@/shared/lib/dates";
+import { todayKey } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import {
   appointment,
@@ -120,7 +121,7 @@ async function resolveMacroeventSource(
   const edition = await getEditionRef(row.editionId, exec);
   const term = await getTerm(row.termId, exec);
   if (!edition || !isMacroeventSlug(edition.eventSlug) || !term) return null;
-  const editionTerm = await findTermContaining(dateKeyIn(APP_TIME_ZONE, edition.startsAt), exec);
+  const editionTerm = await findTermContaining(dayKeyFor(edition.startsAt), exec);
   return {
     kind: "MACROEVENT_APPOINTMENT",
     id: row.id,
@@ -218,9 +219,7 @@ async function setMacroeventDirector(
   now: Date,
 ): Promise<{ changed: boolean }> {
   const edition = await getEditionRef(scope.editionId, ctx.tx);
-  const term = edition
-    ? await findTermContaining(dateKeyIn(APP_TIME_ZONE, edition.startsAt), ctx.tx)
-    : null;
+  const term = edition ? await findTermContaining(dayKeyFor(edition.startsAt), ctx.tx) : null;
   if (!edition || !isMacroeventSlug(edition.eventSlug) || !term || term.endsOn < todayKey(now))
     throw new DomainError(t("T-4108"));
   const [existing] = await ctx.tx
