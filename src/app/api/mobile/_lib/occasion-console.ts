@@ -306,6 +306,20 @@ function surveyRows(survey: Survey | null): MobileRow[] {
   ];
 }
 
+/** Los comités vigentes de cada persona, en el orden de la nómina. */
+function committeesByPerson(
+  roster: Awaited<ReturnType<typeof listTermCommitteeMembers>>,
+  committeeNames: ReadonlyMap<string, string>,
+) {
+  const byPerson = new Map<string, string[]>();
+  for (const { personId, committeeId, leftAt } of roster) {
+    if (leftAt) continue;
+    const names = byPerson.get(personId) ?? [];
+    byPerson.set(personId, [...names, committeeNames.get(committeeId) ?? ""]);
+  }
+  return byPerson;
+}
+
 export async function occasionConsole(
   actor: Actor,
   id: string,
@@ -330,12 +344,7 @@ export async function occasionConsole(
   const people = await getPeopleByIds(checks.map((c) => c.personId));
   const committeeNames = new Map(committees.map((c) => [c.id, c.name])),
     excusesById = new Map(excuses.map((e) => [e.personId, e.status])),
-    committeesOf = new Map<string, string[]>();
-  for (const { personId, committeeId, leftAt } of roster) {
-    if (leftAt) continue;
-    const names = committeesOf.get(personId) ?? [];
-    committeesOf.set(personId, [...names, committeeNames.get(committeeId) ?? ""]);
-  }
+    committeesOf = committeesByPerson(roster, committeeNames);
   const statuses = tLabels("T-597", CHECK_IN_STATUSES),
     sources = tLabels("T-596", CHECK_IN_SOURCES);
   const records = checks.map((check) => ({
