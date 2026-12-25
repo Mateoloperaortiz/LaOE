@@ -1,4 +1,5 @@
 import { t, tList } from "@/shared/copy";
+import { type CopyValues, fillCopy } from "@/shared/copy/format";
 import { stripAccents } from "@/shared/lib/accents";
 import { parseCsv } from "@/shared/lib/csv";
 import {
@@ -61,6 +62,19 @@ export const REQUIRED_FOR_NEW: readonly RosterColumn[] = [
   "entry",
   "status",
 ];
+
+/** Los datos de la persona que el roster compara y escribe, en el orden en que se anuncian. */
+export const PERSON_FIELDS = [
+  "firstName",
+  "lastName",
+  "phone",
+  "program",
+  "personalEmail",
+  "documentType",
+  "documentNumber",
+  "epikId",
+  "birthDate",
+] as const satisfies readonly RosterColumn[];
 
 export function normalizeHeader(raw: string): string {
   return stripAccents(raw)
@@ -167,6 +181,15 @@ export function splitList(raw: string): string[] {
     .filter(Boolean);
 }
 
+/** Cuántas veces aparece cada valor. */
+function tally(values: string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const value of values) {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** Coeficiente de Dice sobre bigramas: sugerencia de sigla parecida. */
 export function similarity(a: string, b: string): number {
   const x = normalizeText(a);
@@ -177,14 +200,8 @@ export function similarity(a: string, b: string): number {
   if (x.length < 2 || y.length < 2) {
     return 0;
   }
-  const bigrams = (value: string) => {
-    const set = new Map<string, number>();
-    for (let i = 0; i < value.length - 1; i += 1) {
-      const key = value.slice(i, i + 2);
-      set.set(key, (set.get(key) ?? 0) + 1);
-    }
-    return set;
-  };
+  const bigrams = (value: string) =>
+    tally(Array.from({ length: value.length - 1 }, (_, i) => value.slice(i, i + 2)));
   const left = bigrams(x);
   const right = bigrams(y);
   let shared = 0;
@@ -229,10 +246,8 @@ export interface RosterCatalog {
   /** Personas que ya existen, por correo: para el modo actualización y para conservar cargos y transferencias. */
   existing: Map<string, ExistingPerson>;
   /**
-   * Los errores con los que una validación anterior de este mismo archivo ya dejó una fila, por
-   * número de fila. La importación valida dos veces, antes y después de tomar los candados de las
-   * personas (ADR-127): la segunda pasada puede sacar una fila, nunca sumar una que la primera
-   * rechazó.
+   * Lo que una validación anterior del mismo archivo rechazó, por número de fila (ADR-127): la
+   * segunda pasada de la importación puede sacar una fila, nunca sumar una que la primera rechazó.
    */
   rejected?: ReadonlyMap<number, readonly string[]>;
 }
@@ -292,13 +307,6 @@ export interface RosterValidation {
   unknownRoles: string[];
 }
 
-function fill(text: string, values: Record<string, string>): string {
-  return text.replace(
-    /\{([a-zA-Zñáéíóú ]+)\}/g,
-    (match, key: string) => values[key.trim()] ?? match,
-  );
-}
-
 export function roleCodeFromLabel(label: string): string {
   return (
     normalizeHeader(label)
@@ -326,9 +334,8 @@ function findCommittee(sigla: string, committees: RosterCommittee[]): RosterComm
 }
 
 /**
- * `General de A3; Logística de A3; Codirección de Financiero de PIXEL` o `General` (un solo comité)
- * → cargos por sigla, varios por comité y con codirección. Devuelve los cargos por sigla
- * normalizada y los errores de forma (índices de T-165).
+ * `General de A3; Codirección de Financiero de PIXEL`, o `General` a secas si hay un solo comité →
+ * cargos por sigla. `error` es la posición en T-165.
  */
 export function parseRoleAssignments(
   raw: string,
@@ -376,276 +383,305 @@ function shouted(name: string): boolean {
   return letters.length >= 4 && letters === letters.toUpperCase();
 }
 
+/** Lo que las reglas de una fila leen además de la fila. */
+interface RowContext {
+  catalog: RosterCatalog;
+  /** Al archivo le falta alguna columna obligatoria: solo actualiza a quien ya existe. */
+  updateMode: boolean;
+  current: ExistingPerson | undefined;
+}
+
+/** El error de T-165 de esa posición. */
+function text(index: number, values: CopyValues = {}): string {
+  const errorTexts: string[] = tList("T-165");
+  return fillCopy(errorTexts[index] ?? "", values);
+}
+
+function unknownCommittee(sigla: string, committees: RosterCommittee[]): string {
+  // Una sigla mal escrita se sugiere solo contra comités vivos.
+  const siglas = committees.filter((item) => item.status !== "INACTIVE").map((item) => item.slug);
+  return text(2, { sigla, sugerencia: suggestCommittee(sigla, siglas) ?? "—" });
+}
+
+/** El correo de una fila como se guarda, o `null` si no lo trae. */
+export function emailOf(input: RosterRowInput): string | null {
+  return input.values.email?.toLowerCase() || null;
+}
+
+function readPersonalData(row: ValidatedRow): void {
+  const { values, warnings } = row;
+  for (const field of ["firstName", "lastName", "program", "notes"] as const) {
+    const value = values[field];
+    if (value !== undefined) row[field] = value;
+  }
+  if (shouted(row.firstName ?? "")) {
+    warnings.push(tList("T-483")[2]);
+  }
+  if (values.phone !== undefined) {
+    const phone = normalizePhone(values.phone);
+    row.phone = phone.value;
+    if (values.phone && !phone.normalized) {
+      warnings.push(tList("T-483")[1]);
+    }
+  }
+  if (values.personalEmail !== undefined) {
+    row.personalEmail = values.personalEmail.toLowerCase();
+  }
+}
+
+const DOCUMENT_TYPE_ALIASES: Record<string, string> = {
+  "CEDULA DE CIUDADANIA": "CC",
+  "TARJETA DE IDENTIDAD": "TI",
+  "CEDULA DE EXTRANJERIA": "CE",
+  "CEDULA DE EXTRAJERIA": "CE",
+};
+
+function validIdentifier(value: string): boolean {
+  return (
+    value.length <= 80 &&
+    ![...value].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+  );
+}
+
+/** Un dato opcional vacío o inválido no borra lo que ya se conoce de la persona (ADR-046). */
+function readIdentityData(row: ValidatedRow): void {
+  const { values, warnings } = row;
+  const ignored = (column: RosterColumn) =>
+    t("T-2080", { campo: HEADER_ALIASES[column][0] ?? column });
+  for (const field of ["documentNumber", "epikId"] as const) {
+    const value = values[field];
+    if (!value) continue;
+    if (validIdentifier(value)) row[field] = value;
+    else warnings.push(ignored(field));
+  }
+  if (values.documentType) {
+    const normalized = normalizeHeader(values.documentType);
+    const parsed = documentTypeSchema.safeParse(DOCUMENT_TYPE_ALIASES[normalized] ?? normalized);
+    if (parsed.success) row.documentType = parsed.data;
+    else warnings.push(ignored("documentType"));
+  }
+  if (values.birthDate) {
+    const parsed = parseBirthDate(values.birthDate);
+    if (parsed) row.birthDate = parsed;
+    else warnings.push(t("T-2081"));
+  }
+}
+
+function readStatus(row: ValidatedRow, current: ExistingPerson | undefined): void {
+  const raw = row.values.status;
+  if (raw === undefined) {
+    return;
+  }
+  const parsed = parseStatus(raw);
+  if (!parsed) {
+    row.errors.push(normalizeText(raw) === "graduado" ? t("T-2083") : text(5));
+    return;
+  }
+  row.status = parsed.status;
+  row.probation = parsed.probation;
+  const nombre = rowDisplayName(row, current);
+  if (parsed.status === "HONORARY" && honoraryRejected(current)) {
+    row.errors.push(t("T-3265", { nombre }));
+  }
+  if (
+    parsed.status !== "INACTIVE" &&
+    current?.status === "INACTIVE" &&
+    current.endReason === "EXPULSION"
+  ) {
+    row.warnings.push(t("T-2208", { nombre }));
+  }
+}
+
+function readEntry(row: ValidatedRow, current: ExistingPerson | undefined): void {
+  if (row.values.entry === undefined) {
+    return;
+  }
+  const term = parseEntryTerm(row.values.entry);
+  if (!term) {
+    row.errors.push(text(4));
+    return;
+  }
+  row.entryTerm = term;
+  if (current?.entryTerm && current.entryTerm !== term) {
+    row.errors.push(t("T-2084"));
+  }
+}
+
+/** Los comités vivos de la columna COMITÉS, sin repetir. */
+function listedCommittees(
+  row: ValidatedRow,
+  raw: string,
+  { catalog, updateMode, current }: RowContext,
+): RosterCommittee[] {
+  const { errors, warnings } = row;
+  const listed = new Set<RosterCommittee>();
+  for (const sigla of splitList(raw)) {
+    const target = findCommittee(sigla, catalog.committees);
+    if (!target) {
+      errors.push(unknownCommittee(sigla, catalog.committees));
+    } else if (target.status === "INACTIVE") {
+      errors.push(t("T-2619", { sigla: target.name }));
+    } else {
+      listed.add(target);
+    }
+  }
+  if (listed.size > 3) {
+    errors.push(text(3));
+  }
+  if (listed.size === 0 && row.status !== "INACTIVE" && !updateMode) {
+    errors.push(text(9));
+  }
+  // Sin columna ESTADO el roster no reactiva a nadie, y a quien está de baja no se le cambian los
+  // comités (ADR-118). Con la columna, el caso que no vuelve es el de T-2208.
+  if (listed.size > 0 && row.values.status === undefined && staysInactive(current, undefined)) {
+    warnings.push(t("T-3247", { nombre: rowDisplayName(row, current) }));
+  }
+  return [...listed];
+}
+
+/** Los cargos que la columna CARGO le da a la persona, por sigla de comité. */
+function assignedRoles(
+  { values, errors }: ValidatedRow,
+  committees: RosterCommittee[],
+  targets: RosterCommittee[],
+): Map<string, RoleLabelAssignment[]> {
+  if (!values.role) {
+    return new Map();
+  }
+  const assignments = parseRoleAssignments(values.role, committees, targets);
+  if (assignments.error !== null) {
+    errors.push(text(assignments.error, { sigla: values.role, sugerencia: "—" }));
+  }
+  return assignments.bySlug;
+}
+
+/** El cargo del catálogo, el que lo reemplazó si está retirado, o uno por crear si no se conoce. */
+function resolveRole(
+  { errors, warnings }: ValidatedRow,
+  { label, coDirector }: RoleLabelAssignment,
+  roles: RosterRole[],
+): ParsedRole {
+  const role = findRole(label, roles);
+  if (!role) {
+    return { roleCode: roleCodeFromLabel(label), coDirector, newLabel: label };
+  }
+  if (role.retired) {
+    const replacement = roles.find((known) => known.code === role.replacedByCode);
+    if (replacement) {
+      warnings.push(t("T-2213", { cargo: role.label, nuevo: replacement.label }));
+      return { roleCode: replacement.code, coDirector };
+    }
+    errors.push(t("T-2214", { cargo: role.label }));
+  }
+  return { roleCode: role.code, coDirector };
+}
+
+function readCommittees(row: ValidatedRow, context: RowContext): void {
+  const { catalog, current } = context;
+  const { committees: listed, role: roleColumn } = row.values;
+  if (listed === undefined && (roleColumn === undefined || !current)) {
+    return;
+  }
+  const targets =
+    listed === undefined
+      ? (current?.committees ?? []).flatMap(
+          (item) => findCommittee(item.slug, catalog.committees) ?? [],
+        )
+      : listedCommittees(row, listed, context);
+  const assigned = assignedRoles(row, catalog.committees, targets);
+  row.committees = targets.map((target) => {
+    // Sin columna CARGO se conservan los cargos que la persona ya tiene; con la columna, vacío es Miembro.
+    const held =
+      roleColumn === undefined
+        ? current?.committees.find((item) => item.slug === target.slug)
+        : undefined;
+    const roles: ParsedRole[] =
+      assigned.get(target.slug)?.map((item) => resolveRole(row, item, catalog.roles)) ??
+      (held ? existingRoles(held) : []);
+    const main = roles.find((role) => !role.newLabel) ?? roles[0];
+    const newRoleLabel = roles.find((role) => role.newLabel)?.newLabel;
+    return {
+      committeeId: target.id,
+      slug: target.slug,
+      name: target.name,
+      roleCode: main?.roleCode ?? "MIEMBRO",
+      roles,
+      ...(newRoleLabel !== undefined ? { newRoleLabel } : {}),
+    };
+  });
+}
+
+function readTransfer(row: ValidatedRow, { catalog, current }: RowContext): void {
+  const raw = row.values.transfer;
+  if (raw === undefined) {
+    row.transferSlug = current?.committees.find((item) => item.transferredIn)?.slug ?? null;
+    return;
+  }
+  const target = raw ? findCommittee(raw, catalog.committees) : null;
+  if (raw && !target) {
+    row.errors.push(unknownCommittee(raw, catalog.committees));
+  } else {
+    row.transferSlug = target?.slug ?? null;
+  }
+}
+
+/** Un solo titular por cargo, comité y término: la codirección no cuenta. */
+function rejectSharedRoles(rows: ValidatedRow[], roles: RosterRole[]): void {
+  const held = rows.flatMap((row) =>
+    (row.committees ?? []).flatMap((item) =>
+      item.roles
+        .filter((role) => !role.coDirector)
+        .map((role) => ({ row, item, role, key: `${item.committeeId}:${role.roleCode}` })),
+    ),
+  );
+  const holders = tally(held.map(({ key }) => key));
+  for (const { row, item, role, key } of held) {
+    if ((holders.get(key) ?? 0) > 1) {
+      const label = roles.find((known) => known.code === role.roleCode)?.label;
+      row.errors.push(
+        text(8, { comité: item.name, cargo: label ?? role.newLabel ?? role.roleCode }),
+      );
+    }
+  }
+}
+
+/** `inputs` sale de `rowsFromCells` con el mismo `mapping`: una columna sin mapear es `undefined`. */
 export function validateRoster(
   inputs: RosterRowInput[],
   mapping: Array<RosterColumn | null>,
   catalog: RosterCatalog,
 ): RosterValidation {
-  const errorTexts = tList("T-165");
-  const warningTexts = tList("T-483");
-  const text = (index: number, values: Record<string, string> = {}) =>
-    fill(errorTexts[index] ?? "", values);
-  const present = new Set(mapping.filter((column): column is RosterColumn => column !== null));
-  const missingRequired = REQUIRED_FOR_NEW.filter((column) => !present.has(column));
+  const missingRequired = REQUIRED_FOR_NEW.filter((column) => !mapping.includes(column));
   const updateMode = missingRequired.length > 0;
-  const emailCounts = new Map<string, number>();
-  for (const input of inputs) {
-    const email = (input.values.email ?? "").trim().toLowerCase();
-    if (email) {
-      emailCounts.set(email, (emailCounts.get(email) ?? 0) + 1);
-    }
-  }
-  const titulars = new Map<string, number>();
-  const unknownRoles = new Set<string>();
-  // Una sigla mal escrita se sugiere solo contra comités vivos.
-  const siglas = catalog.committees
-    .filter((item) => item.status !== "INACTIVE")
-    .map((item) => item.slug);
+  const emailCounts = tally(inputs.flatMap((input) => emailOf(input) ?? []));
 
-  const rows: ValidatedRow[] = inputs.map((input) => {
+  const rows = inputs.map((input) => {
+    const email = emailOf(input);
     const errors: string[] = [];
-    const warnings: string[] = [];
-    const values = input.values;
-    const email = (values.email ?? "").trim().toLowerCase() || null;
-    const result: ValidatedRow = { row: input.row, email, values, errors, warnings };
+    const row: ValidatedRow = { ...input, email, errors, warnings: [] };
+    const current = email ? catalog.existing.get(email) : undefined;
+    const context = { catalog, updateMode, current };
     if (!email || !isInstitutional(email, catalog.domains)) {
       errors.push(text(1));
     } else if ((emailCounts.get(email) ?? 0) > 1) {
       errors.push(text(0));
     }
-    const current = email ? catalog.existing.get(email) : undefined;
     if (updateMode && !current) {
       errors.push(text(9));
     }
-    if (present.has("firstName")) {
-      result.firstName = (values.firstName ?? "").trim();
-      if (result.firstName && shouted(result.firstName)) {
-        warnings.push(warningTexts[2]);
-      }
-    }
-    if (present.has("lastName")) {
-      result.lastName = (values.lastName ?? "").trim();
-    }
-    if (!updateMode && (!result.firstName || !result.lastName)) {
+    readPersonalData(row);
+    if (!updateMode && (!row.firstName || !row.lastName)) {
       errors.push(text(9));
     }
-    if (present.has("phone") && values.phone) {
-      const phone = normalizePhone(values.phone);
-      result.phone = phone.value;
-      if (!phone.normalized) {
-        warnings.push(warningTexts[1]);
-      }
-    } else if (present.has("phone")) {
-      result.phone = "";
-    }
-    if (present.has("program")) {
-      result.program = values.program?.trim() ?? "";
-    }
-    if (present.has("personalEmail")) {
-      result.personalEmail = values.personalEmail?.trim().toLowerCase() ?? "";
-    }
-    if (present.has("notes")) {
-      result.notes = values.notes?.trim() ?? "";
-    }
-    // Un dato opcional vacío o inválido no borra lo que ya se conoce de la persona (ADR-046).
-    for (const field of ["documentNumber", "epikId"] as const) {
-      const value = values[field]?.trim();
-      if (!present.has(field) || !value) continue;
-      if (
-        value.length > 80 ||
-        [...value].some(
-          (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
-        )
-      ) {
-        warnings.push(t("T-2080", { campo: HEADER_ALIASES[field][0] ?? field }));
-      } else {
-        result[field] = value;
-      }
-    }
-    if (present.has("documentType") && values.documentType?.trim()) {
-      const aliases: Record<string, string> = {
-        "CEDULA DE CIUDADANIA": "CC",
-        "TARJETA DE IDENTIDAD": "TI",
-        "CEDULA DE EXTRANJERIA": "CE",
-        "CEDULA DE EXTRAJERIA": "CE",
-      };
-      const normalized = normalizeHeader(values.documentType);
-      const parsed = documentTypeSchema.safeParse(aliases[normalized] ?? normalized);
-      if (parsed.success) result.documentType = parsed.data;
-      else warnings.push(t("T-2080", { campo: HEADER_ALIASES.documentType[0] ?? "" }));
-    }
-    if (present.has("birthDate") && values.birthDate?.trim()) {
-      const parsed = parseBirthDate(values.birthDate.trim());
-      if (parsed) result.birthDate = parsed;
-      else warnings.push(t("T-2081"));
-    }
-    if (present.has("status")) {
-      const status = parseStatus(values.status ?? "");
-      if (!status) {
-        errors.push(normalizeText(values.status ?? "") === "graduado" ? t("T-2083") : text(5));
-      } else {
-        result.status = status.status;
-        result.probation = status.probation;
-        if (status.status === "HONORARY" && honoraryRejected(current)) {
-          errors.push(
-            t("T-3265", {
-              nombre: rowDisplayName(result, current),
-            }),
-          );
-        }
-        if (
-          status.status !== "INACTIVE" &&
-          current?.status === "INACTIVE" &&
-          current.endReason === "EXPULSION"
-        ) {
-          warnings.push(
-            t("T-2208", {
-              nombre: rowDisplayName(result, current),
-            }),
-          );
-        }
-      }
-    }
-    if (present.has("entry")) {
-      const term = parseEntryTerm(values.entry ?? "");
-      if (!term) {
-        errors.push(text(4));
-      } else {
-        result.entryTerm = term;
-        if (current?.entryTerm && current.entryTerm !== term) {
-          errors.push(t("T-2084"));
-        }
-      }
-    }
-    const committeesPresent = present.has("committees");
-    if (committeesPresent || (present.has("role") && current)) {
-      const parsed: RosterCommittee[] = [];
-      if (committeesPresent) {
-        for (const sigla of splitList(values.committees ?? "")) {
-          const target = findCommittee(sigla, catalog.committees);
-          if (!target) {
-            errors.push(text(2, { sigla, sugerencia: suggestCommittee(sigla, siglas) ?? "—" }));
-          } else if (target.status === "INACTIVE") {
-            errors.push(t("T-2619", { sigla: target.name }));
-          } else if (!parsed.some((item) => item.id === target.id)) {
-            parsed.push(target);
-          }
-        }
-        if (parsed.length > 3) {
-          errors.push(text(3));
-        }
-        if (parsed.length === 0 && result.status !== "INACTIVE" && !updateMode) {
-          errors.push(text(9));
-        }
-        // Sin columna ESTADO el roster no reactiva a nadie, y a quien está de baja no se le cambian
-        // los comités (ADR-118). Con la columna, el caso que no vuelve es el de T-2208.
-        if (parsed.length > 0 && !present.has("status") && staysInactive(current, undefined)) {
-          warnings.push(
-            t("T-3247", {
-              nombre: rowDisplayName(result, current),
-            }),
-          );
-        }
-      } else {
-        for (const item of current?.committees ?? []) {
-          const target = findCommittee(item.slug, catalog.committees);
-          if (target) {
-            parsed.push(target);
-          }
-        }
-      }
-      const roles = new Map<string, RoleLabelAssignment[]>();
-      if (present.has("role") && values.role) {
-        const assignments = parseRoleAssignments(values.role, catalog.committees, parsed);
-        if (assignments.error !== null) {
-          errors.push(text(assignments.error, { sigla: values.role, sugerencia: "—" }));
-        }
-        for (const [slug, list] of assignments.bySlug) {
-          roles.set(slug, list);
-        }
-      }
-      // Sin columna CARGO se conservan los cargos que la persona ya tiene; con la columna, vacío es Miembro.
-      const keptRoles = (slug: string): ParsedRole[] =>
-        present.has("role")
-          ? []
-          : existingRoles(
-              current?.committees.find((item) => item.slug === slug) ?? { roleCode: "MIEMBRO" },
-            ).map((item) => ({ roleCode: item.roleCode, coDirector: item.coDirector }));
-      result.committees = parsed.map((target) => {
-        const wanted = roles.get(target.slug);
-        const parsedRoles: ParsedRole[] = wanted
-          ? wanted.map((item) => {
-              const role = findRole(item.label, catalog.roles);
-              if (role?.retired) {
-                const replacement = role.replacedByCode
-                  ? catalog.roles.find((known) => known.code === role.replacedByCode)
-                  : undefined;
-                if (replacement) {
-                  warnings.push(t("T-2213", { cargo: role.label, nuevo: replacement.label }));
-                  return { roleCode: replacement.code, coDirector: item.coDirector };
-                }
-                errors.push(t("T-2214", { cargo: role.label }));
-              }
-              if (role) {
-                return { roleCode: role.code, coDirector: item.coDirector };
-              }
-              unknownRoles.add(item.label);
-              return {
-                roleCode: roleCodeFromLabel(item.label),
-                coDirector: item.coDirector,
-                newLabel: item.label,
-              };
-            })
-          : keptRoles(target.slug);
-        for (const role of parsedRoles) {
-          if (!role.coDirector) {
-            const key = `${target.id}:${role.roleCode}`;
-            titulars.set(key, (titulars.get(key) ?? 0) + 1);
-          }
-        }
-        const first = parsedRoles.find((role) => !role.newLabel) ?? parsedRoles[0];
-        const unknown = parsedRoles.find((role) => role.newLabel)?.newLabel;
-        return {
-          committeeId: target.id,
-          slug: target.slug,
-          name: target.name,
-          roleCode: first?.roleCode ?? "MIEMBRO",
-          roles: parsedRoles,
-          ...(unknown !== undefined ? { newRoleLabel: unknown } : {}),
-        };
-      });
-    }
-    if (!present.has("transfer")) {
-      result.transferSlug = current?.committees.find((item) => item.transferredIn)?.slug ?? null;
-    } else {
-      const raw = values.transfer?.trim() ?? "";
-      if (raw) {
-        const target = findCommittee(raw, catalog.committees);
-        if (!target) {
-          errors.push(text(2, { sigla: raw, sugerencia: suggestCommittee(raw, siglas) ?? "—" }));
-        } else {
-          result.transferSlug = target.slug;
-        }
-      } else {
-        result.transferSlug = null;
-      }
-    }
-    return result;
+    readIdentityData(row);
+    readStatus(row, current);
+    readEntry(row, current);
+    readCommittees(row, context);
+    readTransfer(row, context);
+    return row;
   });
+  rejectSharedRoles(rows, catalog.roles);
 
-  // Un solo titular por cargo, comité y término: la codirección no cuenta.
-  for (const row of rows) {
-    for (const item of row.committees ?? []) {
-      for (const role of item.roles.filter((role) => !role.coDirector)) {
-        if ((titulars.get(`${item.committeeId}:${role.roleCode}`) ?? 0) > 1) {
-          const label = catalog.roles.find((known) => known.code === role.roleCode)?.label;
-          row.errors.push(
-            text(8, { comité: item.name, cargo: label ?? role.newLabel ?? role.roleCode }),
-          );
-        }
-      }
-    }
-  }
   // La fila que una pasada anterior ya rechazó sigue en error, con lo que se le dijo entonces: para
   // ella no se tomó el candado de la persona ni se creó su término de ingreso. Va al final para no
   // repetirle un error que esta pasada también le encuentra.
@@ -654,23 +690,18 @@ export function validateRoster(
       row.errors.push(...(catalog.rejected?.get(row.row) ?? []));
     }
   }
+  const entryTerms = rows.flatMap((row) => (row.errors.length === 0 && row.entryTerm) || []);
+  const newLabels = rows.flatMap((row) =>
+    (row.committees ?? []).flatMap((item) => item.roles.flatMap((role) => role.newLabel ?? [])),
+  );
   return {
     rows,
     updateMode,
     missingRequired,
-    missingTerms: [
-      ...new Set(
-        rows
-          .filter(
-            (row) =>
-              row.errors.length === 0 &&
-              row.entryTerm &&
-              !catalog.termCodes.includes(row.entryTerm),
-          )
-          .map((row) => row.entryTerm as string),
-      ),
-    ].sort(),
-    unknownRoles: [...unknownRoles].sort(),
+    missingTerms: [...new Set(entryTerms)]
+      .filter((code) => !catalog.termCodes.includes(code))
+      .sort(),
+    unknownRoles: [...new Set(newLabels)].sort(),
   };
 }
 
@@ -718,8 +749,7 @@ export function existingRoles(item: {
 
 /**
  * Quien está de baja y sigue de baja después de esta fila: sin columna ESTADO el roster no toca el
- * estado, y a quien fue expulsado no lo reactiva ni con ella. A esa persona el roster no le cambia
- * los comités ni la fila del término.
+ * estado, y a quien fue expulsado no lo reactiva ni con ella.
  */
 export function staysInactive(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
@@ -732,20 +762,9 @@ export function staysInactive(
 }
 
 /**
- * Los comités que esta fila le deja escritos a la persona, o `null` si no le escribe ninguno. Los
- * comités se le cambian solo a quien queda con membresía vigente: no a quien la
- * fila da de baja, ni a quien ya estaba de baja y sigue así (`staysInactive`). `current` es la
- * membresía que la fila encuentra; quien no tiene (la persona nueva, o la que existía sin ella) la
- * recibe en el estado de la fila.
- *
- * La leen el diff, para anunciar el cambio; la aplicación, para escribirlo, con la membresía que lee
- * en su transacción; y la propuesta de líder de la vista previa, con la lectura sin candados de la
- * validación. La propuesta del resumen de una importación aplicada no sale de una
- * tercera evaluación: sale de la lista que la aplicación le pasó al comando de los comités.
- *
- * No es el único sitio que decide sobre lo que una fila escribe. La validación de «un solo titular»
- * de `validateRoster` cuenta el cargo de una fila sin preguntarle a esta función, también el de la
- * fila que no deja comités.
+ * Los comités que esta fila le deja escritos a la persona, o `null` si no le escribe ninguno: solo se
+ * le cambian a quien queda con membresía vigente. `current` es la membresía que la fila encuentra;
+ * quien no tiene la recibe en el estado de la fila.
  */
 export function committeesToWrite<Listed>(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
@@ -757,19 +776,14 @@ export function committeesToWrite<Listed>(
   return staysInactive(current, row.status) ? null : row.committees;
 }
 
-/**
- * Con qué nombre un error o un aviso nombra a la persona de una fila: el del archivo y, donde no lo
- * trae, el guardado.
- */
+/** El nombre del archivo y, donde no lo trae, el guardado. */
 function rowDisplayName(result: ValidatedRow, current: ExistingPerson | undefined): string {
   return `${result.firstName || current?.firstName || ""} ${result.lastName || current?.lastName || ""}`.trim();
 }
 
 /**
- * La fila que trae como honorario a alguien a quien el comando se lo rechaza (T-2331): es un error
- * de esa fila y no de la importación entera (ADR-123). Solo cuenta la fila que de verdad pasaría
- * por el cambio de estado: quien ya es honorario no cambia, a quien no tiene membresía el roster se
- * la crea ya en ese estado y a quien fue expulsado no lo reactiva (T-2208).
+ * El comando rechazaría pasar a honorario a esta persona (T-2331, ADR-123). Solo cuenta quien de
+ * verdad pasaría por el cambio de estado: no quien ya lo es, no tiene membresía o fue expulsado.
  */
 function honoraryRejected(current: ExistingPerson | undefined): boolean {
   if (!current?.honoraryBlocked) {
@@ -788,6 +802,48 @@ export interface DiffRow {
   changes: RosterColumn[];
 }
 
+/** Los comités de una persona como texto comparable, sin importar el orden. */
+function committeesKey(
+  items: Array<{
+    slug: string;
+    roles: Array<{ roleCode: string; coDirector: boolean }>;
+    transferredIn: boolean;
+  }>,
+): string {
+  return items
+    .map(({ slug, roles, transferredIn }) => {
+      const codes = roles.map((role) => `${role.roleCode}${role.coDirector ? "*" : ""}`);
+      return `${slug}:${codes.sort().join("+")}:${transferredIn}`;
+    })
+    .sort()
+    .join("|");
+}
+
+/** Las columnas que la fila de verdad le cambiaría a la persona. */
+function changedColumns(row: ValidatedRow, current: ExistingPerson): RosterColumn[] {
+  const changes: RosterColumn[] = PERSON_FIELDS.filter(
+    (field) => row[field] !== undefined && row[field] !== (current[field] ?? ""),
+  );
+  // Quien sigue de baja conserva su estado (ADR-060, con el aviso T-2208 si fue expulsado) y su fila
+  // del término, con la prueba que tuviera. A quien ya existe sin membresía el roster se la crea,
+  // traiga o no ESTADO el archivo: eso es un cambio aunque ninguna columna lo diga.
+  const wantsOther =
+    (row.status !== undefined && row.status !== current.status) ||
+    (row.probation !== undefined && row.probation !== current.probation);
+  if (current.status === null || (wantsOther && !staysInactive(current, row.status))) {
+    changes.push("status");
+  }
+  const written = committeesToWrite(current, row)?.map((item) => ({
+    ...item,
+    transferredIn: row.transferSlug === item.slug,
+  }));
+  const held = current.committees.map((item) => ({ ...item, roles: existingRoles(item) }));
+  if (written && committeesKey(written) !== committeesKey(held)) {
+    changes.push("committees");
+  }
+  return changes;
+}
+
 /** Qué cambiaría en cada persona; las columnas ausentes no cuentan (modo actualización). */
 export function diffRoster(rows: ValidatedRow[], existing: Map<string, ExistingPerson>): DiffRow[] {
   return rows.map((row) => {
@@ -798,56 +854,8 @@ export function diffRoster(rows: ValidatedRow[], existing: Map<string, ExistingP
     if (!current) {
       return { row, group: "NEW", changes: [] };
     }
-    const changes: RosterColumn[] = [];
-    if (row.firstName !== undefined && row.firstName !== current.firstName)
-      changes.push("firstName");
-    if (row.lastName !== undefined && row.lastName !== current.lastName) changes.push("lastName");
-    if (row.phone !== undefined && row.phone !== (current.phone ?? "")) changes.push("phone");
-    if (row.program !== undefined && row.program !== (current.program ?? ""))
-      changes.push("program");
-    if (row.personalEmail !== undefined && row.personalEmail !== (current.personalEmail ?? "")) {
-      changes.push("personalEmail");
-    }
-    for (const field of ["documentType", "documentNumber", "epikId", "birthDate"] as const) {
-      if (row[field] !== undefined && row[field] !== (current[field] ?? "")) changes.push(field);
-    }
-    // Lo que el roster no va a escribir no es un cambio: quien sigue de baja conserva su estado
-    // (ADR-060, con el aviso T-2208 si fue expulsado) y su fila del término, con la prueba que
-    // tuviera.
-    const keepsOut = staysInactive(current, row.status);
-    if (row.status !== undefined && row.status !== current.status && !keepsOut) {
-      changes.push("status");
-    }
-    // A quien ya existe sin membresía el roster se la crea, traiga o no ESTADO el archivo: pasa a
-    // tener estado, y eso es un cambio aunque ninguna columna lo diga.
-    if (current.status === null) {
-      changes.push("status");
-    }
-    if (row.probation !== undefined && row.probation !== current.probation && !keepsOut) {
-      changes.push("status");
-    }
-    const written = committeesToWrite(current, row);
-    if (written) {
-      const rolesKey = (roles: Array<{ roleCode: string; coDirector: boolean }>) =>
-        roles
-          .map((role) => `${role.roleCode}${role.coDirector ? "*" : ""}`)
-          .sort()
-          .join("+");
-      const wanted = written
-        .map((item) => `${item.slug}:${rolesKey(item.roles)}:${row.transferSlug === item.slug}`)
-        .sort()
-        .join("|");
-      const have = current.committees
-        .map((item) => `${item.slug}:${rolesKey(existingRoles(item))}:${item.transferredIn}`)
-        .sort()
-        .join("|");
-      if (wanted !== have) changes.push("committees");
-    }
-    return {
-      row,
-      group: changes.length > 0 ? "CHANGED" : "UNCHANGED",
-      changes: [...new Set(changes)],
-    };
+    const changes = changedColumns(row, current);
+    return { row, group: changes.length > 0 ? "CHANGED" : "UNCHANGED", changes };
   });
 }
 
