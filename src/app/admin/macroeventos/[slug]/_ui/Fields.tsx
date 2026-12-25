@@ -1,5 +1,9 @@
+import type { ReactNode } from "react";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { t } from "@/shared/copy";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { macroeventAction } from "../actions";
 
 export interface MacroContext {
   slug: string;
@@ -8,13 +12,27 @@ export interface MacroContext {
   editionId: string;
 }
 
-export function Fields({ context, operation }: { context: MacroContext; operation: string }) {
+/** Un formulario de la vista: la acción sabe por `context` y `operation` qué cambiar y a dónde volver. */
+export function MacroForm({
+  context,
+  operation,
+  className,
+  children,
+}: {
+  context: MacroContext;
+  operation: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <>
-      {Object.entries({ ...context, operation }).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-    </>
+    <ActionForm action={macroeventAction} className={className}>
+      <AdminFormBody>
+        {Object.entries({ ...context, operation }).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        {children}
+      </AdminFormBody>
+    </ActionForm>
   );
 }
 
