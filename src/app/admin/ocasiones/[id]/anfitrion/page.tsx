@@ -12,7 +12,9 @@ import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
-import { decideAction, registerAction, scanAction } from "../actions";
+import { DecideCheckIn } from "../_ui/DecideCheckIn";
+import { canRegisterByHand } from "../_ui/ManualCheckIn";
+import { registerAction, scanAction } from "../actions";
 
 // Modo anfitrión (ADR-035): móvil primero, buscar por nombre o escanear el carnet; el token oe1 u
 // oe2 lo valida el servidor con readCarnet. No hace falta abrir una sesión en el celular.
@@ -40,19 +42,18 @@ export default async function AnfitrionPage({
     notFound();
   }
   const { actor, occasion } = found;
-  const canRegister = occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
+  const canRegister = canRegisterByHand(actor, occasion);
   // Los pendientes, para quien los decide (ADR-168): ADMIN, como en la consola completa.
   const [results, recent, pending] = await Promise.all([
-    q && canRegister ? searchMembersByName(q) : Promise.resolve([]),
+    q && canRegister ? searchMembersByName(q) : [],
     listCheckIns(id, ["APPROVED"]),
-    actor.isAdmin ? listCheckIns(id, ["PENDING"]) : Promise.resolve([]),
+    actor.isAdmin ? listCheckIns(id, ["PENDING"]) : [],
   ]);
   const latest = recent.slice(0, 10);
   const people = await getPeopleByIds([
     ...latest.map((item) => item.personId),
     ...pending.map((item) => item.personId),
   ]);
-  const [aprobar, rechazar] = tList("T-592");
   const [scan, stop, upload] = tList("T-616");
   const [, altaBoton] = tList("T-598");
   const [queuedLabel, pendingLabel] = tList("T-5007");
@@ -82,9 +83,9 @@ export default async function AnfitrionPage({
           <section aria-label={scan} className="flex flex-col gap-3">
             <LectorCarnet
               labels={{
-                scan: scan,
-                stop: stop,
-                upload: upload,
+                scan,
+                stop,
+                upload,
                 cameraError: t("T-617"),
                 photoError: t("T-3256"),
                 scanError: t("T-3251"),
@@ -93,9 +94,9 @@ export default async function AnfitrionPage({
                 retry: retryLabel,
                 retrying: retryingLabel,
                 uploaded: uploadedLabel,
-                rejectedTitle: rejectedTitle,
-                dismissRejected: dismissRejected,
-                scannedAt: scannedAt,
+                rejectedTitle,
+                dismissRejected,
+                scannedAt,
               }}
               onScan={scanAction.bind(null, id)}
               offlineKey={`oe.sin-senal.${id}`}
@@ -157,26 +158,21 @@ export default async function AnfitrionPage({
                 className="flex flex-col gap-2 rounded-xl border border-borde bg-fondo px-4 py-3"
               >
                 <span className="text-lg font-semibold">
-                  {people.get(item.personId)?.fullName?.trim()}
+                  {people.get(item.personId)?.fullName.trim()}
                 </span>
                 <div className="admin-campo-acciones">
-                  {(["APPROVE", "REJECT"] as const).map((decision) => (
-                    <ActionForm key={decision} action={decideAction}>
-                      <AdminFormBody>
-                        <input type="hidden" name="occasionId" value={id} />
-                        <input type="hidden" name="checkInId" value={item.id} />
-                        <input type="hidden" name="decision" value={decision} />
-                        <input type="hidden" name="seen" value={item.status} />
-                        <input type="hidden" name="back" value="anfitrion" />
-                        <AdminSubmitButton
-                          type="submit"
-                          className={decision === "APPROVE" ? "boton-primario" : "boton-secundario"}
-                        >
-                          {decision === "APPROVE" ? aprobar : rechazar}
-                        </AdminSubmitButton>
-                      </AdminFormBody>
-                    </ActionForm>
-                  ))}
+                  <DecideCheckIn
+                    checkIn={item}
+                    decision="APPROVE"
+                    className="boton-primario"
+                    back="anfitrion"
+                  />
+                  <DecideCheckIn
+                    checkIn={item}
+                    decision="REJECT"
+                    className="boton-secundario"
+                    back="anfitrion"
+                  />
                 </div>
               </li>
             ))}
@@ -192,7 +188,7 @@ export default async function AnfitrionPage({
             {latest.map((item) => (
               <li key={item.id} className="border-borde border-b py-1">
                 {t("T-621", {
-                  nombre: people.get(item.personId)?.fullName?.trim() ?? "",
+                  nombre: people.get(item.personId)?.fullName.trim() ?? "",
                   hora: formatTime(item.at),
                 })}
               </li>
