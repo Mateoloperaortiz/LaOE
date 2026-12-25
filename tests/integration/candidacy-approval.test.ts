@@ -3,7 +3,6 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
-  APPOINTMENT_KINDS,
   decideCandidacyAs,
   myCandidacies,
   pendingCandidacies,
@@ -12,7 +11,7 @@ import {
 } from "@/modules/people";
 import { candidacyApproval, person } from "@/modules/people/schema";
 import { nextTermCode } from "@/modules/terms";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import {
   currentTermCode,
   seedAppointment,
@@ -20,6 +19,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { ghActor } from "../helpers/gh";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -51,7 +51,7 @@ describe("aval de postulación a la mesa", () => {
         { reason: "Excepción administrativa" },
       );
     const newMemberError = t("T-2282", { motivos: tList("T-2281")[2] });
-    const vpGhOnly = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
+    const vpGhOnly = onlyDecidedBy("VP_GH");
     expect((await pendingCandidacies()).map((r) => r.id)).toContain(candidacy.id);
     await expect(appoint(input.committeeId, "LOGISTICA")).rejects.toThrow(newMemberError);
     await expect(decideCandidacyAs(actor, candidacy.id, { decision: "APPROVED" })).rejects.toThrow(

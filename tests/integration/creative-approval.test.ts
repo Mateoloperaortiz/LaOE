@@ -21,12 +21,12 @@ import {
 } from "@/modules/content";
 import { unpublishAnnouncement, updateAnnouncement } from "@/modules/content/domain/announcements";
 import { announcement } from "@/modules/content/schema";
-import { APPOINTMENT_KINDS } from "@/modules/people";
 import { auditLog } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { sha256 } from "../../scripts/lib/sha256";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -76,9 +76,7 @@ it("la titular decide una sola vez y el comité recibe el motivo del rechazo", a
   );
   const approve = (personId: string) =>
     decideCreativeAs({ personId, ip: null }, piece.id, { decision: "APPROVED" }, now);
-  const vpCommsOnly = t("T-5088", {
-    cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_COMMUNICATIONS,
-  });
+  const vpCommsOnly = onlyDecidedBy("VP_COMMUNICATIONS");
   await expect(approve(president)).rejects.toThrow(vpCommsOnly);
   await expect(approve(author)).rejects.toThrow(vpCommsOnly);
   await expect(

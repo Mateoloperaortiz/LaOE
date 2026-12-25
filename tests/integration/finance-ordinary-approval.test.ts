@@ -24,6 +24,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -109,7 +110,7 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     await expect(
       setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines: [{ name: "Logística", assigned: 900 }] }),
     ).rejects.toThrow(t("T-5161"));
-    const vpOnly = t("T-5088", { cargo: "Vicepresidencia Financiera" });
+    const vpOnly = onlyDecidedBy("VP_FINANCE");
     for (const who of [SYSTEM_ACTOR, f.president, f.finance])
       await expect(
         decideFinancialApprovalAs(who, a.id, { decision: "APPROVED" }, now),

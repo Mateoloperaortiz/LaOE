@@ -4,18 +4,16 @@ import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
 import { eventApproval } from "@/modules/finance/schema";
-import { APPOINTMENT_KINDS } from "@/modules/people";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { requestedNotices, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-195: el aval de evento lo decide la Presidencia por su cargo, de cualquier comité y sin pasar
 // por la página de un presupuesto. Ni ADMIN ni otra VP lo deciden. Rechazar exige el motivo. A la
 // Presidencia le llega un aviso cuando se pide, y a quien lo pidió, otro cuando se decide.
-
-const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
 
 async function setup(withPresident = true) {
   const termId = await seedTerm();
@@ -59,7 +57,7 @@ describe("quién decide el aval de evento", () => {
       for (const decision of ["APPROVED", "REJECTED"] as const) {
         await expect(
           decideEventApprovalAs(who, f.approvalId, { decision, note: "Sin el cargo" }),
-        ).rejects.toThrow(t("T-5088", { cargo: presidency }));
+        ).rejects.toThrow(onlyDecidedBy("PRESIDENT"));
       }
     }
 
@@ -125,7 +123,7 @@ describe("quién decide el aval de evento", () => {
     expect(await requestedNotices()).toEqual([]);
     await expect(
       decideEventApprovalAs(actor(f.presidentId), f.approvalId, { decision: "APPROVED" }),
-    ).rejects.toThrow(t("T-5088", { cargo: presidency }));
+    ).rejects.toThrow(onlyDecidedBy("PRESIDENT"));
     expect((await approvalOf(f.approvalId))?.status).toBe("PENDING");
   });
 });

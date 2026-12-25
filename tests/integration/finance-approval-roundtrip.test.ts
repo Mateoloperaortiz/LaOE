@@ -10,11 +10,11 @@ import {
   returnEventApprovalAs,
 } from "@/modules/finance";
 import { eventApproval, eventApprovalEntry } from "@/modules/finance/schema";
-import { APPOINTMENT_KINDS } from "@/modules/people";
 import { auditLog } from "@/modules/system/schema";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -22,7 +22,6 @@ import { truncateAll } from "./db";
 // aval con comentarios sin decidirlo, y el comité envía una versión nueva; la Presidencia también
 // cambia el semáforo, con su motivo. Todo queda en la historia del aval y en la auditoría.
 
-const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
 const rejection = (index: number) => tList("T-5113")[index] ?? "";
 const GREEN = {
   riskLevel: "GREEN" as const,
@@ -124,7 +123,7 @@ describe("devolver con comentarios", () => {
 
     await expect(
       returnEventApprovalAs(f.requester, f.approvalId, { note: "Ajusten el plan" }),
-    ).rejects.toThrow(t("T-5088", { cargo: presidency }));
+    ).rejects.toThrow(onlyDecidedBy("PRESIDENT"));
     await expect(returnEventApprovalAs(f.president, f.approvalId, { note: " " })).rejects.toThrow(
       rejection(2),
     );
@@ -255,7 +254,7 @@ describe("cambiar el semáforo", () => {
         riskLevel: "RED",
         note: "Por si acaso",
       }),
-    ).rejects.toThrow(t("T-5088", { cargo: presidency }));
+    ).rejects.toThrow(onlyDecidedBy("PRESIDENT"));
     await expect(
       changeEventApprovalRiskAs(f.president, f.approvalId, { riskLevel: "RED", note: "" }),
     ).rejects.toThrow(rejection(3));
