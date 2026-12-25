@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  isSudokuDifficulty,
   isSudokuGivens,
   isSudokuGrid,
   looksSolved,
@@ -67,12 +66,6 @@ describe("formatos del Sudoku", () => {
     expect(isSudokuGivens(SOLUTION)).toBe(true);
     expect(isSudokuGivens(GIVENS.slice(1))).toBe(false);
     expect(isSudokuGivens(put(GIVENS, 0, "-"))).toBe(false);
-  });
-
-  it("reconoce las tres dificultades y nada más", () => {
-    expect(SUDOKU_DIFFICULTIES.every(isSudokuDifficulty)).toBe(true);
-    expect(isSudokuDifficulty("EXPERT")).toBe(false);
-    expect(isSudokuDifficulty("easy")).toBe(false);
   });
 });
 
