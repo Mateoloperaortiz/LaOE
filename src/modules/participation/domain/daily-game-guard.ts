@@ -130,6 +130,21 @@ export async function runsOf<T extends RunTable>(
     .orderBy(desc(table.day), desc(table.createdAt));
 }
 
+/** La partida en curso de la persona, de cualquier día, con su fila tomada. */
+export async function lockOpenRun<T extends RunTable>(
+  ctx: CommandContext,
+  table: T,
+  personId: string,
+): Promise<T["$inferSelect"] | undefined> {
+  const [row] = await ctx.tx
+    .select()
+    .from(table as RunTable)
+    .where(and(eq(table.personId, personId), eq(table.status, "IN_PROGRESS")))
+    .limit(1)
+    .for("update");
+  return row;
+}
+
 /** Si la persona ya acreditó ese día: la partida se guarda igual, pero no acredita otra vez. */
 export async function hasCreditedRun(
   ctx: CommandContext,

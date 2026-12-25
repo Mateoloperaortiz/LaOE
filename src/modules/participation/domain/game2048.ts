@@ -28,6 +28,7 @@ import {
   gameRequestId,
   hasCreditedRun,
   lockDailyGame,
+  lockOpenRun,
   type MemberActor,
   readToday,
   refusalToContinue,
@@ -127,12 +128,7 @@ export async function startGame2048As(
       return { ok: false, reason: start.reason };
     }
     const { day, term: current, open, now } = start;
-    const [existing] = await ctx.tx
-      .select()
-      .from(game2048Run)
-      .where(and(eq(game2048Run.personId, actor.personId), eq(game2048Run.status, "IN_PROGRESS")))
-      .limit(1)
-      .for("update");
+    const existing = await lockOpenRun(ctx, game2048Run, actor.personId);
     // Repetir el requestId, o volver a pedir partida con una abierta de hoy, devuelve la misma.
     if (existing?.day === day) {
       return { ok: true, run: startedView(existing, now) };
@@ -167,7 +163,6 @@ export async function startGame2048As(
   });
 }
 
-/** Lo que responde una partida ya cerrada: el mismo envío la repite, otro contenido se rechaza. */
 function closedResult(
   row: RunRow,
   requestId: string,

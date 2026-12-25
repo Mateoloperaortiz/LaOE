@@ -19,6 +19,7 @@ import {
   gameRequestId,
   hasCreditedRun,
   lockDailyGame,
+  lockOpenRun,
   type MemberActor,
   readToday,
   refusalToContinue,
@@ -114,12 +115,7 @@ export async function startColorAs(actor: MemberActor, input: unknown): Promise<
       )
       .limit(1);
     if (repeated) return played(repeated, now);
-    const [existing] = await ctx.tx
-      .select()
-      .from(colorRun)
-      .where(and(eq(colorRun.personId, actor.personId), eq(colorRun.status, "IN_PROGRESS")))
-      .limit(1)
-      .for("update");
+    const existing = await lockOpenRun(ctx, colorRun, actor.personId);
     if (existing?.day === day) return played(existing, now);
     if (existing)
       await ctx.tx

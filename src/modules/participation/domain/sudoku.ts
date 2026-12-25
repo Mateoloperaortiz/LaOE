@@ -25,6 +25,7 @@ import {
   hasCreditedRun,
   lockDailyGame,
   lockDailyGamePerson,
+  lockOpenRun,
   type MemberActor,
   readToday,
   refusalToContinue,
@@ -174,12 +175,7 @@ export async function startSudokuAs(
       return { ok: false, reason: start.reason };
     }
     const { day, term: current, open, now } = start;
-    const [existing] = await ctx.tx
-      .select()
-      .from(sudokuRun)
-      .where(and(eq(sudokuRun.personId, actor.personId), eq(sudokuRun.status, "IN_PROGRESS")))
-      .limit(1)
-      .for("update");
+    const existing = await lockOpenRun(ctx, sudokuRun, actor.personId);
     if (existing?.day === day) {
       return existing.difficulty === difficulty && existing.assisted === assisted
         ? { ok: true, run: startedView(existing, now) }
@@ -241,7 +237,7 @@ function creditReason(row: RunRow): string {
   return (reasons[row.assisted ? 1 : 0] ?? "").trim();
 }
 
-/** Lo que responde una partida ya cerrada. La cuadrícula no se guarda: es la solución. */
+/** La cuadrícula enviada no se guarda: se compara con la solución. */
 function closedResult(
   row: RunRow,
   requestId: string,
