@@ -13,6 +13,7 @@ export {
   lockOpenTermPoints,
   lockTermPoints,
   nextTermCode,
+  previousTermCode,
   semesterFromCode,
   TERM_CODE,
   type TermRow,

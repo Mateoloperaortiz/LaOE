@@ -191,6 +191,12 @@ export function nextTermCode(code: string): string {
   return semesterFromCode(code) === 1 ? `${year}-2` : `${year + 1}-1`;
 }
 
+/** El código del término anterior: 2026-2 → 2026-1, 2026-1 → 2025-2. */
+export function previousTermCode(code: string): string {
+  const year = Number.parseInt(code.slice(0, 4), 10);
+  return semesterFromCode(code) === 2 ? `${year}-1` : `${year - 1}-2`;
+}
+
 /**
  * Devuelve el término siguiente al dado y lo crea con fechas convencionales si falta (cierre de
  * permanencia, ADR-036; transferencias aprobadas, ADR-037). Hereda asambleas y nominales del actual.

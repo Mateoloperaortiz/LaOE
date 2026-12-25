@@ -4,7 +4,7 @@ import { isUniqueViolation } from "@/db/errors";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { requireConfig } from "@/modules/system";
-import { findTermByCode, getTerm } from "@/modules/terms";
+import { findTermByCode, getTerm, previousTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -454,9 +454,7 @@ export async function copyFromPreviousTermAs(
   editor: EditorContext,
 ): Promise<number> {
   const term = requireFound(await getTerm(ref.termId));
-  const year = Number(term.code.slice(0, 4));
-  const previousCode = term.semester === 2 ? `${year}-1` : `${year - 1}-2`;
-  const previous = requireFound(await findTermByCode(previousCode), t("T-734"));
+  const previous = requireFound(await findTermByCode(previousTermCode(term.code)), t("T-734"));
   const context = { bypassLock: editor.bypassLock, closed: term.permanenceClosedAt !== null };
   return runCommand(actor, (ctx) => copyRules(ctx, ref, previous.id, context));
 }

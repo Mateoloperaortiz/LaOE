@@ -12,6 +12,7 @@ import { applyRosterImportAs } from "@/modules/people/domain/roster-apply";
 import { createRosterPreviewAs, getRosterPreview } from "@/modules/people/domain/roster-preview";
 import { committeeRoleAssignment, membership, person } from "@/modules/people/schema";
 import { loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
+import { previousTermCode } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import {
@@ -42,12 +43,6 @@ async function preview(actorId: string, termId: string, bytes: Uint8Array) {
   const result = await getRosterPreview(jobId);
   if (!result) throw new Error("sin vista previa");
   return result;
-}
-
-function previousTermCode(): string {
-  const code = currentTermCode();
-  const year = Number(code.slice(0, 4));
-  return code.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
 }
 
 async function permanenceIsNew(termId: string, personId: string) {
@@ -125,7 +120,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
 
   it("quien vuelve de licencia con la condición guardada de nuevo reportado como activo queda en error en el roster hasta su aval", async () => {
     const termId = await seedTerm();
-    const previous = previousTermCode();
+    const previous = previousTermCode(currentTermCode());
     await seedCommittee("a3");
     const adminId = await seedMember("gh.vuelve@eafit.edu.co");
     const returning = await seedMember("vuelve.activo@eafit.edu.co", { entryTermCode: previous });
@@ -154,7 +149,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
 
   it("la vista previa del roster avisa sin bloquear cuando nombra en un cargo de mesa a alguien que la casa no conocía, con ENTRADA de un semestre anterior", async () => {
     const termId = await seedTerm();
-    const previous = previousTermCode();
+    const previous = previousTermCode(currentTermCode());
     await seedCommittee("a3");
     const adminId = await seedMember("gh.roster@eafit.edu.co");
     const draft = await preview(

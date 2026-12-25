@@ -30,6 +30,7 @@ import {
 } from "@/modules/people/schema";
 import { PrivacyPolicyPendingError } from "@/modules/system";
 import { appConfig, auditLog, importJob, outbox } from "@/modules/system/schema";
+import { previousTermCode } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
@@ -101,8 +102,7 @@ describe("importación del roster", () => {
   it("quien vuelve de licencia como nuevo con un cargo queda en error y las demás filas se aplican", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();
-    const year = Number(code.slice(0, 4));
-    const previous = code.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
+    const previous = previousTermCode(code);
     await seedCommittee("a3");
     const adminId = await seedMember("gh.regreso@eafit.edu.co");
     const back = await seedMember("vuelve.regreso@eafit.edu.co", { entryTermCode: previous });

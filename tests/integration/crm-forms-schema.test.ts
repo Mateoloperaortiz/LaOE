@@ -15,7 +15,13 @@ import {
   hasLiveConsent,
 } from "@/modules/people";
 import { consent, membership, person, personTag } from "@/modules/people/schema";
-import { ensureNextTerm, findTermByCode, getTerm, nextTermCode } from "@/modules/terms";
+import {
+  ensureNextTerm,
+  findTermByCode,
+  getTerm,
+  nextTermCode,
+  previousTermCode,
+} from "@/modules/terms";
 import { t } from "@/shared/copy";
 import {
   seedCall,
@@ -231,6 +237,8 @@ describe("término siguiente", () => {
     const second = await runCommand(admin, (ctx) => ensureNextTerm(ctx, current));
     expect(second).toMatchObject({ id: first.id, created: false });
     expect(nextTermCode("2030-2")).toBe("2031-1");
+    expect(previousTermCode("2031-1")).toBe("2030-2");
+    expect(previousTermCode("2030-2")).toBe("2030-1");
     expect((await findTermByCode("2030-2"))?.id).toBe(first.id);
   });
 });
