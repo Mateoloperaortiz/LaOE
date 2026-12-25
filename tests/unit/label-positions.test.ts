@@ -79,10 +79,9 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${UNEVEN} los cuatro estados de una campaña leen las piezas 1 a 4 de T-2511, la lista de los estados de un reto, y no hay enum de esa lista con el que leerla por valor (DT-366).`,
   },
   {
-    path: "src/app/app/gh-points/coleccion/page.tsx",
+    path: "src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
     form: "positionConstant",
-    read: "familyNames[FAMILY_INDEX[family.family]]",
-    times: 2,
+    read: 'tList("T-2473")[FAMILY_INDEX[family.family]]',
     reason: `${UNEVEN} \`FAMILY_INDEX\` trae las cuatro familias con niveles de las cinco de T-2473 (DT-366).`,
   },
   {

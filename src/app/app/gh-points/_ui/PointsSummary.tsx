@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { levelFor } from "@/modules/participation";
 import type { TermRow } from "@/modules/terms";
 import { Cartel, SelloOE } from "@/shared/brand";
@@ -5,17 +6,17 @@ import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { pointLevelLabel } from "../point-labels";
 
-/** El afiche del saldo: nivel, cuánto falta para el siguiente y el puesto propio. */
+/** El afiche del saldo: nivel y cuánto falta para el siguiente. */
 export function PointsSummary({
   term,
   total,
   level,
-  position,
+  children,
 }: {
   term: TermRow;
   total: number;
   level: ReturnType<typeof levelFor>;
-  position: { rank: number | null; of: number } | null;
+  children: ReactNode;
 }) {
   const current = t("T-535", { nivel: pointLevelLabel(level.index) });
   const levelText =
@@ -41,11 +42,7 @@ export function PointsSummary({
           <SelloOE tamano="md" />
         </div>
       ) : null}
-      <p className="mt-6 text-sm" data-puesto={position?.rank ?? ""}>
-        {position?.rank
-          ? `${t("T-559")}: ${t("T-540", { puesto: position.rank, total: position.of })}`
-          : t("T-541")}
-      </p>
+      {children}
     </Cartel>
   );
 }

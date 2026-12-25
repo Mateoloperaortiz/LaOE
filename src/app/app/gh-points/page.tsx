@@ -3,6 +3,7 @@ import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import {
   assemblyStatusFor,
+  attendedRequired,
   balanceFor,
   getPresenceStreak,
   levelCutoffsForTerm,
@@ -13,6 +14,7 @@ import {
   nextChallengeForMember,
   peopleBoards,
   rankCommittees,
+  requiredTotal,
   unseenBadgesFor,
 } from "@/modules/participation";
 import { BadgeUnlock } from "@/modules/participation/components/BadgeUnlock";
@@ -20,42 +22,29 @@ import { PresenceStreak } from "@/modules/participation/components/PresenceStrea
 import { getMembershipRef, listCommitteesByIds } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { Numeral } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Vacio } from "../_ui/Vacio";
+import { AssemblyList } from "./_ui/AssemblyList";
+import { GamesInvite } from "./_ui/GamesInvite";
 import { Movements } from "./_ui/Movements";
 import { NextChallenge } from "./_ui/NextChallenge";
 import { PointsSummary } from "./_ui/PointsSummary";
-import { PeopleRanking, type PersonStanding, Rankings } from "./_ui/Rankings";
+import { Rankings } from "./_ui/Rankings";
 import { Rewards } from "./_ui/Rewards";
-import { TermAssemblies } from "./_ui/TermAssemblies";
+import { TermSelect } from "./_ui/TermSelect";
 import { CommitteePodium, type CommitteePodiumEntry } from "./CommitteePodium";
 import { markSeenAction } from "./coleccion/actions";
 import { committeeEntries } from "./committee-entries";
 import { pointLevelLabel } from "./point-labels";
 import { BOARDS } from "./point-routes";
+import { unseenCards } from "./unseen-cards";
 
 // GH Points en Mi OE (06-mapa-del-sitio.md, ADR-035): saldo, nivel, movimientos y los tableros del
 // semestre (top 10 con nombres más el puesto propio).
 
 export const metadata: Metadata = { title: t("T-080") };
-
-/** Los diez primeros con puntos, sin el nombre de quien ya no se muestra. */
-function topPeople(
-  ranked: Awaited<ReturnType<ReturnType<typeof peopleBoards>["rank"]>>,
-  personId: string,
-): PersonStanding[] {
-  return ranked
-    .filter((item) => item.total > 0)
-    .slice(0, 10)
-    .map((item) => ({
-      rank: item.rank,
-      name: item.row.anonymized ? t("T-223") : item.row.name,
-      total: String(item.total),
-      mine: item.row.personId === personId,
-    }));
-}
 
 async function loadCommitteeEntries(termId: string): Promise<CommitteePodiumEntry[]> {
   const ranked = await rankCommittees(termId);
@@ -106,56 +95,29 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
     : null;
   const unseen = gamification.enabled ? await unseenBadgesFor(actor.personId) : [];
   const committees = tablero === "comites" ? await loadCommitteeEntries(term.id) : [];
+  // Los diez primeros con puntos.
   const people =
     tablero === "comites"
       ? []
-      : topPeople(await boards.rank(tablero === "nuevos" ? "NEW" : "VETERAN"), actor.personId);
+      : (await boards.rank(tablero === "nuevos" ? "NEW" : "VETERAN"))
+          .filter((item) => item.total > 0)
+          .slice(0, 10);
 
   return (
     <div className="flex flex-col gap-10">
-      <BadgeUnlock
-        unseen={unseen.map((item) => ({
-          achievementId: item.achievement.id,
-          name: item.badge.name,
-          family: item.badge.family,
-          level: item.badge.level,
-          boosterKind: item.boosterKind,
-        }))}
-        onSeen={markSeenAction}
-      />
+      <BadgeUnlock unseen={unseenCards(unseen)} onSeen={markSeenAction} />
       <header className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-080")}</h1>
-        {terms.length > 1 ? (
-          <ActionForm
-            key={term.id}
-            action="/app/gh-points"
-            method="get"
-            className="flex items-center gap-2 text-sm"
-          >
-            <input type="hidden" name="tablero" value={tablero} />
-            <label htmlFor="semestre" className="eyebrow text-xs">
-              {t("T-550")}
-            </label>
-            <select
-              id="semestre"
-              name="semestre"
-              defaultValue={term.id}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-            >
-              {terms.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-              {t("T-250")}
-            </button>
-          </ActionForm>
-        ) : null}
+        {terms.length > 1 ? <TermSelect terms={terms} selected={term.id} board={tablero} /> : null}
       </header>
 
-      <PointsSummary term={term} total={total} level={level} position={position} />
+      <PointsSummary term={term} total={total} level={level}>
+        <p className="mt-6 text-sm" data-puesto={position?.rank ?? ""}>
+          {position?.rank
+            ? `${t("T-559")}: ${t("T-540", { puesto: position.rank, total: position.of })}`
+            : t("T-541")}
+        </p>
+      </PointsSummary>
       <PresenceStreak streak={presenceStreak} />
 
       {rewards.length > 0 ? (
@@ -182,28 +144,46 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
       {showNextChallenge ? <NextChallenge card={nextChallenge} /> : null}
 
       {/* Los juegos viven en su propia sección (ADR-075); aquí queda el camino de vuelta. */}
-      <section aria-labelledby="juegos" className="flex flex-col items-start gap-3">
-        <h2 id="juegos" className="text-display-md">
-          {t("T-2621")}
-        </h2>
-        <p className="max-w-prose text-sm text-tinta-suave">{t("T-3429")}</p>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/app/juegos" className="boton-secundario">
-            {t("T-2625")}
-          </Link>
-          <Link href="/app/juegos/wordle" className="boton-secundario">
-            {t("T-1257")}
-          </Link>
-        </div>
-      </section>
-
+      <GamesInvite />
       <Movements entries={entries} />
-      <TermAssemblies {...assemblies} />
+      <section aria-labelledby="asambleas" className="flex flex-col gap-4">
+        <h2 id="asambleas" className="text-display-md">
+          {t("T-544")}
+        </h2>
+        <p className="font-semibold">
+          {t("T-545", {
+            n: attendedRequired(assemblies.requirement, assemblies.compliance),
+            total: requiredTotal(assemblies.requirement),
+          })}
+        </p>
+        <AssemblyList assemblies={assemblies.assemblies} />
+      </section>
       <Rankings termId={term.id} board={tablero}>
         {committees.length > 0 ? (
           <CommitteePodium key={term.id} entries={committees} />
+        ) : people.length === 0 ? (
+          <Vacio texto={t("T-542")} elemento="bucle" color="text-oe-blue" />
         ) : (
-          <PeopleRanking people={people} />
+          <ol className="flex list-none flex-col gap-2 p-0">
+            {people.map(({ rank, total: points, row }) => {
+              const name = row.anonymized ? t("T-223") : row.name;
+              const mine = row.personId === actor.personId;
+              return (
+                <li
+                  key={`${rank}-${name}`}
+                  aria-current={mine ? "true" : undefined}
+                  className={`flex items-center gap-4 rounded-[var(--radius-cartel)] border border-borde p-3 ${mine ? "bg-oe-yellow-soft text-oe-navy" : "bg-fondo"}`}
+                >
+                  <Numeral
+                    valor={rank}
+                    className={`w-14 text-display-md ${mine ? "text-oe-navy" : "text-titulo"}`}
+                  />
+                  <span className="flex-1 text-lg font-semibold">{name}</span>
+                  <span className="font-semibold tabular-nums">{String(points)}</span>
+                </li>
+              );
+            })}
+          </ol>
         )}
       </Rankings>
     </div>

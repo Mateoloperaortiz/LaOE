@@ -1,9 +1,4 @@
-import {
-  ASSEMBLY_KINDS,
-  type assemblyStatusFor,
-  attendedRequired,
-  requiredTotal,
-} from "@/modules/participation";
+import { ASSEMBLY_KINDS, type assemblyStatusFor } from "@/modules/participation";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -41,27 +36,15 @@ function AssemblyRow({
   );
 }
 
-export function TermAssemblies({ requirement, compliance, assemblies }: AssemblyStatus) {
+export function AssemblyList({ assemblies }: Pick<AssemblyStatus, "assemblies">) {
+  if (assemblies.length === 0) {
+    return <p className="text-tinta-suave">{t("T-643")}</p>;
+  }
   return (
-    <section aria-labelledby="asambleas" className="flex flex-col gap-4">
-      <h2 id="asambleas" className="text-display-md">
-        {t("T-544")}
-      </h2>
-      <p className="font-semibold">
-        {t("T-545", {
-          n: attendedRequired(requirement, compliance),
-          total: requiredTotal(requirement),
-        })}
-      </p>
-      {assemblies.length === 0 ? (
-        <p className="text-tinta-suave">{t("T-643")}</p>
-      ) : (
-        <ul className="flex list-none flex-col gap-2 p-0">
-          {assemblies.map((item) => (
-            <AssemblyRow key={item.occasion.id} item={item} />
-          ))}
-        </ul>
-      )}
-    </section>
+    <ul className="flex list-none flex-col gap-2 p-0">
+      {assemblies.map((item) => (
+        <AssemblyRow key={item.occasion.id} item={item} />
+      ))}
+    </ul>
   );
 }

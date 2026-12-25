@@ -12,6 +12,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Vacio } from "../../_ui/Vacio";
+import { PillLink } from "../_ui/PillLink";
 
 // Retos del miembro (ADR-067): los del semestre actual filtrados por su público y por su entrega.
 // Con la bandera apagada la ruta vuelve al resumen.
@@ -39,10 +40,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/app/gh-poi
     redirect("/app/gh-points");
   }
   const search = await searchParams;
-  const filtroParam = single(search.filtro);
-  const filtro: Filtro = FILTROS.includes(filtroParam as Filtro)
-    ? (filtroParam as Filtro)
-    : "abiertos";
+  const filtro = FILTROS.find((value) => value === single(search.filtro)) ?? "abiertos";
   const term = await getCurrentTerm();
   if (!term) {
     return (
@@ -65,16 +63,13 @@ export default async function RetosPage({ searchParams }: PageProps<"/app/gh-poi
 
       <nav aria-label={t("T-2406")} className="flex flex-wrap gap-2">
         {FILTROS.map((value) => (
-          <Link
+          <PillLink
             key={value}
             href={`/app/gh-points/retos?filtro=${value}`}
-            aria-current={value === filtro ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm font-semibold ${
-              value === filtro ? "bg-oe-navy text-oe-paper" : "border border-borde text-titulo"
-            }`}
+            current={value === filtro}
           >
             {labels[value] ?? value}
-          </Link>
+          </PillLink>
         ))}
       </nav>
 

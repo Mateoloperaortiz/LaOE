@@ -35,29 +35,82 @@ const STATE_FONDO: Record<BoosterState, "sky" | "naranja" | "cream"> = {
   REVOKED: "naranja",
 };
 
+type Targets = Awaited<ReturnType<typeof listBoosterTargetsForMember>>;
+
+function TargetPicker({ booster, targets }: { booster: BoosterView; targets: Targets }) {
+  const [challenges, occasions] = tList("T-2458");
+  return (
+    <details className="rounded-xl border border-borde bg-fondo-suave p-4">
+      <summary className="cursor-pointer font-semibold">{t("T-2457")}</summary>
+      <ActionForm action={setBoosterTargetAction} className="mt-4 flex flex-col gap-4">
+        <input type="hidden" name="boosterId" value={booster.id} />
+        <input type="hidden" name="back" value="/app/gh-points/boosters" />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="eyebrow text-xs">{challenges}</legend>
+          {targets.challenges.length === 0 ? (
+            <p className="text-sm text-tinta-suave">—</p>
+          ) : (
+            targets.challenges.map((item) => (
+              <label key={item.id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="target"
+                  value={`challenge:${item.id}`}
+                  defaultChecked={booster.target?.id === item.id}
+                />
+                <span>
+                  {item.title} · {t("T-2413", { n: item.basePoints })}
+                </span>
+              </label>
+            ))
+          )}
+        </fieldset>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="eyebrow text-xs">{occasions}</legend>
+          {targets.occasions.length === 0 ? (
+            <p className="text-sm text-tinta-suave">—</p>
+          ) : (
+            targets.occasions.map((item) => (
+              <label key={item.id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="target"
+                  value={`occasion:${item.id}`}
+                  defaultChecked={booster.target?.id === item.id}
+                />
+                <span>
+                  {item.title} · {formatDateTime(item.startsAt)} · {t("T-2413", { n: item.points })}
+                </span>
+              </label>
+            ))
+          )}
+        </fieldset>
+        <button type="submit" className="boton-secundario self-start">
+          {t("T-253")}
+        </button>
+      </ActionForm>
+    </details>
+  );
+}
+
 function BoosterCard({
   booster,
-  names,
-  states,
   targets,
   guardado,
   error,
 }: {
   booster: BoosterView;
-  names: Readonly<Record<BoosterView["kind"], string>>;
-  states: Readonly<Record<BoosterState, string>>;
-  targets: Awaited<ReturnType<typeof listBoosterTargetsForMember>>;
+  targets: Targets;
   guardado: boolean;
   error: string | null;
 }) {
-  const name = names[booster.kind] ?? booster.kind;
-  const stateLabel = states[booster.state] ?? booster.state;
-  const groupLabels = tList("T-2458");
+  const name = tLabels("T-2451", BOOSTER_KINDS)[booster.kind] ?? booster.kind;
+  const state = tLabels("T-2455", BOOSTER_STATES)[booster.state] ?? booster.state;
   return (
     <article className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-display-sm">{name}</h2>
-        <Insignia fondo={STATE_FONDO[booster.state]}>{stateLabel}</Insignia>
+        <Insignia fondo={STATE_FONDO[booster.state]}>{state}</Insignia>
       </header>
       <dl className="flex flex-col gap-1 text-sm">
         <div className="flex gap-2">
@@ -97,59 +150,7 @@ function BoosterCard({
         {guardado ? t("T-2459", { booster: name, objetivo: booster.target?.title ?? "—" }) : null}
       </DoneNotice>
       <ErrorNotice>{error}</ErrorNotice>
-      {booster.state === "AVAILABLE" ? (
-        <details className="rounded-xl border border-borde bg-fondo-suave p-4">
-          <summary className="cursor-pointer font-semibold">{t("T-2457")}</summary>
-          <ActionForm action={setBoosterTargetAction} className="mt-4 flex flex-col gap-4">
-            <input type="hidden" name="boosterId" value={booster.id} />
-            <input type="hidden" name="back" value="/app/gh-points/boosters" />
-            <fieldset className="flex flex-col gap-2">
-              <legend className="eyebrow text-xs">{groupLabels[0]}</legend>
-              {targets.challenges.length === 0 ? (
-                <p className="text-sm text-tinta-suave">—</p>
-              ) : (
-                targets.challenges.map((item) => (
-                  <label key={item.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      name="target"
-                      value={`challenge:${item.id}`}
-                      defaultChecked={booster.target?.id === item.id}
-                    />
-                    <span>
-                      {item.title} · {t("T-2413", { n: item.basePoints })}
-                    </span>
-                  </label>
-                ))
-              )}
-            </fieldset>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="eyebrow text-xs">{groupLabels[1]}</legend>
-              {targets.occasions.length === 0 ? (
-                <p className="text-sm text-tinta-suave">—</p>
-              ) : (
-                targets.occasions.map((item) => (
-                  <label key={item.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      name="target"
-                      value={`occasion:${item.id}`}
-                      defaultChecked={booster.target?.id === item.id}
-                    />
-                    <span>
-                      {item.title} · {formatDateTime(item.startsAt)} ·{" "}
-                      {t("T-2413", { n: item.points })}
-                    </span>
-                  </label>
-                ))
-              )}
-            </fieldset>
-            <button type="submit" className="boton-secundario self-start">
-              {t("T-253")}
-            </button>
-          </ActionForm>
-        </details>
-      ) : null}
+      {booster.state === "AVAILABLE" ? <TargetPicker booster={booster} targets={targets} /> : null}
     </article>
   );
 }
@@ -178,8 +179,6 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
     listBoosterTargetsForMember(actor.personId, term.id),
     listActiveCampaignsForMember(term.id),
   ]);
-  const names = tLabels("T-2451", BOOSTER_KINDS);
-  const states = tLabels("T-2455", BOOSTER_STATES);
 
   return (
     <div className="flex flex-col gap-8">
@@ -197,8 +196,6 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
             <li key={booster.id}>
               <BoosterCard
                 booster={booster}
-                names={names}
-                states={states}
                 targets={targets}
                 guardado={guardadoId === booster.id}
                 error={errorBooster === booster.id ? error : null}
