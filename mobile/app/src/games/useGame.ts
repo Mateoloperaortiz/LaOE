@@ -1,10 +1,10 @@
-import type { TodayColor } from "@domain/participation/color-types";
-import type { TodayGame2048 } from "@domain/participation/game2048-types";
-import type { TodayPanal } from "@domain/participation/panal-types";
-import type { TodaySudoku } from "@domain/participation/sudoku-types";
-import type { TodayWordle } from "@domain/participation/wordle-types";
 import { useIsFocused } from "@react-navigation/native";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { TodayColor } from "@/modules/participation/color-types";
+import type { TodayGame2048 } from "@/modules/participation/game2048-types";
+import type { TodayPanal } from "@/modules/participation/panal-types";
+import type { TodaySudoku } from "@/modules/participation/sudoku-types";
+import type { TodayWordle } from "@/modules/participation/wordle-types";
 import { ApiError, isRefusal, request } from "../api";
 import { onForeground } from "../appState";
 import { t } from "../copy";

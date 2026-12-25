@@ -1,7 +1,7 @@
-import { GAME2048_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { GAME2048_REWARDS, GAME2048_RULES_VERSION } from "@domain/participation/game2048-engine";
-import type { Game2048Move, TodayGame2048 } from "@domain/participation/game2048-types";
 import { PanResponder, Text, View } from "react-native";
+import { GAME2048_DENIAL_COPY } from "@/modules/participation/denial-copy";
+import { GAME2048_REWARDS, GAME2048_RULES_VERSION } from "@/modules/participation/game2048-engine";
+import type { Game2048Move, TodayGame2048 } from "@/modules/participation/game2048-types";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";

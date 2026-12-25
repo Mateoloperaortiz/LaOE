@@ -1,8 +1,8 @@
-import { WORDLE_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { typedWordleWord } from "@domain/participation/wordle-rules";
-import type { WordleResult } from "@domain/participation/wordle-types";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
+import { WORDLE_DENIAL_COPY } from "@/modules/participation/denial-copy";
+import { typedWordleWord } from "@/modules/participation/wordle-rules";
+import type { WordleResult } from "@/modules/participation/wordle-types";
 import { t } from "../copy";
 import { useGame } from "./useGame";
 

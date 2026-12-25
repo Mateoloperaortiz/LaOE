@@ -4,7 +4,6 @@
     "strict": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "@domain/participation/*": ["../../src/modules/participation/*"],
       "@/modules/participation/*": ["../../src/modules/participation/*"],
       "@/shared/*": ["../../src/shared/*"]
     }

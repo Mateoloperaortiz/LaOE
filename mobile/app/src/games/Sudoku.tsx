@@ -1,13 +1,13 @@
-import { SUDOKU_DENIAL_COPY } from "@domain/participation/denial-copy";
+import { Switch, View } from "react-native";
+import { SUDOKU_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
   looksSolved,
   SUDOKU_DIFFICULTIES,
   SUDOKU_RULES_VERSION,
   sudokuReward,
-} from "@domain/participation/sudoku-engine";
-import { countSudokuEmptyCells } from "@domain/participation/sudoku-play";
-import type { TodaySudoku } from "@domain/participation/sudoku-types";
-import { Switch, View } from "react-native";
+} from "@/modules/participation/sudoku-engine";
+import { countSudokuEmptyCells } from "@/modules/participation/sudoku-play";
+import type { TodaySudoku } from "@/modules/participation/sudoku-types";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label } from "../theme";

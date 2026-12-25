@@ -1,15 +1,15 @@
-import { COLOR_WATCH_MS } from "@domain/participation/color-engine";
+import { useIsFocused } from "@react-navigation/native";
+import { randomUUID } from "expo-crypto";
+import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { COLOR_WATCH_MS } from "@/modules/participation/color-engine";
 import type {
   ColorResult,
   ColorRoundResult,
   ColorRunView,
   HslColor,
-} from "@domain/participation/color-types";
-import { COLOR_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { useIsFocused } from "@react-navigation/native";
-import { randomUUID } from "expo-crypto";
-import { useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+} from "@/modules/participation/color-types";
+import { COLOR_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import { onForeground } from "../appState";
 import { t } from "../copy";
 import { useGame } from "./useGame";

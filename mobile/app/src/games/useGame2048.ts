@@ -1,11 +1,13 @@
-import { game2048Finished } from "@domain/participation/components/game2048-resume";
-import { GAME2048_DENIAL_COPY } from "@domain/participation/denial-copy";
+import { randomUUID } from "expo-crypto";
+import { useState } from "react";
+import { game2048Finished } from "@/modules/participation/components/game2048-resume";
+import { GAME2048_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
   applyGame2048Move,
   GAME2048_RULES_VERSION,
   newGame2048,
   replayGame2048,
-} from "@domain/participation/game2048-engine";
+} from "@/modules/participation/game2048-engine";
 import type {
   Game2048Move,
   Game2048Result,
@@ -13,9 +15,7 @@ import type {
   Game2048StartedView,
   Game2048StartResult,
   Game2048State,
-} from "@domain/participation/game2048-types";
-import { randomUUID } from "expo-crypto";
-import { useState } from "react";
+} from "@/modules/participation/game2048-types";
 import { t } from "../copy";
 import { clearGame, saveGame, useSavedRun } from "./savedGame";
 import { useGame } from "./useGame";

@@ -1,13 +1,13 @@
-import { PANAL_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { normalizeGameWord } from "@domain/participation/game-word";
+import { useEffect, useState } from "react";
+import { PANAL_DENIAL_COPY } from "@/modules/participation/denial-copy";
+import { normalizeGameWord } from "@/modules/participation/game-word";
 import {
   isPanalPangram,
   PANAL_MAX_WORD_LENGTH,
   panalWordError,
   panalWordScore,
-} from "@domain/participation/panal-engine";
-import type { PanalResult } from "@domain/participation/panal-types";
-import { useEffect, useState } from "react";
+} from "@/modules/participation/panal-engine";
+import type { PanalResult } from "@/modules/participation/panal-types";
 import { t } from "../copy";
 import { prizeLabel } from "./prizeLabel";
 import { useGame } from "./useGame";

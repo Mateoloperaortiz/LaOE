@@ -1,6 +1,6 @@
-import { sudokuConflicts } from "@domain/participation/sudoku-engine";
-import { sudokuMistakes, sudokuNoteDigits } from "@domain/participation/sudoku-play";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { sudokuConflicts } from "@/modules/participation/sudoku-engine";
+import { sudokuMistakes, sudokuNoteDigits } from "@/modules/participation/sudoku-play";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { useColors } from "../theme";

@@ -1,8 +1,8 @@
-import { COLOR_POINT_THRESHOLDS, COLOR_ROUNDS } from "@domain/participation/color-engine";
-import type { ColorRoundResult, ColorRunView, HslColor } from "@domain/participation/color-types";
-import { COLOR_DENIAL_COPY } from "@domain/participation/denial-copy";
 import Slider from "@react-native-community/slider";
 import { View } from "react-native";
+import { COLOR_POINT_THRESHOLDS, COLOR_ROUNDS } from "@/modules/participation/color-engine";
+import type { ColorRoundResult, ColorRunView, HslColor } from "@/modules/participation/color-types";
+import { COLOR_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label, useColors } from "../theme";

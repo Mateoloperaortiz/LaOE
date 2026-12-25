@@ -1,17 +1,17 @@
-import { WORDLE_DENIAL_COPY } from "@domain/participation/denial-copy";
+import { Pressable, Text, View } from "react-native";
+import { WORDLE_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
   knownWordleLetters,
   WORDLE_KEYBOARD,
   WORDLE_LETTER_STATES,
   WORDLE_MAX_ATTEMPTS,
   wordleReward,
-} from "@domain/participation/wordle-rules";
+} from "@/modules/participation/wordle-rules";
 import type {
   TodayWordle,
   WordleGameView,
   WordleLetterState,
-} from "@domain/participation/wordle-types";
-import { Pressable, Text, View } from "react-native";
+} from "@/modules/participation/wordle-types";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
