@@ -53,61 +53,44 @@ export type ImportStaffInput = z.input<typeof importStaffInputSchema>;
 export interface StaffPreviewBase {
   name: string;
   location: string | null;
-  leaders: string[];
-  graders: string[];
-  overseers: string[];
-  vars: string[];
+  crew: Record<StaffSheetRole, string[]>;
 }
 
-export interface ImportStaffResult {
-  saved: boolean;
-  /** Guardado sin cambios: la jornada ya tenía ese personal. */
-  unchanged: boolean;
-  /** La revisión que se quiso guardar ya no corresponde: se devuelve la nueva. */
-  stale: boolean;
-  /** Bloquean: no se guardó nada. */
-  errors: string[];
-  fingerprint: string | null;
-  preview: {
-    bases: StaffPreviewBase[];
-    /** «Línea N: «hoja» es nombre», para revisar. */
-    partial: string[];
-    removals: string[];
-    warnings: string[];
-    /** Los líderes que quedan, para marcar a quienes no tienen contraseña. */
-    leaderIds: string[];
-  } | null;
-  summary: {
-    bases: number;
-    leaders: number;
-    graders: number;
-    overseers: number;
-    vars: number;
-    added: number;
-    removed: number;
-    kept: number;
-  };
+interface StaffPreview {
+  bases: StaffPreviewBase[];
+  /** «Línea N: «hoja» es nombre», para revisar. */
+  partial: string[];
+  removals: string[];
+  warnings: string[];
 }
 
-/** Nada guardado y nada que revisar: la base de todos los resultados. */
-const NOTHING_SAVED: ImportStaffResult = {
-  saved: false,
-  unchanged: false,
-  stale: false,
-  errors: [],
-  fingerprint: null,
-  preview: null,
-  summary: {
-    bases: 0,
-    leaders: 0,
-    graders: 0,
-    overseers: 0,
-    vars: 0,
-    added: 0,
-    removed: 0,
-    kept: 0,
-  },
-};
+interface StaffImportSummary {
+  bases: number;
+  leaders: number;
+  graders: number;
+  overseers: number;
+  vars: number;
+  added: number;
+  removed: number;
+  kept: number;
+}
+
+export type ImportStaffResult =
+  | { kind: "BLOCKED"; errors: string[] }
+  | {
+      kind: "REVIEW";
+      /** La revisión que se quiso guardar ya no corresponde: esta es la nueva. */
+      stale: boolean;
+      fingerprint: string;
+      preview: StaffPreview;
+      summary: StaffImportSummary;
+    }
+  | {
+      kind: "SAVED";
+      /** La jornada ya tenía ese personal. */
+      unchanged: boolean;
+      summary: StaffImportSummary;
+    };
 
 function roleLabel(role: StaffSheetRole): string {
   return tLabels("T-3155", STAFF_SHEET_ROLES)[role] ?? role;
@@ -156,10 +139,6 @@ function describeProblem(problem: StaffSheetProblem, day: Day): string {
   }
 }
 
-function blocked(errors: string[]): ImportStaffResult {
-  return { ...NOTHING_SAVED, errors };
-}
-
 /** Los correos que trae lo pegado, para buscarlos antes de la transacción. */
 export function staffSheetEmails(text: string): string[] {
   return [
@@ -167,7 +146,7 @@ export function staffSheetEmails(text: string): string[] {
   ];
 }
 
-function summarize(rows: readonly ParsedStaffRow[], plan: StaffPlan): ImportStaffResult["summary"] {
+function summarize(rows: readonly ParsedStaffRow[], plan: StaffPlan): StaffImportSummary {
   const count = (role: StaffSheetRole) => rows.filter((item) => item.role === role).length;
   return {
     bases: new Set(rows.map((item) => item.baseId)).size,
@@ -273,9 +252,13 @@ export async function importStaffSheet(
   const dayBases = bases
     .filter((base) => base.day === day)
     .sort((a, b) => a.orderIndex - b.orderIndex);
-  if (dayBases.length === 0) return blocked([t("T-3153", { dia: dayName(day) })]);
+  if (dayBases.length === 0) {
+    return { kind: "BLOCKED", errors: [t("T-3153", { dia: dayName(day) })] };
+  }
   const { rows, problems } = parseStaffSheet(input.text, day, bases, directory);
-  if (!rows) return blocked(problems.map((problem) => describeProblem(problem, day)));
+  if (!rows) {
+    return { kind: "BLOCKED", errors: problems.map((problem) => describeProblem(problem, day)) };
+  }
 
   const dayBaseIds = dayBases.map((base) => base.id);
   const current = await currentDayStaff(ctx, competitionId, dayBaseIds);
@@ -284,11 +267,11 @@ export async function importStaffSheet(
   const summary = summarize(rows, plan);
   if (input.fingerprint !== fingerprint) {
     const preview = await buildPreview(ctx, competitionId, day, dayBases, rows, plan.remove);
-    const stale = input.fingerprint !== null;
-    return { ...NOTHING_SAVED, stale, fingerprint, preview, summary };
+    return { kind: "REVIEW", stale: input.fingerprint !== null, fingerprint, preview, summary };
   }
-  const saved = { ...NOTHING_SAVED, saved: true, fingerprint, summary };
-  if (plan.add.length === 0 && plan.remove.length === 0) return { ...saved, unchanged: true };
+  if (plan.add.length === 0 && plan.remove.length === 0) {
+    return { kind: "SAVED", unchanged: true, summary };
+  }
 
   await assertStillMembers(ctx, plan.add);
   await applyPlan(ctx, actor, competitionId, plan);
@@ -311,7 +294,7 @@ export async function importStaffSheet(
       bases: summary.bases,
     },
   });
-  return saved;
+  return { kind: "SAVED", unchanged: false, summary };
 }
 
 async function currentDayStaff(
@@ -374,7 +357,7 @@ async function buildPreview(
   dayBases: ReadonlyArray<{ id: string; name: string; location: string | null }>,
   rows: readonly ParsedStaffRow[],
   removed: readonly CurrentStaffRow[],
-): Promise<NonNullable<ImportStaffResult["preview"]>> {
+): Promise<StaffPreview> {
   const baseName = new Map(dayBases.map((base) => [base.id, base.name]));
   const names = (baseId: string, role: StaffSheetRole) =>
     rows
@@ -399,10 +382,12 @@ async function buildPreview(
     bases: dayBases.map((base) => ({
       name: base.name,
       location: base.location,
-      leaders: names(base.id, "LEADER"),
-      graders: names(base.id, "GRADER"),
-      overseers: names(base.id, "OVERSEER"),
-      vars: names(base.id, "VAR"),
+      crew: {
+        LEADER: names(base.id, "LEADER"),
+        GRADER: names(base.id, "GRADER"),
+        OVERSEER: names(base.id, "OVERSEER"),
+        VAR: names(base.id, "VAR"),
+      },
     })),
     partial: rows
       .filter((item) => item.match === "PARTIAL")
@@ -413,7 +398,6 @@ async function buildPreview(
       list([removedName(item), roleLabel(item.role), baseName.get(item.baseId) ?? ""]),
     ),
     warnings,
-    leaderIds: rows.filter((item) => item.role === "LEADER").map((item) => item.personId),
   };
 }
 

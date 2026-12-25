@@ -1,23 +1,15 @@
 "use client";
 
+import type { StandingRow } from "@/modules/competition";
 import { useLiveData } from "@/shared/ui/use-live-data";
 import styles from "./live-standings.module.css";
 
 // La tabla general de The Games en vivo por SSE (ADR-179, ADR-181): la misma pieza va en la sala de
 // operación y, en grande, en la pantalla de presentación. Sin flujo, se queda con lo que llegó.
 
-interface LiveStandingRow {
-  rank: number;
-  teamId: string;
-  number: number;
-  name: string;
-  color: string | null;
-  points: number;
-}
-
 type Props = {
   url: string;
-  initial: LiveStandingRow[];
+  initial: StandingRow[];
   labels: { points: string; empty: string };
   big?: boolean;
 };

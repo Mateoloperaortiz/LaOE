@@ -15,11 +15,9 @@ import { dayRotations, scheduleOf } from "./day-schedule";
 import { scheduleIssueText } from "./labels";
 import {
   MAX_SHEET_LENGTH,
-  namedBases,
   parseScheduleSheet,
   type ScheduleSheet,
   type SheetProblem,
-  teamKey,
 } from "./schedule-import-pure";
 import {
   type Day,
@@ -28,6 +26,7 @@ import {
   type ScheduleRotation,
   validateSchedule,
 } from "./schedule-pure";
+import { namedBases, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Importar el calendario de una jornada desde la hoja de la OE (ADR-094). La hoja la lee

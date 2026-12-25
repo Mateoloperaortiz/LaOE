@@ -1,4 +1,4 @@
-import { cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
+import { cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Los capitanes de la hoja de inscripción de la OE (ADR-095): tres columnas, Equipo, Nombre y
@@ -37,17 +37,6 @@ export function normalizePhone(value: string): string | null | undefined {
   return /^\d{10}$/.test(digits) ? digits : undefined;
 }
 
-/** El equipo de una celda: por número («7» o «Equipo 7») o por nombre. */
-export function resolveTeam(
-  cell: string,
-  teams: readonly NumberedTeam[],
-): NumberedTeam | undefined {
-  const match = /^(?:equipo\s*)?(\d{1,2})$/i.exec(cleanTeamName(cell));
-  if (match?.[1]) return teams.find((team) => team.number === Number(match[1]));
-  const key = teamKey(cell);
-  return teams.find((team) => teamKey(team.name) === key);
-}
-
 function readCaptain(
   line: number,
   cells: readonly string[],
@@ -55,10 +44,10 @@ function readCaptain(
 ): { team: NumberedTeam; name: string; phone: string | null } | CaptainsProblem {
   const [teamCell = "", nameCell = "", phoneCell = ""] = cells;
   if (cells.length > 3) return { kind: "EXTRA_COLUMNS", line };
-  const name = cleanTeamName(nameCell);
-  if (cleanTeamName(teamCell) === "" || name === "") return { kind: "COLUMNS", line };
+  const name = cleanCell(nameCell);
+  if (cleanCell(teamCell) === "" || name === "") return { kind: "COLUMNS", line };
   const team = resolveTeam(teamCell, teams);
-  if (!team) return { kind: "TEAM", line, team: cleanTeamName(teamCell) };
+  if (!team) return { kind: "TEAM", line, team: cleanCell(teamCell) };
   if (name.length > MAX_CAPTAIN_NAME) return { kind: "NAME", line };
   const phone = normalizePhone(phoneCell);
   if (phone === undefined) return { kind: "PHONE", line };

@@ -2,6 +2,7 @@
 
 import type { Day } from "@/modules/competition";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { t, tList } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import {
@@ -36,37 +37,25 @@ type Props = {
   competitionId: string;
   day: Day;
   action: (state: ImportDayState, form: FormData) => Promise<ImportDayState>;
-  labels: {
-    title: string;
-    help: string;
-    sheet: string;
-    minutes: string;
-    submit: string;
-    pending: string;
-    confirm: string;
-    blocked: string;
-    warned: string;
-    /** Con {n}. */
-    more: string;
-  };
 };
 
-export function ImportDay({ competitionId, day, action, labels }: Props) {
+export function ImportDay({ competitionId, day, action }: Props) {
   const [state, submit, pending] = useSheetAction(action, IMPORT_DAY_IDLE, (payload) => ({
     warnings: [],
     minutes: formRaw(payload, "plannedMinutes"),
   }));
+  const [sheetLabel, minutesLabel] = tList("T-2904");
   const id = `importar-${day}`;
   return (
     <details className="rounded-xl border border-borde p-4" open={state.attempt > 0}>
-      <summary className="cursor-pointer font-semibold">{labels.title}</summary>
+      <summary className="cursor-pointer font-semibold">{t("T-2902", { dia: day })}</summary>
       <ActionForm key={state.attempt} action={submit} className="mt-3 flex flex-col gap-3">
         <input type="hidden" name="competitionId" value={competitionId} />
         <input type="hidden" name="day" value={String(day)} />
-        <SheetHelp id={id}>{labels.help}</SheetHelp>
-        <SheetField id={id} label={labels.sheet} defaultValue={state.text} />
+        <SheetHelp id={id}>{t("T-2903")}</SheetHelp>
+        <SheetField id={id} label={sheetLabel} defaultValue={state.text} />
         <label htmlFor={`${id}-minutos`} className="flex flex-col gap-1 self-start">
-          <span className="font-semibold">{labels.minutes}</span>
+          <span className="font-semibold">{minutesLabel}</span>
           <input
             id={`${id}-minutos`}
             name="plannedMinutes"
@@ -78,18 +67,22 @@ export function ImportDay({ competitionId, day, action, labels }: Props) {
             className={`${adminFieldClass} w-28`}
           />
         </label>
-        <SheetErrors errors={state.errors} labels={labels} />
+        <SheetErrors errors={state.errors} />
         {state.warnings.length > 0 ? (
           <div role="alert" className="flex flex-col gap-2">
-            <p className="font-semibold">{labels.warned}</p>
-            <Issues items={state.warnings} more={labels.more} />
+            <p className="font-semibold">{t("T-2925")}</p>
+            <Issues items={state.warnings} />
             <label className="flex items-center gap-2">
               <input type="checkbox" name="confirmWarnings" className="size-5" />
-              <span>{labels.confirm}</span>
+              <span>{t("T-2907")}</span>
             </label>
           </div>
         ) : null}
-        <SheetSubmit pending={pending} labels={labels} />
+        <SheetSubmit
+          pending={pending}
+          label={t("T-2905", { dia: day })}
+          pendingLabel={t("T-2906")}
+        />
       </ActionForm>
     </details>
   );

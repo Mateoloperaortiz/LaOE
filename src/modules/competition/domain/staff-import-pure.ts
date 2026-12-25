@@ -1,6 +1,7 @@
 import { sha256Hex } from "@/shared/lib/sha256";
-import { cellWords, cleanTeamName, namedBases, trimCells } from "./schedule-import-pure";
+import type { competitionSupport } from "../schema";
 import type { Day } from "./schedule-pure";
+import { cellWords, cleanCell, namedBases, trimCells } from "./sheet-pure";
 
 // El personal de una jornada desde la hoja del GAP de la OE (ADR-101): tres columnas, Persona, Base y
 // Función, pegadas desde la hoja de cálculo. La base va solo en la fila del líder y vale para las
@@ -14,7 +15,13 @@ const SECOND_DAY_OFFSET = 15;
 const MAX_SUGGESTIONS = 3;
 const SUGGESTION_THRESHOLD = 0.5;
 
-export const STAFF_SHEET_ROLES = ["LEADER", "GRADER", "OVERSEER", "VAR"] as const;
+/** Las funciones de apoyo, en el orden en que se muestran. */
+export const SUPPORT_ROLES = [
+  "GRADER",
+  "OVERSEER",
+  "VAR",
+] as const satisfies readonly (typeof competitionSupport.$inferSelect)["role"][];
+export const STAFF_SHEET_ROLES = ["LEADER", ...SUPPORT_ROLES] as const;
 /** El líder queda como `JUDGE` en `competition_staff`; los demás, como apoyo de la base. */
 export type StaffSheetRole = (typeof STAFF_SHEET_ROLES)[number];
 
@@ -180,7 +187,7 @@ export function parseStaffRole(cell: string): StaffSheetRole | undefined {
 
 /** El número de una celda de base: «7» o «Base 7». */
 function baseNumber(cell: string): number | undefined {
-  const match = /^(?:base\s*)?(\d{1,2})$/i.exec(cleanTeamName(cell));
+  const match = /^(?:base\s*)?(\d{1,2})$/i.exec(cleanCell(cell));
   return match?.[1] ? Number(match[1]) : undefined;
 }
 
@@ -284,7 +291,7 @@ type PersonMatch =
 /** La persona de una celda: por correo institucional, por su nombre exacto o por una coincidencia
  *  parcial única. Si no, sugiere hasta tres nombres parecidos. */
 export function resolvePerson(cell: string, directory: StaffDirectory): PersonMatch {
-  const value = cleanTeamName(cell);
+  const value = cleanCell(cell);
   if (value.includes("@")) {
     const member = directory.byEmail.get(value.toLowerCase());
     if (!member) return { kind: "NOT_FOUND", suggestions: [] };
@@ -343,7 +350,7 @@ function readStaffRow(
 ): ParsedStaffRow | StaffSheetProblem {
   const { person, base } = cells;
   const role = parseStaffRole(cells.role);
-  if (!role) return { kind: "ROLE", line, role: cleanTeamName(cells.role) };
+  if (!role) return { kind: "ROLE", line, role: cleanCell(cells.role) };
   const found = resolveDayBase(bases, day, base);
   if (found.kind === "OTHER_DAY") return { kind: "BASE_OTHER_DAY", line, base };
   if (found.kind === "MISSING") return { kind: "BASE", line, base: String(base) };
@@ -386,7 +393,7 @@ export function parseStaffSheet(
   for (const { line, cells: raw } of all.slice(headerIndex(all) + 1)) {
     const cells = realign(raw);
     const [personCell = "", baseCell = "", role = ""] = cells;
-    const person = cleanTeamName(personCell);
+    const person = cleanCell(personCell);
     const ownBase = baseNumber(baseCell);
     // Sin persona o con un total («64»), la fila se salta; otra cosa en la base («COLCHONCITO») corta
     // la que venía bajando.
@@ -407,7 +414,7 @@ export function parseStaffSheet(
       problems.push(
         baseCell === ""
           ? { kind: "NO_BASE", line }
-          : { kind: "BASE", line, base: cleanTeamName(baseCell) },
+          : { kind: "BASE", line, base: cleanCell(baseCell) },
       );
       continue;
     }

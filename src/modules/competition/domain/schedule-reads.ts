@@ -6,21 +6,14 @@ import {
   competitionMatchup,
   competitionResult,
   competitionRotation,
-  competitionStaff,
   competitionTeam,
 } from "../schema";
-import { baseCrew } from "./crew-reads";
 import type { PowerDetail } from "./powers-pure";
-import { type JudgeMatchupPowers, judgePowers } from "./powers-reads";
 import { listBases, listTeams } from "./reads";
 import { type RouteStop, toRouteStops } from "./route-pure";
 import { nextPendingRotation, toSchedule } from "./schedule-pure";
-import type { BaseKind, Outcome } from "./scoring-pure";
+import { type BaseKind, type Outcome, officialOutcomeOf } from "./scoring-pure";
 import { type PublicTeam, publicTeamLookup } from "./team-pure";
-import { listJudgeDebts } from "./tracking";
-import { judgeNudges } from "./tracking-pure";
-
-// --- Rotaciones y enfrentamientos ----------------------------------------------------------------
 
 type RotationRow = typeof competitionRotation.$inferSelect;
 
@@ -96,7 +89,7 @@ async function matchupsOf(rotationIds: string[]): Promise<MatchupView[]> {
       teamA: teamOf(matchup.teamAId),
       teamB: teamOf(matchup.teamBId),
       outcome: result?.outcome ?? null,
-      official: result ? (result.officialOutcome ?? result.outcome) : null,
+      official: result ? officialOutcomeOf(result) : null,
       powerDetail: result?.powerDetail ?? null,
       startedAt: matchup.startedAt,
       notes: result?.notes ?? "",
@@ -141,8 +134,7 @@ export async function listRouteStops(competitionId: string, teamId: string): Pro
         base: { name: base.name, kind: base.kind, location: base.location },
         teamA: teamOf(matchup.teamAId),
         teamB: teamOf(matchup.teamBId),
-        outcome: result?.outcome ?? null,
-        official: result?.officialOutcome ?? null,
+        official: result ? officialOutcomeOf(result) : null,
         points: totals ? { a: totals.A.total, b: totals.B.total } : null,
       };
     }),
@@ -270,62 +262,4 @@ export async function getScheduleForValidation(competitionId: string) {
   const bases = await listBases(competitionId);
   const { schedule, ...rest } = toSchedule(rotations, matchups, teams, bases);
   return { rotations: schedule, ...rest };
-}
-
-// --- Juez ----------------------------------------------------------------------------------------
-
-/** Lo que ve un juez de sus bases en la rotación en curso: los enfrentamientos con sus poderes, el
- *  aviso cuando le falta registrar y las rotaciones cerradas sin su resultado (ADR-105). */
-export async function judgeView(competitionId: string, personId: string) {
-  const db = getDb();
-  const own = await db
-    .select({ baseId: competitionStaff.baseId })
-    .from(competitionStaff)
-    .where(
-      and(
-        eq(competitionStaff.competitionId, competitionId),
-        eq(competitionStaff.personId, personId),
-      ),
-    );
-  const baseIds = own.flatMap((row) => (row.baseId ? [row.baseId] : []));
-  const bases = baseIds.length
-    ? await db.select().from(competitionBase).where(inArray(competitionBase.id, baseIds))
-    : [];
-  const crew = await baseCrew(baseIds);
-  const { current, next } = await getLiveRotations(competitionId);
-  const mine = (rotation: RotationView | null) =>
-    rotation ? rotation.matchups.filter((matchup) => baseIds.includes(matchup.base.id)) : [];
-  const currentMatchups = mine(current);
-  const powers: Map<string, JudgeMatchupPowers> = current
-    ? await judgePowers(
-        current,
-        currentMatchups.map((matchup) => ({
-          id: matchup.id,
-          baseKind: matchup.base.kind,
-          teamAId: matchup.teamA.id,
-          teamBId: matchup.teamB.id,
-        })),
-      )
-    : new Map();
-  const nudges = current
-    ? judgeNudges(
-        current.matchups.map((matchup) => ({
-          id: matchup.id,
-          baseId: matchup.base.id,
-          recorded: matchup.outcome !== null,
-        })),
-        baseIds,
-      )
-    : [];
-  const debts = await listJudgeDebts(baseIds);
-  return {
-    bases,
-    current,
-    currentMatchups,
-    nextMatchups: mine(next),
-    powers,
-    crew,
-    nudges,
-    debts,
-  };
 }

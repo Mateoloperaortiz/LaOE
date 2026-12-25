@@ -25,6 +25,7 @@ import {
   powerName,
   recordResultAs,
   revertPowerUseAs,
+  STAFF_SHEET_ROLES,
   startMatchupAs,
 } from "@/modules/competition";
 import type { ImportDayState } from "@/modules/competition/components/ImportDay";
@@ -34,7 +35,7 @@ import type {
   ImportStaffState,
   StaffPreviewState,
 } from "@/modules/competition/components/ImportStaff";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { generatedIdSchema, isGeneratedId } from "@/shared/lib/record-id";
 import { AREAS, type Area } from "./areas";
 import { OPERATIONS, type OperationName, outcomeSchema } from "./operations";
@@ -253,13 +254,10 @@ export async function importPowersAction(
 
 /** La revisión del personal como la muestra la pantalla: cada base con sus cuatro funciones. */
 function staffPreviewState(
-  { preview, summary }: ImportStaffResult,
+  { preview, summary }: Extract<ImportStaffResult, { kind: "REVIEW" }>,
   day: Day,
-): StaffPreviewState | null {
-  if (!preview) return null;
-  const [leader, grader, overseers, vars] = tList("T-3155");
-  const empty = t("T-3159");
-  const names = (items: string[]) => (items.length > 0 ? items.join(", ") : empty);
+): StaffPreviewState {
+  const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
   return {
     summary: t("T-3130", {
       bases: summary.bases,
@@ -275,12 +273,10 @@ function staffPreviewState(
     bases: preview.bases.map((base) => ({
       name: base.name,
       location: base.location,
-      roles: [
-        { label: leader, names: names(base.leaders) },
-        { label: grader, names: names(base.graders) },
-        { label: overseers, names: names(base.overseers) },
-        { label: vars, names: names(base.vars) },
-      ],
+      roles: STAFF_SHEET_ROLES.map((role) => ({
+        label: labels[role],
+        names: base.crew[role].join(", ") || t("T-3159"),
+      })),
     })),
     canSave: summary.added > 0 || summary.removed > 0,
     save: t("T-3129", { dia: dayName(day) }),
@@ -313,8 +309,8 @@ export async function importStaffAction(
       fingerprint:
         formText(form, "intent") === "apply" ? (formOptional(form, "fingerprint") ?? null) : null,
     });
-    if (result.errors.length > 0) return { ...state, errors: result.errors };
-    if (result.saved) {
+    if (result.kind === "BLOCKED") return { ...state, errors: result.errors };
+    if (result.kind === "SAVED") {
       const notice = result.unchanged
         ? t("T-3140")
         : t("T-3139", {

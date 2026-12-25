@@ -91,7 +91,6 @@ const EXCEPTIONS: Exceptions = {
       SHOWCASE_VERSION
       Showcase
       StaffPreviewBase
-      StandingRow
       TEAM_CODE_LENGTH
       TEAM_NAME_FIELD
       TeamRoute

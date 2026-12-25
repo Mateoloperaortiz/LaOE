@@ -1,4 +1,3 @@
-import { resolveTeam } from "./captains-pure";
 import {
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
@@ -6,7 +5,7 @@ import {
   type RubricLevel,
   rubricLevel,
 } from "./rubric-pure";
-import { cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
+import { cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Las notas de los jurados de The Challenge (ADR-103), sin I/O. Cada jurado califica por aparte con la
@@ -43,7 +42,7 @@ function readJuryRow(
   teams: readonly NumberedTeam[],
   count: number,
 ): { team: NumberedTeam; scores: number[] } | JuryProblem | null {
-  const [first = "", ...rest] = cells.map(cleanTeamName);
+  const [first = "", ...rest] = cells.map(cleanCell);
   if (first === "" || teamKey(first).startsWith("promedio")) return null;
   const numbers = rest.flatMap((cell) => {
     const value = cellNumber(cell);

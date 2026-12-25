@@ -81,15 +81,48 @@ const THURSDAY = [
   "valentina.muestra@example.com\t\tVAR",
 ].join("\n");
 
+type ImportOf<Kind extends ImportStaffResult["kind"]> = Extract<ImportStaffResult, { kind: Kind }>;
+
+function assertKind<Kind extends ImportStaffResult["kind"]>(
+  result: ImportStaffResult,
+  kind: Kind,
+): asserts result is ImportOf<Kind> {
+  expect(result).toMatchObject({ kind });
+}
+
+/** Revisa la hoja, o la vuelve a mandar con la huella de otra revisión. */
+async function review(
+  actor: CompetitionActor,
+  id: string,
+  day: 1 | 2,
+  text: string,
+  fingerprint: string | null = null,
+): Promise<ImportOf<"REVIEW">> {
+  const result = await importStaffSheetAs(actor, id, { day, text, fingerprint });
+  assertKind(result, "REVIEW");
+  return result;
+}
+
+async function save(
+  actor: CompetitionActor,
+  id: string,
+  day: 1 | 2,
+  text: string,
+  fingerprint: string,
+): Promise<ImportOf<"SAVED">> {
+  const result = await importStaffSheetAs(actor, id, { day, text, fingerprint });
+  assertKind(result, "SAVED");
+  return result;
+}
+
 async function load(
   actor: CompetitionActor,
   id: string,
   day: 1 | 2,
   text: string,
-): Promise<ImportStaffResult> {
-  const preview = await importStaffSheetAs(actor, id, { day, text });
-  expect(preview.errors).toEqual([]);
-  return importStaffSheetAs(actor, id, { day, text, fingerprint: preview.fingerprint });
+): Promise<ImportOf<"SAVED">> {
+  const { fingerprint } = await review(actor, id, day, text);
+  return save(actor, id, day, text, fingerprint);
 }
 
 const importAudits = () => auditRows("competition.staff.import");
@@ -103,8 +136,7 @@ describe("personal desde la hoja del GAP", () => {
     const operatorId = await seedMember("operador-personal@example.com");
     await assignStaffAs(admin, id, { personId: operatorId, role: "OPERATOR" });
 
-    const preview = await importStaffSheetAs(admin, id, { day: 1, text: THURSDAY });
-    expect(preview.saved).toBe(false);
+    const preview = await review(admin, id, 1, THURSDAY);
     expect(preview.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(preview.summary).toMatchObject({
       bases: 2,
@@ -115,26 +147,24 @@ describe("personal desde la hoja del GAP", () => {
       added: 5,
       removed: 0,
     });
-    expect(preview.preview?.bases[0]).toMatchObject({
+    expect(preview.preview.bases[0]).toMatchObject({
       name: "Base 1",
-      leaders: ["Ana María de Ensayo Pérez"],
-      graders: ["Luis Felipe Prueba Gómez"],
-      overseers: ["Sara Ensayo Sánchez"],
-      vars: [],
+      crew: {
+        LEADER: ["Ana María de Ensayo Pérez"],
+        GRADER: ["Luis Felipe Prueba Gómez"],
+        OVERSEER: ["Sara Ensayo Sánchez"],
+        VAR: [],
+      },
     });
-    expect(preview.preview?.partial).toEqual([
+    expect(preview.preview.partial).toEqual([
       t("T-3133", { linea: 3, hoja: "LUIS PRUEBA GOMEZ", nombre: "Luis Felipe Prueba Gómez" }),
     ]);
     // Las bases 3 a 15 quedan sin líder: es un aviso, no un error.
-    expect(preview.preview?.warnings).toContain(t("T-3136", { base: "Base 3" }));
+    expect(preview.preview.warnings).toContain(t("T-3136", { base: "Base 3" }));
     expect(await listSupport(id)).toEqual([]);
 
-    const saved = await importStaffSheetAs(admin, id, {
-      day: 1,
-      text: THURSDAY,
-      fingerprint: preview.fingerprint,
-    });
-    expect(saved).toMatchObject({ saved: true, unchanged: false });
+    const saved = await save(admin, id, 1, THURSDAY, preview.fingerprint);
+    expect(saved.unchanged).toBe(false);
     const staff = await listStaff(id);
     expect(
       staff
@@ -192,26 +222,22 @@ describe("personal desde la hoja del GAP", () => {
     // La misma hoja otra vez no cambia nada ni se audita.
     const audits = (await importAudits()).length;
     const again = await load(admin, id, 1, changed);
-    expect(again).toMatchObject({ saved: true, unchanged: true });
+    expect(again.unchanged).toBe(true);
     expect((await importAudits()).length).toBe(audits);
   });
 
   it("una revisión vieja no guarda y devuelve la nueva", async () => {
     const { id, admin, bases, people } = await seedGames();
-    const preview = await importStaffSheetAs(admin, id, { day: 1, text: THURSDAY });
+    const preview = await review(admin, id, 1, THURSDAY);
     await assignStaffAs(admin, id, {
       personId: people.nico,
       role: "JUDGE",
       baseId: bases[1][4],
     });
-    const stale = await importStaffSheetAs(admin, id, {
-      day: 1,
-      text: THURSDAY,
-      fingerprint: preview.fingerprint,
-    });
-    expect(stale).toMatchObject({ saved: false, stale: true });
+    const stale = await review(admin, id, 1, THURSDAY, preview.fingerprint);
+    expect(stale.stale).toBe(true);
     expect(stale.fingerprint).not.toBe(preview.fingerprint);
-    expect(stale.preview?.removals).toEqual(["Nicolás Muestra Ríos · Líder · Base 5"]);
+    expect(stale.preview.removals).toEqual(["Nicolás Muestra Ríos · Líder · Base 5"]);
     expect(await listSupport(id)).toEqual([]);
   });
 
@@ -219,11 +245,13 @@ describe("personal desde la hoja del GAP", () => {
     const { id, admin } = await seedGames();
     const text = `${THURSDAY}\nNADIE DE NINGUNA PARTE\t\tVAR\nSARA ENSAYO SANCHEZ\t20\tVEEDOR`;
     const result = await importStaffSheetAs(admin, id, { day: 1, text });
-    expect(result.saved).toBe(false);
-    expect(result.errors).toEqual([
-      t("T-3147", { linea: 7, nombre: "NADIE DE NINGUNA PARTE" }),
-      t("T-3145", { linea: 8, dia: "jueves", base: 20 }),
-    ]);
+    expect(result).toEqual({
+      kind: "BLOCKED",
+      errors: [
+        t("T-3147", { linea: 7, nombre: "NADIE DE NINGUNA PARTE" }),
+        t("T-3145", { linea: 8, dia: "jueves", base: 20 }),
+      ],
+    });
     expect(await listSupport(id)).toEqual([]);
     expect((await listStaff(id)).length).toBe(0);
   });
@@ -237,8 +265,7 @@ describe("personal desde la hoja del GAP", () => {
     ).rejects.toThrow(t("T-2765"));
 
     const directorId = await seedDirector("direccion-personal@example.com", editionId, termId);
-    const byDirector = await load(gamesMember(directorId), id, 1, THURSDAY);
-    expect(byDirector.saved).toBe(true);
+    await load(gamesMember(directorId), id, 1, THURSDAY);
 
     const outsiderId = await seedMember("sin-rol-personal@example.com");
     await expect(
@@ -308,15 +335,11 @@ describe("personal desde la hoja del GAP", () => {
       "ANA MARIA DE ENSAYO PEREZ\t1\tLIDER DE BASE",
       "NICOLAS MUESTRA RIOS\t1\tLIDER",
     );
-    const preview = await importStaffSheetAs(admin, id, { day: 1, text: swap });
-    expect(preview.preview?.warnings).toContain(
+    const preview = await review(admin, id, 1, swap);
+    expect(preview.preview.warnings).toContain(
       t("T-3135", { base: "Base 1", nombre: "Ana María de Ensayo Pérez" }),
     );
-    await importStaffSheetAs(admin, id, {
-      day: 1,
-      text: swap,
-      fingerprint: preview.fingerprint,
-    });
+    await save(admin, id, 1, swap, preview.fingerprint);
     await expect(
       recordResultAs(gamesMember(people.ana), id, { matchupId: matchup.id, outcome: "DRAW" }),
     ).rejects.toThrow(t("T-2764"));
@@ -352,8 +375,10 @@ describe("personal desde la hoja del GAP", () => {
       "SARA ENSAYO SANCHEZ\t2\tLIDER",
     ).replace("SARA ENSAYO SANCHEZ\t\tVEEDORES\n", "");
     const result = await importStaffSheetAs(admin, id, { day: 1, text: asLeader });
-    expect(result.saved).toBe(false);
-    expect(result.errors).toEqual([t("T-3162", { linea: 4, nombre: "Sara Ensayo Sánchez" })]);
+    expect(result).toEqual({
+      kind: "BLOCKED",
+      errors: [t("T-3162", { linea: 4, nombre: "Sara Ensayo Sánchez" })],
+    });
     expect((await listStaff(id)).some((row) => row.personId === people.sara)).toBe(false);
   });
 

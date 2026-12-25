@@ -554,6 +554,7 @@ test.describe("personal desde la hoja del GAP", () => {
       await seedHelper("calificadora.equipo@eafit.edu.co", "Calificadora", "Equipo Sintética");
       const text = "MIEMBRO E2E\t1\tLIDER DE BASE\nCALIFICADORA EQUIPO SINTETICA\t\tCALIFICADOR";
       const preview = await importStaffSheetAs(admin, id, { day: 1, text });
+      if (preview.kind !== "REVIEW") throw new Error("la hoja no cuadra");
       await importStaffSheetAs(admin, id, { day: 1, text, fingerprint: preview.fingerprint });
 
       await page.goto("/admin");

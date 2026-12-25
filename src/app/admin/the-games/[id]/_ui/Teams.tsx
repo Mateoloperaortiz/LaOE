@@ -165,9 +165,6 @@ function CaptainsAdmin({
           help: t("T-3016"),
           sheet: t("T-3018"),
           submit: t("T-3019"),
-          pending: t("T-3020"),
-          blocked: t("T-2924"),
-          more: t("T-2922"),
         }}
       />
     </div>
@@ -243,9 +240,7 @@ export function Teams({
   isAdmin: boolean;
 }) {
   const columns = tList("T-2811");
-  const [issueMissing, issueAll] = tList("T-2818");
   const nextNumber = Math.max(0, ...teams.map((team) => team.number)) + 1;
-  const hub = hubAddress();
   return (
     <Section title={tList("T-2805")[1]}>
       {teams.length === 0 ? (
@@ -292,15 +287,7 @@ export function Teams({
       <TeamCodeCards
         competitionId={context.competitionId}
         action={issueCodesAction}
-        labels={{
-          missing: issueMissing,
-          all: issueAll,
-          warning: t("T-2819"),
-          card: t("T-2820", { n: "{n}", nombre: "{nombre}" }),
-          print: t("T-2821"),
-          pending: t("T-1501"),
-          ...(hub ? { hub: t("T-3039", { direccion: hub }) } : {}),
-        }}
+        hub={hubAddress()}
       />
     </Section>
   );

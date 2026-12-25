@@ -47,6 +47,7 @@ export {
   hubStateSchema,
 } from "./domain/hub-pure";
 export { matchupStage, rivalOf, rivalStartsAt, teamOn } from "./domain/judge-pure";
+export { judgeView } from "./domain/judge-reads";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
 export {
   crewByRole,
@@ -121,7 +122,6 @@ export {
   getLiveRotations,
   getRotation,
   getScheduleForValidation,
-  judgeView,
   listPendingMatchups,
   listRotations,
   type MatchupView,
@@ -145,6 +145,7 @@ export {
   showcaseSchema,
 } from "./domain/showcase-pure";
 export type { ImportStaffResult, StaffPreviewBase } from "./domain/staff-import";
+export { STAFF_SHEET_ROLES, SUPPORT_ROLES } from "./domain/staff-import-pure";
 export type { StandingRow } from "./domain/standings-pure";
 export { teamLabel } from "./domain/team-pure";
 export { type IssuedCode, TEAM_STATUSES } from "./domain/teams";

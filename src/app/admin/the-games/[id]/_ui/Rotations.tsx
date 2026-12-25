@@ -32,22 +32,6 @@ import {
 
 // Calendario y rotaciones (ADR-089): la rotación en juego, las dos jornadas y los problemas del cruce.
 
-function importLabels(day: Day) {
-  const [sheet, minutes] = tList("T-2904");
-  return {
-    title: t("T-2902", { dia: day }),
-    help: t("T-2903"),
-    sheet,
-    minutes,
-    submit: t("T-2905", { dia: day }),
-    pending: t("T-2906"),
-    confirm: t("T-2907"),
-    blocked: t("T-2924"),
-    warned: t("T-2925"),
-    more: t("T-2922"),
-  };
-}
-
 /** La rotación en juego: su reloj, los ajustes de tiempo y el cierre. */
 function ActiveRotation({
   context,
@@ -136,12 +120,7 @@ function EmptyDay({
         </AdminField>
         <Submit variant="primario">{t("T-2831", { dia: day })}</Submit>
       </OperationForm>
-      <ImportDay
-        competitionId={context.competitionId}
-        day={day}
-        action={importDayAction}
-        labels={importLabels(day)}
-      />
+      <ImportDay competitionId={context.competitionId} day={day} action={importDayAction} />
     </>
   );
 }

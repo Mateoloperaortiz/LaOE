@@ -1,8 +1,7 @@
-import { resolveTeam } from "./captains-pure";
 import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
-import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
 import { DAYS, type Day, type RotationStatus } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
+import { cellWords, cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
@@ -318,15 +317,15 @@ function readGrant(
 ): ParsedGrant | PowerSheetProblem {
   const [teamCell = "", powerCell = "", dayCell = ""] = cells;
   if (cells.length > 3) return { kind: "EXTRA_COLUMNS", line };
-  if (cleanTeamName(teamCell) === "" || cellWords(powerCell) === "" || cellWords(dayCell) === "") {
+  if (cleanCell(teamCell) === "" || cellWords(powerCell) === "" || cellWords(dayCell) === "") {
     return { kind: "COLUMNS", line };
   }
   const team = resolveTeam(teamCell, teams);
-  if (!team) return { kind: "TEAM", line, team: cleanTeamName(teamCell) };
+  if (!team) return { kind: "TEAM", line, team: cleanCell(teamCell) };
   const power = parsePower(powerCell);
-  if (!power) return { kind: "POWER", line, power: cleanTeamName(powerCell) };
+  if (!power) return { kind: "POWER", line, power: cleanCell(powerCell) };
   const day = parseDay(dayCell);
-  if (!day) return { kind: "DAY", line, day: cleanTeamName(dayCell) };
+  if (!day) return { kind: "DAY", line, day: cleanCell(dayCell) };
   return { teamId: team.id, power, day };
 }
 

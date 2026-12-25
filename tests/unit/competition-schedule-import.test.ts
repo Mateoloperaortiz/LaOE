@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  cleanTeamName,
-  parseScheduleSheet,
-  teamKey,
-} from "@/modules/competition/domain/schedule-import-pure";
+import { parseScheduleSheet } from "@/modules/competition/domain/schedule-import-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
+import { cleanCell, teamKey } from "@/modules/competition/domain/sheet-pure";
 
 // La hoja de rotaciones de la OE (ADR-094): una fila por equipo y rotación con Equipo, Rotación,
 // Base y Rival. Los nombres son sintéticos.
@@ -84,7 +81,7 @@ describe("lector de la hoja de rotaciones", () => {
 
   it("compara los nombres sin mayúsculas, tildes ni espacios de más", () => {
     expect(teamKey("  Los  Héroes de TROYA ")).toBe("los heroes de troya");
-    expect(cleanTeamName('"Guardianes  Arcadia"')).toBe("Guardianes Arcadia");
+    expect(cleanCell('"Guardianes  Arcadia"')).toBe("Guardianes Arcadia");
     const { sheet, problems } = parseScheduleSheet(
       ["Sátiros\t1\t1\tNinfas", "ninfas \t1\t1\tsatiros"].join("\n"),
     );
