@@ -376,14 +376,79 @@ function existingCheckInBlock(
 }
 
 /** Un ajuste manual a favor puede ser esta misma asistencia: se revisa a mano. */
-const hasManualCredit = (person: GhPerson | undefined, entries: GhEntry[]) =>
-  entries.some(
+function manualCreditBlock(person: GhPerson | undefined, a: GhActivity, entries: GhEntry[]) {
+  const credited = entries.some(
     (e) =>
       e.person_id === person?.id &&
       ["ADJUSTMENT", "LEGACY"].includes(e.kind) &&
       e.points > 0 &&
       !isReversed(e, entries),
   );
+  return credited && pointsFor(a.type) > 0 ? "MANUAL_CREDIT_REVIEW" : "";
+}
+
+interface ImportScope {
+  manifest: GhManifest;
+  snapshot: GhSnapshot;
+  term: GhTerm;
+  people: Map<string, GhPerson>;
+}
+
+/** Qué falta en el grupo que guarda la evidencia: la pertenencia, su evaluación o nada. */
+function evidenceOutcome(a: GhActivity, evaluation: string | undefined) {
+  const good = a.evidenceEvaluation === "GOOD";
+  let evidenceAction: GhPlannedRow["evidenceAction"] = "EXISTS";
+  if (!evaluation) evidenceAction = "ADD";
+  else if (evaluation === "PENDING" && good) evidenceAction = "EVALUATE";
+  let decoration: GhPlannedRow["decoration"] = "NONE";
+  if (a.type === "DECORACION")
+    decoration = evidenceAction === "EXISTS" ? "EXISTS" : good ? "ADD_GOOD" : "ADD_PENDING";
+  return { evidenceAction, decoration };
+}
+
+function planRow(
+  { manifest, snapshot, term, people }: ImportScope,
+  p: GhParticipant,
+  a: GhActivity,
+  o: GhOccasion | undefined,
+  activityBlock: string,
+): GhPlannedRow {
+  const attendanceExtent = p.attendanceExtent ?? "FULL";
+  const attendanceList =
+    attendanceExtent === "PARTIAL" ? (p.attendanceEvidence?.[0]?.list ?? null) : null;
+  const person = people.get(p.email);
+  const checks = snapshot.checkIns.filter(
+    (c) => c.occasion_id === o?.id && c.person_id === person?.id,
+  );
+  const groupRef = evidenceGroup(a);
+  const group = snapshot.groups.find((g) => groupRef && g.code === groupRef.code);
+  const inGroup = snapshot.groupMemberships.find(
+    (m) => m.group_id === group?.id && m.person_id === person?.id,
+  );
+  const reason =
+    activityBlock ||
+    personBlock(person, a, manifest, term) ||
+    (checks.length
+      ? existingCheckInBlock(checks, a, { attendanceExtent, attendanceList }, snapshot.entries)
+      : manualCreditBlock(person, a, snapshot.entries)) ||
+    (inGroup?.left_at || inGroup?.evaluation === "INSUFFICIENT"
+      ? "EVIDENCE_MEMBERSHIP_CONFLICT"
+      : "");
+  const action = reason ? "BLOCKED" : checks.length ? "EXISTS" : "ADD";
+  return {
+    recordId: p.recordId,
+    email: p.email,
+    personId: person?.id ?? null,
+    action,
+    reason,
+    attendanceExtent,
+    attendanceList,
+    points: action === "ADD" ? pointsFor(a.type) : 0,
+    ...(groupRef && !reason
+      ? evidenceOutcome(a, inGroup?.evaluation)
+      : { evidenceAction: "NONE", decoration: "NONE" }),
+  };
+}
 
 function summarize(activities: GhPlannedActivity[]) {
   const rows = activities.flatMap((a) => a.rows);
@@ -412,60 +477,7 @@ export function planGhImport(manifest: GhManifest, snapshot: GhSnapshot) {
   if (people.size !== snapshot.people.length) throw new GhImportError("La consulta repite correos");
   const ruleChanges = planRules(manifest, snapshot, term);
   const ruleConflict = ruleChanges.some((r) => r.action === "BLOCKED");
-
-  const planRow = (
-    p: GhParticipant,
-    a: GhActivity,
-    o: GhOccasion | undefined,
-    activityBlock: string,
-  ): GhPlannedRow => {
-    const attendanceExtent = p.attendanceExtent ?? "FULL";
-    const attendanceList =
-      attendanceExtent === "PARTIAL" ? (p.attendanceEvidence?.[0]?.list ?? null) : null;
-    const person = people.get(p.email);
-    const checks = snapshot.checkIns.filter(
-      (c) => c.occasion_id === o?.id && c.person_id === person?.id,
-    );
-    const groupRef = evidenceGroup(a);
-    const group = snapshot.groups.find((g) => groupRef && g.code === groupRef.code);
-    const inGroup = snapshot.groupMemberships.find(
-      (m) => m.group_id === group?.id && m.person_id === person?.id,
-    );
-    const points = pointsFor(a.type);
-    let block =
-      activityBlock ||
-      personBlock(person, a, manifest, term) ||
-      existingCheckInBlock(checks, a, { attendanceExtent, attendanceList }, snapshot.entries);
-    if (!block && !checks.length && points > 0 && hasManualCredit(person, snapshot.entries))
-      block = "MANUAL_CREDIT_REVIEW";
-    if (!block && (inGroup?.left_at || inGroup?.evaluation === "INSUFFICIENT"))
-      block = "EVIDENCE_MEMBERSHIP_CONFLICT";
-
-    const action = block ? "BLOCKED" : checks.length ? "EXISTS" : "ADD";
-    const good = a.evidenceEvaluation === "GOOD";
-    let evidenceAction: GhPlannedRow["evidenceAction"] = "NONE";
-    if (groupRef && !block) {
-      if (!inGroup) evidenceAction = "ADD";
-      else evidenceAction = inGroup.evaluation === "PENDING" && good ? "EVALUATE" : "EXISTS";
-    }
-    let decoration: GhPlannedRow["decoration"] = "NONE";
-    if (a.type === "DECORACION" && !block) {
-      if (evidenceAction === "EXISTS") decoration = "EXISTS";
-      else decoration = good ? "ADD_GOOD" : "ADD_PENDING";
-    }
-    return {
-      recordId: p.recordId,
-      email: p.email,
-      personId: person?.id ?? null,
-      action,
-      reason: block,
-      attendanceExtent,
-      attendanceList,
-      points: action === "ADD" ? points : 0,
-      evidenceAction,
-      decoration,
-    };
-  };
+  const scope: ImportScope = { manifest, snapshot, term, people };
 
   const mappedOccasions = new Set<string>();
   const activities = manifest.activities.map((a): GhPlannedActivity => {
@@ -484,7 +496,7 @@ export function planGhImport(manifest: GhManifest, snapshot: GhSnapshot) {
       occasionId: o?.id ?? null,
       action: reason ? "BLOCKED" : o ? "REUSE" : "CREATE",
       reason,
-      rows: a.participants.map((p) => planRow(p, a, o, reason)),
+      rows: a.participants.map((p) => planRow(scope, p, a, o, reason)),
     };
   });
 
