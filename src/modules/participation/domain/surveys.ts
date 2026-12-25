@@ -131,6 +131,14 @@ const TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
  */
 type SurveyKey = string | { inviteId: string };
 
+/** Hasta cuándo se responde: el cierre de la ocasión, o el del registro si no lo tiene, más la ventana. */
+function surveyDueAt(
+  row: Pick<typeof occasion.$inferSelect, "closedAt" | "checkInClosesAt">,
+  windowDays: number,
+): Date {
+  return new Date((row.closedAt ?? row.checkInClosesAt).getTime() + windowDays * 86_400_000);
+}
+
 /** La invitación del actor por su token o por su id: abierta, ya respondida, vencida o inexistente. */
 export async function getSurveyInviteForActor(
   personId: string,
@@ -162,8 +170,7 @@ export async function getSurveyInviteForActor(
     return { state: "ANSWERED", occasionTitle: row.title };
   }
   const windowDays = await requireConfig("survey.windowDays");
-  const closedAt = row.closedAt ?? row.checkInClosesAt;
-  if (now.getTime() - closedAt.getTime() > windowDays * 86_400_000) {
+  if (now > surveyDueAt(row, windowDays)) {
     return { state: "EXPIRED", occasionTitle: row.title };
   }
   const form = await getForm(row.surveyFormId);
@@ -375,7 +382,6 @@ export async function deleteSurveyInvitesFor(exec: Executor, personId: string): 
 interface PendingSurvey {
   inviteId: string;
   occasionTitle: string;
-  /** Hasta cuándo se responde: el cierre de la ocasión más la ventana de la encuesta. */
   due: Date;
 }
 
@@ -405,7 +411,7 @@ export async function listPendingSurveys(
     .map((row) => ({
       inviteId: row.inviteId,
       occasionTitle: row.occasionTitle,
-      due: new Date((row.closedAt ?? row.checkInClosesAt).getTime() + windowDays * 86_400_000),
+      due: surveyDueAt(row, windowDays),
     }))
     .filter((row) => row.due.getTime() > now.getTime())
     .sort((a, b) => a.due.getTime() - b.due.getTime());
