@@ -2,6 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
 import { runCommand } from "@/db/tx";
+import { eventOf } from "@/domain-events/define";
+import { personAnonymized } from "@/domain-events/people";
 import {
   adjustPointsAs,
   claimRewardAs,
@@ -12,7 +14,6 @@ import {
   listRewardsFor,
   myLeague,
 } from "@/modules/participation";
-import { deleteApplauseFor } from "@/modules/participation/domain/applause";
 import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import {
   createGoal,
@@ -35,6 +36,7 @@ import {
 } from "../factories";
 import { actor } from "../factories/actor";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
+import { deliver } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // La capa social (ADR-175, ADR-178): aplausos con su tope y su comité, el muro que respeta la
@@ -99,12 +101,19 @@ describe("aplausos y muro (ADR-176)", () => {
     ).rejects.toThrow(t("T-4970", { n: 5 }));
   });
 
-  it("al anonimizar se borran los aplausos que dio y recibió", async () => {
-    const { committeeId, ana, beto } = await committeePair();
+  it("al anonimizar se borran los aplausos que dio y recibió, y los ajenos quedan", async () => {
+    const { termId, committeeId, ana, beto } = await committeePair();
+    const caro = await seedMember("caro.social@eafit.edu.co");
+    await seedCommitteeMembership(caro, committeeId, termId);
     await giveApplauseAs(actor(ana), { toPersonId: beto, committeeId, message: "Bien" });
     await giveApplauseAs(actor(beto), { toPersonId: ana, committeeId, message: "Igual" });
+    await giveApplauseAs(actor(beto), { toPersonId: caro, committeeId, message: "Ajeno" });
 
-    expect(await deleteApplauseFor(ana)).toBe(2);
+    await deliver(eventOf(personAnonymized, { actorId: null, personId: ana }));
+
+    expect(await listApplauseReceived(ana)).toEqual([]);
+    expect(await listApplauseReceived(beto)).toEqual([]);
+    expect((await listApplauseReceived(caro)).map((item) => item.message)).toEqual(["Ajeno"]);
   });
 });
 
@@ -113,9 +122,16 @@ describe("metas colectivas y recompensas (ADR-177)", () => {
     const termId = await seedTerm();
     const ana = await seedMember("ana.meta@eafit.edu.co");
     const beto = await seedMember("beto.meta@eafit.edu.co");
+    const caro = await seedMember("caro.meta@eafit.edu.co");
     const { id } = await seedOccasion(termId, { title: "Asamblea de la meta" });
     await seedCheckIn(id, ana, "APPROVED");
     await seedCheckIn(id, beto, "APPROVED");
+    await seedCheckIn(id, caro, "PENDING");
+    // El último instante antes del rango y el primero después, en la hora de Colombia.
+    for (const startsAt of ["2020-01-01T04:59:59Z", "2100-01-01T05:00:00Z"]) {
+      const outside = await seedOccasion(termId, { startsAt: new Date(startsAt) });
+      await seedCheckIn(outside.id, ana, "APPROVED");
+    }
     const today = new Date().toISOString().slice(0, 10);
     await runCommand(actor(ana), (ctx) =>
       createGoal(ctx, {
