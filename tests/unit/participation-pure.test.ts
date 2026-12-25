@@ -496,6 +496,7 @@ describe("asambleas", () => {
       requiredOrdinary,
       requiresBoardElection,
       requiresRunoff,
+      requiredRunoffs: requiresRunoff ? 1 : 0,
       adjusted: true,
       reason: null,
     });

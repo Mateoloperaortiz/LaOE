@@ -28,7 +28,6 @@ import { probationMarginsForTerm } from "./normative-policy-pure";
 import { toRule } from "./params";
 import { personStanding } from "./permanence-pure";
 import type {
-  AssemblyRequirementFact,
   GroupFact,
   OccasionFact,
   PermanenceConfig,
@@ -283,11 +282,8 @@ export async function loadPeopleFacts(
   const warned = await listExpulsionWarnings(facts.term.endsOn, ids, db);
   const records = await loadOwnRecords(termId, ids, db);
   // La misma función que usa `participation` para su mesa de asambleas (ADR-123).
-  const termRequirement: AssemblyRequirementFact = termAssemblyRequirement(
-    facts.term,
-    facts.occasions,
-  );
-  const adjustments = await assemblyAdjustmentsFor(termId, ids, db);
+  const termRequirement = termAssemblyRequirement(facts.term, facts.occasions);
+  const adjustments = await assemblyAdjustmentsFor(termId, ids, termRequirement, db);
   return [...roster].map(([personId, rows]) => {
     const standing = personStanding(rows);
     const adjustment = standing.status === "ACTIVE" ? adjustments.get(personId) : undefined;
@@ -311,14 +307,7 @@ export async function loadPeopleFacts(
       credits: records.creditsOf(personId),
       bonuses: records.bonusesOf(personId),
       // El ajuste es del miembro activo: quien no lo está llega con el requisito del término.
-      assemblyRequirement: adjustment
-        ? {
-            ...adjustment,
-            requiredRunoffs: adjustment.requiresRunoff
-              ? Math.max(1, termRequirement.requiredRunoffs ?? 0)
-              : 0,
-          }
-        : termRequirement,
+      assemblyRequirement: adjustment ?? termRequirement,
     };
   });
 }
