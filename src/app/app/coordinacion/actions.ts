@@ -41,7 +41,7 @@ async function submit(
   revalidatePath(path);
   revalidatePath("/admin/mesa");
   revalidatePath("/admin/calendario");
-  redirect(path + "?" + query.toString() + (anchor ? "#" + encodeURIComponent(anchor) : ""));
+  redirect(`${path}?${query}${anchor && `#${encodeURIComponent(anchor)}`}`);
 }
 export async function addSpaceAction(form: FormData) {
   return submit(form, (actor) => addSpaceAs(actor, formText(form, "name")));
