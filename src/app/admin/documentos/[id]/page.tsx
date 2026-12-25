@@ -34,7 +34,7 @@ function ManagementSection({ document }: { document: DocumentRow }) {
   return (
     <section
       aria-labelledby="document-management"
-      className="admin-surface flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-5"
+      className="flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-5"
     >
       <ActionForm action={loadArticlesAction} className="flex min-w-0 flex-col gap-4">
         <AdminFormBody>
@@ -88,7 +88,7 @@ function ManagementSection({ document }: { document: DocumentRow }) {
 }
 
 function Done({ children }: { children: string }) {
-  return <output className="admin-notice block text-sm font-semibold">{children}</output>;
+  return <output className="block text-sm font-semibold">{children}</output>;
 }
 
 export default async function DocumentPreviewPage({
@@ -104,7 +104,7 @@ export default async function DocumentPreviewPage({
   const { document } = detail;
   const status = statusCell(document.status);
   return (
-    <div className="admin-page flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <header className="admin-page-header flex flex-col gap-3">
         <Link href="/admin/documentos" className="self-start text-sm underline">
           {t("T-1284")}

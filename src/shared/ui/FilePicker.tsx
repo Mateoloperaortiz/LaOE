@@ -53,7 +53,7 @@ export function FilePicker({
       />
       <label
         htmlFor={id}
-        className="admin-file-picker flex min-w-0 cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-dashed border-borde p-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-titulo"
+        className="flex min-w-0 cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-dashed border-borde p-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-titulo"
       >
         <span className="font-semibold text-titulo">
           {file ? labels.replaceFile : labels.chooseFile}

@@ -51,12 +51,7 @@ export function LibrarySearch({
   q: string;
 }) {
   return (
-    <ActionForm
-      key={q}
-      action={basePath}
-      method="get"
-      className="admin-toolbar flex flex-wrap items-end gap-3"
-    >
+    <ActionForm key={q} action={basePath} method="get" className="flex flex-wrap items-end gap-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <label htmlFor={id} className="text-sm font-semibold">
           {label}

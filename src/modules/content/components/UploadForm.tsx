@@ -106,7 +106,7 @@ export function UploadForm({ upload, labels, helpId, fieldsClass, children }: Pr
         event.preventDefault();
         upload.submit();
       }}
-      className="admin-upload flex min-w-0 flex-col gap-5"
+      className="flex min-w-0 flex-col gap-5"
       aria-busy={state.kind === "uploading"}
     >
       <p id={helpId} className="text-sm text-tinta-suave">

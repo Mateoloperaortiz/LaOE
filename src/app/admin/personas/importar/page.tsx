@@ -162,7 +162,7 @@ function RowGroup({
 
 function PreviewSummary({ preview }: { preview: RosterPreview }) {
   return (
-    <div className="admin-surface flex flex-col gap-2 rounded-xl border border-borde bg-fondo-suave p-4">
+    <div className="flex flex-col gap-2 rounded-xl border border-borde bg-fondo-suave p-4">
       <h3 className="text-sm font-semibold">{t("T-1483")}</h3>
       <p className="font-semibold">
         {t("T-166", {
@@ -418,7 +418,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/per
   const stepNames = tList("T-1487");
 
   return (
-    <div className="admin-page flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <header className="admin-page-header">
         <h1 className="text-display-lg">{importTitle}</h1>
         <p className="mt-2 max-w-prose text-sm text-tinta-suave">{t("T-1480")}</p>
@@ -432,7 +432,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/per
           {error}
         </p>
       ) : null}
-      <ol className="admin-stepper grid list-none grid-cols-2 gap-2 p-0 lg:grid-cols-4">
+      <ol className="grid list-none grid-cols-2 gap-2 p-0 lg:grid-cols-4">
         {stepNames.map((stepName, index) => (
           <li
             key={stepName}

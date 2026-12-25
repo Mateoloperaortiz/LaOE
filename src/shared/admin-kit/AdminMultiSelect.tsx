@@ -41,7 +41,7 @@ export function ResourceMultiSelect({ field, value, error, editing, onChange }: 
       tabIndex={-1}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy(id, field.help, error)}
-      className="admin-field flex min-w-0 flex-col gap-2 rounded-xl border border-borde p-3"
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-borde p-3"
     >
       <legend className="px-1 text-sm font-semibold">
         {field.label}

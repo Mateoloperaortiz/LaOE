@@ -120,7 +120,7 @@ function ResourceField(props: FieldProps) {
     "aria-describedby": describedBy(id, field.help, error),
   };
   return (
-    <div className="admin-field flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       {field.type !== "checkbox" ? (
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
           <label htmlFor={id}>{field.label}</label>
@@ -185,7 +185,7 @@ export function ResourceForm({
       ref={form}
       action={formAction}
       aria-busy={pending}
-      className="admin-resource-form flex min-w-0 flex-col gap-5"
+      className="flex min-w-0 flex-col gap-5"
       noValidate
       onSubmit={(event) => {
         if (pending) event.preventDefault();

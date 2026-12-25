@@ -88,7 +88,7 @@ function NavGroup({
 }) {
   const Icon = SPACE_ICONS[group.icon];
   return (
-    <div className="admin-nav-group">
+    <div>
       <button
         type="button"
         className="admin-nav-group-toggle"

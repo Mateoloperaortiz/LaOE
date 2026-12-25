@@ -169,7 +169,7 @@ export function ResourceTable<Row extends { id: string }>({
         <thead>
           <tr>
             {selection ? (
-              <th scope="col" className="admin-table-heading w-10">
+              <th scope="col" className="w-10">
                 <TableSelectAll
                   form={selection.form}
                   name={selection.name}
@@ -178,26 +178,18 @@ export function ResourceTable<Row extends { id: string }>({
               </th>
             ) : null}
             {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={`admin-table-heading ${column.className ?? ""}`}
-              >
+              <th key={column.key} scope="col" className={column.className}>
                 {column.label}
               </th>
             ))}
-            {hasActions ? (
-              <th scope="col" className="admin-table-heading">
-                {t("T-1426")}
-              </th>
-            ) : null}
+            {hasActions ? <th scope="col">{t("T-1426")}</th> : null}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} data-row className="admin-table-row border-t border-borde align-top">
               {selection ? (
-                <td className="admin-table-cell w-10">
+                <td className="w-10">
                   <input
                     type="checkbox"
                     form={selection.form}
@@ -211,11 +203,7 @@ export function ResourceTable<Row extends { id: string }>({
               {columns.map((column) => {
                 const display = <Cell value={column.render(row)} />;
                 return (
-                  <td
-                    key={column.key}
-                    data-label={column.label}
-                    className={`admin-table-cell ${column.className ?? ""}`}
-                  >
+                  <td key={column.key} data-label={column.label} className={column.className}>
                     {inlineCell?.(row, column, display) ?? display}
                   </td>
                 );

@@ -72,7 +72,7 @@ export function LayersForm({
   const layerLabels = tLabels("T-4919", CALENDAR_LAYERS);
   const [, , , , , , legend, apply] = tList("T-4918");
   return (
-    <form action="/admin/calendario" method="get" className="admin-calendar-layers">
+    <form action="/admin/calendario" method="get">
       <HiddenFields values={{ vista: view, fecha: anchor }} />
       <fieldset className="flex flex-wrap items-center gap-2">
         <legend className="etiqueta-corta mr-2 text-tinta-secundaria">{legend}</legend>

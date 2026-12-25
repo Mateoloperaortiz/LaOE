@@ -10,7 +10,7 @@ export function DocumentsTable({ rows, empty }: { rows: DocumentListRow[]; empty
   const columns = tList("T-500");
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
   return (
-    <div className="admin-table-wrap overflow-x-auto rounded-xl border border-borde">
+    <div className="overflow-x-auto rounded-xl border border-borde">
       <table className="admin-data-table text-left">
         <caption className="sr-only">{tList("T-425")[0]}</caption>
         <TableHead columns={[...columns, t("T-1426")]} />

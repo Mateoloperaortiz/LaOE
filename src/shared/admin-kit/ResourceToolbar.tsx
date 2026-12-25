@@ -99,7 +99,7 @@ function FilterFields({
   values: Record<string, string>;
 }) {
   return (
-    <div className="admin-filter-fields flex min-w-0 flex-wrap items-end gap-3 pb-3">
+    <div className="flex min-w-0 flex-wrap items-end gap-3 pb-3">
       {filters.map((filter) => (
         <div key={filter.key} className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
           <label htmlFor={`${id}-${filter.key}`} className="text-sm font-medium">

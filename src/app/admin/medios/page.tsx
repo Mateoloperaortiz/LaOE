@@ -74,7 +74,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
     buildHref(BASE, { ...extra, q, pagina: target > 1 ? String(target) : "" });
   if (page > totalPages) redirect(hrefFor(totalPages, uploading ? { nuevo: "1" } : {}));
   return (
-    <div className="admin-page flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <LibraryHeader
         title={plural}
         description={t("T-1473")}
@@ -82,7 +82,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
         uploadHref={hrefFor(page, { nuevo: "1" })}
       />
       {params.subido === "1" ? (
-        <output className="admin-notice text-sm font-semibold">{t("T-360")}</output>
+        <output className="text-sm font-semibold">{t("T-360")}</output>
       ) : null}
       <LibrarySearch id="media-search" label={t("T-1472")} basePath={BASE} q={q} />
       <p className="text-sm text-tinta-suave">{t("T-1423", { n: total })}</p>

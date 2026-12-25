@@ -74,7 +74,7 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
   return (
     <ActionForm
       onSubmit={submit}
-      className="admin-upload flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-5"
+      className="flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-5"
       aria-busy={uploading}
     >
       <fieldset
