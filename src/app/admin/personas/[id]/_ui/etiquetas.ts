@@ -1,5 +1,6 @@
 import type { TimelineFilter } from "@/modules/crm";
-import { tLabels } from "@/shared/copy";
+import type { ActorPermission } from "@/modules/identity";
+import { tLabels, tList } from "@/shared/copy";
 
 // Etiquetas compartidas por la cabecera, las pestañas y los paneles de la Persona 360.
 
@@ -27,6 +28,22 @@ export function tabLabels(): Record<Tab, string> {
   return Object.fromEntries(TABS.map((tab) => [tab, names[tab] ?? tab])) as Record<Tab, string>;
 }
 
+/** El permiso como lo lee GH; el del líder técnico dice de qué comité. */
+export function permissionLabel(
+  permission: ActorPermission,
+  committeeNames: Map<string, string>,
+): string {
+  const [admin, lider, junta] = tList("T-289");
+  switch (permission.code) {
+    case "ADMIN":
+      return admin;
+    case "BOARD":
+      return junta;
+    case "COMMITTEE_LEADER":
+      return `${lider} · ${committeeNames.get(permission.committeeId ?? "") ?? ""}`;
+  }
+}
+
 export const END_REASONS = [
   "GRADUATION",
   "RESIGNATION",
@@ -36,9 +53,7 @@ export const END_REASONS = [
   "OTHER",
 ] as const;
 
-export const CONSENT_TEXTS = ["T-150", "T-151", "T-152", "T-153", "T-154"] as const;
-
-/** Filtros de la línea de tiempo en el orden de T-454; "OTHER" agrupa cargos, permisos y otros; "PARTICIPATION" llega en la fase 3 y los cuatro últimos en la fase 5. */
+/** Filtros de la línea de tiempo en el orden de T-454; "OTHER" agrupa todo lo que no tiene filtro propio. */
 export const TIMELINE_FILTERS = [
   "ALL",
   "NOTE",

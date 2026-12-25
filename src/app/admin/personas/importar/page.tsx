@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { type Actor, hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import {
   committeeRolesLabel,
   getRosterPreview,
   HEADER_ALIASES,
   type PreviewRow,
   ROSTER_COLUMNS,
+  type RosterColumn,
   type RosterPreview,
 } from "@/modules/people";
 import { statusLabel } from "@/modules/people/admin";
@@ -21,6 +23,7 @@ import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { TableHead } from "../_ui/fields";
 import { applyAction, discardAction, remapAction } from "./actions";
 import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
@@ -29,13 +32,15 @@ import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
 const [, importar] = tList("T-509");
 
+const isPending = (row: PreviewRow) => row.group === "NEW" || row.group === "CHANGED";
+
 export const metadata: Metadata = { title: importar };
 
 const inputClass =
   "min-w-0 w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
-function columnLabel(column: string): string {
-  return HEADER_ALIASES[column as (typeof ROSTER_COLUMNS)[number]]?.[0] ?? column;
+function columnLabel(column: RosterColumn): string {
+  return HEADER_ALIASES[column][0] ?? column;
 }
 
 function Mapeo({ preview }: { preview: RosterPreview }) {
@@ -104,6 +109,7 @@ function Grupo({
   showChanges: boolean;
 }) {
   const campos = tList("T-427");
+  const result = showChanges ? tList("T-482")[1] : t("T-260");
   if (rows.length === 0) {
     return null;
   }
@@ -115,28 +121,7 @@ function Grupo({
       </h3>
       <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
         <table className="admin-data-table w-full text-left text-sm">
-          <thead className="eyebrow bg-fondo-suave text-xs">
-            <tr>
-              <th scope="col" className="px-3 py-2">
-                #
-              </th>
-              <th scope="col" className="px-3 py-2">
-                {campos[0]}
-              </th>
-              <th scope="col" className="px-3 py-2">
-                {campos[2]}
-              </th>
-              <th scope="col" className="px-3 py-2">
-                {t("T-431")}
-              </th>
-              <th scope="col" className="px-3 py-2">
-                {campos[9]}
-              </th>
-              <th scope="col" className="px-3 py-2">
-                {showChanges ? t("T-482").split("·")[1]?.trim() : t("T-260")}
-              </th>
-            </tr>
-          </thead>
+          <TableHead labels={["#", campos[0], campos[2], t("T-431"), campos[9], result]} />
           <tbody>
             {rows.map((row) => (
               <tr key={row.row} className="border-t border-borde align-top">
@@ -158,7 +143,7 @@ function Grupo({
                   {row.status ? statusLabel(row.status) : row.values.status}
                   {row.probation ? ` · ${t("T-449")}` : ""}
                 </td>
-                <td data-label={showChanges ? tList("T-482")[1] : t("T-260")} className="px-3 py-2">
+                <td data-label={result} className="px-3 py-2">
                   {showChanges ? (
                     row.changes.map(columnLabel).join(", ")
                   ) : (
@@ -206,7 +191,7 @@ function Resumen({ preview }: { preview: RosterPreview }) {
 function Revision({ preview }: { preview: RosterPreview }) {
   const grupos = tList("T-482");
   const byGroup = (group: PreviewRow["group"]) => preview.rows.filter((row) => row.group === group);
-  const canApply = preview.rows.some((row) => row.group === "NEW" || row.group === "CHANGED");
+  const canApply = preview.rows.some(isPending);
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <Resumen preview={preview} />
@@ -259,7 +244,7 @@ function Confirmacion({
   selectedIndexes: number[];
 }) {
   const [, , aplicar, descartar] = tList("T-479");
-  const canApply = preview.rows.some((row) => row.group === "NEW" || row.group === "CHANGED");
+  const canApply = preview.rows.some(isPending);
   return (
     <div className="flex flex-col gap-5">
       <Resumen preview={preview} />
@@ -318,8 +303,8 @@ function Confirmacion({
   );
 }
 
-function jobHref(jobId: string, step: string) {
-  return `/admin/personas/importar?${new URLSearchParams({ job: jobId, paso: step })}`;
+function jobHref(jobId: string, step: string, extra: Record<string, string> = {}) {
+  return `/admin/personas/importar?${new URLSearchParams({ job: jobId, paso: step, ...extra })}`;
 }
 
 function Aplicada({ preview }: { preview: RosterPreview }) {
@@ -360,93 +345,93 @@ function Aplicada({ preview }: { preview: RosterPreview }) {
   );
 }
 
+async function Upload() {
+  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
+  return (
+    <RosterUploader
+      endpoint="/api/admin/importaciones/roster"
+      terms={terms.map((term) => ({ id: term.id, code: term.code }))}
+      defaultTermId={current?.id ?? terms[0]?.id ?? ""}
+      labels={{
+        file: t("T-476"),
+        term: t("T-477"),
+        help: t("T-478"),
+        button: tList("T-479")[0],
+        uploading: t("T-359"),
+        error: t("T-488"),
+        chooseFile: t("T-1485"),
+        noFile: t("T-1486"),
+        replaceFile: t("T-1488"),
+        removeFile: t("T-1489"),
+      }}
+    />
+  );
+}
+
+/**
+ * El paso del trabajo que pide la URL. Las propuestas marcadas viajan en ella con la huella de la lista: si
+ * el mapeo cambió mientras tanto, no se marca ninguna y se avisa. Confirmar pide step-up.
+ */
+async function jobStep(
+  jobId: string,
+  params: SearchParams,
+  actor: Actor,
+  policyReady: boolean,
+): Promise<{ step: number; content: ReactNode; stale?: boolean }> {
+  const preview = await getRosterPreview(jobId);
+  if (!preview) {
+    notFound();
+  }
+  const version = proposalSelectionVersion(preview.proposals);
+  const chosen = params.seleccion !== undefined;
+  const stale = chosen && single(params.revision) !== version;
+  if (preview.status === "APPLIED") {
+    return { step: 3, stale, content: <Aplicada preview={preview} /> };
+  }
+  if (preview.status !== "PREVIEW") {
+    const discarded = <p className="text-tinta-suave">{tList("T-493")[2]}</p>;
+    return { step: 3, stale, content: discarded };
+  }
+  const requested = single(params.paso);
+  if (requested === "revision") {
+    return { step: 2, stale, content: <Revision preview={preview} /> };
+  }
+  if (requested !== "confirmacion") {
+    return { step: 1, stale, content: <Mapeo preview={preview} /> };
+  }
+  const marked = chosen
+    ? parseProposalIndexes(single(params.seleccion))
+    : preview.proposals.map((_, index) => index);
+  const selectedIndexes = stale ? [] : marked;
+  if (!hasRecentStepUp(actor)) {
+    const returnTo = jobHref(
+      jobId,
+      "confirmacion",
+      chosen ? { seleccion: selectedIndexes.join(","), revision: version } : {},
+    );
+    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
+  }
+  return {
+    step: 3,
+    stale,
+    content: (
+      <Confirmacion preview={preview} policyReady={policyReady} selectedIndexes={selectedIndexes} />
+    ),
+  };
+}
+
 export default async function ImportarPage({
   searchParams,
 }: PageProps<"/admin/personas/importar">) {
   const actor = await requireAdminActor("/admin/personas/importar");
   const params: SearchParams = await searchParams;
   const jobId = single(params.job);
-  let error = single(params.error);
   const policy = await getPrivacyPolicyState();
+  const { step, content, stale } = jobId
+    ? await jobStep(jobId, params, actor, policy.ready)
+    : { step: 0, content: <Upload />, stale: false };
+  const error = stale ? t("T-1490") : single(params.error);
   const pasos = tList("T-1487");
-  const [subir] = tList("T-479");
-  const [, , , estados] = [null, null, null, tList("T-493")];
-
-  let content: React.ReactNode;
-  let step = 0;
-  if (!jobId) {
-    const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-    content = (
-      <RosterUploader
-        endpoint="/api/admin/importaciones/roster"
-        terms={terms.map((term) => ({ id: term.id, code: term.code }))}
-        defaultTermId={current?.id ?? terms[0]?.id ?? ""}
-        labels={{
-          file: t("T-476"),
-          term: t("T-477"),
-          help: t("T-478"),
-          button: subir,
-          uploading: t("T-359"),
-          error: t("T-488"),
-          chooseFile: t("T-1485"),
-          noFile: t("T-1486"),
-          replaceFile: t("T-1488"),
-          removeFile: t("T-1489"),
-        }}
-      />
-    );
-  } else {
-    const preview = await getRosterPreview(jobId);
-    if (!preview) {
-      notFound();
-    }
-    const requestedStep = single(params.paso);
-    step =
-      preview.status === "PREVIEW"
-        ? requestedStep === "confirmacion"
-          ? 3
-          : requestedStep === "revision"
-            ? 2
-            : 1
-        : 3;
-    const version = proposalSelectionVersion(preview.proposals);
-    const hasSelection = params.seleccion !== undefined;
-    const selectionMatches = single(params.revision) === version;
-    const selectedIndexes = hasSelection
-      ? selectionMatches
-        ? parseProposalIndexes(single(params.seleccion))
-        : []
-      : preview.proposals.map((_, index) => index);
-    if (hasSelection && !selectionMatches) error = t("T-1490");
-    if (preview.status === "PREVIEW" && step === 3 && !hasRecentStepUp(actor)) {
-      const returnParams = new URLSearchParams({ job: preview.jobId, paso: "confirmacion" });
-      if (hasSelection) {
-        returnParams.set("seleccion", selectedIndexes.join(","));
-        returnParams.set("revision", version);
-      }
-      redirect(
-        `/ingresar/paso?next=${encodeURIComponent(`/admin/personas/importar?${returnParams}`)}`,
-      );
-    }
-    content =
-      preview.status === "APPLIED" ? (
-        <Aplicada preview={preview} />
-      ) : preview.status === "PREVIEW" ? (
-        step === 1 ? (
-          <Mapeo preview={preview} />
-        ) : step === 2 ? (
-          <Revision preview={preview} />
-        ) : (
-          <Confirmacion
-            preview={preview}
-            policyReady={policy.ready}
-            selectedIndexes={selectedIndexes}
-          />
-        )
-      ) : (
-        <p className="text-tinta-suave">{estados[2]}</p>
-      );
-  }
 
   return (
     <div className="admin-page flex min-w-0 flex-col gap-6">
@@ -475,7 +460,7 @@ export default async function ImportarPage({
           </li>
         ))}
       </ol>
-      <h2 className="text-titulo-md">{pasos[step] ?? ""}</h2>
+      <h2 className="text-titulo-md">{pasos.find((_, index) => index === step)}</h2>
       {content}
     </div>
   );

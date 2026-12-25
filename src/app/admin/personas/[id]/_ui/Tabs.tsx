@@ -1,37 +1,15 @@
-import type { MessageView, PreferencesView } from "@/modules/comms";
-import { channelLabel, kindLabel, statusLabel as messageStatusLabel } from "@/modules/comms/admin";
-import type { InteractionView, RecognitionView, TaskRow } from "@/modules/crm";
+import type { InteractionView } from "@/modules/crm";
 import type { ActorPermission } from "@/modules/identity";
-import {
-  committeeRolesLabel,
-  formatBirthDate,
-  type HonoraryEligibility,
-  type MyMembershipView,
-  type Person360,
-} from "@/modules/people";
-import { statusLabel } from "@/modules/people/admin";
-import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
-import type { WalletPassRecord } from "@/modules/wallet";
-import { Bloque, Dato } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { Insignia } from "@/shared/brand";
+import type { Person360 } from "@/modules/people";
+import { Dato } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
-import { addBusinessDays, formatDate, formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
+import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
-import { MinusIcon } from "@/shared/ui/icons/MinusIcon";
-import { TransferIcon } from "@/shared/ui/icons/TransferIcon";
 import { Markdown } from "@/shared/ui/Markdown";
-import { IssueGrantPanel } from "../../IssueGrantPanel";
-import { completeTaskAction, consentAction, revokeCarnetAction } from "../actions";
-import { Cargos } from "./Cargos";
-import { CONSENT_TEXTS, TIMELINE_FILTERS, type TimelineFilterKey } from "./etiquetas";
-import { Sanciones } from "./Sanciones";
+import { permissionLabel, TIMELINE_FILTERS, type TimelineFilterKey } from "./etiquetas";
+import { personHref } from "./person";
 
-// Contenido de cada pestaña de la Persona 360. Las de fases siguientes muestran T-240.
-
+/** Las propiedades de la ficha (ADR-169), un dato debajo del otro. */
 export function TabResumen({
   data,
   permissions,
@@ -40,10 +18,7 @@ export function TabResumen({
   openTasks,
   balance,
   assemblies,
-  vertical = false,
 }: {
-  /** En la columna de propiedades de la ficha (ADR-169), un dato debajo del otro. */
-  vertical?: boolean;
   data: Person360;
   permissions: ActorPermission[];
   committeeNames: Map<string, string>;
@@ -55,28 +30,15 @@ export function TabResumen({
   assemblies: string | null;
 }) {
   const [contacto, tareas, consentimientos, permisos, puntos, asambleas] = tList("T-453");
-  const [admin, lider, junta] = tList("T-289");
   const vivos = data.consents.filter((item) => item.live !== null).length;
   return (
-    <dl className={vertical ? "flex flex-col gap-4" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
+    <dl className="flex flex-col gap-4">
       <Dato etiqueta={contacto} valor={lastContact ? formatDateTime(lastContact) : null} />
       <Dato etiqueta={tareas} valor={openTasks} />
       <Dato etiqueta={consentimientos} valor={`${vivos} / ${data.consents.length}`} />
       <Dato
         etiqueta={permisos}
-        valor={
-          permissions.length === 0
-            ? null
-            : permissions
-                .map((item) =>
-                  item.code === "ADMIN"
-                    ? admin
-                    : item.code === "BOARD"
-                      ? junta
-                      : `${lider} · ${item.committeeId ? (committeeNames.get(item.committeeId) ?? "") : ""}`,
-                )
-                .join(", ")
-        }
+        valor={permissions.map((item) => permissionLabel(item, committeeNames)).join(", ") || null}
       />
       <Dato etiqueta={puntos} valor={balance} />
       <Dato etiqueta={asambleas} valor={assemblies} />
@@ -84,628 +46,79 @@ export function TabResumen({
   );
 }
 
-export function TabLinea({
-  personId,
-  interactions,
-  filter,
-  actorId,
-  compact = false,
-}: {
-  personId: string;
-  interactions: InteractionView[];
-  filter: TimelineFilterKey;
-  actorId: string;
-  /** La actividad reciente de la ficha: sin filtros y con el enlace a la línea completa. */
-  compact?: boolean;
-}) {
-  const filtros = tList("T-454");
-  const filtroLabels = tLabels("T-454", TIMELINE_FILTERS);
-  const [, editar, editada] = tList("T-456");
-  const base = `/admin/personas/${personId}?pestana=linea`;
+type TimelineProps = { personId: string; interactions: InteractionView[]; actorId: string };
+
+export function TabLinea({ filter, ...timeline }: TimelineProps & { filter: TimelineFilterKey }) {
+  const labels = tLabels("T-454", TIMELINE_FILTERS);
   return (
     <div className="flex flex-col gap-4">
-      {compact ? null : (
-        <nav aria-label={filtros[0]} className="flex flex-wrap gap-2">
-          {TIMELINE_FILTERS.map((key) => (
-            <Link
-              key={key}
-              href={key === "ALL" ? base : `${base}&tipo=${key}`}
-              aria-current={key === filter ? "page" : undefined}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                key === filter ? "bg-oe-navy text-oe-paper" : "border border-borde text-titulo"
-              }`}
-            >
-              {filtroLabels[key] ?? key}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {interactions.length === 0 ? (
-        <p className="text-tinta-suave">{t("T-457")}</p>
-      ) : (
-        <ol className="flex list-none flex-col gap-3 p-0">
-          {interactions.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-tinta-suave">
-                <span>
-                  {formatDateTime(item.occurredAt)} · {item.actorName ?? t("T-515")}
-                  {item.editedAt
-                    ? ` · ${editada.replace("{fecha}", formatDate(item.editedAt))}`
-                    : ""}
-                </span>
-                {item.kind === "NOTE" && item.actorId === actorId ? (
-                  <Link href={`${base}&accion=nota&nota=${item.id}`} className="font-semibold">
-                    {editar}
-                  </Link>
-                ) : null}
-              </div>
-              {item.kind === "NOTE" && item.body ? (
-                <Markdown source={item.body} className="text-sm" />
-              ) : (
-                <p className="font-semibold">{item.summary}</p>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-      {compact ? (
-        <Link href={base} className="self-start text-sm font-semibold underline underline-offset-4">
-          {tList("T-4917")[2]}
-        </Link>
-      ) : null}
+      <nav aria-label={labels.ALL} className="flex flex-wrap gap-2">
+        {TIMELINE_FILTERS.map((key) => (
+          <Link
+            key={key}
+            href={personHref(timeline.personId, "linea", key === "ALL" ? {} : { tipo: key })}
+            aria-current={key === filter ? "page" : undefined}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${
+              key === filter ? "bg-oe-navy text-oe-paper" : "border border-borde text-titulo"
+            }`}
+          >
+            {labels[key] ?? key}
+          </Link>
+        ))}
+      </nav>
+      <Timeline {...timeline} />
     </div>
   );
 }
 
-export function TabMembresia({
-  data,
-  my,
-  honorary,
-  recognitions,
-}: {
-  data: Person360;
-  my: MyMembershipView;
-  honorary: HonoraryEligibility;
-  recognitions: RecognitionView[];
-}) {
-  const [historial, comitesPorSemestre, , condicion] = tList("T-443");
-  const [honorarioTitulo, honorarioAyuda] = tList("T-2315");
-  const requisitos = tList("T-2316");
-  const [, elegible, noElegible] = tList("T-2317");
-  const [cumple, noCumple] = tList("T-2671");
-  const [reconocimientosTitulo, sinReconocimientos, destacado, otro, premio] = tList("T-2322");
-  const [, , , , otorgarPremio] = tList("T-2321");
-  const kindLabelOf = (kind: RecognitionView["kind"]) =>
-    kind === "MEMBER_OF_MONTH" ? destacado : kind === "OE_AWARD" ? premio : otro;
-  const base = `/admin/personas/${data.person.id}`;
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Bloque titulo={historial}>
-        {data.membership?.status === "ON_LEAVE" && data.membership.leaveUntil ? (
-          <p className="text-sm font-semibold">
-            {t("T-2280", {
-              fecha: formatDate(new Date(`${data.membership.leaveUntil}T12:00:00Z`)),
-            })}
-          </p>
-        ) : null}
-        {data.events.length === 0 ? (
-          <p className="text-sm text-tinta-suave">—</p>
-        ) : (
-          <ol className="flex list-none flex-col gap-2 p-0 text-sm">
-            {data.events.map((event) => (
-              <li key={event.id} className="flex flex-wrap items-baseline gap-2">
-                <span className="text-tinta-suave">{formatDateTime(event.at)}</span>
-                <span className="font-semibold">
-                  {event.fromStatus ? statusLabel(event.fromStatus) : "—"} →{" "}
-                  {statusLabel(event.toStatus)}
-                </span>
-                {event.reason ? <span>· {event.reason}</span> : null}
-                <span className="text-tinta-suave">· {event.actorName ?? t("T-515")}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Bloque>
-      <Bloque titulo={comitesPorSemestre}>
-        {!data.membership && data.person.kind === "STUDENT" ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-tinta-suave">{t("T-1053")}</p>
-            <Link
-              href={`${base}?pestana=membresia&accion=alta`}
-              className="boton-calido min-h-9 px-4 py-1 text-sm"
-            >
-              {t("T-983")}
-            </Link>
-          </div>
-        ) : null}
-        {my.term && data.membership ? (
-          <Link
-            href={`${base}?pestana=membresia&accion=comites`}
-            className="boton-secundario min-h-9 self-start px-4 py-1 text-sm"
-          >
-            {t("T-448", { término: my.term.code })}
-          </Link>
-        ) : null}
-        {data.committeesByTerm.length === 0 ? (
-          <p className="text-sm text-tinta-suave">{t("T-402")}</p>
-        ) : (
-          data.committeesByTerm.map((group) => (
-            <div key={group.termId} className="flex flex-col gap-1">
-              <p className="font-semibold">{group.termCode}</p>
-              <ul className="flex list-none flex-wrap gap-2 p-0">
-                {group.items.map((item) => (
-                  <li key={item.id}>
-                    <Insignia fondo={item.leftAt ? "paper" : item.isLeadership ? "naranja" : "sky"}>
-                      {item.committeeName} · {committeeRolesLabel(item.roles, item.roleLabel)}
-                      {item.transferredIn ? <TransferIcon label={t("T-2672")} /> : null}
-                      {item.leftAt ? ` · ${formatDate(item.leftAt)}` : ""}
-                    </Insignia>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
-        )}
-      </Bloque>
-      <Cargos data={data} my={my} />
-      <Bloque titulo={condicion}>
-        {data.membership && data.membership.status !== "INACTIVE" ? (
-          <Link
-            href={`${base}?pestana=membresia&accion=condicion`}
-            className="boton-secundario min-h-9 self-start px-4 py-1 text-sm"
-          >
-            {t("T-2142")}
-          </Link>
-        ) : null}
-        {data.probation.length === 0 ? (
-          <p className="text-sm text-tinta-suave">—</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-1 p-0 text-sm">
-            {data.probation.map((item) => (
-              <li key={`${item.termId}:${item.committeeId ?? ""}`}>
-                {item.probation ? <Insignia fondo="naranja">{tList("T-449")[0]}</Insignia> : null}
-                {item.reportAsVeteran ? <Insignia fondo="sky">{t("T-2262")}</Insignia> : null}
-                {item.resumedNew && !item.reportAsVeteran ? (
-                  <Insignia fondo="sky">{t("T-2333")}</Insignia>
-                ) : null}
-                {item.resumedTransfer ? <Insignia fondo="sky">{t("T-2335")}</Insignia> : null}
-                {item.academicVerifiedOn ? (
-                  <Insignia fondo="paper">
-                    {t("T-2314", {
-                      fecha: formatDate(new Date(`${item.academicVerifiedOn}T12:00:00Z`)),
-                    })}
-                  </Insignia>
-                ) : null}{" "}
-                {item.termCode}
-                {item.committeeName ? ` · ${item.committeeName}` : ""}
-                {item.reason ? ` · ${item.reason}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Bloque>
-      <Bloque titulo={honorarioTitulo}>
-        <p className="text-sm text-tinta-suave">{honorarioAyuda}</p>
-        <p className="text-sm font-semibold">
-          {t("T-2317", { n: honorary.metCount, m: honorary.items.length }).split(" · ")[0]}{" "}
-          <Insignia fondo={honorary.eligible ? "azul" : "paper"}>
-            {honorary.eligible ? elegible : noElegible}
-          </Insignia>
-        </p>
-        <ul className="flex list-none flex-col gap-1 p-0 text-sm">
-          {honorary.items.map((item, index) => (
-            <li key={item.code} className="flex items-center gap-2">
-              <Insignia fondo={item.met ? "azul" : "paper"}>
-                {item.met ? (
-                  <CheckIcon label={cumple} stroke={2.5} />
-                ) : (
-                  <MinusIcon label={noCumple} stroke={2.5} />
-                )}
-              </Insignia>
-              <span>
-                {requisitos[index] ?? item.code} · {item.count}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Bloque>
-      <Bloque titulo={reconocimientosTitulo}>
-        {data.membership && data.membership.status !== "INACTIVE" ? (
-          <Link
-            href={`${base}?pestana=membresia&accion=premio`}
-            className="boton-secundario min-h-9 self-start px-4 py-1 text-sm"
-          >
-            {otorgarPremio}
-          </Link>
-        ) : null}
-        {recognitions.length === 0 ? (
-          <p className="text-sm text-tinta-suave">{sinReconocimientos}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-1 p-0 text-sm">
-            {recognitions.map((item) => (
-              <li key={item.id}>
-                <span className="font-semibold">{item.title}</span> · {kindLabelOf(item.kind)} ·{" "}
-                {formatDate(item.createdAt)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Bloque>
-      <Sanciones sanctions={data.sanctions} />
-    </div>
-  );
-}
-
-export function TabComunicaciones({
-  personId,
-  passes,
-  canRevokeCarnet,
-  canIssueGrant,
-  messages,
-  preferences,
-  devices,
-}: {
-  personId: string;
-  passes: WalletPassRecord[];
-  canRevokeCarnet: boolean;
-  canIssueGrant: boolean;
-  messages: MessageView[];
-  preferences: PreferencesView;
-  devices: { devices: number; lastSeenAt: Date | null };
-}) {
-  const [fecha, canal, tipo, asunto, estado] = tList("T-1155");
-  const prefLabels = tList("T-1080");
-  const [sí, no] = tList("T-1058");
-  const flags: Array<[string, boolean]> = [
-    [prefLabels[0], preferences.pushAnnouncements],
-    [prefLabels[1], preferences.pushPoints],
-    [prefLabels[2], preferences.pushReminders],
-    // El Wordle es el quinto del catálogo pero se muestra con los demás push (ADR-074).
-    [prefLabels[4], preferences.pushWordle],
-    [t("T-3451"), preferences.pushGamerStreak],
-    [prefLabels[3], preferences.emailCampaigns],
-  ];
-  return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3" aria-labelledby="comunicaciones-preferencias">
-        <h3 id="comunicaciones-preferencias" className="eyebrow text-xs">
-          {t("T-1151")}
-        </h3>
-        <ul className="flex list-none flex-wrap gap-2 p-0">
-          {flags.map(([label, on]) => (
-            <li key={label}>
-              <Insignia fondo={on ? "azul" : "sky"}>
-                {label}: {on ? sí : no}
-              </Insignia>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-tinta-suave">
-          {devices.devices > 0
-            ? t("T-1152", {
-                n: devices.devices,
-                fecha: devices.lastSeenAt ? formatDateTime(devices.lastSeenAt) : "",
-              })
-            : t("T-1153")}
-        </p>
-      </section>
-      <section className="flex flex-col gap-3" aria-labelledby="comunicaciones-carnet">
-        <h3 id="comunicaciones-carnet" className="eyebrow text-xs">
-          {t("T-1209")}
-        </h3>
-        {passes.length === 0 ? (
-          <p className="text-sm text-tinta-suave">{t("T-1211")}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-2 p-0 text-sm">
-            {passes.map((pass) => {
-              const platform = pass.platform === "APPLE" ? "Apple Wallet" : "Google Wallet";
-              const issuedAt = pass.lastIssuedAt ?? pass.issuedAt;
-              return (
-                <li key={pass.id}>
-                  {pass.revokedAt
-                    ? t("T-1219", { plataforma: platform, fecha: formatDateTime(pass.revokedAt) })
-                    : issuedAt
-                      ? t("T-1210", { plataforma: platform, fecha: formatDateTime(issuedAt) })
-                      : t("T-1217", { plataforma: platform })}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {canIssueGrant ? (
-          <div className="mb-6 flex flex-col gap-3 rounded-xl border border-borde p-4">
-            <h3 className="text-titulo-lg">{t("T-2119")}</h3>
-            <IssueGrantPanel
-              personId={personId}
-              returnTo={`/admin/personas/${personId}?pestana=comunicaciones`}
-              labels={{
-                submit: t("T-2119"),
-                activation: t("T-2120"),
-                recovery: t("T-2121"),
-                once: t("T-2122"),
-                handover: t("T-2123"),
-                copy: t("T-2124"),
-                copied: t("T-2125"),
-              }}
-            />
-          </div>
-        ) : null}
-        {canRevokeCarnet ? (
-          <details className="rounded-xl border border-borde p-4">
-            <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo">
-              {t("T-1212")}
-            </summary>
-            <ActionForm
-              action={revokeCarnetAction}
-              className="mt-4 flex flex-col items-start gap-4"
-            >
-              <AdminFormBody>
-                <input type="hidden" name="personId" value={personId} />
-                <input type="hidden" name="confirm" value="1" />
-                <p className="max-w-prose text-sm">{t("T-1220")}</p>
-                <AdminSubmitButton type="submit" className="boton-secundario text-sm">
-                  {t("T-1212")}
-                </AdminSubmitButton>
-              </AdminFormBody>
-            </ActionForm>
-          </details>
-        ) : null}
-      </section>
-      {messages.length === 0 ? (
-        <p className="text-tinta-suave">{t("T-1154")}</p>
-      ) : (
-        <section
-          aria-label={t("T-1142")}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: región desplazable que debe poder recorrerse con teclado
-          tabIndex={0}
-          className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
-        >
-          <table className="admin-data-table w-full text-left text-sm">
-            <thead className="eyebrow bg-fondo-suave text-xs">
-              <tr>
-                <th scope="col" className="px-3 py-2">
-                  {fecha}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {canal}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {tipo}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {asunto}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {estado}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {messages.map((item) => (
-                <tr key={item.id} className="border-t border-borde">
-                  <td data-label={fecha} className="px-3 py-2">
-                    {formatDateTime(item.sentAt ?? item.createdAt)}
-                  </td>
-                  <td data-label={canal} className="px-3 py-2">
-                    {channelLabel(item.channel)}
-                  </td>
-                  <td data-label={tipo} className="px-3 py-2">
-                    {kindLabel(item.kind)}
-                  </td>
-                  <td data-label={asunto} className="px-3 py-2 font-semibold">
-                    {item.subject}
-                  </td>
-                  <td data-label={estado} className="px-3 py-2">
-                    <Insignia fondo={item.status === "SENT" ? "azul" : "naranja"}>
-                      {messageStatusLabel(item.status)}
-                    </Insignia>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-    </div>
-  );
-}
-
-export function TabTareas({ personId, tasks }: { personId: string; tasks: TaskRow[] }) {
-  const [titulo, responsable, vence, estado] = tList("T-459");
-  const [abierta, hecha] = tList("T-460");
-  const [, sinAsignar] = tList("T-463");
-  const [, nuevaTarea] = [null, tList("T-433")[6]];
+/** La actividad reciente de la ficha: sin filtros y con el enlace a la línea completa. */
+export function RecentActivity(timeline: TimelineProps) {
   return (
     <div className="flex flex-col gap-4">
+      <Timeline {...timeline} />
       <Link
-        href={`/admin/personas/${personId}?pestana=tareas&accion=tarea`}
-        className="boton-secundario min-h-9 self-start px-4 py-1 text-sm"
+        href={personHref(timeline.personId, "linea")}
+        className="self-start text-sm font-semibold underline underline-offset-4"
       >
-        {nuevaTarea}
+        {tList("T-4917")[2]}
       </Link>
-      {tasks.length === 0 ? (
-        <p className="text-tinta-suave">{t("T-256")}</p>
-      ) : (
-        <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-          <table className="admin-data-table w-full text-left text-sm">
-            <thead className="eyebrow bg-fondo-suave text-xs">
-              <tr>
-                <th scope="col" className="px-3 py-2">
-                  {titulo}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {responsable}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {vence}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {estado}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  <span className="sr-only">{t("T-462")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.map((item) => (
-                <tr key={item.id} className="border-t border-borde">
-                  <td data-label={titulo} className="px-3 py-2 font-semibold">
-                    {item.title}
-                  </td>
-                  <td data-label={responsable} className="px-3 py-2">
-                    {item.assigneeName ?? sinAsignar}
-                  </td>
-                  <td data-label={vence} className="px-3 py-2">
-                    {item.dueAt ? formatDateTime(item.dueAt) : "—"}
-                  </td>
-                  <td data-label={estado} className="px-3 py-2">
-                    <Insignia fondo={item.status === "OPEN" ? "amarillo" : "paper"}>
-                      {item.status === "OPEN" ? abierta : hecha}
-                    </Insignia>
-                  </td>
-                  <td data-label={t("T-462")} className="px-3 py-2 text-right">
-                    {item.status === "OPEN" ? (
-                      <ActionForm action={completeTaskAction}>
-                        <AdminFormBody>
-                          <input type="hidden" name="personId" value={personId} />
-                          <input type="hidden" name="taskId" value={item.id} />
-                          <AdminSubmitButton
-                            type="submit"
-                            className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                          >
-                            {t("T-462")}
-                          </AdminSubmitButton>
-                        </AdminFormBody>
-                      </ActionForm>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }
 
-export function TabDatos({
-  data,
-  deletionDays,
-  policyReady,
-}: {
-  data: Person360;
-  deletionDays: number;
-  policyReady: boolean;
-}) {
-  const [datos, consentimientos, eliminacion] = tList("T-502");
-  const campos = tList("T-427");
-  const [estudiante, externo] = tList("T-428");
-  const [registrar, retirar] = tList("T-503");
-  const { person } = data;
-  const base = `/admin/personas/${person.id}`;
+function Timeline({ personId, interactions, actorId }: TimelineProps) {
+  const [, editar, editada] = tList("T-456");
+  if (interactions.length === 0) {
+    return <p className="text-tinta-suave">{t("T-457")}</p>;
+  }
   return (
-    <div className="flex flex-col gap-4">
-      <Bloque titulo={datos}>
-        {person.anonymizedAt ? null : (
-          <Link
-            href={`${base}?pestana=datos&accion=editar`}
-            className="boton-secundario min-h-9 self-start px-4 py-1 text-sm"
-          >
-            {t("T-252")}
-          </Link>
-        )}
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Dato etiqueta={campos[0]} valor={person.firstName} />
-          <Dato etiqueta={campos[1]} valor={person.lastName} />
-          <Dato etiqueta={campos[2]} valor={person.email} />
-          <Dato etiqueta={campos[3]} valor={person.preferredName} />
-          <Dato etiqueta={campos[4]} valor={person.phone} />
-          <Dato etiqueta={campos[5]} valor={person.personalEmail} />
-          <Dato etiqueta={campos[6]} valor={person.program} />
-          <Dato etiqueta={t("T-2010")} valor={person.documentType} />
-          <Dato etiqueta={t("T-2011")} valor={person.documentNumber} />
-          <Dato etiqueta={t("T-2012")} valor={person.epikId} />
-          <Dato
-            etiqueta={t("T-2013")}
-            valor={person.birthDate ? formatBirthDate(person.birthDate) : null}
-          />
-          <Dato etiqueta={campos[7]} valor={person.kind === "STUDENT" ? estudiante : externo} />
-        </dl>
-      </Bloque>
-      <Bloque titulo={consentimientos}>
-        {!policyReady ? <PrivacyPolicyNotice admin /> : null}
-        <ul className="flex list-none flex-col gap-3 p-0">
-          {data.consents.map((item, index) => {
-            const code = CONSENT_TEXTS[index] ?? "T-150";
-            const texto = t(code, { v: item.live?.policyVersion ?? "—" });
-            return (
-              <li
-                key={item.purpose}
-                className="flex flex-col gap-2 border-t border-borde pt-3 first:border-t-0 first:pt-0"
-              >
-                <p className="text-sm">{texto}</p>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {item.live ? (
-                    <Insignia fondo="amarillo">
-                      {t("T-411", {
-                        fecha: formatDate(item.live.acceptedAt),
-                        v: item.live.policyVersion,
-                      })}
-                    </Insignia>
-                  ) : (
-                    <Insignia fondo="paper">{t("T-412")}</Insignia>
-                  )}
-                  {person.anonymizedAt ? null : (
-                    <ActionForm action={consentAction}>
-                      <AdminFormBody>
-                        <input type="hidden" name="personId" value={person.id} />
-                        <input type="hidden" name="purpose" value={item.purpose} />
-                        <input type="hidden" name="intent" value={item.live ? "revoke" : "grant"} />
-                        <AdminSubmitButton
-                          type="submit"
-                          className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                          disabled={!item.live && !policyReady}
-                        >
-                          {item.live ? retirar : registrar}
-                        </AdminSubmitButton>
-                      </AdminFormBody>
-                    </ActionForm>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Bloque>
-      <Bloque titulo={eliminacion}>
-        {person.deletionRequestedAt ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">
-              {t("T-504", {
-                fecha: formatDate(person.deletionRequestedAt),
-                vence: formatDate(addBusinessDays(person.deletionRequestedAt, deletionDays)),
-              })}
-            </p>
-            {person.anonymizedAt ? (
-              <Insignia fondo="paper">{t("T-223")}</Insignia>
-            ) : (
+    <ol className="flex list-none flex-col gap-3 p-0">
+      {interactions.map((item) => (
+        <li
+          key={item.id}
+          className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-tinta-suave">
+            <span>
+              {formatDateTime(item.occurredAt)} · {item.actorName ?? t("T-515")}
+              {item.editedAt ? ` · ${editada.replace("{fecha}", formatDate(item.editedAt))}` : ""}
+            </span>
+            {item.kind === "NOTE" && item.actorId === actorId ? (
               <Link
-                href={`${base}?pestana=datos&accion=anonimizar`}
-                className="boton-calido min-h-9 px-4 py-1 text-sm"
+                href={personHref(personId, "linea", { accion: "nota", nota: item.id })}
+                className="font-semibold"
               >
-                {t("T-441")}
+                {editar}
               </Link>
-            )}
+            ) : null}
           </div>
-        ) : (
-          <p className="text-sm text-tinta-suave">—</p>
-        )}
-      </Bloque>
-    </div>
+          {item.kind === "NOTE" && item.body ? (
+            <Markdown source={item.body} className="text-sm" />
+          ) : (
+            <p className="font-semibold">{item.summary}</p>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }

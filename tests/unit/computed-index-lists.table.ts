@@ -76,7 +76,7 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
     lists: ["T-2250"],
   },
   {
-    path: "src/app/admin/comites/[slug]/_ui/Personas.tsx",
+    path: "src/app/admin/comites/[slug]/_ui/Representation.tsx",
     read: "ladderLabels[representation.ladder]",
     reason: `${DOMAIN_NUMBER} el escalón de la representación de un comité en las asambleas.`,
     lists: ["T-2250"],

@@ -152,7 +152,7 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${NOT_LABELS} T-2836 se recorre con los ajustes del reloj \`[60, 300, -60]\` (ADR-126 regla 1).`,
   },
   {
-    path: "src/app/admin/personas/[id]/_ui/Tabs.tsx",
+    path: "src/app/admin/personas/[id]/_ui/TabMembresia.tsx",
     form: "traversal",
     read: "requisitos[index]",
     reason: `${NOT_LABELS} T-2316 se recorre con los requisitos que calcula el dominio, sin un orden escrito en el código (ADR-126 regla 1).`,
@@ -176,10 +176,10 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${NOT_LABELS} lee de cada fila de un CSV la columna que encontró en el encabezado.`,
   },
   {
-    path: "src/app/admin/personas/[id]/_ui/Paneles.tsx",
+    path: "src/app/admin/personas/[id]/_ui/MembershipPanels.tsx",
     form: "paramTraversal",
     read: "my.committees[index]",
-    reason: `${NOT_TEXTS} llena las filas fijas del formulario de comités con las pertenencias de la persona; lo que recorre es \`{ length: MAX_ROWS }\`.`,
+    reason: `${NOT_TEXTS} llena las filas fijas del formulario de comités con las pertenencias de la persona; lo que recorre es \`{ length: MAX_COMMITTEES }\`.`,
   },
   {
     path: "src/app/admin/personas/importar/page.tsx",

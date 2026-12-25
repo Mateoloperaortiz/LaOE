@@ -105,6 +105,15 @@ export const textosCliente = {
   "T-1663": "Navegación de Mi OE",
   "T-2090": "Cambiar a Administración",
   "T-2091": "Cambiar a Mi OE (vista de miembro)",
+  "T-2119": "Emitir enlace de acceso",
+  "T-2120": "Primera contraseña",
+  "T-2121": "Recuperación (perdió la contraseña)",
+  "T-2122":
+    "Cópialo ahora: no lo vas a poder volver a ver. Vence a las {hora} y sirve una sola vez.",
+  "T-2123":
+    "Entrégaselo en persona o por un canal que ya conozcas de esa persona. Nunca emitas un enlace porque alguien te lo pidió por mensaje.",
+  "T-2124": "Copiar enlace",
+  "T-2125": "Copiado",
   "T-2218": "Ocasión · Causal (Anexo 1 del Reglamento) · Soporte: enlace o descripción (opcional)",
   "T-2224": "No hay ocasiones recientes ni próximas para excusar.",
   "T-230": "Intentar de nuevo",

@@ -1,6 +1,5 @@
-// Avance de la campaña de activación (ADR-051): cuánta gente del término ya eligió contraseña.
-// Vive en src/app porque compone el roster de `people` con las credenciales de `identity`, y ni
-// uno ni otro conoce al de al lado.
+// Avance de la campaña de activación (ADR-051). Vive en src/app porque compone el roster de `people` con
+// las credenciales de `identity`.
 
 interface FilaRoster {
   personId: string;
@@ -9,7 +8,7 @@ interface FilaRoster {
   leftAt: Date | null;
 }
 
-interface AvanceComite {
+export interface AvanceComite {
   activadas: number;
   total: number;
 }
@@ -22,14 +21,9 @@ interface Avance {
 }
 
 /**
- * El total general sale de `elegibles` —quien puede entrar hoy— y no del roster del término: un
- * honorario o alguien en licencia puede no tener comité este semestre y necesita contraseña igual.
- * Contarlo por pertenencias los dejaría invisibles y la junta creería haber terminado.
- *
- * `filas` trae una fila por pertenencia del término, también las cerradas. Cada comité cuenta solo
- * las vigentes de quien puede entrar, que son las personas que muestra su lista: quien se cambió de
- * comité o salió de la OE no aparece para activarse, y una baja borra la credencial, así que
- * contarlo dejaría al comité debajo de su total para siempre.
+ * El total general sale de `elegibles`, quien puede entrar hoy: un honorario o alguien en licencia puede
+ * no tener comité. `filas` trae también las pertenencias cerradas; cada comité cuenta solo las vigentes
+ * de quien puede entrar, que son las que muestra su lista.
  */
 export function calcularAvance(
   elegibles: readonly string[],
