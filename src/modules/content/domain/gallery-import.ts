@@ -6,6 +6,7 @@ import { type CommandContext, runCommand } from "@/db/tx";
 import { headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 import {
   galleryAlbum,
   galleryAlbumPhoto,
@@ -36,14 +37,13 @@ function assertGalleryAdmin(actor: GalleryAdminActor) {
 
 const slug = z.string().max(100).regex(GALLERY_SLUG);
 const sourceHash = z.string().regex(GALLERY_HASH);
-const identifier = z.string().regex(/^[a-z0-9]{10,40}$/);
 const collectionSchema = z.object({
   slug,
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000),
 });
 const albumSchema = z.object({
-  collectionId: identifier,
+  collectionId: generatedIdSchema,
   slug,
   title: z.string().trim().min(1).max(200),
   caption: z.string().trim().max(300),
@@ -57,7 +57,7 @@ const variantSchema = z.object({
   contentType: z.literal("image/webp"),
 });
 const photoSchema = z.object({
-  collectionId: identifier,
+  collectionId: generatedIdSchema,
   sourceHash,
   width: z.number().int().positive().max(100_000),
   height: z.number().int().positive().max(100_000),
@@ -69,13 +69,13 @@ const photoSchema = z.object({
     .max(100),
 });
 const selectionSchema = z.object({
-  collectionId: identifier,
+  collectionId: generatedIdSchema,
   heroSourceHash: sourceHash,
   albumCovers: z.record(slug, sourceHash),
   featuredSourceHashes: z.array(sourceHash).max(96),
 });
 const publishSchema = z.object({
-  collectionId: identifier,
+  collectionId: generatedIdSchema,
   expectedAlbumCounts: z.record(slug, z.number().int().positive()),
   expectedPhotoCount: z.number().int().positive(),
   expectedFeaturedCount: z.number().int().nonnegative().max(96),
@@ -204,7 +204,7 @@ export async function findGalleryPhotoForImportAs(
 ) {
   assertGalleryAdmin(actor);
   sourceHash.parse(hash);
-  if (collectionId !== undefined) identifier.parse(collectionId);
+  if (collectionId !== undefined) generatedIdSchema.parse(collectionId);
   const db = getDb();
   const columns = {
     id: galleryPhoto.id,

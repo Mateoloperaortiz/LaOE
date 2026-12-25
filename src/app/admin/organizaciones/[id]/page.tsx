@@ -17,6 +17,7 @@ import { listAllTags, searchPeople } from "@/modules/people";
 import { AdminActionsMenu } from "@/shared/admin-kit/AdminActionsMenu";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -28,13 +29,11 @@ import { CardsSection, ContactsSection, TasksSection, TimelineSection } from "./
 
 type Organization = NonNullable<Awaited<ReturnType<typeof getOrganization>>>;
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/organizaciones/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const organization = ID.test(id) ? await getOrganization(id) : null;
+  const organization = isRecordId(id) ? await getOrganization(id) : null;
   return { title: organization?.name ?? tList("T-947")[1] };
 }
 
@@ -45,7 +44,7 @@ export default async function Page({
   const { id } = await params;
   const base = `/admin/organizaciones/${id}`;
   await requireAdminActor(base);
-  const organization = ID.test(id) ? await getOrganization(id) : null;
+  const organization = isRecordId(id) ? await getOrganization(id) : null;
   if (!organization) {
     notFound();
   }

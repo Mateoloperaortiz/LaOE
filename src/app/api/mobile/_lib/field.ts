@@ -13,6 +13,7 @@ import { getPeopleByIds, searchMembersByName } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { isRecordId } from "@/shared/lib/record-id";
 import { commandAt, denied, invalid } from "./commands";
 import { deliveryPath } from "./field-operations";
 import {
@@ -29,7 +30,7 @@ import {
 const base = "/admin/campo";
 const hostPath = (id: string) => `/admin/ocasiones/${id}/anfitrion`;
 export async function fieldOccasion(actor: Actor, id: string) {
-  if (!/^[a-z0-9-]{1,64}$/.test(id)) return null;
+  if (!isRecordId(id)) return null;
   const [occasion, roles] = await Promise.all([getOccasion(id), adminAreaRoles(actor)]);
   return occasion && roles.any && (await canOperateOccasion(actor, occasion)) ? occasion : null;
 }

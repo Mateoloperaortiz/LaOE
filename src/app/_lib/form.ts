@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isRecordId } from "@/shared/lib/record-id";
 
 // Lectura de FormData en las server actions (ADR-082).
 
@@ -43,14 +44,11 @@ export function formLines(formData: FormData, name: string): string[] {
 /** Un id o un slug que llega de la ruta o de un campo oculto. */
 export const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
-/** Un id de la base, que no lleva guiones. */
+/** Un id que generó la app, sin guiones; el largo lo exige `generatedIdSchema`. */
 export const cuidSchema = z.string().regex(/^[a-z0-9]+$/);
-
-/** Lo mismo que `idSchema`, con el largo de un id de la base. */
-export const recordIdSchema = z.string().regex(/^[a-z0-9-]{10,40}$/);
 
 /** El id de un registro; si no tiene la forma de uno, vuelve a `back`. */
 export function formRecordId(formData: FormData, name: string, back: string): string {
-  const id = recordIdSchema.safeParse(formText(formData, name));
-  return id.success ? id.data : redirect(back);
+  const id = formText(formData, name);
+  return isRecordId(id) ? id : redirect(back);
 }

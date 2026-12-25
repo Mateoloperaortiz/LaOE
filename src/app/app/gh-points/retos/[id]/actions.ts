@@ -14,20 +14,19 @@ import {
   submitTriviaAs,
 } from "@/modules/participation";
 import { DomainError } from "@/shared/lib/errors";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 
 // Entregas del miembro (ADR-067): validación zod, sesión propia y respuesta serializable sin filas
 // de la base. El requestId hace el replay idempotente.
 
-const idSchema = z.string().regex(/^[a-z0-9]{10,40}$/);
-
 const triviaSchema = z.object({
-  challengeId: idSchema,
+  challengeId: generatedIdSchema,
   requestId: z.string().uuid(),
   answers: z.array(z.number().int().min(0).max(5)).min(1).max(5),
 });
 
 const evidenceSchema = z.object({
-  challengeId: idSchema,
+  challengeId: generatedIdSchema,
   requestId: z.string().uuid(),
   text: z.string().max(4_000),
   keys: z.array(z.string().regex(EVIDENCE_KEY_PATTERN)).max(3),

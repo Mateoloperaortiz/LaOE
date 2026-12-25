@@ -1,8 +1,8 @@
-import { isId } from "@/app/_ui/record-id";
 import { excerpt, getPublicAnnouncement } from "@/modules/content";
 import { OG_CONTENT_TYPE, OG_SIZE } from "@/shared/brand/og";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
 import { recordImage } from "../../_ui/og";
 
 // Lee la base: nunca se prerrenderiza (ADR-033).
@@ -14,7 +14,7 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const anuncio = isId(id) ? await getPublicAnnouncement(id) : null;
+  const anuncio = isRecordId(id) ? await getPublicAnnouncement(id) : null;
   return recordImage(
     anuncio && {
       key: anuncio.id,

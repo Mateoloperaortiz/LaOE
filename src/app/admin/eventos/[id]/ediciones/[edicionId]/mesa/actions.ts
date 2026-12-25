@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { formChecked, formRaw, formText, recordIdSchema } from "@/app/_lib/form";
+import { formChecked, formRaw, formText } from "@/app/_lib/form";
 import { getEdition } from "@/modules/events";
 import {
   addMacroeventDirectorAs,
@@ -14,6 +14,7 @@ import {
   removeAppointmentAs,
   requireEditionTerm,
 } from "@/modules/people";
+import { recordIdSchema } from "@/shared/lib/record-id";
 
 // Mesa directiva de una edición (ADR-060): ADMIN registra el resultado de la elección de la
 // Asamblea; el cargo queda en el término que contiene la fecha de la edición, y si ese término

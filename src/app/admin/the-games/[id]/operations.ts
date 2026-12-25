@@ -50,11 +50,11 @@ import {
 import { t, tLabels } from "@/shared/copy";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 
 // Las operaciones del panel del operador (ADR-089): lo que cada formulario manda en `operation`, con
 // el comando que la atiende. `competitionAction` comprueba el rol antes de llegar acá.
 
-export const cuid = z.string().regex(/^[a-z0-9]{10,40}$/);
 export const outcomeSchema = z.enum(OUTCOMES);
 
 /** El parámetro con el que se vuelve a la pantalla. Sin él, la operación solo quedó guardada. */
@@ -67,7 +67,7 @@ type Operation = (
 
 const nullable = (form: FormData, name: string) => formOptional(form, name) ?? null;
 const numeric = (form: FormData, name: string) => Number(formText(form, name));
-const idOf = (form: FormData, name: string) => cuid.parse(formText(form, name));
+const idOf = (form: FormData, name: string) => generatedIdSchema.parse(formText(form, name));
 
 /** Un resumen legible de los problemas del validador, para la vuelta con `?error=`. */
 function describeIssues(issues: readonly ScheduleIssue[]): string {

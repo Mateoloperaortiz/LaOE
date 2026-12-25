@@ -12,6 +12,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PanelSolicitud } from "./_ui/PanelSolicitud";
@@ -24,7 +25,6 @@ export const metadata: Metadata = { title: t("T-997") };
 
 const BASE = "/admin/solicitudes";
 const PAGE_SIZE = 25;
-const ID = /^[a-z0-9-]{10,40}$/;
 
 /** La primera página va sin parámetro. */
 function pageParam(page: number): string {
@@ -33,8 +33,8 @@ function pageParam(page: number): string {
 
 /** La solicitud que abre la URL: por su id o por el de su tarea. */
 function openRequest(solicitudId: string, tareaId: string) {
-  if (ID.test(solicitudId)) return getRequest(solicitudId);
-  return ID.test(tareaId) ? getRequestByTask(tareaId) : null;
+  if (isRecordId(solicitudId)) return getRequest(solicitudId);
+  return isRecordId(tareaId) ? getRequestByTask(tareaId) : null;
 }
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {

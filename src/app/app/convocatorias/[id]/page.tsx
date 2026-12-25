@@ -10,6 +10,7 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { BarraTitulo } from "@/shared/brand";
 import { t } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
@@ -19,13 +20,11 @@ import { applyAction } from "../actions";
 // "Me apunto" a una convocatoria (ADR-037): la descripción, los campos del formulario si lo tiene y
 // el botón; el resultado se muestra en la lista.
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/app/convocatorias/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const call = ID.test(id) ? await getCall(id) : null;
+  const call = isRecordId(id) ? await getCall(id) : null;
   return { title: call?.title ?? t("T-144") };
 }
 
@@ -35,7 +34,7 @@ export default async function ConvocatoriaPage({
 }: PageProps<"/app/convocatorias/[id]">) {
   const { id } = await params;
   const actor = await requireActor(`/app/convocatorias/${id}`);
-  const call = ID.test(id) ? await getCall(id) : null;
+  const call = isRecordId(id) ? await getCall(id) : null;
   if (!call) {
     notFound();
   }

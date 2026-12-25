@@ -10,6 +10,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { formatMoney } from "@/shared/lib/money";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CardAdmission } from "./_ui/CardAdmission";
@@ -27,8 +28,6 @@ import { moveCardAction } from "./actions";
 // Kanban de un pipeline (ADR-037): columnas por etapa con tarjetas que se mueven con "Mover a…" o
 // arrastrando; paneles por URL: ?tarjeta=<id> (con &alta=1 para dar de alta), ?nueva=1 y ?etapas=1.
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 type Pipeline = NonNullable<Awaited<ReturnType<typeof getPipeline>>>;
 type Board = Awaited<ReturnType<typeof getBoard>>;
 
@@ -36,7 +35,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/admin/pipelines/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const pipeline = ID.test(id) ? await getPipeline(id) : null;
+  const pipeline = isRecordId(id) ? await getPipeline(id) : null;
   return { title: pipeline?.name ?? tList("T-962")[1] };
 }
 
@@ -68,7 +67,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
   const { id } = await params;
   const base = `/admin/pipelines/${id}`;
   await requireAdminActor(base);
-  const pipeline = ID.test(id) ? await getPipeline(id) : null;
+  const pipeline = isRecordId(id) ? await getPipeline(id) : null;
   if (!pipeline) {
     notFound();
   }
@@ -83,7 +82,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
 
   const policy = await getPrivacyPolicyState();
   const board = await getBoard(id);
-  const card = tarjetaId && ID.test(tarjetaId) ? await getCard(tarjetaId) : null;
+  const card = tarjetaId && isRecordId(tarjetaId) ? await getCard(tarjetaId) : null;
   const [assignees, detail, admissionChoices] = await Promise.all([
     card || nueva ? assigneeOptions() : [],
     card ? loadCardDetail(card) : null,

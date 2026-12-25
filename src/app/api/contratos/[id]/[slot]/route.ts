@@ -2,6 +2,7 @@ import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { decidesAs } from "@/app/_authz/seats";
 import { CONTRACT_FILE_SLOTS, contractFileUrl } from "@/modules/finance";
 import { getActor } from "@/modules/identity";
+import { isGeneratedId } from "@/shared/lib/record-id";
 
 export async function GET(
   _request: Request,
@@ -12,8 +13,7 @@ export async function GET(
   if (!actor) return new Response(null, { status: 401, headers });
   const { id, slot } = await params;
   const field = CONTRACT_FILE_SLOTS.find((value) => value === slot);
-  if (!field || !/^[a-z][a-z0-9]{23}$/.test(id))
-    return new Response(null, { status: 404, headers });
+  if (!field || !isGeneratedId(id)) return new Response(null, { status: 404, headers });
   const roles = await adminAreaRoles(actor);
   const url = await contractFileUrl(id, field, {
     personId: actor.personId,

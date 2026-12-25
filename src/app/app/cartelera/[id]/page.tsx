@@ -2,20 +2,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { canReadCreativeBoard } from "@/app/_authz/creative";
-import { isId } from "@/app/_ui/record-id";
 import { getMemberAnnouncement } from "@/modules/content";
 import { getActor, requireActor } from "@/modules/identity";
 import { listCommitteesByIds } from "@/modules/people";
 import { BarraTitulo, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 
 // Un anuncio de miembros o de comité dentro de Mi OE (ADR-038): la URL que abre su push.
 
 const cargar = cache(async (id: string) => {
-  const row = isId(id) ? await getMemberAnnouncement(id) : null;
+  const row = isRecordId(id) ? await getMemberAnnouncement(id) : null;
   if (!row?.creativeApprovalId) return row;
   const actor = await getActor();
   return actor && row.committeeId && (await canReadCreativeBoard(actor, row.committeeId))
