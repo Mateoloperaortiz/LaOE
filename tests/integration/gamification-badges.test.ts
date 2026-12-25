@@ -29,7 +29,6 @@ import {
   achievement,
   badgeDefinition,
   boosterItem,
-  challengeParticipation,
   challenge as challengeTable,
   checkIn,
 } from "@/modules/participation/schema";
@@ -46,6 +45,7 @@ import {
   seedTerm,
   seedWordleGame,
 } from "../factories";
+import { badgeIdOf, participationOf } from "../helpers/challenge-reads";
 import { decideInOwnOccasion, seedImportedCheckIn } from "../helpers/check-ins";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
@@ -69,12 +69,6 @@ function liveAchievementsOf(personId: string) {
 
 function boostersOf(personId: string) {
   return db().select().from(boosterItem).where(eq(boosterItem.personId, personId));
-}
-
-async function badgeOf(code: string) {
-  const [row] = await db().select().from(badgeDefinition).where(eq(badgeDefinition.code, code));
-  if (!row) throw new Error(`badge ${code}`);
-  return row;
 }
 
 function interactionsOf(personId: string) {
@@ -578,15 +572,7 @@ describe("flujo en vivo por el outbox", () => {
     expect(result.ok).toBe(true);
     await drainOutbox();
 
-    const [completed] = await db()
-      .select()
-      .from(challengeParticipation)
-      .where(
-        and(
-          eq(challengeParticipation.challengeId, challengeId),
-          eq(challengeParticipation.personId, newcomer),
-        ),
-      );
+    const completed = await participationOf(challengeId, newcomer);
     expect(completed?.status).toBe("COMPLETED");
     const completePush = (await messagesOf(newcomer)).find((item) =>
       item.dedupeKey?.startsWith(`challenge:${completed?.id}`),
@@ -597,8 +583,7 @@ describe("flujo en vivo por el outbox", () => {
       true,
     );
     const lightning = (await liveAchievementsOf(newcomer)).map((item) => item.badgeId);
-    const lightningBadge = await badgeOf("RELAMPAGO_1");
-    expect(lightning).toContain(lightningBadge.id);
+    expect(lightning).toContain(await badgeIdOf("RELAMPAGO_1"));
   });
 
   it("una entrega rechazada pushea T-2568 y anota en la línea de tiempo", async () => {

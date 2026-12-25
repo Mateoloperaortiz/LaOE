@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getResource } from "@/app/admin/_kit/registry";
 import { closeDb, getDb } from "@/db/client";
-import { badgeDefinition, checkIn } from "@/modules/participation/schema";
+import { checkIn } from "@/modules/participation/schema";
 import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../factories";
 import { adminActor } from "../factories/actor";
 import { exportAudits, requestExport } from "../helpers/admin-export";
+import { badgeIdOf } from "../helpers/challenge-reads";
 import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
 
@@ -117,14 +118,11 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
     const adminId = await seedMember("admin.recorte@eafit.edu.co");
     const termId = await seedTerm();
     const challengeId = await seedChallenge(termId, { kind: "EVIDENCE", passPercent: null });
-    const [badge] = await getDb()
-      .select({ id: badgeDefinition.id })
-      .from(badgeDefinition)
-      .where(eq(badgeDefinition.code, "EN_PARCHE_1"));
+    const badgeId = await badgeIdOf("EN_PARCHE_1");
     for (const who of ["uno", "dos", "tres"]) {
       const personId = await seedMember(`${who}@eafit.edu.co`);
       await seedParticipation(challengeId, personId, { status: "COMPLETED" });
-      await seedAchievement(personId, badge?.id ?? "", termId, {
+      await seedAchievement(personId, badgeId, termId, {
         sourceKind: "CHECKIN",
         sourceRef: `recorte-${who}`,
         historical: true,

@@ -24,7 +24,7 @@ import {
   setBoosterTargetAs,
 } from "@/modules/participation";
 import { decideCheckIn } from "@/modules/participation/domain/check-ins";
-import { challenge, checkIn } from "@/modules/participation/schema";
+import { checkIn } from "@/modules/participation/schema";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { t, tLabels } from "@/shared/copy";
@@ -43,6 +43,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { holdPresentialChallenge } from "../helpers/presential-challenge";
 import { outboxRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -58,17 +59,6 @@ const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED", "EXCUSED"] as 
 /** El estado como lo nombra el error de transición (T-676). */
 function notApplicable(status: (typeof STATUSES)[number]): string {
   return t("T-676", { estado: (tLabels("T-597", STATUSES)[status] ?? "").toLowerCase() });
-}
-
-/** Retiene el reto presencial de la ocasión: quien decide una asistencia se detiene al llegar a él. */
-function holdPresentialChallenge(occasionId: string) {
-  return holdTransaction((tx) =>
-    tx
-      .select({ id: challenge.id })
-      .from(challenge)
-      .where(eq(challenge.occasionId, occasionId))
-      .for("update"),
-  );
 }
 
 /** Deja una decisión escrita y sin confirmar sobre esa asistencia: fija cuál de las dos entra primero. */

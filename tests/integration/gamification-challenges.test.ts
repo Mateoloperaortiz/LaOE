@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
@@ -50,6 +50,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { participationOf } from "../helpers/challenge-reads";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { warmPool } from "../helpers/pool";
@@ -58,19 +59,6 @@ import { db, truncateAll } from "./db";
 
 // Retos (ADR-067): ciclo de vida, entregas de trivia y evidencia, revisión, anulación y el gancho
 // presencial sobre los check-ins.
-
-async function participationOf(challengeId: string, personId: string) {
-  const [row] = await db()
-    .select()
-    .from(challengeParticipation)
-    .where(
-      and(
-        eq(challengeParticipation.challengeId, challengeId),
-        eq(challengeParticipation.personId, personId),
-      ),
-    );
-  return row ?? null;
-}
 
 async function rewardStatusOf(participation: Awaited<ReturnType<typeof participationOf>>) {
   const [row] = await db()

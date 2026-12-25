@@ -313,7 +313,11 @@ const decidedAudit = (
   after: { status: to, reason, reversed },
 });
 
-const prize = (source: "CHALLENGE" | "CHECKIN", status: string, reason: string | null = null) => ({
+const rewardRow = (
+  source: "CHALLENGE" | "CHECKIN",
+  status: string,
+  reason: string | null = null,
+) => ({
   source,
   status,
   reason,
@@ -324,7 +328,7 @@ const notApprovedReason = t("T-2579", { actividad: TITLE });
 const annulledReason = (reason: string) => t("T-2580", { actividad: TITLE, motivo: reason });
 const excusedChallengeReason = t("T-3205", { actividad: TITLE });
 /** El premio de la asistencia excusada se libera con el estado, no con el texto de la persona. */
-const excusedLabel = tList("T-597")[4] ?? "";
+const excusedLabel = tList("T-597")[4];
 
 type Expected = { person: PersonState } & Effects;
 
@@ -348,7 +352,7 @@ const WON: Omit<PersonState, "row"> = {
     ["CHECKIN", POINTS],
   ],
   balance: POINTS + BOOST + CHALLENGE_POINTS,
-  rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "GRANTED")],
+  rewards: [rewardRow("CHALLENGE", "GRANTED"), rewardRow("CHECKIN", "GRANTED")],
   challenge: [{ status: "COMPLETED", reason: null }],
 };
 
@@ -359,7 +363,7 @@ const WON_AFTER_REJECTION: Omit<PersonState, "row"> = {
     ["CHECKIN", POINTS],
   ],
   balance: POINTS + CHALLENGE_POINTS,
-  rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "RELEASED", REJECT_REASON)],
+  rewards: [rewardRow("CHALLENGE", "GRANTED"), rewardRow("CHECKIN", "RELEASED", REJECT_REASON)],
   challenge: [{ status: "COMPLETED", reason: null }],
 };
 
@@ -368,8 +372,8 @@ const lost = (reason: string): Omit<PersonState, "row"> => ({
   ledger: [],
   balance: 0,
   rewards: [
-    prize("CHALLENGE", "RELEASED", notApprovedReason),
-    prize("CHECKIN", "RELEASED", reason),
+    rewardRow("CHALLENGE", "RELEASED", notApprovedReason),
+    rewardRow("CHECKIN", "RELEASED", reason),
   ],
   challenge: [{ status: "REJECTED", reason: notApprovedReason }],
 });
@@ -378,8 +382,8 @@ const lost = (reason: string): Omit<PersonState, "row"> => ({
 const ANNULLED: Pick<PersonState, "balance" | "rewards" | "challenge"> = {
   balance: 0,
   rewards: [
-    prize("CHALLENGE", "REVERSED", annulledReason(CANCEL_REASON)),
-    prize("CHECKIN", "REVERSED", CANCEL_REASON),
+    rewardRow("CHALLENGE", "REVERSED", annulledReason(CANCEL_REASON)),
+    rewardRow("CHECKIN", "REVERSED", CANCEL_REASON),
   ],
   challenge: [{ status: "ANNULLED", reason: annulledReason(CANCEL_REASON) }],
 };
@@ -475,7 +479,7 @@ const CASES: Case[] = [
         row: expectedRow("PENDING", { decidedBy: "nadie", decidedAt: "nulo" }),
         ledger: [],
         balance: 0,
-        rewards: [prize("CHALLENGE", "RESERVED"), prize("CHECKIN", "RESERVED")],
+        rewards: [rewardRow("CHALLENGE", "RESERVED"), rewardRow("CHECKIN", "RESERVED")],
         challenge: [{ status: "PENDING", reason: null }],
       },
       audit: [createdAudit(c, "PENDING", "SELF_QR")],
@@ -603,8 +607,8 @@ const CASES: Case[] = [
         ledger: [],
         balance: 0,
         rewards: [
-          prize("CHALLENGE", "RELEASED", excusedChallengeReason),
-          prize("CHECKIN", "RELEASED", excusedLabel),
+          rewardRow("CHALLENGE", "RELEASED", excusedChallengeReason),
+          rewardRow("CHECKIN", "RELEASED", excusedLabel),
         ],
         challenge: [{ status: "REJECTED", reason: excusedChallengeReason }],
       }),
@@ -670,8 +674,8 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       ledger: [],
       balance: 0,
       rewards: [
-        prize("CHALLENGE", "RELEASED", reason),
-        prize("CHECKIN", "RELEASED", OCCASION_CANCEL_REASON),
+        rewardRow("CHALLENGE", "RELEASED", reason),
+        rewardRow("CHECKIN", "RELEASED", OCCASION_CANCEL_REASON),
       ],
       challenge: [{ status: "REJECTED", reason }],
     });
@@ -682,7 +686,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
         ["REVERSAL", -CHALLENGE_POINTS],
       ],
       balance: 0,
-      rewards: [prize("CHALLENGE", "REVERSED", reason)],
+      rewards: [rewardRow("CHALLENGE", "REVERSED", reason)],
       challenge: [{ status: "ANNULLED", reason }],
     });
     const cancelledEvent = (personId: string, source: string) => ({
