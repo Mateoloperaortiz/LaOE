@@ -166,7 +166,6 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
   it("un trabajo audita a nombre de quien originó el evento y sin IP: la inscripción aceptada entra al grupo", async () => {
     const termId = await seedTerm();
     const [groupId] = await seedWorkCommittees(termId);
-    if (!groupId) throw new Error("faltan comités de trabajo");
     const adminId = await seedMember("acepta.ip@eafit.edu.co");
     const personId = await seedMember("entra.ip@eafit.edu.co");
     const callId = await seedCall(termId, groupId, { selection: "MANUAL" });

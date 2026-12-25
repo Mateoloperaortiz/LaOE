@@ -34,7 +34,6 @@ const admission = { joinBlocker: groupJoinBlocker };
 async function setup() {
   const termId = await seedTerm();
   const [cap, cgh, cml] = await seedWorkCommittees(termId);
-  if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
   const personId = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
   return { termId, cap, cgh, cml, personId };
 }

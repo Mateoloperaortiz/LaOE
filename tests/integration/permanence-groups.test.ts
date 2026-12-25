@@ -31,7 +31,6 @@ describe("grupos de trabajo", () => {
     const termId = await seedTerm();
     const person = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
     const [cap, cgh, cml] = await seedWorkCommittees(termId);
-    if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
     expect((await addMembersAs(admin, cap, [person])).added).toBe(1);
     expect((await addMembersAs(admin, cgh, [person])).added).toBe(1);
     await expect(addMembersAs(admin, cml, [person])).rejects.toThrow(

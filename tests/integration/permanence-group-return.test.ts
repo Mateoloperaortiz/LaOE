@@ -226,7 +226,6 @@ describe("volver a un grupo de trabajo", () => {
     const termId = await seedTerm();
     const person = await seedMember("tope@eafit.edu.co", { firstName: "Tere", lastName: "Tope" });
     const [cap, cgh, cml] = await seedWorkCommittees(termId);
-    if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
     await addMembersAs(admin, cap, [person]);
     await removeMemberAs(admin, cap, person);
     await addMembersAs(admin, cgh, [person]);
@@ -268,7 +267,6 @@ describe("volver a un grupo de trabajo", () => {
   it("dos altas simultáneas a dos comités de trabajo no pasan el tope", async () => {
     const termId = await seedTerm();
     const [cap, cgh, cml] = await seedWorkCommittees(termId);
-    if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
     // A solas o después de otra prueba, las dos altas arrancan con su conexión ya abierta.
     await warmPool();
 
