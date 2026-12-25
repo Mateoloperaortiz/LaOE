@@ -6,7 +6,8 @@ import { labelsFromProps } from "@/shared/copy/client";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { FilePicker } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
-import { UploadField, UploadForm, type UploadLabels, useUpload } from "./UploadForm";
+import { LabeledControl } from "@/shared/ui/LabeledField";
+import { UploadForm, type UploadLabels, useUpload } from "./UploadForm";
 
 type Labels = UploadLabels & {
   /** Título · Tipo · Versión · Audiencia · Archivo PDF (T-494). */
@@ -74,7 +75,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
       helpId={`${base}-help`}
       fieldsClass="grid min-w-0 gap-4 sm:grid-cols-2"
     >
-      <UploadField id={`${base}-title`} label={titleLabel}>
+      <LabeledControl id={`${base}-title`} label={titleLabel}>
         <input
           id={`${base}-title`}
           value={title}
@@ -84,8 +85,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           onChange={(event) => setTitle(event.target.value)}
           className={`${controlClass} w-full min-w-0`}
         />
-      </UploadField>
-      <UploadField id={`${base}-kind`} label={kindLabel}>
+      </LabeledControl>
+      <LabeledControl id={`${base}-kind`} label={kindLabel}>
         <select
           id={`${base}-kind`}
           value={kind}
@@ -98,8 +99,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
             </option>
           ))}
         </select>
-      </UploadField>
-      <UploadField id={`${base}-version`} label={versionLabel}>
+      </LabeledControl>
+      <LabeledControl id={`${base}-version`} label={versionLabel}>
         <input
           id={`${base}-version`}
           value={version}
@@ -108,8 +109,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           onChange={(event) => setVersion(event.target.value)}
           className={`${controlClass} w-full min-w-0`}
         />
-      </UploadField>
-      <UploadField id={`${base}-audience`} label={audienceLabel}>
+      </LabeledControl>
+      <LabeledControl id={`${base}-audience`} label={audienceLabel}>
         <select
           id={`${base}-audience`}
           value={audience}
@@ -119,7 +120,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           <option value="PUBLIC">{labels.audiences[0]}</option>
           <option value="MEMBERS">{labels.audiences[1]}</option>
         </select>
-      </UploadField>
+      </LabeledControl>
       <div className="flex min-w-0 flex-col gap-2 sm:col-span-2">
         <FilePicker
           id={`${base}-file`}

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
 import type { FilterOption } from "@/shared/admin-kit/types";
-import { RequiredSelect } from "./RequiredSelect";
 
 type Props = {
   committees: FilterOption[];

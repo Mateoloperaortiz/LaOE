@@ -1,6 +1,7 @@
 import { withQuery } from "@/app/_lib/search";
 import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
 import {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,
@@ -17,7 +18,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
 import { base } from "./access";
 import { reviewQuoteAction } from "./actions";
-import { RequiredSelect } from "./RequiredSelect";
 
 type Quote = QuoteWorkspace["quotes"][number];
 const roles = tLabels("T-5664", QUOTE_REVIEWERS);

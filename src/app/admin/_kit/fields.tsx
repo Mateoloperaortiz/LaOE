@@ -1,8 +1,9 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { Campo, inputClass as campoClass } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
+import { LabeledField } from "@/shared/ui/LabeledField";
 
 // Los campos de los formularios planos del admin: `Campo` con su control adentro, y los de rótulo
 // pequeño que usan los paneles.
@@ -89,37 +90,6 @@ export function TaskFields({
       />
       <TextField id={`${idPrefix}-due`} label={due} name="dueAt" type="datetime-local" />
     </>
-  );
-}
-
-/** Un control con su rótulo pequeño encima; la etiqueta lo envuelve, así que no pide `id`. */
-export function LabeledField({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: el control llega en `children`
-    <label className="flex flex-col gap-1">
-      <span className="eyebrow text-xs">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-/** El mismo rótulo para un control que ya tiene `id`. */
-export function LabeledControl({
-  id,
-  label,
-  children,
-}: {
-  id: string;
-  label: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="eyebrow text-xs">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }
 

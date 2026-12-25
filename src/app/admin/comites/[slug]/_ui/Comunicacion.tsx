@@ -1,6 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
 import { CreativeDetails } from "@/app/admin/_kit/CreativeDetails";
-import { LabeledField } from "@/app/admin/_kit/fields";
 import type { listCreativeApprovals } from "@/modules/comms";
 import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";
@@ -14,6 +13,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { LabeledField } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import {
   createCommitteeAnnouncementAction,

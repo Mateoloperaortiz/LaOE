@@ -25,6 +25,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { applyAction, discardAction, remapAction } from "./actions";
 import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
@@ -55,10 +56,7 @@ function ColumnMapping({ preview }: { preview: RosterPreview }) {
         {preview.headers.map((header, index) => {
           const id = `col_${index}`;
           return (
-            <div key={id} className="flex flex-col gap-1">
-              <label htmlFor={id} className="eyebrow text-xs">
-                {t("T-480", { cabecera: header })}
-              </label>
+            <LabeledControl key={id} id={id} label={t("T-480", { cabecera: header })}>
               <select
                 id={id}
                 name={id}
@@ -72,7 +70,7 @@ function ColumnMapping({ preview }: { preview: RosterPreview }) {
                   </option>
                 ))}
               </select>
-            </div>
+            </LabeledControl>
           );
         })}
       </div>

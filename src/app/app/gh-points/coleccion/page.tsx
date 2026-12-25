@@ -7,6 +7,7 @@ import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { controlClass } from "@/shared/ui/field-class";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { Vacio } from "../../_ui/Vacio";
 import { requireGamification } from "../_ui/require-gamification";
 import { unseenCards } from "../unseen-cards";
@@ -47,10 +48,7 @@ export default async function ColeccionPage({
       </header>
       {collection.terms.length > 0 ? (
         <ActionForm key={semester} method="get" className="member-filter">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="semestre" className="eyebrow text-xs">
-              {t("T-2489")}
-            </label>
+          <LabeledControl id="semestre" label={t("T-2489")}>
             <select id="semestre" name="semestre" defaultValue={semester} className={controlClass}>
               <option value="">{t("T-2490")}</option>
               {collection.terms.map((id) => (
@@ -59,7 +57,7 @@ export default async function ColeccionPage({
                 </option>
               ))}
             </select>
-          </div>
+          </LabeledControl>
           <button type="submit" className="boton-secundario">
             {t("T-250")}
           </button>

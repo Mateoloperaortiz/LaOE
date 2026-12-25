@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { RiesgoBadge } from "@/app/admin/_kit/aval";
 import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { RequiredSelect } from "@/app/admin/cotizaciones/RequiredSelect";
+import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
 import { listEditionsByCommittee } from "@/modules/events";
 import {
   approvalStatusLabel,

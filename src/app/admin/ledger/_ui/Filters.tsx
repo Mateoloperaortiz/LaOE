@@ -5,7 +5,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
-import { LabeledField } from "../../_kit/fields";
+import { LabeledField } from "@/shared/ui/LabeledField";
 
 export type LedgerQuery = { q: string; personId: string; termId: string; kind: string };
 export type Term = { id: string; code: string };

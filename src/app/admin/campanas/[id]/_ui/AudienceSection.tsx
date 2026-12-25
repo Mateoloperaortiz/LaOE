@@ -1,4 +1,3 @@
-import { LabeledControl } from "@/app/admin/_kit/fields";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { estimateAudience } from "@/modules/comms";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
@@ -6,6 +5,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { LabeledControl } from "@/shared/ui/LabeledField";
 import { CampaignCard } from "../../_ui/CampaignCard";
 import { scheduleAction, sendNowAction, sendTestFromCampaignAction } from "../actions";
 import type { Campaign } from "./CampaignSummary";
