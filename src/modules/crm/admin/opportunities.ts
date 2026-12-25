@@ -1,6 +1,6 @@
 import { runCommand } from "@/db/tx";
 import { namedOptions, optionsOf } from "@/shared/admin-kit/options";
-import { statusOptions as publicationOptions } from "@/shared/admin-kit/publication";
+import { statusCell, statusOptions } from "@/shared/admin-kit/publication";
 import type { ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
@@ -30,7 +30,6 @@ const [
   opportunityClosesField,
   opportunityStatusField,
 ] = tList("T-5023");
-const [opportunityDraftLabel, opportunityPublishedLabel] = tList("T-288");
 const opportunityKindLabels = tLabels("T-5018", OPPORTUNITY_KINDS);
 const opportunityAudienceLabels = tLabels("T-5022", OPPORTUNITY_AUDIENCES);
 
@@ -55,10 +54,10 @@ export const opportunitiesResource: ResourceDefinition<OpportunityRow, Opportuni
     {
       key: "status",
       label: opportunityStatusField,
-      render: (row) =>
-        row.status === "PUBLISHED"
-          ? { text: opportunityPublishedLabel, badge: "sky" }
-          : { text: opportunityDraftLabel, badge: "paper" },
+      render: (row) => ({
+        text: statusCell(row.status).text,
+        badge: row.status === "PUBLISHED" ? "sky" : "paper",
+      }),
     },
   ],
   schema: opportunityInputSchema,
@@ -102,7 +101,7 @@ export const opportunitiesResource: ResourceDefinition<OpportunityRow, Opportuni
         label: opportunityStatusField,
         type: "select",
         required: true,
-        options: publicationOptions,
+        options: statusOptions,
       },
     ];
   },
