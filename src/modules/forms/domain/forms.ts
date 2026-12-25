@@ -79,7 +79,7 @@ export interface FormView extends FormRecord {
   parsedActions: FormActions;
 }
 
-function toView(row: FormRecord): FormView {
+function toView<Row extends FormRecord>(row: Row): Row & FormView {
   return {
     ...row,
     parsedFields: parseFields(row.fields),
@@ -135,10 +135,9 @@ export async function getFormView(
   id: string,
 ): Promise<(FormView & { submissionCount: number }) | null> {
   const row = await getForm(id);
-  return row ? { ...toView(row), submissionCount: row.submissionCount } : null;
+  return row ? toView(row) : null;
 }
 
-/** Opciones para selectores (convocatorias, ediciones): título e identificador. */
 /** Formularios que sirven de encuesta tras una ocasión (ADR-038): de miembros y sin crear personas. */
 export async function listSurveyFormOptions(): Promise<Array<{ id: string; label: string }>> {
   const rows = await getDb()
@@ -248,22 +247,9 @@ function toValues(input: FormInput) {
   };
 }
 
-export async function createForm(ctx: CommandContext, input: FormInput): Promise<{ id: string }> {
+async function rejectTakenSlug<Result>(write: PromiseLike<Result>): Promise<Result> {
   try {
-    const [row] = await ctx.tx
-      .insert(form)
-      .values({ ...toValues(input), createdById: ctx.actor.personId })
-      .returning({ id: form.id });
-    if (!row) {
-      throw new Error("No se pudo crear el formulario");
-    }
-    await ctx.audit({
-      action: "form.created",
-      entityType: "form",
-      entityId: row.id,
-      after: toValues(input),
-    });
-    return row;
+    return await write;
   } catch (error) {
     if (isUniqueViolation(error, "form_slug_unique")) {
       throw new DomainError(t("T-915"), "slug");
@@ -272,20 +258,33 @@ export async function createForm(ctx: CommandContext, input: FormInput): Promise
   }
 }
 
+export async function createForm(ctx: CommandContext, input: FormInput): Promise<{ id: string }> {
+  const values = toValues(input);
+  const [row] = await rejectTakenSlug(
+    ctx.tx
+      .insert(form)
+      .values({ ...values, createdById: ctx.actor.personId })
+      .returning({ id: form.id }),
+  );
+  if (!row) {
+    throw new Error("No se pudo crear el formulario");
+  }
+  await ctx.audit({
+    action: "form.created",
+    entityType: "form",
+    entityId: row.id,
+    after: values,
+  });
+  return row;
+}
+
 export async function updateForm(ctx: CommandContext, id: string, input: FormInput): Promise<void> {
   const [before] = await ctx.tx.select().from(form).where(eq(form.id, id));
   if (!before) {
     throw new DomainError(t("T-032"));
   }
   const values = toValues(input);
-  try {
-    await ctx.tx.update(form).set(values).where(eq(form.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "form_slug_unique")) {
-      throw new DomainError(t("T-915"), "slug");
-    }
-    throw error;
-  }
+  await rejectTakenSlug(ctx.tx.update(form).set(values).where(eq(form.id, id)));
   await ctx.audit({
     action: "form.updated",
     entityType: "form",
@@ -317,6 +316,29 @@ export async function setFormStatus(
   });
 }
 
+async function replaceJson(
+  ctx: CommandContext,
+  id: string,
+  column: "fields" | "actions",
+  after: FormField[] | FormActions,
+): Promise<void> {
+  const [before] = await ctx.tx.select({ value: form[column] }).from(form).where(eq(form.id, id));
+  if (!before) {
+    throw new DomainError(t("T-032"));
+  }
+  await ctx.tx
+    .update(form)
+    .set({ [column]: after })
+    .where(eq(form.id, id));
+  await ctx.audit({
+    action: `form.${column}-set`,
+    entityType: "form",
+    entityId: id,
+    before: before.value,
+    after,
+  });
+}
+
 /** Reemplaza los campos del formulario; las claves de campo repetidas o sin opciones se rechazan (T-926, T-927). */
 export async function setFormFields(
   ctx: CommandContext,
@@ -329,18 +351,7 @@ export async function setFormFields(
     const code = issue?.message.startsWith("T-") ? issue.message : "T-925";
     throw new DomainError(t(code as "T-925" | "T-926" | "T-927"), String(issue?.path[0] ?? ""));
   }
-  const [before] = await ctx.tx.select({ fields: form.fields }).from(form).where(eq(form.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  await ctx.tx.update(form).set({ fields: parsed.data }).where(eq(form.id, id));
-  await ctx.audit({
-    action: "form.fields-set",
-    entityType: "form",
-    entityId: id,
-    before: before.fields,
-    after: parsed.data,
-  });
+  await replaceJson(ctx, id, "fields", parsed.data);
   return parsed.data;
 }
 
@@ -353,18 +364,7 @@ export async function setFormActions(
   if (!parsed.success) {
     throw new DomainError(t("T-032"));
   }
-  const [before] = await ctx.tx.select({ actions: form.actions }).from(form).where(eq(form.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  await ctx.tx.update(form).set({ actions: parsed.data }).where(eq(form.id, id));
-  await ctx.audit({
-    action: "form.actions-set",
-    entityType: "form",
-    entityId: id,
-    before: before.actions,
-    after: parsed.data,
-  });
+  await replaceJson(ctx, id, "actions", parsed.data);
   return parsed.data;
 }
 
@@ -393,18 +393,14 @@ export async function recentSubmissionCounts(
 export async function getFormsByIds(
   ids: string[],
 ): Promise<Map<string, { title: string; slug: string }>> {
-  const map = new Map<string, { title: string; slug: string }>();
   if (ids.length === 0) {
-    return map;
+    return new Map();
   }
   const rows = await getDb()
     .select({ id: form.id, title: form.title, slug: form.slug })
     .from(form)
     .where(inArray(form.id, ids));
-  for (const row of rows) {
-    map.set(row.id, { title: row.title, slug: row.slug });
-  }
-  return map;
+  return new Map(rows.map(({ id, title, slug }) => [id, { title, slug }]));
 }
 
 // Wrappers con transacción para las acciones del constructor (src/app no abre transacciones).

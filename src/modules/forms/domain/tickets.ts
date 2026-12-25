@@ -56,14 +56,13 @@ export async function getTicket(code: string): Promise<TicketView | null> {
     getPeopleByIds([row.personId]),
   ]);
   if (!edition) return null;
-  const who = people.get(row.personId);
   return {
     editionId: edition.id,
     editionName: edition.name,
     eventName: edition.eventName,
     startsAt: edition.startsAt,
     location: edition.location,
-    name: who?.fullName ?? "",
+    name: people.get(row.personId)?.fullName ?? "",
     checkedInAt: row.checkedInAt,
   };
 }
@@ -91,8 +90,7 @@ export function checkInTicketAs(
       .for("update");
     if (!row || row.status !== "REGISTERED") return { ok: false, message: t("T-5026") };
     const people = await getPeopleByIds([row.personId]);
-    const who = people.get(row.personId);
-    const name = who?.fullName ?? "";
+    const name = people.get(row.personId)?.fullName ?? "";
     if (row.checkedInAt) {
       return {
         ok: false,
