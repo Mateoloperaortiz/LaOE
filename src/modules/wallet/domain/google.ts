@@ -131,12 +131,12 @@ async function erasePass(tx: Tx, pass: GooglePass, classId: string): Promise<voi
 async function isCurrentSnapshot(
   tx: Tx,
   data: CarnetData,
-  keepsPass: typeof belongsToday,
+  memberQualifies: typeof belongsToday,
 ): Promise<boolean> {
   const member = await getWalletMemberState(tx, data.personId);
   const credential = await getCarnetCredential(data.personId, tx);
   return (
-    keepsPass(member) &&
+    memberQualifies(member) &&
     member.walletEpoch === data.walletEpoch &&
     credential?.walletEpoch === data.walletEpoch &&
     credential.revision === data.revision
@@ -146,9 +146,9 @@ async function isCurrentSnapshot(
 async function resyncIfChanged(
   tx: Tx,
   data: CarnetData,
-  keepsPass: typeof belongsToday,
+  memberQualifies: typeof belongsToday,
 ): Promise<boolean> {
-  const current = await isCurrentSnapshot(tx, data, keepsPass);
+  const current = await isCurrentSnapshot(tx, data, memberQualifies);
   if (!current) {
     await enqueueEvent(tx, eventOf(walletSync, { personId: data.personId }));
   }
