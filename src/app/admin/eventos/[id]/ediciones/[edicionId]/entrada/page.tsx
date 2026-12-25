@@ -13,7 +13,7 @@ import { scanTicketAction } from "./actions";
 
 const ID = /^[a-z0-9-]{10,40}$/;
 
-export const metadata: Metadata = { title: tList("T-5025")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-5025")[0] };
 
 export default async function EntradaPage({
   params,
@@ -41,9 +41,9 @@ export default async function EntradaPage({
       <section aria-label={scan} className="flex flex-col gap-3">
         <LectorCarnet
           labels={{
-            scan: scan ?? "",
-            stop: stop ?? "",
-            upload: upload ?? "",
+            scan: scan,
+            stop: stop,
+            upload: upload,
             cameraError: t("T-617"),
             photoError: t("T-3256"),
             scanError: t("T-3251"),

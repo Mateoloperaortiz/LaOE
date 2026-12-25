@@ -96,7 +96,7 @@ export default async function Page({
           : accion === "tarea"
             ? t("T-251")
             : accion === "etiquetas"
-              ? (bEtiquetas ?? "")
+              ? bEtiquetas
               : "";
 
   return (
@@ -346,22 +346,22 @@ export default async function Page({
             <ActionForm action={createContactAction} className="flex flex-col gap-4">
               <AdminFormBody>
                 <input type="hidden" name="organizationId" value={id} />
-                <Campo id="c-firstName" label={aNombre ?? ""}>
+                <Campo id="c-firstName" label={aNombre}>
                   <input id="c-firstName" name="firstName" required className={inputClass} />
                 </Campo>
-                <Campo id="c-lastName" label={aApellido ?? ""}>
+                <Campo id="c-lastName" label={aApellido}>
                   <input id="c-lastName" name="lastName" required className={inputClass} />
                 </Campo>
-                <Campo id="c-email" label={aCorreo ?? ""}>
+                <Campo id="c-email" label={aCorreo}>
                   <input id="c-email" name="email" type="email" required className={inputClass} />
                 </Campo>
-                <Campo id="c-phone" label={aCelular ?? ""}>
+                <Campo id="c-phone" label={aCelular}>
                   <input id="c-phone" name="phone" type="tel" className={inputClass} />
                 </Campo>
-                <Campo id="c-role" label={aRol ?? ""}>
+                <Campo id="c-role" label={aRol}>
                   <input id="c-role" name="role" className={inputClass} />
                 </Campo>
-                <Casilla id="c-primary" name="isPrimary" label={aPrincipal ?? ""} />
+                <Casilla id="c-primary" name="isPrimary" label={aPrincipal} />
                 <AdminSubmitButton type="submit" className="boton-calido self-start">
                   {t("T-253")}
                 </AdminSubmitButton>
@@ -372,7 +372,7 @@ export default async function Page({
             <div className="flex flex-col gap-4">
               <ActionForm key={q} action={base} method="get" className="flex flex-col gap-2">
                 <input type="hidden" name="accion" value="vincular" />
-                <Campo id="v-q" label={cPersona ?? ""}>
+                <Campo id="v-q" label={cPersona}>
                   <input id="v-q" name="q" type="search" defaultValue={q} className={inputClass} />
                 </Campo>
                 <AdminSubmitButton type="submit" className="boton-secundario self-start">
@@ -394,13 +394,13 @@ export default async function Page({
                         <input type="hidden" name="personId" value={candidate.id} />
                         <p className="font-semibold">{candidate.fullName}</p>
                         <p className="text-xs text-tinta-suave">{candidate.email}</p>
-                        <Campo id={`v-role-${candidate.id}`} label={cRol ?? ""}>
+                        <Campo id={`v-role-${candidate.id}`} label={cRol}>
                           <input id={`v-role-${candidate.id}`} name="role" className={inputClass} />
                         </Campo>
                         <Casilla
                           id={`v-primary-${candidate.id}`}
                           name="isPrimary"
-                          label={cPrincipal ?? ""}
+                          label={cPrincipal}
                         />
                         <AdminSubmitButton type="submit" className="boton-calido self-start">
                           {vincularPersona}
@@ -416,7 +416,7 @@ export default async function Page({
             <ActionForm action={addNoteAction} className="flex flex-col gap-4">
               <AdminFormBody>
                 <input type="hidden" name="organizationId" value={id} />
-                <Campo id="n-body" label={tList("T-456")[0] ?? ""} help={t("T-455")}>
+                <Campo id="n-body" label={tList("T-456")[0]} help={t("T-455")}>
                   <textarea id="n-body" name="body" rows={6} required className={inputClass} />
                 </Campo>
                 <AdminSubmitButton type="submit" className="boton-calido self-start">
@@ -429,10 +429,10 @@ export default async function Page({
             <ActionForm action={createTaskAction} className="flex flex-col gap-4">
               <AdminFormBody>
                 <input type="hidden" name="organizationId" value={id} />
-                <Campo id="t-title" label={tTitulo ?? ""}>
+                <Campo id="t-title" label={tTitulo}>
                   <input id="t-title" name="title" required className={inputClass} />
                 </Campo>
-                <Campo id="t-assignee" label={tResponsable ?? ""}>
+                <Campo id="t-assignee" label={tResponsable}>
                   <select id="t-assignee" name="assigneeId" className={inputClass} defaultValue="">
                     <option value="">—</option>
                     {assignees.map((item) => (
@@ -442,7 +442,7 @@ export default async function Page({
                     ))}
                   </select>
                 </Campo>
-                <Campo id="t-due" label={tVence ?? ""}>
+                <Campo id="t-due" label={tVence}>
                   <input id="t-due" name="dueAt" type="datetime-local" className={inputClass} />
                 </Campo>
                 <AdminSubmitButton type="submit" className="boton-calido self-start">
@@ -457,7 +457,7 @@ export default async function Page({
                 <input type="hidden" name="organizationId" value={id} />
                 <AdminMultiSelect
                   name="tagIds"
-                  label={bEtiquetas ?? ""}
+                  label={bEtiquetas}
                   options={tags.map((item) => ({ value: item.id, label: item.name }))}
                   defaultValue={tagIds}
                 />

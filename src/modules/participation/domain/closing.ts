@@ -51,13 +51,13 @@ const standingStats = z
   })
   .passthrough();
 
-export type StandingPerson = z.infer<typeof standingPerson>;
-export type StandingCommittee = CommitteeStanding;
-export type StandingStats = z.infer<typeof standingStats> & {
+type StandingPerson = z.infer<typeof standingPerson>;
+type StandingCommittee = CommitteeStanding;
+type StandingStats = z.infer<typeof standingStats> & {
   gamerRankingMetric: GamerRankingMetric | null;
 };
 
-export interface TermStandingView {
+interface TermStandingView {
   termId: string;
   topNew: StandingPerson[];
   topVeteran: StandingPerson[];
@@ -67,7 +67,7 @@ export interface TermStandingView {
   createdAt: Date;
 }
 
-export const TOP_SIZE = 10;
+const TOP_SIZE = 10;
 
 /** Agregados definitivos, dentro de la transacción que mantiene el término bloqueado. */
 export async function buildStanding(

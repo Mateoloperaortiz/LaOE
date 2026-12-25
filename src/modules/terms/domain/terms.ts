@@ -32,7 +32,7 @@ export const termInputSchema = z
 
 export type TermInput = z.infer<typeof termInputSchema>;
 
-export interface TermListParams {
+interface TermListParams {
   q: string;
   page: number;
   pageSize: number;

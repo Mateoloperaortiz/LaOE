@@ -8,7 +8,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 // «Tu liga» (ADR-178): la tabla de la semana de la liga de la persona, con quienes tienen la actividad
 // prendida (ADR-175). Si subió, la casa lo celebra esa semana con el momento de marca, que vibra una vez.
 
-export const metadata: Metadata = { title: tList("T-4982")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-4982")[0] };
 
 export default async function LigaPage() {
   const actor = await requireActor("/app/juegos/liga");

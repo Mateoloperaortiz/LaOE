@@ -6,7 +6,7 @@ import styles from "./tabla-en-vivo.module.css";
 // La tabla general de The Games en vivo por SSE (ADR-179, ADR-181): la misma pieza va en la sala de
 // operación y, en grande, en la pantalla de presentación. Sin flujo, se queda con lo que llegó.
 
-export interface LiveStandingRow {
+interface LiveStandingRow {
   rank: number;
   teamId: string;
   number: number;

@@ -16,9 +16,9 @@ import { dayKeyFor, GAMIFICATION_TIMEZONE } from "./gamification-pure";
 // la actividad prendida (ADR-175).
 
 export const APPLAUSE_MAX = 140;
-export const APPLAUSE_PER_DAY = 5;
+const APPLAUSE_PER_DAY = 5;
 
-export interface ApplauseView {
+interface ApplauseView {
   id: string;
   fromPersonId: string;
   fromName: string;

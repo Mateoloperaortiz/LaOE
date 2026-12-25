@@ -182,7 +182,7 @@ export const loadDesk = cache(async (): Promise<Desk> => {
       const [porCerrar, faltan] = tList("T-5140");
       return {
         id: `seguimiento-${row.id}`,
-        title: (porCerrar ?? "").replace("{edición}", row.label),
+        title: porCerrar.replace("{edición}", row.label),
         detail: formatCount(row.total - row.delivered, { one: t("T-5503"), other: faltan }),
         href: `/admin/cap/ediciones/${row.id}`,
         date: null,

@@ -3,7 +3,7 @@
 // componente no puede importar del dominio. La validación acepta cualquier
 // [0-9a-z] de diez para que los publicId heredados de GHPOINTS sigan resolviendo tal cual.
 
-export const PUBLIC_ID = /^[0-9a-z]{10}$/;
+const PUBLIC_ID = /^[0-9a-z]{10}$/;
 
 export function isPublicId(value: string): boolean {
   return PUBLIC_ID.test(value);

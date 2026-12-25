@@ -21,7 +21,7 @@ import { getFieldDay, isLate } from "./data";
 //   aquí con un toque; rechazarla pide motivo y se hace en la bandeja, como las otras solicitudes.
 // - The Games: la tabla de sus competencias, como operador o como juez.
 
-export const metadata: Metadata = { title: tList("T-4909")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-4909")[0] };
 
 export default async function CampoPage({ searchParams }: PageProps<"/admin/campo">) {
   const roles = await requireAdminAreaRoles("/admin/campo");
@@ -46,7 +46,7 @@ export default async function CampoPage({ searchParams }: PageProps<"/admin/camp
       {decidida ? (
         <output className="admin-feedback block rounded-xl bg-oe-yellow-soft px-4 py-3 text-sm font-semibold text-oe-navy">
           {t("T-1008", {
-            estado: (tList("T-876")[decidida === "APPROVED" ? 1 : 2] ?? "").toLowerCase(),
+            estado: tList("T-876")[decidida === "APPROVED" ? 1 : 2].toLowerCase(),
           })}
         </output>
       ) : null}

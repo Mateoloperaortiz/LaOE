@@ -37,7 +37,7 @@ import {
 // toca a los operadores ni a la otra jornada. La auditoría lleva conteos y los ids de los jueces que
 // entran y salen, porque esos dan acceso; nunca nombres. El texto pegado no se guarda.
 
-export const importStaffInputSchema = z.object({
+const importStaffInputSchema = z.object({
   day: z.coerce
     .number()
     .int()

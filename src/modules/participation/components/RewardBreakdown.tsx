@@ -4,7 +4,7 @@ import type { BoosterKind } from "../gamification-types";
 // Desglose del premio de un reto completado (ADR-067 regla 4): base + extra cuando hubo booster
 // o campaña, aviso de tope y la rama de "booster no consumido" (de G-T4, ya cableada).
 
-export interface RewardBreakdownData {
+interface RewardBreakdownData {
   base: number;
   extra: number;
   capped: boolean;

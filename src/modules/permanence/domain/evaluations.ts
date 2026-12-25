@@ -21,9 +21,9 @@ export const evaluationInputSchema = z.object({
   evaluation: z.enum(["GOOD", "INSUFFICIENT"]),
   note: z.string().trim().max(1000).default(""),
 });
-export type EvaluationInput = z.infer<typeof evaluationInputSchema>;
+type EvaluationInput = z.infer<typeof evaluationInputSchema>;
 
-export interface EvaluationContext {
+interface EvaluationContext {
   isAdmin: boolean;
   /** Ids de los evaluadores del grupo, leídos afuera. */
   evaluatorIds: string[];
@@ -152,7 +152,7 @@ export async function evaluateAs(
   return runCommand(actor, (ctx) => evaluate(ctx, input, context));
 }
 
-export interface TrayMember {
+interface TrayMember {
   personId: string;
   name: string;
   evaluation: "PENDING" | "GOOD" | "INSUFFICIENT";
@@ -161,7 +161,7 @@ export interface TrayMember {
   evaluatedAt: Date | null;
 }
 
-export interface TrayGroup {
+interface TrayGroup {
   id: string;
   name: string;
   kind: (typeof workGroup.$inferSelect)["kind"];

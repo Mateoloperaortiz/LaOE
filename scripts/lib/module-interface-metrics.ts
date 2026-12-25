@@ -19,12 +19,12 @@ interface IndexUse {
 }
 
 /** Un archivo que toma el `index.ts` de un módulo de una forma que no dice qué nombres usa. */
-export interface OpaqueUse extends IndexUse {
+interface OpaqueUse extends IndexUse {
   how: string;
 }
 
 /** Un `vi.mock` del `index.ts` de un módulo, con los nombres que su fábrica sobrescribe. */
-export interface IndexMock extends IndexUse {
+interface IndexMock extends IndexUse {
   /**
    * `null` cuando no se puede leer qué sobrescribe: la fábrica no devuelve un objeto literal, o le
    * entra con `...` algo que no es una constante del archivo ni código de verdad del módulo.

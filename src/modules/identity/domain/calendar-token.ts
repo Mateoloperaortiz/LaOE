@@ -9,7 +9,7 @@ import { ForbiddenError } from "./errors";
 // Token del calendario personal (ADR-038 regla 12): una capacidad de solo lectura sobre la agenda
 // propia, en claro para que Ajustes muestre siempre la URL; regenerarlo invalida el anterior.
 
-export const CALENDAR_TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
+const CALENDAR_TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
 
 function newToken(): string {
   return randomBytes(24).toString("base64url");

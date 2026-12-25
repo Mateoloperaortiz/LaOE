@@ -39,7 +39,7 @@ export const committeeMembershipInputSchema = z.object({
 /** Lo que aceptan los comandos: `roles` y `transferredIn` pueden faltar (la validación pone los valores por defecto). */
 export type CommitteeMembershipInput = z.input<typeof committeeMembershipInputSchema>;
 
-export interface CommitteeMembershipView {
+interface CommitteeMembershipView {
   id: string;
   committeeId: string;
   committeeName: string;
@@ -184,7 +184,7 @@ export async function getMyMembershipForUpdate(
   return getMyMembership(personId, tx, now);
 }
 
-export interface LiveCommitteePayload {
+interface LiveCommitteePayload {
   committeeId: string;
   /** Cargo principal derivado: el de menor orden entre los vivos, o MIEMBRO. */
   roleCode: string;

@@ -1,5 +1,5 @@
 /** Datos transportables de las vistas interactivas de agenda y materiales. */
-export interface LogisticsGroup {
+interface LogisticsGroup {
   type: "COMMITTEE" | "WORK_GROUP";
   id: string;
   name: string;

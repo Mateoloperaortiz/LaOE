@@ -33,29 +33,29 @@ const emptySchema = z.object({}) as unknown as z.ZodType<Empty, unknown>;
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
 
 function stateLabel(state: ComplianceRow["state"]): string {
-  return state ? (tLabels("T-791", COMPLIANCE_STATES)[state] ?? state) : (tList("T-789")[5] ?? "");
+  return state ? (tLabels("T-791", COMPLIANCE_STATES)[state] ?? state) : tList("T-789")[5];
 }
 
 function conditionLabel(condition: ComplianceRow["condition"]): string {
   return condition ? (tLabels("T-792", CONDITIONS)[condition] ?? condition) : "";
 }
 
-const [title] = [tList("T-788")[0] ?? ""];
+const [title] = [tList("T-788")[0]];
 
 export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
   key: "permanencia",
   names: { plural: title, singular: title },
   basePath: "/admin/permanencia/cumplimiento",
-  columns: [{ key: "personName", label: tList("T-790")[0] ?? "", render: (row) => row.personName }],
+  columns: [{ key: "personName", label: tList("T-790")[0], render: (row) => row.personName }],
   filters: async () => [
     {
       key: "termId",
-      label: tList("T-570")[0] ?? "",
+      label: tList("T-570")[0],
       options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
     },
     {
       key: "filtro",
-      label: tList("T-789")[0] ?? "",
+      label: tList("T-789")[0],
       options: COMPLIANCE_FILTERS.map((value) => ({
         value,
         label: tLabels("T-789", COMPLIANCE_FILTERS)[value] ?? value,
@@ -91,17 +91,17 @@ export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
     ] = tList("T-836");
     const [firstName, ...rest] = row.personName.split(" ");
     return {
-      [nombre ?? "nombre"]: firstName ?? "",
-      [apellido ?? "apellido"]: rest.join(" "),
-      [correo ?? "correo"]: row.email,
-      [condicion ?? "condicion"]: conditionLabel(row.condition),
-      [comite ?? "comite"]: row.committeeName,
-      [general ?? "general"]: row.generalTotal,
-      [delComite ?? "del comite"]: row.committeeTotal,
-      [total ?? "total"]: row.total,
-      [umbral ?? "umbral"]: row.threshold,
-      [estado ?? "estado"]: stateLabel(row.state),
-      [obligatorias ?? "obligatorias"]: `${row.mandatoryAttended} de ${row.mandatoryTotal}`,
+      [nombre]: firstName ?? "",
+      [apellido]: rest.join(" "),
+      [correo]: row.email,
+      [condicion]: conditionLabel(row.condition),
+      [comite]: row.committeeName,
+      [general]: row.generalTotal,
+      [delComite]: row.committeeTotal,
+      [total]: row.total,
+      [umbral]: row.threshold,
+      [estado]: stateLabel(row.state),
+      [obligatorias]: `${row.mandatoryAttended} de ${row.mandatoryTotal}`,
     };
   },
 };
@@ -183,31 +183,31 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
   columns: [
     {
       key: "name",
-      label: groupColumnLabels[0] ?? "",
+      label: groupColumnLabels[0],
       render: (row) => ({ text: row.name, href: `/admin/permanencia/grupos/${row.id}` }),
     },
     {
       key: "kind",
-      label: groupColumnLabels[1] ?? "",
+      label: groupColumnLabels[1],
       render: (row) => groupKindLabels[row.kind] ?? row.kind,
     },
-    { key: "code", label: groupColumnLabels[2] ?? "", render: (row) => row.code },
+    { key: "code", label: groupColumnLabels[2], render: (row) => row.code },
     {
       key: "leader",
-      label: groupColumnLabels[3] ?? "",
+      label: groupColumnLabels[3],
       render: (row) => row.leaderName || t("T-757"),
     },
-    { key: "members", label: groupColumnLabels[4] ?? "", render: (row) => row.members },
-    { key: "evaluators", label: groupColumnLabels[5] ?? "", render: (row) => row.evaluators },
-    { key: "pending", label: groupColumnLabels[6] ?? "", render: (row) => row.pending },
+    { key: "members", label: groupColumnLabels[4], render: (row) => row.members },
+    { key: "evaluators", label: groupColumnLabels[5], render: (row) => row.evaluators },
+    { key: "pending", label: groupColumnLabels[6], render: (row) => row.pending },
   ],
   filters: async () => [
     {
       key: "termId",
-      label: groupFilterLabels[0] ?? "",
+      label: groupFilterLabels[0],
       options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
     },
-    { key: "kind", label: groupFilterLabels[1] ?? "", options: kindOptions },
+    { key: "kind", label: groupFilterLabels[1], options: kindOptions },
   ],
   schema: groupFormSchema,
   fields: groupFields,
@@ -282,16 +282,16 @@ const boardHeaders = tList("T-837");
 /** Solo sirve al exporte `/api/export/junta`: formato largo, sin personas, sin step-up. */
 export const boardResource: ResourceDefinition<BoardExportRow, Empty> = {
   key: "junta",
-  names: { plural: boardTitle ?? "", singular: boardTitle ?? "" },
+  names: { plural: boardTitle, singular: boardTitle },
   basePath: "/admin/junta",
   columns: [
-    { key: "indicator", label: boardHeaders[0] ?? "", render: (row) => row.indicator },
-    { key: "value", label: boardHeaders[3] ?? "", render: (row) => String(row.value) },
+    { key: "indicator", label: boardHeaders[0], render: (row) => row.indicator },
+    { key: "value", label: boardHeaders[3], render: (row) => String(row.value) },
   ],
   filters: async () => [
     {
       key: "termId",
-      label: tList("T-570")[0] ?? "",
+      label: tList("T-570")[0],
       options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
     },
   ],
@@ -311,9 +311,9 @@ export const boardResource: ResourceDefinition<BoardExportRow, Empty> = {
   access: "ADMIN_OR_BOARD",
   personalData: false,
   exportRow: (row) => ({
-    [boardHeaders[0] ?? "indicador"]: row.indicator,
-    [boardHeaders[1] ?? "comite"]: row.committee,
-    [boardHeaders[2] ?? "semestre"]: row.term,
-    [boardHeaders[3] ?? "valor"]: row.value,
+    [boardHeaders[0]]: row.indicator,
+    [boardHeaders[1]]: row.committee,
+    [boardHeaders[2]]: row.term,
+    [boardHeaders[3]]: row.value,
   }),
 };

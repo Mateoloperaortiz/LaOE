@@ -322,7 +322,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
 
 // --- Hub de capitanes ----------------------------------------------------------------------------
 
-export interface TeamPower {
+interface TeamPower {
   power: Power;
   day: 1 | 2;
   status: Exclude<GrantState, "VOIDED">;

@@ -24,7 +24,7 @@ export type JuryProblem =
   | { kind: "TWICE"; line: number; team: string; other: number }
   | { kind: "EMPTY" };
 
-export interface JuryRow {
+interface JuryRow {
   teamId: string;
   scores: number[];
 }

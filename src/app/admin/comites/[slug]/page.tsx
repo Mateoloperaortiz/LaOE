@@ -261,7 +261,7 @@ export default async function ComitePage({
       ) : null}
 
       {area === "aliados" ? (
-        <section aria-label={tList("T-2174")[3] ?? ""} className="flex flex-col gap-2">
+        <section aria-label={tList("T-2174")[3]} className="flex flex-col gap-2">
           <p className="max-w-prose text-lg">{t("T-2186")}</p>
           <p className="text-tinta-suave">{t("T-240")}</p>
         </section>
@@ -526,7 +526,7 @@ async function Actividades({
       ) : null}
 
       {canOperate && accion === "nueva" ? (
-        <ResourcePanel title={nuevaOcasion ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+        <ResourcePanel title={nuevaOcasion} closeHref={closeHref} closeLabel={t("T-291")}>
           <ActionForm action={proposeOccasionAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="slug" value={slug} />
@@ -621,7 +621,7 @@ async function Actividades({
       ) : null}
 
       {canOperate && accion === "serie" ? (
-        <ResourcePanel title={crearSerie ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+        <ResourcePanel title={crearSerie} closeHref={closeHref} closeLabel={t("T-291")}>
           <ActionForm action={createSeriesAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="slug" value={slug} />

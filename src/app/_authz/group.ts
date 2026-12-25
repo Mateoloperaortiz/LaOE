@@ -7,7 +7,7 @@ import { getGroup, listMyGroupRoles, type WorkGroupRow } from "@/modules/permane
 // Guards de las páginas de permanencia (ADR-036 regla 10): el líder de un grupo lo opera y el
 // evaluador de un grupo entra a la bandeja; ambos derivados de los datos, sin permiso técnico.
 
-export interface OperatorContext {
+interface OperatorContext {
   actor: { personId: string; ip: string | null };
   isAdmin: boolean;
   group: WorkGroupRow;
@@ -37,7 +37,7 @@ export async function requireGroupOperator(
   };
 }
 
-export interface EvaluatorContext {
+interface EvaluatorContext {
   actor: { personId: string; ip: string | null };
   isAdmin: boolean;
   /** Ids de los grupos que evalúa; null para ADMIN, que ve todos. */

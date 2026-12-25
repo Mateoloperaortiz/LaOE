@@ -15,7 +15,7 @@ import { CARNET_TOKEN, createWalletCarnetToken } from "./carnet-pure";
 import { ForbiddenError } from "./errors";
 import { assertAdmin } from "./guards";
 
-export interface CarnetCredential {
+interface CarnetCredential {
   personId: string;
   token: string;
   walletEpoch: number;

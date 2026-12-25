@@ -10,7 +10,7 @@ import { voteAction } from "./actions";
 // Las votaciones de una asamblea desde el celular (ADR-180 regla 4): vota quien tiene su asistencia
 // aprobada, una vez por consulta. Las consultas cambian en vivo (ADR-179).
 
-export const metadata: Metadata = { title: tList("T-5002")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-5002")[0] };
 
 export default async function AsambleaPage({
   params,
@@ -48,11 +48,9 @@ export default async function AsambleaPage({
           statuses: { ...statuses },
           votes: t("T-5000"),
           secret: t("T-5001"),
-          empty: nadaAbierto ?? "",
+          empty: nadaAbierto,
         }}
-        {...(present
-          ? { member: { action: voteAction, vote: votar ?? "", voted: yaVotaste ?? "" } }
-          : {})}
+        {...(present ? { member: { action: voteAction, vote: votar, voted: yaVotaste } } : {})}
       />
     </div>
   );

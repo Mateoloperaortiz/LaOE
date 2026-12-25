@@ -97,7 +97,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
           {t("T-250")}
         </AdminSubmitButton>
       </ActionForm>
-      <Bloque titulo={resultado ?? ""}>
+      <Bloque titulo={resultado}>
         <Desglose
           result={view.result}
           closed={closed}
@@ -111,7 +111,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
         </p>
       </Bloque>
       {decisions.length > 0 ? (
-        <Bloque titulo={decisiones ?? ""}>
+        <Bloque titulo={decisiones}>
           <ul className="flex list-none flex-col gap-2 p-0">
             {decisions.map((decision) => (
               <li key={decision.committeeId ?? "persona"} className="text-sm">
@@ -120,7 +120,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
                 ) : null}
                 {t("T-831", {
                   decisión: decisionLabels[decision.decision] ?? decision.decision,
-                  motivo: decision.reason || (reasonLabels[decision.proposalReason] ?? ""),
+                  motivo: decision.reason || reasonLabels[decision.proposalReason],
                   quien: decision.decidedByName,
                   fecha: formatDateTime(decision.decidedAt),
                 })}
@@ -129,7 +129,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
           </ul>
         </Bloque>
       ) : null}
-      <Bloque titulo={creditos ?? ""}>
+      <Bloque titulo={creditos}>
         {credits.length === 0 ? (
           <p className="text-tinta-suave">{t("T-693")}</p>
         ) : (
@@ -151,7 +151,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
         ) : null}
       </Bloque>
       {accion === "credito" && !closed ? (
-        <ResourcePanel title={creditoTitulo ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+        <ResourcePanel title={creditoTitulo} closeHref={closeHref} closeLabel={t("T-291")}>
           {error ? (
             <p role="alert" className="font-semibold text-oe-orange">
               {error}
@@ -160,7 +160,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
           <ActionForm action={grantCreditAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="personId" value={personId} />
-              <Campo id="campo-ruleId" label={campoCriterio ?? ""}>
+              <Campo id="campo-ruleId" label={campoCriterio}>
                 <select id="campo-ruleId" name="ruleId" required className={inputClass}>
                   {manualRules.map((rule) => (
                     <option key={rule.id} value={rule.id}>
@@ -170,7 +170,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
                   ))}
                 </select>
               </Campo>
-              <Campo id="campo-value" label={campoValor ?? ""}>
+              <Campo id="campo-value" label={campoValor}>
                 <input
                   id="campo-value"
                   name="value"
@@ -181,7 +181,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
                   className={inputClass}
                 />
               </Campo>
-              <Campo id="campo-reason" label={campoMotivo ?? ""}>
+              <Campo id="campo-reason" label={campoMotivo}>
                 <textarea
                   id="campo-reason"
                   name="reason"

@@ -60,7 +60,7 @@ export const recognitionInputSchema = z
     path: ["award"],
     message: t("T-260"),
   });
-export type RecognitionInput = z.infer<typeof recognitionInputSchema>;
+type RecognitionInput = z.infer<typeof recognitionInputSchema>;
 
 export const MONTHS = [
   "enero",
@@ -81,7 +81,7 @@ export function monthName(month: number | null): string {
   return month ? (MONTHS[month - 1] ?? String(month)) : "";
 }
 
-export interface RecognitionContext {
+interface RecognitionContext {
   personName: string;
   committeeName: string;
   committeeSlug: string;
@@ -89,12 +89,12 @@ export interface RecognitionContext {
   publish: boolean;
 }
 
-export interface RecognitionResult {
+interface RecognitionResult {
   id: string;
   announcementId: string | null;
 }
 
-export async function grantRecognition(
+async function grantRecognition(
   ctx: CommandContext,
   input: RecognitionInput,
   context: RecognitionContext,

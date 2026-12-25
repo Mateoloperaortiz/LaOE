@@ -9,22 +9,22 @@ export const HONORARY_REQUIREMENTS = [
   "WORK_COMMITTEE_YEAR",
 ] as const;
 
-export type HonoraryRequirement = (typeof HONORARY_REQUIREMENTS)[number];
+type HonoraryRequirement = (typeof HONORARY_REQUIREMENTS)[number];
 
 /** Cuatro de los cinco requisitos (Regl. art. 23). */
-export const MIN_HONORARY_REQUIREMENTS = 4;
+const MIN_HONORARY_REQUIREMENTS = 4;
 /** Seis semestres acumulados como miembro activo (art. 23.3). */
-export const MIN_ACTIVE_SEMESTERS = 6;
+const MIN_ACTIVE_SEMESTERS = 6;
 /** Un año en un comité de trabajo: dos términos (art. 23.5). */
-export const MIN_WORK_COMMITTEE_TERMS = 2;
+const MIN_WORK_COMMITTEE_TERMS = 2;
 
-export interface TermRef {
+interface TermRef {
   id: string;
   code: string;
   endsOn: string;
 }
 
-export interface RoleSpan {
+interface RoleSpan {
   termId: string;
   startedAt: Date;
   endedAt: Date | null;
@@ -45,7 +45,7 @@ export interface HonoraryFacts {
   workCommitteeTermIds: readonly string[];
 }
 
-export interface HonoraryItem {
+interface HonoraryItem {
   code: HonoraryRequirement;
   met: boolean;
   /** Cuánto lleva: cargos completos, semestres, años de junta, términos de CT. */

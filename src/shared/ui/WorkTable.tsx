@@ -14,7 +14,7 @@ import { TableSelectAll } from "@/shared/ui/TableSelectAll";
 
 export type WorkTableDensity = "comoda" | "compacta";
 
-export type WorkTableColumn = {
+type WorkTableColumn = {
   key: string;
   label: string;
   /** Alinea a la derecha las cifras. */
@@ -25,7 +25,7 @@ export type WorkTableColumn = {
   sort?: { href: string; direction: "asc" | "desc" | null };
 };
 
-export type WorkTableRow = {
+type WorkTableRow = {
   id: string;
   cells: Record<string, ReactNode>;
   /** El registro abierto en la vista dividida. */

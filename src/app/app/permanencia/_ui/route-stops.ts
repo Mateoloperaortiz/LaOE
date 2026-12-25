@@ -4,7 +4,7 @@ import type { CommitteeResult, CriterionResult } from "@/modules/permanence";
 // con su estado, y la meta es el umbral. Lógica pura, para probarla sin pantalla.
 
 export const STOP_STATES = ["done", "progress", "todo", "closed"] as const;
-export type StopState = (typeof STOP_STATES)[number];
+type StopState = (typeof STOP_STATES)[number];
 
 /** Margen para comparar puntos con decimales sin que un redondeo cambie el estado. */
 const EPSILON = 0.005;
@@ -21,7 +21,7 @@ export function stopState(
   return criterion.achieved > EPSILON ? "progress" : "todo";
 }
 
-export interface RouteStop {
+interface RouteStop {
   key: string;
   label: string;
   state: StopState;

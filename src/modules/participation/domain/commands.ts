@@ -51,7 +51,7 @@ import { countPendingGamification } from "./rewards";
 // el guard público de terms usa ctx.tx para coordinar el cierre sin tomar otra conexión del pool.
 
 /** El término que contiene la fecha de inicio (en Bogotá) y la ventana por defecto. */
-export async function resolveOccasionContext(startsAt: Date): Promise<OccasionContext> {
+async function resolveOccasionContext(startsAt: Date): Promise<OccasionContext> {
   const term = await findTermContaining(todayKey(startsAt));
   if (!term) {
     throw new DomainError(t("T-675"), "startsAt");

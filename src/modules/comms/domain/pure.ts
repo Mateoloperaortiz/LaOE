@@ -5,7 +5,7 @@ import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/
 
 // Reglas de comunicaciones sin I/O (ADR-023, ADR-038).
 
-export type Route = "primary" | "overflow";
+type Route = "primary" | "overflow";
 
 /** Resend mientras el contador del día esté por debajo del límite; desde ahí, SES. */
 export function chooseRoute(
@@ -55,9 +55,7 @@ export interface QuotaCut {
  * Como se guarda: con su causa en `campaigns.quotaCut`, o la fecha sola que las versiones anteriores a la
  * regla dejaban en `campaigns.quotaExhaustedAt`.
  */
-export type StoredQuotaCut =
-  | string
-  | { provider: string; reason: QuotaReason; at: string; until: string };
+type StoredQuotaCut = string | { provider: string; reason: QuotaReason; at: string; until: string };
 
 /** Lo que dura el corte por una ráfaga cuando el proveedor no dice cuánto esperar. */
 const BURST_CUT_DEFAULT_MINUTES = 15;

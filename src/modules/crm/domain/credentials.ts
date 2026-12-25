@@ -13,9 +13,9 @@ import { listRecognitionsFor } from "./recognitions";
 // elemento se publica a pedido de ella, con un identificador público al azar y la foto de lo que dice;
 // la página pública solo muestra esa credencial. El título siempre lo arma la casa, nunca la persona.
 
-export type CredentialKind = "COMMITTEE" | "RECOGNITION";
+type CredentialKind = "COMMITTEE" | "RECOGNITION";
 
-export interface TrajectoryItem {
+interface TrajectoryItem {
   kind: CredentialKind;
   sourceId: string;
   title: string;
@@ -23,7 +23,7 @@ export interface TrajectoryItem {
   credential: { publicId: string; publishedAt: Date } | null;
 }
 
-export interface PublicCredential {
+interface PublicCredential {
   personName: string;
   title: string;
   termCode: string;

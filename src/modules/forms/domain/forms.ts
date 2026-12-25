@@ -23,7 +23,7 @@ import {
 // Formularios propios (ADR-013, ADR-037): recurso del kit para lo simple (crear, editar, abrir, cerrar) y
 // constructor a medida para campos y acciones.
 
-export type FormRecord = typeof form.$inferSelect;
+type FormRecord = typeof form.$inferSelect;
 
 const localDateTime = z
   .string()
@@ -65,7 +65,7 @@ export interface FormListRow extends FormRecord {
   submissionCount: number;
 }
 
-export interface FormListParams {
+interface FormListParams {
   q: string;
   audience?: string | undefined;
   status?: string | undefined;

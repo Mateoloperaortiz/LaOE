@@ -72,7 +72,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
       {writes ? (
         <div className="grid gap-6 lg:grid-cols-2">
           <form action={saveCapEntryAction} className="flex flex-col gap-3">
-            <h2 className="text-display-md">{(planTitulo ?? "").replace("{mes}", month)}</h2>
+            <h2 className="text-display-md">{planTitulo.replace("{mes}", month)}</h2>
             <input type="hidden" name="slug" value={committee.slug} />
             <input type="hidden" name="committeeId" value={committee.id} />
             <input type="hidden" name="kind" value="CAP_PLAN" />
@@ -97,7 +97,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
             <input type="hidden" name="slug" value={committee.slug} />
             <input type="hidden" name="committeeId" value={committee.id} />
             <input type="hidden" name="kind" value="CAP_MEETING" />
-            <Field id="reunion-fecha" label={fechaReunion ?? ""}>
+            <Field id="reunion-fecha" label={fechaReunion}>
               <TextInput
                 id="reunion-fecha"
                 name="occurredOn"
@@ -123,15 +123,15 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
           {historia}
         </h2>
         {log.length === 0 ? (
-          <EmptyState title={vacio ?? ""} />
+          <EmptyState title={vacio} />
         ) : (
           <ol className="m-0 flex list-none flex-col gap-4 p-0">
             {log.map((entry) => (
               <li key={entry.id} className="flex flex-col gap-2 border-l-2 border-borde pl-3">
                 <p className="m-0 font-semibold">
                   {entry.kind === "CAP_PLAN"
-                    ? (planDelMes ?? "").replace("{mes}", entry.month ?? "")
-                    : (notaDeReunion ?? "").replace(
+                    ? planDelMes.replace("{mes}", entry.month ?? "")
+                    : notaDeReunion.replace(
                         "{fecha}",
                         formatDate(new Date(`${entry.occurredOn}T12:00:00Z`)),
                       )}

@@ -26,11 +26,11 @@ export const VIABILITY_ALERTS = [
 ] as const satisfies readonly ViabilityAlert[];
 
 /** Regl. art. 26: tres direcciones, seis miembros fuera de la mesa, tres faltas; art. 25: diez miembros y 90 %. */
-export const MIN_DIRECTIONS = 3;
-export const MIN_MEMBERS = 6;
-export const MAX_ABSENCES = 3;
-export const TRIAL_MIN_MEMBERS = 10;
-export const TRIAL_MIN_ATTENDANCE = 0.9;
+const MIN_DIRECTIONS = 3;
+const MIN_MEMBERS = 6;
+const MAX_ABSENCES = 3;
+const TRIAL_MIN_MEMBERS = 10;
+const TRIAL_MIN_ATTENDANCE = 0.9;
 export const TRIAL_ENDING_DAYS = 30;
 
 export interface ViabilityInput {

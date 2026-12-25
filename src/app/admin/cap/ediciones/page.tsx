@@ -29,11 +29,11 @@ export default async function Page() {
         <Link href="/admin/cap">{volver}</Link>
       </p>
       <WorkTable
-        caption={heading ?? ""}
+        caption={heading}
         columns={[
-          { key: "edicion", label: edicion ?? "" },
-          { key: "empalmes", label: empalmes ?? "" },
-          { key: "estado", label: estado ?? "" },
+          { key: "edicion", label: edicion },
+          { key: "empalmes", label: empalmes },
+          { key: "estado", label: estado },
         ]}
         rows={rows.map((row) => ({
           id: row.id,
@@ -57,7 +57,7 @@ export default async function Page() {
             ),
           },
         }))}
-        empty={<EmptyState title={vacio ?? ""} />}
+        empty={<EmptyState title={vacio} />}
       />
     </div>
   );

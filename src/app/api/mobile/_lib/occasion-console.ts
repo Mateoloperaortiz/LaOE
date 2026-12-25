@@ -104,7 +104,7 @@ export async function occasionConsole(
   const screen: MobileScreen = {
     title,
     subtitle,
-    links: [{ id: "field", title: tList("T-4909")[0] ?? "", href: "/admin/campo" }],
+    links: [{ id: "field", title: tList("T-4909")[0], href: "/admin/campo" }],
     logistics: {
       kind: "console",
       id,
@@ -252,7 +252,7 @@ export async function occasionConsole(
     id: "filters",
     title: columns[4],
     rows: [
-      link(path, tList("T-639")[0] ?? ""),
+      link(path, tList("T-639")[0]),
       ...CHECK_IN_STATUSES.map((s) => link(`${path}?estado=${s}`, statuses[s])),
     ],
   });

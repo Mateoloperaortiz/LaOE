@@ -162,7 +162,7 @@ const EFFECTS: Record<CheckInStatus, Effects> = {
   },
 };
 
-export interface CheckInChange {
+interface CheckInChange {
   occasion: OccasionRow;
   personId: string;
   /** La asistencia tomada con su candado (`lockCheckIns`), o `null` si la persona no tenía y nace. */

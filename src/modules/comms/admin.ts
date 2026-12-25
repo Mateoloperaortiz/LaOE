@@ -81,12 +81,12 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
   columns: [
     {
       key: "createdAt",
-      label: colFecha ?? "",
+      label: colFecha,
       render: (row) => formatDateTime(row.sentAt ?? row.createdAt),
     },
     {
       key: "person",
-      label: colPersona ?? "",
+      label: colPersona,
       render: (row) => ({
         text: row.personName || row.email,
         href: `/admin/personas/${row.personId}`,
@@ -94,44 +94,44 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
     },
     {
       key: "channel",
-      label: colCanal ?? "",
+      label: colCanal,
       render: (row) => ({
         text: channelLabel(row.channel),
         badge: row.channel === "PUSH" ? "amarillo" : "sky",
       }),
     },
-    { key: "kind", label: colTipo ?? "", render: (row) => kindLabel(row.kind) },
-    { key: "subject", label: colAsunto ?? "", render: (row) => row.subject },
+    { key: "kind", label: colTipo, render: (row) => kindLabel(row.kind) },
+    { key: "subject", label: colAsunto, render: (row) => row.subject },
     {
       key: "status",
-      label: colEstado ?? "",
+      label: colEstado,
       render: (row) => ({
         text: statusLabel(row.status),
         badge: row.status === "SENT" ? "azul" : "naranja",
       }),
     },
-    { key: "provider", label: colProveedor ?? "", render: (row) => providerLabel(row.provider) },
-    { key: "campaign", label: colCampaña ?? "", render: (row) => row.campaignName ?? null },
+    { key: "provider", label: colProveedor, render: (row) => providerLabel(row.provider) },
+    { key: "campaign", label: colCampaña, render: (row) => row.campaignName ?? null },
   ],
   filters: async () => [
     {
       key: "channel",
-      label: fCanal ?? "",
+      label: fCanal,
       options: CHANNELS.map((value) => ({ value, label: channelLabel(value) })),
     },
     {
       key: "kind",
-      label: fTipo ?? "",
+      label: fTipo,
       options: MESSAGE_KINDS.map((value) => ({ value, label: kindLabel(value) })),
     },
     {
       key: "status",
-      label: fEstado ?? "",
+      label: fEstado,
       options: STATUSES.map((value) => ({ value, label: statusLabel(value) })),
     },
     {
       key: "campaignId",
-      label: fCampaña ?? "",
+      label: fCampaña,
       options: (await listCampaignOptions()).map((item) => ({ value: item.id, label: item.name })),
     },
   ],
@@ -172,12 +172,12 @@ const [tColIdentificador, tColNombre, tColAsunto, tColActualizada] = tList("T-11
 const [fieldSlug, fieldName, fieldSubject, fieldBody] = tList("T-1117");
 
 const templateFields: FieldDefinition[] = [
-  { name: "slug", label: fieldSlug ?? "", type: "text", required: true, placeholder: "bienvenida" },
-  { name: "name", label: fieldName ?? "", type: "text", required: true },
-  { name: "subject", label: fieldSubject ?? "", type: "text", required: true },
+  { name: "slug", label: fieldSlug, type: "text", required: true, placeholder: "bienvenida" },
+  { name: "name", label: fieldName, type: "text", required: true },
+  { name: "subject", label: fieldSubject, type: "text", required: true },
   {
     name: "body",
-    label: fieldBody ?? "",
+    label: fieldBody,
     type: "textarea",
     textVariant: "code",
     rows: 14,
@@ -190,16 +190,16 @@ export const templatesResource: ResourceDefinition<TemplateRow, TemplateInput> =
   names: { plural: plantillasPlural, singular: plantillasPlural },
   basePath: "/admin/plantillas",
   columns: [
-    { key: "slug", label: tColIdentificador ?? "", render: (row) => row.slug },
+    { key: "slug", label: tColIdentificador, render: (row) => row.slug },
     {
       key: "name",
-      label: tColNombre ?? "",
+      label: tColNombre,
       render: (row) => ({ text: row.name, href: `/admin/plantillas/${row.id}` }),
     },
-    { key: "subject", label: tColAsunto ?? "", render: (row) => row.subject },
+    { key: "subject", label: tColAsunto, render: (row) => row.subject },
     {
       key: "updatedAt",
-      label: tColActualizada ?? "",
+      label: tColActualizada,
       render: (row) => formatDateTime(row.updatedAt),
     },
   ],
@@ -272,14 +272,14 @@ export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInpu
   columns: [
     {
       key: "name",
-      label: cNombre ?? "",
+      label: cNombre,
       render: (row) => ({ text: row.name, href: `/admin/campanas/${row.id}` }),
     },
-    { key: "template", label: cPlantilla ?? "", render: (row) => row.templateName },
-    { key: "segment", label: cSegmento ?? "", render: (row) => row.segmentName },
+    { key: "template", label: cPlantilla, render: (row) => row.templateName },
+    { key: "segment", label: cSegmento, render: (row) => row.segmentName },
     {
       key: "status",
-      label: cEstado ?? "",
+      label: cEstado,
       render: (row) => ({
         text: campaignStatusLabel(row.status),
         badge: campaignBadge(row.status),
@@ -287,35 +287,35 @@ export const campaignsResource: ResourceDefinition<CampaignListRow, CampaignInpu
     },
     {
       key: "scheduledAt",
-      label: cProgramada ?? "",
+      label: cProgramada,
       render: (row) => (row.scheduledAt ? formatDateTime(row.scheduledAt) : null),
     },
     {
       key: "sent",
-      label: cEnviados ?? "",
+      label: cEnviados,
       render: (row) => (row.status === "DRAFT" ? null : `${row.sentCount} / ${row.totalCount}`),
     },
   ],
   filters: [
     {
       key: "status",
-      label: cEstado ?? "",
+      label: cEstado,
       options: CAMPAIGN_STATUSES.map((value) => ({ value, label: campaignStatusLabel(value) })),
     },
   ],
   schema: campaignInputSchema,
   fields: async () => [
-    { name: "name", label: fNombre ?? "", type: "text", required: true },
+    { name: "name", label: fNombre, type: "text", required: true },
     {
       name: "templateId",
-      label: fPlantilla ?? "",
+      label: fPlantilla,
       type: "select",
       required: true,
       options: (await listTemplateOptions()).map((item) => ({ value: item.id, label: item.name })),
     },
     {
       name: "segmentId",
-      label: fSegmento ?? "",
+      label: fSegmento,
       type: "select",
       required: true,
       options: (await listAllSegments()).map((item) => ({ value: item.id, label: item.name })),

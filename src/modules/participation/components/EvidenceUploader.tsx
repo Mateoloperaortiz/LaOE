@@ -98,10 +98,10 @@ export function EvidenceUploader({
 
   /** Por qué ese archivo no se sube, o `null` si entra. Cada borde del tamaño dice el suyo. */
   function rejectionOf(file: File): string | null {
-    if (files.length >= maxFiles) return errors[2] ?? "";
-    if (!allowedTypes.includes(file.type)) return errors[0] ?? "";
+    if (files.length >= maxFiles) return errors[2];
+    if (!allowedTypes.includes(file.type)) return errors[0];
     if (file.size < minBytes) return t("T-3264");
-    if (file.size > maxBytes) return errors[1] ?? "";
+    if (file.size > maxBytes) return errors[1];
     return null;
   }
 
@@ -133,7 +133,7 @@ export function EvidenceUploader({
       ]);
     } catch {
       // Cualquier fallo lleva el texto de la evidencia: lo que diga la casa no se repite acá.
-      setMessage(errors[3] ?? "");
+      setMessage(errors[3]);
     } finally {
       setUploading(false);
       clearPicker();

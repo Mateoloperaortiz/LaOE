@@ -26,7 +26,7 @@ import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 // Mover es un comando con interacción en el sujeto; llegar a una etapa ganada o perdida cierra la
 // tarjeta; en admisión, "dar de alta" crea la membresía y mueve la tarjeta en la misma transacción.
 
-export type CardRecord = typeof card.$inferSelect;
+type CardRecord = typeof card.$inferSelect;
 
 const localDateTime = z
   .string()
@@ -47,7 +47,7 @@ export const cardInputSchema = z
     message: t("T-974"),
   });
 
-export type CardInput = z.infer<typeof cardInputSchema>;
+type CardInput = z.infer<typeof cardInputSchema>;
 
 export const cardUpdateSchema = z.object({
   title: z.string().trim().min(1).max(160),
@@ -57,9 +57,9 @@ export const cardUpdateSchema = z.object({
   counterpart: z.string().trim().max(2000).optional(),
 });
 
-export type CardUpdateInput = z.infer<typeof cardUpdateSchema>;
+type CardUpdateInput = z.infer<typeof cardUpdateSchema>;
 
-export interface CardView extends CardRecord {
+interface CardView extends CardRecord {
   subjectName: string;
   subjectHref: string;
   editionName: string | null;
@@ -71,7 +71,7 @@ export interface CardView extends CardRecord {
   stageIsLost: boolean;
 }
 
-export interface BoardColumn {
+interface BoardColumn {
   id: string;
   name: string;
   sortOrder: number;
@@ -471,7 +471,7 @@ export async function moveCard(
 }
 
 /** Se edita desde la página de su pipeline, que es obligatorio (ADR-122 regla 1). */
-export async function updateCard(
+async function updateCard(
   ctx: CommandContext,
   cardId: string,
   input: CardUpdateInput,
@@ -512,7 +512,7 @@ export async function updateCard(
  * "Dar de alta" desde la tarjeta (ADR-037 regla 8): `people.admitPerson` y la tarjeta a la etapa ganada
  * en la misma transacción.
  */
-export async function admitFromCard(
+async function admitFromCard(
   ctx: CommandContext,
   cardId: string,
   input: AdmitInput,
@@ -557,7 +557,7 @@ async function cardOfPage(
 }
 
 /** Nota sobre el sujeto de la tarjeta, persona u organización, desde la página de su pipeline. */
-export async function addCardNote(
+async function addCardNote(
   ctx: CommandContext,
   cardId: string,
   body: string,
@@ -581,10 +581,10 @@ export const cardTaskInputSchema = taskInputSchema.pick({
   dueAt: true,
 });
 
-export type CardTaskInput = z.infer<typeof cardTaskInputSchema>;
+type CardTaskInput = z.infer<typeof cardTaskInputSchema>;
 
 /** Tarea ligada a la tarjeta y a su sujeto, desde la página de su pipeline. */
-export async function createCardTask(
+async function createCardTask(
   ctx: CommandContext,
   cardId: string,
   input: CardTaskInput,

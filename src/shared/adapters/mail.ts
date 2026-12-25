@@ -216,7 +216,7 @@ export interface MailTransports {
   overflow: MailTransport | null;
 }
 
-export interface MailConfig {
+interface MailConfig {
   mailer: "console" | "resend";
   from: string;
   resendApiKey: string | undefined;

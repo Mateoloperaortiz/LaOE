@@ -63,10 +63,10 @@ export function AvalHistoria({
           const who = entry.authorId ? (names.get(entry.authorId) ?? "—") : "—";
           const heading =
             entry.kind === "SUBMITTED"
-              ? (enviada ?? "").replace("{versión}", String(entry.version))
+              ? enviada.replace("{versión}", String(entry.version))
               : entry.kind === "RETURNED"
                 ? devuelto
-                : (semaforo ?? "").replace(
+                : semaforo.replace(
                     "{nivel}",
                     entry.riskLevel ? riskLevelLabel(entry.riskLevel).toLowerCase() : "",
                   );

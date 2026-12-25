@@ -34,7 +34,7 @@ export function Seguimiento({ tracker }: { tracker: RecordingTracker }) {
     value === null ? "—" : value.toLocaleString("es-CO", { maximumFractionDigits: 1 });
   const caption = `${t("T-3190")} · ${t("T-2825", { dia: tracker.day })}`;
   return (
-    <Section title={tList("T-2805")[11] ?? ""}>
+    <Section title={tList("T-2805")[11]}>
       <p className="text-tinta-suave">{t("T-3181")}</p>
 
       {tracker.current ? (

@@ -42,7 +42,7 @@ import { type BoardSeat, currentSeatAuthority, seatsDecidedBy } from "./board-se
 // se lee cada pocos minutos (un programado). Cada evento se edita donde nació, y en la siguiente
 // lectura gana ese lado.
 
-export type BoardEventRow = typeof boardCalendarEvent.$inferSelect;
+type BoardEventRow = typeof boardCalendarEvent.$inferSelect;
 
 const SYNC_ID = "JUNTA";
 /** Lo que la casa lee de Google: un mes atrás y un año adelante. */
@@ -53,7 +53,7 @@ const PULL_OVERLAP_MS = 2 * 60 * 1000;
 
 const guard = (index: number) => tList("T-5120")[index] ?? "";
 
-export const boardEventInputSchema = z.object({
+const boardEventInputSchema = z.object({
   title: z.string().trim().min(2).max(200),
   area: z.enum(BOARD_CALENDAR_AREAS),
   startsAt: z.string().regex(LOCAL_INPUT),
@@ -62,7 +62,7 @@ export const boardEventInputSchema = z.object({
   description: z.string().trim().max(4000).default(""),
 });
 
-export type BoardEventInput = z.input<typeof boardEventInputSchema>;
+type BoardEventInput = z.input<typeof boardEventInputSchema>;
 
 /** El cargo que decide por un área: la junta en pleno la convoca la Presidencia. */
 function seatOf(area: BoardCalendarArea): BoardSeat {
@@ -89,7 +89,7 @@ async function announceChange(ctx: CommandContext, id: string) {
 }
 
 /** Agenda quien tiene un cargo de la junta este semestre, por su área o por la junta en pleno. */
-export async function createBoardEvent(
+async function createBoardEvent(
   ctx: CommandContext,
   raw: BoardEventInput,
 ): Promise<{ id: string }> {
@@ -153,7 +153,7 @@ async function editable(ctx: CommandContext, id: string): Promise<BoardEventRow>
   return row;
 }
 
-export async function updateBoardEvent(
+async function updateBoardEvent(
   ctx: CommandContext,
   id: string,
   raw: BoardEventInput,
@@ -197,7 +197,7 @@ export async function updateBoardEvent(
     await announceChange(ctx, id);
 }
 
-export async function cancelBoardEvent(ctx: CommandContext, id: string): Promise<void> {
+async function cancelBoardEvent(ctx: CommandContext, id: string): Promise<void> {
   const row = await editable(ctx, id);
   await ctx.tx
     .update(boardCalendarEvent)
@@ -240,7 +240,7 @@ export async function getBoardEvent(
   return row ?? null;
 }
 
-export interface BoardCalendarStatus {
+interface BoardCalendarStatus {
   configured: boolean;
   lastPulledAt: Date | null;
   lastError: string;

@@ -33,7 +33,7 @@ type Clock = () => Date;
 
 const systemClock: Clock = () => new Date();
 
-export type ProcessOutcome = "idle" | "processed" | "failed";
+type ProcessOutcome = "idle" | "processed" | "failed";
 
 type OutboxRow = typeof outbox.$inferSelect;
 
@@ -408,7 +408,7 @@ export async function drain(
   return result;
 }
 
-export interface PollerOptions {
+interface PollerOptions {
   intervalMs: number;
   batchSize: number;
   handlerTimeoutMs: number;

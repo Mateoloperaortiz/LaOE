@@ -13,7 +13,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 
 // Rankings del término para GH (ADR-008, ADR-024): tableros completos de nuevos, veteranos y comités.
 
-export const metadata: Metadata = { title: tList("T-664")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-664")[0] };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -55,8 +55,8 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
   });
 
   const boards: Array<[string, typeof nuevos]> = [
-    [tabNuevos ?? "", nuevos],
-    [tabVeteranos ?? "", veteranos],
+    [tabNuevos, nuevos],
+    [tabVeteranos, veteranos],
   ];
 
   return (
@@ -131,7 +131,7 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
         </section>
       ))}
 
-      <section aria-label={tabComites ?? ""} className="flex flex-col gap-3">
+      <section aria-label={tabComites} className="flex flex-col gap-3">
         <h2 className="text-display-md">{tabComites}</h2>
         {comites.length > 0 && (
           <p className="max-w-prose text-sm text-tinta-suave">
@@ -141,7 +141,7 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
         {comites.length === 0 ? (
           <p className="text-tinta-suave">{t("T-542")}</p>
         ) : (
-          <AdminTableRegion label={tabComites ?? ""} className="overflow-x-auto">
+          <AdminTableRegion label={tabComites} className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left">

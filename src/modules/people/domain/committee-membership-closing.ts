@@ -8,7 +8,7 @@ import { endRoles } from "./committee-role-assignments";
 // cierran una pertenencia: el cambio de comités, la salida por el cierre de permanencia, la baja y
 // la anonimización. No recalcula las asambleas ya cerradas (decisión abierta 39).
 
-export interface ClosingMembership {
+interface ClosingMembership {
   id: string;
   personId: string;
   committeeId: string;

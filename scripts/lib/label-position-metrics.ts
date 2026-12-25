@@ -934,7 +934,7 @@ export function labelCalls(files: TextFile[]): LabelCall[] {
  * - `none`: no tiene respaldo.
  */
 export const FALLBACK_SHAPES = ["raw", "empty", "other", "none"] as const;
-export type FallbackShape = (typeof FALLBACK_SHAPES)[number];
+type FallbackShape = (typeof FALLBACK_SHAPES)[number];
 
 export interface LabelFallback {
   path: string;

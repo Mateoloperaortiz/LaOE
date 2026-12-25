@@ -102,7 +102,7 @@ async function ownedTeam(exec: Executor, competitionId: string, teamId: string) 
 
 // --- Competencia ---------------------------------------------------------------------------------
 
-export const competitionInputSchema = z.object({
+const competitionInputSchema = z.object({
   editionId: idField,
   slug: z
     .string()
@@ -140,7 +140,7 @@ export async function createCompetition(
   }
 }
 
-export const competitionSettingsSchema = z.object({
+const competitionSettingsSchema = z.object({
   name: z.string().trim().min(2).max(80),
   firstDayOn: z.iso.date().nullable().default(null),
   secondDayOn: z.iso.date().nullable().default(null),
@@ -238,7 +238,7 @@ export async function setStandingsVisibility(
 
 // --- Equipos -------------------------------------------------------------------------------------
 
-export const teamInputSchema = z.object({
+const teamInputSchema = z.object({
   number: z.coerce.number().int().min(1).max(99),
   name: z.string().trim().min(1).max(60),
   color: z
@@ -298,7 +298,7 @@ export async function createTeam(
   }
 }
 
-export const teamUpdateSchema = teamInputSchema.omit({ submissionId: true });
+const teamUpdateSchema = teamInputSchema.omit({ submissionId: true });
 export type TeamUpdateInput = z.input<typeof teamUpdateSchema>;
 
 export async function updateTeam(
@@ -399,7 +399,7 @@ export async function issueTeamCodes(
 
 // --- Bases ---------------------------------------------------------------------------------------
 
-export const baseInputSchema = z.object({
+const baseInputSchema = z.object({
   day,
   orderIndex: z.coerce.number().int().min(0).max(99),
   name: z.string().trim().min(1).max(60),
@@ -482,7 +482,7 @@ export async function saveBase(
 
 // --- Personal ------------------------------------------------------------------------------------
 
-export const staffInputSchema = z.object({
+const staffInputSchema = z.object({
   personId: idField,
   role: z.enum(["OPERATOR", "JUDGE"]),
   baseId: z.string().trim().min(1).nullable().default(null),
@@ -612,7 +612,7 @@ export async function removeSupport(
 
 // --- Anuncios ------------------------------------------------------------------------------------
 
-export const announcementInputSchema = z.object({
+const announcementInputSchema = z.object({
   message: z.string().trim().min(1).max(280),
   level: z.enum(["INFO", "WARNING", "URGENT"]).default("INFO"),
 });
@@ -671,7 +671,7 @@ export async function setAnnouncementActive(
 
 export const EXTRA_KINDS = ["DIRECT", "THE_CHALLENGE_RUBRIC"] as const;
 
-export const extraInputSchema = z.object({
+const extraInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   day,
   /** Puntos directos, o la rúbrica de The Challenge: 5 criterios y total × 10 (ADR-089 regla 7). */
@@ -764,7 +764,7 @@ async function applyExtraTotal(
   return delta;
 }
 
-export const extraPointsSchema = z.object({
+const extraPointsSchema = z.object({
   extraId: idField,
   teamId: idField,
   total: z.coerce.number().int().min(-100_000).max(100_000),
@@ -796,7 +796,7 @@ export async function setExtraPoints(
   return { delta };
 }
 
-export const rubricScoresSchema = z.object({
+const rubricScoresSchema = z.object({
   extraId: idField,
   teamId: idField,
   /** Una nota por criterio, en el orden de la rúbrica. */
@@ -856,7 +856,7 @@ export async function setRubricScores(
   return { total, points, delta };
 }
 
-export const adjustmentInputSchema = z.object({
+const adjustmentInputSchema = z.object({
   teamId: idField,
   day,
   points: z.coerce

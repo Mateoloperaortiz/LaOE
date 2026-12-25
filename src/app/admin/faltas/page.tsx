@@ -77,10 +77,10 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
     : [];
 
   const form = creating ? (
-    <DetailPanel title={registrar ?? ""} closeHref={close} closeLabel={volver ?? ""}>
+    <DetailPanel title={registrar} closeHref={close} closeLabel={volver}>
       <p className="text-sm text-tinta-secundaria">{t("T-2231")}</p>
       <form action={recordGhSanctionAction} className="flex flex-col gap-3">
-        <Field id="falta-persona" label={persona ?? ""}>
+        <Field id="falta-persona" label={persona}>
           <Select id="falta-persona" name="personId" required defaultValue="">
             <option value="" disabled>
               {eligePersona}
@@ -92,7 +92,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
             ))}
           </Select>
         </Field>
-        <Field id="falta-tipo" label={campoTipo ?? ""}>
+        <Field id="falta-tipo" label={campoTipo}>
           <Select id="falta-tipo" name="kind" required>
             {SANCTION_KINDS.map((code) => (
               <option key={code} value={code}>
@@ -101,7 +101,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
             ))}
           </Select>
         </Field>
-        <Field id="falta-causa" label={campoCausal ?? ""}>
+        <Field id="falta-causa" label={campoCausal}>
           <TextArea
             id="falta-causa"
             name="cause"
@@ -111,10 +111,10 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
             rows={4}
           />
         </Field>
-        <Field id="falta-referencia" label={campoReferencia ?? ""}>
+        <Field id="falta-referencia" label={campoReferencia}>
           <TextInput id="falta-referencia" name="reference" maxLength={120} />
         </Field>
-        <Field id="falta-fecha" label={campoFecha ?? ""}>
+        <Field id="falta-fecha" label={campoFecha}>
           <TextInput
             id="falta-fecha"
             name="occurredOn"
@@ -123,7 +123,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
             defaultValue={todayKey()}
           />
         </Field>
-        <Field id="falta-hasta" label={campoHasta ?? ""}>
+        <Field id="falta-hasta" label={campoHasta}>
           <TextInput id="falta-hasta" name="suspendedUntil" type="date" />
         </Field>
         <Button type="submit" area="operacion" className="self-start">
@@ -138,7 +138,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
       title={selected.personName}
       eyebrow={selected.kindLabel}
       closeHref={close}
-      closeLabel={volver ?? ""}
+      closeLabel={volver}
     >
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-tinta-secundaria">{fechaFalta}</dt>
@@ -206,13 +206,13 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
       <SplitView
         list={
           <WorkTable
-            caption={heading ?? ""}
+            caption={heading}
             columns={[
-              { key: "persona", label: persona ?? "" },
-              { key: "tipo", label: columnas[1] ?? "" },
-              { key: "comite", label: columnas[2] ?? "" },
-              { key: "fecha", label: columnas[3] ?? "" },
-              { key: "estado", label: columnas[4] ?? "" },
+              { key: "persona", label: persona },
+              { key: "tipo", label: columnas[1] },
+              { key: "comite", label: columnas[2] },
+              { key: "fecha", label: columnas[3] },
+              { key: "estado", label: columnas[4] },
             ]}
             rows={sanctions.map((row) => ({
               id: row.id,
@@ -237,7 +237,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/faltas">)
                 ),
               },
             }))}
-            empty={<EmptyState title={vacio ?? ""} />}
+            empty={<EmptyState title={vacio} />}
           />
         }
         detail={form ?? detail}

@@ -27,9 +27,7 @@ export function agendaItems(occasions: OccasionRow[], editions: MemberEdition[])
       key: `ocasion-${occasion.id}`,
       title: occasion.title,
       label:
-        occasion.kind === "ASSEMBLY"
-          ? (tList("T-522")[1] ?? "")
-          : (categories[occasion.category] ?? ""),
+        occasion.kind === "ASSEMBLY" ? tList("T-522")[1] : (categories[occasion.category] ?? ""),
       startsAt: occasion.startsAt,
       endsAt: occasion.endsAt,
       location: occasion.location,

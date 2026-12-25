@@ -18,7 +18,7 @@ import { rotatingCodeAt, secondsUntilRotation } from "./rotating-code-pure";
 /** Cuántos registros recientes lista la consola. */
 const RECENT_SHOWN = 10;
 
-export interface LiveCheckIn {
+interface LiveCheckIn {
   id: string;
   name: string;
   at: string;
@@ -28,7 +28,7 @@ export interface LiveCheckIn {
   attendanceList: AttendanceList | null;
 }
 
-export interface LiveSnapshot {
+interface LiveSnapshot {
   status: OccasionStatus;
   counts: Record<CheckInStatus, number>;
   recent: LiveCheckIn[];

@@ -134,7 +134,7 @@ export default async function CumplimientoPage({
       <DownloadNotice searchParams={search} />
       {single(search.bonoGuardado) === "1" ? <output>{t("T-4875")}</output> : null}
       {exportLimitNotice(rows.length)}
-      <nav aria-label={filterLabels[0] ?? ""} className="flex flex-wrap gap-2">
+      <nav aria-label={filterLabels[0]} className="flex flex-wrap gap-2">
         {COMPLIANCE_FILTERS.map((key) => (
           <Link
             key={key}

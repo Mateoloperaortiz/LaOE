@@ -16,16 +16,16 @@ import { WORK_COMMITTEES } from "./groups";
 // lectura: los cargos se nombran en la Persona 360 y los comités se siembran y se corrigen en Grupos.
 
 export const BOARD_COMMITTEE_STATES = ["OK", "MISSING", "NO_LEADER", "OTHER_LEADER"] as const;
-export type BoardCommitteeState = (typeof BOARD_COMMITTEE_STATES)[number];
+type BoardCommitteeState = (typeof BOARD_COMMITTEE_STATES)[number];
 
-export interface BoardSeatHolder {
+interface BoardSeatHolder {
   personId: string;
   name: string;
   /** Con membresía activa u honoraria; si no, está en licencia o salió. */
   operational: boolean;
 }
 
-export interface BoardSeatCommittee {
+interface BoardSeatCommittee {
   code: string;
   name: string;
   groupId: string | null;
@@ -34,13 +34,13 @@ export interface BoardSeatCommittee {
   state: BoardCommitteeState;
 }
 
-export interface BoardSeatRow {
+interface BoardSeatRow {
   kind: BoardSeat;
   holders: BoardSeatHolder[];
   committees: BoardSeatCommittee[];
 }
 
-export interface BoardComposition {
+interface BoardComposition {
   seats: BoardSeatRow[];
   /** Cargos vacantes, titulares sin membresía activa y comités que no están al día. */
   issues: number;

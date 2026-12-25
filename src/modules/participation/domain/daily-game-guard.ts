@@ -13,7 +13,7 @@ import { dayKeyFor } from "./gamification-pure";
 type TermRow = NonNullable<Awaited<ReturnType<typeof findTermContaining>>>;
 
 /** Las razones con que la guardia rechaza. Se llaman igual en los cuatro juegos. */
-export type DailyGameRefusal = "NO_TERM" | "EXPIRED" | "NOT_ELIGIBLE" | "TERM_CLOSED";
+type DailyGameRefusal = "NO_TERM" | "EXPIRED" | "NOT_ELIGIBLE" | "TERM_CLOSED";
 type ContinueRefusal = Exclude<DailyGameRefusal, "NO_TERM">;
 
 /**
@@ -43,7 +43,7 @@ export interface DailyGameRules {
   movedTerm: ContinueRefusal;
 }
 
-export type DailyGameStart =
+type DailyGameStart =
   | { ok: false; reason: DailyGameRefusal }
   | { ok: true; day: string; term: TermRow; open: boolean; now: Date };
 

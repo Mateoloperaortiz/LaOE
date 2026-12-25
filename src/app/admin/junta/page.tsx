@@ -33,7 +33,7 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
   const sectionLabels = tList("T-824");
   const retentionColumns = tList("T-825");
   const committeeColumns = tList("T-828");
-  const [integraciones, asambleas] = [cardLabels[7] ?? "", cardLabels[8] ?? ""];
+  const [integraciones, asambleas] = [cardLabels[7], cardLabels[8]];
   const data = term ? await boardIndicators(term.id) : null;
   if (!term || !data) {
     return (
@@ -44,13 +44,13 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
     );
   }
   const cards: Array<[string, string]> = [
-    [cardLabels[0] ?? "", String(data.cards.active)],
-    [cardLabels[1] ?? "", String(data.cards.newcomers)],
-    [cardLabels[2] ?? "", pct(data.cards.retention)],
-    [cardLabels[3] ?? "", String(data.cards.enCamino)],
-    [cardLabels[4] ?? "", String(data.cards.enRiesgo)],
-    [cardLabels[5] ?? "", String(data.cards.noAlcanza)],
-    [cardLabels[6] ?? "", pct(data.cards.meetingAttendance)],
+    [cardLabels[0], String(data.cards.active)],
+    [cardLabels[1], String(data.cards.newcomers)],
+    [cardLabels[2], pct(data.cards.retention)],
+    [cardLabels[3], String(data.cards.enCamino)],
+    [cardLabels[4], String(data.cards.enRiesgo)],
+    [cardLabels[5], String(data.cards.noAlcanza)],
+    [cardLabels[6], pct(data.cards.meetingAttendance)],
     [integraciones, String(data.cards.integrations)],
     [asambleas, String(data.cards.assemblies)],
   ];
@@ -126,7 +126,7 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
           {sectionLabels[0]}
         </h2>
         <p className="text-sm text-tinta-suave">{t("T-826")}</p>
-        <AdminTableRegion label={sectionLabels[0] ?? t("T-821")} className="overflow-x-auto">
+        <AdminTableRegion label={sectionLabels[0]} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
@@ -177,7 +177,7 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
         <h2 id="comites" className="text-display-md">
           {sectionLabels[2]} · {sectionLabels[3]}
         </h2>
-        <AdminTableRegion label={sectionLabels[2] ?? t("T-821")} className="overflow-x-auto">
+        <AdminTableRegion label={sectionLabels[2]} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">

@@ -11,7 +11,7 @@ import { BadgeArt } from "./BadgeArt";
 // desmontar se marca `seenAt` — con una entrada animada breve solo cuando la persona no pidió
 // movimiento reducido; con movimiento reducido aparece la alternativa estática T-2499.
 
-export interface UnseenBadge {
+interface UnseenBadge {
   achievementId: string;
   name: string;
   family: "EN_PARCHE" | "EXPLORADOR" | "RELAMPAGO" | "PALABRA_A_PALABRA" | "SPECIAL";

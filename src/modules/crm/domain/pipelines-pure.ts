@@ -4,7 +4,7 @@
 export const PIPELINE_KINDS = ["ADMISSION", "SPONSORSHIP", "CUSTOM"] as const;
 export type PipelineKind = (typeof PIPELINE_KINDS)[number];
 
-export interface StageTemplate {
+interface StageTemplate {
   name: string;
   sortOrder: number;
   isWon: boolean;

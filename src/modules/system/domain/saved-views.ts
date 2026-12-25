@@ -10,12 +10,12 @@ import { savedView } from "../schema";
 // sus filtros y sus columnas, guardada con un nombre. Es de quien la guarda o se comparte con todos los
 // que pueden abrir esa tabla, que vuelve a exigir su permiso. Solo guarda la dirección: nunca filas.
 
-export const SAVED_VIEW_NAME_MAX = 60;
-export const SAVED_VIEWS_PER_TABLE = 20;
+const SAVED_VIEW_NAME_MAX = 60;
+const SAVED_VIEWS_PER_TABLE = 20;
 const TABLE_PATH = /^\/admin(\/[a-z0-9-]+)+$/;
 const QUERY_MAX = 1000;
 
-export interface SavedViewRow {
+interface SavedViewRow {
   id: string;
   ownerId: string;
   basePath: string;
@@ -55,7 +55,7 @@ export function savedViewQuery(raw: string): string {
   return params.toString();
 }
 
-export async function saveView(
+async function saveView(
   ctx: CommandContext,
   input: { basePath: string; name: string; query: string; shared: boolean },
 ): Promise<{ id: string }> {
@@ -109,7 +109,7 @@ export async function saveView(
 }
 
 /** Solo quien la guardó la borra; una compartida deja de verse para todos. */
-export async function deleteSavedView(ctx: CommandContext, id: string): Promise<void> {
+async function deleteSavedView(ctx: CommandContext, id: string): Promise<void> {
   const ownerId = ctx.actor.personId;
   if (!ownerId) {
     throw new DomainError(t("T-032"));

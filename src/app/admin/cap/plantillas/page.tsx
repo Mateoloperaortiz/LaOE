@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap/plant
           <form key={kind} action={saveTemplateAction} className="flex flex-col gap-3">
             <h2 className="text-display-md">{kinds[kind] ?? kind}</h2>
             <input type="hidden" name="kind" value={kind} />
-            <Field id={`plantilla-${kind}`} label={`${kinds[kind] ?? kind}: ${unaPorLinea ?? ""}`}>
+            <Field id={`plantilla-${kind}`} label={`${kinds[kind] ?? kind}: ${unaPorLinea}`}>
               <TextArea
                 id={`plantilla-${kind}`}
                 name="questions"
@@ -76,7 +76,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap/plant
             <input type="hidden" name="roleCode" value={role.code} />
             <Field
               id={`plantilla-cargo-${role.code}`}
-              label={`${kinds.EDITION_HANDOVER ?? ""} · ${role.label}: ${unaPorLinea ?? ""}`}
+              label={`${kinds.EDITION_HANDOVER ?? ""} · ${role.label}: ${unaPorLinea}`}
             >
               <TextArea
                 id={`plantilla-cargo-${role.code}`}

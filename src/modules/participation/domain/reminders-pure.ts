@@ -4,9 +4,9 @@ import type { OccasionCategory, OccasionKind, OccasionStatus } from "./occasion-
 // Recordatorios de participación sin I/O (ADR-038 regla 9): qué ocasiones abiertas merecen aviso en
 // este tick horario, en la hora de Bogotá. `today` y `eve` salen de `reminders.hours`.
 
-export type ReminderSlot = "TODAY" | "MEETING_EVE" | "ASSEMBLY_EVE" | "ASSEMBLY_SOON";
+type ReminderSlot = "TODAY" | "MEETING_EVE" | "ASSEMBLY_EVE" | "ASSEMBLY_SOON";
 
-export interface ReminderHours {
+interface ReminderHours {
   today: number;
   eve: number;
 }

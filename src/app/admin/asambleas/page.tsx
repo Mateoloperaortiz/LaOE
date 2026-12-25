@@ -25,7 +25,7 @@ import { adjustRequirementAction, recomputeRepresentationAction } from "./action
 // Asambleas del término para GH (ADR-024, ADR-028, ADR-035 regla 12): las asambleas, el cumplimiento
 // por persona y el ajuste individual del requisito con motivo.
 
-export const metadata: Metadata = { title: tList("T-665")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-665")[0] };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -127,7 +127,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
         </ActionForm>
       </header>
 
-      <section aria-label={tList("T-565")[0] ?? ""} className="flex flex-col gap-3">
+      <section aria-label={tList("T-565")[0]} className="flex flex-col gap-3">
         {assemblies.length === 0 ? (
           <p className="text-tinta-suave">{t("T-643")}</p>
         ) : (
@@ -223,7 +223,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
                     </td>
                     <td className="px-3 py-2">
                       <Insignia fondo={row.ladder === 0 ? "paper" : "naranja"}>
-                        {ladderLabels[row.ladder] ?? ""}
+                        {ladderLabels[row.ladder]}
                       </Insignia>
                     </td>
                   </tr>
@@ -234,8 +234,8 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
         )}
       </section>
 
-      <section aria-label={columns[5] ?? ""} className="flex flex-col gap-3">
-        <nav aria-label={columns[5] ?? ""} className="flex flex-wrap gap-2">
+      <section aria-label={columns[5]} className="flex flex-col gap-3">
+        <nav aria-label={columns[5]} className="flex flex-wrap gap-2">
           {FILTERS.map((key) => (
             <Link
               key={key}
@@ -249,7 +249,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
             </Link>
           ))}
         </nav>
-        <AdminTableRegion label={tList("T-665")[0] ?? ""} className="overflow-x-auto">
+        <AdminTableRegion label={tList("T-665")[0]} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
@@ -311,7 +311,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
       </section>
 
       {accion === "ajustar" && target ? (
-        <ResourcePanel title={tituloAjuste ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={tituloAjuste} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={adjustRequirementAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="termId" value={term.id} />

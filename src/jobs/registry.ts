@@ -17,7 +17,7 @@ export interface JobContext {
   now: Date;
 }
 
-export type JobHandler = (payload: Record<string, unknown>, ctx: JobContext) => Promise<void>;
+type JobHandler = (payload: Record<string, unknown>, ctx: JobContext) => Promise<void>;
 
 const handlers = new Map<string, JobHandler[]>();
 

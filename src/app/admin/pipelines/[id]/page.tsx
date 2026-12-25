@@ -217,7 +217,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
             </Insignia>
             {card.closedAt ? (
               <Insignia fondo="paper">
-                {(tList("T-981")[2] ?? "").replace("{fecha}", formatDate(card.closedAt))}
+                {tList("T-981")[2].replace("{fecha}", formatDate(card.closedAt))}
               </Insignia>
             ) : null}
             {card.pipelineKind === "ADMISSION" && card.stageIsLost ? (
@@ -233,7 +233,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                 </Link>
               }
             />
-            {card.editionName ? <Dato etiqueta={nEdicion ?? ""} valor={card.editionName} /> : null}
+            {card.editionName ? <Dato etiqueta={nEdicion} valor={card.editionName} /> : null}
           </dl>
           {canAdmit ? (
             !policy.ready ? (
@@ -283,7 +283,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                   const text = Array.isArray(value)
                     ? value.join(", ")
                     : typeof value === "boolean"
-                      ? (tList("T-1058")[value ? 0 : 1] ?? "")
+                      ? tList("T-1058")[value ? 0 : 1]
                       : typeof value === "string" || typeof value === "number"
                         ? String(value)
                         : "—";
@@ -304,7 +304,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
               <AdminFormBody>
                 <input type="hidden" name="pipelineId" value={id} />
                 <input type="hidden" name="cardId" value={card.id} />
-                <Campo id="c-title" label={nTitulo ?? ""}>
+                <Campo id="c-title" label={nTitulo}>
                   <input
                     id="c-title"
                     name="title"
@@ -313,7 +313,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                     className={inputClass}
                   />
                 </Campo>
-                <Campo id="c-owner" label={nResponsable ?? ""}>
+                <Campo id="c-owner" label={nResponsable}>
                   <select
                     id="c-owner"
                     name="ownerId"
@@ -328,7 +328,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                     ))}
                   </select>
                 </Campo>
-                <Campo id="c-due" label={nVence ?? ""}>
+                <Campo id="c-due" label={nVence}>
                   <input
                     id="c-due"
                     name="dueAt"
@@ -339,7 +339,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                 </Campo>
                 {card.pipelineKind === "SPONSORSHIP" ? (
                   <>
-                    <Campo id="c-amount" label={monto ?? ""}>
+                    <Campo id="c-amount" label={monto}>
                       <input
                         id="c-amount"
                         name="amount"
@@ -350,7 +350,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                         className={inputClass}
                       />
                     </Campo>
-                    <Campo id="c-counterpart" label={contraprestacion ?? ""}>
+                    <Campo id="c-counterpart" label={contraprestacion}>
                       <textarea
                         id="c-counterpart"
                         name="counterpart"
@@ -428,10 +428,10 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
               <AdminFormBody>
                 <input type="hidden" name="pipelineId" value={id} />
                 <input type="hidden" name="cardId" value={card.id} />
-                <Campo id="ct-title" label={tTitulo ?? ""}>
+                <Campo id="ct-title" label={tTitulo}>
                   <input id="ct-title" name="title" required className={inputClass} />
                 </Campo>
-                <Campo id="ct-assignee" label={tResponsable ?? ""}>
+                <Campo id="ct-assignee" label={tResponsable}>
                   <select id="ct-assignee" name="assigneeId" defaultValue="" className={inputClass}>
                     <option value="">—</option>
                     {assignees.map((item) => (
@@ -441,7 +441,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                     ))}
                   </select>
                 </Campo>
-                <Campo id="ct-due" label={tVence ?? ""}>
+                <Campo id="ct-due" label={tVence}>
                   <input id="ct-due" name="dueAt" type="datetime-local" className={inputClass} />
                 </Campo>
                 <AdminSubmitButton type="submit" className="boton-secundario self-start">
@@ -465,7 +465,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
           ) : null}
           <ActionForm key={q} action={base} method="get" className="flex flex-col gap-2">
             <input type="hidden" name="nueva" value="1" />
-            <Campo id="n-q" label={nPersona ?? ""} help={t("T-1054")}>
+            <Campo id="n-q" label={nPersona} help={t("T-1054")}>
               <input id="n-q" name="q" type="search" defaultValue={q} className={inputClass} />
             </Campo>
             <AdminSubmitButton type="submit" className="boton-secundario self-start">
@@ -510,7 +510,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                   </select>
                 </label>
               </fieldset>
-              <Campo id="n-edition" label={nEdicion ?? ""}>
+              <Campo id="n-edition" label={nEdicion}>
                 <select id="n-edition" name="editionId" defaultValue="" className={inputClass}>
                   <option value="">—</option>
                   {editions.map((item) => (
@@ -520,10 +520,10 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                   ))}
                 </select>
               </Campo>
-              <Campo id="n-title" label={nTitulo ?? ""}>
+              <Campo id="n-title" label={nTitulo}>
                 <input id="n-title" name="title" className={inputClass} />
               </Campo>
-              <Campo id="n-owner" label={nResponsable ?? ""}>
+              <Campo id="n-owner" label={nResponsable}>
                 <select id="n-owner" name="ownerId" defaultValue="" className={inputClass}>
                   <option value="">—</option>
                   {assignees.map((item) => (
@@ -533,7 +533,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                   ))}
                 </select>
               </Campo>
-              <Campo id="n-due" label={nVence ?? ""}>
+              <Campo id="n-due" label={nVence}>
                 <input id="n-due" name="dueAt" type="datetime-local" className={inputClass} />
               </Campo>
               <AdminSubmitButton type="submit" className="boton-calido self-start">
@@ -561,7 +561,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                   <AdminFormBody>
                     <input type="hidden" name="pipelineId" value={id} />
                     <input type="hidden" name="stageId" value={stage.id} />
-                    <Campo id={`e-name-${stage.id}`} label={nombreEtapa ?? ""}>
+                    <Campo id={`e-name-${stage.id}`} label={nombreEtapa}>
                       <input
                         id={`e-name-${stage.id}`}
                         name="name"
@@ -574,13 +574,13 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
                       <Casilla
                         id={`e-won-${stage.id}`}
                         name="isWon"
-                        label={ganada ?? ""}
+                        label={ganada}
                         defaultChecked={stage.isWon}
                       />
                       <Casilla
                         id={`e-lost-${stage.id}`}
                         name="isLost"
-                        label={perdida ?? ""}
+                        label={perdida}
                         defaultChecked={stage.isLost}
                       />
                     </div>
@@ -642,12 +642,12 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
           >
             <AdminFormBody>
               <input type="hidden" name="pipelineId" value={id} />
-              <Campo id="e-new" label={nombreEtapa ?? ""}>
+              <Campo id="e-new" label={nombreEtapa}>
                 <input id="e-new" name="name" required className={inputClass} />
               </Campo>
               <div className="flex gap-4">
-                <Casilla id="e-new-won" name="isWon" label={ganada ?? ""} />
-                <Casilla id="e-new-lost" name="isLost" label={perdida ?? ""} />
+                <Casilla id="e-new-won" name="isWon" label={ganada} />
+                <Casilla id="e-new-lost" name="isLost" label={perdida} />
               </div>
               <AdminSubmitButton type="submit" className="boton-calido self-start">
                 {t("T-251")}

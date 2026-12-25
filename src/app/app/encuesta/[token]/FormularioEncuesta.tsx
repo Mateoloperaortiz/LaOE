@@ -11,7 +11,7 @@ import { initialSurveyState, type SurveyFormState } from "./state";
 // La encuesta en el navegador (ADR-038 regla 13): controles nativos y errores por campo; los textos
 // llegan por props. Al terminar muestra el gracias; si la invitación cambió de estado, lo dice.
 
-export interface FormularioEncuestaProps {
+interface FormularioEncuestaProps {
   /** El token del enlace, o el id de la invitación cuando se abre con la sesión (ADR-174). */
   token?: string;
   invite?: string;

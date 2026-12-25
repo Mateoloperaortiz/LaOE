@@ -6,8 +6,8 @@ import { cleanTeamName, splitLine, teamKey } from "./schedule-import-pure";
 // trae cédula y datos de salud, que la casa no guarda.
 
 export const MAX_CAPTAINS_TEXT = 20_000;
-export const MAX_CAPTAINS_PER_TEAM = 2;
-export const MAX_CAPTAIN_NAME = 80;
+const MAX_CAPTAINS_PER_TEAM = 2;
+const MAX_CAPTAIN_NAME = 80;
 
 export type CaptainsProblem =
   | { kind: "COLUMNS"; line: number }
@@ -24,7 +24,7 @@ export interface CaptainsTeam {
   name: string;
 }
 
-export interface ParsedCaptain {
+interface ParsedCaptain {
   teamId: string;
   /** 1 o 2, en el orden de la hoja. */
   position: number;

@@ -12,7 +12,7 @@ import { page } from "../schema";
 
 export type PageRow = typeof page.$inferSelect;
 
-export const SLUG_PATTERN = /^[a-z0-9-]+$/;
+const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
 export const pageInputSchema = z.object({
   slug: z.string().trim().toLowerCase().min(2).max(60).regex(SLUG_PATTERN),
@@ -24,7 +24,7 @@ export const pageInputSchema = z.object({
 
 export type PageInput = z.infer<typeof pageInputSchema>;
 
-export interface PageListParams {
+interface PageListParams {
   q: string;
   status?: string | undefined;
   audience?: string | undefined;

@@ -13,7 +13,7 @@ const API_URL = "https://www.googleapis.com/calendar/v3/calendars/";
 const SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const TIMEOUT_MS = 10_000;
 
-export type GoogleCalendarTransport = (url: string, init: RequestInit) => Promise<Response>;
+type GoogleCalendarTransport = (url: string, init: RequestInit) => Promise<Response>;
 
 export class GoogleCalendarError extends Error {
   constructor(

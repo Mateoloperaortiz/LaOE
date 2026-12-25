@@ -15,7 +15,7 @@ const inputSchema = z
   })
   .strict();
 
-export interface BootstrapAccessResult {
+interface BootstrapAccessResult {
   url: string;
   expiresAt: Date;
   personId: string;

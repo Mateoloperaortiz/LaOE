@@ -2,7 +2,7 @@
 // orden, y solo las que tienen algo. Una tarjeta en cero no sale: el resumen no compara ni avergüenza.
 
 export const SEMESTER_CARDS = ["attended", "points", "challenges", "badges", "games"] as const;
-export type SemesterCard = (typeof SEMESTER_CARDS)[number];
+type SemesterCard = (typeof SEMESTER_CARDS)[number];
 
 export function semesterCards(
   summary: Record<SemesterCard, number>,

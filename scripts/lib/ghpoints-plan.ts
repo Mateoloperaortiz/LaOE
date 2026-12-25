@@ -120,7 +120,7 @@ export const ghManifestSchema = z
     }
   });
 export type GhManifest = z.infer<typeof ghManifestSchema>;
-export type GhActivity = GhManifest["activities"][number];
+type GhActivity = GhManifest["activities"][number];
 
 export interface GhSnapshot {
   queriedAt: string;
@@ -211,7 +211,7 @@ const normalize = (value: string) =>
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();
-export function dayInBogota(value: string) {
+function dayInBogota(value: string) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Bogota",
     year: "numeric",
@@ -224,7 +224,7 @@ export function dayWindow(a: Pick<GhActivity, "date" | "endDate">) {
   const endsAt = new Date(new Date(`${a.endDate}T00:00:00-05:00`).getTime() + 86_400_000);
   return { startsAt, endsAt };
 }
-export interface GhPlannedRow {
+interface GhPlannedRow {
   recordId: string;
   email: string;
   personId: string | null;
@@ -236,7 +236,7 @@ export interface GhPlannedRow {
   decoration: "ADD_PENDING" | "ADD_GOOD" | "EXISTS" | "NONE";
   evidenceAction: "ADD" | "EVALUATE" | "EXISTS" | "NONE";
 }
-export interface GhPlannedActivity {
+interface GhPlannedActivity {
   key: string;
   occasionId: string | null;
   action: "CREATE" | "REUSE" | "BLOCKED";

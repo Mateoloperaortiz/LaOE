@@ -29,7 +29,7 @@ import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
 const [, importar] = tList("T-509");
 
-export const metadata: Metadata = { title: importar ?? "" };
+export const metadata: Metadata = { title: importar };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -226,10 +226,10 @@ function Revision({ preview }: { preview: RosterPreview }) {
           <p>{t("T-486", { lista: preview.unknownRoles.join(", ") })}</p>
         ) : null}
       </div>
-      <Grupo titulo={grupos[3] ?? ""} rows={byGroup("ERROR")} showChanges={false} />
-      <Grupo titulo={grupos[0] ?? ""} rows={byGroup("NEW")} showChanges />
-      <Grupo titulo={grupos[1] ?? ""} rows={byGroup("CHANGED")} showChanges />
-      <Grupo titulo={grupos[2] ?? ""} rows={byGroup("UNCHANGED")} showChanges />
+      <Grupo titulo={grupos[3]} rows={byGroup("ERROR")} showChanges={false} />
+      <Grupo titulo={grupos[0]} rows={byGroup("NEW")} showChanges />
+      <Grupo titulo={grupos[1]} rows={byGroup("CHANGED")} showChanges />
+      <Grupo titulo={grupos[2]} rows={byGroup("UNCHANGED")} showChanges />
       {!canApply ? <p className="text-sm text-tinta-suave">{t("T-1482")}</p> : null}
       <div className="flex flex-wrap gap-3">
         {canApply ? (

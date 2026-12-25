@@ -46,7 +46,7 @@ export interface PermissionRow {
   grantedAt: Date;
 }
 
-export interface PermissionListParams {
+interface PermissionListParams {
   q: string;
   code?: string | undefined;
   page: number;

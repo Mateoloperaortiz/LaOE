@@ -7,7 +7,7 @@ import type { FormField } from "@/modules/forms";
 
 export const SURVEY_TEXT_MIN = 3;
 
-export interface QuestionSummary {
+interface QuestionSummary {
   key: string;
   label: string;
   type: FormField["type"];

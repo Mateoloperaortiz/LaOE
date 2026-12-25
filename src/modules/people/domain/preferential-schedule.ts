@@ -18,7 +18,7 @@ import { BOARD_KINDS } from "./inhabilities";
 // con datos personales: correo institucional para acreditarlo ante la Universidad.
 
 /** Máximo de personas con horario preferencial por CIC o CE (Regl. art. 73). */
-export const MAX_PREFERENTIAL_PER_COMMITTEE = 6;
+const MAX_PREFERENTIAL_PER_COMMITTEE = 6;
 
 export interface PreferentialRow {
   id: string;
@@ -102,7 +102,7 @@ export async function listPreferentialSchedule(termId: string): Promise<Preferen
           ? row.editionId
             ? (editions.get(row.editionId) ?? "")
             : ""
-          : (junta ?? ""),
+          : junta,
       roleLabel:
         row.kind === "MACROEVENT_DIRECTOR"
           ? row.coDirector
@@ -141,5 +141,5 @@ export async function listPreferentialSchedule(termId: string): Promise<Preferen
 
 export function preferentialKindLabel(kind: PreferentialRow["kind"]): string {
   const [, , , , , junta, mesa, macro] = tList("T-2323");
-  return (kind === "BOARD" ? junta : kind === "COMMITTEE" ? mesa : macro) ?? kind;
+  return kind === "BOARD" ? junta : kind === "COMMITTEE" ? mesa : macro;
 }

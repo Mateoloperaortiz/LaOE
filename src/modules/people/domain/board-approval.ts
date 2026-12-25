@@ -8,7 +8,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { APPOINTMENT_KINDS } from "./appointment-kinds";
 import { type BoardSeat, currentSeatAuthority } from "./board-seats";
 
-export const approvalDecision = z.object({
+const approvalDecision = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   note: z.string().trim().max(500).default(""),
 });

@@ -8,7 +8,7 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { ResourceMultiSelect } from "./AdminMultiSelect";
 import type { FieldDefinition, FormState } from "./types";
 
-export type SaveAction = (previous: FormState, formData: FormData) => Promise<FormState>;
+type SaveAction = (previous: FormState, formData: FormData) => Promise<FormState>;
 
 type Props = {
   resourceKey: string;

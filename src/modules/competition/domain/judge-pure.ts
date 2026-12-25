@@ -2,7 +2,7 @@
 // los poderes siguen abiertos hasta que el líder los confirma o registra el resultado, y el resultado
 // queda bloqueado para él apenas lo registra.
 
-export interface JudgeStageInput {
+interface JudgeStageInput {
   /** Base normal: las inflables no tienen poderes (ADR-098). */
   normal: boolean;
   /** Los poderes ya se cerraron: `startedAt` tiene hora. */

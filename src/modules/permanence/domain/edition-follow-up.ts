@@ -28,7 +28,7 @@ async function assertPresidency(ctx: CommandContext) {
   const ok =
     ctx.actor.personId !== null &&
     (await currentSeatAuthority(ctx.actor.personId, "PRESIDENT", ctx.tx)) === "HOLDER";
-  if (!ok) throw new DomainError(tList("T-5129")[0] ?? "");
+  if (!ok) throw new DomainError(tList("T-5129")[0]);
 }
 
 async function assertOpen(ctx: CommandContext, editionId: string) {
@@ -47,7 +47,7 @@ async function termIdNow(): Promise<string> {
 
 function withQuestions(questions: string[], answers: string[]) {
   if (!answers.some((answer) => answer.trim().length > 0)) {
-    throw new DomainError(tList("T-5129")[3] ?? "");
+    throw new DomainError(tList("T-5129")[3]);
   }
   return questions.map((question, index) => ({
     question,
@@ -55,7 +55,7 @@ function withQuestions(questions: string[], answers: string[]) {
   }));
 }
 
-export const editionEntryInputSchema = z.object({
+const editionEntryInputSchema = z.object({
   editionId: z.string().trim().min(1),
   kind: z.enum(["EDITION_PLAN", "EDITION_MEETING"]),
   month: z
@@ -66,10 +66,10 @@ export const editionEntryInputSchema = z.object({
   answers: z.array(z.string().max(4000)).max(30),
 });
 
-export type EditionEntryInput = z.input<typeof editionEntryInputSchema>;
+type EditionEntryInput = z.input<typeof editionEntryInputSchema>;
 
 /** El plan del mes (uno por mes) o una reunión con Desarrollo Estudiantil; los escribe la Presidencia. */
-export async function saveEditionEntry(
+async function saveEditionEntry(
   ctx: CommandContext,
   raw: EditionEntryInput,
   now = new Date(),
@@ -139,16 +139,16 @@ async function insert(ctx: CommandContext, values: typeof followUpEntry.$inferIn
   return row;
 }
 
-export const handoverInputSchema = z.object({
+const handoverInputSchema = z.object({
   editionId: z.string().trim().min(1),
   roleCode: z.string().trim().min(1).max(60),
   answers: z.array(z.string().max(4000)).max(40),
 });
 
-export type HandoverInput = z.input<typeof handoverInputSchema>;
+type HandoverInput = z.input<typeof handoverInputSchema>;
 
 /** El empalme de un cargo de la mesa: lo entrega quien tiene ese cargo; entregarlo otra vez lo cambia. */
-export async function saveEditionHandover(
+async function saveEditionHandover(
   ctx: CommandContext,
   raw: HandoverInput,
 ): Promise<{ id: string }> {
@@ -196,7 +196,7 @@ export async function saveEditionHandover(
   });
 }
 
-export interface HandoverStatus {
+interface HandoverStatus {
   roleCode: string;
   roleLabel: string;
   holders: string[];
@@ -229,7 +229,7 @@ export async function editionHandovers(editionId: string): Promise<HandoverStatu
 }
 
 /** Cierra el seguimiento de la edición; sin todos los empalmes no se cierra (ADR-197 regla 5). */
-export async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Promise<void> {
+async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Promise<void> {
   await assertPresidency(ctx);
   await assertOpen(ctx, editionId);
   const missing = (await editionHandovers(editionId)).filter((item) => !item.entry);
@@ -269,7 +269,7 @@ export async function editionClosure(editionId: string) {
   return row ?? null;
 }
 
-export interface EditionFollowUpRow {
+interface EditionFollowUpRow {
   id: string;
   label: string;
   startsAt: Date;
@@ -317,7 +317,7 @@ export async function editionsPendingClosure(now = new Date()): Promise<EditionF
   );
 }
 
-export interface MyEditionHandover {
+interface MyEditionHandover {
   editionId: string;
   editionLabel: string;
   roleCode: string;

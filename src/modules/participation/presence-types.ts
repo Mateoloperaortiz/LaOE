@@ -1,4 +1,4 @@
-export type PresenceWeekStatus = "COMPLETED" | "PENDING" | "PAUSED" | "MISSED";
+type PresenceWeekStatus = "COMPLETED" | "PENDING" | "PAUSED" | "MISSED";
 
 export const PRESENCE_PAUSE_REASONS = [
   "LATE_PUBLICATION",

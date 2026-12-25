@@ -105,7 +105,7 @@ export default async function JudgePage({
               <Cronometro
                 endsAt={view.current.endsAt.toISOString()}
                 serverNow={serverNow}
-                labels={{ left: quedan ?? "", done: cumplido ?? "" }}
+                labels={{ left: quedan, done: cumplido }}
                 className="text-display-md"
               />
             ) : null}
@@ -128,7 +128,7 @@ export default async function JudgePage({
                   matchup={matchup}
                   powers={view.powers.get(matchup.id)}
                   serverNow={serverNow}
-                  macroLabel={kinds[1] ?? ""}
+                  macroLabel={kinds[1]}
                 />
               </Fragment>
             );

@@ -69,13 +69,13 @@ export function SudokuBoard({
     const parts: string[] = [];
     if (digit === "0") {
       const notes = sudokuNoteDigits(play.notes[cell] ?? 0);
-      parts.push(notes.length > 0 ? t("T-2699", { notas: notes.join(", ") }) : (states[0] ?? ""));
+      parts.push(notes.length > 0 ? t("T-2699", { notas: notes.join(", ") }) : states[0]);
     } else {
       parts.push(digit);
-      if (givens[cell] !== "0") parts.push(states[1] ?? "");
-      if (play.hinted.includes(cell)) parts.push(states[4] ?? "");
-      if (conflicts.has(cell)) parts.push(states[2] ?? "");
-      if (mistakes.has(cell)) parts.push(states[3] ?? "");
+      if (givens[cell] !== "0") parts.push(states[1]);
+      if (play.hinted.includes(cell)) parts.push(states[4]);
+      if (conflicts.has(cell)) parts.push(states[2]);
+      if (mistakes.has(cell)) parts.push(states[3]);
     }
     return t("T-2697", {
       fila: Math.floor(cell / 9) + 1,

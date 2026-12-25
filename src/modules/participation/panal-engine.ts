@@ -4,7 +4,7 @@ import type { PanalCheckpointId } from "./panal-types";
 export const PANAL_RULES_VERSION = "es-7-v2";
 export const PANAL_REWARD = 6;
 // Día civil de Colombia; antes del corte se conservan catálogo, reglas y premio originales.
-export const PANAL_CHECKPOINTS_START_DAY = "2026-09-24";
+const PANAL_CHECKPOINTS_START_DAY = "2026-09-24";
 export function hasPanalCheckpoints(day: string): boolean {
   return day >= PANAL_CHECKPOINTS_START_DAY;
 }

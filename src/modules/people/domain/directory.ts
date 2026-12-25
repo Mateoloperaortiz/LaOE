@@ -23,7 +23,7 @@ import type { MembershipStatus } from "./reads";
 
 const DIRECTORY_STATUSES: MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
-export interface DirectoryCommittee {
+interface DirectoryCommittee {
   committeeId: string;
   slug: string;
   name: string;
@@ -35,7 +35,7 @@ export interface DirectoryCommittee {
   roles: RoleView[];
 }
 
-export interface DirectoryEntry {
+interface DirectoryEntry {
   personId: string;
   fullName: string;
   preferredName: string | null;
@@ -45,14 +45,14 @@ export interface DirectoryEntry {
   appointments: AppointmentLabelInput[];
 }
 
-export interface DirectoryParams {
+interface DirectoryParams {
   q: string;
   committeeId: string | null;
   page: number;
   pageSize: number;
 }
 
-export interface DirectoryPage {
+interface DirectoryPage {
   rows: DirectoryEntry[];
   total: number;
   term: TermRow | null;

@@ -56,7 +56,7 @@ export function Cargos({ data, my }: { data: Person360; my: MyMembershipView }) 
           <RoleHistoryList entries={upcoming} actions={actions} />
         </Bloque>
       ) : null}
-      <Bloque titulo={tList("T-443")[2] ?? ""}>
+      <Bloque titulo={tList("T-443")[2]}>
         {past.length ? (
           <RoleHistoryList entries={past} actions={actions} />
         ) : (

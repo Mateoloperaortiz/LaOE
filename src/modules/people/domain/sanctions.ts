@@ -34,7 +34,7 @@ import {
 // tiempo la causal con los descargos. Los efectos (beneficios, cargos, cierre) los leen crm, people y
 // permanence por estas lecturas, que solo cuentan lo avalado.
 
-export type SanctionRecord = typeof sanction.$inferSelect;
+type SanctionRecord = typeof sanction.$inferSelect;
 
 export const sanctionInputSchema = z.object({
   termId: z.string().trim().min(1),
@@ -256,8 +256,8 @@ export async function recordSanction(
       eventOf(notificationRequested, {
         kind: "TRANSACTIONAL",
         recipients: deciders.map((decider) => ({ personId: decider })),
-        title: title ?? "",
-        body: (body ?? "")
+        title: title,
+        body: body
           .replace("{comité}", committeeRow?.name ?? "")
           .replace("{persona}", await personName(ctx.tx, personId))
           .replace("{tipo}", sanctionKindLabel(input.kind).toLowerCase()),
@@ -270,7 +270,7 @@ export async function recordSanction(
   return { id: created.id };
 }
 
-export const sanctionDecisionSchema = z.object({
+const sanctionDecisionSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   note: z.string().trim().max(500).default(""),
 });
@@ -350,8 +350,8 @@ export async function decideSanction(
       eventOf(notificationRequested, {
         kind: "TRANSACTIONAL",
         recipients: [{ personId: row.issuedById }],
-        title: title ?? "",
-        body: ((input.decision === "APPROVED" ? approved : rejected) ?? "")
+        title: title,
+        body: (input.decision === "APPROVED" ? approved : rejected)
           .replace("{persona}", await personName(ctx.tx, row.personId))
           .replace("{motivo}", input.note),
         url: "/admin/mesa",
@@ -469,7 +469,7 @@ async function liveSanctions(
   return map;
 }
 
-export interface SanctionStateView {
+interface SanctionStateView {
   /** Derechos y beneficios suspendidos hasta ese día (YYYY-MM-DD), o nulo. */
   suspendedUntil: string | null;
   officeBan: boolean;
@@ -507,7 +507,7 @@ export async function listExpulsionWarnings(
   return warned;
 }
 
-export interface SanctionListRow extends SanctionView {
+interface SanctionListRow extends SanctionView {
   personName: string;
   issuedByName: string | null;
 }

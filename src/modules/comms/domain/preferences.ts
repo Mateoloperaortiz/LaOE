@@ -9,7 +9,7 @@ import { DEFAULT_PREFERENCES, type PreferenceFlags } from "./pure";
 // Preferencias de notificación (ADR-038 regla 5 y ADR-131): la fila se crea perezosa con un token de
 // baja propio; el aviso gamer permanece apagado hasta que la propia persona lo active desde Ajustes.
 
-export const preferencesInputSchema = z.object({
+const preferencesInputSchema = z.object({
   emailCampaigns: z.boolean(),
   pushAnnouncements: z.boolean(),
   pushPoints: z.boolean(),
@@ -18,7 +18,7 @@ export const preferencesInputSchema = z.object({
   pushGamerStreak: z.boolean(),
 });
 
-export type PreferencesInput = z.infer<typeof preferencesInputSchema>;
+type PreferencesInput = z.infer<typeof preferencesInputSchema>;
 
 export interface PreferencesView extends PreferenceFlags {
   personId: string;
@@ -83,7 +83,7 @@ export async function listPreferencesFor(
 }
 
 /** Crea la fila con los valores por defecto si falta y devuelve el token de baja. */
-export async function ensurePreferences(
+async function ensurePreferences(
   exec: CommandContext["tx"] | ReturnType<typeof getDb>,
   personId: string,
 ): Promise<string> {

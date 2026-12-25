@@ -265,7 +265,7 @@ export function AdminShell({
   const spaces: ShortcutSpace[] = [
     { key: SPACE_KEYS.mesa, href: "/admin/mesa", label: t("T-5044") },
     ...(showHome ? [{ key: SPACE_KEYS.inicio, href: "/admin", label: t("T-4929") }] : []),
-    { key: SPACE_KEYS.calendario, href: "/admin/calendario", label: tList("T-4918")[0] ?? "" },
+    { key: SPACE_KEYS.calendario, href: "/admin/calendario", label: tList("T-4918")[0] },
     ...groups.flatMap((group) => {
       const first = group.items[0];
       return group.icon && first

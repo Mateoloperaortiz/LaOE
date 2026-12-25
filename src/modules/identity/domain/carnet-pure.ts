@@ -3,8 +3,8 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 // Token del carnet (ADR-034 regla 10): `oe1.<personId>.<vence en minutos unix>.<HMAC-SHA256 base64url>`
 // firmado con SESSION_SECRET y vigente 24 horas. Puro: la consola anfitrión de la fase 3 lo verifica igual.
 
-export const CARNET_PREFIX = "oe1";
-export const CARNET_TTL_MINUTES = 24 * 60;
+const CARNET_PREFIX = "oe1";
+const CARNET_TTL_MINUTES = 24 * 60;
 export const WALLET_CARNET_PREFIX = "oe2";
 export const CARNET_TOKEN = /^oe2\.[A-Za-z0-9_-]{32,64}$/;
 
@@ -40,7 +40,7 @@ export function signCarnet(
   return { token: `${payload}.${sig}`, expiresAt: new Date(expMinutes * 60_000) };
 }
 
-export type CarnetVerification =
+type CarnetVerification =
   | { ok: true; personId: string; expiresAt: Date }
   | { ok: false; reason: "MALFORMED" | "BAD_SIGNATURE" | "EXPIRED" };
 

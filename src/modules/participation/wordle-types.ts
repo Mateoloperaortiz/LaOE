@@ -1,8 +1,8 @@
 // Contrato serializable; los componentes no importan dominio ni diccionarios privados.
 export type WordleLetterState = "correct" | "present" | "absent";
-export type WordleStatus = "IN_PROGRESS" | "WON" | "LOST" | "EXPIRED";
+type WordleStatus = "IN_PROGRESS" | "WON" | "LOST" | "EXPIRED";
 
-export interface WordleAttemptView {
+interface WordleAttemptView {
   ordinal: number;
   guess: string;
   feedback: WordleLetterState[];

@@ -87,20 +87,20 @@ export default async function AnfitrionPage({
           <section aria-label={scan} className="flex flex-col gap-3">
             <LectorCarnet
               labels={{
-                scan: scan ?? "",
-                stop: stop ?? "",
-                upload: upload ?? "",
+                scan: scan,
+                stop: stop,
+                upload: upload,
                 cameraError: t("T-617"),
                 photoError: t("T-3256"),
                 scanError: t("T-3251"),
-                queued: queuedLabel ?? "",
-                pending: pendingLabel ?? "",
-                retry: retryLabel ?? "",
-                retrying: retryingLabel ?? "",
-                uploaded: uploadedLabel ?? "",
-                rejectedTitle: rejectedTitle ?? "",
-                dismissRejected: dismissRejected ?? "",
-                scannedAt: scannedAt ?? "",
+                queued: queuedLabel,
+                pending: pendingLabel,
+                retry: retryLabel,
+                retrying: retryingLabel,
+                uploaded: uploadedLabel,
+                rejectedTitle: rejectedTitle,
+                dismissRejected: dismissRejected,
+                scannedAt: scannedAt,
               }}
               onScan={scanAction.bind(null, id)}
               offlineKey={`oe.sin-senal.${id}`}

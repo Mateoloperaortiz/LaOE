@@ -3,9 +3,9 @@
 // navegador reconecte con la sesión al día. Sin cola ni `LISTEN/NOTIFY` hasta medir (ADR-183): el flujo
 // vuelve a leer en el servidor cada `intervalMs`.
 
-export const SSE_HEARTBEAT_MS = 15_000;
-export const SSE_MAX_MS = 5 * 60_000;
-export const SSE_INTERVAL_MS = 2_000;
+const SSE_HEARTBEAT_MS = 15_000;
+const SSE_MAX_MS = 5 * 60_000;
+const SSE_INTERVAL_MS = 2_000;
 
 /** Un evento SSE con su dato en JSON; `retry` le dice al navegador cuánto esperar para reconectar. */
 export function sseEvent(data: unknown, retryMs?: number): string {
@@ -18,7 +18,7 @@ export function sseComment(text = "latido"): string {
   return `: ${text}\n\n`;
 }
 
-export interface SseOptions {
+interface SseOptions {
   intervalMs?: number;
   heartbeatMs?: number;
   maxMs?: number;

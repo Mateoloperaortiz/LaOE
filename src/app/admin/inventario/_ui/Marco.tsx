@@ -52,7 +52,7 @@ export function InventarioMarco({ active, managerRole, query = {}, actions, chil
         </ul>
       </nav>
       {managerRole === "PRESIDENCY" ? (
-        <Banner tone="info" title={supplyTitle ?? ""}>
+        <Banner tone="info" title={supplyTitle}>
           {supplyBody}
         </Banner>
       ) : null}

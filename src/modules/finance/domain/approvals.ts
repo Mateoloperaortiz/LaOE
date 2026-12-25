@@ -27,8 +27,8 @@ import { APPROVAL_STATUSES, RISK_LEVELS, type RiskLevel } from "./budget-pure";
 // Presidencia puede devolverlo con comentarios, sin decidir, y el comité lo corrige y envía una versión
 // nueva; la Presidencia también puede cambiar el semáforo. Cada paso queda en la historia del aval.
 
-export type EventApprovalRow = typeof eventApproval.$inferSelect;
-export type EventApprovalEntryRow = typeof eventApprovalEntry.$inferSelect;
+type EventApprovalRow = typeof eventApproval.$inferSelect;
+type EventApprovalEntryRow = typeof eventApprovalEntry.$inferSelect;
 
 const versionFields = {
   title: z.string().trim().min(2).max(160),
@@ -52,20 +52,20 @@ export const approvalVersionSchema = z.object(versionFields);
 
 export type ApprovalVersionInput = z.input<typeof approvalVersionSchema>;
 
-export const approvalDecisionSchema = z.object({
+const approvalDecisionSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   note: z.string().trim().max(500).default(""),
 });
 
 export type ApprovalDecisionInput = z.input<typeof approvalDecisionSchema>;
 
-export const approvalReturnSchema = z.object({
+const approvalReturnSchema = z.object({
   note: z.string().trim().max(1000).default(""),
 });
 
 export type ApprovalReturnInput = z.input<typeof approvalReturnSchema>;
 
-export const approvalRiskSchema = z.object({
+const approvalRiskSchema = z.object({
   riskLevel: z.enum(RISK_LEVELS),
   note: z.string().trim().max(500).default(""),
 });
@@ -179,8 +179,8 @@ async function notifyPresidency(
     eventOf(notificationRequested, {
       kind: "TRANSACTIONAL",
       recipients: deciders.map((personId) => ({ personId })),
-      title: title ?? "",
-      body: (body ?? "")
+      title: title,
+      body: body
         .replace("{comité}", committee?.name ?? "")
         .replace("{evento}", row.title)
         .replace("{fecha}", civilDate(row.eventOn))
@@ -288,8 +288,8 @@ export async function returnEventApproval(
       eventOf(notificationRequested, {
         kind: "TRANSACTIONAL",
         recipients,
-        title: title ?? "",
-        body: (body ?? "").replace("{evento}", row.title).replace("{comentarios}", input.note),
+        title: title,
+        body: body.replace("{evento}", row.title).replace("{comentarios}", input.note),
         url,
         tag: `aval-${id}`,
         dedupeKey: `aval-evento-devuelto:${id}:v${row.version}`,
@@ -406,8 +406,8 @@ export async function changeEventApprovalRisk(
       eventOf(notificationRequested, {
         kind: "TRANSACTIONAL",
         recipients,
-        title: title ?? "",
-        body: (body ?? "")
+        title: title,
+        body: body
           .replace("{nivel}", riskLevelLabel(input.riskLevel).toLowerCase())
           .replace("{evento}", row.title)
           .replace("{motivo}", input.note),
@@ -472,7 +472,7 @@ export async function decideEventApproval(
       eventOf(notificationRequested, {
         kind: "TRANSACTIONAL",
         recipients,
-        title: title ?? "",
+        title: title,
         body: (body ?? "").replace("{evento}", row.title).replace("{motivo}", input.note),
         url,
         tag: `aval-${row.id}`,

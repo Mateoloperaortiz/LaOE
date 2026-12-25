@@ -103,7 +103,7 @@ export function duplicateChallengeAs(
   return runCommand(actor, (ctx) => duplicateChallenge(ctx, id));
 }
 
-export interface TriviaSubmitInput {
+interface TriviaSubmitInput {
   challengeId: string;
   requestId: string;
   answers: number[];
@@ -131,7 +131,7 @@ export async function submitTriviaAs(
   });
 }
 
-export interface EvidenceSubmitInput {
+interface EvidenceSubmitInput {
   challengeId: string;
   requestId: string;
   text: string;
@@ -190,7 +190,7 @@ export function discardEvidenceUploadAs(
   );
 }
 
-export interface ReviewInput {
+interface ReviewInput {
   participationId: string;
   decision: "APPROVE" | "REJECT";
   reason?: string | null | undefined;

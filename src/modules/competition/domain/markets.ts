@@ -97,7 +97,7 @@ export async function grantStartingCredits(
   return { granted: inserted.length };
 }
 
-export const marketInputSchema = z.object({
+const marketInputSchema = z.object({
   title: z.string().trim().min(1).max(120),
   teamIds: z.array(z.string().trim().min(1)).max(99),
   matchupId: z.string().trim().min(1).nullable().default(null),
@@ -190,7 +190,7 @@ export async function setMarketOpen(
   });
 }
 
-export const betInputSchema = z.object({
+const betInputSchema = z.object({
   marketId: z.string().trim().min(1),
   teamId: z.string().trim().min(1),
   pickTeamId: z.string().trim().min(1),
@@ -339,7 +339,7 @@ async function recordBet(
   return { betId: bet.id, balance: available - input.stake };
 }
 
-export const hubBetInputSchema = z.object({
+const hubBetInputSchema = z.object({
   marketId: z.string().trim().min(1),
   /** El número del equipo elegido: el hub no conoce ids de equipo. */
   pick: z.coerce.number().int().min(1).max(99),

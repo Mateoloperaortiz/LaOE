@@ -18,9 +18,9 @@ import { campaign, message, pushDelivery } from "../schema";
 // Lo enviado a una persona (pestaña Comunicaciones de la Persona 360 y "mis datos") y el registro
 // que escribe cada envío (ADR-038 regla 2: una fila por persona y notificación).
 
-export type MessageKind = (typeof message.$inferSelect)["kind"];
-export type MessageChannel = (typeof message.$inferSelect)["channel"];
-export type MessageStatus = (typeof message.$inferSelect)["status"];
+type MessageKind = (typeof message.$inferSelect)["kind"];
+type MessageChannel = (typeof message.$inferSelect)["channel"];
+type MessageStatus = (typeof message.$inferSelect)["status"];
 
 export interface MessageView {
   id: string;
@@ -212,7 +212,7 @@ export interface MessageAdminRow {
   createdAt: Date;
 }
 
-export interface MessageListParams {
+interface MessageListParams {
   q: string;
   channel?: string | undefined;
   kind?: string | undefined;

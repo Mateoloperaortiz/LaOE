@@ -124,7 +124,7 @@ export default async function YoPage() {
           rows={[
             { href: "/app/solicitudes", label: solicitudes },
             { href: "/app/convocatorias", label: convocatorias },
-            { href: "/app/oportunidades", label: tList("T-5008")[1] ?? "" },
+            { href: "/app/oportunidades", label: tList("T-5008")[1] },
             { href: "/app/normativa", label: normativa },
           ]}
         />
@@ -139,10 +139,10 @@ export default async function YoPage() {
               detail: saldo === null ? undefined : t("T-5057", { n: saldo }),
             },
             { href: "/app/permanencia", label: permanencia },
-            { href: "/app/yo/trayectoria", label: trayectoria ?? "" },
-            { href: "/app/yo/empalme", label: empalme ?? "" },
-            { href: "/app/semestre", label: semestre ?? "" },
-            { href: "/app/pronosticos", label: tList("T-5150")[0] ?? "" },
+            { href: "/app/yo/trayectoria", label: trayectoria },
+            { href: "/app/yo/empalme", label: empalme },
+            { href: "/app/semestre", label: semestre },
+            { href: "/app/pronosticos", label: tList("T-5150")[0] },
           ]}
         />
         <Group
@@ -157,8 +157,8 @@ export default async function YoPage() {
               ? [{ href: "/app/macroeventos", label: t("T-6041") }]
               : []),
             ...(canAccessBrands ? [{ href: "/app/marcas", label: t("T-5561") }] : []),
-            { href: "/app/mercadeo", label: tList("T-5186")[0] ?? "" },
-            { href: "/app/coordinacion", label: tList("T-5195")[0] ?? "" },
+            { href: "/app/mercadeo", label: tList("T-5186")[0] },
+            { href: "/app/coordinacion", label: tList("T-5195")[0] },
             { href: "/app/inventario", label: t("T-4300") },
           ]}
         />
@@ -170,13 +170,13 @@ export default async function YoPage() {
             { href: "/app/comites", label: comites },
             { href: "/app/personas", label: personas },
             { href: "/app/egresados", label: egresados },
-            { href: "/app/padrinos", label: tList("T-5008")[2] ?? "" },
+            { href: "/app/padrinos", label: tList("T-5008")[2] },
             ...mine.committees.map((item) => ({
               href: `/app/comites/${item.committeeSlug}/muro`,
               label: t("T-4967", { comité: item.committeeName }),
             })),
             // El directorio institucional (ADR-197 regla 3): lo ve toda la OE.
-            { href: "/app/directorio-institucional", label: tList("T-5141")[0] ?? "" },
+            { href: "/app/directorio-institucional", label: tList("T-5141")[0] },
             { href: "/app/fotos", label: fotos },
           ]}
         />
@@ -186,7 +186,7 @@ export default async function YoPage() {
           title={t("T-1666")}
           rows={[
             { href: "/app/carnet", label: carnet },
-            { href: "/app/avisos", label: tList("T-4889")[0] ?? "" },
+            { href: "/app/avisos", label: tList("T-4889")[0] },
             ...(roles.any ? [{ href: "/admin", label: t("T-236") }] : []),
           ]}
           footer={

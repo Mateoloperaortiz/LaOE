@@ -1828,7 +1828,7 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
     positions: { SCHEDULED: 1, ACTIVE: 2, ENDED: 3, CANCELLED: 4 },
     pieces: 5,
     list: 'const stateLabels = tList("T-2511");',
-    reads: ["stateLabels[STATE_INDEX[campaign.state]] ?? campaign.state"],
+    reads: ["stateLabels[STATE_INDEX[campaign.state]]"],
     literal: true,
   },
   {
@@ -1837,7 +1837,7 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
     file: "src/app/app/gh-points/retos/[id]/page.tsx",
     positions: { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 },
     pieces: 3,
-    reads: ['tList("T-2409")[KIND_INDEX[challenge.kind]] ?? challenge.kind'],
+    reads: ['tList("T-2409")[KIND_INDEX[challenge.kind]]'],
     literal: true,
   },
   // T-3207 tampoco tiene otro par, y su lectura no tiene respaldo.

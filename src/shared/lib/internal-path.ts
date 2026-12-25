@@ -3,7 +3,7 @@
 // nombra una descarga (`namedScreen`).
 
 /** Dónde puede quedar un destino. Los dos lados se declaran siempre: no hay área por omisión. */
-export interface InternalPathArea {
+interface InternalPathArea {
   /** El destino es esta ruta o queda debajo de ella; `"/"` es todo el origen. */
   readonly within: string;
   /** El destino no es ninguna de estas rutas ni queda debajo de ellas. */

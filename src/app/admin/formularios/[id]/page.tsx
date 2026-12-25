@@ -227,10 +227,10 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
               <Casilla
                 id="createPerson"
                 name="createPerson"
-                label={crearPersona ?? ""}
+                label={crearPersona}
                 defaultChecked={view.parsedActions.createPerson}
               />
-              <Campo id="pipelineId" label={entrarPipeline ?? ""}>
+              <Campo id="pipelineId" label={entrarPipeline}>
                 <select
                   id="pipelineId"
                   name="pipelineId"
@@ -245,7 +245,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
                   ))}
                 </select>
               </Campo>
-              <Campo id="editionId" label={inscribirEdicion ?? ""}>
+              <Campo id="editionId" label={inscribirEdicion}>
                 <select
                   id="editionId"
                   name="editionId"
@@ -262,7 +262,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
               </Campo>
               <AdminMultiSelect
                 name="tagIds"
-                label={etiquetarCon ?? ""}
+                label={etiquetarCon}
                 options={tags.map((item) => ({ value: item.id, label: item.name }))}
                 defaultValue={view.parsedActions.tagIds}
               />
@@ -293,7 +293,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
             <AdminFormBody>
               <input type="hidden" name="formId" value={view.id} />
               <input type="hidden" name="originalKey" value={editing?.key ?? ""} />
-              <Campo id="campo-key" label={clave ?? ""} help={t("T-925")}>
+              <Campo id="campo-key" label={clave} help={t("T-925")}>
                 <input
                   id="campo-key"
                   name="key"
@@ -303,7 +303,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
                   className={inputClass}
                 />
               </Campo>
-              <Campo id="campo-label" label={etiqueta ?? ""}>
+              <Campo id="campo-label" label={etiqueta}>
                 <input
                   id="campo-label"
                   name="label"
@@ -313,7 +313,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
                   className={inputClass}
                 />
               </Campo>
-              <Campo id="campo-type" label={tipo ?? ""}>
+              <Campo id="campo-type" label={tipo}>
                 <select
                   id="campo-type"
                   name="type"
@@ -330,10 +330,10 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
               <Casilla
                 id="campo-required"
                 name="required"
-                label={obligatorio ?? ""}
+                label={obligatorio}
                 defaultChecked={editing?.required ?? false}
               />
-              <Campo id="campo-help" label={ayuda ?? ""}>
+              <Campo id="campo-help" label={ayuda}>
                 <input
                   id="campo-help"
                   name="help"
@@ -342,7 +342,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
                   className={inputClass}
                 />
               </Campo>
-              <Campo id="campo-options" label={opciones ?? ""} help={t("T-927")}>
+              <Campo id="campo-options" label={opciones} help={t("T-927")}>
                 <textarea
                   id="campo-options"
                   name="options"

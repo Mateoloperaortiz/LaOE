@@ -52,7 +52,7 @@ export interface ReserveRewardInput {
 }
 
 /** Puntos extra ya comprometidos en el día y la semana de la reserva: RESERVED + GRANTED + REVERSED. */
-export async function usedRewardPoints(
+async function usedRewardPoints(
   exec: Executor,
   personId: string,
   dayKey: string,
@@ -264,7 +264,7 @@ export async function rereserveReward(
  * vigente y apuntado donde el llamador espera. Si otra operación se lo llevó o lo re-apuntó,
  * devuelve null y el premio continúa sin la parte personal (nunca aborta la acción).
  */
-export async function lockConsumableBooster(
+async function lockConsumableBooster(
   ctx: CommandContext,
   boosterId: string,
   expectedTarget: { challengeId?: string | null; occasionId?: string | null } | undefined,

@@ -30,10 +30,7 @@ import { unlessAnonymized } from "./unless-anonymized";
 // regla 6), borra los que ya no existen y registra un `message` por persona, con esa persona retenida
 // mientras tanto (ADR-119 regla 11). Sin VAPID el proveedor es `console`, como el mailer de consola.
 
-export type PushSender = (
-  subscription: SubscriptionRecord,
-  payload: PushPayload,
-) => Promise<PushOutcome>;
+type PushSender = (subscription: SubscriptionRecord, payload: PushPayload) => Promise<PushOutcome>;
 
 interface PushProvider {
   name: "webpush" | "console";
@@ -235,7 +232,7 @@ export async function deliverNotification(raw: unknown, now = new Date()): Promi
             // permanecen en la casa; la pantalla los obtiene tras autenticar al titular.
             const nativePayload = {
               title: t("T-1173"),
-              body: tList("T-4884")[0] ?? "",
+              body: tList("T-4884")[0],
               url: "/app/avisos",
             };
             if (senderOverride) return senderOverride(device, nativePayload);

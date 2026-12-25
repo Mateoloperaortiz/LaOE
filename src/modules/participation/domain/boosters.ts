@@ -42,18 +42,16 @@ import { listMemberAgenda } from "./occasions";
 // voluntaria con puntos. La campaña la crea GH por objetivo; si varias coinciden gana la mayor.
 
 export type BoosterRow = typeof boosterItem.$inferSelect;
-export type BoostCampaignRow = typeof boostCampaign.$inferSelect;
+type BoostCampaignRow = typeof boostCampaign.$inferSelect;
 
-export interface BoosterTargetView {
+interface BoosterTargetView {
   kind: "CHALLENGE" | "OCCASION";
   id: string;
   title: string;
   href: string;
 }
 
-export type BoosterOrigin =
-  | { kind: "ACHIEVEMENT"; label: string }
-  | { kind: "MANUAL"; reason: string };
+type BoosterOrigin = { kind: "ACHIEVEMENT"; label: string } | { kind: "MANUAL"; reason: string };
 
 export interface BoosterView {
   id: string;
@@ -169,7 +167,7 @@ export async function listBoostersFor(personId: string, now = new Date()): Promi
   return decorateBoosters(rows, now);
 }
 
-export interface BoosterAdminRow extends BoosterView {
+interface BoosterAdminRow extends BoosterView {
   personId: string;
 }
 
@@ -694,9 +692,9 @@ export async function cancelCampaign(ctx: CommandContext, id: string): Promise<v
   });
 }
 
-export type CampaignAdminState = "SCHEDULED" | "ACTIVE" | "ENDED" | "CANCELLED";
+type CampaignAdminState = "SCHEDULED" | "ACTIVE" | "ENDED" | "CANCELLED";
 
-export interface CampaignAdminRow extends BoostCampaignRow {
+interface CampaignAdminRow extends BoostCampaignRow {
   targetTitle: string;
   state: CampaignAdminState;
 }
@@ -731,7 +729,7 @@ export async function listCampaignsAdmin(
   }));
 }
 
-export interface MemberCampaignView {
+interface MemberCampaignView {
   id: string;
   percent: CampaignPercent;
   endsAt: Date;

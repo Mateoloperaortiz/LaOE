@@ -67,7 +67,7 @@ function CamposRiesgo({
   const [riesgo, porQue] = tList("T-5103");
   return (
     <>
-      <Campo id={`${prefix}-riskLevel`} label={riesgo ?? ""}>
+      <Campo id={`${prefix}-riskLevel`} label={riesgo}>
         <select
           id={`${prefix}-riskLevel`}
           name="riskLevel"
@@ -85,7 +85,7 @@ function CamposRiesgo({
           ))}
         </select>
       </Campo>
-      <Campo id={`${prefix}-riskJustification`} label={porQue ?? ""}>
+      <Campo id={`${prefix}-riskJustification`} label={porQue}>
         <textarea
           id={`${prefix}-riskJustification`}
           name="riskJustification"
@@ -144,7 +144,7 @@ export function Finanzas({
   };
 
   return (
-    <section aria-label={tList("T-2174")[4] ?? ""} className="flex flex-col gap-8">
+    <section aria-label={tList("T-2174")[4]} className="flex flex-col gap-8">
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2205")}</p>
       <Link
         className="boton-secundario self-start"
@@ -191,7 +191,7 @@ export function Finanzas({
             slug={slug}
           />
           <AdminTableRegion
-            label={`${rubrosTitulo ?? ""} ${tituloPresupuesto ?? ""}`.trim()}
+            label={`${rubrosTitulo} ${tituloPresupuesto}`.trim()}
             className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
           >
             <table className="admin-data-table w-full text-left text-sm">
@@ -230,7 +230,7 @@ export function Finanzas({
                   <p className="text-xs text-tinta-suave">
                     {prerequests.map((item) => item.month).join(" · ") || "—"}
                   </p>
-                  <Campo id={`presol-${budget.id}-month`} label={mes ?? ""}>
+                  <Campo id={`presol-${budget.id}-month`} label={mes}>
                     <input
                       id={`presol-${budget.id}-month`}
                       name="month"
@@ -240,7 +240,7 @@ export function Finanzas({
                       className={inputClass}
                     />
                   </Campo>
-                  <Campo id={`presol-${budget.id}-notes`} label={notas ?? ""}>
+                  <Campo id={`presol-${budget.id}-notes`} label={notas}>
                     <input id={`presol-${budget.id}-notes`} name="notes" className={inputClass} />
                   </Campo>
                   <AdminSubmitButton type="submit" className="boton-secundario self-start">
@@ -254,7 +254,7 @@ export function Finanzas({
                   <input type="hidden" name="budgetId" value={budget.id} />
                   <h4 className="font-semibold">{t("T-2192")}</h4>
                   <input type="hidden" name="requestId" value={createId()} />
-                  <Campo id={`compra-${budget.id}-plannedOn`} label={fecha ?? ""}>
+                  <Campo id={`compra-${budget.id}-plannedOn`} label={fecha}>
                     <input
                       id={`compra-${budget.id}-plannedOn`}
                       name="plannedOn"
@@ -264,7 +264,7 @@ export function Finanzas({
                       className={inputClass}
                     />
                   </Campo>
-                  <Campo id={`gasto-${budget.id}-lineId`} label={rubroCampo ?? ""}>
+                  <Campo id={`gasto-${budget.id}-lineId`} label={rubroCampo}>
                     <select
                       id={`gasto-${budget.id}-lineId`}
                       name="lineId"
@@ -278,7 +278,7 @@ export function Finanzas({
                       ))}
                     </select>
                   </Campo>
-                  <Campo id={`gasto-${budget.id}-amount`} label={monto ?? ""}>
+                  <Campo id={`gasto-${budget.id}-amount`} label={monto}>
                     <input
                       id={`gasto-${budget.id}-amount`}
                       name="amount"
@@ -289,7 +289,7 @@ export function Finanzas({
                       className={inputClass}
                     />
                   </Campo>
-                  <Campo id={`gasto-${budget.id}-description`} label={descripcion ?? ""}>
+                  <Campo id={`gasto-${budget.id}-description`} label={descripcion}>
                     <input
                       id={`gasto-${budget.id}-description`}
                       name="description"
@@ -297,14 +297,14 @@ export function Finanzas({
                       className={inputClass}
                     />
                   </Campo>
-                  <Campo id={`gasto-${budget.id}-supplier`} label={proveedor ?? ""}>
+                  <Campo id={`gasto-${budget.id}-supplier`} label={proveedor}>
                     <input
                       id={`gasto-${budget.id}-supplier`}
                       name="supplier"
                       className={inputClass}
                     />
                   </Campo>
-                  <Campo id={`gasto-${budget.id}-approvalId`} label={avalCampo ?? ""}>
+                  <Campo id={`gasto-${budget.id}-approvalId`} label={avalCampo}>
                     <select
                       id={`gasto-${budget.id}-approvalId`}
                       name="approvalId"
@@ -355,7 +355,7 @@ export function Finanzas({
                       </select>
                     </Campo>
                   ))}
-                  <Campo id={`traslado-${budget.id}-amount`} label={montoTraslado ?? ""}>
+                  <Campo id={`traslado-${budget.id}-amount`} label={montoTraslado}>
                     <input
                       id={`traslado-${budget.id}-amount`}
                       name="amount"
@@ -366,7 +366,7 @@ export function Finanzas({
                       className={inputClass}
                     />
                   </Campo>
-                  <Campo id={`traslado-${budget.id}-reason`} label={motivo ?? ""}>
+                  <Campo id={`traslado-${budget.id}-reason`} label={motivo}>
                     <input
                       id={`traslado-${budget.id}-reason`}
                       name="reason"
@@ -479,7 +479,7 @@ export function Finanzas({
                         <AdminFormBody>
                           {hidden}
                           <input type="hidden" name="approvalId" value={item.id} />
-                          <Campo id={`version-${item.id}-title`} label={evento ?? ""}>
+                          <Campo id={`version-${item.id}-title`} label={evento}>
                             <input
                               id={`version-${item.id}-title`}
                               name="title"
@@ -488,7 +488,7 @@ export function Finanzas({
                               className={inputClass}
                             />
                           </Campo>
-                          <Campo id={`version-${item.id}-eventOn`} label={fechaEvento ?? ""}>
+                          <Campo id={`version-${item.id}-eventOn`} label={fechaEvento}>
                             <input
                               id={`version-${item.id}-eventOn`}
                               name="eventOn"
@@ -498,10 +498,7 @@ export function Finanzas({
                               className={inputClass}
                             />
                           </Campo>
-                          <Campo
-                            id={`version-${item.id}-description`}
-                            label={descripcionAval ?? ""}
-                          >
+                          <Campo id={`version-${item.id}-description`} label={descripcionAval}>
                             <textarea
                               id={`version-${item.id}-description`}
                               name="description"
@@ -531,13 +528,13 @@ export function Finanzas({
           <AdminFormBody>
             {hidden}
             <input type="hidden" name="budgetId" value={budgets[0]?.budget.id ?? ""} />
-            <Campo id="aval-title" label={evento ?? ""}>
+            <Campo id="aval-title" label={evento}>
               <input id="aval-title" name="title" required className={inputClass} />
             </Campo>
-            <Campo id="aval-eventOn" label={fechaEvento ?? ""}>
+            <Campo id="aval-eventOn" label={fechaEvento}>
               <input id="aval-eventOn" name="eventOn" type="date" required className={inputClass} />
             </Campo>
-            <Campo id="aval-editionId" label={edicion ?? ""}>
+            <Campo id="aval-editionId" label={edicion}>
               <select id="aval-editionId" name="editionId" className={inputClass} defaultValue="">
                 <option value="">—</option>
                 {editions.map((item) => (
@@ -547,7 +544,7 @@ export function Finanzas({
                 ))}
               </select>
             </Campo>
-            <Campo id="aval-description" label={descripcionAval ?? ""}>
+            <Campo id="aval-description" label={descripcionAval}>
               <textarea id="aval-description" name="description" rows={3} className={inputClass} />
             </Campo>
             <CamposRiesgo prefix="aval" />

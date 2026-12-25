@@ -150,13 +150,13 @@ export async function assignMentor(
   const notices = [
     {
       personId: input.menteeId,
-      title: menteeTitle ?? "",
-      body: (menteeBody ?? "").replace("{nombre}", mentorName),
+      title: menteeTitle,
+      body: menteeBody.replace("{nombre}", mentorName),
     },
     {
       personId: input.mentorId,
-      title: mentorTitle ?? "",
-      body: (mentorBody ?? "").replace("{nombre}", menteeName),
+      title: mentorTitle,
+      body: mentorBody.replace("{nombre}", menteeName),
     },
   ];
   for (const notice of notices) {
@@ -295,8 +295,7 @@ export async function listMentorshipOptions(): Promise<{
     .filter((row) => canMentor(row, current.id))
     .map((row) => ({
       value: row.id,
-      label:
-        signInAccess(row) === "ALUMNI" ? `${row.name ?? ""} · ${egresado ?? ""}` : (row.name ?? ""),
+      label: signInAccess(row) === "ALUMNI" ? `${row.name ?? ""} · ${egresado}` : (row.name ?? ""),
     }));
   return { mentees, mentors };
 }

@@ -19,10 +19,10 @@ import { lockMembershipCycle } from "./wallet-member";
 // tiene ROSTER en el comité (o ADMIN) los nombra; participation los lee para saber qué comités
 // estuvieron representados en cada asamblea.
 
-export const REPRESENTATIVE_ROLES = ["TITULAR", "SUPLENTE"] as const;
-export type RepresentativeRole = (typeof REPRESENTATIVE_ROLES)[number];
+const REPRESENTATIVE_ROLES = ["TITULAR", "SUPLENTE"] as const;
+type RepresentativeRole = (typeof REPRESENTATIVE_ROLES)[number];
 
-export const representativeInputSchema = z.object({
+const representativeInputSchema = z.object({
   committeeId: z.string().trim().min(1),
   termId: z.string().trim().min(1),
   role: z.enum(REPRESENTATIVE_ROLES),
@@ -150,7 +150,7 @@ export async function listRepresentatives(
   return rows.map((row) => ({ ...row, fullName: row.fullName ?? "" }));
 }
 
-export interface DirectionRef {
+interface DirectionRef {
   committeeId: string;
   personId: string;
   roleCode: string;

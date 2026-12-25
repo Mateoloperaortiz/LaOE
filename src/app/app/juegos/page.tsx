@@ -120,7 +120,7 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
           <p className={styles.featureNote}>{t("T-3491")}</p>
           <div className="mt-3">
             <Insignia fondo={colorState === 1 ? "amarillo" : colorState === 0 ? "sky" : "paper"}>
-              {estados[colorState] ?? ""}
+              {estados[colorState]}
             </Insignia>
           </div>
         </div>
@@ -144,7 +144,7 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
                   <Insignia
                     fondo={juego.estado === 1 ? "amarillo" : juego.estado === 0 ? "sky" : "paper"}
                   >
-                    {estados[juego.estado] ?? ""}
+                    {estados[juego.estado]}
                   </Insignia>
                 </div>
                 <ArrowRightIcon />

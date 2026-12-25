@@ -13,7 +13,7 @@ import { SLUG_PATTERN } from "./events";
 
 // Ediciones fechadas de un evento, con lugar, organizadores, portada e inscripción externa (ADR-033).
 
-export type EditionRow = typeof eventEdition.$inferSelect;
+type EditionRow = typeof eventEdition.$inferSelect;
 
 const localDateTime = z
   .string()
@@ -54,7 +54,7 @@ export interface EditionListRow extends EditionRow {
   committeeIds: string[];
 }
 
-export interface EditionListParams {
+interface EditionListParams {
   q: string;
   eventId?: string | undefined;
   publicationStatus?: string | undefined;
@@ -128,7 +128,7 @@ export async function listEditions(
   };
 }
 
-export interface CalendarEdition {
+interface CalendarEdition {
   id: string;
   eventId: string;
   name: string;
@@ -162,7 +162,7 @@ export async function listEditionsBetween(from: Date, to: Date): Promise<Calenda
     .orderBy(asc(eventEdition.startsAt));
 }
 
-export interface CommitteeEditionRow {
+interface CommitteeEditionRow {
   id: string;
   name: string;
   eventName: string;
@@ -191,7 +191,7 @@ export async function listEditionsByCommittee(
     .limit(limit);
 }
 
-export interface EditionOption {
+interface EditionOption {
   id: string;
   label: string;
   startsAt: Date;
@@ -217,7 +217,7 @@ export async function listEditionOptions(limit = 200): Promise<EditionOption[]> 
   }));
 }
 
-export interface EditionRef {
+interface EditionRef {
   id: string;
   eventId: string;
   name: string;

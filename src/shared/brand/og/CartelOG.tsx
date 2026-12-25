@@ -39,7 +39,7 @@ function tamanoTitulo(titulo: string): number {
   return 136;
 }
 
-export interface CartelOGProps {
+interface CartelOGProps {
   variante: CartelVariante;
   eyebrow: string;
   titulo: string;
@@ -47,7 +47,7 @@ export interface CartelOGProps {
   pie: string;
 }
 
-export function CartelOG({ variante, eyebrow, titulo, subtitulo, pie }: CartelOGProps) {
+function CartelOG({ variante, eyebrow, titulo, subtitulo, pie }: CartelOGProps) {
   const paleta = PALETA[variante];
   return (
     <div

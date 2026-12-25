@@ -118,7 +118,7 @@ function ofPerson(occasionId: string, personId: string): SQL {
 
 // Check-in propio desde /a/[publicId].
 
-export interface SelfCheckInInput {
+interface SelfCheckInInput {
   occasionId: string;
   personId: string;
   code?: string | null | undefined;
@@ -127,7 +127,7 @@ export interface SelfCheckInInput {
   now?: Date | undefined;
 }
 
-export interface SelfCheckInContext {
+interface SelfCheckInContext {
   membership: MembershipRef | null;
   /** Obligatoria (ADR-119 regla 4): los ganchos del premio corren en toda transición. */
   settings: GamificationSettings;
@@ -135,7 +135,7 @@ export interface SelfCheckInContext {
   member?: MemberContext | null | undefined;
 }
 
-export type SelfCheckInDenial =
+type SelfCheckInDenial =
   | "NOT_FOUND"
   | SelfCheckInEligibilityDenial
   | "CODE_REQUIRED"
@@ -541,7 +541,7 @@ export async function cancelOccasionCheckIns(
 // Excusa válida aceptada (ADR-060 regla 5): la escribe crm al aprobar la solicitud, en la misma
 // transacción. Sin puntos ni score; el efecto sobre permanencia viaja por `checkin.excused`.
 
-export interface ExcuseInput {
+interface ExcuseInput {
   occasionId: string;
   personId: string;
   reason: string;
@@ -661,7 +661,7 @@ export async function countCheckInsByStatus(
   return counts;
 }
 
-export type RecentCheckIn = Pick<
+type RecentCheckIn = Pick<
   CheckInRow,
   "id" | "personId" | "at" | "source" | "status" | "attendanceExtent" | "attendanceList"
 >;
@@ -701,7 +701,7 @@ export async function listCheckInsForPerson(personId: string): Promise<CheckInRo
 
 // Lecturas para permanencia (ADR-036): check-ins aprobados del término, sin más columnas.
 
-export interface ApprovedCheckIn {
+interface ApprovedCheckIn {
   personId: string;
   occasionId: string;
 }

@@ -7,12 +7,12 @@ import { t, tList } from "@/shared/copy";
 // una página por destino. Los espacios reordenan por trabajo los grupos de antes; la Mesa, el Panorama
 // y el Calendario llegan con sus tramos.
 
-export interface AdminNavItem {
+interface AdminNavItem {
   href: string;
   label: string;
 }
 
-export interface AdminNavGroup {
+interface AdminNavGroup {
   label: string;
   icon: AdminSpaceIcon;
   items: AdminNavItem[];
@@ -53,7 +53,7 @@ export function adminNavGroups(): AdminNavGroup[] {
         { href: "/admin/personas", label: personas },
         { href: "/admin/personas/activacion", label: t("T-2128") },
         // Padrinos (ADR-185): a cada nuevo del semestre, un veterano o un egresado.
-        { href: "/admin/personas/padrinos", label: tList("T-5017")[0] ?? "" },
+        { href: "/admin/personas/padrinos", label: tList("T-5017")[0] },
         { href: "/admin/personas/importar", label: importar },
         { href: "/admin/tareas", label: tareas },
         { href: "/admin/solicitudes", label: solicitudes },
@@ -76,7 +76,7 @@ export function adminNavGroups(): AdminNavGroup[] {
         { href: "/admin/convocatorias", label: convocatorias },
         { href: "/admin/organizaciones", label: organizaciones },
         // Oportunidades de los aliados (ADR-186).
-        { href: "/admin/oportunidades", label: tList("T-5023")[0] ?? "" },
+        { href: "/admin/oportunidades", label: tList("T-5023")[0] },
       ],
     },
     {
@@ -108,9 +108,9 @@ export function adminNavGroups(): AdminNavGroup[] {
         { href: "/admin/gamificacion/insignias", label: gamificacion[4] },
         { href: "/admin/gamificacion/limites", label: gamificacion[5] },
         // La capa social (ADR-177): metas colectivas, recompensas por umbral y sus entregas.
-        { href: "/admin/gamificacion/metas", label: tList("T-4986")[0] ?? "" },
-        { href: "/admin/gamificacion/recompensas", label: tList("T-4988")[0] ?? "" },
-        { href: "/admin/gamificacion/entregas", label: tList("T-4990")[0] ?? "" },
+        { href: "/admin/gamificacion/metas", label: tList("T-4986")[0] },
+        { href: "/admin/gamificacion/recompensas", label: tList("T-4988")[0] },
+        { href: "/admin/gamificacion/entregas", label: tList("T-4990")[0] },
       ],
     },
     {
@@ -149,13 +149,13 @@ export function adminNavGroups(): AdminNavGroup[] {
       items: [
         { href: "/admin/junta", label: junta },
         // La junta del semestre y sus comités de trabajo (ADR-194), solo para ADMIN.
-        { href: "/admin/junta/composicion", label: tList("T-5082")[0] ?? "" },
+        { href: "/admin/junta/composicion", label: tList("T-5082")[0] },
         // Los avales que decide cada cargo de la junta (ADR-195).
-        { href: "/admin/avales", label: tList("T-5092")[0] ?? "" },
+        { href: "/admin/avales", label: tList("T-5092")[0] },
         // Las faltas y sanciones que registra y anula la VP de Gestión Humana (ADR-196).
-        { href: "/admin/faltas", label: tList("T-5099")[0] ?? "" },
+        { href: "/admin/faltas", label: tList("T-5099")[0] },
         // El calendario de la junta, sincronizado con su Google Calendar (ADR-197 regla 6).
-        { href: "/admin/calendario/junta", label: tList("T-5115")[0] ?? "" },
+        { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
         { href: "/admin/terminos", label: terminos },
         { href: "/admin/permisos", label: permisos },
         { href: "/admin/horario-preferencial", label: tList("T-2323")[0] },

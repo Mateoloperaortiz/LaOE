@@ -1,6 +1,6 @@
 // Helpers del navegador para el push (ADR-038 reglas 4 y 5): solo corren en componentes cliente.
 
-export const SW_PATH = "/sw.js";
+const SW_PATH = "/sw.js";
 
 export function isPushSupported(): boolean {
   return (
@@ -93,7 +93,7 @@ export async function saveSubscription(
   }
 }
 
-export type SubscriptionState = "subscribed" | "none" | "unregistered";
+type SubscriptionState = "subscribed" | "none" | "unregistered";
 
 /**
  * Qué sabe la casa de la suscripción de este navegador. Tener una local no basta para decir que este

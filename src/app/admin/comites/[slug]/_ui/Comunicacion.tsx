@@ -167,7 +167,7 @@ export function Comunicacion({
       ) : null}
 
       {canBoard && accion === "anuncio" ? (
-        <ResourcePanel title={nuevoAnuncio ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+        <ResourcePanel title={nuevoAnuncio} closeHref={closeHref} closeLabel={t("T-291")}>
           <ActionForm action={createCommitteeAnnouncementAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="slug" value={slug} />

@@ -7,9 +7,9 @@ const API_URL = "https://walletobjects.googleapis.com/walletobjects/v1/";
 const SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
 const TIMEOUT_MS = 10_000;
 
-export type GoogleWalletTransport = (url: string, init: RequestInit) => Promise<Response>;
-export type GoogleWalletMethod = "GET" | "POST" | "PUT" | "PATCH";
-export interface GoogleWalletResponse {
+type GoogleWalletTransport = (url: string, init: RequestInit) => Promise<Response>;
+type GoogleWalletMethod = "GET" | "POST" | "PUT" | "PATCH";
+interface GoogleWalletResponse {
   status: number;
   body: unknown;
 }

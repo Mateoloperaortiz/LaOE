@@ -50,15 +50,15 @@ async function fields(): Promise<FieldDefinition[]> {
     { name: "year", label: año, type: "number", required: true, lockedOnEdit: true },
     {
       name: "kind",
-      label: tipo ?? "",
+      label: tipo,
       type: "select",
       required: true,
       lockedOnEdit: true,
       options: kindOptions,
       help: t("T-2305"),
     },
-    { name: "title", label: actividad ?? "", type: "text" },
-    { name: "submittedOn", label: presentadoEl ?? "", type: "date" },
+    { name: "title", label: actividad, type: "text" },
+    { name: "submittedOn", label: presentadoEl, type: "date" },
     { name: "notes", label: notas, type: "textarea", rows: 4 },
   ];
 }
@@ -72,7 +72,7 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
     { key: "year", label: año, render: (row) => row.year },
     {
       key: "kind",
-      label: tipo ?? "",
+      label: tipo,
       render: (row) =>
         row.kind === "EXTRAORDINARY"
           ? t("T-2309", { actividad: row.title })
@@ -81,18 +81,18 @@ export const budgetsResource: ResourceDefinition<BudgetListRow, BudgetInput> = {
     { key: "status", label: estado, render: (row) => statusCell(row.status) },
     {
       key: "assigned",
-      label: tList("T-2191")[1] ?? "",
+      label: tList("T-2191")[1],
       render: (row) => formatExactMoney(row.assignedTotal),
     },
     {
       key: "detail",
-      label: tList("T-2302")[5] ?? "",
-      render: (row) => ({ text: tList("T-2302")[5] ?? "", href: `/admin/presupuestos/${row.id}` }),
+      label: tList("T-2302")[5],
+      render: (row) => ({ text: tList("T-2302")[5], href: `/admin/presupuestos/${row.id}` }),
     },
   ],
   filters: async () => [
     { key: "status", label: estado, options: statusOptions },
-    { key: "kind", label: tipo ?? "", options: kindOptions },
+    { key: "kind", label: tipo, options: kindOptions },
     {
       key: "committeeId",
       label: comite,

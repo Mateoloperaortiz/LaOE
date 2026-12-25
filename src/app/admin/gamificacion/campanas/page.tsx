@@ -130,9 +130,7 @@ export default async function CampanasPage({
                   <td className="py-2 pr-4">{campaign.targetTitle}</td>
                   <td className="py-2 pr-4">{formatDateTime(campaign.startsAt)}</td>
                   <td className="py-2 pr-4">{formatDateTime(campaign.endsAt)}</td>
-                  <td className="py-2 pr-4">
-                    {stateLabels[STATE_INDEX[campaign.state]] ?? campaign.state}
-                  </td>
+                  <td className="py-2 pr-4">{stateLabels[STATE_INDEX[campaign.state]]}</td>
                   <td className="py-2">
                     {campaign.state === "ACTIVE" || campaign.state === "SCHEDULED" ? (
                       <ActionForm action={cancelCampaignAction}>

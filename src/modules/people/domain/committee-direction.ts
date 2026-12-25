@@ -50,13 +50,13 @@ const OPERATING_STATUSES = ["ACTIVE", "HONORARY"] as const;
 /** Quien está en licencia conserva las capacidades de su cargo de mesa (Regl. art. 27 par. 9; ADR-060 regla 10). */
 const DIRECTION_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 
-export interface DirectedRole {
+interface DirectedRole {
   roleCode: string;
   roleLabel: string;
   coDirector: boolean;
 }
 
-export interface DirectedCommittee {
+interface DirectedCommittee {
   committee: CommitteeRef;
   roles: DirectedRole[];
   capabilities: CommitteeCapability[];
@@ -181,7 +181,7 @@ export async function listScopeDirectorIds(
   return [...ids].sort();
 }
 
-export interface MissingRequiredRoles {
+interface MissingRequiredRoles {
   committee: CommitteeRef;
   missing: Array<{ roleCode: string; roleLabel: string }>;
 }
@@ -317,7 +317,7 @@ export async function searchEligibleMembers(
   return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
 }
 
-export interface CommitteeMemberMatch {
+interface CommitteeMemberMatch {
   id: string;
   fullName: string;
   committeeId: string;

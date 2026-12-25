@@ -6,7 +6,8 @@ import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup } from "../schema";
-export type MacroeventGroupKind = "GT_MACROEVENT" | "GAP";
+
+type MacroeventGroupKind = "GT_MACROEVENT" | "GAP";
 
 import { createGroup, setEvaluators, updateGroup } from "./groups";
 

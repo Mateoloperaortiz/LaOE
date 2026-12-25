@@ -72,7 +72,7 @@ export function Resumen({
   const actions = tLabels("T-2808", COMPETITION_STATUSES);
   const closed = competition.status === "FINISHED" || competition.status === "ARCHIVED";
   return (
-    <Section title={tList("T-2805")[0] ?? ""}>
+    <Section title={tList("T-2805")[0]}>
       <p>
         {t("T-2810", {
           estado: statuses[competition.status] ?? competition.status,
@@ -104,10 +104,10 @@ export function Resumen({
         operation="settings"
         className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2"
       >
-        <Campo id="name" label={nombre ?? ""}>
+        <Campo id="name" label={nombre}>
           <input id="name" name="name" className={inputClass} defaultValue={competition.name} />
         </Campo>
-        <Campo id="registrationFormId" label={formulario ?? ""}>
+        <Campo id="registrationFormId" label={formulario}>
           <select
             id="registrationFormId"
             name="registrationFormId"
@@ -122,7 +122,7 @@ export function Resumen({
             ))}
           </select>
         </Campo>
-        <Campo id="firstDayOn" label={dia1 ?? ""}>
+        <Campo id="firstDayOn" label={dia1}>
           <input
             id="firstDayOn"
             name="firstDayOn"
@@ -131,7 +131,7 @@ export function Resumen({
             defaultValue={competition.firstDayOn ?? ""}
           />
         </Campo>
-        <Campo id="secondDayOn" label={dia2 ?? ""}>
+        <Campo id="secondDayOn" label={dia2}>
           <input
             id="secondDayOn"
             name="secondDayOn"
@@ -140,7 +140,7 @@ export function Resumen({
             defaultValue={competition.secondDayOn ?? ""}
           />
         </Campo>
-        <Campo id="startingCredits" label={puntos ?? ""}>
+        <Campo id="startingCredits" label={puntos}>
           <input
             id="startingCredits"
             name="startingCredits"
@@ -154,13 +154,13 @@ export function Resumen({
           <Casilla
             id="bettingEnabled"
             name="bettingEnabled"
-            label={apuestas ?? ""}
+            label={apuestas}
             defaultChecked={competition.bettingEnabled}
           />
           <Casilla
             id="allowSelfBet"
             name="allowSelfBet"
-            label={propio ?? ""}
+            label={propio}
             defaultChecked={competition.allowSelfBet}
           />
         </div>
@@ -202,7 +202,7 @@ export function Equipos({
   const captainTeams = new Set(captains.map((captain) => captain.teamId)).size;
   const hub = hubAddress();
   return (
-    <Section title={tList("T-2805")[1] ?? ""}>
+    <Section title={tList("T-2805")[1]}>
       {teams.length === 0 ? (
         <p className="text-tinta-suave">{t("T-2888")}</p>
       ) : (
@@ -314,7 +314,7 @@ export function Equipos({
         operation="create-team"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[6rem_1fr_8rem_auto]"
       >
-        <Campo id="team-number" label={columns[0] ?? ""}>
+        <Campo id="team-number" label={columns[0]}>
           <input
             id="team-number"
             name="number"
@@ -326,10 +326,10 @@ export function Equipos({
             defaultValue={nextNumber}
           />
         </Campo>
-        <Campo id="team-name" label={columns[1] ?? ""}>
+        <Campo id="team-name" label={columns[1]}>
           <input id="team-name" name="name" required maxLength={60} className={inputClass} />
         </Campo>
-        <Campo id="team-color" label={columns[2] ?? ""}>
+        <Campo id="team-color" label={columns[2]}>
           <input id="team-color" name="color" type="color" className={`${inputClass} h-11`} />
         </Campo>
         <Submit variant="primario">{t("T-2813")}</Submit>
@@ -350,7 +350,7 @@ export function Equipos({
                 hidden={{ submissionId: candidate.submissionId }}
                 className="flex flex-wrap items-end gap-3"
               >
-                <Campo id={`cand-name-${index}`} label={columns[1] ?? ""}>
+                <Campo id={`cand-name-${index}`} label={columns[1]}>
                   <input
                     id={`cand-name-${index}`}
                     name="name"
@@ -360,7 +360,7 @@ export function Equipos({
                     defaultValue={candidate.teamName}
                   />
                 </Campo>
-                <Campo id={`cand-number-${index}`} label={columns[0] ?? ""}>
+                <Campo id={`cand-number-${index}`} label={columns[0]}>
                   <input
                     id={`cand-number-${index}`}
                     name="number"
@@ -384,8 +384,8 @@ export function Equipos({
         competitionId={context.competitionId}
         action={issueCodesAction}
         labels={{
-          missing: emitirFaltantes ?? "",
-          all: emitirTodos ?? "",
+          missing: emitirFaltantes,
+          all: emitirTodos,
           warning: t("T-2819"),
           card: t("T-2820", { n: "{n}", nombre: "{nombre}" }),
           print: t("T-2821"),
@@ -401,7 +401,7 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
   const columns = tList("T-2823");
   const kinds = tList("T-2824");
   return (
-    <Section title={tList("T-2805")[2] ?? ""}>
+    <Section title={tList("T-2805")[2]}>
       {([1, 2] as const).map((day) => {
         const own = bases.filter((base) => base.day === day);
         const nextOrder = Math.max(-1, ...own.map((base) => base.orderIndex)) + 1;
@@ -420,7 +420,7 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
                       hidden={{ baseId: base.id, day: String(day) }}
                       className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[5rem_1fr_12rem_1fr_auto]"
                     >
-                      <Campo id={`order-${base.id}`} label={columns[0] ?? ""}>
+                      <Campo id={`order-${base.id}`} label={columns[0]}>
                         <input
                           id={`order-${base.id}`}
                           name="orderIndex"
@@ -430,7 +430,7 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
                           defaultValue={base.orderIndex + 1}
                         />
                       </Campo>
-                      <Campo id={`name-${base.id}`} label={columns[1] ?? ""}>
+                      <Campo id={`name-${base.id}`} label={columns[1]}>
                         <input
                           id={`name-${base.id}`}
                           name="name"
@@ -439,7 +439,7 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
                           defaultValue={base.name}
                         />
                       </Campo>
-                      <Campo id={`kind-${base.id}`} label={columns[2] ?? ""}>
+                      <Campo id={`kind-${base.id}`} label={columns[2]}>
                         <select
                           id={`kind-${base.id}`}
                           name="kind"
@@ -450,7 +450,7 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
                           <option value="MACRO">{kinds[1]}</option>
                         </select>
                       </Campo>
-                      <Campo id={`location-${base.id}`} label={columns[3] ?? ""}>
+                      <Campo id={`location-${base.id}`} label={columns[3]}>
                         <input
                           id={`location-${base.id}`}
                           name="location"
@@ -470,7 +470,7 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
               hidden={{ day: String(day) }}
               className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[5rem_1fr_12rem_1fr_auto]"
             >
-              <Campo id={`new-order-${day}`} label={columns[0] ?? ""}>
+              <Campo id={`new-order-${day}`} label={columns[0]}>
                 <input
                   id={`new-order-${day}`}
                   name="orderIndex"
@@ -480,16 +480,16 @@ export function Bases({ context, bases }: { context: PanelContext; bases: BaseRo
                   defaultValue={nextOrder + 1}
                 />
               </Campo>
-              <Campo id={`new-name-${day}`} label={columns[1] ?? ""}>
+              <Campo id={`new-name-${day}`} label={columns[1]}>
                 <input id={`new-name-${day}`} name="name" required className={inputClass} />
               </Campo>
-              <Campo id={`new-kind-${day}`} label={columns[2] ?? ""}>
+              <Campo id={`new-kind-${day}`} label={columns[2]}>
                 <select id={`new-kind-${day}`} name="kind" className={inputClass}>
                   <option value="NORMAL">{kinds[0]}</option>
                   <option value="MACRO">{kinds[1]}</option>
                 </select>
               </Campo>
-              <Campo id={`new-location-${day}`} label={columns[3] ?? ""}>
+              <Campo id={`new-location-${day}`} label={columns[3]}>
                 <input id={`new-location-${day}`} name="location" className={inputClass} />
               </Campo>
               <Submit variant="primario">{t("T-2826")}</Submit>
@@ -566,7 +566,7 @@ export function Personal({
   const operators = staff.filter((row) => row.role === "OPERATOR");
   const hasPeople = staff.length > 0 || support.length > 0;
   return (
-    <Section title={tList("T-2805")[3] ?? ""}>
+    <Section title={tList("T-2805")[3]}>
       {canImport ? (
         <ImportarPersonal
           competitionId={context.competitionId}
@@ -638,7 +638,7 @@ export function Personal({
               {dayBases.map((item) => {
                 const roles: Array<{ label: string; people: ReactNode[] }> = [
                   {
-                    label: lider ?? "",
+                    label: lider,
                     people: leaders
                       .filter((row) => row.baseId === item.id)
                       .map((row) => (
@@ -709,7 +709,7 @@ export function Personal({
         operation="assign-staff"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_10rem_1fr_auto]"
       >
-        <Campo id="staff-person" label={persona ?? ""}>
+        <Campo id="staff-person" label={persona}>
           <select id="staff-person" name="personId" required className={inputClass}>
             <option value="">—</option>
             {members.map((member) => (
@@ -719,13 +719,13 @@ export function Personal({
             ))}
           </select>
         </Campo>
-        <Campo id="staff-role" label={rol ?? ""}>
+        <Campo id="staff-role" label={rol}>
           <select id="staff-role" name="role" className={inputClass} defaultValue="JUDGE">
             <option value="JUDGE">{juez}</option>
             <option value="OPERATOR">{operador}</option>
           </select>
         </Campo>
-        <Campo id="staff-base" label={base ?? ""}>
+        <Campo id="staff-base" label={base}>
           <select id="staff-base" name="baseId" className={inputClass}>
             <option value="">—</option>
             {bases.map((item) => (

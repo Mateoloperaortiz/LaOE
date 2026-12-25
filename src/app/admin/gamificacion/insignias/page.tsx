@@ -25,7 +25,7 @@ import { createSpecialBadgeAction, grantBoosterAction, revokeBoosterAction } fro
 // vinculadas a una ocasión o a un reto, el bloque de boosters manuales (movido del panel) y la
 // lista de logros revocados cuyo booster ya se usó.
 
-export const metadata: Metadata = { title: tList("T-2405")[4] ?? "" };
+export const metadata: Metadata = { title: tList("T-2405")[4] };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -48,7 +48,7 @@ export default async function InsigniasPage({
   if (!term) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{tList("T-2405")[4] ?? ""}</h1>
+        <h1 className="text-display-lg">{tList("T-2405")[4]}</h1>
         <p className="text-tinta-suave">{t("T-650")}</p>
       </div>
     );
@@ -80,7 +80,7 @@ export default async function InsigniasPage({
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-display-lg">{tList("T-2405")[4] ?? ""}</h1>
+        <h1 className="text-display-lg">{tList("T-2405")[4]}</h1>
         <ActionForm
           key={term.id}
           action="/admin/gamificacion/insignias"

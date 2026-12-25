@@ -29,26 +29,26 @@ export const APPROVERS = ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const;
 /** No presentar el presupuesto a tiempo sin aplazamiento descuenta el 10 % (Regl. art. 67). */
 export const LATE_BUDGET_SANCTION_PERCENT = 10;
 
-export interface LineLike {
+interface LineLike {
   id: string;
   name: string;
   assigned: number;
   sortOrder: number;
 }
 
-export interface ExpenseLike {
+interface ExpenseLike {
   lineId: string;
   amount: number;
 }
 
-export interface TransferLike {
+interface TransferLike {
   fromLineId: string;
   toLineId: string;
   amount: number;
 }
 
 /** Lo que aparta una compra aprobada, sin pago y sin anular (ADR-207). */
-export interface CommittedLike {
+interface CommittedLike {
   lineId: string;
   amount: number;
 }

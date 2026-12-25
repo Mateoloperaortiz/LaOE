@@ -27,13 +27,13 @@ export function Anuncios({
   const levelNames = tLabels("T-2860", ANNOUNCEMENT_LEVELS);
   const levelOf = (level: AnnouncementRow["level"]) => levelNames[level] ?? level;
   return (
-    <Section title={tList("T-2805")[8] ?? ""}>
+    <Section title={tList("T-2805")[8]}>
       <OperationForm
         context={context}
         operation="announce"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_10rem_auto]"
       >
-        <Campo id="announce-message" label={tList("T-2805")[8] ?? ""}>
+        <Campo id="announce-message" label={tList("T-2805")[8]}>
           <textarea
             id="announce-message"
             name="message"
@@ -103,7 +103,7 @@ export function Apuestas({
   const teamOf = (id: string) => teams.find((team) => team.id === id);
   const stateOf = (status: MarketView["status"]) => states[status] ?? status;
   return (
-    <Section title={tList("T-2805")[9] ?? ""}>
+    <Section title={tList("T-2805")[9]}>
       {!competition.bettingEnabled ? <p className="font-semibold">{t("T-2863")}</p> : null}
       {competition.startingCredits ? (
         <OperationForm context={context} operation="grant-credits">
@@ -130,7 +130,7 @@ export function Apuestas({
         operation="create-market"
         className="flex max-w-3xl flex-col gap-3"
       >
-        <Campo id="market-title" label={titulo ?? ""}>
+        <Campo id="market-title" label={titulo}>
           <input id="market-title" name="title" required maxLength={120} className={inputClass} />
         </Campo>
         <fieldset className="flex flex-col gap-2">
@@ -149,7 +149,7 @@ export function Apuestas({
             ))}
           </div>
         </fieldset>
-        <Campo id="market-closes" label={cierra ?? ""}>
+        <Campo id="market-closes" label={cierra}>
           <input
             id="market-closes"
             name="closesAt"
@@ -245,7 +245,7 @@ export function Apuestas({
                     hidden={hidden}
                     className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_10rem_1fr_7rem_auto]"
                   >
-                    <Campo id={`bet-team-${market.id}`} label={apuesta ?? ""}>
+                    <Campo id={`bet-team-${market.id}`} label={apuesta}>
                       <select
                         id={`bet-team-${market.id}`}
                         name="teamId"
@@ -259,7 +259,7 @@ export function Apuestas({
                         ))}
                       </select>
                     </Campo>
-                    <Campo id={`bet-code-${market.id}`} label={codigo ?? ""}>
+                    <Campo id={`bet-code-${market.id}`} label={codigo}>
                       <input
                         id={`bet-code-${market.id}`}
                         name="code"
@@ -270,7 +270,7 @@ export function Apuestas({
                         className={`${inputClass} font-mono uppercase`}
                       />
                     </Campo>
-                    <Campo id={`bet-pick-${market.id}`} label={porQuien ?? ""}>
+                    <Campo id={`bet-pick-${market.id}`} label={porQuien}>
                       <select
                         id={`bet-pick-${market.id}`}
                         name="pickTeamId"
@@ -284,7 +284,7 @@ export function Apuestas({
                         ))}
                       </select>
                     </Campo>
-                    <Campo id={`bet-stake-${market.id}`} label={puntos ?? ""}>
+                    <Campo id={`bet-stake-${market.id}`} label={puntos}>
                       <input
                         id={`bet-stake-${market.id}`}
                         name="stake"

@@ -50,7 +50,7 @@ export function parseSmokeOptions(args: string[]): SmokeOptions {
   };
 }
 
-export interface SmokeResult {
+interface SmokeResult {
   check: string;
   ok: boolean;
   error?: string;

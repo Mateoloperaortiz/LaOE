@@ -5,7 +5,7 @@ import { type ScanResult, type ScanState, sendScan } from "./scan-loop";
 // teléfono hasta que vuelva la conexión. Lógica pura, para probarla sin navegador.
 
 export const OFFLINE_QUEUE_MAX = 300;
-export const OFFLINE_RETRY_DELAYS_MS = [3_000, 6_000, 12_000, 30_000] as const;
+const OFFLINE_RETRY_DELAYS_MS = [3_000, 6_000, 12_000, 30_000] as const;
 
 export interface QueuedScan {
   token: string;
@@ -25,7 +25,7 @@ export interface QueueStorage {
   write(queue: QueuedScan[]): boolean;
 }
 
-export interface SubmitScanOptions {
+interface SubmitScanOptions {
   token: string;
   now: number;
   isOnline: boolean;
@@ -38,7 +38,7 @@ export interface SubmitScanOptions {
   };
 }
 
-export interface SubmitScanOutcome {
+interface SubmitScanOutcome {
   state: ScanState;
   pending: number;
   shouldRefresh: boolean;
@@ -54,7 +54,7 @@ export interface FlushResult {
   interrupted: boolean;
 }
 
-export interface OfflineQueueRunnerOptions {
+interface OfflineQueueRunnerOptions {
   storage: QueueStorage;
   isOnline: () => boolean;
   send: (token: string) => Promise<ScanResult>;

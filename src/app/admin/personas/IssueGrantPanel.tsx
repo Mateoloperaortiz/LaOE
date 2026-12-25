@@ -7,7 +7,7 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { issueGrantAction } from "./acceso-actions";
 import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from "./acceso-state";
 
-export interface IssueGrantLabels {
+interface IssueGrantLabels {
   submit: string;
   activation: string;
   recovery: string;

@@ -43,9 +43,9 @@ import {
 // congela, estampa el término, asegura el siguiente y encola el job que ejecuta cada decisión con
 // comandos de `people`, reanudable por `appliedAt`.
 
-export type DecisionRow = typeof permanenceDecision.$inferSelect;
+type DecisionRow = typeof permanenceDecision.$inferSelect;
 
-export interface ClosingCommitteeRow {
+interface ClosingCommitteeRow {
   committeeId: string;
   committeeName: string;
   total: number;
@@ -79,7 +79,7 @@ export interface ClosingPersonRow {
   effective: "CONTINUES" | "EXIT_OE";
 }
 
-export interface ClosingSummary {
+interface ClosingSummary {
   people: number;
   continues: number;
   probation: number;
@@ -91,7 +91,7 @@ export interface ClosingSummary {
   toApply: number;
 }
 
-export interface ClosingView {
+interface ClosingView {
   rows: ClosingPersonRow[];
   summary: ClosingSummary;
 }
@@ -115,10 +115,7 @@ function pendingOf(result: PersonPermanence): number {
   return pending;
 }
 
-export async function listDecisions(
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<DecisionRow[]> {
+async function listDecisions(termId: string, exec: Executor = getDb()): Promise<DecisionRow[]> {
   return exec
     .select()
     .from(permanenceDecision)
@@ -126,7 +123,7 @@ export async function listDecisions(
     .orderBy(asc(permanenceDecision.decidedAt));
 }
 
-export interface PersonDecisionView {
+interface PersonDecisionView {
   committeeId: string | null;
   committeeName: string;
   proposed: DecisionKind;
@@ -315,7 +312,7 @@ export const decisionInputSchema = z.object({
     .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") }),
   reason: z.string().trim().max(1000).default(""),
 });
-export type DecisionInput = z.infer<typeof decisionInputSchema>;
+type DecisionInput = z.infer<typeof decisionInputSchema>;
 
 /** Confirmar y aplicar exigen los puntos cerrados (decisión de Mateo del 2026-09-04) y un término abierto. */
 async function requireClosable(termId: string) {
@@ -525,7 +522,7 @@ export async function applyDecisions(termId: string, nextTermId: string): Promis
   for (const decision of await listDecisions(termId)) {
     byPerson.set(decision.personId, [...(byPerson.get(decision.personId) ?? []), decision]);
   }
-  const probationReason = tList("T-801")[1] ?? "";
+  const probationReason = tList("T-801")[1];
   let applied = 0;
   for (const [personId, rows] of byPerson) {
     const pending = rows.filter((row) => row.appliedAt === null);

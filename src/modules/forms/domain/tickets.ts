@@ -18,18 +18,18 @@ export function newTicket(): { code: string; hash: string } {
   return { code, hash: hashTicket(code) };
 }
 
-export function hashTicket(code: string): string {
+function hashTicket(code: string): string {
   return createHash("sha256").update(code).digest("hex");
 }
 
 /** Lo que el lector trae: el código solo o el enlace entero de la entrada. */
-export function ticketCodeFrom(scanned: string): string {
+function ticketCodeFrom(scanned: string): string {
   const value = scanned.trim();
   const match = /\/entrada\/([A-Za-z0-9_-]+)\/?$/.exec(value);
   return match?.[1] ?? value;
 }
 
-export interface TicketView {
+interface TicketView {
   editionId: string;
   editionName: string;
   eventName: string;

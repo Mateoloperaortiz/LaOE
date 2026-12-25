@@ -5,7 +5,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type CodeLoginState, codeLoginAction } from "../actions";
 
-export interface CodeLoginLabels {
+interface CodeLoginLabels {
   emailIntro: string;
   deliveryNotice: string;
   emailLabel: string;

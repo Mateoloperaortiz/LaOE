@@ -48,7 +48,7 @@ export const committeeInputSchema = z.object({
 /** Lo que reciben los comandos: los valores por defecto (estado, publicación, fechas) los aplica `toValues`. */
 export type CommitteeInput = z.input<typeof committeeInputSchema>;
 
-export interface CommitteeListParams {
+interface CommitteeListParams {
   q: string;
   status?: string | undefined;
   publicationStatus?: string | undefined;
@@ -174,7 +174,7 @@ export async function searchCommittees(
 }
 
 /** Ficha editorial pública: logo, presentación y contacto; el roster nunca sale (ADR-014). */
-export interface PublicCommittee {
+interface PublicCommittee {
   id: string;
   slug: string;
   name: string;

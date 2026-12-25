@@ -17,7 +17,7 @@ import type { OccasionRow } from "./occasions";
 // Asambleas (ADR-024, ADR-028, ADR-035 regla 12): el requisito se deriva del término y solo los
 // ajustes se guardan; el cumplimiento se calcula con los check-ins aprobados en asambleas.
 
-export type AssemblyRequirementRow = typeof assemblyRequirement.$inferSelect;
+type AssemblyRequirementRow = typeof assemblyRequirement.$inferSelect;
 
 interface TermLike {
   id: string;
@@ -56,7 +56,7 @@ function toView(
   };
 }
 
-export interface PersonAssemblyStatus {
+interface PersonAssemblyStatus {
   requirement: AssemblyRequirementView;
   compliance: AssemblyCompliance;
   assemblies: Array<{

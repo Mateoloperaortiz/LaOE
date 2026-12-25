@@ -68,9 +68,9 @@ import {
 // que no cabe sigue pendiente hasta el otro día. Antes de cada correo vuelve a mirar a la persona y omite
 // a quien se anonimizó o ya no puede recibir (ADR-115).
 
-export type CampaignRow = typeof campaign.$inferSelect;
-export type CampaignStatus = CampaignRow["status"];
-export type RecipientRow = typeof campaignRecipient.$inferSelect;
+type CampaignRow = typeof campaign.$inferSelect;
+type CampaignStatus = CampaignRow["status"];
+type RecipientRow = typeof campaignRecipient.$inferSelect;
 
 export const CAMPAIGN_STATUSES = ["DRAFT", "SCHEDULED", "SENDING", "SENT", "CANCELLED"] as const;
 export const RECIPIENT_STATUSES = ["PENDING", "SENT", "FAILED", "SKIPPED"] as const;
@@ -236,7 +236,7 @@ export async function updateCampaign(
 }
 
 /** Programa el envío (ADMIN con step-up en la acción de la página): una fecha pasada equivale a ahora. */
-export async function scheduleCampaign(
+async function scheduleCampaign(
   ctx: CommandContext,
   id: string,
   at: Date,
@@ -274,11 +274,7 @@ export async function scheduleCampaign(
  * o no. No espera a ningún lote, que no retiene candados mientras envía; el correo que iba en vuelo lo
  * anota el lote cuando el proveedor responde (ADR-115 regla 4).
  */
-export async function cancelCampaign(
-  ctx: CommandContext,
-  id: string,
-  now = new Date(),
-): Promise<void> {
+async function cancelCampaign(ctx: CommandContext, id: string, now = new Date()): Promise<void> {
   const before = await lockCampaign(ctx, id);
   if (before.status !== "SCHEDULED" && before.status !== "SENDING") {
     throw new DomainError(t("T-1137"));
@@ -323,7 +319,7 @@ export function cancelCampaignAs(actor: Actor, id: string): Promise<void> {
 
 // Audiencia: quién recibiría hoy y por qué no (vista previa) y el fan-out que la congela al arrancar.
 
-export interface AudienceEstimate {
+interface AudienceEstimate {
   segment: number;
   eligible: number;
   noEmail: number;
@@ -391,7 +387,7 @@ export async function estimateAudience(segmentId: string): Promise<AudienceEstim
 }
 
 /** Congela la audiencia de una campaña programada y la pasa a SENDING. Idempotente por campaña. */
-export async function startCampaign(id: string, now = new Date()): Promise<boolean> {
+async function startCampaign(id: string, now = new Date()): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`campaign:${id}`}))`);
     const [row] = await tx.select().from(campaign).where(eq(campaign.id, id)).for("update");
@@ -859,7 +855,7 @@ export async function runCampaignTick(
 
 // Destinatarios para el detalle.
 
-export interface RecipientView extends RecipientRow {
+interface RecipientView extends RecipientRow {
   personName: string;
   email: string;
 }

@@ -6,7 +6,7 @@ import { editionRegistration } from "../schema";
 
 // Inscripciones a ediciones (ADR-013, ADR-037 regla 5): nacen de la acción `editionId` de un formulario.
 
-export type RegistrationRecord = typeof editionRegistration.$inferSelect;
+type RegistrationRecord = typeof editionRegistration.$inferSelect;
 
 export interface RegistrationRow extends RegistrationRecord {
   fullName: string;
@@ -14,7 +14,7 @@ export interface RegistrationRow extends RegistrationRecord {
   editionName: string;
 }
 
-export interface RegistrationListParams {
+interface RegistrationListParams {
   editionId: string;
   q: string;
   page: number;

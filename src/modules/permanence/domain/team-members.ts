@@ -96,7 +96,7 @@ export async function saveMacroeventMemberAs(
   });
 }
 
-export interface TeamParticipation {
+interface TeamParticipation {
   groupId: string;
   label: string;
   evaluation: "PENDING" | "GOOD" | "INSUFFICIENT";

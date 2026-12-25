@@ -136,7 +136,7 @@ export const convocatoriasResource = {
     const termCode = new Map(terms.map((term) => [term.id, term.code]));
     const groupField = {
       name: "groupId",
-      label: tList("T-1017")[1] ?? "",
+      label: tList("T-1017")[1],
       type: "select" as const,
       required: true,
       options: groups.map((group) => ({
@@ -152,7 +152,7 @@ export const convocatoriasResource = {
     callsResource.columns[0],
     {
       key: "group",
-      label: tList("T-1017")[1] ?? "",
+      label: tList("T-1017")[1],
       render: (row: CallRowWithGroup) => ({
         text: row.groupName,
         href: `/admin/permanencia/grupos/${row.groupId}`,

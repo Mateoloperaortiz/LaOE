@@ -168,7 +168,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
               operation="add-power"
               className="mt-3 grid items-end gap-3 sm:grid-cols-3"
             >
-              <Campo id="poder-equipo" label={fields[0] ?? ""}>
+              <Campo id="poder-equipo" label={fields[0]}>
                 <select id="poder-equipo" name="teamId" required className={inputClass}>
                   {board.teams.map((team) => (
                     <option key={team.id} value={team.id}>
@@ -177,7 +177,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
                   ))}
                 </select>
               </Campo>
-              <Campo id="poder-tipo" label={fields[1] ?? ""}>
+              <Campo id="poder-tipo" label={fields[1]}>
                 <select id="poder-tipo" name="power" required className={inputClass}>
                   {POWER_TYPES.map((power) => (
                     <option key={power} value={power}>
@@ -186,7 +186,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
                   ))}
                 </select>
               </Campo>
-              <Campo id="poder-dia" label={fields[2] ?? ""}>
+              <Campo id="poder-dia" label={fields[2]}>
                 <select id="poder-dia" name="day" required className={inputClass}>
                   {[1, 2].map((day) => (
                     <option key={day} value={day}>

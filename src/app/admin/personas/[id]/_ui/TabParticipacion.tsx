@@ -185,7 +185,7 @@ export function TabParticipacion({
         )}
       </Bloque>
       {achievements.length > 0 || boosters.length > 0 ? (
-        <Bloque titulo={tList("T-2404")[4] ?? ""}>
+        <Bloque titulo={tList("T-2404")[4]}>
           <ul className="flex list-none flex-col gap-2 p-0 text-sm">
             {achievements.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2">

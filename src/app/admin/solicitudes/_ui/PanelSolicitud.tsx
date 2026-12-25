@@ -57,17 +57,17 @@ export function PanelSolicitud({
       ) : null}
       <dl className="grid gap-3">
         <Dato
-          etiqueta={tList("T-998")[0] ?? ""}
+          etiqueta={tList("T-998")[0]}
           valor={
             <Link href={`/admin/personas/${request.personId}`} className="underline">
               {request.personName}
             </Link>
           }
         />
-        <Dato etiqueta={tList("T-998")[2] ?? ""} valor={request.detail} />
-        <Dato etiqueta={pedidaEl ?? ""} valor={formatDateTime(request.createdAt)} />
+        <Dato etiqueta={tList("T-998")[2]} valor={request.detail} />
+        <Dato etiqueta={pedidaEl} valor={formatDateTime(request.createdAt)} />
         <Dato
-          etiqueta={estado ?? ""}
+          etiqueta={estado}
           valor={
             <Insignia fondo={request.status === "PENDING" ? "sky" : "paper"}>
               {request.statusLabel}
@@ -76,7 +76,7 @@ export function PanelSolicitud({
         />
         {request.decidedByName ? (
           <Dato
-            etiqueta={decididaPor ?? ""}
+            etiqueta={decididaPor}
             valor={`${request.decidedByName}${request.decidedAt ? ` · ${formatDateTime(request.decidedAt)}` : ""}`}
           />
         ) : null}
@@ -85,7 +85,7 @@ export function PanelSolicitud({
           <Dato etiqueta={t("T-880")} valor={request.payload.reason} />
         ) : null}
         {typeof request.payload.evidence === "string" && request.payload.evidence ? (
-          <Dato etiqueta={tList("T-2218")[2] ?? ""} valor={request.payload.evidence} />
+          <Dato etiqueta={tList("T-2218")[2]} valor={request.payload.evidence} />
         ) : null}
       </dl>
       {request.status === "PENDING" ? (

@@ -4,7 +4,7 @@ import type { OccasionCategory, OccasionKind } from "@/modules/participation";
 // Parámetros de cada tipo de cálculo (ADR-036 regla 3): se validan al escribir la regla y se
 // vuelven a parsear al leerla. `weight` vive en la regla y es el máximo del criterio.
 
-export const SCOPES = ["GENERAL", "COMMITTEE"] as const;
+const SCOPES = ["GENERAL", "COMMITTEE"] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const APPLIES_TO = ["ALL", "NEW", "VETERAN"] as const;
@@ -52,10 +52,10 @@ const KINDS = [
 ] as const satisfies readonly OccasionKind[];
 
 export const GROUP_CODE = /^[A-Z0-9-]{2,20}$/;
-export const RULE_KEY = /^[a-z0-9-]{2,40}$/;
+const RULE_KEY = /^[a-z0-9-]{2,40}$/;
 
 /** Qué ocasiones cuentan: categoría o tipo (al menos uno, salvo que se listen ocasiones concretas). */
-export const occasionFilterSchema = z
+const occasionFilterSchema = z
   .object({
     category: z.enum(CATEGORIES).optional(),
     kind: z.enum(KINDS).optional(),
@@ -98,7 +98,7 @@ export const groupParamsSchema = z
     }
   });
 
-export const PARAMS_SCHEMAS = {
+const PARAMS_SCHEMAS = {
   CHECKIN_COUNT: occasionFilterSchema.safeExtend({ perUnit: z.number().positive() }),
   CHECKIN_THRESHOLD: occasionFilterSchema.safeExtend({ minCount: z.number().int().min(1) }),
   CHECKIN_RATE: z.object({
@@ -118,14 +118,14 @@ export const PARAMS_SCHEMAS = {
   MANUAL: z.object({}),
 } as const;
 
-export type ParamsOf<C extends Computation> = z.infer<(typeof PARAMS_SCHEMAS)[C]>;
+type ParamsOf<C extends Computation> = z.infer<(typeof PARAMS_SCHEMAS)[C]>;
 
 /** Regla tipada por su cálculo: el discriminante es `computation` y `params` ya viene parseado. */
-export type RuleSpec = {
+type RuleSpec = {
   [C in Computation]: { computation: C; params: ParamsOf<C> };
 }[Computation];
 
-export interface RuleBase {
+interface RuleBase {
   id: string;
   termId: string;
   scope: Scope;
@@ -140,7 +140,7 @@ export interface RuleBase {
 
 export type Rule = RuleBase & RuleSpec;
 
-export function paramsSchemaFor(computation: Computation): z.ZodType<Record<string, unknown>> {
+function paramsSchemaFor(computation: Computation): z.ZodType<Record<string, unknown>> {
   return PARAMS_SCHEMAS[computation] as unknown as z.ZodType<Record<string, unknown>>;
 }
 

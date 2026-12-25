@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: PageProps<"/app/pronosticos
       <header className="flex flex-col gap-1">
         <h1 className="titulo-pantalla">{heading}</h1>
         <p className="text-secundario text-tinta-secundaria">{intro}</p>
-        <p className="font-semibold">{(saldo ?? "").replace("{n}", String(mine.balance))}</p>
+        <p className="font-semibold">{saldo.replace("{n}", String(mine.balance))}</p>
       </header>
       {error ? (
         <p role="alert" className="font-semibold text-oe-orange">
@@ -66,8 +66,7 @@ export default async function Page({ searchParams }: PageProps<"/app/pronosticos
                 {match.title}
               </h2>
               <p className="m-0 text-sm text-tinta-secundaria">
-                {formatDateTime(match.startsAt)} ·{" "}
-                {(teQuedan ?? "").replace("{n}", String(remaining))}
+                {formatDateTime(match.startsAt)} · {teQuedan.replace("{n}", String(remaining))}
               </p>
             </div>
             <form action={placeSingleAction} className="flex flex-col gap-2">

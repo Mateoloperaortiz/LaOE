@@ -245,7 +245,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
         />
       ) : (
         <TablaReglas
-          titulo={tablaGeneral ?? ""}
+          titulo={tablaGeneral}
           nominal={term.permanenceGeneralNominal}
           sums={general.sums}
           deviates={
@@ -310,11 +310,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
                     <Insignia
                       fondo={view.lockedAt ? "naranja" : view.rules.length === 0 ? "paper" : "sky"}
                     >
-                      {view.lockedAt
-                        ? (bloquear ?? "")
-                        : view.rules.length === 0
-                          ? (sinCriterios ?? "")
-                          : (abierta ?? "")}
+                      {view.lockedAt ? bloquear : view.rules.length === 0 ? sinCriterios : abierta}
                     </Insignia>
                   </span>
                 </Link>
@@ -326,7 +322,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
 
       {accion === "nueva" || (accion === "editar" && editing) ? (
         <ResourcePanel
-          title={editing ? editing.label : (nuevoCriterio ?? "")}
+          title={editing ? editing.label : nuevoCriterio}
           closeHref={base}
           closeLabel={t("T-291")}
         >
@@ -343,7 +339,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
       ) : null}
 
       {accion === "comentar" && committee ? (
-        <ResourcePanel title={comentar ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={comentar} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={commentTableAction} className="flex flex-col gap-4">
             <AdminFormBody>
               {Object.entries(hidden).map(([name, value]) => (
@@ -373,7 +369,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
       ) : null}
 
       {accion === "impacto" && preview ? (
-        <ResourcePanel title={impactoTitulo ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={impactoTitulo} closeHref={base} closeLabel={t("T-291")}>
           <dl className="grid grid-cols-2 gap-4">
             {(
               [

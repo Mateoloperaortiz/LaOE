@@ -93,14 +93,14 @@ export const showcaseSchema = z.object({
 export type Showcase = z.infer<typeof showcaseSchema>;
 export type ShowcaseBody = Omit<Showcase, "serverNow">;
 
-export interface ShowcaseTeam {
+interface ShowcaseTeam {
   id: string;
   number: number;
   name: string;
   color: string | null;
 }
 
-export interface ShowcaseSource {
+interface ShowcaseSource {
   competition: {
     slug: string;
     name: string;

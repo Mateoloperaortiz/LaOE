@@ -141,7 +141,7 @@ export default async function Page({
         <AdminFormBody>
           <input type="hidden" name="eventId" value={id} />
           <input type="hidden" name="editionId" value={edicion.id} />
-          <Campo id="mesa-roleCode" label={cargo ?? ""}>
+          <Campo id="mesa-roleCode" label={cargo}>
             <select
               id="mesa-roleCode"
               name="roleCode"
@@ -157,7 +157,7 @@ export default async function Page({
               ))}
             </select>
           </Campo>
-          <Campo id="mesa-personId" label={persona ?? ""}>
+          <Campo id="mesa-personId" label={persona}>
             <select
               id="mesa-personId"
               name="personId"
@@ -174,7 +174,7 @@ export default async function Page({
             </select>
           </Campo>
           <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
-          <Campo id="mesa-overrideReason" label={excepcion ?? ""} help={excepcionAyuda ?? ""}>
+          <Campo id="mesa-overrideReason" label={excepcion} help={excepcionAyuda}>
             <input id="mesa-overrideReason" name="overrideReason" className={inputClass} />
           </Campo>
           <AdminSubmitButton type="submit" className="boton-primario self-start">

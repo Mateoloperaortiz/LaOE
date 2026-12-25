@@ -2,16 +2,9 @@
 // propio del subconjunto Markdown que admiten los correos (títulos, párrafos, negrita, cursiva,
 // enlaces y listas; el HTML crudo se escapa, como en el portal) y el envoltorio de T-207.
 
-export const TEMPLATE_VARIABLES = [
-  "nombre",
-  "apellido",
-  "correo",
-  "comités",
-  "semestre",
-  "url",
-] as const;
+const TEMPLATE_VARIABLES = ["nombre", "apellido", "correo", "comités", "semestre", "url"] as const;
 
-export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
+type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
 export type TemplateValues = Record<TemplateVariable, string>;
 
 /** Sustituye `{variable}` por su valor; las desconocidas quedan tal cual. */
@@ -142,7 +135,7 @@ export function markdownToPlain(markdown: string): string {
     .replace(/(^|[^_\w])_([^_\n]+?)_(?!\w)/g, "$1$2");
 }
 
-export interface EmailWrap {
+interface EmailWrap {
   /** Cabecera del correo (T-001). */
   siteName: string;
   bodyHtml: string;
@@ -185,9 +178,9 @@ ${preview}</body></html>`;
 
 export type SkipReason = "NO_EMAIL" | "OPTED_OUT" | "NO_CONSENT";
 
-export const ROSTER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY"] as const;
+const ROSTER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY"] as const;
 
-export interface EligibilityInput {
+interface EligibilityInput {
   email: string | null;
   personalEmail: string | null;
   membershipStatus: string | null;
@@ -195,7 +188,7 @@ export interface EligibilityInput {
   hasCommunicationsConsent: boolean;
 }
 
-export type Eligibility = { ok: true; address: string } | { ok: false; reason: SkipReason };
+type Eligibility = { ok: true; address: string } | { ok: false; reason: SkipReason };
 
 /**
  * Activos, en licencia y honorarios reciben al correo institucional salvo baja; el resto (egresados,
@@ -219,7 +212,7 @@ export function campaignEligibility(input: EligibilityInput): Eligibility {
 /** Por qué el lote omite a alguien justo antes de su correo (ADR-115 regla 7). */
 export type SendSkipReason = SkipReason | "ANONYMIZED";
 
-export interface SendEligibilityInput {
+interface SendEligibilityInput {
   anonymized: boolean;
   email: string | null;
   personalEmail: string | null;
@@ -227,7 +220,7 @@ export interface SendEligibilityInput {
   hasCommunicationsConsent: boolean;
 }
 
-export type SendEligibility = { ok: true; address: string } | { ok: false; reason: SendSkipReason };
+type SendEligibility = { ok: true; address: string } | { ok: false; reason: SendSkipReason };
 
 /**
  * Elegibilidad al enviar (ADR-115 regla 7): la regla con la que se congeló la audiencia, aplicada a la

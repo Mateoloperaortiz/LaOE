@@ -18,7 +18,7 @@ import { annulAction, reviewAction } from "./actions";
 // Bandeja de revisión de evidencias (ADR-067 regla 5): pendientes del término con texto, imágenes
 // y premio reservado; aprobar entrega, rechazar con motivo y anular con step-up.
 
-export const metadata: Metadata = { title: tList("T-2405")[2] ?? "" };
+export const metadata: Metadata = { title: tList("T-2405")[2] };
 
 // Los estados que T-2410 nombra, en su orden. Uno que no está entre ellos (una entrega anulada)
 // muestra su código: es el respaldo de siempre (decisión abierta 75).
@@ -209,7 +209,7 @@ export default async function RevisionPage({
       )}
 
       {accion === "anular" && participationId ? (
-        <ResourcePanel title={tList("T-2530")[0] ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={tList("T-2530")[0]} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={annulAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="participationId" value={participationId} />

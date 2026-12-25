@@ -68,16 +68,16 @@ export default async function Page({
         >
           <dl className="grid gap-4">
             <Dato
-              etiqueta={nombre ?? ""}
+              etiqueta={nombre}
               valor={
                 submission.personName ??
                 `${submission.firstName ?? ""} ${submission.lastName ?? ""}`.trim()
               }
             />
-            <Dato etiqueta={correo ?? ""} valor={submission.email} />
-            <Dato etiqueta={fecha ?? ""} valor={formatDateTime(submission.createdAt)} />
+            <Dato etiqueta={correo} valor={submission.email} />
+            <Dato etiqueta={fecha} valor={formatDateTime(submission.createdAt)} />
             <Dato
-              etiqueta={consentimiento ?? ""}
+              etiqueta={consentimiento}
               valor={
                 submission.consentAcceptedAt
                   ? formatDateTime(submission.consentAcceptedAt)

@@ -5,11 +5,11 @@ export const CALL_SELECTIONS = ["FIRST_COME", "MANUAL"] as const;
 export const CALL_STATUSES = ["DRAFT", "OPEN", "CLOSED"] as const;
 export const CALL_ENTRY_STATUSES = ["APPLIED", "ACCEPTED", "WAITLISTED", "REJECTED"] as const;
 
-export type CallSelection = (typeof CALL_SELECTIONS)[number];
-export type CallStatus = (typeof CALL_STATUSES)[number];
+type CallSelection = (typeof CALL_SELECTIONS)[number];
+type CallStatus = (typeof CALL_STATUSES)[number];
 export type CallEntryStatus = (typeof CALL_ENTRY_STATUSES)[number];
 
-export interface CallWindow {
+interface CallWindow {
   status: CallStatus;
   opensAt: Date;
   closesAt: Date;

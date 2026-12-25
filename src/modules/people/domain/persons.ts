@@ -109,7 +109,7 @@ export async function createPerson(
   }
 }
 
-export const formPersonSchema = z.object({
+const formPersonSchema = z.object({
   email: emailSchema,
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
@@ -117,7 +117,7 @@ export const formPersonSchema = z.object({
   program: z.string().trim().max(120).optional(),
 });
 
-export type FormPersonInput = z.infer<typeof formPersonSchema>;
+type FormPersonInput = z.infer<typeof formPersonSchema>;
 
 /**
  * Vincula o crea la persona de una respuesta de formulario por correo normalizado (ADR-013, ADR-037):
@@ -245,7 +245,7 @@ export interface PersonRow {
   anonymized: boolean;
 }
 
-export interface PersonListParams {
+interface PersonListParams {
   q: string;
   stage?: string | undefined;
   status?: string | undefined;
@@ -264,7 +264,7 @@ function isOneOf<T extends string>(value: string | undefined, options: readonly 
 }
 
 /** Códigos de término por id: los términos son pocos y viven en otro módulo (sin join entre esquemas). */
-export async function termCodesById(): Promise<Map<string, string>> {
+async function termCodesById(): Promise<Map<string, string>> {
   return new Map((await listAllTerms()).map((row) => [row.id, row.code]));
 }
 
@@ -374,7 +374,7 @@ export async function listPeople(
 }
 
 /** "A3 · General" por persona en un término (pertenencias vivas). */
-export async function currentCommitteesFor(
+async function currentCommitteesFor(
   personIds: string[],
   termId: string,
 ): Promise<Map<string, string[]>> {

@@ -36,7 +36,7 @@ export interface GalleryAlbumPage extends GalleryAlbum {
   totalPages: number;
 }
 
-export const GALLERY_WIDTHS = [480, 960, 1600, 2400] as const;
+const GALLERY_WIDTHS = [480, 960, 1600, 2400] as const;
 export const GALLERY_HASH = /^[a-f0-9]{64}$/;
 export const GALLERY_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

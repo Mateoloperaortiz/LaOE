@@ -169,7 +169,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 function boardElectionError(error: unknown): DomainError | null {
   if (isUniqueViolation(error, "occasion_board_election_unique")) {
-    return new DomainError(t("T-576", { tipo: tList("T-565")[1] ?? "" }), "assemblyKind");
+    return new DomainError(t("T-576", { tipo: tList("T-565")[1] }), "assemblyKind");
   }
   return null;
 }
@@ -496,7 +496,7 @@ export async function rotateSecret(ctx: CommandContext, id: string): Promise<voi
 
 // Lecturas.
 
-export interface OccasionListParams {
+interface OccasionListParams {
   q: string;
   termId?: string | undefined;
   kind?: string | undefined;
@@ -595,7 +595,7 @@ export async function listOccasionsForTerm(
     .orderBy(desc(occasion.startsAt));
 }
 
-export interface CalendarOccasion {
+interface CalendarOccasion {
   id: string;
   title: string;
   kind: OccasionRow["kind"];
@@ -643,7 +643,7 @@ export async function countOpenOccasions(
   return row?.n ?? 0;
 }
 
-export interface OccasionRef {
+interface OccasionRef {
   id: string;
   title: string;
   startsAt: Date;
@@ -706,7 +706,7 @@ export interface SeriesInput {
   location: string;
 }
 
-export const MAX_SERIES = 30;
+const MAX_SERIES = 30;
 
 /** Fechas semanales desde la primera hasta el fin del término (inclusive), como instantes UTC. */
 export function weeklyDates(firstStartsAt: Date, termEndsOn: string): Date[] {
@@ -783,7 +783,7 @@ export async function createOccasionSeries(
   return { created, skipped: dates.length - created, lastStartsAt: dates.at(-1) ?? null };
 }
 
-export interface AthleticMatch {
+interface AthleticMatch {
   id: string;
   title: string;
   startsAt: Date;

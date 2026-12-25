@@ -71,7 +71,7 @@ export type SubmitResult =
   | { ok: false; reason: SubmitDenial };
 
 /** Lo que el wrapper resuelve antes de la transacción: contexto del miembro, bandera y premios. */
-export interface SubmitContext {
+interface SubmitContext {
   member: MemberContext | null;
   settings: GamificationSettings;
   booster: { id: string; kind: BoosterKind } | null;
@@ -942,7 +942,7 @@ export async function annulParticipation(
 
 // Lecturas.
 
-export interface PendingReviewRow extends AdminParticipantRow {
+interface PendingReviewRow extends AdminParticipantRow {
   challenge: { id: string; title: string; kind: ChallengeRow["kind"] };
 }
 

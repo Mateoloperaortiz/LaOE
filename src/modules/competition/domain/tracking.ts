@@ -36,7 +36,7 @@ export interface TrackerBase {
   graders: string[];
 }
 
-export interface TrackerTeam {
+interface TrackerTeam {
   number: number;
   name: string;
 }

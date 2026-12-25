@@ -65,16 +65,16 @@ function statusCell(status: FormListRow["status"]) {
 const formFields: FieldDefinition[] = [
   {
     name: "slug",
-    label: identificador ?? "",
+    label: identificador,
     type: "text",
     required: true,
     placeholder: "admision-2026-2",
     help: t("T-916", { identificador: "…" }),
   },
-  { name: "title", label: titulo ?? "", type: "text", required: true },
+  { name: "title", label: titulo, type: "text", required: true },
   {
     name: "description",
-    label: descripcion ?? "",
+    label: descripcion,
     type: "textarea",
     textVariant: "code",
     rows: 8,
@@ -82,20 +82,20 @@ const formFields: FieldDefinition[] = [
   },
   {
     name: "audience",
-    label: audiencia ?? "",
+    label: audiencia,
     type: "select",
     required: true,
     options: audienceOptions,
   },
-  { name: "status", label: estado ?? "", type: "select", required: true, options: statusOptions },
-  { name: "opensAt", label: abre ?? "", type: "datetime" },
-  { name: "closesAt", label: cierra ?? "", type: "datetime" },
-  { name: "maxSubmissions", label: tope ?? "", type: "number" },
-  { name: "allowMultiple", label: variasPorCorreo ?? "", type: "checkbox" },
-  { name: "consentRequired", label: consentimiento ?? "", type: "checkbox", help: t("T-934") },
+  { name: "status", label: estado, type: "select", required: true, options: statusOptions },
+  { name: "opensAt", label: abre, type: "datetime" },
+  { name: "closesAt", label: cierra, type: "datetime" },
+  { name: "maxSubmissions", label: tope, type: "number" },
+  { name: "allowMultiple", label: variasPorCorreo, type: "checkbox" },
+  { name: "consentRequired", label: consentimiento, type: "checkbox", help: t("T-934") },
   {
     name: "thanks",
-    label: gracias ?? "",
+    label: gracias,
     type: "textarea",
     textVariant: "code",
     rows: 4,
@@ -110,24 +110,24 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
   columns: [
     {
       key: "title",
-      label: titulo ?? "",
+      label: titulo,
       render: (row) => ({ text: row.title, href: `/admin/formularios/${row.id}` }),
     },
-    { key: "slug", label: identificador ?? "", render: (row) => `/f/${row.slug}` },
+    { key: "slug", label: identificador, render: (row) => `/f/${row.slug}` },
     {
       key: "audience",
-      label: audiencia ?? "",
+      label: audiencia,
       render: (row) => (row.audience === "PUBLIC" ? publico : miembros),
     },
-    { key: "status", label: estado ?? "", render: (row) => statusCell(row.status) },
+    { key: "status", label: estado, render: (row) => statusCell(row.status) },
     {
       key: "closesAt",
-      label: cierra ?? "",
+      label: cierra,
       render: (row) => (row.closesAt ? formatDateTime(row.closesAt) : null),
     },
     {
       key: "submissions",
-      label: respuestas ?? "",
+      label: respuestas,
       render: (row) => ({
         text: String(row.submissionCount),
         href: `/admin/formularios/${row.id}/respuestas`,
@@ -135,8 +135,8 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
     },
   ],
   filters: [
-    { key: "audience", label: audiencia ?? "", options: audienceOptions },
-    { key: "status", label: estado ?? "", options: statusOptions },
+    { key: "audience", label: audiencia, options: audienceOptions },
+    { key: "status", label: estado, options: statusOptions },
   ],
   schema: formInputSchema,
   fields: formFields,
@@ -218,20 +218,20 @@ export const submissionsResource: ResourceDefinition<SubmissionListRow, Empty> =
   names: { singular: submissionSingular, plural: submissionPlural },
   basePath: "/admin/formularios",
   columns: [
-    { key: "createdAt", label: fecha ?? "", render: (row) => formatDateTime(row.createdAt) },
+    { key: "createdAt", label: fecha, render: (row) => formatDateTime(row.createdAt) },
     {
       key: "name",
-      label: nombre ?? "",
+      label: nombre,
       render: (row) => ({
         text:
           row.personName ?? (`${row.firstName ?? ""} ${row.lastName ?? ""}`.trim() || row.email),
         href: `/admin/formularios/${row.formId}/respuestas?ver=${row.id}`,
       }),
     },
-    { key: "email", label: correo ?? "", render: (row) => row.email },
+    { key: "email", label: correo, render: (row) => row.email },
     {
       key: "person",
-      label: persona ?? "",
+      label: persona,
       render: (row) =>
         row.personId
           ? { text: row.personName ?? row.email, href: `/admin/personas/${row.personId}` }
@@ -239,10 +239,10 @@ export const submissionsResource: ResourceDefinition<SubmissionListRow, Empty> =
     },
     {
       key: "consent",
-      label: consentimientoCol ?? "",
+      label: consentimientoCol,
       render: (row) => (row.consentAcceptedAt ? si : no),
     },
-    { key: "ip", label: ip ?? "", render: (row) => row.ip },
+    { key: "ip", label: ip, render: (row) => row.ip },
   ],
   filters: [{ key: "formId", label: formsSingular, options: [] }],
   schema: emptySchema,
@@ -281,21 +281,21 @@ export const registrationsResource: ResourceDefinition<RegistrationRow, Empty> =
   columns: [
     {
       key: "fullName",
-      label: regNombre ?? "",
+      label: regNombre,
       render: (row) => ({ text: row.fullName, href: `/admin/personas/${row.personId}` }),
     },
-    { key: "email", label: regCorreo ?? "", render: (row) => row.email },
+    { key: "email", label: regCorreo, render: (row) => row.email },
     {
       key: "status",
-      label: regEstado ?? "",
+      label: regEstado,
       render: (row) =>
         row.status === "REGISTERED"
           ? { text: inscrito, badge: "amarillo" as const }
           : { text: cancelada, badge: "paper" as const },
     },
-    { key: "createdAt", label: inscritoEl ?? "", render: (row) => formatDateTime(row.createdAt) },
+    { key: "createdAt", label: inscritoEl, render: (row) => formatDateTime(row.createdAt) },
   ],
-  filters: [{ key: "editionId", label: tList("T-333")[1] ?? "", options: [] }],
+  filters: [{ key: "editionId", label: tList("T-333")[1], options: [] }],
   schema: emptySchema,
   fields: [],
   list: (params) =>

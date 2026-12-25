@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const destinations = [
     ...(hasPanorama(roles) ? [{ href: "/admin", label: t("T-4929"), space: null }] : []),
     { href: "/admin/mesa", label: t("T-5044"), space: null },
-    { href: "/admin/calendario", label: tList("T-4918")[0] ?? "", space: null },
+    { href: "/admin/calendario", label: tList("T-4918")[0], space: null },
     ...groups.flatMap((group) =>
       group.items.map((item) => ({ href: item.href, label: item.label, space: group.label })),
     ),

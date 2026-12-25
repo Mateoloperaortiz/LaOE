@@ -34,7 +34,7 @@ import { recomputeSnapshots } from "./domain/snapshots";
 // Handlers del outbox de permanencia (ADR-012, ADR-036 regla 5): el recompute corre fuera del
 // request con clave por término o por persona; los eventos de otros módulos solo lo encolan.
 
-export async function enqueueRecompute(termId: string, personId: string | null = null) {
+async function enqueueRecompute(termId: string, personId: string | null = null) {
   await enqueueEvent(
     getDb(),
     eventOf(permanenceRecompute, personId ? { termId, personId } : { termId }, {

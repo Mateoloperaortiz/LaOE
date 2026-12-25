@@ -38,28 +38,18 @@ import { releaseReward } from "./rewards";
 // proyecciones explícitas: `correctIndex` nunca sale antes del cierre.
 
 export type ChallengeRow = typeof challenge.$inferSelect;
-export type ChallengeQuestionRow = typeof challengeQuestion.$inferSelect;
+type ChallengeQuestionRow = typeof challengeQuestion.$inferSelect;
 export type ParticipationRow = typeof challengeParticipation.$inferSelect;
-export type EvidenceFileRow = typeof challengeEvidenceFile.$inferSelect;
+type EvidenceFileRow = typeof challengeEvidenceFile.$inferSelect;
 
 const editorErrors = tList("T-2520");
 
 const questionSchema = z.object({
-  prompt: z
-    .string()
-    .trim()
-    .min(1, editorErrors[8] ?? "")
-    .max(300),
+  prompt: z.string().trim().min(1, editorErrors[8]).max(300),
   options: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1, editorErrors[8] ?? "")
-        .max(120),
-    )
-    .min(2, editorErrors[3] ?? "")
-    .max(6, editorErrors[3] ?? ""),
+    .array(z.string().trim().min(1, editorErrors[8]).max(120))
+    .min(2, editorErrors[3])
+    .max(6, editorErrors[3]),
   correctIndex: z.coerce.number().int().min(0),
 });
 
@@ -92,40 +82,36 @@ export const challengeInputSchema = z.preprocess(
       audienceCommitteeIds: z.array(z.string().trim().min(1).max(80)).max(60).default([]),
       opensAt: z.coerce.date(),
       closesAt: z.coerce.date(),
-      basePoints: z.coerce
-        .number()
-        .int()
-        .min(0, editorErrors[5] ?? "")
-        .max(20, editorErrors[5] ?? ""),
+      basePoints: z.coerce.number().int().min(0, editorErrors[5]).max(20, editorErrors[5]),
       passPercent: optionalPercent,
       occasionId: optionalId,
       questions: z.array(questionSchema).max(5).default([]),
     })
     .superRefine((input, ctx) => {
       if (input.closesAt <= input.opensAt) {
-        ctx.addIssue({ code: "custom", path: ["closesAt"], message: editorErrors[0] ?? "" });
+        ctx.addIssue({ code: "custom", path: ["closesAt"], message: editorErrors[0] });
       }
       if (input.audience === "COMMITTEES" && input.audienceCommitteeIds.length === 0) {
         ctx.addIssue({
           code: "custom",
           path: ["audienceCommitteeIds"],
-          message: editorErrors[1] ?? "",
+          message: editorErrors[1],
         });
       }
       if (input.kind === "TRIVIA" && input.questions.length === 0) {
-        ctx.addIssue({ code: "custom", path: ["questions"], message: editorErrors[2] ?? "" });
+        ctx.addIssue({ code: "custom", path: ["questions"], message: editorErrors[2] });
       }
       for (const [index, question] of input.questions.entries()) {
         if (question.correctIndex >= question.options.length) {
           ctx.addIssue({
             code: "custom",
             path: ["questions", index, "correctIndex"],
-            message: editorErrors[3] ?? "",
+            message: editorErrors[3],
           });
         }
       }
       if (input.kind === "PRESENTIAL" && !input.occasionId) {
-        ctx.addIssue({ code: "custom", path: ["occasionId"], message: editorErrors[4] ?? "" });
+        ctx.addIssue({ code: "custom", path: ["occasionId"], message: editorErrors[4] });
       }
     }),
 );
@@ -133,7 +119,7 @@ export const challengeInputSchema = z.preprocess(
 export type ChallengeInput = z.infer<typeof challengeInputSchema>;
 
 /** Lo que el wrapper resuelve fuera de la transacción: el término de la apertura y el umbral por defecto. */
-export interface ChallengeWriteContext {
+interface ChallengeWriteContext {
   termId: string;
   defaultPassPercent: number;
 }
@@ -155,7 +141,7 @@ async function assertPresentialOccasion(
     .where(eq(occasion.id, occasionId))
     .limit(1);
   if (!row || row.status === "CANCELLED" || row.points <= 0 || row.termId !== termId) {
-    throw new DomainError(editorErrors[4] ?? "", "occasionId");
+    throw new DomainError(editorErrors[4], "occasionId");
   }
 }
 
@@ -235,7 +221,7 @@ export async function updateChallenge(
     throw new DomainError(t("T-032"));
   }
   if (row.status === "CANCELLED") {
-    throw new DomainError(editorErrors[7] ?? "");
+    throw new DomainError(editorErrors[7]);
   }
   if (row.status !== "DRAFT") {
     await ctx.tx
@@ -278,17 +264,17 @@ async function questionsOf(exec: Executor, challengeId: string): Promise<Challen
 /** Revalida todo lo que se congela al publicar: ventana vigente, preguntas y ocasión válidas. */
 async function assertPublishable(ctx: CommandContext, row: ChallengeRow, now: Date): Promise<void> {
   if (row.closesAt <= now) {
-    throw new DomainError(editorErrors[0] ?? "", "closesAt");
+    throw new DomainError(editorErrors[0], "closesAt");
   }
   if (row.kind === "TRIVIA") {
     const questions = await questionsOf(ctx.tx, row.id);
     if (questions.length < 1 || questions.length > 5) {
-      throw new DomainError(editorErrors[2] ?? "", "questions");
+      throw new DomainError(editorErrors[2], "questions");
     }
   }
   if (row.kind === "PRESENTIAL") {
     if (!row.occasionId) {
-      throw new DomainError(editorErrors[4] ?? "", "occasionId");
+      throw new DomainError(editorErrors[4], "occasionId");
     }
     await assertPresentialOccasion(ctx.tx, row.occasionId, row.termId);
   }
@@ -304,7 +290,7 @@ export async function publishChallenge(
     throw new DomainError(t("T-032"));
   }
   if (row.status !== "DRAFT") {
-    throw new DomainError(editorErrors[6] ?? "");
+    throw new DomainError(editorErrors[6]);
   }
   await lockOpenTermPoints(ctx.tx, row.termId);
   await assertPublishable(ctx, row, now);
@@ -355,7 +341,7 @@ export async function cancelChallenge(
     throw new DomainError(t("T-032"));
   }
   if (row.status === "CANCELLED") {
-    throw new DomainError(t("T-676", { estado: tList("T-2511")[4] ?? "" }));
+    throw new DomainError(t("T-676", { estado: tList("T-2511")[4] }));
   }
   const cleanReason = reason.trim();
   if (!cleanReason) {
@@ -496,7 +482,7 @@ export async function duplicateChallenge(
 
 // Lecturas del admin.
 
-export interface ChallengeAdminRow extends ChallengeRow {
+interface ChallengeAdminRow extends ChallengeRow {
   state: ChallengeState;
   participants: number;
   pending: number;

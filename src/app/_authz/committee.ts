@@ -15,7 +15,7 @@ import { getCurrentTerm } from "@/modules/terms";
 // tienen todas; el resto sale de los cargos vivos de dirección en el término. Vive en src/app porque
 // compone `identity` (permisos) con `people` (cargos), que no se conocen entre sí.
 
-export interface CommitteeCapabilities {
+interface CommitteeCapabilities {
   capabilities: Set<CommitteeCapability>;
   /** Líder técnico del comité: todas las capacidades sin depender del roster. */
   isLeader: boolean;
@@ -38,7 +38,7 @@ export async function committeeCapabilities(
   return { capabilities: new Set(mine?.capabilities ?? []), isLeader: false };
 }
 
-export interface CommitteeAccess extends CommitteeCapabilities {
+interface CommitteeAccess extends CommitteeCapabilities {
   actor: Actor;
   roster: InternalRoster;
   isAdmin: boolean;

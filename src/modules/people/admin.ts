@@ -272,12 +272,12 @@ export function statusCell(status: (typeof STATUS_CODES)[number]): { text: strin
 }
 
 const personFields: FieldDefinition[] = [
-  { name: "firstName", label: campos[0] ?? "", type: "text", required: true },
-  { name: "lastName", label: campos[1] ?? "", type: "text", required: true },
-  { name: "email", label: campos[2] ?? "", type: "email", required: true },
+  { name: "firstName", label: campos[0], type: "text", required: true },
+  { name: "lastName", label: campos[1], type: "text", required: true },
+  { name: "email", label: campos[2], type: "email", required: true },
   {
     name: "kind",
-    label: campos[7] ?? "",
+    label: campos[7],
     type: "select",
     required: true,
     options: [
@@ -285,10 +285,10 @@ const personFields: FieldDefinition[] = [
       { value: "EXTERNAL", label: externo },
     ],
   },
-  { name: "preferredName", label: campos[3] ?? "", type: "text" },
-  { name: "phone", label: campos[4] ?? "", type: "text" },
-  { name: "personalEmail", label: campos[5] ?? "", type: "email" },
-  { name: "program", label: campos[6] ?? "", type: "text" },
+  { name: "preferredName", label: campos[3], type: "text" },
+  { name: "phone", label: campos[4], type: "text" },
+  { name: "personalEmail", label: campos[5], type: "email" },
+  { name: "program", label: campos[6], type: "text" },
   {
     name: "documentType",
     label: t("T-2010"),
@@ -307,18 +307,18 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
   columns: [
     {
       key: "name",
-      label: campos[0] ?? "",
+      label: campos[0],
       render: (row) => ({ text: row.fullName.trim(), href: `/admin/personas/${row.id}` }),
     },
-    { key: "email", label: campos[2] ?? "", render: (row) => row.email },
-    { key: "stage", label: campos[8] ?? "", render: (row) => stageCell(row.stage) },
+    { key: "email", label: campos[2], render: (row) => row.email },
+    { key: "stage", label: campos[8], render: (row) => stageCell(row.stage) },
     {
       key: "status",
-      label: campos[9] ?? "",
+      label: campos[9],
       render: (row) => (row.membershipStatus ? statusCell(row.membershipStatus) : null),
     },
     { key: "committees", label: t("T-431"), render: (row) => row.committees.join(", ") || null },
-    { key: "firstTerm", label: campos[10] ?? "", render: (row) => row.firstTermCode },
+    { key: "firstTerm", label: campos[10], render: (row) => row.firstTermCode },
   ],
   filters: async () => [
     {
@@ -521,22 +521,22 @@ async function segmentFields(): Promise<FieldDefinition[]> {
     listAllTags(),
   ]);
   return [
-    { name: "name", label: segmentoCampos[0] ?? "", type: "text", required: true },
+    { name: "name", label: segmentoCampos[0], type: "text", required: true },
     {
       name: "stages",
-      label: segmentoCampos[1] ?? "",
+      label: segmentoCampos[1],
       type: "multiselect",
       options: STAGE_CODES.map((value) => ({ value, label: stageLabel(value) })),
     },
     {
       name: "statuses",
-      label: segmentoCampos[2] ?? "",
+      label: segmentoCampos[2],
       type: "multiselect",
       options: STATUS_CODES.map((value) => ({ value, label: statusLabel(value) })),
     },
     {
       name: "entry",
-      label: segmentoCampos[3] ?? "",
+      label: segmentoCampos[3],
       type: "select",
       options: ENTRY_CODES.map((value) => ({
         value,
@@ -545,32 +545,32 @@ async function segmentFields(): Promise<FieldDefinition[]> {
     },
     {
       name: "committeeIds",
-      label: segmentoCampos[4] ?? "",
+      label: segmentoCampos[4],
       type: "multiselect",
       options: committees.map((item) => ({ value: item.id, label: item.name })),
     },
     {
       name: "roleCodes",
-      label: segmentoCampos[5] ?? "",
+      label: segmentoCampos[5],
       type: "multiselect",
       options: roles.map((item) => ({ value: item.code, label: item.label })),
     },
     {
       name: "tagIds",
-      label: segmentoCampos[6] ?? "",
+      label: segmentoCampos[6],
       type: "multiselect",
       options: tags.map((item) => ({ value: item.id, label: item.name })),
     },
     {
       name: "consent",
-      label: segmentoCampos[7] ?? "",
+      label: segmentoCampos[7],
       type: "select",
       options: CONSENT_CODES.map((value) => ({
         value,
         label: consentimientoOpciones[value] ?? value,
       })),
     },
-    { name: "program", label: segmentoCampos[8] ?? "", type: "text" },
+    { name: "program", label: segmentoCampos[8], type: "text" },
   ];
 }
 
@@ -579,7 +579,7 @@ export const segmentsResource: ResourceDefinition<SegmentRow, SegmentInput> = {
   names: { plural: segmentosPlural, singular: segmentoSingular },
   basePath: "/admin/segmentos",
   columns: [
-    { key: "name", label: segmentoCampos[0] ?? "", render: (row) => row.name },
+    { key: "name", label: segmentoCampos[0], render: (row) => row.name },
     { key: "count", label: t("T-471"), render: (row) => row.count },
     {
       key: "export",
@@ -636,22 +636,22 @@ export const preferentialScheduleResource: ResourceDefinition<
   z.infer<typeof preferencialEmpty>
 > = {
   key: "horario-preferencial",
-  names: { plural: preferencialPlural ?? "", singular: preferencialSingular ?? "" },
+  names: { plural: preferencialPlural, singular: preferencialSingular },
   basePath: "/admin/horario-preferencial",
   columns: [
-    { key: "name", label: nombreCol ?? "", render: (row) => row.name },
+    { key: "name", label: nombreCol, render: (row) => row.name },
     {
       key: "kind",
-      label: tList("T-2288")[0] ?? "",
+      label: tList("T-2288")[0],
       render: (row) => preferentialKindLabel(row.kind),
     },
-    { key: "scope", label: ambitoCol ?? "", render: (row) => row.scope },
-    { key: "role", label: cargoCol ?? "", render: (row) => row.roleLabel },
+    { key: "scope", label: ambitoCol, render: (row) => row.scope },
+    { key: "role", label: cargoCol, render: (row) => row.roleLabel },
   ],
   filters: async () => [
     {
       key: "termId",
-      label: tList("T-262")[1] ?? "",
+      label: tList("T-262")[1],
       options: (await listAllTerms()).map((term) => ({ value: term.id, label: term.code })),
     },
   ],
@@ -692,12 +692,12 @@ const [
 
 export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipInput> = {
   key: "padrinos",
-  names: { plural: padrinosPlural ?? "", singular: padrinoSingular ?? "" },
+  names: { plural: padrinosPlural, singular: padrinoSingular },
   basePath: "/admin/personas/padrinos",
   columns: [
-    { key: "mentee", label: padrinoAhijado ?? "", render: (row) => row.menteeName },
-    { key: "mentor", label: padrinoPadrino ?? "", render: (row) => row.mentorName },
-    { key: "term", label: padrinoSemestre ?? "", render: (row) => row.termCode },
+    { key: "mentee", label: padrinoAhijado, render: (row) => row.menteeName },
+    { key: "mentor", label: padrinoPadrino, render: (row) => row.mentorName },
+    { key: "term", label: padrinoSemestre, render: (row) => row.termCode },
   ],
   schema: mentorshipInputSchema,
   fields: async () => {
@@ -705,7 +705,7 @@ export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipIn
     return [
       {
         name: "menteeId",
-        label: padrinoAhijado ?? "",
+        label: padrinoAhijado,
         type: "select",
         required: true,
         lockedOnEdit: true,
@@ -713,7 +713,7 @@ export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipIn
       },
       {
         name: "mentorId",
-        label: padrinoPadrino ?? "",
+        label: padrinoPadrino,
         type: "select",
         required: true,
         options: options.mentors,
@@ -725,7 +725,7 @@ export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipIn
   toFormValues: (row) => ({ menteeId: row.menteeId, mentorId: row.mentorId }),
   create: (actor, input) => runCommand(actor, (ctx) => assignMentor(ctx, input)),
   update: (actor, id, input) => runCommand(actor, (ctx) => reassignMentor(ctx, id, input)),
-  rowActions: [{ key: "remove", label: padrinoQuitar ?? "" }],
+  rowActions: [{ key: "remove", label: padrinoQuitar }],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "remove") await runCommand(actor, (ctx) => removeMentorship(ctx, id));
   },

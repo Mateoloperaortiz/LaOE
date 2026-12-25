@@ -30,24 +30,24 @@ async function assertUnit(ctx: CommandContext, organizationId: string) {
   if (row?.kind !== "EAFIT_UNIT") throw new DomainError(guard(1));
 }
 
-export const unitInputSchema = z.object({ name: z.string().trim().min(2).max(120) });
-export type UnitInput = z.input<typeof unitInputSchema>;
+const unitInputSchema = z.object({ name: z.string().trim().min(2).max(120) });
+type UnitInput = z.input<typeof unitInputSchema>;
 
 /** Una dependencia de la Universidad, como organización «Unidad EAFIT» del CRM. */
-export async function createUnit(ctx: CommandContext, raw: UnitInput): Promise<{ id: string }> {
+async function createUnit(ctx: CommandContext, raw: UnitInput): Promise<{ id: string }> {
   const input = unitInputSchema.parse(raw);
   await assertPresidency(ctx);
   return createOrganization(ctx, { name: input.name, kind: "EAFIT_UNIT", notes: "" });
 }
 
 /** Nombre, correo de trabajo (para no duplicar a la persona en el CRM) y cargo; el correo no se publica. */
-export const unitContactInputSchema = externalContactSchema
+const unitContactInputSchema = externalContactSchema
   .pick({ firstName: true, lastName: true, email: true })
   .extend({ role: z.string().trim().min(2).max(120) });
-export type UnitContactInput = z.input<typeof unitContactInputSchema>;
+type UnitContactInput = z.input<typeof unitContactInputSchema>;
 
 /** Una persona de una dependencia: queda como contacto externo del CRM, con su cargo. */
-export async function addUnitContact(
+async function addUnitContact(
   ctx: CommandContext,
   organizationId: string,
   raw: UnitContactInput,
@@ -59,17 +59,17 @@ export async function addUnitContact(
   return { id: created.id };
 }
 
-export const directoryEntryInputSchema = z.object({
+const directoryEntryInputSchema = z.object({
   functions: z.string().trim().max(2000).default(""),
   handles: z.string().trim().max(2000).default(""),
   published: z.boolean().default(false),
   photoAuthorized: z.boolean().default(false),
   photoAssetId: z.string().trim().min(1).nullable().default(null),
 });
-export type DirectoryEntryInput = z.input<typeof directoryEntryInputSchema>;
+type DirectoryEntryInput = z.input<typeof directoryEntryInputSchema>;
 
 /** Lo que el directorio dice de una persona; la foto exige su autorización (ADR-197 regla 3). */
-export async function saveDirectoryEntry(
+async function saveDirectoryEntry(
   ctx: CommandContext,
   contactId: string,
   raw: DirectoryEntryInput,
@@ -109,7 +109,7 @@ export async function saveDirectoryEntry(
   });
 }
 
-export interface DirectoryPerson {
+interface DirectoryPerson {
   contactId: string;
   fullName: string;
   role: string;
@@ -120,7 +120,7 @@ export interface DirectoryPerson {
   photoAuthorized: boolean;
 }
 
-export interface DirectoryUnit {
+interface DirectoryUnit {
   id: string;
   name: string;
   people: DirectoryPerson[];

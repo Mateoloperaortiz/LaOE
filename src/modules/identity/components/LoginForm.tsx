@@ -6,7 +6,7 @@ import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-ac
 import { type LoginState, loginAction } from "../actions";
 import { CurrentPassword } from "./CurrentPassword";
 
-export interface LoginLabels {
+interface LoginLabels {
   emailLabel: string;
   passwordLabel: string;
   visibility: [string, string];

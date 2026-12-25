@@ -16,7 +16,7 @@ export function marketState(
   return market.status;
 }
 
-export interface BetLike {
+interface BetLike {
   id: string;
   teamId: string;
   pickTeamId: string;
@@ -24,7 +24,7 @@ export interface BetLike {
   createdAt: Date;
 }
 
-export interface Settlement {
+interface Settlement {
   betId: string;
   teamId: string;
   kind: "PAYOUT" | "REFUND";

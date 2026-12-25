@@ -21,7 +21,7 @@ import { SIGN_IN_STATUSES } from "./reads";
 
 // Lecturas de personas para otros módulos y para la paleta.
 
-export interface PersonRef {
+interface PersonRef {
   id: string;
   fullName: string;
   email: string;
@@ -94,7 +94,7 @@ export async function searchPeople(q: string, limit = 8): Promise<PersonRef[]> {
 
 // Lecturas para participación (ADR-035): se resuelven fuera de la transacción del check-in.
 
-export interface MembershipRef {
+interface MembershipRef {
   status: (typeof membership.$inferSelect)["status"];
   firstTermId: string;
 }
@@ -176,7 +176,7 @@ export async function listCommitteeIdsForPersonInTerm(
   return rows.map((row) => row.committeeId);
 }
 
-export interface TermCommitteeMember {
+interface TermCommitteeMember {
   personId: string;
   committeeId: string;
   status: (typeof membership.$inferSelect)["status"];
@@ -216,7 +216,7 @@ export async function listTermCommitteeMembers(
     );
 }
 
-export interface MemberRef {
+interface MemberRef {
   id: string;
   fullName: string;
   preferredName: string | null;
@@ -278,7 +278,7 @@ export async function listActiveMemberRefs(includeHonorary = false): Promise<Act
   }));
 }
 
-export interface MemberStatusRef {
+interface MemberStatusRef {
   personId: string;
   fullName: string;
   status: (typeof membership.$inferSelect)["status"];
@@ -416,7 +416,7 @@ export function listTermRoster(
   return rosterRows(termId, personIds, exec);
 }
 
-export interface MemberByEmail {
+interface MemberByEmail {
   id: string;
   fullName: string;
   status: (typeof membership.$inferSelect)["status"];
@@ -446,7 +446,7 @@ export async function findMembersByEmails(emails: string[]): Promise<Map<string,
   );
 }
 
-export interface TermAppointment {
+interface TermAppointment {
   personId: string;
   kind: (typeof appointment.$inferSelect)["kind"];
   committeeId: string | null;
@@ -484,7 +484,7 @@ export async function listMembershipPersonIds(
   return rows.map((row) => row.personId);
 }
 
-export interface MembershipStatusRef {
+interface MembershipStatusRef {
   fullName: string;
   status: (typeof membership.$inferSelect)["status"];
 }
@@ -521,7 +521,7 @@ export async function listMembershipStatuses(
 
 // Lecturas para comunicaciones (ADR-038 regla 8): a quién y a qué correo escribirle.
 
-export interface MailingRef {
+interface MailingRef {
   id: string;
   firstName: string;
   lastName: string;

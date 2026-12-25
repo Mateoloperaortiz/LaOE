@@ -218,12 +218,12 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         className="admin-approval-list"
         caption={caption}
         columns={[
-          { key: "que", label: columnas[0] ?? "" },
-          { key: "tipo", label: columnas[1] ?? "" },
+          { key: "que", label: columnas[0] },
+          { key: "tipo", label: columnas[1] },
           { key: "comite", label: t("T-6040") },
-          { key: "fecha", label: columnas[3] ?? "" },
-          { key: "estado", label: columnas[4] ?? "" },
-          { key: "riesgo", label: columnas[5] ?? "" },
+          { key: "fecha", label: columnas[3] },
+          { key: "estado", label: columnas[4] },
+          { key: "riesgo", label: columnas[5] },
         ]}
         rows={rows.map((row) => ({
           id: `${row.kind}-${row.id}`,
@@ -249,7 +249,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
             riesgo: row.risk === undefined ? "—" : <RiesgoBadge level={row.risk} />,
           },
         }))}
-        empty={<EmptyState title={vacio ?? ""} />}
+        empty={<EmptyState title={vacio} />}
       />
     </div>
   );
@@ -260,7 +260,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         <h3>{t("T-5501")}</h3>
         <input name="avalId" type="hidden" value={id} />
         <input name="tipo" type="hidden" value={kind} />
-        <Field id="aval-motivo" label={motivoCampo ?? ""} help={t("T-5506")}>
+        <Field id="aval-motivo" label={motivoCampo} help={t("T-5506")}>
           <TextArea id="aval-motivo" name="note" maxLength={500} rows={2} />
         </Field>
         <div className="flex flex-wrap gap-2">
@@ -279,7 +279,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         </div>
       </form>
     ) : (
-      <p className="text-sm text-tinta-secundaria">{(loDecide ?? "").replace("{cargo}", cargo)}</p>
+      <p className="text-sm text-tinta-secundaria">{loDecide.replace("{cargo}", cargo)}</p>
     );
 
   // Con la ficha abierta, el diálogo deja inerte la lista y los avisos que queden fuera.
@@ -293,7 +293,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       title={selectedEvent.title}
       eyebrow={kinds.EVENT}
       closeHref={close}
-      closeLabel={volver ?? ""}
+      closeLabel={volver}
     >
       {notice}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -336,7 +336,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       {selectedEvent.description ? <p className="text-sm">{selectedEvent.description}</p> : null}
       <p className="text-sm">
         <span className="text-tinta-secundaria">
-          {(version ?? "").replace("{versión}", String(selectedEvent.version))} ·{" "}
+          {version.replace("{versión}", String(selectedEvent.version))} ·{" "}
         </span>
         <Link href={`/admin/avales/${selectedEvent.id}/imprimir`}>{imprimir}</Link>
       </p>
@@ -347,7 +347,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
             <form action={returnAvalAction} className="admin-approval-form">
               <h3>{t("T-5502")}</h3>
               <input name="avalId" type="hidden" value={selectedEvent.id} />
-              <Field id="aval-comentarios" label={comentarios ?? ""}>
+              <Field id="aval-comentarios" label={comentarios}>
                 <TextArea id="aval-comentarios" name="note" maxLength={1000} rows={2} required />
               </Field>
               <Button type="submit" variant="secundaria" area="operacion" className="self-start">
@@ -361,7 +361,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         <form action={changeRiskAction} className="admin-approval-form">
           <h3 className="text-sm font-semibold">{cambiarTitulo}</h3>
           <input name="avalId" type="hidden" value={selectedEvent.id} />
-          <Field id="aval-nivel" label={nivelCampo ?? ""}>
+          <Field id="aval-nivel" label={nivelCampo}>
             <Select
               id="aval-nivel"
               name="riskLevel"
@@ -378,7 +378,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
               ))}
             </Select>
           </Field>
-          <Field id="aval-motivo-semaforo" label={motivoCambio ?? ""}>
+          <Field id="aval-motivo-semaforo" label={motivoCambio}>
             <TextArea id="aval-motivo-semaforo" name="note" maxLength={500} rows={2} />
           </Field>
           <Button type="submit" variant="secundaria" area="operacion" className="self-start">
@@ -393,7 +393,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       title={creative.title}
       eyebrow={kinds.CREATIVE}
       closeHref={close}
-      closeLabel={volver ?? ""}
+      closeLabel={volver}
     >
       {notice}
       <CreativeDetails piece={creative} />
@@ -405,7 +405,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       title={contract.title}
       eyebrow={kinds.CONTRACT}
       closeHref={close}
-      closeLabel={volver ?? ""}
+      closeLabel={volver}
     >
       {notice}
       <ContractDetails row={contract} />
@@ -417,7 +417,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       title={proposalTitle(financial.proposal)}
       eyebrow={kinds[financial.proposal.kind]}
       closeHref={close}
-      closeLabel={volver ?? ""}
+      closeLabel={volver}
     >
       {notice}
       <p>
@@ -470,7 +470,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       ) : decidesFinance ? (
         <form action={revokePurchaseAction} className="flex flex-col gap-3">
           <input name="avalId" type="hidden" value={financial.id} />
-          <Field id="aval-anular" label={anularCampos[3] ?? ""}>
+          <Field id="aval-anular" label={anularCampos[3]}>
             <TextArea
               id="aval-anular"
               name="note"
@@ -486,7 +486,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
         </form>
       ) : (
         <p className="text-sm text-tinta-secundaria">
-          {(loDecide ?? "").replace("{cargo}", cargos.VP_FINANCE)}
+          {loDecide.replace("{cargo}", cargos.VP_FINANCE)}
         </p>
       )}
     </DetailPanel>
@@ -495,7 +495,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       title={selectedCandidacy.personName}
       eyebrow={kinds.CANDIDACY}
       closeHref={close}
-      closeLabel={volver ?? ""}
+      closeLabel={volver}
     >
       {notice}
       <p>
@@ -523,7 +523,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
       title={selectedFalta.personName}
       eyebrow={kinds.SANCTION}
       closeHref={close}
-      closeLabel={volver ?? ""}
+      closeLabel={volver}
     >
       {notice}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -590,7 +590,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
               ],
               t("T-5500"),
             )}
-            {recent.length > 0 ? table(recent, decididos ?? "") : null}
+            {recent.length > 0 ? table(recent, decididos) : null}
           </div>
         }
         detail={detail}

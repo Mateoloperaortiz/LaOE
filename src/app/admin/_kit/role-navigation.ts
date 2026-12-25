@@ -25,23 +25,23 @@ export function operationNavigation(roles: AdminAreaRoles) {
         ]),
         ...roles.ledGroups.map((item) => ({
           href: `/admin/permanencia/grupos/${item.id}`,
-          label: `${misGrupos ?? ""}: ${item.name}`,
+          label: `${misGrupos}: ${item.name}`,
         })),
         ...(roles.evaluatedGroups.length > 0
-          ? [{ href: "/admin/permanencia/evaluaciones", label: misEvaluaciones ?? "" }]
+          ? [{ href: "/admin/permanencia/evaluaciones", label: misEvaluaciones }]
           : []),
         ...(roles.isBoard
           ? [
-              { href: "/admin/junta", label: junta ?? "" },
+              { href: "/admin/junta", label: junta },
               { href: "/admin/personas/activacion", label: t("T-2128") },
             ]
           : []),
         // Los avales que decide por su cargo en la junta (ADR-195 regla 3).
         ...(roles.boardSeats.length > 0
           ? [
-              { href: "/admin/avales", label: tList("T-5092")[0] ?? "" },
+              { href: "/admin/avales", label: tList("T-5092")[0] },
               // El calendario de la junta (ADR-197 regla 6).
-              { href: "/admin/calendario/junta", label: tList("T-5115")[0] ?? "" },
+              { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
             ]
           : []),
         ...(roles.isCafMember ||
@@ -51,18 +51,18 @@ export function operationNavigation(roles: AdminAreaRoles) {
           : []),
         // Las sanciones de Gestión Humana (ADR-196 regla 5): quien decide por la VP de GH.
         ...(roles.boardSeats.some((item) => item.seat === "VP_GH")
-          ? [{ href: "/admin/faltas", label: tList("T-5099")[0] ?? "" }]
+          ? [{ href: "/admin/faltas", label: tList("T-5099")[0] }]
           : []),
         // El directorio institucional lo edita la Presidencia (ADR-197 regla 3).
         ...(roles.boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER")
-          ? [{ href: "/admin/directorio-institucional", label: tList("T-5142")[0] ?? "" }]
+          ? [{ href: "/admin/directorio-institucional", label: tList("T-5142")[0] }]
           : []),
         // Los pronósticos del Athletic (ADR-197 regla 7): quien lidera el Athletic y quien fija el tope.
         ...(roles.leadsAthletic || roles.boardSeats.some((item) => item.seat === "VP_GH")
-          ? [{ href: "/admin/pronosticos", label: tList("T-5146")[0] ?? "" }]
+          ? [{ href: "/admin/pronosticos", label: tList("T-5146")[0] }]
           : []),
         // La bitácora del CAP (ADR-197 regla 4): la Presidencia y el CAP.
-        ...(roles.readsCapLog ? [{ href: "/admin/cap", label: tList("T-5130")[0] ?? "" }] : []),
+        ...(roles.readsCapLog ? [{ href: "/admin/cap", label: tList("T-5130")[0] }] : []),
         // El inventario (ADR-150 regla 2): solo la VP administrativa vigente.
         ...(roles.managesInventory ? [{ href: "/admin/inventario", label: t("T-4300") }] : []),
         ...(roles.operatesInventory

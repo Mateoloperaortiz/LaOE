@@ -9,7 +9,7 @@ import { listSnapshots } from "./snapshots";
 // personas. Se arma con las lecturas existentes de `people`, `participation` y los snapshots; los
 // comités se nombran, las personas nunca.
 
-export interface RetentionRow {
+interface RetentionRow {
   termCode: string;
   /** Personas con alguna pertenencia a comité en el término. */
   withCommittee: number;
@@ -21,7 +21,7 @@ export interface RetentionRow {
   newcomers: number;
 }
 
-export interface CommitteeIndicators {
+interface CommitteeIndicators {
   committeeId: string;
   committeeName: string;
   members: number;
@@ -35,14 +35,14 @@ export interface CommitteeIndicators {
   attendance: number | null;
 }
 
-export interface CategoryIndicators {
+interface CategoryIndicators {
   held: number;
   checkIns: number;
   /** Check-ins aprobados por ocasión celebrada; null sin ocasiones. */
   average: number | null;
 }
 
-export interface BoardIndicators {
+interface BoardIndicators {
   termId: string;
   termCode: string;
   cards: {
@@ -78,7 +78,7 @@ function alive(row: TermRosterRow, at: Date): boolean {
 }
 
 /** Retención término a término: de quienes tenían comité en T, cuántos lo tienen en T+1 (T-826). */
-export async function retentionByTerm(): Promise<RetentionRow[]> {
+async function retentionByTerm(): Promise<RetentionRow[]> {
   const terms = (await listAllTerms()).slice().sort((a, b) => a.code.localeCompare(b.code));
   const rosters = new Map<string, TermRosterRow[]>();
   for (const term of terms) {

@@ -39,7 +39,7 @@ export interface DirectionActor {
   capabilities: ReadonlySet<string>;
 }
 
-export type RolesChangeError = "T-2163" | "T-2167" | "T-2168" | "T-2169";
+type RolesChangeError = "T-2163" | "T-2167" | "T-2168" | "T-2169";
 
 function sameRole(a: RoleState, b: RoleState): boolean {
   return a.roleCode === b.roleCode && a.coDirector === b.coDirector;

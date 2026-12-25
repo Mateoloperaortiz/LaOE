@@ -60,7 +60,7 @@ export interface TimelineDraft {
   metadata?: Record<string, unknown>;
 }
 
-export interface TimelineTools {
+interface TimelineTools {
   labels: TimelineLabels;
   lookup: TimelineLookup;
 }

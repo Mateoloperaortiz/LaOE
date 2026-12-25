@@ -7,7 +7,7 @@ import { meanRate, rawRate, round4, smoothedRate } from "./ledger-pure";
 // Score de comité por ocasión (ADR-009, ADR-024, ADR-035 regla 11). Corre por outbox con clave por
 // ocasión y advisory lock, en su propia transacción; los elegibles llegan de `people` ya leídos.
 
-export interface TermCommitteeMember {
+interface TermCommitteeMember {
   personId: string;
   committeeId: string;
   status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
@@ -15,7 +15,7 @@ export interface TermCommitteeMember {
   leftAt: Date | null;
 }
 
-export type CommitteeParticipationRow = typeof committeeParticipation.$inferSelect;
+type CommitteeParticipationRow = typeof committeeParticipation.$inferSelect;
 
 /**
  * Elegibles por comité: activos con pertenencia viva al empezar la ocasión (ADR-005): quien entró
@@ -131,7 +131,7 @@ export async function listOccasionScores(occasionId: string): Promise<CommitteeP
     .where(eq(committeeParticipation.occasionId, occasionId));
 }
 
-export interface CommitteeOccasionScore extends CommitteeParticipationRow {
+interface CommitteeOccasionScore extends CommitteeParticipationRow {
   occasionTitle: string;
   occasionStartsAt: Date;
   occasionStatus: "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";

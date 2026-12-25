@@ -14,7 +14,7 @@ import { opportunity, organization } from "../schema";
 export const OPPORTUNITY_KINDS = ["INTERNSHIP", "JOB", "VOLUNTEER", "EVENT", "OTHER"] as const;
 export const OPPORTUNITY_AUDIENCES = ["MEMBERS", "ALUMNI", "BOTH"] as const;
 
-export type OpportunityAudience = (typeof OPPORTUNITY_AUDIENCES)[number];
+type OpportunityAudience = (typeof OPPORTUNITY_AUDIENCES)[number];
 
 export const opportunityInputSchema = z.object({
   organizationId: z.string().trim().min(1),
@@ -29,7 +29,7 @@ export const opportunityInputSchema = z.object({
 
 export type OpportunityInput = z.infer<typeof opportunityInputSchema>;
 
-export type OpportunityRecord = typeof opportunity.$inferSelect;
+type OpportunityRecord = typeof opportunity.$inferSelect;
 
 export interface OpportunityRow extends OpportunityRecord {
   organizationName: string;

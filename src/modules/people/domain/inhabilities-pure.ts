@@ -28,7 +28,7 @@ export type InhabilityCode = (typeof INHABILITY_CODES)[number];
 /** Nadie supera dos cargos directivos vivos en el término (Regl. art. 27 par. 3). */
 const MAX_LEADERSHIP_ROLES = 2;
 
-export interface InhabilityInput {
+interface InhabilityInput {
   /** Cargos vivos que se conservan (sin los del ámbito que se está reemplazando). */
   existing: readonly HeldRole[];
   /** Cargos que se quieren nombrar. */

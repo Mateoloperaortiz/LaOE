@@ -38,8 +38,8 @@ import {
 // como aval y la decide quien ejerce el cargo, y un presupuesto abierto conserva los montos aprobados
 // (ADR-208). Cada comando audita `budget.*`; no emite eventos.
 
-export type BudgetRow = typeof committeeBudget.$inferSelect;
-export type BudgetLineRow = typeof budgetLine.$inferSelect;
+type BudgetRow = typeof committeeBudget.$inferSelect;
+type BudgetLineRow = typeof budgetLine.$inferSelect;
 
 export const budgetInputSchema = z
   .object({
@@ -92,7 +92,7 @@ export interface BudgetListRow extends BudgetRow {
   assignedTotal: number;
 }
 
-export interface BudgetListParams {
+interface BudgetListParams {
   q: string;
   committeeId?: string | undefined;
   status?: string | undefined;
@@ -477,14 +477,14 @@ export async function sanctionBudget(
   });
 }
 
-export interface PrerequestView {
+interface PrerequestView {
   id: string;
   month: string;
   submittedOn: string;
   notes: string;
 }
 
-export interface ApprovalView {
+interface ApprovalView {
   id: string;
   title: string;
   description: string;
@@ -496,7 +496,7 @@ export interface ApprovalView {
   editionId: string | null;
 }
 
-export interface ExpenseView {
+interface ExpenseView {
   id: string;
   lineId: string;
   lineName: string;
@@ -507,7 +507,7 @@ export interface ExpenseView {
   approvalTitle: string | null;
 }
 
-export interface TransferView {
+interface TransferView {
   id: string;
   fromLineName: string;
   toLineName: string;

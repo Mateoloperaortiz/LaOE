@@ -14,7 +14,7 @@ export type MembershipStatus = (typeof membership.$inferSelect)["status"];
  */
 export const SIGN_IN_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
-export interface MemberSummary {
+interface MemberSummary {
   personId: string;
   email: string;
   firstName: string;

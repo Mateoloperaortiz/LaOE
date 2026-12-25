@@ -202,7 +202,7 @@ export default async function CompetitionPage({
           <TablaEnVivo
             url={`/api/the-games/${id}/vivo`}
             initial={standings.overall}
-            labels={{ points: puntos ?? "", empty: sinEquipos ?? "" }}
+            labels={{ points: puntos, empty: sinEquipos }}
           />
         </section>
         <Posiciones

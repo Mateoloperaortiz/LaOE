@@ -16,7 +16,7 @@ import { type PersonScope, scopedPersonId } from "./person-scope";
 // sujeto mientras siga abierta. Fuera de esas dos, la aplicación no inserta en `task`; el seed de
 // demostración (`scripts/lib/seed-fase5.ts`) sí escribe las suyas, directo y sin clave.
 
-export const TASK_KINDS = [
+const TASK_KINDS = [
   "GENERAL",
   "DELETION_REQUEST",
   "REQUEST",
@@ -55,7 +55,7 @@ export interface TaskRow {
   inventoryIncidentId: string | null;
 }
 
-export interface TaskListParams {
+interface TaskListParams {
   q: string;
   /** "mine" (del actor), "unassigned" o cualquier otra cosa (todas). */
   assignee?: string | undefined;
@@ -177,7 +177,7 @@ export async function createTask(ctx: CommandContext, input: TaskInput): Promise
  * Por qué abre el sistema una tarea, y sobre quién o qué: un conjunto cerrado (ADR-115 regla 9). El
  * motivo y su sujeto son la identidad de la tarea mientras siga abierta; el título es solo lo que se lee.
  */
-export type TaskReason =
+type TaskReason =
   | { type: "DELETION_REQUEST"; personId: string }
   | { type: "COMMITTEE_REMOVAL"; personId: string; committeeId: string }
   | { type: "TERM_SUCCESSOR_MISSING"; termCode: string }
@@ -191,7 +191,7 @@ export type TaskReason =
 const DUE_CONFIG_KEYS = ["privacy.deletionDays", "requests.taskDays"] as const;
 
 /** Un instante, o los días hábiles de una clave de la configuración contados desde ahora. */
-export type TaskDue = { at: Date } | { businessDays: (typeof DUE_CONFIG_KEYS)[number] };
+type TaskDue = { at: Date } | { businessDays: (typeof DUE_CONFIG_KEYS)[number] };
 
 /**
  * Lo que la entrada no reconoce (un motivo fuera del conjunto o sin sujeto, un título vacío, un

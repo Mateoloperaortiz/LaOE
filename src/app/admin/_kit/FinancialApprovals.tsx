@@ -34,7 +34,7 @@ function CancelForm({
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="budgetId" value={budgetId} />
         <input type="hidden" name="purchaseId" value={row.id} />
-        <Campo id={`anular-${row.id}`} label={motivo ?? ""}>
+        <Campo id={`anular-${row.id}`} label={motivo}>
           <input
             id={`anular-${row.id}`}
             className={inputClass}
@@ -135,7 +135,7 @@ export function FinancialApprovals({
                           <input type="hidden" name="slug" value={slug} />
                           <input type="hidden" name="budgetId" value={budget.id} />
                           <input type="hidden" name="purchaseId" value={row.id} />
-                          <Campo id={`pago-${row.id}`} label={dateLabel ?? ""}>
+                          <Campo id={`pago-${row.id}`} label={dateLabel}>
                             <input
                               id={`pago-${row.id}`}
                               className={inputClass}

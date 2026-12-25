@@ -104,16 +104,16 @@ async function currentTermId(): Promise<string> {
 
 // --- Plantillas ---
 
-export const templateInputSchema = z.object({
+const templateInputSchema = z.object({
   kind: z.enum(FOLLOW_UP_KINDS),
   roleCode: z.string().trim().min(1).max(60).nullable().default(null),
   questions: z.array(z.string().trim().min(2).max(300)).max(30),
 });
 
-export type TemplateInput = z.input<typeof templateInputSchema>;
+type TemplateInput = z.input<typeof templateInputSchema>;
 
 /** La Presidencia cambia las preguntas de un formato (ADR-197 regla 4). */
-export async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<void> {
+async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<void> {
   const input = templateInputSchema.parse(raw);
   if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
   // La plantilla general necesita al menos una pregunta; la de un cargo puede quedar vacía.
@@ -149,7 +149,7 @@ export async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Pro
 // --- Acompañantes del CAP ---
 
 /** La Presidencia asigna o quita el acompañante de un comité en el semestre (ADR-197 regla 4). */
-export async function assignCompanion(
+async function assignCompanion(
   ctx: CommandContext,
   committeeId: string,
   personId: string | null,
@@ -204,7 +204,7 @@ export async function listCompanions(termId: string): Promise<Map<string, string
 
 const answersSchema = z.array(z.string().trim().max(4000)).max(30);
 
-export const capEntryInputSchema = z.object({
+const capEntryInputSchema = z.object({
   committeeId: z.string().trim().min(1),
   kind: z.enum(["CAP_PLAN", "CAP_MEETING"]),
   /** El mes del plan o el día de la reunión. */
@@ -216,7 +216,7 @@ export const capEntryInputSchema = z.object({
   answers: answersSchema,
 });
 
-export type CapEntryInput = z.input<typeof capEntryInputSchema>;
+type CapEntryInput = z.input<typeof capEntryInputSchema>;
 
 /** Escribe en la bitácora del comité su acompañante o la Presidencia. */
 async function assertWritesFor(ctx: CommandContext, committeeId: string, termId: string) {
@@ -234,7 +234,7 @@ async function assertWritesFor(ctx: CommandContext, committeeId: string, termId:
  * El plan del mes (uno por comité y mes: guardarlo otra vez lo reemplaza) o una nota de reunión. Las
  * respuestas vacías se guardan vacías; al menos una tiene que decir algo.
  */
-export async function saveCapEntry(
+async function saveCapEntry(
   ctx: CommandContext,
   raw: CapEntryInput,
   now = new Date(),

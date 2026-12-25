@@ -17,8 +17,8 @@ import { organization, organizationContact, organizationTag } from "../schema";
 // Organizaciones y contactos (02-crm.md, ADR-037 regla 6): empresas, unidades de EAFIT, grupos
 // estudiantiles y otras entidades; sus contactos son personas EXTERNAL que nunca inician sesión.
 
-export type OrganizationRecord = typeof organization.$inferSelect;
-export type OrganizationKind = OrganizationRecord["kind"];
+type OrganizationRecord = typeof organization.$inferSelect;
+type OrganizationKind = OrganizationRecord["kind"];
 
 export const ORGANIZATION_KINDS = ["COMPANY", "EAFIT_UNIT", "STUDENT_GROUP", "OTHER"] as const;
 
@@ -31,13 +31,13 @@ export const organizationInputSchema = z.object({
 
 export type OrganizationInput = z.infer<typeof organizationInputSchema>;
 
-export const contactInputSchema = z.object({
+const contactInputSchema = z.object({
   personId: z.string().trim().min(1),
   role: z.string().trim().max(120).optional(),
   isPrimary: z.boolean().default(false),
 });
 
-export type ContactInput = z.infer<typeof contactInputSchema>;
+type ContactInput = z.infer<typeof contactInputSchema>;
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
@@ -50,14 +50,14 @@ export const externalContactSchema = z.object({
   isPrimary: z.boolean().default(false),
 });
 
-export type ExternalContactInput = z.infer<typeof externalContactSchema>;
+type ExternalContactInput = z.infer<typeof externalContactSchema>;
 
 export interface OrganizationListRow extends OrganizationRecord {
   contactCount: number;
   tagNames: string[];
 }
 
-export interface OrganizationListParams {
+interface OrganizationListParams {
   q: string;
   kind?: string | undefined;
   tagId?: string | undefined;
@@ -144,7 +144,7 @@ export async function getOrganization(id: string): Promise<OrganizationListRow |
   return { ...row.row, contactCount: row.contactCount, tagNames: tags.get(id) ?? [] };
 }
 
-export interface ContactView {
+interface ContactView {
   id: string;
   personId: string;
   fullName: string;
@@ -195,7 +195,7 @@ export async function listOrganizationTagIds(organizationId: string): Promise<st
   return rows.map((row) => row.tagId);
 }
 
-export interface OrganizationRef {
+interface OrganizationRef {
   id: string;
   name: string;
   kind: OrganizationKind;
@@ -299,7 +299,7 @@ async function clearPrimary(ctx: CommandContext, organizationId: string): Promis
 }
 
 /** Vincula una persona externa como contacto; el principal es único por organización. */
-export async function addContact(
+async function addContact(
   ctx: CommandContext,
   organizationId: string,
   input: ContactInput,
@@ -368,7 +368,7 @@ export async function createExternalContact(
   return { id: contact.id, personId: created.id };
 }
 
-export async function removeContact(
+async function removeContact(
   ctx: CommandContext,
   organizationId: string,
   personId: string,
@@ -393,7 +393,7 @@ export async function removeContact(
   return deleted.length > 0;
 }
 
-export async function setPrimaryContact(
+async function setPrimaryContact(
   ctx: CommandContext,
   organizationId: string,
   personId: string,
@@ -417,7 +417,7 @@ export async function setPrimaryContact(
 }
 
 /** Deja las etiquetas de la organización exactamente como dice la lista. */
-export async function setOrganizationTags(
+async function setOrganizationTags(
   ctx: CommandContext,
   organizationId: string,
   tagIds: string[],

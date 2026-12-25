@@ -5,9 +5,9 @@
 import type { Day } from "./schedule-pure";
 import type { Outcome } from "./scoring-pure";
 
-export type StandingsScope = "overall" | Day;
+type StandingsScope = "overall" | Day;
 
-export interface StandingsTeam {
+interface StandingsTeam {
   id: string;
   number: number;
   name: string;
@@ -15,13 +15,13 @@ export interface StandingsTeam {
   active: boolean;
 }
 
-export interface PointRow {
+interface PointRow {
   teamId: string;
   day: Day;
   points: number;
 }
 
-export interface ResultRow {
+interface ResultRow {
   day: Day;
   teamAId: string;
   teamBId: string;

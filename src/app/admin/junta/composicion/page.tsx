@@ -81,7 +81,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/junta/com
       ) : (
         <Banner
           tone="aviso"
-          title={issues === 1 ? unaCosa : (variasCosas ?? "").replace("{n}", String(issues))}
+          title={issues === 1 ? unaCosa : variasCosas.replace("{n}", String(issues))}
         >
           {missing ? (
             <Link href="/admin/permanencia/grupos" className="underline">
@@ -90,7 +90,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/junta/com
           ) : null}
         </Banner>
       )}
-      <AdminTableRegion label={heading ?? ""} className="overflow-x-auto">
+      <AdminTableRegion label={heading} className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left">

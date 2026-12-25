@@ -29,8 +29,8 @@ export const POWER_SLUGS: Record<Power, string> = {
 export const POWER_RULES = { version: 1, confirmedOn: "2026-09-28" } as const;
 
 /** Cinco tarjetas por equipo, como mucho tres por jornada: el reparto completo es 2/3 o 3/2. */
-export const POWERS_PER_TEAM = 5;
-export const POWERS_PER_DAY = 3;
+const POWERS_PER_TEAM = 5;
+const POWERS_PER_DAY = 3;
 /** «El adversario empieza 1 min tarde»: el rival arranca este tiempo después del inicio de la base. */
 export const LATE_START_SECONDS = 60;
 
@@ -57,7 +57,7 @@ export interface PowerDetail {
   uses: Array<{ useId: string; side: PowerSide; power: Power; effect: PowerEffect }>;
 }
 
-export interface PowerResolution {
+interface PowerResolution {
   official: Outcome;
   points: { a: number; b: number };
   detail: PowerDetail;
@@ -184,7 +184,7 @@ export function powerNotices(
 
 // --- Reparto -------------------------------------------------------------------------------------
 
-export type GrantLimitProblem =
+type GrantLimitProblem =
   | { kind: "TEAM_TOTAL"; teamId: string }
   | { kind: "TEAM_DAY"; teamId: string; day: 1 | 2 };
 
@@ -272,7 +272,7 @@ export type PowerSheetProblem =
   | { kind: "TEAM_DAY"; team: string; day: 1 | 2 }
   | { kind: "EMPTY" };
 
-export interface ParsedGrant {
+interface ParsedGrant {
   teamId: string;
   power: Power;
   day: 1 | 2;

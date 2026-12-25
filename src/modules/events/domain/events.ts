@@ -11,7 +11,7 @@ import { event, eventEdition } from "../schema";
 // Eventos permanentes (Días EAFIT, Inventiva, EnFemenino, Subsidios-OE y los que se creen): identidad,
 // resumen, descripción en Markdown, portada y orden en el inicio (ADR-033).
 
-export type EventRow = typeof event.$inferSelect;
+type EventRow = typeof event.$inferSelect;
 
 export const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
@@ -36,7 +36,7 @@ export interface EventListRow extends EventRow {
   editionCount: number;
 }
 
-export interface EventListParams {
+interface EventListParams {
   q: string;
   publicationStatus?: string | undefined;
   page: number;

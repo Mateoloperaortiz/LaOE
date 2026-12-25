@@ -3,7 +3,7 @@ import type { FormField } from "@/modules/forms";
 // Campos tipados de un formulario propio, pintados en el servidor con controles nativos (sin JS):
 // los mismos en el formulario público, en el de miembros y en la inscripción a una convocatoria.
 
-export interface FormFieldsProps {
+interface FormFieldsProps {
   fields: FormField[];
   values?: Record<string, unknown>;
   errors?: Record<string, string>;

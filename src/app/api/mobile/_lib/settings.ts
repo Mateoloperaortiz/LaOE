@@ -64,7 +64,7 @@ function passField(name: string, label: string): MobileField {
   return { name, label, type: "password", required: true };
 }
 
-export async function settingsScreen(actor: Actor): Promise<MobileScreen> {
+async function settingsScreen(actor: Actor): Promise<MobileScreen> {
   const names = labels();
   return {
     title: t("T-418"),

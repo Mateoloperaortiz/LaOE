@@ -21,7 +21,7 @@ const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
   INCOMPLETE: "T-2426",
 };
 
-export interface TriviaQuestion {
+interface TriviaQuestion {
   ordinal: number;
   prompt: string;
   options: string[];

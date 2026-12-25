@@ -7,7 +7,7 @@ export { isPublicId };
 // o imprimirlo. Su forma, sin nada de servidor, vive en `src/shared/lib/occasion-public-id.ts`.
 
 export const PUBLIC_ID_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
-export const PUBLIC_ID_LENGTH = 10;
+const PUBLIC_ID_LENGTH = 10;
 
 export function newPublicId(random: (max: number) => number = randomInt): string {
   let value = "";

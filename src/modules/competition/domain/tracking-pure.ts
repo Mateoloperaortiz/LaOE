@@ -72,7 +72,7 @@ export function baseState(
     : { kind: "NOT_STARTED" };
 }
 
-export interface ChecklistRow {
+interface ChecklistRow {
   matchupId: string;
   baseId: string;
   state: BaseState;

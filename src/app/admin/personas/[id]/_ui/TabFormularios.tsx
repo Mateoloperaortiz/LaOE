@@ -7,7 +7,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 // Pestaña Formularios de la Persona 360 (02-crm.md, ADR-037): respuestas enviadas, inscripciones a
 // ediciones y tarjetas de pipeline (las tarjetas llegan en el tramo 4).
 
-export interface RegistrationLine {
+interface RegistrationLine {
   id: string;
   editionName: string;
   status: "REGISTERED" | "CANCELLED";
@@ -16,7 +16,7 @@ export interface RegistrationLine {
   editionSlug: string;
 }
 
-export interface CardLine {
+interface CardLine {
   id: string;
   pipelineId: string;
   pipelineName: string;

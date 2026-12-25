@@ -63,7 +63,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
       <article data-imprimir className="flex max-w-3xl flex-col gap-5">
         <header className="flex flex-col gap-1">
           <p className="eyebrow text-xs">
-            {encabezado} · {(version ?? "").replace("{versión}", String(aval.version))}
+            {encabezado} · {version.replace("{versión}", String(aval.version))}
           </p>
           <h1 className="text-display-md">{aval.title}</h1>
         </header>

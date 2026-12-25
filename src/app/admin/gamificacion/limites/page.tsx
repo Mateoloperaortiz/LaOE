@@ -12,7 +12,7 @@ import { saveLimitsAction } from "./actions";
 // Límites y activación (ADR-067 regla 15): topes diario/semanal, premios por defecto y la
 // bandera `gamification.enabled`, todo en app_config con auditoría.
 
-export const metadata: Metadata = { title: tList("T-2405")[5] ?? "" };
+export const metadata: Metadata = { title: tList("T-2405")[5] };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -35,7 +35,7 @@ export default async function LimitesPage({
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <h1 className="text-display-lg">{tList("T-2405")[5] ?? ""}</h1>
+        <h1 className="text-display-lg">{tList("T-2405")[5]}</h1>
         <p className="text-sm text-tinta-suave">{t("T-2553")}</p>
         <p className="text-sm text-tinta-suave">{t("T-3463")}</p>
         <p className="text-sm font-semibold">

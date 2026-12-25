@@ -13,7 +13,7 @@ import { openCompetition } from "./setup";
 // jurado junto a una extra de puntos directos; volver a cargarlo reemplaza solo sus notas. Nada de
 // esto toca el libro: el podio lo pone la Dirección en los puntos de la misma extra (ADR-100).
 
-export const importJuryInputSchema = z.object({
+const importJuryInputSchema = z.object({
   extraId: z.string().trim().min(1),
   judge: z.string().trim().min(1).max(MAX_JUDGE_NAME),
   text: z.string().max(MAX_JURY_TEXT),
@@ -109,7 +109,7 @@ export async function importJuryScores(
   return { saved: true, errors: [], judge: input.judge, teams: rows.length };
 }
 
-export const removeJuryInputSchema = z.object({
+const removeJuryInputSchema = z.object({
   extraId: z.string().trim().min(1),
   judge: z.string().trim().min(1).max(MAX_JUDGE_NAME),
 });

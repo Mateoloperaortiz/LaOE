@@ -16,7 +16,7 @@ import { buildTheGamesRehearsal } from "./seed-the-games";
 
 export class RehearsalError extends Error {}
 
-export interface RehearsalResult {
+interface RehearsalResult {
   competitionId: string;
   editionCreated: boolean;
   created: boolean;

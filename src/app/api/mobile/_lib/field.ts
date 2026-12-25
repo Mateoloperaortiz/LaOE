@@ -52,7 +52,7 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
             .filter(Boolean)
             .join(" · "),
         },
-        link(`/admin/ocasiones/${row.id}`, consoleTitle ?? "", row.title),
+        link(`/admin/ocasiones/${row.id}`, consoleTitle, row.title),
       ]),
     });
   if (d.excuses.rows.length)
@@ -69,9 +69,9 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
           : [
               {
                 id: `${row.id}-approve`,
-                title: approve ?? "",
+                title: approve,
                 detail: row.personName,
-                action: { id: "field.excuse", label: approve ?? "", values: { requestId: row.id } },
+                action: { id: "field.excuse", label: approve, values: { requestId: row.id } },
               },
             ]),
       ]),
@@ -135,7 +135,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
             title: p.fullName.trim(),
             action: {
               id: "field.register",
-              label: tList("T-598")[1] ?? "",
+              label: tList("T-598")[1],
               values: { occasionId: id, personId: p.id },
             },
           }))
@@ -151,7 +151,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
           title: people.get(c.personId)?.fullName?.trim() ?? "",
           action: {
             id: "field.decide",
-            label: (decision === "APPROVE" ? approve : reject) ?? "",
+            label: decision === "APPROVE" ? approve : reject,
             values: { occasionId: id, checkInId: c.id, decision },
           },
         })),
@@ -174,7 +174,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
     title: t("T-614", { título: occasion.title }),
     subtitle: t("T-615"),
     links: [
-      { id: "field", href: base, title: tList("T-4909")[0] ?? "" },
+      { id: "field", href: base, title: tList("T-4909")[0] },
       {
         id: "console",
         href: `/admin/ocasiones/${id}`,

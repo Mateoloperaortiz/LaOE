@@ -181,7 +181,7 @@ export function Team({
                 (member) => !live.some((row) => row.personId === member.personId),
               )}
               name="personId"
-              label={agregar ?? ""}
+              label={agregar}
             />
             <Areas slug={context.slug} />
             {!gap ? <p className="text-sm text-tinta-suave">{t("T-2378")}</p> : null}

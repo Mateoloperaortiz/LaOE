@@ -119,7 +119,7 @@ export default async function AppHome() {
             aria-label={
               unread === 0
                 ? bellLabels[0]
-                : formatCount(unread, { one: bellLabels[1] ?? "", other: bellLabels[2] ?? "" })
+                : formatCount(unread, { one: bellLabels[1], other: bellLabels[2] })
             }
           >
             <BellIcon size={20} />
@@ -305,7 +305,7 @@ export default async function AppHome() {
         </div>
         <div className="member-home-column">
           {goal ? (
-            <Block id="meta-del-parche" title={tList("T-4975")[0] ?? ""}>
+            <Block id="meta-del-parche" title={tList("T-4975")[0]}>
               <div className={`flex flex-col gap-2 p-4 ${SURFACE}`}>
                 <span className="font-semibold">{goal.title}</span>
                 <progress

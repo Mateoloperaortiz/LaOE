@@ -12,11 +12,11 @@ import { assemblyPoll, assemblyTally, assemblyVoter, checkIn, occasion } from ".
 // y los votos solo se suman: nada une a la persona con lo que eligió, y los resultados salen al cerrar.
 
 export const ASSEMBLY_POLL_STATUSES = ["DRAFT", "OPEN", "CLOSED"] as const;
-export type AssemblyPollStatus = (typeof ASSEMBLY_POLL_STATUSES)[number];
-export const POLL_OPTIONS_MIN = 2;
-export const POLL_OPTIONS_MAX = 8;
+type AssemblyPollStatus = (typeof ASSEMBLY_POLL_STATUSES)[number];
+const POLL_OPTIONS_MIN = 2;
+const POLL_OPTIONS_MAX = 8;
 
-export interface PollView {
+interface PollView {
   id: string;
   occasionId: string;
   question: string;
@@ -211,7 +211,7 @@ export function votePollAs(actor: Actor, pollId: string, optionIndex: number): P
   });
 }
 
-export interface MemberPollView extends PollView {
+interface MemberPollView extends PollView {
   voted: boolean;
 }
 

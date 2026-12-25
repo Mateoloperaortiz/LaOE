@@ -1,5 +1,5 @@
 // Forma del archivo de acceso del titular (ADR-143). Una fila adicional detecta un corte real.
-export const OWN_DATA_ROW_LIMIT = 10_000;
+const OWN_DATA_ROW_LIMIT = 10_000;
 export const OWN_DATA_QUERY_LIMIT = OWN_DATA_ROW_LIMIT + 1;
 
 export interface OwnDataLimit {

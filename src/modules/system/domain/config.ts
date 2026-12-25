@@ -214,7 +214,7 @@ export async function writeConfig<K extends ConfigKey>(
 }
 
 /** Las claves que no se siembran y cuyo valor por defecto lo pone el código cuando no hay fila. */
-export type ResettableConfigKey = "campaigns.transactionalReserve";
+type ResettableConfigKey = "campaigns.transactionalReserve";
 
 /**
  * Quita la fila de una clave que no se siembra, en su propio comando: vuelve a regir su valor por

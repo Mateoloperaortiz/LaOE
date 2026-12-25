@@ -17,7 +17,7 @@ export interface TimelineReservation {
   lines: Array<{ itemId: string; itemName: string; quantity: number }>;
 }
 
-export interface TimelineBar {
+interface TimelineBar {
   reservationId: string;
   scopeLabel: string;
   requesterName: string;

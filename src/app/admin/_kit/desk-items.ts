@@ -15,12 +15,12 @@ export const DESK_SECTIONS = [
   "alerts",
 ] as const;
 
-export type DeskSectionKey = (typeof DESK_SECTIONS)[number];
+type DeskSectionKey = (typeof DESK_SECTIONS)[number];
 
 /** Las fechas que acompañan un elemento en el orden de T-5051: cuándo vence, que ya venció o cuándo llegó. */
 export const DESK_DATE_KINDS = ["due", "overdue", "arrived"] as const;
 
-export type DeskDate = { kind: (typeof DESK_DATE_KINDS)[number]; at: Date };
+type DeskDate = { kind: (typeof DESK_DATE_KINDS)[number]; at: Date };
 
 export interface DeskItem {
   id: string;
@@ -48,7 +48,7 @@ export interface Desk {
 /** Cuántos elementos muestra cada grupo; el resto queda detrás de «Ver los {n}». */
 export const DESK_ROWS = 6;
 
-export interface DeskTaskRef {
+interface DeskTaskRef {
   id: string;
   kind: string;
   personId: string | null;

@@ -4,7 +4,7 @@
 
 import { addDays, calendarOverlap } from "@/shared/lib/dates-pure";
 
-export const CALENDAR_VIEWS = ["semana", "mes"] as const;
+const CALENDAR_VIEWS = ["semana", "mes"] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 
 export const CALENDAR_LAYERS = [

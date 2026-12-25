@@ -24,7 +24,7 @@ import { resumeReconciliationAction, startReconciliationAction } from "./actions
 // Panel de la gamificación (ADR-067 reglas 13 y 16): indicadores del término y enlaces rápidos.
 // El alta y el retiro manual de boosters viven en Insignias desde G-T5.
 
-export const metadata: Metadata = { title: tList("T-2405")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-2405")[0] };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -49,7 +49,7 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
   if (!term) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{tList("T-2405")[0] ?? ""}</h1>
+        <h1 className="text-display-lg">{tList("T-2405")[0]}</h1>
         <p className="text-tinta-suave">{t("T-650")}</p>
       </div>
     );
@@ -75,19 +75,19 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
     });
   const errorText = errorParam === "T-260" ? t("T-260") : errorParam;
   const cards: Array<[string, string]> = [
-    [indicators[0] ?? "", String(overview.uniqueParticipants)],
-    [indicators[1] ?? "", String(overview.pendingSubmissions)],
-    [indicators[2] ?? "", `${overview.reservedRewards.count} · ${overview.reservedRewards.points}`],
-    [indicators[3] ?? "", `${overview.grantedRewards.count} · ${overview.grantedRewards.points}`],
-    [indicators[4] ?? "", String(overview.boostersUsed)],
-    [indicators[5] ?? "", String(overview.processingErrors)],
+    [indicators[0], String(overview.uniqueParticipants)],
+    [indicators[1], String(overview.pendingSubmissions)],
+    [indicators[2], `${overview.reservedRewards.count} · ${overview.reservedRewards.points}`],
+    [indicators[3], `${overview.grantedRewards.count} · ${overview.grantedRewards.points}`],
+    [indicators[4], String(overview.boostersUsed)],
+    [indicators[5], String(overview.processingErrors)],
   ];
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-display-lg">{tList("T-2405")[0] ?? ""}</h1>
+          <h1 className="text-display-lg">{tList("T-2405")[0]}</h1>
           <p className="text-sm text-tinta-suave">
             {t("T-2552")}: {settings.enabled ? <CheckIcon label={si} /> : <XIcon label={no} />} ·{" "}
             {term.code}
@@ -197,7 +197,7 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
 
         {accion === "aplicar" && !running ? (
           <ResourcePanel
-            title={actionLabels[1] ?? ""}
+            title={actionLabels[1]}
             closeHref="/admin/gamificacion"
             closeLabel={t("T-291")}
           >

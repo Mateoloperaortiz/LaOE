@@ -1,7 +1,7 @@
 // Lo que la API de Google Calendar devuelve y recibe de un evento (ADR-197 regla 6). Solo tipos, sin
 // E/S, para que las reglas puras del calendario de la junta los usen.
 
-export interface GoogleCalendarTime {
+interface GoogleCalendarTime {
   dateTime?: string;
   date?: string;
   timeZone?: string;

@@ -14,7 +14,7 @@ import { gamerStreak } from "./gamer-pure";
 import { getGamificationLaunch } from "./gamification-launch";
 import { dayKeyFor } from "./gamification-pure";
 
-export interface GamerStreakReminderResult {
+interface GamerStreakReminderResult {
   day: string;
   audience: number;
   enqueued: number;

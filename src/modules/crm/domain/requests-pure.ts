@@ -90,12 +90,12 @@ export const REQUEST_PAYLOAD_SCHEMAS = {
 } as const;
 
 /** Un cargo vivo de la persona en un comité, con su condición de titular o codirección (ADR-058). */
-export interface HeldCommitteeRole {
+interface HeldCommitteeRole {
   roleCode: string;
   coDirector: boolean;
 }
 
-export interface CommitteeChange {
+interface CommitteeChange {
   /** Comités que siguen (con todos sus cargos vivos) más los nuevos, sin cargo y marcados como transferencia. */
   rows: Array<{ committeeId: string; roles: HeldCommitteeRole[]; transferredIn: boolean }>;
   /** T-886 si el conjunto sale del rango; T-887 si no cambia nada. */

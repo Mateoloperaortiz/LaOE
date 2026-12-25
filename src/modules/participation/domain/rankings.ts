@@ -18,7 +18,7 @@ import { competitionRanks, type Ranked, termCommitteeScore } from "./ledger-pure
 
 export type Board = "NEW" | "VETERAN";
 
-export interface RankedPerson {
+interface RankedPerson {
   personId: string;
   name: string;
   anonymized: boolean;
@@ -77,14 +77,14 @@ export async function rankPeopleFromMembers(
   );
 }
 
-export interface MyPosition {
+interface MyPosition {
   board: Board;
   rank: number | null;
   total: number;
   of: number;
 }
 
-export interface PeopleBoards {
+interface PeopleBoards {
   /** El tablero completo: quienes suman puntos primero; sin puntos quedan al final con 0. */
   rank(board: Board): Promise<Ranked<RankedPerson>[]>;
   /** El puesto de la persona en el tablero que le toca por su primer término. */

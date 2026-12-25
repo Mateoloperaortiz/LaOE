@@ -89,10 +89,7 @@ export default async function Page({
         <Banner tone="exito" title={tList("T-4302")[0]} />
       ) : null}
       {closure ? (
-        <Banner
-          tone="info"
-          title={(cerrado ?? "").replace("{fecha}", formatDateTime(closure.closedAt))}
-        />
+        <Banner tone="info" title={cerrado.replace("{fecha}", formatDateTime(closure.closedAt))} />
       ) : null}
 
       <section aria-labelledby="edicion-empalmes" className="flex flex-col gap-3">
@@ -100,7 +97,7 @@ export default async function Page({
           {empalmesTitulo}
         </h2>
         {handovers.length === 0 ? (
-          <EmptyState title={vacio ?? ""} />
+          <EmptyState title={vacio} />
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
             {handovers.map((item) => (
@@ -109,7 +106,7 @@ export default async function Page({
                 <span className="text-tinta-secundaria">{item.holders.map(name).join(", ")}</span>
                 <Badge tone={item.entry ? "exito" : "aviso"}>
                   {item.entry
-                    ? (entregado ?? "").replace(
+                    ? entregado.replace(
                         "{fecha}",
                         formatDate(new Date(`${item.entry.occurredOn}T12:00:00Z`)),
                       )
@@ -132,7 +129,7 @@ export default async function Page({
       {writes ? (
         <div className="grid gap-6 lg:grid-cols-2">
           <form action={saveEditionEntryAction} className="flex flex-col gap-3">
-            <h2 className="text-display-md">{(planTitulo ?? "").replace("{mes}", month)}</h2>
+            <h2 className="text-display-md">{planTitulo.replace("{mes}", month)}</h2>
             <input type="hidden" name="editionId" value={id} />
             <input type="hidden" name="kind" value="EDITION_PLAN" />
             <input type="hidden" name="month" value={month} />
@@ -155,7 +152,7 @@ export default async function Page({
             <h2 className="text-display-md">{reunionTitulo}</h2>
             <input type="hidden" name="editionId" value={id} />
             <input type="hidden" name="kind" value="EDITION_MEETING" />
-            <Field id="ed-reunion-fecha" label={fechaReunion ?? ""}>
+            <Field id="ed-reunion-fecha" label={fechaReunion}>
               <TextInput
                 id="ed-reunion-fecha"
                 name="occurredOn"
@@ -181,15 +178,15 @@ export default async function Page({
           {historia}
         </h2>
         {log.length === 0 ? (
-          <EmptyState title={vacio ?? ""} />
+          <EmptyState title={vacio} />
         ) : (
           <ol className="m-0 flex list-none flex-col gap-4 p-0">
             {log.map((entry) => (
               <li key={entry.id} className="flex flex-col gap-2 border-l-2 border-borde pl-3">
                 <p className="m-0 font-semibold">
                   {entry.kind === "EDITION_PLAN"
-                    ? (planDelMes ?? "").replace("{mes}", entry.month ?? "")
-                    : (reunionDel ?? "").replace(
+                    ? planDelMes.replace("{mes}", entry.month ?? "")
+                    : reunionDel.replace(
                         "{fecha}",
                         formatDate(new Date(`${entry.occurredOn}T12:00:00Z`)),
                       )}

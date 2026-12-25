@@ -100,7 +100,7 @@ export default async function GrupoPage({
         {live.length === 0 ? (
           <p className="text-tinta-suave">{t("T-844")}</p>
         ) : (
-          <AdminTableRegion label={miembros ?? detail.group.name} className="overflow-x-auto">
+          <AdminTableRegion label={miembros} className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left">
@@ -250,14 +250,14 @@ export default async function GrupoPage({
           action={importAction}
           labels={{
             help: t("T-753"),
-            load: cargar ?? "",
-            confirm: confirmar ?? "",
+            load: cargar,
+            confirm: confirmar,
             summary: t("T-754"),
             outcomes: {
-              ADD: outcomeLabels[0] ?? "",
-              ALREADY: outcomeLabels[1] ?? "",
-              INACTIVE: outcomeLabels[2] ?? "",
-              UNKNOWN: outcomeLabels[3] ?? "",
+              ADD: outcomeLabels[0],
+              ALREADY: outcomeLabels[1],
+              INACTIVE: outcomeLabels[2],
+              UNKNOWN: outcomeLabels[3],
             },
             applied: t("T-845"),
           }}

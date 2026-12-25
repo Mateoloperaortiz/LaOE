@@ -15,7 +15,7 @@ export interface ImportState {
   applied: number | null;
 }
 
-export type ImportAction = (previous: ImportState, formData: FormData) => Promise<ImportState>;
+type ImportAction = (previous: ImportState, formData: FormData) => Promise<ImportState>;
 
 type Props = {
   groupId: string;
@@ -32,7 +32,7 @@ type Props = {
   };
 };
 
-export const EMPTY_IMPORT: ImportState = {
+const EMPTY_IMPORT: ImportState = {
   csv: "",
   rows: [],
   summary: null,

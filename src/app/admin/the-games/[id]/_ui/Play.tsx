@@ -34,8 +34,8 @@ function importLabels(day: 1 | 2) {
   return {
     title: t("T-2902", { dia: day }),
     help: t("T-2903"),
-    sheet: sheet ?? "",
-    minutes: minutes ?? "",
+    sheet: sheet,
+    minutes: minutes,
     submit: t("T-2905", { dia: day }),
     pending: t("T-2906"),
     confirm: t("T-2907"),
@@ -92,7 +92,7 @@ export function Rotaciones({
     return `${label}: ${parts.join(" · ")}`;
   };
   return (
-    <Section title={tList("T-2805")[4] ?? ""}>
+    <Section title={tList("T-2805")[4]}>
       {active?.endsAt ? (
         <div className="flex flex-wrap items-center gap-4 rounded-xl border-2 border-titulo p-4">
           <div className="flex flex-col">
@@ -102,7 +102,7 @@ export function Rotaciones({
             <Cronometro
               endsAt={active.endsAt.toISOString()}
               serverNow={serverNow}
-              labels={{ left: quedan ?? "", done: cumplido ?? "" }}
+              labels={{ left: quedan, done: cumplido }}
               className="text-display-md"
             />
           </div>
@@ -143,7 +143,7 @@ export function Rotaciones({
                 hidden={{ day: String(day) }}
                 className="flex flex-wrap items-end gap-3"
               >
-                <Campo id={`rot-${day}`} label={rotacionesLabel ?? ""}>
+                <Campo id={`rot-${day}`} label={rotacionesLabel}>
                   <input
                     id={`rot-${day}`}
                     name="rotations"
@@ -155,7 +155,7 @@ export function Rotaciones({
                     defaultValue={bases.filter((base) => base.day === day).length || ""}
                   />
                 </Campo>
-                <Campo id={`min-${day}`} label={minutos ?? ""}>
+                <Campo id={`min-${day}`} label={minutos}>
                   <input
                     id={`min-${day}`}
                     name="plannedMinutes"
@@ -299,7 +299,7 @@ function MatchupEditor({
         hidden={back}
         className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
       >
-        <Campo id="swap-a" label={enfrentamiento ?? ""}>
+        <Campo id="swap-a" label={enfrentamiento}>
           <select id="swap-a" name="matchupId" required className={inputClass}>
             {rotation.matchups.map((matchup) => (
               <option key={matchup.id} value={matchup.id}>
@@ -308,7 +308,7 @@ function MatchupEditor({
             ))}
           </select>
         </Campo>
-        <Campo id="swap-b" label={otro ?? ""}>
+        <Campo id="swap-b" label={otro}>
           <select id="swap-b" name="otherMatchupId" required className={inputClass}>
             {rotation.matchups.map((matchup) => (
               <option key={matchup.id} value={matchup.id}>
@@ -328,7 +328,7 @@ function MatchupEditor({
         hidden={back}
         className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
       >
-        <Campo id="edit-matchup" label={enfrentamiento ?? ""}>
+        <Campo id="edit-matchup" label={enfrentamiento}>
           <select id="edit-matchup" name="matchupId" required className={inputClass}>
             {rotation.matchups.map((matchup) => (
               <option key={matchup.id} value={matchup.id}>
@@ -337,7 +337,7 @@ function MatchupEditor({
             ))}
           </select>
         </Campo>
-        <Campo id="edit-base" label={base ?? ""}>
+        <Campo id="edit-base" label={base}>
           <select id="edit-base" name="baseId" className={inputClass}>
             <option value="">—</option>
             {dayBases.map((item) => (
@@ -348,7 +348,7 @@ function MatchupEditor({
           </select>
         </Campo>
         {(["teamAId", "teamBId"] as const).map((name, index) => (
-          <Campo key={name} id={`edit-${name}`} label={(index === 0 ? equipoA : equipoB) ?? ""}>
+          <Campo key={name} id={`edit-${name}`} label={index === 0 ? equipoA : equipoB}>
             <select id={`edit-${name}`} name={name} className={inputClass}>
               <option value="">—</option>
               {active.map((team) => (
@@ -368,13 +368,7 @@ function MatchupEditor({
   );
 }
 
-export function ResultButtons({
-  context,
-  matchup,
-}: {
-  context: PanelContext;
-  matchup: MatchupView;
-}) {
+function ResultButtons({ context, matchup }: { context: PanelContext; matchup: MatchupView }) {
   const options = [
     { outcome: "A_WIN", label: t("T-2846", { equipo: matchup.teamA.name }) },
     { outcome: "DRAW", label: t("T-2847") },
@@ -467,7 +461,7 @@ export function Resultados({
               <Cronometro
                 endsAt={current.endsAt.toISOString()}
                 serverNow={serverNow}
-                labels={{ left: quedan ?? "", done: cumplido ?? "" }}
+                labels={{ left: quedan, done: cumplido }}
                 className="font-semibold"
               />
             ) : null}
@@ -516,7 +510,7 @@ export function Posiciones({
     : "overall";
   const rows = standings[selected];
   return (
-    <Section title={tList("T-2805")[6] ?? ""}>
+    <Section title={tList("T-2805")[6]}>
       <div className="flex flex-col gap-3">
         <p className="max-w-prose">
           {showStandings ? publicada : oculta}{" "}
@@ -534,7 +528,7 @@ export function Posiciones({
           </OperationForm>
         </div>
       </div>
-      <nav className="flex flex-wrap gap-2" aria-label={tList("T-2805")[6] ?? ""}>
+      <nav className="flex flex-wrap gap-2" aria-label={tList("T-2805")[6]}>
         {keys.map((key) => (
           <Link
             key={key}
@@ -800,7 +794,7 @@ export function Extras({
   const [equipo, dia, puntos, motivo] = tList("T-2858");
   const active = teams.filter((team) => team.status === "ACTIVE");
   return (
-    <Section title={tList("T-2805")[7] ?? ""}>
+    <Section title={tList("T-2805")[7]}>
       {extras.map((extra) => (
         <details key={extra.id} className="rounded-xl border border-borde bg-fondo p-4">
           <summary className="cursor-pointer font-semibold">
@@ -846,10 +840,10 @@ export function Extras({
         operation="create-extra"
         className="flex flex-wrap items-end gap-3"
       >
-        <Campo id="extra-name" label={nombre ?? ""}>
+        <Campo id="extra-name" label={nombre}>
           <input id="extra-name" name="name" required maxLength={80} className={inputClass} />
         </Campo>
-        <Campo id="extra-day" label={jornada ?? ""}>
+        <Campo id="extra-day" label={jornada}>
           <select id="extra-day" name="day" className={`${inputClass} w-28`}>
             <option value="1">1</option>
             <option value="2">2</option>
@@ -870,7 +864,7 @@ export function Extras({
         operation="adjustment"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_6rem_8rem_1fr_auto]"
       >
-        <Campo id="adj-team" label={equipo ?? ""}>
+        <Campo id="adj-team" label={equipo}>
           <select id="adj-team" name="teamId" required className={inputClass}>
             {active.map((team) => (
               <option key={team.id} value={team.id}>
@@ -879,16 +873,16 @@ export function Extras({
             ))}
           </select>
         </Campo>
-        <Campo id="adj-day" label={dia ?? ""}>
+        <Campo id="adj-day" label={dia}>
           <select id="adj-day" name="day" className={inputClass}>
             <option value="1">1</option>
             <option value="2">2</option>
           </select>
         </Campo>
-        <Campo id="adj-points" label={puntos ?? ""}>
+        <Campo id="adj-points" label={puntos}>
           <input id="adj-points" name="points" type="number" required className={inputClass} />
         </Campo>
-        <Campo id="adj-reason" label={motivo ?? ""}>
+        <Campo id="adj-reason" label={motivo}>
           <input id="adj-reason" name="reason" required maxLength={200} className={inputClass} />
         </Campo>
         <Submit variant="primario">{t("T-253")}</Submit>

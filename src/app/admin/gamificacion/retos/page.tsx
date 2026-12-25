@@ -13,7 +13,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 
 // Lista de retos del admin (ADR-067 regla 16): filtros por semestre, estado y formato.
 
-export const metadata: Metadata = { title: tList("T-2405")[1] ?? "" };
+export const metadata: Metadata = { title: tList("T-2405")[1] };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -183,8 +183,8 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
         hrefFor={(n) => hrefFor({ pagina: String(n) })}
         labels={{
           summary: t("T-257", { n: page, total: totalPages }),
-          previous: tList("T-258")[0] ?? "",
-          next: tList("T-258")[1] ?? "",
+          previous: tList("T-258")[0],
+          next: tList("T-258")[1],
         }}
       />
     </div>

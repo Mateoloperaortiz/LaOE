@@ -51,7 +51,7 @@ import { completeTask, openTaskForReason } from "./tasks";
 // ejecuta en la misma transacción el comando de `people` que haría a mano; rechazar exige motivo;
 // la persona puede retirar una pendiente. Una pendiente por persona y tipo.
 
-export type RequestRecord = typeof request.$inferSelect;
+type RequestRecord = typeof request.$inferSelect;
 
 export interface RequestView extends RequestRecord {
   personName: string;
@@ -136,7 +136,7 @@ async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
   );
 }
 
-export interface RequestListParams {
+interface RequestListParams {
   status?: string | undefined;
   kind?: string | undefined;
   personId?: string | undefined;
@@ -377,7 +377,7 @@ export async function withdrawRequestAs(
   });
 }
 
-export interface DecisionInput {
+interface DecisionInput {
   decision: "APPROVED" | "REJECTED";
   reason?: string | undefined;
 }

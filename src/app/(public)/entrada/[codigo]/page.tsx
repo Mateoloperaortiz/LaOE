@@ -13,7 +13,7 @@ import { Afiche } from "../../_ui/Afiche";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: tList("T-5024")[0] ?? "",
+  title: tList("T-5024")[0],
   robots: { index: false, follow: false },
 };
 

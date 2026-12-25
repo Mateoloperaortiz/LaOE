@@ -19,7 +19,7 @@ export function t(code: ClientCopyCode, values: CopyValues = {}): string {
   return fillCopy(textosCliente[code], values);
 }
 
-export type ClientCopyList<Code extends ClientCopyCode> = ClientCopyCode extends Code
+type ClientCopyList<Code extends ClientCopyCode> = ClientCopyCode extends Code
   ? string[]
   : SplitCopyList<(typeof textosCliente)[Code]>;
 

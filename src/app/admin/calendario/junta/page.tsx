@@ -77,7 +77,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
       ) : null}
       <p className="text-sm text-tinta-secundaria">
         {status.configured
-          ? `${conectado} ${status.lastPulledAt ? (ultimaLectura ?? "").replace("{fecha}", formatDateTime(status.lastPulledAt)) : ""}`
+          ? `${conectado} ${status.lastPulledAt ? ultimaLectura.replace("{fecha}", formatDateTime(status.lastPulledAt)) : ""}`
           : apagado}
         {status.configured && status.lastError ? ` ${fallo}` : ""}
       </p>
@@ -88,7 +88,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
           className="flex max-w-xl flex-col gap-3 rounded-tarjeta border-2 border-borde p-4"
         >
           {editable ? <input type="hidden" name="eventId" value={editable.id} /> : null}
-          <Field id="junta-title" label={que ?? ""}>
+          <Field id="junta-title" label={que}>
             <TextInput
               id="junta-title"
               name="title"
@@ -98,7 +98,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
               defaultValue={editable?.title ?? ""}
             />
           </Field>
-          <Field id="junta-area" label={area ?? ""}>
+          <Field id="junta-area" label={area}>
             <Select id="junta-area" name="area" defaultValue={editable?.area ?? "BOARD"}>
               {areas.map((item) => (
                 <option key={item} value={item}>
@@ -108,7 +108,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
             </Select>
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="junta-startsAt" label={empieza ?? ""}>
+            <Field id="junta-startsAt" label={empieza}>
               <TextInput
                 id="junta-startsAt"
                 name="startsAt"
@@ -117,7 +117,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
                 defaultValue={editable ? utcToBogotaInput(editable.startsAt) : ""}
               />
             </Field>
-            <Field id="junta-endsAt" label={termina ?? ""}>
+            <Field id="junta-endsAt" label={termina}>
               <TextInput
                 id="junta-endsAt"
                 name="endsAt"
@@ -127,7 +127,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
               />
             </Field>
           </div>
-          <Field id="junta-location" label={lugar ?? ""}>
+          <Field id="junta-location" label={lugar}>
             <TextInput
               id="junta-location"
               name="location"
@@ -135,7 +135,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
               defaultValue={editable?.location ?? ""}
             />
           </Field>
-          <Field id="junta-description" label={detalles ?? ""}>
+          <Field id="junta-description" label={detalles}>
             <TextArea
               id="junta-description"
               name="description"
@@ -172,7 +172,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
           {proximo}
         </h2>
         {events.length === 0 ? (
-          <EmptyState title={vacio ?? ""} />
+          <EmptyState title={vacio} />
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {events.map((row) => (

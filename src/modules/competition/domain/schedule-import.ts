@@ -32,7 +32,7 @@ import { openCompetition } from "./setup";
 
 const MAX_TEAM_NUMBER = 99;
 
-export const importDayInputSchema = z.object({
+const importDayInputSchema = z.object({
   day: z.coerce
     .number()
     .int()

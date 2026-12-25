@@ -15,7 +15,7 @@ import { approvedCompleteAttendanceCondition } from "./attendance-query";
 // 64; ADR-060 regla 7): dato derivado por asamblea cerrada y la escalera de consecuencias del término.
 // La app informa; el voto y la desactivación siguen siendo decisiones de la asamblea y de la junta.
 
-export type RepresentationLadder = 0 | 1 | 2 | 3;
+type RepresentationLadder = 0 | 1 | 2 | 3;
 
 /** Faltas sin excusa en el término → consecuencia del Regl. art. 65, en el orden de T-2250. */
 export function representationLadder(unexcused: number): RepresentationLadder {
@@ -28,7 +28,7 @@ export function representationLadder(unexcused: number): RepresentationLadder {
 /** Máximo de faltas con excusa válida por semestre (Regl. art. 65). */
 export const MAX_EXCUSED_ABSENCES = 2;
 
-export interface CommitteeAssemblyRow {
+interface CommitteeAssemblyRow {
   occasionId: string;
   committeeId: string;
   termId: string;
@@ -129,7 +129,7 @@ export async function recomputeCommitteeAssembly(occasionId: string): Promise<nu
   return rows.length;
 }
 
-export interface AssemblyRepresentation {
+interface AssemblyRepresentation {
   occasionId: string;
   represented: number;
   excused: number;

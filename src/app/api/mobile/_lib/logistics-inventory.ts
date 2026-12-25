@@ -66,7 +66,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
   const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const purposes = tLabels("T-5220", LOAN_PURPOSES);
   const screen: MobileScreen = { title: t("T-4300"), subtitle: t("T-4304"), sections: [] };
-  const links = [link("/app/coordinacion", tList("T-5196")[0] ?? "")];
+  const links = [link("/app/coordinacion", tList("T-5196")[0])];
   if (context.canManage) links.push(link("/admin/inventario", t("T-4303")));
   if (context.canOperate) links.push(link("/admin/inventario/entregas", t("T-4301")));
   screen.links = links.map(({ id, title, href }) => ({ id, title, href: href ?? path }));
@@ -131,7 +131,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
           source && remaining.length
             ? {
                 id: "inventory.reserve",
-                label: labels[16] ?? t("T-4314"),
+                label: labels[16],
                 values: {
                   requestKey: createId(),
                   approvalId: row.id,

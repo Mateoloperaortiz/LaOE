@@ -287,7 +287,7 @@ export function TabMembresia({
           </ul>
         )}
       </Bloque>
-      <Bloque titulo={honorarioTitulo ?? ""}>
+      <Bloque titulo={honorarioTitulo}>
         <p className="text-sm text-tinta-suave">{honorarioAyuda}</p>
         <p className="text-sm font-semibold">
           {t("T-2317", { n: honorary.metCount, m: honorary.items.length }).split(" · ")[0]}{" "}
@@ -312,7 +312,7 @@ export function TabMembresia({
           ))}
         </ul>
       </Bloque>
-      <Bloque titulo={reconocimientosTitulo ?? ""}>
+      <Bloque titulo={reconocimientosTitulo}>
         {data.membership && data.membership.status !== "INACTIVE" ? (
           <Link
             href={`${base}?pestana=membresia&accion=premio`}
@@ -360,13 +360,13 @@ export function TabComunicaciones({
   const prefLabels = tList("T-1080");
   const [sí, no] = tList("T-1058");
   const flags: Array<[string, boolean]> = [
-    [prefLabels[0] ?? "", preferences.pushAnnouncements],
-    [prefLabels[1] ?? "", preferences.pushPoints],
-    [prefLabels[2] ?? "", preferences.pushReminders],
+    [prefLabels[0], preferences.pushAnnouncements],
+    [prefLabels[1], preferences.pushPoints],
+    [prefLabels[2], preferences.pushReminders],
     // El Wordle es el quinto del catálogo pero se muestra con los demás push (ADR-074 regla 4).
-    [prefLabels[4] ?? "", preferences.pushWordle],
+    [prefLabels[4], preferences.pushWordle],
     [t("T-3451"), preferences.pushGamerStreak],
-    [prefLabels[3] ?? "", preferences.emailCampaigns],
+    [prefLabels[3], preferences.emailCampaigns],
   ];
   return (
     <div className="flex flex-col gap-6">
@@ -517,7 +517,7 @@ export function TabTareas({ personId, tasks }: { personId: string; tasks: TaskRo
   const [titulo, responsable, vence, estado] = tList("T-459");
   const [abierta, hecha] = tList("T-460");
   const [, sinAsignar] = tList("T-463");
-  const [, nuevaTarea] = [null, tList("T-433")[6] ?? ""];
+  const [, nuevaTarea] = [null, tList("T-433")[6]];
   return (
     <div className="flex flex-col gap-4">
       <Link
@@ -620,13 +620,13 @@ export function TabDatos({
           </Link>
         )}
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Dato etiqueta={campos[0] ?? ""} valor={person.firstName} />
-          <Dato etiqueta={campos[1] ?? ""} valor={person.lastName} />
-          <Dato etiqueta={campos[2] ?? ""} valor={person.email} />
-          <Dato etiqueta={campos[3] ?? ""} valor={person.preferredName} />
-          <Dato etiqueta={campos[4] ?? ""} valor={person.phone} />
-          <Dato etiqueta={campos[5] ?? ""} valor={person.personalEmail} />
-          <Dato etiqueta={campos[6] ?? ""} valor={person.program} />
+          <Dato etiqueta={campos[0]} valor={person.firstName} />
+          <Dato etiqueta={campos[1]} valor={person.lastName} />
+          <Dato etiqueta={campos[2]} valor={person.email} />
+          <Dato etiqueta={campos[3]} valor={person.preferredName} />
+          <Dato etiqueta={campos[4]} valor={person.phone} />
+          <Dato etiqueta={campos[5]} valor={person.personalEmail} />
+          <Dato etiqueta={campos[6]} valor={person.program} />
           <Dato etiqueta={t("T-2010")} valor={person.documentType} />
           <Dato etiqueta={t("T-2011")} valor={person.documentNumber} />
           <Dato etiqueta={t("T-2012")} valor={person.epikId} />
@@ -634,10 +634,7 @@ export function TabDatos({
             etiqueta={t("T-2013")}
             valor={person.birthDate ? formatBirthDate(person.birthDate) : null}
           />
-          <Dato
-            etiqueta={campos[7] ?? ""}
-            valor={person.kind === "STUDENT" ? estudiante : externo}
-          />
+          <Dato etiqueta={campos[7]} valor={person.kind === "STUDENT" ? estudiante : externo} />
         </dl>
       </Bloque>
       <Bloque titulo={consentimientos}>

@@ -42,7 +42,7 @@ export interface StaffBase {
 
 /** Un miembro con el estado de su membresía: el líder tiene que ser `ACTIVE` u `HONORARY`; el apoyo
  *  puede estar además `ON_LEAVE` (ADR-102). */
-export interface StaffMember {
+interface StaffMember {
   id: string;
   fullName: string;
   status: string;
@@ -55,7 +55,7 @@ export interface StaffDirectory {
   byEmail: ReadonlyMap<string, StaffMember>;
 }
 
-export type MatchKind = "EXACT" | "PARTIAL" | "EMAIL";
+type MatchKind = "EXACT" | "PARTIAL" | "EMAIL";
 
 export interface ParsedStaffRow {
   line: number;
@@ -200,10 +200,7 @@ function namedBases(bases: readonly StaffBase[]): Map<number, StaffBase> {
   );
 }
 
-export type DayBaseMatch =
-  | { kind: "OK"; base: StaffBase }
-  | { kind: "OTHER_DAY" }
-  | { kind: "MISSING" };
+type DayBaseMatch = { kind: "OK"; base: StaffBase } | { kind: "OTHER_DAY" } | { kind: "MISSING" };
 
 /**
  * La base número `n` de la jornada: primero la que se llama «Base N» y si no, la del puesto N. El
@@ -246,7 +243,7 @@ function realign(cells: readonly string[]): readonly string[] {
 // --- Personas ------------------------------------------------------------------------------------
 
 /** Las palabras de un nombre para comparar: sin mayúsculas, tildes, signos ni espacios de más. */
-export function nameWords(value: string): string[] {
+function nameWords(value: string): string[] {
   return words(value).split(" ").filter(Boolean);
 }
 
@@ -303,7 +300,7 @@ function likeness(a: readonly string[], b: readonly string[]): number {
   return Math.max(dice(bigrams(a.join(" ")), bigrams(b.join(" "))), dice(a, b));
 }
 
-export type PersonMatch =
+type PersonMatch =
   | { kind: MatchKind; member: StaffMember }
   | { kind: "NOT_FOUND"; suggestions: string[] }
   | { kind: "AMBIGUOUS"; options: string[] }
@@ -509,7 +506,7 @@ export function staffPlanFingerprint(
 }
 
 /** Los avisos que no bloquean: una base de la jornada sin líder o con más de uno. */
-export type LeaderWarning =
+type LeaderWarning =
   | { kind: "NO_LEADER"; baseId: string }
   | { kind: "MANY_LEADERS"; baseId: string; n: number };
 

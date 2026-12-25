@@ -20,9 +20,9 @@ export const subscriptionInputSchema = z.object({
   }),
 });
 
-export type SubscriptionInput = z.infer<typeof subscriptionInputSchema>;
+type SubscriptionInput = z.infer<typeof subscriptionInputSchema>;
 
-export interface SubscriptionView {
+interface SubscriptionView {
   id: string;
   endpoint: string;
   userAgent: string | null;

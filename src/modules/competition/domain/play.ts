@@ -41,7 +41,7 @@ const day = z.coerce
 
 // --- Calendario ----------------------------------------------------------------------------------
 
-export const generateDayInputSchema = z.object({
+const generateDayInputSchema = z.object({
   day,
   rotations: z.coerce.number().int().min(1).max(99),
   plannedMinutes: z.coerce.number().int().min(1).max(240),
@@ -229,7 +229,7 @@ export function issueKey(issue: ScheduleIssue): string {
   return JSON.stringify(issue);
 }
 
-export const rotationMatchupsSchema = z.object({
+const rotationMatchupsSchema = z.object({
   matchups: z
     .array(
       z.object({
@@ -486,7 +486,7 @@ export async function advanceRotation(
 
 // --- Resultados ----------------------------------------------------------------------------------
 
-export const resultInputSchema = z.object({
+const resultInputSchema = z.object({
   matchupId: z.string().trim().min(1),
   outcome: z.enum(["A_WIN", "B_WIN", "DRAW"]),
   notes: z.string().trim().max(500).default(""),

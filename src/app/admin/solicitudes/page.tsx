@@ -83,7 +83,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   const kindFilters = tLabels("T-1057", REQUEST_KINDS);
   const [previous, next] = tList("T-258");
   const decidedLabel = decidida
-    ? t("T-1008", { estado: (tList("T-876")[decidida === "APPROVED" ? 1 : 2] ?? "").toLowerCase() })
+    ? t("T-1008", { estado: tList("T-876")[decidida === "APPROVED" ? 1 : 2].toLowerCase() })
     : null;
 
   return (
@@ -103,7 +103,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
         </p>
       ) : null}
       <div className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4">
-        <nav aria-label={columns[4] ?? ""} className="flex flex-wrap gap-2">
+        <nav aria-label={columns[4]} className="flex flex-wrap gap-2">
           {statusValues.map((value) => (
             <Link
               key={value}
@@ -115,7 +115,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
             </Link>
           ))}
         </nav>
-        <nav aria-label={columns[1] ?? ""} className="flex flex-wrap gap-2">
+        <nav aria-label={columns[1]} className="flex flex-wrap gap-2">
           <Link
             href={buildHref({ ...listParams, tipo: "", pagina: "" })}
             aria-current={tipo === "" ? "page" : undefined}

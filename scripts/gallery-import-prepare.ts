@@ -28,7 +28,7 @@ const execute = promisify(execFile);
 const MAX_SOURCE_BYTES = 128 * 1024 * 1024;
 const IMAGE_OPTIONS = { failOn: "warning", limitInputPixels: 80_000_000 } as const;
 
-export interface PrepareGalleryOptions {
+interface PrepareGalleryOptions {
   source: string;
   output: string;
   collection: Preparation["collection"];
@@ -76,7 +76,7 @@ export async function optionalGalleryJson<T>(
   }
 }
 
-export async function galleryConcurrent<T>(
+async function galleryConcurrent<T>(
   items: readonly T[],
   concurrency: number,
   action: (item: T, index: number) => Promise<void>,

@@ -5,9 +5,9 @@ import { addYears } from "./sanction-pure";
 // y si una licencia ya venció. Las fechas son claves YYYY-MM-DD en Bogotá.
 
 /** Un miembro especial lo es por un periodo máximo de un año (Est. art. 5.4). */
-export const MAX_LEAVE_YEARS = 1;
+const MAX_LEAVE_YEARS = 1;
 
-export interface LeaveWindow {
+interface LeaveWindow {
   /** Primer regreso válido: mañana. */
   min: string;
   /** Último regreso válido: un año desde hoy. */

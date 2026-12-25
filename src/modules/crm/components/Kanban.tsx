@@ -11,7 +11,7 @@ import { AppLink } from "@/shared/ui/AppLink";
 // (selector y botón, sin JS) o arrastrándola a otra columna con la API nativa del navegador. Las dos
 // vías llaman a la misma acción de servidor.
 
-export interface KanbanCard {
+interface KanbanCard {
   id: string;
   title: string;
   subject: string;
@@ -32,7 +32,7 @@ export interface KanbanColumn {
   cards: KanbanCard[];
 }
 
-export interface KanbanProps {
+interface KanbanProps {
   columns: KanbanColumn[];
   returnTo: string;
   moveAction: (formData: FormData) => Promise<void>;

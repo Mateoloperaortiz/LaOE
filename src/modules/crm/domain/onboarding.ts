@@ -11,7 +11,7 @@ import { onboardingProgress } from "../schema";
 // Onboarding de nuevos (02-crm.md): los pasos salen de `onboarding.steps`; cada uno se marca a mano
 // o con evidencia automática, por persona y término.
 
-export interface OnboardingStep {
+interface OnboardingStep {
   key: string;
   label: string;
   auto: string | null;
@@ -79,7 +79,7 @@ export async function markOnboardingStep(
   return true;
 }
 
-export type OnboardingEvidence =
+type OnboardingEvidence =
   | "NORMATIVA_READ"
   | "FIRST_INTEGRATION"
   | "PUSH_ENABLED"

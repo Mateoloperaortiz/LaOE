@@ -49,7 +49,7 @@ function accepted(status: number): void {
 }
 
 /** Solo se memoiza una clase asegurada con éxito; las carreras POST admiten 409. */
-export async function ensureGoogleClass(classId: string): Promise<void> {
+async function ensureGoogleClass(classId: string): Promise<void> {
   if (classMemo?.id === classId) {
     return classMemo.ready;
   }

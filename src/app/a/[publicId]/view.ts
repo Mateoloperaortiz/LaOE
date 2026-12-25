@@ -215,7 +215,7 @@ export async function checkInView(
           result,
         ));
   if (view.kind === "form" && result === "booster") {
-    view.boosterError = message || (tList("T-2466")[3] ?? "");
+    view.boosterError = message || tList("T-2466")[3];
   }
 
   // Selector de booster (ADR-067 regla 8): solo en ocasiones voluntarias con puntos y con la

@@ -6,7 +6,7 @@ import { tList } from "@/shared/copy";
 // Padrinos (ADR-185): el nuevo ve a su padrino y el padrino a sus ahijados, por su nombre y sus
 // comités del semestre. Un egresado con acceso (ADR-184) también entra: es padrino desde afuera.
 
-export const metadata: Metadata = { title: tList("T-5016")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-5016")[0] };
 
 function Persona({ item, alumni }: { item: MentorshipPerson; alumni: string }) {
   const detail = item.alumni ? [alumni, ...item.committees] : item.committees;
@@ -37,7 +37,7 @@ export default async function PadrinosPage() {
             {tuPadrino}
           </h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            <Persona item={mentor} alumni={egresado ?? ""} />
+            <Persona item={mentor} alumni={egresado} />
           </ul>
         </section>
       ) : null}
@@ -48,7 +48,7 @@ export default async function PadrinosPage() {
           </h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {mentees.map((item) => (
-              <Persona key={item.personId} item={item} alumni={egresado ?? ""} />
+              <Persona key={item.personId} item={item} alumni={egresado} />
             ))}
           </ul>
         </section>

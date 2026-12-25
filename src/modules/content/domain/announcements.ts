@@ -31,7 +31,7 @@ export const announcementInputSchema = z.object({
 
 export type AnnouncementInput = z.infer<typeof announcementInputSchema>;
 
-export interface AnnouncementListParams {
+interface AnnouncementListParams {
   q: string;
   audience?: string | undefined;
   /** DRAFT: sin fecha de publicación; PUBLISHED: con fecha. */
@@ -234,7 +234,7 @@ export const committeeAnnouncementSchema = z.object({
   push: z.boolean().default(false),
 });
 
-export type CommitteeAnnouncementInput = z.infer<typeof committeeAnnouncementSchema>;
+type CommitteeAnnouncementInput = z.infer<typeof committeeAnnouncementSchema>;
 
 /**
  * Crea y publica de una vez un anuncio de la cartelera interna del comité (solo miembros); con `push`

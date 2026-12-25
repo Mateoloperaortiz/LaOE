@@ -6,7 +6,7 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { activateAction } from "./actions";
 import { initialActivateState } from "./state";
 
-export interface ActivateLabels {
+interface ActivateLabels {
   passwordLabel: string;
   confirmationLabel: string;
   hint: string;

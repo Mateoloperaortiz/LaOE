@@ -50,11 +50,11 @@ export const prepareUploadSchema = z.object({
 });
 
 // `purpose` es opcional al llamar (los subidores viejos no lo mandan): sin él es una subida del admin.
-export type PrepareUploadInput = Omit<z.infer<typeof prepareUploadSchema>, "purpose"> & {
+type PrepareUploadInput = Omit<z.infer<typeof prepareUploadSchema>, "purpose"> & {
   purpose?: "media" | "photo";
 };
 
-export interface PreparedUpload {
+interface PreparedUpload {
   key: string;
   url: string;
   fields: Record<string, string>;
@@ -103,7 +103,7 @@ export const confirmUploadSchema = z.object({
 
 // El esquema de la ruta deja "media" cuando el propósito no llega (el subidor del admin no lo manda):
 // es el que pide ADMIN. El comando lo exige siempre.
-export type ConfirmUploadInput = z.infer<typeof confirmUploadSchema>;
+type ConfirmUploadInput = z.infer<typeof confirmUploadSchema>;
 
 /**
  * Lo que la capa de la app compone con `people`, que `content` no importa (`MODULE_DEPS`): toma a la
@@ -234,7 +234,7 @@ export function confirmUploadAs(
   return runCommand(actor, (ctx) => confirmUpload(ctx, input, scope, owner));
 }
 
-export interface MediaListParams {
+interface MediaListParams {
   q: string;
   status?: string | undefined;
   page: number;
@@ -375,7 +375,7 @@ export async function listPhotoOwners(): Promise<string[]> {
   return rows.map((row) => row.personId);
 }
 
-export type MediaRedirect =
+type MediaRedirect =
   | { status: 404 }
   | { status: 403 }
   | { status: 302; url: string; cacheControl: string };

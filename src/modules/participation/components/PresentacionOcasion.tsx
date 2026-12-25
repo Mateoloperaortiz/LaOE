@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 // La consola de una ocasión en el proyector (ADR-181): el QR, el código rotativo y cuántos van
 // registrados, en vivo por SSE (ADR-179). Nunca muestra nombres: está a la vista de todos.
 
-export interface PresentationSnapshot {
+interface PresentationSnapshot {
   qrSvg: string;
   code: { value: string; secondsLeft: number } | null;
   counts: Record<string, number>;

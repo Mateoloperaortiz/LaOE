@@ -36,7 +36,7 @@ const RESERVE_KEY = "campaigns.transactionalReserve";
  * Con qué alcance se opera el cupo de correo. Es obligatorio, como el de las sanciones (ADR-112), y hoy
  * solo existe el de ADMIN.
  */
-export type QuotaScope = { by: "ADMIN" };
+type QuotaScope = { by: "ADMIN" };
 
 /**
  * Solo pasa el alcance de ADMIN, a nombre de una persona. Otro alcance, uno que no se reconoce, ninguno
@@ -51,7 +51,7 @@ function assertQuotaScope(actor: Actor, scope: QuotaScope): void {
 }
 
 /** La cuenta del cupo del día de las campañas, como la hace el lote (ADR-115 regla 5). */
-export interface DailyQuotaStatus {
+interface DailyQuotaStatus {
   /** El cupo del día del proveedor. */
   limit: number;
   /** El margen que rige para lo transaccional: el fijado o el de por defecto. */
@@ -68,7 +68,7 @@ export interface DailyQuotaStatus {
   resetsAt: Date;
 }
 
-export interface CampaignQuotaStatus {
+interface CampaignQuotaStatus {
   /** El proveedor por el que salen hoy las campañas. */
   provider: string;
   /** El margen fijado en la configuración, o `null` si rige el de por defecto. */
@@ -174,7 +174,7 @@ function holdOf(
   return ceiling === 0 ? { by: "RESERVE" } : { by: "ROOM", until: resetsAt };
 }
 
-export interface CampaignBacklog {
+interface CampaignBacklog {
   /** Destinatarios de la campaña que siguen pendientes. */
   pending: number;
   /** Qué los detiene, a todos o a una parte, o `null` si salen en los próximos lotes o no queda ninguno. */

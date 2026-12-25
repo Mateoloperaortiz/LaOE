@@ -7,7 +7,7 @@ import type { OccasionRow } from "./occasions";
 // La agenda de una persona (ADR-038 regla 12): las ocasiones del término que le tocan, para el ICS
 // personal. No incluye borradores ni canceladas.
 
-export interface PersonAgendaContext {
+interface PersonAgendaContext {
   personId: string;
   termId: string;
   /** Entró en este término: ve también las ocasiones solo para nuevos. */

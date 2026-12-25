@@ -71,7 +71,7 @@ function textFor(due: DueReminder, occasion: OccasionRow, committeeName: string)
   }
 }
 
-export interface RemindersResult {
+interface RemindersResult {
   due: number;
   enqueued: number;
 }

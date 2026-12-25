@@ -53,10 +53,10 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
         {presidency ? <Link href="/admin/cap/plantillas">{plantillas}</Link> : null}
       </p>
       <WorkTable
-        caption={heading ?? ""}
+        caption={heading}
         columns={[
-          { key: "comite", label: columnas[0] ?? "" },
-          { key: "acompanante", label: columnas[1] ?? "" },
+          { key: "comite", label: columnas[0] },
+          { key: "acompanante", label: columnas[1] },
         ]}
         rows={committees.map((committee) => ({
           id: committee.id,
@@ -73,7 +73,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
               <form action={assignCompanionAction} className="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="committeeId" value={committee.id} />
                 <label className="sr-only" htmlFor={`acompanante-${committee.id}`}>
-                  {`${columnas[1] ?? ""}: ${committee.name}`}
+                  {`${columnas[1]}: ${committee.name}`}
                 </label>
                 <select
                   id={`acompanante-${committee.id}`}
@@ -97,7 +97,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
             ),
           },
         }))}
-        empty={<EmptyState title={tList("T-5131")[2] ?? ""} />}
+        empty={<EmptyState title={tList("T-5131")[2]} />}
       />
     </div>
   );

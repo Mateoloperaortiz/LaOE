@@ -11,7 +11,7 @@ export const COPY_TARGET = "src/shared/copy/textos.generated.ts";
 export const CLIENT_COPY_TARGET = "src/shared/copy/textos.client.generated.ts";
 const CLIENT_COPY_MODULE = '"@/shared/copy/client"';
 
-export interface CopyEntry {
+interface CopyEntry {
   where: string;
   text: string;
   owner: string;
@@ -108,7 +108,7 @@ export function clientCopyOf(
   return subset;
 }
 
-export function renderClientCopy(subset: Record<string, string>): string {
+function renderClientCopy(subset: Record<string, string>): string {
   const body = Object.keys(subset)
     .sort()
     .map((code) => `  ${JSON.stringify(code)}: ${JSON.stringify(subset[code])},`)
@@ -198,7 +198,7 @@ export function reorderedLists(
 /** La variable de entorno con la que se confirma un reorden: los códigos, separados por comas. */
 export const REORDER_CONFIRMATION = "COPY_SYNC_REORDERED";
 
-export interface CopySync {
+interface CopySync {
   /** Las listas reordenadas que nadie confirmó. Con una sola no se escribe ningún generado. */
   reordered: string[];
   /** Por qué no se pudo leer el generado anterior; ahí el orden no se comparó. Nulo si se leyó. */

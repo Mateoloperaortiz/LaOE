@@ -246,7 +246,7 @@ export function Carrito({
       <p className="text-sm text-tinta-secundaria">{t("T-4318")}</p>
       <div className="sticky bottom-24 z-10 flex items-center justify-between gap-3 rounded-tarjeta bg-superficie p-3 sombra-flota">
         <p aria-live="polite" className="font-semibold">
-          {(total === 1 ? (one ?? "") : (other ?? "")).replace("{n}", String(total))}
+          {(total === 1 ? one : other).replace("{n}", String(total))}
         </p>
         <Reservar count={total} />
       </div>

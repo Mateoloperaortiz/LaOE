@@ -43,7 +43,7 @@ export const segmentFilterSchema = z.object({
   program: z.string().trim().max(120).default(""),
 });
 
-export type SegmentFilter = z.infer<typeof segmentFilterSchema>;
+type SegmentFilter = z.infer<typeof segmentFilterSchema>;
 
 export const segmentInputSchema = segmentFilterSchema.extend({
   name: z.string().trim().min(2).max(80),

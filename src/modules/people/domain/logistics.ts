@@ -26,12 +26,12 @@ import { lockMembershipCycles } from "./wallet-member";
 
 const OPERATING = ["ACTIVE", "HONORARY"] as const;
 
-export type LogisticsSource = {
+type LogisticsSource = {
   kind: "COMMITTEE_ASSIGNMENT" | "MACROEVENT_APPOINTMENT";
   id: string;
 };
 
-export interface LogisticsSourceView extends LogisticsSource {
+interface LogisticsSourceView extends LogisticsSource {
   personId: string;
   termId: string;
   committeeId: string | null;
@@ -46,7 +46,7 @@ export interface LogisticsSourceView extends LogisticsSource {
  * la Presidencia será quien lo autorice» (Reglamento art. 54). El rol se deriva de datos vigentes; no
  * concede ADMIN ni usa el líder histórico del CML.
  */
-export type InventoryManagerRole = "VP" | "PRESIDENCY";
+type InventoryManagerRole = "VP" | "PRESIDENCY";
 
 export async function currentInventoryManagerRole(
   personId: string,
@@ -209,14 +209,14 @@ export async function listLogisticsSources(
   );
 }
 
-export interface LogisticsManagerActor extends Actor {
+interface LogisticsManagerActor extends Actor {
   personId: string;
   isAdmin: boolean;
 }
-export type LogisticsScope =
+type LogisticsScope =
   | { kind: "COMMITTEE"; committeeId: string; termId: string }
   | { kind: "MACROEVENT"; editionId: string };
-export interface LogisticsDirectorInput {
+interface LogisticsDirectorInput {
   personId: string;
   assigned: boolean;
   coDirector?: boolean;

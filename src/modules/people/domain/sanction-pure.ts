@@ -28,16 +28,16 @@ export const COMMITTEE_SANCTION_KINDS: readonly SanctionKind[] = ["WARNING", "MI
 export type SanctionScope = { by: "GH" } | { by: "COMMITTEE"; committeeId: string; termId: string };
 
 /** Estados de una sanción (ADR-196 regla 1): solo la avalada tiene efecto. */
-export type SanctionStatus = "PENDING" | "APPROVED" | "REJECTED";
+type SanctionStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 /** Días calendario de suspensión de derechos y beneficios (Regl. art. 70.1 y 70.2). */
 export const SUSPENSION_DAYS: Partial<Record<SanctionKind, number>> = { WARNING: 7, MINOR: 20 };
 
 /** Una suspensión explícita no supera un mes calendario (Regl. art. 59). */
-export const MAX_SUSPENSION_MONTHS = 1;
+const MAX_SUSPENSION_MONTHS = 1;
 
 /** Toda falta vence al año de asignada (Regl. art. 70 par. 3); la inhabilidad dura un año (art. 63 y 64). */
-export const VALIDITY_YEARS = 1;
+const VALIDITY_YEARS = 1;
 
 export interface SanctionLike {
   kind: SanctionKind;
@@ -54,7 +54,7 @@ function fromKey(key: string): Date {
   return new Date(`${key}T00:00:00Z`);
 }
 
-export function dayKeyOf(date: Date): string {
+function dayKeyOf(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
@@ -72,7 +72,7 @@ export function addYears(key: string, years: number): string {
   return addMonths(key, years * 12);
 }
 
-export interface DerivedDates {
+interface DerivedDates {
   suspendedFrom: string | null;
   suspendedUntil: string | null;
   expiresOn: string;

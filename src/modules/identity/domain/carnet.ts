@@ -18,7 +18,7 @@ export async function issueCarnet(personId: string, now = new Date()): Promise<S
   return signCarnet(personId, { secret: getEnv().SESSION_SECRET, now });
 }
 
-export type CarnetReading =
+type CarnetReading =
   | { ok: true; personId: string; expiresAt: Date | null; source: "APP" | "WALLET" }
   | { ok: false; reason: "MALFORMED" | "BAD_SIGNATURE" | "EXPIRED" | "REVOKED" };
 

@@ -55,7 +55,7 @@ async function demoStaff(db: Db, count: number): Promise<string[]> {
   return rows.map((row) => row.id);
 }
 
-export interface RehearsalInput {
+interface RehearsalInput {
   editionId: string;
   actor: CompetitionActor;
   slug: string;

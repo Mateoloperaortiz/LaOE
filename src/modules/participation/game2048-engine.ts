@@ -10,7 +10,7 @@ import type { Game2048Move, Game2048State } from "./game2048-types";
 
 export const GAME2048_RULES_VERSION = "4x4-sfc32-v1";
 export const GAME2048_MAX_MOVES = 4000;
-export const GAME2048_SEED_PATTERN = /^[0-9a-f]{16}$/;
+const GAME2048_SEED_PATTERN = /^[0-9a-f]{16}$/;
 
 /** Umbrales de premio, del más alto al más bajo: paga el primero que alcance el puntaje. */
 export const GAME2048_REWARDS: ReadonlyArray<readonly [score: number, points: number]> = [

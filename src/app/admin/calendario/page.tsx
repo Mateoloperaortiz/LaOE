@@ -32,7 +32,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 // todos ven las asambleas y las ediciones, que son de toda la OE. La capa «Junta» la ven ADMIN y la
 // junta, y lo que cae a la misma hora se marca como cruce (ADR-197 regla 6).
 
-export const metadata: Metadata = { title: tList("T-4918")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-4918")[0] };
 
 const APP_TZ = "America/Bogota";
 const MAX_PER_DAY = 3;
@@ -187,7 +187,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/admin
           </p>
           {cruces.size > 0 ? (
             <p className="text-secundario font-semibold">
-              {(crucesResumen ?? "").replace("{n}", String(cruces.size))}
+              {crucesResumen.replace("{n}", String(cruces.size))}
             </p>
           ) : null}
           {roles.boardSeats.length > 0 ? (

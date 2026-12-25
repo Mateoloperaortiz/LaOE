@@ -40,7 +40,7 @@ export interface Override {
   reason: string;
 }
 
-export interface LeadershipContext {
+interface LeadershipContext {
   existing: HeldRole[];
   hasBoardAppointment: boolean;
   isNew: boolean;
@@ -213,7 +213,7 @@ export async function lacksCandidacyApproval(
   );
 }
 
-export interface InhabilityCheck {
+interface InhabilityCheck {
   personId: string;
   termId: string;
   /** Ámbitos cuyos cargos vivos se reemplazan (no cuentan como existentes). */

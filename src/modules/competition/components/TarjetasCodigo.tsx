@@ -7,7 +7,7 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 // Emisión de los códigos de equipo (ADR-089 regla 3): la acción los devuelve una sola vez y aquí se
 // arman las tarjetas para imprimir. No viajan en una URL ni quedan guardados en el navegador.
 
-export interface IssuedCodeView {
+interface IssuedCodeView {
   teamId: string;
   number: number;
   name: string;

@@ -419,7 +419,7 @@ export function validateRoster(
     if (present.has("firstName")) {
       result.firstName = (values.firstName ?? "").trim();
       if (result.firstName && shouted(result.firstName)) {
-        warnings.push(warningTexts[2] ?? "");
+        warnings.push(warningTexts[2]);
       }
     }
     if (present.has("lastName")) {
@@ -432,7 +432,7 @@ export function validateRoster(
       const phone = normalizePhone(values.phone);
       result.phone = phone.value;
       if (!phone.normalized) {
-        warnings.push(warningTexts[1] ?? "");
+        warnings.push(warningTexts[1]);
       }
     } else if (present.has("phone")) {
       result.phone = "";

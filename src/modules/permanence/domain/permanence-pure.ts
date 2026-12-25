@@ -11,13 +11,13 @@ import type { AppliesTo, Computation, OccasionFilter, Rule, WorkGroupKind } from
 // devuelve, por persona, el desglose general, un resultado por comité y las asambleas obligatorias.
 // Todo lo que se muestra o se decide sale de aquí; el snapshot solo persiste el resultado.
 
-export type Condition = "ACTIVE" | "NEW" | "PROBATION" | "TRANSFER";
-export type OpenState = "EN_CAMINO" | "EN_RIESGO" | "NO_ALCANZA";
+type Condition = "ACTIVE" | "NEW" | "PROBATION" | "TRANSFER";
+type OpenState = "EN_CAMINO" | "EN_RIESGO" | "NO_ALCANZA";
 export type FinalState = "CUMPLE" | "PRUEBA" | "NO_CUMPLE";
 export type PermanenceState = OpenState | FinalState;
-export type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-export type Evaluation = "PENDING" | "GOOD" | "INSUFFICIENT";
-export type AssemblyKindName = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
+type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
+type Evaluation = "PENDING" | "GOOD" | "INSUFFICIENT";
+type AssemblyKindName = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
 export type DecisionKind = "CONTINUES" | "PROBATION" | "EXIT_COMMITTEE" | "EXIT_OE";
 
 export interface PermanenceConfig {
@@ -84,7 +84,7 @@ export interface CommitteeFact {
   leftAt: Date | null;
 }
 
-export interface GroupMembershipFact {
+interface GroupMembershipFact {
   groupId: string;
   evaluation: Evaluation;
   leftAt: Date | null;
@@ -120,14 +120,14 @@ export interface PersonFacts {
   assemblyRequirement: AssemblyRequirementFact;
 }
 
-export interface UpcomingOccasion {
+interface UpcomingOccasion {
   occasionId: string;
   title: string;
   location: string;
   startsAt: string;
 }
 
-export type CriterionDetail =
+type CriterionDetail =
   | {
       type: "CHECKIN_COUNT";
       attended: number;
@@ -294,7 +294,7 @@ export function conditionFor(person: {
 }
 
 /** Lo que el roster del término dice de la persona; viene igual en la fila de cada comité suyo. */
-export interface RosterStandingRow {
+interface RosterStandingRow {
   status: MembershipStatus;
   /** Nuevo en el término: ya viene decidido en el roster de `people` (ADR-121 regla 4). */
   isNew: boolean;
@@ -319,7 +319,7 @@ export function personStanding(
 }
 
 /** Banda de riesgo de los estados abiertos (ADR-036 regla 4): aviso, no consecuencia. */
-export const RISK_BAND = 10;
+const RISK_BAND = 10;
 
 /** Puntos por debajo del umbral que dejan en prueba según la condición (ADR-060 regla 1). */
 export function marginFor(
@@ -1160,7 +1160,7 @@ export function tableSums(rules: ReadonlyArray<Pick<Rule, "weight" | "appliesTo"
 }
 
 /** Puntos de diferencia con el nominal a partir de los cuales el editor avisa (ADR-036 regla 3). */
-export const NOMINAL_TOLERANCE = 5;
+const NOMINAL_TOLERANCE = 5;
 
 export function deviatesFromNominal(sumValue: number, nominal: number): boolean {
   return Math.abs(sumValue - nominal) >= NOMINAL_TOLERANCE;
@@ -1189,7 +1189,7 @@ export function distribution(
   };
 }
 
-export type NoticeKind =
+type NoticeKind =
   | "MID_TERM"
   | "CLOSING_WARNING"
   | "NO_ALCANZA"
@@ -1211,7 +1211,7 @@ export interface Notice {
   values: Record<string, string | number>;
 }
 
-export interface NoticeContext {
+interface NoticeContext {
   /** Cuántas evaluaciones tiene pendientes la persona como evaluadora (0 si no evalúa nada). */
   pendingEvaluations: number;
   isEvaluator: boolean;

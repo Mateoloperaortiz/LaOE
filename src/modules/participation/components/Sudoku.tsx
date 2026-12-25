@@ -459,7 +459,7 @@ export function Sudoku({ initial, onStart, onFinish, onAbandon }: Props) {
             <p className="w-full text-sm">
               {t("T-2691", {
                 dificultad: difficultyName(live.run.difficulty),
-                modo: modes[live.run.assisted ? 1 : 0] ?? "",
+                modo: modes[live.run.assisted ? 1 : 0],
               })}
             </p>
             <button type="button" onClick={() => setResuming(false)} className="boton-primario">

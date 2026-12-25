@@ -11,7 +11,7 @@ import { SEMESTER_CARDS, semesterCards } from "./semester-cards";
 // «Tu semestre en la OE» (ADR-173): el resumen de un semestre cerrado, en la capa de marca. Se abre
 // cuando cerró la permanencia del semestre; antes los números todavía cambian. Solo de la persona.
 
-export const metadata: Metadata = { title: tList("T-4961")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-4961")[0] };
 
 export default async function SemestrePage({ searchParams }: PageProps<"/app/semestre">) {
   const actor = await requireActor("/app/semestre");
@@ -45,7 +45,7 @@ export default async function SemestrePage({ searchParams }: PageProps<"/app/sem
         nivel="h1"
         tamano="hero"
         eyebrow={term.code}
-        titulo={titulo ?? ""}
+        titulo={titulo}
         subtitulo={t("T-4961", { término: term.code }).split(" · ")[1] ?? entrada}
         elemento={null}
       />

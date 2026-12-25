@@ -16,8 +16,8 @@ import {
 // Pipelines (02-crm.md, ADR-037 regla 7): crearlo siembra la plantilla de su tipo; las etapas se
 // renombran, reordenan y marcan como ganada o perdida desde el kanban.
 
-export type PipelineRecord = typeof pipeline.$inferSelect;
-export type StageRecord = typeof pipelineStage.$inferSelect;
+type PipelineRecord = typeof pipeline.$inferSelect;
+type StageRecord = typeof pipelineStage.$inferSelect;
 
 export const pipelineInputSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -32,13 +32,13 @@ export const stageInputSchema = z.object({
   isLost: z.boolean().default(false),
 });
 
-export type StageInput = z.infer<typeof stageInputSchema>;
+type StageInput = z.infer<typeof stageInputSchema>;
 
 export interface PipelineListRow extends PipelineRecord {
   openCards: number;
 }
 
-export interface PipelineListParams {
+interface PipelineListParams {
   q: string;
   kind?: string | undefined;
   archived?: string | undefined;
@@ -280,7 +280,7 @@ export async function saveStage(
 }
 
 /** Sube o baja una etapa intercambiando su orden con la vecina. */
-export async function moveStage(
+async function moveStage(
   ctx: CommandContext,
   stageId: string,
   direction: "up" | "down",

@@ -48,14 +48,14 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
       ) : null}
       <form action={createUnitAction} className="flex max-w-xl flex-wrap items-end gap-3">
         <h2 className="w-full text-display-md">{nuevaUnidad}</h2>
-        <Field id="unidad-nombre" label={nombreUnidad ?? ""}>
+        <Field id="unidad-nombre" label={nombreUnidad}>
           <TextInput id="unidad-nombre" name="name" required minLength={2} maxLength={120} />
         </Field>
         <Button type="submit" variant="secundaria" area="operacion">
           {crearUnidad}
         </Button>
       </form>
-      {units.length === 0 ? <EmptyState title={vacio ?? ""} /> : null}
+      {units.length === 0 ? <EmptyState title={vacio} /> : null}
       {units.map((unit) => (
         <section
           key={unit.id}
@@ -75,7 +75,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
                 {item.fullName} · {item.role}
               </h3>
               <input type="hidden" name="contactId" value={item.contactId} />
-              <Field id={`funciones-${item.contactId}`} label={funciones ?? ""}>
+              <Field id={`funciones-${item.contactId}`} label={funciones}>
                 <TextArea
                   id={`funciones-${item.contactId}`}
                   name="functions"
@@ -84,7 +84,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
                   defaultValue={item.functions}
                 />
               </Field>
-              <Field id={`atiende-${item.contactId}`} label={atiende ?? ""}>
+              <Field id={`atiende-${item.contactId}`} label={atiende}>
                 <TextArea
                   id={`atiende-${item.contactId}`}
                   name="handles"
@@ -105,7 +105,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
                 />
                 {autorizo}
               </label>
-              <Field id={`foto-${item.contactId}`} label={foto ?? ""}>
+              <Field id={`foto-${item.contactId}`} label={foto}>
                 <Select
                   id={`foto-${item.contactId}`}
                   name="photoAssetId"
@@ -126,13 +126,13 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
           ))}
           <form action={addUnitContactAction} className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="organizationId" value={unit.id} />
-            <Field id={`nombre-${unit.id}`} label={nombre ?? ""}>
+            <Field id={`nombre-${unit.id}`} label={nombre}>
               <TextInput id={`nombre-${unit.id}`} name="firstName" required maxLength={80} />
             </Field>
-            <Field id={`apellido-${unit.id}`} label={apellido ?? ""}>
+            <Field id={`apellido-${unit.id}`} label={apellido}>
               <TextInput id={`apellido-${unit.id}`} name="lastName" required maxLength={80} />
             </Field>
-            <Field id={`correo-${unit.id}`} label={correo ?? ""}>
+            <Field id={`correo-${unit.id}`} label={correo}>
               <TextInput
                 id={`correo-${unit.id}`}
                 name="email"
@@ -141,7 +141,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/directori
                 maxLength={254}
               />
             </Field>
-            <Field id={`cargo-${unit.id}`} label={cargo ?? ""}>
+            <Field id={`cargo-${unit.id}`} label={cargo}>
               <TextInput
                 id={`cargo-${unit.id}`}
                 name="role"

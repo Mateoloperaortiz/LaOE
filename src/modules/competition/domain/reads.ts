@@ -259,7 +259,7 @@ export async function listStaffFor(personId: string) {
 
 // --- Rotaciones y enfrentamientos ----------------------------------------------------------------
 
-export type RotationRow = typeof competitionRotation.$inferSelect;
+type RotationRow = typeof competitionRotation.$inferSelect;
 
 export interface MatchupView {
   id: string;
@@ -839,7 +839,7 @@ export async function judgeView(competitionId: string, personId: string) {
   };
 }
 
-export interface BaseCrew {
+interface BaseCrew {
   GRADER: string[];
   OVERSEER: string[];
   VAR: string[];

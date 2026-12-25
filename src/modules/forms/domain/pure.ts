@@ -25,7 +25,7 @@ export const FORM_WINDOW_MS = 15 * 60_000;
 export const FORM_MAX_PER_IP = 10;
 
 export const FORM_SLUG = /^[a-z0-9-]{2,60}$/;
-export const FIELD_KEY = /^[a-z0-9_]{1,40}$/;
+const FIELD_KEY = /^[a-z0-9_]{1,40}$/;
 
 const baseField = z.object({
   key: z.string().trim().regex(FIELD_KEY),
@@ -36,7 +36,7 @@ const baseField = z.object({
   options: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
 });
 
-export const fieldSchema = baseField.superRefine((field, ctx) => {
+const fieldSchema = baseField.superRefine((field, ctx) => {
   const needsOptions = field.type === "SELECT" || field.type === "MULTISELECT";
   if (needsOptions && (!field.options || field.options.length === 0)) {
     ctx.addIssue({ code: "custom", path: ["options"], message: "T-927" });
@@ -85,7 +85,7 @@ export function parseActions(raw: unknown): FormActions {
 
 export type FormOpenState = "OPEN" | "CLOSED" | "FULL";
 
-export interface FormWindow {
+interface FormWindow {
   status: "DRAFT" | "OPEN" | "CLOSED";
   opensAt: Date | null;
   closesAt: Date | null;
@@ -115,7 +115,7 @@ export function formOpenState(
 
 export type AnswerValue = string | string[] | boolean | number;
 
-export type AnswersResult =
+type AnswersResult =
   | { ok: true; answers: Record<string, AnswerValue> }
   | { ok: false; errors: Record<string, string> };
 

@@ -9,7 +9,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 // Formulario de un criterio (ADR-036 regla 3): los campos de parámetros cambian con el cálculo.
 // Recibe todos los textos por props para no cargar el diccionario en el cliente.
 
-export type Computation =
+type Computation =
   | "CHECKIN_COUNT"
   | "CHECKIN_THRESHOLD"
   | "CHECKIN_RATE"

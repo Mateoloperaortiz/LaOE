@@ -8,7 +8,7 @@ import { Markdown } from "@/shared/ui/Markdown";
 // Oportunidades de los aliados (ADR-186): las publicadas que no han cerrado, para miembros o para
 // egresados (ADR-184) según a quién van. El enlace sale de la casa: la postulación es con el aliado.
 
-export const metadata: Metadata = { title: tList("T-5020")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-5020")[0] };
 
 export default async function OportunidadesPage() {
   const actor = await requireActor("/app/oportunidades");

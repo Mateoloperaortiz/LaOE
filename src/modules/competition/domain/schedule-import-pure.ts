@@ -15,19 +15,19 @@ export type SheetProblem =
   | { kind: "MISSING_ROTATION"; rotation: number }
   | { kind: "EMPTY" };
 
-export interface SheetTeam {
+interface SheetTeam {
   key: string;
   name: string;
 }
 
-export interface SheetMatchup {
+interface SheetMatchup {
   base: number;
   /** Claves de equipo; `a` es el que aparece antes en la hoja. */
   a: string;
   b: string;
 }
 
-export interface ScheduleSheet {
+interface ScheduleSheet {
   /** En el orden en que aparecen: primero la columna Equipo y después los que solo son rivales. */
   teams: SheetTeam[];
   /** El número de la primera rotación: la hoja puede seguir la numeración de la jornada anterior. */

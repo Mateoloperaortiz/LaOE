@@ -10,7 +10,7 @@ import {
 
 // Panel de la gamificación (ADR-067 regla 13/16): participación, premios y errores del término.
 
-export interface GamificationOverview {
+interface GamificationOverview {
   uniqueParticipants: number;
   pendingSubmissions: number;
   reservedRewards: { count: number; points: number };

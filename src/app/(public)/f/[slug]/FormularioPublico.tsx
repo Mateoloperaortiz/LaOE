@@ -12,7 +12,7 @@ import { initialSubmitState, type SubmitState } from "./state";
 // Formulario propio en el navegador: controles nativos, errores por campo y campo trampa oculto.
 // Los textos llegan por props (src/shared no conoce módulos; este componente no llama a t()).
 
-export interface FormularioPublicoProps {
+interface FormularioPublicoProps {
   slug: string;
   fields: FormField[];
   isPublic: boolean;

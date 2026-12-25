@@ -40,9 +40,9 @@ export const prepareDocumentSchema = z.object({
   byteSize: z.number().int().positive(),
 });
 
-export type PrepareDocumentInput = z.infer<typeof prepareDocumentSchema>;
+type PrepareDocumentInput = z.infer<typeof prepareDocumentSchema>;
 
-export interface PreparedDocumentUpload {
+interface PreparedDocumentUpload {
   key: string;
   url: string;
   fields: Record<string, string>;
@@ -85,7 +85,7 @@ export const confirmDocumentSchema = z.object({
   audience: z.enum(["PUBLIC", "MEMBERS"]).default("MEMBERS"),
 });
 
-export type ConfirmDocumentInput = z.infer<typeof confirmDocumentSchema>;
+type ConfirmDocumentInput = z.infer<typeof confirmDocumentSchema>;
 
 /** Comprueba el objeto (HEAD, cabecera %PDF-, tamaño), calcula el sha256 y registra el documento en borrador. */
 export async function confirmDocument(
@@ -182,7 +182,7 @@ export async function listDocuments(params: {
   };
 }
 
-export async function getDocument(id: string): Promise<DocumentRow | null> {
+async function getDocument(id: string): Promise<DocumentRow | null> {
   const [row] = await getDb().select().from(document).where(eq(document.id, id)).limit(1);
   return row ?? null;
 }
@@ -354,7 +354,7 @@ export function replaceArticlesAs(actor: Actor, id: string, json: ArticlesJson):
   return runCommand(actor, (ctx) => replaceArticles(ctx, id, json));
 }
 
-export interface PublishedDocument {
+interface PublishedDocument {
   id: string;
   title: string;
   kind: DocumentRow["kind"];
@@ -401,7 +401,7 @@ export async function findPublishedCrisisProtocol(): Promise<{ id: string; title
   return row ?? null;
 }
 
-export interface PublishedDocumentDetail {
+interface PublishedDocumentDetail {
   document: PublishedDocument;
   articles: ArticleRow[];
 }
@@ -456,7 +456,7 @@ export async function getPublishedDocumentWithArticles(
   return { document: row, articles };
 }
 
-export interface ArticleHit {
+interface ArticleHit {
   documentId: string;
   documentTitle: string;
   documentKind: DocumentRow["kind"];
@@ -500,7 +500,7 @@ export async function searchArticles(q: string, limit = 20): Promise<ArticleHit[
   return rows.map(({ rank: _rank, ...hit }) => hit);
 }
 
-export type DocumentRedirect =
+type DocumentRedirect =
   | { status: 404 }
   | { status: 403 }
   | { status: 302; url: string; cacheControl: string };

@@ -2,19 +2,19 @@
 // Vive en src/app porque compone el roster de `people` con las credenciales de `identity`, y ni
 // uno ni otro conoce al de al lado.
 
-export interface FilaRoster {
+interface FilaRoster {
   personId: string;
   committeeId: string;
   /** Con fecha, la persona ya salió de ese comité en el término. */
   leftAt: Date | null;
 }
 
-export interface AvanceComite {
+interface AvanceComite {
   activadas: number;
   total: number;
 }
 
-export interface Avance {
+interface Avance {
   /** Personas distintas del término: quien está en tres comités cuenta una vez. */
   personas: number;
   activadas: number;

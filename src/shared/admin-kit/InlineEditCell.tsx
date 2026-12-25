@@ -71,8 +71,8 @@ export function InlineEditCell({
           ref={trigger}
           type="button"
           className="admin-inline-trigger"
-          aria-label={`${editar ?? ""}: ${field.label}`}
-          title={`${editar ?? ""}: ${field.label}`}
+          aria-label={`${editar}: ${field.label}`}
+          title={`${editar}: ${field.label}`}
           onClick={() => {
             setDraft(value);
             setEditing(true);

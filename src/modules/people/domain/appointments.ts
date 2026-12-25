@@ -284,7 +284,7 @@ export async function removeAppointment(
 
 // Mesa directiva de un macroevento (ADR-060 regla 9).
 
-export interface MacroeventRoleRow {
+interface MacroeventRoleRow {
   code: string;
   label: string;
   sortOrder: number;
@@ -300,7 +300,7 @@ export async function listMacroeventRoles(eventSlug?: string): Promise<Macroeven
   return eventSlug ? rows.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code)) : rows;
 }
 
-export interface MacroeventBoardRow {
+interface MacroeventBoardRow {
   id: string;
   personId: string;
   fullName: string;
@@ -401,7 +401,7 @@ export async function addMacroeventDirector(
     .where(eq(membership.personId, input.personId))
     .limit(1);
   if (member?.status !== "ACTIVE") {
-    throw new DomainError(soloActivos ?? "");
+    throw new DomainError(soloActivos);
   }
   const current = await ctx.tx
     .select({
@@ -412,12 +412,12 @@ export async function addMacroeventDirector(
     .from(appointment)
     .where(eq(appointment.editionId, input.editionId));
   if (current.some((row) => row.personId === input.personId)) {
-    throw new DomainError(yaEnLaMesa ?? "");
+    throw new DomainError(yaEnLaMesa);
   }
   if (
     current.some((row) => row.roleCode === input.roleCode && row.coDirector === input.coDirector)
   ) {
-    throw new DomainError((input.coDirector ? codireccionTomada : titularTomado) ?? "");
+    throw new DomainError(input.coDirector ? codireccionTomada : titularTomado);
   }
   // Topes entre comités y macroeventos (Regl. art. 27 par. 3 y 4; ADR-060 regla 11).
   await assertNoInhabilities(ctx, {

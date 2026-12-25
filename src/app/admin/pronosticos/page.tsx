@@ -60,13 +60,11 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
       ) : single(query.guardado) === "1" ? (
         <Banner tone="exito" title={t("T-4302")} />
       ) : null}
-      <p className="text-sm">
-        {cap === null ? sinTope : (topeActual ?? "").replace("{n}", String(cap))}
-      </p>
+      <p className="text-sm">{cap === null ? sinTope : topeActual.replace("{n}", String(cap))}</p>
       {setsCap ? (
         <form action={setCapAction} className="flex flex-wrap items-end gap-3">
           <h2 className="w-full text-display-md">{topeTitulo}</h2>
-          <Field id="pronosticos-tope" label={topeCampo ?? ""}>
+          <Field id="pronosticos-tope" label={topeCampo}>
             <TextInput
               id="pronosticos-tope"
               name="cap"
@@ -82,7 +80,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
           </Button>
         </form>
       ) : null}
-      {matches.length === 0 ? <EmptyState title={sinPartidos ?? ""} /> : null}
+      {matches.length === 0 ? <EmptyState title={sinPartidos} /> : null}
       {matches.map((match) => {
         const started = match.startsAt <= now;
         return (
@@ -97,7 +95,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
               </h2>
               <p className="m-0 text-sm text-tinta-secundaria">
                 {formatDateTime(match.startsAt)} ·{" "}
-                {(bolsaParleys ?? "").replace("{n}", String(match.parlayPool))}
+                {bolsaParleys.replace("{n}", String(match.parlayPool))}
               </p>
             </header>
             {match.markets.map((market) => (
@@ -110,7 +108,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
                   {market.title}
                   <Badge tone={TONE[market.status]}>{marketStatusLabel(market.status)}</Badge>
                   <span className="text-sm font-normal text-tinta-secundaria">
-                    {(bolsa ?? "").replace("{n}", String(market.pool))}
+                    {bolsa.replace("{n}", String(market.pool))}
                   </span>
                 </p>
                 <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
@@ -134,7 +132,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
                     {market.status === "OPEN" && started ? (
                       <form action={resolveMarketAction} className="flex flex-wrap items-end gap-2">
                         <input type="hidden" name="marketId" value={market.id} />
-                        <Field id={`resultado-${market.id}`} label={resultado ?? ""}>
+                        <Field id={`resultado-${market.id}`} label={resultado}>
                           <Select id={`resultado-${market.id}`} name="optionId" required>
                             {market.options.map((option) => (
                               <option key={option.id} value={option.id}>
@@ -164,7 +162,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
               <form action={createMarketAction} className="flex max-w-xl flex-col gap-3">
                 <h3 className="font-semibold">{nuevo}</h3>
                 <input type="hidden" name="occasionId" value={match.id} />
-                <Field id={`que-${match.id}`} label={queCampo ?? ""}>
+                <Field id={`que-${match.id}`} label={queCampo}>
                   <TextInput
                     id={`que-${match.id}`}
                     name="title"
@@ -173,7 +171,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/pronostic
                     maxLength={160}
                   />
                 </Field>
-                <Field id={`opciones-${match.id}`} label={opcionesCampo ?? ""}>
+                <Field id={`opciones-${match.id}`} label={opcionesCampo}>
                   <TextArea id={`opciones-${match.id}`} name="options" rows={3} required />
                 </Field>
                 <Button type="submit" variant="secundaria" area="operacion" className="self-start">

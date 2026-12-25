@@ -21,7 +21,7 @@ import { applaudAction, deleteApplauseAction } from "./actions";
 // El muro del comité (ADR-176 regla 2): lo ven sus miembros del semestre. Trae los aplausos entre
 // personas con la actividad prendida (ADR-175), los reconocimientos formales del comité y sus metas.
 
-export const metadata: Metadata = { title: tList("T-4972")[3] ?? "" };
+export const metadata: Metadata = { title: tList("T-4972")[3] };
 
 export default async function MuroPage({
   params,

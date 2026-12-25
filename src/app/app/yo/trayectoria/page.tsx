@@ -12,7 +12,7 @@ import { publishAction, revokeAction } from "./actions";
 // La trayectoria verificable (ADR-171): lo que la persona hizo en la OE, del semestre más reciente al
 // más viejo. Nada se publica por defecto: cada elemento se publica o se deja de publicar por separado.
 
-export const metadata: Metadata = { title: tList("T-4947")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-4947")[0] };
 
 export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/yo/trayectoria">) {
   const actor = await requireActor("/app/yo/trayectoria");

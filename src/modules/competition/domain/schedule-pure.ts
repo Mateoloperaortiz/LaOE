@@ -22,7 +22,7 @@ export interface SeedPairing {
 }
 
 /** Un starter de Z_n (pares que cubren Z_n∖{0} con todas las diferencias) y sus dos adders. */
-export interface StarterAdders {
+interface StarterAdders {
   starter: ReadonlyArray<readonly [number, number]>;
   addersA: readonly number[];
   addersB: readonly number[];
@@ -212,18 +212,18 @@ export function findStarterAdders(n: number): StarterAdders | null {
 
 // --- Validación de un calendario cargado --------------------------------------------------------
 
-export interface ScheduleTeam {
+interface ScheduleTeam {
   id: string;
   number: number;
   active: boolean;
 }
 
-export interface ScheduleBase {
+interface ScheduleBase {
   id: string;
   day: Day;
 }
 
-export interface ScheduleMatchup {
+interface ScheduleMatchup {
   id?: string;
   baseId: string;
   teamAId: string;

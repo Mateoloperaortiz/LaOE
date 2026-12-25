@@ -24,11 +24,11 @@ import { balanceFor } from "./ledger";
 // celebra al cumplirse sin dar puntos. Reclamar una recompensa no gasta ni toca el libro de puntos.
 
 export const COLLECTIVE_GOAL_METRICS = ["CHECKINS", "CHALLENGES", "GAMES"] as const;
-export type CollectiveGoalMetric = (typeof COLLECTIVE_GOAL_METRICS)[number];
+type CollectiveGoalMetric = (typeof COLLECTIVE_GOAL_METRICS)[number];
 
 export type CollectiveGoalRow = typeof collectiveGoal.$inferSelect;
 
-export interface GoalProgress extends CollectiveGoalRow {
+interface GoalProgress extends CollectiveGoalRow {
   progress: number;
   done: boolean;
 }
@@ -121,7 +121,7 @@ export async function listActiveGoals(
 
 export type ThresholdRewardRow = typeof thresholdReward.$inferSelect;
 
-export interface RewardView extends ThresholdRewardRow {
+interface RewardView extends ThresholdRewardRow {
   claimedAt: Date | null;
   deliveredAt: Date | null;
 }

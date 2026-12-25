@@ -24,7 +24,7 @@ export function t(code: CopyCode, values: CopyValues = {}): string {
 }
 
 /** Tupla con el largo exacto de la lista; `string[]` cuando el código no es un literal. */
-export type CopyList<Code extends CopyCode> = CopyCode extends Code
+type CopyList<Code extends CopyCode> = CopyCode extends Code
   ? string[]
   : SplitCopyList<(typeof textos)[Code]["text"]>;
 

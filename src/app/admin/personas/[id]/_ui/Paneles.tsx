@@ -119,12 +119,12 @@ export function Paneles({
 
   if (accion === "editar") {
     return (
-      <ResourcePanel title={acciones[0] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[0]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <ActionForm action={updatePersonAction} className="flex flex-col gap-4">
           <AdminFormBody>
             {hidden}
-            <Campo id="campo-firstName" label={campos[0] ?? ""}>
+            <Campo id="campo-firstName" label={campos[0]}>
               <input
                 id="campo-firstName"
                 name="firstName"
@@ -133,7 +133,7 @@ export function Paneles({
                 className={inputClass}
               />
             </Campo>
-            <Campo id="campo-lastName" label={campos[1] ?? ""}>
+            <Campo id="campo-lastName" label={campos[1]}>
               <input
                 id="campo-lastName"
                 name="lastName"
@@ -142,7 +142,7 @@ export function Paneles({
                 className={inputClass}
               />
             </Campo>
-            <Campo id="campo-email" label={campos[2] ?? ""} help={t("T-512")}>
+            <Campo id="campo-email" label={campos[2]} help={t("T-512")}>
               <input
                 id="campo-email"
                 name="email"
@@ -152,13 +152,13 @@ export function Paneles({
                 className={inputClass}
               />
             </Campo>
-            <Campo id="campo-kind" label={campos[7] ?? ""}>
+            <Campo id="campo-kind" label={campos[7]}>
               <select id="campo-kind" name="kind" defaultValue={person.kind} className={inputClass}>
                 <option value="STUDENT">{estudiante}</option>
                 <option value="EXTERNAL">{externo}</option>
               </select>
             </Campo>
-            <Campo id="campo-preferredName" label={campos[3] ?? ""}>
+            <Campo id="campo-preferredName" label={campos[3]}>
               <input
                 id="campo-preferredName"
                 name="preferredName"
@@ -166,7 +166,7 @@ export function Paneles({
                 className={inputClass}
               />
             </Campo>
-            <Campo id="campo-phone" label={campos[4] ?? ""}>
+            <Campo id="campo-phone" label={campos[4]}>
               <input
                 id="campo-phone"
                 name="phone"
@@ -174,7 +174,7 @@ export function Paneles({
                 className={inputClass}
               />
             </Campo>
-            <Campo id="campo-personalEmail" label={campos[5] ?? ""}>
+            <Campo id="campo-personalEmail" label={campos[5]}>
               <input
                 id="campo-personalEmail"
                 name="personalEmail"
@@ -183,7 +183,7 @@ export function Paneles({
                 className={inputClass}
               />
             </Campo>
-            <Campo id="campo-program" label={campos[6] ?? ""}>
+            <Campo id="campo-program" label={campos[6]}>
               <input
                 id="campo-program"
                 name="program"
@@ -247,7 +247,7 @@ export function Paneles({
 
   if (accion === "estado" && membership && membership.status !== "INACTIVE") {
     return (
-      <ResourcePanel title={acciones[1] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[1]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <ActionForm action={changeStatusAction} className="flex flex-col gap-4">
           <AdminFormBody>
@@ -281,7 +281,7 @@ export function Paneles({
     const motivos = tLabels("T-436", END_REASONS);
     const [galeria, contacto] = tList("T-437");
     return (
-      <ResourcePanel title={acciones[2] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[2]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <p className="text-sm">{t("T-162", { nombre: person.fullName?.trim() ?? "" })}</p>
         <ActionForm action={endMembershipAction} className="flex flex-col gap-4">
@@ -316,7 +316,7 @@ export function Paneles({
               disabled={!policyReady}
             />
             {!policyReady ? <PrivacyPolicyNotice admin /> : null}
-            <Campo id="campo-personalEmail-baja" label={campos[5] ?? ""}>
+            <Campo id="campo-personalEmail-baja" label={campos[5]}>
               <input
                 id="campo-personalEmail-baja"
                 name="personalEmail"
@@ -334,13 +334,13 @@ export function Paneles({
 
   if (accion === "reactivar" && membership?.status === "INACTIVE") {
     return (
-      <ResourcePanel title={acciones[3] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[3]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <p className="text-sm">{t("T-439", { nombre: person.fullName?.trim() ?? "" })}</p>
         <ActionForm action={reactivateAction} className="flex flex-col gap-4">
           <AdminFormBody>
             {hidden}
-            <Campo id="campo-email-reactivar" label={campos[2] ?? ""}>
+            <Campo id="campo-email-reactivar" label={campos[2]}>
               <input
                 id="campo-email-reactivar"
                 name="email"
@@ -361,7 +361,7 @@ export function Paneles({
 
   if (accion === "anonimizar" && person.deletionRequestedAt && !person.anonymizedAt) {
     return (
-      <ResourcePanel title={acciones[4] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[4]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <p className="text-sm">
           {t("T-440", {
@@ -576,7 +576,7 @@ export function Paneles({
             <Casilla
               id="campo-probation"
               name="probation"
-              label={tList("T-449")[0] ?? ""}
+              label={tList("T-449")[0]}
               defaultChecked={onProbation}
             />
             <Casilla
@@ -636,7 +636,7 @@ export function Paneles({
                 ))}
               </select>
             </Campo>
-            <Campo id="campo-termId-cargo" label={tList("T-262")[1] ?? ""}>
+            <Campo id="campo-termId-cargo" label={tList("T-262")[1]}>
               <select
                 id="campo-termId-cargo"
                 name="termId"
@@ -652,7 +652,7 @@ export function Paneles({
                 ))}
               </select>
             </Campo>
-            <Campo id="campo-committeeId-cargo" label={tList("T-450")[0] ?? ""}>
+            <Campo id="campo-committeeId-cargo" label={tList("T-450")[0]}>
               <select
                 id="campo-committeeId-cargo"
                 name="committeeId"
@@ -686,12 +686,12 @@ export function Paneles({
     const [titulo, categoria, otorgar] = tList("T-2321");
     const categorias = tLabels("T-2320", OE_AWARDS);
     return (
-      <ResourcePanel title={titulo ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={titulo} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <ActionForm action={grantAwardAction} className="flex flex-col gap-4">
           <AdminFormBody>
             {hidden}
-            <Campo id="campo-award" label={categoria ?? ""}>
+            <Campo id="campo-award" label={categoria}>
               <select id="campo-award" name="award" required className={inputClass} defaultValue="">
                 <option value="">—</option>
                 {OE_AWARDS.map((code) => (
@@ -701,7 +701,7 @@ export function Paneles({
                 ))}
               </select>
             </Campo>
-            <Campo id="campo-termId-premio" label={tList("T-262")[1] ?? ""}>
+            <Campo id="campo-termId-premio" label={tList("T-262")[1]}>
               <select
                 id="campo-termId-premio"
                 name="termId"
@@ -716,7 +716,7 @@ export function Paneles({
                 ))}
               </select>
             </Campo>
-            <Botones enviar={otorgar ?? ""} cancelHref={closeHref} />
+            <Botones enviar={otorgar} cancelHref={closeHref} />
           </AdminFormBody>
         </ActionForm>
       </ResourcePanel>
@@ -726,13 +726,13 @@ export function Paneles({
   if (accion === "nota") {
     const [guardarNota] = tList("T-456");
     return (
-      <ResourcePanel title={acciones[5] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[5]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <ActionForm action={note ? editNoteAction : addNoteAction} className="flex flex-col gap-4">
           <AdminFormBody>
             {hidden}
             {note ? <input type="hidden" name="noteId" value={note.id} /> : null}
-            <Campo id="campo-body" label={acciones[5] ?? ""} help={t("T-455")}>
+            <Campo id="campo-body" label={acciones[5]} help={t("T-455")}>
               <textarea
                 id="campo-body"
                 name="body"
@@ -753,7 +753,7 @@ export function Paneles({
     const [titulo, responsable, vence, , , tipo] = tList("T-459");
     const [general, eliminacion] = tList("T-461");
     return (
-      <ResourcePanel title={acciones[6] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[6]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <ActionForm action={createTaskAction} className="flex flex-col gap-4">
           <AdminFormBody>
@@ -799,14 +799,14 @@ export function Paneles({
 
   if (accion === "etiquetas") {
     return (
-      <ResourcePanel title={acciones[7] ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
+      <ResourcePanel title={acciones[7]} closeHref={closeHref} closeLabel={t("T-291")}>
         {alerta}
         <ActionForm action={setTagsAction} className="flex flex-col gap-4">
           <AdminFormBody>
             {hidden}
             <AdminMultiSelect
               name="tagIds"
-              label={acciones[7] ?? ""}
+              label={acciones[7]}
               options={tags.map((item) => ({ value: item.id, label: item.name }))}
               defaultValue={personTagIds}
             />

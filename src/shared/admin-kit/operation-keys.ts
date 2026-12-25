@@ -20,7 +20,7 @@ export const SPACE_KEYS: Record<AdminSpaceIcon | "mesa" | "inicio" | "calendario
   sistema: "s",
 };
 
-export type OperationCommand =
+type OperationCommand =
   | { kind: "map" }
   | { kind: "go-prefix" }
   | { kind: "go"; key: string }

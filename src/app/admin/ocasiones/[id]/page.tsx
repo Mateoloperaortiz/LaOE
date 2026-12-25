@@ -446,7 +446,7 @@ export default async function ConsolaPage({
             {t("T-594")} · {checkIns.length}
           </summary>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <nav aria-label={columnLabels[4] ?? ""} className="flex flex-wrap gap-2 text-sm">
+            <nav aria-label={columnLabels[4]} className="flex flex-wrap gap-2 text-sm">
               <Link href={base} className={statusFilter ? "underline" : "font-semibold"}>
                 {todos}
               </Link>
@@ -582,7 +582,7 @@ export default async function ConsolaPage({
       {occasion.kind === "ASSEMBLY" ? <ConsultasAsamblea occasionId={id} /> : null}
 
       {accion === "cancelar" && actor.isAdmin ? (
-        <ResourcePanel title={cancelar ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={cancelar} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={cancelAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="occasionId" value={id} />
@@ -605,7 +605,7 @@ export default async function ConsolaPage({
       ) : null}
 
       {accion === "anular" && actor.isAdmin && toCancel ? (
-        <ResourcePanel title={anularLabel ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={anularLabel} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={decideAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="occasionId" value={id} />
@@ -749,7 +749,7 @@ async function ConsultasAsamblea({ occasionId }: { occasionId: string }) {
           empty: "",
         }}
         occasionId={occasionId}
-        operator={{ action: pollStatusAction, open: abrir ?? "", close: cerrar ?? "" }}
+        operator={{ action: pollStatusAction, open: abrir, close: cerrar }}
       />
       <ActionForm
         action={createPollAction}

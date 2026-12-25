@@ -53,9 +53,9 @@ function originText(achievement: AchievementRow, origin: string): string {
       // El hecho guarda el día civil ("2026-01-15"); mediodía UTC cae en el día correcto en Bogotá.
       return origins[2]?.replace("{fecha}", formatDate(new Date(`${origin}T12:00:00Z`))) ?? origin;
     case "HISTORICAL":
-      return origins[3] ?? "";
+      return origins[3];
     default:
-      return origins[4] ?? origin;
+      return origins[4];
   }
 }
 

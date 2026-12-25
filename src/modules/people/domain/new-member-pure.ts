@@ -1,7 +1,7 @@
 // Quién es nuevo en un término para la permanencia y para un cargo de mesa (sin I/O, ADR-209).
 
 /** Lo que la regla mira: el término de ingreso de la membresía y las dos marcas de la fila general del término. */
-export interface NewMemberFacts {
+interface NewMemberFacts {
   /** Término en que ingresó a la OE; `null` si no tiene membresía. */
   firstTermId: string | null;
   /** Volvió a la OE y retoma este término como nuevo. */

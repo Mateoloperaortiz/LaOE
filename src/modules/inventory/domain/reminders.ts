@@ -12,8 +12,8 @@ import { inventoryReservation } from "../schema";
 // sanciona: la VP gestiona lo vencido desde su Mesa (ADR-150 regla 8).
 
 const HOUR = 3_600_000;
-export const REMINDER_WINDOW_MS = 2 * HOUR;
-export const REMINDER_AHEAD_MS = 24 * HOUR;
+const REMINDER_WINDOW_MS = 2 * HOUR;
+const REMINDER_AHEAD_MS = 24 * HOUR;
 
 export async function sendReturnReminders(
   ctx: CommandContext,
@@ -40,7 +40,7 @@ export async function sendReturnReminders(
       personId,
       url: "/app/inventario",
     }));
-    const body = (kind === "devolver" ? (soonBody ?? "") : (overdueBody ?? ""))
+    const body = (kind === "devolver" ? soonBody : overdueBody)
       .replace("{frente}", row.scopeLabel)
       .replace("{hora}", formatTime(row.endsAt))
       .replace("{fecha}", formatDateTime(row.endsAt));
@@ -48,7 +48,7 @@ export async function sendReturnReminders(
       eventOf(notificationRequested, {
         kind: "REMINDER",
         recipients,
-        title: (kind === "devolver" ? soonTitle : overdueTitle) ?? "",
+        title: kind === "devolver" ? soonTitle : overdueTitle,
         body,
         url: "/app/inventario",
         tag: `inventario-${row.id}`,

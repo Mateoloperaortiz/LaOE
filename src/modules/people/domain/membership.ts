@@ -294,7 +294,7 @@ export async function changeMembershipStatus(
   );
 }
 
-export interface ExpiredLeave {
+interface ExpiredLeave {
   personId: string;
   fullName: string;
   leaveUntil: string;

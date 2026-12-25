@@ -62,7 +62,7 @@ export async function loadPermanenceConfig(
   };
 }
 
-export async function loadGroups(termId: string, db: Executor = getDb()): Promise<GroupFact[]> {
+async function loadGroups(termId: string, db: Executor = getDb()): Promise<GroupFact[]> {
   const groups = await db
     .select({
       id: workGroup.id,

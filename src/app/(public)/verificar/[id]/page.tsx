@@ -10,7 +10,7 @@ import { Afiche } from "../../_ui/Afiche";
 // nada más de la casa, y fuera de los buscadores. Una credencial revocada lo dice y no muestra nada más.
 
 export const metadata: Metadata = {
-  title: tList("T-4951")[0] ?? "",
+  title: tList("T-4951")[0],
   robots: { index: false, follow: false },
 };
 

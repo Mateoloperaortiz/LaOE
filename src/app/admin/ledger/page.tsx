@@ -244,8 +244,8 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
         hrefFor={(n) => hrefFor({ pagina: String(n) })}
         labels={{
           summary: t("T-257", { n: page, total: totalPages }),
-          previous: tList("T-258")[0] ?? "",
-          next: tList("T-258")[1] ?? "",
+          previous: tList("T-258")[0],
+          next: tList("T-258")[1],
         }}
       />
 

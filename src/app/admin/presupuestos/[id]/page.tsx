@@ -80,7 +80,7 @@ export default async function Page({
   const [sinMovimientos, sinPresolicitudes, sinAvales] = tList("T-2311");
   const [quienAprueba, fecha, porcentaje, motivo] = tList("T-2312");
   // El aval de evento lo decide la Presidencia por su cargo (ADR-195), no esta página.
-  const loDecide = (tList("T-5086")[3] ?? "").replace(
+  const loDecide = tList("T-5086")[3].replace(
     "{cargo}",
     tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT,
   );
@@ -138,7 +138,7 @@ export default async function Page({
           {tList("T-2190")[1]}
         </h2>
         <AdminTableRegion
-          label={tList("T-2190")[1] ?? ""}
+          label={tList("T-2190")[1]}
           className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
         >
           <table className="admin-data-table w-full text-left text-sm">
@@ -248,7 +248,7 @@ export default async function Page({
             <ActionForm action={approveAction} className="flex flex-wrap items-end gap-3">
               <AdminFormBody>
                 <input type="hidden" name="budgetId" value={budget.id} />
-                <Campo id="aprobacion-approver" label={quienAprueba ?? ""}>
+                <Campo id="aprobacion-approver" label={quienAprueba}>
                   <select id="aprobacion-approver" name="approver" required className={inputClass}>
                     {APPROVERS.filter((code) => code === "STUDENT_DEVELOPMENT").map((code) => (
                       <option key={code} value={code}>
@@ -257,7 +257,7 @@ export default async function Page({
                     ))}
                   </select>
                 </Campo>
-                <Campo id="aprobacion-on" label={fecha ?? ""}>
+                <Campo id="aprobacion-on" label={fecha}>
                   <input
                     id="aprobacion-on"
                     name="on"
@@ -308,7 +308,7 @@ export default async function Page({
           <ActionForm action={sanctionAction} className="flex flex-wrap items-end gap-3">
             <AdminFormBody>
               <input type="hidden" name="budgetId" value={budget.id} />
-              <Campo id="sancion-percent" label={porcentaje ?? ""}>
+              <Campo id="sancion-percent" label={porcentaje}>
                 <input
                   id="sancion-percent"
                   name="percent"
@@ -320,7 +320,7 @@ export default async function Page({
                   className={inputClass}
                 />
               </Campo>
-              <Campo id="sancion-reason" label={motivo ?? ""}>
+              <Campo id="sancion-reason" label={motivo}>
                 <input id="sancion-reason" name="reason" required className={inputClass} />
               </Campo>
               <AdminSubmitButton type="submit" className="boton-secundario">

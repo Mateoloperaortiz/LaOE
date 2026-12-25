@@ -24,14 +24,14 @@ const firstTermSchema = z
     message: "El inicio del término debe ser anterior al fin",
   });
 
-export const bootstrapAdminInputSchema = personInputSchema
+const bootstrapAdminInputSchema = personInputSchema
   .pick({ firstName: true, lastName: true, email: true })
   .extend({ firstTerm: firstTermSchema })
   .strict();
 
 export type BootstrapAdminInput = z.infer<typeof bootstrapAdminInputSchema>;
 
-export interface BootstrapAdminResult {
+interface BootstrapAdminResult {
   status: "created" | "already-exists";
   personId: string;
 }

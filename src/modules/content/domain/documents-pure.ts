@@ -48,7 +48,7 @@ const unitFields = {
   pages: pageSchema.default([]),
 };
 
-export const documentBlockSchema = z.discriminatedUnion("type", [
+const documentBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: textSchema }),
   z
     .object({
@@ -95,7 +95,7 @@ export function blocksText(blocks: DocumentBlock[]): string {
     .join("\n\n");
 }
 
-export const articleSchema = z.object({
+const articleSchema = z.object({
   ...unitFields,
   number: z.string().trim().min(1).max(20),
   body: z.string().trim().min(1).max(20_000),
@@ -143,7 +143,7 @@ const sourceFields = {
   pages: z.number().int().positive().max(500).optional(),
 };
 
-export const articlesJsonSchema = z
+const articlesJsonSchema = z
   .discriminatedUnion("format", [
     z.object({
       ...sourceFields,
@@ -236,7 +236,7 @@ export interface ArticlesJson {
   articles: (z.infer<typeof unitSchema> & { body: string })[];
 }
 
-export type ParsedArticles = { ok: true; data: ArticlesJson } | { ok: false; detail: string };
+type ParsedArticles = { ok: true; data: ArticlesJson } | { ok: false; detail: string };
 
 /** Lee el JSON del extractor; el detalle del error es la primera falla, con su ruta. */
 export function parseArticlesJson(raw: string): ParsedArticles {
@@ -258,7 +258,7 @@ export function parseArticlesJson(raw: string): ParsedArticles {
   return { ok: true, data: parsed.data };
 }
 
-export interface ChapterGroup<T extends { chapterKey: string; chapterTitle: string }> {
+interface ChapterGroup<T extends { chapterKey: string; chapterTitle: string }> {
   key: string;
   title: string;
   articles: T[];

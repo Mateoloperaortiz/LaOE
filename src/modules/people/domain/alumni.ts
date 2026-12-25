@@ -19,7 +19,7 @@ import { appointmentHistoryEntry, type RoleHistoryEntry } from "./role-history";
 // Galería de egresados (ADR-030): quienes salieron, con consentimiento MEMORIAL vivo y sin anonimizar,
 // agrupados por el año de salida; la foto solo con consentimiento de directorio.
 
-export interface AlumniEntry {
+interface AlumniEntry {
   personId: string;
   fullName: string;
   photoAssetId: string | null;
@@ -31,7 +31,7 @@ export interface AlumniEntry {
   toTermCode: string | null;
 }
 
-export interface AlumniYear {
+interface AlumniYear {
   year: number;
   entries: AlumniEntry[];
 }

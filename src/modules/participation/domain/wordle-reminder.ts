@@ -15,7 +15,7 @@ import { dayKeyFor } from "./gamification-pure";
 // abiertos. comms entrega por push con la preferencia `pushWordle` y descarta a quien ya recibió la
 // clave del día; la clave del outbox evita encolar dos veces el mismo aviso.
 
-export interface WordleReminderResult {
+interface WordleReminderResult {
   day: string;
   audience: number;
   enqueued: number;

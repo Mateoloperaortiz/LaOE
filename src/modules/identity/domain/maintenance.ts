@@ -9,7 +9,7 @@ import { OTP_FAILED_WINDOW_MS } from "./pure";
 // enlace —quién lo emitió, para quién y si se usó— vive en la auditoría, no en esta tabla. Desde
 // ADR-116 regla 15, también los tokens del calendario de quien ya salió o fue anonimizado.
 
-export interface PruneIdentityResult {
+interface PruneIdentityResult {
   sessions: number;
   challenges: number;
   attempts: number;

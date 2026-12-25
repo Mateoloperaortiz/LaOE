@@ -50,33 +50,33 @@ export function Cabecera({ data, my, permissions, committeeNames, tags }: Props)
   if (!anonymized) {
     enlaces.push({
       key: "editar",
-      label: acciones[0] ?? "",
+      label: acciones[0],
       href: `${base}?pestana=datos&accion=editar`,
     });
   }
   if (active) {
     enlaces.push({
       key: "estado",
-      label: acciones[1] ?? "",
+      label: acciones[1],
       href: `${base}?pestana=membresia&accion=estado`,
     });
     enlaces.push({
       key: "baja",
-      label: acciones[2] ?? "",
+      label: acciones[2],
       href: `${base}?pestana=membresia&accion=baja`,
     });
   }
   if (membership?.status === "INACTIVE" && !anonymized) {
     enlaces.push({
       key: "reactivar",
-      label: acciones[3] ?? "",
+      label: acciones[3],
       href: `${base}?pestana=membresia&accion=reactivar`,
     });
   }
   if (person.deletionRequestedAt && !anonymized) {
     enlaces.push({
       key: "anonimizar",
-      label: acciones[4] ?? "",
+      label: acciones[4],
       href: `${base}?pestana=datos&accion=anonimizar`,
       calido: true,
     });
@@ -84,23 +84,23 @@ export function Cabecera({ data, my, permissions, committeeNames, tags }: Props)
   if (!anonymized) {
     enlaces.push({
       key: "nota",
-      label: acciones[5] ?? "",
+      label: acciones[5],
       href: `${base}?pestana=linea&accion=nota`,
     });
     enlaces.push({
       key: "tarea",
-      label: acciones[6] ?? "",
+      label: acciones[6],
       href: `${base}?pestana=tareas&accion=tarea`,
     });
     enlaces.push({
       key: "etiquetas",
-      label: acciones[7] ?? "",
+      label: acciones[7],
       href: `${base}?pestana=resumen&accion=etiquetas`,
     });
   }
   enlaces.push({
     key: "permisos",
-    label: acciones[8] ?? "",
+    label: acciones[8],
     href: `/admin/permisos?q=${encodeURIComponent(person.email)}`,
   });
   const permisoLabel = (item: ActorPermission) =>

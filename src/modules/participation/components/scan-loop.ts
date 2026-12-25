@@ -74,7 +74,7 @@ export async function sendScan(
   }
 }
 
-export type PhotoScan = { kind: "token"; token: string } | { kind: "error"; message: string };
+type PhotoScan = { kind: "token"; token: string } | { kind: "error"; message: string };
 
 /**
  * Lee el carnet de una foto (ADR-120 regla 15). `decode` abre la imagen y busca el QR: responde el token,
@@ -135,7 +135,7 @@ export function createStartGate(): (
 /** Lo que el lector necesita de un flujo de video para apagarlo. Lo cumple `MediaStream`. */
 type VideoStream = { getTracks: () => { stop: () => void }[] };
 
-export type CameraSteps<Stream> = {
+type CameraSteps<Stream> = {
   /**
    * Pide el flujo de video, como `getUserMedia`: espera a que la persona conteste el permiso y rechaza
    * si lo niega. `null` si el navegador no tiene cómo pedirlo.

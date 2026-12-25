@@ -145,8 +145,8 @@ onEvent(permanenceDecided, async (payload, ctx) => {
     const [title, body] = tList("T-4964");
     await recordInbox(payload.personId, {
       kind: "ANNOUNCEMENT",
-      title: title ?? "",
-      body: body ?? "",
+      title: title,
+      body: body,
       href: "/app/semestre",
       dedupeKey: `semestre:${payload.termId}`,
     });

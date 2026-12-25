@@ -32,8 +32,8 @@ import { PREDICTION_MARKET_STATUSES, PREDICTION_TICKET_STATUSES } from "./predic
 // partido, hasta que empieza, con los GH Points que tiene. Cada pronóstico sencillo entra a la bolsa
 // de su pronóstico; cada parley, a la bolsa de parleys de su partido.
 
-export type MarketRow = typeof predictionMarket.$inferSelect;
-export type TicketRow = typeof predictionTicket.$inferSelect;
+type MarketRow = typeof predictionMarket.$inferSelect;
+type TicketRow = typeof predictionTicket.$inferSelect;
 
 const SETTINGS_ID = "ATHLETIC";
 const REGISTERED = ["PENDING", "APPROVED"] as const;
@@ -108,7 +108,7 @@ export async function getMatchCap(exec: Executor = getDb()): Promise<number | nu
 }
 
 /** Gestión Humana fija cuántos GH Points puede apostar una persona en un partido. */
-export async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<void> {
+async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<void> {
   const cap = z.number().int().min(1).max(1000).parse(rawCap);
   const decides =
     ctx.actor.personId !== null &&
@@ -133,16 +133,16 @@ export async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<
 
 // --- Los pronósticos de un partido ---
 
-export const marketInputSchema = z.object({
+const marketInputSchema = z.object({
   occasionId: z.string().trim().min(1),
   title: z.string().trim().min(2).max(160),
   options: z.array(z.string().trim().min(1).max(80)).min(2).max(12),
 });
 
-export type MarketInput = z.input<typeof marketInputSchema>;
+type MarketInput = z.input<typeof marketInputSchema>;
 
 /** Nace en borrador; las opciones no se repiten. */
-export async function createMarket(
+async function createMarket(
   ctx: CommandContext,
   raw: MarketInput,
   now = new Date(),
@@ -172,7 +172,7 @@ export async function createMarket(
 }
 
 /** Abrirlo exige el tope de Gestión Humana y que el partido no haya empezado. */
-export async function openMarket(ctx: CommandContext, id: string, now = new Date()): Promise<void> {
+async function openMarket(ctx: CommandContext, id: string, now = new Date()): Promise<void> {
   await assertAthleticLeader(ctx);
   const market = await lockMarketOfMatch(ctx, id);
   if (market.status !== "DRAFT") throw new DomainError(guard(5));
@@ -301,7 +301,7 @@ async function refundCancelled(
 
 // --- Pronosticar ---
 
-export const ticketInputSchema = z.object({
+const ticketInputSchema = z.object({
   occasionId: z.string().trim().min(1),
   stake: z.number().int().min(1),
   picks: z
@@ -310,14 +310,14 @@ export const ticketInputSchema = z.object({
     .max(12),
 });
 
-export type TicketInput = z.input<typeof ticketInputSchema>;
+type TicketInput = z.input<typeof ticketInputSchema>;
 
 /**
  * Un pronóstico sencillo (una elección) o un parley (varias, de pronósticos distintos del mismo
  * partido). Solo quien registró su asistencia, hasta que el partido empieza, dentro del tope y del
  * saldo GH.
  */
-export async function placePrediction(
+async function placePrediction(
   ctx: CommandContext,
   raw: TicketInput,
   now = new Date(),
@@ -572,7 +572,7 @@ async function settleParlays(
 
 // --- Lecturas ---
 
-export interface MarketView {
+interface MarketView {
   id: string;
   title: string;
   status: MarketRow["status"];
@@ -582,7 +582,7 @@ export interface MarketView {
   pool: number;
 }
 
-export interface MatchView {
+interface MatchView {
   id: string;
   title: string;
   startsAt: Date;
@@ -681,7 +681,7 @@ export async function listPredictionMatches(now = new Date()): Promise<MatchView
   }));
 }
 
-export interface MyTicket {
+interface MyTicket {
   id: string;
   occasionId: string;
   stake: number;
@@ -690,7 +690,7 @@ export interface MyTicket {
   picks: Array<{ marketTitle: string; optionLabel: string }>;
 }
 
-export interface MyPredictions {
+interface MyPredictions {
   balance: number;
   cap: number | null;
   /** Los partidos con asistencia registrada que todavía no empiezan, con lo que ya apostó en cada uno. */

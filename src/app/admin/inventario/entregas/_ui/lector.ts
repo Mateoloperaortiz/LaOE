@@ -2,7 +2,7 @@
 // Usa el lector nativo del navegador cuando existe y entiende el formato; si no, como en Safari de
 // iPhone, la librería ZXing, que se carga solo cuando se abre la cámara.
 
-export type Lectura = (texto: string) => void;
+type Lectura = (texto: string) => void;
 
 export interface LectorAbierto {
   detener: () => void;

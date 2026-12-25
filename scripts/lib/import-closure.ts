@@ -17,7 +17,7 @@ import { parse, type TextFile } from "./test-suite-metrics";
 // uno de más carga un archivo de más, que no esconde nada.
 
 /** Una carga que la lectura no pudo llevar a un archivo. */
-export interface UnreadImport {
+interface UnreadImport {
   /** El archivo que la escribe. */
   path: string;
   /** Lo que carga, como va escrito; `import(…)` si no es un texto. */

@@ -11,7 +11,7 @@ import { committee, committeeMembership, committeeRole, committeeRoleAssignment 
 // MIEMBRO si no hay ninguno) y se recalcula aquí en cada escritura, para que los lectores que solo
 // necesitan un cargo sigan funcionando mientras migran a la lista.
 
-export const MEMBER_ROLE = "MIEMBRO";
+const MEMBER_ROLE = "MIEMBRO";
 
 export const roleAssignmentInputSchema = z.object({
   roleCode: z.string().trim().min(1).max(40),
@@ -21,7 +21,7 @@ export const roleAssignmentInputSchema = z.object({
 export type RoleAssignmentInput = z.infer<typeof roleAssignmentInputSchema>;
 
 /** Un cargo como llega de un formulario o de un lector viejo: la codirección puede faltar. */
-export type RoleAssignmentLike = { roleCode: string; coDirector?: boolean | undefined };
+type RoleAssignmentLike = { roleCode: string; coDirector?: boolean | undefined };
 
 export interface LiveRole extends RoleAssignmentInput {
   roleLabel: string;
@@ -31,7 +31,7 @@ export interface LiveRole extends RoleAssignmentInput {
   sortOrder: number;
 }
 
-export interface MembershipRef {
+interface MembershipRef {
   id: string;
   personId: string;
   committeeId: string;
@@ -104,7 +104,7 @@ function sameRole(a: RoleAssignmentInput, b: RoleAssignmentInput): boolean {
   return a.roleCode === b.roleCode && a.coDirector === b.coDirector;
 }
 
-export interface RolesChange {
+interface RolesChange {
   changed: boolean;
   before: RoleAssignmentInput[];
   after: RoleAssignmentInput[];
@@ -136,7 +136,7 @@ export async function replaceRoles(
   for (const role of wanted) {
     const known = byCode.get(role.roleCode);
     if (!known) {
-      throw new DomainError(errors[6] ?? "", "roleCode");
+      throw new DomainError(errors[6], "roleCode");
     }
     if (role.coDirector && !known.isLeadership) {
       throw new DomainError(t("T-2169"), "roleCode");
@@ -261,7 +261,7 @@ export async function endRolesForPerson(
 }
 
 /** Recalcula el cargo principal de la pertenencia: el vivo de menor orden, o MIEMBRO. */
-export async function syncPrincipalRole(exec: Executor, membershipId: string): Promise<string> {
+async function syncPrincipalRole(exec: Executor, membershipId: string): Promise<string> {
   const [first] = await exec
     .select({ roleCode: committeeRoleAssignment.roleCode })
     .from(committeeRoleAssignment)

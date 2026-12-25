@@ -167,7 +167,7 @@ export default async function PermanenciaComitePage({
       {excusa ? (
         <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
           {t("T-2228", {
-            estado: (tList("T-876")[excusa === "APPROVED" ? 1 : 2] ?? "").toLowerCase(),
+            estado: tList("T-876")[excusa === "APPROVED" ? 1 : 2].toLowerCase(),
           })}
         </output>
       ) : null}
@@ -303,7 +303,7 @@ export default async function PermanenciaComitePage({
       ) : null}
 
       <TablaReglas
-        titulo={seccionTabla ?? t("T-121", { comité: committee.name })}
+        titulo={seccionTabla}
         nominal={term.permanenceCommitteeNominal}
         sums={view.sums}
         deviates={deviatesFromNominal(view.sums.veterans, term.permanenceCommitteeNominal)}
@@ -355,13 +355,13 @@ export default async function PermanenciaComitePage({
 
       <section aria-labelledby="puntajes" className="flex flex-col gap-3">
         <h2 id="puntajes" className="text-display-md">
-          {seccionPuntajes ?? t("T-771", { comité: committee.name })}
+          {seccionPuntajes}
         </h2>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-772")}</p>
         {scoreRules.length === 0 ? (
           <p className="text-tinta-suave">{t("T-777")}</p>
         ) : (
-          <AdminTableRegion label={seccionPuntajes ?? committee.name} className="overflow-x-auto">
+          <AdminTableRegion label={seccionPuntajes} className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left">
@@ -408,7 +408,7 @@ export default async function PermanenciaComitePage({
       <section aria-labelledby="destacado" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="destacado" className="text-display-md">
-            {seccionDestacado ?? destacadoTitulo}
+            {seccionDestacado}
           </h2>
           {!closed ? (
             <Link
@@ -440,7 +440,7 @@ export default async function PermanenciaComitePage({
         <h2 id="progreso" className="text-display-md">
           {seccionProgreso}
         </h2>
-        <AdminTableRegion label={seccionProgreso ?? committee.name} className="overflow-x-auto">
+        <AdminTableRegion label={seccionProgreso} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
@@ -545,7 +545,7 @@ export default async function PermanenciaComitePage({
       ) : null}
 
       {accion === "destacado" && !closed ? (
-        <ResourcePanel title={destacadoTitulo ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={destacadoTitulo} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={recognizeAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="slug" value={slug} />
@@ -593,7 +593,7 @@ export default async function PermanenciaComitePage({
 
       {!locked && (accion === "nueva" || (accion === "editar" && editing)) ? (
         <ResourcePanel
-          title={editing ? editing.label : (nuevoCriterio ?? "")}
+          title={editing ? editing.label : nuevoCriterio}
           closeHref={base}
           closeLabel={t("T-291")}
         >

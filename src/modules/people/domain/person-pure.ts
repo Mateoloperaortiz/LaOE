@@ -10,7 +10,7 @@ export function hasInstitutionalDomain(email: string, domains: readonly string[]
 }
 
 /** UID físico de cuatro bytes; la representación guardada conserva ceros y usa pares en mayúsculas. */
-export const CARD_UID_PATTERN = /^[0-9A-F]{2}(?: [0-9A-F]{2}){3}$/;
+const CARD_UID_PATTERN = /^[0-9A-F]{2}(?: [0-9A-F]{2}){3}$/;
 
 export function normalizeCardUid(raw: string): string {
   const compact = raw.trim().toUpperCase().replace(/[ :-]/g, "");
@@ -51,7 +51,7 @@ export function formatBirthDate(value: string): string {
   );
 }
 
-export interface NormalizedPhone {
+interface NormalizedPhone {
   value: string;
   /** Verdadero cuando quedó en el formato canónico `+57` + 10 dígitos (13-importacion-del-roster.md). */
   normalized: boolean;

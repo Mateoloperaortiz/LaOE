@@ -1,6 +1,6 @@
 // Calendario ICS a mano (ADR-033): RFC 5545, líneas plegadas a 75 octetos, texto escapado, UTC.
 
-export interface IcsEvent {
+interface IcsEvent {
   uid: string;
   summary: string;
   description?: string;
@@ -12,7 +12,7 @@ export interface IcsEvent {
   stamp: Date;
 }
 
-export interface IcsCalendar {
+interface IcsCalendar {
   name: string;
   prodId: string;
   events: IcsEvent[];

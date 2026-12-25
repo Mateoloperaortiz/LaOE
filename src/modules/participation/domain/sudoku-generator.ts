@@ -12,7 +12,7 @@ import type { SudokuDifficulty } from "../sudoku-types";
 export const SUDOKU_MAX_ATTEMPTS = 200;
 
 /** 1: único lugar. 2: único candidato. 3: candidatos bloqueados, par desnudo y par oculto. */
-export type SudokuTier = 1 | 2 | 3;
+type SudokuTier = 1 | 2 | 3;
 
 const CELLS = 81;
 const ALL = 0b111111111;
@@ -367,7 +367,7 @@ export function countSolutions(givens: string, limit: number): number {
   return Math.min(limit, walk(boardFrom(parse(givens))));
 }
 
-export interface GeneratedSudoku {
+interface GeneratedSudoku {
   /** 81 dígitos por filas; 0 es una casilla vacía. */
   givens: string;
   solution: string;

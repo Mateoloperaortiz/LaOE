@@ -1,14 +1,14 @@
 import { posix } from "node:path";
 import { z } from "zod";
 
-export const GALLERY_WIDTHS = [480, 960, 1600, 2400] as const;
+const GALLERY_WIDTHS = [480, 960, 1600, 2400] as const;
 export const GALLERY_PREPARATION_VERSION = 1;
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const positive = z.number().int().positive();
 
 export class GalleryImportError extends Error {}
 
-export const sourceEntrySchema = z.object({
+const sourceEntrySchema = z.object({
   relativePath: z.string(),
   byteSize: positive,
   mtimeMs: z.number(),

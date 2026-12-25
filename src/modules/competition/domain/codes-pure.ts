@@ -6,7 +6,7 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const TEAM_CODE_LENGTH = 8;
-export const TEAM_CODE_MAX_FAILURES = 5;
+const TEAM_CODE_MAX_FAILURES = 5;
 export const TEAM_CODE_LOCK_MS = 15 * 60_000;
 
 export function generateTeamCode(): string {

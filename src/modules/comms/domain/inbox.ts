@@ -8,14 +8,14 @@ import { unlessAnonymized } from "./unless-anonymized";
 // por una campaña, para volver a leerlo. Lo escriben `deliverNotification` y el lote de campañas; lo
 // leen «Hoy» (la campana) y `/app/avisos`; lo borran la limpieza a los 90 días y la anonimización.
 
-export const INBOX_RETENTION_DAYS = 90;
+const INBOX_RETENTION_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Lo que se guarda de un texto: un correo largo no llena la tabla. */
-export const INBOX_BODY_MAX = 4000;
-export const INBOX_PAGE_SIZE = 50;
+const INBOX_BODY_MAX = 4000;
+const INBOX_PAGE_SIZE = 50;
 
 /** Los tipos de un aviso: los de `message_kind` (ADR-166 regla 1). */
-export type InboxKind =
+type InboxKind =
   | "ANNOUNCEMENT"
   | "REMINDER"
   | "SURVEY"
@@ -38,7 +38,7 @@ export const INBOX_FILTER_KEYS = [
 export type InboxFilter = (typeof INBOX_FILTER_KEYS)[number];
 
 /** Qué tipos reúne cada filtro. */
-export const INBOX_FILTERS: Record<InboxFilter, readonly InboxKind[]> = {
+const INBOX_FILTERS: Record<InboxFilter, readonly InboxKind[]> = {
   cartelera: ["ANNOUNCEMENT"],
   recordatorios: ["REMINDER", "SURVEY"],
   juegos: ["WORDLE", "GAMER_STREAK"],
@@ -52,7 +52,7 @@ export function kindFilter(kind: InboxKind): InboxFilter {
   return INBOX_FILTER_KEYS.find((key) => INBOX_FILTERS[key].includes(kind)) ?? "tramites";
 }
 
-export interface InboxEntry {
+interface InboxEntry {
   kind: InboxKind;
   title: string;
   body: string;
@@ -60,7 +60,7 @@ export interface InboxEntry {
   dedupeKey: string;
 }
 
-export interface InboxRow {
+interface InboxRow {
   id: string;
   kind: InboxKind;
   title: string;
@@ -71,7 +71,7 @@ export interface InboxRow {
 }
 
 /** Un enlace del aviso solo si es un camino de la casa: nunca otro dominio. */
-export function inboxHref(url: string | null | undefined): string | null {
+function inboxHref(url: string | null | undefined): string | null {
   return url?.startsWith("/") && !url.startsWith("//") ? url : null;
 }
 

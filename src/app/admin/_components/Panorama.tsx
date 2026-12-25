@@ -15,7 +15,7 @@ const DAY_MS = 86_400_000;
 
 type Term = { id: string; code: string };
 
-export function panoramaRoles(roles: AdminAreaRoles) {
+function panoramaRoles(roles: AdminAreaRoles) {
   // Las campañas son de ADMIN: la vicepresidencia de comunicaciones es un cargo de la junta y todavía
   // no tiene acceso propio a ellas.
   const comms = roles.isAdmin;
@@ -100,13 +100,10 @@ export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: T
             {juntaTitulo}
           </h2>
           <ul className="panorama-cifras">
-            <Cifra label={juntaCifras[0] ?? ""} value={board.cards.active} href="/admin/junta" />
-            <Cifra label={juntaCifras[1] ?? ""} value={board.cards.newcomers} />
-            <Cifra
-              label={juntaCifras[2] ?? ""}
-              value={board.cards.enRiesgo + board.cards.noAlcanza}
-            />
-            <Cifra label={juntaCifras[3] ?? ""} value={pct(board.cards.meetingAttendance)} />
+            <Cifra label={juntaCifras[0]} value={board.cards.active} href="/admin/junta" />
+            <Cifra label={juntaCifras[1]} value={board.cards.newcomers} />
+            <Cifra label={juntaCifras[2]} value={board.cards.enRiesgo + board.cards.noAlcanza} />
+            <Cifra label={juntaCifras[3]} value={pct(board.cards.meetingAttendance)} />
           </ul>
           {board.committees.length > 0 ? (
             <div className="admin-table-region overflow-x-auto">
@@ -166,17 +163,17 @@ export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: T
           </h2>
           <ul className="panorama-cifras">
             <Cifra
-              label={ghRiesgo ?? ""}
+              label={ghRiesgo}
               value={board ? board.cards.enRiesgo + board.cards.noAlcanza : 0}
               href="/admin/permanencia/cumplimiento"
             />
             <Cifra
-              label={ghEvaluaciones ?? ""}
+              label={ghEvaluaciones}
               value={evaluations}
               href="/admin/permanencia/evaluaciones"
             />
             <Cifra
-              label={ghEvidencias ?? ""}
+              label={ghEvidencias}
               value={reviews.length}
               href="/admin/gamificacion/revision"
             />
@@ -204,17 +201,17 @@ export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: T
         return (
           <section key={item.committee.id} aria-labelledby={id} className="panorama-bloque">
             <h2 id={id} className="panorama-titulo">
-              {t("T-4928", { comité: item.committee.name, rol: comiteTitulo ?? "" })}
+              {t("T-4928", { comité: item.committee.name, rol: comiteTitulo })}
             </h2>
             <ul className="panorama-cifras">
               <Cifra
-                label={comiteMiembros ?? ""}
+                label={comiteMiembros}
                 value={row?.members ?? 0}
                 href={`/admin/comites/${item.committee.slug}`}
               />
-              <Cifra label={comiteAsistencia ?? ""} value={pct(row?.attendance ?? null)} />
+              <Cifra label={comiteAsistencia} value={pct(row?.attendance ?? null)} />
               <Cifra
-                label={comiteRiesgo ?? ""}
+                label={comiteRiesgo}
                 value={row ? row.enRiesgo + row.noAlcanza : 0}
                 href={`/admin/comites/${item.committee.slug}/permanencia`}
               />
@@ -248,9 +245,9 @@ export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: T
             {commsTitulo}
           </h2>
           <ul className="panorama-cifras">
-            <Cifra label={commsCampanas ?? ""} value={campaigns.length} href="/admin/campanas" />
+            <Cifra label={commsCampanas} value={campaigns.length} href="/admin/campanas" />
             <Cifra
-              label={quota?.daily ? (commsCupo ?? "") : (commsSinCupo ?? "")}
+              label={quota?.daily ? commsCupo : commsSinCupo}
               value={
                 quota?.daily
                   ? Math.max(0, quota.daily.ceiling - quota.daily.sentToday - quota.daily.claimed)

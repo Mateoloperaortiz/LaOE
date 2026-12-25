@@ -16,7 +16,7 @@ import {
 import { GALLERY_HASH, GALLERY_SLUG, validGalleryVariants } from "./gallery-pure";
 
 /** El CLI resuelve identidad y permisos; content conserva el guard sin crear un ciclo entre módulos. */
-export interface GalleryAdminActor {
+interface GalleryAdminActor {
   personId: string;
   ip: string | null;
   isAdmin: boolean;

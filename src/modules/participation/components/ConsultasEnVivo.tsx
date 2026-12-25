@@ -7,7 +7,7 @@ import styles from "./consultas.module.css";
 // (abrir y cerrar), al celular de quien vota (votar) y a la pantalla de presentación (solo mirar): cada
 // una le pasa sus acciones de servidor. Sin flujo, muestra lo que llegó y la acción recarga la página.
 
-export interface LivePoll {
+interface LivePoll {
   id: string;
   question: string;
   options: string[];

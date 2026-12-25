@@ -123,7 +123,7 @@ export async function updateTemplate(
   });
 }
 
-export interface RenderedEmail {
+interface RenderedEmail {
   subject: string;
   html: string;
   text: string;
@@ -150,7 +150,7 @@ export function renderEmail(
   return { subject, html, text, preview };
 }
 
-export interface CommitteeIndex {
+interface CommitteeIndex {
   /** Comités del término vigente por persona, con sus nombres. */
   byPerson: Map<string, string[]>;
 }

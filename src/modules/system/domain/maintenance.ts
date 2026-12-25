@@ -22,7 +22,7 @@ export async function pruneOutbox(now = new Date()): Promise<number> {
   return deleted.length;
 }
 
-export interface BackupStatus {
+interface BackupStatus {
   ok: boolean;
   checkedAt: string;
   lastRunAt: string | null;

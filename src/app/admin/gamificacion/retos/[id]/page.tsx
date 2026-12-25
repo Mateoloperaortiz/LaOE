@@ -32,7 +32,7 @@ import {
 // Detalle de un reto (ADR-067 reglas 3 y 17): editor con campos congelados tras publicar, vista
 // previa de miembro, acciones de ciclo de vida y la tabla de participantes con revisión.
 
-export const metadata: Metadata = { title: tList("T-2405")[1] ?? "" };
+export const metadata: Metadata = { title: tList("T-2405")[1] };
 
 // Los estados que T-2410 nombra, en su orden. Uno que no está entre ellos (una entrega anulada)
 // muestra su código: es el respaldo de siempre (decisión abierta 75).
@@ -327,7 +327,7 @@ export default async function RetoPage({
       </section>
 
       {accion === "cancelar" && challenge.status !== "CANCELLED" ? (
-        <ResourcePanel title={actions[2] ?? ""} closeHref={back} closeLabel={t("T-291")}>
+        <ResourcePanel title={actions[2]} closeHref={back} closeLabel={t("T-291")}>
           <ActionForm action={cancelChallengeAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="id" value={id} />
@@ -377,7 +377,7 @@ export default async function RetoPage({
       ) : null}
 
       {accion === "anular" && participationId ? (
-        <ResourcePanel title={tList("T-2530")[0] ?? ""} closeHref={back} closeLabel={t("T-291")}>
+        <ResourcePanel title={tList("T-2530")[0]} closeHref={back} closeLabel={t("T-291")}>
           <ActionForm action={annulAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="participationId" value={participationId} />

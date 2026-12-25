@@ -22,7 +22,7 @@ export type BoardCalendarArea = (typeof BOARD_CALENDAR_AREAS)[number];
 /** La marca con la que la casa reconoce en Google lo que nació en ella. */
 export const CASA_ID_PROPERTY = "casaId";
 
-export interface BoardEventContent {
+interface BoardEventContent {
   title: string;
   description: string;
   location: string;

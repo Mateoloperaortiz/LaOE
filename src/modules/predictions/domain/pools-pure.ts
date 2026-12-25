@@ -4,14 +4,14 @@
 // llegada y después por id. La suma de los pagos es exactamente la bolsa. Si nadie acertó, se devuelve
 // todo.
 
-export interface PoolEntry {
+interface PoolEntry {
   id: string;
   stake: number;
   createdAt: Date;
   won: boolean;
 }
 
-export type PoolOutcome =
+type PoolOutcome =
   | { kind: "PAID"; payouts: Map<string, number> }
   | { kind: "REFUNDED"; payouts: Map<string, number> };
 

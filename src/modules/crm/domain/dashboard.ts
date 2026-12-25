@@ -6,14 +6,14 @@ import { listTasks, type TaskRow } from "./tasks";
 // Tablero del inicio del admin (ADR-037 regla 11): lo que crm sabe de los pendientes. Las respuestas
 // recientes, las ocasiones abiertas y las alertas de sistema las compone src/app con sus módulos.
 
-export interface BoardSummary {
+interface BoardSummary {
   pipelineId: string;
   name: string;
   kind: string;
   stages: Array<{ name: string; open: number }>;
 }
 
-export interface AdminDashboard {
+interface AdminDashboard {
   /** Tareas abiertas asignadas al actor. */
   myTasks: { rows: TaskRow[]; total: number };
   /** Tareas abiertas y vencidas de todo el equipo. */
@@ -25,7 +25,7 @@ export interface AdminDashboard {
   openCalls: CallListRow[];
 }
 
-export const DASHBOARD_ROWS = 6;
+const DASHBOARD_ROWS = 6;
 
 export async function dashboardForAdmin(
   actorId: string,

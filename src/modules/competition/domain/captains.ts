@@ -12,7 +12,7 @@ import { lockedCompetition, openCompetition, purgeCaptains } from "./setup";
 // decide si la vitrina muestra sus nombres y los puede borrar. La auditoría solo lleva conteos:
 // nunca nombres ni celulares.
 
-export const importCaptainsInputSchema = z.object({ text: z.string().max(MAX_CAPTAINS_TEXT) });
+const importCaptainsInputSchema = z.object({ text: z.string().max(MAX_CAPTAINS_TEXT) });
 export type ImportCaptainsInput = z.input<typeof importCaptainsInputSchema>;
 
 export interface ImportCaptainsResult {

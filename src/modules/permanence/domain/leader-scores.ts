@@ -25,13 +25,13 @@ export const leaderScoreInputSchema = z.object({
   value: z.number().min(0),
   note: z.string().trim().max(1000).default(""),
 });
-export type LeaderScoreInput = z.infer<typeof leaderScoreInputSchema>;
+type LeaderScoreInput = z.infer<typeof leaderScoreInputSchema>;
 
 /**
  * Los nombres son solo para el texto del error. Que la persona esté en el comité no llega de afuera:
  * lo lee el comando en su transacción (ADR-122 regla 2).
  */
-export interface LeaderScoreContext {
+interface LeaderScoreContext {
   personName: string;
   committeeName: string;
   closed: boolean;
@@ -126,7 +126,7 @@ export const manualCreditInputSchema = z.object({
   value: z.number().min(0),
   reason: z.string().trim().min(1).max(1000),
 });
-export type ManualCreditInput = z.infer<typeof manualCreditInputSchema>;
+type ManualCreditInput = z.infer<typeof manualCreditInputSchema>;
 
 export async function grantManualCredit(
   ctx: CommandContext,
@@ -182,7 +182,7 @@ export async function grantManualCredit(
   await recompute(ctx, rule.termId, input.personId);
 }
 
-export interface LeaderScoreView {
+interface LeaderScoreView {
   ruleId: string;
   personId: string;
   value: number;
@@ -219,7 +219,7 @@ export async function listLeaderScores(
     );
 }
 
-export interface ManualCreditView {
+interface ManualCreditView {
   ruleId: string;
   label: string;
   weight: number;

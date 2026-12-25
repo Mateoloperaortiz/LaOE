@@ -36,7 +36,7 @@ import { unlessAnonymized } from "./unless-anonymized";
 /** Lo que arma quien llama. La clave del proveedor no es suya: sale de la clave del registro. */
 type OutgoingMail = Omit<MailMessage, "idempotencyKey">;
 
-export interface TransactionalEmail extends OutgoingMail {
+interface TransactionalEmail extends OutgoingMail {
   personId: string;
 }
 
@@ -109,7 +109,7 @@ function providerKey(personId: string, dedupeKey: string): string {
   return key.length <= PROVIDER_KEY_MAX ? key : createHash("sha256").update(key).digest("hex");
 }
 
-export interface TransactionalOptions {
+interface TransactionalOptions {
   /**
    * Con clave, un segundo intento para la misma persona no vuelve a mandar (handlers reintentados) y
    * responde con lo que dejó registrado el primero, sea un envío o un rechazo. Con ella el correo lleva
@@ -309,7 +309,7 @@ export async function markCampaignQuotaExhausted(
   );
 }
 
-export interface CampaignEmail extends OutgoingMail {
+interface CampaignEmail extends OutgoingMail {
   personId: string;
   campaignId: string;
 }

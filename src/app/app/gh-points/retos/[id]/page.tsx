@@ -241,7 +241,7 @@ export default async function RetoDetallePage({
   if (!challenge) {
     notFound();
   }
-  const kindLabel = tList("T-2409")[KIND_INDEX[challenge.kind]] ?? challenge.kind;
+  const kindLabel = tList("T-2409")[KIND_INDEX[challenge.kind]];
   const points = challenge.rewardPoints ?? challenge.basePoints;
   // Selector de booster (ADR-067 regla 8): reto abierto con premio y sin participación.
   const canBoost =
@@ -303,7 +303,7 @@ export default async function RetoDetallePage({
                 <option value="">{selectorLabels[0]}</option>
                 {available.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {(selectorLabels[1] ?? "")
+                    {selectorLabels[1]
                       .replace("{booster}", boosterNames[item.kind] ?? item.kind)
                       .replace("{fecha}", formatDate(item.expiresAt))}
                   </option>

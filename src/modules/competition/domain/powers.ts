@@ -80,7 +80,7 @@ async function activeGrants(ctx: CommandContext, competitionId: string, teamId?:
 
 // --- Reparto y entregas --------------------------------------------------------------------------
 
-export const importPowersInputSchema = z.object({ text: z.string().max(MAX_POWERS_TEXT) });
+const importPowersInputSchema = z.object({ text: z.string().max(MAX_POWERS_TEXT) });
 export type ImportPowersInput = z.input<typeof importPowersInputSchema>;
 
 export interface ImportPowersResult {
@@ -121,7 +121,7 @@ export async function importPowerGrants(
   return { saved: true, errors: [], ...summary };
 }
 
-export const addPowerInputSchema = z.object({
+const addPowerInputSchema = z.object({
   teamId: idField,
   power: z.enum(POWER_TYPES),
   day,
@@ -181,7 +181,7 @@ export async function addPowerGrant(
   return row;
 }
 
-export const deliverPowersInputSchema = z.object({
+const deliverPowersInputSchema = z.object({
   day,
   teamId: idField.optional(),
   grantId: idField.optional(),
@@ -227,7 +227,7 @@ export async function deliverPowerGrants(
   return { delivered: rows.length };
 }
 
-export const voidPowerInputSchema = z.object({ grantId: idField, reason: reasonField });
+const voidPowerInputSchema = z.object({ grantId: idField, reason: reasonField });
 export type VoidPowerInput = z.input<typeof voidPowerInputSchema>;
 
 /** Anula una tarjeta mal asignada, con motivo. Una tarjeta usada no se anula: primero se revierte el
@@ -277,7 +277,7 @@ export async function voidPowerGrant(
 
 // --- Declaración en la base ----------------------------------------------------------------------
 
-export const declarePowerInputSchema = z.object({
+const declarePowerInputSchema = z.object({
   matchupId: idField,
   teamId: idField,
   power: z.enum(POWER_TYPES),
@@ -396,7 +396,7 @@ export async function declarePower(
   return { changed: true, useId };
 }
 
-export const revertPowerInputSchema = z.object({
+const revertPowerInputSchema = z.object({
   useId: idField,
   reason: z.string().trim().max(200).default(""),
 });

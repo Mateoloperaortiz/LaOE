@@ -110,7 +110,7 @@ export function Board({
           <ActionForm action={macroeventAction} className="flex max-w-xl flex-col gap-4">
             <AdminFormBody>
               <Fields context={context} operation="add-director" />
-              <Campo id="roleCode" label={cargo ?? ""}>
+              <Campo id="roleCode" label={cargo}>
                 <select
                   id="roleCode"
                   name="roleCode"
@@ -131,10 +131,10 @@ export function Board({
                   (member) => !board.some((row) => row.personId === member.personId),
                 )}
                 name="personId"
-                label={persona ?? ""}
+                label={persona}
               />
               <Casilla id="coDirector" name="coDirector" label={t("T-2153")} />
-              <Campo id="overrideReason" label={excepcion ?? ""} help={ayuda ?? ""}>
+              <Campo id="overrideReason" label={excepcion} help={ayuda}>
                 <input id="overrideReason" name="overrideReason" className={inputClass} />
               </Campo>
               <AdminSubmitButton className="boton-primario self-start" type="submit">

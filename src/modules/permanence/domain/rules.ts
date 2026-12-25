@@ -31,7 +31,7 @@ import { referenceCommitteeRules, referenceGeneralRules } from "./templates";
 // mientras GH no la bloquee. Cada mutación encola el recompute del término. Editar y borrar reciben la
 // tabla autorizada y solo alcanzan un criterio de ella, también ADMIN (ADR-072).
 
-export type PermanenceTableRow = typeof permanenceTable.$inferSelect;
+type PermanenceTableRow = typeof permanenceTable.$inferSelect;
 
 export interface TableRef {
   termId: string;
@@ -71,7 +71,7 @@ export function rulesWhere(ref: TableRef) {
   );
 }
 
-export async function listTables(termId: string): Promise<PermanenceTableRow[]> {
+async function listTables(termId: string): Promise<PermanenceTableRow[]> {
   return getDb().select().from(permanenceTable).where(eq(permanenceTable.termId, termId));
 }
 
@@ -142,7 +142,7 @@ export async function getRule(id: string): Promise<Rule | null> {
 }
 
 /** El líder no edita una tabla bloqueada ni un término con la permanencia cerrada; ADMIN salta el bloqueo. */
-export interface RuleContext {
+interface RuleContext {
   bypassLock: boolean;
   /** El término ya cerró su permanencia (leído por el wrapper fuera de la transacción). */
   closed: boolean;
@@ -227,7 +227,7 @@ async function ruleOfTable(ctx: CommandContext, ref: TableRef, id: string) {
   return row;
 }
 
-export async function updateRule(
+async function updateRule(
   ctx: CommandContext,
   ref: TableRef,
   id: string,
@@ -254,12 +254,7 @@ export async function updateRule(
   await recompute(ctx, ref.termId);
 }
 
-export async function deleteRule(
-  ctx: CommandContext,
-  ref: TableRef,
-  id: string,
-  context: RuleContext,
-) {
+async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, context: RuleContext) {
   const before = await ruleOfTable(ctx, ref, id);
   await assertEditable(ctx, ref, context);
   const [[scores], [credits], [bonuses]] = [
@@ -310,7 +305,7 @@ async function assertEmpty(ctx: CommandContext, ref: TableRef) {
 }
 
 /** Copia la tabla del mismo ámbito desde otro término sobre una tabla vacía. */
-export async function copyRules(
+async function copyRules(
   ctx: CommandContext,
   ref: TableRef,
   fromTermId: string,
@@ -349,7 +344,7 @@ export async function copyRules(
 }
 
 /** Carga la tabla de referencia (general de 2026-2 o la de A3) sobre una tabla vacía. */
-export async function applyTemplate(
+async function applyTemplate(
   ctx: CommandContext,
   ref: TableRef,
   context: RuleContext & { assembliesForCredit: number },
@@ -398,11 +393,7 @@ async function upsertTable(
     });
 }
 
-export async function setTableLock(
-  ctx: CommandContext,
-  ref: TableRef,
-  locked: boolean,
-): Promise<void> {
+async function setTableLock(ctx: CommandContext, ref: TableRef, locked: boolean): Promise<void> {
   const now = new Date();
   await upsertTable(ctx, ref, {
     lockedAt: locked ? now : null,
@@ -416,11 +407,7 @@ export async function setTableLock(
   });
 }
 
-export async function commentTable(
-  ctx: CommandContext,
-  ref: TableRef,
-  comment: string,
-): Promise<void> {
+async function commentTable(ctx: CommandContext, ref: TableRef, comment: string): Promise<void> {
   const trimmed = comment.trim();
   await upsertTable(ctx, ref, {
     comment: trimmed || null,
@@ -436,7 +423,7 @@ export async function commentTable(
 }
 
 /** Bloquea todas las tablas de comité del término (una fila por comité activo). */
-export async function lockAllCommitteeTables(
+async function lockAllCommitteeTables(
   ctx: CommandContext,
   termId: string,
   committeeIds: string[],
@@ -447,7 +434,7 @@ export async function lockAllCommitteeTables(
   return committeeIds.length;
 }
 
-export interface ImpactPreview extends Distribution {
+interface ImpactPreview extends Distribution {
   committeeId: string | null;
 }
 
@@ -476,7 +463,7 @@ export async function previewImpact(
 
 // Wrappers: resuelven lo que no vive en el módulo antes de la transacción (ADR-035 regla 1).
 
-export interface EditorContext {
+interface EditorContext {
   bypassLock: boolean;
 }
 

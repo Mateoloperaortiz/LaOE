@@ -43,7 +43,7 @@ export const teamRouteSchema = z.object({
 });
 export type TeamRoute = z.infer<typeof teamRouteSchema>;
 
-export interface RouteSource {
+interface RouteSource {
   teamId: string;
   rotations: ReadonlyArray<{
     id: string;

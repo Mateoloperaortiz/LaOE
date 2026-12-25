@@ -10,9 +10,9 @@ import { committee, committeeRole, committeeRoleAssignment, handoverDoc, person 
 // tiene ese cargo en el semestre actual; lo lee también quien lo va a tener en el siguiente. ADMIN lo
 // edita desde la Operación con su propio camino. Editar después de verificar lo deja sin verificar.
 
-export const HANDOVER_BODY_MAX = 20_000;
+const HANDOVER_BODY_MAX = 20_000;
 
-export interface HandoverDocView {
+interface HandoverDocView {
   committeeId: string;
   committeeName: string;
   roleCode: string;
@@ -188,7 +188,7 @@ export function verifyHandoverAs(
   return runCommand(actor, (ctx) => verifyHandover(ctx, input));
 }
 
-export interface CommitteeHandoverStatus {
+interface CommitteeHandoverStatus {
   roleCode: string;
   roleLabel: string;
   hasDoc: boolean;

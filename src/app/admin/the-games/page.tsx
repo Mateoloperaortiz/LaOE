@@ -68,7 +68,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
         <section className="flex max-w-2xl flex-col gap-4">
           <h2 className="text-display-md">{t("T-2801")}</h2>
           <ActionForm action={createCompetitionAction} className="flex flex-col gap-4">
-            <Campo id="editionId" label={edicion ?? ""}>
+            <Campo id="editionId" label={edicion}>
               <select id="editionId" name="editionId" required className={inputClass}>
                 {editions.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -77,7 +77,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
                 ))}
               </select>
             </Campo>
-            <Campo id="slug" label={direccion ?? ""}>
+            <Campo id="slug" label={direccion}>
               <input
                 id="slug"
                 name="slug"
@@ -86,10 +86,10 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
                 className={inputClass}
               />
             </Campo>
-            <Campo id="name" label={nombre ?? ""}>
+            <Campo id="name" label={nombre}>
               <input id="name" name="name" required maxLength={80} className={inputClass} />
             </Campo>
-            <Casilla id="isRehearsal" name="isRehearsal" label={ensayo ?? ""} />
+            <Casilla id="isRehearsal" name="isRehearsal" label={ensayo} />
             <div>
               <AdminSubmitButton className="boton-primario min-h-11">
                 {t("T-2803")}

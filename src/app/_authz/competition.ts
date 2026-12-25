@@ -14,7 +14,7 @@ import { clientIp } from "@/shared/lib/request";
 // edición, los operadores y los jueces asignados. El dominio de `competition` lo vuelve a leer dentro
 // de cada transacción; esto solo decide qué página se muestra.
 
-export interface CompetitionAccess {
+interface CompetitionAccess {
   actor: Actor;
   competition: CompetitionRow;
   roles: CompetitionRoles;

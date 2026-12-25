@@ -24,7 +24,7 @@ import { ghPointCondition } from "./ledger-classification";
 // tabla se arma con los GH Points ganados en la semana, del mismo libro de puntos. Entra quien tiene la
 // actividad prendida (ADR-175) y puede participar.
 
-export interface LeagueView {
+interface LeagueView {
   weekStart: string;
   tier: LeagueTier;
   promoted: boolean;

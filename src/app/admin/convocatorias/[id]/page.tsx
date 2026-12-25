@@ -67,10 +67,10 @@ export default async function Page({
   const [porOrden, manual] = tList("T-905");
   const accepted = entries.filter((entry) => entry.status === "ACCEPTED");
   const sections: Array<{ title: string; status: (typeof CALL_ENTRY_STATUSES)[number] }> = [
-    { title: tPendientes ?? "", status: "APPLIED" },
-    { title: tEspera ?? "", status: "WAITLISTED" },
-    { title: tAceptados ?? "", status: "ACCEPTED" },
-    { title: tNoAceptados ?? "", status: "REJECTED" },
+    { title: tPendientes, status: "APPLIED" },
+    { title: tEspera, status: "WAITLISTED" },
+    { title: tAceptados, status: "ACCEPTED" },
+    { title: tNoAceptados, status: "REJECTED" },
   ];
   const room = call.capacity === null || accepted.length < call.capacity;
 
@@ -151,7 +151,7 @@ export default async function Page({
         <h2 id="inscritos" className="text-display-md">
           {tInscritos} · {entries.length}
         </h2>
-        <nav aria-label={tInscritos ?? ""} className="flex flex-wrap gap-2">
+        <nav aria-label={tInscritos} className="flex flex-wrap gap-2">
           {sections
             .filter((section) => entries.some((entry) => entry.status === section.status))
             .map((section) => (
@@ -218,7 +218,7 @@ export default async function Page({
                                 {Array.isArray(value)
                                   ? value.join(", ")
                                   : typeof value === "boolean"
-                                    ? (tList("T-1058")[value ? 0 : 1] ?? "")
+                                    ? tList("T-1058")[value ? 0 : 1]
                                     : typeof value === "string" || typeof value === "number"
                                       ? String(value)
                                       : "—"}

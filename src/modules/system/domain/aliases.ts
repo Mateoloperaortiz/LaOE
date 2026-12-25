@@ -9,7 +9,7 @@ import { legacyAlias } from "../schema";
 // Alias legados (ADR-018, ADR-035 regla 3): /asamblea/{publicId} y los publicId retirados de GHPOINTS
 // siguen resolviendo a la ocasión nueva.
 
-export const ALIAS_PATH = /^\/(a|asamblea)\/[0-9a-z]{10}$/;
+const ALIAS_PATH = /^\/(a|asamblea)\/[0-9a-z]{10}$/;
 
 export type LegacyAliasRow = typeof legacyAlias.$inferSelect;
 

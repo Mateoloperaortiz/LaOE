@@ -168,7 +168,7 @@ export function Personas({
                 excusadas: representation.excused,
               })}{" "}
               <Insignia fondo={representation.ladder === 0 ? "paper" : "naranja"}>
-                {ladderLabels[representation.ladder] ?? ""}
+                {ladderLabels[representation.ladder]}
               </Insignia>
               {representation.excusedOverflow ? (
                 <span className="block text-xs text-oe-orange">{t("T-2251")}</span>
@@ -227,7 +227,7 @@ export function Personas({
         <p className="text-tinta-suave">{t("T-384")}</p>
       ) : (
         <AdminTableRegion
-          label={rosterTitulo ?? ""}
+          label={rosterTitulo}
           className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
         >
           <table className="admin-data-table w-full text-left text-sm">

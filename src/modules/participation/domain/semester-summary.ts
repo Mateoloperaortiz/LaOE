@@ -17,7 +17,7 @@ import { ghPointCondition } from "./ledger-classification";
 // «Tu semestre en la OE» (ADR-173): lo que una persona hizo en un semestre, contado desde lo que ya
 // guarda la casa. Solo números de ella: nada se compara con nadie.
 
-export interface SemesterSummary {
+interface SemesterSummary {
   attended: number;
   points: number;
   challenges: number;

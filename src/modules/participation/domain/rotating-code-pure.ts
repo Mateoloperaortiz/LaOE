@@ -4,8 +4,8 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 // secreto de la ocasión con HMAC-SHA256 y truncamiento dinámico. Puro: la consola lo muestra y el
 // check-in lo verifica con la misma función; se aceptan la ventana actual y la anterior.
 
-export const ROTATING_CODE_STEP_SECONDS = 60;
-export const ROTATING_CODE_DIGITS = 6;
+const ROTATING_CODE_STEP_SECONDS = 60;
+const ROTATING_CODE_DIGITS = 6;
 const CODE = /^[0-9]{6}$/;
 
 export function newRotatingSecret(): string {

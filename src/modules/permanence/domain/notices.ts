@@ -28,7 +28,7 @@ async function listEvaluatorIds(termId: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.personId));
 }
 
-export interface NoticesResult {
+interface NoticesResult {
   people: number;
   enqueued: number;
 }

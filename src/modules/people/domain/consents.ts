@@ -9,7 +9,7 @@ import { consent, person } from "../schema";
 // Consentimiento versionado por propósito (ADR-014, ADR-034): una fila por aceptación; revocar estampa
 // revokedAt; la versión de la política es la vigente al aceptar.
 
-export type ConsentRow = typeof consent.$inferSelect;
+type ConsentRow = typeof consent.$inferSelect;
 export type ConsentPurpose = ConsentRow["purpose"];
 export type ConsentSource = ConsentRow["source"];
 
@@ -93,7 +93,7 @@ export async function listLiveConsentHolders(
   return new Set(rows.map((row) => row.personId));
 }
 
-export interface RecordConsentInput {
+interface RecordConsentInput {
   purpose: ConsentPurpose;
   source: ConsentSource;
   ip?: string | null;

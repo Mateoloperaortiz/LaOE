@@ -79,13 +79,13 @@ export default async function CierrePermanenciaPage({
   const editing = persona ? rows.find((row) => row.personId === persona) : undefined;
   const decisionLabel = (kind: string) => decisionLabels[kind] ?? kind;
   const cards: Array<[string, number]> = [
-    [summaryLabels[0] ?? "", summary.people],
-    [summaryLabels[1] ?? "", summary.continues],
-    [summaryLabels[2] ?? "", summary.probation],
-    [summaryLabels[3] ?? "", summary.exitCommittee],
-    [summaryLabels[4] ?? "", summary.exitOe],
-    [summaryLabels[5] ?? "", summary.undecided],
-    [summaryLabels[6] ?? "", summary.pendingEvaluations],
+    [summaryLabels[0], summary.people],
+    [summaryLabels[1], summary.continues],
+    [summaryLabels[2], summary.probation],
+    [summaryLabels[3], summary.exitCommittee],
+    [summaryLabels[4], summary.exitOe],
+    [summaryLabels[5], summary.undecided],
+    [summaryLabels[6], summary.pendingEvaluations],
   ];
 
   return (
@@ -187,7 +187,7 @@ export default async function CierrePermanenciaPage({
         </div>
       ) : null}
 
-      <nav aria-label={filterLabels[0] ?? ""} className="flex flex-wrap gap-2">
+      <nav aria-label={filterLabels[0]} className="flex flex-wrap gap-2">
         {CLOSING_FILTERS.map((key) => (
           <Link
             key={key}
@@ -261,7 +261,7 @@ export default async function CierrePermanenciaPage({
               <p className="text-sm text-tinta-suave">
                 {t("T-164", {
                   estado: decisionLabel(row.personProposed),
-                  detalle: reasonLabels[row.personReason] ?? "",
+                  detalle: reasonLabels[row.personReason],
                 })}
               </p>
               {row.personDecision ? (
@@ -317,16 +317,16 @@ export default async function CierrePermanenciaPage({
           closeHref={withFilter}
           labels={{
             title: `${cambiar} · ${editing.name}`,
-            decision: campoDecision ?? "",
-            reason: campoMotivo ?? "",
-            save: confirmar ?? "",
+            decision: campoDecision,
+            reason: campoMotivo,
+            save: confirmar,
             decisionLabel,
           }}
         />
       ) : null}
 
       {accion === "bloque" && closable ? (
-        <ResourcePanel title={confirmarTodas ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={confirmarTodas} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={confirmAllAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="termId" value={term.id} />
@@ -345,7 +345,7 @@ export default async function CierrePermanenciaPage({
       ) : null}
 
       {accion === "aplicar" && closable ? (
-        <ResourcePanel title={aplicar ?? ""} closeHref={base} closeLabel={t("T-291")}>
+        <ResourcePanel title={aplicar} closeHref={base} closeLabel={t("T-291")}>
           <ActionForm action={applyAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="termId" value={term.id} />

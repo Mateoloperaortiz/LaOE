@@ -8,7 +8,7 @@ import { importJob } from "../schema";
 // Importaciones (03-modelo-de-datos.md): el archivo del roster con su vista previa, estado y resumen.
 
 export type ImportJobRow = typeof importJob.$inferSelect;
-export type ImportJobStatus = ImportJobRow["status"];
+type ImportJobStatus = ImportJobRow["status"];
 
 /**
  * Los tipos de trabajo que existen: el roster (`people`) y las asistencias de GH Points
@@ -17,7 +17,7 @@ export type ImportJobStatus = ImportJobRow["status"];
 const IMPORT_JOB_TYPES = ["ROSTER", "GHPOINTS_ATTENDANCE"] as const;
 export type ImportJobType = (typeof IMPORT_JOB_TYPES)[number];
 
-export interface CreateImportJobInput {
+interface CreateImportJobInput {
   type: ImportJobType;
   filename: string;
   fileKey: string | null;
@@ -119,7 +119,7 @@ export async function takeImportJobApplied(
   return takeImportJob(ctx, id, type, "APPLIED", t("T-3212"));
 }
 
-export interface ImportJobPatch {
+interface ImportJobPatch {
   status?: ImportJobStatus;
   mapping?: Record<string, unknown>;
   payload?: Record<string, unknown>;

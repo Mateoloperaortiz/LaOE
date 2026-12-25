@@ -8,7 +8,7 @@ export const LEAGUE_TIERS = ["BRONCE", "PLATA", "ORO", "DIAMANTE"] as const;
 export type LeagueTier = (typeof LEAGUE_TIERS)[number];
 
 /** Cuántos suben y cuántos bajan de cada liga al cerrar la semana. */
-export const LEAGUE_MOVE = 5;
+const LEAGUE_MOVE = 5;
 
 export interface LeagueRow {
   personId: string;

@@ -136,7 +136,7 @@ export async function listCompliance(
     );
 }
 
-export interface ComplianceSummary {
+interface ComplianceSummary {
   computedAt: Date | null;
   people: number;
 }

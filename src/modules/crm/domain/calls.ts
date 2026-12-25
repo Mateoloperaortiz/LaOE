@@ -30,8 +30,8 @@ import {
 // Convocatorias internas (ADR-031, ADR-037 regla 10): formulario opcional, cupo, ventana y selección
 // por orden de llegada (con lista de espera) o manual. La aceptación entra al grupo por outbox.
 
-export type CallRecord = typeof internalCall.$inferSelect;
-export type CallEntryRecord = typeof internalCallEntry.$inferSelect;
+type CallRecord = typeof internalCall.$inferSelect;
+type CallEntryRecord = typeof internalCallEntry.$inferSelect;
 
 const localDateTime = z
   .string()
@@ -61,7 +61,7 @@ export interface CallListRow extends CallRecord {
   formTitle: string | null;
 }
 
-export interface CallListParams {
+interface CallListParams {
   q: string;
   termId?: string | undefined;
   groupId?: string | undefined;
@@ -153,7 +153,7 @@ export async function listOpenCalls(termId: string, now = new Date()): Promise<C
   );
 }
 
-export interface CallEntryView extends CallEntryRecord {
+interface CallEntryView extends CallEntryRecord {
   fullName: string;
   email: string;
   answers: Record<string, unknown> | null;
@@ -321,16 +321,16 @@ export async function setCallStatus(
  * tope de comités de trabajo). Lo sabe permanence y crm no lo importa, así que la capa de la app pasa su
  * `groupJoinBlocker`, igual que compone `inGroup` (ADR-037 regla 10; ADR-116 regla 7).
  */
-export type JoinBlocker = (groupId: string, personId: string) => Promise<string | null>;
+type JoinBlocker = (groupId: string, personId: string) => Promise<string | null>;
 
-export interface ApplyContext {
+interface ApplyContext {
   /** La persona ya está viva en el grupo (lo sabe permanence; lo compone la capa de la app). */
   inGroup: boolean;
   /** Se le pregunta al grupo antes de dejar aceptada una inscripción por orden de llegada. */
   joinBlocker: JoinBlocker;
 }
 
-export interface DecideEntryContext {
+interface DecideEntryContext {
   /** Se le pregunta al grupo antes de aceptar: si no admite a la persona, quien acepta recibe el motivo. */
   joinBlocker: JoinBlocker;
 }
@@ -357,7 +357,7 @@ async function askGroup(
   return blocker;
 }
 
-export type ApplyResult = { status: CallEntryStatus; entryId: string };
+type ApplyResult = { status: CallEntryStatus; entryId: string };
 
 /**
  * "Me apunto" desde Mi OE: solo miembros activos que no estén en el grupo, con la convocatoria abierta;

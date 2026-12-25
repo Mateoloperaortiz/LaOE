@@ -11,7 +11,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 // Una tabla de permanencia (general o de un comité) con sus sumas frente al nominal, su estado y sus
 // criterios; los enlaces de edición los arma la página según el rol.
 
-export interface TablaReglasRow {
+interface TablaReglasRow {
   id: string;
   key: string;
   label: string;

@@ -18,7 +18,7 @@ export async function presenceNoticeEffectiveAt(exec: Executor): Promise<Date | 
   return policy.effectiveAt;
 }
 
-export interface PresenceNoticeActivation {
+interface PresenceNoticeActivation {
   effectiveAt: string;
   activated: boolean;
   normalized: number;

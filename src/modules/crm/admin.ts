@@ -121,7 +121,7 @@ export const tasksResource: ResourceDefinition<TaskRow, TaskInput> = {
     },
     {
       key: "organization",
-      label: tList("T-948")[0] ?? "",
+      label: tList("T-948")[0],
       render: (row) =>
         row.organizationId && row.organizationName
           ? { text: row.organizationName, href: `/admin/organizaciones/${row.organizationId}` }
@@ -230,31 +230,31 @@ export const organizationsResource: ResourceDefinition<OrganizationListRow, Orga
   columns: [
     {
       key: "name",
-      label: orgNombre ?? "",
+      label: orgNombre,
       render: (row) => ({ text: row.name, href: `/admin/organizaciones/${row.id}` }),
     },
     {
       key: "kind",
-      label: orgTipo ?? "",
+      label: orgTipo,
       render: (row) => orgKindLabels[row.kind] ?? row.kind,
     },
     {
       key: "website",
-      label: orgSitio ?? "",
+      label: orgSitio,
       render: (row) => (row.website ? { text: row.website, href: row.website } : null),
     },
-    { key: "contacts", label: orgContactos ?? "", render: (row) => row.contactCount },
-    { key: "tags", label: orgEtiquetas ?? "", render: (row) => row.tagNames.join(", ") || null },
+    { key: "contacts", label: orgContactos, render: (row) => row.contactCount },
+    { key: "tags", label: orgEtiquetas, render: (row) => row.tagNames.join(", ") || null },
   ],
-  filters: [{ key: "kind", label: orgTipo ?? "", options: kindOptions }],
+  filters: [{ key: "kind", label: orgTipo, options: kindOptions }],
   schema: organizationInputSchema,
   fields: [
-    { name: "name", label: orgNombre ?? "", type: "text", required: true },
-    { name: "kind", label: orgTipo ?? "", type: "select", required: true, options: kindOptions },
-    { name: "website", label: orgSitio ?? "", type: "url" },
+    { name: "name", label: orgNombre, type: "text", required: true },
+    { name: "kind", label: orgTipo, type: "select", required: true, options: kindOptions },
+    { name: "website", label: orgSitio, type: "url" },
     {
       name: "notes",
-      label: orgNotas ?? "",
+      label: orgNotas,
       type: "textarea",
       textVariant: "code",
       rows: 8,
@@ -307,34 +307,34 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
   columns: [
     {
       key: "name",
-      label: pipeNombre ?? "",
+      label: pipeNombre,
       render: (row) => ({ text: row.name, href: `/admin/pipelines/${row.id}` }),
     },
     {
       key: "kind",
-      label: pipeTipo ?? "",
+      label: pipeTipo,
       render: (row) => pipeKindLabels[row.kind] ?? row.kind,
     },
     {
       key: "archived",
-      label: pipeArchivado ?? "",
+      label: pipeArchivado,
       render: (row) =>
         row.isArchived
           ? { text: si, badge: "paper" as const }
           : { text: no, badge: "sky" as const },
     },
-    { key: "open", label: pipeAbiertas ?? "", render: (row) => row.openCards },
+    { key: "open", label: pipeAbiertas, render: (row) => row.openCards },
     {
       key: "board",
-      label: pipeTablero ?? "",
+      label: pipeTablero,
       render: (row) => ({ text: t("T-968"), href: `/admin/pipelines/${row.id}` }),
     },
   ],
   filters: [
-    { key: "kind", label: pipeTipo ?? "", options: pipeKindOptions },
+    { key: "kind", label: pipeTipo, options: pipeKindOptions },
     {
       key: "archived",
-      label: pipeArchivado ?? "",
+      label: pipeArchivado,
       options: [
         { value: "no", label: no },
         { value: "yes", label: si },
@@ -343,10 +343,10 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
   ],
   schema: pipelineInputSchema,
   fields: [
-    { name: "name", label: pipeNombre ?? "", type: "text", required: true },
+    { name: "name", label: pipeNombre, type: "text", required: true },
     {
       name: "kind",
-      label: pipeTipo ?? "",
+      label: pipeTipo,
       type: "select",
       required: true,
       lockedOnEdit: true,
@@ -417,16 +417,16 @@ async function callFields(): Promise<FieldDefinition[]> {
   return [
     {
       name: "termId",
-      label: tList("T-262")[1] ?? "",
+      label: tList("T-262")[1],
       type: "select",
       required: true,
       options: terms.map((term) => ({ value: term.id, label: term.code })),
     },
     // El grupo lo agrega el registro de la app con las opciones de permanence.
-    { name: "title", label: cTitulo ?? "", type: "text", required: true },
+    { name: "title", label: cTitulo, type: "text", required: true },
     {
       name: "formId",
-      label: cFormulario ?? "",
+      label: cFormulario,
       type: "select",
       emptyOption: t("T-1021"),
       options: forms
@@ -435,18 +435,18 @@ async function callFields(): Promise<FieldDefinition[]> {
     },
     {
       name: "description",
-      label: cDescripcion ?? "",
+      label: cDescripcion,
       type: "textarea",
       textVariant: "code",
       rows: 6,
       help: t("T-337"),
     },
-    { name: "opensAt", label: cAbre ?? "", type: "datetime", required: true },
-    { name: "closesAt", label: cCierra ?? "", type: "datetime", required: true },
-    { name: "capacity", label: cCupo ?? "", type: "number" },
+    { name: "opensAt", label: cAbre, type: "datetime", required: true },
+    { name: "closesAt", label: cCierra, type: "datetime", required: true },
+    { name: "capacity", label: cCupo, type: "number" },
     {
       name: "selection",
-      label: cSeleccion ?? "",
+      label: cSeleccion,
       type: "select",
       required: true,
       options: CALL_SELECTIONS.map((value) => ({
@@ -456,7 +456,7 @@ async function callFields(): Promise<FieldDefinition[]> {
     },
     {
       name: "status",
-      label: cEstado ?? "",
+      label: cEstado,
       type: "select",
       required: true,
       options: CALL_STATUSES.map((value) => ({
@@ -474,37 +474,37 @@ export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
   columns: [
     {
       key: "title",
-      label: cTitulo ?? "",
+      label: cTitulo,
       render: (row) => ({ text: row.title, href: `/admin/convocatorias/${row.id}` }),
     },
     // La columna del grupo la agrega el registro de la app.
-    { key: "form", label: cFormulario ?? "", render: (row) => row.formTitle },
-    { key: "opensAt", label: cAbre ?? "", render: (row) => formatDateTime(row.opensAt) },
-    { key: "closesAt", label: cCierra ?? "", render: (row) => formatDateTime(row.closesAt) },
+    { key: "form", label: cFormulario, render: (row) => row.formTitle },
+    { key: "opensAt", label: cAbre, render: (row) => formatDateTime(row.opensAt) },
+    { key: "closesAt", label: cCierra, render: (row) => formatDateTime(row.closesAt) },
     {
       key: "capacity",
-      label: cCupo ?? "",
+      label: cCupo,
       render: (row) =>
         row.capacity === null ? null : t("T-1027", { aceptados: row.accepted, cupo: row.capacity }),
     },
     {
       key: "selection",
-      label: cSeleccion ?? "",
+      label: cSeleccion,
       render: (row) => selectionLabels[row.selection] ?? row.selection,
     },
-    { key: "status", label: cEstado ?? "", render: (row) => callStatusCell(row.status) },
-    { key: "entries", label: cInscritos ?? "", render: (row) => row.entries },
+    { key: "status", label: cEstado, render: (row) => callStatusCell(row.status) },
+    { key: "entries", label: cInscritos, render: (row) => row.entries },
   ],
   filters: [
     {
       key: "status",
-      label: cEstado ?? "",
+      label: cEstado,
       options: CALL_STATUSES.map((value) => ({
         value,
         label: callStatusLabels[value] ?? value,
       })),
     },
-    { key: "groupId", label: cGrupo ?? "", options: [] },
+    { key: "groupId", label: cGrupo, options: [] },
   ],
   schema: callInputSchema,
   fields: callFields,
@@ -576,29 +576,29 @@ const opportunityAudienceLabels = tLabels("T-5022", OPPORTUNITY_AUDIENCES);
 
 export const opportunitiesResource: ResourceDefinition<OpportunityRow, OpportunityInput> = {
   key: "oportunidades",
-  names: { plural: oportunidadesPlural ?? "", singular: oportunidadSingular ?? "" },
+  names: { plural: oportunidadesPlural, singular: oportunidadSingular },
   basePath: "/admin/oportunidades",
   columns: [
-    { key: "title", label: oportunidadTitulo ?? "", render: (row) => row.title },
+    { key: "title", label: oportunidadTitulo, render: (row) => row.title },
     {
       key: "organization",
-      label: oportunidadOrganizacion ?? "",
+      label: oportunidadOrganizacion,
       render: (row) => row.organizationName,
     },
-    { key: "kind", label: oportunidadTipo ?? "", render: (row) => opportunityKindLabels[row.kind] },
+    { key: "kind", label: oportunidadTipo, render: (row) => opportunityKindLabels[row.kind] },
     {
       key: "audience",
-      label: oportunidadPublico ?? "",
+      label: oportunidadPublico,
       render: (row) => opportunityAudienceLabels[row.audience],
     },
-    { key: "closesOn", label: oportunidadCierra ?? "", render: (row) => row.closesOn },
+    { key: "closesOn", label: oportunidadCierra, render: (row) => row.closesOn },
     {
       key: "status",
-      label: oportunidadEstado ?? "",
+      label: oportunidadEstado,
       render: (row) =>
         row.status === "PUBLISHED"
-          ? { text: oportunidadPublicada ?? "", badge: "sky" }
-          : { text: oportunidadBorrador ?? "", badge: "paper" },
+          ? { text: oportunidadPublicada, badge: "sky" }
+          : { text: oportunidadBorrador, badge: "paper" },
     },
   ],
   schema: opportunityInputSchema,
@@ -607,21 +607,21 @@ export const opportunitiesResource: ResourceDefinition<OpportunityRow, Opportuni
     return [
       {
         name: "organizationId",
-        label: oportunidadOrganizacion ?? "",
+        label: oportunidadOrganizacion,
         type: "select",
         required: true,
         options: organizations.map((item) => ({ value: item.id, label: item.name })),
       },
       {
         name: "kind",
-        label: oportunidadTipo ?? "",
+        label: oportunidadTipo,
         type: "select",
         required: true,
         options: OPPORTUNITY_KINDS.map((value) => ({ value, label: opportunityKindLabels[value] })),
       },
       {
         name: "audience",
-        label: oportunidadPublico ?? "",
+        label: oportunidadPublico,
         type: "select",
         required: true,
         options: OPPORTUNITY_AUDIENCES.map((value) => ({
@@ -629,25 +629,25 @@ export const opportunitiesResource: ResourceDefinition<OpportunityRow, Opportuni
           label: opportunityAudienceLabels[value],
         })),
       },
-      { name: "title", label: oportunidadTitulo ?? "", type: "text", required: true },
+      { name: "title", label: oportunidadTitulo, type: "text", required: true },
       {
         name: "description",
-        label: oportunidadDescripcion ?? "",
+        label: oportunidadDescripcion,
         type: "textarea",
         textVariant: "code",
         rows: 8,
         help: t("T-337"),
       },
-      { name: "url", label: oportunidadEnlace ?? "", type: "url" },
-      { name: "closesOn", label: oportunidadCierra ?? "", type: "date" },
+      { name: "url", label: oportunidadEnlace, type: "url" },
+      { name: "closesOn", label: oportunidadCierra, type: "date" },
       {
         name: "status",
-        label: oportunidadEstado ?? "",
+        label: oportunidadEstado,
         type: "select",
         required: true,
         options: [
-          { value: "DRAFT", label: oportunidadBorrador ?? "" },
-          { value: "PUBLISHED", label: oportunidadPublicada ?? "" },
+          { value: "DRAFT", label: oportunidadBorrador },
+          { value: "PUBLISHED", label: oportunidadPublicada },
         ],
       },
     ];

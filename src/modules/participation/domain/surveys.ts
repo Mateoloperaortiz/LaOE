@@ -21,7 +21,7 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export interface CreatedInvite {
+interface CreatedInvite {
   personId: string;
   token: string;
 }
@@ -113,7 +113,7 @@ export async function createSurveyInvites(
   return { created, invited: approved.length };
 }
 
-export type SurveyInviteState =
+type SurveyInviteState =
   | { state: "NOT_FOUND" }
   | { state: "ANSWERED"; occasionTitle: string }
   | { state: "EXPIRED"; occasionTitle: string }
@@ -132,7 +132,7 @@ const INVITE_ID = /^[a-z0-9]{8,64}$/;
  * Cómo se llega a una invitación: por el token del enlace o, con la sesión, por su id (ADR-174). En los
  * dos casos la invitación tiene que ser de quien tiene la sesión: el token nunca reemplaza a la persona.
  */
-export type SurveyKey = string | { inviteId: string };
+type SurveyKey = string | { inviteId: string };
 
 /** La invitación del actor por su token o por su id: abierta, ya respondida, vencida o inexistente. */
 export async function getSurveyInviteForActor(
@@ -182,7 +182,7 @@ export async function getSurveyInviteForActor(
   };
 }
 
-export type AnswerSurveyResult =
+type AnswerSurveyResult =
   | { ok: true }
   | { ok: false; errors: Record<string, string> }
   | { ok: false; state: "ANSWERED" | "EXPIRED" | "NOT_FOUND" };
@@ -245,7 +245,7 @@ export async function answerSurveyAs(
   return answered ? { ok: true } : { ok: false, state: "NOT_FOUND" };
 }
 
-export interface OccasionSurveySummary extends SurveySummary {
+interface OccasionSurveySummary extends SurveySummary {
   invited: number;
   formTitle: string;
 }
@@ -282,7 +282,7 @@ export async function surveySummary(occasionId: string): Promise<OccasionSurveyS
   return { ...summary, invited: invited?.n ?? 0, formTitle: form.title };
 }
 
-export interface CommitteeSurveyRow {
+interface CommitteeSurveyRow {
   occasionId: string;
   title: string;
   startsAt: Date;
@@ -292,7 +292,7 @@ export interface CommitteeSurveyRow {
   average: number | null;
 }
 
-export interface CommitteeSurveys {
+interface CommitteeSurveys {
   rows: CommitteeSurveyRow[];
   answered: number;
   average: number | null;
@@ -380,7 +380,7 @@ export async function deleteSurveyInvitesFor(exec: Executor, personId: string): 
   return rows.length;
 }
 
-export interface PendingSurvey {
+interface PendingSurvey {
   inviteId: string;
   occasionTitle: string;
   /** Hasta cuándo se responde: el cierre de la ocasión más la ventana de la encuesta. */

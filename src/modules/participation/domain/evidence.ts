@@ -29,7 +29,7 @@ export const EVIDENCE_TYPES: Record<string, string> = {
 export const EVIDENCE_MIN_BYTES = 5 * 1024;
 export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
 export const EVIDENCE_MAX_FILES = 3;
-export const EVIDENCE_KEY_PREFIX = "evidence/";
+const EVIDENCE_KEY_PREFIX = "evidence/";
 export const EVIDENCE_KEY_PATTERN = /^evidence\/[a-z0-9]{10,40}\/[a-z0-9]{10,40}\.(jpg|png|webp)$/;
 const UPLOAD_EXPIRY_SECONDS = 600;
 const READ_EXPIRY_SECONDS = 300;
@@ -45,7 +45,7 @@ export function processedEvidenceKey(fileId: string): string {
   return `${EVIDENCE_KEY_PREFIX}processed/${fileId}.webp`;
 }
 
-export interface PreparedEvidenceUpload {
+interface PreparedEvidenceUpload {
   key: string;
   url: string;
   fields: Record<string, string>;
@@ -71,9 +71,9 @@ export async function prepareEvidenceUpload(
 ): Promise<PreparedEvidenceUpload> {
   const errors = tList("T-2430");
   if (!(input.contentType in EVIDENCE_TYPES)) {
-    throw new DomainError(errors[0] ?? "", "file");
+    throw new DomainError(errors[0], "file");
   }
-  const rejection = sizeRejection(input.byteSize, errors[1] ?? "");
+  const rejection = sizeRejection(input.byteSize, errors[1]);
   if (rejection !== null) {
     throw new DomainError(rejection, "file");
   }
@@ -99,24 +99,24 @@ export async function verifyEvidenceObjects(
   const errors = tList("T-2430");
   const unique = [...new Set(keys)];
   if (unique.length > EVIDENCE_MAX_FILES) {
-    throw new DomainError(errors[2] ?? "", "files");
+    throw new DomainError(errors[2], "files");
   }
   const prefix = `${EVIDENCE_KEY_PREFIX}${personId}/`;
   const verified: Array<{ key: string; contentType: string; byteSize: number }> = [];
   for (const key of unique) {
     if (!key.startsWith(prefix) || !EVIDENCE_KEY_PATTERN.test(key)) {
-      throw new DomainError(errors[0] ?? "", "files");
+      throw new DomainError(errors[0], "files");
     }
     const info = await headObject(key);
     if (!info || info.byteSize === null) {
-      throw new DomainError(errors[0] ?? "", "files");
+      throw new DomainError(errors[0], "files");
     }
     const contentType = info.contentType ?? "";
     if (!(contentType in EVIDENCE_TYPES)) {
       await deleteObject(key).catch(() => undefined);
-      throw new DomainError(errors[0] ?? "", "files");
+      throw new DomainError(errors[0], "files");
     }
-    const rejection = sizeRejection(info.byteSize, errors[1] ?? "");
+    const rejection = sizeRejection(info.byteSize, errors[1]);
     if (rejection !== null) {
       await deleteObject(key).catch(() => undefined);
       throw new DomainError(rejection, "files");
@@ -151,7 +151,7 @@ export async function discardEvidenceUpload(
 ): Promise<EvidenceDiscardOutcome> {
   const prefix = `${EVIDENCE_KEY_PREFIX}${input.personId}/`;
   if (!input.key.startsWith(prefix) || !EVIDENCE_KEY_PATTERN.test(input.key)) {
-    throw new DomainError(tList("T-2430")[0] ?? "", "key");
+    throw new DomainError(tList("T-2430")[0], "key");
   }
   await lockEvidenceUploads(ctx.tx, input.personId);
   const [used] = await ctx.tx
@@ -166,7 +166,7 @@ export async function discardEvidenceUpload(
   return "DISCARDED";
 }
 
-export type EvidenceProcessOutcome = "ready" | "failed" | "skipped";
+type EvidenceProcessOutcome = "ready" | "failed" | "skipped";
 
 /**
  * Re-encodea la imagen a WebP sin metadatos, reducida a `EVIDENCE_MAX_SIDE`. Un original que el
@@ -231,7 +231,7 @@ export async function processEvidenceFile(
   return result.outcome;
 }
 
-export type EvidenceRedirect =
+type EvidenceRedirect =
   | { status: 404 }
   | { status: 403 }
   | { status: 302; url: string; cacheControl: "private, no-store" };

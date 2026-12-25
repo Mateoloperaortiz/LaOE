@@ -14,7 +14,7 @@ export const TODO_KINDS = [
   "return",
 ] as const;
 
-export type TodoKind = (typeof TODO_KINDS)[number];
+type TodoKind = (typeof TODO_KINDS)[number];
 
 export interface TodoItem {
   id: string;

@@ -66,16 +66,16 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
                 entra: r.detail.split(" · ")[1]?.replace(/^[^:]*:\s*/, "") ?? "",
               });
     const rows = [
-      link(`/admin/personas/${r.personId}`, who ?? "", r.personName),
-      textRow("detail", detailLabel ?? "", r.detail),
-      textRow("date", requestedAt ?? "", formatDateTime(r.createdAt)),
-      textRow("status", statusLabel ?? "", r.statusLabel),
+      link(`/admin/personas/${r.personId}`, who, r.personName),
+      textRow("detail", detailLabel, r.detail),
+      textRow("date", requestedAt, formatDateTime(r.createdAt)),
+      textRow("status", statusLabel, r.statusLabel),
     ];
     if (r.decidedByName)
       rows.push(
         textRow(
           "decided",
-          decided ?? "",
+          decided,
           [r.decidedByName, r.decidedAt && formatDateTime(r.decidedAt)].filter(Boolean).join(" · "),
         ),
       );
@@ -83,7 +83,7 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
     if (typeof r.payload.reason === "string")
       rows.push(textRow("reason", t("T-880"), r.payload.reason));
     if (typeof r.payload.evidence === "string" && r.payload.evidence)
-      rows.push(textRow("evidence", tList("T-2218")[2] ?? "", r.payload.evidence));
+      rows.push(textRow("evidence", tList("T-2218")[2], r.payload.evidence));
     if (r.status === "PENDING") {
       const [approve = "", reject = ""] = tList("T-1001");
       const values = { requestId: r.id, ...list };

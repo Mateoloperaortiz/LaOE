@@ -14,7 +14,7 @@ export function formatCount(count: number, label: { one: string; other: string }
   return (count === 1 ? label.one : label.other).replaceAll("{n}", String(count));
 }
 
-export type ListCommand = "next" | "previous" | "toggle";
+type ListCommand = "next" | "previous" | "toggle";
 
 const TEXT_INPUTS = new Set([
   "",

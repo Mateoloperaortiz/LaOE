@@ -16,7 +16,7 @@ import { getSnapshot, snapshotToResult } from "./snapshots";
 // La vista propia (ADR-036 regla 5): en vivo mientras el término está abierto, congelada después.
 // Sirve a /app/permanencia, a la barra del inicio y a la pestaña Permanencia de la Persona 360.
 
-export interface PersonPermanenceView {
+interface PersonPermanenceView {
   term: TermLike;
   config: PermanenceConfig;
   result: PersonPermanence;

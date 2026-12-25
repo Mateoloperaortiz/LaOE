@@ -4,7 +4,7 @@ import { isUniqueViolation } from "@/db/errors";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { OUTBOX_PENDING_KEY_INDEX, outbox } from "../schema";
 
-export type OutboxState = "pending" | "dead" | "done";
+type OutboxState = "pending" | "dead" | "done";
 
 export type OutboxRow = typeof outbox.$inferSelect;
 

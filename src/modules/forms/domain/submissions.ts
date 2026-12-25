@@ -35,11 +35,11 @@ import { newTicket } from "./tickets";
 // consentimiento de tratamiento de datos y ejecutan solo las acciones declaradas; nunca crean miembros,
 // puntos ni check-ins. La tarjeta del pipeline la crea `crm` al drenar `submission.received`.
 
-export type SubmissionRecord = typeof formSubmission.$inferSelect;
+type SubmissionRecord = typeof formSubmission.$inferSelect;
 
 class ParticipationUnavailableError extends DomainError {}
 
-export interface CreateSubmissionInput {
+interface CreateSubmissionInput {
   form: FormView;
   personId: string | null;
   email: string;
@@ -162,7 +162,7 @@ export async function createSubmission(
   return { id: row.id, registered, ticket };
 }
 
-export interface SubmitInput {
+interface SubmitInput {
   identity?: { firstName: string; lastName: string; email: string };
   answers: Record<string, unknown>;
   consent: boolean;
@@ -172,7 +172,7 @@ export interface SubmitInput {
   userAgent?: string | null;
 }
 
-export type SubmitResult =
+type SubmitResult =
   | {
       ok: true;
       submissionId: string | null;
@@ -334,7 +334,7 @@ export interface SubmissionListRow extends SubmissionRecord {
   formSlug: string;
 }
 
-export interface SubmissionListParams {
+interface SubmissionListParams {
   formId?: string | undefined;
   q: string;
   page: number;

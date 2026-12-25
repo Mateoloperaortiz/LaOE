@@ -17,7 +17,7 @@ import { closeTermAction } from "./actions";
 // Cierre del término para GH (ADR-004, ADR-035 regla 13): resumen, bloqueo por ocasiones abiertas,
 // cierre con step-up y el standing congelado.
 
-export const metadata: Metadata = { title: tList("T-561")[4] ?? "" };
+export const metadata: Metadata = { title: tList("T-561")[4] };
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -50,19 +50,19 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
     getTermStanding(term.id),
   ]);
   const cards: Array<[string, number]> = [
-    [resumenAbiertas ?? "", summary.openOccasions],
-    [resumenPendientes ?? "", summary.pendingCheckIns],
-    [resumenMiembros ?? "", summary.membersWithPoints],
-    [resumenPuntos ?? "", summary.pointsAwarded],
+    [resumenAbiertas, summary.openOccasions],
+    [resumenPendientes, summary.pendingCheckIns],
+    [resumenMiembros, summary.membersWithPoints],
+    [resumenPuntos, summary.pointsAwarded],
     // Gamificación (ADR-067 regla 13): lo que bloquea el cierre y las cifras del standing.
-    [resumenRetos ?? "", summary.pendingParticipations],
-    [resumenPremios ?? "", summary.reservedRewards],
+    [resumenRetos, summary.pendingParticipations],
+    [resumenPremios, summary.reservedRewards],
   ];
   if (standing?.stats.challengesCompleted !== undefined) {
-    cards.push([statsRetos ?? "", standing.stats.challengesCompleted]);
+    cards.push([statsRetos, standing.stats.challengesCompleted]);
   }
   if (standing?.stats.boostPoints !== undefined) {
-    cards.push([statsBoosters ?? "", standing.stats.boostPoints]);
+    cards.push([statsBoosters, standing.stats.boostPoints]);
   }
 
   return (
@@ -155,7 +155,7 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
           {(
             [
               [
-                topNuevos ?? "",
+                topNuevos,
                 standing.topNew.map((item) => ({
                   rank: item.rank,
                   name: item.name,
@@ -163,7 +163,7 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
                 })),
               ],
               [
-                topVeteranos ?? "",
+                topVeteranos,
                 standing.topVeteran.map((item) => ({
                   rank: item.rank,
                   name: item.name,
@@ -171,7 +171,7 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
                 })),
               ],
               [
-                topComites ?? "",
+                topComites,
                 standing.topCommittees.map((item) => ({
                   rank: item.rank,
                   name: item.name,

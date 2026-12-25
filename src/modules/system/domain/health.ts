@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { logger } from "@/shared/log";
 
-export type DatabaseStatus =
+type DatabaseStatus =
   | { ok: true; version: string; latencyMs: number }
   | { ok: false; error: "database_unavailable" };
 

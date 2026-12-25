@@ -13,7 +13,7 @@ import { saveEditionHandoverAction, saveHandoverAction, verifyHandoverAction } f
 // «Tu empalme» (ADR-172): el documento de cada cargo que la persona tiene o va a tener. Quien tiene el
 // cargo este semestre lo edita y lo verifica; quien lo recibe el siguiente lo lee.
 
-export const metadata: Metadata = { title: tList("T-4954")[0] ?? "" };
+export const metadata: Metadata = { title: tList("T-4954")[0] };
 
 export default async function EmpalmePage({ searchParams }: PageProps<"/app/yo/empalme">) {
   const actor = await requireActor("/app/yo/empalme");
@@ -125,7 +125,7 @@ export default async function EmpalmePage({ searchParams }: PageProps<"/app/yo/e
                 {item.received && item.receivedLabel ? (
                   <details>
                     <summary className="cursor-pointer">
-                      {(loRecibes ?? "").replace("{edición}", item.receivedLabel)}
+                      {loRecibes.replace("{edición}", item.receivedLabel)}
                     </summary>
                     <dl className="mt-2 flex flex-col gap-1 text-sm">
                       {item.received.answers
@@ -142,7 +142,7 @@ export default async function EmpalmePage({ searchParams }: PageProps<"/app/yo/e
                 {item.closed ? null : (
                   <ActionForm action={saveEditionHandoverAction} className="flex flex-col gap-3">
                     <p className="m-0 text-sm text-tinta-secundaria">
-                      {(loEntregas ?? "").replace("{edición}", item.editionLabel)}
+                      {loEntregas.replace("{edición}", item.editionLabel)}
                     </p>
                     <input type="hidden" name="editionId" value={item.editionId} />
                     <input type="hidden" name="roleCode" value={item.roleCode} />

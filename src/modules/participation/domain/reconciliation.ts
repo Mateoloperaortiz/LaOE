@@ -15,7 +15,7 @@ import { recomputeBadgesFor } from "./badges";
 // puntos, boosters ni avisos. Corre por lotes encadenados por el outbox con cursor por personId:
 // cada lote es idempotente y una corrida FAILED reanuda desde donde quedó.
 
-export type ReconciliationRunRow = typeof badgeReconciliationRun.$inferSelect;
+type ReconciliationRunRow = typeof badgeReconciliationRun.$inferSelect;
 
 /**
  * El estado de una corrida con la palabra del catálogo (T-2559, en el orden del enum): es lo que
@@ -25,17 +25,17 @@ function reconciliationStatusLabel(status: ReconciliationRunRow["status"]): stri
   return tLabels("T-2559", reconciliationStatus.enumValues)[status] ?? status;
 }
 
-export const RECONCILE_BATCH = 100;
+const RECONCILE_BATCH = 100;
 const REPORT_SAMPLE_MAX = 50;
 
-export interface ReportSampleEntry {
+interface ReportSampleEntry {
   personId: string;
   code: string;
   level: number;
   action: "UNLOCK" | "REVOKE";
 }
 
-export interface ReconciliationReport {
+interface ReconciliationReport {
   sample: ReportSampleEntry[];
   batches: number;
 }

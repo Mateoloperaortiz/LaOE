@@ -318,7 +318,7 @@ export async function ResourcePage({
                 selection: {
                   form: batchForm,
                   name: "ids",
-                  allLabel: seleccionarTodas ?? "",
+                  allLabel: seleccionarTodas,
                   rowLabel: (row: { id: string }) => {
                     const value = resource.columns[0]?.render(row);
                     const name =
@@ -387,7 +387,7 @@ export async function ResourcePage({
         <BatchBar
           form={batchForm}
           name="ids"
-          countLabel={{ one: uno ?? "", other: varios ?? "" }}
+          countLabel={{ one: uno, other: varios }}
           action={basePath}
         >
           {Object.entries(listParams).map(([key, value]) =>

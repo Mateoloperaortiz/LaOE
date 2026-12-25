@@ -7,7 +7,7 @@ export type PortadaMomento =
   | { tipo: "semestre" };
 
 /** Hasta cuántos días antes de una edición el titular de la portada es la edición. */
-export const DIAS_SEMANA_DE_EVENTO = 7;
+const DIAS_SEMANA_DE_EVENTO = 7;
 
 /** Días civiles, en la zona de la app, entre hoy y un instante: 0 es hoy y un negativo ya pasó. */
 export function diasHasta(instante: Date, now: Date, timeZone: string): number {

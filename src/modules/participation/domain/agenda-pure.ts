@@ -1,6 +1,6 @@
 // Entradas del ICS personal sin I/O (ADR-038 regla 12): cada ocasión y cada edición con un UID propio.
 
-export interface AgendaOccasion {
+interface AgendaOccasion {
   id: string;
   publicId: string;
   title: string;
@@ -11,7 +11,7 @@ export interface AgendaOccasion {
   updatedAt: Date;
 }
 
-export interface AgendaEdition {
+interface AgendaEdition {
   id: string;
   name: string;
   eventName: string;
@@ -24,7 +24,7 @@ export interface AgendaEdition {
   updatedAt: Date;
 }
 
-export interface AgendaEntry {
+interface AgendaEntry {
   uid: string;
   summary: string;
   description?: string;
