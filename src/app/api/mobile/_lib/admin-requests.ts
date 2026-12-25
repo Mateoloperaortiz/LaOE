@@ -9,8 +9,7 @@ import {
   REQUEST_STATUSES_AND_ALL,
   type RequestView,
 } from "@/modules/crm";
-import type { Actor } from "@/modules/identity";
-import { canParticipate } from "@/modules/people";
+import { type Actor, operatesAsAdmin } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -36,7 +35,6 @@ import {
 const path = "/admin/solicitudes";
 const size = 25;
 const href = (values: Record<string, string>) => filteredPath(path, values);
-const allowed = (actor: Actor) => canParticipate(actor.membershipStatus) && actor.isAdmin;
 
 function decisionRows(
   request: RequestView,
@@ -132,7 +130,7 @@ function filterSections(filters: Record<string, string>): MobileSection[] {
 }
 
 export async function adminRequests(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  if (!allowed(actor)) return null;
+  if (!operatesAsAdmin(actor)) return null;
   const params = url.searchParams;
   const status = params.get("estado") || "PENDING";
   const kind = params.get("tipo") ?? "";
@@ -186,7 +184,7 @@ export const adminRequestActions: Record<string, MobileCommand> = {
   "admin.request.decide": {
     path,
     async run(actor, v) {
-      if (!allowed(actor)) throw denied();
+      if (!operatesAsAdmin(actor)) throw denied();
       if (
         !v.requestId ||
         !isRecordId(v.requestId) ||

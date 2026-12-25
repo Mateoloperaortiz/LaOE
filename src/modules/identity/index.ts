@@ -27,6 +27,7 @@ export {
   assertBoard,
   hasPermission,
   hasRecentStepUp,
+  operatesAsAdmin,
 } from "./domain/guards";
 export { requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 export { collectOwnIdentityData } from "./domain/own-data";
