@@ -4,8 +4,8 @@ import WidgetKit
 
 private typealias MatchActivity = Activity<OESportAttributes>
 
-/// A push-to-start wakes the application briefly. Register the scoped update token
-/// here, even when the React tree and the member's Keychain session are unavailable.
+/// Un push que inicia la actividad despierta la app por un momento. Aquí se registra su token de
+/// actualización, aunque no estén el árbol de React ni la sesión guardada en el Keychain.
 @MainActor private final class SportsActivities: NSObject, URLSessionTaskDelegate {
   static let shared = SportsActivities()
   private var tokenTasks: [String: Task<Void, Never>] = [:]
@@ -89,7 +89,7 @@ private typealias MatchActivity = Activity<OESportAttributes>
       if let existing = active[row.id] {
         if state.version > existing.content.state.version { await existing.update(content) }
       } else if !presented.contains(row.id) {
-        // A user-dismissed activity stays dismissed for this match.
+        // Una actividad que la persona descartó no vuelve a salir en ese partido.
         let attrs = OESportAttributes(matchId: row.id, registrationKey: nil)
         let activity = (try? MatchActivity.request(attributes: attrs, content: content, pushType: .token))
           ?? (try? MatchActivity.request(attributes: attrs, content: content))

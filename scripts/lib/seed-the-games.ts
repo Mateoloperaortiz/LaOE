@@ -53,7 +53,7 @@ interface RehearsalInput {
   actor: CompetitionActor;
   slug: string;
   name: string;
-  rotationsPerDay?: number;
+  rotationsPerDay?: number | undefined;
   operatorId?: string | undefined;
   /** El juez i va a la base 1 de la jornada i+1. */
   judgeIds?: ReadonlyArray<string | undefined>;

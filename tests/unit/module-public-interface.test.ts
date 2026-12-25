@@ -57,7 +57,6 @@ type WrittenExceptions = Record<string, Partial<Record<string, string>>>;
 const EXCEPTIONS: Exceptions = {
   comms: {
     "solo-pruebas": `
-      DEFAULT_PREFERENCES
       createCampaignAs
       deliverNotification
       processCampaignBatch

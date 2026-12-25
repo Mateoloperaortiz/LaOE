@@ -2,12 +2,13 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { Client } from "pg";
 import { z } from "zod";
 import { parseEnv } from "@/env";
 import { reviewTarget, verifyReviewSession } from "./lib/board-review-environment";
 import { allowCorsOrigin, bucketClient } from "./lib/bucket-cors";
+import { isInsideFolder } from "./lib/inside-folder";
 
 const sessionSchema = z.object({
   database: z.string().regex(/^casa_junta_[a-f0-9]{16}$/),
@@ -54,8 +55,7 @@ async function prepare(parent: string, port: number) {
   const requested = resolve(parent);
   await mkdir(requested, { recursive: true, mode: 0o700 });
   const base = await realpath(requested);
-  const distance = relative(root, base);
-  if (!isAbsolute(distance) && distance !== ".." && !distance.startsWith(`..${sep}`))
+  if (isInsideFolder(root, base))
     throw new Error("Elige una carpeta privada fuera del checkout para los accesos.");
   const revision = currentRevision();
   const dir = await mkdtemp(join(base, "junta-"));

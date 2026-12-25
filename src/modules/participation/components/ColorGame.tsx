@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { COLOR_POINT_THRESHOLDS } from "../color-engine";
 import type {
-  ColorDenial,
   ColorResult,
   ColorRunView,
   NextColorRoundInput,
@@ -13,22 +12,10 @@ import type {
   SubmitColorRoundInput,
   TodayColor,
 } from "../color-types";
+import { COLOR_DENIAL_COPY } from "../denial-copy";
 import styles from "./ColorGame.module.css";
 import { Final, Mixer, PrimaryButton, Ready, RoundResult, RoundsBar, Watch } from "./ColorPhases";
 import { useGameRequest } from "./use-game";
-
-const ERROR_COPY: Record<ColorDenial, ClientCopyCode> = {
-  INVALID_INPUT: "T-3543",
-  NOT_FOUND: "T-3543",
-  NOT_ELIGIBLE: "T-3541",
-  NO_TERM: "T-3542",
-  TERM_CLOSED: "T-3542",
-  EXPIRED: "T-3525",
-  FINISHED: "T-3545",
-  REQUEST_CONFLICT: "T-3545",
-  ROUND_NOT_READY: "T-3545",
-  TOO_EARLY: "T-3544",
-};
 
 type Request =
   | { kind: "START"; input: StartColorInput }
@@ -108,7 +95,7 @@ function Notices({ availability, blocked, pending, onRefresh }: NoticesProps) {
         </button>
       ) : null}
       {availability !== "AVAILABLE" ? (
-        <p className={styles.notice}>{t(ERROR_COPY[availability])}</p>
+        <p className={styles.notice}>{t(COLOR_DENIAL_COPY[availability])}</p>
       ) : null}
     </>
   );
@@ -161,7 +148,7 @@ function useColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
       const result = await request(action);
       setRetry(null);
       if (!result.ok) {
-        setMessage(t(ERROR_COPY[result.reason]));
+        setMessage(t(COLOR_DENIAL_COPY[result.reason]));
         if (result.reason !== "TOO_EARLY") setBlocked(true);
         return;
       }

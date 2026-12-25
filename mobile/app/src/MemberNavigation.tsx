@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, tList } from "./copy";
 import { Icon, type IconName } from "./Icon";
-import { desktopPageWidth } from "./tabletLayout";
+import { tabletPageWidth } from "./tabletLayout";
 import { brand, Label, useColors } from "./theme";
 
 export type Tab = { path: string; label: string; icon: IconName; central?: boolean };
@@ -256,7 +256,7 @@ export function MemberHeader({
     >
       <View
         style={{
-          maxWidth: tablet ? desktopPageWidth : undefined,
+          maxWidth: tablet ? tabletPageWidth : undefined,
           width: "100%",
           alignSelf: "center",
           paddingHorizontal: tablet ? 24 : 18,

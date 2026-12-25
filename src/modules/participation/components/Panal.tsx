@@ -2,13 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
+import { t, tList } from "@/shared/copy/client";
 import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { PANAL_DENIAL_COPY } from "../denial-copy";
 import { normalizeGameWord } from "../game-word";
 import {
   isPanalPangram,
+  PANAL_MAX_WORD_LENGTH,
   PANAL_REWARD,
   panalCheckpoints,
   panalRank,
@@ -29,20 +31,6 @@ import { dayLabel, prizeLabel } from "./game-copy";
 import styles from "./Panal.module.css";
 import { useDailyGame } from "./use-game";
 
-const ERROR_COPY: Record<PanalDenial, ClientCopyCode> = {
-  INVALID_INPUT: "T-2756",
-  NOT_FOUND: "T-2755",
-  NOT_ELIGIBLE: "T-1250",
-  NO_TERM: "T-1249",
-  TERM_CLOSED: "T-1249",
-  DICTIONARY_UNAVAILABLE: "T-2755",
-  EXPIRED: "T-2753",
-  TOO_SHORT: "T-2746",
-  MISSING_CENTER: "T-2747",
-  OUTSIDE_LETTERS: "T-2748",
-  UNKNOWN_WORD: "T-2749",
-};
-const MAX_DRAFT = 32;
 // Con estas negativas el tablero queda quieto hasta pedir el estado actual.
 const BLOCKING: ReadonlySet<PanalDenial> = new Set([
   "NO_TERM",
@@ -179,7 +167,7 @@ function Notices({ availability, newDay, canRefresh, pending }: NoticesProps) {
   const router = useRouter();
   return (
     <>
-      <Unavailable availability={availability} copy={ERROR_COPY} />
+      <Unavailable availability={availability} copy={PANAL_DENIAL_COPY} />
       {newDay ? <p className="text-sm">{t("T-2753")}</p> : null}
       {canRefresh ? (
         <button
@@ -311,7 +299,7 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
       setRetry(null);
       if (result.game) today.setGame(result.game);
       if (!result.ok) {
-        setMessage(t(ERROR_COPY[result.reason]));
+        setMessage(t(PANAL_DENIAL_COPY[result.reason]));
         if (BLOCKING.has(result.reason)) today.setBlocked(true);
         return;
       }
@@ -328,7 +316,7 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
     if (!active || !game || !puzzle || busy.current) return;
     const word = normalizeGameWord(draft);
     const error = panalWordError(word, puzzle.letters, puzzle.center);
-    if (error) return setMessage(t(ERROR_COPY[error]));
+    if (error) return setMessage(t(PANAL_DENIAL_COPY[error]));
     if (words.includes(word)) return setMessage(t("T-2745"));
     act({ gameId: game.id, word });
   }
@@ -368,7 +356,9 @@ function WordForm({ play, puzzle }: WordFormProps) {
         id={inputId}
         value={play.draft}
         disabled={!editable}
-        onChange={(event) => setDraft(normalizeGameWord(event.target.value).slice(0, MAX_DRAFT))}
+        onChange={(event) =>
+          setDraft(normalizeGameWord(event.target.value).slice(0, PANAL_MAX_WORD_LENGTH))
+        }
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
@@ -378,7 +368,7 @@ function WordForm({ play, puzzle }: WordFormProps) {
       <Hive
         letters={[puzzle.center, ...outer]}
         disabled={!editable}
-        onLetter={(letter) => setDraft((value) => (value + letter).slice(0, MAX_DRAFT))}
+        onLetter={(letter) => setDraft((value) => (value + letter).slice(0, PANAL_MAX_WORD_LENGTH))}
       />
       <p className="text-center text-sm font-semibold">{t("T-2760", { letra: puzzle.center })}</p>
       {game ? (

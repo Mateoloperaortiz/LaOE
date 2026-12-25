@@ -501,7 +501,7 @@ export function TabletHome({
   return (
     <View style={{ gap: 32 }}>
       {screen.home && (
-        <MemberHomeHeader desktop screen={screen} home={screen.home} open={actions.activate} />
+        <MemberHomeHeader tablet screen={screen} home={screen.home} open={actions.activate} />
       )}
       {paired && (
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 28 }}>

@@ -7,30 +7,30 @@ import {
   type SplitCopyList,
   splitCopyList,
 } from "./format";
-import { texts } from "./textos.generated";
+import { copyCatalog } from "./textos.generated";
 
 // Catálogo completo de textos: solo servidor. `textos.generated.ts` lleva `server-only`, así que el build
 // falla si un componente cliente llega hasta aquí; lo que corre en el navegador usa `@/shared/copy/client`
 // (ADR-081).
 
-export type CopyCode = keyof typeof texts;
+export type CopyCode = keyof typeof copyCatalog;
 
 /**
  * Devuelve el texto de un código de docs/14-copy-y-textos.md, con sus variables `{n}` reemplazadas.
  * El código no inventa textos: si hace falta uno nuevo, se agrega al inventario y se corre copy:sync.
  */
 export function t(code: CopyCode, values: CopyValues = {}): string {
-  return fillCopy(texts[code].text, values);
+  return fillCopy(copyCatalog[code].text, values);
 }
 
 /** Tupla con el largo exacto de la lista; `string[]` cuando el código no es un literal. */
 type CopyList<Code extends CopyCode> = CopyCode extends Code
   ? string[]
-  : SplitCopyList<(typeof texts)[Code]["text"]>;
+  : SplitCopyList<(typeof copyCatalog)[Code]["text"]>;
 
 /** Un texto que el inventario marca como lista separada por " · ". */
 export function tList<const Code extends CopyCode>(code: Code): CopyList<Code> {
-  return splitCopyList(texts[code].text) as CopyList<Code>;
+  return splitCopyList(copyCatalog[code].text) as CopyList<Code>;
 }
 
 /**
@@ -41,10 +41,12 @@ export function tLabels<const Code extends CopyCode, const Values extends readon
   code: Code,
   values: Values & PairedWithList<CopyList<Code>, Values>,
 ): CopyLabels<Values[number]> {
-  return pairCopyLabels(splitCopyList(texts[code].text), values) as CopyLabels<Values[number]>;
+  return pairCopyLabels(splitCopyList(copyCatalog[code].text), values) as CopyLabels<
+    Values[number]
+  >;
 }
 
 /** Estado editorial del texto (Propuesta, Aprobado, Pendiente…). */
 export function copyStatus(code: CopyCode): string {
-  return texts[code].status;
+  return copyCatalog[code].status;
 }

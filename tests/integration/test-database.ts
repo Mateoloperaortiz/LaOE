@@ -1,3 +1,5 @@
+import { LOCAL_HOSTS } from "../../src/shared/lib/local-hosts";
+
 // Bases exclusivas para las pruebas de integración: nunca la de desarrollo, donde corre el poller.
 // Cada ranura concurrente de Vitest (`VITEST_POOL_ID`) usa la suya, para que el vaciado entre
 // pruebas de un archivo no borre lo que otro archivo está escribiendo en paralelo.
@@ -52,7 +54,7 @@ export function testDatabaseUrl(base: string, poolId = 1): string {
   const url = new URL(base);
   if (
     !["postgres:", "postgresql:"].includes(url.protocol) ||
-    !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+    !LOCAL_HOSTS.has(url.hostname) ||
     !/^\/[a-zA-Z0-9_-]+$/.test(url.pathname)
   ) {
     throw new Error(

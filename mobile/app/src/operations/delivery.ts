@@ -87,7 +87,7 @@ export function review(draft: Draft, delivery: Delivery) {
     ready: count > 0 && !error && (delivery.status === "OUT" || !partial),
   };
 }
-export function movement(draft: Draft, delivery: Delivery): Movement {
+export function buildMovement(draft: Draft, delivery: Delivery): Movement {
   const common = { requestId: draft.requestId, reservationId: delivery.id };
   if (delivery.status === "CONFIRMED")
     return {

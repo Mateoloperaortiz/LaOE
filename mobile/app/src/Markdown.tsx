@@ -2,8 +2,8 @@ import { type MarkedToken, marked, type Token, type Tokens } from "marked";
 import { type ReactNode, useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { PrivateImage } from "./Media";
-import { localRoute } from "./routes";
-import { Label, useColors } from "./theme";
+import { isLocalRoute } from "./routes";
+import { type Colors, Label, useColors } from "./theme";
 
 /** El desplazamiento en el texto identifica incluso las celdas o líneas repetidas. */
 function positions<T>(items: T[], text: (item: T) => string) {
@@ -15,7 +15,7 @@ function positions<T>(items: T[], text: (item: T) => string) {
   });
 }
 
-type Format = { c: ReturnType<typeof useColors>; open: (path: string) => void };
+type Format = { c: Colors; open: (path: string) => void };
 
 const emphasis = {
   strong: { fontFamily: "Jakarta600" },
@@ -86,7 +86,7 @@ function blocks(list: Token[], format: Format): ReactNode {
       case "paragraph":
       case "text": {
         const [image, ...others] = token.tokens ?? [];
-        if (image?.type === "image" && !others.length && localRoute(image.href))
+        if (image?.type === "image" && !others.length && isLocalRoute(image.href))
           return <PrivateImage key={start} path={image.href} label={image.text} />;
         return (
           <Label selectable key={start}>

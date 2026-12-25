@@ -16,7 +16,7 @@ import {
   SelloOE,
 } from "@/shared/brand";
 import { copyStatus, t } from "@/shared/copy";
-import { texts } from "@/shared/copy/textos.generated";
+import { copyCatalog } from "@/shared/copy/textos.generated";
 import { FunctionalLayer } from "./_ui/FunctionalLayer";
 import { Sample } from "./_ui/Sample";
 import { WorkComponents, type WorkParams } from "./_ui/WorkComponents";
@@ -51,7 +51,7 @@ const COLORS = [
 const COMMITTEE_SLUGS = ["a3", "pixel", "cigma", "gemis", "eco", "vision"];
 
 function PendingCopy() {
-  const pendingCodes = (Object.keys(texts) as (keyof typeof texts)[]).filter((code) =>
+  const pendingCodes = (Object.keys(copyCatalog) as (keyof typeof copyCatalog)[]).filter((code) =>
     copyStatus(code).startsWith("Pendiente"),
   );
   return (
@@ -66,7 +66,7 @@ function PendingCopy() {
       <ul className="grid list-none gap-1 p-0 text-sm sm:grid-cols-2">
         {pendingCodes.map((code) => (
           <li key={code}>
-            <code>{code}</code> · {texts[code].where}
+            <code>{code}</code> · {copyCatalog[code].where}
           </li>
         ))}
       </ul>

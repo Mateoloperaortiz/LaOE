@@ -40,18 +40,18 @@ export function parseCopy(markdown: string): Record<string, CopyEntry> {
 }
 
 export function renderCopy(entries: Record<string, CopyEntry>): string {
-  const body = Object.keys(entries)
-    .sort()
-    .map((code) => {
-      const entry = entries[code] as CopyEntry;
-      return `  ${JSON.stringify(code)}: {\n    where: ${JSON.stringify(entry.where)},\n    text: ${JSON.stringify(entry.text)},\n    owner: ${JSON.stringify(entry.owner)},\n    status: ${JSON.stringify(entry.status)},\n  },`;
-    })
+  const body = Object.entries(entries)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(
+      ([code, entry]) =>
+        `  ${JSON.stringify(code)}: {\n    where: ${JSON.stringify(entry.where)},\n    text: ${JSON.stringify(entry.text)},\n    owner: ${JSON.stringify(entry.owner)},\n    status: ${JSON.stringify(entry.status)},\n  },`,
+    )
     .join("\n");
   return `// Generado por scripts/copy-sync.ts desde ${COPY_SOURCE}. No editar a mano: corré npm run copy:sync.
 // Catálogo completo, con sus metadatos editoriales: solo servidor (ADR-081).
 import "server-only";
 
-export const texts = {
+export const copyCatalog = {
 ${body}
 } as const;
 `;
@@ -80,8 +80,8 @@ export function collectClientCodes(root = "src"): string[] {
     if (!text.includes(CLIENT_COPY_MODULE)) {
       continue;
     }
-    for (const match of text.matchAll(/["'`](T-\d+)["'`]/g)) {
-      codes.add(match[1] as string);
+    for (const [, code = ""] of text.matchAll(/["'`](T-\d+)["'`]/g)) {
+      codes.add(code);
     }
   }
   return [...codes].sort();
@@ -110,18 +110,22 @@ function renderClientCopy(subset: Record<string, string>): string {
     .join("\n");
   return `// Generado por scripts/copy-sync.ts: los textos que usan los archivos que importan @/shared/copy/client.
 // No editar a mano: corré npm run copy:sync.
-export const clientTexts = {
+export const clientCopyCatalog = {
 ${body}
 } as const;
 `;
 }
 
-/** El objeto literal que declara `const texts = {…}`, sin el `as const` de encima. */
+/** El objeto literal que declara `const copyCatalog = {…}`, sin el `as const` de encima. */
 function catalogIn(statement: ts.Statement): ts.ObjectLiteralExpression | null {
   const [declaration] = ts.isVariableStatement(statement)
     ? statement.declarationList.declarations
     : [];
-  if (!declaration || !ts.isIdentifier(declaration.name) || declaration.name.text !== "texts") {
+  if (
+    !declaration ||
+    !ts.isIdentifier(declaration.name) ||
+    declaration.name.text !== "copyCatalog"
+  ) {
     return null;
   }
   let catalog = declaration.initializer;
@@ -163,7 +167,7 @@ export function generatedTexts(source: string): Record<string, string> {
       return Object.fromEntries(catalog.properties.map(readEntry));
     }
   }
-  throw new Error(`${COPY_TARGET} no trae el catálogo \`texts\``);
+  throw new Error(`${COPY_TARGET} no trae el catálogo \`copyCatalog\``);
 }
 
 /**

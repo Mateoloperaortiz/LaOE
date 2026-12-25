@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, useWindowDimensions } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
-import { desktopPageWidth, isTabletWindow } from "../tabletLayout";
+import { isTabletWindow, tabletPageWidth } from "../tabletLayout";
 import { Button, ErrorText } from "../theme";
 import { MatchDetail } from "./MatchDetail";
 import { MatchList } from "./MatchList";
@@ -34,7 +34,7 @@ export function SportsScreen({
       contentContainerStyle={{
         padding: tabletWindow ? 28 : 20,
         gap: 16,
-        maxWidth: tabletWindow ? desktopPageWidth : 720,
+        maxWidth: tabletWindow ? tabletPageWidth : 720,
         width: "100%",
         alignSelf: "center",
         paddingBottom: 42,

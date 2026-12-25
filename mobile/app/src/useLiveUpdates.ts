@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { ApiError, watchAssembly } from "./api";
-import { onForeground } from "./appState";
+import { everyWhileActive, onForeground } from "./appState";
 
 export function useAssemblyUpdates(path: string, focused: boolean, refresh: () => void) {
   useEffect(() => {
@@ -47,5 +47,12 @@ export function useAssemblyUpdates(path: string, focused: boolean, refresh: () =
       stop();
       unsubscribe();
     };
+  }, [path, focused, refresh]);
+}
+
+export function useJudgeUpdates(path: string, focused: boolean, refresh: () => void) {
+  useEffect(() => {
+    if (!focused || !/^\/admin\/the-games\/[^/]+\/juez(?:\?|$)/.test(path)) return;
+    return everyWhileActive(refresh, 10_000);
   }, [path, focused, refresh]);
 }

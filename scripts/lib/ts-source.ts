@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import ts from "typescript";
 
 // Lo que comparten las medidas que leen TypeScript como texto, archivo por archivo y sin tipos.
@@ -9,6 +10,18 @@ export interface TextFile {
 
 export function parse(file: TextFile): ts.SourceFile {
   return ts.createSourceFile(file.path, file.text, ts.ScriptTarget.ES2022, true);
+}
+
+/** La ruta desde la raíz a la que apunta una carga de la casa; nulo si es un paquete o algo de Node. */
+export function localTarget(from: string, specifier: string): string | null {
+  if (specifier.startsWith("@/")) return `src/${specifier.slice(2)}`;
+  if (!specifier.startsWith(".")) return null;
+  return posix.join(posix.dirname(from), specifier);
+}
+
+/** Un `import("…")` que se ejecuta. */
+export function isImportCall(node: ts.Node): node is ts.ImportCall {
+  return ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
 }
 
 /** El renglón de un nodo, contando desde uno. */

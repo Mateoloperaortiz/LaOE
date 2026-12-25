@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { t, tList } from "../copy";
+import { t, tItem, tList } from "../copy";
 import { QRReader } from "../Scanner";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label } from "../theme";
@@ -8,7 +8,7 @@ import { Field } from "./controls";
 import { looksLikeCarnet } from "./hostQueue";
 import { TabletWorkArea } from "./TabletWorkArea";
 import type { HostPanelData } from "./types";
-import { countText, useHostReader } from "./useHostReader";
+import { useHostReader } from "./useHostReader";
 
 function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => void }) {
   const reader = useHostReader(data, reload);
@@ -39,7 +39,7 @@ function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => voi
       )}
       {pending > 0 && (
         <>
-          <Label>{countText("T-5007", 1, pending)}</Label>
+          <Label>{tItem("T-5007", 1, { n: pending })}</Label>
           <Button
             secondary
             busy={working}

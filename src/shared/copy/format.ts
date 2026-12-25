@@ -1,5 +1,5 @@
-// Las dos reglas de formato del inventario de textos. Las comparten el catálogo completo (servidor) y el
-// subconjunto de cliente (ADR-081), así que aquí no entra ninguno de los dos.
+// Las dos reglas de formato del inventario de textos. Las comparten el catálogo completo (servidor), el
+// subconjunto de cliente (ADR-081) y el de la app móvil, así que aquí no entra ninguno de los tres.
 
 export type CopyValues = Record<string, string | number>;
 

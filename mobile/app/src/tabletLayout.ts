@@ -1,4 +1,4 @@
-export const desktopPageWidth = 1152;
+export const tabletPageWidth = 1152;
 
 export function isTabletWindow(width: number, height: number, tabletDevice: boolean) {
   return tabletDevice && width >= 720 && height >= 500;

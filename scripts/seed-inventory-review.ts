@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { open, realpath } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createId } from "@paralleldrive/cuid2";
 import { count, eq, inArray, sql } from "drizzle-orm";
@@ -39,6 +39,7 @@ import { appConfig } from "@/modules/system/schema";
 import { pointSeparationPolicy, term } from "@/modules/terms/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { isInsideFolder } from "./lib/inside-folder";
 import { inventoryReviewTarget } from "./lib/inventory-review-guard";
 import { DAY, HOUR } from "./lib/seed-common";
 
@@ -97,9 +98,8 @@ async function accessDestination(args: string[]): Promise<string> {
     throw new Error("Indica --access-file con una ruta absoluta privada fuera del repo.");
   const root = await realpath(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
   const parent = await realpath(dirname(path));
-  const location = relative(root, parent);
-  const insideRepo = location !== ".." && !location.startsWith(`..${sep}`) && !isAbsolute(location);
-  if (insideRepo) throw new Error("El archivo de accesos debe quedar fuera del repo.");
+  if (isInsideFolder(root, parent))
+    throw new Error("El archivo de accesos debe quedar fuera del repo.");
   return resolve(parent, path.split(/[\\/]/).at(-1) ?? "");
 }
 

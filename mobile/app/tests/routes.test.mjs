@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   attendanceRoute,
   casaOrigin,
-  localRoute,
+  isLocalRoute,
   notificationRoute,
   signedStorageUrl,
   verifiedDestination,
@@ -26,8 +26,8 @@ test("un QR de asistencia conserva el código y la ocasión de la misma casa", (
 });
 
 test("las rutas internas conservan la búsqueda y se resuelven dentro de la casa", () => {
-  assert.ok(localRoute("/app/agenda?mes=2026-11"));
-  assert.ok(localRoute("/f/mi-formulario"));
+  assert.ok(isLocalRoute("/app/agenda?mes=2026-11"));
+  assert.ok(isLocalRoute("/f/mi-formulario"));
   for (const value of [
     "//otra.invalid",
     "/app/../admin",
@@ -36,7 +36,7 @@ test("las rutas internas conservan la búsqueda y se resuelven dentro de la casa
     "/\\otro",
     null,
   ]) {
-    assert.equal(localRoute(value), false);
+    assert.equal(isLocalRoute(value), false);
   }
 });
 

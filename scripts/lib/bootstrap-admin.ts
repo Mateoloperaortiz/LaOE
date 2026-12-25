@@ -4,7 +4,6 @@ import { shortAdvisoryLock } from "@/db/locks";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permissionGranted } from "@/domain-events/identity";
-import { getEnv } from "@/env";
 import { permission } from "@/modules/identity/schema";
 import { isInstitutionalEmail, personInputSchema } from "@/modules/people";
 import { membership, person } from "@/modules/people/schema";
@@ -161,7 +160,7 @@ async function grantAdmin(ctx: CommandContext, personId: string): Promise<void> 
 /** Cada lectura y escritura del bootstrap usa la misma transacción; no hay un alta parcial. */
 export async function bootstrapAdmin(raw: unknown): Promise<BootstrapAdminResult> {
   const input = bootstrapAdminInputSchema.parse(raw);
-  if (!isInstitutionalEmail(input.email, getEnv().INSTITUTIONAL_EMAIL_DOMAINS)) {
+  if (!isInstitutionalEmail(input.email)) {
     throw new BootstrapAdminError("El primer ADMIN necesita un correo institucional permitido");
   }
   return runCommand(SYSTEM_ACTOR, async (ctx) => {

@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { runCommand } from "@/db/tx";
-import { createTemplate, updatePreferencesAs } from "@/modules/comms";
+import { createTemplate, DEFAULT_PREFERENCES, updatePreferencesAs } from "@/modules/comms";
 import { campaign, campaignRecipient, emailTemplate, message } from "@/modules/comms/schema";
 import { form } from "@/modules/forms/schema";
 import { answerSurveyAs, createSurveyInvites } from "@/modules/participation";
@@ -169,15 +169,7 @@ async function seedCampaigns(db: Db, admin: string, members: Member[]): Promise<
 
 async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void> {
   const findMember = (fragment: string) => members.find((who) => who.email.includes(fragment));
-  const base = {
-    emailCampaigns: true,
-    pushAnnouncements: true,
-    pushPoints: true,
-    pushReminders: true,
-    pushWordle: true,
-    pushGamerStreak: false,
-  };
-  const variations: Array<[string, Partial<typeof base>]> = [
+  const variations: Array<[string, Partial<typeof DEFAULT_PREFERENCES>]> = [
     ["oe.demo.04", { emailCampaigns: false }],
     ["oe.demo.07", { pushPoints: false }],
     ["oe.demo.08", { pushAnnouncements: false, pushReminders: false }],
@@ -186,7 +178,10 @@ async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void
   for (const [fragment, change] of variations) {
     const who = findMember(fragment);
     if (!who) continue;
-    await updatePreferencesAs({ personId: who.id, ip: null }, { ...base, ...change });
+    await updatePreferencesAs(
+      { personId: who.id, ip: null },
+      { ...DEFAULT_PREFERENCES, ...change },
+    );
   }
   // Unos push ya registrados, para que Mensajes y la Persona 360 muestren los tres tipos.
   const pushes: Array<[string, "ANNOUNCEMENT" | "POINTS" | "REMINDER", string]> = [

@@ -1,6 +1,5 @@
-import { posix } from "node:path";
 import ts from "typescript";
-import { parse, type TextFile } from "./ts-source";
+import { isImportCall, localTarget, parse, type TextFile } from "./ts-source";
 
 // Lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (ADR-129). Cuenta lo que
 // queda después de compilar: un import solo de tipos no cuenta, pero sí el de un nombre que el archivo
@@ -66,7 +65,7 @@ function runtimeSpecifiers(file: TextFile): (string | null)[] {
       if (node.moduleSpecifier && !erasedExport(node)) found.push(written(node.moduleSpecifier));
       return;
     }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    if (isImportCall(node)) {
       const [argument] = node.arguments;
       found.push(argument ? written(argument) : null);
     }
@@ -74,13 +73,6 @@ function runtimeSpecifiers(file: TextFile): (string | null)[] {
   };
   visit(parse(file));
   return found;
-}
-
-/** La ruta desde la raíz a la que apunta una carga de la casa; nulo si es un paquete o algo de Node. */
-function localTarget(from: string, specifier: string): string | null {
-  if (specifier.startsWith("@/")) return `src/${specifier.slice(2)}`;
-  if (!specifier.startsWith(".")) return null;
-  return posix.join(posix.dirname(from), specifier);
 }
 
 /**

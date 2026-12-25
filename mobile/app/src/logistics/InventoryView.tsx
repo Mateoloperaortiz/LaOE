@@ -1,8 +1,8 @@
 import { View } from "react-native";
-import { t, tList } from "../copy";
+import { t, tItem, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label } from "../theme";
-import { Choice, DateField, Field } from "./controls";
+import { Choice, DateTimeField, Field } from "./controls";
 import { InventoryCatalogue } from "./InventoryCatalogue";
 import { TabletWorkArea } from "./TabletWorkArea";
 import type { InventoryPanelData } from "./types";
@@ -16,8 +16,8 @@ function LoanDates({ data, request, open }: Props & { open: (href: string) => vo
   return (
     <Card>
       {isTabletDevice && <Label kind="section">{t("T-4307")}</Label>}
-      <DateField label={t("T-4305")} value={start} change={request.setStart} time />
-      <DateField label={t("T-4306")} value={end} change={request.setEnd} time />
+      <DateTimeField label={t("T-4305")} value={start} change={request.setStart} time />
+      <DateTimeField label={t("T-4306")} value={end} change={request.setEnd} time />
       <Label kind="secondary">{t("T-4387")}</Label>
       <Button
         label={t("T-4307")}
@@ -85,9 +85,9 @@ function EventDates({ data, request }: Props) {
           {labels[8]} · {event.eventOn}
         </Label>
       ) : (
-        <DateField label={labels[8]} value={startDate} change={request.setStartDate} />
+        <DateTimeField label={labels[8]} value={startDate} change={request.setStartDate} />
       )}
-      <DateField
+      <DateTimeField
         label={labels[9]}
         value={request.endDate}
         min={event?.eventOn ?? startDate}
@@ -127,9 +127,7 @@ function RequestForm({ data, request, source }: Props & { source: Source }) {
       {request.purpose !== "OTHER" && (
         <Field label={labels[14]} value={request.reason} change={request.setReason} limit={2000} />
       )}
-      {total > 0 && (
-        <Label>{(tList("T-5069")[total === 1 ? 0 : 1] ?? "").replace("{n}", String(total))}</Label>
-      )}
+      {total > 0 && <Label>{tItem("T-5069", total === 1 ? 0 : 1, { n: total })}</Label>}
       <Button
         label={labels[1]}
         onPress={request.submit}

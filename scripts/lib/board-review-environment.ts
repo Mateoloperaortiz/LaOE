@@ -1,20 +1,14 @@
 import { createHmac } from "node:crypto";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
+import { LOCAL_HOSTS } from "@/shared/lib/local-hosts";
 import {
   type AppliedMigration,
   compareJournalWithApplied,
+  type MigrationRegistry,
+  readAppliedMigrations,
   readJournalMigrations,
 } from "./migration-journal";
-
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const SQL_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
-
-type QueryClient = {
-  query: (
-    text: string,
-    values?: readonly unknown[],
-  ) => Promise<{ rows: Record<string, unknown>[] }>;
-};
 
 export function assertReviewSessionCurrent({
   sessionRevision,
@@ -41,46 +35,24 @@ export function assertReviewSessionCurrent({
   }
 }
 
-export async function readAppliedMigrationsFromClient(
-  client: QueryClient,
-  target: { migrationsSchema?: string; migrationsTable?: string } = {},
-): Promise<AppliedMigration[]> {
-  const schema = target.migrationsSchema ?? "drizzle";
-  const table = target.migrationsTable ?? "__drizzle_migrations";
-  if (!SQL_IDENTIFIER.test(schema) || !SQL_IDENTIFIER.test(table)) {
-    throw new Error("Nombre de esquema o tabla de migraciones inválido.");
-  }
-  const exists = await client.query(
-    "select 1 from pg_tables where schemaname = $1 and tablename = $2",
-    [schema, table],
-  );
-  if (exists.rows.length === 0) return [];
-  const applied = await client.query(`select hash, created_at from "${schema}"."${table}"`);
-  return applied.rows.map((row) => ({
-    hash: String(row.hash ?? ""),
-    createdAt: Number(row.created_at),
-  }));
-}
-
 export async function verifyReviewSession({
   sessionRevision,
   currentRevision,
   databaseUrl,
   migrationsFolder = "drizzle",
-  migrationsSchema = "drizzle",
-}: {
+  ...registry
+}: MigrationRegistry & {
   sessionRevision: string;
   currentRevision: string;
   databaseUrl: string;
   migrationsFolder?: string;
-  migrationsSchema?: string;
 }): Promise<void> {
   const journal = readJournalMigrations(migrationsFolder);
   const client = new Client({ connectionString: databaseUrl });
   let applied: AppliedMigration[];
   try {
     await client.connect();
-    applied = await readAppliedMigrationsFromClient(client, { migrationsSchema });
+    applied = await readAppliedMigrations(drizzle(client), registry);
   } finally {
     await client.end().catch(() => undefined);
   }

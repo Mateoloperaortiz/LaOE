@@ -67,7 +67,7 @@ async function schedule(identifier: string, endsAt: string) {
     trigger: {
       type: notifications.SchedulableTriggerInputTypes.DATE,
       date: new Date(reminderTime(endsAt)),
-      channelId: channelId,
+      channelId,
     },
   });
 }

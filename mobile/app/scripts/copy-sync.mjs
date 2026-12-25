@@ -20,7 +20,12 @@ const files = fs
   .readdirSync(path.join(root, "src"), { recursive: true })
   .filter((name) => /\.tsx?$/.test(name));
 const used = new Set();
-for (const file of ["../App.tsx", "../../../src/shared/sport-surface.ts", ...files]) {
+for (const file of [
+  "../App.tsx",
+  "../../../src/shared/sport-surface.ts",
+  "../../../src/modules/participation/denial-copy.ts",
+  ...files,
+]) {
   const code = fs.readFileSync(path.join(root, "src", file), "utf8");
   for (const [textCode] of code.matchAll(/T-\d+/g)) used.add(textCode);
 }

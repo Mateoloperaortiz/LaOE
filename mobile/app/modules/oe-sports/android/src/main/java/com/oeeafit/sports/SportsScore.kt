@@ -34,7 +34,7 @@ internal object SportsScore {
     val prior = prefs.getInt("version.$id", -1)
     if (version <= prior) return
     val manager = manager(ctx)
-    // A final recorded after the match must not create a broadcast that never went live.
+    // Un resultado final cargado después del partido no abre una transmisión que nunca estuvo en vivo.
     if (status == "ended" || (status == "final" && prior < 0)) {
       manager.cancel(id, NUMBER)
     } else {

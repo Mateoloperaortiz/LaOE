@@ -1,7 +1,7 @@
 import { useNavigationContainerRef } from "@react-navigation/native";
 import { useCallback, useRef, useState } from "react";
 import type { Tab } from "./MemberNavigation";
-import { localRoute } from "./routes";
+import { isLocalRoute } from "./routes";
 
 export type StackParams = { Home: { path: string }; Detail: { path: string } };
 
@@ -30,7 +30,7 @@ export function useMemberNavigation(tabs: Tab[], start: string) {
   );
   const open = useCallback(
     (p: string) => {
-      if (!navigation.isReady() || !localRoute(p)) return;
+      if (!navigation.isReady() || !isLocalRoute(p)) return;
       if (tabs.some((tab) => tab.path === p)) {
         choose(p);
         return;

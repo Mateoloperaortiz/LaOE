@@ -108,6 +108,7 @@ import {
   sportScoreMode,
 } from "@/modules/participation/schema";
 import { SUDOKU_DIFFICULTIES } from "@/modules/participation/sudoku-engine";
+import { WORDLE_LETTER_STATES } from "@/modules/participation/wordle-rules";
 import { statusLabel as memberStatusLabel, stageLabel } from "@/modules/people/admin";
 import { APPOINTMENT_KINDS } from "@/modules/people/domain/appointment-kinds";
 import { appointmentLabel } from "@/modules/people/domain/appointments";
@@ -1352,6 +1353,12 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     order: "CHALLENGE_FILTER_KEYS",
     positions: { abiertos: 0, mios: 1, cerrados: 2 },
     canonical: CHALLENGE_FILTER_KEYS,
+  },
+  {
+    code: "T-1240",
+    order: "WORDLE_LETTER_STATES",
+    positions: { correct: 0, present: 1, absent: 2 },
+    canonical: WORDLE_LETTER_STATES,
   },
   {
     code: "T-2639",

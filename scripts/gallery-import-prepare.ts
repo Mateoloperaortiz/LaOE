@@ -23,6 +23,7 @@ import {
   type SourceEntry,
   sourceIndexSchema,
 } from "./gallery-import-model";
+import { isInsideFolder } from "./lib/inside-folder";
 import { sha256 } from "./lib/sha256";
 
 const execute = promisify(execFile);
@@ -62,12 +63,8 @@ export function failedWith(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code;
 }
 
-function isWithin(path: string, folder: string): boolean {
-  return path === folder || path.startsWith(`${folder}${sep}`);
-}
-
 export function isInRepository(path: string): boolean {
-  return isWithin(path, REPO_ROOT);
+  return isInsideFolder(REPO_ROOT, path);
 }
 
 export async function optionalGalleryJson<T>(
@@ -324,7 +321,7 @@ const highlightsSchema = z.object({ images: z.array(z.object({ source: z.string(
 
 /** Crea la carpeta privada y comprueba que quede fuera del repositorio y del origen, enlaces incluidos. */
 async function openPrivateOutput(path: string, sourceRoot: string): Promise<string> {
-  const exposed = (folder: string) => isInRepository(folder) || isWithin(folder, sourceRoot);
+  const exposed = (folder: string) => isInRepository(folder) || isInsideFolder(sourceRoot, folder);
   const requested = resolve(path);
   if (exposed(requested)) {
     throw new GalleryImportError(

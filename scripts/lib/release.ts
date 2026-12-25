@@ -2,13 +2,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { is, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
-import { type Db, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { logger } from "@/shared/log";
 import {
-  type AppliedMigration,
   compareJournalWithApplied,
   findSkippedByMigrator,
   lastAppliedMark,
+  type MigrationRegistry,
+  readAppliedMigrations,
   readJournalMigrations,
 } from "./migration-journal";
 
@@ -79,35 +80,6 @@ export async function schemaRequiredIndexes(
 
 const REQUIRED_EXTENSIONS = ["pg_trgm"];
 
-/** De dónde salen las migraciones y dónde las registra el migrador. */
-type MigrationTarget = {
-  migrationsFolder: string;
-  migrationsSchema: string;
-  migrationsTable: string;
-};
-
-// El esquema y la tabla son los que Drizzle usa si no se le dice nada.
-const DEFAULT_TARGET: MigrationTarget = {
-  migrationsFolder: "drizzle",
-  migrationsSchema: "drizzle",
-  migrationsTable: "__drizzle_migrations",
-};
-
-/** Las filas de la tabla de migraciones. En una base vacía la tabla todavía no existe: no hay ninguna, y no la crea. */
-async function readAppliedMigrations(db: Db, target: MigrationTarget): Promise<AppliedMigration[]> {
-  const exists = await db.execute(
-    sql`select 1 from pg_tables where schemaname = ${target.migrationsSchema} and tablename = ${target.migrationsTable}`,
-  );
-  if (exists.rows.length === 0) {
-    return [];
-  }
-  const table = sql`${sql.identifier(target.migrationsSchema)}.${sql.identifier(target.migrationsTable)}`;
-  const applied = await db.execute<{ hash: string; created_at: string | null }>(
-    sql`select hash, created_at from ${table}`,
-  );
-  return applied.rows.map((row) => ({ hash: row.hash, createdAt: Number(row.created_at) }));
-}
-
 // La guarda sabe qué entradas no tienen registro y cuál es la última marca aplicada, no por qué: una rama
 // que se mezcló tarde o una base local que viene de otra rama dan lo mismo. Por eso van los dos remedios.
 const UNAPPLIED_REMEDIES =
@@ -119,9 +91,9 @@ const UNAPPLIED_REMEDIES =
  * (ADR-117): si hay alguna así, falla antes de tocar la base, y al final cada entrada debe tener registro.
  */
 export async function applyMigrationsAndVerify(
-  overrides: Partial<MigrationTarget> = {},
+  overrides: MigrationRegistry & { migrationsFolder?: string } = {},
 ): Promise<void> {
-  const target = { ...DEFAULT_TARGET, ...overrides };
+  const target = { migrationsFolder: "drizzle", ...overrides };
   const db = getDb();
   const journal = readJournalMigrations(target.migrationsFolder);
 

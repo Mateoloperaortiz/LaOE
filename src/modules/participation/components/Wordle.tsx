@@ -2,14 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { type Dispatch, type SetStateAction, useEffect, useId, useRef } from "react";
-import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
+import { t, tLabels, tList } from "@/shared/copy/client";
 import { civilNoon } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { ArrowsHorizontalIcon } from "@/shared/ui/icons/ArrowsHorizontalIcon";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
-import { normalizeGameWord } from "../game-word";
-import { isWordleWord, WORDLE_MAX_ATTEMPTS, wordleReward } from "../wordle-rules";
+import { WORDLE_DENIAL_COPY } from "../denial-copy";
+import {
+  isWordleWord,
+  knownWordleLetters,
+  typedWordleWord,
+  WORDLE_KEYBOARD,
+  WORDLE_LETTER_STATES,
+  WORDLE_MAX_ATTEMPTS,
+  wordleReward,
+} from "../wordle-rules";
 import type {
   SubmitWordleInput,
   TodayWordle,
@@ -22,10 +30,8 @@ import { RewardTable, Unavailable } from "./GameParts";
 import { dayLabel, prizeLabel } from "./game-copy";
 import { useDailyGame } from "./use-game";
 
-const KEYS = ["QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"];
 const ROWS = Array.from({ length: WORDLE_MAX_ATTEMPTS }, (_, index) => index);
 const COLUMNS = [0, 1, 2, 3, 4];
-const STATES = ["correct", "present", "absent"] as const;
 const COLORS: Record<WordleLetterState, string> = {
   correct: "border-oe-blue bg-oe-blue text-oe-navy",
   present: "border-oe-yellow bg-oe-yellow text-oe-navy",
@@ -38,9 +44,7 @@ const MARKS: Record<WordleLetterState, typeof CheckIcon> = {
   present: ArrowsHorizontalIcon,
   absent: XIcon,
 };
-const [correct, present, absent] = tList("T-1240");
-const LABELS: Record<WordleLetterState, string> = { correct, present, absent };
-const WEIGHT = { absent: 1, present: 2, correct: 3 } as const;
+const LABELS = tLabels("T-1240", WORDLE_LETTER_STATES);
 const UNMARKED = "border-borde bg-fondo text-tinta";
 // Con estas negativas ya no se puede seguir jugando hoy.
 const BLOCKING: ReadonlySet<WordleDenial> = new Set([
@@ -49,41 +53,8 @@ const BLOCKING: ReadonlySet<WordleDenial> = new Set([
   "NOT_ELIGIBLE",
   "EXPIRED",
 ]);
-const ERROR_COPY: Record<WordleDenial, ClientCopyCode> = {
-  INVALID_INPUT: "T-1243",
-  NOT_FOUND: "T-1255",
-  NOT_ELIGIBLE: "T-1250",
-  NO_TERM: "T-1249",
-  TERM_CLOSED: "T-1249",
-  EXPIRED: "T-1252",
-  FINISHED: "T-1267",
-  STALE_ATTEMPT: "T-1253",
-  UNKNOWN_WORD: "T-1244",
-  DICTIONARY_UNAVAILABLE: "T-1251",
-  EXHAUSTED: "T-1251",
-  REQUEST_CONFLICT: "T-1255",
-};
-
-function keyboardWord(value: string): string {
-  return normalizeGameWord(value)
-    .replace(/[^A-ZÑ]/g, "")
-    .slice(0, 5);
-}
 
 type Attempts = WordleGameView["attempts"];
-
-/** El mejor estado que ya se sabe de cada letra, para pintar el teclado. */
-function knownLetters(attempts: Attempts): Map<string, WordleLetterState> {
-  const known = new Map<string, WordleLetterState>();
-  for (const attempt of attempts) {
-    Array.from(attempt.guess).forEach((letter, index) => {
-      const state = attempt.feedback[index];
-      const before = known.get(letter);
-      if (state && (!before || WEIGHT[state] > WEIGHT[before])) known.set(letter, state);
-    });
-  }
-  return known;
-}
 
 function statusText(initial: TodayWordle, game: WordleGameView | null, active: boolean): string {
   switch (game?.status) {
@@ -152,10 +123,10 @@ type KeyboardProps = {
 };
 
 function Keyboard({ attempts, disabled, onLetter }: KeyboardProps) {
-  const known = knownLetters(attempts);
+  const known = knownWordleLetters(attempts);
   return (
     <fieldset aria-label={t("T-1259")} className="flex flex-col gap-1">
-      {KEYS.map((keys) => (
+      {WORDLE_KEYBOARD.map((keys) => (
         <div key={keys} className="flex justify-center gap-1">
           {Array.from(keys).map((letter) => {
             const state = known.get(letter);
@@ -215,7 +186,7 @@ function GuessForm({ attempts, draft, onDraft, pending, retrying, onSubmit }: Gu
         ref={input}
         id={inputId}
         value={draft}
-        onChange={(event) => onDraft(keyboardWord(event.target.value))}
+        onChange={(event) => onDraft(typedWordleWord(event.target.value))}
         disabled={!editable}
         autoComplete="off"
         autoCapitalize="characters"
@@ -226,7 +197,7 @@ function GuessForm({ attempts, draft, onDraft, pending, retrying, onSubmit }: Gu
       <Keyboard
         attempts={attempts}
         disabled={!editable}
-        onLetter={(letter) => onDraft((value) => keyboardWord(value + letter))}
+        onLetter={(letter) => onDraft((value) => typedWordleWord(value + letter))}
       />
       <div className="flex flex-wrap gap-2">
         <button
@@ -257,7 +228,7 @@ function Guide({ nextAvailableAt }: { nextAvailableAt: string | null }) {
       className="flex flex-col gap-5 border-borde lg:border-l lg:pl-8"
     >
       <div className="flex flex-wrap gap-3 text-xs font-semibold">
-        {STATES.map((state) => {
+        {WORDLE_LETTER_STATES.map((state) => {
           const Mark = MARKS[state];
           return (
             <span key={state} className="flex items-center gap-1.5">
@@ -313,7 +284,7 @@ function useWordleGame({ initial, onStart, onGuess }: Props) {
       if (result.game) today.setGame(result.game);
       if (result.ok || result.reason === "STALE_ATTEMPT") setDraft("");
       if (!result.ok) {
-        setMessage(t(ERROR_COPY[result.reason]));
+        setMessage(t(WORDLE_DENIAL_COPY[result.reason]));
         if (BLOCKING.has(result.reason)) today.setBlocked(true);
       }
     }, request);
@@ -355,7 +326,7 @@ function Actions({ play, availability }: ActionsProps) {
           {t("T-1232")}
         </button>
       ) : null}
-      <Unavailable availability={availability} copy={ERROR_COPY} />
+      <Unavailable availability={availability} copy={WORDLE_DENIAL_COPY} />
       {newDay ? <p className="text-sm font-semibold">{t("T-1266")}</p> : null}
       {!play.active && retry ? (
         <button

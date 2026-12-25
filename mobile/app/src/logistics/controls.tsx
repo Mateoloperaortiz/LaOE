@@ -121,7 +121,7 @@ function wallDate(value: string) {
       )
     : new Date();
 }
-export function DateField({
+export function DateTimeField({
   label,
   value,
   change,

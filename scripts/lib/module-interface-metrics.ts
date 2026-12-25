@@ -1,6 +1,5 @@
-import { posix } from "node:path";
 import ts from "typescript";
-import { lineOf, parse, type TextFile } from "./ts-source";
+import { isImportCall, lineOf, localTarget, parse, type TextFile } from "./ts-source";
 
 // Qué exporta el `index.ts` de cada módulo de `src/modules` y quién se lo importa por nombre (spec #238).
 // Un nombre se queda si lo importa un archivo de producción de fuera del módulo, o un componente del
@@ -55,13 +54,8 @@ const INDEX = /^src\/modules\/([^/]+)\/index\.ts$/;
 
 /** El archivo del repo al que apunta un import, sin extensión ni `/index`; `null` si es un paquete. */
 function resolved(from: string, specifier: string): string | null {
-  if (!specifier.startsWith("@/") && !specifier.startsWith(".")) {
-    return null;
-  }
-  const path = specifier.startsWith("@/")
-    ? `src/${specifier.slice(2)}`
-    : posix.join(posix.dirname(from), specifier);
-  return path.replace(/\.(ts|tsx|mts)$/, "").replace(/\/index$/, "");
+  const path = localTarget(from, specifier);
+  return path?.replace(/\.(ts|tsx|mts)$/, "").replace(/\/index$/, "") ?? null;
 }
 
 /** El módulo cuyo `index.ts` nombra el import: por el alias, con `/index` o por una ruta relativa. */
@@ -268,10 +262,6 @@ function initializerOf(name: string, site: MockSite): ts.Expression | undefined 
   const body = site.factory.body;
   const local = ts.isBlock(body) ? declaredIn(body.statements, name) : undefined;
   return (local ?? declaredIn(site.source.statements, name))?.initializer;
-}
-
-function isImportCall(call: ts.CallExpression): boolean {
-  return call.expression.kind === ts.SyntaxKind.ImportKeyword;
 }
 
 /**

@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { LOCAL_HOSTS } from "@/shared/lib/local-hosts";
 import walletCredentials from "../fixtures/wallet/toy-credentials.json" with { type: "json" };
-
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function localDatabaseUrl(base: string): URL {
   const url = new URL(base);

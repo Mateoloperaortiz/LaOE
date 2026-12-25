@@ -4,23 +4,16 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Env, parseEnv } from "../src/env";
+import {
+  APPLE_WALLET,
+  type Env,
+  GOOGLE_WALLET,
+  type PlatformVariables,
+  parseEnv,
+} from "../src/env";
 
 // Auditoría local: no importa DB, dominio ni transportes. --fixtures usa solo suites unitarias.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const appleKeys = [
-  "APPLE_PASS_TYPE_ID",
-  "APPLE_TEAM_ID",
-  "APPLE_PASS_CERT_BASE64",
-  "APPLE_PASS_KEY_BASE64",
-  "APPLE_PASS_KEY_PASSPHRASE",
-] as const;
-const googleKeys = [
-  "GOOGLE_WALLET_ISSUER_ID",
-  "GOOGLE_WALLET_SA_EMAIL",
-  "GOOGLE_WALLET_SA_KEY_BASE64",
-  "GOOGLE_WALLET_CLASS_SUFFIX",
-] as const;
 const g4Fingerprint = "EA4757885538DD8CB59FF4556F676087D83C85E70902C122E42C0808B5BCE14C";
 let failures = 0;
 
@@ -130,22 +123,24 @@ function checkAppleCertificate(env: Env, g4: X509Certificate | undefined): void 
   } else report("OK", "Apple: firma del certificado comprobada contra WWDR G4.");
 }
 
+function isDeclared({ required, optional = [] }: PlatformVariables): boolean {
+  return [...required, ...optional].some((key) => process.env[key]);
+}
+
 /** Valida lo configurado de un proveedor; `inspect` mira más allá del parser. */
 function checkProvider(
   label: string,
-  keys: readonly string[],
+  { required, optional = [], independent = [] }: PlatformVariables,
   enabled: boolean,
   inspect?: (env: Env) => void,
 ): void {
   try {
-    const env = walletEnv(keys);
+    const env = walletEnv([...required, ...optional, ...independent]);
     report("OK", `${label}: ${enabled ? "configuración completa y PEM/IDs válidos" : "apagado"}.`);
     inspect?.(env);
   } catch {
     // No imprimir errores del parser/OpenSSL ni sus valores de entrada.
-    const missing = keys.filter(
-      (key) => !key.endsWith("PASSPHRASE") && !key.endsWith("CLASS_SUFFIX") && !process.env[key],
-    );
+    const missing = required.filter((key) => !process.env[key]);
     const reason =
       enabled && missing.length
         ? `faltan ${missing.join(", ")}`
@@ -176,12 +171,10 @@ function checkAppUrl(): void {
 }
 
 function checkConfig(g4: X509Certificate | undefined): void {
-  const appleOn = appleKeys.some((key) => Boolean(process.env[key]));
-  const googleOn = googleKeys.some(
-    (key) => key !== "GOOGLE_WALLET_CLASS_SUFFIX" && Boolean(process.env[key]),
-  );
-  checkProvider("Apple Wallet", appleKeys, appleOn, (env) => checkAppleCertificate(env, g4));
-  checkProvider("Google Wallet", googleKeys, googleOn);
+  const appleOn = isDeclared(APPLE_WALLET);
+  const googleOn = isDeclared(GOOGLE_WALLET);
+  checkProvider("Apple Wallet", APPLE_WALLET, appleOn, (env) => checkAppleCertificate(env, g4));
+  checkProvider("Google Wallet", GOOGLE_WALLET, googleOn);
   if (appleOn || googleOn) checkAppUrl();
   if (googleOn && process.env.JOBS_ENABLED !== "true") {
     report("AVISO", "JOBS_ENABLED no está activo: comprobar el worker antes de habilitar Google.");

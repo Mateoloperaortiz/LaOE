@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import type { SportMatch, SportScore } from "../../../../src/shared/sport-match";
+import type {
+  SPORT_MATCH_ACTIONS,
+  SportMatch,
+  SportScore,
+} from "../../../../src/shared/sport-match";
 import { ApiError, errorMessage, request } from "../api";
 import { onForeground } from "../appState";
 import { tList } from "../copy";
@@ -12,6 +16,9 @@ const hasStatus = (e: unknown, statuses: number[]) =>
 
 const refreshEvery = { scheduled: 60_000, live: 12_000, final: null };
 
+type MatchAction = (typeof SPORT_MATCH_ACTIONS)[number];
+type EditorAction = Extract<MatchAction, "score" | "finish">;
+
 export type SportsFeed = ReturnType<typeof useSportsFeed>;
 
 /** El calendario, o un partido si llega `id`: lo mantiene al día y manda los cambios de a uno. */
@@ -22,7 +29,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
   const [readError, setReadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [editor, setEditor] = useState<{ match: SportMatch; finish: boolean } | null>(null);
+  const [editor, setEditor] = useState<{ match: SportMatch; action: EditorAction } | null>(null);
   const seenVersion = useRef<number | null>(null);
   const active = useRef(false);
   const mutating = useRef(false);
@@ -79,7 +86,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
     };
   }, [refreshInterval, focused, reload]);
 
-  async function send(action: string, source: SportMatch, score?: SportScore) {
+  async function send(action: MatchAction, source: SportMatch, score?: SportScore) {
     if (mutating.current) return;
     controller.current?.abort();
     mutating.current = true;
@@ -125,7 +132,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
     busy,
     refreshing,
     editor,
-    edit: (source: SportMatch, finish: boolean) => setEditor({ match: source, finish }),
+    edit: (source: SportMatch, action: EditorAction) => setEditor({ match: source, action }),
     closeEditor,
     refresh,
     send,

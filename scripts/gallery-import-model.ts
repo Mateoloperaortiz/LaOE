@@ -1,8 +1,13 @@
 import { posix } from "node:path";
 import { z } from "zod";
-import { GALLERY_HASH, GALLERY_SLUG } from "@/modules/content/domain/gallery-pure";
+import {
+  GALLERY_HASH,
+  GALLERY_SLUG,
+  galleryKey,
+  galleryWidths,
+} from "@/modules/content/domain/gallery-pure";
+import { stripAccents } from "@/shared/lib/accents";
 
-const GALLERY_WIDTHS = [480, 960, 1600, 2400] as const;
 export const GALLERY_PREPARATION_VERSION = 1;
 const sha256 = z.string().regex(GALLERY_HASH);
 const positive = z.number().int().positive();
@@ -92,9 +97,7 @@ const albumDefinitions = [
   ["la-oe-en-dias", "La OE en DÍAS"],
 ] as const;
 
-function normalized(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
+const normalized = (value: string) => stripAccents(value).toLowerCase();
 
 export function isExcludedGalleryDirectory(name: string): boolean {
   return normalized(name).includes("jugador");
@@ -188,12 +191,12 @@ export function planGalleryAlbums(entries: SourceEntry[]): Preparation["albums"]
 
 export function galleryVariantWidths(width: number): number[] {
   if (!Number.isInteger(width) || width < 1) throw new GalleryImportError("Ancho de foto inválido");
-  return [...new Set(GALLERY_WIDTHS.map((target) => Math.min(target, width)))];
+  return galleryWidths(width);
 }
 
 export function galleryObjectKey(collection: string, hash: string, width: number): string {
   if (!GALLERY_SLUG.test(collection) || !GALLERY_HASH.test(hash)) {
     throw new GalleryImportError("Colección o SHA256 inválidos para una clave privada");
   }
-  return `fotos/${collection}/${hash}/w${width}.webp`;
+  return galleryKey(collection, hash, width);
 }

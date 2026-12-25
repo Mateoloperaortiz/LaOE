@@ -7,12 +7,12 @@ export function MemberHomeHeader({
   screen,
   home,
   open,
-  desktop = false,
+  tablet = false,
 }: {
   screen: Screen;
   home: NonNullable<Screen["home"]>;
   open: (path: string) => void;
-  desktop?: boolean;
+  tablet?: boolean;
 }) {
   const c = useColors();
   return (
@@ -26,7 +26,7 @@ export function MemberHomeHeader({
         rowGap: 8,
       }}
     >
-      <View style={{ flexShrink: 1, gap: desktop ? 8 : 4 }}>
+      <View style={{ flexShrink: 1, gap: tablet ? 8 : 4 }}>
         <Label kind="title">{screen.title}</Label>
         {screen.subtitle && <Label color={c.muted}>{screen.subtitle}</Label>}
       </View>
@@ -71,7 +71,7 @@ export function MemberHomeHeader({
               flexShrink: 1,
               gap: 2,
               justifyContent: "center",
-              alignItems: desktop ? "flex-end" : "flex-start",
+              alignItems: tablet ? "flex-end" : "flex-start",
             }}
           >
             <Label kind="card">{home.balance.label}</Label>

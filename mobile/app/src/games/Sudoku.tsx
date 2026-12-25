@@ -1,16 +1,16 @@
+import { SUDOKU_DENIAL_COPY } from "@domain/participation/denial-copy";
 import {
   looksSolved,
   SUDOKU_DIFFICULTIES,
   SUDOKU_RULES_VERSION,
   sudokuReward,
 } from "@domain/participation/sudoku-engine";
-import { sudokuEmptyCells } from "@domain/participation/sudoku-play";
+import { countSudokuEmptyCells } from "@domain/participation/sudoku-play";
 import type { TodaySudoku } from "@domain/participation/sudoku-types";
 import { Switch, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label } from "../theme";
-import { sudokuError } from "./errors";
 import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
 import { SudokuGrid } from "./SudokuGrid";
 import { type SudokuBoard, type SudokuGame, useSudoku } from "./useSudoku";
@@ -94,7 +94,7 @@ function OpenBoard({ game, board }: { game: SudokuGame; board: SudokuBoard }) {
         {tList("T-2681")[SUDOKU_DIFFICULTIES.indexOf(difficulty)]} ·{" "}
         {tList("T-2683")[assisted ? 1 : 0]}
       </Label>
-      <Label>{t("T-2702", { n: sudokuEmptyCells(board.play.values) })}</Label>
+      <Label>{t("T-2702", { n: countSudokuEmptyCells(board.play.values) })}</Label>
       <SudokuGrid board={board} select={game.setSelected} />
     </>
   );
@@ -160,7 +160,7 @@ function Today({ game, day }: { game: SudokuGame; day: TodaySudoku }) {
   const statistics = <Statistics solved={day.solved} />;
   const blocked =
     day.availability !== "AVAILABLE"
-      ? sudokuError[day.availability]
+      ? SUDOKU_DENIAL_COPY[day.availability]
       : run && run.rulesVersion !== SUDOKU_RULES_VERSION && "T-2717";
   if (blocked)
     return (

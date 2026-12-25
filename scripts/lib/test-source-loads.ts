@@ -1,6 +1,5 @@
-import { posix } from "node:path";
 import ts from "typescript";
-import { nodesIn, parse, type TextFile } from "./ts-source";
+import { isImportCall, localTarget, nodesIn, parse, type TextFile } from "./ts-source";
 
 // Las cargas de `src` que no nombran lo que toman (ADR-128): con ellas knip deja de marcar los exports
 // sin uso del archivo. Solo lee texto: quien llama decide qué archivos le pasa.
@@ -9,24 +8,13 @@ import { nodesIn, parse, type TextFile } from "./ts-source";
 export interface UnnamedLoad {
   path: string;
   /**
-   * `memberRead` es la lectura: un miembro leído sobre la carga, `(await import("…")).nombre`.
-   * `wholeFile` es el archivo entero, la carga que no llega a un nombre: la que algo esparce, devuelve, recibe o guarda sin decir qué toma; el
-   * `import * as` al que no se le lee ningún miembro por nombre, y el `export * from`.
+   * `memberRead` es un miembro leído sobre la carga, `(await import("…")).nombre`. `wholeFile` es la
+   * carga que no llega a un nombre: la que algo esparce, devuelve, recibe o guarda sin decir qué toma,
+   * el `import * as` al que no se le lee ningún miembro por nombre y el `export * from`.
    */
   form: "memberRead" | "wholeFile";
   /** El archivo de `src`, como lo escribe la prueba. */
   specifier: string;
-}
-
-/** Si lo que se carga es un archivo de `src`: va con el alias `@/` o con una ruta relativa que cae ahí. */
-function pointsToSrc(from: string, specifier: string): boolean {
-  if (specifier.startsWith("@/")) {
-    return true;
-  }
-  return (
-    specifier.startsWith(".") &&
-    posix.normalize(posix.join(posix.dirname(from), specifier)).startsWith("src/")
-  );
 }
 
 /**
@@ -227,7 +215,9 @@ function takesWholeFile(node: ts.ImportDeclaration | ts.ExportDeclaration): bool
 
 /** El archivo de `src` que una carga nombra con un texto, o nada si no cae en `src`. */
 function srcSpecifier(from: string, specifier: ts.Expression | undefined): string | null {
-  return specifier && ts.isStringLiteralLike(specifier) && pointsToSrc(from, specifier.text)
+  return specifier &&
+    ts.isStringLiteralLike(specifier) &&
+    localTarget(from, specifier.text)?.startsWith("src/")
     ? specifier.text
     : null;
 }
@@ -250,7 +240,7 @@ export function unnamedSourceLoads(files: TextFile[]): UnnamedLoad[] {
   const found: UnnamedLoad[] = [];
   for (const file of files) {
     for (const node of nodesIn(parse(file))) {
-      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      if (isImportCall(node)) {
         const specifier = srcSpecifier(file.path, node.arguments[0]);
         const form = specifier === null ? null : unnamedForm(node);
         if (specifier !== null && form) {

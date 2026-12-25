@@ -7,7 +7,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** A session-revocable fixture credential, private to this installation and excluded from backup. */
+/** Credencial del calendario: se revoca con la sesión, es de esta instalación y no entra en copias de seguridad. */
 internal object FixtureAccess {
   private fun file(ctx: Context) = AtomicFile(File(ctx.noBackupFilesDir, "sports-widget.access"))
   @Synchronized private fun read(ctx: Context) =

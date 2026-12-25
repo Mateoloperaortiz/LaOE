@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import type { SportMatch } from "../../../../src/shared/sport-match";
-import { t, tList } from "../copy";
+import { t, tItem, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label } from "../theme";
 import { dateTime, matchTeams, sides } from "./match";
@@ -51,7 +51,7 @@ function PhonePoints({ match, feed }: Props) {
         <Button
           key={side}
           disabled={feed.busy || (match.score?.[side] ?? 0) >= 999}
-          label={tList("T-5229")[6].replace("{equipo}", teams[side])}
+          label={tItem("T-5229", 6, { equipo: teams[side] })}
           onPress={() => void feed.send(`point-${side}`, match)}
         />
       ))}
@@ -84,12 +84,17 @@ function ReporterActions({ match, feed }: Props) {
             secondary
             label={t("T-5237")}
             disabled={busy}
-            onPress={() => edit(match, false)}
+            onPress={() => edit(match, "score")}
           />
         </>
       )}
       {started && (
-        <Button secondary label={controls[3]} disabled={busy} onPress={() => edit(match, true)} />
+        <Button
+          secondary
+          label={controls[3]}
+          disabled={busy}
+          onPress={() => edit(match, "finish")}
+        />
       )}
       {scheduled && (
         <Button
@@ -125,10 +130,10 @@ function Editor({ feed: { editor, busy, closeEditor, send } }: { feed: SportsFee
   return (
     <ScoreEditor
       match={editor.match}
-      finish={editor.finish}
+      finish={editor.action === "finish"}
       busy={busy}
       cancel={closeEditor}
-      save={(value) => void send(editor.finish ? "finish" : "score", editor.match, value)}
+      save={(value) => void send(editor.action, editor.match, value)}
     />
   );
 }

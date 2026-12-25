@@ -2,8 +2,7 @@ import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState
 import { ApiError, errorMessage, loadScreen, type Screen } from "../api";
 import { onForeground } from "../appState";
 import { refreshLoanReminders } from "../logistics/loanReminders";
-import { useJudgeUpdates } from "../operations/FieldTimer";
-import { useAssemblyUpdates } from "../useAssemblyUpdates";
+import { useAssemblyUpdates, useJudgeUpdates } from "../useLiveUpdates";
 
 /** Rutas a las que la casa puede mandar cuando niega una pantalla. */
 const gates: Record<number, string> = { 428: "/autorizacion", 403: "/app/egresados" };

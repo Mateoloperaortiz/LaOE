@@ -1,6 +1,7 @@
+import { LOCAL_HOSTS } from "@/shared/lib/local-hosts";
+
 const REVIEW_DATABASE = /^\/inventory_review_[a-z0-9_]+$/;
 const STAGING_ORIGIN = "https://web-staging-53f6.up.railway.app";
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** La revisión nunca depende de NODE_ENV: exige una base y un origen de revisión explícitos. */
 export function inventoryReviewTarget(

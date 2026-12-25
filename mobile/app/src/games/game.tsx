@@ -20,7 +20,7 @@ import { ApiError, request } from "../api";
 import { onForeground } from "../appState";
 import { t } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
-import { desktopPageWidth } from "../tabletLayout";
+import { tabletPageWidth } from "../tabletLayout";
 import { Background, Label, useColors } from "../theme";
 
 interface GameDays {
@@ -228,7 +228,7 @@ export function Stage({
           tablet && { paddingHorizontal: width >= 720 ? 28 : 16, paddingTop: 24 },
         ]}
       >
-        <View style={[styles.stage, tablet && { maxWidth: desktopPageWidth, gap: 18 }]}>
+        <View style={[styles.stage, tablet && { maxWidth: tabletPageWidth, gap: 18 }]}>
           <StageHeader title={title} description={description} action={refreshButton} />
           {loading && !day && <ActivityIndicator color={colors.action} />}
           {children}

@@ -2,10 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { type ClientCopyCode, t, tLabels, tList } from "@/shared/copy/client";
+import { t, tLabels, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { SUDOKU_DENIAL_COPY } from "../denial-copy";
 import { looksSolved, SUDOKU_DIFFICULTIES, SUDOKU_REWARDS, sudokuReward } from "../sudoku-engine";
-import { newSudokuPlay, restoreSudokuPlay, sudokuEmptyCells } from "../sudoku-play";
+import {
+  countSudokuEmptyCells,
+  newSudokuPlay,
+  restoreSudokuPlay,
+  sudokuKeptAfter,
+} from "../sudoku-play";
 import type {
   AbandonSudokuInput,
   FinishSudokuInput,
@@ -37,19 +43,6 @@ const MODES = [
   { assisted: false, name: plainMode, note: plainNote },
   { assisted: true, name: assistedMode, note: assistedNote },
 ];
-
-const ERROR_COPY: Record<SudokuDenial, ClientCopyCode> = {
-  INVALID_INPUT: "T-2717",
-  NOT_FOUND: "T-2717",
-  NOT_ELIGIBLE: "T-2716",
-  NO_TERM: "T-2715",
-  TERM_CLOSED: "T-2715",
-  EXPIRED: "T-2713",
-  FINISHED: "T-2714",
-  OPEN_RUN: "T-2719",
-  NOT_SOLVED: "T-2718",
-  REQUEST_CONFLICT: "T-2717",
-};
 
 const difficultyName = (value: SudokuDifficulty) => DIFFICULTY_LABELS[value] ?? value;
 const modeName = (assisted: boolean) => (assisted ? assistedMode : plainMode);
@@ -152,7 +145,7 @@ function Summary({ live: { run, play } }: { live: Live }) {
       <p>
         {difficultyName(run.difficulty)} · {modeName(run.assisted)}
       </p>
-      <p className="text-tinta-suave">{t("T-2702", { n: sudokuEmptyCells(play.values) })}</p>
+      <p className="text-tinta-suave">{t("T-2702", { n: countSudokuEmptyCells(play.values) })}</p>
     </div>
   );
 }
@@ -204,10 +197,8 @@ function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
   }
 
   function fail(reason: SudokuDenial) {
-    setMessage(t(ERROR_COPY[reason]));
-    if (reason === "NOT_SOLVED" || reason === "INVALID_INPUT" || reason === "REQUEST_CONFLICT") {
-      return;
-    }
+    setMessage(t(SUDOKU_DENIAL_COPY[reason]));
+    if (sudokuKeptAfter(reason)) return;
     // Con OPEN_RUN el refresco trae la partida abierta y el aviso de seguirla o abandonarla.
     if (reason !== "OPEN_RUN") leave();
     router.refresh();
@@ -353,7 +344,7 @@ export function Sudoku(props: Props) {
 
       <Actions game={game} />
 
-      <Unavailable availability={initial.availability} copy={ERROR_COPY} />
+      <Unavailable availability={initial.availability} copy={SUDOKU_DENIAL_COPY} />
 
       <Solved solved={initial.solved} />
 

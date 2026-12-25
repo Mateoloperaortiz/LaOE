@@ -181,17 +181,29 @@ function settingIssues(env: RawEnv): EnvIssue[] {
   return issues;
 }
 
+export interface PlatformVariables {
+  required: (keyof RawEnv)[];
+  /** Pueden faltar, pero declarar una también exige las `required`. */
+  optional?: (keyof RawEnv)[];
+  /** Se pueden declarar solas, antes de cargar las credenciales. */
+  independent?: (keyof RawEnv)[];
+}
+export const APPLE_WALLET: PlatformVariables = {
+  required: [
+    "APPLE_PASS_TYPE_ID",
+    "APPLE_TEAM_ID",
+    "APPLE_PASS_CERT_BASE64",
+    "APPLE_PASS_KEY_BASE64",
+  ],
+  optional: ["APPLE_PASS_KEY_PASSPHRASE"],
+};
+export const GOOGLE_WALLET: PlatformVariables = {
+  required: ["GOOGLE_WALLET_ISSUER_ID", "GOOGLE_WALLET_SA_EMAIL", "GOOGLE_WALLET_SA_KEY_BASE64"],
+  independent: ["GOOGLE_WALLET_CLASS_SUFFIX"],
+};
 /** Las variables que van juntas: con una sola declarada, faltan las demás. */
-const PLATFORMS: { required: (keyof RawEnv)[]; optional?: (keyof RawEnv)[] }[] = [
-  {
-    required: [
-      "APPLE_PASS_TYPE_ID",
-      "APPLE_TEAM_ID",
-      "APPLE_PASS_CERT_BASE64",
-      "APPLE_PASS_KEY_BASE64",
-    ],
-    optional: ["APPLE_PASS_KEY_PASSPHRASE"],
-  },
+const PLATFORMS: PlatformVariables[] = [
+  APPLE_WALLET,
   {
     required: [
       "APNS_TEAM_ID",
@@ -202,10 +214,7 @@ const PLATFORMS: { required: (keyof RawEnv)[]; optional?: (keyof RawEnv)[] }[] =
     ],
   },
   { required: ["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_KEY_BASE64"] },
-  // `GOOGLE_WALLET_CLASS_SUFFIX` puede declararse antes de cargar las credenciales.
-  {
-    required: ["GOOGLE_WALLET_ISSUER_ID", "GOOGLE_WALLET_SA_EMAIL", "GOOGLE_WALLET_SA_KEY_BASE64"],
-  },
+  GOOGLE_WALLET,
 ];
 
 function platformIssues(env: RawEnv): EnvIssue[] {

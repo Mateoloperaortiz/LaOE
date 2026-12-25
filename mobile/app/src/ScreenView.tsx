@@ -8,13 +8,13 @@ import { type Line, screenLines } from "./screen/lines";
 import { PhotoViewer } from "./screen/PhotoViewer";
 import { ScreenHeader } from "./screen/ScreenHeader";
 import { ScreenLine } from "./screen/ScreenLine";
-import { useLineScroll } from "./screen/useLineScroll";
+import { type LineScroll, useLineScroll } from "./screen/useLineScroll";
 import { type LoadedScreen, useScreen } from "./screen/useScreen";
 import { type ScreenActions, useScreenActions } from "./screen/useScreenActions";
 import { TabletAgenda } from "./TabletAgenda";
 import { TabletPageHeading } from "./TabletPage";
 import { TabletAlbumEnd } from "./TabletPhotos";
-import { desktopPageWidth } from "./tabletLayout";
+import { tabletPageWidth } from "./tabletLayout";
 import { Button, useColors } from "./theme";
 
 type Props = {
@@ -75,7 +75,7 @@ export function ScreenView({
           style={{
             flex: 1,
             flexDirection: "row",
-            maxWidth: layout.desktop ? desktopPageWidth : undefined,
+            maxWidth: layout.tabletMain ? tabletPageWidth : undefined,
             width: "100%",
             alignSelf: "center",
           }}
@@ -110,7 +110,7 @@ function ScreenList({
   layout: Layout;
   lines: Line[];
   loaded: LoadedScreen;
-  scroll: ReturnType<typeof useLineScroll>;
+  scroll: LineScroll;
   focused: boolean;
   actions: ScreenActions;
 }) {

@@ -5,13 +5,13 @@ import type {
   ColorRunView,
   HslColor,
 } from "@domain/participation/color-types";
+import { COLOR_DENIAL_COPY } from "@domain/participation/denial-copy";
 import { useIsFocused } from "@react-navigation/native";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { onForeground } from "../appState";
 import { t } from "../copy";
-import { colorError } from "./errors";
 import { useGame } from "./game";
 import { watchClock } from "./watchClock";
 
@@ -96,7 +96,7 @@ export function useColorGame(onSessionExpired: () => void) {
   function act(command: "start" | "next" | "submit", input: object) {
     controller.send<ColorResult>(command, { ...input, requestId: randomUUID() }, (result) => {
       if (!result.ok) {
-        controller.setMessage(t(colorError[result.reason]));
+        controller.setMessage(t(COLOR_DENIAL_COPY[result.reason]));
         return;
       }
       const next = result.run;
@@ -114,7 +114,7 @@ export function useColorGame(onSessionExpired: () => void) {
     });
   }
   return {
-    controller: controller,
+    controller,
     locked: controller.locked || controller.day?.availability !== "AVAILABLE",
     phase: phaseOf(run, watched ? null : target),
     seconds,

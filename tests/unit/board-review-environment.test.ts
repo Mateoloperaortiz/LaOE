@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   assertReviewSessionCurrent,
-  readAppliedMigrationsFromClient,
   reviewTarget,
 } from "../../scripts/lib/board-review-environment";
 
@@ -77,27 +76,5 @@ describe("sesión local de la Junta", () => {
         pendingMigrations: ["0090_space_release"],
       }),
     ).toThrow(/95cf0803aaaa.*a432336abbbb.*0090_space_release.*preparar/);
-  });
-
-  it("lee las migraciones aplicadas sin escribir en la base", async () => {
-    const queries: string[] = [];
-    const applied = await readAppliedMigrationsFromClient({
-      async query(text: string) {
-        queries.push(text);
-        if (text.includes("pg_tables")) return { rows: [{ ok: 1 }] };
-        return { rows: [{ hash: "abc", created_at: "1700000000000" }] };
-      },
-    });
-    expect(applied).toEqual([{ hash: "abc", createdAt: 1700000000000 }]);
-    expect(queries.every((statement) => statement.trim().toLowerCase().startsWith("select"))).toBe(
-      true,
-    );
-
-    const empty = await readAppliedMigrationsFromClient({
-      async query() {
-        return { rows: [] };
-      },
-    });
-    expect(empty).toEqual([]);
   });
 });

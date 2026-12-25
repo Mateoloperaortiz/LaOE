@@ -14,7 +14,7 @@ import {
 import { getLatestVersionedAuditFact } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import type { SportMatch, SportScore } from "@/shared/sport-match";
+import { SPORT_MATCH_ACTIONS, type SportMatch, type SportScore } from "@/shared/sport-match";
 import { sportSurfaceTitle } from "@/shared/sport-surface";
 import { occasion, sportMatchBoard, sportMatchFollower } from "../schema";
 
@@ -28,18 +28,7 @@ const scoreSchema = z.object({
 });
 export const sportMatchCommand = z.object({
   id: z.string().min(1).max(128),
-  action: z.enum([
-    "claim",
-    "release",
-    "start",
-    "point-home",
-    "point-away",
-    "undo-point",
-    "score",
-    "finish",
-    "follow",
-    "unfollow",
-  ]),
+  action: z.enum(SPORT_MATCH_ACTIONS),
   version: z.number().int().nonnegative(),
   score: scoreSchema.optional(),
 });

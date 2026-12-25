@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import type { FieldTimer as Timer } from "../../../../src/shared/lib/mobile-delivery";
-import { everyWhileActive } from "../appState";
 import { twoDigits } from "../dates";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label } from "../theme";
@@ -45,10 +44,4 @@ export function FieldTimer({ timer }: { timer: Timer }) {
       </View>
     );
   return <Label>{seconds > 0 ? `${timer.left} ${value}` : timer.done}</Label>;
-}
-export function useJudgeUpdates(path: string, focused: boolean, refresh: () => void) {
-  useEffect(() => {
-    if (!focused || !/^\/admin\/the-games\/[^/]+\/juez(?:\?|$)/.test(path)) return;
-    return everyWhileActive(refresh, 10_000);
-  }, [path, focused, refresh]);
 }
