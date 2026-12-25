@@ -142,10 +142,12 @@ function Budget({
         budget={budget}
         history={budgetApprovals}
         action={requestBudgetDraftApprovalAction}
-        paymentAction={recordPurchasePaymentAction}
-        withdrawAction={withdrawPurchaseAction}
-        cancelAction={cancelPurchaseAction}
-        slug={slug}
+        committee={{
+          slug,
+          pay: recordPurchasePaymentAction,
+          withdraw: withdrawPurchaseAction,
+          cancel: cancelPurchaseAction,
+        }}
       />
       <BudgetLinesTable label={`${linesLabel} ${budgetLabel}`.trim()} lines={lines} />
       {budget.status === "OPEN" ? (
