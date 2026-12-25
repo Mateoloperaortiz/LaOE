@@ -48,17 +48,18 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
   ]);
   if (!term) return <NoTerms title={t("T-710")} />;
   const views = await listTableViews(term.id);
-  const viewOf = (committeeId: string | null) =>
-    views.find((item) => item.committeeId === committeeId) ?? emptyView(term.id, committeeId);
+  const viewOf = (id: string | null) =>
+    views.find((item) => item.committeeId === id) ?? emptyView(term.id, id);
 
   const slug = single(search.comite);
   const committee = committees.find((item) => item.slug === slug) ?? null;
-  const view = viewOf(committee?.id ?? null);
+  const committeeId = committee?.id ?? null;
+  const view = viewOf(committeeId);
   const nominal = committee ? term.permanenceCommitteeNominal : term.permanenceGeneralNominal;
   const base = `/admin/permanencia/reglas?termId=${term.id}${committee ? `&comite=${committee.slug}` : ""}`;
   const fields = {
     termId: term.id,
-    committeeId: committee?.id ?? "",
+    committeeId: committeeId ?? "",
     comite: committee?.slug ?? "",
   };
 
@@ -68,7 +69,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
     accion === "editar"
       ? (view.rules.find((rule) => rule.id === single(search.regla)) ?? null)
       : null;
-  const impact = accion === "impacto" ? await previewImpact(term.id, view.committeeId) : null;
+  const impact = accion === "impacto" ? await previewImpact(term.id, committeeId) : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -107,7 +108,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
       <CommitteeTables
         term={term}
         tables={committees.map((item) => ({ committee: item, view: viewOf(item.id) }))}
-        selectedId={committee?.id ?? null}
+        selectedId={committeeId}
       />
 
       {accion === "nueva" || editing ? (

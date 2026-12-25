@@ -8,11 +8,9 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { FilterNav } from "../_ui/FilterNav";
-import { ActionButton } from "../_ui/forms";
 import { ApplyPanel, ChangePanel, ConfirmAllPanel } from "./_ui/Panels";
-import { PersonDecision } from "./_ui/PersonDecision";
+import { DecisionButtons, PersonDecision } from "./_ui/PersonDecision";
 import { ClosingStatus, SummaryCards } from "./_ui/Summary";
-import { confirmAction } from "./actions";
 
 // Cierre de permanencia para GH (ADR-027, ADR-036): propuestas derivadas del snapshot, confirmación
 // por persona (cambiar exige motivo), en bloque y aplicación con step-up.
@@ -39,7 +37,6 @@ export default async function CierrePermanenciaPage({
   const visible = filterClosingRows(rows, filter);
   const editing = rows.find((row) => row.personId === single(search.persona));
   const fields = { termId: term.id, filtro: filter === "ALL" ? "" : filter };
-  const [confirm, change, confirmAll, apply] = tList("T-803");
   const filterNames = tLabels("T-816", CLOSING_FILTERS);
 
   return (
@@ -75,12 +72,12 @@ export default async function CierrePermanenciaPage({
         <div className="flex flex-wrap items-center gap-3">
           {summary.undecided > 0 ? (
             <Link href={`${base}&accion=bloque`} className="boton-secundario">
-              {confirmAll}
+              {tList("T-803")[2]}
             </Link>
           ) : null}
           {rows.length > 0 ? (
             <Link href={`${base}&accion=aplicar`} className="boton-calido">
-              {apply}
+              {tList("T-803")[3]}
             </Link>
           ) : null}
         </div>
@@ -105,36 +102,24 @@ export default async function CierrePermanenciaPage({
           {visible.map((row) => (
             <PersonDecision key={row.personId} row={row}>
               {closable ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {row.decided ? null : (
-                    <ActionButton
-                      action={confirmAction}
-                      fields={{ ...fields, personId: row.personId, persona: row.personProposed }}
-                      className="boton-calido min-h-9 px-4 py-1 text-sm"
-                    >
-                      {confirm}
-                    </ActionButton>
-                  )}
-                  <Link
-                    href={`${hrefOf(filter)}&persona=${row.personId}`}
-                    className="boton-secundario min-h-9 px-4 py-1 text-sm"
-                  >
-                    {change}
-                  </Link>
-                </div>
+                <DecisionButtons
+                  row={row}
+                  fields={fields}
+                  changeHref={`${hrefOf(filter)}&persona=${row.personId}`}
+                />
               ) : null}
             </PersonDecision>
           ))}
         </ul>
       )}
 
-      {editing && closable ? (
+      {closable && editing ? (
         <ChangePanel row={editing} fields={fields} closeHref={hrefOf(filter)} />
       ) : null}
-      {accion === "bloque" && closable ? (
+      {closable && accion === "bloque" ? (
         <ConfirmAllPanel term={term} summary={summary} closeHref={base} />
       ) : null}
-      {accion === "aplicar" && closable ? (
+      {closable && accion === "aplicar" ? (
         <ApplyPanel term={term} summary={summary} closeHref={base} />
       ) : null}
     </div>

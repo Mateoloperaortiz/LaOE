@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { conditionLabel } from "@/app/admin/permanencia/_ui/compliance";
+import { ActionButton } from "@/app/admin/permanencia/_ui/forms";
 import { type ClosingPersonRow, COMPLIANCE_STATES } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { confirmAction } from "../actions";
 import { decisionLabel } from "./decisions";
 
 /** La propuesta de una persona, por comité y para la OE, con lo que GH ya confirmó. */
@@ -89,5 +91,34 @@ function CommitteeDecisions({ committees }: { committees: ClosingPersonRow["comm
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Confirmar lo propuesto tal cual o abrir el panel para cambiarlo. */
+export function DecisionButtons({
+  row,
+  fields,
+  changeHref,
+}: {
+  row: ClosingPersonRow;
+  fields: Record<string, string>;
+  changeHref: string;
+}) {
+  const [confirm, change] = tList("T-803");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {row.decided ? null : (
+        <ActionButton
+          action={confirmAction}
+          fields={{ ...fields, personId: row.personId, persona: row.personProposed }}
+          className="boton-calido min-h-9 px-4 py-1 text-sm"
+        >
+          {confirm}
+        </ActionButton>
+      )}
+      <Link href={changeHref} className="boton-secundario min-h-9 px-4 py-1 text-sm">
+        {change}
+      </Link>
+    </div>
   );
 }
