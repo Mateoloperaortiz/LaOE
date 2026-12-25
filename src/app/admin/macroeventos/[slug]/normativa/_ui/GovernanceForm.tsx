@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
+import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { governanceAction } from "../actions";
 
@@ -54,16 +54,14 @@ export function LongText({
   defaultValue?: string | undefined;
 }) {
   return (
-    <Campo id={id} label={label}>
-      <textarea
-        id={id}
-        name={name}
-        className={inputClass}
-        minLength={min}
-        maxLength={max}
-        required={min !== undefined}
-        defaultValue={defaultValue}
-      />
-    </Campo>
+    <TextAreaField
+      id={id}
+      label={label}
+      name={name}
+      minLength={min}
+      maxLength={max}
+      required={min !== undefined}
+      defaultValue={defaultValue}
+    />
   );
 }

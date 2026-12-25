@@ -1,5 +1,6 @@
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
-import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -37,8 +38,7 @@ function Seat({
         )}
       </div>
       {row ? (
-        <MacroForm context={context} operation="remove-director">
-          <input type="hidden" name="appointmentId" value={row.id} />
+        <MacroForm context={context} operation="remove-director" hidden={{ appointmentId: row.id }}>
           <AdminSubmitButton
             className="min-h-11 min-w-11 underline"
             type="submit"
@@ -74,21 +74,18 @@ function AppointForm({
         operation="add-director"
         className="flex max-w-xl flex-col gap-4"
       >
-        <Campo id="roleCode" label={cargo}>
-          <select id="roleCode" name="roleCode" className={inputClass} required defaultValue="">
-            <option value="">—</option>
-            {roles.map((role) => (
-              <option key={role.code} value={role.code}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </Campo>
+        <SelectField
+          id="roleCode"
+          label={cargo}
+          name="roleCode"
+          required
+          defaultValue=""
+          blank="—"
+          options={roles.map((role) => ({ value: role.code, label: role.label }))}
+        />
         <MemberSelect members={members} name="personId" label={persona} />
         <Casilla id="coDirector" name="coDirector" label={t("T-2153")} />
-        <Campo id="overrideReason" label={excepcion} help={ayuda}>
-          <input id="overrideReason" name="overrideReason" className={inputClass} />
-        </Campo>
+        <TextField id="overrideReason" label={excepcion} help={ayuda} name="overrideReason" />
         <AdminSubmitButton className="boton-primario self-start" type="submit">
           {t("T-2374")}
         </AdminSubmitButton>

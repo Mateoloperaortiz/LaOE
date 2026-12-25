@@ -51,7 +51,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/ledger/_ui/EntriesTable.tsx": [1, 0, 0, 0],
   "src/app/admin/ledger/_ui/Filters.tsx": [1, 0, 0, 0],
   "src/app/admin/macroeventos/[slug]/_ui/Team.tsx": [1, 0, 0, 0],
-  "src/app/admin/macroeventos/[slug]/normativa/_ui/ElectionRecord.tsx": [0, 0, 0, 2],
+  "src/app/admin/macroeventos/[slug]/normativa/_ui/ElectionRecord.tsx": [0, 0, 0, 1],
   "src/app/admin/macroeventos/[slug]/normativa/_ui/Reactivation.tsx": [0, 0, 0, 1],
   "src/app/admin/macroeventos/[slug]/normativa/page.tsx": [0, 0, 0, 2],
   "src/app/admin/macroeventos/[slug]/page.tsx": [0, 1, 0, 0],

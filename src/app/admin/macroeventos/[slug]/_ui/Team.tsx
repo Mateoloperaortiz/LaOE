@@ -1,12 +1,12 @@
+import { namedOptions, SelectField, TextAreaField } from "@/app/admin/_kit/fields";
 import { type getGroupDetail, teamAreaLabel } from "@/modules/permanence";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Areas } from "./Areas";
-import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
+import { type MacroContext, MacroForm, MemberSelect, memberOptions } from "./Fields";
 
 // Las tres evaluaciones de un integrante, en el orden de T-750.
 const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
@@ -47,14 +47,19 @@ function MissingGroup({
 
 function MemberActions({ context, member }: { context: MacroContext; member: Member }) {
   const quitar = tList("T-748")[1];
+  const hidden = { personId: member.personId };
   return (
     <div className="flex flex-col items-start gap-3">
       <details className="w-full max-w-xl">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold underline">
           {t("T-2379")} · {member.name}
         </summary>
-        <MacroForm context={context} operation="set-areas" className="mt-3 flex flex-col gap-3">
-          <input type="hidden" name="personId" value={member.personId} />
+        <MacroForm
+          context={context}
+          operation="set-areas"
+          hidden={hidden}
+          className="mt-3 flex flex-col gap-3"
+        >
           <Areas slug={context.slug} selected={member.areas} />
           <AdminSubmitButton className="boton-secundario self-start" type="submit">
             {t("T-2380")}
@@ -65,38 +70,38 @@ function MemberActions({ context, member }: { context: MacroContext; member: Mem
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold underline">
           {t("T-2360")} · {member.name}
         </summary>
-        <MacroForm context={context} operation="evaluate" className="mt-4 flex flex-col gap-3">
-          <input type="hidden" name="personId" value={member.personId} />
-          <Campo id={`evaluation-${member.personId}`} label={t("T-2360")}>
-            <select
-              id={`evaluation-${member.personId}`}
-              name="evaluation"
-              className={inputClass}
-              defaultValue={member.evaluation === "PENDING" ? "" : member.evaluation}
-              required
-            >
-              <option value="">—</option>
-              <option value="GOOD">{evaluationLabel("GOOD")}</option>
-              <option value="INSUFFICIENT">{evaluationLabel("INSUFFICIENT")}</option>
-            </select>
-          </Campo>
-          <Campo id={`note-${member.personId}`} label={t("T-2361")}>
-            <textarea
-              id={`note-${member.personId}`}
-              name="note"
-              className={inputClass}
-              rows={3}
-              maxLength={1000}
-              defaultValue={member.note ?? ""}
-            />
-          </Campo>
+        <MacroForm
+          context={context}
+          operation="evaluate"
+          hidden={hidden}
+          className="mt-4 flex flex-col gap-3"
+        >
+          <SelectField
+            id={`evaluation-${member.personId}`}
+            label={t("T-2360")}
+            name="evaluation"
+            defaultValue={member.evaluation === "PENDING" ? "" : member.evaluation}
+            required
+            blank="—"
+            options={EVALUATIONS.slice(1).map((value) => ({
+              value,
+              label: evaluationLabel(value),
+            }))}
+          />
+          <TextAreaField
+            id={`note-${member.personId}`}
+            label={t("T-2361")}
+            name="note"
+            rows={3}
+            maxLength={1000}
+            defaultValue={member.note ?? ""}
+          />
           <AdminSubmitButton className="boton-primario self-start" type="submit">
             {t("T-2362")}
           </AdminSubmitButton>
         </MacroForm>
       </details>
-      <MacroForm context={context} operation="remove-member">
-        <input type="hidden" name="personId" value={member.personId} />
+      <MacroForm context={context} operation="remove-member" hidden={hidden}>
         <AdminSubmitButton
           className="min-h-11 min-w-11 text-sm underline"
           type="submit"
@@ -186,37 +191,23 @@ function ConfigureForm({
         optional
         selected={detail.group.leaderPersonId ?? ""}
       />
-      <Campo id="evaluatorIds" label={t("T-2365")}>
-        <select
-          id="evaluatorIds"
-          name="evaluatorIds"
-          className={inputClass}
-          multiple
-          size={6}
-          defaultValue={detail.evaluators.map((row) => row.personId)}
-        >
-          {members.map((member) => (
-            <option key={member.personId} value={member.personId}>
-              {member.fullName}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo id="groupEditionId" label={t(gap ? "T-2390" : "T-2366")}>
-        <select
-          id="groupEditionId"
-          name="groupEditionId"
-          className={inputClass}
-          defaultValue={detail.group.editionId ?? ""}
-        >
-          <option value="">{t("T-2367")}</option>
-          {editions.map((edition) => (
-            <option key={edition.id} value={edition.id}>
-              {edition.name}
-            </option>
-          ))}
-        </select>
-      </Campo>
+      <SelectField
+        id="evaluatorIds"
+        label={t("T-2365")}
+        name="evaluatorIds"
+        multiple
+        size={6}
+        defaultValue={detail.evaluators.map((row) => row.personId)}
+        options={memberOptions(members)}
+      />
+      <SelectField
+        id="groupEditionId"
+        label={t(gap ? "T-2390" : "T-2366")}
+        name="groupEditionId"
+        defaultValue={detail.group.editionId ?? ""}
+        blank={t("T-2367")}
+        options={namedOptions(editions)}
+      />
       <AdminSubmitButton className="boton-primario self-start" type="submit">
         {t("T-2363")}
       </AdminSubmitButton>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
+import { SelectField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t } from "@/shared/copy";
 import { macroeventAction } from "../actions";
 
@@ -15,22 +15,30 @@ export interface MacroContext {
 export function MacroForm({
   context,
   operation,
+  hidden,
   className,
   children,
 }: {
   context: MacroContext;
   operation: string;
+  hidden?: Readonly<Record<string, string>>;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <RecordForm action={macroeventAction} className={className}>
-      {Object.entries({ ...context, operation }).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+    <RecordForm
+      action={macroeventAction}
+      className={className}
+      hidden={{ ...context, operation, ...hidden }}
+    >
       {children}
     </RecordForm>
   );
+}
+
+/** Los integrantes como opciones de un selector. */
+export function memberOptions(members: ReadonlyArray<{ personId: string; fullName: string }>) {
+  return members.map((member) => ({ value: member.personId, label: member.fullName }));
 }
 
 export function MemberSelect({
@@ -47,21 +55,14 @@ export function MemberSelect({
   optional?: boolean;
 }) {
   return (
-    <Campo id={name} label={label}>
-      <select
-        id={name}
-        name={name}
-        defaultValue={selected}
-        required={!optional}
-        className={inputClass}
-      >
-        <option value="">{optional ? t("T-2357") : "—"}</option>
-        {members.map((member) => (
-          <option key={member.personId} value={member.personId}>
-            {member.fullName}
-          </option>
-        ))}
-      </select>
-    </Campo>
+    <SelectField
+      id={name}
+      label={label}
+      name={name}
+      defaultValue={selected}
+      required={!optional}
+      blank={optional ? t("T-2357") : "—"}
+      options={memberOptions(members)}
+    />
   );
 }
