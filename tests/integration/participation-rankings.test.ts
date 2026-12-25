@@ -148,8 +148,7 @@ describe("tableros y ledger manual", () => {
     await closeOccasionAs({ personId: a, ip: null }, closed.id);
     await closeOccasionAs({ personId: a, ip: null }, withoutPoints.id);
     await drainOutbox();
-    // Queda en cero con su tasa ya calculada: a la que nace sin puntos no se le guarda ninguna, y el
-    // ranking tampoco tiene que contar la que esté guardada.
+    // Pasa a cero con la tasa ya guardada: si naciera sin puntos no tendría ninguna que descartar.
     await db().update(occasion).set({ points: 0 }).where(eq(occasion.id, withoutPoints.id));
     const ranking = await rankCommittees(termId);
     expect(ranking.map((item) => [item.rank, item.row.committeeId, item.row.occasions])).toEqual([

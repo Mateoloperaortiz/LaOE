@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import { advisoryLock } from "@/db/locks";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
@@ -20,7 +19,6 @@ import { lockParticipationBatch, lockPersonRewards } from "@/modules/participati
 import { reconcilePresenceBonuses } from "@/modules/participation/domain/presence-streak";
 import { checkIn, pointEntry, presenceBonus } from "@/modules/participation/schema";
 import { changeMembershipStatus, endMembership } from "@/modules/people";
-import { person } from "@/modules/people/schema";
 import { requireConfig } from "@/modules/system";
 import { closeTermPoints, lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -127,6 +125,26 @@ async function cancelDuringSweep(
   return Promise.allSettled(running);
 }
 
+/**
+ * Un comando de la persona contra el cierre, con el orden fijo. El primero se detiene en algo que toma
+ * después del término: el comando, en la fila de la persona, que el cierre no necesita; el cierre, en
+ * los premios de ella.
+ */
+async function raceClosing(
+  personId: string,
+  closingFirst: boolean,
+  command: () => Promise<unknown>,
+  closing: () => Promise<unknown>,
+) {
+  return closingFirst
+    ? firstThenSecond(
+        await holdTransaction((tx) => lockPersonRewards(tx, personId)),
+        closing,
+        command,
+      )
+    : firstThenSecond(await holdPerson(personId), command, closing);
+}
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
@@ -172,7 +190,7 @@ describe("bonos por constancia presencial", () => {
     await attend(personId, (await activity(termId, "2026-09-08")).id);
     const one = await activity(termId, "2026-09-15");
     const two = await activity(termId, "2026-09-16");
-    const held = await holdTransaction((tx) => advisoryLock(tx, `reward:${personId}`));
+    const held = await holdTransaction((tx) => lockPersonRewards(tx, personId));
     const attended = await firstThenSecond(
       held,
       () => attend(personId, one.id),
@@ -227,7 +245,7 @@ describe("bonos por constancia presencial", () => {
       await seedCheckIn(second.id, firstId, "PENDING", { id: "presence-batch-2-a" }),
       await seedCheckIn(second.id, lastId, "PENDING", { id: "presence-batch-2-b" }),
     ];
-    const held = await holdTransaction((tx) => advisoryLock(tx, `reward:${lastId}`));
+    const held = await holdTransaction((tx) => lockPersonRewards(tx, lastId));
     const results = await firstThenSecond(
       held,
       () => decideManyAs(actor, first.id, firstRows, "APPROVE"),
@@ -442,15 +460,7 @@ describe("bonos por constancia presencial", () => {
         ),
       );
     const closing = () => closeTermPointsAs(actor, termId);
-    const held = await holdTransaction((tx) =>
-      first === "excusa"
-        ? tx.select().from(person).where(eq(person.id, personId)).for("update")
-        : advisoryLock(tx, `reward:${personId}`),
-    );
-    const results =
-      first === "excusa"
-        ? await firstThenSecond(held, excuse, closing)
-        : await firstThenSecond(held, closing, excuse);
+    const results = await raceClosing(personId, first === "cierre", excuse, closing);
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     await drainOutbox();
     expect(await balanceFor(personId, termId)).toBe(expected);
@@ -544,16 +554,7 @@ describe("bonos por constancia presencial", () => {
     const second = await activity(termId, "2026-09-15");
     const attendance = () => attend(personId, second.id);
     const closing = () => closeTermPointsAs(actor, termId);
-    // Cada primero se detiene en algo que toma después del término: la asistencia, en la fila de la
-    // persona, que el cierre no necesita; el cierre, en su premio.
-    const held =
-      first === "la asistencia"
-        ? await holdPerson(personId)
-        : await holdTransaction((tx) => lockPersonRewards(tx, personId));
-    const results =
-      first === "la asistencia"
-        ? await firstThenSecond(held, attendance, closing)
-        : await firstThenSecond(held, closing, attendance);
+    const results = await raceClosing(personId, first === "el cierre", attendance, closing);
     expect(results.map(outcome)).toEqual(outcomes);
     expect(await db().select().from(checkIn).where(eq(checkIn.occasionId, second.id))).toHaveLength(
       written,

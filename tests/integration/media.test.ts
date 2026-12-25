@@ -109,7 +109,7 @@ describe("medios", () => {
         and(eq(outbox.eventType, "media.process"), eq(outbox.dedupeKey, `media.process:${id}`)),
       );
     expect(job?.payload).toEqual({ assetId: id });
-    // Confirmar dos veces la misma clave falla, y no porque el objeto falte: responde el mismo texto.
+    // Confirmar dos veces la misma clave falla por repetida: si faltara el objeto, el texto sería el mismo.
     await expect(confirmMedia(key, "portada.png", "PUBLIC")).rejects.toThrow(t("T-363"));
     expect(await headObject(key)).not.toBeNull();
     expect(await getDb().select().from(mediaAsset)).toHaveLength(1);
