@@ -23,7 +23,7 @@ import { truncateAll } from "./db";
 // la junta en pleno; lo edita quien lo agregó o quien decide por su área; lo de la casa se escribe
 // en Google y lo de Google llega a la casa; cada evento gana donde nació.
 
-const rejection = (index: number) => tList("T-5120")[index] ?? "";
+const rejections = tList("T-5120");
 
 /** Un Google Calendar en memoria: guarda los eventos y responde como la API. */
 class FakeCalendar {
@@ -128,12 +128,12 @@ describe("agendar en el calendario de la junta", () => {
   it("agenda quien tiene un cargo, por su área o por la junta en pleno, y pide escribirlo en Google", async () => {
     const f = await setup();
 
-    await expect(createBoardEventAs(f.member, week)).rejects.toThrow(rejection(0));
+    await expect(createBoardEventAs(f.member, week)).rejects.toThrow(rejections[0]);
     await expect(createBoardEventAs(f.gh, { ...week, area: "VP_FINANCE" })).rejects.toThrow(
-      rejection(1),
+      rejections[1],
     );
     await expect(createBoardEventAs(f.gh, { ...week, endsAt: "2099-03-02T17:00" })).rejects.toThrow(
-      rejection(4),
+      rejections[4],
     );
 
     const { id } = await createBoardEventAs(f.gh, {
@@ -154,11 +154,11 @@ describe("agendar en el calendario de la junta", () => {
     const { id } = await createBoardEventAs(f.gh, { ...week, area: "VP_GH" });
 
     await expect(updateBoardEventAs(f.member, id, { ...week, area: "VP_GH" })).rejects.toThrow(
-      rejection(3),
+      rejections[3],
     );
     // La Presidencia no decide por una VP que está: no edita lo de GH.
     await expect(updateBoardEventAs(f.president, id, { ...week, area: "VP_GH" })).rejects.toThrow(
-      rejection(3),
+      rejections[3],
     );
 
     await updateBoardEventAs(f.gh, id, {
@@ -249,7 +249,7 @@ describe("la sincronización con Google Calendar", () => {
       startsAt: new Date("2099-03-03T19:00:00Z"),
     });
     await expect(updateBoardEventAs(f.president, arrived?.id ?? "", week)).rejects.toThrow(
-      rejection(2),
+      rejections[2],
     );
 
     google.change("externo1", { summary: "Visita aplazada" });
