@@ -8,11 +8,10 @@ import { E2E_TERM } from "./calendar";
 
 // Identidades sintéticas de la E2E, nunca personas reales; las siembra `global-setup.ts`.
 export const E2E_EMAIL = "prueba.e2e@eafit.edu.co";
-/** Segunda identidad: un miembro activo sin permisos, para Mi OE (ADR-034). */
+/** Un miembro activo sin permisos. */
 export const E2E_MEMBER_EMAIL = "prueba.miembro@eafit.edu.co";
 /** Contraseña de las dos identidades sintéticas (ADR-051): la suite entra sin pedir códigos. */
 export const E2E_PASSWORD = "trapecio verde 41";
-/** El código de un solo uso que el entorno de la E2E deja fijo. */
 export const E2E_CODE = process.env.OTP_FIXED_CODE ?? "123456";
 /** Término viejo de pruebas para el cierre de puntos (ADR-035). */
 export const E2E_CLOSING_TERM = "2019-2";
@@ -29,7 +28,6 @@ export async function termByCode(code: string) {
   return row;
 }
 
-/** El semestre vigente de la base E2E. */
 export const currentTerm = () => termByCode(E2E_TERM.code);
 
 export async function personByEmail(email: string) {
@@ -60,7 +58,6 @@ export async function homeCommittee() {
   return row;
 }
 
-/** Le da al miembro de pruebas un cargo en su comité base. */
 export async function seedHomeRole(roleCode: string, coDirector = false) {
   const { termId, memberId } = await memberIds();
   const home = await homeCommittee();

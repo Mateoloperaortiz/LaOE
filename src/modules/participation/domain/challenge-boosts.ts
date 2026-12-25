@@ -7,7 +7,6 @@ import type { RewardBoosts } from "./rewards";
 // Boosters y campañas que aplican a un reto: el booster lo elige el miembro sobre el reto o sobre
 // la ocasión vinculada; la campaña la activa GH sobre cualquiera de los dos.
 
-/** Booster propio, vigente y apuntado al objetivo. */
 export async function findTargetedBooster(
   exec: Executor,
   personId: string,

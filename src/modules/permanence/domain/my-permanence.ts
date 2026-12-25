@@ -7,8 +7,7 @@ import type { PersonPermanence, TermLike } from "./permanence-types";
 import { EMPTY_MANDATORY } from "./snapshot-pure";
 import { getSnapshot } from "./snapshots";
 
-// La vista propia (ADR-036): en vivo mientras el término está abierto, congelada después. Sirve a
-// /app/permanencia, a la barra del inicio y a la pestaña Permanencia de la Persona 360.
+// En vivo mientras el término está abierto, congelada después (ADR-036).
 
 interface PersonPermanenceView {
   term: TermLike;

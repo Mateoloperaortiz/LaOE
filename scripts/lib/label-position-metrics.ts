@@ -85,7 +85,6 @@ function isSource(file: TextFile): boolean {
   return /\.tsx?$/.test(file.path) && !file.path.endsWith(".generated.ts");
 }
 
-/** Lo primero que `find` encuentre en la lista. */
 function firstFound<T>(items: Iterable<T>, find: (item: T) => ts.Node | undefined) {
   for (const item of items) {
     const found = find(item);
@@ -194,7 +193,6 @@ function declarationOf(identifier: ts.Identifier): ts.Node | undefined {
   return undefined;
 }
 
-/** Lo que guarda la variable del archivo que nombra ese identificador. */
 function storedValue(name: ts.Identifier): ts.Expression | undefined {
   const declaration = declarationOf(name);
   return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
@@ -314,7 +312,6 @@ function functionOf(
   return undefined;
 }
 
-/** Lo que devuelve una función: su cuerpo si es una expresión, o lo que sigue a cada `return`. */
 function returnsOf(fn: ts.FunctionLikeDeclaration): ts.Expression[] {
   if (!fn.body) {
     return [];
@@ -350,7 +347,6 @@ function keepsPositions(expression: ts.Expression): boolean {
   );
 }
 
-/** Un rastro con un solo origen. */
 function traced(origin: Origin, found: Partial<Omit<Trace, "origins">> = {}): Trace {
   return { origins: new Set([origin]), receivers: [], params: [], traversed: [], ...found };
 }
@@ -691,9 +687,9 @@ function traversalForm(target: ts.Expression, traversed: ts.Expression[]): Posit
   if (!target.getSourceFile().fileName.endsWith(".tsx") || !arrivesByParameter(target)) {
     return null;
   }
-  // DT-375: en un componente, una lista que llega por parámetro o por props se lee con el índice con
-  // que se recorre otra secuencia. Recorrer la lista y leerla con su propio índice no empareja nada,
-  // y de un contador de `for` no se sabe qué recorre: ninguno de los dos cuenta.
+  // En un componente, una lista que llega por parámetro o por props se lee con el índice con que se
+  // recorre otra secuencia. Recorrer la lista y leerla con su propio índice no empareja nada, y de
+  // un contador de `for` no se sabe qué recorre: ninguno de los dos cuenta.
   const base = (list: ts.Expression) => compact(listBase(list).getText());
   return traversed.some((sequence) => base(sequence) !== base(target)) ? "paramTraversal" : null;
 }
@@ -764,7 +760,10 @@ export function positionalLabelReads(files: TextFile[]): PositionalRead[] {
   return files.filter(isSource).flatMap(readsIn);
 }
 
-/** Cuántas hay de cada forma: la fila de `npm run audit:metrics`. */
+/**
+ * Cuántas hay de cada forma. `npm run audit:metrics` imprime todas menos `paramTraversal`, que solo
+ * mira la prueba.
+ */
 export function positionalLabelCounts(files: TextFile[]): Record<PositionalForm, number> {
   const counts = Object.fromEntries(POSITIONAL_FORMS.map((form) => [form, 0])) as Record<
     PositionalForm,

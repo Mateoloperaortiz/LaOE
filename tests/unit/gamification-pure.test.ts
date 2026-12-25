@@ -81,7 +81,6 @@ describe("economía de la gamificación (ADR-067)", () => {
         capped: true,
       },
     ],
-    // Solo campaña del 25 %.
     [
       { base: 10, personalPercent: 0, campaignPercent: 25, usedDaily: 0, usedWeekly: 0 },
       {

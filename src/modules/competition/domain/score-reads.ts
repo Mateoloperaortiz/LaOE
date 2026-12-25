@@ -85,7 +85,6 @@ export interface ExtraView {
   name: string;
   day: Day;
   totals: Map<string, number>;
-  /** Con rúbrica: sus criterios, la escala y las notas de cada equipo. */
   rubric: {
     scale: number;
     criteria: Array<{ id: string; name: string; weight: number }>;
@@ -98,7 +97,6 @@ export interface ExtraView {
   } | null;
 }
 
-/** Las notas de la rúbrica de un extra, por equipo calificado. */
 function rubricView(
   scale: number,
   criteria: ReadonlyArray<typeof competitionExtraCriterion.$inferSelect>,
@@ -126,7 +124,7 @@ function rubricView(
   };
 }
 
-/** Los jurados de un extra, sin importar mayúsculas en su nombre, y el orden que dan sus notas. */
+/** Los jurados se agrupan sin importar mayúsculas en su nombre. */
 function juryView(
   rows: ReadonlyArray<{ teamId: string; judge: string; scores: number[] }>,
   teamIds: readonly string[],

@@ -6,10 +6,8 @@ import { test } from "./fixtures";
 import { drainEvents } from "./outbox";
 import { openAs, signInWithCode } from "./sessions";
 
-// Una convocatoria de admisión completa (ADR-037): ADMIN crea el pipeline y el formulario ligado;
-// /unirse muestra "Postulate"; un visitante postula; la tarjeta nace por outbox (la prueba drena, CI
-// corre sin jobs); ADMIN la mueve, da de alta con un comité y el nuevo miembro entra por OTP y ve su
-// onboarding.
+// Una convocatoria de admisión completa (ADR-037). La tarjeta nace por outbox: la prueba lo drena,
+// porque CI corre sin jobs.
 
 const PIPELINE = "e2e-Admisión";
 const FORM = "e2e-admision";

@@ -19,9 +19,6 @@ import { seedInboxItem, seedMember } from "../factories";
 import { deliver } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// El centro de avisos de Mi OE (ADR-166): lo que entra, una sola vez; lo que no entra; quién lo lee y
-// cuánto dura.
-
 const DAY = 24 * 60 * 60 * 1000;
 
 function request(personIds: string[], overrides: Record<string, unknown> = {}) {

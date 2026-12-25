@@ -20,15 +20,12 @@ import {
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { db, truncateAll } from "./db";
 
-// Quién no puede pasar a honorario lo responden el comando, la ficha y la vista previa del roster con
-// la misma regla (ADR-061, ADR-120, ADR-123, ADR-127). Con semestre vigente la prueba guardada al
-// salir a licencia la cuenta `blockedBenefits`; sin semestre, cuando a ella no se le pregunta, la mira
-// quien pregunta. Para una licencia anterior a la migración de la condición guardada cada lectura es
-// reconstruirla desde la salida registrada: acá se fija qué responde cada camino, con y sin semestre
-// vigente, y cuántas veces la reconstruye. El paso que procede decide y escribe con una sola lectura.
+// El comando, la ficha y la vista previa del roster dicen con la misma regla quién no puede pasar a
+// honorario (ADR-061, ADR-127). Con semestre vigente, el periodo de prueba guardado al salir a
+// licencia lo cuenta `blockedBenefits`; sin semestre, lo mira quien pregunta. De una licencia
+// anterior a la migración, cada lectura reconstruye la condición desde la salida registrada.
 
 interface Departure {
-  /** Salió en prueba. */
   probation: boolean;
   /** Con la condición guardada en la membresía; sin ella es una licencia anterior a la migración. */
   stored: boolean;
@@ -45,9 +42,9 @@ async function memberSince2026(email: string): Promise<string> {
 }
 
 /**
- * Sale a licencia en 2026-1, el semestre en que entró, y en el vigente no tiene fila. Sin `stored`
- * queda como las licencias anteriores a la migración: la membresía no trae la condición y la casa la
- * reconstruye desde el término de la salida. El reloj se le pasa al comando.
+ * En el semestre vigente no tiene fila. Sin `stored` queda como las licencias anteriores a la
+ * migración: la membresía no trae la condición y la casa la reconstruye desde el término de la
+ * salida.
  */
 async function onLeave(email: string, { probation, stored }: Departure): Promise<string> {
   const previous = await seedTerm("2026-1");
@@ -83,7 +80,7 @@ async function stateOf(personId: string) {
   return row;
 }
 
-/** Cuántas consultas salieron y cuántas de ellas leen la salida a licencia para reconstruir la condición. */
+/** `rebuilds` son las lecturas de la salida a licencia para reconstruir la condición. */
 function measure(queries: CountedQuery[]) {
   return {
     queries: queries.length,
@@ -91,7 +88,6 @@ function measure(queries: CountedQuery[]) {
   };
 }
 
-/** Que el día no tenga semestre no se supone: se comprueba. */
 async function expectNoCurrentTerm(): Promise<void> {
   expect((await getCurrentTerm()) ?? null).toBeNull();
 }
@@ -187,10 +183,9 @@ describe("la prueba con la que alguien salió a licencia y el paso a honorario",
       await expect(toHonorary(personId)).rejects.toThrow(new DomainError(t("T-2331"), "personId"));
     });
 
-    // Conducta de hoy, sin elegir (DT-343 inciso c): sin semestre vigente no se le pregunta a
-    // `blockedBenefits`, que es quien mira la suspensión, aunque ADR-061 no la ata a un término.
-    // Corregirlo cambia lo que se ve en el aval, en el paso a honorario con su fila del roster y en
-    // la ficha, y espera las decisiones abiertas 27 (si hay días sin semestre) y 72.
+    // Conducta de hoy, sin elegir: sin semestre vigente no se le pregunta a `blockedBenefits`, que
+    // es quien mira la suspensión, aunque ADR-061 no la ata a un término. Espera las decisiones
+    // abiertas 27 (si hay días sin semestre) y 72.
     it("sin semestre vigente no lo impide, ni la ficha la da por bloqueada (decisiones abiertas 27 y 72)", async () => {
       const personId = await suspended("suspendida@eafit.edu.co");
       await expectNoCurrentTerm();
@@ -203,8 +198,8 @@ describe("la prueba con la que alguien salió a licencia y el paso a honorario",
     });
   });
 
-  // Lo que cuesta, contado: cada reconstrucción es la lectura de la salida a licencia y, detrás, el
-  // término de esa fecha, las filas de ese término y los traslados.
+  // Cada reconstrucción lee la salida a licencia, el término de esa fecha, las filas de ese término
+  // y los traslados.
   describe("lo que le manda a PostgreSQL una licencia anterior a la migración, con semestre vigente", () => {
     const earlier = { stored: false };
 

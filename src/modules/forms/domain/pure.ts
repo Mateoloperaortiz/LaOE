@@ -4,8 +4,7 @@ import type { CopyCode } from "@/shared/copy";
 import { parseDayKey } from "@/shared/lib/dates-pure";
 import { emailSchema } from "@/shared/lib/email";
 
-// Formularios propios sin I/O (ADR-013, ADR-037). Los textos de error viajan como códigos de copy y
-// los resuelve quien pinta.
+// Sin I/O. Los textos de error viajan como códigos de copy y los resuelve quien pinta.
 
 export const FIELD_TYPES = [
   "TEXT",
@@ -93,7 +92,6 @@ interface FormWindow {
   maxSubmissions: number | null;
 }
 
-/** Abierto cuando está OPEN, dentro de su ventana y por debajo del tope. */
 export function formOpenState(
   form: FormWindow,
   submissions: number,
@@ -116,7 +114,6 @@ export function formOpenState(
 
 export type AnswerValue = string | string[] | boolean | number;
 
-/** Por campo, el código del texto que dice qué le falta. */
 export type FieldErrors = Record<string, CopyCode>;
 
 type AnswersResult =
@@ -136,7 +133,7 @@ type CheckedAnswer = { value: AnswerValue } | { error: CopyCode };
 
 const REQUIRED: CheckedAnswer = { error: "T-853" };
 
-/** El valor limpio de una respuesta de texto que no viene vacía, o el código de su error. */
+/** `text` llega recortado y nunca vacío. */
 function checkText(field: FormField, text: string): CheckedAnswer {
   switch (field.type) {
     case "EMAIL": {
@@ -183,7 +180,6 @@ function checkAnswer(field: FormField, raw: unknown): CheckedAnswer | null {
   return checkText(field, text);
 }
 
-/** Valida las respuestas contra los campos del formulario y devuelve los valores limpios por clave. */
 export function validateAnswers(fields: FormField[], raw: Record<string, unknown>): AnswersResult {
   const answers: Record<string, AnswerValue> = {};
   const errors: FieldErrors = {};
@@ -213,7 +209,7 @@ export function personDataFromAnswers(answers: Record<string, AnswerValue>): {
   };
 }
 
-/** Nombre, apellido y correo: implícitos en un formulario público. */
+/** Un formulario público siempre pide estos tres datos, aunque no estén entre sus campos. */
 export const publicIdentitySchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),

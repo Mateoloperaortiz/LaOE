@@ -22,14 +22,11 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Lo que un miembro ve de los retos (ADR-067, ADR-122): la lista, «el siguiente reto», los destinos
-// de un booster y el detalle salen por el público de cada reto, que el dominio resuelve con el
-// término del reto. Las lecturas se piden como las piden las páginas de Mi OE, con el reloj
-// inyectado.
+// El público de cada reto se resuelve con el término del reto (ADR-067, ADR-122). Las lecturas se
+// piden como las piden las páginas de Mi OE, con el reloj inyectado.
 
 const HOUR = 3_600_000;
 
-/** Lo que la persona ve de los retos de un término: la lista, el siguiente y los destinos de un booster. */
 async function seenBy(personId: string, termId: string, now: Date) {
   const list = await listChallengesForMember(personId, termId, now);
   const next = await nextChallengeForMember(personId, termId, now);

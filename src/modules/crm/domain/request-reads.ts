@@ -17,8 +17,6 @@ import {
   type RequestStatus,
 } from "./requests-pure";
 
-// Lecturas de las solicitudes, con el resumen que se muestra de cada una; los comandos, en requests.ts.
-
 export type RequestRecord = typeof request.$inferSelect;
 
 export interface RequestView extends RequestRecord {
@@ -44,7 +42,6 @@ export function requestStatusLabel(status: RequestStatus): string {
   return tLabels("T-876", REQUEST_STATUSES)[status] ?? status;
 }
 
-/** Causal del Anexo 1 en el orden de T-2215 (ADR-060). */
 export function excuseCauseLabel(cause: string): string {
   const causes: Readonly<Record<string, string>> = tLabels("T-2215", EXCUSE_CAUSES);
   return causes[cause] ?? cause;
@@ -161,7 +158,7 @@ export async function findRequest(requestId: string, taskId: string): Promise<Re
   return isRecordId(taskId) ? getRequestByTask(taskId) : null;
 }
 
-/** Las solicitudes de una persona, de la más reciente a la más vieja (Mi OE y Persona 360). */
+/** De la más reciente a la más vieja. */
 export async function listRequestsByPerson(personId: string): Promise<RequestView[]> {
   const rows = await getDb()
     .select()
@@ -178,7 +175,7 @@ export async function countPendingRequests(): Promise<number> {
 // Excusas por comité: quien tiene PERMANENCE en el comité decide las excusas sobre las ocasiones de
 // ese comité; la comprobación de la capacidad la hace la acción.
 
-/** Excusas pendientes sobre ocasiones de un comité en un término, de la más reciente a la más vieja. */
+/** De la más reciente a la más vieja. */
 export async function listPendingExcusesForCommittee(
   committeeId: string,
   termId: string,

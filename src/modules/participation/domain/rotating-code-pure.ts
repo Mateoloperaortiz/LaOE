@@ -1,8 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-// Código rotativo (ADR-035): como un TOTP de 6 dígitos que cambia cada minuto, derivado del secreto
-// de la ocasión con HMAC-SHA256 y truncamiento dinámico. Puro: la consola lo muestra y el check-in
-// lo verifica con la misma función; se aceptan la ventana actual y la anterior.
+// Código rotativo (ADR-035): como un TOTP, seis dígitos que cambian cada minuto y salen del secreto
+// de la ocasión. La consola lo muestra y el check-in lo verifica con la misma función.
 
 const ROTATING_CODE_STEP_SECONDS = 60;
 const ROTATING_CODE_DIGITS = 6;
@@ -23,7 +22,6 @@ function codeForCounter(secret: string, occasionId: string, counter: number): st
   return String(binary % 10 ** ROTATING_CODE_DIGITS).padStart(ROTATING_CODE_DIGITS, "0");
 }
 
-/** El código vigente en un instante. */
 export function rotatingCodeAt(secret: string, occasionId: string, at: Date): string {
   return codeForCounter(secret, occasionId, counterAt(at));
 }
@@ -50,7 +48,6 @@ export function verifyRotatingCode(
   return ok;
 }
 
-/** Segundos que faltan para que el código cambie. */
 export function secondsUntilRotation(at: Date): number {
   const elapsed = Math.floor(at.getTime() / 1000) % ROTATING_CODE_STEP_SECONDS;
   return ROTATING_CODE_STEP_SECONDS - elapsed;

@@ -40,12 +40,10 @@ interface Options {
   assisted?: boolean;
 }
 
-/** Pide empezar una partida con un `requestId` nuevo. */
 function startRun(personId: string, { difficulty = "EASY", assisted = false }: Options = {}) {
   return startSudokuAs({ personId, ip: null }, { requestId: randomUUID(), difficulty, assisted });
 }
 
-/** Cierra la partida con esa cuadrícula y un `requestId` nuevo. */
 function finishRun(personId: string, runId: string, grid: string) {
   return finishSudokuAs({ personId, ip: null }, { runId, grid, requestId: randomUUID() });
 }
@@ -63,8 +61,8 @@ async function rowOf(runId: string) {
 }
 
 /**
- * Una partida de punta a punta. La prueba lee la solución de la fila —lo único que la conoce—, así
- * que ningún crédito depende de la suerte ni de un solver propio de la prueba.
+ * Lee la solución de la fila, porque sin ayudas ninguna respuesta la trae: ningún crédito depende
+ * de la suerte ni de un solver propio de la prueba.
  */
 async function solveAndFinish(personId: string, options: Options = {}) {
   const run = await openRun(personId, options);
@@ -77,7 +75,6 @@ async function solveAndFinish(personId: string, options: Options = {}) {
   return { run, solution, result, requestId };
 }
 
-/** Una cuadrícula completa que no es la solución: cambia la primera casilla. */
 function wrong(solution: string): string {
   return (solution[0] === "1" ? "2" : "1") + solution.slice(1);
 }
@@ -159,7 +156,6 @@ describe("Sudoku con la solución en el servidor", () => {
     expect(JSON.stringify(run)).not.toContain(row.seed);
 
     const closing = await finishRun(personId, run.id, row.solution);
-    // Cerrada la partida, ninguna lectura vuelve a traer la solución ni las dadas.
     const after = JSON.stringify([
       closing,
       await getTodaySudoku(personId),
@@ -244,7 +240,6 @@ describe("Sudoku con la solución en el servidor", () => {
     const foreign = await finishRun(personId, run.id, other.solution);
     expect(foreign).toMatchObject({ ok: false, reason: "NOT_SOLVED" });
 
-    // El crédito sigue libre: la solución de verdad acredita después.
     const good = await finishRun(personId, run.id, row.solution);
     expect(good).toMatchObject({ ok: true, run: { points: 2 } });
   });
@@ -329,15 +324,12 @@ describe("Sudoku con la solución en el servidor", () => {
     expect(row.finishRequestId).toBeNull();
     expect(await auditRows("sudoku.abandoned")).toHaveLength(1);
 
-    // Ya se puede empezar otra, con otra dificultad, y el crédito del día sigue libre.
     const other = await solveAndFinish(personId, { difficulty: "EASY" });
     expect(other.result).toMatchObject({ ok: true, run: { points: 2 } });
-    // Una partida abandonada no se puede cerrar después, ni con la solución.
     expect(await finishRun(personId, run.id, row.solution)).toMatchObject({
       ok: false,
       reason: "FINISHED",
     });
-    // Y una resuelta no se abandona.
     expect(await abandonSudokuAs({ personId, ip: null }, { runId: other.run.id })).toMatchObject({
       ok: false,
       reason: "FINISHED",

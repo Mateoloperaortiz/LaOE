@@ -5,7 +5,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { personHref } from "./person";
 
-/** Filtros de la línea de tiempo en el orden de T-454. */
+/** En el orden de T-454. */
 export const TIMELINE_FILTERS = [
   "ALL",
   "NOTE",
@@ -57,7 +57,6 @@ export function TimelineTab({
   );
 }
 
-/** La actividad reciente de la ficha: sin filtros y con el enlace a la línea completa. */
 export function RecentActivity(timeline: TimelineProps) {
   return (
     <div className="flex flex-col gap-4">

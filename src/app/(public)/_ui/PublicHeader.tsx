@@ -11,7 +11,6 @@ import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
 
 type Destination = { name: string; href: string };
 
-/** El diálogo del menú: se cierra al cambiar de pantalla o al llegar al ancho de escritorio. */
 function useMenuDialog(pathname: string) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);

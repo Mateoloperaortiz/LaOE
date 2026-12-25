@@ -169,7 +169,6 @@ export interface CommitteeRepresentationSummary {
   excusedOverflow: boolean;
 }
 
-/** La escalera del término por comité, para GH y para la cabecera de cada comité. */
 export async function listCommitteeRepresentation(
   termId: string,
 ): Promise<CommitteeRepresentationSummary[]> {

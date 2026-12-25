@@ -12,7 +12,7 @@ export interface MacroContext {
   editionId: string;
 }
 
-/** Un formulario de la vista: la acción sabe por `context` y `operation` qué cambiar y a dónde volver. */
+/** La acción sabe por `context` y `operation` qué cambiar y a dónde volver. */
 export function MacroForm({
   context,
   operation,

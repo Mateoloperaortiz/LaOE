@@ -4,10 +4,8 @@ import { ledgerResource } from "@/modules/participation/admin";
 import { tList } from "@/shared/copy";
 import { STRANGERS } from "../helpers/strangers";
 
-// Dos etiquetas de `participation` que salen de la casa en un CSV del admin: el tipo de una ocasión
-// (`occasionKindLabel`, columna `tipo` del exporte de ocasiones) y el movimiento de una fila del
-// ledger de GH Points. Cada valor lleva la pieza de su posición en la lista, escrita acá como número
-// para no comparar el código consigo mismo, y un valor que el enum no trae tiene su propio respaldo.
+// Etiquetas que salen de la casa en un CSV del admin. La posición de cada valor en la lista va
+// escrita como número, para no comparar el código consigo mismo.
 
 type OccasionNaming = Parameters<typeof occasionKindLabel>[0];
 type LedgerRow = Parameters<NonNullable<typeof ledgerResource.exportRow>>[0];

@@ -30,10 +30,8 @@ import { onlyDecidedBy } from "../helpers/decided-by";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// ADMIN prepara el presupuesto ordinario y la VP Financiera decide (ADR-208): ADMIN crea el borrador,
-// carga sus rubros y anota la aprobación de Desarrollo Estudiantil; la aprobación de la VP se pide
-// como aval, con la misma acción que el extraordinario, y la decide quien ejerce el cargo. Abierto,
-// el ordinario conserva los montos aprobados.
+// ADMIN prepara el presupuesto ordinario y la VP Financiera lo aprueba como aval, igual que el
+// extraordinario (ADR-208). Abierto, conserva los montos aprobados.
 
 const now = new Date("2026-09-13T15:00:00Z");
 
@@ -173,7 +171,6 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
       lines: same.map((line) => (line.name === "Logística" ? { ...line, assigned: 1200 } : line)),
     });
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBeNull();
-    // Se pide otra vez con los rubros nuevos.
     const again = await requestBudgetDraftApprovalAs(SYSTEM_ACTOR, f.id, f.scope, now);
     expect(again.id).not.toBe(id);
   });

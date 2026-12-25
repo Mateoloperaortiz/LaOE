@@ -16,7 +16,6 @@ function Section({
 }: {
   id: string;
   title: ReactNode;
-  /** Lo que va al lado del título. */
   action?: ReactNode;
   children: ReactNode;
 }) {

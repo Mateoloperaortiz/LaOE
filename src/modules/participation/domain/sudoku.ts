@@ -42,10 +42,9 @@ import {
 import { creditGame } from "./ledger";
 import { generateSudoku } from "./sudoku-generator";
 
-// Sudoku (ADR-078). Aquí no hay replay: un Sudoku lo resuelve cualquier programa, así que una lista
-// de jugadas no probaría nada. El servidor genera el tablero desde una semilla que nunca sale de él,
-// guarda la solución y al cerrar compara la cuadrícula enviada. Se puede jugar sin límite; el único
-// parcial sobre `creditedAt` es lo que garantiza un solo crédito por día civil de Colombia.
+// Sudoku (ADR-078). No hay replay: un Sudoku lo resuelve cualquier programa, así que una lista de
+// jugadas no probaría nada. El único parcial sobre `creditedAt` garantiza un solo crédito por día
+// civil de Colombia.
 
 type RunRow = typeof sudokuRun.$inferSelect;
 
@@ -149,8 +148,8 @@ async function closeRun(
 }
 
 /**
- * Empieza un tablero con la dificultad y el modo pedidos. La abierta de hoy se devuelve si coincide;
- * si no, se rechaza: devolver en silencio un Fácil a quien pidió Difícil confunde.
+ * La partida abierta de hoy se devuelve si coincide; si no, se rechaza: devolver en silencio un
+ * Fácil a quien pidió Difícil confunde.
  */
 export async function startSudokuAs(
   actor: PersonActor,
@@ -303,8 +302,8 @@ async function saveSolvedRun(
 }
 
 /**
- * Cierra la partida con la cuadrícula completa. Si no coincide con la solución guardada, la partida
- * sigue abierta y no se escribe nada.
+ * Si la cuadrícula no coincide con la solución guardada, la partida sigue abierta y no se escribe
+ * nada.
  */
 export async function finishSudokuAs(actor: PersonActor, input: unknown): Promise<SudokuResult> {
   const parsed = finishSchema.safeParse(input);

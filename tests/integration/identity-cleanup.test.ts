@@ -48,9 +48,9 @@ describe("retiro y anonimización retiran la credencial", () => {
       memorialConsent: false,
       contactConsent: false,
     });
-    // La baja corta el acceso en su propia transacción (ADR-034): la sesión deja de valer antes de
-    // que el evento se entregue, pero su fila sigue en la tabla. Borrarla es del handler, y por eso
-    // se afirma sobre la tabla: `resolveActor` da `null` aunque el handler no borre nada.
+    // La baja corta el acceso en su propia transacción (ADR-034), pero la fila de la sesión la
+    // borra después el handler. Por eso se afirma sobre la tabla: `resolveActor` da `null` aunque
+    // el handler no borre nada.
     expect(await resolveActor(open.token)).toBeNull();
     expect(await sessionRowsOf(personId)).toHaveLength(1);
     await drainOutbox();

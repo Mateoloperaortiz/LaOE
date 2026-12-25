@@ -72,7 +72,7 @@ export async function clearFeaturedBadges(personId: string): Promise<number> {
   return rows.length;
 }
 
-/** Marca como vistas las insignias del diálogo de desbloqueo (una sola exhibición por logro). */
+/** El diálogo de desbloqueo muestra cada logro una sola vez. */
 export async function markSeen(
   ctx: CommandContext,
   personId: string,
@@ -182,8 +182,8 @@ async function withOrigin(
 }
 
 /**
- * La colección del miembro. El filtro por semestre solo limita los logros mostrados: el progreso
- * cuenta el historial completo.
+ * El filtro por semestre solo limita los logros mostrados: el progreso cuenta el historial
+ * completo.
  */
 export async function collectionFor(
   personId: string,
@@ -250,7 +250,6 @@ export async function collectionFor(
   return { families, specials, featured, unseen, terms };
 }
 
-/** Agrega el tipo de booster que dejó cada logro. */
 async function withBoosterKind(
   exec: Executor,
   held: Array<{ achievement: AchievementRow; badge: BadgeRow }>,
@@ -291,7 +290,7 @@ export async function unseenBadgesFor(personId: string): Promise<BadgeCollection
   return withBoosterKind(db, rows);
 }
 
-/** Las insignias destacadas de cada persona del directorio, en el orden de `featuredPosition`. */
+/** En el orden de `featuredPosition`. */
 export async function listFeaturedBadgesFor(
   personIds: string[],
 ): Promise<Map<string, Array<{ code: string; name: string; level: number; family: BadgeFamily }>>> {

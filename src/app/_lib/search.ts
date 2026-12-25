@@ -1,7 +1,5 @@
 import { internalPath } from "@/shared/lib/internal-path";
 
-// Parámetros de búsqueda y rutas de vuelta de páginas y server actions (ADR-082).
-
 export type SearchParams = Record<string, string | string[] | undefined>;
 
 /** Un `searchParam` puede llegar repetido: vale el primero, y ausente es `""`. */

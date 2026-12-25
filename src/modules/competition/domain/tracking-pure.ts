@@ -52,7 +52,6 @@ function recordedBy(matchup: TrackingMatchup, base: TrackingBase | undefined): R
     : "OPERATION";
 }
 
-/** El estado de una base en su rotación: sin empezar, en juego o registrada. */
 export function baseState(
   matchup: TrackingMatchup,
   rotation: TrackingRotation,

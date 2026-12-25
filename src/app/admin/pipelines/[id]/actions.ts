@@ -38,7 +38,6 @@ function done(pipelineId: string, extra: Query): never {
   redirect(back(pipelineId, { guardado: "1", ...extra }));
 }
 
-/** Corre el comando y vuelve al panel: con el rechazo del dominio o con lo guardado. */
 async function save(
   pipelineId: string,
   panel: Query,
@@ -49,7 +48,6 @@ async function save(
   done(pipelineId, saved);
 }
 
-/** El pipeline que nombra el formulario y quien actúa sobre él. */
 async function pipelineOf(formData: FormData) {
   const pipelineId = idSchema.parse(formData.get("pipelineId"));
   return { pipelineId, actor: await requireAdminContext(back(pipelineId)) };

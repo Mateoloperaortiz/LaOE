@@ -94,7 +94,7 @@ const groupColumnLabels = tList("T-744");
 const groupFilterLabels = tList("T-745");
 const kindOptions = optionsOf(WORK_GROUP_KINDS, tLabels("T-725", WORK_GROUP_KINDS));
 
-/** Lo que llega del formulario del kit: el líder viene por correo y se resuelve al guardar. */
+/** El líder viene por correo y se resuelve al guardar. */
 const groupFormSchema = z.object({
   termId: z.string().min(1),
   kind: z.enum(WORK_GROUP_KINDS),

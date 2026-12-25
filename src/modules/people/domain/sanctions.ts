@@ -35,9 +35,7 @@ import {
   suspendedUntil,
 } from "./sanction-pure";
 
-// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060; ADR-196): la dirección de un comité anota la
-// falta, que queda por avalar (Regl. art. 70 par. 2); la VP de Gestión Humana registra por su cargo
-// cualquier sanción, que vale de una vez, avala, rechaza y anula. `sanction.recorded` sale cuando la
+// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060, ADR-196). `sanction.recorded` sale cuando la
 // sanción toma efecto, y las lecturas de efectos solo cuentan lo avalado.
 
 type SanctionRecord = typeof sanction.$inferSelect;
@@ -145,7 +143,6 @@ async function emitSanctionRecorded(
   );
 }
 
-/** Le avisa a quien decide por la VP de GH que tiene una falta por avalar. */
 async function notifyPendingSanction(
   ctx: CommandContext,
   row: SanctionRecord,
@@ -368,7 +365,7 @@ function selectSanctions(where: SQL) {
 
 const newestFirst = [desc(sanction.occurredOn), desc(sanction.createdAt)];
 
-/** Todas las sanciones de una persona, de la más reciente a la más vieja, con su estado a hoy. */
+/** De la más reciente a la más vieja, con su estado a hoy. */
 export async function listSanctionsForPerson(
   personId: string,
   now = new Date(),
@@ -408,7 +405,6 @@ interface SanctionStateView {
   expulsionWarning: boolean;
 }
 
-/** Qué efectos tiene hoy la persona: suspensión de beneficios, inhabilidad y advertencia de expulsión. */
 export async function sanctionStateFor(
   personId: string,
   now = new Date(),
@@ -455,13 +451,13 @@ async function withNames(
   }));
 }
 
-/** Las faltas por avalar, de la más vieja a la más nueva: lo que le toca a la VP de GH. */
+/** De la más vieja a la más nueva. */
 export async function listPendingSanctions(now = new Date()): Promise<SanctionListRow[]> {
   const rows = await selectSanctions(eq(sanction.status, "PENDING")).orderBy(sanction.createdAt);
   return withNames(rows, todayKey(now));
 }
 
-/** Las sanciones de un término, de la más reciente a la más vieja, con su estado a hoy. */
+/** De la más reciente a la más vieja, con su estado a hoy. */
 export async function listSanctionsOfTerm(
   termId: string,
   now = new Date(),

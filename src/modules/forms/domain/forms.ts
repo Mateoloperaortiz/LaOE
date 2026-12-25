@@ -23,9 +23,6 @@ import {
   parseFields,
 } from "./pure";
 
-// Formularios propios (ADR-013, ADR-037): recurso del kit para lo simple (crear, editar, abrir, cerrar) y
-// constructor a medida para campos y acciones.
-
 type FormRecord = typeof form.$inferSelect;
 
 export const formInputSchema = z
@@ -53,7 +50,6 @@ export const formInputSchema = z
   )
   .transform((input) => ({
     ...input,
-    // Un formulario público siempre pide el consentimiento (T-934).
     consentRequired: input.audience === "PUBLIC" || input.consentRequired,
   }));
 
@@ -69,7 +65,6 @@ interface FormListParams extends PageRequest {
   status?: string | undefined;
 }
 
-/** Vista de un formulario con campos y acciones ya validados. */
 export interface FormView extends FormRecord {
   parsedFields: FormField[];
   parsedActions: FormActions;
@@ -147,7 +142,6 @@ function toPublicForm(item: { row: FormRecord; submissionCount: number }, now: D
   return { ...toView(item.row), state: formOpenState(item.row, item.submissionCount, now) };
 }
 
-/** El formulario por su identificador, con su estado de apertura; nulo si no existe. */
 export const getPublicForm = cache(
   async (slug: string, now = new Date()): Promise<PublicForm | null> => {
     if (!isSlug(slug)) return null;
@@ -194,7 +188,6 @@ export async function findOpenProspectForm(now = new Date()): Promise<PublicForm
   );
 }
 
-/** El formulario abierto con la acción de inscribir a esa edición (T-019). */
 export async function findOpenRegistrationForm(
   editionId: string,
   now = new Date(),
@@ -318,7 +311,6 @@ export async function setFormActions(
   return parsed.data;
 }
 
-/** Cantidad de respuestas de los últimos `days` días por formulario (tablero del admin, T-1042). */
 export async function recentSubmissionCounts(
   days: number,
 ): Promise<Array<{ formId: string; title: string; slug: string; count: number }>> {
@@ -337,7 +329,6 @@ export async function recentSubmissionCounts(
     .orderBy(desc(count(formSubmission.id)));
 }
 
-/** Formularios por id, para resolver títulos en listados de otros módulos. */
 export async function getFormsByIds(
   ids: string[],
 ): Promise<Map<string, { title: string; slug: string }>> {

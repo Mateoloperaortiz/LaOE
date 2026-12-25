@@ -12,9 +12,8 @@ import { AdminShell } from "./_ui/AdminShell";
 import { DeskCounter, DeskLink } from "./_ui/DeskCounter";
 import { hasPanorama } from "./_ui/Panorama";
 
-// Administración: ADMIN completo; un líder de comité, la dirección de un comité por sus cargos
-// (ADR-058), un líder o evaluador de grupo y la junta entran con la navegación recortada a lo suyo
-// (ADR-035, ADR-036) y cada página que no es de su rol vuelve a exigir ADMIN.
+// Quien no es ADMIN entra con la navegación recortada a sus roles; cada página que no es de su rol
+// vuelve a exigir ADMIN (ADR-035, ADR-036, ADR-058).
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const roles = await requireAdminAreaRoles("/admin");
   const [person, committee, occasion, organization] = tList("T-290");
@@ -34,7 +33,6 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     subtitle: item.space,
     href: item.href,
   }));
-  // Lo que puede crear: el menú «Crear» y, en la paleta, las mismas entradas como acciones (ADR-167).
   const createItems = createItemsFor(roles);
   const actions = createItems.map((item) => ({
     type: "action",

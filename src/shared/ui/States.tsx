@@ -4,7 +4,6 @@ import { AlertCircleIcon } from "@/shared/ui/icons/AlertCircleIcon";
 // Los estados de una pantalla de trabajo (ADR-163): cargando, vacío y error con reintento. El cuarto,
 // el éxito, es un `Banner` o, si es grande, la pantalla de marca. Ninguno trae textos: llegan por props.
 
-/** Un bloque gris que guarda el lugar de lo que todavía no llega. No se anima con movimiento reducido. */
 export function Skeleton({ className = "" }: { className?: string }) {
   return (
     <span
@@ -123,8 +122,8 @@ export function EmptyState({
 }
 
 /**
- * Error al cargar: qué pasó y qué hacer, con su icono además del color, y la acción de reintentar que
- * pasa quien lo usa. Se anuncia como alerta, porque aparece después de un intento.
+ * Error al cargar. Se anuncia como alerta, porque aparece después de un intento; la acción de
+ * reintentar la pasa quien lo usa.
  */
 export function ErrorState(state: StateProps) {
   return (

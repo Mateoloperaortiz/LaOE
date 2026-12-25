@@ -26,7 +26,6 @@ interface RouteStop {
   weight: number;
 }
 
-/** Las paradas de un comité, en el orden de sus criterios, sin los que no pesan. */
 export function routeStops(result: Pick<CommitteeResult, "criteria">): RouteStop[] {
   return result.criteria
     .filter((criterion) => criterion.weight > 0)

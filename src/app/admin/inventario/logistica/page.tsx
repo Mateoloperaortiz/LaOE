@@ -17,8 +17,8 @@ import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventoryFrame } from "../_ui/InventoryFrame";
 import { directorAction, grantAction } from "../actions";
 
-// Las direcciones logísticas y los permisos para reservar (ADR-150): la VP nombra y retira solo
-// cargos de Logística, y habilita o quita el permiso de reservar ligado a cada cargo concreto.
+// La VP nombra y retira solo cargos de Logística; el permiso de reservar va ligado a cada cargo
+// concreto (ADR-150).
 
 export default async function InventoryLogisticsPage({
   searchParams,

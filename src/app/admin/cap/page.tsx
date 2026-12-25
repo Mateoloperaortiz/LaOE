@@ -17,8 +17,8 @@ import { WorkTable } from "@/shared/ui/WorkTable";
 import { personName } from "./_ui/person-name";
 import { assignCompanionAction } from "./actions";
 
-// La bitácora del CAP (ADR-197): cada comité del semestre con su acompañante, que asigna la
-// Presidencia entre quienes están en el CAP. La leen la Presidencia y el CAP.
+// La Presidencia asigna el acompañante de cada comité entre quienes están en el CAP; la bitácora la
+// leen la Presidencia y el CAP (ADR-197).
 
 const [heading, intro, noCompanion, assign, templates] = tList("T-5130");
 export const metadata: Metadata = { title: heading };

@@ -17,16 +17,15 @@ export interface NumberedTeam {
 
 export type TeamName = Pick<NumberedTeam, "number" | "name">;
 
-/** Un equipo en una línea: «7 Los Héroes». */
 export const teamLabel = ({ number, name }: TeamName) => `${number} ${name}`;
 
-/** Solo el número y el nombre de un equipo; uno que no aparece queda en 0. */
+/** Un equipo que no aparece queda en 0. */
 export const numberAndName = (team: TeamName | undefined): TeamName => ({
   number: team?.number ?? 0,
   name: team?.name ?? "",
 });
 
-/** Busca equipos por id y los devuelve como salen al público; uno desconocido queda en 0. */
+/** Un equipo desconocido queda en 0. */
 export function publicTeamLookup(
   teams: ReadonlyArray<PublicTeam & { id: string }>,
 ): (id: string) => PublicTeam {

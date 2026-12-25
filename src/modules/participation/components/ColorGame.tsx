@@ -108,7 +108,6 @@ type Props = {
   onSubmit: (input: SubmitColorRoundInput) => Promise<ColorResult>;
 };
 
-/** La partida del día y los pedidos a la casa. */
 function useColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
   const router = useRouter();
   const { message, setMessage, retry, setRetry, sending, pending, ask } =
@@ -183,7 +182,6 @@ function useColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
   };
 }
 
-/** La pantalla de la fase en la que va la partida. */
 function Stage({ game }: { game: ReturnType<typeof useColorGame> }) {
   const { heading, run, phase, setWatched, retry, sending, pending, available, act } = game;
   const waiting = pending || retry !== null;

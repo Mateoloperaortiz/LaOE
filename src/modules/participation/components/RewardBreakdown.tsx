@@ -1,8 +1,6 @@
 import { t } from "@/shared/copy";
 import type { MemberReward } from "../gamification-types";
 
-// Desglose del premio de un reto completado (ADR-067).
-
 export function RewardBreakdown({ reward }: { reward: MemberReward }) {
   if (reward.extra <= 0 && !reward.capped && !reward.boosterReturned) {
     return null;

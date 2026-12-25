@@ -19,13 +19,12 @@ import { signInAdmin } from "../helpers/admin-sign-in";
 import { badgeIdOf } from "../helpers/challenge-reads";
 import { truncateAll } from "./db";
 
-// Un exporte tiene un tope de filas (ADR-118). Lo que pasa del tope no viaja, y el archivo y la
-// auditoría lo dicen: la última fila avisa cuántas van de cuántas, y `export.csv` guarda las filas
-// exportadas y el total real.
+// Lo que pasa del tope de filas no viaja, y lo dicen la última fila del archivo y la auditoría
+// (ADR-118).
 
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
-/** `count` movimientos de un punto para esa persona en ese término, cada uno un segundo más viejo. */
+/** Cada movimiento va un segundo más viejo que el anterior. */
 async function seedPointEntries(personId: string, termId: string, count: number): Promise<void> {
   await getDb().execute(sql`
     insert into point_entry (id, person_id, term_id, kind, points, reason, created_at)

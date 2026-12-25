@@ -11,10 +11,9 @@ import { occasion } from "../src/modules/participation/schema";
 import { getCurrentTerm } from "../src/modules/terms";
 import { percentile } from "./lib/percentile";
 
-// Medición de base para la ADR técnica de escala (ADR-183): cuánto tarda cada lectura caliente de las
-// olas con picos, contra la base que tenga `DATABASE_URL`. Primero se mide aquí y en staging; después
-// se decide si hacen falta tablas precalculadas, LISTEN/NOTIFY o límites de tasa.
-// Uso: node --env-file-if-exists=.env --conditions=react-server --import tsx scripts/measure-scale.ts [vueltas]
+// Mide cuánto tarda cada lectura caliente (ADR-183), contra la base que tenga `DATABASE_URL`. Uso:
+// node --env-file-if-exists=.env --conditions=react-server --import tsx scripts/measure-scale.ts
+// [vueltas]
 
 const rounds = Number(process.argv[2] ?? 30);
 

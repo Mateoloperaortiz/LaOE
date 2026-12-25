@@ -13,8 +13,8 @@ import {
 import { seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// Lo que cada juego le dice a su pantalla sobre el día y sobre cuándo empieza el siguiente, por su
-// lectura pública y con el reloj puesto en los bordes de la medianoche de Colombia.
+// El día y el comienzo del siguiente que cada juego le dice a su pantalla, con el reloj en los
+// bordes de la medianoche de Colombia.
 
 /** Instante (UTC), día civil de Colombia en ese instante y cuándo empieza el día siguiente. */
 const MOMENTS = [

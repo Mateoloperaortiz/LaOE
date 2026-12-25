@@ -2,7 +2,6 @@ import type { ComponentRef, Ref } from "react";
 import { TextInput, type TextInputProps } from "react-native";
 import { Label, useInputStyle } from "./theme";
 
-/** Un campo de las pantallas de acceso, con su título visible. */
 export function AccessInput({
   label,
   ...props

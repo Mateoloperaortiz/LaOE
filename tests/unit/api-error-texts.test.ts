@@ -10,16 +10,10 @@ import {
 } from "../helpers/ratchet";
 import { API_ERROR_TEXTS, type ErrorTextRow } from "./api-error-texts.table";
 
-// Las rutas de API responden errores con textos escritos en la ruta, y varios llegan a una pantalla
-// sin haber pasado por `docs/14-copy-y-textos.md`. Esta prueba saca de `src/app/api`, con el
-// compilador de TypeScript, cada texto con que una ruta responde un error y lo compara con la tabla de
-// al lado, que le pone clase a cada uno (ADR-129). Un texto nuevo cae hasta que entre a la tabla, que
-// es donde alguien tiene que decir quién lo lee; y pasar uno al catálogo, o borrarlo, cae hasta que
-// salga su fila.
-//
-// Qué mira y qué no ve está escrito en `tests/helpers/api-error-texts.ts`. No decide qué lee la
-// persona: eso es la decisión abierta 82, y hasta que se tome los textos de clase `shown` se quedan
-// como están.
+// Cada texto con que una ruta de `src/app/api` responde un error tiene su fila en la tabla, que
+// dice quién lo lee (ADR-129): un texto sin fila, o una fila sin texto, pone la prueba en rojo. Los
+// de clase `shown` no cambian hasta que se tome la decisión abierta 82. Qué mira el lector y qué no
+// ve está en `tests/helpers/api-error-texts.ts`.
 
 const API = "src/app/api";
 
@@ -31,7 +25,6 @@ function sourceOf(row: ErrorTextRow): ErrorSource {
   return { kind: "literal", text: row.text };
 }
 
-/** Cada fila de una tabla con la clave del texto que clasifica. */
 const rowsOf = (table: Table) =>
   Object.entries(table).flatMap(([file, rows]) =>
     rows.map((row) => ({
@@ -55,7 +48,6 @@ const drift = (files: readonly TextFile[], table: Table = API_ERROR_TEXTS) =>
 const routes = sourceFiles(API);
 const rows = rowsOf(API_ERROR_TEXTS);
 
-/** Cuántos textos suman las filas de una clase. */
 const total = (wanted: ErrorTextRow["class"]) =>
   rows
     .filter(({ row }) => row.class === wanted)
@@ -262,7 +254,6 @@ describe("un texto sembrado en una ruta de API", () => {
     expect(read('return reply(request, { error: "Texto nuevo" });', SHARED)).toEqual([]);
   });
 
-  /** Una ruta que responde con lo que importa de `sembrado/deny`. */
   const route = (imported: string, call: string) =>
     [`import ${imported} from "../sembrado/deny";`, `export const GET = () => ${call};`].join("\n");
 
@@ -346,7 +337,6 @@ describe("un texto sembrado en una ruta de API", () => {
     expect(drift([planted], withRow(1))).toEqual({ unlisted: [key], stale: [] });
     expect(drift([planted], withRow(2))).toEqual({ unlisted: [], stale: [] });
     expect(drift([planted], withRow(3))).toEqual({ unlisted: [], stale: [key] });
-    // El texto se va de la ruta y su fila queda: sobra.
     expect(drift([], withRow(2))).toEqual({ unlisted: [], stale: [key] });
     // Con otro status, por otra clave o con otra clase de origen es otro texto: no lo cubre esa fila.
     const moved = { path: PLANTED, text: planted.text.replaceAll("401", "403") };

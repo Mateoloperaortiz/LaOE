@@ -36,13 +36,10 @@ import { rosterCsv } from "../helpers/roster";
 import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
-// ADR-127: después de tomar los consultivos de las personas de su archivo, la importación del
-// roster vuelve a validar por el camino de la vista previa y aplica, resume y guarda lo de esa
-// segunda pasada. Con una sola, sin candados, la prueba o la suspensión que se confirma entre esa
-// lectura y la fila llegaría a `changeMembershipStatus`, que rechaza con T-2331, y la importación
-// entera se desharía.
+// Con los consultivos tomados, la importación vuelve a validar y aplica lo de esa segunda pasada
+// (ADR-127). Sin ella, una prueba o una suspensión confirmada en el medio llegaría a
+// `changeMembershipStatus`, que rechaza con T-2331, y se desharía la importación entera.
 
-/** El término por el que entraron los veteranos del archivo. */
 const ENTRY_TERM = "2024-2";
 
 interface Admin {
@@ -91,7 +88,6 @@ async function stateOf(personId: string) {
   return { status: row?.status, committees: open.map((item) => item.slug).sort() };
 }
 
-/** La fila de quien pasaba a honoraria quedó saltada con T-3265 y a ella no se le escribió nada. */
 async function expectRowSkipped(scene: Scenario, imported: PromiseSettledResult<unknown>) {
   const { first, honorary, jobId } = scene;
   expect(outcome(imported)).toBe("ok");
@@ -149,7 +145,7 @@ function applyWhileHeld(
   return queuedWhile(held, () => applyRosterImportAs(admin, jobId), meanwhile);
 }
 
-/** Retiene el consultivo del ciclo de membresía de la persona, que la importación toma antes de aplicar. */
+/** El consultivo que la importación toma antes de aplicar. */
 function holdCycle(personId: string): Promise<Held> {
   return holdTransaction((tx) => lockMembershipCycle(tx, personId));
 }
@@ -164,7 +160,6 @@ describe("la importación del roster vuelve a validar con los candados de las pe
   ] as const)("%s que se confirma después de validar y antes de los candados deja esa fila en error y el resto del archivo se aplica", async (_arrives, block) => {
     const scene = await scenario();
     const { termId, admin, first, honorary, jobId } = scene;
-    // Lo que el archivo anunciaba antes de la carrera: la fila sin error, con su propuesta.
     const before = await getRosterPreview(jobId);
     expect(before?.counts).toMatchObject({ ERROR: 0, CHANGED: 2 });
     expect(before?.proposals).toEqual([expect.objectContaining({ email: honorary.email })]);
@@ -205,7 +200,6 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     );
 
     expect(outcome(imported)).toBe("ok");
-    // Sin propuesta de líder en el resumen: es de ahí de donde la acción concede el permiso.
     expect(imported).toMatchObject({ value: { skipped: 0, proposals: [] } });
     const applied = await getRosterPreview(jobId);
     expect(applied).toMatchObject({ status: "APPLIED", proposals: [] });
@@ -223,10 +217,9 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     expect(await stateOf(first.id)).toEqual({ status: "ACTIVE", committees: ["a3"] });
   });
 
-  // El resumen de una importación aplicada propone el permiso de líder por lo que esa transacción
-  // le escribió a cada persona (ADR-127). Este es el caso de control de la carrera de abajo, con la
-  // misma espera y sin que nadie toque nada mientras tanto: la fila crea a la persona, la deja de
-  // General en A3 y por eso la propone.
+  // Caso de control de la carrera de abajo, con la misma espera y sin que nadie toque nada: el
+  // resumen propone el permiso de líder por lo que la transacción le escribió a cada persona
+  // (ADR-127).
   it("la fila que incorpora a un veterano como General de un comité lo deja en ese comité y propone su permiso de líder", async () => {
     const { admin, member, incoming, committeeId, jobId } = await newGeneralScenario();
     const before = await getRosterPreview(jobId);
@@ -249,7 +242,6 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     expect(imported).toMatchObject({
       value: { created: 1, updated: 1, skipped: 0, proposals: [proposal] },
     });
-    // Lo que el trabajo aplicado guarda es lo mismo que devolvió el resumen.
     expect(await getRosterPreview(jobId)).toMatchObject({
       status: "APPLIED",
       proposals: [proposal],
@@ -262,11 +254,9 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     expect(await stateOf(member.id)).toEqual({ status: "ACTIVE", committees: ["a3"] });
   });
 
-  // La validación lee por el pool y encuentra el correo de la segunda fila sin dueño: fila nueva,
-  // con su propuesta. Los consultivos se toman de quien tenía un correo del archivo en ese momento,
-  // así que el de la persona expulsada no está tomado y GH le corrige el correo sin hacer cola. Al
-  // aplicarse, la fila encuentra a esa persona, que sigue de baja, y no le escribe ningún comité.
-  // El resumen sale de lo que cada fila escribió, no de la validación.
+  // Los consultivos se toman de quien tenía un correo del archivo al validar: el de la persona
+  // expulsada no está tomado y GH le corrige el correo sin hacer cola. Por eso el resumen sale de
+  // lo que cada fila escribió, no de la validación.
   it("la persona expulsada que recibe el correo de una fila nueva mientras la importación se aplica no queda propuesta de líder: el resumen propone solo lo que la importación escribió", async () => {
     const { admin, member, expelledId, incoming, jobId } = await newGeneralScenario();
     const before = await getRosterPreview(jobId);
@@ -282,13 +272,10 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     );
 
     expect(outcome(imported)).toBe("ok");
-    // Sin propuesta de líder en el resumen: es de ahí de donde la acción concede el permiso.
     expect(imported).toMatchObject({
       value: { created: 0, updated: 2, skipped: 0, proposals: [] },
     });
-    // Ni en lo que el trabajo aplicado guarda.
     expect(await getRosterPreview(jobId)).toMatchObject({ status: "APPLIED", proposals: [] });
-    // La fila encontró a la persona expulsada: no la reactivó ni la dejó en el comité.
     const [found] = await db()
       .select({ id: person.id })
       .from(person)

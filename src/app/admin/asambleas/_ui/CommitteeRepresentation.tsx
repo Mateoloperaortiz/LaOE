@@ -5,7 +5,6 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-/** Cómo va cada comité con su representación en las asambleas y en qué escalón quedó. */
 export function CommitteeRepresentation({ rows }: { rows: CommitteeRepresentationSummary[] }) {
   const ladderLabels = tList("T-2250");
   const [noDelegate, noAssemblies] = tList("T-2257");

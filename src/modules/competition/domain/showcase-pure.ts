@@ -5,10 +5,9 @@ import { DAYS, type Day, ROTATION_STATUSES, type RotationStatus } from "./schedu
 import { BASE_KINDS, type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./team-pure";
 
-// La vitrina pública de The Games (ADR-090): lo que lee dias.oeeafit.com. JSON versionado, sin datos
-// personales ni ids de persona, validado antes de salir. La única excepción son los nombres de los
-// capitanes, cuando el ADMIN los publica (ADR-095); su celular nunca. Un cambio incompatible sube
-// `version`.
+// Lo que lee dias.oeeafit.com (ADR-090), sin datos personales ni ids de persona. La única excepción
+// son los nombres de los capitanes, cuando el ADMIN los publica (ADR-095); su celular nunca. Un
+// cambio incompatible sube `version`.
 
 export const SHOWCASE_VERSION = 1;
 export const ANNOUNCEMENT_LEVELS = ["INFO", "WARNING", "URGENT"] as const;
@@ -205,7 +204,6 @@ function toBetting(source: ShowcaseSource, teamOf: TeamLookup): Showcase["bettin
   };
 }
 
-/** Los nombres de los capitanes por número de equipo, en el orden de la hoja. */
 function toCaptains({ teams, captains }: ShowcaseSource): Showcase["captains"] {
   return [...teams]
     .sort((x, y) => x.number - y.number)

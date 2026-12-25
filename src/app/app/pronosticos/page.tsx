@@ -9,8 +9,8 @@ import { PageHeader } from "../_ui/PageHeader";
 import { Section } from "../_ui/Section";
 import { placeParlayAction, placeSingleAction } from "./actions";
 
-// Los pronósticos del Athletic en Mi OE (ADR-197): quien registró su asistencia a un partido
-// pronostica con sus GH Points hasta que empieza, dentro del tope por partido. Se paga por bolsa.
+// Pronostica quien registró su asistencia al partido, hasta que empieza y dentro del tope por
+// partido. Se paga por bolsa (ADR-197).
 
 const [
   pageTitle,

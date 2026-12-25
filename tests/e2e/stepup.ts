@@ -5,13 +5,11 @@ import { session } from "@/modules/identity/schema";
 import { t } from "@/shared/copy";
 import { E2E_PASSWORD } from "./identities";
 
-/** Step-up con la contraseña propia (ADR-051). */
 export async function passStepUp(page: Page, password = E2E_PASSWORD): Promise<void> {
   await page.getByLabel(t("T-2094"), { exact: true }).fill(password);
   await page.getByRole("button", { name: t("T-2095"), exact: true }).click();
 }
 
-/** Igual, pero solo si la página actual es la del step-up. */
 export async function passStepUpIfNeeded(page: Page): Promise<void> {
   if (page.url().includes("/ingresar/paso")) {
     await passStepUp(page);

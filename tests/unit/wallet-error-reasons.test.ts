@@ -3,10 +3,9 @@ import { issueError } from "@/modules/wallet/domain/failure";
 import { WalletError } from "@/shared/adapters/wallet-error";
 import { sourceFiles } from "../helpers/ratchet";
 
-// El adaptador compartido declara solo sus motivos, y los que solo conoce la emisión viven en el
-// módulo `wallet`, que los lanza por su fábrica (ADR-123). Es una regla de tipos: la sostiene el
-// compilador (`npm run typecheck` falla si una línea marcada deja de ser un error), y acá queda además
-// que por los dos caminos sale un `WalletError`.
+// Los motivos que solo conoce la emisión los lanza la fábrica del módulo `wallet`, no el adaptador
+// compartido (ADR-123). Lo sostiene el compilador: `npm run typecheck` falla si una línea marcada
+// deja de ser un error.
 vi.mock("@/modules/identity", async () => {
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");
   return { ForbiddenError };

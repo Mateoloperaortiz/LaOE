@@ -15,8 +15,7 @@ import {
   templateStages,
 } from "./pipelines-pure";
 
-// Pipelines (02-crm.md, ADR-037): crearlo siembra la plantilla de su tipo; las etapas se renombran,
-// reordenan y marcan como ganada o perdida desde el kanban.
+// Crear un pipeline siembra las etapas de la plantilla de su tipo (ADR-037).
 
 type PipelineRecord = typeof pipeline.$inferSelect;
 type StageRecord = typeof pipelineStage.$inferSelect;
@@ -58,7 +57,6 @@ export async function listAdmissionPipelineIds(): Promise<string[]> {
   return rows.map((row) => row.id);
 }
 
-/** Opciones para el constructor de formularios (acción "entrar al pipeline"). */
 export async function listPipelineOptions(): Promise<
   Array<{ id: string; name: string; kind: PipelineKind }>
 > {
@@ -258,7 +256,7 @@ async function createStage(
   return row;
 }
 
-/** Crea una etapa o renombra y marca una existente; nunca ganada y perdida a la vez (T-979). */
+/** Una etapa nunca es ganada y perdida a la vez (T-979). */
 export async function saveStage(
   ctx: CommandContext,
   pipelineId: string,
@@ -275,7 +273,6 @@ export async function saveStage(
 
 export const saveStageAs = asCommand(saveStage);
 
-/** Sube o baja una etapa intercambiando su orden con la vecina. */
 export function moveStageAs(
   actor: Actor,
   stageId: string,
@@ -310,7 +307,7 @@ export function moveStageAs(
   });
 }
 
-/** Borra una etapa sin tarjetas (T-980); la última etapa del pipeline no se borra. */
+/** Solo borra una etapa sin tarjetas (T-980), y nunca la última del pipeline. */
 export async function deleteStage(
   ctx: CommandContext,
   stageId: string,

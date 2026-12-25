@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 
-// Ficha de estado de la capa funcional (ADR-158, con el aspecto de ADR-163): 12/16, en tipo oración
-// y sin borde. Marca el estado de un registro en una tabla o una ficha. Su texto ya dice el estado,
-// así que el color solo acompaña.
+// Ficha de estado de la capa funcional (ADR-158, ADR-163). Su texto ya dice el estado, así que el
+// color solo acompaña.
 
 type Tone = "neutral" | "error" | "success" | "warning" | "info";
 

@@ -49,7 +49,6 @@ declare global {
   }
 }
 
-/** Dibuja la imagen en el lienzo y busca el QR con jsQR. */
 function decodeImage(
   canvas: HTMLCanvasElement,
   image: CanvasImageSource,
@@ -159,7 +158,6 @@ function Outcome({ state }: { state: ScanState }) {
   }
 }
 
-/** La cámara, la foto y el envío de lo leído. */
 function useQrReader({ labels, onScan, offline }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);

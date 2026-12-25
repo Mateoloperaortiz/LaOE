@@ -16,8 +16,6 @@ import {
 import { officialOutcomeOf, pointsFor } from "@/modules/competition/domain/scoring-pure";
 import { computeStandings } from "@/modules/competition/domain/standings-pure";
 
-// Reglas de The Games sin I/O (ADR-089, ADR-091): puntos, posiciones, bolsa y códigos.
-
 describe("puntos por enfrentamiento", () => {
   it("normal 1000/500/0 y macro (inflables) 2000/1000/0", () => {
     expect(pointsFor("NORMAL", "A_WIN")).toEqual({ a: 1000, b: 0 });

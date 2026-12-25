@@ -1,11 +1,10 @@
-// La vista de una tabla del kit en la dirección (ADR-167): búsqueda, filtros y columnas visibles
-// viajan como parámetros, así que se comparten con el enlace y una vista guardada los puede llevar.
-// Lógica pura, para el servidor y el navegador.
+// Búsqueda, filtros y columnas visibles viajan como parámetros, así que se comparten con el enlace
+// y una vista guardada los puede llevar (ADR-167). Lógica pura, para el servidor y el navegador.
 
 /** Parámetro de las columnas visibles: `columnas=a,b`. Sin él se ven todas. */
 export const COLUMNS_PARAM = "columnas";
 
-/** Una dirección con sus parámetros, sin los vacíos. */
+/** Omite los parámetros vacíos. */
 export function buildHref(basePath: string, params: Record<string, string>): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);

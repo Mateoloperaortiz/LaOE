@@ -96,7 +96,6 @@ async function seedPowers() {
   return { id, actor, adminId, team, base, first, second, matchupAt, sheet: powerSheet(6) };
 }
 
-/** Lo de `seedPowers` con las tarjetas del jueves repartidas y entregadas. */
 async function seedDealt() {
   const world = await seedPowers();
   await importPowerGrantsAs(world.actor, world.id, { text: world.sheet });

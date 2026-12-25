@@ -1,7 +1,6 @@
 import { PanelForm, type PanelFormProps } from "@/app/admin/_kit/PanelForm";
 import { ErrorNotice } from "@/shared/ui/Notice";
 
-/** Lo que llevan todos los paneles: de quién es la ficha, a dónde se vuelve y el error de la action. */
 export type PanelFrame = { personId: string; closeHref: string; error: string };
 
 export function PersonPanel({

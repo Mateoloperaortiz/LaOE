@@ -36,7 +36,10 @@ export type SubmitResult =
     }
   | { ok: false; reason: SubmitDenial };
 
-/** Lo que el wrapper resuelve antes de la transacción: contexto del miembro, bandera y premios. */
+/**
+ * El wrapper resuelve `member` y `settings` antes de la transacción; el booster y la campaña,
+ * dentro.
+ */
 interface SubmitContext extends RewardBoosts {
   member: MemberContext | null;
   settings: GamificationSettings;
@@ -53,7 +56,6 @@ export class ChallengeAlreadySubmitted extends Error {
   }
 }
 
-/** Guardas comunes a las entregas del miembro, en el orden del flujo. */
 async function submissionGate(
   ctx: CommandContext,
   input: { challengeId: string; personId: string; requestId: string; now?: Date | undefined },
@@ -79,7 +81,6 @@ async function submissionGate(
   return { ok: true, row, now };
 }
 
-/** Replay por requestId: devuelve lo que quedó guardado, sin tocar nada. */
 async function replayResult(
   ctx: CommandContext,
   participation: ParticipationRow,

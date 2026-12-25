@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { alumniMayOpen } from "@/modules/identity/domain/alumni-routes";
 import { signInAccess } from "@/modules/people";
 
-// Egresados con acceso (ADR-184): quién entra y a qué rutas de Mi OE.
-
 describe("signInAccess", () => {
   it("entra como miembro quien está activo, en licencia u honorario", () => {
     for (const status of ["ACTIVE", "ON_LEAVE", "HONORARY"] as const) {

@@ -5,7 +5,6 @@ import { z } from "zod";
 const RECORD_ID = /^[a-z0-9-]{10,40}$/;
 const GENERATED_ID = /^[a-z0-9]{10,40}$/;
 
-/** El id de cualquier registro. */
 export const isRecordId = (value: string) => RECORD_ID.test(value);
 export const recordIdSchema = z.string().regex(RECORD_ID);
 

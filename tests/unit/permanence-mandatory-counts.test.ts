@@ -8,15 +8,12 @@ import { parseMandatory } from "@/modules/permanence/domain/snapshot-pure";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 
-// Las asambleas obligatorias de un resultado de permanencia, a fuerza bruta: cuántas exige el
-// requisito y cuántas lleva firmadas la persona. `requiredTotal` y `attendedRequired`, de
-// `participation`, se comparan con dos cuentas escritas a mano en todas las combinaciones de lo
-// exigido y lo firmado, y con lo que el Desglose dibuja de verdad. Las cuentas a mano no llaman a
-// ninguna función de la casa: si un número cambia, acá se nota (ADR-129).
+// Las funciones de `participation` se comparan, en todas las combinaciones, con dos cuentas
+// escritas a mano y con lo que dibuja el Desglose. Las cuentas a mano no llaman a ninguna función
+// de la casa: si un número cambia, aquí se nota (ADR-129).
 
 type Counts = { attended: number; total: number };
 
-/** La cuenta a mano del Desglose. */
 function breakdownByHand(mandatory: MandatoryView): Counts {
   const total =
     mandatory.required.ordinary +
@@ -29,7 +26,6 @@ function breakdownByHand(mandatory: MandatoryView): Counts {
   return { attended, total };
 }
 
-/** La cuenta a mano de la mesa de cumplimiento. */
 function complianceByHand({ required, attended }: MandatoryView): Counts {
   return {
     attended:
@@ -40,7 +36,6 @@ function complianceByHand({ required, attended }: MandatoryView): Counts {
   };
 }
 
-/** Lo que dicen las dos funciones de `participation` de ese resultado. */
 function byTheFunctions(mandatory: MandatoryView): Counts {
   const requirement = {
     requiredOrdinary: mandatory.required.ordinary,
@@ -57,7 +52,6 @@ function byTheFunctions(mandatory: MandatoryView): Counts {
   };
 }
 
-/** La línea de T-124 que dibuja el Desglose de alguien que sí se evalúa. */
 function shownByBreakdown(mandatory: MandatoryView): string | null {
   const result: PersonPermanence = {
     personId: "persona-sintetica",
@@ -91,7 +85,6 @@ const REQUIRED_ORDINARY = [-1, 0, 1, 1.5, 2, 3, 4];
 const SIGNED_ORDINARY = [-1, 0, 1, 2, 2.5, 3, 4, 5];
 const FLAGS = [false, true];
 
-/** Todas las combinaciones de lo que exige el requisito y lo que lleva firmado la persona. */
 function everyMandatory(): MandatoryView[] {
   const all: MandatoryView[] = [];
   for (const requiredOrdinary of REQUIRED_ORDINARY) {

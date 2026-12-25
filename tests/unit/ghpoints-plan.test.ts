@@ -43,7 +43,6 @@ const ghSnapshot = (): GhSnapshot => ({
   generalTableLocked: false,
 });
 
-/** El mismo JSON con las claves de cada objeto en el orden contrario. */
 const keysReversed = <T>(value: T): T =>
   JSON.parse(JSON.stringify(value), (_key, item) =>
     item && typeof item === "object" && !Array.isArray(item)

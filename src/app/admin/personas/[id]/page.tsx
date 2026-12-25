@@ -38,8 +38,6 @@ import { SummaryTab } from "./_ui/SummaryTab";
 import { TasksTab } from "./_ui/TasksTab";
 import { MAIN_KINDS, TIMELINE_FILTERS, TimelineTab } from "./_ui/TimelineTab";
 
-// Persona 360 (02-crm.md, ADR-034): UI a medida con pestañas por URL y acciones en panel lateral.
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/personas/[id]">): Promise<Metadata> {
@@ -121,7 +119,6 @@ function doneText(saved: string): string | null {
   return saved === "1" ? t("T-259") : null;
 }
 
-/** El término de `?semestre=`, si existe. */
 function requestedTerm(terms: TermRow[], search: SearchParams): TermRow | undefined {
   return terms.find((item) => item.id === single(search.semestre));
 }

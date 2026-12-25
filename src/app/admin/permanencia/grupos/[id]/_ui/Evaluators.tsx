@@ -6,7 +6,7 @@ import { inputClass } from "@/shared/ui/field-class";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { setEvaluatorsAction } from "../actions";
 
-/** Quién evalúa el grupo; solo ADMIN lo cambia. */
+/** Solo ADMIN los cambia. */
 export function EvaluatorsSection({
   groupId,
   evaluators,

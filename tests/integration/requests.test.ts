@@ -50,10 +50,7 @@ import { drainOutbox } from "../helpers/outbox";
 import { messagesOf } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Solicitudes (ADR-031, ADR-037): una pendiente por tipo, retirar, rechazar con motivo, aprobar
-// ejecuta el comando de people en la misma transacción y la respuesta sale por correo.
-
-// Regreso previsto dentro de la ventana (ADR-060): en dos meses.
+// Regreso dentro de la ventana de un año (ADR-060).
 const until = leaveUntilSoon(60);
 const leaveKind = tList("T-894")[0];
 
@@ -147,7 +144,6 @@ describe("solicitudes", () => {
       .where(eq(task.id, opened?.id ?? ""));
     expect(closed?.status).toBe("DONE");
     await expect(withdrawRequestAs(actor, created.id)).rejects.toThrow(t("T-1007"));
-    // Retirada, se puede pedir otra del mismo tipo.
     await expect(
       createRequestAs(actor, "LEAVE", { reason: "De nuevo", until }),
     ).resolves.toBeTruthy();
@@ -224,7 +220,6 @@ describe("solicitudes", () => {
     expect(await hasLiveConsent(personId, "MEMORIAL")).toBe(true);
     const memorial = (await listConsents(personId)).find((state) => state.purpose === "MEMORIAL");
     expect(memorial?.live?.source).toBe("SELF");
-    // Otra persona: rechazo con motivo.
     const other = await activeMember("otra@eafit.edu.co", "pixel");
     const second = await createRequestAs(other.actor, "LEAVE", { reason: "Trabajo", until });
     await decideRequestAs({ personId: gh, ip: null }, second.id, {
@@ -283,7 +278,6 @@ describe("solicitudes", () => {
         [cigma, "MIEMBRO", true],
       ].sort(),
     );
-    // El término actual no cambia.
     expect(
       (await getCurrentCommittees(personId)).committees.map((row) => row.committeeSlug).sort(),
     ).toEqual(["a3", "pixel"]);

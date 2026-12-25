@@ -85,7 +85,6 @@ describe("medios (reglas puras)", () => {
     expect(pickVariant({ full }, 480)).toBe(full);
     expect(widthVariants({ full, ...ladder }).map((variant) => variant.width)).toEqual([480, 960]);
     expect(widthVariants({ full })).toEqual([]);
-    // Ningún ancho, tampoco uno que no es un ancho, deja sin variante a un medio que tiene la completa.
     for (const width of [null, 0, -1, 0.5, 1, 479, 1e9, Number.NaN, Infinity, -Infinity]) {
       expect(pickVariant({ ...ladder, full }, width)).not.toBeNull();
       expect(pickVariant({ full }, width)).toBe(full);

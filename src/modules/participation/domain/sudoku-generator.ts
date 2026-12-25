@@ -41,9 +41,8 @@ const boxUnitOf = (cell: number) => BOX_UNITS[boxOf(cell)] as readonly number[];
 
 type Draw = (bound: number) => number;
 
-// sfc32 sembrado como el del 2048 (ADR-075, corrección de la regla 3): estado `[hi, lo, hi ^ lo, 1]`
-// y doce rondas descartadas. Es una copia privada a propósito: compartirla acoplaría dos versiones
-// de reglas, y aquí el estado es un cierre mutable en vez de una tupla que viaja con la partida.
+// sfc32 sembrado como el del 2048 (ADR-075): estado `[hi, lo, hi ^ lo, 1]` y doce rondas
+// descartadas. Es una copia privada a propósito: compartirla acoplaría dos versiones de reglas.
 function createDraw(seed: string): Draw {
   let a = Number.parseInt(seed.slice(0, 8), 16) | 0;
   let b = Number.parseInt(seed.slice(8, 16), 16) | 0;

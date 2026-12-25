@@ -23,8 +23,7 @@ import {
 } from "./subscriptions";
 import { unlessAnonymized } from "./unless-anonymized";
 
-// Entrega del bus de notificaciones (ADR-038). Sin VAPID el proveedor es `console`, como el mailer de
-// consola.
+// Sin VAPID el proveedor es `console`, como el mailer de consola.
 
 type PushSender = (subscription: SubscriptionRecord, payload: PushPayload) => Promise<PushOutcome>;
 
@@ -35,7 +34,7 @@ interface PushProvider {
 
 let senderOverride: PushSender | undefined;
 
-/** Solo para pruebas: reemplaza el envío real (undefined vuelve al del entorno). */
+/** `undefined` vuelve al envío del entorno. */
 export function setPushSenderForTests(sender: PushSender | undefined): void {
   senderOverride = sender;
 }
@@ -109,7 +108,6 @@ export function emptyDeliveryStats(): DeliveryStats {
   };
 }
 
-/** Lo que comparten los envíos de un mismo aviso. */
 interface PushJob {
   request: NotificationRequested;
   provider: PushProvider;

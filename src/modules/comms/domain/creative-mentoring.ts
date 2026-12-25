@@ -87,7 +87,6 @@ async function mentoringRows(personId: string, now: Date, exec: Executor, pieceI
   return { canComment, rows };
 }
 
-/** Avisa al CCM del término y a la dirección de Mercadeo responsable, salvo a quien hizo el cambio. */
 async function notifyMentoring(
   ctx: CommandContext,
   piece: { id: string; title: string; directorId: string | null },

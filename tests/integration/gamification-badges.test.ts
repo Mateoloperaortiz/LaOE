@@ -54,8 +54,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditActors, auditRows, messagesOf, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Colección de insignias (ADR-067).
-
 function achievementsOf(personId: string) {
   return db().select().from(achievement).where(eq(achievement.personId, personId));
 }
@@ -357,7 +355,6 @@ describe("insignias: destacadas, vistas y colección", () => {
       message: expect.stringContaining(t("T-2493")),
     });
 
-    // Quitar una libera su posición y la cuarta la puede ocupar.
     await feature(achievements[0]?.id ?? "", false);
     await feature(achievements[3]?.id ?? "", true);
     expect((await listFeaturedBadgesFor([personId])).get(personId)).toHaveLength(3);
@@ -448,7 +445,7 @@ describe("ediciones especiales", () => {
     );
     expect(await liveAchievementsOf(attendee)).toHaveLength(0);
 
-    // El mismo payload que emite closeOccasion (occasionId + termId + points).
+    // El mismo payload que emite `closeOccasion`.
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       ctx.emit(eventOf(occasionClosed, { occasionId: occ.id, termId, points: 10 })),
     );
@@ -495,7 +492,6 @@ describe("flujo en vivo por el outbox", () => {
     expect(await boostersOf(personId)).toHaveLength(1);
 
     const messages = await messagesOf(personId);
-    // Puntos del check-in + insignia desbloqueada.
     const badgePush = messages.find((item) => item.dedupeKey?.startsWith("badge:"));
     expect(badgePush?.subject).toContain(tList("T-2569")[0]);
     expect(delivered).toContainEqual({
@@ -546,7 +542,6 @@ describe("flujo en vivo por el outbox", () => {
     const adminId = await seedMember("flujo3-admin@test.dev");
     const newcomer = await seedMember("flujo3-nuevo@test.dev");
     const veteran = await seedMember("flujo3-viejo@test.dev");
-    // El veterano entró en un término anterior: firstTermId distinto.
     const oldTerm = await seedTerm("2023-1");
     await db()
       .update(membership)
@@ -569,13 +564,11 @@ describe("flujo en vivo por el outbox", () => {
     );
     expect(newcomerPush).toBeTruthy();
     expect(newcomerPush?.subject).toMatch(itemPattern(tList("T-2566")[0]));
-    // Al dispositivo del veterano no le llega nada.
     expect(delivered).toEqual([{ endpoint: fcmEndpoint("nuevo"), title: newcomerPush?.subject }]);
     expect(
       (await messagesOf(veteran)).filter((item) => item.dedupeKey === `challenge:${challengeId}`),
     ).toHaveLength(0);
 
-    // Completar la trivia: push T-2567 + interacción PARTICIPATION + insignia Relámpago 1.
     const result = await submitTriviaAs(
       { personId: newcomer, ip: null },
       { challengeId, requestId: randomUUID(), answers: [0] },

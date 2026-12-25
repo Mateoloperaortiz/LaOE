@@ -11,8 +11,7 @@ import { safeBack, withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import { annulParticipationAs, reviewParticipationAs } from "@/modules/participation";
 
-// Revisión de evidencias y anulación de premios (ADR-067): solo ADMIN; anular un premio entregado
-// exige step-up (T-2586).
+// Anular un premio entregado exige step-up (T-2586).
 
 function reviewBack(formData: FormData): string {
   return safeBack(formText(formData, "back"), "/admin", "/admin/gamificacion/revision");

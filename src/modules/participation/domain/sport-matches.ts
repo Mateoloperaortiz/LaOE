@@ -282,7 +282,6 @@ async function changeFollow(tx: Tx, match: SportMatch, personId: string, follow:
   await tx.insert(sportMatchFollower).values({ matchId: match.id, personId });
 }
 
-/** Suma un punto al lado que dice la acción, o quita el último que se anotó. */
 async function countPoint(
   tx: Tx,
   match: SportMatch,
@@ -307,7 +306,6 @@ async function countPoint(
   return { ...score, [side]: score[side] + 1 };
 }
 
-/** Cómo queda el tablero después de la acción de quien reporta, o el error de por qué no se puede. */
 async function nextBoard(
   tx: Tx,
   match: SportMatch,

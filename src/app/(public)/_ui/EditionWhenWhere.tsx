@@ -2,7 +2,7 @@ import type { PublicEdition } from "@/modules/events";
 import { tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 
-/** Las filas de fecha y lugar de una edición, para su `<dl>`; sin lugar, solo la fecha. */
+/** Va dentro de un `<dl>`; sin lugar, solo la fecha. */
 export function EditionWhenWhere({
   edition,
   labelClass,

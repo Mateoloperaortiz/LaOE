@@ -4,9 +4,8 @@ import { deletePhotosFor, listPhotoOwners } from "@/modules/content";
 import { person } from "../schema";
 
 /**
- * Borra las fotos propias de quien ya fue anonimizado (ADR-116) y que el handler de
- * `person.anonymized` no alcanzó. `deletePhotosFor` es repetible: no choca con un aviso que llegue a la
- * vez. Devuelve cuántas fotos borró.
+ * Las fotos que el handler de `person.anonymized` no alcanzó a borrar (ADR-116). `deletePhotosFor`
+ * es repetible: no choca con un aviso que llegue a la vez.
  */
 export async function prunePhotosOfAnonymized(): Promise<number> {
   const owners = await listPhotoOwners();

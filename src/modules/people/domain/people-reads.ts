@@ -27,12 +27,10 @@ interface PersonRef {
 
 const refColumns = { id: person.id, fullName: person.fullName, email: person.email };
 
-/** Sin nombre todavía, el nombre va vacío. */
 function named<Row extends { fullName: string | null }>(row: Row): Row & { fullName: string } {
   return { ...row, fullName: row.fullName ?? "" };
 }
 
-/** Las personas de estos ids, que pueden venir repetidos o nulos. */
 export async function getPeopleByIds(
   ids: Iterable<string | null | undefined>,
   exec: Executor = getDb(),
@@ -45,7 +43,7 @@ export async function getPeopleByIds(
   return new Map(rows.map((row) => [row.id, named(row)]));
 }
 
-/** Persona con membresía (cualquier estado) por correo; para otorgar permisos. */
+/** Con membresía en cualquier estado. */
 export async function findMemberByEmail(email: string): Promise<PersonRef | null> {
   const [row] = await getDb()
     .select(refColumns)
@@ -86,7 +84,7 @@ export interface MembershipRef {
   firstTermId: string;
 }
 
-/** Estado y primer término de la membresía; null si la persona no tiene membresía. */
+/** `null` si la persona no tiene membresía. */
 export async function getMembershipRef(
   personId: string,
   exec: Executor = getDb(),
@@ -99,7 +97,7 @@ export async function getMembershipRef(
   return row ?? null;
 }
 
-/** Si la persona participa hoy, con la membresía activa u honoraria leída de la base. */
+/** Participa hoy: membresía activa u honoraria. */
 export async function isOperative(personId: string, exec: Executor = getDb()): Promise<boolean> {
   return canParticipate((await getMembershipRef(personId, exec))?.status);
 }
@@ -218,7 +216,6 @@ interface MemberStatusRef {
   anonymized: boolean;
 }
 
-/** Los miembros con alguno de estos estados, con su estado. */
 export async function listMemberRefsByStatus(
   statuses: ReadonlyArray<MembershipStatus>,
 ): Promise<MemberStatusRef[]> {
@@ -247,7 +244,7 @@ interface MemberByEmail {
   status: MembershipStatus;
 }
 
-/** Miembros por correo institucional (en minúsculas), para importar grupos desde un CSV. */
+/** La clave del mapa es el correo en minúsculas. */
 export async function findMembersByEmails(emails: string[]): Promise<Map<string, MemberByEmail>> {
   const wanted = [...new Set(emails.map((email) => email.trim().toLowerCase()))].filter(Boolean);
   if (wanted.length === 0) {
@@ -294,7 +291,6 @@ interface MembershipStatusRef {
   status: MembershipStatus;
 }
 
-/** Nombre y estado de membresía de varias personas (para las altas en grupos de trabajo). */
 export async function listMembershipStatuses(
   personIds: string[],
 ): Promise<Map<string, MembershipStatusRef>> {
@@ -323,7 +319,6 @@ interface MailingRef {
   anonymized: boolean;
 }
 
-/** Datos de contacto y estado de varias personas, para renderizar y dirigir una campaña. */
 export async function listMailingRefs(personIds: string[]): Promise<Map<string, MailingRef>> {
   const ids = uniqueIds(personIds);
   if (ids.length === 0) {

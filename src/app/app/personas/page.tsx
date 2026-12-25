@@ -11,7 +11,7 @@ import { PersonCard } from "../_ui/PersonCard";
 import { DirectoryFilter } from "./_ui/DirectoryFilter";
 import { Pagination } from "./_ui/Pagination";
 
-// Directorio de Mi OE: la foto va solo con consentimiento, y nunca salen correos.
+// La foto va solo con consentimiento, y nunca salen correos.
 
 export const metadata: Metadata = { title: t("T-070") };
 

@@ -12,20 +12,18 @@ import { competition, competitionStaff } from "../schema";
 
 export const THE_GAMES_ROLE_CODE = "THE_GAMES";
 
-/** Quién ejecuta un comando de la competencia: `isAdmin` lo decide la sesión en src/app. */
+/** `isAdmin` lo decide la sesión en src/app. */
 export interface CompetitionActor extends PersonActor {
   isAdmin: boolean;
 }
 
 export interface CompetitionRoles {
   operator: boolean;
-  /** Bases de las que la persona es jueza. */
   judgeBaseIds: string[];
 }
 
 const NO_ROLES: CompetitionRoles = { operator: false, judgeBaseIds: [] };
 
-/** Los roles de una persona en una competencia, leídos con `exec` (la transacción, si la hay). */
 export async function competitionRoles(
   actor: Pick<CompetitionActor, "personId" | "isAdmin">,
   competitionId: string,
@@ -55,7 +53,7 @@ export async function competitionRoles(
   return { operator, judgeBaseIds };
 }
 
-/** Lanza si la persona no opera la competencia; un id ajeno se responde como inexistente. */
+/** Un id ajeno se responde como inexistente. */
 export async function assertOperator(
   actor: CompetitionActor,
   competitionId: string,
@@ -86,7 +84,6 @@ export interface MyCompetitionRole {
   judgeBaseIds: string[];
 }
 
-/** Las competencias en las que la persona tiene algún rol, para el área de administración. */
 export async function listMyCompetitionRoles(
   actor: Pick<CompetitionActor, "personId" | "isAdmin">,
 ): Promise<MyCompetitionRole[]> {

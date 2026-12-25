@@ -286,7 +286,6 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   });
 
   it("falla cerrado ante un valor que no reconoce", () => {
-    // Un estado de ocasión o de membresía que el tipo todavía no conoce no abre el registro.
     expect(closedToSelf("OPEN")).toBeNull();
     expect(closedToSelf("ARCHIVED" as never)).toBe("ARCHIVED");
     expect(selfCheckInEligibilityDenial(facts({ occasion: { status: "ARCHIVED" as never } }))).toBe(

@@ -1,7 +1,7 @@
 import webPush, { type PushSubscription } from "web-push";
 import { getEnv } from "@/env";
 
-// Push web con VAPID (ADR-015). El módulo comms decide a quién y qué; aquí solo se envía.
+// El módulo comms decide a quién y qué; aquí solo se envía (ADR-015).
 
 export interface PushPayload {
   title: string;
@@ -62,7 +62,7 @@ export type PushOutcome =
       error: string;
     };
 
-/** Envía una notificación; `gone` indica que la suscripción ya no existe y debe borrarse. */
+/** `gone` indica que la suscripción ya no existe y debe borrarse. */
 export async function sendPush(
   subscription: PushSubscription,
   payload: PushPayload,

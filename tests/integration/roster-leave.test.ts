@@ -21,7 +21,6 @@ const DAY = 24 * 60 * 60 * 1000;
 const NEW_EMAIL = "nueva.licencia@eafit.edu.co";
 const EXISTING_EMAIL = "sin.membresia@eafit.edu.co";
 
-/** El término del roster, con el fin que le pone la prueba y no el de la convención del semestre. */
 async function seedTermEnding(endsOn: string): Promise<string> {
   const termId = await seedTerm();
   await db()
@@ -31,14 +30,12 @@ async function seedTermEnding(endsOn: string): Promise<string> {
   return termId;
 }
 
-/** Un admin carga y aplica un roster con esas filas. */
 async function applyRoster(termId: string, lines: string[]): Promise<void> {
   const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
   const { jobId } = await previewRoster(admin.personId, termId, rosterCsv(lines));
   await applyRosterImportAs(admin, jobId);
 }
 
-/** Aplica un roster con dos personas en licencia: una nueva y una que existía sin membresía. */
 async function applyRosterWithLeaves(termId: string): Promise<void> {
   const code = currentTermCode();
   await seedCommittee("a3");
@@ -90,14 +87,12 @@ describe("licencias que nacen del roster", () => {
       .where(inArray(person.email, [NEW_EMAIL, EXISTING_EMAIL]));
     const onLeave = people.map((row) => row.id).sort();
 
-    // Hoy siguen vigentes: el programado no abre nada.
     await leaveCheck();
     expect(await listExpiredLeaves()).toEqual([]);
     expect(await openLeaveTasks()).toEqual([]);
 
-    // Pasada la fecha salen en las vencidas y el programado le abre a GH una tarea por persona. El
-    // programado lee el día del reloj (`todayKey()`), no del poller: la opción `now` de `drainOutbox`
-    // no lo mueve, así que acá se adelanta `Date`.
+    // El programado lee el día del reloj (`todayKey()`), no del poller: la opción `now` de
+    // `drainOutbox` no lo mueve, así que acá se adelanta `Date`.
     const later = new Date(Date.parse(`${until}T17:00:00Z`) + 2 * DAY);
     const expired = await listExpiredLeaves(later.toISOString().slice(0, 10));
     expect(expired.map((row) => row.personId).sort()).toEqual(onLeave);

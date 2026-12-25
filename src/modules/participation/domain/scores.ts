@@ -123,7 +123,6 @@ interface CommitteeOccasionScore extends CommitteeParticipationRow {
   occasionStatus: OccasionStatus;
 }
 
-/** Las ocasiones con puntos del término vistas desde un comité (vista de líder). */
 export async function listCommitteeScores(
   committeeId: string,
   termId: string,

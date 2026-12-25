@@ -2,15 +2,13 @@ import { z } from "zod";
 import { emailSchema } from "@/shared/lib/email";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 
-// Solicitudes sin I/O (ADR-031, ADR-037): un payload por tipo y el conjunto de comités que resulta de un
-// cambio para el semestre siguiente. El orden de REQUEST_KINDS es el de T-139 y T-894.
+// El orden de `REQUEST_KINDS` es el de T-139 y T-894.
 
 export const REQUEST_KINDS = ["LEAVE", "RESIGNATION", "TRANSFER", "EXCUSE"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 
 export const REQUEST_STATUSES = ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
-/** Los estados y «todas», para los filtros. */
 export const REQUEST_STATUSES_AND_ALL = [...REQUEST_STATUSES, "ALL"] as const;
 
 const reason = z.string().trim().min(2).max(500);

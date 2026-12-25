@@ -32,7 +32,6 @@ interface EvaluationContext {
   isAdmin: boolean;
   /** Ids de los evaluadores del grupo, leídos afuera. */
   evaluatorIds: string[];
-  /** Nombre de quien evalúa, para la línea de tiempo de la persona. */
   evaluatorName: string;
   windowOpen: boolean;
   closed: boolean;
@@ -162,7 +161,7 @@ interface TrayGroup {
   members: TrayMember[];
 }
 
-/** La bandeja del evaluador (o de ADMIN con todos los grupos): grupos del término con sus miembros vivos. */
+/** Con `groupIds` nulo, todos los grupos del término (ADMIN). */
 export async function listEvaluationTray(
   termId: string,
   groupIds: string[] | null,

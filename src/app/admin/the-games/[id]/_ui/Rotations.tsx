@@ -31,9 +31,6 @@ import {
   teamOptions,
 } from "./shared";
 
-// Calendario y rotaciones (ADR-089): la rotación en juego, las dos jornadas y los problemas del cruce.
-
-/** La rotación en juego: su reloj, los ajustes de tiempo y el cierre. */
 function ActiveRotation({
   context,
   rotation,
@@ -77,7 +74,6 @@ function ActiveRotation({
   );
 }
 
-/** Una jornada sin rotaciones: generarla o cargarla desde la hoja. */
 function EmptyDay({
   context,
   day,
@@ -203,7 +199,6 @@ function ProblemList({
   );
 }
 
-/** Los errores y las advertencias del calendario, con los nombres de los equipos y las bases. */
 function ScheduleProblems({
   report,
   bases,

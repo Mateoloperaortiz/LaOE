@@ -79,7 +79,6 @@ function KeyFigures() {
   );
 }
 
-// Inicio (ADR-189).
 export default async function HomePage() {
   const [announcements, events, nextEditions, nextEdition, admission, committees] =
     await Promise.all([

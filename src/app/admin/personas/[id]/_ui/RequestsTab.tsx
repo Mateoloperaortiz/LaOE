@@ -5,7 +5,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-/** Las solicitudes de la persona con la decisión de GH; decidir abre la bandeja (ADR-037). */
+/** Decidir abre la bandeja (ADR-037). */
 export async function RequestsTab({ personId }: { personId: string }) {
   const requests = await listRequestsByPerson(personId);
   return (

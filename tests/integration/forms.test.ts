@@ -31,9 +31,6 @@ import { openForm } from "../helpers/forms";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Formularios propios (ADR-013, ADR-037): envío público con vínculo por correo, consentimiento,
-// acciones, honeypot, rate limit, una por correo, tope y ventana; borrado al salir.
-
 const identity = { firstName: "Lu", lastName: "Gómez", email: "lu.gomez@eafit.edu.co" };
 const fields = [
   { key: "motivo", label: "¿Por qué?", type: "TEXTAREA", required: true },
@@ -44,7 +41,6 @@ const fields = [
 const publicForm = (slug: string, overrides: Parameters<typeof seedForm>[1] = {}) =>
   openForm(slug, { fields, ...overrides });
 
-/** Un envío anónimo con `identity` y consentimiento, salvo lo que la prueba cambie. */
 const submit = (
   view: Awaited<ReturnType<typeof openForm>>["view"],
   answers: Record<string, string>,

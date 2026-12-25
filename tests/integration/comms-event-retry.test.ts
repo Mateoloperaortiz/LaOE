@@ -34,10 +34,9 @@ import { captureLogs, recordsOf } from "../helpers/logs";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// La bienvenida (T-200) y la respuesta a una solicitud (T-205 y el push T-189) cuando el poller
-// reintenta el evento entero (ADR-115). El poller es el real: corre en serie los handlers de un
-// evento y, si uno falla, lo reintenta completo, con comms incluido. Y el aviso del enlace de
-// acceso (T-2132), que lleva la misma clave del evento (ADR-116).
+// La bienvenida (T-200), la respuesta a una solicitud (T-205 y T-189) y el aviso del enlace de
+// acceso (T-2132) cuando el poller reintenta: si un handler falla, el evento se reintenta completo,
+// con `comms` incluido (ADR-115, ADR-116).
 
 const DEVICE = fcmEndpoint("reintento");
 const until = leaveUntilSoon(60);
@@ -45,7 +44,6 @@ const leaveKind = tList("T-894")[0];
 
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
-/** El proveedor de correo rechaza mientras esto sea cierto. */
 let providerDown = false;
 const neighbour = flakyNeighbour();
 
@@ -161,7 +159,6 @@ describe("correos de un evento que el poller reintenta", () => {
       await drainOutbox();
     }
     expect(mailsTo("dos.veces@eafit.edu.co")).toHaveLength(2);
-    // Y cada correo le lleva al proveedor su propia clave de idempotencia.
     const keys = mailsTo("dos.veces@eafit.edu.co").map((mail) => mail.idempotencyKey);
     expect(keys.every((key) => key?.endsWith(`/${personId}`))).toBe(true);
     expect(new Set(keys).size).toBe(2);

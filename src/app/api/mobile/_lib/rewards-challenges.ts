@@ -101,7 +101,7 @@ function rewardRows(reward: Participation["reward"]): MobileRow[] {
   return rows;
 }
 
-/** El puntaje y las respuestas dadas. Las correctas solo salen con el reto ya terminado. */
+/** Las respuestas correctas solo salen con el reto ya terminado. */
 function triviaRows(challenge: MemberChallengeDetail, participation: Participation): MobileRow[] {
   const reveal = challenge.state === "CLOSED" || challenge.state === "CANCELLED";
   const [chosen, correct] = tList("T-2673");
@@ -213,7 +213,6 @@ function takeSection(challenge: MemberChallengeDetail): MobileSection[] {
   ];
 }
 
-/** Aplicar un booster o quitarlo de donde está. */
 function boosterRow(
   id: "set" | "remove",
   title: string,

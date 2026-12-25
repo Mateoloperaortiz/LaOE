@@ -115,7 +115,7 @@ for (const width of [390, 1440]) {
       await expect(tab).toBeInViewport();
     }
 
-    // Abrir otra página mantiene el inicio habitual de la navegación.
+    // Abrir otra página sí empieza arriba.
     await page.locator(".member-brand").click();
     await expect(page).toHaveURL(/\/app$/);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);

@@ -6,10 +6,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
-// El seguimiento de los macroeventos (ADR-197): sin el empalme de cada cargo de la mesa, la
-// Presidencia no cierra el seguimiento de la edición; la dirección entrega el suyo desde «Tu
-// empalme» y entonces sí se cierra. El miembro de pruebas es Presidencia y Dirección General solo
-// en la prueba.
+// El seguimiento de una edición no se cierra sin el empalme de cada cargo de la mesa (ADR-197). El
+// miembro de pruebas es Presidencia y Dirección General solo en la prueba.
 
 const stamp = randomBytes(3).toString("hex");
 

@@ -33,7 +33,6 @@ import { collectOwnPermanenceData } from "@/modules/permanence";
 import { collectOwnAuditData } from "@/modules/system";
 import { listPassesFor } from "@/modules/wallet";
 
-/** Espera lecturas independientes y devuelve cada resultado con el nombre de la suya. */
 async function readAll<T extends Record<string, Promise<unknown>>>(reads: T) {
   const results = await Promise.all(Object.values(reads));
   return Object.fromEntries(Object.keys(reads).map((name, index) => [name, results[index]])) as {
@@ -133,7 +132,7 @@ function auditSubjects(personId: string, person: PersonRecord, own: ModuleRecord
   };
 }
 
-/** Todo lo que cada módulo guarda del titular; `null` si la persona no existe. */
+/** `null` si la persona no existe. */
 export async function readOwnRecords(personId: string) {
   const person = await collectPersonalData(personId);
   if (!person) return null;

@@ -2,11 +2,9 @@ import { createServer, type Server } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectionFailure, failureAt, house } from "../helpers/broken-db";
 
-// El pool de la casa marca cada fallo al abrir o prestar una conexión con a dónde iba (ADR-123): de
-// ese error, y solo de ese, el registro quita el host configurado esté escrito como esté. El
-// servidor es de mentira y responde el arranque con un error de PostgreSQL que nombra el host sin
-// comillas, que es la forma que el recorte no reconoce; el pool, `pg` y el error que arman son los
-// de verdad.
+// El pool marca cada fallo al abrir o prestar una conexión con a dónde iba (ADR-123): de ese error,
+// y solo de ese, el registro quita el host configurado, esté escrito como esté. El servidor de
+// mentira lo nombra sin comillas, la forma que el recorte no reconoce sin la marca.
 
 const USER = "usuario_sintetico_c11";
 const DATABASE = "base_sintetica_c11";

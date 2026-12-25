@@ -11,8 +11,8 @@ import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 
-// La junta del semestre y sus comités de trabajo (ADR-194): solo ADMIN, porque lleva nombres; el
-// panel de la junta (`/admin/junta`) sigue siendo de agregados para BOARD (ADR-036).
+// Solo ADMIN, porque lleva nombres (ADR-194); el panel de la junta (`/admin/junta`) es de agregados
+// para BOARD (ADR-036).
 
 const [title] = tList("T-5078");
 export const metadata: Metadata = { title };
@@ -53,7 +53,6 @@ function Holders({ holders }: { holders: Seat["holders"] }) {
   );
 }
 
-/** Un cargo de la junta, quién lo ocupa y el comité de trabajo que le corresponde. */
 function SeatRow({ seat }: { seat: Seat }) {
   const [committee] = seat.committees;
   const name = committee ? `${committee.name} (${committee.code})` : "—";

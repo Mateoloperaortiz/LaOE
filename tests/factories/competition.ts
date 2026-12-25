@@ -8,7 +8,6 @@ import {
 import { addMacroeventDirectorAs } from "@/modules/people";
 import { seedEdition, seedEvent, seedVeteran } from "./index";
 
-/** Quien opera la competencia. */
 export function gamesAdmin(personId: string): CompetitionActor {
   return { personId, isAdmin: true, ip: null };
 }
@@ -18,7 +17,6 @@ export function gamesMember(personId: string): CompetitionActor {
   return { personId, isAdmin: false, ip: null };
 }
 
-/** La edición 2026 de Días EAFIT. */
 export async function seedDiasEdition(eventSlug = "dias-eafit"): Promise<string> {
   const eventId = await seedEvent(eventSlug, "Días EAFIT", { publicationStatus: "PUBLISHED" });
   return seedEdition(eventId, "2026", "2026", { startsAt: new Date("2026-09-28T13:00:00Z") });
@@ -52,9 +50,8 @@ export async function seedTeams(
 }
 
 /**
- * El campo del tamaño de la competencia de verdad: 30 equipos y 15 bases por jornada, «Base 1» a
- * «Base 15» el jueves y «Base 16» a «Base 30» el viernes, con la quinta y la décima de cada una de
- * inflables.
+ * El tamaño de la competencia de verdad: 30 equipos y 15 bases por jornada, con la quinta y la
+ * décima de cada una de inflables.
  */
 export async function seedField(actor: CompetitionActor, competitionId: string) {
   const teams = await seedTeams(actor, competitionId, 30);
@@ -90,8 +87,8 @@ export async function seedDirector(
 }
 
 /**
- * La hoja con que se reparten los poderes: cinco tarjetas por equipo, tres el jueves y dos el viernes a
- * los impares, dos y tres a los pares. Los tipos se repiten entre equipos.
+ * La hoja con que se reparten los poderes: cinco tarjetas por equipo, tres el jueves y dos el
+ * viernes a los impares, dos y tres a los pares.
  */
 export function powerSheet(teams: number): string {
   return Array.from({ length: teams }, (_, index) => index + 1)

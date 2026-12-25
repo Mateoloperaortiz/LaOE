@@ -12,8 +12,6 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState, ErrorState, LoadingState, Skeleton } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 
-// Componentes de trabajo (ADR-159), con el aspecto de ADR-163.
-
 describe("selección y atajos de una lista", () => {
   it("la selección está vacía, a medias o completa", () => {
     expect(selectionState(0, 5)).toBe("none");

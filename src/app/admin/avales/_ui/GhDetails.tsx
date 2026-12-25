@@ -7,8 +7,6 @@ import { GhReview } from "../gh/GhReview";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { Decision } from "./Decision";
 
-// Lo que decide la VP de Gestión Humana: postulaciones y faltas, con su rúbrica al lado.
-
 export function CandidacyDetail({
   approval,
   rubric,

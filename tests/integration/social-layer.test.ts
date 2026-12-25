@@ -38,9 +38,6 @@ import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { deliver } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// La capa social (ADR-175, ADR-178): aplausos con su tope y su comité, el muro que respeta la
-// actividad apagada, las metas colectivas, las recompensas por umbral y las ligas semanales.
-
 beforeEach(truncateAll);
 afterAll(() => closeDb());
 
@@ -219,7 +216,6 @@ describe("ligas semanales (ADR-178)", () => {
 
     const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
     expect(await closeLeagueWeek(nextWeek)).toEqual({ moved: 2 });
-    // Es idempotente: volver a cerrar no cambia nada.
     expect(await closeLeagueWeek(nextWeek)).toEqual({ moved: 0 });
     expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
     expect(await myLeague(beto, nextWeek)).toMatchObject({ tier: "BRONCE", promoted: false });
@@ -230,7 +226,6 @@ describe("ligas semanales (ADR-178)", () => {
 
     // El lunes siguiente Ana abre su liga antes de que corra el cierre programado.
     expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
-    // El cierre que llega después encuentra la semana ya cerrada y no cambia nada.
     expect(await closeLeagueWeek(nextWeek)).toEqual({ moved: 0 });
     expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
     expect(await myLeague(beto, nextWeek)).toMatchObject({ tier: "BRONCE", promoted: false });

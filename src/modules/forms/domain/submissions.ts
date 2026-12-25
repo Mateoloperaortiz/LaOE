@@ -34,10 +34,8 @@ import {
 } from "./pure";
 import { newTicket } from "./tickets";
 
-// Respuestas (ADR-013, ADR-037): vinculan o crean la persona por correo, registran el
-// consentimiento de tratamiento de datos y ejecutan solo las acciones declaradas; nunca crean
-// miembros, puntos ni check-ins. La tarjeta del pipeline la crea `crm` al drenar
-// `submission.received`.
+// Una respuesta ejecuta solo las acciones declaradas y nunca crea miembros, puntos ni check-ins
+// (ADR-037). La tarjeta del pipeline la crea `crm` al drenar `submission.received`.
 
 type SubmissionRecord = typeof formSubmission.$inferSelect;
 
@@ -87,10 +85,7 @@ async function registerInEdition(
   return ticket.code;
 }
 
-/**
- * Las acciones que necesitan persona: consentimiento, etiquetas e inscripción. Devuelve el código de
- * la entrada, si la inscribió.
- */
+/** Devuelve el código de la entrada, si inscribió a la persona. */
 async function runPersonActions(
   ctx: CommandContext,
   input: CreateSubmissionInput,
@@ -187,7 +182,6 @@ interface SubmitInput {
   userAgent?: string | null;
 }
 
-/** El aviso de cada rechazo. */
 export const REJECTION_COPY = {
   CLOSED: "T-860",
   FULL: "T-861",
@@ -482,7 +476,7 @@ export async function getSubmission(id: string): Promise<SubmissionListRow | nul
   return found ?? null;
 }
 
-/** Respuestas de una persona, de la más reciente a la más vieja (pestaña Formularios de la 360). */
+/** De la más reciente a la más vieja. */
 export async function listSubmissionsByPerson(personId: string): Promise<SubmissionListRow[]> {
   const rows = await getDb()
     .select(listColumns)
@@ -502,7 +496,6 @@ export async function deleteSubmissionsFor(exec: Executor, personId: string): Pr
   return rows.length;
 }
 
-/** Respuestas por id (las inscripciones a convocatorias muestran lo que respondió cada persona). */
 export async function getSubmissionsByIds(ids: string[]): Promise<Map<string, SubmissionRecord>> {
   if (ids.length === 0) {
     return new Map();

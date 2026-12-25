@@ -26,7 +26,6 @@ type Props = {
 
 type ControlProps = Pick<FieldProps, "field" | "value" | "onChange"> & {
   locked: boolean;
-  /** Lo que lleva todo control: id, nombre, obligatorio y su relación con la ayuda y el error. */
   attributes: {
     id: string;
     name: string;

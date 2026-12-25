@@ -11,12 +11,10 @@ import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { db, truncateAll } from "./db";
 
-// El `r` de la dirección de `/a/[publicId]` (ADR-120): la action redirige con él recién escrita la
-// asistencia, pero cualquiera con sesión lo puede escribir a mano. Un resultado que anuncia un
-// registro vale solo con la fila que lo respalda; sin ella no pinta nada y decide la fila. Esta
-// matriz dice, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
-// marca y si lleva el sello. La pantalla se monta entera contra Postgres; solo se reemplaza quién
-// tiene la sesión.
+// El `r` de la dirección de `/a/[publicId]` es el resultado con que la action redirige, pero
+// cualquiera con sesión lo puede escribir a mano: el que anuncia un registro vale solo si la
+// asistencia guardada lo respalda (ADR-120). Si no, no pinta nada y la pantalla sale según lo
+// guardado.
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 
@@ -25,7 +23,6 @@ const FORM = { mark: "(formulario)", text: "", seal: false };
 
 type Existing = "APPROVED" | "PENDING" | "REJECTED" | null;
 
-/** Lo que la pantalla muestra: la marca del resultado, su texto y si lleva el sello de la marca. */
 async function shown(publicId: string, result: string) {
   const tree: ReactNode = await CheckInPage({
     params: Promise.resolve({ publicId }),
@@ -49,7 +46,6 @@ async function shown(publicId: string, result: string) {
   };
 }
 
-/** Una ocasión abierta con puntos, un miembro activo y, si se pide, su asistencia en ese estado. */
 async function seedClaim(existing: Existing): Promise<string> {
   const termId = await seedTerm();
   const personId = await seedMember("quien.registra@eafit.edu.co");

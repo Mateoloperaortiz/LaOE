@@ -13,9 +13,8 @@ import { lockBudget } from "./budget-lock";
 import { APPROVERS, openingBlocker } from "./budget-pure";
 import { BUDGET_KINDS, type BudgetLineRow } from "./budget-reads";
 
-// Presupuestos (ADR-059, ADR-060): los lleva ADMIN, salvo la aprobación de la VP Financiera, que se
-// pide como aval y la decide el cargo (ADR-208). Cada comando audita `budget.*`; no emite eventos.
-// src/app exige ADMIN antes de llamar estos comandos.
+// Los presupuestos los lleva ADMIN, y `src/app` lo exige antes de llamar estos comandos; la
+// aprobación de la VP Financiera se pide como aval y la decide el cargo (ADR-208).
 
 export const budgetInputSchema = z
   .object({
@@ -33,7 +32,6 @@ export const budgetInputSchema = z
 
 export type BudgetInput = z.input<typeof budgetInputSchema>;
 
-/** Los rubros que admite un presupuesto. */
 export const MAX_BUDGET_LINES = 40;
 
 export const budgetLinesInputSchema = z.object({
@@ -156,7 +154,7 @@ export function updateBudgetAs(actor: Actor, id: string, raw: BudgetInput): Prom
 
 type LinesInput = z.output<typeof budgetLinesInputSchema>["lines"];
 
-/** Si los rubros que llegan dicen algo distinto de los guardados; el orden no cuenta. */
+/** El orden de los rubros no cuenta. */
 function linesChanged(current: readonly BudgetLineRow[], lines: LinesInput): boolean {
   const byId = new Map(current.map((line) => [line.id, line]));
   return (

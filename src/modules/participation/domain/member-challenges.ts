@@ -42,9 +42,7 @@ export interface MemberChallengeCard {
   status: MemberChallengeStatus;
   occasion: { title: string; publicId: string; startsAt: Date } | null;
   campaignPercent: 0 | CampaignPercent;
-  /** Fin de la campaña vigente, para el aviso "+n % hasta {fecha}". */
   campaignEndsAt: Date | null;
-  /** El booster elegido por el miembro para este reto. */
   boosterKind: BoosterKind | null;
   /** base + extra entregados, solo cuando la participación está COMPLETED. */
   rewardPoints: number | null;
@@ -99,7 +97,6 @@ function memberSelect(exec: Executor, personId: string) {
 
 type MemberReadRow = Awaited<ReturnType<typeof memberSelect>>[number];
 
-/** El premio guardado en su forma de entrega, para el replay idempotente y el detalle del reto. */
 export function breakdownOf(row: RewardRow): RewardBreakdown {
   const extraRequested = Math.floor((row.basePoints * extraPercent(row)) / 100);
   return {
@@ -207,7 +204,6 @@ async function activeCampaignsByChallenge(
   return byChallenge;
 }
 
-/** Boosters vigentes del miembro apuntados a los retos dados. */
 async function boosterKindsFor(
   personId: string,
   challengeIds: string[],

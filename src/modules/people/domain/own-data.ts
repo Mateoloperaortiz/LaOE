@@ -149,7 +149,7 @@ export async function requestDeletion(
   return { created: true, requestedAt: now };
 }
 
-/** Las colecciones propias; una fila más que el límite, para saber si se cortaron. */
+/** Cada lista lee una fila más que el límite, para saber si se cortó. */
 async function readOwnCollections(personId: string) {
   const db = getDb();
   const [

@@ -1,8 +1,6 @@
 import type { Page } from "@playwright/test";
 import { noisePng } from "../helpers/noise-png";
 
-// Sube una imagen sintética por la API (presign → bucket → confirm) y drena el outbox para que quede lista.
-
 export async function uploadCover(page: Page, name: string): Promise<string> {
   const buffer = await noisePng(640, 360);
   const presign = await page.request.post("/api/media/presign", {

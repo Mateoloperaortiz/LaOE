@@ -14,7 +14,7 @@ import { FieldPanel } from "./_ui/FieldPanel";
 import { FieldsSection } from "./_ui/FieldsSection";
 import { FormHeader } from "./_ui/FormHeader";
 
-// Constructor de un formulario (ADR-037). Los datos generales se editan en el listado del kit.
+// Los datos generales se editan en el listado del kit (ADR-037).
 
 export async function generateMetadata({
   params,

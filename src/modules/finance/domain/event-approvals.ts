@@ -92,7 +92,6 @@ export interface EventApprovalDetail extends EventApprovalListRow {
   entries: EventApprovalEntryRow[];
 }
 
-/** Por qué no avanza un aval que va y vuelve con comentarios. */
 const [
   awaitingNewVersion,
   onlyReturnedResubmits,
@@ -118,7 +117,6 @@ export function eventFitsBudget(
   );
 }
 
-/** El comité declara por qué ese nivel. */
 function assertJustified(input: { riskJustification: string }) {
   if (input.riskJustification.length < 2) {
     throw new DomainError(riskReasonRequired, "riskJustification");
@@ -162,7 +160,6 @@ async function lockPendingApproval(ctx: CommandContext, id: string): Promise<Eve
   return row;
 }
 
-/** La versión que envía el comité, en la historia del aval. */
 async function recordSubmission(
   ctx: CommandContext,
   approvalId: string,
@@ -200,7 +197,6 @@ async function notifyCommittee(
   await notifyApproval(ctx, [...personIds], { ...message, url, tag: `aval-${row.id}` });
 }
 
-/** El aviso a la Presidencia de que hay algo que revisar. */
 async function notifyPresidency(
   ctx: CommandContext,
   row: { id: string; committeeId: string; title: string; eventOn: string; version: number },
@@ -298,7 +294,6 @@ export function returnEventApprovalAs(
   });
 }
 
-/** El comité corrige un aval devuelto y lo envía otra vez como una versión nueva. */
 export function resubmitEventApprovalAs(
   actor: Actor,
   id: string,
@@ -460,7 +455,7 @@ export async function listEventApprovals(params: {
   return withCommittees(rows);
 }
 
-/** Un aval con su historia, para su ficha y para imprimirlo; null si no existe. */
+/** Para su ficha y para imprimirlo; null si no existe. */
 export async function getEventApprovalDetail(id: string): Promise<EventApprovalDetail | null> {
   const db = getDb();
   const [row] = await db.select().from(eventApproval).where(eq(eventApproval.id, id));

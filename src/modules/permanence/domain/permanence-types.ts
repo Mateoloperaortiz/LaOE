@@ -2,8 +2,6 @@ import type { AssemblyKind, OccasionKind } from "@/modules/participation";
 import type { MembershipStatus } from "@/modules/people";
 import type { Computation, Rule, WorkGroupKind } from "./params";
 
-// Los hechos que entran al cálculo de permanencia y los resultados que salen de él.
-
 export const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
@@ -21,7 +19,6 @@ export const ASSEMBLY_KINDS = [
   "RUNOFF",
 ] as const satisfies readonly AssemblyKind[];
 
-/** Lo que el cierre decide de un comité y lo que decide de la persona. */
 export const COMMITTEE_DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE"] as const;
 export type CommitteeDecision = (typeof COMMITTEE_DECISIONS)[number];
 export const PERSON_DECISIONS = ["CONTINUES", "EXIT_OE"] as const;
@@ -245,7 +242,6 @@ export interface MandatoryView {
   missing: AssemblyKind[];
   /** Obligatorias perdidas; cada vuelta exige su propia asistencia o excusa. */
   lost: AssemblyKind[];
-  /** Tipos de obligatoria con una excusa aceptada. */
   excused: AssemblyKind[];
   upcoming: Array<UpcomingOccasion & { assemblyKind: AssemblyKind }>;
   /** Inducción de nuevos (Regl. art. 48; ADR-060): informa, no expulsa. */
@@ -267,7 +263,6 @@ export interface PersonPermanence {
   mandatory: MandatoryView;
 }
 
-/** Lo que un snapshot guarda del resultado de una persona: la parte general y la de cada comité. */
 export interface SnapshotResults {
   general: CriterionResult[];
   results: CommitteeResult[];

@@ -14,8 +14,6 @@ import {
 } from "@/modules/participation/sudoku-engine";
 import { wordleReward } from "@/modules/participation/wordle-rules";
 
-// Motor compartido del Sudoku (ADR-078): geometría, formatos, duplicados y premios. Sin solver.
-
 const GIVENS = "053000610800901030001700409092008300307000906006300840208009700060403008049000520";
 const SOLUTION =
   "953284617874961235621735489492658371387142956516397842238519764765423198149876523";

@@ -17,7 +17,6 @@ import { DomainError } from "@/shared/lib/errors";
 
 const BASE = "/app/macroeventos";
 
-/** Un paso del presupuesto de una edición: proponerlo, comprar, pagar, autorizar o revisar. */
 async function runOperation(actor: CommandActor, editionId: string, form: FormData): Promise<void> {
   const read = (key: string) => formText(form, key);
   const id = read("id");

@@ -9,8 +9,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
 import { NewBarWelcome } from "./NewBarWelcome";
 
-// El marco de Mi OE (ADR-160). Desde 1024 px la barra va arriba; por debajo, abajo, al alcance del
-// pulgar. El layout de servidor entrega cada pestaña con sus iconos ya renderizados (ADR-076).
+// Desde 1024 px la barra va arriba; por debajo, abajo, al alcance del pulgar (ADR-160). El layout
+// de servidor entrega cada pestaña con sus iconos ya renderizados (ADR-076).
 
 export type Tab = {
   href: string;

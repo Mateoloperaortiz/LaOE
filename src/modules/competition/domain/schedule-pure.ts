@@ -198,8 +198,6 @@ export function findStarterAdders(n: number): StarterAdders | null {
   return result;
 }
 
-// --- Validación de un calendario cargado --------------------------------------------------------
-
 interface ScheduleTeam {
   id: string;
   number: number;
@@ -256,7 +254,6 @@ export interface ScheduleReport {
   warnings: ScheduleIssue[];
 }
 
-/** Los errores de una rotación, en el orden de sus enfrentamientos. */
 function rotationErrors(
   { day, number: rotation, matchups }: ScheduleRotation,
   teamById: ReadonlyMap<string, ScheduleTeam>,
@@ -297,7 +294,6 @@ function idleTeams(
     .map((team) => ({ kind: "TEAM_IDLE", rotation, day, teamId: team.id }));
 }
 
-/** Los equipos que pasan más de una vez por la misma base en una jornada. */
 function repeatedVisits(rotations: readonly ScheduleRotation[]): ScheduleIssue[] {
   const visits = new Map<string, { day: Day; teamId: string; baseId: string; times: number }>();
   for (const { day, matchups } of rotations) {
@@ -315,7 +311,6 @@ function repeatedVisits(rotations: readonly ScheduleRotation[]): ScheduleIssue[]
     .map((visit) => ({ kind: "BASE_REPEATED_IN_DAY", ...visit }));
 }
 
-/** Los pares de equipos que se cruzan más de una vez. */
 function repeatedPairs(rotations: readonly ScheduleRotation[]): ScheduleIssue[] {
   const counts = new Map<string, number>();
   for (const { teamAId, teamBId } of rotations.flatMap((rotation) => rotation.matchups)) {

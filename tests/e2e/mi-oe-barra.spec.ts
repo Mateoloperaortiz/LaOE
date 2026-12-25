@@ -4,8 +4,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { waitForHydration } from "./hydration";
 
-// La barra de Mi OE (ADR-160): Hoy · Agenda · Asistencia · Juegos · Yo, y una bienvenida en «Hoy» que
-// sale una sola vez y no la tapa.
+// La barra de Mi OE (ADR-160): Hoy, Agenda, Asistencia, Juegos y Yo.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

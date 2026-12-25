@@ -18,11 +18,8 @@ import {
   ZIP_PAIRS,
 } from "./enum-label-pairs.table";
 
-// Las etiquetas por valor (ADR-126): qué posición literal de su lista del catálogo de textos le toca
-// a cada valor, par por par. Compara posiciones y no redacciones: lo que no puede ver es que alguien
-// reordene las piezas de una lista en docs/14-copy-y-textos.md, porque la prueba y el código leen la
-// misma lista. Las constantes que guardan a mano la posición de cada valor van en su propia tabla,
-// `INDEX_PAIRS`.
+// Compara posiciones y no redacciones (ADR-126): no puede ver que alguien reordene las piezas de
+// una lista en docs/14-copy-y-textos.md, porque la prueba y el código leen la misma lista.
 
 const JOBS = "src/modules/crm/jobs.ts";
 

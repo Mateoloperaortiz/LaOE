@@ -67,7 +67,10 @@ function AccountMenu({ children }: { children: ReactNode }) {
   );
 }
 
-/** G y una letra: la Mesa, el Inicio y el primer destino de cada espacio que el actor ve. */
+/**
+ * G y una letra: la Mesa, el Inicio si lo tiene, el Calendario y el primer destino de cada espacio
+ * que el actor ve.
+ */
 function shortcutSpaces(groups: AdminNavGroup[], showHome: boolean): ShortcutSpace[] {
   return [
     { key: SPACE_KEYS.desk, href: "/admin/mesa", label: t("T-5044") },
@@ -93,7 +96,6 @@ export function AdminShell({
   groups: AdminNavGroup[];
   showHome: boolean;
   children: ReactNode;
-  /** Lo que el actor puede crear, dentro de su alcance (ADR-167). */
   createItems: CreateItem[];
   /** El contador de la Mesa, que llega en streaming desde el servidor. */
   desk: ReactNode;

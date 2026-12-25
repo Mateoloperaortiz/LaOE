@@ -9,7 +9,7 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { admitFromCardAction } from "../actions";
 import type { AdmissionChoices } from "./card-data";
 
-/** Dar de alta desde la tarjeta: el botón y, con `choices` cargadas, el formulario. */
+/** Con `choices` cargadas muestra el formulario; sin ellas, el botón. */
 export function CardAdmission({
   pipelineId,
   card,

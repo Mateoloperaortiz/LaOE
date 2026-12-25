@@ -1,7 +1,7 @@
 import type { AdminSpaceIcon } from "../_kit/nav";
 
-// Los atajos de la Operación (ADR-167): qué hace cada tecla, sin el DOM, para
-// que se puedan probar solas. El componente `OperationShortcuts` las escucha y las ejecuta.
+// Los atajos de la Operación (ADR-167), sin el DOM, para probarlos solos. `OperationShortcuts`
+// escucha las teclas y los ejecuta.
 
 /** La letra de cada espacio después de G. La Mesa, el Panorama (inicio) y el Calendario no son espacios, pero también van. */
 export const SPACE_KEYS: Record<AdminSpaceIcon | "desk" | "home" | "calendar", string> = {
@@ -36,7 +36,6 @@ type KeyInput = {
   altKey: boolean;
 };
 
-/** Dónde está el foco: escribiendo, dentro de un diálogo o en la página. */
 export type FocusPlace = "typing" | "dialog" | "page";
 
 /**

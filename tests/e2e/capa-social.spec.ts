@@ -9,9 +9,6 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberIds } from "./identities";
 
-// La capa social (ADR-175, ADR-178) en Mi OE: prender la actividad, aplaudir en el muro del comité,
-// ver un aplauso recibido en «Yo», la meta del parche en «Hoy», reclamar una recompensa y la liga.
-
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 test.describe.configure({ mode: "serial" });
 

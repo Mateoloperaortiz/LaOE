@@ -23,8 +23,6 @@ import { seedAccount } from "../helpers/accounts";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
-// Step-up con la contraseña propia y contraseña desde Ajustes (ADR-051).
-
 const PASSWORD = "trapecio verde 41";
 const NEW_PASSWORD = "bulevar de tinta 88";
 const EMAIL = "propia@eafit.edu.co";

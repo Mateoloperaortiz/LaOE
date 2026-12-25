@@ -19,9 +19,8 @@ import {
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 
-// La bitácora del CAP (ADR-197): asignar acompañantes, escribir el plan del mes o una nota de
-// reunión, y cambiar las preguntas de los formatos. El dominio comprueba quién puede; la acción lee
-// el formulario y vuelve con lo que pasó.
+// El dominio comprueba quién puede (ADR-197); la acción solo lee el formulario y vuelve con lo que
+// pasó.
 
 const SLUG = /^[a-z0-9-]{1,60}$/;
 

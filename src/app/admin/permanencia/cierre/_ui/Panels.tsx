@@ -47,7 +47,7 @@ function DecisionSelect({
   );
 }
 
-/** Cambiar lo propuesto para una persona; el dominio exige el motivo. */
+/** El dominio exige el motivo. */
 export function ChangePanel({
   row,
   fields,

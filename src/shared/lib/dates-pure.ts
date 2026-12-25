@@ -24,7 +24,6 @@ export function addBusinessDaysIn(timeZone: string, from: Date, days: number): D
   return result;
 }
 
-/** Si ese instante cae en sábado o domingo en la zona dada. */
 function isWeekendIn(timeZone: string, at: Date): boolean {
   const weekday = new Date(`${dateKeyIn(timeZone, at)}T00:00:00Z`).getUTCDay();
   return weekday === 0 || weekday === 6;
@@ -37,7 +36,6 @@ export function civilNoon(day: string): Date {
   return new Date(`${day}T12:00:00Z`);
 }
 
-/** Lee cada parte de un instante (año, mes, día, hora de 0 a 23 y minuto) en la zona dada. */
 function zonedParts(timeZone: string, at: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -67,12 +65,10 @@ export function dayKeyFor(at: Date): string {
   return dateKeyIn(APP_TIME_ZONE, at);
 }
 
-/** Hora (0 a 23) de un instante en la zona dada. */
 export function hourIn(timeZone: string, at: Date): number {
   return Number(zonedParts(timeZone, at)("hour"));
 }
 
-/** Medianoche de hoy en la zona dada, como instante UTC. */
 export function startOfTodayIn(timeZone: string, now = new Date()): Date {
   return atHourIn(timeZone, dateKeyIn(timeZone, now), 0);
 }

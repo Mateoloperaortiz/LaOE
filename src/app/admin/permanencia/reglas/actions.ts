@@ -20,9 +20,8 @@ import {
 } from "@/modules/permanence";
 import { validRule } from "../../_kit/valid-rule";
 
-// Editor de reglas de GH (ADR-036): ADMIN edita cualquier tabla, salta el bloqueo, comenta y
-// bloquea. Editar y borrar declaran la tabla que muestra la página; un criterio de otra responde
-// T-032 (ADR-072).
+// ADMIN edita cualquier tabla y salta el bloqueo (ADR-036). Editar y borrar declaran la tabla que
+// muestra la página; un criterio de otra responde T-032 (ADR-072).
 
 function base(termId: string, committeeSlug = ""): string {
   const query = new URLSearchParams({ termId });
@@ -50,7 +49,7 @@ function saved(back: string, extra = ""): never {
   redirect(`${back}&guardado=1${extra}`);
 }
 
-/** Un cambio de la tabla que muestra la página; `panel` es el que se reabre si el dominio lo rechaza. */
+/** `panel` es el que se reabre si el dominio rechaza el cambio. */
 async function changeTable(
   formData: FormData,
   change: (actor: CommandActor, ref: TableRef) => Promise<unknown>,

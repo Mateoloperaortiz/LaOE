@@ -55,7 +55,6 @@ interface DeskTaskRef {
   organizationId: string | null;
 }
 
-/** A dónde lleva una tarea: la solicitud que la originó, la ficha de su persona u organización, o la lista. */
 export function taskHref(row: DeskTaskRef): string {
   if (row.kind === "REQUEST") {
     return `/admin/solicitudes?tarea=${row.id}`;
@@ -69,7 +68,6 @@ export function taskHref(row: DeskTaskRef): string {
   return "/admin/tareas";
 }
 
-/** La fecha de una tarea: vence o venció según su límite; sin límite no lleva fecha. */
 export function taskDate(dueAt: Date | null, now: Date): DeskDate | null {
   if (!dueAt) {
     return null;

@@ -2,7 +2,6 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { badgeDefinition, challengeParticipation } from "@/modules/participation/schema";
 
-/** La entrega de esa persona en ese reto, si la tiene. */
 export async function participationOf(challengeId: string, personId: string) {
   const [row] = await getDb()
     .select()
@@ -16,7 +15,7 @@ export async function participationOf(challengeId: string, personId: string) {
   return row ?? null;
 }
 
-/** El id de una insignia de serie, que traen las migraciones, por su código. */
+/** Las insignias de serie las traen las migraciones. */
 export async function badgeIdOf(code: string): Promise<string> {
   const [row] = await getDb()
     .select({ id: badgeDefinition.id })

@@ -4,9 +4,8 @@ import { DAYS, type Day, ROTATION_STATUSES, type RotationStatus } from "./schedu
 import { BASE_KINDS, type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 import { type PublicTeam, publicTeamSchema } from "./team-pure";
 
-// El recorrido de un equipo (ADR-097), sin I/O: una parada por rotación en la que juega, con la base,
-// el rival y cómo le fue. Público como la vitrina: por número de equipo, sin ids ni personas. Con
-// poderes, el resultado y los puntos son los oficiales (ADR-098).
+// Es público como la vitrina: por número de equipo, sin ids ni personas (ADR-097). Con poderes, el
+// resultado y los puntos son los oficiales (ADR-098).
 
 export const ROUTE_VERSION = 1;
 
@@ -58,7 +57,6 @@ interface RouteSource {
   }>;
 }
 
-/** Cómo le fue al equipo en un enfrentamiento, según el resultado oficial. */
 function resultFor(
   { base, official, points }: RouteSource["matchups"][number],
   isA: boolean,

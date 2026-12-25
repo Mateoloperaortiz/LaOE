@@ -35,7 +35,7 @@ export async function settle(action: Promise<unknown>): Promise<unknown> {
   }
 }
 
-/** Lo que manda un formulario; un valor en lista va una vez por elemento. */
+/** Un valor en lista va una vez por elemento. */
 export function formData(values: Record<string, string | Blob | string[]>): FormData {
   const data = new FormData();
   for (const [name, value] of Object.entries(values)) {
@@ -44,10 +44,8 @@ export function formData(values: Record<string, string | Blob | string[]>): Form
   return data;
 }
 
-/** El estado de un formulario que todavía no se ha enviado. */
 export const EMPTY_FORM: FormState = { ok: false, message: null, errors: {}, values: {} };
 
-/** Lo que manda el formulario de un recurso del kit del admin: el recurso, a dónde vuelve y sus campos. */
 export function kitForm(resource: string, values: Record<string, string | string[]>): FormData {
   return formData({ __resource: resource, __returnTo: `/admin/${resource}`, ...values });
 }

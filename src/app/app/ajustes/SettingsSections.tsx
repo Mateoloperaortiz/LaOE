@@ -2,7 +2,6 @@
 
 import { Children, isValidElement, type ReactNode, useEffect, useState } from "react";
 
-/** Anclas de un control que vive dentro de una sección. */
 const SECTION_OF_ANCHOR = new Map([
   ["cardUid", "mis-datos"],
   ["comunidad", "notificaciones"],

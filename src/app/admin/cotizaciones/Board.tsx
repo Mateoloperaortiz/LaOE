@@ -161,7 +161,6 @@ function matchesFilters(item: Quote, filters: Filters): boolean {
   );
 }
 
-/** Cómo enviar una cotización, o por qué no se puede, y el paso a las finanzas del comité. */
 function BoardHeader({
   back,
   canSubmit,

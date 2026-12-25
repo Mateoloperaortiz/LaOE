@@ -21,7 +21,6 @@ export function stateText(item: CommitteeResult, committee: string, closed: bool
   return item.state === "EN_RIESGO" ? t("T-115", values) : t("T-116", values);
 }
 
-/** Lo que lleva la persona en un criterio que no mide un grupo. */
 export function progressText(
   detail: Exclude<CriterionResult["detail"], { type: "GROUP_EVALUATED" | "COMPOSITE" }>,
   peso: number,

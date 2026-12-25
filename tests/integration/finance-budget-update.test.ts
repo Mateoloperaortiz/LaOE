@@ -12,12 +12,9 @@ import { openDraftBudget } from "../factories/open-budget";
 import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Caracterización de `updateBudgetAs` por su única puerta, el recurso Presupuestos del kit
-// (`budgetsResource.update`): en borrador se edita todo; abierto o cerrado, solo notas, actividad y
-// «presentado el», y si lleva actividad lo decide el tipo guardado, no el que llega (ADR-123). La
-// auditoría guarda en su antes todo lo que una edición puede cambiar (ADR-122). Una conducta queda
-// fijada como está hoy porque espera la decisión abierta 58: un presupuesto cerrado sigue aceptando
-// cambios.
+// `updateBudgetAs` por su única puerta, `budgetsResource.update`: en borrador se edita todo;
+// abierto o cerrado, solo notas, actividad y «presentado el», y si lleva actividad lo decide el
+// tipo guardado (ADR-123). Que un cerrado acepte cambios espera la decisión abierta 58.
 
 /** El rechazo de un extraordinario sin actividad, y de nada más. */
 const activityMissing = { issues: [{ path: ["title"], message: t("T-260") }] };
@@ -144,7 +141,6 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
       notes: "Nota inicial",
       submittedOn: "",
     });
-    // «Presentado el» vacío lo deja sin fecha.
     expect(await budgetsResource.get(id)).toMatchObject({ title: "", submittedOn: null });
 
     await expect(

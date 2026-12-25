@@ -5,8 +5,8 @@ import { getActor } from "@/modules/identity";
 import { resolveEvidenceRedirect } from "@/modules/participation";
 import { isGeneratedId } from "@/shared/lib/record-id";
 
-// Entrega de evidencias (ADR-067): solo el autor o un ADMIN, solo en READY, con un 302 prefirmado
-// corto. Sin sesión, al ingreso, y de ahí a la pantalla del admin que la enlaza (ADR-113).
+// Solo el autor o un ADMIN, y solo en READY (ADR-067). Sin sesión, al ingreso, y de ahí a la
+// pantalla del admin que la enlaza (ADR-113).
 
 export const dynamic = "force-dynamic";
 

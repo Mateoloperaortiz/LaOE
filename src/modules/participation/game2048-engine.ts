@@ -70,7 +70,7 @@ const LINES: Record<Game2048Move, number[][]> = {
   R: linesFor("R"),
 };
 
-/** Junta una línea contra su borde. Una ficha recién fusionada no vuelve a fusionarse en el mismo movimiento. */
+/** Una ficha recién fusionada no vuelve a fusionarse en el mismo movimiento. */
 function collapse(line: number[]): { line: number[]; gained: number } {
   const packed = line.filter((value) => value !== 0);
   const out: number[] = [];
@@ -153,7 +153,6 @@ export function isGame2048Moves(value: string): boolean {
   return value.length <= GAME2048_MAX_MOVES && /^[UDLR]*$/.test(value);
 }
 
-/** Tablero inicial: dos apariciones por la misma regla que las demás. */
 export function newGame2048(seed: string): Game2048State {
   let board: readonly number[] = new Array<number>(CELLS).fill(0);
   let rng = seedRng(seed);
@@ -165,7 +164,9 @@ export function newGame2048(seed: string): Game2048State {
   return { board, score: 0, maxTile: Math.max(...board), moves: 0, over: isOver(board), rng };
 }
 
-/** ¿Ya no le queda jugada? La pantalla cierra ese tablero: «en juego» no tendría salida (ADR-122). */
+/**
+ * La pantalla cierra un tablero sin más jugadas: si siguiera en juego, no tendría salida (ADR-122).
+ */
 export function game2048Finished(state: Pick<Game2048State, "over" | "moves">): boolean {
   return state.over || state.moves >= GAME2048_MAX_MOVES;
 }

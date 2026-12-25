@@ -1,7 +1,5 @@
 import { readStored, writeStored } from "@/shared/ui/browser-storage";
 
-// La partida abierta que guarda este navegador.
-
 type StoredRun = { runId: string } & Record<string, unknown>;
 
 export function readStoredRun(key: string, runId: string): StoredRun | null {

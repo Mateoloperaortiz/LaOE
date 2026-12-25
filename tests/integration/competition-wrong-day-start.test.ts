@@ -27,10 +27,9 @@ import { gamesAdmin, powerSheet, seedField, seedTheGames } from "../factories/co
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// El error del operador, de punta a punta y por los comandos: con la jornada 1 a medias y sin
-// rotación en curso, inicia a mano una rotación de la jornada 2. Estas pruebas dicen lo que pasa
-// hoy, que espera una decisión de diseño (DT-264). La regla de «la que sigue» es ADR-118; la de las
-// tarjetas, ADR-098.
+// El error del operador: con la jornada 1 a medias y sin rotación en curso, inicia a mano una
+// rotación de la jornada 2. Fija lo que pasa mientras no haya una decisión de diseño. La regla de
+// «la que sigue» es ADR-118; la de las tarjetas, ADR-098.
 
 const SLUG = "the-games-2026";
 
@@ -103,7 +102,6 @@ async function seedMidDayOne() {
     };
   };
 
-  // El jueves arranca con «Avanzar» y su primera rotación se juega y se cierra.
   expect(await advanceRotationAs(actor, id)).toEqual({ rotationId: idOf("J1-R1") });
   await closeRotationAs(actor, id, idOf("J1-R1"));
 

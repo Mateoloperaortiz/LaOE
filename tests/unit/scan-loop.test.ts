@@ -9,10 +9,6 @@ import {
 } from "@/modules/participation/components/scan-loop";
 import { t } from "@/shared/copy";
 
-// El lector del carnet: el sondeo con temporizadores falsos y el envío de una lectura (ADR-118), lo
-// que decide con una foto y con un segundo toque a «Escanear» (ADR-120) y, abajo, la secuencia de
-// arranque de la cámara (ADR-127).
-
 const FAILED = t("T-3251");
 const NO_CODE = t("T-617");
 const UNREADABLE = t("T-3256");
@@ -24,9 +20,8 @@ async function broken(): Promise<string | null> {
 }
 
 /**
- * La cámara del lector con el cableado del componente: `open` pide un flujo de video y lo deja en la
- * referencia, pisando el que hubiera, y `stop` detiene solo el de la referencia. `live` cuenta los flujos
- * que siguen encendidos, también los que ya nadie puede detener.
+ * Como en el componente, `open` pisa el flujo que hubiera y `stop` detiene solo el de la
+ * referencia. `live` cuenta los que siguen encendidos, también los que ya nadie puede detener.
  */
 function fakeCamera() {
   const opened: { live: boolean }[] = [];
@@ -46,7 +41,6 @@ function fakeCamera() {
   };
 }
 
-/** Un detector que tarda `ms` en responder y siempre ve el mismo carnet. */
 function slowDetector(ms: number, token: string | null = "carnet-de-ana") {
   return vi.fn(() => new Promise<string | null>((resolve) => setTimeout(() => resolve(token), ms)));
 }

@@ -18,9 +18,9 @@ import { ResultBanner } from "../_kit/ResultBanner";
 import { listCandidates, RecordSanction } from "./_ui/RecordSanction";
 import { SanctionDetail, StateBadge } from "./_ui/SanctionDetail";
 
-// Faltas y sanciones de Gestión Humana (ADR-196): quien decide por la VP de GH registra cualquier
-// sanción, que vale de una vez, y anula una avalada con su motivo. Las faltas que anotan los
-// comités le llegan a «Avales». ADMIN ve la lista sin botones: no sanciona.
+// Quien decide por la VP de GH registra cualquier sanción, que vale de una vez, y anula las
+// avaladas; las faltas que anotan los comités las decide en «Avales». ADMIN ve la lista sin
+// botones: no sanciona (ADR-196).
 
 const [title, intro] = tList("T-5097");
 export const metadata: Metadata = { title: title };

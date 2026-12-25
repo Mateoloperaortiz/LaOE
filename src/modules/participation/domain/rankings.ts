@@ -50,8 +50,8 @@ function onBoard(member: ActiveMemberRef, termId: string, board: Board): boolean
 }
 
 /**
- * Tablero completo de un término: quienes suman puntos primero; sin puntos quedan al final con 0. Con
- * referencias precargadas y una única conexión, también durante el cierre.
+ * Los miembros llegan leídos y todo va por `exec`: el cierre la usa dentro de su transacción sin
+ * abrir otra conexión.
  */
 export async function rankPeopleFromMembers(
   exec: Executor,
@@ -94,7 +94,7 @@ interface PeopleBoards {
   position(personId: string, firstTermId: string): Promise<MyPosition>;
 }
 
-/** Los tableros de personas para una sola vista: lee a los activos y arma cada tablero a lo sumo una vez. */
+/** Para una sola vista: lee a los activos y arma cada tablero a lo sumo una vez. */
 export function peopleBoards(termId: string): PeopleBoards {
   let members: Promise<ActiveMemberRef[]> | undefined;
   const rankings = new Map<Board, Promise<Ranked<RankedPerson>[]>>();
@@ -145,7 +145,6 @@ export async function rankCommittees(termId: string): Promise<Ranked<CommitteeSc
   return rankCurrentCommittees(term, getDb());
 }
 
-/** Miembros activos de cada comité en el instante evaluado. */
 async function committeePopulation(
   termId: string,
   exec: Executor,
@@ -168,7 +167,6 @@ interface CommitteeRates {
   raw: number[];
 }
 
-/** Las tasas de cada comité en las ocasiones cerradas con puntos del término. */
 async function committeeRates(
   termId: string,
   exec: Executor,

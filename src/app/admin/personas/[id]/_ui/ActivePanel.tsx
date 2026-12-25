@@ -27,7 +27,7 @@ type Props = {
   policyReady: boolean;
 };
 
-/** El panel lateral que pide `accion`, o nada si no aplica a esta persona. */
+/** No muestra nada si el panel de `accion` no aplica a esta persona. */
 export function ActivePanel({
   action,
   frame,

@@ -9,7 +9,7 @@ import { idSchema } from "@/app/_lib/form";
 import { requireAdminActor } from "@/modules/identity";
 import { closeTermPointsAs } from "@/modules/participation";
 
-// Cierre de puntos del término (ADR-004, ADR-035): ADMIN con step-up; sin reapertura.
+// El cierre de puntos no tiene reapertura (ADR-004, ADR-035).
 
 export async function closeTermAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));

@@ -7,10 +7,9 @@ import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL, personByEmail, seedHomeRole } from "./identities";
 
-// La dirección de un comité registra una falta desde su página de permanencia (Regl. art. 70 par.
-// 2; ADR-060 y ADR-112). El miembro de pruebas recibe por SQL el cargo de Gestión Humana de su
-// comité base, que trae la capacidad PERMANENCE sin ser ADMIN ni líder técnico (ADR-058), y le
-// registra la falta a otro miembro del mismo comité.
+// La dirección de un comité registra faltas en su propio comité (Regl. art. 70 par. 2; ADR-060,
+// ADR-112). El miembro de pruebas recibe por SQL el cargo de Gestión Humana, que trae la capacidad
+// PERMANENCE sin ser ADMIN ni líder técnico (ADR-058).
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const CAUSE = "e2e-No llegó a dos reuniones seguidas y no presentó descargos";
@@ -48,8 +47,7 @@ test("la dirección registra una falta leve a un miembro de su comité y queda a
   // La falta queda por avalar: la VP de Gestión Humana la revisa (ADR-196).
   await expect(page.getByText(t("T-5095"), { exact: true })).toBeVisible();
 
-  // Lo que quedó escrito: una sola falta, de esa persona, a nombre del comité y del término de la
-  // ruta (el formulario no los manda: los pone la action, ADR-112), con quien la registró.
+  // El formulario no manda el comité ni el término: los pone la action desde la ruta (ADR-112).
   const rows = await getDb().select().from(sanction).where(eq(sanction.personId, memberId));
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({

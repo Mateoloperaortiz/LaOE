@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import { t } from "@/shared/copy";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 
-// Qué texto ve la persona cuando una subida falla (ADR-118).
-
 // El texto que le pasan el cargador de fotos y el de medios.
 const FALLBACK = t("T-363");
 const UPLOADERS = [

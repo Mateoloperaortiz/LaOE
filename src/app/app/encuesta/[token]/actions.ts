@@ -8,14 +8,13 @@ import { answerSurveyAs, getSurveyInviteForActor } from "@/modules/participation
 import { t } from "@/shared/copy";
 import type { SurveyFormState } from "./state";
 
-// Responder la encuesta de una ocasión (ADR-038): solo el asistente invitado, una vez y dentro de
-// la ventana; la respuesta se guarda sin persona.
+// Solo el asistente invitado, una vez y dentro de la ventana; la respuesta se guarda sin persona
+// (ADR-038).
 
 export async function answerSurveyAction(
   _previous: SurveyFormState,
   formData: FormData,
 ): Promise<SurveyFormState> {
-  // Por el token del enlace o, con la sesión, por el id de la invitación (ADR-174).
   const inviteId = formRaw(formData, "invite");
   const token = formRaw(formData, "token");
   const back = inviteId ? `/app/encuestas/${inviteId}` : `/app/encuesta/${token}`;

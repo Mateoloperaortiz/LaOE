@@ -22,21 +22,18 @@ import type {
   TermLike,
 } from "./permanence-types";
 
-// Cálculo de permanencia sin I/O (ADR-025, ADR-028, ADR-036): recibe reglas y hechos y devuelve,
-// por persona, el desglose general, un resultado por comité y las asambleas obligatorias. Todo lo
-// que se muestra o se decide sale de aquí; el snapshot solo persiste el resultado.
+// Cálculo de permanencia sin I/O (ADR-025, ADR-028, ADR-036). Todo lo que se muestra o se decide
+// sale de aquí; el snapshot solo persiste el resultado.
 
 interface ScoredTables {
   general: readonly CriterionResult[];
   results: readonly Pick<CommitteeResult, "criteria">[];
 }
 
-/** Todos los criterios de un resultado: los generales y los de cada comité. */
 export function allCriteria(result: ScoredTables): CriterionResult[] {
   return [...result.general, ...result.results.flatMap((item) => item.criteria)];
 }
 
-/** Quiénes evaluaron los grupos que aparecen en un resultado, sin repetir. */
 export function resultEvaluatorIds(result: ScoredTables): string[] {
   const ids = allCriteria(result).flatMap(({ detail }) => {
     if (detail.type === "GROUP_EVALUATED") return detail.groups.flatMap((g) => g.evaluatorIds);
@@ -45,7 +42,6 @@ export function resultEvaluatorIds(result: ScoredTables): string[] {
   return [...new Set(ids)];
 }
 
-/** Condición de la persona en un comité: nuevo, en prueba, transferencia o activo. */
 export function conditionFor(person: {
   isNew: boolean;
   probation: boolean;
@@ -179,10 +175,7 @@ export function closedResults(open: SnapshotResults): SnapshotResults {
   };
 }
 
-/**
- * Los totales de una tabla de criterios. Sin reglas cargadas, todo el nominal sigue siendo posible:
- * nadie arranca en «no alcanza».
- */
+/** Sin reglas cargadas, todo el nominal sigue siendo posible: nadie arranca en «no alcanza». */
 function tableTotals(rules: Rule[], criteria: CriterionResult[], nominal: number, closed: boolean) {
   const total = sumToHundredths(criteria.map((item) => item.achieved));
   if (rules.length === 0) {
@@ -195,7 +188,6 @@ function tableTotals(rules: Rule[], criteria: CriterionResult[], nominal: number
   };
 }
 
-/** El resultado completo de una persona en el término: general, por comité y obligatorias. */
 export function computePerson(facts: TermFacts, person: PersonFacts, now: Date): PersonPermanence {
   const { term, config } = facts;
   const closed = term.permanenceClosedAt !== null;
@@ -282,7 +274,6 @@ export const PROPOSAL_REASON = {
   number
 >;
 
-/** Motivo automático de una propuesta, en el orden de T-801. */
 export type ProposalReason = (typeof PROPOSAL_REASON)[keyof typeof PROPOSAL_REASON];
 
 const DECISION_BY_FINAL_STATE = {
@@ -297,7 +288,6 @@ export interface CommitteeProposal {
   reason: ProposalReason;
 }
 
-/** Lo que el cierre propone para un comité según su estado final. */
 export function proposeForCommittee({
   committeeId,
   finalState,
@@ -349,9 +339,9 @@ export function proposeDecisions(result: PersonPermanence): Proposal {
 }
 
 /**
- * El motivo automático que se muestra junto a una decisión ya confirmada (ADR-128): el guardado con
- * ella. Las confirmadas antes de la migración 0051 no lo tienen y se deduce de `result`; si ese
- * resultado ya no propone la salida de la OE, se elige con `mandatory.met`, como se mostraba entonces.
+ * El motivo que se muestra junto a una decisión confirmada es el guardado con ella (ADR-128). Las
+ * anteriores a la migración 0051 no lo tienen: se deduce de `result`, o de `mandatory.met` si ese
+ * resultado ya no propone la salida de la OE.
  */
 export function proposalReason(
   saved: ProposalReason | null,
@@ -371,7 +361,7 @@ export function proposalReason(
   return result.mandatory.met ? PROPOSAL_REASON.NO_COMMITTEE : PROPOSAL_REASON.MANDATORY_LOST;
 }
 
-/** Sumas de una tabla frente al nominal: veteranos (todos + veteranos) y nuevos (todos + nuevos). */
+/** Los criterios para todos cuentan en las dos sumas. */
 export function tableSums(rules: ReadonlyArray<Pick<Rule, "weight" | "appliesTo">>): {
   veterans: number;
   newcomers: number;
@@ -436,7 +426,7 @@ export interface Notice {
 }
 
 interface NoticeContext {
-  /** Cuántas evaluaciones tiene pendientes la persona como evaluadora (0 si no evalúa nada). */
+  /** Como evaluadora; 0 si no evalúa nada. */
   pendingEvaluations: number;
   isEvaluator: boolean;
 }
@@ -521,7 +511,7 @@ function evaluatorNotices(
   ];
 }
 
-/** Avisos que Mi OE muestra y que `runNotices` manda por push. */
+/** Avisos que muestra Mi OE; `runNotices` manda por push los que `noticePush` traduce. */
 export function noticesFor(
   term: TermLike,
   result: PersonPermanence,

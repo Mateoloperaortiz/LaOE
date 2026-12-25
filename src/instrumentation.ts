@@ -1,10 +1,9 @@
 import type { Instrumentation } from "next";
 
 /**
- * El error de consulta que una action, una ruta o un render dejan escapar queda en el registro de
- * la casa (ADR-120). La línea nombra la ruta por su patrón: la dirección pedida puede traer un
- * token, y los encabezados traen la cookie. Qué se hace con los demás errores es la decisión
- * abierta 42; Next los imprime por su cuenta.
+ * El error de consulta que una action, una ruta o un render dejan escapar queda en el registro
+ * (ADR-120); los demás los imprime Next. La línea nombra la ruta por su patrón: la dirección pedida
+ * puede traer un token, y los encabezados traen la cookie.
  */
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   if (process.env.NEXT_RUNTIME === "edge") {

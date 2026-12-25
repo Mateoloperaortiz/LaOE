@@ -100,7 +100,6 @@ async function boardItems({ from, to, days }: Range) {
   }));
 }
 
-/** Lo que cae en los días visibles, de las capas prendidas y dentro del alcance del actor. */
 export async function loadItems(
   roles: AdminAreaRoles,
   layers: CalendarLayer[],

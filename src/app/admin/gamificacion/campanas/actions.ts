@@ -15,13 +15,13 @@ import {
 } from "@/modules/participation";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 
-// Campañas de puntos (ADR-067): una fila por objetivo, ventana en hora de Bogotá.
+// Cada reto u ocasión elegidos crea su propia campaña; la ventana llega en hora de Bogotá
+// (ADR-067).
 
 const BACK = "/admin/gamificacion/campanas";
 
 const ID = /^[a-z0-9-]+$/i;
 
-/** La lista de campañas, en el semestre del formulario si trae uno. */
 function termBack(formData: FormData): string {
   const termId = formText(formData, "termId");
   return ID.test(termId) ? `${BACK}?termId=${termId}` : BACK;

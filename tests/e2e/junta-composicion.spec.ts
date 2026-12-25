@@ -6,9 +6,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 
-// La junta del semestre y sus comités de trabajo (ADR-194): ADMIN ve los seis cargos de los
-// Estatutos con su comité de trabajo; quien solo tiene BOARD sigue viendo el panel de agregados y
-// no entra acá, porque esta vista lleva nombres (ADR-036).
+// La junta y sus comités de trabajo (ADR-194). Quien solo tiene BOARD no entra, porque esta vista
+// lleva nombres (ADR-036).
 
 const [title] = tList("T-5078");
 const SEATS = [

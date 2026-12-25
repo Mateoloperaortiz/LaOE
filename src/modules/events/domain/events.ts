@@ -11,8 +11,8 @@ import { generatedIdSchema } from "@/shared/lib/record-id";
 import { isSlug } from "@/shared/lib/slug";
 import { event, eventEdition } from "../schema";
 
-// Eventos permanentes (Días EAFIT, Inventiva, EnFemenino, Subsidios-OE y los que se creen): identidad,
-// resumen, descripción en Markdown, portada y orden en el inicio (ADR-033).
+// Eventos permanentes: Días EAFIT, Inventiva, EnFemenino, Subsidios-OE y los que se creen
+// (ADR-033).
 
 type EventRow = typeof event.$inferSelect;
 
@@ -75,7 +75,6 @@ export async function getEvent(id: string): Promise<EventListRow | null> {
   return rows.find((row) => row.id === id) ?? null;
 }
 
-/** Nombres para el selector de evento de una edición. */
 export async function listAllEvents(): Promise<Array<{ id: string; name: string; slug: string }>> {
   return getDb()
     .select({ id: event.id, name: event.name, slug: event.slug })
@@ -130,7 +129,6 @@ export async function updateEvent(
   });
 }
 
-/** Lo que el portal muestra de un evento. */
 export interface PublicEvent {
   id: string;
   slug: string;

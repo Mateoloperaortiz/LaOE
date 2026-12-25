@@ -12,9 +12,8 @@ import {
   termByCode,
 } from "./identities";
 
-// Tablas de permanencia (ADR-036): GH carga la referencia sobre el término de pruebas, crea un
-// criterio de comité y bloquea la tabla; el líder edita la suya, no abre un criterio de otra tabla
-// (ADR-072) y respeta el bloqueo.
+// Tablas de permanencia (ADR-036): el líder edita la suya y no abre un criterio de otra tabla
+// (ADR-072).
 
 test.describe("GH", () => {
   test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -144,7 +143,6 @@ test.describe("líder", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("e2e-Criterio ajeno")).toHaveCount(0);
 
-    // GH bloquea la tabla (por SQL, como lo haría desde /admin/permanencia/reglas).
     await seedTable(currentTermId, committeeId, { lockedAt: new Date(), comment: "e2e-bloqueo" });
     await page.reload();
     await expect(page.getByText(copyPattern("T-731"))).toBeVisible();

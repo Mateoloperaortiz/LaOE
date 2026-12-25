@@ -1,5 +1,3 @@
-// API pública del módulo comms (ADR-015, ADR-023, ADR-038).
-
 export { processCampaignBatch, runCampaignTick, startDueCampaigns } from "./domain/campaign-batch";
 export {
   cancelCampaignAs,

@@ -6,9 +6,7 @@ import { outbox } from "@/modules/system/schema";
 import { type DrainResult, drain } from "./poller";
 
 // El único drenado del outbox de las pruebas de integración y de las E2E (ADR-052); nada de la app
-// ni del worker lo importa. Importarlo registra los handlers de todos los módulos. Corre eventos
-// encadenados hasta agotarlos, con tope de 5000; lo agendado no se adelanta y cualquier fallo rompe
-// la llamada.
+// ni del worker lo importa. Importarlo registra los handlers de todos los módulos.
 
 const BATCH_SIZE = 50;
 const MAX_ROUNDS = 100;

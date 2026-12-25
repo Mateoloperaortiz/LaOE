@@ -9,10 +9,10 @@ import { membershipTerm } from "../schema";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import { emitCommitteesChanged, findCommitteeMembership } from "./committee-memberships";
 
-// Resultados del cierre de permanencia sobre la persona (ADR-036): la condición de prueba para el
-// término siguiente y la salida de un comité. Los ejecuta el job `permanence.apply-decisions` con
-// el actor que confirmó la decisión; `permanence` no escribe estas tablas. La condición también la
-// fija ADMIN desde la Persona 360 con motivo (ADR-056).
+// La prueba del término siguiente y la salida de un comité (ADR-036). El trabajo de
+// `permanence.closed` las escribe con estos comandos, a nombre de quien confirmó la decisión:
+// `permanence` no escribe estas tablas. ADMIN también fija la prueba desde la Persona 360, con
+// motivo (ADR-056).
 
 export const probationInputSchema = z.object({
   probation: z.boolean(),
@@ -31,7 +31,6 @@ export type ProbationInput = z.input<typeof probationInputSchema>;
 
 type MembershipTermRow = typeof membershipTerm.$inferSelect;
 
-/** Lo que la entrada no trae se conserva de la fila que ya existe. */
 function mergeCondition(input: ProbationInput, existing: MembershipTermRow | undefined) {
   return {
     probation: input.probation,
@@ -130,7 +129,7 @@ export async function setProbation(
   );
 }
 
-/** Estampa `leftAt` en la pertenencia viva de la persona en ese comité y término; idempotente. */
+/** Idempotente: si ya salió, no hace nada. */
 export async function leaveCommittee(
   ctx: CommandContext,
   personId: string,

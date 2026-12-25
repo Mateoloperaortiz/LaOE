@@ -18,8 +18,8 @@ import { closeCurrentSession, writeSessionCookie } from "./session-cookie";
 import type { CodeLoginState, LoginState, StepUpState } from "./sign-in-state";
 
 /**
- * Ingreso con la contraseña propia (ADR-051). El error es el mismo para un correo que no existe,
- * para quien todavía no eligió contraseña y para una contraseña equivocada.
+ * El error es el mismo para un correo que no existe, para quien todavía no eligió contraseña y para
+ * una contraseña equivocada (ADR-051).
  */
 export async function loginAction(previous: LoginState, formData: FormData): Promise<LoginState> {
   const next = safeNextPath(formData.get("next"), previous.next);

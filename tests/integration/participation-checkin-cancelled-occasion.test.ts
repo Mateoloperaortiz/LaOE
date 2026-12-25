@@ -23,7 +23,6 @@ import { truncateAll } from "./db";
 const POINTS = 10;
 const NAME = "Persona Sintética";
 
-/** La ocasión cancelada como la nombra el error de transición (T-578). */
 const cancelledMessage = t("T-578", {
   estado: tLabels("T-568", OCCASION_STATUSES).CANCELLED.toLowerCase(),
 });
@@ -55,7 +54,6 @@ async function holdPresenceChallenge(f: Fixture): Promise<Held> {
   return holdPresentialChallenge(f.occasion.id);
 }
 
-/** Lanza `command` con la cancelación de la ocasión a medias y dice cómo terminó, ya cancelada. */
 async function whileCancelling<T>(
   f: Fixture,
   command: () => Promise<T>,

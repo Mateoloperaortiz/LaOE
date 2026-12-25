@@ -17,7 +17,7 @@ interface WordleReminderResult {
   enqueued: number;
 }
 
-/** Un tick del programado `wordle`; `now` es la hora del tick (el scheduler la manda en `at`). */
+/** `now` es la hora del tick: el scheduler la manda en `at`. */
 export async function runWordleReminder(now = new Date()): Promise<WordleReminderResult> {
   const day = dayKeyFor(now);
   const db = getDb();

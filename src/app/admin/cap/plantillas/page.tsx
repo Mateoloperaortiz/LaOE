@@ -13,8 +13,7 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { saveTemplateAction } from "../actions";
 
-// Las preguntas de los formatos de la bitácora (ADR-197): la Presidencia las cambia sin tocar
-// código. Lo ya escrito guarda las preguntas como estaban.
+// Lo ya escrito en la bitácora guarda las preguntas como estaban (ADR-197).
 
 const [heading, intro, onePerLine, save] = tList("T-5134");
 export const metadata: Metadata = { title: heading };

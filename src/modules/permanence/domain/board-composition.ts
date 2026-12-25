@@ -12,9 +12,9 @@ import { liveMembersOf } from "./group-reads";
 import { loadPersonNames } from "./names";
 import { WORK_COMMITTEES } from "./work-committees";
 
-// La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos de los Estatutos (art. 21),
-// en ese orden, con quién los tiene y el comité de trabajo que dirige cada uno (art. 43 par. 1). Es una
-// lectura: los cargos se nombran en la Persona 360 y los comités se siembran y se corrigen en Grupos.
+// La junta del semestre, en el orden de los Estatutos (art. 21), con los comités de trabajo que
+// dirige cada cargo (art. 43 par. 1; ADR-194). Es solo lectura: los cargos se nombran en la Persona
+// 360 y los comités se corrigen en Grupos.
 
 export const BOARD_COMMITTEE_STATES = ["OK", "MISSING", "NO_LEADER", "OTHER_LEADER"] as const;
 type BoardCommitteeState = (typeof BOARD_COMMITTEE_STATES)[number];
@@ -64,7 +64,6 @@ function seatIssues({ holders, committees }: BoardSeatRow): number {
   );
 }
 
-/** Los comités de trabajo de esos códigos en el término, con cuántos miembros vivos tiene cada uno. */
 async function loadCommitteeGroups(termId: string, codes: string[]) {
   const db = getDb();
   const groups = await db

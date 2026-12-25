@@ -10,8 +10,8 @@ import { withQuery } from "@/app/_lib/search";
 import { checkoutAs, recordIncidentAs, returnAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 
-// Las acciones del CML (ADR-150): entregar, recibir y registrar una novedad. Entregar y recibir
-// responden con el resultado a la consola, que conserva su borrador si algo falla.
+// Entregar y recibir responden con el resultado a la consola, que conserva su borrador si algo
+// falla (ADR-150).
 
 const PATH = "/admin/inventario/entregas";
 

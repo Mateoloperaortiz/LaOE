@@ -23,13 +23,12 @@ import {
 /** Quien está en licencia conserva las capacidades de su cargo de mesa (Regl. art. 27 par. 9; ADR-060). */
 const DIRECTION_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 
-/** Un cargo vivo de dirección. */
 export const isLiveDirection = and(
   isNull(committeeRoleAssignment.endedAt),
   eq(committeeRole.isLeadership, true),
 );
 
-/** El mismo, de quien puede ejercerlo y en un comité que sigue vivo. */
+/** De quien puede ejercer el cargo, en un comité que sigue vivo. */
 const isExercisedDirection = and(
   isLiveDirection,
   inArray(committee.status, LIVE_COMMITTEE_STATUSES),
@@ -44,8 +43,7 @@ interface DirectedCommittee {
 }
 
 /**
- * Comités que la persona dirige en el término: cargos vivos de dirección, membresía que puede operar y
- * comité activo. Las capacidades son la unión de las de sus cargos.
+ * Comités que la persona dirige en el término; sus capacidades son la unión de las de sus cargos.
  */
 export const listMyCommitteeCapabilities = cache(
   async (

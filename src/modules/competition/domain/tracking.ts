@@ -22,9 +22,7 @@ import {
   type TrackingBase,
 } from "./tracking-pure";
 
-// Lecturas del seguimiento del registro de resultados (ADR-105). Solo leen: el panel de la operación
-// ve qué bases ya registraron, qué se debe y quién se demora más, con el líder y el calificador de cada
-// base solo por nombre.
+// El líder y el calificador de cada base salen solo por nombre (ADR-105).
 
 export interface TrackerBase {
   id: string;
@@ -39,7 +37,6 @@ export interface TrackerBase {
 export interface RecordingTracker {
   /** La jornada de la tabla de demoras. */
   day: Day;
-  /** La rotación en curso, si hay, con su lista. */
   current: {
     rotation: { id: string; day: Day; number: number };
     recorded: number;
@@ -177,7 +174,6 @@ async function trackerBases({
   );
 }
 
-/** Cada enfrentamiento con su primer registro y si tiene un resultado vigente. */
 function trackingMatchups({ matchups, results }: TrackerRows) {
   const firstResults = new Map<string, TrackerRows["results"][number]>();
   const recorded = new Set<string>();
@@ -193,7 +189,6 @@ function trackingMatchups({ matchups, results }: TrackerRows) {
   }));
 }
 
-/** Los enfrentamientos de rotaciones cerradas sin resultado, por rotación y base. */
 function listDebts(
   { rotations, teams }: TrackerRows,
   matchups: ReturnType<typeof trackingMatchups>,

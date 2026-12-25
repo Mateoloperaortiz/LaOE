@@ -15,7 +15,6 @@ import {
 
 type FormState = { status: "idle" | "done" | "error"; message?: string };
 
-/** Guarda y, si algo falla, lleva el foco al campo con error o al aviso. */
 function useSettingsForm<State extends FormState>(
   save: (previous: State, data: FormData) => Promise<State>,
   initial: State,

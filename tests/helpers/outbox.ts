@@ -12,7 +12,6 @@ export { drainOutbox };
 /** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
 export const afterBackoff = (minutes = 2) => new Date(Date.now() + minutes * 60_000);
 
-/** Encola ese evento y deja que el poller lo entregue. */
 export async function deliver(event: Parameters<typeof enqueueEvent>[1]): Promise<void> {
   await enqueueEvent(getDb(), event);
   await drainOutbox();

@@ -16,11 +16,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, memberPerson } from "./identities";
 
-// El cupo de correo (ADR-116): una campaña en curso con un destinatario pendiente y un corte por
-// cuota vigente.
-//
-// La suite corre con el mailer de consola, que no lleva cupo del día: el corte se siembra a nombre de
-// ese transporte, que es el que detiene los lotes de este servidor. La cuenta del cupo del día de
+// La suite corre con el mailer de consola, que no lleva cupo del día. El corte por cuota (ADR-116)
+// se siembra a su nombre, porque solo detiene los lotes el corte del proveedor en uso. El cupo de
 // Resend se prueba en `tests/integration/campaigns-quota-status.test.ts`.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });

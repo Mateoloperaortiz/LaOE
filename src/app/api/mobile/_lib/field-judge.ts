@@ -48,7 +48,6 @@ async function judgeAccess(actor: Actor, id: string) {
 }
 type PowerUse = JudgeMatchupPowers["uses"][number];
 
-/** Una acción del juez, que confirma lo que dice el detalle de la fila. */
 function confirmRow(
   command: "declare" | "withdraw" | "start" | "result",
   row: { id: string; title: string; detail: string },

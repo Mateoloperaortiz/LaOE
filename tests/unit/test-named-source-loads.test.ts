@@ -2,37 +2,16 @@ import { describe, expect, it } from "vitest";
 import { type UnnamedLoad, unnamedSourceLoads } from "../../scripts/lib/test-source-loads";
 import { countByKey, driftByKey, expectReasonedOnce, sourceFiles } from "../helpers/ratchet";
 
-// Una prueba que carga un archivo de `src` con `import("…")` nombra lo que toma:
-// `const { nombre } = await import("…")`. Si no, knip da por usado el archivo entero y deja de avisar
-// de un export sin uso (ADR-128). Por eso esta prueba lee el código de `tests/` y no admite, fuera de
-// su lista de excepciones:
-//
-// - la lectura (`memberRead`): un miembro leído sobre la carga, `(await import("…")).nombre`;
-// - el archivo entero (`wholeFile`): la carga que no llega a un nombre. La que algo esparce,
-//   `...(await import("…"))`; la que una función devuelve, como la fábrica de
-//   `vi.mock("…", async () => await import("…"))`; la que se pasa como argumento, se asigna, se
-//   guarda sin `await` o queda suelta; la que no va escrita tal cual, con un paréntesis o un cambio
-//   de tipo de por medio, y la variable que la guarda si después se usa entera, se le lee un miembro
-//   con una clave que no es un texto (`ruta[metodo]`) o se desestructura con resto.
-//
-// Lo mismo vale para el `import` estático, que es otro camino al mismo efecto: sale como `wholeFile` el
-// `import * as` al que no se le lee ningún miembro por nombre, y el `export * from`.
-//
-// Pasan solo las formas con las que knip sigue marcando: `unnamedSourceLoads` las enumera, con lo
-// que se midió. La lectura es sobre el árbol que arma el compilador: una forma escrita dentro de una
-// cadena, como las de más abajo, no cuenta.
-//
-// Antes de sumar una excepción a `EXCEPTIONS`, nombrá lo que la prueba toma; la lista es para la carga
-// que de verdad no puede, con su razón.
+// Una prueba que carga un archivo de `src` nombra lo que toma, como en `const { nombre } = await
+// import("…")`. Si no, knip da por usado el archivo entero y deja de avisar de un export sin uso
+// (ADR-128). `unnamedSourceLoads` enumera las formas que pasan.
 
 interface Exception {
   path: string;
   form: UnnamedLoad["form"];
   /** El archivo de `src`, como lo escribe la prueba. */
   specifier: string;
-  /** Cuántas cargas de esa forma y de ese archivo quedan en la prueba. */
   loads: number;
-  /** Por qué no puede nombrar lo que toma, en una frase. */
   reason: string;
 }
 
@@ -50,7 +29,6 @@ const EXCEPTIONS: Exception[] = [
 const named = ({ path, form, specifier }: Omit<Exception, "loads" | "reason">) =>
   `${path} › ${form} › ${specifier}`;
 
-/** Lo que la lista no tiene y lo que le sobra, contando cada forma de cada archivo. */
 function drift(found: UnnamedLoad[], exceptions: Exception[]) {
   const { unlisted, stale } = driftByKey(
     countByKey(found, named),
@@ -59,7 +37,6 @@ function drift(found: UnnamedLoad[], exceptions: Exception[]) {
   return { unnamed: unlisted, stale };
 }
 
-/** Lo que la lectura encuentra en una prueba de unitarias con ese texto. */
 function loadsIn(text: string, path = "tests/unit/sintetica.test.ts") {
   return unnamedSourceLoads([{ path, text }]).map(({ form, specifier }) => `${form} ${specifier}`);
 }

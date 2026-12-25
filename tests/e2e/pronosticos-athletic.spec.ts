@@ -10,9 +10,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
-// Los pronósticos del Athletic (ADR-197): Gestión Humana fija el tope, quien lidera el Athletic
-// crea y abre el pronóstico de un partido, y quien registró su asistencia pronostica desde Mi OE
-// con sus GH Points. El miembro de pruebas tiene los tres papeles solo durante la prueba.
+// Los pronósticos del Athletic (ADR-197). El miembro de pruebas es VP de Gestión Humana, líder del
+// Athletic y asistente solo durante la prueba.
 
 const stamp = randomBytes(3).toString("hex");
 const matchTitle = `e2e-Partido ${stamp}`;

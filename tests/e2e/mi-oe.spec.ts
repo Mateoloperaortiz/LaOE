@@ -6,8 +6,7 @@ import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./identities";
 import { downloadOwnData } from "./own-data";
 
-// Mi OE como miembro sin permisos (ADR-034): inicio, directorio sin correos, comités internos y
-// ajustes con datos propios, consentimientos y el paquete de mis datos.
+// Mi OE como miembro sin permisos (ADR-034).
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test("el inicio saluda, muestra tus comités y el admin lo devuelve a Mi OE", async ({ page }) => {

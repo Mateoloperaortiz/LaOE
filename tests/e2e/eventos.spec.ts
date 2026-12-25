@@ -5,8 +5,6 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { uploadCover } from "./media-helper";
 
-// Eventos y ediciones: admin anidado, portal, próximo encuentro e ICS.
-
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 test("un ADMIN crea una edición con portada y organizadores y el visitante la ve con su imagen", async ({

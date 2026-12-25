@@ -24,11 +24,10 @@ const launchMigration = readFileSync(
   "utf8",
 );
 
-/** Una ocasión de 0 puntos de ese día, ya cerrada. */
 const closedOccasion = (termId: string, day: string) =>
   seedOccasion(termId, { status: "CLOSED", startsAt: at(day), points: 0 });
 
-/** El registro de la persona en una ocasión de ese día, por el comando, que recalcula su racha. */
+/** Por el comando, que recalcula la racha de la persona. */
 async function checkInOn(day: string, personId: string, termId: string) {
   const occasion = await closedOccasion(termId, day);
   await hostCheckInAs(

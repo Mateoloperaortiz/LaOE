@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
-/** Cada pantalla pasa axe sin violaciones (10-verificacion.md). */
 export async function expectNoViolations(page: Page): Promise<void> {
   // Next entrega la metadata por streaming: axe necesita el documento ya titulado.
   await expect(page).toHaveTitle(/\S/);

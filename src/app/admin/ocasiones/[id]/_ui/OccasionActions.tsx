@@ -44,7 +44,6 @@ function RotatingCodeButtons({ occasion }: { occasion: OccasionListRow }) {
   );
 }
 
-/** Lo que se le puede hacer a la ocasión según su estado y quién la opera. */
 export function OccasionActions({ occasion, actor }: { occasion: OccasionListRow; actor: Actor }) {
   const base = `/admin/ocasiones/${occasion.id}`;
   const canOpen = canOpenOccasion(actor, occasion);

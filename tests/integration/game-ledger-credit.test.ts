@@ -28,10 +28,8 @@ import { seedMember } from "../factories";
 import { playOut, SEED_OVER_THRESHOLD } from "../helpers/game2048";
 import { db, truncateAll } from "./db";
 
-// El ledger de los juegos: la fila exacta que cada juego deja al acreditar, entera, por sus
-// comandos públicos. Lo demás de un crédito ya tiene su prueba en el archivo de cada juego
-// (`wordle.test.ts`, `game2048.test.ts`, `sudoku.test.ts`, `panal.test.ts`): el evento, la
-// auditoría, el saldo y que no se acredite dos veces.
+// La fila exacta del ledger que cada juego deja al acreditar. El evento, la auditoría, el saldo y
+// que no se acredite dos veces se prueban en el archivo de cada juego.
 
 const TODAY = new Date("2026-09-24T15:00:00Z");
 /** Las 23:59:59 del 23 en Colombia: el último día del Panal de premio único. */
@@ -42,10 +40,7 @@ type Own = Pick<Entry, "personId" | "termId" | "kind" | "points" | "reason"> &
     panalCheckpoint?: number;
   };
 
-/**
- * La fila entera: lo que el juego dice, quien juega como autor y, en nulo, cada columna que no es
- * suya (la asistencia, el premio, la reversión, las partidas de los otros juegos y la meta).
- */
+/** La fila entera, con nulo en cada columna que no es de ese juego. */
 function entry(own: Own): Entry {
   return {
     id: expect.any(String),
@@ -70,7 +65,6 @@ function entry(own: Own): Entry {
 
 const entries = () => db().select().from(pointEntry).orderBy(asc(pointEntry.panalCheckpoint));
 
-/** Empieza el Panal de hoy, encuentra todas sus palabras y devuelve la partida guardada. */
 async function completePanal(personId: string) {
   const started = await startPanalAs({ personId, ip: null }, dayKeyFor(new Date()));
   if (!started.ok) throw new Error(started.reason);

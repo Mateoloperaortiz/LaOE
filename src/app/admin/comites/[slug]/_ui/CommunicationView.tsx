@@ -27,8 +27,8 @@ import { CommitteePanel } from "./CommitteePanel";
 import { areaHref } from "./href";
 
 /**
- * Área Comunicación (ADR-058): las piezas y la cartelera interna (BOARD), y la presentación y el contacto
- * de la ficha (PROFILE); publicar la ficha y el logo siguen con ADMIN.
+ * BOARD lleva las piezas y la cartelera interna; PROFILE, la presentación y el contacto de la
+ * ficha. Publicar la ficha y el logo son de ADMIN (ADR-058).
  */
 export function CommunicationView({
   committee,

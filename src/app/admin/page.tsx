@@ -5,8 +5,8 @@ import { t } from "@/shared/copy";
 import { Dashboard } from "./_ui/Dashboard";
 import { hasPanorama, Panorama } from "./_ui/Panorama";
 
-// Inicio de la Operación (ADR-037, ADR-169): el Panorama con los bloques de los roles del actor y,
-// para ADMIN, su tablero de pendientes.
+// El Panorama lleva los bloques de los roles del actor y, para ADMIN, su tablero de pendientes
+// (ADR-037, ADR-169).
 
 /** A dónde entra quien no tiene bloque en el Panorama: derecho a lo suyo. */
 function ownHome(roles: AdminAreaRoles): string {

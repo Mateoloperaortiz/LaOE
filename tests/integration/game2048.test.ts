@@ -44,9 +44,9 @@ function prefixUnder(seed: string, limit: number): { moves: string; score: numbe
 }
 
 /**
- * Abre la partida del día. Con `overThreshold` le pone la semilla fija —el cierre rejuega con la
- * guardada— después de comprobar que `playOut` la lleva sobre el primer umbral: si un cambio del
- * motor o de la heurística la deja debajo, la prueba falla aquí y no con un síntoma más adelante.
+ * Con `overThreshold` le pone la semilla fija, porque el cierre rejuega con la guardada. Antes
+ * comprueba que esa semilla pase el primer umbral: si un cambio del motor o de la heurística la
+ * deja debajo, la prueba falla aquí y no más adelante.
  */
 async function openRun(personId: string, { overThreshold = false } = {}) {
   const result = await startGame2048As({ personId, ip: null }, { requestId: randomUUID() });
@@ -62,7 +62,6 @@ async function openRun(personId: string, { overThreshold = false } = {}) {
   return { ...result.run, seed: SEED_OVER_THRESHOLD };
 }
 
-/** Una partida completa de punta a punta; devuelve la partida guardada y lo que el motor calculó. */
 async function playAndFinish(personId: string, options: { overThreshold?: boolean } = {}) {
   const run = await openRun(personId, options);
   const { state, moves } = playOut(run.seed);
@@ -226,7 +225,6 @@ describe("2048 con replay verificado", () => {
     expect(other).toEqual(result);
     expect(await db().select().from(pointEntry)).toHaveLength(1);
 
-    // El mismo requestId con otro contenido se rechaza.
     const conflict = await finishGame2048As(
       { personId, ip: null },
       { runId: run.id, moves: moves.slice(0, 4), requestId },
@@ -314,7 +312,6 @@ describe("2048 con replay verificado", () => {
     expect(weak.run.points).toBe(0);
     expect(await db().select().from(pointEntry)).toHaveLength(0);
 
-    // El crédito del día sigue libre: la siguiente partida sí acredita.
     const good = await playAndFinish(personId, { overThreshold: true });
     if (!good.result.ok) throw new Error(good.result.reason);
     expect(good.result.run.points).toBeGreaterThan(0);

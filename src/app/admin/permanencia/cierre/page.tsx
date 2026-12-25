@@ -12,8 +12,7 @@ import { ApplyPanel, ChangePanel, ConfirmAllPanel } from "./_ui/Panels";
 import { DecisionButtons, PersonDecision } from "./_ui/PersonDecision";
 import { ClosingStatus, SummaryCards } from "./_ui/Summary";
 
-// Cierre de permanencia para GH (ADR-027, ADR-036): propuestas derivadas del snapshot, confirmación
-// por persona (cambiar exige motivo), en bloque y aplicación con step-up.
+// Las propuestas salen del snapshot; cambiar una exige motivo (ADR-027, ADR-036).
 
 export const metadata: Metadata = { title: t("T-798") };
 

@@ -19,9 +19,9 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { BoardEventForm } from "./_ui/BoardEventForm";
 import { BoardEventList } from "./_ui/BoardEventList";
 
-// El calendario de la junta (ADR-197): quien tiene un cargo de la junta agenda las reuniones de la
-// junta y las fechas clave de su área. Lo que nació en la casa se edita aquí; lo que viene de
-// Google Calendar, allá. ADMIN lo ve sin agendar: no decide por la junta.
+// Quien tiene un cargo de la junta agenda las reuniones de la junta y las fechas de su área; ADMIN
+// lo ve sin agendar, porque no decide por la junta (ADR-197). Lo que nació en la casa se edita
+// aquí; lo de Google Calendar, allá.
 
 const [title] = tList("T-5115");
 export const metadata: Metadata = { title };
@@ -33,7 +33,6 @@ function ResultBanner({ error, result }: { error: string; result: string }) {
   return result === "quitado" ? <Banner tone="success" title={removed} /> : null;
 }
 
-/** Si Google Calendar está conectado, cuándo se leyó por última vez y si algo falló. */
 function syncText(status: Awaited<ReturnType<typeof boardCalendarStatus>>): string {
   const [connected, lastRead, off, failed] = tList("T-5119");
   if (!status.configured) return off;

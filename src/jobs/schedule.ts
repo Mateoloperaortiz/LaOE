@@ -27,7 +27,6 @@ export const SCHEDULE: ScheduleEntry[] = [
       presenceStreakReconcile.type,
     ],
   },
-  // Aviso diario del Wordle (ADR-074).
   { name: "wordle", cron: "0 9 * * *", events: ["participation.wordle-reminder"] },
   // Racha gamer opcional (ADR-131): su preferencia es independiente del Wordle de la mañana.
   { name: "gamer-streak", cron: "0 20 * * *", events: [gamerStreakReminder.type] },
@@ -50,6 +49,5 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Relleno de la variante completa de los medios de antes (ADR-114): cada hora arranca una pasada,
   // que sigue sola por lotes. Sin medios por rellenar es una consulta.
   { name: "media-backfill", cron: "20 * * * *", events: [mediaBackfill.type] },
-  // El Google Calendar de la junta (ADR-197): lo que cambió allá llega cada cinco minutos.
   { name: "board-calendar", cron: "*/5 * * * *", events: [boardCalendarPull.type] },
 ];

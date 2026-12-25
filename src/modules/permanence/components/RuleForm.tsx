@@ -11,8 +11,7 @@ import { LabeledControl } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 
-// Formulario de un criterio (ADR-036): los campos de parámetros cambian con el cálculo. Recibe
-// todos los textos por props para no cargar el diccionario en el cliente.
+// Los textos llegan por props para no cargar el diccionario en el cliente.
 
 const OCCASION_COMPUTATIONS: readonly Computation[] = [
   "CHECKIN_COUNT",
@@ -50,8 +49,8 @@ export interface RuleFormLabels {
   groupModes: Option[];
   groupKinds: Option[];
   eitherEvidence: string;
-  alsoCounts: string; // T-2615
-  alsoCountsHelp: string; // T-2616
+  alsoCounts: string;
+  alsoCountsHelp: string;
   mandatory: string;
   tiersHelp: string;
   expectedHelp: string;

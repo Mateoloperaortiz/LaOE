@@ -38,7 +38,6 @@ export interface RotationView extends RotationRow {
   matchups: MatchupView[];
 }
 
-/** Los equipos de unos enfrentamientos, por id. */
 async function teamsOf(matchups: ReadonlyArray<{ teamAId: string; teamBId: string }>) {
   const ids = [...new Set(matchups.flatMap(({ teamAId, teamBId }) => [teamAId, teamBId]))];
   const teams = ids.length
@@ -48,7 +47,6 @@ async function teamsOf(matchups: ReadonlyArray<{ teamAId: string; teamBId: strin
   return (id: string) => ({ id, ...teamOf(id) });
 }
 
-/** El resultado vigente de cada enfrentamiento que lo tiene. */
 async function currentResults(matchupIds: string[]) {
   const results = matchupIds.length
     ? await getDb()
@@ -97,8 +95,6 @@ async function matchupsOf(rotationIds: string[]): Promise<MatchupView[]> {
   });
 }
 
-/** Las paradas de un equipo en las dos jornadas (ADR-097): solo sus enfrentamientos, con el rival y
- *  el resultado vigente. */
 export async function listRouteStops(competitionId: string, teamId: string): Promise<RouteStop[]> {
   const rows = await getDb()
     .select({
@@ -235,7 +231,6 @@ export async function listPendingMatchups(competitionId: string): Promise<Matchu
   return matchups.filter((matchup) => matchup.outcome === null);
 }
 
-/** Las rotaciones de una competencia con sus enfrentamientos, para el validador. */
 export async function scheduleRows(competitionId: string, exec: Executor = getDb()) {
   const rotations = await exec
     .select()
@@ -255,7 +250,6 @@ export async function scheduleRows(competitionId: string, exec: Executor = getDb
   return { rotations, matchups };
 }
 
-/** El calendario completo como lo lee el validador. */
 export async function getScheduleForValidation(competitionId: string) {
   const { rotations, matchups } = await scheduleRows(competitionId);
   const teams = await listTeams(competitionId);

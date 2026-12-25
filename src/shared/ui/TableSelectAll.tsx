@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { type SelectionState, selectionState } from "@/shared/ui/list-navigation";
 import { onSelectionChange, rowCheckboxes } from "@/shared/ui/table-selection-dom";
 
-// «Seleccionar todas» de una tabla de trabajo. Marca o desmarca las casillas de su formulario y
-// queda a medias (`indeterminate`) cuando hay algunas marcadas.
+// «Seleccionar todas» de una tabla de trabajo: queda a medias (`indeterminate`) cuando hay algunas
+// marcadas.
 
 export function TableSelectAll({
   form,

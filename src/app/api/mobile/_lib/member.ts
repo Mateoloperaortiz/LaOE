@@ -83,7 +83,6 @@ function agendaLink(item: Agenda, now: Date, dayHeading = agendaDayFormatter()):
     href: `/app/agenda?actividad=${item.key}`,
   };
 }
-/** El registro de asistencia, mientras la ventana esté abierta. */
 function checkInRows({ occasion }: Agenda, now: Date): MobileRow[] {
   return occasion && windowState(occasion, now) === "OPEN"
     ? [{ ...link(`/a/${occasion.publicId}`, t("T-1670")), primary: true }]

@@ -16,17 +16,11 @@ import { type ClosingWorld, closingWorld } from "../helpers/closing-world";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// La causal con que queda guardada la baja de quien el cierre de permanencia saca de la OE
-// (ADR-060). Es lo que queda en `membership.endReason`, y de ahí cuelga si la persona puede volver:
-// a quien sale con `EXPULSION` no lo reactiva la Persona 360 ni lo devuelve el roster. Va por el
-// camino de verdad, contra Postgres: el cierre propone, GH confirma, cambian los hechos, GH aplica
-// el cierre y el trabajo del outbox ejecuta las decisiones.
-//
-// Hay dos fuentes de «por qué sale» y no dicen siempre lo mismo. El motivo de la propuesta se
-// guarda con la decisión al confirmar (ADR-128) y no cambia después. La causal la decide
-// `applyDecisions` sobre el snapshot que el cierre congela al aplicar, que se recalcula con los
-// hechos de ese momento. Cuál de las dos manda es la decisión abierta 80: acá queda fijado lo que
-// pasa hoy.
+// De `membership.endReason` cuelga si la persona puede volver: a quien sale con `EXPULSION` no lo
+// reactiva la Persona 360 ni lo devuelve el roster (ADR-060). El motivo de la propuesta se guarda
+// al confirmar (ADR-128); la causal la decide `applyDecisions` sobre el snapshot que el cierre
+// congela al aplicar. Cuál de las dos manda es la decisión abierta 80: acá queda fijado lo que pasa
+// hoy.
 
 /** Cómo queda la membresía cuando el trabajo del cierre termina: activa, o de baja con su causal. */
 type Outcome = "ACTIVE" | "PERMANENCE" | "EXPULSION";
@@ -47,11 +41,10 @@ interface ArrivalLines {
 }
 
 /**
- * LA TABLA. Cada persona llega al cierre con su causa, GH confirma la propuesta tal cual, los hechos
- * cambian y GH aplica el cierre. La baja queda como expulsión exactamente cuando el snapshot congelado
- * trae una obligatoria perdida (4) o la advertencia de expulsión (5), diga lo que diga el motivo
- * guardado al confirmar; con cualquier otra cosa, quien quedó confirmado para salir sale por
- * permanencia. Quien quedó confirmado para continuar sigue activo aunque hoy el cierre proponga sacarlo.
+ * La baja queda como expulsión exactamente cuando el snapshot congelado trae una obligatoria
+ * perdida (4) o la advertencia de expulsión (5), diga lo que diga el motivo guardado al confirmar;
+ * con cualquier otra cosa es por permanencia. Quien quedó confirmado para continuar sigue activo
+ * aunque hoy el cierre proponga sacarlo.
  */
 const EXPECTED: Record<Arrival, ArrivalLines> = {
   continues: {
@@ -119,7 +112,6 @@ const EXPECTED: Record<Arrival, ArrivalLines> = {
   },
 };
 
-/** Cada caso de la tabla: una llegada y un cambio que le aplica. */
 const CASES = (Object.keys(CLOSING_ARRIVALS) as Arrival[]).flatMap((arrival) =>
   (Object.keys(CLOSING_DRIFTS) as Drift[])
     .filter((drift) => CLOSING_DRIFTS[drift].applies(CLOSING_ARRIVALS[arrival].profile))
@@ -152,13 +144,11 @@ async function closingRows(termId: string) {
   return new Map((await listClosingRows(termId)).rows.map((row) => [row.personId, row]));
 }
 
-/** GH aplica el cierre y el trabajo del outbox ejecuta las decisiones confirmadas. */
 async function closeAndApply(world: ClosingWorld): Promise<void> {
   await closeTermPermanenceAs(world.actor, world.termId);
   await drainOutbox();
 }
 
-/** Arma la tabla entera por los comandos de verdad, con veteranos o con nuevos de inducción pendiente. */
 async function observe(isNew: boolean): Promise<Record<string, ArrivalLines>> {
   const world = await closingWorld();
   const people: Array<{ arrival: Arrival; drift: Drift; personId: string }> = [];
@@ -249,7 +239,6 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
     await world.sanction(sanctionedLater);
     await closeAndApply(world);
 
-    // El motivo guardado no cambió, y la baja no lo sigue.
     expect((await world.savedReasons(revoked)).person).toBe(5);
     expect((await world.savedReasons(adjusted)).person).toBe(4);
     expect((await world.savedReasons(sanctionedLater)).person).toBe(3);

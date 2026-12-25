@@ -130,7 +130,6 @@ interface CampaignAdminRow extends BoostCampaignRow {
   state: CampaignAdminState;
 }
 
-/** Campañas del término para el panel, con el estado derivado de la ventana. */
 export async function listBoostCampaignsAdmin(
   termId: string,
   now = new Date(),
@@ -160,7 +159,6 @@ interface MemberCampaignView {
   target: BoosterTargetView;
 }
 
-/** Campañas vigentes del término para el miembro, con el objetivo enlazado. */
 export async function listActiveBoostCampaignsForMember(
   termId: string,
   now = new Date(),

@@ -9,9 +9,6 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 
-// El centro de avisos de Mi OE (ADR-166): la campana de «Hoy» cuenta lo que no se ha leído, el centro
-// filtra por tipo y abrir un aviso lo marca leído y lleva a su enlace.
-
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído", async ({

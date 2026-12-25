@@ -21,26 +21,22 @@ import {
 } from "@/shared/lib/dates-pure";
 import { sourceFiles } from "../helpers/ratchet";
 
-// «Un día más n días» y «empieza el día siguiente» tienen una sola escritura en la casa (ADR-121).
-// Acá quedan aparte las fórmulas que reemplazó, y cada una se compara con la suma única (`addDays`,
-// `startOfNextDayIn`), con un calendario contado a mano y con lo que responde la función de cada
-// módulo, en todos los días de dos años seguidos, uno de ellos bisiesto.
+// La suma de días tiene una sola escritura en la casa (ADR-121). Las fórmulas de acá son copias de
+// las que reemplazó, aparte a propósito: se comparan con la suma única, con un calendario contado a
+// mano y con lo que responde cada módulo, en todos los días de dos años, uno de ellos bisiesto.
 
-/** La suma de permanencia. */
 const permanenceSum = (dayKeyValue: string, days: number): string => {
   const base = new Date(`${dayKeyValue}T00:00:00Z`);
   base.setUTCDate(base.getUTCDate() + days);
   return base.toISOString().slice(0, 10);
 };
 
-/** La suma de sanciones. */
 const sanctionSum = (key: string, days: number): string => {
   const date = new Date(`${key}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 };
 
-/** El día siguiente de los juegos. */
 const gameNextDay = (day: string, timeZone: string): string => {
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
@@ -55,7 +51,6 @@ const gameWeek = (at: Date, timeZone: string): string => {
   return day.toISOString().slice(0, 10);
 };
 
-/** El día siguiente de comunicaciones: 36 horas desde la medianoche de hoy, y su medianoche. */
 const commsNextDay = (timeZone: string, at: Date): Date => {
   const noonTomorrow = new Date(startOfTodayIn(timeZone, at).getTime() + 36 * 3_600_000);
   return startOfTodayIn(timeZone, noonTomorrow);
@@ -269,11 +264,10 @@ describe("la semana y el día siguiente", () => {
   });
 });
 
-// «La mitad del término» también tiene una sola escritura, `midpointDay`. Acá quedan aparte las dos
-// fórmulas que reemplazó, y se comparan con ella, con el calendario contado a mano y con lo que
-// responde permanencia, en términos de cada largo.
+// La mitad del término tiene una sola escritura, `midpointDay`. Las dos fórmulas de acá son copias
+// de las que reemplazó, aparte a propósito: se comparan con ella, con el calendario contado a mano
+// y con lo que responde permanencia, en términos de cada largo.
 
-/** La mitad del término de la viabilidad de un comité. */
 const viabilityMidpoint = (startsOn: string, endsOn: string): string => {
   const days = Math.round(
     (new Date(`${endsOn}T00:00:00Z`).getTime() - new Date(`${startsOn}T00:00:00Z`).getTime()) /
@@ -284,7 +278,6 @@ const viabilityMidpoint = (startsOn: string, endsOn: string): string => {
   return midpoint.toISOString().slice(0, 10);
 };
 
-/** La mitad del término de los avisos de permanencia. */
 const noticesMidpoint = (startsOn: string, endsOn: string): string =>
   addDays(
     startsOn,
@@ -296,9 +289,9 @@ const noticesMidpoint = (startsOn: string, endsOn: string): string =>
   );
 
 /**
- * Días del primero al último de un término: un día, semanas, meses de cada largo, semestres de 180 a
- * 184 días y años, con largos pares e impares. Los negativos son un fin anterior al inicio: ningún
- * término los tiene, pero las dos fórmulas también coinciden ahí.
+ * Días del primero al último de un término, con largos pares e impares; de 180 a 184 es un
+ * semestre. Los negativos son un fin anterior al inicio: ningún término los tiene, pero las dos
+ * fórmulas también coinciden ahí.
  */
 const TERM_LENGTHS = [
   -31, -3, -1, 0, 1, 2, 3, 28, 29, 30, 31, 59, 89, 90, 119, 120, 150, 179, 180, 181, 182, 183, 184,

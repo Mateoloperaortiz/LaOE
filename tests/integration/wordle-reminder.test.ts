@@ -12,9 +12,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Aviso diario del Wordle (ADR-074): a los activos que todavía no abrieron la partida, una sola vez
-// por día, con el interruptor propio `pushWordle` y solo mientras haya puntos abiertos.
-
 describe("aviso diario del Wordle", () => {
   const delivered: string[] = [];
   const day = "2026-10-15";
@@ -38,7 +35,6 @@ describe("aviso diario del Wordle", () => {
     await subscribeDevice(player, fcmEndpoint("juega"));
     await subscribeDevice(alreadyPlayed, fcmEndpoint("yajugo"));
     await subscribeDevice(optedOut, fcmEndpoint("singanas"));
-    // El interruptor propio apaga solo esto.
     await updatePreferencesAs(
       { personId: optedOut, ip: null },
       { ...DEFAULT_PREFERENCES, pushWordle: false },
@@ -57,7 +53,6 @@ describe("aviso diario del Wordle", () => {
       subject: tList("T-2620")[0],
     });
     expect(delivered).toEqual([fcmEndpoint("juega")]);
-    // El aviso lleva al tablero, en la biblioteca de juegos (ADR-075).
     const [notice] = await requestedNotices();
     expect(notice?.url).toBe("/app/juegos/wordle");
 

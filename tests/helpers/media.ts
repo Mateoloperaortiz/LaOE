@@ -4,8 +4,8 @@ import { lockPersonAnonymization } from "@/modules/people";
 import { drainOutbox } from "./outbox";
 
 /**
- * Sube un archivo al bucket como hace el navegador: el POST prefirmado que devolvió `prepareUpload`,
- * con sus campos y el archivo al final. No confirma la subida: eso lo decide cada prueba.
+ * Usa el POST prefirmado que devolvió `prepareUpload`, con sus campos y el archivo al final. No
+ * confirma la subida: eso lo decide cada prueba.
  */
 export async function uploadAsBrowser(
   prepared: { url: string; fields: Record<string, string> },
@@ -24,10 +24,7 @@ export async function uploadAsBrowser(
 /** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
 export const ownerCheck = { lockOwner: lockPersonAnonymization };
 
-/**
- * Sube una foto de perfil o un medio público como hace el navegador, lo confirma y lo procesa por el
- * outbox. Deja en `keys` lo que quedó en el bucket, para que la prueba lo borre al terminar.
- */
+/** Deja en `keys` lo que quedó en el bucket, para que la prueba lo borre al terminar. */
 export async function uploadMedia(
   personId: string,
   purpose: "media" | "photo",

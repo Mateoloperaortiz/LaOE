@@ -11,8 +11,8 @@ import { assertOperator, type CompetitionActor } from "./access";
 import { idField, lockedCompetition, openCompetition, purgeCaptains } from "./command-scope";
 import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
 
-// La competencia de The Games (ADR-089): crearla, sus ajustes, su estado y si la tabla es pública. Cada
-// comando recibe el alcance `competitionId` y relee quién opera dentro de la transacción (ADR-072).
+// Cada comando recibe el alcance `competitionId` y relee quién opera dentro de la transacción
+// (ADR-072).
 
 const competitionInputSchema = z.object({
   editionId: idField,
@@ -78,7 +78,7 @@ export async function updateCompetitionSettings(
   });
 }
 
-/** Abrir, cerrar o archivar. Reabrir una cerrada es de ADMIN. */
+/** Reabrir una cerrada es de ADMIN. */
 export async function setCompetitionStatus(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -118,7 +118,7 @@ export async function setCompetitionStatus(
   }
 }
 
-/** ADR-107: la Dirección oculta la tabla pública mientras se juega y la vuelve a mostrar. */
+/** ADR-107: la operación oculta la tabla pública mientras se juega y la vuelve a mostrar. */
 export async function setStandingsVisibility(
   ctx: CommandContext,
   actor: CompetitionActor,

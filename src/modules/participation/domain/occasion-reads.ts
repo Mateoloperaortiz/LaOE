@@ -77,7 +77,7 @@ export async function getOccasionByPublicId(publicId: string): Promise<OccasionR
   return row ?? null;
 }
 
-/** Ocasiones de un término en ciertos estados, de la más reciente a la más vieja. */
+/** De la más reciente a la más vieja. */
 export async function listOccasionsForTerm(
   termId: string,
   statuses: readonly OccasionStatus[] = OCCASION_STATUSES,
@@ -96,14 +96,13 @@ interface CalendarOccasion {
   kind: OccasionRow["kind"];
   status: OccasionStatus;
   startsAt: Date;
-  /** Null cuando la ocasión no dice hasta qué hora va. */
   endsAt: Date | null;
   committeeId: string | null;
 }
 
 /**
- * Las ocasiones que empiezan en un rango, sin las canceladas, para el Calendario y el Panorama de la
- * Operación (ADR-169). Quien la llama recorta por alcance.
+ * Sin las canceladas, para el Calendario y el Panorama de la Operación (ADR-169). Quien la llama
+ * recorta por alcance.
  */
 export async function listOccasionsBetween(from: Date, to: Date): Promise<CalendarOccasion[]> {
   return getDb()
@@ -148,7 +147,6 @@ const occasionRefColumns = {
   status: occasion.status,
 };
 
-/** Búsqueda por similitud sobre el título, para la paleta ⌘K. */
 export async function searchOccasions(q: string): Promise<OccasionRef[]> {
   return getDb()
     .select(occasionRefColumns)
@@ -178,7 +176,6 @@ export async function listMemberAgenda(
     .limit(limit);
 }
 
-/** Ocasiones por id, para mostrar títulos junto a check-ins y entradas. */
 export async function getOccasionsByIds(ids: string[]): Promise<Map<string, OccasionRow>> {
   if (ids.length === 0) {
     return new Map();
@@ -187,7 +184,7 @@ export async function getOccasionsByIds(ids: string[]): Promise<Map<string, Occa
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-/** Los partidos del Athletic que empiezan en un rango, sin los cancelados (ADR-197). */
+/** Sin los cancelados (ADR-197). */
 export async function listAthleticMatches(from: Date, to: Date): Promise<OccasionRef[]> {
   return getDb()
     .select(occasionRefColumns)

@@ -104,8 +104,6 @@ function wrongStatusError(status: CheckInStatus): DomainError {
   return new DomainError(t("T-676", { estado: checkInStatusLabel(status).toLowerCase() }));
 }
 
-// Check-in propio desde /a/[publicId].
-
 interface SelfCheckInInput {
   occasionId: string;
   personId: string;
@@ -326,8 +324,6 @@ export async function hostCheckIn(
   );
   return { checkInId: created.id, points: row.points };
 }
-
-// Decisiones sobre un check-in (aprobar, rechazar, anular).
 
 /** Valida contra las filas retenidas: `current` de `lockCheckIns` y `occasion` de `lockOccasion`. */
 async function decide(

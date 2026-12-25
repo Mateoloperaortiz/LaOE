@@ -6,8 +6,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
-// El directorio institucional (ADR-197): la Presidencia crea una dependencia, suma a una persona
-// con su cargo y la publica; en Mi OE se ve con sus funciones y sin su correo. El miembro de
+// El directorio institucional (ADR-197): en Mi OE la persona se ve sin su correo. El miembro de
 // pruebas es Presidencia solo durante la prueba.
 
 const stamp = randomBytes(3).toString("hex");

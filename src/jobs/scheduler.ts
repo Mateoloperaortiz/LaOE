@@ -5,8 +5,8 @@ import { enqueueEvent } from "@/db/tx";
 import { logger } from "@/shared/log";
 import type { ScheduleEntry } from "./schedule";
 
-// Encola los eventos de una entrada programada. Un lock transaccional por nombre y una clave
-// de deduplicación por minuto evitan duplicados si hay más de una réplica.
+// Un candado transaccional por nombre y una clave de deduplicación por minuto evitan duplicados si
+// hay más de una réplica.
 
 export async function enqueueScheduled(entry: ScheduleEntry, now = new Date()): Promise<void> {
   const bucket = now.toISOString().slice(0, 16); // minuto

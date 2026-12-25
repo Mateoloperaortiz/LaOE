@@ -3,8 +3,8 @@ import { eventOf } from "@/domain-events/define";
 import { personDataExported } from "@/domain-events/system";
 
 /**
- * Auditoría de exportes con datos personales (05-acceso.md: step-up y registro). Guarda las filas
- * que viajaron y el total real del listado: si difieren, el archivo salió recortado (ADR-118).
+ * Guarda las filas que viajaron y el total real del listado: si difieren, el archivo salió
+ * recortado (ADR-118).
  */
 export async function recordExport(
   actor: PersonActor,
@@ -21,7 +21,7 @@ export async function recordExport(
   );
 }
 
-/** "Mis datos" (ADR-034): la propia persona se lleva su paquete; queda auditado y en la línea de tiempo. */
+/** «Mis datos» (ADR-034): la persona se lleva su propio paquete. */
 export async function recordSelfExport(actor: PersonActor): Promise<void> {
   const { personId } = actor;
   await runCommand(actor, async (ctx) => {

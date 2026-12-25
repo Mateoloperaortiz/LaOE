@@ -1,6 +1,6 @@
 import type { CommitteeArea } from "@/modules/people";
 
-/** Un área de la vista del comité, con el panel (`accion`) y los avisos que lleve la URL. */
+/** `extra` lleva el panel (`accion`) y los avisos de la URL. */
 export function areaHref(
   slug: string,
   area: CommitteeArea,

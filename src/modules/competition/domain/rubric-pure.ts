@@ -45,7 +45,6 @@ export function rubricTotal(
   return (weighted * 100) / (RUBRIC_MAX_SCORE * totalWeight);
 }
 
-/** Los puntos de la competencia: el total por la escala, redondeado. */
 export function rubricPoints(total: number, scale: number): number {
   return Math.round(total * scale);
 }

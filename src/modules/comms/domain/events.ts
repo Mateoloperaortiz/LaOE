@@ -20,8 +20,7 @@ import { committeeAudience, membersAudience } from "./audiences";
 import { countSentNotifications } from "./messages";
 import { type DeliveryStats, deliverNotification, emptyDeliveryStats } from "./notify";
 
-// Push por evento (ADR-038): cada evento de dominio se traduce a una notificación del bus con su
-// texto del inventario (14-copy §6), su URL, su tipo y su clave de deduplicación.
+// Cada evento de dominio se traduce a una notificación del bus (ADR-038).
 
 async function notify(
   kind: NotificationKind,

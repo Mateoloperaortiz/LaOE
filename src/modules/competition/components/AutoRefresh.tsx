@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-// Refresca la página del servidor cada pocos segundos mientras la pestaña está visible (ADR-089): la
-// pantalla del juez y la mesa de control ven la rotación nueva sin recargar a mano. Sin websockets.
+// La pantalla del juez y la mesa de control ven la rotación nueva sin recargar a mano; solo
+// refresca con la pestaña visible (ADR-089).
 
 export function AutoRefresh({ intervalMs }: { intervalMs: number }) {
   const router = useRouter();

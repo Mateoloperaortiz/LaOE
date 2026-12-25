@@ -19,7 +19,6 @@ export function sortedSlots(slots: Iterable<number>): number[] {
   return [...new Set(slots)].sort((a, b) => a - b);
 }
 
-/** Marca o borra unos bloques sin tocar los demás. */
 export function withSlots(selected: number[], slots: number[], add: boolean): number[] {
   return add
     ? sortedSlots([...selected, ...slots])

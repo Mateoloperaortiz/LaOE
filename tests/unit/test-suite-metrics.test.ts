@@ -7,8 +7,7 @@ import {
   unguardedConcurrencyTitles,
 } from "../../scripts/lib/test-suite-metrics";
 
-// Las medidas de la base de pruebas que imprime `npm run audit:metrics`: cada una cuenta sobre el texto
-// de los archivos, así que acá se le pasa el texto.
+// Las medidas de la base de pruebas que imprime `npm run audit:metrics`.
 
 const TABLES = new Set(["person", "term", "app_config", "committee_role"]);
 

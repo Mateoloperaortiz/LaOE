@@ -15,8 +15,7 @@ import { t } from "@/shared/copy";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import type { SubmitState } from "./state";
 
-// Envío de un formulario propio (ADR-037): la respuesta vuelve a la misma página con los errores
-// por campo o con `?ok=1`; el estado viaja por `useActionState` para conservar lo escrito.
+// El estado viaja por `useActionState` para conservar lo escrito cuando hay errores (ADR-037).
 
 export async function submitAction(
   previous: SubmitState,

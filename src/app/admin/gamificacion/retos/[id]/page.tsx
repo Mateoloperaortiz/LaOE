@@ -23,8 +23,6 @@ import {
   TriviaQuestions,
 } from "./_ui/ChallengeSections";
 
-// Detalle de un reto (ADR-067).
-
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 
 export default async function ChallengePage({

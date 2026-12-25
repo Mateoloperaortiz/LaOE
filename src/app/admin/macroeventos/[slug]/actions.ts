@@ -51,7 +51,7 @@ const inputSchema = z.object({
 type BoardOperation = (typeof BOARD_OPERATIONS)[number];
 type GroupOperation = (typeof GROUP_OPERATIONS)[number];
 
-/** Nombra o retira un cargo de la mesa de una edición, que tiene que ser de ese macroevento. */
+/** La edición tiene que ser de ese macroevento. */
 async function changeBoard(
   actor: CommandActor,
   eventId: string,

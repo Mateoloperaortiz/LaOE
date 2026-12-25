@@ -5,7 +5,7 @@ import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
 export type Game2048Move = "U" | "D" | "L" | "R";
 type Game2048Status = "IN_PROGRESS" | "FINISHED" | "EXPIRED";
 
-/** Estado de una partida en curso. Lo calculan igual el navegador y el servidor. */
+/** Lo calculan igual el navegador y el servidor. */
 export interface Game2048State {
   /** Dieciséis celdas por filas; 0 es una celda vacía. */
   readonly board: readonly number[];
@@ -35,11 +35,9 @@ export interface Game2048StartedView extends Game2048RunView {
 }
 
 export interface TodayGame2048 extends DailyGameToday {
-  /** La partida abierta de hoy, si quedó una a medias. */
   open: Game2048StartedView | null;
-  /** La partida de hoy que acreditó, si ya hay una. */
   credited: Game2048RunView | null;
-  /** El mejor puntaje del semestre, para que la persona tenga contra qué competir. */
+  /** El mejor puntaje del semestre. */
   best: number;
 }
 

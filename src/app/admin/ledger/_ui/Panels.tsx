@@ -7,7 +7,7 @@ import { adjustAction, reverseAction } from "../actions";
 import type { Entry } from "./EntriesTable";
 import type { Term } from "./Filters";
 
-/** El ajuste de puntos con motivo, solo en semestres con los puntos abiertos. */
+/** Solo en semestres con los puntos abiertos. */
 export function AdjustPanel({
   person,
   termId,

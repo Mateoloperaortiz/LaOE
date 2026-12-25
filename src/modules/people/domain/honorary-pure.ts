@@ -11,7 +11,6 @@ export const HONORARY_REQUIREMENTS = [
 
 type HonoraryRequirement = (typeof HONORARY_REQUIREMENTS)[number];
 
-/** Cuatro de los cinco requisitos (Regl. art. 23). */
 const MIN_HONORARY_REQUIREMENTS = 4;
 /** Seis semestres acumulados como miembro activo (art. 23.3). */
 const MIN_ACTIVE_SEMESTERS = 6;
@@ -35,13 +34,11 @@ export interface HonoraryFacts {
   terms: readonly TermRef[];
   /** Cargos de dirección de comité con su vigencia. */
   committeeRoles: readonly RoleSpan[];
-  /** Direcciones de macroevento con la fecha de la edición. */
   macroeventRoles: ReadonlyArray<{ editionStartsAt: Date | null }>;
   /** Términos en los que la persona perteneció a algún comité. */
   memberTermIds: readonly string[];
-  /** Términos con cargo de junta. */
   boardTermIds: readonly string[];
-  /** Términos con pertenencia a un comité de trabajo (los lee `permanence`). */
+  /** Los agrega la app desde `permanence`, que este módulo no puede importar. */
   workCommitteeTermIds: readonly string[];
 }
 

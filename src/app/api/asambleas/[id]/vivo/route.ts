@@ -4,9 +4,8 @@ import { getActor } from "@/modules/identity";
 import { getOccasion, listPolls, listPollsForMember } from "@/modules/participation";
 import { sseResponse } from "@/shared/lib/sse";
 
-// Las consultas de una asamblea en vivo (ADR-179 a ADR-181). `consola` y `proyector` exigen permiso
-// de operación, y solo la consola trae borradores; por defecto responde la vista del miembro
-// presente, con su marca `voted`.
+// `consola` y `proyector` exigen permiso de operación, y solo la consola trae borradores; por
+// defecto responde la vista del miembro presente, con su marca `voted` (ADR-179 a ADR-181).
 
 export const dynamic = "force-dynamic";
 

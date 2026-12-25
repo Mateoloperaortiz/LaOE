@@ -4,7 +4,7 @@ import { type WalletPlatform, walletAvailability } from "@/modules/wallet";
 import { NO_STORE } from "../_lib/json-route";
 import { logCarnetNotIssued } from "./not-issued";
 
-/** Entrega el carnet en una billetera; lo que no se pueda emitir vuelve al carnet con su aviso. */
+/** Lo que no se pueda emitir vuelve al carnet con su aviso. */
 export async function deliverCarnet(
   platform: WalletPlatform,
   issue: (personId: string) => Promise<Response>,

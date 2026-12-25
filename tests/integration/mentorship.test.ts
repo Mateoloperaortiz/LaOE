@@ -69,7 +69,6 @@ describe("padrinos", () => {
       newcomer,
     ]);
 
-    // Cambiar el padrino deja una sola relación para el nuevo.
     await assign({ menteeId: newcomer, mentorId: alumna });
     expect((await mentorshipsFor(newcomer)).mentor).toMatchObject({
       personId: alumna,
@@ -78,7 +77,6 @@ describe("padrinos", () => {
     expect((await mentorshipsFor(veteran)).mentees).toEqual([]);
     expect(await getDb().select().from(mentorship)).toHaveLength(1);
 
-    // Los dos reciben el aviso, que lleva a la página de padrinos.
     const recipients = (await requestedNotices()).flatMap((notice) => notice.recipients);
     expect(recipients.map((item) => item.personId)).toEqual(
       expect.arrayContaining([newcomer, veteran, alumna]),

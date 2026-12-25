@@ -15,9 +15,8 @@ import { DayCell } from "./_ui/DayCell";
 import { loadItems } from "./_ui/items";
 import { CalendarNav, type HrefFor, LayersForm } from "./_ui/Toolbar";
 
-// El Calendario de la Operación (ADR-169): semana o mes, con capas por tipo que viajan en la
-// dirección. La capa «Junta» la ven ADMIN y la junta, y lo que cae a la misma hora se marca como
-// cruce (ADR-197).
+// Las capas viajan en la dirección (ADR-169). La capa «Junta» la ven ADMIN y la junta, y lo que cae
+// a la misma hora se marca como cruce (ADR-197).
 
 export const metadata: Metadata = { title: tList("T-4918")[0] };
 

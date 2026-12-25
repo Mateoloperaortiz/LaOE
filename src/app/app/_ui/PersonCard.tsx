@@ -4,8 +4,7 @@ import { t } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 import { initials } from "./initials";
 
-// La tarjeta de una persona en el directorio y en los comités internos: nunca lleva correos ni
-// celulares, y la foto solo con consentimiento.
+// La tarjeta de una persona nunca lleva correos ni celulares, y la foto solo con consentimiento.
 
 function BadgeList({
   items,

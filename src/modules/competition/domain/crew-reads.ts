@@ -98,8 +98,7 @@ export async function listSupport(competitionId: string): Promise<SupportRow[]> 
   return withFullNames(rows);
 }
 
-/** Para «Mis datos»: dónde está asignada una persona, como personal o como apoyo de una base
- *  (ADR-089, consecuencias; ADR-101). */
+/** Para «Mis datos»: como personal o como apoyo de una base (ADR-089, ADR-101). */
 export async function listStaffFor(personId: string) {
   const db = getDb();
   const [staff, support] = await Promise.all([

@@ -86,7 +86,7 @@ function EventDates({
   );
 }
 
-/** Con qué permiso y para qué se pide: cambiar el permiso o el uso suelta el evento elegido. */
+/** Cambiar el permiso o el uso suelta el evento elegido. */
 function LoanFields({
   sources,
   startsAt,

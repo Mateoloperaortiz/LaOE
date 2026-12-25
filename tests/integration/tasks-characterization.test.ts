@@ -60,7 +60,6 @@ function openTasks() {
   return tasksOf(eq(task.status, "OPEN"));
 }
 
-/** La auditoría de una tarea: qué quedó escrito y a nombre de quién. */
 function auditsOf(taskId: string) {
   return db()
     .select({ action: auditLog.action, actorId: auditLog.actorId })
@@ -102,7 +101,6 @@ async function committeeFixture() {
   return { termId, a3, pixel, gh, member, ask };
 }
 
-/** Una persona con la licencia vencida: lo que encuentra el programado diario. */
 async function expiredLeave(email = "vencida@eafit.edu.co") {
   const personId = await seedMember(email, { firstName: "Vera", lastName: "Vencida" });
   await db()
@@ -121,7 +119,6 @@ async function endingTerm() {
   return { termId, code, next: nextTermCode(code), endsOn };
 }
 
-/** Una tarjeta de patrocinio con responsable, y la etapa ganada de su pipeline. */
 async function sponsorshipCard() {
   const admin = await seedMember("admin@eafit.edu.co");
   const owner = await seedMember("responsable@eafit.edu.co");
@@ -142,7 +139,6 @@ async function sponsorshipCard() {
   return { actor, admin, owner, organizationId, cardId: created.id, first: first.id, won: won.id };
 }
 
-/** Un miembro activo con comité: el que puede pedir una licencia. */
 async function activeMember() {
   const termId = await seedTerm();
   const personId = await seedMember("solicita@eafit.edu.co", {
@@ -514,7 +510,7 @@ describe("toda tarea que abre el sistema queda auditada", () => {
 });
 
 describe("las tareas abiertas antes de que existiera la clave", () => {
-  /** Una tarea de antes del despliegue: sin clave, como la dejaba el sitio que la abría. */
+  /** Sin clave, como quedaron las que se abrieron antes de que existiera. */
   async function oldTask(values: { title: string; kind: string; personId?: string }) {
     const [row] = await db().insert(task).values(values).returning({ id: task.id });
     return row?.id ?? "";

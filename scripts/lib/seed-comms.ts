@@ -18,11 +18,8 @@ import {
   seedAttendance,
 } from "./seed-common";
 
-// Datos sintéticos de comunicaciones y encuestas (ADR-038): dos plantillas, una campaña enviada
-// (mensajes por consola, una baja) y una programada, preferencias variadas, unos push registrados, el
-// formulario de encuesta con calificación como encuesta por defecto y una ocasión cerrada de un comité
-// con seis respuestas anónimas. Idempotente por slug, nombre o publicId; nunca corre en producción
-// (lo verifica seed.ts).
+// Datos sintéticos de comunicaciones y encuestas (ADR-038). Idempotente por slug, nombre o
+// `publicId`; nunca corre en producción (lo verifica `seed.ts`).
 
 type Member = Awaited<ReturnType<typeof activeMembers>>[number];
 
@@ -311,7 +308,7 @@ async function seedSurveyedOccasion(db: Db, admin: string, termId: string, membe
   return closed.id;
 }
 
-/** Invitaciones para los asistentes y seis respuestas anónimas: suficientes para ver los textos. */
+/** Seis respuestas anónimas son suficientes para ver los textos. */
 async function seedSurveyAnswers(occasionId: string): Promise<void> {
   const { created } = await createSurveyInvites(occasionId);
   for (const [index, answers] of SURVEY_ANSWERS.entries()) {

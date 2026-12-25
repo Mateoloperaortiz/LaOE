@@ -5,9 +5,8 @@ import { t } from "@/shared/copy";
 import { seedCommittee } from "../factories";
 import { truncateAll } from "./db";
 
-// El formulario de ediciones tal como lo arma el registro del admin, que es el que usan la pantalla
-// de ediciones y la action de guardar. `events` no importa `people` (ADR-110): las opciones de comité
-// las pone el registro.
+// El formulario tal como lo arma el registro del admin: `events` no importa `people` (ADR-110) y
+// las opciones de comité las pone el registro.
 
 describe("formulario de ediciones del admin", () => {
   beforeEach(() => truncateAll());

@@ -255,7 +255,7 @@ export async function refreshGooglePass(personId: string): Promise<void> {
   });
 }
 
-/** Olvida la clase que ya se creó y pone el transporte dado, o el de verdad si no llega ninguno. */
+/** Sin `transport`, vuelve al de verdad. */
 export function resetGoogleWalletForTests(transport?: GoogleTransport): void {
   classMemo = undefined;
   setGoogleWalletTransportForTests(transport);

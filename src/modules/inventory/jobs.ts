@@ -44,7 +44,6 @@ onEvent(personAnonymized, async ({ personId }) => {
   });
 });
 
-// Cada hora: lo que hay que devolver mañana y lo que se venció (ADR-191).
 onEvent(inventoryReturnReminder, async ({ at }, ctx) => {
   const parsed = at ? new Date(at) : ctx.now;
   const now = Number.isNaN(parsed.getTime()) ? ctx.now : parsed;

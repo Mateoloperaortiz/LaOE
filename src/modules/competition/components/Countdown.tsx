@@ -2,7 +2,7 @@
 
 import { formatCountdown, useCountdown } from "./use-countdown";
 
-// Reloj de la rotación en curso (ADR-089). No se anuncia segundo a segundo a los lectores de pantalla.
+// No se anuncia segundo a segundo a los lectores de pantalla.
 
 type Props = {
   endsAt: string;

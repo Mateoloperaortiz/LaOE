@@ -120,9 +120,8 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
     await acceptSurveyNotices();
     await drainOutbox({ now: afterBackoff() });
 
-    // Cada persona recibió un aviso, y uno solo.
     expect(pushed.map((push) => push.endpoint).sort()).toEqual([...people.keys()].sort());
-    // Y el enlace que le llegó abre su encuesta: es el de la invitación que quedó en la base.
+    // El enlace que le llegó a cada persona es el de la invitación que quedó en la base.
     for (const push of pushed) {
       const personId = people.get(push.endpoint) ?? "";
       expect(await getSurveyInviteForActor(personId, tokenOf(push.url))).toMatchObject({
@@ -130,7 +129,6 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
         occasionId,
       });
     }
-    // Un reintento más, o un segundo cierre, no manda nada.
     expect((await createSurveyInvites(occasionId)).created).toEqual([]);
     await drainOutbox({ now: afterBackoff() });
     expect(pushed).toHaveLength(names.length);
@@ -147,7 +145,6 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
         lastName: `Sintética ${index}`,
       })),
     );
-    // Todas con la misma hora, como las dejaba una sola sentencia.
     const at = new Date();
     await Promise.all(
       attendees.map((personId) => seedCheckIn(occasionId, personId, "APPROVED", { at })),

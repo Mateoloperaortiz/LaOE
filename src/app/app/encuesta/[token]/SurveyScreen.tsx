@@ -4,7 +4,6 @@ import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { SurveyForm } from "./SurveyForm";
 
-/** La encuesta de una ocasión, abierta por el token del push o por el id de la invitación (ADR-174). */
 export async function SurveyScreen({
   actor,
   target,

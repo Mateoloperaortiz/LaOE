@@ -4,7 +4,6 @@ import { type CartelVariant, Elemento, type ElementoKind } from "@/shared/brand"
 type AficheProps = {
   variant: CartelVariant;
   title: ReactNode;
-  /** La portada lleva el titular más grande; las demás páginas, el tamaño de página. */
   size?: "portada" | "pagina";
   eyebrow?: ReactNode;
   lead?: ReactNode;
@@ -14,8 +13,8 @@ type AficheProps = {
   children?: ReactNode;
 };
 
-// El afiche del portal (ADR-189): una banda de borde a borde con los colores y el grano de un
-// cartel. Como el cartel, no cambia con el tema. Abre cada página con su título a tamaño de afiche.
+// El afiche del portal (ADR-189), con los colores y el grano de un cartel. Como el cartel, no
+// cambia con el tema.
 export function Afiche({
   variant,
   title,

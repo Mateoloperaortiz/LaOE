@@ -9,13 +9,10 @@ import { logger } from "@/shared/log";
 import { backoffFor, isDeadAfter } from "./backoff";
 import { getHandlers } from "./registry";
 
-// Poller del outbox (ADR-012, ADR-021, ADR-118). Cada evento se entrega en dos transacciones:
-// 1. La toma (`take`) cuenta el intento, corre `nextAttemptAt`, guarda la clave en `takenDedupeKey`
-// y confirma: si el proceso muere después, el intento ya está contado. Sin la clave, un emit que
-// llegue mientras corre entra como evento nuevo.
-// 2. La entrega (`processOne`) vuelve a bloquear la fila y la sostiene mientras corren los
-// handlers, que trabajan con sus propias conexiones.
-// El reloj entra como función: cada instante se lee cuando pasa, no al arrancar el lote.
+// Cada evento se entrega en dos transacciones (ADR-012, ADR-021, ADR-118): `take` cuenta el intento
+// y confirma, para que quede contado aunque el proceso muera; `processOne` vuelve a bloquear la
+// fila mientras corren los handlers, que usan otras conexiones. El reloj entra como función: cada
+// instante se lee cuando pasa, no al arrancar el lote.
 
 type Clock = () => Date;
 

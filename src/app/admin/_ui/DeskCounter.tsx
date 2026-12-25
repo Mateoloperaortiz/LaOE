@@ -4,9 +4,9 @@ import { formatCount } from "@/shared/copy/format";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { InboxIcon } from "@/shared/ui/icons/InboxIcon";
 
-// El contador de la Mesa en la barra superior (ADR-159). Llega en streaming: el layout lo envuelve
-// en `Suspense` para que leer la Mesa no demore ninguna página, y mientras tanto se ve el enlace
-// sin número. Se recalcula cuando el layout vuelve a pintarse, como después de una acción.
+// Llega en streaming: el layout lo envuelve en `Suspense` para que leer la Mesa no demore ninguna
+// página (ADR-159); mientras tanto se ve el enlace sin número. Solo se recalcula cuando el layout
+// vuelve a pintarse, como después de una acción.
 
 export function DeskLink({ total }: { total: number | null }) {
   const [one, other] = tList("T-5047");

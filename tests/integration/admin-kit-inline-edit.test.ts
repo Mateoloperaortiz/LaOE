@@ -14,8 +14,7 @@ import { EMPTY_FORM, kitForm, settle } from "../helpers/next";
 import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Edición en línea de una celda del kit (ADR-167): pasa por el mismo esquema y el mismo `update`
-// que el panel, con el actor y la IP de siempre en la auditoría, y no toca los demás campos.
+// La celda pasa por el mismo esquema y el mismo `update` que el panel (ADR-167).
 
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));

@@ -5,7 +5,6 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { reportConflictAction, resolveConflictAction } from "../actions";
 import { LabeledText } from "./LabeledText";
 
-/** Un cruce de la semana que todavía no se ha enviado. */
 export function PendingConflict({
   conflict,
   day,

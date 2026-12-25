@@ -11,7 +11,6 @@ type Props = {
   children: ReactNode;
 };
 
-/** El formulario de una action sobre un registro: sus ids ocultos y sus campos. */
 export function RecordForm({ action, hidden = {}, className, children }: Props) {
   return (
     <ActionForm action={action} className={className}>

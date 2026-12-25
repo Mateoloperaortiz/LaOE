@@ -71,7 +71,6 @@ function canRetry({ gone, statusCode }: PushFailure): boolean {
   return statusCode >= 500 && statusCode <= 599;
 }
 
-/** El motivo que queda en el registro: el código del servicio adelante, si respondió. */
 function failureText({ statusCode, error }: PushFailure): string {
   return statusCode === null ? error : `HTTP ${statusCode}: ${error}`;
 }

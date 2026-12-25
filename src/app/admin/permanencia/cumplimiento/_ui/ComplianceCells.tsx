@@ -22,7 +22,7 @@ export function BonusLink({ row, bonusHref }: { row: ComplianceRow; bonusHref: s
   );
 }
 
-/** De la condición al estado: cómo va la persona en el comité de la fila. */
+/** Las columnas que van de la condición al estado. */
 export function ComplianceCells({ row }: { row: ComplianceRow }) {
   return (
     <>

@@ -63,9 +63,9 @@ import { rolesFromForm } from "../../_kit/role-checkboxes";
 import { MAX_COMMITTEES, personHref } from "./_ui/person";
 import type { Tab } from "./_ui/person-tabs";
 
-// Acciones de la Persona 360 (ADR-034): viven en src/app porque componen identity con people y crm.
+// Viven en `src/app` porque componen `identity` con `people` y `crm` (ADR-034).
 
-/** El panel de la ficha desde el que se envió el formulario; `back` es la dirección que lo reabre. */
+/** `back` es la dirección que reabre el panel. */
 type Panel = { id: string; tab: Tab; back: string };
 
 /** Sin `accion`, la pestaña sola. */
@@ -79,7 +79,6 @@ function override(formData: FormData): { reason: string } | undefined {
   return reason ? { reason } : undefined;
 }
 
-/** El panel que envió el formulario y el ADMIN que lo envía. */
 async function personForm(
   formData: FormData,
   tab: Tab,
@@ -89,7 +88,6 @@ async function personForm(
   return { panel: panelOf(id, tab, action), admin: await requireAdminContext(personHref(id, tab)) };
 }
 
-/** Corre el comando y vuelve a la pestaña; un DomainError vuelve al panel con su mensaje. */
 async function run(panel: Panel, command: () => Promise<unknown>): Promise<never> {
   await attempt(panel.back, command);
   revalidatePath(`/admin/personas/${panel.id}`);
@@ -207,7 +205,6 @@ export async function setCommitteesAction(formData: FormData): Promise<void> {
   );
 }
 
-/** Condición del semestre (ADR-056): marca o retira el periodo de prueba de un término, con motivo. */
 export async function setProbationAction(formData: FormData): Promise<void> {
   const { panel, admin } = await personForm(formData, "membresia", "condicion");
   const termId = formText(formData, "termId");
@@ -326,7 +323,7 @@ export async function setTagsAction(formData: FormData): Promise<void> {
   await run(panel, () => setPersonTagsAs(admin, panel.id, tagIds));
 }
 
-/** Crédito manual de permanencia (ADR-036): solo criterios manuales, con motivo. */
+/** Solo criterios manuales (ADR-036). */
 export async function grantCreditAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("personId"));
   const panel = panelOf(id, "permanencia", "credito");
@@ -343,7 +340,7 @@ export async function grantCreditAction(formData: FormData): Promise<void> {
   await run(panel, () => grantManualCreditAs(admin, input));
 }
 
-/** Revocación individual del QR de billetera: ADMIN, confirmación y auditoría, sin step-up. */
+/** Revoca el QR de billetera de una persona. No pide step-up: basta con ser ADMIN y confirmar. */
 export async function revokeCarnetAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("personId"));
   const returnTo = personHref(id, "comunicaciones");

@@ -17,10 +17,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { requestEventApprovalAction, resubmitEventApprovalAction } from "../actions";
 
-/**
- * Los avales de evento del comité, que decide la Presidencia: llevan el semáforo de riesgo y, si vuelven
- * con comentarios, aquí se corrigen (ADR-197).
- */
+/** Los decide la Presidencia; si vuelven con comentarios, aquí se corrigen (ADR-197). */
 export async function EventApprovals({
   committee,
   approvals,
@@ -86,7 +83,6 @@ function Approval({ slug, item }: { slug: string; item: EventApprovalListRow }) 
   );
 }
 
-/** Los comentarios de la última devolución y el formulario de la versión corregida. */
 async function Correction({ slug, item }: { slug: string; item: EventApprovalListRow }) {
   const detail = await getEventApprovalDetail(item.id);
   const note = detail?.entries.findLast((entry) => entry.kind === "RETURNED")?.note;
@@ -110,7 +106,7 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
   );
 }
 
-/** Lo que lleva un aval, al pedirlo y al corregir `item`; `children` va después de la fecha. */
+/** Con `item` corrige ese aval; `children` va después de la fecha. */
 function EventFields({
   prefix,
   item,
@@ -151,7 +147,6 @@ function EventFields({
   );
 }
 
-/** El semáforo que declara el comité, con su porqué. */
 function RiskFields({ prefix, item }: { prefix: string; item: EventApprovalListRow | undefined }) {
   const [riskLabel, reasonLabel] = tList("T-5103");
   return (

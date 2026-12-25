@@ -72,7 +72,7 @@ const directoryEntryInputSchema = z.object({
 });
 type DirectoryEntryInput = z.input<typeof directoryEntryInputSchema>;
 
-/** Lo que el directorio dice de una persona; la foto exige su autorización. */
+/** La foto exige la autorización de la persona. */
 export function saveDirectoryEntryAs(
   actor: Actor,
   contactId: string,

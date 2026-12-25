@@ -62,7 +62,6 @@ export function RedRiskNotice({ protocol }: { protocol: { id: string } | null })
 
 type Entry = EventApprovalDetail["entries"][number];
 
-/** Qué pasó en ese paso: una versión enviada, una devolución o un cambio de semáforo. */
 function entryHeading(entry: Entry): string {
   const [, sent, returned, riskChanged] = tList("T-5108");
   if (entry.kind === "SUBMITTED") return sent.replace("{versión}", String(entry.version));
@@ -71,7 +70,7 @@ function entryHeading(entry: Entry): string {
   return riskChanged.replace("{nivel}", level);
 }
 
-/** La historia del aval, de la versión 1 a lo último, con quién hizo cada paso. */
+/** Va de la versión 1 a lo último. */
 export function EventApprovalHistory({
   entries,
   names,

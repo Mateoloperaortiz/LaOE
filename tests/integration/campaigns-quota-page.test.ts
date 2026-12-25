@@ -13,11 +13,9 @@ import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// La pantalla del cupo de correo (`/admin/campanas/cupo`) dice a qué hora vuelve a empezar la
-// cuenta de hoy, que es la del proveedor y no la de Colombia (ADR-121, T-3259). La E2E del cupo
-// corre con el transporte de consola, que no lleva cuenta del día, así que ahí esa rama nunca se
-// dibuja: acá la pantalla se monta entera contra Postgres, con Resend de pruebas y el reloj fijo.
-// Solo se reemplaza quién tiene la sesión.
+// La pantalla del cupo dice a qué hora vuelve a empezar la cuenta de hoy, que es la del proveedor
+// (ADR-121). La E2E corre con el transporte de consola, que no lleva cuenta del día: esa rama solo
+// se prueba acá.
 
 /** Las 7:00 p. m. del 9 de marzo de 2031 en Colombia: empieza el día 10 del proveedor. */
 const PROVIDER_DAY = new Date("2031-03-10T00:00:00.000Z");
@@ -36,11 +34,9 @@ function useProvider(name: MailProvider): void {
 interface Shown {
   /** Los datos de «Hoy», por su rótulo. */
   data: Map<unknown, unknown>;
-  /** Los párrafos de texto de la pantalla. */
   texts: string[];
 }
 
-/** Lo que la pantalla le muestra a quien la abre a esa hora. */
 async function shownAt(now: Date): Promise<Shown> {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);

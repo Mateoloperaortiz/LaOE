@@ -11,8 +11,6 @@ import {
 } from "../domain/occasion-pure";
 import { occasionApproval } from "../schema";
 
-// Lo que comparten los recursos del admin de este módulo: etiquetas, celdas, filtros y exportes.
-
 export const [occasionsPlural, occasionsSingular] = tList("T-562");
 
 const kindLabels = tLabels("T-564", OCCASION_KINDS);
@@ -50,7 +48,6 @@ export async function termFilter(label: string): Promise<FilterDefinition> {
 const emptySchema = z.object({});
 export type Empty = z.infer<typeof emptySchema>;
 
-/** Lo que un recurso sin formulario responde siempre igual. */
 export const readOnly = {
   schema: emptySchema,
   fields: [],
@@ -58,7 +55,6 @@ export const readOnly = {
   toFormValues: () => ({}),
 };
 
-/** El semestre pedido; si no viene, el vigente, y a falta de los dos el primero de la lista. */
 export async function exportTerm(termId: string | undefined) {
   const terms = await listAllTerms();
   const term = terms.find((item) => item.id === termId) ?? (await getCurrentTerm()) ?? terms[0];

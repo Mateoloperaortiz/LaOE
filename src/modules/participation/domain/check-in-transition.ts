@@ -79,15 +79,12 @@ function checkInEventPayload(row: OccasionRow, personId: string, source: string)
 
 type CheckInEventPayload = ReturnType<typeof checkInEventPayload>;
 
-/** Lo que le pasa a todo lo demás cuando una asistencia llega a un estado. */
 interface Effects {
-  /** El libro de puntos: acredita los puntos de la ocasión, revierte el crédito vivo o no lo toca. */
   ledger: "CREDIT" | "REVERSE" | "NONE";
-  /** El aviso que sale por el outbox. El rechazo no avisa. */
+  /** Sale por el outbox; el rechazo no avisa. */
   event: ((payload: CheckInEventPayload, reason: string | null) => Emitted) | null;
-  /** Si pide el recálculo del puntaje de la ocasión. Solo sale cuando la ocasión da puntos. */
+  /** El recálculo del puntaje de la ocasión, que solo sale si la ocasión da puntos. */
   recompute: boolean;
-  /** El desenlace que reciben los dos ganchos del premio (ADR-067). */
   hook: CheckInHookOutcome;
   /**
    * Motivos propios con que los ganchos cierran el premio y la entrega del reto. Los trae la excusa
@@ -177,14 +174,13 @@ interface CheckInChange {
   now: Date;
 }
 
-/** Si la tabla de estados admite el cambio de una asistencia que ya existe. */
 function admits(from: CheckInStatus, change: CheckInChange): boolean {
   return change.occasionCancelled
     ? change.to === "CANCELLED" && canCancelWithOccasion(from)
     : canTransitionCheckIn(from, change.to, change.current?.attendanceExtent);
 }
 
-/** Acredita la aprobada completa o revierte el crédito vivo. Devuelve los puntos revertidos. */
+/** Devuelve los puntos revertidos. */
 async function moveLedger(
   ctx: CommandContext,
   occasion: OccasionRow,
@@ -206,7 +202,6 @@ async function moveLedger(
   return 0;
 }
 
-/** Toda transición se audita con el id de la asistencia. */
 async function auditTransition(
   ctx: CommandContext,
   from: CheckInStatus | null,
@@ -276,7 +271,7 @@ async function emitTransition(
   }
 }
 
-/** Apunta a la ocasión el booster que la persona eligió; si no vale, la señal deshace todo. */
+/** Si el booster no vale, `BoosterDenied` deshace la transacción entera. */
 async function takeChosenBooster(
   ctx: CommandContext,
   { booster, occasion, personId, now }: CheckInChange,

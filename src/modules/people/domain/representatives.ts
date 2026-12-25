@@ -18,9 +18,8 @@ import { liveCommitteeMembershipIn } from "./committees";
 import { lockMembershipCycle } from "./wallet-member";
 
 // Representación de los comités ante la Asamblea Directiva (Est. art. 16.2 y 33.3; Regl. art. 14;
-// ADR-060): un titular y un suplente por comité y término, miembros activos del comité. Quien tiene
-// ROSTER en el comité (o ADMIN) los nombra; participation los lee para saber qué comités estuvieron
-// representados en cada asamblea.
+// ADR-060): un titular y un suplente por comité y término, miembros activos del comité. Los nombra
+// quien tiene ROSTER en el comité, o ADMIN.
 
 export const REPRESENTATIVE_ROLES = representativeRole.enumValues;
 type RepresentativeRole = (typeof REPRESENTATIVE_ROLES)[number];
@@ -123,7 +122,6 @@ export async function setRepresentative(
   });
 }
 
-/** Representantes de un término, opcionalmente de un solo comité, con nombre. */
 export async function listRepresentatives(
   termId: string,
   committeeId?: string,

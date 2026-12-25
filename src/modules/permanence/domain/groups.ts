@@ -59,7 +59,7 @@ function groupConflict(error: unknown): unknown {
   return duplicateError(error, "work_group_code_unique", t("T-758"), "code");
 }
 
-/** Resuelve la identidad del macroevento incluso si el formulario solo recibió su edición. */
+/** El formulario puede traer solo la edición: de ella sale el macroevento. */
 async function resolveGroupEvent(
   ctx: CommandContext,
   input: { kind: string; eventId?: string | undefined; editionId?: string | undefined },
@@ -129,7 +129,6 @@ export const evaluatorIdsSchema = z
   .array(recordIdSchema)
   .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") });
 
-/** Reemplaza el conjunto de evaluadores del grupo. */
 export async function setEvaluators(
   ctx: CommandContext,
   groupId: string,
@@ -212,11 +211,9 @@ interface AddMembersResult {
   added: number;
   /** Quienes volvieron después de haber salido: su evaluación quedó pendiente otra vez. */
   returned: string[];
-  /** Quienes ya estaban en el grupo: no cambió nada. */
   already: string[];
 }
 
-/** Avisa que la persona entró o salió del grupo y encola su recálculo. */
 async function membershipChanged(
   ctx: CommandContext,
   group: WorkGroupRow,

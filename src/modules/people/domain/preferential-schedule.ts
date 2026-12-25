@@ -18,7 +18,6 @@ import { assignedRoleLabel } from "./committee-direction-pure";
 // titulares antes que codirecciones) y directores de macroevento del término. Es un exporte con
 // datos personales: correo institucional para acreditarlo ante la Universidad.
 
-/** Máximo de personas con horario preferencial por CIC o CE (Regl. art. 73). */
 const MAX_PREFERENTIAL_PER_COMMITTEE = 6;
 
 const KIND_ORDER = ["BOARD", "COMMITTEE", "MACROEVENT"] as const;

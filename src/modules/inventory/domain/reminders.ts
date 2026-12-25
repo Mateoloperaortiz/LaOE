@@ -6,10 +6,8 @@ import { tList } from "@/shared/copy";
 import { formatDateTime, formatTime } from "@/shared/lib/dates";
 import { inventoryReservation } from "../schema";
 
-// Los avisos de devolución (ADR-191). Corre cada hora: avisa una vez cuando faltan 24 horas para
-// devolver y otra cuando el préstamo se vence. Cada pasada mira una ventana de dos horas, así una
-// hora perdida no deja a nadie sin aviso, y la clave de entrega evita que llegue dos veces. Avisar
-// no sanciona: la VP gestiona lo vencido desde su Mesa (ADR-150).
+// Cada pasada horaria mira dos horas: una hora perdida no deja a nadie sin aviso, y la clave de
+// entrega evita repetirlo (ADR-191). Avisar no sanciona: lo vencido lo gestiona la VP (ADR-150).
 
 const HOUR = 3_600_000;
 const REMINDER_WINDOW_MS = 2 * HOUR;

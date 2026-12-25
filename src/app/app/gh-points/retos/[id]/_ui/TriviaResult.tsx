@@ -28,7 +28,7 @@ function Option({
   );
 }
 
-/** Las respuestas del miembro; `correctIndex` solo llega cuando el reto ya cerró. */
+/** `correctIndex` solo llega cuando el reto ya cerró. */
 export function TriviaResult({
   challenge,
   participation,

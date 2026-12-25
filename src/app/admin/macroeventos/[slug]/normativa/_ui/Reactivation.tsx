@@ -13,7 +13,6 @@ import { type Roles, roleLabel } from "./role-label";
 
 type Proposal = Awaited<ReturnType<typeof getMacroeventGovernance>>["proposals"][number];
 
-/** La propuesta para reactivar el macroevento, con su plan y su mesa completa. */
 export function ProposalForm({
   target,
   roles,

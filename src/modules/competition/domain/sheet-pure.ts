@@ -1,9 +1,6 @@
 import { stripAccents } from "@/shared/lib/accents";
 import type { NumberedTeam } from "./team-pure";
 
-// Lo que comparten los lectores de hojas pegadas de The Games: partir el texto en filas y celdas,
-// comparar celdas y reconocer equipos y bases. Sin I/O.
-
 /** El texto de una celda como se muestra: sin comillas de la hoja y sin espacios de más. */
 export function cleanCell(value: string): string {
   return value
@@ -36,7 +33,6 @@ export function trimCells(cells: readonly string[]): string[] {
   return cells.slice(0, cells.findLastIndex((cell) => cell !== "") + 1);
 }
 
-/** Las filas con contenido de un texto pegado, con su número de línea. */
 export function sheetRows(text: string): Array<{ line: number; cells: string[] }> {
   return text
     .split(/\r?\n/)

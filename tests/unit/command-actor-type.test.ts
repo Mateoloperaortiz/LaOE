@@ -13,7 +13,6 @@ describe("el actor de un comando lleva siempre su IP", () => {
     expectTypeOf<{ personId: string }>().not.toExtend<Actor>();
     expectTypeOf<{ personId: string; ip?: string | null }>().not.toExtend<Actor>();
     expectTypeOf<{ personId: string; ip: null }>().toExtend<Actor>();
-    // Los actores que arman el kit de actions y el admin kit son actores de un comando.
     expectTypeOf<CommandActor>().toExtend<Actor>();
     expectTypeOf<KitActor>().toExtend<Actor>();
   });

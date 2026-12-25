@@ -16,10 +16,8 @@ import { session } from "../helpers/session";
 import { db, truncateAll } from "./db";
 
 // El registro propio (ADR-035) responde dos veces a la misma pregunta: el comando decide si la
-// asistencia nace y la pantalla de `/a/[publicId]` decide qué texto o formulario muestra antes de
-// que la persona toque nada. Esta matriz fija, por cada motivo de rechazo y por el caso que pasa,
-// las dos respuestas juntas. La pantalla se monta entera contra Postgres; solo se reemplaza quién
-// tiene la sesión.
+// asistencia nace y la pantalla de `/a/[publicId]`, qué muestra antes de que la persona toque nada.
+// Esta matriz fija las dos respuestas juntas.
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 
@@ -53,7 +51,6 @@ interface Case {
   };
   /** Lo que responde `checkInSelfAs`: `ok` o el motivo. */
   command: string;
-  /** Lo que muestra la pantalla antes de enviar nada. */
   screen: (opensAt: Date) => string;
 }
 
@@ -113,7 +110,6 @@ async function seedCase(item: Pick<Case, "who" | "occasion">) {
 }
 
 const CASES: Record<string, Case> = {
-  // Un motivo por fila, con una persona activa que entró este semestre.
   "una ocasión en borrador no recibe registros": {
     who: active,
     occasion: { status: "DRAFT" },
@@ -157,7 +153,6 @@ const CASES: Record<string, Case> = {
     screen: says(t("T-523")),
   },
 
-  // Los casos que pasan.
   "quien entró este semestre se registra en una ocasión solo para nuevos": {
     who: active,
     occasion: { newMembersOnly: true },

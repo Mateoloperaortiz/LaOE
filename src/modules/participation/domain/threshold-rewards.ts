@@ -23,7 +23,7 @@ interface RewardView extends ThresholdRewardRow {
   deliveredAt: Date | null;
 }
 
-/** Las recompensas del semestre, de la de menos puntos a la de más, con lo que la persona reclamó. */
+/** De la de menos puntos a la de más, con lo que la persona reclamó. */
 export async function listThresholdRewardsFor(
   personId: string,
   termId: string,
@@ -69,10 +69,8 @@ async function claimReward(ctx: CommandContext, rewardId: string): Promise<void>
   });
 }
 
-/** Reclamar una recompensa alcanzada: deja la entrega pendiente, sin gastar puntos. */
 export const claimThresholdRewardAs = asCommand(claimReward);
 
-/** Marcar una entrega como hecha, desde la Operación. */
 export async function markThresholdRewardDelivered(
   ctx: CommandContext,
   claimId: string,
@@ -114,7 +112,6 @@ function claimRows() {
     .innerJoin(thresholdReward, eq(thresholdReward.id, thresholdRewardClaim.rewardId));
 }
 
-/** Las entregas por hacer y hechas, para el kit del admin. */
 export async function listThresholdRewardClaims(
   params: PageRequest & { pending: boolean | null },
 ): Promise<Page<ThresholdRewardClaimRow>> {

@@ -12,12 +12,12 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { recordIdSchema } from "@/shared/lib/record-id";
 
-// Lo que registra y anula quien decide por la VP de Gestión Humana (ADR-196). El dominio comprueba
-// el cargo; la acción lee el formulario y vuelve a «Faltas» con lo que pasó.
+// Registra y anula quien decide por la VP de Gestión Humana (ADR-196); el dominio comprueba el
+// cargo.
 
 const BASE = "/admin/faltas";
 
-/** Corre el comando; un rechazo vuelve a `back`. La decisión se ve en todo el admin. */
+/** La decisión se ve en todo el admin: por eso se refresca el layout. */
 async function run(back: string, work: () => Promise<unknown>) {
   await attempt(back, work, t("T-260"));
   revalidatePath("/admin", "layout");

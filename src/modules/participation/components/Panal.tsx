@@ -273,7 +273,6 @@ type Props = {
   onWord: (input: SubmitPanalInput) => Promise<PanalResult>;
 };
 
-/** La partida del día y lo que se puede hacer con ella. */
 function usePanalGame({ initial, onStart, onWord }: Props) {
   const today = useDailyGame<SubmitPanalInput, PanalGameView>(initial, "T-2751", { byClock: true });
   const { busy, ask, setMessage, retry, setRetry, draft, setDraft, canPlay } = today;
@@ -316,7 +315,6 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
 
 type WordFormProps = { play: ReturnType<typeof usePanalGame>; puzzle: PanalPuzzleView };
 
-/** La palabra que se va armando, con el teclado o tocando las letras. */
 function WordForm({ play, puzzle }: WordFormProps) {
   const inputId = useId();
   const { message, retry, pending, game, canPlay, active, setDraft } = play;

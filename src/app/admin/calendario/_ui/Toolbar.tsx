@@ -13,7 +13,6 @@ export type HrefFor = (params: Record<string, string>) => string;
 
 const STEP = "boton-secundario";
 
-/** El paso entre semanas o meses, el de hoy y el cambio de vista. */
 export function CalendarNav({
   view,
   anchor,

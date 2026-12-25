@@ -65,7 +65,6 @@ function NavLink({
   );
 }
 
-/** Un espacio de la barra con sus destinos; en el riel no se despliega y su botón abre el cajón. */
 function NavGroup({
   group,
   open,

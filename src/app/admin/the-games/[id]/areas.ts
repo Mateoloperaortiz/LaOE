@@ -1,4 +1,4 @@
-/** Las pestañas del panel del operador, en el orden de sus nombres (T-2805). */
+/** En el orden de T-2805. */
 export const AREAS = [
   "resumen",
   "equipos",

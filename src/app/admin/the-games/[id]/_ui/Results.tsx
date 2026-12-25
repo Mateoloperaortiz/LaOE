@@ -16,8 +16,6 @@ import {
   TeamChip,
 } from "./shared";
 
-// La mesa de control de resultados (ADR-089): la rotación en juego y lo que quedó pendiente.
-
 function ResultButtons({ context, matchup }: { context: PanelContext; matchup: MatchupView }) {
   return (
     <div className="flex flex-wrap gap-2">

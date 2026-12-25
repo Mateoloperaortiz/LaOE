@@ -41,7 +41,6 @@ export async function loadTodo(
   return sortTodo(items.flat());
 }
 
-/** Los retos de evidencia abiertos que todavía no entregó. */
 async function evidenceItems(personId: string, termId: string, now: Date): Promise<TodoItem[]> {
   const challenges = await listChallengesForMember(personId, termId, now);
   return challenges
@@ -57,7 +56,6 @@ async function evidenceItems(personId: string, termId: string, now: Date): Promi
     }));
 }
 
-/** La disponibilidad de la semana, mientras no la haya marcado en el término. */
 async function availabilityItems(personId: string, termId: string): Promise<TodoItem[]> {
   if (await hasWeeklyAvailability(personId, termId)) return [];
   return [
@@ -71,7 +69,6 @@ async function availabilityItems(personId: string, termId: string): Promise<Todo
   ];
 }
 
-/** Las convocatorias abiertas de grupos donde no está ni se postuló. */
 async function callItems(personId: string, termId: string, now: Date): Promise<TodoItem[]> {
   const [openCalls, entries, myGroups] = await Promise.all([
     listOpenCalls(termId, now),
@@ -91,7 +88,6 @@ async function callItems(personId: string, termId: string, now: Date): Promise<T
   }));
 }
 
-/** Sus solicitudes que siguen en revisión. */
 async function requestItems(personId: string): Promise<TodoItem[]> {
   const requests = await listRequestsByPerson(personId);
   return requests

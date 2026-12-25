@@ -8,8 +8,6 @@ import {
 } from "@/modules/people/domain/capabilities";
 import { tList } from "@/shared/copy";
 
-// Vocabulario cerrado de capacidades por cargo (ADR-058) y las áreas de la vista del comité.
-
 describe("capacidades por cargo", () => {
   it("tiene una etiqueta por capacidad (T-2179) y un área por pestaña (T-2174)", () => {
     expect(tList("T-2179")).toHaveLength(COMMITTEE_CAPABILITIES.length);

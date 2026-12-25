@@ -112,7 +112,6 @@ async function closeOpenCommitteeMemberships(
   await endRolesForPerson(ctx.tx, personId, now);
 }
 
-/** Si salió a licencia en prueba (`leftOnProbation`): la elegibilidad a honorario que muestra la ficha. */
 export async function leftOnProbationOf(personId: string): Promise<boolean> {
   const db = getDb();
   const [current] = await db.select().from(membership).where(eq(membership.personId, personId));
@@ -147,7 +146,6 @@ async function honoraryBlocked(
   return blocked;
 }
 
-/** La misma regla para una lectura de varias personas: la vista previa del roster. */
 export async function honoraryBlockedAmong(
   personIds: string[],
   now = new Date(),
@@ -294,9 +292,8 @@ export async function listExpiredLeaves(today = todayKey()): Promise<ExpiredLeav
 }
 
 /**
- * Dar de baja (ADR-030): la membresía termina con motivo, el perfil pasa a egresado, se cierran las
- * pertenencias vivas, se depura lo que no es historia (celular salvo consentimiento de contacto) y se
- * registran los consentimientos de galería y de contacto. Devuelve false si ya estaba terminada.
+ * Dar de baja (ADR-030): se depura lo que no es historia, y el celular queda solo con
+ * consentimiento de contacto. Devuelve false si ya estaba terminada.
  */
 export async function endMembership(
   ctx: CommandContext,
@@ -361,7 +358,6 @@ export async function endMembership(
   return true;
 }
 
-/** Reactivar: recupera el perfil con su historia; acepta un correo institucional nuevo. */
 export async function reactivateMembership(
   ctx: CommandContext,
   personId: string,
@@ -510,7 +506,7 @@ export interface MembershipEventView {
   at: Date;
 }
 
-/** Historial de estados de la membresía, del más viejo al más nuevo, con quién lo hizo. */
+/** Del más viejo al más nuevo. */
 export async function listMembershipEvents(personId: string): Promise<MembershipEventView[]> {
   const actor = alias(person, "actor");
   return getDb()

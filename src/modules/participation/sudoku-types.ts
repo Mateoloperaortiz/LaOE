@@ -28,9 +28,7 @@ export interface SudokuStartedView extends SudokuRunView {
 }
 
 export interface TodaySudoku extends DailyGameToday {
-  /** La partida abierta de hoy, si quedó una a medias. */
   open: SudokuStartedView | null;
-  /** La partida de hoy que acreditó, si ya hay una. */
   credited: SudokuRunView | null;
   /** Tableros resueltos en el semestre, por dificultad. */
   solved: Record<SudokuDifficulty, number>;
@@ -53,7 +51,7 @@ export interface AbandonSudokuInput {
   runId: string;
 }
 
-/** Lo que la persona lleva escrito. Vive en el navegador; el servidor solo ve la cuadrícula final. */
+/** Vive en el navegador; el servidor solo ve la cuadrícula final. */
 export interface SudokuPlay {
   /** 81 dígitos por filas, dadas incluidas; 0 es una casilla vacía. */
   readonly values: string;

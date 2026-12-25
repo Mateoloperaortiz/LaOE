@@ -12,7 +12,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { RecordButton } from "../../../_kit/RecordForm";
 import { confirmAction } from "../actions";
 
-/** La propuesta de una persona, por comité y para la OE, con lo que GH ya confirmó. */
 export function PersonDecision({
   row,
   children,
@@ -97,7 +96,6 @@ function CommitteeDecisions({ committees }: { committees: ClosingPersonRow["comm
   );
 }
 
-/** Confirmar lo propuesto tal cual o abrir el panel para cambiarlo. */
 export function DecisionButtons({
   row,
   fields,

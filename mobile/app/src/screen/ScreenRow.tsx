@@ -114,7 +114,6 @@ export function ScreenRow({
   );
 }
 
-/** Lo que la fila lleva debajo del texto. */
 function RowExtras({
   row,
   focused,

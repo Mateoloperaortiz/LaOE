@@ -13,7 +13,6 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { markStepAction } from "../../actions";
 import { Block, SURFACE } from "./Block";
 
-/** «Te toca»: los pasos de bienvenida que faltan y lo pendiente de cada módulo. */
 export function Todo({ home }: { home: MemberHome }) {
   const { todo, pendingSteps, doneSteps, onboardingTermId } = home;
   if (pendingSteps.length === 0 && todo.length === 0) return null;

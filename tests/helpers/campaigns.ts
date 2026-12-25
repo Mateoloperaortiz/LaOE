@@ -9,9 +9,9 @@ import { setConfig } from "@/modules/system";
 import { seedMember, seedSegment } from "../factories";
 
 /**
- * Deja el lote de las campañas en `value` correos por minuto. Va por el comando `setConfig` y no por
- * `seedConfig` de la fábrica: el comando le avisa a la caché de configuración de este proceso, y una
- * fila escrita por debajo dejaría al envío leyendo el lote de antes.
+ * Va por el comando `setConfig` y no por `seedConfig` de la fábrica: el comando le avisa a la caché
+ * de configuración de este proceso, y una fila escrita por debajo dejaría al envío leyendo el lote
+ * de antes.
  */
 export function setPerMinute(value: number): Promise<void> {
   return runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "campaigns.perMinute", value));
@@ -27,7 +27,7 @@ export async function seedRecipient(firstName: string): Promise<Recipient> {
   return { id: await seedMember(email, { firstName }), email };
 }
 
-/** Las personas a las que les llega una campaña, siempre las mismas y en el mismo orden: seis de tope. */
+/** Siempre las mismas personas y en el mismo orden; seis como máximo. */
 export async function seedRecipients(size: number): Promise<[Recipient, ...Recipient[]]> {
   const recipients: [Recipient, ...Recipient[]] = [await seedRecipient("Ana")];
   for (const name of ["Beto", "Caro", "Dani", "Eli", "Fede"].slice(0, size - 1)) {
@@ -41,7 +41,7 @@ export interface CampaignParts {
   segmentId: string;
 }
 
-/** La plantilla y el segmento de una campaña a todas las personas; `suffix` distingue los de una segunda. */
+/** `suffix` distingue la plantilla y el segmento de una segunda campaña. */
 export async function seedCampaignParts(suffix = ""): Promise<CampaignParts> {
   const segmentId = await seedSegment(`Todos${suffix}`);
   const { id: templateId } = await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -55,7 +55,6 @@ export async function seedCampaignParts(suffix = ""): Promise<CampaignParts> {
   return { templateId, segmentId };
 }
 
-/** Crea una campaña y la programa para `at`. */
 export async function scheduleCampaignAt(
   at: Date,
   parts: CampaignParts,
@@ -66,7 +65,7 @@ export async function scheduleCampaignAt(
   return id;
 }
 
-/** La persona apaga los correos de campaña y deja los demás avisos como nacen. */
+/** Los demás avisos quedan como nacen. */
 export function optOutOfCampaigns(personId: string): Promise<void> {
   return updatePreferencesAs(
     { personId, ip: null },

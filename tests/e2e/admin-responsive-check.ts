@@ -5,9 +5,8 @@ import { expectNoViolations } from "./axe";
 import { expectNoOverflow } from "./overflow";
 
 /**
- * La administración a un ancho y tema: documentos sin desborde ni violaciones de axe, el cajón
- * de navegación en pantallas estrechas y el panel de comité con un nombre extenso. Lo comparten
- * los escenarios de anchos móviles y amplios, en archivos distintos para el reparto E2E (ADR-140).
+ * Lo comparten los escenarios de anchos móviles y amplios, en archivos distintos para el reparto
+ * E2E (ADR-140).
  */
 export async function checkAdminResponsive(
   page: Page,

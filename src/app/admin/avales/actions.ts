@@ -24,12 +24,11 @@ import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { APPROVAL_KINDS, type ApprovalKind, approvalHref } from "../_kit/approval-kinds";
 
-// Decidir un aval (ADR-195). El dominio comprueba que quien decide tenga el cargo; la acción solo
-// lee el formulario y vuelve a la pantalla con el aval abierto y lo que pasó.
+// El dominio comprueba que quien decide tenga el cargo (ADR-195); la acción solo lee el formulario
+// y vuelve con el aval abierto.
 
 const PAGE = "/admin/avales";
 
-/** Corre lo que se hizo sobre el aval del formulario y vuelve con él abierto. */
 async function run(
   formData: FormData,
   kind: ApprovalKind,
@@ -64,21 +63,18 @@ export async function decideApprovalAction(formData: FormData): Promise<void> {
   await run(formData, kind, (actor, id) => DECIDE[kind](actor, id, formBoardDecision(formData)));
 }
 
-/** Anular una compra aprobada sin pago, con motivo (ADR-207). */
 export async function revokePurchaseAction(formData: FormData): Promise<void> {
   await run(formData, "PURCHASE", (actor, id) =>
     revokePurchaseAs(actor, id, { note: formText(formData, "note") }),
   );
 }
 
-/** Devolver con comentarios un aval de evento (ADR-197). */
 export async function returnEventApprovalAction(formData: FormData): Promise<void> {
   await run(formData, "EVENT", (actor, id) =>
     returnEventApprovalAs(actor, id, { note: formText(formData, "note") }),
   );
 }
 
-/** Cambiar el semáforo de un aval de evento (ADR-197). */
 export async function changeEventApprovalRiskAction(formData: FormData): Promise<void> {
   await run(formData, "EVENT", (actor, id) =>
     changeEventApprovalRiskAs(actor, id, {

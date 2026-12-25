@@ -16,7 +16,6 @@ export type FieldProps = {
 
 const normalize = (text: string) => stripAccents(text).toLocaleLowerCase("es");
 
-/** Los ids de la ayuda y del error que tenga el campo, para su `aria-describedby`. */
 export function describedBy(id: string, help: string | undefined, error: string | undefined) {
   return [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
 }

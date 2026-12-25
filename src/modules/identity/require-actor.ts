@@ -3,9 +3,6 @@ import type { Actor } from "./domain/actor";
 import { ALUMNI_HOME, alumniMayOpen } from "./domain/alumni-routes";
 import { operatesAsAdmin, operatesAsBoard } from "./domain/guards";
 
-// Quién puede seguir en una página o en una acción, y a dónde va quien no puede.
-
-/** A dónde va quien no tiene sesión, para volver a `nextPath` cuando entre. */
 export function loginUrl(nextPath: string): string {
   return `/ingresar?next=${encodeURIComponent(nextPath)}`;
 }
@@ -53,7 +50,6 @@ export async function requireMemberActor(nextPath: string): Promise<Actor> {
   return actor?.access === "MEMBER" ? actor : redirectRequest(loginUrl(nextPath));
 }
 
-/** Para el área de administración: quien no opera como ADMIN va a Mi OE. */
 export async function requireAdminActor(nextPath: string): Promise<Actor> {
   const actor = await requireActor(nextPath);
   if (!operatesAsAdmin(actor)) {

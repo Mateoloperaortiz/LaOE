@@ -29,7 +29,7 @@ function AnnouncementCard({ announcement, variant, level }: Props) {
   );
 }
 
-/** Los anuncios como carteles; `colorOffset` corre el turno de colores cuando otra franja ya usó el primero. */
+/** `colorOffset` corre el turno de colores cuando otra franja ya usó el primero. */
 export function AnnouncementGrid({
   announcements,
   colorOffset = 0,

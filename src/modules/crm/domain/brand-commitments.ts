@@ -223,7 +223,7 @@ async function notifyOwners(ctx: CommandContext, row: typeof brandCommitment.$in
   });
 }
 
-/** La fecha de firma del contrato del comité; solo la lee quien es su Mercadeo. */
+/** Solo la lee quien es Mercadeo del comité. */
 async function contractSignedOn(
   personId: string | null,
   committeeId: string,

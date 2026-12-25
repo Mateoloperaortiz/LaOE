@@ -19,10 +19,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { outboxRows, requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Un aviso puede traer su vencimiento y, vencido, no se entrega (ADR-122). El
-// reloj es el del poller: `drainOutbox` lo adelanta con `now` y nada espera de verdad. La fecha del
-// proceso queda quieta en el tick para que lo encolado nazca ahí y no a la hora en que corre la
-// prueba.
+// Un aviso vencido no se entrega (ADR-122). El reloj es el del poller, que `drainOutbox` adelanta
+// con `now`; la fecha del proceso queda quieta en el tick para que lo encolado nazca ahí y no a la
+// hora en que corre la prueba.
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -45,7 +44,6 @@ async function subscribed(email: string): Promise<string> {
   return personId;
 }
 
-/** Una ocasión que empieza a esa hora, con el registro abierto desde media hora antes. */
 function startingAt(startsAt: Date) {
   return {
     startsAt,

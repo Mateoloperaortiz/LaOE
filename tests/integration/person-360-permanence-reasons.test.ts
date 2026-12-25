@@ -15,13 +15,9 @@ import { elements, textOf } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// El motivo que la pestaña de permanencia de la Persona 360 le muestra a GH junto a cada decisión
-// confirmada del cierre (T-831), cuando GH confirmó la propuesta sin escribir motivo. El cierre
-// propone con su motivo automático, uno de los seis de T-801, y `confirmDecisions` lo guarda con la
-// decisión: la pestaña muestra ese, cambien o no los hechos después de confirmar. Va por el camino
-// de verdad: el cierre propone, GH confirma con los comandos del módulo y la pantalla se monta
-// entera contra Postgres; solo se reemplaza quién tiene la sesión.
-// El motivo lo resuelve el dominio, con la misma regla con la que el cierre propone (ADR-128).
+// Junto a cada decisión que GH confirmó sin escribir motivo (T-831), la pestaña muestra el
+// automático con que el cierre la propuso, uno de los seis de T-801: el guardado con la decisión,
+// cambien o no los hechos después (ADR-128).
 
 const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
 const { PermanenceTab } = await import("@/app/admin/personas/[id]/_ui/PermanenceTab");
@@ -30,11 +26,11 @@ const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as con
 type Decision = (typeof DECISIONS)[number];
 
 const decisionLabels = tLabels("T-802", DECISIONS);
-/** Los seis motivos automáticos del cierre, con el nombre de lo que dice cada uno. */
+/** Los seis motivos automáticos del cierre. */
 const [met, inBand, belowBand, noCommitteeLeft, lostAssembly, sanctions] = tList("T-801");
 const [, , decisionsTitle] = tList("T-829");
 
-/** Las líneas del bloque «Decisiones» de la pestaña, como las lee GH: primero el comité, al final la persona. */
+/** Primero el comité, al final la persona. */
 async function decisionsShown(personId: string, termId: string): Promise<string[]> {
   const page = await PersonPage({
     params: Promise.resolve({ id: personId }),
@@ -64,7 +60,6 @@ function line(committee: string | null, decision: Decision, reason: string | und
   );
 }
 
-/** El mundo del cierre, con quien decide por GH en la sesión. */
 async function setup() {
   const world = await closingWorld();
   session.actor = adminActor(world.actor.personId);
@@ -283,7 +278,6 @@ describe("el motivo de una decisión del cierre en la pestaña de permanencia de
         line("A3", "CONTINUES", met),
         line(null, "EXIT_OE", lostAssembly),
       ]);
-      // Y es el que quedó guardado con la decisión de la persona, que sigue siendo la confirmada.
       expect((await closingRow(personId))?.personDecision).toMatchObject({
         proposed: "EXIT_OE",
         proposalReason: 4,

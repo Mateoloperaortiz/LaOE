@@ -13,8 +13,7 @@ import { Markdown } from "@/shared/ui/Markdown";
 import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { PersonCard } from "../../_ui/PersonCard";
 
-// Comité interno (06-mapa-del-sitio.md): presentación, contacto y quiénes están este semestre, con la
-// dirección primero. Sin correos ni celulares.
+// Quiénes están este semestre, con la dirección primero y sin correos ni celulares.
 
 export async function generateMetadata({
   params,

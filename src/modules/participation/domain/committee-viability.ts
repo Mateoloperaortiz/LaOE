@@ -17,9 +17,7 @@ import {
   viabilityAlerts,
 } from "./committee-viability-pure";
 
-// Viabilidad de los comités en el término (ADR-060): compone los hechos de people (miembros y
-// dirección), de participation (eventos propios y representación en asambleas) y de la ficha del
-// comité (estado y prueba) para el tablero de ADMIN y la cabecera de cada comité.
+// Compone los hechos de `people`, de `participation` y de la ficha del comité (ADR-060).
 
 export interface CommitteeViability {
   committeeId: string;

@@ -55,7 +55,6 @@ export async function seedWarningSanction(personId: string, termId: string, caus
     });
 }
 
-/** Confirmación de continuar en la OE; conserva la observación administrativa del cierre. */
 export async function seedContinuesDecision(personId: string, termId: string, reason: string) {
   await getDb().insert(permanenceDecision).values({
     personId,
@@ -116,14 +115,13 @@ export async function seedOtherRecognition(
   });
 }
 
-/** Asociación de etiquetas existentes, sin los efectos de comando de addPersonTags. */
+/** Escribe solo las filas, sin los efectos del comando `addPersonTags`. */
 export async function seedPersonTags(personId: string, tagIds: string[]) {
   await getDb()
     .insert(personTag)
     .values(tagIds.map((tagId) => ({ personId, tagId })));
 }
 
-/** Ajuste individual a una asamblea ordinaria, sin elección ni segunda vuelta. */
 export async function seedAssemblyRequirement(
   personId: string,
   termId: string,
@@ -139,7 +137,6 @@ export async function seedAssemblyRequirement(
   });
 }
 
-/** Tarea general abierta sobre una persona, creada y asignada por el mismo operador. */
 export async function seedPersonTask(personId: string, title: string, operatorId: string) {
   await getDb().insert(task).values({
     personId,

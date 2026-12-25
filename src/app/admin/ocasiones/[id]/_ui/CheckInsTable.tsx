@@ -13,7 +13,6 @@ import { formatTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DecideCheckIn } from "./DecideCheckIn";
 
-/** Lo que ADMIN puede hacer con un registro según su estado: aprobarlo, rechazarlo o anularlo. */
 function RowActions({ checkIn }: { checkIn: CheckInRow }) {
   return (
     <div className="flex gap-2">
@@ -61,7 +60,7 @@ function StatusFilter({ base, current }: { base: string; current: CheckInStatus 
   );
 }
 
-/** Todos los registros de la ocasión, plegados mientras no se filtren por estado. */
+/** Van plegados mientras no se filtren por estado. */
 export function CheckInsTable({
   occasionId,
   entries,

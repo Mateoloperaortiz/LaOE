@@ -7,8 +7,7 @@ import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 import { activateAs } from "./sessions";
 
-// Padrinos (ADR-185): ADMIN le asigna a un nuevo del semestre un egresado con acceso (ADR-184), y el
-// egresado ve a su ahijado en Mi OE.
+// Padrinos (ADR-185): el padrino de un nuevo es un egresado con acceso (ADR-184).
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

@@ -105,13 +105,12 @@ export const challengeInputSchema = z.preprocess(
 
 export type ChallengeInput = z.infer<typeof challengeInputSchema>;
 
-/** Lo que el wrapper resuelve fuera de la transacción: el término de la apertura y el umbral por defecto. */
+/** Lo resuelve el wrapper, fuera de la transacción; el término es el que contiene la apertura. */
 interface ChallengeWriteContext {
   termId: string;
   defaultPassPercent: number;
 }
 
-/** La ocasión vinculada de un reto presencial: del mismo término, viva y con puntos (T-2520[4]). */
 async function assertPresentialOccasion(
   exec: Executor,
   occasionId: string,
@@ -251,7 +250,7 @@ export async function questionsOf(
     .orderBy(asc(challengeQuestion.ordinal));
 }
 
-/** Revalida todo lo que se congela al publicar: ventana vigente, preguntas y ocasión válidas. */
+/** Revalida lo que se congela al publicar. */
 async function assertPublishable(ctx: CommandContext, row: ChallengeRow, now: Date): Promise<void> {
   if (row.closesAt <= now) {
     throw new DomainError(editorErrors[0], "closesAt");
@@ -378,7 +377,6 @@ export async function hasGrantedRewards(challengeId: string): Promise<boolean> {
   return (await countCompleted(getDb(), challengeId)) > 0;
 }
 
-/** Copia un reto a un borrador nuevo: mismas condiciones y preguntas, sin participaciones. */
 export async function duplicateChallenge(ctx: CommandContext, id: string): Promise<{ id: string }> {
   const row = await requireRow(ctx.tx.select().from(challenge).where(eq(challenge.id, id)));
   const questions = await questionsOf(ctx.tx, id);
@@ -425,7 +423,6 @@ export async function duplicateChallenge(ctx: CommandContext, id: string): Promi
   return created;
 }
 
-/** La fila del reto, sin adornos (para resolver termId antes de abrir la transacción). */
 export async function findChallenge(id: string): Promise<ChallengeRow | null> {
   const [row] = await getDb().select().from(challenge).where(eq(challenge.id, id)).limit(1);
   return row ?? null;

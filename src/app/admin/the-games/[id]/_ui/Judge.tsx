@@ -22,8 +22,7 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { judgePowerAction, judgeResultAction } from "../actions";
 import { formatPoints, outcomeInline, PowerMedal } from "./shared";
 
-// Un enfrentamiento en la pantalla del líder de base (ADR-106): qué se ve en cada momento lo decide
-// `matchupStage`.
+// Qué se ve en cada momento lo decide `matchupStage` (ADR-106).
 
 function effectLabel(effect: Exclude<PowerEffect, "APPLIED">): string {
   return tLabels("T-3047", POWER_EFFECTS)[effect] ?? effect;
@@ -46,7 +45,7 @@ function Team({ team }: { team: MatchupView["teamA"] }) {
 type PowerUse = JudgeMatchupPowers["uses"][number];
 type FormIds = { competitionId: string; matchupId: string };
 
-/** El poder ya registrado de un equipo, que se puede quitar antes de confirmar. */
+/** Se puede quitar antes de confirmar. */
 function RegisteredPower({ ids, use }: { ids: FormIds; use: PowerUse }) {
   return (
     <div className="flex items-center gap-3">
@@ -66,7 +65,6 @@ function RegisteredPower({ ids, use }: { ids: FormIds; use: PowerUse }) {
   );
 }
 
-/** Las tarjetas entregadas de un equipo, para registrar la que traiga. */
 function PowerCards({
   ids,
   team,
@@ -111,7 +109,6 @@ function PowerCards({
   );
 }
 
-/** Mientras los poderes siguen abiertos: los de cada equipo y el aviso para confirmarlos. */
 function OpenPowers({
   ids,
   matchup,
@@ -159,7 +156,6 @@ function OpenPowers({
   );
 }
 
-/** Con los poderes cerrados: desde cuándo se juega, los usados y lo que pide cada uno en la cancha. */
 function ClosedPowers({
   matchup,
   uses,
@@ -273,7 +269,6 @@ function ResultChoices({
   );
 }
 
-/** El resultado de la cancha y el oficial, con los puntos de cada equipo. */
 function PowerOutcome({
   matchup,
   detail,

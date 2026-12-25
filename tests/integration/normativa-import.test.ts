@@ -299,7 +299,6 @@ describe("comando operativo de normativa", () => {
     expect(await writesSnapshot()).toEqual(before);
   });
 
-  /** El CLI le dice que no es un ADMIN habilitado, no escribe nada y no le abre sesión. */
   async function expectRefusedActor(actorId: string): Promise<void> {
     const input = await fixture();
     const path = await manifestFile([input.manifest]);

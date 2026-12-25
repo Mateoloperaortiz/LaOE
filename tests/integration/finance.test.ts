@@ -41,9 +41,6 @@ import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Presupuesto del comité (ADR-059, ADR-060): ordinario y extraordinario, aprobaciones antes de
-// abrir, rubros, presolicitud mensual, gastos y traslados con disponible, aval de evento y sanción.
-
 /** La Presidencia decide los avales por su cargo (ADR-195); aquí la tiene en los dos semestres del año. */
 async function presidency(): Promise<{ personId: string; ip: null }> {
   const personId = await seedMember("presidencia.finanzas@eafit.edu.co");
@@ -64,8 +61,8 @@ type Purchase = Parameters<typeof requestPurchaseAs>[1];
 type Transfer = Parameters<typeof requestTransferAs>[1];
 
 /**
- * Quien lleva las finanzas de A3, con el presupuesto abierto: pide compras de Logística, le pasa a
- * Alimentación, presenta la presolicitud del mes y registra los pagos.
+ * Quien lleva las finanzas de A3, con el presupuesto abierto: las compras salen de Logística y los
+ * traslados van a Alimentación.
  */
 async function openDesk() {
   const a3 = await seedCommittee("a3", "A3");
@@ -92,7 +89,6 @@ async function openDesk() {
   return { a3, actor, id, logistics, buy, move, prerequest, pay };
 }
 
-/** Se aprueban todas a la vez: cuántas entraron y con qué error quedaron las demás. */
 async function approveAtOnce(
   presiding: { personId: string; ip: null },
   requests: { id: string }[],

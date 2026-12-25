@@ -19,9 +19,8 @@ import { badgeIdOf } from "../helpers/challenge-reads";
 import { session } from "../helpers/current-actor";
 import { db, truncateAll } from "./db";
 
-// "Mis datos" (ADR-034, ADR-067): el export incluye la actividad de la gamificación — entregas,
-// evidencias, boosters, logros y premios — sin los campos internos (`requestId`, `objectKey`) ni la
-// posición correcta de la trivia (`correctIndex`).
+// Por privacidad y antitrampa, el export de «Mis datos» no lleva los campos internos (`requestId`,
+// `objectKey`) ni la posición correcta de la trivia (`correctIndex`) (ADR-034, ADR-067).
 
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
@@ -97,7 +96,6 @@ describe("mis datos: gamificación", () => {
       extraPoints: 5,
     });
 
-    // Campos internos que no salen (privacidad y antitrampa).
     expect(serialized).not.toContain('"requestId"');
     expect(serialized).not.toContain('"objectKey"');
     expect(serialized).not.toContain('"correctIndex"');

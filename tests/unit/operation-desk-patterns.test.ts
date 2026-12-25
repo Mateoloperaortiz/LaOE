@@ -19,8 +19,7 @@ import {
   storedFormData,
 } from "@/shared/admin-kit/types";
 
-// Patrones de escritorio de la Operación (ADR-167): la lógica pura de los atajos, de Favoritos y
-// Recientes, de las columnas en la dirección y del formulario que arma la edición en línea.
+// Las reglas que citan los títulos son de la ADR-167, patrones de escritorio de la Operación.
 
 const key = (
   value: string,

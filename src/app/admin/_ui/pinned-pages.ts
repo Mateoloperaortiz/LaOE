@@ -1,6 +1,5 @@
-// Favoritos y Recientes de la barra lateral (ADR-167): la lógica pura, para probarla sin navegador.
-// Son una comodidad de cada persona en su navegador (`localStorage`), como recoger la barra: no
-// viajan a la casa ni a otro equipo. Las vistas guardadas, que sí se comparten, van en la base.
+// Favoritos y Recientes (ADR-167): lógica pura, para probarla sin navegador. Viven en el
+// `localStorage` de cada persona; las vistas guardadas, que sí se comparten, van en la base.
 
 import { parseStoredList } from "@/shared/lib/stored-list";
 
@@ -57,7 +56,6 @@ export function parsePinned(raw: string | null | undefined): PinnedPage[] {
   ).map(({ href, label }) => ({ href, label: label.trim() || href }));
 }
 
-/** Fija o suelta una pantalla. Fijar la pone primera; la lista no pasa de `MAX_FAVORITES`. */
 export function toggleFavorite(list: PinnedPage[], page: PinnedPage): PinnedPage[] {
   if (list.some((item) => item.href === page.href)) {
     return list.filter((item) => item.href !== page.href);
@@ -65,7 +63,6 @@ export function toggleFavorite(list: PinnedPage[], page: PinnedPage): PinnedPage
   return [page, ...list].slice(0, MAX_FAVORITES);
 }
 
-/** Suma una visita a los recientes: primera, sin repetir y sin pasar de `MAX_RECENTS`. */
 export function addRecent(list: PinnedPage[], page: PinnedPage): PinnedPage[] {
   return [page, ...list.filter((item) => item.href !== page.href)].slice(0, MAX_RECENTS);
 }

@@ -9,7 +9,8 @@ import { type InteractionKind, interaction } from "../schema";
 import { type PersonScope, scopedPersonId } from "./person-scope";
 import type { TimelineEntry } from "./timeline-pure";
 
-// Línea de tiempo de la persona (02-crm.md): automáticas inmutables (por outbox) y notas editables por su autor.
+// Las interacciones automáticas, que llegan por outbox, son inmutables; las notas las edita su
+// autor.
 
 export interface InteractionView {
   id: string;
@@ -23,12 +24,11 @@ export interface InteractionView {
   metadata: Record<string, unknown>;
 }
 
-/** Qué interacciones se piden: todas, las de un tipo, o las de cualquier tipo salvo los nombrados. */
 export type TimelineFilter = "ALL" | InteractionKind | { except: readonly InteractionKind[] };
 
 /**
- * La condición de tipo de un filtro. Va en la consulta, antes del tope: descartar en memoria lo que
- * ya se cortó deja vacía una lista que sí tenía filas más atrás (ADR-121).
+ * Va en la consulta, antes del tope: descartar en memoria lo que ya se cortó deja vacía una lista
+ * que sí tenía filas más atrás (ADR-121).
  */
 function kindMatches(filter: TimelineFilter): SQL | undefined {
   if (filter === "ALL") {
@@ -48,7 +48,7 @@ export async function listInteractions(
   return listWhere(and(eq(interaction.personId, personId), kindMatches(filter)), limit);
 }
 
-/** Línea de tiempo de una organización (ADR-037): notas y movimientos de sus tarjetas. */
+/** Notas y movimientos de sus tarjetas (ADR-037). */
 export async function listOrganizationInteractions(
   organizationId: string,
   limit = 200,
@@ -77,7 +77,7 @@ async function listWhere(where: SQL | undefined, limit: number): Promise<Interac
   }));
 }
 
-/** Inserta la interacción de un evento; con la misma referencia no duplica (el handler es idempotente). */
+/** Con la misma referencia no duplica: el handler es idempotente. */
 export async function recordAutomaticInteraction(
   entry: TimelineEntry,
   ref: { refType: string; refId: string },
@@ -114,7 +114,6 @@ export async function addNote(
 
 export const addNoteAs = asCommand(addNote);
 
-/** Nota sobre una organización: mismo ciclo que la de una persona. */
 export async function addOrganizationNote(
   ctx: CommandContext,
   organizationId: string,

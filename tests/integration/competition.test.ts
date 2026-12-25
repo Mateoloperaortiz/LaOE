@@ -540,7 +540,6 @@ describe("The Games", () => {
         teamIds: [t1, t2],
       });
       await setMarketOpenAs(actor, base.id, marketId, true);
-      /** El equipo 3 apuesta 300 por el 1, y el 1 apuesta 200 por el 2. */
       const crossBets = async () => {
         const bets = [
           { teamId: t3, pickTeamId: t1, stake: 300 },

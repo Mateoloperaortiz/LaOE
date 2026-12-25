@@ -15,8 +15,8 @@ import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
 import { EmptyState } from "@/shared/ui/States";
 
-// La Mesa (ADR-159): lo que le toca al actor, agrupado y con lo más urgente arriba en cada grupo.
-// Solo lee; cada fila lleva al registro en su pantalla de origen, que lo resuelve.
+// Lo que le toca al actor, con lo más urgente arriba en cada grupo. Solo lee: cada fila lleva al
+// registro en su pantalla de origen, que lo resuelve (ADR-159).
 
 export const metadata: Metadata = { title: t("T-5044") };
 

@@ -100,7 +100,6 @@ async function supersede(
   return current;
 }
 
-/** Los poderes activos de un enfrentamiento, con su lado. */
 async function matchupPowerUses(
   ctx: CommandContext,
   matchup: { rotationId: string; teamAId: string; teamBId: string },

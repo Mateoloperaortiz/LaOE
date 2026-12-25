@@ -104,8 +104,7 @@ export async function removeStaff(
   });
 }
 
-/** Quita a alguien del apoyo de una base (ADR-101). Lo hace cualquier operador: el apoyo no da
- *  acceso a nada. */
+/** Lo hace cualquier operador: el apoyo no da acceso a nada (ADR-101). */
 export async function removeSupport(
   ctx: CommandContext,
   actor: CompetitionActor,

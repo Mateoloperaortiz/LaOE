@@ -41,7 +41,6 @@ interface PlannedUnlock {
   fact: BadgeFact;
 }
 
-/** Calcula qué logros faltan y cuáles sobran comparando hechos con logros vivos. */
 function planDelta(
   definitions: BadgeRow[],
   live: HeldBadge[],
@@ -260,7 +259,7 @@ export async function recomputeBadgesFor(
   });
 }
 
-/** Catálogo completo para GH con la cuenta de desbloqueos vivos por insignia. */
+/** `unlocks` cuenta solo los desbloqueos vivos. */
 export async function listBadgeCatalogAdmin(): Promise<Array<BadgeRow & { unlocks: number }>> {
   const rows = await getDb()
     .select({
@@ -274,10 +273,7 @@ export async function listBadgeCatalogAdmin(): Promise<Array<BadgeRow & { unlock
   return rows.map((row) => ({ ...row.badge, unlocks: Number(row.unlocks) }));
 }
 
-/**
- * Logros revocados cuyo booster ya se había consumido (T-2549): GH revisa si hace falta un ajuste
- * manual porque el beneficio del logro ya se gastó.
- */
+/** GH revisa si hace falta un ajuste manual: el beneficio del logro ya se gastó (T-2549). */
 export async function listRevokedWithUsedBooster(termId?: string): Promise<
   Array<{
     achievement: AchievementRow;
@@ -305,7 +301,6 @@ export async function listRevokedWithUsedBooster(termId?: string): Promise<
   }));
 }
 
-/** Todos los logros de la persona con su insignia (mis-datos, G-T6). */
 export async function listAchievementsForPerson(
   personId: string,
 ): Promise<Array<AchievementRow & { badge: BadgeRow }>> {

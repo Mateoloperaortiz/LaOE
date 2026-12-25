@@ -196,7 +196,6 @@ describe("navegación y capacidades de un recurso administrativo", () => {
 });
 
 describe("aviso de exporte recortado en el listado", () => {
-  /** Los textos sueltos que pinta la página. */
   function texts(page: ReactNode): unknown[] {
     return elements(page).map((element) => element.props.children);
   }

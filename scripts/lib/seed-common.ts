@@ -7,8 +7,6 @@ import { event, eventEdition } from "@/modules/events/schema";
 import { checkIn, pointEntry } from "@/modules/participation/schema";
 import { membership, person } from "@/modules/people/schema";
 
-// Lo que comparten las semillas sintéticas: a quién nombran y cómo se acredita una asistencia.
-
 export const HOUR = 60 * 60_000;
 export const DAY = 24 * HOUR;
 export const ADMIN_EMAIL = "oe.demo.admin@eafit.edu.co";
@@ -44,7 +42,6 @@ export function activeMembers(db: Db) {
     .orderBy(asc(person.email));
 }
 
-/** La edición «prueba» de Días EAFIT. */
 export async function demoEditionId(db: Db): Promise<string | null> {
   const [edition] = await db
     .select({ id: eventEdition.id })

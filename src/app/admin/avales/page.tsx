@@ -45,8 +45,8 @@ import {
   sanctionRow,
 } from "./_ui/rows";
 
-// Los avales de la junta (ADR-195): cada cargo ve lo que le toca decidir y ADMIN ve todo sin
-// decidir, porque no decide por la junta.
+// Cada cargo ve lo que le toca decidir; ADMIN ve todo sin decidir, porque no decide por la junta
+// (ADR-195).
 
 const [title] = tList("T-5083");
 export const metadata: Metadata = { title };

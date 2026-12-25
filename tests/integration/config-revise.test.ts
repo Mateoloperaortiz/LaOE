@@ -12,7 +12,6 @@ import { truncateAll } from "./db";
 const KEY = "campaigns.quotaExhaustedAt";
 const at = (minute: number): string => new Date(Date.UTC(2031, 2, 10, 5, minute)).toISOString();
 
-/** La regla de la prueba: queda la hora más tardía. */
 const latest =
   (candidate: string) =>
   (current: ConfigValue<typeof KEY> | null): string | undefined =>

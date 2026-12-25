@@ -73,7 +73,6 @@ export async function hasPassword(personId: string): Promise<boolean> {
   return (await findPasswordHash(personId)) !== null;
 }
 
-/** Quiénes de esta lista ya eligieron contraseña, para la jornada de activación. */
 export async function listPeopleWithPassword(personIds: string[]): Promise<Set<string>> {
   if (personIds.length === 0) {
     return new Set();
@@ -92,7 +91,6 @@ async function matchesStored(stored: string | null, given: string): Promise<bool
   return false;
 }
 
-/** Crea o cambia la contraseña guardada de una persona. */
 export async function savePasswordHash(
   tx: Tx,
   personId: string,
@@ -187,7 +185,6 @@ export async function deletePasswordFor(
 // paso de seguridad y el cambio de contraseña. No se mezcla con los del ingreso, por correo y por
 // IP, que cualquiera mueve desde afuera.
 
-/** Quién prueba su contraseña, desde dónde y a qué hora: lo que identifica un intento en el contador. */
 interface OwnAttempt {
   personId: string;
   ip: string | null;

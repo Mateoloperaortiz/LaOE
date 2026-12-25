@@ -10,8 +10,6 @@ import {
 } from "@/app/_lib/calendar-grid";
 import { addDays, mondayOf, parseDayKey } from "@/shared/lib/dates-pure";
 
-// La cuadrícula del Calendario de la Operación (ADR-169).
-
 describe("semanas de lunes a domingo", () => {
   it("el lunes de la semana, también desde un domingo y al cruzar el año", () => {
     expect(mondayOf("2026-11-13")).toBe("2026-11-09");

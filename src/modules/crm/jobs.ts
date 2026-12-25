@@ -45,8 +45,9 @@ import {
   type TimelineRule,
 } from "./domain/timeline-pure";
 
-// La línea de tiempo se alimenta sola (01-arquitectura.md): cada evento de dominio produce una
-// interacción, idempotente por la fila del outbox. Salir o anonimizarse borra tareas y notas (ADR-030).
+// Cada evento con regla produce una interacción, idempotente por la fila del outbox. Salir borra
+// las tareas de la persona y conserva sus notas como historial de GH; anonimizarse borra las dos
+// (ADR-030).
 
 // T-427 trae once piezas y los campos de un evento de persona son ocho: no es un par uno a uno y no
 // entra a `tLabels` (ADR-126). Sin prototipo, como el `Record` de `tLabels`: un campo que no está acá
@@ -129,7 +130,6 @@ onMembershipEnded(async (tx, personId) => ({ tasks: await deleteTasksFor(tx, per
 onEvent(personAnonymized, async ({ personId }, ctx) => {
   const tasks = await deleteTasksFor(getDb(), personId);
   const notes = await deleteNotesFor(personId);
-  // Sus credenciales publicadas dejan de existir (ADR-171).
   const credentials = await deleteCredentialsFor(personId);
   ctx.log.info(
     { personId, tasks, notes, credentials },

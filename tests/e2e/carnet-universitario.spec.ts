@@ -7,8 +7,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 
-// El carnet universitario (ADR-150, ADR-191): mientras falte, «Hoy» lo pide en «Te toca»; se
-// completa en Ajustes con cuatro pares hexadecimales y el pendiente desaparece.
+// El carnet universitario son cuatro pares hexadecimales (ADR-150, ADR-191).
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

@@ -219,7 +219,6 @@ describe("personal desde la hoja del GAP", () => {
     );
     expect(after.some((row) => row.role === "OPERATOR")).toBe(true);
 
-    // La misma hoja otra vez no cambia nada ni se audita.
     const audits = (await importAudits()).length;
     const again = await load(admin, id, 1, changed);
     expect(again.unchanged).toBe(true);

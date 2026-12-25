@@ -2,8 +2,7 @@ import { downloadHref } from "@/app/_lib/download";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { type EvidenceFile, evidenceUnavailableReason } from "./delivery-labels";
 
-/** Los archivos de una entrega, para descargar. Es función y no componente para que los enlaces
- *  queden en el árbol de la página. */
+/** Es función y no componente para que los enlaces queden en el árbol de la página. */
 export function evidenceFiles(
   files: readonly EvidenceFile[],
   back: string,

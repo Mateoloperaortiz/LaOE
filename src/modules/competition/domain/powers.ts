@@ -34,10 +34,8 @@ import { currentResult, lockedMatchup, rescoreMatchup } from "./results";
 import type { Day } from "./schedule-pure";
 import { teamLabel } from "./team-pure";
 
-// Los poderes de The Games (ADR-098). La operación carga el reparto y marca las entregas; el líder de
-// base registra la tarjeta que recibe antes de empezar; revertir después de empezar es de la operación
-// y vuelve a calcular el resultado. Todo pasa por el candado de la competencia, así que dos pedidos a
-// la vez se atienden de a uno; los índices únicos lo respaldan.
+// Todo pasa por el candado de la competencia, así que dos pedidos a la vez se atienden de a uno;
+// los índices únicos lo respaldan (ADR-098).
 
 const reasonField = z.string().trim().min(2).max(200);
 
@@ -75,8 +73,6 @@ async function activeGrants(ctx: CommandContext, competitionId: string, teamId?:
       ),
     );
 }
-
-// --- Reparto y entregas --------------------------------------------------------------------------
 
 const importPowersInputSchema = z.object({ text: z.string().max(MAX_POWERS_TEXT) });
 type ImportPowersInput = z.input<typeof importPowersInputSchema>;
@@ -124,7 +120,7 @@ const addPowerInputSchema = z.object({
 });
 type AddPowerInput = z.input<typeof addPowerInputSchema>;
 
-/** Suma una tarjeta a un equipo, para corregir el reparto sin volver a pegarlo. */
+/** Para corregir el reparto sin volver a pegarlo. */
 export async function addPowerGrant(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -171,8 +167,7 @@ const deliverPowersInputSchema = z.object({
 });
 type DeliverPowersInput = z.input<typeof deliverPowersInputSchema>;
 
-/** Marca entregadas las tarjetas de una jornada: de todos, de un equipo o una sola. Solo cambian las
- *  que estaban sin entregar, así que repetir la orden no cambia nada. */
+/** Solo cambian las tarjetas que estaban sin entregar, así que repetir la orden no cambia nada. */
 export async function deliverPowerGrants(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -213,8 +208,7 @@ export async function deliverPowerGrants(
 const voidPowerInputSchema = z.object({ grantId: idField, reason: reasonField });
 type VoidPowerInput = z.input<typeof voidPowerInputSchema>;
 
-/** Anula una tarjeta mal asignada, con motivo. Una tarjeta usada no se anula: primero se revierte el
- *  uso. */
+/** Una tarjeta usada no se anula: primero se revierte el uso. */
 export async function voidPowerGrant(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -254,8 +248,6 @@ export async function voidPowerGrant(
   });
   return { changed: true };
 }
-
-// --- Declaración en la base ----------------------------------------------------------------------
 
 const declarePowerInputSchema = z.object({
   matchupId: idField,
@@ -299,7 +291,7 @@ async function lockAvailableGrant(
   return grant;
 }
 
-/** Guarda el uso. Los índices únicos atajan una tarjeta o un equipo que se registraron a la vez. */
+/** Los índices únicos atajan una tarjeta o un equipo que se registraron a la vez. */
 async function insertPowerUse(
   ctx: CommandContext,
   values: typeof competitionPowerUse.$inferInsert,
@@ -321,8 +313,11 @@ async function insertPowerUse(
   }
 }
 
-/** El líder registra la tarjeta que le entregó un equipo antes de empezar la base. Toma la entregada
- *  más antigua de ese poder para la jornada; repetir el mismo pedido no registra otra. */
+/**
+ * El líder registra la tarjeta que le entregó un equipo, con la rotación en curso y hasta que se
+ * cierran los poderes (ADR-106). Toma la entregada más antigua de ese poder para la jornada;
+ * repetir el mismo pedido no registra otra.
+ */
 export async function declarePower(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -405,7 +400,7 @@ const revertPowerInputSchema = z.object({
 });
 type RevertPowerInput = z.input<typeof revertPowerInputSchema>;
 
-/** El motivo de una reversión: obligatorio si la base ya empezó. */
+/** El motivo de una reversión: obligatorio con los poderes ya cerrados. */
 function revertReason(raw: string, started: boolean): string {
   const parsed = reasonField.safeParse(raw);
   if (parsed.success) return parsed.data;
@@ -413,9 +408,11 @@ function revertReason(raw: string, started: boolean): string {
   return t("T-3063");
 }
 
-/** Revierte un poder registrado. Antes de empezar la base lo quita el líder o la operación; después,
- *  solo la operación y con motivo, y si la base ya tiene resultado se vuelve a calcular con reversiones
- *  en el libro. La tarjeta vuelve a quedar disponible en su jornada. */
+/**
+ * Revierte un poder registrado. Antes de que se cierren los poderes lo quita el líder o la
+ * operación; después, solo la operación y con motivo, y si ya hay resultado se vuelve a calcular
+ * con reversiones en el libro. La tarjeta vuelve a quedar disponible en su jornada.
+ */
 export async function revertPowerUse(
   ctx: CommandContext,
   actor: CompetitionActor,

@@ -51,7 +51,6 @@ function Block({
   );
 }
 
-/** Las filas de un bloque, o la frase de que no hay ninguna. */
 function Rows({ empty, children }: { empty: string; children: ReactNode[] }) {
   return children.length === 0 ? (
     <p className="text-tinta-suave">{empty}</p>
@@ -119,7 +118,6 @@ function Pipelines({ boards }: { boards: Pipeline[] }) {
   );
 }
 
-/** Lo que les falta a los comités, cada cosa con el enlace a su ficha. */
 function AlertList({ alerts }: { alerts: ReturnType<typeof viabilityAlerts> }) {
   return (
     <ul className="flex list-none flex-col gap-2 p-0">

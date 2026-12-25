@@ -148,7 +148,7 @@ function isRoleTaken(error: unknown): boolean {
   );
 }
 
-/** Abre los cargos; una violación de los índices únicos (un titular y una codirección) es T-452. */
+/** Una violación de los índices únicos (un titular y una codirección) es T-452. */
 async function openRoles(
   exec: Executor,
   membership: CommitteeMembershipRef,
@@ -185,7 +185,6 @@ async function openRoles(
   }
 }
 
-/** Deja los cargos vivos de la pertenencia como dice la lista: cierra los que sobran y abre los nuevos. */
 export async function replaceRoles(
   exec: Executor,
   membership: CommitteeMembershipRef,
@@ -233,7 +232,6 @@ export async function replaceRoles(
   return { changed: true, before, after: wanted };
 }
 
-/** Cierra todos los cargos vivos de la pertenencia (al cerrar la pertenencia). */
 export async function endRoles(exec: Executor, membershipId: string, now: Date): Promise<void> {
   await exec
     .update(committeeRoleAssignment)
@@ -247,7 +245,6 @@ export async function endRoles(exec: Executor, membershipId: string, now: Date):
   await syncPrincipalRole(exec, membershipId);
 }
 
-/** Cierra los cargos vivos de todas las pertenencias de la persona (baja y anonimización). */
 export async function endRolesForPerson(
   exec: Executor,
   personId: string,
@@ -264,7 +261,6 @@ export async function endRolesForPerson(
   }
 }
 
-/** Recalcula el cargo principal de la pertenencia: el vivo de menor orden, o MIEMBRO. */
 async function syncPrincipalRole(exec: Executor, membershipId: string): Promise<void> {
   const [first] = await exec
     .select({ roleCode: committeeRoleAssignment.roleCode })

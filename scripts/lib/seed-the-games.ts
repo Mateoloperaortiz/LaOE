@@ -70,7 +70,6 @@ const captainsSheet = () =>
     ];
   }).join("\n");
 
-/** Las quince bases de una jornada, en orden. */
 async function createDayBases(
   actor: CompetitionActor,
   competitionId: string,
@@ -113,8 +112,7 @@ async function openFirstMarket(actor: CompetitionActor, competitionId: string): 
   await setMarketOpenAs(actor, competitionId, market.id, true);
 }
 
-/** Arma una competencia de ensayo completa y en vivo, con los comandos del dominio. Devuelve su id y
- *  los códigos de los equipos, que solo se ven esta vez. */
+/** Devuelve el id de la competencia y los códigos de los equipos, que solo se ven esta vez. */
 export async function buildTheGamesRehearsal(
   input: RehearsalInput,
 ): Promise<{ id: string; codes: string[] }> {

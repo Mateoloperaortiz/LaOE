@@ -27,10 +27,9 @@ import { gamesAdmin, seedTheGames } from "../factories/competition";
 import { DIAS } from "../helpers/hub";
 import { truncateAll } from "./db";
 
-// El contrato del hub de capitanes en la API pública v1 (ADR-096, ADR-099), tal como lo recibe DÍAS:
-// el código de estado y el cuerpo JSON de cada respuesta, con las rutas de verdad y el dominio de
-// verdad contra Postgres. Es una prueba de caracterización: fija lo que la casa responde hoy para que
-// un cambio de adentro no le mueva nada a DÍAS, que rechaza una forma de JSON que no conoce.
+// El contrato del hub de capitanes en la API pública v1, tal como lo recibe DÍAS (ADR-096,
+// ADR-099). Fija el código y el cuerpo JSON de cada respuesta porque DÍAS rechaza una forma de JSON
+// que no conoce.
 
 // El origen de DÍAS se fija antes del primer `getEnv()`: el `.env` local no decide quién escribe.
 await vi.hoisted(async () => {
@@ -122,7 +121,6 @@ async function enter(code: string): Promise<string> {
 
 const SESSION_GONE = { error: t("T-3038") };
 
-/** La sesión ya no vale: 401 con el motivo, en el estado y en la apuesta. */
 async function expectSessionGone(cookie: string, marketId: string): Promise<void> {
   await expectAnswer(await getState(cookie), 401, SESSION_GONE);
   await expectAnswer(await postBet({ marketId, pick: 2, stake: 100 }, cookie), 401, SESSION_GONE);

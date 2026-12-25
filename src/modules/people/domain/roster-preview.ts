@@ -314,7 +314,6 @@ async function warnInhabilities(
   }
 }
 
-/** El nombre de la fila y, donde no lo trae, el guardado (`stored`). */
 export function proposalName(
   row: PreviewRow,
   stored: { firstName: string; lastName: string } | undefined,
@@ -484,7 +483,7 @@ export async function getRosterPreview(jobId: string): Promise<RosterPreview | n
   };
 }
 
-/** El trabajo con su archivo ya leído; T-032 si no es una vista previa del roster que se pueda leer. */
+/** T-032 si no es una vista previa del roster que se pueda leer. */
 export async function readRosterJob(jobId: string) {
   const job = await getImportJob(jobId);
   if (!job?.fileKey || !job.termId) {

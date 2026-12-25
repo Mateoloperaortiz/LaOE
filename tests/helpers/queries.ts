@@ -1,13 +1,8 @@
 import { Client } from "pg";
 
-// Cuenta lo que una lectura le manda a PostgreSQL. Toda consulta del proceso pasa por `Client.query`
-// de `pg`, venga del pool (`getDb().select()…`, que pide una conexión por consulta) o de una conexión
-// prestada (una transacción): el ayudante lo envuelve mientras corre la función y lo devuelve al
-// terminar. No toca `src` ni depende de la configuración del contenedor (no usa `pg_stat_statements`).
-//
-// Cuenta todo lo que el proceso mande mientras la función corre, no solo lo que ella pida: sirve
-// porque las pruebas de integración van de a un archivo y de a una prueba. Quien lo use no deja otra
-// consulta en vuelo.
+// `countQueries` envuelve `Client.query` de `pg`, por donde pasa toda consulta del proceso, venga
+// del pool o de una transacción. Cuenta todo lo que el proceso mande mientras corre `run`: quien lo
+// use no deja otra consulta en vuelo.
 
 export interface CountedQuery {
   /** El SQL como salió, con sus `$1`: los valores no se guardan. */
@@ -32,9 +27,8 @@ function rowsOf(result: unknown): number {
 }
 
 /**
- * Corre `run` y devuelve su resultado con las consultas que salieron mientras tanto, en el orden en
- * que se mandaron. Una transacción cuenta también su `begin` y su `commit`: cada uno es un viaje a la
- * base.
+ * Las consultas van en el orden en que se mandaron. Una transacción cuenta también su `begin` y su
+ * `commit`: cada uno es un viaje a la base.
  */
 export async function countQueries<T>(
   run: () => Promise<T>,

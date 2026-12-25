@@ -179,7 +179,6 @@ export function isVoluntaryOccasion(row: {
   );
 }
 
-/** Si un reto admite un booster: por abrir o abierto, y con puntos. */
 export function challengeTakesBooster(challenge: {
   state: ChallengeState;
   basePoints: number;
@@ -189,7 +188,6 @@ export function challengeTakesBooster(challenge: {
   );
 }
 
-/** Si una ocasión admite un booster o una campaña: voluntaria y con puntos. */
 export function occasionTakesBoost(row: {
   kind: OccasionKind;
   category: OccasionCategory;

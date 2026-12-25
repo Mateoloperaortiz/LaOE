@@ -20,9 +20,8 @@ import { groupBy } from "@/shared/lib/group-by";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { interaction, recognition } from "../schema";
 
-// Reconocimientos (ADR-031, ADR-036): el destacado del mes que nombra el líder desde su tabla. Con
-// consentimiento de directorio se publica en la cartelera del comité en la misma transacción; sin
-// consentimiento queda registrado sin publicarse. La interacción se escribe aquí mismo.
+// Un reconocimiento de un comité se publica en su cartelera solo con consentimiento de directorio;
+// sin él queda registrado. La interacción se escribe aquí mismo, no por outbox (ADR-036).
 
 /** Categorías de Premios OE en el orden del Reglamento (art. 72; ADR-060); etiquetas en T-2320. */
 export const OE_AWARDS = [
@@ -126,7 +125,7 @@ function recognitionTitle(input: RecognitionInput, personName: string, monthLabe
   }
 }
 
-/** Lo publica en la cartelera del comité; sin consentimiento o sin comité no hay noticia. */
+/** Sin consentimiento o sin comité no hay noticia. */
 async function publishToCommittee(
   ctx: CommandContext,
   input: RecognitionInput,
@@ -267,7 +266,7 @@ export interface RecognitionView {
   createdAt: Date;
 }
 
-/** Todos los reconocimientos de una persona, del más reciente al más viejo (Persona 360). */
+/** Del más reciente al más viejo. */
 export async function listRecognitionsFor(personId: string): Promise<RecognitionView[]> {
   return getDb()
     .select({
@@ -287,7 +286,6 @@ export async function listRecognitionsFor(personId: string): Promise<Recognition
     .orderBy(desc(recognition.createdAt));
 }
 
-/** Reconocimientos de varias personas en un término (insignias del directorio y del comité). */
 export async function listRecognitionsByPeople(
   personIds: string[],
   termId: string,

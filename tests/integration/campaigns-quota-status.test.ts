@@ -26,9 +26,8 @@ import {
 import { type MailAccept, mailGate, mailInto, untilHeld } from "../helpers/comms";
 import { truncateAll } from "./db";
 
-// Lo que la pantalla de una campaña y la del cupo de correo le muestran a un ADMIN, y el comando
-// con el que cambia el margen (ADR-116). Todo por lo que exporta `comms`, con el reloj inyectado y
-// un transporte de pruebas.
+// Lo que las pantallas de una campaña y del cupo de correo le muestran a un ADMIN, y el comando con
+// el que cambia el margen (ADR-116).
 
 const RESERVE_KEY = "campaigns.transactionalReserve";
 const CUT_KEY = "campaigns.quotaCut";
@@ -50,7 +49,6 @@ function stubMail(name: MailProvider, accept: MailAccept | null = null): void {
   setMailTransportsForTests({ primary: mailInto([], accept, name), overflow: null });
 }
 
-/** Resend rechaza todo correo porque se acabó el cupo del día o el del mes. */
 function exhaustQuota(reason: "DAILY" | "MONTHLY"): void {
   const message =
     reason === "DAILY"
@@ -61,7 +59,7 @@ function exhaustQuota(reason: "DAILY" | "MONTHLY"): void {
   });
 }
 
-/** Una campaña a todas las personas de la prueba, programada para `NIGHT`; `suffix` distingue una segunda. */
+/** La audiencia son todas las personas de la prueba; `suffix` distingue una segunda campaña. */
 async function seedCampaign(suffix = ""): Promise<string> {
   return scheduleCampaignAt(NIGHT, await seedCampaignParts(suffix), `Novedades${suffix}`);
 }

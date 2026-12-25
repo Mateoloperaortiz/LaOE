@@ -57,7 +57,6 @@ export function splitList(raw: string): string[] {
     .filter(Boolean);
 }
 
-/** Cuántas veces aparece cada valor. */
 export function tally(values: string[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const value of values) {

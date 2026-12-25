@@ -138,7 +138,6 @@ describe("salida, reactivación y anonimización", () => {
     const leaveUntilOf = async () => (await membershipOf(personId))?.leaveUntil;
     expect(await leaveUntilOf()).toBe("2027-06-01");
 
-    // Al volver: sin regreso previsto y con la prueba del término anterior copiada al actual.
     await changeMembershipStatusAs(SYSTEM_ACTOR, personId, { to: "ACTIVE", reason: "Volvió" });
     expect(await leaveUntilOf()).toBeNull();
     const conditions = await db()
@@ -154,10 +153,7 @@ describe("salida, reactivación y anonimización", () => {
     expect(currentCondition).toMatchObject({ probation: true, reason: t("T-2276") });
   });
 
-  /**
-   * Sale a licencia en 2026-1, el semestre en que entró, con el regreso previsto dentro de la
-   * ventana; en prueba salvo que se diga que no.
-   */
+  /** En 2026-1, el semestre en que entró, y con el regreso previsto dentro de la ventana. */
   async function onLeaveWithProbation(email: string, probation = true) {
     const previous = await seedTerm("2026-1");
     const personId = await seedMember(email, { entryTermCode: "2026-1" });
@@ -383,7 +379,6 @@ describe("salida, reactivación y anonimización", () => {
     const consents = await listConsents(personId);
     expect(consents.find((item) => item.purpose === "MEMORIAL")?.live).toEqual(expect.anything());
     expect(consents.find((item) => item.purpose === "COMMUNICATIONS")?.live).toBeNull();
-    // Segunda baja: no hace nada.
     expect(
       await endMembershipAs(admin, personId, {
         endReason: "OTHER",

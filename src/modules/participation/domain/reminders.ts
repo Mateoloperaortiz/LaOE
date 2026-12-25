@@ -9,10 +9,8 @@ import { enqueueInBatches } from "./notification-batches";
 import { listOccasionsForTerm, type OccasionRow } from "./occasion-reads";
 import { type DueReminder, reminderSlots } from "./reminders-pure";
 
-// Recordatorios de participación (ADR-038): cada hora, las ocasiones que tocan aviso salen al bus
-// de notificaciones con su audiencia (el comité, los nuevos o todos los activos y honorarios).
-// comms entrega por push y descarta a quien ya recibió esa clave; la clave del outbox evita repetir
-// un envío pendiente dentro de la misma hora.
+// comms descarta a quien ya recibió la clave de un aviso; la del outbox evita repetir un envío
+// pendiente dentro de la misma hora (ADR-038).
 
 interface Audience {
   all: string[];
@@ -75,7 +73,7 @@ interface RemindersResult {
   enqueued: number;
 }
 
-/** Un tick horario del programado `reminders`; `now` es la hora del tick (el scheduler la manda en `at`). */
+/** `now` es la hora del tick: el scheduler la manda en `at`. */
 export async function runReminders(now = new Date()): Promise<RemindersResult> {
   const term = await getCurrentTerm(now);
   if (!term) {

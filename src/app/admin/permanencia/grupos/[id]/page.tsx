@@ -19,8 +19,7 @@ import { Candidates, MembersTable } from "./_ui/Members";
 import { importAction } from "./actions";
 import { addMemberNotice } from "./add-member-notice";
 
-// Detalle de un grupo de trabajo (ADR-036): miembros por nombre o por CSV, evaluadores (solo ADMIN)
-// y el estado de cada evaluación. El líder del grupo lo opera sin ver correos.
+// El líder del grupo lo opera sin ver correos; los evaluadores los cambia solo ADMIN (ADR-036).
 
 export async function generateMetadata({
   params,

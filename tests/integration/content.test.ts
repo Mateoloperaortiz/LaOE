@@ -123,7 +123,6 @@ describe("cartelera", () => {
     expect(await getPublicAnnouncement(draft.id)).toBeNull();
     expect((await getPublicAnnouncement(pinned.id))?.pinned).toBe(true);
 
-    // Un anuncio programado hacia el futuro todavía no sale.
     const future = await create("Futuro");
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       publishAnnouncement(ctx, future.id, new Date(Date.now() + 60 * 60_000)),

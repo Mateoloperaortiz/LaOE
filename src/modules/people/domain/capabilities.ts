@@ -38,13 +38,11 @@ const AREA_CAPABILITIES: Record<CommitteeArea, readonly CommitteeCapability[]> =
   finanzas: ["FINANCE"],
 };
 
-/** Filtra lo que no está en el vocabulario y devuelve las capacidades sin repetir, en su orden. */
 export function parseCapabilities(values: Iterable<string>): CommitteeCapability[] {
   const wanted = new Set(values);
   return COMMITTEE_CAPABILITIES.filter((capability) => wanted.has(capability));
 }
 
-/** Las áreas donde el actor tiene al menos una capacidad, en el orden de las pestañas. */
 export function areasFor(granted: Iterable<string>): CommitteeArea[] {
   const held = new Set(granted);
   return COMMITTEE_AREA_KEYS.filter((area) =>

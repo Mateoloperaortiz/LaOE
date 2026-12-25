@@ -38,8 +38,6 @@ export const macroeventDirectorInputSchema = z.object({
 
 export type MacroeventDirectorInput = z.input<typeof macroeventDirectorInputSchema>;
 
-// Mesa directiva de un macroevento.
-
 interface MacroeventRoleRow {
   code: string;
   label: string;
@@ -86,7 +84,7 @@ export async function listMacroeventBoard(editionId: string): Promise<Macroevent
   return rows.map((row) => ({ ...row, fullName: row.fullName ?? "" }));
 }
 
-/** Si la persona es titular o codirección de un cargo en la mesa de una edición. */
+/** La codirección también cuenta. */
 export async function isMacroeventDirector(
   personId: string,
   editionId: string,
@@ -107,7 +105,6 @@ export async function isMacroeventDirector(
   return row !== undefined;
 }
 
-/** Las ediciones en cuya mesa la persona tiene un cargo dado. */
 export async function listDirectedEditionIds(
   personId: string,
   roleCode: string,
@@ -186,7 +183,6 @@ export async function addMacroeventDirector(
   );
 }
 
-/** Los cargos de la persona en mesas de macroevento, para su empalme (ADR-197). */
 export async function listMyMacroeventSeats(
   personId: string,
   termId?: string,
@@ -224,7 +220,6 @@ export async function myEditionOffices(
   );
 }
 
-/** Si la persona dirige hoy esa área del macroevento. */
 export async function isEditionOfficer(
   personId: string | null,
   editionId: string,

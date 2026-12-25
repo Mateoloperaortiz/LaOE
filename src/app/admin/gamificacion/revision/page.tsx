@@ -19,9 +19,6 @@ import { evidenceFiles } from "../_ui/evidence-files";
 import { AnnulPanel } from "../_ui/ReasonPanel";
 import { reviewAction } from "./actions";
 
-// Bandeja de revisión de evidencias (ADR-067): pendientes del término con texto, imágenes y premio
-// reservado; aprobar entrega, rechazar con motivo y anular con step-up.
-
 export const metadata: Metadata = { title: tList("T-2405")[2] };
 
 type PendingReview = Awaited<ReturnType<typeof listPendingReviews>>[number];
@@ -45,8 +42,7 @@ function ReviewForms({ participationId, back }: { participationId: string; back:
   );
 }
 
-/** Una entrega de la bandeja, con lo que se decide según su estado. Es función y no componente para
- *  que sus enlaces de descarga queden en el árbol de la página. */
+/** Es función y no componente para que sus enlaces de descarga queden en el árbol de la página. */
 function submission(row: PendingReview, back: string, recentStepUp: boolean) {
   const { participation } = row;
   return (

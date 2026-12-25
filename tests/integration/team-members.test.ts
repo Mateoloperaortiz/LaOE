@@ -35,7 +35,6 @@ async function setup() {
     prepareMacroeventGroup(ctx, eventId, termId, "GAP"),
   );
   const actor = { personId: evaluatorId, ip: null };
-  /** Guarda a la persona en ese grupo como lo hace la pantalla del macroevento. */
   const save = (
     groupId: string,
     input: Omit<Parameters<typeof saveMacroeventMemberAs>[2], "personId">,
@@ -135,7 +134,6 @@ describe("áreas y acreditación de GT/GAP", () => {
       note: null,
       areas: ["GESTION_HUMANA"],
     });
-    // La evaluación, quién la puso y cuándo quedan en la auditoría del regreso.
     const returned = await getDb()
       .select({ entityId: auditLog.entityId, before: auditLog.before, after: auditLog.after })
       .from(auditLog)

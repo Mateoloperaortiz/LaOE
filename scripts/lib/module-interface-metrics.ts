@@ -1,8 +1,8 @@
 import ts from "typescript";
 import { isImportCall, lineOf, localTarget, parse, type TextFile } from "./ts-source";
 
-// Qué exporta el `index.ts` de cada módulo de `src/modules` y quién se lo importa por nombre (spec #238).
-// Un nombre se queda si lo importa un archivo de producción de fuera del módulo, o un componente del
+// Qué exporta el `index.ts` de cada módulo de `src/modules` y quién se lo importa por nombre. Un
+// nombre se queda si lo importa un archivo de producción de fuera del módulo, o un componente del
 // propio módulo, que no puede importar `domain/` (regla `componentes-sin-servidor`).
 
 interface IndexUse {
@@ -239,7 +239,6 @@ function returnedBy(fn: ts.Expression | undefined): (ts.Expression | undefined)[
   return returned.length > 0 ? returned : null;
 }
 
-/** Dónde se lee la fábrica de un `vi.mock`: su archivo, el módulo que simula y los archivos que hay. */
 interface MockSite {
   source: ts.SourceFile;
   module: string;
@@ -357,7 +356,6 @@ function mockedNames(
     : null;
 }
 
-/** Una carga de módulo en ejecución: `import()`, `require()`, `vi.importActual()` o `vi.importMock()`. */
 function isModuleLoad(call: ts.CallExpression): boolean {
   return (
     isImportCall(call) ||

@@ -32,8 +32,8 @@ import { runNotices } from "./domain/notices";
 import { recomputeEvent } from "./domain/recompute";
 import { recomputeSnapshots } from "./domain/snapshots";
 
-// Handlers del outbox de permanencia (ADR-012, ADR-036): el recompute corre fuera del request con
-// clave por término o por persona; los eventos de otros módulos solo lo encolan.
+// El recompute corre fuera del request, con clave por término o por persona; los eventos de otros
+// módulos solo lo encolan (ADR-036).
 
 async function enqueueRecompute(termId: string, personId: string | null = null) {
   await enqueueEvent(getDb(), recomputeEvent(termId, personId));
@@ -91,7 +91,7 @@ registerHandler("permanence.daily", async (_payload, ctx) => {
   ctx.log.info({ termId: term.id, rows }, "permanencia diaria recalculada");
 });
 
-// Avisos por push (ADR-038): programado `notices` a las 09:00, una vez por persona y aviso.
+// Programado a las 09:00, una vez por persona y aviso (ADR-038).
 registerHandler("permanence.notices", async (payload, ctx) => {
   const at = typeof payload.at === "string" ? new Date(payload.at) : new Date();
   const result = await runNotices(Number.isNaN(at.getTime()) ? new Date() : at);

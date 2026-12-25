@@ -19,8 +19,8 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../../_kit/group-badges";
 import { evaluateAction } from "./actions";
 
-// Bandeja de evaluaciones (12-permanencia, "Lo que ve el director de GH"): los grupos que evalúa el
-// actor (todos para ADMIN) con sus miembros; los botones de T-167 dentro de la ventana.
+// El actor ve los grupos que evalúa; ADMIN, todos. Los botones de T-167 salen dentro de la ventana
+// (12-permanencia).
 
 export const metadata: Metadata = { title: t("T-761") };
 

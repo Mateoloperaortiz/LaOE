@@ -6,9 +6,7 @@ import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
 import { openAs } from "./sessions";
 
-// Calendario personal (ADR-038): ADMIN abre una actividad general e2e-; el miembro toma la URL de
-// su calendario desde Ajustes, la descarga sin sesión y ve la actividad; regenerar invalida la URL
-// anterior.
+// Calendario personal (ADR-038): la URL se descarga sin sesión y regenerarla invalida la anterior.
 
 const TITLE = `e2e-agenda-${Date.now().toString(36)}`;
 

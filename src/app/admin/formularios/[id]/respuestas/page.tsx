@@ -11,8 +11,7 @@ import { isRecordId } from "@/shared/lib/record-id";
 import { answerText } from "../../../_kit/answers";
 import { ResourcePage } from "../../../_kit/ResourcePage";
 
-// Bandeja de respuestas de un formulario (ADR-037): el listado del kit con el formulario fijado y un
-// panel de solo lectura con las respuestas de cada envío (?ver=<id>).
+// `?ver=<id>` abre un panel de solo lectura con las respuestas de ese envío (ADR-037).
 
 export async function generateMetadata({
   params,

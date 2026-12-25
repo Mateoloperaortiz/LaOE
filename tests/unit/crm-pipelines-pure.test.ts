@@ -13,8 +13,6 @@ import {
 } from "@/modules/crm/domain/requests-pure";
 import { tList } from "@/shared/copy";
 
-// Pipelines, solicitudes y convocatorias sin I/O (ADR-037).
-
 describe("plantillas de pipeline", () => {
   it("la admisión y el patrocinio marcan las dos últimas etapas como ganada y perdida", () => {
     const admission = templateStages("ADMISSION", tList("T-965"));

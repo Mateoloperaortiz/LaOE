@@ -16,8 +16,8 @@ import { History } from "../_ui/History";
 import { personName } from "../_ui/person-name";
 import { saveCapEntryAction } from "../actions";
 
-// La bitácora de un comité (ADR-197): el plan del mes y una nota por reunión, que escribe su
-// acompañante del CAP (o la Presidencia), y la historia. La leen la Presidencia y el CAP.
+// La bitácora de un comité la escribe su acompañante del CAP o la Presidencia; la leen la
+// Presidencia y el CAP (ADR-197).
 
 const texts = tList("T-5130");
 export const metadata: Metadata = { title: texts[0] };

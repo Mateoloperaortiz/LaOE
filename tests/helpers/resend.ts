@@ -4,7 +4,6 @@ import { ResendTransport } from "@/shared/adapters/mail";
 
 export const FROM = "OE <noreply@example.test>";
 
-/** Lo que responde Resend cuando rechaza un envío. */
 export function resendFailure(
   name: ErrorResponse["name"],
   headers: Record<string, string> = {},
@@ -12,7 +11,7 @@ export function resendFailure(
   return { data: null, error: { name, message: "error de prueba", statusCode: 429 }, headers };
 }
 
-/** El transporte con el SDK y la espera de doble: entrega todo, salvo que la prueba diga otra cosa. */
+/** Entrega todo, salvo que la prueba diga otra cosa. */
 export function resendTransport() {
   const send = vi
     .fn<(_message: unknown, _options?: unknown) => Promise<CreateEmailResponse>>()

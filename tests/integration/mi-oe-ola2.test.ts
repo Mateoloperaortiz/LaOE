@@ -30,9 +30,6 @@ import {
 import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
-// Mi OE: la encuesta que se abre por su id con la sesión (ADR-174), la trayectoria verificable
-// (ADR-171) y el empalme entre semestres (ADR-172).
-
 beforeEach(truncateAll);
 afterAll(() => closeDb());
 
@@ -118,7 +115,6 @@ describe("la trayectoria verificable (ADR-171)", () => {
     expect(await getPublicCredential(publicId)).toMatchObject({ revoked: true });
     expect((await listTrajectory(personId))[0]?.credential).toBeNull();
 
-    // Volver a publicarla conserva el mismo identificador.
     expect(
       await publishCredentialAs(actor(personId), { kind: "COMMITTEE", sourceId: membershipId }),
     ).toEqual({ publicId });

@@ -35,7 +35,7 @@ const INBOX_FILTERS: Record<InboxFilter, readonly InboxKind[]> = {
   campanas: ["CAMPAIGN"],
 };
 
-/** El filtro al que pertenece un tipo: la etiqueta que lleva cada aviso en la lista. */
+/** Es también la etiqueta que lleva cada aviso en la lista. */
 export function kindFilter(kind: InboxKind): InboxFilter {
   return INBOX_FILTER_KEYS.find((key) => INBOX_FILTERS[key].includes(kind)) ?? "tramites";
 }
@@ -101,7 +101,6 @@ export async function listInbox(
     .limit(limit);
 }
 
-/** Cuántos avisos sin leer tiene la persona: el número de la campana. */
 export async function countUnreadInbox(personId: string): Promise<number> {
   return getDb().$count(inboxItem, and(eq(inboxItem.personId, personId), isNull(inboxItem.readAt)));
 }

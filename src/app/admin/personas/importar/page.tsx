@@ -31,8 +31,8 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { applyAction, discardAction, remapAction } from "./actions";
 import { jobUrl, parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
-// Asistente de importación del roster (13-importacion-del-roster.md, ADR-034): archivo y semestre,
-// columnas, revisión y confirmación con step-up.
+// El asistente va en cuatro pasos: archivo y semestre, columnas, revisión y confirmación con
+// step-up (13-importacion-del-roster.md, ADR-034).
 
 const [, importTitle] = tList("T-509");
 
@@ -367,7 +367,7 @@ function proposalSelection({ proposals }: RosterPreview, params: SearchParams): 
   return { stale, indexes, query: { seleccion: indexes.join(","), revision } };
 }
 
-/** El paso del trabajo que pide la URL. Confirmar pide step-up. */
+/** Confirmar pide step-up. */
 function jobStep(
   preview: RosterPreview,
   requested: string,

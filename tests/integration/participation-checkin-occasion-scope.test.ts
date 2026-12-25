@@ -9,11 +9,9 @@ import { holdTransaction, whileHeld } from "../helpers/locks";
 import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// La consola de una ocasión decide las asistencias de esa ocasión (ADR-122). El comando recibe la
-// ocasión de la página y la compara con la asistencia que toma: la de otra ocasión responde como una
-// que no existe (T-032) y no deja fila, puntos, auditoría ni evento. El lote («Aprobar todos») recibe
-// la misma ocasión: una sola asistencia ajena en la lista lo tumba entero. Y ninguno de los dos toma
-// nada de la otra ocasión: responde sin esperar a quien la retiene.
+// ADR-122: el comando compara la ocasión de la página con la asistencia que toma. La de otra
+// ocasión responde como una que no existe (T-032), no escribe nada y no espera a quien la retiene;
+// en el lote, una sola ajena lo tumba entero.
 
 const POINTS = 10;
 
@@ -42,7 +40,6 @@ async function statusOf(checkInId: string): Promise<string | undefined> {
   return row?.status;
 }
 
-/** Otra conexión retiene la ocasión y sus asistencias: quien las necesite hace cola. */
 function holdOccasion(occasionId: string) {
   return holdTransaction(async (tx) => {
     await tx.select().from(occasion).where(eq(occasion.id, occasionId)).for("update");

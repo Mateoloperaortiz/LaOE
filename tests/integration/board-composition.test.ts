@@ -8,9 +8,9 @@ import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } fro
 import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
-// La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos en el orden de los
-// Estatutos (art. 21), cada uno con su comité de trabajo y su estado. El CCM lo dirige la VP de
-// Comunicaciones y Mercadeo (art. 27.8), no la de Relaciones Públicas.
+// Los seis cargos en el orden de los Estatutos (art. 21), cada uno con su comité de trabajo
+// (ADR-194). El CCM lo dirige la VP de Comunicaciones y Mercadeo (art. 27.8), no la de Relaciones
+// Públicas.
 
 beforeEach(truncateAll);
 afterAll(closeDb);

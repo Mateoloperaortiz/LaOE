@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `permanence`.
-
 const id = z.string().min(1);
 
 /** Quien hizo el cambio; `null` cuando lo hace el sistema (el cierre aplicado por el job, una importación). */
@@ -23,7 +21,6 @@ export const permanenceClosed = defineEvent(
   z.object({ termId: id, nextTermId: id, actorId }),
 );
 
-/** La decisión de una persona en el cierre, por comité o para toda la OE. */
 export const permanenceDecided = defineEvent(
   "permanence.decided",
   z.object({

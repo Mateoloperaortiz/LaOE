@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { t } from "@/shared/copy";
 
-/** Las personas que encontró una búsqueda por nombre, con lo que se puede hacer con cada una; sin búsqueda, nada. */
 export function FoundPeople<Person>({
   q,
   people,

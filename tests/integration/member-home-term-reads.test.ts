@@ -10,11 +10,9 @@ import { type CountedQuery, countQueries } from "../helpers/queries";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (ADR-121). El layout y cada
-// página se llaman como funciones contra Postgres y se cuenta lo que mandan; solo se reemplaza
-// quién tiene la sesión. No es la cuenta de un request entero: los componentes async que devuelven
-// no corren acá, ni lo que React comparte en un render (`cache`), que cuenta
-// `render-shared-reads.test.ts`.
+// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (ADR-121). No es la cuenta de
+// un request entero: los componentes async que devuelven no corren acá, y lo que React comparte en
+// un render (`cache`) lo cuenta `render-shared-reads.test.ts`.
 
 const { default: AppLayout } = await import("@/app/app/layout");
 const { default: AppHome } = await import("@/app/app/page");

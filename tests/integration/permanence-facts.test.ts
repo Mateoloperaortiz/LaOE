@@ -38,9 +38,6 @@ import { personFacts } from "../helpers/person-facts";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// Restricciones del esquema de permanencia (03-modelo) y el cargador de hechos que alimenta el
-// cálculo (ADR-036).
-
 describe("esquema de permanencia", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -554,8 +551,6 @@ async function growingTerm() {
   return { termId, grow };
 }
 
-// La permanencia de una persona se arma con sus filas, sin leer a los demás miembros, sus ajustes
-// ni sus asistencias.
 describe("la permanencia de una persona no carga a toda la OE", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

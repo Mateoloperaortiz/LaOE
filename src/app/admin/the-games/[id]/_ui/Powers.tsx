@@ -20,9 +20,7 @@ import { formatDate, formatTime } from "@/shared/lib/dates";
 import { importPowersAction } from "../actions";
 import { OperationForm, type PanelContext, PowerMedal, Section, Submit, TeamChip } from "./shared";
 
-// El panel de Poderes (ADR-098): el reparto de cada equipo con sus entregas, los poderes registrados
-// en las bases con su efecto, y las reglas vigentes. Cada cambio pasa por un comando auditado; anular y
-// revertir piden motivo.
+// Cada cambio pasa por un comando auditado; anular y revertir piden motivo (ADR-098).
 
 function ReasonField({ id }: { id: string }) {
   return (
@@ -30,7 +28,7 @@ function ReasonField({ id }: { id: string }) {
   );
 }
 
-/** Una tarjeta del reparto, que se puede anular con motivo mientras no se use. */
+/** Se puede anular con motivo mientras no se use. */
 function Grant({ context, grant }: { context: PanelContext; grant: PowerBoardGrant }) {
   const states = tLabels("T-3046", GRANT_STATES);
   return (
@@ -103,7 +101,6 @@ function TeamGrants({ context, team }: { context: PanelContext; team: PowerBoard
   );
 }
 
-/** El reparto de cada equipo por jornada, con las entregas pendientes. */
 function Distribution({ context, teams }: { context: PanelContext; teams: PowerBoardTeam[] }) {
   return (
     <>
@@ -181,7 +178,7 @@ function outcomeOf(use: PowerBoardUse): string {
   return use.effect ? tLabels("T-3047", POWER_EFFECTS)[use.effect] : "—";
 }
 
-/** Un poder registrado en una base, que la operación puede revertir con motivo. */
+/** La operación puede revertirlo con motivo. */
 function RegisteredUse({ context, use }: { context: PanelContext; use: PowerBoardUse }) {
   const columns = tList("T-3088");
   return (

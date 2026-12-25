@@ -56,8 +56,7 @@ export async function listMarkets(competitionId: string, now = new Date()): Prom
   });
 }
 
-/** Lo que recibió cada apuesta de un equipo: el pago si acertó o la devolución (ADR-091). Para el hub
- *  de capitanes (ADR-096), que solo muestra las apuestas del propio equipo. */
+/** Para el hub de capitanes (ADR-096), que solo muestra las apuestas del propio equipo. */
 export async function listTeamBetReturns(
   competitionId: string,
   teamId: string,

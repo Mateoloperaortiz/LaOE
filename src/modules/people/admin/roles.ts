@@ -19,8 +19,6 @@ import {
 
 const checkboxValue = (checked: boolean) => (checked ? "true" : "");
 
-// Cargos de comité: catálogo editable (ADR-029, ADR-058).
-
 const [rolesPlural, roleSingular] = tList("T-421");
 const [
   codeLabel,

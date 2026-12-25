@@ -43,7 +43,6 @@ import { countPendingGamification } from "./rewards";
 // Los comandos abren su transacción aquí (ADR-012). Membresía, nombres y config se resuelven antes;
 // el guard público de terms usa ctx.tx para coordinar el cierre sin tomar otra conexión del pool.
 
-/** El término que contiene la fecha de inicio (en Bogotá) y la ventana por defecto. */
 async function resolveOccasionContext(startsAt: Date): Promise<OccasionContext> {
   const term = requireFound(await findTermContaining(todayKey(startsAt)), t("T-675"), "startsAt");
   const window = await requireConfig("checkin.defaultWindow");
@@ -77,7 +76,6 @@ export async function updateOccasionAs(
 export const openOccasionAs = asCommand(openOccasion);
 export const closeOccasionAs = asCommand(closeOccasion);
 
-/** Cancela la ocasión y, en la misma transacción, anula sus check-ins y revierte los créditos vivos. */
 export async function cancelOccasionAs(
   actor: Actor,
   id: string,
@@ -94,7 +92,6 @@ export async function cancelOccasionAs(
   });
 }
 
-/** Check-in propio: resuelve ocasión y membresía afuera; el cierre se valida dentro. */
 export async function checkInSelfAs(
   actor: PersonActor,
   input: { publicId: string; code?: string | null; boosterId?: string | null },
@@ -135,7 +132,10 @@ export async function checkInSelfAs(
   }
 }
 
-/** Alta por el organizador (anfitrión o admin): la autorización la decide la acción de la página. */
+/**
+ * Para el anfitrión o ADMIN; la autorización la decide quien llama (la acción o la API móvil), no
+ * este comando.
+ */
 export async function hostCheckInAs(
   actor: PersonActor,
   input: HostCheckInInput,
@@ -221,7 +221,6 @@ export async function closeTermPointsAs(
     if (openOccasions > 0) {
       throw new DomainError(t("T-646", { n: openOccasions }));
     }
-    // ADR-067: entregas de retos pendientes y premios reservados bloquean el cierre.
     const pending = await countPendingGamification(termId, ctx.tx);
     if (pending.pendingParticipations > 0 || pending.reservedRewards > 0) {
       throw new DomainError(

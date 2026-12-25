@@ -10,8 +10,6 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PlainTable } from "../_kit/table";
 
-// Rankings del término para GH (ADR-008, ADR-024): tableros completos de nuevos, veteranos y comités.
-
 export const metadata: Metadata = { title: tList("T-664")[0] };
 
 type PersonRank = Awaited<ReturnType<ReturnType<typeof peopleBoards>["rank"]>>[number];
@@ -19,7 +17,6 @@ type CommitteeRank = Awaited<ReturnType<typeof rankCommittees>>[number];
 
 // Son funciones y no componentes porque las pruebas buscan las filas en el árbol de la página.
 
-/** Un tablero con su tabla, o la frase de que todavía no hay a quién ordenar. */
 function board({
   title,
   intro,

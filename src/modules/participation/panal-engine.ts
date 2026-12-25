@@ -38,7 +38,6 @@ export function reachedPanalCheckpoints(words: number, score: number, geniusScor
   );
 }
 
-/** Las metas alcanzadas que todavía no se pagan. */
 export function owedPanalCheckpoints(
   game: Pick<PanalGameView, "words" | "score" | "awardedCheckpoints">,
   geniusScore: number,
@@ -48,7 +47,7 @@ export function owedPanalCheckpoints(
   );
 }
 
-/** Mezcla las letras de afuera; si quedaron igual, las corre un puesto para que se note. */
+/** Si las letras quedaron igual, las corre un puesto para que se note. */
 export function shufflePanalLetters(letters: readonly string[]): string[] {
   const next = [...letters];
   for (let i = next.length - 1; i > 0; i -= 1) {

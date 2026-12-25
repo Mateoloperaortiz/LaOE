@@ -1,8 +1,8 @@
 import { canParticipate, listActiveMemberRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 
-// Quién recibe cada aviso (ADR-038): comms resuelve la audiencia con lecturas de people. Quien está
-// en licencia conserva consulta de Mi OE, pero sigue excluido del push; los anonimizados también.
+// Quien está en licencia conserva la consulta de Mi OE, pero queda fuera del push; los anonimizados
+// también (ADR-038).
 
 /** Activos y honorarios: la audiencia de un anuncio general, una convocatoria o un recordatorio general. */
 export async function membersAudience(): Promise<string[]> {

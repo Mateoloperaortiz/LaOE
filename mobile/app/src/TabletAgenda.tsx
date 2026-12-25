@@ -159,7 +159,6 @@ function AgendaError({ error, retry }: { error: string; retry: () => void }) {
 
 type DetailResult = { attempt: number; row: Row; data: Screen | null; error: string | null };
 
-/** Pide el detalle de la actividad elegida. */
 function useActivityDetail(row: Row | undefined, focused: boolean) {
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState<DetailResult | null>(null);

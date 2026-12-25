@@ -16,9 +16,6 @@ import { AssemblyCards } from "./_ui/AssemblyCards";
 import { CommitteeRepresentation } from "./_ui/CommitteeRepresentation";
 import { Compliance } from "./_ui/Compliance";
 
-// Asambleas del término para GH (ADR-024, ADR-028, ADR-035): las asambleas, el cumplimiento por
-// persona y el ajuste individual del requisito con motivo.
-
 export const metadata: Metadata = { title: tList("T-665")[0] };
 
 export default async function AssembliesPage({ searchParams }: PageProps<"/admin/asambleas">) {

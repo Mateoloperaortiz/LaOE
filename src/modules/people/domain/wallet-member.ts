@@ -35,7 +35,6 @@ export async function getWalletMemberState(
   return row ?? null;
 }
 
-/** El prefijo de la clave del candado consultivo del ciclo de membresía: `wallet-member:<persona>`. */
 const LOCK_PREFIX = "wallet-member:";
 
 /**

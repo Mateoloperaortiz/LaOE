@@ -2,7 +2,6 @@ import type { PublicEdition } from "@/modules/events";
 import { dateKeyIn, daysBetween } from "@/shared/lib/dates-pure";
 import type { Admission } from "./open-admission";
 
-/** El momento del titular de la portada (ADR-189). */
 export type HomeMoment =
   | { kind: "convocatoria"; admission: Admission }
   | { kind: "evento"; edition: PublicEdition; days: number }

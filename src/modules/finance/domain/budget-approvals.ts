@@ -184,7 +184,7 @@ export function requestTransferAs(
   });
 }
 
-/** Pide el aval de un presupuesto en borrador. La solicitud guarda lo que se presentó. */
+/** La solicitud guarda lo que se presentó. */
 export function requestBudgetDraftApprovalAs(
   actor: Actor,
   id: string,

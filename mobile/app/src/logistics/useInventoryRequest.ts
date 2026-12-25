@@ -6,7 +6,7 @@ export const purposes = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] 
 type Purpose = (typeof purposes)[number];
 export type InventoryRequest = ReturnType<typeof useInventoryRequest>;
 
-/** La solicitud en curso. Vive aquí porque girar la tableta vuelve a montar sus paneles. */
+/** La solicitud en curso vive aquí porque girar la tableta vuelve a montar los paneles. */
 export function useInventoryRequest(data: InventoryPanelData, reload: () => void) {
   const { send, busy, message } = useSubmit();
   const [start, setStart] = useState(data.startsAt);

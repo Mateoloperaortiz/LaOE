@@ -49,7 +49,6 @@ function challengesFor(email: string) {
   return db().$count(otpChallenge, eq(otpChallenge.email, email));
 }
 
-/** Lo que el correo lleva fallado: la suma de los intentos de sus retos. */
 async function failedAttemptsFor(email: string) {
   const [row] = await db()
     .select({ n: sum(otpChallenge.attempts) })
@@ -72,7 +71,6 @@ function captureMail() {
   });
 }
 
-/** Un transporte que no logra enviar: lanza el error que le den. */
 function failing(name: MailTransport["name"], error: Error): MailTransport {
   return {
     name,
@@ -449,7 +447,6 @@ describe("tope acumulado del ingreso por código (ADR-113)", () => {
   it("el tope no toca el paso de seguridad: sus códigos se siguen emitiendo y sus fallos no suman al ingreso", async () => {
     const stepUp = (email: string) => verifyStepUp({ email, code: WRONG, sessionId: randomUUID() });
 
-    // Con el ingreso frenado, el paso de seguridad recibe su código.
     await seedAccount("frenada@eafit.edu.co");
     await failRounds("frenada@eafit.edu.co", 3, 5);
     await requestOtp({ email: "frenada@eafit.edu.co", ip: null, purpose: "STEP_UP" });

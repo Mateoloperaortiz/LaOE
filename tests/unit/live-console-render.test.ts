@@ -6,10 +6,8 @@ import { LiveConsole, type LiveData } from "@/modules/participation/components/L
 import { tList } from "@/shared/copy";
 import { STRANGERS } from "../helpers/strangers";
 
-// Lo que la consola en vivo de una ocasión dibuja con las etiquetas que le llegan por props
-// (ADR-126). Lo que entrega `liveConsoleLabels` lo fija `live-console-labels.test.ts`; acá se dibuja
-// el componente que las lee. Como la tabla de enum-label-pairs, compara con posiciones literales de
-// la lista.
+// Lo que entrega `liveConsoleLabels` lo fija `live-console-labels.test.ts`; acá se dibuja el
+// componente que lo lee. Compara con posiciones literales de la lista (ADR-126).
 
 type Recent = LiveData["recent"][number];
 
@@ -53,7 +51,6 @@ function counters(html: string): [string, string, string][] {
   ].map(([, label = "", status = "", count = ""]) => [status, label, count]);
 }
 
-/** De cada registro, lo que muestra de fuente y de estado. */
 function sourceAndStatus(html: string): [string, string][] {
   return [...html.matchAll(/<span class="text-tinta-suave">([^<]*)<\/span>/g)].map(
     ([, text = ""]) => {

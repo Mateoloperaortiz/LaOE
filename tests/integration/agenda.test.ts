@@ -20,9 +20,6 @@ import {
 import { memberActor } from "../factories/actor";
 import { db, truncateAll } from "./db";
 
-// Calendario personal (ADR-038): el token se crea al primer uso, resuelve a la persona, regenerarlo
-// invalida el anterior; la agenda trae lo general, las asambleas y sus comités.
-
 describe("token del calendario", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

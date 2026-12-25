@@ -1,5 +1,5 @@
-// El lector de códigos de la consola (ADR-191). Usa el nativo del navegador cuando existe y entiende
-// Code 128; si no, como en Safari de iPhone, la librería ZXing, que se carga solo al abrir la cámara.
+// Usa el lector nativo del navegador si entiende Code 128; si no, como en Safari de iPhone, la
+// librería ZXing, que se carga solo al abrir la cámara (ADR-191).
 
 type OnRead = (code: string) => void;
 

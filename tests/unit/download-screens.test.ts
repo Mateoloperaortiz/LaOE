@@ -379,8 +379,7 @@ describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantall
   });
 });
 
-// Las mismas dos pantallas dicen por qué falló una evidencia: el motivo que el job dejó en la fila
-// va junto al estado de la imagen, como en `/admin/medios`.
+// El motivo que el job dejó en la fila va junto al estado de la imagen, como en `/admin/medios`.
 describe("la revisión de evidencias dice por qué no se procesó una imagen", () => {
   it.each([
     ["la bandeja de revisión", screens.reviewTray],
@@ -414,7 +413,6 @@ describe("aviso de exporte recortado en las pantallas que arman su enlace", () =
     };
   }
 
-  /** Lo que dicen los avisos que la pantalla pinta. */
   function notices(page: ReactNode): unknown[] {
     return elements(page)
       .filter((element) => element.type === "output")

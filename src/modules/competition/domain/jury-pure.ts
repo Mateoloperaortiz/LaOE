@@ -8,13 +8,11 @@ import {
 import { cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
-// Las notas de los jurados de The Challenge (ADR-103), sin I/O. Cada jurado califica por aparte con la
-// rúbrica; aquí se lee la tabla que se pega de un jurado y se ordena a los equipos con el promedio de
-// cada criterio. Las notas no dan puntos: el podio lo pone la Dirección (ADR-100).
+// Cada jurado califica por aparte y el orden sale del promedio de cada criterio (ADR-103). Las
+// notas no dan puntos: el podio lo pone la Dirección (ADR-100).
 
 export const MAX_JURY_TEXT = 20_000;
 export const MAX_JUDGE_NAME = 60;
-/** Los puntos del podio de The Challenge, del primero al tercero. */
 export const PODIUM_POINTS = [2000, 1000, 500] as const;
 
 export type JuryProblem =
@@ -29,7 +27,6 @@ interface JuryRow {
   scores: number[];
 }
 
-/** Una celda con un número: entero o con decimales, con punto o coma. */
 function cellNumber(cell: string): number | undefined {
   const value = cell.trim().replace(",", ".");
   return /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
@@ -109,7 +106,6 @@ export interface JuryTeamResult {
 
 const sameTotal = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-/** El orden de los equipos con las notas de todos los jurados, de mayor a menor total. */
 export function juryRanking(
   criteria: readonly Pick<RubricCriterion, "weight">[],
   teamIds: readonly string[],

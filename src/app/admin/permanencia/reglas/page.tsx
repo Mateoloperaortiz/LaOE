@@ -19,8 +19,6 @@ import { ImpactPanel } from "./_ui/ImpactPanel";
 import { TableActions } from "./_ui/TableActions";
 import { deleteRuleAction, saveRuleAction } from "./actions";
 
-// Tablas de permanencia (ADR-036): la general de GH y las de los comités en una vista.
-
 export const metadata: Metadata = { title: t("T-710") };
 
 export default async function PermanenceRulesPage({

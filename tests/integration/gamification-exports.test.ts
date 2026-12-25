@@ -14,8 +14,7 @@ import {
 import { badgeIdOf } from "../helpers/challenge-reads";
 import { truncateAll } from "./db";
 
-// Exportes personales de la gamificación (ADR-067): "retos" lista entregas con premio e "insignias"
-// los logros de la colección; ambos piden step-up (personalData) en la interfaz.
+// Los dos exportes llevan `personalData`, así que `/api/export/[tipo]` exige step-up (ADR-067).
 
 describe("exportes de gamificación", () => {
   beforeEach(truncateAll);

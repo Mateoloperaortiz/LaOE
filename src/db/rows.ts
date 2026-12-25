@@ -3,7 +3,6 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
-/** Lo que se buscó; si no existe, el comando se rechaza con `message`. */
 export function requireFound<T>(
   value: T | null | undefined,
   message = t("T-032"),
@@ -13,7 +12,6 @@ export function requireFound<T>(
   return value;
 }
 
-/** La fila que se buscó; si no existe, el comando se rechaza con `message`. */
 export async function requireRow<Row>(
   query: PromiseLike<Row[]>,
   message?: string,
@@ -38,7 +36,7 @@ export function countOf(table: PgTable, where: SQL | undefined): SQL<number> {
   return sql<number>`(select count(*) from ${table} where ${where})`.mapWith(Number);
 }
 
-/** La página que se pide; la primera es la 1. */
+/** La primera página es la 1. */
 export interface PageRequest {
   page: number;
   pageSize: number;

@@ -10,8 +10,8 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PageHeader } from "../../_ui/PageHeader";
 import { voteAction } from "./actions";
 
-// Las votaciones de una asamblea desde el celular (ADR-180): vota quien tiene su asistencia
-// aprobada, una vez por consulta. Las consultas cambian en vivo (ADR-179).
+// Vota quien tiene su asistencia aprobada, una vez por consulta (ADR-180). Las consultas cambian en
+// vivo (ADR-179).
 
 export const metadata: Metadata = { title: tList("T-5002")[0] };
 

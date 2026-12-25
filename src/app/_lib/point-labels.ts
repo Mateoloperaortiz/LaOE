@@ -24,7 +24,6 @@ export function familyProgress({ progress: { current, next }, levels }: Collecti
   return { total, text: t("T-2483", { n: current, total }) };
 }
 
-/** De dónde salió un booster: el logro que lo dio o el motivo de quien lo otorgó. */
 export function boosterOriginText({ origin }: Pick<BoosterView, "origin">) {
   if (!origin) return null;
   return origin.kind === "MANUAL"

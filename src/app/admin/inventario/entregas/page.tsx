@@ -16,8 +16,7 @@ import { ResultBanner } from "../../_kit/ResultBanner";
 import { DeliveryConsole } from "./_ui/DeliveryConsole";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 
-// Entregas y devoluciones (ADR-150, ADR-191): la pantalla de campo del CML y de la VP. Sin una
-// reserva abierta, lista lo que hay por entregar o recibir; con una, abre la consola.
+// La pantalla de campo del CML y de la VP administrativa (ADR-150, ADR-191).
 
 export default async function DeliveriesPage({
   searchParams,

@@ -3,7 +3,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 
 type Goal = Awaited<ReturnType<typeof listActiveGoals>>[number];
 
-/** Una meta colectiva y cuánto va (ADR-177). */
 export function GoalProgress({ goal }: { goal: Goal }) {
   return (
     <>

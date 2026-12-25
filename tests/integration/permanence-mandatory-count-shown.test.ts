@@ -24,15 +24,10 @@ import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// Cuántas asambleas obligatorias lleva firmadas una persona y de cuántas, como lo muestra
-// `permanence` en sus cuatro superficies: el Desglose en `/app/permanencia` y en la pestaña
-// Permanencia de la Persona 360 (T-124), la celda «n / total» de la mesa de cumplimiento y la
-// columna «n de total» de su CSV. Las pantallas se montan enteras contra Postgres; solo se
-// reemplaza quién tiene la sesión.
-//
-// La fuente no es la misma en las cuatro, y eso también queda fijado (ADR-036): con el término
+// La cuenta de obligatorias sale en cuatro superficies: el Desglose en `/app/permanencia` y en la
+// Persona 360, la mesa de cumplimiento y su CSV. La fuente no es la misma (ADR-036): con el término
 // abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado; con el
-// término cerrado las cuatro leen el snapshot congelado.
+// término cerrado las cuatro leen el congelado.
 
 const { default: PermanencePage } = await import("@/app/app/permanencia/page");
 const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
@@ -44,10 +39,7 @@ const { complianceResource } = await import("@/modules/permanence/admin");
 /** La cabecera «Obligatorias» del exporte de cumplimiento, la última de T-836. */
 const mandatoryHeader = tList("T-836").at(-1) ?? "";
 
-/**
- * La línea de T-124 del Desglose que montó una pantalla, como queda dibujada; nulo si el Desglose
- * no la trae, que es lo que pasa con quien no se evalúa.
- */
+/** Nulo si el Desglose no trae la línea, que es lo que pasa con quien no se evalúa. */
 function mandatoryLine(screen: ReactNode, where: string): string | null {
   const breakdown = elements(screen).find((item) => item.type === PermanenceBreakdown);
   if (!breakdown) {
@@ -65,7 +57,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
   });
   afterAll(closeDb);
 
-  /** Lo que lee el miembro en `/app/permanencia`. */
   async function memberReads(personId: string): Promise<string | null> {
     session.actor = memberActor(personId);
     const page = await PermanencePage({
@@ -75,7 +66,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
     return mandatoryLine(page, "/app/permanencia");
   }
 
-  /** Lo que lee GH en la pestaña Permanencia de la Persona 360. */
   async function ghReadsInTab(personId: string): Promise<string | null> {
     session.actor = adminActor(w.actor.personId);
     const page = await PersonPage({
@@ -90,7 +80,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
     return mandatoryLine(drawn, "la pestaña de permanencia");
   }
 
-  /** La última celda de la fila de la persona en la mesa de cumplimiento. */
   async function ghReadsInTable(personId: string): Promise<unknown> {
     session.actor = adminActor(w.actor.personId);
     const page = await CompliancePage({
@@ -112,7 +101,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
       .at(-1)?.props.children;
   }
 
-  /** La columna «Obligatorias» de la fila de la persona en el exporte de cumplimiento. */
   async function ghReadsInCsv(personId: string): Promise<unknown> {
     const { rows } = await complianceResource.list({
       q: "",
@@ -127,7 +115,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
     return complianceResource.exportRow(row)[mandatoryHeader];
   }
 
-  /** Las cuatro superficies, como están ahora mismo. */
   async function shown(personId: string) {
     return {
       memberPage: await memberReads(personId),
@@ -137,7 +124,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
     };
   }
 
-  /** Lo que dice cada superficie cuando la persona lleva `n` de `total`. */
   const says = (n: number, total: number) => ({
     memberPage: t("T-124", { n, total }),
     personTab: t("T-124", { n, total }),
@@ -163,7 +149,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
       checkInClosesAt: new Date("2024-10-15T23:00:00Z"),
     });
 
-  /** GH le ajusta el requisito a la persona, con motivo (ADR-024). */
   const adjust = (
     personId: string,
     requiredOrdinary: number,

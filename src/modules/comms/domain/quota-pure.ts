@@ -1,8 +1,6 @@
 import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/lib/dates-pure";
 
-// El cupo de correo, el de las campañas y su corte, sin I/O (ADR-023).
-
 type Route = "primary" | "overflow";
 
 /** Resend mientras el contador del día esté por debajo del límite; desde ahí, SES. */
@@ -25,9 +23,7 @@ export function campaignRoom(ceiling: number, sentToday: number, claimed: number
   return Math.max(0, ceiling - sentToday - claimed);
 }
 
-// El corte por cuota (ADR-116).
-
-/** Lo que deja escrito un rechazo por cuota: quién rechazó, por qué, la hora del lote y hasta cuándo. */
+/** El corte que deja un rechazo por cuota (ADR-116); `at` es la hora del lote. */
 export interface QuotaCut {
   provider: string;
   reason: QuotaReason;
@@ -47,23 +43,19 @@ const BURST_CUT_DEFAULT_MINUTES = 15;
 const BURST_CUT_MAX_MINUTES = 60;
 
 /**
- * La zona por la que el proveedor cuenta su cupo del día (ADR-121). Resend lo cuenta por día calendario
- * UTC, no por una ventana móvil de 24 horas (su documentación, consultada el 2026-10-10): en Colombia
- * ese día empieza a las 7:00 p. m.
+ * La zona por la que Resend cuenta su cupo del día (ADR-121): día calendario UTC, no una ventana
+ * móvil de 24 horas. En Colombia ese día empieza a las 7:00 p. m.
  */
 const PROVIDER_DAY_ZONE = "UTC";
 
-/** Cuándo empezó el día del proveedor en que cae ese instante: desde ahí cuenta su cupo del día. */
 export function providerDayStart(at: Date): Date {
   return startOfTodayIn(PROVIDER_DAY_ZONE, at);
 }
 
-/** Cuándo empieza el día siguiente del proveedor: ahí su cupo del día vuelve a empezar. */
 export function providerDayEnd(at: Date): Date {
   return startOfNextDayIn(PROVIDER_DAY_ZONE, at);
 }
 
-/** La medianoche del primer día del mes que le sigue a ese instante en la zona dada. */
 function startOfNextMonthIn(timeZone: string, at: Date): Date {
   const [year = 0, month = 1] = dateKeyIn(timeZone, at).split("-").map(Number);
   const first =
@@ -130,7 +122,6 @@ export function readQuotaCut(stored: StoredQuotaCut | null, timeZone: string): Q
   };
 }
 
-/** Como queda guardado un corte. */
 export function storeQuotaCut(cut: QuotaCut): Exclude<StoredQuotaCut, string> {
   return {
     provider: cut.provider,

@@ -11,8 +11,6 @@ import {
 } from "@/modules/participation/sudoku-play";
 import type { SudokuPlay } from "@/modules/participation/sudoku-types";
 
-// Reductor del estado de juego (ADR-078): lo que la persona escribe, sin navegador.
-
 const GIVENS = "053000610800901030001700409092008300307000906006300840208009700060403008049000520";
 const SOLUTION =
   "953284617874961235621735489492658371387142956516397842238519764765423198149876523";

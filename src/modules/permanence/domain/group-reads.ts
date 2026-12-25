@@ -8,8 +8,6 @@ import { loadCommitteeNames, loadPersonNames } from "./names";
 import { groupParamsSchema, type WorkGroupKind } from "./params";
 import type { Evaluation } from "./permanence-types";
 
-// Los grupos de trabajo (ADR-036): sus lecturas y los roles que se derivan de sus datos.
-
 export interface GroupRef {
   id: string;
   name: string;
@@ -24,19 +22,16 @@ const REF_COLUMNS = {
   code: workGroup.code,
 };
 
-/** Quienes siguen en esos grupos. */
 export function liveMembersOf(groupIds: string[]) {
   return and(inArray(workGroupMembership.groupId, groupIds), isNull(workGroupMembership.leftAt));
 }
 
 interface MyGroupRoles {
-  /** Grupos que la persona lidera en el término. */
   leads: GroupRef[];
-  /** Grupos que la persona evalúa en el término. */
   evaluates: GroupRef[];
 }
 
-/** Roles derivados de los datos (no permisos técnicos): líder o evaluador de grupos del término. */
+/** Se derivan de los datos; no son permisos técnicos. */
 export async function listMyGroupRoles(personId: string, termId: string): Promise<MyGroupRoles> {
   const db = getDb();
   const leads = await db
@@ -154,7 +149,6 @@ export async function getGroup(id: string): Promise<WorkGroupRow | null> {
   return row ?? null;
 }
 
-/** Identifica la actividad de decoración para el onboarding por su código en el término. */
 export async function isOfficeDecorationGroup(termId: string, groupId: string): Promise<boolean> {
   const [group] = await getDb()
     .select({ code: workGroup.code, params: permanenceRule.params })
@@ -252,7 +246,7 @@ export async function listGroupOptions(): Promise<Array<GroupRef & { termId: str
     .orderBy(asc(workGroup.name));
 }
 
-/** Ids de los grupos en los que la persona está viva (para no ofrecerle su propia convocatoria). */
+/** Solo los grupos en los que sigue, para no ofrecerle su propia convocatoria. */
 export async function listGroupIdsOf(personId: string): Promise<string[]> {
   const rows = await getDb()
     .select({ groupId: workGroupMembership.groupId })

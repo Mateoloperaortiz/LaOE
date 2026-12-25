@@ -27,10 +27,9 @@ import {
   requireSeedAdmin,
 } from "./seed-common";
 
-// Datos sintéticos del CRM (ADR-037): formularios, pipeline de admisión con tarjetas, organizaciones
-// con contactos externos y un pipeline de patrocinio por edición, solicitudes y convocatorias. Todo
-// "de prueba": correos oe.demo.*@eafit.edu.co para estudiantes y oe.demo.*@example.com para contactos
-// externos. Idempotente por slug, nombre o título; nunca corre en producción (lo verifica seed.ts).
+// Datos sintéticos del CRM (ADR-037): correos oe.demo.*@eafit.edu.co para estudiantes y
+// oe.demo.*@example.com para contactos externos. Idempotente por slug, nombre o título; nunca corre
+// en producción (lo verifica `seed.ts`).
 
 interface Stage {
   id: string;
@@ -295,7 +294,6 @@ const PROSPECTS = [
   { firstName: "Esteban", lastName: "Vargas", interests: ["Eventos"] },
 ];
 
-// Postulantes sintéticos: respuesta al formulario público y tarjeta en el pipeline.
 async function seedApplicants(db: Db, admin: string, admission: Pipe, formId: string) {
   const [received, interview, admitted, , notAdmitted] = admission.stages;
   if (!received || !interview || !admitted || !notAdmitted) throw new Error("faltan etapas");
@@ -658,7 +656,7 @@ async function seedCalls(db: Db, admin: string, termId: string, gapFormId: strin
   }
 }
 
-/** Siembra el CRM y sus formularios; espera personas, comités, grupos, ediciones y el admin ya sembrados. */
+/** Espera personas, comités, grupos, ediciones y el admin ya sembrados. */
 export async function seedCrm(db: Db, termId: string): Promise<void> {
   const admin = await requireSeedAdmin(db);
   const editionId = await demoEditionId(db);

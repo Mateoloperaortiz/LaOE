@@ -8,8 +8,8 @@ export interface IssueGrantState {
   expiresAt: string | null;
   error: string | null;
   /**
-   * El tipo de enlace que queda elegido en el formulario. Solo viene cuando la emisión no tuvo
-   * respuesta (ADR-118); con una respuesta de la casa el campo vuelve a activación.
+   * Solo viene cuando la emisión no tuvo respuesta (ADR-118); con una respuesta de la casa el campo
+   * vuelve a activación.
    */
   kind?: AccessGrantKind;
 }
@@ -22,8 +22,8 @@ export const initialIssueGrantState: IssueGrantState = {
 };
 
 /**
- * La emisión no tuvo respuesta: el panel conserva lo que mostraba, pinta el aviso y deja elegido el tipo
- * de enlace que se pidió. Sin esto el campo vuelve solo a activación y el reintento emite el otro tipo.
+ * Si la emisión no tuvo respuesta, el panel conserva lo que mostraba y el tipo de enlace que se
+ * pidió. Sin esto el campo vuelve solo a activación y el reintento emite el otro tipo.
  */
 export function issueGrantRejected({
   previous,

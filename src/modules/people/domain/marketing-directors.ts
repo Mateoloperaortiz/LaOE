@@ -12,7 +12,6 @@ import { OPERATING_STATUSES } from "./access-pure";
 
 const isEligible = and(inArray(membership.status, OPERATING_STATUSES), isNull(person.anonymizedAt));
 
-/** Dirige el Mercadeo de un comité en el término, con el cargo y la pertenencia vivos. */
 const directsMarketing = (termId: string) =>
   and(
     eq(committeeRoleAssignment.termId, termId),

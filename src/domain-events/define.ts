@@ -1,9 +1,8 @@
 import type { z } from "zod";
 
-// Contratos de los eventos de dominio (ADR-084): un nombre y el esquema de su payload. Viven en
-// esta capa neutral, un archivo por módulo productor, porque quien escucha un evento casi nunca
-// puede importar a quien lo emite. Aquí no entra nada de módulos ni de la base.
-// Los valores de un enum de la base viajan como texto: uno nuevo no debe dejar eventos en dead letter.
+// Un archivo por módulo productor, en una capa neutral porque quien escucha un evento casi nunca
+// puede importar a quien lo emite: aquí no entra nada de módulos ni de la base (ADR-084). Los
+// valores de un enum viajan como texto: uno nuevo no debe dejar eventos en dead letter.
 
 export interface DomainEventDefinition<
   Type extends string = string,

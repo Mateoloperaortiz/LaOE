@@ -6,8 +6,8 @@ import { t } from "@/shared/copy";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { InventoryFrame } from "../_ui/InventoryFrame";
 
-// Las etiquetas para imprimir (ADR-150): un Code 128 por unidad identificada, o uno por material
-// cuando se lleva por cantidades. Al imprimir solo quedan las etiquetas.
+// Un Code 128 por unidad identificada, o uno por material cuando se lleva por cantidades (ADR-150).
+// Al imprimir solo quedan las etiquetas.
 
 export default async function InventoryLabelsPage({
   searchParams,

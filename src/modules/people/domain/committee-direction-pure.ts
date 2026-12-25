@@ -1,7 +1,7 @@
 import { t } from "@/shared/copy";
 
-// Reglas puras de la dirección del comité (ADR-058): cómo se leen varios cargos y qué cambio de
-// cargos puede hacer cada quien. Sin I/O: el comando trae los estados y traduce el código a texto.
+// Reglas puras de la dirección del comité (ADR-058): el comando trae los estados y lanza el error
+// con `rolesChangeMessage`.
 
 /** El código de quien está en el comité sin ningún cargo. */
 export const MEMBER_ROLE = "MIEMBRO";
@@ -61,7 +61,6 @@ export function rolesKey(roles: readonly RoleKey[]): string {
     .join("+");
 }
 
-/** El cargo obligatorio cuyo titular quedaría vacante con el cambio, si hay alguno. */
 export function vacatedRequiredRole(
   current: readonly RoleState[],
   target: readonly RoleState[],
@@ -106,7 +105,6 @@ export function checkRolesChange(input: {
   return null;
 }
 
-/** El texto de un error de cambio de cargos, con el cargo vacante cuando aplica. */
 export function rolesChangeMessage(
   error: RolesChangeError,
   current: readonly RoleState[],

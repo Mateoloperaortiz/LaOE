@@ -5,7 +5,6 @@ import { deletePhotosFor } from "./domain/media";
 import { queueFullVariantBackfill } from "./domain/media-backfill";
 import { processMedia } from "./domain/media-process";
 
-// Variantes de imagen por outbox (ADR-022): encoladas al confirmar una subida.
 onEvent(mediaProcess, async ({ assetId }, ctx) => {
   const outcome = await processMedia(assetId);
   ctx.log.info({ assetId, outcome }, "medio procesado");

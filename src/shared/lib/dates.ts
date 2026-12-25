@@ -62,7 +62,6 @@ export function todayKey(now = new Date()): string {
   return dateKeyIn(getEnv().APP_TIMEZONE, now);
 }
 
-/** Suma días hábiles a partir de un instante, contados sobre el día civil de la zona de la app. */
 export function addBusinessDays(from: Date, days: number): Date {
   return addBusinessDaysIn(getEnv().APP_TIMEZONE, from, days);
 }
@@ -71,7 +70,6 @@ export function bogotaInputToUtc(value: string): Date {
   return zonedInputToUtc(value, getEnv().APP_TIMEZONE);
 }
 
-/** Las `hour` en punto de ese día ("AAAA-MM-DD") en la zona de la app. */
 export function bogotaHourToUtc(dayKey: string, hour: number): Date {
   return atHourIn(getEnv().APP_TIMEZONE, dayKey, hour);
 }

@@ -10,7 +10,6 @@ import { BOARD_SEATS, type BoardSeat } from "./appointment-kinds";
 // la membresía activa u honoraria. Si una vicepresidencia no tiene a nadie así, decide la Presidencia;
 // si falta la Presidencia, sus decisiones esperan. Nunca se presta ADMIN.
 
-/** Las personas con ese nombramiento en el término y la membresía activa u honoraria. */
 async function operatingHolders(
   termId: string,
   seat: BoardSeat,
@@ -47,7 +46,6 @@ export async function seatAuthorityInTerm(
   return (await operatingHolders(termId, seat, exec)).length > 0 ? null : "PRESIDENCY";
 }
 
-/** Lo mismo en el término vigente. */
 export async function currentSeatAuthority(
   personId: string,
   seat: BoardSeat,
@@ -59,7 +57,7 @@ export async function currentSeatAuthority(
   return seatAuthorityInTerm(personId, seat, current.id, exec);
 }
 
-/** Los cargos por los que esa persona decide en el término, en el orden de los Estatutos. */
+/** En el orden de los Estatutos. */
 export async function seatsDecidedBy(
   personId: string,
   termId: string,
@@ -73,7 +71,6 @@ export async function seatsDecidedBy(
   return seats;
 }
 
-/** Quiénes deciden hoy por el cargo: sus titulares o, si la VP falta, la Presidencia. */
 export async function seatDeciders(
   seat: BoardSeat,
   termId: string,
@@ -84,7 +81,7 @@ export async function seatDeciders(
   return operatingHolders(termId, "PRESIDENT", exec);
 }
 
-/** Lo mismo en el término vigente; sin término no decide nadie. */
+/** Sin término vigente no decide nadie. */
 export async function currentSeatDeciders(
   seat: BoardSeat,
   now: Date,

@@ -90,7 +90,7 @@ export function visibleStatus<S extends string>(
 
 type RunTable = typeof game2048Run | typeof sudokuRun | typeof colorRun;
 
-/** Las partidas de la persona, de la más nueva a la más vieja. */
+/** De la más nueva a la más vieja. */
 export async function runsOf<T extends RunTable>(
   db: Executor,
   table: T,
@@ -103,7 +103,6 @@ export async function runsOf<T extends RunTable>(
     .orderBy(desc(table.day), desc(table.createdAt));
 }
 
-/** Lo que la pantalla de hoy muestra de esas partidas: la abierta, la que premió y las del semestre. */
 export async function todayRunsOf<T extends RunTable>(
   db: Executor,
   table: T,

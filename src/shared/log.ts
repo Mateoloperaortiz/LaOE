@@ -12,7 +12,6 @@ import {
 const isProduction = process.env.NODE_ENV === "production";
 const pretty = !isProduction && !process.env.CI && process.stdout.isTTY;
 
-/** Lo que sale en lugar de una línea que no se pudo revisar, o que no se dejó escribir. */
 const UNREVIEWED_LINE = "registro: una línea no se pudo revisar y no se escribió";
 
 /** Las cuatro claves que el registro no escribe, estén donde estén. */
@@ -39,7 +38,6 @@ const NAMES_SOMETHING_TO_REVIEW = new RegExp(
  */
 type Place = "line" | "error" | "errors" | "request" | "headers" | "data";
 
-/** Dónde queda lo que cuelga de `key`. */
 function placeUnder(place: Place, key: string, inner: unknown): Place {
   if (place === "line" && key === "err") {
     return "error";
@@ -132,11 +130,10 @@ function errorOfLine(line: unknown): Error | undefined {
 }
 
 /**
- * Lo que se interpola en el mensaje (`%o`, `%O`, `%j`) queda dentro de `msg`, donde
- * `withoutHiddenKeys` ya no lo puede leer: se revisa antes, con las reglas de una línea. Lo que no
- * se deja copiar (un ciclo, un `bigint`) no se escribe.
- * Un `Error` se cambia siempre por su nombre y su mensaje sin valores, y del que cuelga de un
- * objeto queda solo su código, aunque escriba su propio `toJSON` (ADR-128).
+ * Lo que se interpola (`%o`, `%O`, `%j`) se revisa antes, porque `withoutHiddenKeys` ya no lo puede
+ * leer dentro de `msg`; lo que no se deja copiar no se escribe. De un `Error` quedan su nombre y su
+ * mensaje sin valores; del que cuelga de un objeto, solo su código, aunque escriba su propio
+ * `toJSON` (ADR-128).
  */
 function reviewedForMessage(value: unknown): unknown {
   if (typeof value !== "object" || value === null) {

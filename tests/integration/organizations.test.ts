@@ -24,9 +24,6 @@ import { t } from "@/shared/copy";
 import { seedMember, seedOrganization, seedPerson, seedTag } from "../factories";
 import { truncateAll } from "./db";
 
-// Organizaciones y contactos (ADR-037): nombre único sin mayúsculas, contactos solo externos, un
-// principal por organización, notas y tareas con sujeto organización, etiquetas y búsqueda.
-
 describe("organizaciones", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

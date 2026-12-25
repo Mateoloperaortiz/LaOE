@@ -6,8 +6,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { openAs } from "./sessions";
 
-// Oportunidades de los aliados (ADR-186): ADMIN publica una oportunidad de un aliado y un miembro la
-// ve en Mi OE con el enlace al sitio del aliado.
+// Oportunidades de los aliados (ADR-186).
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

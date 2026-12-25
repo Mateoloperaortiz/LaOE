@@ -31,8 +31,7 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
-// El token del calendario se retira con la persona (ADR-116): la baja y la anonimización lo borran
-// junto al carnet, la contraseña, los enlaces, las sesiones y los permisos. Si solo quedara dormido,
+// La baja y la anonimización borran el token del calendario (ADR-116). Si solo quedara dormido,
 // porque la ruta exige una membresía activa, reviviría cuando la persona vuelve.
 
 /** Un token que quedó en la base de quien salió antes de ADR-116. */
@@ -82,7 +81,6 @@ describe("el token del calendario se retira con la persona", () => {
 
     expect(await tokensOf(personId)).toEqual([]);
     expect(await resolveCalendarToken(old)).toBeNull();
-    // El enlace de quien sigue adentro no se toca.
     expect(await resolveCalendarToken(untouched)).toBe(board);
 
     await reactivateMembershipAs({ personId: board, ip: null }, personId, {
@@ -241,17 +239,14 @@ describe("el token del calendario se retira con la persona", () => {
     expect(await tokensOf(erased)).toEqual([]);
     expect(result.calendarTokens).toBe(2);
     expect(await resolveCalendarToken(LEFTOVER)).toBeNull();
-    // Quien sigue adentro y quien está en licencia conservan el suyo.
     expect(await resolveCalendarToken(kept)).toBe(board);
     expect(await tokensOf(away)).toEqual([{ token: awayToken }]);
 
-    // Quien vuelve después ya no encuentra el enlace viejo: Ajustes le crea otro.
     await reactivateMembershipAs({ personId: board, ip: null }, gone, { reason: "Pidió volver" });
     await drainOutbox();
     const fresh = await getOrCreateCalendarToken(gone);
     expect(fresh).not.toBe(LEFTOVER);
     expect(await resolveCalendarToken(LEFTOVER)).toBeNull();
-    // Otra pasada no encuentra nada que retirar.
     expect((await pruneIdentity()).calendarTokens).toBe(0);
     expect(await resolveCalendarToken(fresh)).toBe(gone);
   });

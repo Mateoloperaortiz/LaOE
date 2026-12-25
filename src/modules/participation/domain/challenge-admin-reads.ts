@@ -67,7 +67,6 @@ export interface AdminParticipantRow {
   files: EvidenceFileRow[];
 }
 
-/** Participaciones con nombre, premio, booster y evidencias: la fila de la consola y la revisión. */
 export async function listParticipantRows(
   exec: Executor,
   where: SQL | undefined,

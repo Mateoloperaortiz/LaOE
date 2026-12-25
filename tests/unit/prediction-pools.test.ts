@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { distributePool, parlayWon } from "@/modules/predictions/domain/pools-pure";
 
-// El reparto por bolsa de los pronósticos del Athletic (ADR-197, precisión de la regla 7).
-
 const at = (minute: number) => new Date(Date.UTC(2099, 2, 2, 18, minute));
 
 describe("la bolsa de un pronóstico", () => {

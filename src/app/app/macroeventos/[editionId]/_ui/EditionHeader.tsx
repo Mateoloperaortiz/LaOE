@@ -4,7 +4,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 
-/** La vuelta a macroeventos y la cabecera de un trámite de la edición, con «nueva» si no está abierta. */
+/** `request` va en `null` cuando el trámite ya está abierto. */
 export function EditionHeader({
   title,
   edition,

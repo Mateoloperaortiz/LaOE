@@ -23,14 +23,13 @@ import { listTeamPowers } from "./powers-reads";
 import { listTeams } from "./reads";
 import { listRouteStops } from "./schedule-reads";
 
-// El hub de capitanes (ADR-096): el capitán entra con el código de su equipo, sin cuenta, y solo ve y
-// hace las apuestas de su equipo. La página es de DÍAS y esto es lo que sirve su API. Los fallos se
-// cuentan por IP en memoria: la casa corre en un solo proceso (ADR-021) y un reinicio solo los olvida
-// antes de tiempo.
+// El capitán entra con el código de su equipo, sin cuenta; la página es de DÍAS y esto es lo que
+// sirve su API (ADR-096). Los fallos se cuentan por IP en memoria: la casa corre en un solo proceso
+// (ADR-021) y un reinicio solo los olvida antes de tiempo.
 
 const failuresByIp = new Map<string, number[]>();
 
-/** Solo para pruebas: olvida los fallos y dice de cuántas IP tenía. */
+/** Solo para pruebas. Devuelve cuántas IP tenía. */
 export function clearHubFailures(): number {
   const held = failuresByIp.size;
   failuresByIp.clear();
@@ -213,18 +212,15 @@ export async function getHubTeam(session: HubSession | null): Promise<HubTeam | 
   };
 }
 
-/** El valor de la cookie del hub, firmado con el secreto de la casa. */
 export function hubCookieValue(session: HubSession): string {
   return signHubSession(getEnv().SESSION_SECRET, session);
 }
 
-/** La sesión de la cookie del hub, si está bien firmada y no venció. */
 export function hubSessionFromCookie(value: string | undefined, now = new Date()) {
   return readHubSession(getEnv().SESSION_SECRET, value, now);
 }
 
-/** El estado del hub para el equipo de la sesión, validado antes de salir; `null` si la sesión ya no
- *  vale. */
+/** Se valida antes de salir; `null` si la sesión ya no vale. */
 export async function getHubState(
   session: HubSession | null,
   now = new Date(),

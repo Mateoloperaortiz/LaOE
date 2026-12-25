@@ -19,7 +19,6 @@ vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { GET } = await import("@/app/api/media/[id]/route");
 
-/** Lo que responde la ruta a `/api/media/<id><búsqueda>`. */
 function request(id: string, search = ""): Promise<Response> {
   return GET(new Request(`https://oeeafit.com/api/media/${id}${search}`), {
     params: Promise.resolve({ id }),

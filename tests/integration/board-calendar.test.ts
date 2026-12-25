@@ -26,7 +26,6 @@ import { truncateAll } from "./db";
 
 const rejections = tList("T-5120");
 
-/** Un Google Calendar en memoria: guarda los eventos y responde como la API. */
 class FakeCalendar {
   events = new Map<string, GoogleCalendarEvent>();
   calls: string[] = [];
@@ -70,7 +69,6 @@ class FakeCalendar {
   put(event: GoogleCalendarEvent) {
     this.events.set(event.id, { ...event, updated: new Date().toISOString() });
   }
-  /** Lo que alguien le cambia allá a un evento que ya está. */
   change(id: string, changes: Partial<GoogleCalendarEvent>) {
     const event = this.events.get(id);
     if (!event) throw new Error(`Google Calendar no tiene el evento ${id}`);
@@ -343,7 +341,6 @@ describe("la sincronización con Google Calendar", () => {
     const purgedRow = await byGoogleId("ext-purgada");
     expect(pastRow && movedRow && cancelledRow && purgedRow).toBeTruthy();
 
-    // Durante la pausa larga: una cambia de hora, una queda cancelada, una desaparece y nace una nueva.
     google.change("ext-movida", {
       start: { dateTime: "2099-03-03T16:00:00-05:00" },
       end: { dateTime: "2099-03-03T17:00:00-05:00" },

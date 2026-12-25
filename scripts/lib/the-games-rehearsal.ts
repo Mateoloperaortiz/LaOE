@@ -8,9 +8,9 @@ import { permission } from "@/modules/identity/schema";
 import { membership, person } from "@/modules/people/schema";
 import { buildTheGamesRehearsal } from "./seed-the-games";
 
-// Ensayo de The Games en un entorno con datos reales (ADR-089): equipos y bases de ensayo, sin personas
-// sintéticas; el ADMIN que lo corre queda como juez de la base 1 del jueves. Si falta la edición 2026
-// de Días EAFIT, la crea en borrador con las fechas que confirmó la OE. Idempotente por slug.
+// Ensayo de The Games en un entorno con datos reales (ADR-089): sin personas sintéticas; el ADMIN
+// que lo corre queda como juez de la base 1 del jueves. Si falta la edición 2026 de Días EAFIT, la
+// crea en borrador con las fechas que confirmó la OE. Idempotente por slug.
 
 export class RehearsalError extends Error {}
 

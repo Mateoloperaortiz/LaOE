@@ -22,7 +22,6 @@ export function isUrgentNotice({ kind }: Notice): boolean {
   return kind === "NO_ALCANZA" || kind === "MANDATORY_ASSEMBLY";
 }
 
-/** Los avisos para quien evalúa, que llevan a sus evaluaciones. */
 export function asksForEvaluation({ kind }: Notice): boolean {
   return kind === "EVALUATIONS_PENDING" || kind === "EVALUATION_WINDOW_OPENED";
 }

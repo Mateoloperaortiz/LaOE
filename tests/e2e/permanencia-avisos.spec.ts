@@ -6,8 +6,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 
-// Avisos de permanencia en Mi OE (ADR-036): una asamblea obligatoria `e2e-` en las próximas 24
-// horas produce el aviso T-183 en el inicio y en /app/permanencia sin ningún job de por medio.
+// Avisos de permanencia (ADR-036): el de una asamblea obligatoria (T-183) sale en las 24 horas
+// previas, sin ningún job de por medio.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

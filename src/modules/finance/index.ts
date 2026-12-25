@@ -1,5 +1,3 @@
-// API pública del módulo finance (ADR-059, ADR-060).
-
 export {
   type BudgetApprovalView,
   decideBudgetApprovalAs,

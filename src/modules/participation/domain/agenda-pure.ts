@@ -37,7 +37,6 @@ interface AgendaEntry {
 
 const DESCRIPTION_MAX = 500;
 
-/** El Markdown en texto plano y cortado, para la descripción del evento. */
 function plain(markdown: string): string {
   const text = markdown
     .replace(/[#*_>`]/g, "")

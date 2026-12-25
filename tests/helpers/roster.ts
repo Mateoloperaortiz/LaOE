@@ -1,4 +1,3 @@
-/** Las columnas del archivo del roster que lee la importación. */
 export const ROSTER_HEADER =
   "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
 

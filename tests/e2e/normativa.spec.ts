@@ -25,8 +25,7 @@ import { prepareReaderDocument } from "./normativa-fixture";
 import { pageOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
-// Normativa (ADR-034): el admin sube un PDF sintético y carga tres artículos; el miembro busca,
-// abre el artículo y el PDF original responde 302 al bucket.
+// Normativa (ADR-034): el PDF original se sirve con un 302 al bucket.
 
 // Cada lector prepara su versión después de restaurar la base; no depende de las cargas por UI.
 const title = "e2e-estatutos-prueba";

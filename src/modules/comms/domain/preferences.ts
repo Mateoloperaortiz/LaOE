@@ -53,7 +53,7 @@ export async function getPreferences(personId: string): Promise<PreferencesView>
   };
 }
 
-/** Preferencias de varias personas de una vez (el bus y las campañas); los que faltan van por defecto. */
+/** Las personas sin fila van con los valores por defecto. */
 export async function listPreferencesFor(
   personIds: string[],
 ): Promise<Map<string, PreferenceFlags>> {
@@ -96,7 +96,6 @@ export async function ensureUnsubscribeToken(
   return readToken();
 }
 
-/** La persona cambia sus propias preferencias (Ajustes). */
 export async function updatePreferencesAs(actor: Actor, input: PreferenceFlags): Promise<void> {
   const personId = requirePersonId(actor);
   const parsed = preferencesInputSchema.parse(input);
@@ -120,7 +119,6 @@ export async function updatePreferencesAs(actor: Actor, input: PreferenceFlags):
   });
 }
 
-/** La forma del token de baja que va en el pie de un correo. */
 export const UNSUBSCRIBE_TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 
 async function findTokenOwner(token: string): Promise<string | null> {

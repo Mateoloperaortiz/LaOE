@@ -15,9 +15,8 @@ import { approvalHref } from "../../../_kit/approval-kinds";
 import { Fact } from "../../../_kit/facts";
 import { DecisionFacts } from "../../_ui/DecisionFacts";
 
-// El aval de evento en una hoja para imprimir o guardar en PDF (ADR-197), con la versión vigente,
-// el semáforo y la historia. Lo ven la Presidencia, ADMIN y quien maneja las finanzas del comité
-// que lo pidió.
+// La hoja del aval la ven la Presidencia, ADMIN y quien maneja las finanzas del comité que lo pidió
+// (ADR-197).
 
 const [, title] = tList("T-5114");
 export const metadata: Metadata = { title };

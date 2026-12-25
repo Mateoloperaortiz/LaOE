@@ -5,8 +5,8 @@ import { seedAppointment, seedMembership, seedPerson, seedTerm } from "../factor
 import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
-// Quién decide por un cargo de la junta (ADR-195, que generaliza la ADR-193): la titular con
-// membresía activa; si una VP falta, la Presidencia; si falta la Presidencia, nadie.
+// Quién decide por un cargo de la junta (ADR-195): la titular con membresía activa; si una VP
+// falta, la Presidencia; si falta la Presidencia, nadie.
 
 beforeEach(truncateAll);
 afterAll(closeDb);

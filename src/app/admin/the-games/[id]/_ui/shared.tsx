@@ -18,8 +18,8 @@ import { competitionAction } from "../actions";
 import type { Area } from "../areas";
 import type { OperationName } from "../operations";
 
-// Piezas comunes del panel de The Games: cada formulario lleva la competencia, la pestaña de vuelta y
-// la operación, y lo recibe el despachador de actions.ts.
+// Cada formulario lleva la competencia, la pestaña de vuelta y la operación, y lo recibe el
+// despachador de `actions.ts`.
 
 export interface PanelContext {
   competitionId: string;
@@ -110,7 +110,7 @@ export const activeTeams = (teams: TeamRow[]) => teams.filter((team) => team.sta
 export const teamOptions = (teams: { id: string; number: number; name: string }[]) =>
   teams.map((team) => ({ value: team.id, label: teamLabel(team) }));
 
-/** El botón que quita a una persona; el nombre va adentro para el lector de pantalla. */
+/** El nombre va adentro para el lector de pantalla. */
 export function RemoveSubmit({ name }: { name: string }) {
   return (
     <Submit>
@@ -120,7 +120,7 @@ export function RemoveSubmit({ name }: { name: string }) {
   );
 }
 
-/** Lo que le queda a la rotación en juego, contado desde la hora del servidor. */
+/** Cuenta desde la hora del servidor. */
 export function RotationClock({
   endsAt,
   serverNow,
@@ -147,7 +147,6 @@ export function outcomeInline(matchup: MatchupView, outcome: Outcome): string {
   return label.charAt(0).toLowerCase() + label.slice(1);
 }
 
-/** El botón que publica en la vitrina lo que está oculto, o al revés. */
 export function VisibilityForm({
   context,
   operation,
@@ -170,7 +169,6 @@ export function VisibilityForm({
   );
 }
 
-/** Las vistas de una misma sección, como botones; la abierta va destacada. */
 export function ViewLinks({
   label,
   views,
@@ -194,5 +192,4 @@ export function ViewLinks({
   );
 }
 
-/** Los puntos como se escriben en Colombia. */
 export const formatPoints = (value: number) => value.toLocaleString("es-CO");

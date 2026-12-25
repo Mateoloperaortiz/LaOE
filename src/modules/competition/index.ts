@@ -1,4 +1,4 @@
-// API pública del módulo competition (ADR-089): The Games, la competencia por equipos de Días EAFIT.
+// The Games, la competencia por equipos de Días EAFIT (ADR-089).
 export {
   type CompetitionActor,
   type CompetitionRoles,

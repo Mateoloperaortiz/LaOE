@@ -53,7 +53,6 @@ export function NewOccasionPanel({ frame }: { frame: PanelFrame }) {
   );
 }
 
-/** Lo propio de un partido del Athletic. */
 function MatchFields() {
   const [sport, rival, scoreMode] = tList("T-5250");
   return (

@@ -121,7 +121,7 @@ export function Label({
     />
   );
 }
-/** Lo que comparten los campos de texto; cada uno pone su alto y su relleno. */
+/** Cada campo de texto pone su alto y su relleno. */
 export function useInputStyle() {
   const c = useColors();
   return {
@@ -134,7 +134,7 @@ export function useInputStyle() {
     borderColor: c.line,
   };
 }
-/** Una etiqueta corta sobre un fondo de color; `style` pone el fondo, el borde y el relleno. */
+/** `style` pone el fondo, el borde y el relleno. */
 export function Pill({
   color,
   style,

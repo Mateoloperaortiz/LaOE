@@ -164,7 +164,6 @@ export default async function CommitteePermanencePage({
   );
 }
 
-/** Qué quedó guardado, según los parámetros con los que volvió la acción. */
 function doneMessage(search: SearchParams, person: RosterMember | undefined): string | null {
   if (single(search.guardado) !== "1") return null;
   if (single(search.sancion) === "1") return t("T-5095");

@@ -17,7 +17,6 @@ export const TEAM_AREA_CODES = [
   "THE_GAMES",
 ] as const;
 
-/** Las áreas que solo tiene el equipo de ese macroevento, además de las comunes. */
 const EXTRA_AREAS: Readonly<Record<string, readonly (typeof TEAM_AREA_CODES)[number][]>> = {
   enfemenino: ["AGENDA_ACADEMICA"],
   "dias-eafit": ["SEGURIDAD", "CARNIVAL", "THE_GAMES"],

@@ -16,9 +16,8 @@ import { DAY_MS } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { TableHead } from "../_kit/table";
 
-// Los panoramas por rol (ADR-169): un bloque por cada rol del actor, con numerales grandes en la
-// letra condensada. Son agregados sin nombres, salvo la dirección de un comité, que ya ve a su
-// gente.
+// Los panoramas por rol (ADR-169) son agregados, sin nombres de personas; la ADR solo los admite en
+// el bloque de la dirección de un comité, que ya ve a su gente.
 
 type Term = { id: string; code: string };
 type Board = NonNullable<Awaited<ReturnType<typeof boardIndicators>>>;
@@ -35,7 +34,6 @@ function directedCommittees(roles: AdminAreaRoles): Committee[] {
     .map((item) => item.committee);
 }
 
-/** Si el actor tiene algún bloque en el Panorama. */
 export function hasPanorama(roles: AdminAreaRoles): boolean {
   return seesBoard(roles) || directedCommittees(roles).length > 0;
 }
@@ -276,7 +274,6 @@ export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: T
     listOccasionsBetween(now, within(30)),
     term && roles.isAdmin ? listPendingReviews(term.id) : [],
     term && roles.isAdmin ? countPendingFor(roles.actor.personId, term.id) : 0,
-    // Las campañas son de ADMIN.
     roles.isAdmin ? listActiveCampaigns() : [],
     roles.isAdmin ? getCampaignQuotaStatus(now) : null,
   ]);

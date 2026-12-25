@@ -12,7 +12,6 @@ import { type Roles, roleLabel } from "./role-label";
 
 type BoardRow = Awaited<ReturnType<typeof getMacroeventGovernance>>["board"][number];
 
-/** Cómo llegó un cargo a la mesa y la evidencia de su elección. */
 export function ElectionRecord({
   target,
   row,

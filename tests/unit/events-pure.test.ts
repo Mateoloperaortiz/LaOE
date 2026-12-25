@@ -13,7 +13,6 @@ function contentLines(ics: string): string[] {
     .filter((line) => line !== "");
 }
 
-/** El nombre de la propiedad de cada línea, en orden. */
 function propertyNames(ics: string): string[] {
   return contentLines(ics).map((line) => line.slice(0, line.indexOf(":")));
 }
@@ -253,7 +252,6 @@ describe("fechas en la zona de la app", () => {
     expect(utcToZonedInput(new Date("2026-09-03T23:00:00Z"), "America/Bogota")).toBe(
       "2026-09-03T18:00",
     );
-    // Medianoche en Bogotá son las 05:00 UTC del mismo día.
     expect(zonedInputToUtc("2026-01-01T00:00", "America/Bogota").toISOString()).toBe(
       "2026-01-01T05:00:00.000Z",
     );

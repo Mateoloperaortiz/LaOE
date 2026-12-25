@@ -27,9 +27,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Recordatorios (ADR-038) y avisos de permanencia: audiencia por comité o solo nuevos, una vez por
-// ocasión y slot, y el correo T-202 solo a quien cumple.
-
 /** Hoy a la hora dada en Bogotá (UTC-5), como instante. */
 function todayBogota(hour: number, minute = 0): Date {
   const now = new Date();
@@ -112,7 +109,6 @@ describe("recordatorios de participación", () => {
     await drainOutbox();
     expect(await db().select().from(message)).toHaveLength(rows.length);
     expect(delivered).toHaveLength(3);
-    // A las 08:00 no hay nada que avisar.
     expect((await runReminders(todayBogota(8))).due).toBe(0);
     const pending = await db().select().from(outbox);
     expect(pending.every((row) => row.processedAt !== null)).toBe(true);

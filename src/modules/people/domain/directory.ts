@@ -246,8 +246,8 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
 }
 
 /**
- * Quién cuenta como miembro del roster interno de un comité en un término: pertenencia viva, persona
- * sin anonimizar y membresía en un estado del directorio. Pide las tablas `person` y `membership`.
+ * Pertenencia viva de alguien sin anonimizar y con un estado del directorio. La consulta que lo usa
+ * tiene que traer `person` y `membership`.
  */
 function inRosterOf(committeeId: string, termId: string) {
   return and(
@@ -259,9 +259,8 @@ function inRosterOf(committeeId: string, termId: string) {
 }
 
 /**
- * Si la persona está en el roster interno de ese comité en ese término. Es la pregunta de alcance de
- * los comandos que operan sobre alguien desde su comité (ADR-122): va con el ejecutor del comando,
- * dentro de su transacción.
+ * La pregunta de alcance de los comandos que operan sobre alguien desde su comité (ADR-122): va con
+ * el ejecutor del comando, dentro de su transacción.
  */
 export async function isInInternalRoster(
   exec: Executor,

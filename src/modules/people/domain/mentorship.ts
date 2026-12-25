@@ -27,8 +27,7 @@ import {
 import { liveCommitteeMembershipIn } from "./committees";
 
 // Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
-// participa o un egresado con acceso (ADR-184). Lo asigna ADMIN desde la Operación; cada uno ve al otro
-// por su nombre en Mi OE, y los dos reciben el aviso. Un padrino acompaña a lo sumo a tres por semestre.
+// participa o un egresado con acceso (ADR-184). Un padrino acompaña a lo sumo a tres por semestre.
 
 export const MENTEES_PER_MENTOR = 3;
 
@@ -73,12 +72,10 @@ async function standingOf(exec: Executor, personId: string): Promise<Standing | 
   return row ?? null;
 }
 
-/** Un nuevo del semestre: activo y con ese semestre como el de ingreso. */
 function isNewcomer(standing: Standing | null, termId: string): boolean {
   return standing?.status === "ACTIVE" && standing.firstTermId === termId && !standing.anonymizedAt;
 }
 
-/** Un veterano que participa o un egresado con acceso. */
 function canMentor(standing: Standing | null, termId: string): boolean {
   if (!standing) return false;
   if (signInAccess(standing) === "ALUMNI") return true;
@@ -93,7 +90,6 @@ async function displayName(exec: Executor, personId: string): Promise<string> {
   return row?.preferred ?? row?.first ?? "";
 }
 
-/** Le dice a cada uno quién es el otro. */
 async function notifyPair(
   ctx: CommandContext,
   mentorshipId: string,
@@ -122,8 +118,8 @@ async function notifyPair(
 }
 
 /**
- * Asigna o cambia el padrino de un nuevo del semestre en curso. El candado por padrino cuida el tope
- * de tres: dos asignaciones a la vez al mismo padrino no pasan las dos.
+ * El candado por padrino cuida el tope de tres: dos asignaciones a la vez al mismo padrino no pasan
+ * las dos.
  */
 export async function assignMentor(
   ctx: CommandContext,
@@ -180,7 +176,7 @@ export async function assignMentor(
   return row;
 }
 
-/** Cambia el padrino de una relación existente: el nuevo sigue siendo el mismo. */
+/** El nuevo sigue siendo el de la relación, traiga lo que traiga `input`. */
 export async function reassignMentor(
   ctx: CommandContext,
   id: string,
@@ -193,7 +189,6 @@ export async function reassignMentor(
   await assignMentor(ctx, { menteeId: row.menteeId, mentorId: input.mentorId });
 }
 
-/** Quita la relación: el nuevo queda sin padrino. */
 export async function removeMentorship(ctx: CommandContext, id: string): Promise<void> {
   const [row] = await ctx.tx.delete(mentorship).where(eq(mentorship.id, id)).returning();
   if (!row) return;
@@ -224,7 +219,6 @@ function selectMentorships() {
     .innerJoin(mentor, eq(mentor.id, mentorship.mentorId));
 }
 
-/** El código del semestre de cada fila, leído de `terms` por su API. */
 async function withTermCodes(
   rows: Awaited<ReturnType<typeof selectMentorships>>,
 ): Promise<MentorshipRow[]> {
@@ -255,7 +249,6 @@ export async function getMentorship(id: string): Promise<MentorshipRow | null> {
   return row ? ((await withTermCodes([row]))[0] ?? null) : null;
 }
 
-/** Las opciones del formulario: los nuevos del semestre en curso y quienes pueden ser padrinos. */
 export async function listMentorshipOptions(): Promise<{
   mentees: { value: string; label: string }[];
   mentors: { value: string; label: string }[];
@@ -326,7 +319,6 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
   });
 }
 
-/** Lo que ve una persona en Mi OE este semestre: su padrino, si tiene, y sus ahijados. */
 export async function mentorshipsFor(
   personId: string,
 ): Promise<{ mentor: MentorshipPerson | null; mentees: MentorshipPerson[] }> {

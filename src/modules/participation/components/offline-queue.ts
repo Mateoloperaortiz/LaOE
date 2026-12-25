@@ -123,7 +123,6 @@ export async function submitScan(options: SubmitScanOptions): Promise<SubmitScan
   };
 }
 
-/** Hora en que se escaneó un carnet en el teléfono, en la zona de la OE, para mostrarla al anfitrión. */
 export function formatQueuedScanTime(at: number): string {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return "";

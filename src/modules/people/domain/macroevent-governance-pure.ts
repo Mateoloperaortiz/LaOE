@@ -4,7 +4,6 @@ export const MACROEVENT_ORIGINS = ["ELECTED", "BOARD_SUBSTITUTE"] as const;
 export const MACROEVENT_STATUSES = ["ENABLED", "DISABLED"] as const;
 export const REACTIVATION_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
 export const evidence = z.string().trim().min(5).max(2000);
-/** Los años de los que se lleva la normativa de un macroevento. */
 export const GOVERNANCE_YEARS = { min: 2026, max: 2100 } as const;
 export const governanceYearSchema = z
   .number()
@@ -28,7 +27,6 @@ export const electionRecordSchema = z.object({
 });
 export type ElectionRecord = z.infer<typeof electionRecordSchema>;
 
-/** Las constancias que además pide ese cargo. */
 export function electionChecksFor(slug: string, roleCode: string) {
   return {
     generalFaculty: slug === "inventiva" && roleCode === "GENERAL",

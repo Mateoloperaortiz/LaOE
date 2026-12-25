@@ -26,7 +26,7 @@ interface TermLike {
   requiredOrdinaryAssemblies: number;
 }
 
-/** Asambleas no canceladas del término, de la más vieja a la más reciente. */
+/** Las no canceladas, de la más vieja a la más reciente. */
 export async function listTermAssemblies(termId: string): Promise<OccasionRow[]> {
   return getDb()
     .select()
@@ -66,7 +66,6 @@ interface PersonAssemblyStatus {
   }>;
 }
 
-/** Requisito y cumplimiento de una persona en un término, con cada asamblea y su check-in. */
 export async function assemblyStatusFor(
   personId: string,
   term: TermLike,
@@ -153,7 +152,6 @@ export interface AssemblyOverviewRow {
   compliance: AssemblyCompliance;
 }
 
-/** Cumplimiento de todos los activos en el término, para GH. */
 export async function assemblyOverview(term: TermLike): Promise<AssemblyOverviewRow[]> {
   const [members, assemblies, adjustments] = await Promise.all([
     listActiveMemberRefs(),
@@ -212,7 +210,7 @@ export interface AdjustRequirementInput {
   reason: string;
 }
 
-/** Ajuste individual de ADMIN con motivo; una fila por persona y término. */
+/** Ajuste individual de ADMIN; una fila por persona y término. */
 export async function adjustRequirement(
   ctx: CommandContext,
   input: AdjustRequirementInput,

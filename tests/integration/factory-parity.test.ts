@@ -64,7 +64,6 @@ const GRANTOR = "quien.concede@eafit.edu.co";
 const BY_COMMAND = "por.comando@eafit.edu.co";
 const BY_FACTORY = "por.fabrica@eafit.edu.co";
 
-/** Los permisos de una persona, sin lo que es propio de cada fila. */
 async function permissionsOf(personId: string) {
   const rows = await db().select().from(permission).where(eq(permission.personId, personId));
   return rows.map((row) => without(row, "id", "personId", "grantedAt"));
@@ -134,7 +133,6 @@ describe("la fábrica y grantPermission", () => {
   });
 });
 
-/** Las autorizaciones de una persona, sin lo que es propio de cada fila. */
 async function consentsOf(personId: string) {
   const rows = await db().select().from(consent).where(eq(consent.personId, personId));
   return rows.map((row) => without(row, "id", "personId", "acceptedAt"));
@@ -279,7 +277,6 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
     contactConsent: false,
   } as const;
 
-  /** La persona sin lo que es propio de cada una: su id, su correo y cuándo se creó o cambió. */
   const personOf = async (personId: string) => {
     const rows = await db().select().from(person).where(eq(person.id, personId));
     return without(rows[0], "id", "email", "createdAt", "updatedAt");

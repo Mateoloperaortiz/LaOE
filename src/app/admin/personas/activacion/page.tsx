@@ -22,8 +22,8 @@ export const metadata: Metadata = { title: t("T-2128") };
 const PATH = "/admin/personas/activacion";
 
 /**
- * Jornada de activación (ADR-051): un QR vivo a la vez, el de la persona elegida. Una hoja con varios
- * enlaces sería una pila de secretos con una hora de vida cada uno.
+ * Un QR vivo a la vez, el de la persona elegida: una hoja con varios enlaces sería una pila de
+ * secretos con una hora de vida cada uno (ADR-051).
  */
 export default async function ActivationPage({
   searchParams,

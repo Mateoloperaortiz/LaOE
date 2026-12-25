@@ -153,7 +153,7 @@ export function ReactivatePanel({ frame, person }: { frame: PanelFrame; person: 
   );
 }
 
-/** Dar de alta (ADR-037): de 1 a 3 comités, como Miembro. */
+/** De 1 a 3 comités, como Miembro (ADR-037). */
 export async function AdmitPanel({
   frame,
   person,
@@ -240,7 +240,6 @@ export async function CommitteesPanel({
   );
 }
 
-/** Un puesto del formulario de comités. */
 function CommitteeFields({
   position,
   row,

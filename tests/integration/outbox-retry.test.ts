@@ -39,7 +39,7 @@ async function seedDeadLetter(dedupeKey?: string): Promise<string> {
   return dead.id;
 }
 
-/** Lo que cada reintento dejó en la auditoría; la lectura pública de `system` no trae la persona ni la IP. */
+/** La lectura pública de `system` no trae la persona ni la IP. */
 async function retryAudits() {
   return getDb()
     .select({

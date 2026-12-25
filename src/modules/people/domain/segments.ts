@@ -38,7 +38,7 @@ import { PERSON_STAGES } from "./persons";
 // Segmentos: filtros guardados que alimentan exportes y campañas (02-crm.md). El filtro se valida con
 // Zod al leer; se evalúa en SQL sobre el término actual.
 
-/** Los valores de los filtros de ingreso y de consentimiento, en el orden de sus etiquetas (T-469 y T-470). */
+/** En el orden de sus etiquetas (T-469 y T-470). */
 export const SEGMENT_ENTRIES = ["ANY", "NEW", "VETERAN"] as const;
 export const SEGMENT_CONSENTS = [
   "ANY",
@@ -158,7 +158,6 @@ function matchesConsent(wanted: keyof typeof PURPOSE_OF_FILTER): SQL {
   return wanted === "COMMS_NO" ? notExists(live) : exists(live);
 }
 
-/** Ids de las personas que cumplen el filtro (comités y cargos en el término actual). */
 export async function findPeopleByFilter(filter: SegmentFilter): Promise<string[]> {
   const current = await getCurrentTerm();
   const conditions: Array<SQL | undefined> = [];

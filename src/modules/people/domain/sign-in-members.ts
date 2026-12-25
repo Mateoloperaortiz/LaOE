@@ -8,8 +8,6 @@ import {
   signInAccess,
 } from "./access-pure";
 
-// Quién puede entrar a la casa y con qué acceso.
-
 interface MemberSummary {
   personId: string;
   email: string;

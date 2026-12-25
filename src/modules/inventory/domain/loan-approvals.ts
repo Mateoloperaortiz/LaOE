@@ -242,7 +242,6 @@ export function loanEnd({ purpose, endsAt }: { purpose: LoanPurpose; endsAt: Dat
   return new Date(endsAt.getTime() - (purpose === "OTHER" ? 0 : 1));
 }
 
-/** Lo que al aval le queda por reservar de cada línea. */
 export async function remainingLoanLines(approval: LoanApproval, exec: Executor = getDb()) {
   const used = await exec
     .select({

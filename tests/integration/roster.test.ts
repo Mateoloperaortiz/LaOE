@@ -377,7 +377,6 @@ describe("importación del roster", () => {
     return { termId, code, adminId, ana, juan };
   }
 
-  /** Lo que una importación le dejó a una persona: su auditoría y su evento `person.imported`. */
   async function importsOf(personId: string, jobId: string) {
     const audits = await db()
       .select({ after: auditLog.after })
@@ -476,11 +475,9 @@ describe("importación del roster", () => {
     expect((await statusAndCommittees(juan)).committees).toEqual(stays);
   });
 
-  // A quién le deja escritos los comités una fila, por cómo está hoy la persona y cómo figura en el
-  // archivo: solo a quien la fila deja con membresía vigente. Lo que la aplicación escribe, lo que
-  // el diff anuncia y la propuesta de líder salen de la misma lista (`committeesToWrite`, ADR-127).
-  // La persona figura siempre en A3 y de General de A3; quien hoy tiene membresía vigente ya está
-  // en A3, sin cargo.
+  // Una fila deja escritos los comités solo a quien queda con membresía vigente. La aplicación, el
+  // diff y la propuesta de líder salen de la misma lista (`committeesToWrite`, ADR-127). La persona
+  // figura siempre como General de A3; quien hoy tiene membresía vigente ya está en A3, sin cargo.
   type Left = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE" | "ROW_IN_ERROR";
   type Today =
     | "NOBODY"
@@ -494,7 +491,6 @@ describe("importación del roster", () => {
     | "STUDENT_STATUS_LOST"
     | "OTHER"
     | "EXPULSION";
-  /** Cómo figura en el archivo: la palabra de la columna ESTADO, o `null` si el archivo no la trae. */
   const LISTED = [
     ["en un archivo sin ESTADO", null],
     ["como Activo", "Activo"],
@@ -556,7 +552,6 @@ describe("importación del roster", () => {
     return { status: row.status, committees: open.map((item) => `${item.slug}:${item.roleCode}`) };
   }
 
-  /** Juan como está hoy: sin membresía, con una vigente en su comité, o de baja por ese motivo. */
   async function seedJuan(
     email: string,
     today: Exclude<Today, "NOBODY">,
@@ -651,7 +646,6 @@ describe("importación del roster", () => {
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const ana = await personOf("prueba.ana@eafit.edu.co");
     const juan = await personOf("prueba.juan@eafit.edu.co");
-    // Quien nace con la importación sí la lleva en su historial.
     expect(await importsOf(juan, base.jobId)).toEqual({
       audits: [expect.objectContaining({ outcome: "created" })],
       events: [expect.objectContaining({ outcome: "created" })],
@@ -712,7 +706,6 @@ describe("importación del roster", () => {
     return row?.id ?? "";
   }
 
-  /** Cuánto hay escrito a nombre de una persona: su auditoría, con cualquier acción, y sus eventos. */
   async function trailOf(personId: string) {
     const [audits] = await db()
       .select({ n: count() })
@@ -960,13 +953,11 @@ describe("importación del roster", () => {
 
     const expectRowError = async (result: Awaited<ReturnType<typeof rosterWithHonorary>>) => {
       const { ana, juan, before, second, applied, target } = result;
-      // La vista previa nombra la fila y a la persona; no anuncia ningún cambio para ella.
       expect(target).toMatchObject({ group: "ERROR", changes: [] });
       expect(target?.errors).toEqual([
         expect.stringMatching(copyPattern("T-3265", { nombre: "Juan Gómez" })),
       ]);
       expect(second.counts).toMatchObject({ ERROR: 1, CHANGED: 1 });
-      // Al aplicar, esa fila se salta y la otra entra: a Juan no se le escribe nada.
       expect(applied).toMatchObject({ updated: 1, skipped: 1 });
       expect(await statusAndCommittees(juan)).toEqual(before);
       expect((await statusAndCommittees(ana)).committees).toEqual(["a3", "pixel"]);
@@ -1072,7 +1063,6 @@ describe("importación del roster", () => {
       committees: [],
     });
     expect((await statusAndCommittees(ana)).committees).toEqual(["a3", "pixel"]);
-    // Y la vista previa lo avisa: la fila no trae ningún cambio que se vaya a aplicar.
     const row = committees.rows.find((row) => row.email === "prueba.juan@eafit.edu.co");
     expect(row?.warnings).toEqual([
       expect.stringMatching(copyPattern("T-3247", { nombre: "Juan Gómez" })),
@@ -1100,7 +1090,6 @@ describe("importación del roster", () => {
     );
     expect(wrong.proposals).toEqual([]);
 
-    // Un archivo con otra cabecera: el admin la mapea a mano.
     const odd = await previewRoster(
       adminId,
       termId,

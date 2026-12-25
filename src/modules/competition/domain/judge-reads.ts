@@ -45,8 +45,10 @@ async function listJudgeDebts(
     .orderBy(asc(competitionRotation.day), asc(competitionRotation.number));
 }
 
-/** Lo que ve un juez de sus bases en la rotación en curso: los enfrentamientos con sus poderes, el
- *  aviso cuando le falta registrar y las rotaciones cerradas sin su resultado (ADR-105). */
+/**
+ * Lo que ve un juez de sus bases: la rotación en curso, la que sigue y las cerradas que quedaron
+ * sin su resultado (ADR-105).
+ */
 export async function judgeView(competitionId: string, personId: string) {
   const db = getDb();
   const own = await db

@@ -14,11 +14,9 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
-// Los avales de la junta (ADR-195): el aval de evento lo decide la Presidencia por su cargo. El
-// miembro de pruebas es Presidencia solo durante la prueba: ve el aval en su Mesa, lo abre y lo
-// decide; rechazar exige el motivo. ADMIN ve la lista sin poder decidir. Con la ida y vuelta
-// (ADR-197), la Presidencia devuelve con comentarios y cambia el semáforo, el comité envía la
-// versión nueva, y el aval se imprime o se guarda en PDF.
+// Los avales de la junta (ADR-195, ADR-197): el de evento lo decide la Presidencia por su cargo, y
+// ADMIN ve la lista sin poder decidir. El miembro de pruebas recibe el cargo de cada caso
+// (Presidencia o VP de Gestión Humana) solo durante la prueba.
 
 const stamp = randomBytes(3).toString("hex");
 let requestCount = 0;

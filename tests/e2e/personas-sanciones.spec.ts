@@ -17,8 +17,7 @@ import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
 // Las sanciones las registra y las anula quien decide por la VP de Gestión Humana, desde «Faltas»
-// (ADR-196); la Persona 360 solo las muestra. El miembro de pruebas es VP de GH solo durante la
-// prueba.
+// (ADR-196); la Persona 360 solo las muestra.
 
 const stamp = randomBytes(3).toString("hex");
 const CAUSE = "e2e-Incumplió un compromiso con un aliado y presentó descargos por escrito";

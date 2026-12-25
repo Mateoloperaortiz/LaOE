@@ -19,8 +19,7 @@ import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
 // El CML en el modo de campo (ADR-150, ADR-191): el miembro de pruebas es del CML solo durante la
-// prueba. Entra a la Operación derecho al modo de campo, entrega una reserva leyendo la etiqueta
-// (con la señal caída a mitad de camino) y recibe una devolución parcial con daño.
+// prueba.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -110,7 +109,6 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
     .where(eq(inventoryReservation.id, reservationId));
   expect(delivered?.status).toBe("OUT");
 
-  // Devolución parcial: uno vuelve, y con daño.
   await expect(page.getByRole("button", { name: t("T-4376"), exact: true })).toBeVisible();
   await page.getByLabel(t("T-4369"), { exact: true }).fill(item.barcode);
   await page.getByRole("button", { name: t("T-4370"), exact: true }).click();

@@ -4,11 +4,9 @@ import { closeDb } from "@/db/client";
 import { restoreSnapshot, type SnapshotSchemas, saveSnapshot } from "../e2e/database";
 import { truncateAll } from "./db";
 
-// La restauración que aísla cada escenario E2E (ADR-052, ADR-116). Se prueba acá, contra un esquema
-// propio con lo que una tabla puede traer (serial, identidad, columna calculada, TOAST, referencias
-// circulares y en cascada) y con secuencias que no son de ninguna columna, porque la base
-// desechable de la E2E no tiene ninguna secuencia y crear otra base forzaría un checkpoint en medio
-// de la suite.
+// La restauración que aísla cada escenario E2E (ADR-052, ADR-116) se prueba acá, contra un esquema
+// propio, porque la base desechable de la E2E no tiene secuencias y crear otra base forzaría un
+// checkpoint en medio de la suite.
 
 const PROBE: SnapshotSchemas = { source: "e2e_probe", baseline: "e2e_probe_baseline" };
 const HOUSE: SnapshotSchemas = { source: "public", baseline: "e2e_probe_public" };

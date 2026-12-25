@@ -4,8 +4,8 @@ import { type SubmitEvent, useRef } from "react";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
 /**
- * `useGuardedActionState` sin dobles envíos. `pending` llega con el siguiente render y dos toques
- * seguidos se le adelantan: por eso el envío en curso se anota en un ref.
+ * `pending` llega con el siguiente render y dos toques seguidos se le adelantan: por eso el envío
+ * en curso se anota en un ref.
  */
 export function useSingleSubmitAction<State>(
   send: (previous: State, data: FormData) => Promise<State>,

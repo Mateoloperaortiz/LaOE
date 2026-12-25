@@ -32,9 +32,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditRows, messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Encuesta anónima tras la ocasión (ADR-038): una invitación por asistente aprobado al cerrar, push
-// con URL propia, una respuesta por invitación sin persona, ventana y agregados.
-
 const fields = [
   { key: "calif", label: "¿Cómo estuvo?", type: "RATING", required: true },
   { key: "comentario", label: "Comentario", type: "TEXTAREA", required: false },
@@ -89,7 +86,6 @@ describe("encuesta tras la ocasión", () => {
       kind: "SURVEY",
       subject: t("T-191", { actividad: "Integración" }).split(" · ")[0],
     });
-    // Un segundo cierre o reintento no crea ni manda nada más.
     const again = await createSurveyInvites(id);
     expect(again.created).toHaveLength(0);
     await drainOutbox();

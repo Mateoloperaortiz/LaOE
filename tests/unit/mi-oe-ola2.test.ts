@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { semesterCards } from "@/app/_lib/semester-cards";
 import { linkedInAddUrl } from "@/modules/crm/domain/credentials-pure";
 
-// Piezas puras de Mi OE: las tarjetas de «Tu semestre en la OE» (ADR-173) y el enlace de LinkedIn de
-// una credencial (ADR-171).
-
 describe("semesterCards", () => {
   it("salen en su orden y solo las que tienen algo: una en cero no se muestra", () => {
     expect(semesterCards({ attended: 7, points: 0, challenges: 2, badges: 0, games: 31 })).toEqual([

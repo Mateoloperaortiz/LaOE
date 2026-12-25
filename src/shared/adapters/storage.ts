@@ -82,7 +82,7 @@ export async function headObject(key: string): Promise<ObjectInfo | null> {
   }
 }
 
-/** Bytes de un objeto (para generar variantes en el servidor); lanza si no existe. */
+/** Lanza si el objeto no existe. */
 export async function getObject(key: string): Promise<Uint8Array> {
   const result = await s3().send(new GetObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key }));
   if (!result.Body) {

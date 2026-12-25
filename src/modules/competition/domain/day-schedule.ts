@@ -35,7 +35,6 @@ const generateDayInputSchema = z.object({
 });
 type GenerateDayInput = z.input<typeof generateDayInputSchema>;
 
-/** Las rotaciones de una jornada, en orden. */
 export async function dayRotations(ctx: CommandContext, competitionId: string, dayNumber: Day) {
   return ctx.tx
     .select()
@@ -66,8 +65,10 @@ async function buildRounds(
   }
 }
 
-/** Genera las rotaciones de una jornada (ADR-089). La siembra k es el k-ésimo equipo activo por número;
- *  hacen falta el doble de equipos que de bases. */
+/**
+ * La siembra k es el k-ésimo equipo activo por número; hacen falta el doble de equipos que de bases
+ * (ADR-089).
+ */
 export async function generateDaySchedule(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -145,7 +146,7 @@ export async function generateDaySchedule(
   return { rotations: seeds.length, matchups };
 }
 
-/** Borra el calendario de una jornada que todavía no tiene resultados ni rotación en curso. */
+/** Solo si ninguna rotación de la jornada empezó y nunca hubo un resultado, ni siquiera anulado. */
 export async function deleteDaySchedule(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -175,7 +176,6 @@ export async function deleteDaySchedule(
   });
 }
 
-/** El calendario completo como lo lee el validador. */
 export async function scheduleOf(ctx: CommandContext, competitionId: string) {
   const { rotations, matchups } = await scheduleRows(competitionId, ctx.tx);
   const teams = await ctx.tx
@@ -215,8 +215,11 @@ export interface RotationMatchupsResult {
   newWarnings: ScheduleIssue[];
 }
 
-/** Los cruces de una rotación no se cambian con resultados, con poderes o con una base empezada: los
- *  poderes van por rotación y equipo, así que cambiaría la base de uno ya registrado. */
+/**
+ * Los cruces de una rotación no se cambian con resultados ni con poderes registrados o ya
+ * confirmados: los poderes van por rotación y equipo, así que cambiaría la base de uno ya
+ * registrado.
+ */
 async function assertUnplayed(ctx: CommandContext, rotationId: string, matchupIds: string[]) {
   const [withResult] = await ctx.tx
     .select({ id: competitionResult.id })
@@ -243,8 +246,7 @@ async function assertUnplayed(ctx: CommandContext, rotationId: string, matchupId
   if (withPower || started) throw new DomainError(t("T-3058"));
 }
 
-/** Reemplaza los enfrentamientos de una rotación. Los errores del validador bloquean; las advertencias
- *  nuevas piden confirmar. */
+/** Los errores del validador bloquean; las advertencias nuevas piden confirmar. */
 export async function saveRotationMatchups(
   ctx: CommandContext,
   actor: CompetitionActor,

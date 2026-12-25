@@ -104,10 +104,8 @@ const claimCutoff = (now: Date): Date => new Date(now.getTime() - CLAIM_LEASE_MS
 const claimIsLive = (now: Date): SQL => gt(campaignRecipient.claimedAt, claimCutoff(now));
 const claimHasLapsed = (now: Date): SQL => lte(campaignRecipient.claimedAt, claimCutoff(now));
 
-/** El candado bajo el que se cuenta el cupo del día y se reclama contra él. */
 const QUOTA_LOCK = "campaigns:quota";
 
-/** Lo que un lote puede reclamar hoy contra el cupo. */
 interface QuotaRoom {
   /** Reclamos vencidos que puede retomar: ya tenían su reserva y no gastan cupo aparte. */
   retake: number;
@@ -309,7 +307,7 @@ async function cutBatch(
 interface BatchContext {
   committees: Map<string, string[]>;
   semester: string;
-  /** La plantilla de cada campaña del lote. */
+  /** Por id de campaña. */
   templates: Map<string, Awaited<ReturnType<typeof getTemplate>>>;
 }
 
@@ -451,7 +449,6 @@ export async function processCampaignBatch(limit: number, now = new Date()): Pro
   return sent;
 }
 
-/** Un tick del programado `campaigns`: arranca las vencidas y manda un lote. */
 export async function runCampaignTick(
   now = new Date(),
 ): Promise<{ started: number; sent: number }> {

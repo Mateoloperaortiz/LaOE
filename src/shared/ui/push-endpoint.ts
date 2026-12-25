@@ -1,7 +1,6 @@
 // El endpoint de la suscripción push de este navegador (ADR-118). Solo usa APIs del navegador y por
 // eso vive acá: lo lee el formulario de salida, que es de `identity`, sin entrar a `comms`.
 
-/** Cuánto espera la salida a que el navegador diga cuál es su suscripción. */
 const ENDPOINT_WAIT_MS = 2000;
 
 /**

@@ -4,8 +4,7 @@ import { getEnv } from "@/env";
 import { logger } from "@/shared/log";
 import { applyMigrationsAndVerify } from "./lib/release";
 
-// Esquema desde cero para desarrollo y pruebas.
-// Como en db:release, las migraciones corren sin límite por sentencia (ADR-079).
+// Como en `db:release`, las migraciones corren sin límite por sentencia (ADR-079).
 process.env.DB_STATEMENT_TIMEOUT_MS ??= "0";
 if (getEnv().NODE_ENV === "production") {
   throw new Error("db:reset no corre en producción");

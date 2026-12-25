@@ -6,10 +6,8 @@ import { type Actor, type CommandContext, type Executor, runCommand } from "@/db
 import { QUOTA_REASONS } from "@/shared/adapters/mail-values";
 import { appConfig } from "../schema";
 
-// Configuración del sistema (03-modelo-de-datos.md, AppConfig): claves conocidas con su esquema,
-// leídas con una caché corta y escritas por comando auditado.
+// Claves conocidas con su esquema, leídas con una caché corta y escritas por comando auditado.
 
-/** El corte por cuota de las campañas con su causa (ADR-116). */
 const quotaCutSchema = z.object({
   provider: z.string().min(1),
   reason: z.enum(QUOTA_REASONS),
@@ -57,7 +55,6 @@ const CONFIG = {
         .nullable(),
     }),
   ),
-  // ADR-035: cortes de nivel de GH Points, ventana de check-in por defecto y cierre automático.
   "points.levels": z.array(z.number().int().min(0)).min(1),
   "presenceStreak.launchedAt": z.string().datetime({ offset: true }),
   "checkin.defaultWindow": z.object({
@@ -65,12 +62,11 @@ const CONFIG = {
     closesMinutesAfter: z.number().int().min(0),
   }),
   "occasions.autoCloseHours": z.number().int().min(1),
-  // ADR-038: lotes de campañas, horas de los recordatorios y encuesta tras la ocasión.
   "campaigns.perMinute": z.number().int().min(1).max(200),
-  // ADR-115: correos del cupo diario que una campaña no toca, y el corte que deja un rechazo por
-  // cuota (`campaigns.quotaCut`). Ninguna se siembra: sin fila, el margen es un tercio del cupo y
-  // no hay corte. `campaigns.quotaExhaustedAt` ya no se escribe: se lee como un corte de Resend por
-  // el cupo del día, y admite la forma con causa que quedó en bases de desarrollo.
+  // ADR-115: `transactionalReserve` son los correos del cupo diario que una campaña no toca;
+  // `quotaCut`, el corte que deja un rechazo por cuota (ADR-116). Ninguna se siembra: sin fila, el
+  // margen es un tercio del cupo y no hay corte. `quotaExhaustedAt` solo se lee, como un corte de
+  // Resend por el cupo del día; admite la forma con causa porque quedó en bases de desarrollo.
   "campaigns.transactionalReserve": z.number().int().min(0),
   "campaigns.quotaCut": quotaCutSchema,
   "campaigns.quotaExhaustedAt": z.union([z.string().datetime({ offset: true }), quotaCutSchema]),
@@ -89,7 +85,6 @@ const CONFIG = {
       message: z.string(),
     })
     .nullable(),
-  // ADR-067: bandera, topes y valores por defecto de retos y boosters.
   "gamification.enabled": z.boolean(),
   "gamification.launch": z.object({ at: z.string().datetime({ offset: true }).nullable() }),
   "gamification.caps": z.object({

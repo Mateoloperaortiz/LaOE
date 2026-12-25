@@ -46,7 +46,6 @@ async function memberOf(groupId: string, personId: string) {
   return (await getGroupDetail(groupId))?.members.find((member) => member.personId === personId);
 }
 
-/** Las personas que el evaluador ve en su bandeja para ese grupo. */
 async function trayOf(termId: string, groupId: string): Promise<string[]> {
   const [group] = await listEvaluationTray(termId, [groupId]);
   return group?.members.map((member) => member.personId) ?? [];
@@ -85,7 +84,6 @@ describe("volver a un grupo de trabajo", () => {
     expect(await listGroupIdsOf(person)).toEqual([id]);
     const { rows } = await listGroups({ q: "", termId, kind: undefined, page: 1, pageSize: 20 });
     expect(rows[0]).toMatchObject({ members: 1, pending: 1 });
-    // Y su evaluación vuelve a contar: el evaluador la puede calificar.
     await evaluateAs(
       SYSTEM_ACTOR,
       { groupId: id, personId: person, evaluation: "GOOD", note: "" },
@@ -124,10 +122,9 @@ describe("volver a un grupo de trabajo", () => {
     expect(audit?.before).toMatchObject({ evaluation: "GOOD" });
   });
 
-  // Decisión abierta 32: quien vuelve queda pendiente, y el cómputo le sigue contando la evaluación
-  // a quien salió ya evaluada. Así que retirar y volver a agregar a alguien con «Bien» le quita
-  // esos puntos hasta que la evalúen otra vez. Si al volver debe conservar su evaluación no está
-  // decidido: esta prueba fija la conducta de hoy con el criterio calculado.
+  // Decisión abierta 32: a quien salió ya evaluada el cómputo le sigue contando la evaluación, y
+  // quien vuelve queda pendiente. Volver a agregar a alguien con «Bien» le quita esos puntos hasta
+  // que la evalúen otra vez; no está decidido si debe conservarlos.
   it("quien vuelve ya evaluada deja de sumar en su criterio hasta que la evalúan otra vez (decisión abierta 32)", async () => {
     const termId = await seedTerm();
     const person = await seedMember("criterio@eafit.edu.co");
@@ -156,18 +153,15 @@ describe("volver a un grupo de trabajo", () => {
     await addMembersAs(SYSTEM_ACTOR, id, [person]);
     await evaluateAs(SYSTEM_ACTOR, good, asAdmin);
     expect(await criterion()).toMatchObject(counted);
-    // A quien salió ya evaluada el cómputo le sigue contando su evaluación.
     await removeMemberAs(SYSTEM_ACTOR, id, person);
     expect(await criterion()).toMatchObject(counted);
 
     await addMembersAs(SYSTEM_ACTOR, id, [person]);
 
-    // Volvió pendiente: la evaluación de antes ya no suma.
     expect(await criterion()).toMatchObject({
       achieved: 0,
       detail: { goodCount: 0, pendingCount: 1, groups: [{ groupId: id, evaluation: "PENDING" }] },
     });
-    // Y la nueva sí cuenta.
     await evaluateAs(SYSTEM_ACTOR, good, asAdmin);
     expect(await criterion()).toMatchObject({
       ...counted,
@@ -216,7 +210,6 @@ describe("volver a un grupo de trabajo", () => {
     );
     // El archivo hace cola por la fila de la pertenencia y la encuentra viva.
     expect(during).toBe("hizo cola");
-    // Lo que la pantalla dice: nadie entró por el archivo y la fila pasó de «agregar» a «ya estaba».
     expect(after).toMatchObject({
       status: "fulfilled",
       value: { added: 0, add: 0, already: 1, rows: [{ outcome: "ALREADY" }] },

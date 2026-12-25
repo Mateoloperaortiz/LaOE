@@ -119,7 +119,6 @@ export interface BudgetSummary {
   budgetApprovals: BudgetApprovalRecord[];
 }
 
-/** Todo lo de un presupuesto para el detalle de ADMIN y el área Finanzas del comité. */
 export async function getBudgetSummary(id: string): Promise<BudgetSummary | null> {
   const budget = await getBudget(id);
   if (!budget) {

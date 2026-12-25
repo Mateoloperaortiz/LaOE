@@ -10,9 +10,6 @@ import { assertOperator, type CompetitionActor, THE_GAMES_ROLE_CODE } from "./ac
 import { isClosedCompetition } from "./competition-status-pure";
 import { DAYS } from "./schedule-pure";
 
-// Lo que comparten los comandos de The Games: los campos de sus entradas, abrir la competencia con su
-// candado y su permiso (ADR-072), y los equipos y capitanes que tocan varios.
-
 export const dayField = z.coerce.number().int().pipe(z.literal(DAYS));
 export const idField = z.string().trim().min(1);
 
@@ -44,7 +41,6 @@ export async function lockedCompetition(ctx: CommandContext, competitionId: stri
   );
 }
 
-/** Borra los capitanes de todos los equipos de la competencia (ADR-095) y dice cuántos había. */
 export async function purgeCaptains(ctx: CommandContext, competitionId: string): Promise<number> {
   const teams = ctx.tx
     .select({ id: competitionTeam.id })
@@ -57,8 +53,10 @@ export async function purgeCaptains(ctx: CommandContext, competitionId: string):
   return removed.length;
 }
 
-/** Bloquea la competencia y comprueba que todavía admite cambios. Todos los comandos la bloquean
- *  primero, así el orden de los candados es siempre el mismo. */
+/**
+ * Los comandos sobre una competencia la bloquean primero, así el orden de los candados es siempre
+ * el mismo. Entrar al hub es la excepción: solo toca la fila del equipo.
+ */
 export async function writableCompetition(ctx: CommandContext, competitionId: string) {
   const row = await lockedCompetition(ctx, competitionId);
   if (isClosedCompetition(row.status)) throw new DomainError(t("T-2793"));
@@ -88,7 +86,6 @@ export async function assertDirector(
   }
 }
 
-/** Los equipos con lo que hace falta para reconocerlos en una hoja pegada. */
 export async function sheetTeams(ctx: CommandContext, competitionId: string) {
   return ctx.tx
     .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })

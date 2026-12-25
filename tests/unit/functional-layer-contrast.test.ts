@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// ADR-158 y ADR-163, consecuencias: los contrastes de la capa funcional se comprueban con una prueba.
-// Lee los valores de tokens.css, no una copia, así que un color que cambie y baje de AA pone esto en rojo.
+// Lee los valores de tokens.css, no una copia: un color que cambie y baje de AA pone esto en rojo
+// (ADR-158, ADR-163).
 
 const css = readFileSync("src/shared/brand/tokens.css", "utf8");
 

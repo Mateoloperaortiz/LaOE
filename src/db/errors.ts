@@ -1,7 +1,5 @@
 import { DomainError } from "@/shared/lib/errors";
 
-// Traduce los errores de PostgreSQL que el dominio necesita distinguir.
-
 const FOREIGN_KEY_VIOLATION = "23503";
 const UNIQUE_VIOLATION = "23505";
 const CHECK_VIOLATION = "23514";

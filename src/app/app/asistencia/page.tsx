@@ -7,8 +7,7 @@ import { buttonClass } from "@/shared/ui/Button";
 import { IdIcon } from "@/shared/ui/icons/IdIcon";
 import { QrcodeIcon } from "@/shared/ui/icons/QrcodeIcon";
 
-// «Asistencia», el botón central de Mi OE (ADR-160): leer el QR de la ocasión o mostrar el carnet.
-// No lista ocasiones con enlace directo: el QR es la prueba de que la persona está ahí.
+// No lista ocasiones con enlace directo: el QR es la prueba de que la persona está ahí (ADR-160).
 
 export const metadata: Metadata = { title: tList("T-5052")[2] };
 

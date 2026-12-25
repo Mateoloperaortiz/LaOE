@@ -21,7 +21,6 @@ function Check({ name, label, checked }: { name: string; label: string; checked:
   );
 }
 
-/** El ajuste individual del requisito, siempre con motivo. */
 export function AdjustRequirement({
   target,
   termId,

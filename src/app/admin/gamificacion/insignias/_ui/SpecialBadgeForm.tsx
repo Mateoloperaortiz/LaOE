@@ -6,7 +6,6 @@ import { createSpecialBadgeAction } from "../actions";
 
 type Target = { id: string; title: string };
 
-/** Alta de una edición especial, ligada a una ocasión o a un reto del semestre. */
 export function SpecialBadgeForm({
   occasions,
   challenges,

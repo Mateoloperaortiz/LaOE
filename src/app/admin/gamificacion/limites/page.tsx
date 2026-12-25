@@ -15,8 +15,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { saveLimitsAction } from "./actions";
 
-// Límites y activación (ADR-067): topes diario/semanal, premios por defecto y la bandera
-// `gamification.enabled`, todo en app_config con auditoría.
+// Todo vive en `app_config`, con auditoría (ADR-067).
 
 export const metadata: Metadata = { title: tList("T-2405")[5] };
 

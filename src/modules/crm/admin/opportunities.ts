@@ -16,8 +16,6 @@ import {
 } from "../domain/opportunities";
 import { listOrganizationOptions } from "../domain/organizations";
 
-// Oportunidades de los aliados (ADR-186): ADMIN las publica para miembros, egresados o los dos.
-
 const [
   opportunitiesPlural,
   opportunitySingular,

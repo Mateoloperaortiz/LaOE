@@ -12,8 +12,8 @@ import { PageHeader } from "../../_ui/PageHeader";
 import { Section } from "../../_ui/Section";
 import { publishAction, revokeAction } from "./actions";
 
-// La trayectoria verificable (ADR-171): lo que la persona hizo en la OE, del semestre más reciente al
-// más viejo. Nada se publica por defecto: cada elemento se publica o se deja de publicar por separado.
+// Nada se publica por defecto: cada elemento se publica o se deja de publicar por separado
+// (ADR-171).
 
 export const metadata: Metadata = { title: tList("T-4947")[0] };
 

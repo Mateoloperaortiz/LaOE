@@ -25,7 +25,7 @@ export function CampaignCard({
   );
 }
 
-/** Un dato con su rótulo pequeño encima; va dentro de un `<dl>`. */
+/** Va dentro de un `<dl>`. */
 export function CampaignFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">

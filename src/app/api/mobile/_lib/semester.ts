@@ -180,7 +180,6 @@ function sanctionsSection(sanctions: Permanence["sanctions"]): MobileSection[] {
   return [{ id: "sanctions", title: t("T-2235"), rows: rowsOr(live, t("T-2245")) }];
 }
 
-/** Los avisos vivos y, si la hay, la suspensión de derechos. */
 function alertRows(
   actor: Actor,
   notices: NonNullable<Permanence["view"]>["notices"],

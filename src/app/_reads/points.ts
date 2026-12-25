@@ -46,7 +46,6 @@ export async function loadPoints(
   if (!term) return null;
   // El puesto propio y el top 10 salen de los mismos tableros: se arman una vez por vista.
   const boards = peopleBoards(term.id);
-  // «Tu próximo reto» es de quien tiene membresía, con la gamificación encendida.
   const showNextChallenge = enabled && member !== null;
   const [
     balance,
@@ -88,7 +87,6 @@ export async function loadPoints(
     nextChallenge,
     unseen,
     committees,
-    /** Los diez primeros con puntos. */
     people: ranked.filter((item) => item.total > 0).slice(0, 10),
   };
 }

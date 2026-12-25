@@ -19,8 +19,6 @@ import { listLiveCommitteesOf } from "./committee-memberships";
 import { liveCommitteeMembershipIn } from "./committees";
 import { birthDateSchema, cardUidSchema, documentTypeSchema, normalizePhone } from "./person-pure";
 
-// La persona como eje del CRM (ADR-002): alta manual, edición por ADMIN y listado del admin.
-
 export type PersonRecord = typeof person.$inferSelect;
 
 export const PERSON_STAGES = personStage.enumValues;
@@ -78,7 +76,6 @@ function toValues(input: PersonInput) {
   };
 }
 
-/** El error de un correo o un carné que ya son de otra persona; cualquier otro sale igual. */
 export function personConflict(error: unknown): unknown {
   if (isUniqueViolation(error, "person_card_uid_unique")) {
     return new DomainError(t("T-4103"), "cardUid");
@@ -89,7 +86,6 @@ export function personConflict(error: unknown): unknown {
   return error;
 }
 
-/** Deja en la auditoría y en el evento los campos que le cambiaron a la persona. */
 export async function recordPersonUpdate<Field extends string>(
   ctx: CommandContext,
   personId: string,

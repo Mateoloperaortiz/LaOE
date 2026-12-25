@@ -8,8 +8,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { legacyAlias } from "../schema";
 
-// Alias legados (ADR-018, ADR-035): /asamblea/{publicId} y los publicId retirados de GHPOINTS
-// siguen resolviendo a la ocasión nueva.
+// `/asamblea/{publicId}` y los publicId retirados de GHPOINTS siguen resolviendo a la ocasión nueva
+// (ADR-018, ADR-035).
 
 const ALIAS_PATH = /^\/(a|asamblea)\/[0-9a-z]{10}$/;
 

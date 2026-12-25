@@ -7,9 +7,8 @@ import { PencilIcon } from "@/shared/ui/icons/PencilIcon";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type FieldDefinition, INPUT_TYPES } from "./types";
 
-// Edición en línea de una celda del kit (ADR-167): el lápiz abre un campo simple en la misma celda;
-// Enter guarda con el mismo `update` del recurso y Esc cancela. Lo que se ve fuera de edición es la
-// celda de siempre, que llega ya renderizada del servidor.
+// Edición en línea de una celda (ADR-167): Enter guarda con el mismo `update` del recurso y Esc
+// cancela. Fuera de edición se ve la celda de siempre, ya renderizada en el servidor.
 
 export type InlineState = { ok: boolean; message: string | null };
 

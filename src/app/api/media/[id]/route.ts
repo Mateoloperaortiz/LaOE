@@ -3,8 +3,8 @@ import { resolveMediaRedirect } from "@/modules/content";
 import { getActor } from "@/modules/identity";
 import { isGeneratedId } from "@/shared/lib/record-id";
 
-// Entrega de medios (ADR-022): valida estado y visibilidad y redirige a una URL prefirmada del bucket.
-// Ningún byte atraviesa la app; la caché del 302 es menor que la vigencia de la firma.
+// Valida estado y visibilidad y redirige a una URL prefirmada: ningún byte atraviesa la app. La
+// caché del 302 es menor que la vigencia de la firma (ADR-022).
 
 export const dynamic = "force-dynamic";
 

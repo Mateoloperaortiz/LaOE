@@ -9,7 +9,7 @@ import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { DeviceGamepad2Icon } from "@/shared/ui/icons/DeviceGamepad2Icon";
 import { Block } from "./Block";
 
-/** Juegos y retos. Sin reto que mostrar, el bloque no queda vacío: lleva a los juegos del día. */
+/** Sin reto que mostrar, el bloque lleva a los juegos del día. */
 export function Play({
   challenge,
   waiting,

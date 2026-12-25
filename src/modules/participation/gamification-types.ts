@@ -2,10 +2,9 @@
 
 export const CHALLENGE_KINDS = ["PRESENTIAL", "TRIVIA", "EVIDENCE"] as const;
 export type ChallengeKind = (typeof CHALLENGE_KINDS)[number];
-/** El premio de un reto; la base de datos lo limita igual. */
+/** La base de datos lo limita igual. */
 export const CHALLENGE_MAX_BASE_POINTS = 20;
 export const TRIVIA_MAX_QUESTIONS = 5;
-/** Las de cada pregunta. */
 export const TRIVIA_MAX_OPTIONS = 6;
 /** Orden de la lista T-2411. */
 export const CHALLENGE_AUDIENCES = ["ALL", "NEW", "VETERAN", "COMMITTEES"] as const;
@@ -27,7 +26,6 @@ export const MEMBER_CHALLENGE_STATES = [
 ] as const;
 export type MemberChallengeStatus = (typeof MEMBER_CHALLENGE_STATES)[number];
 
-/** Motivo de rechazo de una entrega del miembro (trivia o evidencia). */
 export type SubmitDenial =
   | "DISABLED"
   | "NOT_FOUND"
@@ -62,7 +60,6 @@ export const BOOSTER_STATES = [
   "REVOKED",
 ] as const satisfies readonly (BoosterStoredStatus | "EXPIRED")[];
 export type BoosterState = (typeof BOOSTER_STATES)[number];
-/** A qué se apunta un booster o una campaña: un reto o una ocasión. */
 export type BoosterTarget = { challengeId: string } | { occasionId: string };
 export type RewardSource = "CHALLENGE" | "CHECKIN";
 /** Orden de la lista T-2534. */
@@ -96,7 +93,6 @@ export interface RewardBreakdown {
   capped: boolean;
 }
 
-/** Lo que el miembro ve del premio de su reto. */
 export interface MemberReward {
   base: number;
   extra: number;
@@ -105,6 +101,5 @@ export interface MemberReward {
   boosterReturned: boolean;
 }
 
-/** Lo que se entregó o, si todavía no, lo que vale el reto. */
 export const challengePrize = (card: { basePoints: number; rewardPoints?: number | null }) =>
   card.rewardPoints ?? card.basePoints;

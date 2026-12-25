@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Los registros de una sección: la última columna lleva la acción o la marca, con encabezado oculto. */
+/** La última columna lleva la acción o la marca, con encabezado oculto. */
 export function SettingsTable({
   caption,
   columns,

@@ -29,9 +29,8 @@ import {
 import { namedBases, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
-// Importar el calendario de una jornada desde la hoja de la OE (ADR-094). La hoja la lee
-// schedule-import-pure; aquí se resuelven los equipos y las bases de la competencia, se pasa por el
-// validador (ADR-089, ADR-093) y se guarda todo en la misma transacción, o nada.
+// La hoja la lee `schedule-import-pure`; aquí se resuelven equipos y bases, se pasa por el
+// validador (ADR-089, ADR-093) y se guarda todo en la misma transacción, o nada (ADR-094).
 
 const MAX_TEAM_NUMBER = 99;
 
@@ -147,8 +146,6 @@ function matchBases(numbers: readonly number[], day: Day, bases: readonly DayBas
   return { ids, created: [], errors };
 }
 
-/** La hoja con los ids de la competencia: las rotaciones que propone, lo que hay que crear y el nombre
- *  de cada equipo y base. */
 function resolveSheet(
   sheet: ScheduleSheet,
   day: Day,
@@ -236,7 +233,7 @@ async function insertBases(
   return ids;
 }
 
-/** Guarda las rotaciones con sus enfrentamientos y devuelve cuántos quedaron. */
+/** Devuelve cuántos enfrentamientos quedaron. */
 async function insertRotations(
   ctx: CommandContext,
   competitionId: string,

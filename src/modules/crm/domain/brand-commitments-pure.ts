@@ -64,7 +64,6 @@ export function checkProgress(input: z.output<typeof progressSchema>) {
   }
 }
 
-/** Lo que puede registrar una persona según el estado y sus cargos en el comité de la marca. */
 export function allowedBrandUpdates(
   status: Status,
   roles: { marketing: boolean; liaison: boolean } | undefined,

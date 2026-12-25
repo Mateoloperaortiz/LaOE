@@ -4,11 +4,9 @@ import { ArrowDownIcon } from "@/shared/ui/icons/ArrowDownIcon";
 import { ArrowUpIcon } from "@/shared/ui/icons/ArrowUpIcon";
 import { TableSelectAll } from "@/shared/ui/TableSelectAll";
 
-// Tabla de trabajo de la Operación (ADR-159, ADR-163), con la cabecera fija dentro de su caja.
-// - Orden por enlaces: la URL lleva el estado, y `aria-sort` lo anuncia.
-// - Cada casilla pertenece al formulario `selection.form`: la barra de lote envía los ids sin
-// JavaScript propio. «Seleccionar todas» sí lo usa.
-// La tabla no trae textos: todo llega por props.
+// Tabla de trabajo de la Operación (ADR-159, ADR-163). La URL lleva el orden. Cada casilla
+// pertenece al formulario `selection.form`: la barra de lote envía los ids sin JavaScript propio;
+// «Seleccionar todas» sí lo usa. Los textos llegan por props.
 
 export type WorkTableDensity = "comfortable" | "compact";
 
@@ -81,7 +79,6 @@ export function WorkTable({
   density?: WorkTableDensity;
   /** Con selección, cada fila lleva una casilla del formulario `form`, con nombre `name` y su id. */
   selection?: { form: string; name: string; allLabel: string };
-  /** Lo que se ve cuando no hay filas. */
   empty?: ReactNode;
   className?: string;
 }) {

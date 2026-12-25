@@ -15,7 +15,7 @@ import {
   taskInputSchema,
 } from "../domain/tasks";
 
-// Recurso "Tareas" del admin kit (ADR-017): las de la persona se crean desde la Persona 360.
+// Las tareas de una persona se crean desde la Persona 360.
 
 const [plural, singular] = tList("T-423");
 const [titleField, assigneeField, dueField, statusField, personField, kindField] = tList("T-459");
@@ -31,7 +31,6 @@ export const taskKindLabels: Record<(typeof TASK_KINDS)[number], string> = {
 };
 const [mineLabel, unassignedLabel, allLabel] = tList("T-463");
 
-/** Las tareas se asignan a quien tiene permiso ADMIN. */
 export async function assigneeOptions(): Promise<Array<{ value: string; label: string }>> {
   const { rows } = await listPermissions({ q: "", code: "ADMIN", page: 1, pageSize: 100 });
   return rows.map((row) => ({ value: row.personId, label: row.personName.trim() }));
@@ -52,7 +51,6 @@ async function taskFields(): Promise<FieldDefinition[]> {
   ];
 }
 
-/** La tarea sobre la membresía de alguien lleva a esa pestaña de su ficha. */
 function membershipCell(row: TaskRow, text: string) {
   return row.personId ? { text, href: `/admin/personas/${row.personId}?pestana=membresia` } : text;
 }

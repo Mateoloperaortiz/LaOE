@@ -21,8 +21,6 @@ import { personDataExported } from "@/domain-events/system";
 import { committeeRolesLabel } from "@/modules/people";
 import { label, rule, type TimelineRule, textAt } from "./kit";
 
-// La persona y su membresía: roster, estados, comités, cargos, consentimientos, datos, sanciones y permisos.
-
 /** Un movimiento de datos que se cuenta con su texto de T-458, sin nada del payload. */
 function dataRule(definition: DomainEventDefinition, index: number): TimelineRule {
   return rule(definition, (_payload, { labels }) => ({

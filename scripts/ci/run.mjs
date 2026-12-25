@@ -62,7 +62,7 @@ const summary = (text) => {
 };
 const message = (error) => (error instanceof Error ? error.message : String(error));
 
-/** Las ejecuciones de este workflow. `gh` usa el token efímero del workflow (GH_TOKEN). */
+/** `gh` usa el token efímero del workflow (`GH_TOKEN`). */
 function ciRuns(query) {
   const page = execFileSync(
     "gh",
@@ -215,7 +215,6 @@ async function classify() {
   summary(`Validación: **${mode}**. ${notes.join(" ")}`);
 }
 
-/** Lo que certifica una corrida completa: los informes de cada job contra su reparto. */
 function verifiedSuites(directory) {
   const partitions = currentPartitions();
   const integration = integrationPartitions();

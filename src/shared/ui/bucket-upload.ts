@@ -11,7 +11,6 @@ interface PreparedUpload {
   fields: Record<string, string>;
 }
 
-/** Un POST con cuerpo JSON a una ruta de la casa. */
 interface JsonPost {
   url: string;
   body: Record<string, unknown>;

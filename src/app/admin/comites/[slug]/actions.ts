@@ -60,15 +60,14 @@ import { recordIdSchema } from "@/shared/lib/record-id";
 import { rolesFromForm } from "../../_kit/role-checkboxes";
 import { areaHref } from "./_ui/href";
 
-// Acciones de la vista del comité (ADR-058): cada una exige la capacidad de su área, que tienen ADMIN,
-// el líder técnico y la dirección por sus cargos, y vuelve al área con un aviso o con el error.
+// Cada acción exige la capacidad de su área, que tienen ADMIN, el líder técnico y la dirección por
+// sus cargos (ADR-058).
 
 type Params = Record<string, string>;
 
-/** El área desde la que se envió el formulario; `back` la abre con su panel. */
+/** `back` abre el área con el panel desde el que se envió el formulario. */
 type Origin = { slug: string; area: CommitteeArea; back: string };
 
-/** Quien envía el formulario, con la capacidad que pide el área; sin ella no pasa. */
 async function enter(
   rawSlug: unknown,
   capability: CommitteeCapability,
@@ -107,8 +106,8 @@ async function run(
   finish(origin, done, alsoStale);
 }
 
-// Actividades, con OCCASIONS: una ocasión nueva nace en borrador con el comité fijo; la serie semanal
-// crea reuniones abiertas sin puntos (ADR-035).
+// Una ocasión nueva nace en borrador con el comité fijo; la serie semanal crea reuniones abiertas
+// sin puntos (ADR-035).
 
 export async function proposeOccasionAction(formData: FormData): Promise<void> {
   const { origin, actor, committeeId } = await enter(
@@ -176,7 +175,7 @@ export async function createSeriesAction(formData: FormData): Promise<void> {
   });
 }
 
-// Personas, con ROSTER; las guardas finas viven en `people`.
+// Las guardas finas viven en `people`.
 
 async function rosterOf(rawSlug: unknown, panel: Params) {
   const { origin, access, actor, committeeId } = await enter(rawSlug, "ROSTER", "personas", panel);
@@ -265,8 +264,6 @@ export async function setRepresentativesAction(formData: FormData): Promise<void
   );
 }
 
-// Comunicación: la cartelera y las piezas con BOARD, la ficha con PROFILE.
-
 export async function submitCreativeAction(
   slug: string,
   raw: unknown,
@@ -322,10 +319,7 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   await run(origin, () => updateCommitteeProfileAs(actor, committeeId, input));
 }
 
-// Finanzas, con FINANCE: la presolicitud del mes, las compras y los traslados sobre un presupuesto del
-// comité, y los avales (ADR-059).
-
-/** Quién pide y para qué comité; un presupuesto que no es de ese comité no pasa. */
+/** Un presupuesto que no es de ese comité no pasa. */
 async function financeOf(rawSlug: unknown, budgetId = "") {
   const { origin, actor, committeeId } = await enter(rawSlug, "FINANCE", "finanzas");
   if (budgetId && (await getBudget(budgetId))?.committeeId !== committeeId) {
@@ -444,7 +438,6 @@ export async function requestTransferAction(formData: FormData): Promise<void> {
   await run(origin, () => requestTransferAs(actor, input, scope), { guardado: "traslado" });
 }
 
-/** Lo que lleva un aval de evento, al pedirlo y en cada versión corregida. */
 function eventFields(formData: FormData) {
   return {
     title: formText(formData, "title"),
@@ -469,7 +462,6 @@ export async function requestEventApprovalAction(formData: FormData): Promise<vo
   await run(origin, () => requestEventApprovalAs(actor, input), { guardado: "aval" });
 }
 
-/** La versión nueva de un aval que la Presidencia devolvió con comentarios (ADR-197). */
 export async function resubmitEventApprovalAction(formData: FormData): Promise<void> {
   const { origin, actor, scope } = await financeOf(formData.get("slug"));
   const input = validInput(

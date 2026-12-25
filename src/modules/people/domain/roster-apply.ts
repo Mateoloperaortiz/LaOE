@@ -136,7 +136,6 @@ async function insertRosterMembership(
   });
 }
 
-/** Lo que comparten todas las filas de una importación. */
 interface RosterRun {
   jobId: string;
   termId: string;
@@ -174,8 +173,8 @@ type PersonPatch = Partial<Pick<typeof person.$inferInsert, (typeof PERSON_FIELD
 const CLEARABLE_FIELDS: ReadonlySet<string> = new Set(["phone", "program", "personalEmail"]);
 
 /**
- * Escribe lo que la fila de verdad le cambia a la persona, comparado con su fila ya tomada: alguien
- * pudo editarla después del diff. Responde si había algo.
+ * Compara con la fila ya tomada: alguien pudo editarla después del diff. Responde si había algo que
+ * escribir.
  */
 async function updateRosterPerson(
   ctx: CommandContext,
@@ -227,7 +226,7 @@ async function createRosterPerson(
   return created.id;
 }
 
-/** Pasa una membresía que ya existe al estado de la fila, que es distinto del que tiene. */
+/** `status` ya viene distinto del que tiene la membresía. */
 async function changeRosterStatus(
   ctx: CommandContext,
   personId: string,
@@ -261,7 +260,7 @@ async function changeRosterStatus(
   });
 }
 
-/** Escribe la prueba y el motivo del término, y responde si había algo distinto que escribir. */
+/** Responde si había algo distinto que escribir. */
 async function writeTermProbation(
   ctx: CommandContext,
   personId: string,
@@ -430,7 +429,6 @@ async function lockRosterMembers(ctx: CommandContext, rows: readonly PreviewRow[
   );
 }
 
-/** Las filas que una validación dejó en error, con lo que les dijo, por número de fila. */
 function rejectedIn(rows: readonly PreviewRow[]): Map<number, string[]> {
   return new Map(
     rows.flatMap((row) => (row.group === "ERROR" ? [[row.row, row.errors] as const] : [])),

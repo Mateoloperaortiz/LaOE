@@ -9,10 +9,9 @@ import { seedAppointment, seedMember, seedTerm } from "../factories";
 import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Un cargo se quita desde la ficha de su persona o desde la mesa de su edición (ADR-122). El comando
-// recibe ese dueño y lo comprueba: el cargo de otra persona, o uno que no es de esa mesa, responde
-// como uno que no existe (T-032) y sigue en su sitio. Quitarlo desde su mesa está en
-// macroevent-board.test.ts.
+// Un cargo se quita desde la ficha de su persona o desde la mesa de su edición (ADR-122): el que no
+// es de ese dueño responde como uno que no existe (T-032) y sigue en su sitio. Quitarlo desde su
+// mesa está en `macroevent-board.test.ts`.
 
 async function setup() {
   const termId = await seedTerm();

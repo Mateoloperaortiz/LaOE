@@ -9,7 +9,6 @@ import { codeLoginAction } from "../actions";
 import type { CodeLoginState } from "../sign-in-state";
 import { CodeField, EmailField } from "./SignInFields";
 
-// Método alterno en dos pasos (ADR-051): correo → código.
 export function CodeLoginForm({ initialState }: { initialState: CodeLoginState }) {
   const [state, action, pending] = useGuardedActionState(
     codeLoginAction,

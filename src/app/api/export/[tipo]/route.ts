@@ -6,9 +6,9 @@ import { EXPORT_ROW_LIMIT, resolveFilters, toCsv } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
 import { getResource } from "../../../admin/_kit/registry";
 
-// Exportes CSV de los recursos del admin (06-mapa-del-sitio.md). Con datos personales: step-up y auditoría.
-// Un exporte lleva como mucho `EXPORT_ROW_LIMIT` filas; si el listado tiene más, la última lo dice
-// en la primera columna (ADR-118).
+// Un exporte con datos personales pide step-up y queda en la auditoría. Lleva como mucho
+// `EXPORT_ROW_LIMIT` filas; si el listado tiene más, la última lo dice en la primera columna
+// (ADR-118).
 
 export const dynamic = "force-dynamic";
 

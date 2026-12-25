@@ -95,7 +95,6 @@ export function giveApplauseAs(
   });
 }
 
-/** Quien aplaudió borra su aplauso. */
 export function deleteApplauseAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const personId = requireFound(ctx.actor.personId);
@@ -129,7 +128,7 @@ const columns = {
   createdAt: applause.createdAt,
 };
 
-/** Los aplausos que recibió la persona, del más reciente: los ve siempre, tenga o no la actividad. */
+/** Del más reciente al más viejo; la persona los ve siempre, tenga o no la actividad prendida. */
 export async function listApplauseReceived(personId: string, limit = 20): Promise<ApplauseView[]> {
   return withNames(
     await getDb()
@@ -141,7 +140,7 @@ export async function listApplauseReceived(personId: string, limit = 20): Promis
   );
 }
 
-/** Los aplausos del muro de un comité: solo entre personas con la actividad prendida. */
+/** Solo entre personas con la actividad prendida (ADR-175). */
 export async function listCommitteeApplause(
   committeeId: string,
   termId: string,

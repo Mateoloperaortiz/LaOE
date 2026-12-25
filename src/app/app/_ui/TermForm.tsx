@@ -5,7 +5,6 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 
 type Look = { form: string | undefined; label?: string; select: string; button: string };
 
-/** El semestre que muestra una pantalla: la vuelve a abrir con el elegido. */
 export function TermForm({
   terms,
   selected,

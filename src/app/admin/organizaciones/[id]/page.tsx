@@ -25,7 +25,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { LinkContact, NewContactForm, NoteForm, TagsForm, TaskForm } from "./_ui/PanelForms";
 import { CardsSection, ContactsSection, TasksSection, TimelineSection } from "./_ui/Sections";
 
-// Detalle de una organización (ADR-037); el panel abierto va en la URL, en `?accion=`.
+// El panel abierto va en la URL, en `?accion=` (ADR-037).
 
 export async function generateMetadata({
   params,

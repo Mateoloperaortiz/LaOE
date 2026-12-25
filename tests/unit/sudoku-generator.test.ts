@@ -14,8 +14,8 @@ import {
 import type { SudokuDifficulty } from "@/modules/participation/sudoku-types";
 import { sha256Hex } from "@/shared/lib/sha256";
 
-// Generador y solver lógico del Sudoku (ADR-078). Sin azar: los tableros literales fijan el orden
-// de sorteos y las propiedades corren sobre semillas que salen de un contador.
+// Sin azar: los tableros literales fijan el orden de sorteos y las propiedades corren sobre
+// semillas que salen de un contador.
 
 type SudokuTier = Parameters<typeof logicSolve>[1];
 

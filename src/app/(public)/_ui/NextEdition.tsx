@@ -8,7 +8,6 @@ import { CardLink } from "./CardLink";
 import { EditionWhenWhere } from "./EditionWhenWhere";
 import { editionPath } from "./event-covers";
 
-/** La próxima edición pública en el inicio: con su portada o, si no tiene, como cartel. */
 export function NextEdition({
   edition,
   cover,

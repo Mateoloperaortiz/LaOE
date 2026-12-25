@@ -17,8 +17,7 @@ import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { TermForm } from "../_ui/TermForm";
 import styles from "./games.module.css";
 
-// Biblioteca de juegos (ADR-134). Cada juego vive en su ruta: las lecturas de aquí no inician
-// partidas.
+// Cada juego vive en su ruta: las lecturas de aquí no inician partidas (ADR-134).
 
 export const metadata: Metadata = { title: t("T-2621") };
 

@@ -31,7 +31,6 @@ export interface ViabilityInput {
   directions: number;
   /** Cargos obligatorios sin titular. */
   missingRequired: number;
-  /** Miembros activos del comité sin cargo de dirección. */
   membersOutsideDirection: number;
   unexcusedAbsences: number;
   representedAssemblies: number;

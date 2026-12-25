@@ -33,25 +33,13 @@ import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Qué deja cada camino de una asistencia (registro propio, organizador, decidir, cancelar la ocasión
-// y excusa) en cada cambio de estado (ADR-109, ADR-119).
-// Cada celda mira lo mismo: la fila (con quién la decidió y si quedó con fecha de decisión), el
-// ledger, la auditoría de la asistencia, sus eventos con nombre, clave y payload, el premio reservado
-// y el reto presencial. El lote de la consola tiene sus propias celdas: decide con el mismo `decide`
-// que la decisión suelta, y lo que le pasa (el motivo) llega por otro camino. Toda ocasión de la
-// matriz lleva un booster de la persona apuntado y un reto presencial, para que los dos ganchos del
-// premio (ADR-067) tengan algo que decidir en cada transición.
-//
-// Lo que cubren otras pruebas y esta matriz no repite:
-// - participation-checkin.test.ts: por qué se niega el registro propio, los errores de transición
-//   (T-676, T-609, T-601, T-673) y los 500 registros simultáneos con un solo recálculo.
-// - participation-checkin-decision-concurrency.test.ts: dos decisiones a la vez (ADR-116) y el lote.
-// - requests-excuse-rewards.test.ts: la excusa deja cerrar el semestre y no copia el motivo de la
-//   persona a la auditoría del premio.
-// - gamification-boosters.test.ts y gamification-challenges.test.ts: los montos del extra, el cupo,
-//   la bandera apagada, la ventana del reto y revivir un premio liberado con el booster vuelto a
-//   apuntar.
-// - participation-occasions.test.ts: la auditoría y el recálculo de abrir, cerrar y cancelar la ocasión.
+// Qué deja cada camino de una asistencia en cada cambio de estado (ADR-109, ADR-119). Toda ocasión
+// de la matriz lleva un booster apuntado y un reto presencial, para que los dos ganchos del premio
+// (ADR-067) tengan algo que decidir. El lote tiene celdas propias porque el motivo le llega por
+// otro camino. No repite lo que cubren otras pruebas: los rechazos del registro propio y los
+// errores de transición van en `participation-checkin.test.ts`, dos decisiones a la vez en
+// `participation-checkin-decision-concurrency.test.ts` y los montos del extra en
+// `gamification-boosters.test.ts`.
 
 const TITLE = "Taller de prueba";
 const POINTS = 10;
@@ -102,8 +90,6 @@ async function setup(approval: "AUTO" | "MANUAL", targeted = true) {
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
-// Los pasos con los que se llega a cada celda y con los que se sale de ella.
-
 async function registerSelf(f: Fixture, boosterId: string | null = null): Promise<void> {
   const result = await checkInSelfAs(f.member, { publicId: f.occasion.publicId, boosterId });
   if (!result.ok) throw new Error(`el registro propio no entró: ${result.reason}`);
@@ -138,7 +124,6 @@ async function registerAndCancel(f: Fixture): Promise<void> {
   await decide(f, "CANCEL", CANCEL_REASON);
 }
 
-/** El lote de la consola (`decideManyAs`), con la asistencia de la persona como único elemento. */
 async function decideBatch(
   f: Fixture,
   decision: "APPROVE" | "REJECT",
@@ -157,8 +142,6 @@ async function excuse(f: Fixture): Promise<void> {
   });
   await decideRequestAs(f.admin, created.id, { decision: "APPROVED" });
 }
-
-// Lo que se mira en cada celda.
 
 interface PersonState {
   row: {
@@ -252,9 +235,7 @@ async function effects(seen: Set<string>): Promise<Effects> {
   };
 }
 
-// Lo que se espera, dicho con las palabras de la tabla.
-
-/** Lo que el paso deja: la celda conoce la asistencia y el motivo con que quedó escrita. */
+/** `reason` es el motivo con que quedó escrita la asistencia. */
 interface Cell {
   f: Fixture;
   checkInId: string;
@@ -332,7 +313,6 @@ const excusedLabel = tList("T-597")[4];
 
 type Expected = { person: PersonState } & Effects;
 
-/** La fila de un registro propio que decidió GH, salvo lo que diga la celda. */
 const expectedRow = (
   status: CheckInStatus,
   changes: Partial<NonNullable<PersonState["row"]>> = {},
@@ -378,7 +358,6 @@ const lost = (reason: string): Omit<PersonState, "row"> => ({
   challenge: [{ status: "REJECTED", reason: notApprovedReason }],
 });
 
-/** Los premios de una asistencia aprobada que GH anuló. */
 const ANNULLED: Pick<PersonState, "balance" | "rewards" | "challenge"> = {
   balance: 0,
   rewards: [
@@ -798,7 +777,6 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
         ),
       ).rejects.toThrow(`Una asistencia ${current.status} no pasa a ${refused.to}`);
 
-      // Nada quedó escrito: ni la fila, ni el ledger, ni la auditoría, ni un evento, ni el premio.
       expect(await personState(f, f.personId, seen)).toEqual(before);
       expect(await effects(seen)).toEqual({ audit: [], events: [] });
     });

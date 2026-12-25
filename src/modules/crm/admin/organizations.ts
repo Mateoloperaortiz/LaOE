@@ -12,9 +12,6 @@ import {
   updateOrganizationAs,
 } from "../domain/organizations";
 
-// Organizaciones (ADR-037): el kit lista, crea y edita; el detalle a medida lleva contactos, notas,
-// tareas, etiquetas y tarjetas.
-
 const [orgSingular, orgPlural] = tList("T-947");
 const [orgNameField, orgKindField, orgWebsiteField, orgNotesField, orgContactsField, orgTagsField] =
   tList("T-948");

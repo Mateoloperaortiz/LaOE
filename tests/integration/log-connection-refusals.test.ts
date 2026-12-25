@@ -4,17 +4,12 @@ import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectionFailure, failureAt, house, PRIVATE_VALUE } from "../helpers/broken-db";
 
-// Cuatro rechazos de PostgreSQL a una conexión que ya se autenticó, provocados contra el servidor de
-// las pruebas y registrados como lo hacen el poller y el programador (ADR-120): un rol en su tope de
-// conexiones, una base en el suyo, una base que no acepta conexiones y un rol sin permiso de conectar.
-// `tests/unit/log-connection-failure.test.ts` los prueba con el mensaje escrito a mano; acá el mensaje
-// lo escribe el servidor, y cada caso lo compara letra por letra.
-//
-// Los roles y las bases son del clúster entero, que en local comparten otros worktrees y el
-// desarrollo: los de acá son sintéticos, con un nombre único por corrida, y esta prueba los crea y
-// los borra. A un rol o a una base que ya exista no se le cambia nada, y la configuración del
-// servidor no se toca. Si el proceso muere antes del `afterAll` quedan en el clúster sin chocar con
-// otra corrida: se reconocen por `sintetic` y `c15` en el nombre.
+// Rechazos de PostgreSQL a una conexión ya autenticada, provocados contra el servidor de las
+// pruebas (ADR-120); `tests/unit/log-connection-failure.test.ts` los prueba con el mensaje escrito
+// a mano. Los roles y las bases son del clúster entero, que otros worktrees comparten: los de acá
+// llevan un nombre único por corrida y la prueba los borra. Si el proceso muere antes del
+// `afterAll` quedan sin chocar con otra corrida, y se reconocen por `sintetic` y `c15` en el
+// nombre.
 
 const RUN = `c15_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
 const PASSWORD = "clave-sintetica";
@@ -50,9 +45,9 @@ const DROP = [
 ];
 
 /**
- * Cada rechazo: con qué rol y a qué base va la conexión, y el SQLSTATE y el mensaje de PostgreSQL.
  * `hiddenByCode` dice si el recorte oculta lo que el mensaje cita con solo mirar su código
- * (`QUOTES_A_VALUE`, `src/shared/lib/error-sanitizer.ts`) o si depende de que la conexión configurada lo nombre.
+ * (`QUOTES_A_VALUE`, `src/shared/lib/error-sanitizer.ts`) o si depende de que la conexión
+ * configurada lo nombre.
  */
 const REFUSALS = [
   {
@@ -105,8 +100,8 @@ async function withClient<T>(
 }
 
 /**
- * Antes de crear nada: si quien entra por `connectionString` no puede crear roles y bases, lo dice
- * acá, y no con el «permission denied» que respondería PostgreSQL a mitad de la preparación.
+ * Falla antes de crear nada si quien entra no puede crear roles y bases, y no a mitad de la
+ * preparación con el «permission denied» de PostgreSQL.
  */
 async function assertCanCreateRolesAndDatabases(connectionString: string): Promise<void> {
   const can = await withClient(connectionString, async (client) => {
@@ -249,10 +244,9 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
     });
   });
 
-  // Arriba la conexión configurada nombra al rol y a la base, y de ahí sale que no se vean: eso se
-  // quita de cualquier mensaje. Sin ese nombre queda lo que el recorte reconoce por el código, y el
-  // 42501 y el 55000 no entran porque citan también una tabla o una secuencia, que sirven para
-  // depurar. Es un límite aceptado: el único pool es el de la casa, y su conexión es la configurada.
+  // Si la conexión configurada no nombra al rol ni a la base, solo se quita lo que el recorte
+  // reconoce por el código. El 42501 y el 55000 no entran porque citan también una tabla o una
+  // secuencia, que sirven para depurar. Es un límite aceptado: el único pool es el de la casa.
   describe("por un pool que no es el de la casa, con una conexión que la configurada no nombra", () => {
     it.each(
       REFUSALS,

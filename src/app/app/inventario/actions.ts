@@ -21,7 +21,6 @@ import { t } from "@/shared/copy";
 // La disponibilidad y el permiso se comprueban en el dominio, bajo bloqueo (ADR-150); esta capa solo
 // arma la entrada.
 
-/** Lo que comparten la reserva y la solicitud de préstamo; `back` conserva el rango pedido. */
 async function materialsForm(formData: FormData) {
   const { actor } = await requireInventoryAccess("/app/inventario");
   const startsAt = formText(formData, "startsAt");

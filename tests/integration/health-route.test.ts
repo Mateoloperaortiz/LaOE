@@ -4,8 +4,7 @@ import { NOBODY, NOWHERE, UNREACHABLE, withHouseAt } from "../helpers/broken-db"
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 
 // Lo que `/api/health` le responde a cualquiera con la base sin abrir, y lo que deja en el registro
-// (DT-159 inciso c, ADR-121). Los fallos son los de verdad: el pool de la casa contra un puerto
-// cerrado y contra el PostgreSQL de las pruebas con una base y un usuario que no existen.
+// (ADR-121). Los fallos son de verdad: un puerto cerrado, y una base y un usuario que no existen.
 
 const FIELDS = ["status", "version", "commit", "postgres", "latencyMs", "error", "at"];
 
@@ -50,7 +49,7 @@ describe("GET /api/health", () => {
     const target = new URL(connectionString());
     const answer = await withHouseAt(target.toString(), health);
 
-    // El estado, los campos y la caché son los de siempre: los leen Railway y el smoke.
+    // El estado, los campos y la caché los leen Railway y el smoke.
     expect(answer.status).toBe(503);
     expect(answer.cacheControl).toBe("no-store");
     expect(Object.keys(answer.body)).toEqual(FIELDS);
@@ -64,7 +63,6 @@ describe("GET /api/health", () => {
       expect(answer.text).not.toContain(written);
     }
 
-    // El detalle queda en el registro, con su código y sin los datos de la conexión.
     const failures = recordsOf(answer.lines, "la salud no pudo consultar la base");
     expect(failures).toHaveLength(1);
     expect(String((failures[0]?.err as Record<string, unknown>).code)).toMatch(code);

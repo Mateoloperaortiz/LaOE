@@ -36,10 +36,8 @@ import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { holdTransaction, queuedWhile } from "../helpers/locks";
 import { db, truncateAll } from "./db";
 
-// La guardia de la partida diaria: lo que cada juego responde al empezar y al seguir según el día,
-// el término, su cierre y la elegibilidad. La matriz fija la conducta de los cuatro juegos por sus
-// comandos públicos; lo que no es igual entre ellos lleva su valor por juego y nombra la decisión
-// abierta que lo espera.
+// La matriz fija la conducta de los cuatro juegos al empezar y al seguir la partida diaria. Lo que
+// no es igual entre ellos lleva su valor por juego y nombra la decisión abierta que lo espera.
 
 const TODAY = new Date("2026-09-24T15:00:00Z");
 const TOMORROW = new Date("2026-09-25T15:00:00Z");
@@ -71,13 +69,11 @@ interface Game {
   expected: {
     /** El estado con que queda una jugada aceptada. */
     accepted: string | null;
-    /** Empezar con el semestre cerrado y una partida de hoy guardada. */
     startClosedWithSaved: Partial<Answer>;
     /** Empezar con el semestre cerrado y una partida abierta de ayer: cómo queda esa partida. */
     startClosedLeavesYesterday: string | null;
     /** Cómo queda la partida guardada después de cada rechazo al seguir. */
     refusalLeaves: Record<Exclude<Reason, "NO_TERM">, string | null>;
-    /** Día vencido y semestre cerrado a la vez. */
     expiredAndClosed: Exclude<Reason, "NO_TERM">;
     /** Hoy cae en otro término, o en ninguno, con los puntos abiertos. */
     movedTerm: Exclude<Reason, "NO_TERM">;
@@ -487,7 +483,7 @@ async function checkWhileQueued(
 const termRow = (tx: Tx) => tx.select().from(term).for("update");
 const advisory = (key: string) => sql`hashtextextended(${key}, 0)`;
 
-/** ¿Alguien tiene tomado el término? Un `for update nowait` falla si otro lo comparte. */
+/** Un `for update nowait` falla aunque el otro solo tenga el término con `for share`. */
 const termIsTaken = () =>
   db()
     .transaction((tx) => tx.select({ id: term.id }).from(term).for("update", { noWait: true }))
@@ -496,7 +492,6 @@ const termIsTaken = () =>
       () => true,
     );
 
-/** ¿Está libre el candado propio? Lo toma y lo suelta en su propia transacción. */
 const ownLockIsFree = (key: string) =>
   db().transaction(async (tx) => {
     const result = await tx.execute<{ free: boolean }>(
@@ -516,7 +511,6 @@ describe.each([
 
   it("al empezar toma el término y después su candado propio", async () => {
     const personId = await seedMember("guardia.orden@eafit.edu.co");
-    // Mientras espera el término todavía no tiene el propio…
     expect(
       await checkWhileQueued(
         termRow,
@@ -524,7 +518,6 @@ describe.each([
         () => ownLockIsFree(key(personId)),
       ),
     ).toMatchObject({ seen: true, result: { ok: true } });
-    // …y mientras espera el propio ya tiene el término.
     expect(
       await checkWhileQueued(ownLock(personId), () => game.start(personId), termIsTaken),
     ).toMatchObject({ seen: true, result: { ok: true } });

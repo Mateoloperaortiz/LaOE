@@ -48,8 +48,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Evaluaciones, puntajes, créditos y reconocimientos (ADR-026, ADR-028, ADR-036).
-
 async function interactionsOf(personId: string) {
   return (await listInteractions(personId, "PERMANENCE")).map((item) => item.summary);
 }

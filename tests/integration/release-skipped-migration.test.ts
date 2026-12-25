@@ -37,7 +37,6 @@ describe("db:release y la migración que el migrador se salta (ADR-117)", () => 
     return result.rows.map((row) => Number(row.created_at));
   }
 
-  /** El error con que cae el release, como texto, o que terminó bien. */
   const releaseOutcome = () =>
     applyMigrationsAndVerify(target()).then(
       () => "db:release terminó bien",

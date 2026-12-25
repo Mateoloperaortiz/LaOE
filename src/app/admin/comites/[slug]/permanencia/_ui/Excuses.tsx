@@ -6,7 +6,6 @@ import { RecordButton, RecordForm } from "../../../../_kit/RecordForm";
 import { Section } from "../../../../_kit/Section";
 import { decideExcuseAction } from "../actions";
 
-/** Las excusas por decidir de las ocasiones del comité. */
 export function Excuses({ slug, excuses }: { slug: string; excuses: RequestView[] }) {
   return (
     <Section id="excusas" title={t("T-2225")}>

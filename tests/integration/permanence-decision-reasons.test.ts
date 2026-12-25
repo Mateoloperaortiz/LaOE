@@ -16,10 +16,8 @@ import { CLOSING_ARRIVALS, CLOSING_DRIFTS } from "../helpers/closing-drifts";
 import { closingWorld } from "../helpers/closing-world";
 import { truncateAll } from "./db";
 
-// El motivo automático con que el cierre de permanencia propuso una decisión se guarda con la
-// decisión (ADR-128). Va por el camino de verdad, contra Postgres: el cierre propone sobre los
-// snapshots, GH confirma con los comandos del módulo, y lo que quedó guardado se lee por las filas
-// del cierre, que traen la decisión confirmada de cada comité y la de la persona.
+// ADR-128: el motivo automático de la propuesta se guarda con la decisión. Se lee por las filas del
+// cierre, que traen la decisión de cada comité y la de la persona.
 
 describe("el motivo con que el cierre propuso se guarda con la decisión confirmada", () => {
   beforeEach(truncateAll);
@@ -136,10 +134,8 @@ describe("el motivo con que el cierre propuso se guarda con la decisión confirm
       throw new Error("falta una vista de permanencia");
     }
 
-    // Con la vista de esa persona en ese término responde, y trae el motivo de su salida.
     const decisions = await listPersonDecisions(exits, termId, own);
     expect(decisions.find((decision) => decision.committeeId === null)?.proposalReason).toBe(5);
-    // Con la de otra persona o la de otro término no resuelve nada: lanza antes de leer.
     const refusal = "no es el de esa persona en ese término";
     await expect(listPersonDecisions(exits, termId, ofAnother)).rejects.toThrow(refusal);
     await expect(listPersonDecisions(exits, termId, ofAnotherTerm)).rejects.toThrow(refusal);
@@ -148,12 +144,10 @@ describe("el motivo con que el cierre propuso se guarda con la decisión confirm
   });
 });
 
-// La tabla de comparación. Recorre cada salida que el cierre sabe proponer y cada cosa que puede
-// cambiar después de confirmar, con los comandos de verdad, y compara lo que la lectura de la Persona
-// 360 devuelve (`listPersonDecisions` sobre el resultado de `getPersonPermanence`, como la llama la
-// pestaña) con (a) el motivo con que se propuso y (b) lo que mostraba la pestaña cuando el motivo no se
-// guardaba. Lo hace dos veces: con el motivo guardado, y sin él, como quedaron las decisiones
-// confirmadas antes de la columna.
+// Por cada salida que el cierre sabe proponer y cada cambio posterior, compara lo que devuelve
+// `listPersonDecisions` con (a) el motivo con que se propuso y (b) lo que mostraba la pestaña
+// cuando el motivo no se guardaba. Corre con el motivo guardado y sin él, como quedaron las
+// decisiones anteriores a la columna.
 
 const KINDS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 type Kind = (typeof KINDS)[number];
@@ -194,24 +188,20 @@ const CASES = Object.values(CLOSING_ARRIVALS).flatMap(({ name, profile }) =>
 );
 
 interface Line {
-  /** Lo que se propuso y quedó confirmado. */
   proposed: Kind;
   /** (a) El motivo con que se propuso. */
   atConfirm: number;
-  /** Lo que la lectura devuelve. */
   shown: number;
   /** (b) Lo que mostraba la pestaña cuando el motivo no se guardaba. */
   before: number;
-  /** Lo que el cierre propone hoy, y con qué motivo. */
   nowProposed: Kind;
   nowReason: number;
 }
 
 /**
- * Arma el mundo entero de la tabla, confirma en bloque, aplica a cada persona su cambio y lee dos veces:
- * con el término abierto, que resuelve en vivo, y con el término cerrado, que lee el resultado congelado.
- * Con `saved` en falso las decisiones quedan sin el motivo de la propuesta, como las confirmadas antes
- * de la migración 0051, que no se rellenaron.
+ * Lee dos veces: con el término abierto, que resuelve en vivo, y cerrado, que lee el resultado
+ * congelado. Con `saved` en falso las decisiones quedan sin el motivo de la propuesta, como las
+ * anteriores a la migración 0051, que no se rellenaron.
  */
 async function observe(saved: boolean) {
   const world = await closingWorld();
@@ -300,10 +290,10 @@ type Row = readonly [
 ];
 
 /**
- * Los casos donde una decisión SIN motivo guardado no muestra el motivo con que se propuso o no
- * muestra lo que mostraba la pestaña de antes. Los 30 casos que no están acá muestran el motivo de su
- * propuesta, igual que antes. Sin el motivo guardado no hay de dónde sacar por qué se propuso cuando
- * los hechos cambian: los tres últimos grupos son lo que deja el respaldo de las filas viejas.
+ * Los casos donde una decisión sin motivo guardado no muestra el motivo con que se propuso o no
+ * muestra lo que mostraba la pestaña de antes; los otros 30 muestran el de su propuesta, igual que
+ * antes. Sin el motivo guardado no hay de dónde sacarlo cuando los hechos cambian: los tres últimos
+ * grupos son lo que deja el respaldo de las filas viejas.
  */
 const WITHOUT_SAVED_REASON: Record<
   "proposalReasonNow" | "sameAsBefore" | "todaysCause" | "todaysCauseLosesProposalReason",
@@ -525,8 +515,6 @@ describe("la tabla de comparación del motivo de una decisión: al confirmar, an
       expect(item.closed, item.name).toEqual(item.open);
       for (const line of [item.open.committee, item.open.person]) {
         const label = `${item.name} · ${line.proposed}`;
-        // Donde difiere de la pestaña de antes, hoy se sigue proponiendo lo decidido, y lo que muestra
-        // es el motivo de hoy.
         if (line.shown !== line.before) {
           expect(line.nowProposed, label).toBe(line.proposed);
           expect(line.shown, label).toBe(line.nowReason);

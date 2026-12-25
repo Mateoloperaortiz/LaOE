@@ -6,8 +6,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
-// Permanencia en Mi OE (10-verificacion, e2e): el miembro ve la barra en el inicio y su desglose,
-// hace check-in en una integración y el criterio sube sin esperar al outbox (vista en vivo).
+// El criterio sube sin esperar al outbox: la permanencia de Mi OE es una vista en vivo.
 
 test.describe("miembro", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });

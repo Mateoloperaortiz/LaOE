@@ -6,8 +6,7 @@ import { APP_SCREEN, internalPath } from "@/shared/lib/internal-path";
 import { sha256Hex } from "@/shared/lib/sha256";
 import { COMMON_PASSWORDS } from "../data/common-passwords";
 
-// Reglas de acceso sin I/O (ADR-010, ADR-051): códigos, contraseñas, hashes, tokens, destino
-// seguro y dispositivo.
+// Reglas de acceso sin I/O (ADR-010, ADR-051).
 
 export const OTP_TTL_MS = 10 * 60_000;
 export const OTP_MAX_ATTEMPTS = 5;
@@ -161,7 +160,6 @@ interface PasswordContext {
   names: readonly string[];
 }
 
-/** Quita tildes y baja a minúsculas para comparar contra la lista y contra los datos propios. */
 function fold(value: string): string {
   return stripAccents(value).toLowerCase();
 }
@@ -188,7 +186,6 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   return null;
 }
 
-/** Un token de sesión o de acceso. */
 export function generateToken(): string {
   return randomBytes(32).toString("base64url");
 }
@@ -230,7 +227,6 @@ function detectBrowser(userAgent: string): string | null {
   return null;
 }
 
-/** Descripción corta del dispositivo para la lista de sesiones; sin librerías. */
 export function describeUserAgent(userAgent: string | null): DeviceDescription {
   if (!userAgent) {
     return { browser: null, os: null };

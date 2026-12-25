@@ -29,9 +29,8 @@ import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from 
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { type SurveySummary, summarizeAnswers } from "./surveys-pure";
 
-// Encuesta anónima tras la ocasión (ADR-038): al cerrar, una invitación con token por asistente
-// aprobado; la respuesta se guarda sin persona y la invitación queda marcada como respondida. Los
-// agregados salen por ocasión y por comité.
+// Encuesta anónima tras la ocasión (ADR-038): la respuesta se guarda sin persona y la invitación
+// solo queda marcada como respondida.
 
 interface CreatedInvite {
   personId: string;
@@ -139,7 +138,6 @@ const TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
  */
 type SurveyKey = string | { inviteId: string };
 
-/** Hasta cuándo se responde: el cierre de la ocasión, o el del registro si no lo tiene, más la ventana. */
 function surveyDueAt(
   row: Pick<typeof occasion.$inferSelect, "closedAt" | "checkInClosesAt">,
   windowDays: number,
@@ -147,7 +145,6 @@ function surveyDueAt(
   return new Date((row.closedAt ?? row.checkInClosesAt).getTime() + windowDays * DAY_MS);
 }
 
-/** La invitación del actor por su token o por su id: abierta, ya respondida, vencida o inexistente. */
 export async function getSurveyInviteForActor(
   personId: string,
   key: SurveyKey,
@@ -237,7 +234,6 @@ async function answerSurvey(
   return true;
 }
 
-/** La persona responde su invitación: valida contra los campos y guarda sin persona. */
 export async function answerSurveyAs(
   actor: PersonActor,
   key: SurveyKey,
@@ -263,7 +259,7 @@ export interface OccasionSurveySummary extends SurveySummary {
   formTitle: string;
 }
 
-/** Agregado anónimo de una ocasión; null si no tiene encuesta. */
+/** `null` si la ocasión no tiene encuesta. */
 export async function surveySummary(occasionId: string): Promise<OccasionSurveySummary | null> {
   const db = getDb();
   const [row] = await db
@@ -310,7 +306,6 @@ interface CommitteeSurveys {
 
 const sumOf = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
 
-/** Las encuestas de las ocasiones cerradas de un comité en el término, para la vista del líder. */
 export async function surveySummaryForCommittee(
   termId: string,
   committeeId: string,
@@ -395,7 +390,6 @@ interface PendingSurvey {
   due: Date;
 }
 
-/** Las encuestas que la persona todavía puede responder, para «Te toca». */
 export async function listPendingSurveys(
   personId: string,
   now = new Date(),

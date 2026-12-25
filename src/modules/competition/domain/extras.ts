@@ -127,7 +127,7 @@ const extraPointsSchema = z.object({
 });
 type ExtraPointsInput = z.input<typeof extraPointsSchema>;
 
-/** Los puntos de un equipo en una extra de puntos directos. Repetir la orden no suma dos veces. */
+/** Repetir la orden no suma dos veces. */
 export async function setExtraPoints(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -159,8 +159,10 @@ const rubricScoresSchema = z.object({
 });
 type RubricScoresInput = z.input<typeof rubricScoresSchema>;
 
-/** Las notas consolidadas de un equipo; sus puntos son el total por la escala. Hacen falta todas, y
- *  volver a guardar las mismas no suma dos veces. */
+/**
+ * Hacen falta todas las notas; los puntos son el total por la escala. Volver a guardar las mismas
+ * no suma dos veces.
+ */
 export async function setRubricScores(
   ctx: CommandContext,
   actor: CompetitionActor,

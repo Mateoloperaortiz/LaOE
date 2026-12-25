@@ -1,10 +1,9 @@
 import { mkdirSync } from "node:fs";
 import sharp from "sharp";
 
-// Iconos de la PWA (ADR-038) generados desde el isotipo (07-marca §2: uso aprobado como ícono): el
-// favicon (círculo paper con la tinta navy) centrado sobre un cuadrado navy. La versión maskable
-// deja el 20 % de zona segura y la insignia (badge) es la silueta monocroma de public/logos en
-// blanco sobre transparente, como pide Android para la barra de estado. Corré `npm run pwa:icons`.
+// Iconos de la PWA (ADR-038) con el isotipo solo, uso que aprueba 07-marca §2: el favicon centrado
+// sobre un cuadrado navy. La maskable deja el 20 % de zona segura y la insignia es blanca sobre
+// transparente, como pide Android. Corré `npm run pwa:icons`.
 
 const ICON_SOURCE = "src/app/icon.svg";
 const BADGE_SOURCE = "public/logos/isotipo.svg";

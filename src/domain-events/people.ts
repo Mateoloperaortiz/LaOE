@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `people`.
-
 const id = z.string().min(1);
 
 /** Quién ejecutó el comando; `null` cuando fue el sistema (un job, un script). */

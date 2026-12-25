@@ -15,8 +15,8 @@ import {
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 
-// Agendar, cambiar o quitar una fecha del calendario de la junta (ADR-197). El dominio comprueba el
-// cargo; la acción lee el formulario y vuelve con lo que pasó.
+// El dominio comprueba el cargo (ADR-197); la acción solo lee el formulario y vuelve con lo que
+// pasó.
 
 const PAGE = "/admin/calendario/junta";
 

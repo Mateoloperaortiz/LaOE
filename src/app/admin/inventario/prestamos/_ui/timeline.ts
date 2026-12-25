@@ -1,9 +1,8 @@
 import { type InventoryReservationView, isLiveReservation } from "@/modules/inventory";
 import { addDays, dayKeyFor } from "@/shared/lib/dates-pure";
 
-// La línea de tiempo del inventario (ADR-191): una fila por material y una columna por día, con
-// cada reserva como una barra. Las reservas que se cruzan en el mismo material bajan a otro carril,
-// para que ninguna tape a otra. Solo cuentan las vivas: confirmadas y en préstamo.
+// Las reservas que se cruzan en el mismo material bajan a otro carril, para que ninguna tape a
+// otra. Solo cuentan las vivas: confirmadas y en préstamo (ADR-191).
 
 export const TIMELINE_DAYS = 14;
 

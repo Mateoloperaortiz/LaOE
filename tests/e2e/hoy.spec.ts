@@ -6,8 +6,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 
-// «Hoy» por urgencia (ADR-160): lo que sigue va primero, después lo que le toca a la persona, y
-// cada pendiente lleva a su pantalla de siempre.
+// «Hoy» ordena por urgencia (ADR-160).
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

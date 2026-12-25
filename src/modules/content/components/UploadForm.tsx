@@ -93,7 +93,6 @@ type Props = {
   upload: Upload;
   labels: UploadLabels;
   helpId: string;
-  /** Cómo se acomodan los campos. */
   fieldsClass: string;
   children: ReactNode;
 };

@@ -33,7 +33,6 @@ export function presenceTexts(streak: VisibleStreak) {
       weekStatus === "COMPLETED"
         ? t("T-3447", { n: streak.bonus })
         : t("T-3448", { n: streak.nextBonus }),
-    /** Por qué está en pausa la semana, si lo está. */
     pause:
       weekStatus !== "PAUSED"
         ? []

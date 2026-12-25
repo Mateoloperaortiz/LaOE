@@ -2,10 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { sourcePaths } from "../helpers/ratchet";
 
-// El ledger tiene un solo escritor (ADR-119): `ledger.ts` es el único archivo de `src` que inserta
-// en `point_entry`, y por eso el único que sabe qué columna liga una entrada con su asistencia, su
-// premio o su partida. Un juego que insertara por su cuenta funcionaría igual y ninguna prueba de
-// conducta lo notaría: por eso esta prueba lee el código.
+// Solo `ledger.ts` inserta en `point_entry` (ADR-119). Un juego que insertara por su cuenta
+// funcionaría igual y ninguna prueba de conducta lo notaría: por eso esta prueba lee el código.
 
 const LEDGER = "src/modules/participation/domain/ledger.ts";
 /** Un insert a la tabla, también partido en varias líneas o con el argumento en su propio renglón. */

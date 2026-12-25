@@ -28,7 +28,6 @@ function done(id: string): never {
   redirect(back(id, { guardado: "1" }));
 }
 
-/** La organización que nombra el formulario y quien actúa sobre ella. */
 async function organizationOf(formData: FormData) {
   const id = idSchema.parse(formData.get("organizationId"));
   return { id, actor: await requireAdminContext(back(id)) };

@@ -18,8 +18,8 @@ import type { Tab } from "./person-tabs";
 type HeaderAction = { label: string; href: string; warm?: boolean };
 
 /**
- * Lo que se puede hacer hoy con la persona, en el orden de T-433: lo de todos los días a la vista y
- * el resto en el menú. Anonimizada, solo quedan los pasos de la membresía viva y sus permisos.
+ * En el orden de T-433: lo de todos los días a la vista y el resto en el menú. Anonimizada, solo
+ * quedan los pasos de la membresía viva y sus permisos.
  */
 function headerActions(data: Person360): { primary: HeaderAction[]; secondary: HeaderAction[] } {
   const { person, membership } = data;
@@ -68,7 +68,6 @@ function isAdmissible({ person, membership }: Person360): boolean {
   return person.anonymizedAt === null && membership === null && person.kind === "STUDENT";
 }
 
-/** Quién es, en qué está y qué se puede hacer con ella. */
 export function PersonHeader({
   data,
   currentCommittees,

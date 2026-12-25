@@ -7,7 +7,6 @@ import remarkGfm from "remark-gfm";
  */
 export const MARKDOWN_REMARK_PLUGINS = [remarkGfm] as const;
 
-/** El HTML embebido se descarta al pintar. */
 export const MARKDOWN_SKIP_HTML = true;
 
 interface ProcessorData {

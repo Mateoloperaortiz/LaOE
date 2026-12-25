@@ -71,7 +71,6 @@ export interface ClosingPersonRow {
   personProposed: PersonDecision;
   personReason: ProposalReason;
   personDecision: DecisionRow | null;
-  /** Quién confirmó la fila de la persona (T-817). */
   decidedByName: string;
   /** Todas las filas (comités y persona) están confirmadas. */
   decided: boolean;
@@ -136,10 +135,8 @@ interface PersonDecisionView {
 }
 
 /**
- * Las decisiones confirmadas de una persona en un término, para la Persona 360 (T-831). `view` es lo
- * que la pantalla muestra de esa persona en ese término: de ahí sale el motivo que una decisión vieja
- * no guardó. El resultado de otra persona o de otro término daría el motivo de otro, y por eso lanza
- * antes de leer nada (ADR-129).
+ * `view` es el resultado de esa misma persona y término: de ahí sale el motivo que una decisión
+ * vieja no guardó. Con otro daría el motivo de otro, y por eso lanza antes de leer nada (ADR-129).
  */
 export async function listPersonDecisions(
   personId: string,
@@ -195,7 +192,6 @@ export function filterClosingRows(
   }
 }
 
-/** Una fila del cierre: lo que propone el snapshot y lo que ya está confirmado de esa persona. */
 function closingRow(
   snapshot: SnapshotView,
   decisions: DecisionRow[],
@@ -408,7 +404,7 @@ export async function confirmDecisionsAs(
   await runCommand(actor, (ctx) => confirmDecisions(ctx, termId, row, input));
 }
 
-/** Confirma tal cual las propuestas de quienes aún no tienen decisión; devuelve cuántas personas. */
+/** Devuelve cuántas personas confirmó. */
 export async function confirmAllProposedAs(actor: Actor, termId: string): Promise<number> {
   await requireClosable(termId);
   const { rows } = await listClosingRows(termId);

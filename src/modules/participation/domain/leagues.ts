@@ -38,7 +38,6 @@ const earnedPoints = sql<number>`case
   else ${pointEntry.points}
 end`;
 
-/** Los GH Points ganados en una semana por estas personas. */
 async function weekPoints(
   personIds: string[],
   weekStart: string,

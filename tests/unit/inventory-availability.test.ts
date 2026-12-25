@@ -28,7 +28,6 @@ describe("disponibilidad de implementos por intervalos", () => {
     expect(outstanding(10, 3, 2)).toBe(5);
     expect(outstanding(10, 8, 2)).toBe(0);
   });
-  // Un préstamo de 8 a 10 y otro de 10 a 12, del mismo material.
   const rows = [
     { id: "sale", startsAt: at(8), endsAt: at(10), status: "OUT" as const },
     { id: "futura", startsAt: at(10), endsAt: at(12), status: "CONFIRMED" as const },

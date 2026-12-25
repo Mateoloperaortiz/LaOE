@@ -20,9 +20,9 @@ import { computePerson, type Distribution, distribution, tableSums } from "./per
 import { requestRecompute } from "./recompute";
 import { referenceCommitteeRules, referenceGeneralRules } from "./templates";
 
-// Reglas por término y tabla (ADR-036): GH edita la general y cada líder la de su comité mientras
-// GH no la bloquee. Cada mutación encola el recompute del término. Editar y borrar reciben la tabla
-// autorizada y solo alcanzan un criterio de ella, también ADMIN (ADR-072).
+// GH edita la tabla general y cada líder la de su comité mientras GH no la bloquee (ADR-036). Todo
+// cambio de criterios encola el recálculo del término. Editar y borrar solo alcanzan un criterio de
+// la tabla autorizada, también para ADMIN (ADR-072).
 
 type PermanenceTableRow = typeof permanenceTable.$inferSelect;
 
@@ -59,7 +59,7 @@ function tableWhere(ref: TableRef) {
   );
 }
 
-/** Los criterios de una tabla; también acota un id recibido a la tabla autorizada. */
+/** También acota un id recibido a la tabla autorizada. */
 export function rulesWhere(ref: TableRef) {
   return and(
     eq(permanenceRule.termId, ref.termId),
@@ -162,7 +162,6 @@ function toValues(ref: TableRef, input: RuleInput) {
   };
 }
 
-/** El rechazo que se muestra si la clave ya está en la tabla; si no chocó, el mismo error. */
 function duplicateKey(error: unknown): unknown {
   return isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
 }
@@ -266,7 +265,7 @@ async function assertEmpty(ctx: CommandContext, ref: TableRef) {
   }
 }
 
-/** Copia la tabla del mismo ámbito desde otro término sobre una tabla vacía. */
+/** Solo copia sobre una tabla vacía. */
 async function copyRules(
   ctx: CommandContext,
   ref: TableRef,
@@ -294,7 +293,7 @@ async function copyRules(
   return inputs.length;
 }
 
-/** Carga la tabla de referencia (general de 2026-2 o la de A3) sobre una tabla vacía. */
+/** La general de 2026-2 o la de A3, solo sobre una tabla vacía. */
 async function applyTemplate(
   ctx: CommandContext,
   ref: TableRef,
@@ -376,7 +375,6 @@ async function commentTable(ctx: CommandContext, ref: TableRef, comment: string)
   });
 }
 
-/** Bloquea todas las tablas de comité del término (una fila por comité activo). */
 async function lockAllCommitteeTables(
   ctx: CommandContext,
   termId: string,
@@ -392,7 +390,7 @@ interface ImpactPreview extends Distribution {
   committeeId: string | null;
 }
 
-/** Vista previa del impacto: calcula en memoria con las reglas guardadas y resume por estado. */
+/** Calcula en memoria con las reglas guardadas. */
 export async function previewImpact(
   termId: string,
   committeeId: string | null,
@@ -447,7 +445,6 @@ export async function deleteRuleAs(actor: Actor, ref: TableRef, id: string, edit
   return runCommand(actor, (ctx) => deleteRule(ctx, ref, id, context));
 }
 
-/** Copia desde el término anterior por código (2026-2 ← 2026-1). */
 export async function copyFromPreviousTermAs(
   actor: Actor,
   ref: TableRef,

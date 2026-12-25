@@ -17,8 +17,7 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { DecideCheckIn } from "../_ui/DecideCheckIn";
 import { registerAction, scanAction } from "../actions";
 
-// Modo anfitrión (ADR-035): móvil primero, buscar por nombre o escanear el carnet, que valida el
-// servidor.
+// Móvil primero: se busca por nombre o se escanea el carnet, que valida el servidor (ADR-035).
 
 export async function generateMetadata({
   params,
@@ -65,7 +64,6 @@ function Scanner({ occasionId }: { occasionId: string }) {
   );
 }
 
-/** Buscar a un miembro por nombre y registrarlo sin carnet. */
 function SearchByName({
   occasionId,
   q,

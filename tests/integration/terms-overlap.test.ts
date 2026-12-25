@@ -103,7 +103,6 @@ describe("términos sin solape", () => {
     await create("2026-2", "2026-07-01", "2026-11-28");
     await create("2027-1", "2027-02-01", "2027-06-05");
     expect(await codes()).toEqual(["2026-1", "2026-2", "2027-1"]);
-    // Cerrado en puntos y en permanencia: la edición sigue pasando, como hoy.
     await getDb()
       .update(term)
       .set({ pointsClosedAt: new Date(), permanenceClosedAt: new Date() })

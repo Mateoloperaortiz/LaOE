@@ -105,7 +105,6 @@ interface HandoverStatus {
   entry: FollowUpEntryRow | null;
 }
 
-/** Los cargos de la mesa de una edición, cada uno con su empalme o sin él. */
 export async function editionHandovers(editionId: string): Promise<HandoverStatus[]> {
   const [board, entries] = await Promise.all([
     listMacroeventBoard(editionId),
@@ -130,7 +129,6 @@ export async function editionHandovers(editionId: string): Promise<HandoverStatu
   return [...byRole.values()];
 }
 
-/** Cierra el seguimiento de la edición; sin todos los empalmes no se cierra. */
 async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Promise<void> {
   await assertPresidency(ctx);
   await assertOpen(ctx, editionId);
@@ -172,7 +170,7 @@ interface EditionFollowUpRow {
   closedAt: Date | null;
 }
 
-/** Las ediciones del último año y del próximo, con cuántos empalmes van y si se cerró. */
+/** Las ediciones del último año y del próximo. */
 export async function listEditionFollowUps(now = new Date()): Promise<EditionFollowUpRow[]> {
   const editions = await listEditionsBetween(
     new Date(now.getTime() - 365 * DAY_MS),
@@ -201,7 +199,7 @@ export async function listEditionFollowUps(now = new Date()): Promise<EditionFol
   return rows.sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
 }
 
-/** Las ediciones que ya terminaron, con mesa y sin cerrar: van a la Mesa de la Presidencia. */
+/** Terminadas, con mesa y sin cerrar. */
 export async function editionsPendingClosure(now = new Date()): Promise<EditionFollowUpRow[]> {
   return (await listEditionFollowUps(now)).filter(
     (row) => !row.closedAt && row.total > 0 && (row.endsAt ?? row.startsAt) < now,

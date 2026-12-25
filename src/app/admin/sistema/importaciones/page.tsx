@@ -9,11 +9,9 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-// Importaciones del roster y ensayos de migración (06-mapa-del-sitio.md): estado y resumen de cada una.
-
 export const metadata: Metadata = { title: t("T-426") };
 
-// Los cuatro grupos de la vista previa, en el orden de T-482.
+// En el orden de T-482.
 const IMPORT_GROUPS = ["NEW", "CHANGED", "UNCHANGED", "ERROR"] as const;
 
 function summaryCount(summary: Record<string, unknown>, key: string): number {
@@ -21,7 +19,6 @@ function summaryCount(summary: Record<string, unknown>, key: string): number {
   return typeof value === "number" ? value : 0;
 }
 
-/** El resumen con las palabras de la vista previa (T-482) o del cierre (T-487). */
 function summaryText(job: ImportJobRow): string {
   const { summary } = job;
   if (job.status === "APPLIED") {

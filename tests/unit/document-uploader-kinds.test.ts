@@ -6,9 +6,8 @@ import { DOCUMENT_KINDS } from "@/modules/content/domain/documents-pure";
 import { tLabels, tList } from "@/shared/copy";
 import { STRANGERS } from "../helpers/strangers";
 
-// El selector de tipo de la subida de normativa (ADR-126). El componente es de cliente y recibe las
-// etiquetas por props: acá queda qué pieza de T-394 muestra cada tipo y que un código sin etiqueta
-// se muestra tal cual.
+// El componente es de cliente y recibe las etiquetas por props: acá queda qué pieza de T-394
+// muestra cada tipo y que un código sin etiqueta se muestra tal cual (ADR-126).
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 

@@ -9,8 +9,8 @@ import {
 } from "@/modules/competition";
 import { credentialedCorsHeaders } from "@/shared/lib/cors";
 
-// Piezas comunes de la API del hub de capitanes (ADR-096): CORS con credenciales solo para DÍAS,
-// respuestas sin caché y la cookie firmada de la sesión del equipo, que DÍAS nunca lee.
+// CORS con credenciales solo para DÍAS, y la cookie firmada de la sesión del equipo, que DÍAS nunca
+// lee (ADR-096).
 
 function corsHeaders(request: NextRequest, methods: string) {
   return credentialedCorsHeaders(

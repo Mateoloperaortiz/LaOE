@@ -5,9 +5,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 
-// Panel de la junta (ADR-036): el miembro de pruebas recibe BOARD por SQL solo durante este spec,
-// entra derecho al panel sin ver nombres ni correos, descarga el CSV sin step-up y el resto del
-// admin lo devuelve a Mi OE.
+// Panel de la junta (ADR-036): solo agregados, y el CSV sale sin step-up. El miembro de pruebas
+// recibe BOARD solo durante este spec.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test.beforeEach(async () => {

@@ -7,8 +7,6 @@ import {
 } from "@/domain-events/permanence";
 import { label, rule, type TimelineRule, textAt } from "./kit";
 
-// Permanencia: evaluaciones, puntajes del líder, créditos manuales, grupos de trabajo y el cierre.
-
 export const PERMANENCE_RULES: readonly TimelineRule[] = [
   rule(
     evaluationRecorded,

@@ -49,7 +49,6 @@ export function occasionKindLabel(row: {
   return shortCategoryLabels[row.category] ?? "";
 }
 
-/** Lo que vale una ocasión: sus puntos o que no da. */
 export function occasionPointsText({ points }: { points: number }): string {
   return points > 0 ? t("T-529", { n: points }) : t("T-530");
 }
@@ -64,7 +63,6 @@ export function attendanceCell(row: AttendanceCellFact): string {
   return list ? `${extent} · ${list}` : extent;
 }
 
-/** Lo que se elige al registrar a mano en una asamblea: firmó todas las listas o solo una. */
 export function attendanceChoices(): { value: AttendanceChoice; label: string }[] {
   const lists = tLabels("T-3579", ATTENDANCE_LISTS);
   return [

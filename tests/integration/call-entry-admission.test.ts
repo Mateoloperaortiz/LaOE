@@ -18,10 +18,8 @@ import { drainOutbox } from "../helpers/outbox";
 import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
-// Una inscripción aceptada entra al grupo o quien acepta recibe el motivo (ADR-116): aceptar
-// comprueba antes lo que el grupo exige (solo activos, tope de dos comités de trabajo), y si la
-// condición cambia entre aceptar y el trabajo que agrega, el evento no muere: queda una tarea para
-// GH.
+// Aceptar comprueba antes lo que el grupo exige: solo activos y tope de dos comités de trabajo
+// (ADR-116). Si la condición cambia entre aceptar y el trabajo que agrega, queda una tarea para GH.
 
 async function setup() {
   const termId = await seedTerm();
@@ -137,8 +135,8 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     await drainOutbox();
 
     expect(await listGroupIdsOf(personId)).not.toContain(cml);
-    // La inscripción sigue aceptada, como hoy: si debe volver a pendiente o rechazarse sola es la
-    // decisión abierta 31. Mientras tanto GH la resuelve desde la tarea.
+    // La inscripción sigue aceptada y GH la resuelve desde la tarea; si debe volver a pendiente o
+    // rechazarse sola es la decisión abierta 31.
     expect(await statusesOf(callId)).toEqual(["ACCEPTED"]);
     const tasks = await openTasks();
     expect(tasks).toHaveLength(1);

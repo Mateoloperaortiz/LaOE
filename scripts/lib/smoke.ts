@@ -83,7 +83,6 @@ function publicRobotsRules(body: string): Array<{ directive: string; path: strin
   return rules;
 }
 
-/** GET de solo lectura: exige un 200 sin redirección y el tipo de contenido esperado. */
 async function read({ base }: SmokeOptions, path: string, contentType: RegExp) {
   const response = await fetch(new URL(path, base), {
     redirect: "manual",

@@ -7,7 +7,6 @@ import type { MobileCommand } from "./model";
 export const invalid = () => new DomainError(t("T-4357"));
 export const denied = () => new DomainError(t("T-412"));
 
-/** Un comando que ejecuta lo suyo y vuelve siempre a la misma pantalla. */
 export function commandAt(
   path: string,
   run: (who: CommandActor, values: Record<string, string>, actor: Actor) => Promise<unknown>,

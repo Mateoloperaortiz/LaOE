@@ -10,7 +10,7 @@ import {
 } from "@/app/admin/_kit/desk-items";
 import { tList } from "@/shared/copy";
 
-// La Mesa (ADR-159): las piezas puras. Qué lee cada rol lo prueba la E2E de la Mesa.
+// Qué lee cada rol lo prueba la E2E de la Mesa (ADR-159).
 
 const item = (id: string): DeskItem => ({
   id,

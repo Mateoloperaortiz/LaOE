@@ -166,7 +166,7 @@ function ReaderIndex({ chapters }: { chapters: ReturnType<typeof chaptersOf<Arti
   );
 }
 
-/** Lector único de normativa: quien lo compone ya resolvió el acceso y el onboarding. */
+/** Quien lo compone ya resolvió el acceso y el onboarding. */
 export async function DocumentReader({
   detail,
   backHref,

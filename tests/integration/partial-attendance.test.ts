@@ -46,7 +46,7 @@ async function fixture() {
     personId,
     assembly,
     admin: { personId: adminId, ip: null },
-    /** La asistencia que registra la gestión; cada prueba le agrega si es parcial y su toma. */
+    /** Cada prueba le agrega si es parcial y su toma. */
     checkIn: {
       occasionId: assembly.id,
       personId,

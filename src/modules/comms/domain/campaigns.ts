@@ -36,8 +36,7 @@ import { listPreferencesFor } from "./preferences";
 import { listTemplateOptions } from "./templates";
 import { campaignEligibility, type SkipReason } from "./templates-pure";
 
-// Campañas (ADR-038): una plantilla a un segmento. El arranque y el envío por lotes viven en
-// `campaign-batch.ts`.
+// El arranque y el envío por lotes viven en `campaign-batch.ts`.
 
 export type CampaignRow = typeof campaign.$inferSelect;
 

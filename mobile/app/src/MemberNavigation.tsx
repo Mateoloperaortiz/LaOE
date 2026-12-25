@@ -107,7 +107,6 @@ export function TabBar({ tabs, selected, choose, top }: NavigationProps & { top:
   );
 }
 
-/** Una pestaña: arriba en fila y subrayada; abajo, con el icono sobre el título. */
 function TabButton({
   tab,
   active,

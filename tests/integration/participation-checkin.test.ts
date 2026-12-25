@@ -40,7 +40,6 @@ import { warmPool } from "../helpers/pool";
 import { outboxRows, pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-/** Personas activas en lote, repartidas entre comités; devuelve sus ids. */
 async function seedMembersBulk(
   termId: string,
   n: number,
@@ -105,7 +104,6 @@ describe("check-in propio", () => {
       const [pending] = await outboxRows("score.recompute");
       expect(pending?.dedupeKey).toBe(`score:${id}`);
 
-      // La misma ráfaga otra vez: los 500 ya estaban registrados y nada cambia.
       const again = await Promise.all(
         people.map((personId) => checkInSelfAs({ personId, ip: null }, { publicId })),
       );
@@ -341,7 +339,6 @@ describe("check-in propio", () => {
       .from(pointEntry)
       .where(eq(pointEntry.kind, "REVERSAL"));
     expect(reversals?.n).toBe(2);
-    // Nadie puede registrarse en una cancelada.
     const latecomer = await seedMember("c@eafit.edu.co");
     expect(await checkInSelfAs({ personId: latecomer, ip: null }, { publicId })).toEqual({
       ok: false,

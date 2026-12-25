@@ -6,9 +6,8 @@ import { markConnectionFailure, printableError } from "@/shared/lib/error-saniti
 import { logger } from "@/shared/log";
 
 // Next imprime con `console.error` el error que una action o una ruta dejan escapar, antes de
-// avisarle a `onRequestError` (ADR-120), y un error de consulta trae sus valores en el mensaje, en
-// `params` y en el `detail` de su causa. Con esto se imprime la copia recortada; el error no
-// cambia.
+// avisarle a `onRequestError`, y uno de consulta trae sus valores. Con esto se imprime la copia
+// recortada (ADR-120); el error no cambia.
 Object.defineProperty(DrizzleQueryError.prototype, Symbol.for("nodejs.util.inspect.custom"), {
   configurable: true,
   writable: true,
@@ -111,7 +110,7 @@ export function getDb(): Db {
   return globalRef.__casaDigitalDb;
 }
 
-/** Cierra el pool; solo lo usan scripts y pruebas para que el proceso termine. */
+/** Solo lo usan scripts y pruebas, para que el proceso termine. */
 export async function closeDb(): Promise<void> {
   const db = globalRef.__casaDigitalDb;
   globalRef.__casaDigitalDb = undefined;

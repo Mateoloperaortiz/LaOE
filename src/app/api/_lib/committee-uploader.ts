@@ -2,7 +2,6 @@ import { committeeAccess } from "@/app/_authz/committee";
 import { getActor } from "@/modules/identity";
 import type { CommitteeCapability } from "@/modules/people";
 
-/** Quién sube un archivo a nombre de un comité, o la respuesta de quien no puede. */
 export async function committeeUploader(
   slug: string,
   capability: CommitteeCapability,

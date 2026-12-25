@@ -10,9 +10,8 @@ import { withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import { resumeReconciliationAs, startReconciliationAs } from "@/modules/participation";
 
-// Conciliación histórica (ADR-067): Simular no escribe; Aplicar escribe logros históricos y por eso
-// exige step-up — como el cierre de puntos, la confirmación vive en la página con `accion=aplicar`
-// y acá se vuelve a verificar.
+// Simular no escribe; aplicar escribe logros históricos y por eso exige step-up, que acá se vuelve
+// a verificar (ADR-067).
 
 const BACK = "/admin/gamificacion";
 

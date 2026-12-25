@@ -6,8 +6,6 @@ import { ResourceTable } from "@/shared/admin-kit/ResourceTable";
 import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 
-// El aviso de que un CSV sale recortado, fuera del listado del kit (ADR-121).
-
 const over = EXPORT_ROW_LIMIT + 1;
 
 function exportCell(count: number) {

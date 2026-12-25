@@ -10,8 +10,8 @@ import { BellIcon } from "@/shared/ui/icons/BellIcon";
 import { EmptyState } from "@/shared/ui/States";
 import { markAllReadAction, openInboxItemAction } from "./actions";
 
-// El centro de avisos (ADR-166): lo que le llegó a la persona en los últimos 90 días, del más nuevo al
-// más viejo, con filtros por tipo. Abrir un aviso lo marca leído y lleva a su enlace, si lo tiene.
+// El centro de avisos (ADR-166): lo de los últimos 90 días. Abrir un aviso lo marca leído y lleva a
+// su enlace, si lo tiene.
 
 export const metadata: Metadata = { title: tList("T-4884")[0] };
 

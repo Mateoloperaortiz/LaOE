@@ -5,15 +5,10 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 
-// La pantalla de error de cada área (ADR-122): un error en una página de /admin o de /app se
-// muestra dentro del área, con su navegación. No hay una ruta de prueba que lance al renderizar: el
-// error se provoca con un formulario directo cuya acción no llega a la casa. Si esos formularios
-// llegan a aguantar el rechazo, este spec necesita otro disparador.
-//
-// Con la red todavía caída, «Intentar de nuevo» también devuelve la página: el botón llama `reset`, que
-// vuelve a pintar lo que el navegador ya tenía y no le pide nada a la casa. Ese caso fija lo que pasa
-// hoy, no una regla. El `retry` de Next sí le pide la página a la casa, y sin red eso termina en una
-// navegación del navegador: cambiar a `retry` lo pone en rojo.
+// La pantalla de error de cada área (ADR-122). Ninguna ruta de prueba lanza al renderizar: el error
+// se provoca con un formulario directo cuya acción no llega a la casa; si esos formularios llegan a
+// aguantar el rechazo, hace falta otro disparador. El caso con la red caída fija lo que pasa hoy,
+// no una regla: `reset` repinta sin pedir la página, y cambiar al `retry` de Next lo pone en rojo.
 
 const [headline] = t("T-033").split(". ");
 const TITLE = "e2e-Error por área";

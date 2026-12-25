@@ -10,9 +10,8 @@ import type { PersonPermanence } from "./permanence-types";
 import { requestRecompute } from "./recompute";
 import { parseGeneral, parseMandatory, parseResults, parseStoredResults } from "./snapshot-pure";
 
-// Snapshots persistidos (ADR-036): el recompute corre por outbox con clave por término o por
-// persona, toma el lock del término antes de leer los hechos y salta los términos cerrados; las
-// filas congeladas no cambian. Las listas (cumplimiento, líder, junta, cierre) leen de aquí.
+// El recompute corre por outbox, toma el candado del término antes de leer los hechos y salta los
+// términos cerrados; las filas congeladas no cambian (ADR-036).
 
 export interface SnapshotView extends PersonPermanence {
   termId: string;
@@ -60,7 +59,6 @@ export async function listSnapshots(
   return rows.map(toView);
 }
 
-/** Cuándo se calculó el más reciente; nulo si no hay ninguno. */
 export function latestComputedAt(snapshots: readonly SnapshotView[]): Date | null {
   return snapshots.reduce<Date | null>(
     (latest, item) => (latest === null || item.computedAt > latest ? item.computedAt : latest),
@@ -69,14 +67,14 @@ export function latestComputedAt(snapshots: readonly SnapshotView[]): Date | nul
 }
 
 /**
- * El candado del término que serializa a quien escribe sus snapshots: cada recálculo y el cierre
- * (ADR-116). Dura hasta que termina la transacción que lo toma.
+ * El candado del término que serializa a quien escribe sus snapshots: cada recálculo, el bono y el
+ * cierre (ADR-116). Dura hasta que termina la transacción que lo toma.
  */
 export async function lockTermSnapshots(tx: Tx, termId: string): Promise<void> {
   await shortAdvisoryLock(tx, `permanence:${termId}`);
 }
 
-/** Persiste un resultado bajo el candado de snapshots del término. */
+/** Se llama con el candado de snapshots del término tomado. */
 export async function saveSnapshot(
   tx: Tx,
   termId: string,
@@ -96,8 +94,8 @@ export async function saveSnapshot(
 }
 
 /**
- * Recalcula los snapshots del término (o solo de una persona) bajo el lock del término. Devuelve
- * cuántas filas escribió; 0 si el término no existe o ya cerró su permanencia.
+ * Corre bajo el candado del término. Devuelve cuántas filas escribió: 0 si el término no existe o
+ * ya cerró su permanencia.
  */
 export async function recomputeSnapshots(
   termId: string,
@@ -163,7 +161,6 @@ function storedResults(row: { id: string; general: unknown; results: unknown }) 
   }
 }
 
-/** Recalcular ahora desde el admin: encola el recompute del término con su clave. */
 export function requestRecomputeAs(actor: Actor, termId: string): Promise<void> {
   return runCommand(actor, (ctx) => requestRecompute(ctx, termId));
 }

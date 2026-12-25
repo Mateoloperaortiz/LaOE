@@ -9,9 +9,8 @@ import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { countQueries } from "../helpers/queries";
 import { db, truncateAll } from "./db";
 
-// La consola en vivo de una ocasión (ADR-035): cinco conteos por estado y los diez últimos
-// registros con nombre, hora, origen, estado y presencia. La consola lo pide cada 4 segundos: por eso
-// también se fija cuánto lee para armarlo.
+// La consola en vivo pide este snapshot cada 4 segundos (ADR-035): por eso también se fija cuánto
+// lee para armarlo.
 
 const SOURCES: readonly CheckInSource[] = ["SELF_QR", "HOST", "ADMIN", "IMPORT"];
 const BASE = Date.parse("2026-03-02T19:00:00.000Z");

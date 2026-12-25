@@ -1,11 +1,9 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `participation`.
-
 const id = z.string().min(1);
 
-/** Lo que el check-in cuenta de sí mismo: autosuficiente, para que quien escucha no consulte a participation. */
+/** Autosuficiente, para que quien escucha no consulte a participation. */
 const checkInFacts = z.object({
   occasionId: id,
   occasionTitle: z.string(),
@@ -36,8 +34,6 @@ export const checkinExcused = defineEvent("checkin.excused", checkInDecision);
 /** Recalcula el score de comité de una ocasión; se emite con `dedupeKey` por ocasión. */
 export const scoreRecompute = defineEvent("score.recompute", z.object({ occasionId: id }));
 
-// Ocasiones y cierre de puntos.
-
 /** Una ocasión cerrada: quien escucha recalcula lo que dependía de que siguiera abierta. */
 export const occasionClosed = defineEvent(
   "occasion.closed",
@@ -53,7 +49,6 @@ export const occasionCancelled = defineEvent(
   z.object({ occasionId: id, termId: id, category: z.string() }),
 );
 
-/** Se cerraron los puntos del término. */
 export const termPointsClosed = defineEvent("term.points-closed", z.object({ termId: id }));
 
 /** Se acerca el fin del término y el siguiente no existe; se emite una vez por código faltante. */
@@ -61,8 +56,6 @@ export const termSuccessorMissing = defineEvent(
   "term.successor-missing",
   z.object({ termId: id, code: z.string(), next: z.string().min(1), endsOn: z.string().min(1) }),
 );
-
-// Libro de puntos.
 
 const ledgerMovement = z.object({
   personId: id,
@@ -73,8 +66,6 @@ const ledgerMovement = z.object({
 
 export const pointsAdjusted = defineEvent("points.adjusted", ledgerMovement);
 export const pointsReversed = defineEvent("points.reversed", ledgerMovement);
-
-// Retos (ADR-067).
 
 export const challengePublished = defineEvent(
   "challenge.published",
@@ -125,8 +116,6 @@ export const challengeRewardReversed = defineEvent(
   }),
 );
 
-// Insignias y boosters.
-
 export const badgeUnlocked = defineEvent(
   "badge.unlocked",
   z.object({
@@ -150,9 +139,7 @@ export const boosterGranted = defineEvent(
   z.object({ boosterId: id, personId: id, termId: id, kind: z.string(), source: z.string() }),
 );
 
-// Juegos.
-
-/** Lo que cuenta toda jugada que paga: de quién es, de qué término y día, y cuántos puntos dio. */
+/** Lo que lleva el evento de toda jugada que paga. */
 const dayPlay = { personId: id, termId: id, day: z.string(), points: z.number().int() };
 
 export const wordleCompleted = defineEvent(

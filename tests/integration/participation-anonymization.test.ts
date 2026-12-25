@@ -25,7 +25,7 @@ import { truncateAll } from "./db";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** Una ocasión de ayer, ya cerrada: dentro del plazo de tres días hábiles para excusarse. */
+/** Dentro del plazo de tres días hábiles para excusarse. */
 function seedYesterdayOccasion(termId: string, title: string) {
   const startsAt = Date.now() - DAY;
   return seedOccasion(termId, {
@@ -52,7 +52,6 @@ async function excuseTraces(occasionId: string, personId: string) {
   };
 }
 
-/** GH, quien se va a anonimizar y la asamblea de ayer de la que se excusa. */
 async function setup() {
   const termId = await seedTerm();
   const gh = await seedMember("gh@eafit.edu.co");
@@ -71,7 +70,6 @@ describe("anonimización en participación", () => {
     const workshop = await seedYesterdayOccasion(termId, "Taller de vocería");
     const fair = await seedYesterdayOccasion(termId, "Feria de comités");
 
-    // Las dos se excusan de la asamblea con una causal médica y GH acepta las dos.
     const excuses = [
       { personId: leaving, reason: "Incapacidad de tres días por una cirugía de rodilla" },
       { personId: staying, reason: "Control con el especialista que no se pudo mover" },
@@ -84,7 +82,7 @@ describe("anonimización en participación", () => {
       });
       await decideRequestAs(asGh, created.id, { decision: "APPROVED" });
     }
-    // Además GH le rechaza una asistencia y le anula otra: esos motivos los escribe GH.
+    // Estos motivos los escribe GH, no la persona.
     const rejected = await seedCheckIn(workshop.id, leaving, "PENDING");
     await decideInOwnOccasion(asGh, {
       checkInId: rejected,
@@ -106,7 +104,6 @@ describe("anonimización en participación", () => {
     await anonymize(leaving, asGh);
     await drainOutbox();
 
-    // La asistencia sigue excusada, con quién y cuándo la decidió, y sin el texto.
     const after = await findCheckIn(assembly.id, leaving);
     expect(after).toMatchObject({
       id: before?.id,
@@ -115,7 +112,6 @@ describe("anonimización en participación", () => {
       decidedById: gh,
       decidedAt: before?.decidedAt,
     });
-    // Es lo que lee GH en el exporte de asistencias: la de quien se queda no cambia.
     const exported = await listCheckInsForExport({
       q: "",
       occasionId: assembly.id,
@@ -178,12 +174,10 @@ describe("anonimización en participación", () => {
       cause: "MEDICAL_LEAVE",
       reason: "Incapacidad de tres días por una cirugía de rodilla",
     });
-    // Se anonimiza con la solicitud todavía pendiente: no hay asistencia que limpiar.
     await anonymize(leaving, asGh);
     await drainOutbox();
     expect(await findCheckIn(assembly.id, leaving)).toBeNull();
 
-    // GH la acepta después: la asistencia queda excusada y el texto no se vuelve a escribir.
     await decideRequestAs(asGh, created.id, { decision: "APPROVED" });
     await drainOutbox();
     expect(await findCheckIn(assembly.id, leaving)).toMatchObject({

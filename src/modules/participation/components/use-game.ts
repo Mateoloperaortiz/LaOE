@@ -73,7 +73,7 @@ function useNewDay(
   return newDay;
 }
 
-/** La partida única del día, con lo que se va escribiendo y si todavía se puede jugar. */
+/** Para los juegos de una sola partida al día. */
 export function useDailyGame<Request, Game>(
   initial: { game: Game | null; availability: string; nextAvailableAt: string },
   lostCopy: ClientCopyCode,
@@ -133,7 +133,6 @@ export function useBoardGame<
     ...request,
     live,
     setLive,
-    /** La partida está en el tablero: ni a la espera de retomarla ni terminada. */
     playing: live !== null && !resuming && !done,
     resuming,
     setResuming,

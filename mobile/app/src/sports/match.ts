@@ -19,7 +19,6 @@ export function matchTeams(match: SportMatch) {
   return { home, away: match.opponent || away };
 }
 
-/** El marcador en una línea: sets ganados o puntos. */
 export function matchTally({ score, scoreMode }: SportMatch) {
   if (!score) return null;
   return scoreMode === "sets"

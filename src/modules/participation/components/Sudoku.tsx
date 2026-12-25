@@ -49,7 +49,6 @@ const modeName = (assisted: boolean) => (assisted ? assistedMode : plainMode);
 
 type Live = { run: SudokuStartedView; play: SudokuPlay };
 
-/** La partida con lo que guardó este navegador, o desde las dadas si no hay nada que sirva. */
 function openRun(run: SudokuStartedView): Live {
   const saved = restoreSudokuPlay(readStoredRun(STORAGE_KEY, run.id)?.play, run.givens);
   return { run, play: saved ?? newSudokuPlay(run.givens) };
@@ -182,7 +181,6 @@ type Props = {
   onAbandon: (input: AbandonSudokuInput) => Promise<SudokuResult>;
 };
 
-/** La partida en curso y lo que se puede hacer con ella. */
 function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
   const router = useRouter();
   const board = useBoardGame<FinishSudokuInput, Live, SudokuRunView>(initial, openRun);

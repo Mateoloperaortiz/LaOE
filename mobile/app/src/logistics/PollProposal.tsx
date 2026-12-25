@@ -51,7 +51,6 @@ function NewPoll({ data, state }: AvailabilityProps) {
   );
 }
 
-/** Cerrar el sondeo abierto, o proponer uno al grupo que se está mirando. */
 export function PollProposal({ data, state }: AvailabilityProps) {
   return (
     <>

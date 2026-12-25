@@ -22,7 +22,6 @@ export function officialOutcomeOf(result: {
   return result.officialOutcome ?? result.outcome;
 }
 
-/** Los puntos de cada lado de un enfrentamiento. */
 export function pointsFor(kind: BaseKind, outcome: Outcome): { a: number; b: number } {
   const table = POINTS[kind];
   if (outcome === "A_WIN") return { a: table.win, b: table.loss };

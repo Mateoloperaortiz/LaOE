@@ -33,8 +33,7 @@ import {
   termFilter,
 } from "./shared";
 
-// Recurso del admin para las ocasiones (ADR-017, ADR-035): listado con filtros y acciones Abrir y
-// Cerrar; la consola y el modo anfitrión son pantallas a medida.
+// La consola y el modo anfitrión no van por el kit: son pantallas a medida (ADR-035).
 
 const [openLabel, closeLabel, consoleLabel] = tList("T-569");
 
@@ -45,9 +44,8 @@ const categoryOptions = optionsOf(OCCASION_CATEGORIES, categoryLabels);
 const approvalOptions = optionsOf(occasionApproval.enumValues, approvalLabels);
 
 /**
- * Las etiquetas de fuente (T-596) y de estado (T-597) que la consola en vivo recibe por props, por
- * valor. Son objetos llanos: React no deja pasar a un componente de cliente el `Record` sin
- * prototipo de `tLabels`, y la consola los lee con `labelsFromProps` (ADR-126).
+ * Son objetos llanos: React no deja pasar a un componente de cliente el `Record` sin prototipo de
+ * `tLabels`, y la consola los lee con `labelsFromProps` (ADR-126).
  */
 export function liveConsoleLabels(): {
   sources: Record<string, string>;

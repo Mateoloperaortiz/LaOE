@@ -14,7 +14,7 @@ const SESSIONS = {
   visitor: { cookies: [], origins: [] },
 };
 
-/** Una página nueva con otra sesión; `fixtures.ts` cierra su contexto al terminar la prueba. */
+/** `fixtures.ts` cierra su contexto al terminar la prueba. */
 export async function openAs(browser: Browser, who: keyof typeof SESSIONS): Promise<Page> {
   const context = await browser.newContext({ storageState: SESSIONS[who] });
   return context.newPage();
@@ -45,7 +45,6 @@ export async function signInAs(
   return page;
 }
 
-/** Pide el código al correo y entra con el fijo de las pruebas. */
 export async function signInWithCode(
   page: Page,
   email: string,
@@ -58,7 +57,6 @@ export async function signInWithCode(
   await page.getByRole("button", { name: t("T-046"), exact: true }).click();
 }
 
-/** Abre el enlace de activación de la persona y elige su contraseña, en un contexto aparte. */
 export async function activateAs(browser: Browser, personId: string): Promise<Page> {
   const { token } = await issueAccessGrantAs(SYSTEM_ACTOR, { personId, kind: "ACTIVATION" });
   const page = await openAs(browser, "visitor");

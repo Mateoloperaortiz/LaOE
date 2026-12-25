@@ -19,8 +19,7 @@ import { BonusLink, ComplianceCells } from "./_ui/ComplianceCells";
 import { recomputeAction } from "./actions";
 import { BonusPanel } from "./BonusPanel";
 
-// Cumplimiento de permanencia para GH (12-permanencia): una fila por persona y comité, leída de los
-// snapshots.
+// Una fila por persona y comité, leída de los snapshots (12-permanencia).
 
 export const metadata: Metadata = { title: t("T-788") };
 

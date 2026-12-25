@@ -147,7 +147,6 @@ interface GamerRankingExportRow {
   termCode: string;
 }
 
-/** Exporte del premio Más gamer. */
 export const gamerRankingsResource: ResourceDefinition<GamerRankingExportRow, Empty> = {
   key: "gamer-rankings",
   names: { plural: t("T-3425"), singular: t("T-3400") },

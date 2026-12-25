@@ -7,7 +7,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { createPollAction, pollStatusAction } from "../actions";
 
-/** Las consultas de una asamblea (ADR-180): crear, abrir y cerrar, con los resultados en vivo. */
 export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
   const polls = await listPolls(occasionId, { includeDrafts: true });
   const [title, question, options, secret, create, open, close, present] = tList("T-4992");

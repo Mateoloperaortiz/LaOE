@@ -13,8 +13,8 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { defaultWindow } from "../../_ui/default-window";
 import { saveChallengeAction } from "../actions";
 
-// Nuevo reto (ADR-067): nace como borrador; la ocasión vinculada se elige entre las del semestre de
-// la apertura con puntos.
+// Nace como borrador. Ofrece las ocasiones con puntos del semestre que se está viendo; el dominio
+// exige que la vinculada sea del semestre de la apertura (ADR-067).
 
 export const metadata: Metadata = { title: t("T-2503") };
 

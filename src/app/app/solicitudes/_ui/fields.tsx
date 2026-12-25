@@ -11,7 +11,6 @@ export function FieldError({ id, message }: { id: string; message?: string | und
   ) : null;
 }
 
-/** Los atributos que conectan un control con su ayuda (`<id>-help`) y su error (`<id>-error`). */
 export function describedControl(id: string, error: string | undefined, help?: string) {
   const describedBy = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ");
   return {

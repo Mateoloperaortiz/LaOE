@@ -3,8 +3,8 @@ import { type CallListRow, listOpenCalls } from "./calls";
 import { countPendingRequests } from "./request-reads";
 import { listTasks, type TaskRow } from "./tasks";
 
-// Tablero del inicio del admin (ADR-037): lo que crm sabe de los pendientes. Las respuestas
-// recientes, las ocasiones abiertas y las alertas de sistema las compone src/app con sus módulos.
+// Solo lo que `crm` sabe de los pendientes: las respuestas recientes, las ocasiones abiertas y las
+// alertas de sistema las compone `src/app` (ADR-037).
 
 interface AdminDashboard {
   /** Tareas abiertas asignadas al actor. */
@@ -14,7 +14,6 @@ interface AdminDashboard {
   pendingRequests: number;
   /** Pipelines sin archivar con sus tarjetas abiertas por etapa. */
   boards: BoardSummary[];
-  /** Convocatorias del término abiertas ahora mismo. */
   openCalls: CallListRow[];
 }
 

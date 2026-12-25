@@ -9,7 +9,6 @@ import { revokePurchaseAction } from "../actions";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { DecidedBy, Decision } from "./Decision";
 
-/** Lo que se pide: la compra, el traslado o el presupuesto con sus rubros. */
 function Proposal({ proposal }: { proposal: BudgetApprovalView["proposal"] }) {
   if (proposal.kind === "PURCHASE") {
     return (

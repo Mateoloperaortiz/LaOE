@@ -43,7 +43,6 @@ function Answers({ question }: { question: Question }) {
   return <p className="text-sm text-tinta-suave">{t("T-1165", { n: SURVEY_TEXT_MIN })}</p>;
 }
 
-/** Los resultados de la encuesta de una ocasión cerrada; sin encuesta, lo dice. */
 export function SurveyResults({ survey }: { survey: OccasionSurveySummary | null }) {
   return (
     <section

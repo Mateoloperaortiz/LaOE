@@ -9,9 +9,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
-// La bitácora del CAP (ADR-197): la Presidencia asigna el acompañante de un comité, escribe el plan
-// del mes y cambia las preguntas de la nota de reunión. El miembro de pruebas es Presidencia y está
-// en el CAP solo durante la prueba.
+// La bitácora del CAP (ADR-197). El miembro de pruebas es Presidencia y está en el CAP solo durante
+// la prueba.
 
 const stamp = randomBytes(3).toString("hex");
 

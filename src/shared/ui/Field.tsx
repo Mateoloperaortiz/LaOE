@@ -10,9 +10,8 @@ import {
 import { AlertCircleIcon } from "@/shared/ui/icons/AlertCircleIcon";
 import { ChevronDownIcon } from "@/shared/ui/icons/ChevronDownIcon";
 
-// Campos de formulario de la capa funcional (ADR-163). `Field` pone la etiqueta, la ayuda y el
-// error, y conecta el control con `aria-describedby` y `aria-invalid`. La utilidad `campo` resuelve
-// el alto y el aspecto del control en cada área. Ningún componente trae textos: llegan por props.
+// Campos de formulario de la capa funcional (ADR-163). La utilidad `campo` resuelve el alto y el
+// aspecto del control en cada área. Ningún componente trae textos: llegan por props.
 
 type Described = {
   id?: string;

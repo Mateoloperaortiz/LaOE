@@ -6,8 +6,6 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { importJob, importJobStatus } from "../schema";
 
-// Importaciones (03-modelo-de-datos.md): el archivo del roster con su vista previa, estado y resumen.
-
 export type ImportJobRow = typeof importJob.$inferSelect;
 type ImportJobStatus = ImportJobRow["status"];
 export const IMPORT_JOB_STATUSES = importJobStatus.enumValues;

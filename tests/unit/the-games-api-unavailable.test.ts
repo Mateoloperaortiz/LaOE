@@ -8,11 +8,8 @@ import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, errOf } from "../helpers/logs";
 import { formData } from "../helpers/next";
 
-// Lo que la API pública de The Games hace cuando el dominio lanza algo que no esperaba (ADR-118): le
-// responde a DÍAS 503 «no disponible» con su CORS y sin caché, y deja en el registro de la casa una
-// línea de error con la causa. Next no la registra, porque la respuesta sale bien formada. El dominio va
-// simulado para poder hacerlo lanzar; las rutas, el CORS y el logger son los de verdad, y las líneas se
-// leen ya serializadas.
+// Cuando el dominio lanza, la ruta responde un 503 bien formado y Next no lo registra: la línea de
+// error con la causa la deja la casa (ADR-118). El dominio va simulado para poder hacerlo lanzar.
 
 const TEAM_CODE = "ABCD-EFGH";
 const COOKIE = "cookie-firmada-sintetica";
@@ -45,7 +42,6 @@ vi.mock("next/headers", () => import("../helpers/admin-session"));
 /** Un fallo interno cualquiera, con el código que trae un error de Postgres. */
 const boom = () => withCode("la base no respondió (sintético)", "57P01");
 
-/** Lo que manda DÍAS con la cookie de un equipo. */
 const teamRequest = (path: string, init: Parameters<typeof hubRequest>[1] = {}) =>
   hubRequest(path, { origin: DIAS, cookie: COOKIE, ...init });
 

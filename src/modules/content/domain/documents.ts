@@ -51,7 +51,7 @@ function sizeAllowed(byteSize: number): boolean {
   );
 }
 
-/** ADMIN pide un POST prefirmado de 10 minutos para un PDF de 1 KB a 20 MB. */
+/** ADMIN pide un POST prefirmado de 10 minutos. */
 export async function prepareDocumentUpload(input: PrepareDocumentInput): Promise<PreparedUpload> {
   if (!input.filename.toLowerCase().endsWith(".pdf")) {
     throw new DomainError(t("T-501"), "file");
@@ -239,7 +239,6 @@ async function validateImageReferences(ctx: CommandContext, units: Pick<ArticleR
   if (assets.length !== ids.length) throw new DomainError(t("T-1303"));
 }
 
-/** Reemplaza todos los artículos del documento por los del JSON, en una sola transacción. */
 export async function replaceArticles(
   ctx: CommandContext,
   documentId: string,
@@ -319,7 +318,7 @@ const publishedColumns = {
   unitCount,
 };
 
-/** Lo publicado, para el lector de Mi OE: por tipo (estatutos primero) y título. */
+/** Por tipo (estatutos primero) y título. */
 export async function listPublishedDocuments(): Promise<PublishedDocument[]> {
   const rows = await getDb()
     .select(publishedColumns)
@@ -329,7 +328,7 @@ export async function listPublishedDocuments(): Promise<PublishedDocument[]> {
   return rows.sort((a, b) => DOCUMENT_KINDS.indexOf(a.kind) - DOCUMENT_KINDS.indexOf(b.kind));
 }
 
-/** El protocolo de crisis publicado más reciente, que enlaza el semáforo rojo de un aval (ADR-197). */
+/** El más reciente; lo enlaza el semáforo rojo de un aval (ADR-197). */
 export async function findPublishedCrisisProtocol(): Promise<{ id: string; title: string } | null> {
   const [row] = await getDb()
     .select({ id: document.id, title: document.title })
@@ -393,7 +392,6 @@ interface ArticleHit {
 
 export const HIGHLIGHT = { start: "[[", end: "]]" } as const;
 
-/** Búsqueda en español sobre los artículos publicados (`websearch_to_tsquery` + `ts_headline`). */
 export async function searchArticles(q: string): Promise<ArticleHit[]> {
   const query = q.trim();
   if (!query) {

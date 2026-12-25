@@ -101,7 +101,7 @@ export async function adjustRotationTimer(
   });
 }
 
-/** Cierra la rotación en curso. Los enfrentamientos sin resultado quedan pendientes, a la vista. */
+/** Los enfrentamientos sin resultado quedan pendientes, a la vista. */
 export async function closeRotation(
   ctx: CommandContext,
   actor: CompetitionActor,

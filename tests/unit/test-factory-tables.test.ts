@@ -2,20 +2,9 @@ import { describe, expect, it } from "vitest";
 import { insertTargets, looseInserts } from "../../scripts/lib/test-suite-metrics";
 import { countByKey, databaseTestFiles, expectReasonedOnce, sourceFiles } from "../helpers/ratchet";
 
-// La siembra de las pruebas pasa por la fábrica de `tests/factories`, que comparten integración y
-// E2E (ADR-124). Una fila escrita a mano en una prueba puede armar un estado que ningún comando
-// deja, y la prueba queda en verde sobre algo imposible. Por eso esta prueba lee el código: fuera
-// de la fábrica no admite un `.insert(` ni un `insert into` que no esté en su lista de excepciones.
-//
-// `EXCEPTIONS` es para el estado que ningún comando produce y que la prueba arma a propósito, y para
-// la escritura que no es siembra. Un insert nuevo pasa por la fábrica o entra acá con su razón.
-//
-// Lee todo `tests/` menos la fábrica, que es la que escribe, y las unitarias, que no tocan la base y
-// traen insert de muestra en sus cadenas.
-//
-// La lista iguala la fila «Insert sueltos» de `npm run audit:metrics`. El destino es el nombre que
-// el archivo le pasa a `.insert(`, o `into` y lo que sigue a `insert into` en un SQL crudo: una tabla
-// importada con otro nombre figura con ese nombre, y un SQL que arma el nombre, con `<…>`.
+// La siembra pasa por `tests/factories` (ADR-124): una fila escrita a mano puede armar un estado
+// que ningún comando deja, y la prueba queda en verde sobre algo imposible. `EXCEPTIONS` es para el
+// estado que se arma a propósito y para la escritura que no es siembra.
 
 const FACTORY_TABLES = ["person", "permission", "membership", "term"];
 const SUITES = ["tests/integration", "tests/e2e"];
@@ -24,9 +13,7 @@ interface Exception {
   path: string;
   /** La tabla que recibe `.insert(`, o `into` y el nombre que sigue a `insert into`. */
   target: string;
-  /** Cuántos insert sueltos de ese destino quedan en el archivo. */
   inserts: number;
-  /** Por qué no pasan por la fábrica, en una frase. */
   reason: string;
 }
 
@@ -349,7 +336,6 @@ const EXCEPTIONS: Exception[] = [
 
 const named = (path: string, target: string) => `${path} › ${target}`;
 
-/** Cuántos insert sueltos de cada destino hay de verdad en cada archivo. */
 function looseInsertCounts(): Record<string, number> {
   return countByKey(insertTargets(databaseTestFiles()), ({ path, target }) => named(path, target));
 }

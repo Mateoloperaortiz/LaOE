@@ -127,7 +127,7 @@ function isDeclared({ required, optional = [] }: PlatformVariables): boolean {
   return [...required, ...optional].some((key) => process.env[key]);
 }
 
-/** Valida lo configurado de un proveedor; `inspect` mira más allá del parser. */
+/** `inspect` mira más allá del parser. */
 function checkProvider(
   label: string,
   { required, optional = [], independent = [] }: PlatformVariables,

@@ -5,7 +5,6 @@ import { CardLink } from "./CardLink";
 import { EditionWhenWhere } from "./EditionWhenWhere";
 import { editionPath, isPastEdition } from "./event-covers";
 
-/** Si la edición ya pasó o está por venir. */
 export function EditionStatus({ past }: { past: boolean }) {
   return (
     <Insignia background={past ? "paper" : "amarillo"}>{past ? t("T-312") : t("T-311")}</Insignia>

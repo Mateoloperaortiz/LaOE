@@ -12,7 +12,7 @@ import { revokeCarnetAction } from "../actions";
 const BADGE_LINK =
   "inline-flex min-h-12 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo";
 
-/** El carnet en las billeteras del teléfono; `children` son los avisos de lo que se acaba de hacer. */
+/** `children` son los avisos de lo que se acaba de hacer. */
 export function Wallets({
   credential,
   passes,

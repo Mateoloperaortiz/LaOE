@@ -7,8 +7,6 @@ import {
   sameContent,
 } from "@/modules/people/domain/board-calendar-pure";
 
-// Cómo se ve en Google una fecha del calendario de la junta y cómo vuelve (ADR-197).
-
 const content = {
   title: "Reunión de junta",
   description: "Orden del día",

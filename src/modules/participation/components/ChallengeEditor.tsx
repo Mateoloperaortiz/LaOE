@@ -17,8 +17,7 @@ import {
   TRIVIA_MAX_QUESTIONS,
 } from "../gamification-types";
 
-// Editor del admin para retos (ADR-067): serializa las preguntas como JSON en un input oculto y
-// deja solo título y descripción editables cuando el reto ya está publicado.
+// Las preguntas viajan como JSON en un input oculto (ADR-067).
 
 interface ChallengeQuestionDraft {
   prompt: string;
@@ -85,7 +84,6 @@ function FrozenFields({ initial }: { initial: ChallengeEditorInitial }) {
   );
 }
 
-/** La ventana y los puntos. */
 function Schedule({
   initial,
   locked,
@@ -140,7 +138,6 @@ function Schedule({
   );
 }
 
-/** Lo propio del formato: el umbral de la trivia o la ocasión del reto presencial. */
 function KindFields({
   kind,
   initial,

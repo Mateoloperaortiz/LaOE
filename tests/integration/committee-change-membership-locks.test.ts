@@ -37,15 +37,12 @@ import {
 } from "../helpers/locks";
 import { db, truncateAll } from "./db";
 
-// Los comandos que le cambian los comités a una persona por su propia puerta toman el consultivo del
-// ciclo de membresía, `wallet-member:<persona>`, antes que la fila de su membresía (ADR-123). Con la
-// fila sola se interbloquean con `anonymizePerson`: ellos escriben después una pertenencia, que
-// referencia la fila de `person`, y ella toma `person` y después la membresía. `reactivateMembership`
-// con correo nuevo va al revés que la anonimización, membresía y después `person`: por eso el remedio
-// es el consultivo y no tomar antes la fila de `person`.
-//
-// Nombrar a la persona representante de su comité se cruza igual: la representación también
-// referencia la fila de `person`.
+// Los comandos que cambian los comités de una persona, o la nombran representante, toman el
+// consultivo `wallet-member:<persona>` antes que la fila de su membresía (ADR-123). Con la fila
+// sola se interbloquean con `anonymizePerson`, que toma `person` y después la membresía: la
+// pertenencia o la representación que ellos escriben después referencia la fila de `person`. Tomar
+// antes `person` no sirve: `reactivateMembership` con correo nuevo va al revés, membresía y después
+// `person`.
 
 const EMAIL = "prueba.cruce@eafit.edu.co";
 const ADMIN = { isAdmin: true, allCapabilities: true };
@@ -187,7 +184,6 @@ async function stateOf(personId: string) {
   };
 }
 
-/** Anonimizada y de baja: sin pertenencia viva y sin representar a ningún comité. */
 const ANONYMIZED = { anonymized: true, status: "INACTIVE", open: 0, representing: 0 };
 
 describe.each(CASES)("$name y el ciclo de membresía de la misma persona", ({

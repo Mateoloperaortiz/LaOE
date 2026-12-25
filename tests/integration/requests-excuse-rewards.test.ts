@@ -41,7 +41,7 @@ async function setup() {
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
-/** Asistencia pendiente con un booster apuntado: el extra del booster queda reservado. */
+/** El extra del booster queda reservado. */
 async function pendingAttendanceWithBooster() {
   const f = await setup();
   const occasion = await seedOccasion(f.termId, {
@@ -73,7 +73,6 @@ async function approveExcuse(f: Fixture, occasionId: string): Promise<void> {
   await decideRequestAs(f.admin, created.id, { decision: "APPROVED" });
 }
 
-/** Nada bloquea el cierre y el booster volvió a quedar disponible, sin apuntar a nada. */
 async function expectNothingHeld(
   f: Awaited<ReturnType<typeof pendingAttendanceWithBooster>>,
 ): Promise<void> {

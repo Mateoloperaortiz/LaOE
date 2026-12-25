@@ -307,7 +307,6 @@ export async function listCreativeApprovals(filter: CreativeFilter, now = new Da
 
 export type CreativeApprovalView = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
 
-/** Desde dónde sigue la pieza quien la pidió. */
 async function requesterUrl(row: {
   id: string;
   editionId: string | null;

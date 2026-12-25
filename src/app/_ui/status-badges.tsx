@@ -11,7 +11,6 @@ const ENTRY_COLORS = {
   REJECTED: "naranja",
 } as const satisfies Record<(typeof CALL_ENTRY_STATUSES)[number], string>;
 
-/** El estado de una inscripción a una convocatoria. */
 export function CallEntryBadge({ status }: { status: keyof typeof ENTRY_COLORS }) {
   return (
     <Insignia background={ENTRY_COLORS[status]}>
@@ -27,7 +26,6 @@ const REQUEST_COLORS = {
   WITHDRAWN: "paper",
 } as const satisfies Record<RequestView["status"], string>;
 
-/** El estado de una solicitud. */
 export function RequestBadge({
   request,
 }: {

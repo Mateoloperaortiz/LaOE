@@ -16,9 +16,6 @@ import {
   seedTerm,
 } from "../factories";
 
-// El mundo del cierre de permanencia: un término vencido, un comité con su tabla y una asamblea
-// celebrada, y los comandos de verdad con que GH cambia los hechos de una persona después de confirmar.
-
 /** GH sanciona por su cargo de la VP de Gestión Humana en el término vigente (ADR-196). */
 const asGh = { by: "GH" } as const;
 
@@ -118,7 +115,7 @@ export async function closingWorld() {
     return personId;
   }
 
-  /** GH le revoca la falta grave: sin ella no hay advertencia de expulsión. */
+  /** Sin la falta grave no hay advertencia de expulsión. */
   async function revokeMajor(personId: string): Promise<void> {
     const sanctionId = majorSanctions.get(personId);
     if (!sanctionId) {
@@ -133,7 +130,7 @@ export async function closingWorld() {
     );
   }
 
-  /** GH le ajusta el requisito: ya no se le exige ninguna asamblea, y la que faltó deja de estar perdida. */
+  /** Ya no se le exige ninguna asamblea, y la que faltó deja de estar perdida. */
   async function adjustRequirement(personId: string): Promise<void> {
     await adjustRequirementAs(actor, {
       termId,
@@ -145,7 +142,6 @@ export async function closingWorld() {
     });
   }
 
-  /** GH deja a la persona en otro nivel de su comité, con el comando de los créditos manuales. */
   async function setLevel(personId: string, level: Level): Promise<void> {
     for (const [index, value] of CREDITS[level].entries()) {
       await grantManualCreditAs(actor, {
@@ -157,13 +153,12 @@ export async function closingWorld() {
     }
   }
 
-  /** Los puntos del término quedan cerrados, que es lo que el cierre pide para confirmar decisiones. */
+  /** El cierre pide los puntos cerrados para confirmar decisiones. */
   async function closePoints(): Promise<void> {
     await recomputeSnapshots(termId);
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
   }
 
-  /** La fila del cierre de una persona: lo que hoy se le propone y lo que quedó confirmado. */
   async function closingRow(personId: string) {
     const { rows } = await listClosingRows(termId);
     const row = rows.find((item) => item.personId === personId);
@@ -173,13 +168,11 @@ export async function closingWorld() {
     return row;
   }
 
-  /** El motivo con que el cierre propone hoy: el de su comité y el de la persona. */
   async function proposedReasons(personId: string) {
     const row = await closingRow(personId);
     return { committee: row.committees[0]?.reason, person: row.personReason };
   }
 
-  /** El motivo de la propuesta que quedó guardado con la decisión de su comité y con la de la persona. */
   async function savedReasons(personId: string) {
     const row = await closingRow(personId);
     return {

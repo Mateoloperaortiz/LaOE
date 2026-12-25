@@ -3,8 +3,6 @@ import { z } from "zod";
 import { formRaw } from "@/shared/lib/form-data";
 import { isRecordId } from "@/shared/lib/record-id";
 
-// Lectura de FormData en las server actions (ADR-082).
-
 /** Campo de texto recortado; ausente o archivo cuenta como vacío. */
 export function formText(formData: FormData, name: string): string {
   return formRaw(formData, name).trim();
@@ -29,7 +27,6 @@ export function formIds(formData: FormData, name: string): string[] {
     .filter((value): value is string => typeof value === "string" && value !== "");
 }
 
-/** Las líneas de un campo de varias, recortadas y sin las vacías. */
 export function formLines(formData: FormData, name: string): string[] {
   return formRaw(formData, name)
     .split("\n")

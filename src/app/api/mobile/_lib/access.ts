@@ -41,7 +41,7 @@ export async function mobileActor(path: string): Promise<Actor | Response> {
   return actor;
 }
 
-/** Quién escribe en una ruta fija: el permiso de escribir se mira antes que la sesión. */
+/** El permiso de escribir se mira antes que la sesión. */
 export async function mobileWriter(request: Request, path: string): Promise<Actor | Response> {
   return mobileWriteAllowed(request) ? mobileActor(path) : mobileJson({ error: t("T-412") }, 403);
 }

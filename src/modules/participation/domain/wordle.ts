@@ -164,7 +164,6 @@ async function expireGame(ctx: CommandContext, row: GameRow, now: Date): Promise
   return { ...row, status: "EXPIRED", completedAt: now };
 }
 
-/** Por qué una palabra bien formada no cuenta como el siguiente intento. */
 function guessRefusal(row: GameRow, guess: string, isNext: boolean) {
   if (!isNext) return "STALE_ATTEMPT";
   if (row.rulesVersion !== WORDLE_RULES_VERSION || !hasWordleDictionary(row.dictionaryVersion))

@@ -15,10 +15,9 @@ import {
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// Lo que The Games guarda en la memoria del proceso por una clave que escribe quien pide (ADR-122):
-// el memo de 3 s de la vitrina y el del recorrido (ADR-090), con el slug de la URL, y los fallos de
-// entrada al hub (ADR-096), con la IP. Cada uno suelta lo vencido al escribir, para que un anónimo
-// pidiendo claves distintas no lo haga crecer hasta el reinicio.
+// Lo que The Games guarda en memoria por una clave que escribe quien pide (ADR-122) suelta lo
+// vencido al escribir: así un anónimo pidiendo claves distintas no lo hace crecer hasta el
+// reinicio.
 
 const T0 = new Date("2026-10-01T15:00:00.000Z");
 const at = (ms: number) => new Date(T0.getTime() + ms);

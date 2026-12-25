@@ -3,7 +3,6 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 // Condiciones de las listas con buscador y filtros: sin valor no hay condición.
 
-/** Alguna de las columnas contiene `q`. */
 export function containsText(q: string | undefined, ...columns: AnyPgColumn[]): SQL | undefined {
   return q ? or(...columns.map((column) => ilike(column, `%${q}%`))) : undefined;
 }

@@ -94,9 +94,8 @@ describe("elegibilidad del token del calendario", () => {
     expect(state.audit).not.toHaveBeenCalled();
   });
 
-  // La segunda mitad de ADR-116: un token «o se escribe antes de que la baja confirme, o se
-  // rechaza». La comprobación previa lee sin candado; la que decide es la que se hace con él
-  // tomado.
+  // Un token se escribe antes de que la baja confirme o se rechaza (ADR-116): decide la
+  // comprobación hecha con el candado tomado, no la previa.
   it.each([
     ["ya salió", { status: "INACTIVE", anonymizedAt: null }],
     ["entró en licencia", { status: "ON_LEAVE", anonymizedAt: null }],

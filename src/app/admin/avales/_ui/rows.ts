@@ -16,7 +16,7 @@ import {
 import { todayKey } from "@/shared/lib/dates";
 import type { ApprovalKind } from "../../_kit/approval-kinds";
 
-/** Una fila de la lista, venga del aval que venga; solo los de evento llevan semáforo. */
+/** Solo los avales de evento llevan semáforo. */
 export type ApprovalRow = {
   kind: ApprovalKind;
   id: string;
@@ -50,7 +50,6 @@ export const sanctionRow = (row: SanctionListRow): ApprovalRow => ({
   statusLabel: row.stateLabel,
 });
 
-/** Los que decide un cargo de la junta. */
 const boardRow = (
   kind: ApprovalKind,
   title: string,

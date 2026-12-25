@@ -8,7 +8,6 @@ import { LabeledControl } from "@/shared/ui/LabeledField";
 import { PanelForm } from "../../../../_kit/PanelForm";
 import { recognizeAction } from "../actions";
 
-/** Los destacados del mes que ya nombró el comité. */
 export function MonthlyRecognition({
   base,
   committee,

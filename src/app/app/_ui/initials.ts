@@ -1,4 +1,3 @@
-/** Las iniciales de las dos primeras palabras de un nombre, para quien no tiene foto. */
 export function initials(name: string): string {
   return name
     .split(/\s+/)

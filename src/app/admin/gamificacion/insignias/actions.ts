@@ -15,8 +15,7 @@ import {
   revokeBoosterAs,
 } from "@/modules/participation";
 
-// Insignias (ADR-067): alta de ediciones especiales, y boosters que se otorgan o se retiran a mano,
-// siempre con motivo. Solo ADMIN.
+// Los boosters se otorgan o se retiran a mano, siempre con motivo (ADR-067).
 
 const BACK = "/admin/gamificacion/insignias";
 

@@ -1,7 +1,5 @@
 import { tList } from "@/shared/copy";
 
-// Estado y audiencia de lo que se publica: páginas, noticias, documentos, eventos y ediciones.
-
 const [draft, published] = tList("T-288");
 const [everyone, membersOnly] = tList("T-339");
 

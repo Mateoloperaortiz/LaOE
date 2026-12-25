@@ -14,8 +14,6 @@ import { allocationOf, overlaps, type Period, peakReserved } from "./availabilit
 import { readCatalog } from "./reads";
 import { LIVE_RESERVATION_STATUSES } from "./types";
 
-// Las existencias: lo que se ofrece en una franja y lo que se acepta al reservar, ajustar o entregar.
-
 export async function allocationsFor(itemId: string, exec: Executor, now = new Date()) {
   const rows = await exec
     .select({ reservation: inventoryReservation, line: inventoryReservationLine })
@@ -33,7 +31,6 @@ export async function allocationsFor(itemId: string, exec: Executor, now = new D
   return rows.map(({ reservation, line }) => allocationOf(line, reservation, now));
 }
 
-/** Las unidades de esas líneas que nadie ha devuelto ni se dieron por perdidas. */
 export async function unitsStillOut(lineIds: string[], exec: Executor): Promise<Set<string>> {
   if (!lineIds.length) return new Set();
   const rows = await exec

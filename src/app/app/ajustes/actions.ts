@@ -26,8 +26,7 @@ import { PrivacyPolicyPendingError } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
-// Acciones de Ajustes (ADR-034): la persona sobre sus propios datos. Las que no devuelven un estado
-// vuelven a su sección con `guardado`.
+// Las acciones que no devuelven un estado vuelven a su sección con `guardado`.
 
 const requireOwnActor = () => requireSignedIn("/app/ajustes");
 
@@ -190,8 +189,8 @@ export type PasswordState = {
 };
 
 /**
- * Crear o cambiar la contraseña propia (ADR-051). Quien todavía no tiene una llega con step-up en
- * lugar de la contraseña actual: ese es el camino de arranque de quien entró por código.
+ * Quien todavía no tiene contraseña llega con step-up en lugar de la actual: es el arranque de
+ * quien entró por código (ADR-051).
  */
 export async function changePasswordAction(
   _previous: PasswordState,
@@ -215,7 +214,6 @@ export async function changePasswordAction(
   return { status: "done", message: t("T-2116") };
 }
 
-/** Prender o apagar la actividad en la comunidad (ADR-175). */
 export async function socialVisibilityAction(formData: FormData): Promise<void> {
   const actor = await requireOwnActor();
   const visible = formChecked(formData, "socialVisible");

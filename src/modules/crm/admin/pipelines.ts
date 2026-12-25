@@ -14,8 +14,6 @@ import {
 } from "../domain/pipelines";
 import { PIPELINE_KINDS } from "../domain/pipelines-pure";
 
-// Pipelines: crear siembra la plantilla de su tipo; el kanban es a medida.
-
 const [pipeSingular, pipePlural] = tList("T-962");
 const [pipeNameField, pipeKindField, pipeArchivedField, pipeOpenCardsField, pipeBoardField] =
   tList("T-963");

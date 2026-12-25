@@ -72,7 +72,6 @@ function sentAudits(templateId: string) {
     .where(and(eq(auditLog.action, "email-template.test-sent"), eq(auditLog.entityId, templateId)));
 }
 
-/** A dónde vuelve la action: la ruta y sus parámetros. */
 async function redirectTarget(action: Promise<unknown>): Promise<URL> {
   const outcome = String(await settle(action));
   if (!outcome.startsWith("redirect:")) throw new Error(`la action no redirigió: ${outcome}`);

@@ -17,8 +17,7 @@ import {
 } from "@/modules/predictions";
 import { t } from "@/shared/copy";
 
-// Los pronósticos del Athletic, del lado de quien los maneja (ADR-197). El dominio comprueba quién
-// lidera el Athletic y quién decide por Gestión Humana; la acción lee el formulario.
+// El dominio comprueba quién lidera el Athletic y quién decide por Gestión Humana (ADR-197).
 
 const PAGE = "/admin/pronosticos";
 

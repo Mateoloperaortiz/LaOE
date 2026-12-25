@@ -9,7 +9,7 @@ setup.afterAll(async () => {
   await saveBaseline();
 });
 
-// Entra una vez por identidad con la contraseña propia (ADR-051) y guarda la sesión.
+// Entra con la contraseña propia de cada identidad (ADR-051).
 async function signIn(
   page: Page,
   email: string,

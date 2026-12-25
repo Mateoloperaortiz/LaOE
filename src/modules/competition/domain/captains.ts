@@ -8,9 +8,8 @@ import type { CompetitionActor } from "./access";
 import { type CaptainsProblem, MAX_CAPTAINS_TEXT, parseCaptainsSheet } from "./captains-pure";
 import { lockedCompetition, openCompetition, purgeCaptains, sheetTeams } from "./command-scope";
 
-// Los capitanes de The Games (ADR-095): el ADMIN los carga pegando tres columnas de la hoja de la OE,
-// decide si la vitrina muestra sus nombres y los puede borrar. La auditoría solo lleva conteos:
-// nunca nombres ni celulares.
+// Los capitanes los maneja solo ADMIN (ADR-095). La auditoría lleva conteos: nunca nombres ni
+// celulares.
 
 const importCaptainsInputSchema = z.object({ text: z.string().max(MAX_CAPTAINS_TEXT) });
 type ImportCaptainsInput = z.input<typeof importCaptainsInputSchema>;
@@ -75,8 +74,7 @@ export async function importCaptains(
   return { saved: true, errors: [], ...summary };
 }
 
-/** Prende o apaga los nombres de los capitanes en la vitrina. Se puede también con la competencia
- *  terminada, para atender una objeción. */
+/** Se puede también con la competencia terminada, para atender una objeción. */
 export async function setCaptainsVisibility(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -99,7 +97,7 @@ export async function setCaptainsVisibility(
   });
 }
 
-/** Borra a todos los capitanes de la competencia, en cualquier estado. */
+/** Se puede en cualquier estado de la competencia. */
 export async function clearCaptains(
   ctx: CommandContext,
   actor: CompetitionActor,

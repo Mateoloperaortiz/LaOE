@@ -2,7 +2,6 @@
 // puede no haber pasado por TypeScript: lo que no sea un texto con algo no es un id. Compararlo con
 // la fila es de cada comando.
 
-/** El id, o `null` si lo que llegó no es un texto con algo. */
 export function asScopeId(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }

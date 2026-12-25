@@ -20,7 +20,7 @@ function buttonLabel(entry: CommitteePodiumEntry) {
   return t("T-2603", { comité: entry.name, puesto: entry.rank, porcentaje: entry.score });
 }
 
-/** Lista de concepto y valor; un valor que la foto no guardó sale con T-3574. */
+/** Un valor que la foto no guardó sale con T-3574. */
 function Breakdown({ rows }: { rows: [label: string, value: string | number | null][] }) {
   return (
     <dl className={styles.breakdown}>
@@ -182,7 +182,6 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
     }
   }, [selectedId]);
 
-  /** Lo que lleva cada botón que abre el detalle de un comité. */
   const triggerProps = (entry: CommitteePodiumEntry) => ({
     "aria-expanded": selectedId === entry.id,
     "aria-controls": `${id}-detail`,

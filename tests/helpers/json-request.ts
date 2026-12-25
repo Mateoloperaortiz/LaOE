@@ -1,4 +1,3 @@
-/** El POST con cuerpo JSON que un cliente le manda a una ruta. */
 export function jsonRequest(
   url: string,
   body: unknown,

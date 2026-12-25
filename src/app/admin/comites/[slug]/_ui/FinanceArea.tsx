@@ -32,8 +32,8 @@ import { EventApprovals } from "./EventApprovals";
 import { areaHref } from "./href";
 
 /**
- * Área Finanzas (ADR-059): los presupuestos del año calendario en curso, los contratos y los avales de
- * evento. Los rubros y los montos los fija la junta.
+ * Los presupuestos son los del año calendario en curso; los rubros y los montos los fija la junta
+ * (ADR-059).
  */
 export async function FinanceArea({
   committee,

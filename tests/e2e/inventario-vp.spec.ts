@@ -11,8 +11,7 @@ import { currentTerm, memberPerson } from "./identities";
 import { expectNoOverflow } from "./overflow";
 
 // La Operación de la VP administrativa (ADR-150, ADR-191): el miembro de pruebas es VP solo durante
-// la prueba. Entra a la Operación derecho al inventario, sin Personas, crea un material, imprime
-// sus etiquetas y habilita el permiso de reservar de una dirección logística.
+// la prueba.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

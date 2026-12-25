@@ -21,8 +21,8 @@ import {
   stageOptions,
 } from "./labels";
 
-// Personas: el kit lista, filtra, crea (alta manual de prospectos y externos) y exporta con step-up;
-// editar y todo lo demás pasa por la Persona 360 (02-crm.md).
+// Crear es el alta manual de prospectos y externos; editar y todo lo demás pasa por la Persona 360
+// (02-crm.md).
 
 const [peoplePlural, personSingular] = tList("T-420");
 const personFieldLabels = tList("T-427");

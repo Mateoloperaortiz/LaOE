@@ -24,15 +24,12 @@ import { type MailAccept, mailInto } from "../helpers/comms";
 import { truncateAll } from "./db";
 
 // El cupo del día del correo se cuenta por el día del proveedor (ADR-121): Resend lo reinicia a la
-// medianoche UTC, que en Colombia son las 7:00 p. m. Contado desde la medianoche de Colombia, una
-// campaña mandaría su cupo dos veces en el mismo día del proveedor. Todo por lo que exporta
-// `comms`, con el reloj inyectado y transportes de pruebas.
+// medianoche UTC, las 7:00 p. m. en Colombia. Contado por el día de Colombia, una campaña mandaría
+// su cupo dos veces en el mismo día del proveedor.
 
 const CUT_KEY = "campaigns.quotaCut";
 const DAILY_LIMIT = Number(process.env.RESEND_DAILY_LIMIT ?? 95);
 
-// El día del proveedor que se mira es el 10 de marzo de 2031 en UTC: va de las 7:00 p. m. del 9 a las
-// 7:00 p. m. del 10 en Colombia.
 /** Las 7:00 p. m. del 9 en Colombia: empieza el día 10 del proveedor. */
 const PROVIDER_DAY = new Date("2031-03-10T00:00:00.000Z");
 /** Las 8:00 p. m. del 9 en Colombia. */
@@ -45,8 +42,8 @@ const LAST_MINUTE = new Date("2031-03-10T23:59:00.000Z");
 const NEXT_PROVIDER_DAY = new Date("2031-03-11T00:00:00.000Z");
 
 /**
- * Resend solo, que es por donde salen hoy las campañas, o con SES de desbordamiento. Devuelve los dos,
- * para contar lo que le llegó a cada uno.
+ * Resend solo, o con SES de desbordamiento. Devuelve los dos, para contar lo que le llegó a cada
+ * uno.
  */
 function useTransports(options: { overflow: boolean; resend?: MailAccept }) {
   const resend = mailInto([], options.resend);
@@ -55,12 +52,11 @@ function useTransports(options: { overflow: boolean; resend?: MailAccept }) {
   return { resend, ses };
 }
 
-/** Una campaña a todas las personas de la prueba, programada para esa hora. */
+/** La audiencia son todas las personas de la prueba. */
 async function seedCampaign(at: Date): Promise<string> {
   return scheduleCampaignAt(at, await seedCampaignParts());
 }
 
-/** Cuántos correos aceptó Resend en ese día suyo, según lo que quedó registrado. */
 async function acceptedInProviderDay(from: Date, to: Date): Promise<number> {
   const rows = await getDb()
     .select({ id: message.id })
@@ -112,8 +108,8 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
 
   it("lo transaccional elige por dónde sale con esa misma cuenta: con el cupo gastado después de las 7:00 p. m., a la medianoche de Colombia sigue saliendo por el desbordamiento", async () => {
     const [{ id: ana }] = await seedRecipients(1);
-    // El desbordamiento a SES está apagado en todos los entornos y si vuelve es la decisión abierta 52:
-    // esto no la adelanta, solo fija que el día que mira es el mismo del lote y de la pantalla.
+    // El desbordamiento a SES está apagado en todos los entornos (decisión abierta 52): acá solo se
+    // fija que el día que mira es el mismo del lote y de la pantalla.
     const { resend, ses } = useTransports({ overflow: true });
     await seedSentEmails(ana, DAILY_LIMIT, { provider: "resend", sentAt: EVENING });
     const mail = { personId: ana, to: "ana@eafit.edu.co", subject: "Hola", text: "x" };
@@ -125,7 +121,6 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
     expect(await sendTransactionalEmail(mail, LAST_MINUTE)).toMatchObject({ provider: "ses" });
     expect([resend.calls, ses.calls]).toEqual([0, 2]);
 
-    // Con el día nuevo del proveedor vuelve al primario.
     expect(await sendTransactionalEmail(mail, NEXT_PROVIDER_DAY)).toMatchObject({
       status: "SENT",
       provider: "resend",

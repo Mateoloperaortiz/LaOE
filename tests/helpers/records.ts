@@ -4,7 +4,6 @@ import { notificationRequested } from "@/domain-events/comms";
 import { message } from "@/modules/comms/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 
-/** Lo que la auditoría guardó de esa acción, si se quiere solo sobre esa entidad. */
 export function auditRows(action: string, entityId?: string) {
   const ofAction = eq(auditLog.action, action);
   return getDb()
@@ -13,7 +12,7 @@ export function auditRows(action: string, entityId?: string) {
     .where(entityId === undefined ? ofAction : and(ofAction, eq(auditLog.entityId, entityId)));
 }
 
-/** Quién firma cada auditoría de esa acción y desde dónde: el actor del sistema no tiene persona ni IP. */
+/** El actor del sistema no tiene persona ni IP. */
 export function auditActors(
   action: string,
 ): Promise<{ actorId: string | null; ip: string | null }[]> {
@@ -23,12 +22,11 @@ export function auditActors(
     .where(eq(auditLog.action, action));
 }
 
-/** Los eventos de ese tipo que quedaron en el outbox, procesados o no. */
+/** Trae los procesados y los pendientes. */
 export function outboxRows(type: string) {
   return getDb().select().from(outbox).where(eq(outbox.eventType, type));
 }
 
-/** Los eventos que el poller todavía no tomó, si se quiere solo los de ese tipo y esa clave. */
 export function pendingEvents(type?: string, dedupeKey?: string) {
   return getDb()
     .select({ eventType: outbox.eventType, payload: outbox.payload, dedupeKey: outbox.dedupeKey })
@@ -49,12 +47,11 @@ export async function requestedNotices() {
   );
 }
 
-/** Los mensajes que quedaron registrados para esa persona, por cualquier canal. */
 export function messagesOf(personId: string) {
   return getDb().select().from(message).where(eq(message.personId, personId));
 }
 
-/** Cuánto lleva escrito la prueba en la auditoría y en el outbox: lo que no cambia si algo se rechaza. */
+/** Lo que no debe cambiar si algo se rechaza. */
 export async function writtenRows(): Promise<{ audits: number; events: number }> {
   const [audits] = await getDb().select({ n: count() }).from(auditLog);
   const [events] = await getDb().select({ n: count() }).from(outbox);

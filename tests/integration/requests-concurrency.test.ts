@@ -61,7 +61,6 @@ async function reviewer(email: string) {
   return { personId: await seedMember(email), ip: null };
 }
 
-/** Cuántas veces quedó dada de baja la membresía de la persona. */
 async function departures(personId: string) {
   return db()
     .select({ id: membershipEvent.id })
@@ -91,7 +90,6 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
     // La que esperó el candado de la solicitud ya la encontró decidida.
     expect(rejections[0]).toBeInstanceOf(DomainError);
     expect(rejections[0]).toMatchObject({ message: t("T-1007") });
-    // La baja, la auditoría y el aviso a la persona salen una sola vez.
     expect(await getMembershipRef(personId)).toMatchObject({ status: "INACTIVE" });
     expect(await departures(personId)).toHaveLength(1);
     expect(await auditRows("request.approved", requestId)).toHaveLength(1);

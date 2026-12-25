@@ -7,9 +7,9 @@ vi.mock("@/modules/identity", async () => {
   const { getActor, ForbiddenError } = await import("../helpers/wallet-route");
   return { getActor, ForbiddenError };
 });
-// El registro es el de verdad: se afirma la línea que sale, ya serializada, y lo que es seguro escribir
-// lo decide el módulo (ADR-120). Acá va un solo caso de fallo; la matriz de lo que se registra según el
-// error está en `wallet-not-issued.test.ts`.
+// El registro y `walletFailure` son los de verdad: lo que es seguro escribir lo decide el módulo
+// (ADR-120). Aquí va un solo caso de fallo; la matriz de lo que se registra según el error está en
+// `wallet-not-issued.test.ts`.
 vi.mock("@/modules/wallet", async () => {
   const { walletFailure } = await import("@/modules/wallet/domain/failure");
   const { walletAvailability, issuePass } = await import("../helpers/wallet-route");

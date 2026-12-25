@@ -3,12 +3,10 @@ import { type ClientCopyCode, t } from "@/shared/copy/client";
 type RewardTableProps = {
   caption: string;
   headings: string[];
-  /** Cada fila: la condición y, por columna, los puntos que da. */
   rows: readonly (readonly [condition: string | number, ...points: number[]])[];
   className: string;
 };
 
-/** Tabla de premios de un juego: la condición a la izquierda y los puntos a la derecha. */
 export function RewardTable({ caption, headings, rows, className }: RewardTableProps) {
   const [conditionHeading, ...pointHeadings] = headings;
   const cellClass = (column: number) =>
@@ -66,11 +64,9 @@ export function GameHeader({ titleId, title, description }: HeaderProps) {
 type RulesProps = Pick<RewardTableProps, "headings" | "rows"> & {
   title: string;
   howTo: string;
-  /** Qué premia la casa. */
   prize: string;
 };
 
-/** «Cómo se juega» plegado, con la tabla de premios al final. */
 export function GameRules({ title, howTo, prize, headings, rows }: RulesProps) {
   return (
     <details className="text-sm">
@@ -90,7 +86,6 @@ export function GameRules({ title, howTo, prize, headings, rows }: RulesProps) {
 type Answer = { label: string | undefined; onClick: () => void; disabled?: boolean };
 type QuestionProps = { text: string; primary: Answer; secondary: Answer };
 
-/** Una pregunta sobre la partida con sus dos salidas. */
 export function GameQuestion({ text, primary, secondary }: QuestionProps) {
   return (
     <>
@@ -120,7 +115,6 @@ type UnavailableProps<Reason extends string> = {
   copy: Record<NoInfer<Reason>, ClientCopyCode>;
 };
 
-/** Por qué hoy no se puede jugar. */
 export function Unavailable<Reason extends string>({
   availability,
   copy,

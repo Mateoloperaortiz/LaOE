@@ -371,7 +371,7 @@ export async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen
   return { title: t("T-2471"), subtitle: `${t("T-2472")} ${t("T-2494")}`, sections };
 }
 
-/** Le pone a una pantalla de GH Points sus pestañas. Con la gamificación apagada, todas son la de puntos. */
+/** Con la gamificación apagada, todas las pantallas de GH Points son la de puntos. */
 export function withPointTabs(read: (actor: Actor, url: URL) => Promise<MobileScreen | null>) {
   return async (actor: Actor, url: URL): Promise<MobileScreen | null> => {
     const { enabled } = await loadGamificationSettings();

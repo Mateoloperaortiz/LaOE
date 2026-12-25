@@ -19,7 +19,6 @@ async function cookieStore() {
 interface SessionCookieInput {
   /** El token en claro que devolvió el dominio al abrir la sesión; en la base solo queda su hash. */
   token: string;
-  /** El vencimiento de la sesión en la base. */
   expiresAt: Date;
   /**
    * Con `true` la cookie lleva el vencimiento de la sesión; con `false` va sin él y dura lo que el

@@ -35,7 +35,7 @@ import {
 
 // Las competencias extra, por rúbrica o de puntos directos, y los ajustes de puntos (ADR-089).
 
-/** La rúbrica de una competencia extra: las notas consolidadas de cada equipo, del 1 al 10. */
+/** Las notas consolidadas de cada equipo van del 1 al 10. */
 function RubricTeams({
   context,
   extra,
@@ -101,7 +101,6 @@ function RubricTeams({
 
 type Jury = NonNullable<ExtraView["jury"]>;
 
-/** El orden que dan las notas de los jurados, con el promedio de cada criterio. */
 function JuryRanking({ jury, teams }: { jury: Jury; teams: TeamRow[] }) {
   return (
     <AdminTableRegion label={t("T-3180")}>
@@ -173,8 +172,10 @@ function JuryRankingRow({
   );
 }
 
-/** Las notas de los jurados de una extra de puntos directos y el orden que dan (ADR-103). Las notas
- *  no dan puntos: el podio lo pone la Dirección en los puntos de la extra, abajo. */
+/**
+ * Las notas de los jurados no dan puntos: el podio lo pone la Dirección en los puntos de la extra,
+ * abajo (ADR-103).
+ */
 function JuryBlock({
   context,
   extra,

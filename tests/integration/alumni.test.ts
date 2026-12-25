@@ -16,9 +16,8 @@ import {
 import { truncateAll } from "./db";
 
 /**
- * Una persona egresada que entró en el término `entryTermCode` y salió en `endedAt`, con la fila
- * que deja una baja. La fecha va por la fábrica y cae dentro de ese semestre: nadie sale antes de
- * entrar.
+ * Queda con la fila que deja una baja. `endedAt` va dentro del semestre de ingreso: nadie sale
+ * antes de entrar.
  */
 async function alumni(
   email: string,

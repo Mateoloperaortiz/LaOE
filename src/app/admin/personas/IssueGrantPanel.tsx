@@ -51,7 +51,7 @@ function IssuedGrant({ state }: { state: IssueGrantState }) {
   );
 }
 
-// Emisión del enlace de acceso (ADR-051): el enlace vive solo en el estado de este formulario.
+// El enlace vive solo en el estado de este formulario (ADR-051).
 export function IssueGrantPanel({ personId, returnTo }: { personId: string; returnTo: string }) {
   const [state, action, pending] = useGuardedActionState(
     issueGrantAction,

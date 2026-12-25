@@ -23,11 +23,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { PAIRS, UNZIPPED_FIELDS, ZIP_PAIRS } from "../unit/enum-label-pairs.table";
 import { truncateAll } from "./db";
 
-// El resumen de una interacción automática queda guardado en `interaction.summary` con la etiqueta
-// de un valor del evento: el estado, la etapa, la decisión, el cargo, el permiso. Esas etiquetas las
-// arma `timelineLabels()` de src/modules/crm/jobs.ts, que no se exporta: por eso cada evento entra por
-// el outbox, lo cuenta el handler de producción y se lee lo que quedó guardado. La posición de cada
-// valor es la de tests/unit/enum-label-pairs.table.ts, que no compara redacciones (ADR-126).
+// El resumen de una interacción automática queda guardado con la etiqueta de un valor del evento.
+// `timelineLabels()` de `src/modules/crm/jobs.ts` no se exporta: por eso cada evento entra por el
+// outbox y se lee lo que guardó el handler de producción (ADR-126).
 
 type Event = ReturnType<typeof eventOf>;
 

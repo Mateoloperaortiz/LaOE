@@ -47,10 +47,8 @@ import { seedCrm } from "./lib/seed-crm";
 import { seedGamification } from "./lib/seed-gamification";
 import { seedTheGames } from "./lib/seed-the-games";
 
-// Datos sintéticos para desarrollo y staging: nombres inventados, correos oe.demo.NN@eafit.edu.co,
-// el catálogo real de comités por su sigla, publicados para ver el portal (el nombre oficial y la
-// presentación los aporta la OE y en producción se publican desde el admin). Los tres desactivados
-// se siembran sin nadie adentro (ADR-073). Idempotente. Nunca corre en producción.
+// Datos sintéticos para desarrollo y staging, idempotentes; nunca corre en producción. Los comités
+// son los reales, por su sigla, y los desactivados se siembran sin nadie adentro (ADR-073).
 
 const env = getEnv();
 if (env.NODE_ENV === "production") {
@@ -141,8 +139,7 @@ async function seedTerm(item: typeof CURRENT_TERM, firstSeparatedCode: string): 
   return row.id;
 }
 
-// Catálogo real de la OE: dieciocho comités activos y tres que la junta desactivó. El nombre
-// provisional sigue siendo la sigla en mayúsculas (11-contenido-pendiente).
+// Catálogo real de la OE. El nombre provisional es la sigla en mayúsculas (11-contenido-pendiente).
 const COMMITTEES: Array<{ slug: string; deactivatedOn?: string }> = [
   { slug: "a3" },
   { slug: "agro" },
@@ -254,7 +251,6 @@ async function seedPeople(
       })
       .onConflictDoUpdate({ target: membership.personId, set: { status } });
 
-    // Entre 1 y 3 comités en el término actual; un General por comité.
     const howMany = 1 + (index % 3);
     for (let n = 0; n < howMany; n += 1) {
       const target = committees[(index * 5 + n * 9) % committees.length];
@@ -366,8 +362,8 @@ async function seedConsents(): Promise<void> {
   }
 }
 
-// Cargos de junta y de GH sintéticos en el término actual (ADR-034). Las vicepresidencias lideran los
-// comités de trabajo (ADR-036); el CCM, la de Comunicaciones y Mercadeo (ADR-194, Est. art. 27.8).
+// Las vicepresidencias lideran los comités de trabajo (ADR-036); el CCM, la de Comunicaciones y
+// Mercadeo (ADR-194, Est. art. 27.8).
 const GH_HEAD = 3;
 const GH_DIRECTOR = 5;
 const APPOINTMENTS = [
@@ -421,7 +417,6 @@ async function seedAdmin(previousTermId: string, committees: Committee[]): Promi
     .values({ personId: admin.id, status: "ACTIVE", firstTermId: previousTermId })
     .onConflictDoNothing();
   await db.insert(permission).values({ personId: admin.id, code: "ADMIN" }).onConflictDoNothing();
-  // Dos líderes: los Generales de los dos primeros comités.
   for (const target of committees.slice(0, 2)) {
     const [general] = await db
       .select({ personId: committeeMembership.personId })
@@ -444,8 +439,7 @@ async function seedAdmin(previousTermId: string, committees: Committee[]): Promi
   }
 }
 
-// Tablas de permanencia de referencia: la general de 2026-2 y la de A3, idempotentes por clave; GH
-// las ajusta desde /admin/permanencia/reglas.
+// Tablas de referencia, idempotentes por clave; GH las ajusta desde /admin/permanencia/reglas.
 async function seedPermanenceRules(currentTermId: string, committees: Committee[]): Promise<void> {
   const a3 = committees.find((item) => item.slug === "a3");
   const rows = [
@@ -465,8 +459,8 @@ async function seedPermanenceRules(currentTermId: string, committees: Committee[
   }
 }
 
-// Condiciones de permanencia sintéticas (ADR-027): una persona en periodo de prueba y una transferencia
-// interna, para ver los umbrales 80 y 70 en Mi OE y en cumplimiento; y el recompute del término.
+// Una persona en periodo de prueba y una transferencia interna (ADR-027), para ver los umbrales 80
+// y 70 en Mi OE y en cumplimiento.
 async function seedPermanenceConditions(currentTermId: string): Promise<void> {
   const probation = await personByEmail(db, demoEmail(17));
   if (probation) {
@@ -504,8 +498,6 @@ async function seedPermanenceConditions(currentTermId: string): Promise<void> {
   );
 }
 
-// Grupos de trabajo sintéticos: los siete comités de trabajo con el líder de su cargo, un GT, un
-// GAP, un GAP OE, la barra brava y la tarea de nuevos, con miembros y evaluaciones.
 const WORK_GROUPS: Array<{
   code: string | null;
   name: string;
@@ -675,7 +667,6 @@ async function seedWorkGroups(currentTermId: string): Promise<void> {
   }
 }
 
-// Un destacado del mes sintético en A3 con su anuncio en la cartelera del comité.
 async function seedRecognition(currentTermId: string, committees: Committee[]): Promise<void> {
   const a3 = committees.find((item) => item.slug === "a3");
   if (!a3) return;

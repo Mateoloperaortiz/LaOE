@@ -8,9 +8,7 @@ import { seedTag } from "../factories";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
-// Patrones de escritorio de la Operación (ADR-167): el mapa de atajos y G con la letra del espacio,
-// «Crear» y sus acciones en ⌘K, la estrella de Favoritos, las columnas y las fichas de la tabla, la
-// edición en línea y la hoja de impresión.
+// Patrones de escritorio de la Operación (ADR-167).
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -147,7 +145,6 @@ test("las columnas elegidas viajan en la dirección y la búsqueda es una ficha"
   await expect(chip).toBeVisible();
   await chip.click();
   await expect(page).not.toHaveURL(/q=/);
-  // Quitar la búsqueda conserva las columnas elegidas.
   await expect(page).toHaveURL(/columnas=name/);
   await expect(page.locator(".admin-columns > summary")).toHaveText(columns);
 });

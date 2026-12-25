@@ -9,10 +9,9 @@ import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// Las asambleas obligatorias que leen el miembro en GH Points (T-545) y GH en el Resumen de la
-// Persona 360 (T-670): de cuántas, las ordinarias que exige el requisito más la elección de junta y
-// la segunda vuelta cuando aplican; y cuántas lleva firmadas (ADR-128). Las dos pantallas dicen lo
-// mismo. Se montan enteras contra Postgres; solo se reemplaza quién tiene la sesión.
+// Cuentan las ordinarias que exige el requisito más la elección de junta y la segunda vuelta cuando
+// aplican (ADR-128). GH Points (T-545) y el Resumen de la Persona 360 (T-670) se montan enteros y
+// dicen lo mismo.
 
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
@@ -20,7 +19,6 @@ const { SummaryTab } = await import("@/app/admin/personas/[id]/_ui/SummaryTab");
 
 let adminId = "";
 
-/** La línea de asambleas obligatorias que GH Points le muestra al miembro. */
 async function memberReads(personId: string): Promise<unknown> {
   session.actor = memberActor(personId);
   const tree = await GhPointsPage({
@@ -35,7 +33,6 @@ async function memberReads(personId: string): Promise<unknown> {
   return line?.props.children;
 }
 
-/** Lo que el Resumen de la Persona 360 pinta en «Asambleas». */
 async function ghReads(personId: string): Promise<unknown> {
   session.actor = adminActor(adminId);
   const tree = await PersonaPage({
@@ -54,7 +51,6 @@ async function ghReads(personId: string): Promise<unknown> {
   return fact?.props.value;
 }
 
-/** Las dos pantallas dicen lo mismo: cuántas obligatorias firmó y de cuántas. */
 async function expectBoth(personId: string, n: number, total: number): Promise<void> {
   expect(await memberReads(personId)).toBe(t("T-545", { n, total }));
   expect(await ghReads(personId)).toBe(t("T-670", { n, total }));
@@ -72,11 +68,10 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
   });
   afterAll(closeDb);
 
-  /** Una asamblea citada en el semestre; una asamblea no da puntos. */
+  /** Una asamblea no da puntos. */
   const seedAssembly = (assemblyKind: "ORDINARY" | "BOARD_ELECTION" | "RUNOFF") =>
     seedOccasion(termId, { kind: "ASSEMBLY", assemblyKind, points: 0 });
 
-  /** GH le ajusta el requisito a la persona, con motivo (ADR-024). */
   const adjust = (
     requiredOrdinary: number,
     requiresBoardElection: boolean,

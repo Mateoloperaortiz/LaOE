@@ -57,8 +57,8 @@ import { bogotaInputToUtc } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { generatedIdSchema } from "@/shared/lib/record-id";
 
-// Las operaciones del panel del operador (ADR-089): lo que cada formulario manda en `operation`, con
-// el comando que la atiende. `competitionAction` comprueba el rol antes de llegar acá.
+// Lo que cada formulario manda en `operation`, con el comando que lo atiende. `competitionAction`
+// comprueba el rol antes de llegar acá (ADR-089).
 
 export const outcomeSchema = z.enum(OUTCOMES);
 
@@ -74,7 +74,6 @@ const nullable = (form: FormData, name: string) => formOptional(form, name) ?? n
 const numeric = (form: FormData, name: string) => Number(formText(form, name));
 const idOf = (form: FormData, name: string) => generatedIdSchema.parse(formText(form, name));
 
-/** Un resumen legible de los problemas del validador, para la vuelta con `?error=`. */
 function describeIssues(issues: readonly ScheduleIssue[]): string {
   const labels = tLabels("T-2841", SCHEDULE_ISSUE_KINDS);
   const kinds = [...new Set(issues.map((issue) => issue.kind))];

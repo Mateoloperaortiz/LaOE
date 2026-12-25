@@ -10,7 +10,7 @@ import { setLinesAction } from "../actions";
 
 const BLANK_LINES = 3;
 
-/** Una casilla de la tabla de rubros; su nombre en el formulario es el mismo `id`. */
+/** Su nombre en el formulario es el mismo `id`. */
 function LineField({
   id,
   label,

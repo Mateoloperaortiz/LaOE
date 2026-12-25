@@ -18,7 +18,6 @@ const sample = async (name = "e2e-foto-seleccionada.png") => ({
     .toBuffer(),
 });
 
-/** Abre Ajustes y ubica el formulario de la foto, con su campo de archivo y su botón de guardar. */
 async function openPhotoForm(page: Page) {
   await page.goto("/app/ajustes");
   const photo = page.locator("form").filter({ has: page.locator('input[type="file"]') });

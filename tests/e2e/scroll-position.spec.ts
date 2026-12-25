@@ -47,7 +47,7 @@ test("actualizar una fila al final del listado conserva la posición de la pági
   await expect(row.getByRole("button", { name: tList("T-569")[1], exact: true })).toBeVisible();
   expectNoPageJump(await finish(), before);
 
-  // La navegación normal a otra sección sigue comenzando arriba.
+  // Ir a otra sección sí empieza arriba.
   await page.getByRole("link", { name: t("T-2091"), exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);

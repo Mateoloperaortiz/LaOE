@@ -33,8 +33,6 @@ import {
 } from "../domain/tags";
 import { membershipStatusOptions, stageOptions } from "./labels";
 
-// Etiquetas: marcas libres sobre personas (02-crm.md).
-
 const [tagsPlural, tagSingular] = tList("T-422");
 const [tagNameLabel, tagColorLabel] = tList("T-465");
 

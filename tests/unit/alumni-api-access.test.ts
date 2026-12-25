@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Egresados con acceso (ADR-184): las rutas de API de pantallas exclusivas de miembros (normativa,
-// carnet/billeteras y evidencias de retos) rechazan a un egresado con 403 sin tocar lecturas ni
-// efectos del dominio, mientras un miembro las sigue abriendo igual.
-
 const mocks = vi.hoisted(() => ({
   getActor: vi.fn(),
   resolveDocumentRedirect: vi.fn(),

@@ -1,9 +1,8 @@
 import { tList } from "@/shared/copy";
 import type { RuleInput } from "./params";
 
-// Tablas de referencia (12-permanencia, transcritas de las hojas de GH y del comité A3, ADR-036):
-// GH las carga en un término con un botón y las ajusta. Los eventos 1 y 2 de A3 no se cargan porque
-// todavía no tienen peso. Las esperadas (10 integraciones, 3 partidos) son provisionales (ADR-036).
+// Transcritas de las hojas de GH y del comité A3 (ADR-036). Los eventos 1 y 2 de A3 no se cargan
+// porque todavía no tienen peso; las esperadas (10 integraciones, 3 partidos) son provisionales.
 
 type ReferenceRule = Omit<RuleInput, "description" | "sortOrder">;
 
@@ -126,7 +125,7 @@ export function referenceGeneralRules(assembliesForCredit: number): RuleInput[] 
   ]);
 }
 
-/** La tabla del comité A3: reuniones (tasa), puntaje del líder y convivencia obligatoria; suma 30. */
+/** La tabla del comité A3; suma 30. */
 export function referenceCommitteeRules(): RuleInput[] {
   const names = tList("T-841");
   return inOrder([

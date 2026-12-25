@@ -1,9 +1,9 @@
 import ts from "typescript";
 import { nodesIn, parse, type TextFile } from "./ts-source";
 
-// Las medidas de la base de pruebas que suma `npm run audit:metrics` (spec #244): cuánto del vaciado
-// está escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de simultaneidad no
-// usan un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué archivos les pasa.
+// Las medidas de la base de pruebas que suma `npm run audit:metrics`: cuánto del vaciado está
+// escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de simultaneidad no usan
+// un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué archivos les pasa.
 
 // Las palabras con las que un título nombra una simultaneidad.
 const CONCURRENCY =
@@ -179,8 +179,8 @@ function callsCrossingHelper(source: ts.SourceFile): boolean {
 
 /**
  * Las pruebas que nombran una simultaneidad en el título y viven en un archivo que no llama a
- * `warmPool` ni a un ayudante de candados, cada una con su archivo. Por archivo y sobre el título,
- * como la midió la spec: ni condena ni absuelve a una prueba, da un techo.
+ * `warmPool` ni a un ayudante de candados. Mira el archivo y el título: ni condena ni absuelve a
+ * una prueba, da un techo.
  */
 export function unguardedConcurrencyTitles(files: TextFile[]): { path: string; title: string }[] {
   return files.flatMap((file) => {

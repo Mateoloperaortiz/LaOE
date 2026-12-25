@@ -45,7 +45,6 @@ export async function requireAdminContext(returnTo: string): Promise<CommandActo
   return actorContext(await requireAdminActor(returnTo));
 }
 
-/** El paso de seguridad reciente; sin él va a confirmarlo y vuelve a `returnTo`. */
 export function requireStepUp(actor: Actor, returnTo: string): void {
   if (!hasRecentStepUp(actor)) redirect(stepUpUrl(returnTo));
 }

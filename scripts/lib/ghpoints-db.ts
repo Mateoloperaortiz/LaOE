@@ -216,7 +216,7 @@ interface GhApplyOptions {
   manifestKey: string;
 }
 
-/** Lo que comparten las escrituras de un lote ya revisado. Los mapas crecen con lo que se crea. */
+/** Los mapas crecen con lo que se crea. */
 interface ImportBatch {
   manifest: GhManifest;
   options: GhApplyOptions;

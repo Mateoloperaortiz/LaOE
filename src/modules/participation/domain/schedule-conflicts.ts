@@ -303,7 +303,6 @@ export function settleScheduleConflictsAs(actor: Actor, ref: ConflictRef, now = 
   return runCommand(actor, (ctx) => settleScheduleConflicts(ctx, ref, now));
 }
 
-/** Manda el cruce a la Mesa de quien lo decide. */
 async function notifyDeciders(
   ctx: CommandContext,
   pair: ConflictPair,

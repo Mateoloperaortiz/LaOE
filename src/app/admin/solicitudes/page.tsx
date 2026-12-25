@@ -14,8 +14,8 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { RequestPanel } from "./_ui/RequestPanel";
 import { RequestsTable } from "./_ui/RequestsTable";
 
-// Bandeja de solicitudes (06-mapa-del-sitio.md, ADR-037): filtros por estado y tipo y el panel de
-// decisión por URL (?solicitud=<id>, o ?tarea=<id> desde la tarea).
+// El panel de decisión se abre por URL: `?solicitud=<id>`, o `?tarea=<id>` desde la tarea
+// (ADR-037).
 
 export const metadata: Metadata = { title: t("T-997") };
 

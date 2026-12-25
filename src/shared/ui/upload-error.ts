@@ -10,7 +10,6 @@ export class UploadError extends Error {
   }
 }
 
-/** El motivo si el fallo es de la casa; si no, el texto del inventario que pasa quien llama. */
 export function uploadErrorMessage(error: unknown, fallback: string): string {
   return error instanceof UploadError ? error.message : fallback;
 }

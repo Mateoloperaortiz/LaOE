@@ -90,8 +90,8 @@ for (const width of [375, 768, 1440]) {
       await expectCarnetFits(page);
       await expectNoViolations(page);
 
-      // Fixture visual sintético y local al DOM. No cambia la identidad persistida
-      // ni envía formularios; su nombre largo permite revisar cortes y reflujo.
+      // Un nombre largo, solo en el DOM, para revisar cortes y reflujo: no cambia la identidad
+      // persistida.
       await name.evaluate((heading, fullName) => {
         heading.textContent = fullName;
       }, syntheticLongName);

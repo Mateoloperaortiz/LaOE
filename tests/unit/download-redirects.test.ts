@@ -40,7 +40,6 @@ function exportRequest(path: string): Promise<Response> {
 const documentId = "documentosintetico";
 const fileId = "archivosintetico";
 
-/** El PDF de `documentId`, con la pantalla que nombra su enlace si trae una. */
 function pdfRequest(screen?: string): Promise<Response> {
   const search = screen === undefined ? "" : `?pantalla=${encodeURIComponent(screen)}`;
   return documentPdf(internalRequest(`/api/documentos/${documentId}/pdf${search}`), {
@@ -48,7 +47,6 @@ function pdfRequest(screen?: string): Promise<Response> {
   });
 }
 
-/** La evidencia `fileId`, con la pantalla que nombra su enlace si trae una. */
 function evidenceRequest(screen?: string): Promise<Response> {
   const search = screen === undefined ? "" : `?pantalla=${encodeURIComponent(screen)}`;
   return evidenceFile(internalRequest(`/api/retos/evidencia/${fileId}${search}`), {

@@ -37,13 +37,15 @@ export function participatesToday<S extends MemberState>(state: S | null): state
   return state !== null && !state.anonymizedAt && canParticipate(state.status);
 }
 
-/** Con qué entra una persona: como miembro, como egresado (ADR-184) o no entra. */
 export type SignInAccess = "MEMBER" | "ALUMNI";
 
 /** Los estados con ingreso de miembro: la licencia conserva la consulta de Mi OE y la autogestión. */
 export const SIGN_IN_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
-/** Quién entra: un miembro activo, en licencia u honorario; o quien salió por grado y no fue anonimizado. */
+/**
+ * Entra como miembro quien está activo, en licencia u honorario; como egresado, quien salió por
+ * grado y no fue anonimizado (ADR-184).
+ */
 export function signInAccess(state: {
   status: MembershipStatus;
   endReason: string | null;

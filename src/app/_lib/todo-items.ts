@@ -22,7 +22,7 @@ export interface TodoItem {
   /** El nombre que completa el texto: el reto, el grupo, el tipo de solicitud o la ocasión. */
   subject: string;
   href: string;
-  /** Hasta cuándo se puede: lo que vence antes va primero; sin fecha, al final. */
+  /** Hasta cuándo se puede; `null` si no vence. */
   due: Date | null;
 }
 

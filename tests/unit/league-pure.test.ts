@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type LeagueRow, nextTiers, promoted } from "@/modules/participation/domain/league-pure";
 
-// Las ligas semanales (ADR-178): subir, bajar, quedarse y el ascenso.
-
 const row = (personId: string, tier: LeagueRow["tier"], points: number): LeagueRow => ({
   personId,
   tier,

@@ -1,7 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { BarraTitulo } from "@/shared/brand";
 
-/** Un apartado del muestrario: su barra de título y las piezas. */
 export function Sample({
   color,
   title,

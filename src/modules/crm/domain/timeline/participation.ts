@@ -20,8 +20,6 @@ import { BOOSTER_KINDS, PANAL_CHECKPOINT_WORDS } from "@/modules/participation";
 import { fillCopy } from "@/shared/copy/format";
 import { rule, type TimelineRule, textAt } from "./kit";
 
-// Participación: check-ins, retos, insignias, boosters, juegos y movimientos del libro de puntos.
-
 // Un booster de un tipo sin nombre lleva el del primer tipo.
 const [FIRST_BOOSTER_KIND] = BOOSTER_KINDS;
 

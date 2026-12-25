@@ -15,9 +15,9 @@ import {
   termByCode,
 } from "./identities";
 
-// Cierre de permanencia como ADMIN (ADR-036) sobre el término 2019-1 que el global-setup deja con
-// los puntos cerrados y una persona desechable sin tabla: la propuesta es salir de la OE. El job no
-// corre en el e2e (JOBS_ENABLED=false): la prueba llama `applyDecisions` como en medios.spec.
+// Cierre de permanencia (ADR-036) sobre el término 2019-1: la persona desechable no tiene tabla,
+// así que la propuesta es salir de la OE. El job no corre en la E2E y la prueba llama
+// `applyDecisions`.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la decisión llega a la persona", async ({

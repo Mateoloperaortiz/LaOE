@@ -6,8 +6,6 @@ import { getLiveRotations } from "./schedule-reads";
 import { listStandings } from "./score-reads";
 import { type Showcase, type ShowcaseBody, showcaseSchema, toShowcase } from "./showcase-pure";
 
-// La vitrina pública (ADR-090): un resultado por slug durante 3 segundos.
-
 const memo = publicMemo<ShowcaseBody | null>();
 
 async function build(slug: string): Promise<ShowcaseBody | null> {
@@ -36,7 +34,7 @@ async function build(slug: string): Promise<ShowcaseBody | null> {
   });
 }
 
-/** La vitrina de una competencia pública, con `serverNow` estampado; `null` si no existe o es DRAFT. */
+/** `null` si no existe o es DRAFT. */
 export async function getShowcase(slug: string, now = new Date()): Promise<Showcase | null> {
   const body = await memo.read(slug, now, () => build(slug));
   return body ? showcaseSchema.parse({ ...body, serverNow: now.toISOString() }) : null;

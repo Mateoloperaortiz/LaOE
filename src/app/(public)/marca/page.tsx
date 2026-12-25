@@ -75,7 +75,7 @@ function PendingCopy() {
   );
 }
 
-// Muestrario de la línea gráfica para revisar cada pieza contra docs/07-marca.md. Solo en desarrollo.
+// Muestrario para revisar cada pieza contra docs/07-marca.md. Solo en desarrollo.
 export default async function BrandPage({ searchParams }: PageProps<"/marca">) {
   if (process.env.NODE_ENV === "production") {
     notFound();

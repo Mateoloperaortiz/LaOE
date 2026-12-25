@@ -22,8 +22,7 @@ import { Afiche } from "../../_ui/Afiche";
 import { Notice } from "../../_ui/Notice";
 import { SubmissionForm } from "./SubmissionForm";
 
-// Formulario propio (ADR-013, ADR-037): público sin sesión o de miembros con sesión; cerrado, agotado
-// o fuera de ventana muestra su aviso; al enviar, el texto de gracias del formulario o T-859.
+// Formulario propio (ADR-013, ADR-037): público sin sesión, o de miembros con sesión.
 
 export const dynamic = "force-dynamic";
 

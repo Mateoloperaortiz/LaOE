@@ -13,9 +13,8 @@ import { leaderScore, manualCredit, permanenceRule } from "../schema";
 import { requestRecompute } from "./recompute";
 import { getRule, rulesWhere, type TableRef } from "./rules";
 
-// Puntajes del líder (ADR-026) y créditos manuales de GH (ADR-025): siempre acotados al peso del
-// criterio, con observación o motivo, y con recompute de la persona. El líder solo puntúa criterios
-// de la tabla que autorizó la página (ADR-036, ADR-072).
+// Ningún puntaje ni crédito pasa del peso del criterio. El líder solo puntúa criterios de la tabla
+// que autorizó la página (ADR-036, ADR-072).
 
 export const leaderScoreInputSchema = z.object({
   ruleId: z.string().min(1),
@@ -172,7 +171,6 @@ interface LeaderScoreView {
   scoredAt: Date;
 }
 
-/** Puntajes de los criterios de un comité en el término, para la vista del líder. */
 export async function listLeaderScores(
   termId: string,
   committeeId: string,

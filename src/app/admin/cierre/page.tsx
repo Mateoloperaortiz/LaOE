@@ -13,14 +13,10 @@ import { StatCard } from "../_kit/StatCard";
 import { StandingBoards } from "./_ui/StandingBoards";
 import { closeTermAction } from "./actions";
 
-// Cierre del término para GH (ADR-004, ADR-035): resumen, bloqueo por ocasiones abiertas, cierre
-// con step-up y el standing congelado.
-
 export const metadata: Metadata = { title: tList("T-561")[4] };
 
 type Summary = Awaited<ReturnType<typeof closingSummary>>;
 
-/** Ya cerrado, lo que todavía bloquea el cierre, o el botón para cerrarlo. */
 function ClosingState({
   term,
   summary,

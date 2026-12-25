@@ -19,8 +19,8 @@ import { seedMemberWithConsent } from "../factories/consented-member";
 import { jsonRequest } from "../helpers/json-request";
 import { truncateAll } from "./db";
 
-// Se sustituye solo la tienda HTTP de Next. El dominio comprueba la contraseña, abre la sesión en
-// PostgreSQL, lee la membresía y revoca la misma sesión que usaría un navegador.
+// Se sustituye solo la tienda HTTP de Next: la contraseña, la sesión en PostgreSQL, la membresía y
+// la revocación son las de verdad.
 const jar = vi.hoisted(() => new Map<string, { value: string; expires?: Date }>());
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),

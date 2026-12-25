@@ -10,8 +10,6 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { ResourcePage } from "../../_kit/ResourcePage";
 import { seedWorkCommitteesAction } from "./actions";
 
-// Grupos de trabajo por el kit (ADR-036) más la siembra de los comités de trabajo del término.
-
 export const metadata: Metadata = { title: workGroupsResource.names.plural };
 
 export default async function Page({ searchParams }: PageProps<"/admin/permanencia/grupos">) {

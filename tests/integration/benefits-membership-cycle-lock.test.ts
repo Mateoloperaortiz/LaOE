@@ -39,11 +39,10 @@ import {
 } from "../helpers/locks";
 import { db, truncateAll } from "./db";
 
-// El reconocimiento y el aval toman el consultivo del ciclo de membresía de la persona
-// (`wallet-member:<persona>`) antes de leer si tiene los beneficios bloqueados (ADR-127). Esa
-// lectura son tres sentencias: sin el candado, lo que cambia la condición de la persona confirma
-// entre ellas y el beneficio se concede a alguien en prueba o suspendido. Cada prueba cae al quitar
-// el candado de `assertBenefitsAvailable`.
+// El reconocimiento toma el consultivo del ciclo de membresía (`wallet-member:<persona>`) antes de
+// leer si la persona tiene los beneficios bloqueados (ADR-127). Esa lectura son tres sentencias:
+// sin el candado, la condición cambia entre ellas y el beneficio se concede a alguien en prueba o
+// suspendido.
 
 interface Scenario {
   termId: string;
@@ -52,7 +51,6 @@ interface Scenario {
   committeeId: string;
 }
 
-/** Alguien activo, sin prueba ni sanción, en el semestre vigente. */
 async function activeMember(): Promise<Scenario> {
   const termId = await seedTerm();
   // Sanciona quien decide por la VP de Gestión Humana (ADR-196), no ADMIN.

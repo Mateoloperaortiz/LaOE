@@ -56,7 +56,6 @@ function ConfirmSend({ campaign, eligible }: { campaign: Campaign; eligible: num
   );
 }
 
-/** A cuántos les llega una campaña que aún no sale, y cómo programarla, enviarla o probarla. */
 export function AudienceSection({
   campaign,
   estimate,

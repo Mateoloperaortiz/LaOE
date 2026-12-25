@@ -24,14 +24,11 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
-// Excusa válida como solicitud (ADR-060): plazo de tres días hábiles, una pendiente por ocasión,
-// aceptar escribe un check-in excusado que no expulsa por una obligatoria ni cuenta como falta, y
-// la dirección del comité decide solo sobre las ocasiones de su comité.
+// Excusa válida como solicitud (ADR-060): el plazo es de tres días hábiles.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** Empieza a esa hora, con el check-in abierto desde una hora antes hasta una después. */
 function startingAt(startsAt: Date) {
   return {
     startsAt,
@@ -50,7 +47,7 @@ async function setup() {
   await seedCommitteeMembership(personId, a3, termId, "MIEMBRO", {
     joinedAt: new Date(now - 30 * DAY),
   });
-  // Elección de junta celebrada ayer: obligatoria en el término que la celebra.
+  // Obligatoria en el término que la celebra.
   const election = await seedOccasion(termId, {
     title: "Elección de junta",
     kind: "ASSEMBLY",
@@ -59,7 +56,6 @@ async function setup() {
     status: "CLOSED",
     ...startingAt(new Date(now - DAY)),
   });
-  // Reunión del comité A3 de hace dos días.
   const meeting = await seedOccasion(termId, {
     category: "COMMITTEE_MEETING",
     committeeId: a3,
@@ -67,7 +63,7 @@ async function setup() {
     status: "CLOSED",
     ...startingAt(new Date(now - 2 * DAY)),
   });
-  // Una integración de hace tres semanas: fuera del plazo.
+  // Fuera del plazo de la excusa.
   const old = await seedOccasion(termId, {
     category: "INTEGRATION",
     points: 10,
@@ -176,7 +172,6 @@ describe("excusas válidas", () => {
         reason: "Otra vez",
       }),
     ).rejects.toThrow(t("T-2220"));
-    // Otra ocasión sí admite su propia excusa pendiente.
     const second = await createRequestAs(f.actor, "EXCUSE", {
       occasionId: f.meeting.id,
       cause: "ACADEMIC",

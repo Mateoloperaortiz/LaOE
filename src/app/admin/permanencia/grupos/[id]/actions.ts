@@ -19,8 +19,8 @@ import type { ImportState } from "@/modules/permanence/components/GroupImporter"
 import { t } from "@/shared/copy";
 import type { AddMemberOutcome } from "./add-member-notice";
 
-// Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
-// CSV; los evaluadores los fija ADMIN.
+// El líder del grupo o ADMIN agrega y quita miembros e importa desde CSV; los evaluadores los fija
+// ADMIN (ADR-036).
 
 const MAX_CSV_BYTES = 1024 * 1024;
 
@@ -76,7 +76,6 @@ export async function setEvaluatorsAction(formData: FormData): Promise<void> {
   saved(groupId);
 }
 
-/** Lo que la pantalla muestra de una importación, revisada o aplicada. */
 function importState(result: Awaited<ReturnType<typeof previewMemberImport>>): ImportState {
   const { rows, add, already, inactive, unknown } = result;
   return {

@@ -9,9 +9,8 @@ import { ErrorNotice } from "@/shared/ui/Notice";
 import { JudgeMatchup } from "../_ui/Judge";
 import { RotationClock } from "../_ui/shared";
 
-// Pantalla del juez (ADR-089), primero para celular: quién lo acompaña, lo que debe registrar y el
-// enfrentamiento de la rotación en curso. Una rotación cerrada sin su resultado se le pasa a la
-// operación (ADR-105).
+// Primero para celular (ADR-089). Una rotación cerrada sin su resultado se le pasa a la operación
+// (ADR-105).
 
 export async function generateMetadata() {
   return { title: t("T-2882") };
@@ -41,7 +40,6 @@ function Done({ children }: { children: string | null }) {
 
 type JudgeView = Awaited<ReturnType<typeof judgeView>>;
 
-/** La rotación en juego: su reloj y los enfrentamientos de las bases del líder. */
 function CurrentRotation({
   competitionId,
   view,

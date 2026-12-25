@@ -1,13 +1,6 @@
-// Las lecturas de `src` que llevan de subíndice de una lista del catálogo de textos un número que
-// calcula el dominio o que el sitio recorre con un arreglo de números (ADR-126). No son la etiqueta
-// de un valor de un enum, así que `tLabels` no les aplica, y con un subíndice de tipo `number` la
-// tupla de `tList` no cuida el largo de su lista.
-//
-// La comparten dos pruebas. `tests/unit/label-positions.test.ts` las toma como las excepciones de
-// la forma `computedIndex`: una lectura que no esté acá la deja en rojo. Y
-// `tests/unit/computed-index-lists.test.ts` pide que cada una nombre la lista que lee y que esa
-// lista tenga su fila, con cuántas piezas pide y de dónde sale ese número (ADR-128). Una lectura
-// nueva entra acá con su lista, y su lista entra allá con su fila.
+// Lecturas de `src` que usan de subíndice de una lista del catálogo un número y no el valor de un
+// enum (ADR-126). Una lectura nueva entra acá con su lista, y la lista, con su fila en
+// `computed-index-lists.test.ts` (ADR-128).
 
 export interface ComputedIndexRead {
   path: string;
@@ -15,7 +8,6 @@ export interface ComputedIndexRead {
   read: string;
   /** Cuántas veces la escribe el archivo. Una más también cae. */
   times?: number;
-  /** Por qué esta lectura sigue por posición, en una frase. */
   reason: string;
   /** Las listas del catálogo que puede leer: su archivo escribe el código de cada una. */
   lists: readonly string[];

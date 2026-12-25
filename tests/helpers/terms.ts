@@ -1,4 +1,3 @@
-/** Lo que manda el formulario de un término, con los nominales de siempre. */
 export const termInput = (code: string, startsOn: string, endsOn: string) => ({
   code,
   startsOn,

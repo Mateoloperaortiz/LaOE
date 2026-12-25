@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 
-// Reglas puras de la normativa (ADR-034): el PDF firmado como objeto propio del bucket y los
-// artículos como JSON del extractor (`scripts/normativa-extract.py`, formato `oe-normativa/2`; el /1
-// se sigue leyendo).
+// Los artículos llegan en el JSON de `scripts/normativa-extract.py`, formato `oe-normativa/2`; el
+// `/1` se sigue leyendo (ADR-034).
 
 export const DOCUMENT_CONTENT_TYPE = "application/pdf";
 export const DOCUMENT_MIN_BYTES = 1024;
@@ -24,7 +23,6 @@ export function documentKey(id: string): string {
   return `documents/${id}.pdf`;
 }
 
-/** Los primeros bytes de todo PDF: `%PDF-`. */
 export function isPdfHeader(bytes: Uint8Array): boolean {
   return [..."%PDF-"].every((char, index) => bytes[index] === char.charCodeAt(0));
 }
@@ -74,7 +72,6 @@ const documentBlockSchema = z.discriminatedUnion("type", [
 
 export type DocumentBlock = z.infer<typeof documentBlockSchema>;
 
-/** Los medios que muestran los bloques de imagen, sin repetir. */
 export function imageAssetIds(units: { blocks: DocumentBlock[] }[]): string[] {
   return uniqueIds(
     units.flatMap((unit) =>
@@ -228,7 +225,7 @@ export interface ArticlesJson {
 
 type ParsedArticles = { ok: true; data: ArticlesJson } | { ok: false; detail: string };
 
-/** Lee el JSON del extractor; el detalle del error es la primera falla, con su ruta. */
+/** El detalle del error es la primera falla, con su ruta. */
 export function parseArticlesJson(raw: string): ParsedArticles {
   let value: unknown;
   try {
@@ -252,7 +249,7 @@ interface ChapterGroup<T extends { chapterKey: string; chapterTitle: string }> {
   articles: T[];
 }
 
-/** Agrupa los artículos por capítulo conservando el orden de aparición (índice del lector). */
+/** Conserva el orden de aparición, que es el del índice del lector. */
 export function chaptersOf<T extends { chapterKey: string; chapterTitle: string }>(
   articles: T[],
 ): ChapterGroup<T>[] {

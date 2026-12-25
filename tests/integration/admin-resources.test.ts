@@ -26,7 +26,6 @@ import { seedMember } from "../factories";
 import { termInput } from "../helpers/terms";
 import { db, truncateAll } from "./db";
 
-/** Crea un comité activo sin publicar. */
 const createDraftCommittee = (slug: string, name: string) =>
   runCommand(SYSTEM_ACTOR, (ctx) =>
     createCommittee(ctx, { slug, name, status: "ACTIVE", publicationStatus: "DRAFT" }),

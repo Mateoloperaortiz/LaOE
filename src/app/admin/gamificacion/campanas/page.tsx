@@ -17,7 +17,7 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { CampaignForm } from "./_ui/CampaignForm";
 import { cancelCampaignAction } from "./actions";
 
-// Campañas de puntos (ADR-067): el estado de cada una sale de su ventana, salvo que esté cancelada.
+// El estado de cada campaña sale de su ventana, salvo que esté cancelada (ADR-067).
 
 export const metadata: Metadata = { title: t("T-2532") };
 

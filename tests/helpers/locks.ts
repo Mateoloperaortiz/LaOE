@@ -85,7 +85,6 @@ export async function holdCommand(
   return { pid: await ready.promise, release: () => release.resolve(), done };
 }
 
-/** Cuántas conexiones esperan un candado de la transacción indicada, según PostgreSQL. */
 export async function waitingOn(pid: number): Promise<number> {
   const result = await getDb().execute<{ n: number }>(sql`
     select count(*)::int as n from pg_stat_activity
@@ -95,9 +94,9 @@ export async function waitingOn(pid: number): Promise<number> {
 }
 
 /**
- * Cuántas de las conexiones que esperan a la transacción indicada ya escribieron en `table`: quien
- * inserta, actualiza o borra retiene `RowExclusiveLock` sobre la tabla hasta confirmar. Dice qué hizo
- * un comando antes de pedir el candado en el que espera, sin tocar `src`.
+ * Cuántas de las conexiones que esperan a `pid` ya escribieron en `table`: quien escribe retiene
+ * `RowExclusiveLock` sobre la tabla hasta confirmar. Dice qué hizo un comando antes del candado en
+ * el que espera.
  */
 export async function waitingWithWritesTo(pid: number, table: string): Promise<number> {
   const result = await getDb().execute<{ n: number }>(sql`
@@ -199,10 +198,8 @@ export async function firstThenSecond<A, B>(
 }
 
 /**
- * Cómo termina `command` mientras `held` sigue retenido: «ok» o el mensaje de su error si no
- * necesitó nada de lo retenido, y «hizo cola» si PostgreSQL lo ve esperándolo. No espera tiempo: cada
- * vuelta es una consulta, y sale cuando el comando termina o cuando hace cola. Antes de volver suelta
- * `held` y espera a los dos.
+ * Cómo termina `command` mientras `held` sigue retenido: «ok», el mensaje de su error o «hizo cola»
+ * si PostgreSQL lo ve esperándolo. Antes de volver suelta `held` y espera a los dos.
  */
 export async function whileHeld(held: Held, command: () => Promise<unknown>): Promise<string> {
   const settled: { outcome: string | null } = { outcome: null };
@@ -227,10 +224,7 @@ export async function whileHeld(held: Held, command: () => Promise<unknown>): Pr
   }
 }
 
-/**
- * `whileHeld` y, además, cómo terminó el comando una vez suelto `held`: para la prueba que quiere ver
- * que hizo cola y también con qué respondió después de volver a leer lo que el otro dejó escrito.
- */
+/** `whileHeld` y, además, cómo terminó el comando una vez suelto `held`. */
 export async function heldThenSettled<T>(
   held: Held,
   command: () => Promise<T>,
@@ -283,6 +277,5 @@ export function outcome(result: PromiseSettledResult<unknown>): string {
   return `${error.message}${cause}`;
 }
 
-/** Con qué error cayó cada una de las que no entraron. */
 export const rejectionsOf = (outcomes: PromiseSettledResult<unknown>[]): unknown[] =>
   outcomes.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));

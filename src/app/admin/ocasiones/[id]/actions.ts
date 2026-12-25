@@ -34,7 +34,6 @@ import { DomainError } from "@/shared/lib/errors";
 // Quién puede qué (ADR-035): aprobar, rechazar, anular y cancelar son de ADMIN; abrir (solo sin
 // puntos), cerrar, registrar, el código rotativo y las consultas de la asamblea, también del líder.
 
-/** La pantalla a la que se vuelve: la consola, o el modo anfitrión si el formulario salió de allá. */
 function screenOf(id: string, back = ""): string {
   return back === "anfitrion" ? `/admin/ocasiones/${id}/anfitrion` : `/admin/ocasiones/${id}`;
 }
@@ -47,7 +46,7 @@ async function operator(id: string, screen: string) {
   return { ...found, context: await actorContext(found.actor) };
 }
 
-/** Lo que es solo de ADMIN: el líder que opera la ocasión sale a su inicio. */
+/** El líder que opera la ocasión sale a su inicio. */
 async function adminOperator(id: string, screen: string) {
   const found = await operator(id, screen);
   if (!found.actor.isAdmin) {
@@ -56,7 +55,6 @@ async function adminOperator(id: string, screen: string) {
   return found;
 }
 
-/** Corre el comando y vuelve a la pantalla con `done`; un DomainError vuelve a `failedAt`. */
 async function run(
   screen: string,
   command: () => Promise<unknown>,

@@ -31,9 +31,8 @@ const MAX_LEADERSHIP_ROLES = 2;
 interface InhabilityInput {
   /** Cargos vivos que se conservan (sin los del ámbito que se está reemplazando). */
   existing: readonly HeldRole[];
-  /** Cargos que se quieren nombrar. */
   wanted: readonly HeldRole[];
-  /** Se quiere nombrar en la Junta Directiva (art. 11: junta y mesa no conviven). */
+  /** Junta y mesa no conviven (Regl. art. 11). */
   wantsBoard?: boolean;
   hasBoardAppointment: boolean;
   /** Nuevo en el término (sin reportarse como activo): sin cargo de mesa salvo aval (art. 27.1 y par. 1). */

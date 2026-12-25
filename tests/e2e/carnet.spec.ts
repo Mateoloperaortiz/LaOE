@@ -8,7 +8,6 @@ import { test } from "./fixtures";
 import { exportedOwnData } from "./own-data";
 import { openAs } from "./sessions";
 
-// Carnet (ADR-034): el QR lleva un token firmado que `verifyCarnet` acepta.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test("el carnet muestra un QR con un token firmado de 24 horas", async ({ page }) => {

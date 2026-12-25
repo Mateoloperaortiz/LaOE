@@ -37,7 +37,6 @@ export function judgeStage(input: JudgeStageInput): JudgeStage {
   return { powers, confirmFirst, results: !locked && !confirmFirst, locked };
 }
 
-/** En qué va un enfrentamiento, con los poderes que tiene registrados y por registrar. */
 export function matchupStage(
   { base, startedAt, outcome }: Pick<MatchupView, "base" | "startedAt" | "outcome">,
   powers: JudgeMatchupPowers | undefined,

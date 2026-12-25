@@ -40,7 +40,7 @@ export const GALLERY_HASH = /^[a-f0-9]{64}$/;
 export const GALLERY_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const GALLERY_WIDTHS = [480, 960, 1600, 2400];
 
-/** Los anchos en que se guarda una foto, de menor a mayor: ninguno pasa del original. */
+/** De menor a mayor; ninguno pasa del original. */
 export function galleryWidths(originalWidth: number): number[] {
   return [...new Set(GALLERY_WIDTHS.map((width) => Math.min(width, originalWidth)))];
 }

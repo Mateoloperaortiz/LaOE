@@ -3,7 +3,6 @@ import { getDb } from "@/db/client";
 import type { CommandContext, Executor } from "@/db/tx";
 import { auditLog } from "../schema";
 
-/** Hechos de una entidad para reconstruir su historia; usa la conexión de la lectura o comando. */
 export async function listEntityAuditFacts(
   entityType: string,
   entityId: string,

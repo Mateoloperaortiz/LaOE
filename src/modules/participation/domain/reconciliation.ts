@@ -153,10 +153,7 @@ async function failRun(runId: string, error: unknown): Promise<void> {
   });
 }
 
-/**
- * Un lote de la corrida: personas con membresía (cualquier estado) tras el cursor, en orden.
- * Devuelve cuántas procesó y si la corrida terminó (DONE) o sigue.
- */
+/** Procesa a quienes tienen membresía, en cualquier estado, después del cursor de la corrida. */
 export async function processReconciliationBatch(
   runId: string,
   batchSize = RECONCILE_BATCH,

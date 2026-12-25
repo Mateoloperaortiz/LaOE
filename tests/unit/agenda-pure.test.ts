@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildIcs } from "@/modules/events/domain/ics-pure";
 import { agendaEntries } from "@/modules/participation/domain/agenda-pure";
 
-// ICS personal (ADR-038): una entrada por ocasión y por edición con UID propio, ordenadas.
-
 describe("agendaEntries", () => {
   const base = "https://oeeafit.com";
   const host = "oeeafit.com";

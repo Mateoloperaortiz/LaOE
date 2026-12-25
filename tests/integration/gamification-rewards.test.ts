@@ -25,9 +25,6 @@ import { seedBooster, seedChallenge, seedMember, seedParticipation, seedTerm } f
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
-// Economía de la gamificación (ADR-067): reserva con cupo, entrega en el ledger, ciclo del booster,
-// liberación, reversión e idempotencia, todo dentro de la transacción.
-
 const CAPS = { daily: 20, weekly: 60 };
 const REASONS = { base: "Reto sintético", extra: "Impulso sintético" };
 
@@ -202,7 +199,6 @@ describe("premios de la gamificación", () => {
     const third = await reserve(personId, termId);
     expect(third.breakdown).toMatchObject({ baseGranted: 0, extraGranted: 0, capped: true });
 
-    // Liberar la primera reserva reabre su cupo: la cuarta entra completa.
     await release(personId, first.reward.id);
     const fourth = await reserve(personId, termId);
     expect(fourth.breakdown.baseGranted).toBe(10);
@@ -232,7 +228,6 @@ describe("premios de la gamificación", () => {
       targetOccasionId: null,
     });
 
-    // Reversión con booster vigente: dos REVERSAL, saldo neto cero y booster de vuelta.
     const validId = await seedBooster(personId, termId, "PLUS_50");
     const kept = await reserve(personId, termId, {
       base: 10,
@@ -250,8 +245,8 @@ describe("premios de la gamificación", () => {
     const [reversedRow] = await db().select().from(reward).where(eq(reward.id, kept.reward.id));
     expect(reversedRow?.status).toBe("REVERSED");
 
-    // Reversión con booster vencido: las entradas se anulan pero el booster queda CONSUMED.
-    // Otra persona para no pelear con el cupo que REVERSED sigue ocupando.
+    // Con el booster vencido, la reversión lo deja `CONSUMED`. Va con otra persona para no pelear
+    // con el cupo que `REVERSED` sigue ocupando.
     const otherId = await seedMember("gamificacion.vencido@eafit.edu.co");
     const expiredId = await seedBooster(otherId, termId, "PLUS_50");
     const doomed = await reserve(otherId, termId, {

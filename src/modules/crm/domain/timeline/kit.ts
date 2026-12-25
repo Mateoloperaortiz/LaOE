@@ -3,9 +3,8 @@ import type { BOOSTER_KINDS } from "@/modules/participation";
 import { type CopyLabels, type CopyValues, fillCopy } from "@/shared/copy/format";
 import type { InteractionKind } from "../../schema";
 
-// Piezas de la línea de tiempo (02-crm.md, ADR-084). Una regla dice cómo se cuenta UN tipo de evento: su
-// contrato y una función que recibe el payload ya tipado. Sin I/O: los nombres de términos, comités y
-// cargos llegan por `lookup` y los textos por `labels` (T-458 y catálogos).
+// Una regla dice cómo se cuenta un tipo de evento: su contrato y una función que recibe el payload
+// ya tipado (ADR-084). Sin I/O: los nombres llegan por `lookup` y los textos por `labels`.
 
 export interface TimelineLabels {
   /** Los dieciséis textos de T-458, en orden. */
@@ -88,7 +87,6 @@ export function label(map: Record<string, string>, key: string): string {
   return map[key] ?? key;
 }
 
-/** El texto `index` de una lista del inventario, con sus variables puestas. */
 export function textAt(texts: readonly string[], index: number, values: CopyValues = {}): string {
   return fillCopy(texts[index] ?? "", values);
 }

@@ -6,7 +6,6 @@ export function decidedWord(decision: string): string {
   return requestStatusLabel(decision === "APPROVED" ? "APPROVED" : "REJECTED").toLowerCase();
 }
 
-/** Qué va a pasar si se aprueba. */
 export function approvalEffect(request: RequestView, nextTermCode: string | null): string {
   const { personName, detail } = request;
   switch (request.kind) {

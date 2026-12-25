@@ -15,8 +15,8 @@ import { FinanceArea } from "./_ui/FinanceArea";
 import { Handover } from "./_ui/Handover";
 import { PeopleArea } from "./_ui/PeopleArea";
 
-// Vista del comité por áreas (06-mapa-del-sitio.md, ADR-058): la ven ADMIN, el líder técnico y la
-// dirección por sus cargos, cada uno con las pestañas de sus capacidades. Nunca correos ni celulares.
+// La vista del comité la ven ADMIN, el líder técnico y la dirección por sus cargos, cada uno con
+// las pestañas de sus capacidades (ADR-058). Nunca correos ni celulares.
 
 export async function generateMetadata({
   params,

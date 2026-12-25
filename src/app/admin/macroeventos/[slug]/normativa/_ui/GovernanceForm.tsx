@@ -4,7 +4,6 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { governanceAction } from "../actions";
 
-/** El macroevento y el año que se están mirando: los lleva cada formulario. */
 export interface GovernanceTarget {
   slug: string;
   year: number;
@@ -37,7 +36,7 @@ export function GovernanceForm({
   );
 }
 
-/** Un texto largo; con `min` es obligatorio. */
+/** Con `min` es obligatorio. */
 export function LongText({
   id,
   name = id,

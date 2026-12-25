@@ -15,9 +15,9 @@ import { loadCommitteeNames } from "./names";
 import { type NoticePush, noticePush } from "./notices-push-pure";
 import { computePerson, type Notice, noticesFor } from "./permanence-pure";
 
-// Avisos de permanencia por push (ADR-038): el programado `notices` calcula cada día los avisos de
-// cada activo del término vigente (la misma `noticesFor` de Mi OE) y los manda al bus con una clave
-// por persona y aviso; comms descarta lo que ya entregó.
+// El programado `notices` encola cada día, para cada activo, los avisos de Mi OE (`noticesFor`) que
+// también van por push, con una clave por persona y aviso; comms descarta lo que ya entregó
+// (ADR-038).
 
 const BATCH = 100;
 
@@ -30,7 +30,6 @@ async function listEvaluatorIds(termId: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.personId));
 }
 
-/** La `fecha` de un aviso, si es un día civil, escrita para leer. */
 function withReadableDate(notice: Notice): Notice {
   const { fecha } = notice.values;
   if (typeof fecha !== "string" || !parseDayKey(fecha)) {

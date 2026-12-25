@@ -9,8 +9,6 @@ import {
 } from "@/modules/people/domain/committee-direction-pure";
 import { t } from "@/shared/copy";
 
-// Reglas puras de la dirección del comité (ADR-058): etiquetas de varios cargos y guardas de cambio.
-
 const general: RoleState = {
   roleCode: "GENERAL",
   roleLabel: "General",

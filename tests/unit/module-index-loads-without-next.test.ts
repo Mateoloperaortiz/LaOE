@@ -19,32 +19,14 @@ import {
   sourcePaths,
 } from "../helpers/ratchet";
 
-// El `index.ts` de un módulo no lo carga solo Next: también la E2E entera, en Node y sin Next.
-// `scripts/test-e2e.ts` lanza Playwright con `node --conditions=react-server` y sin tsx, y las
-// pruebas llegan a los módulos por la fábrica. El cargador de Playwright resuelve los paquetes con la
-// regla de Node para ESM, y `next` no trae mapa `exports`: un `import` estático de `next/headers` no
-// resuelve y la E2E se queda sin pruebas que correr. Ni el lint, ni los tipos, ni las unitarias lo
-// ven, porque Vitest sí lo resuelve (ADR-128). Lo que necesita Next se importa dentro de la función
-// que lo usa, como `writeSessionCookie` (ADR-127).
-//
-// La E2E importa además otros archivos de `src`: los `schema.ts`, `@/db/client`, `@/shared/copy` y
-// archivos de dominio (ADR-129). Esa lista sale del código, con `importClosure`. Se cargan todos,
-// también los que hoy alcanza algún `index.ts`: mañana puede no alcanzarlos.
-//
-// Un solo proceso hijo los importa de verdad y dice cuál falló y con qué error, que nombra el import
-// que no resolvió y el archivo que lo pide. El hijo usa tsx, como los scripts de `package.json`, y
-// debajo un paso que deja en firme la respuesta de Node: cuando Node dice que un paquete no resuelve,
-// tsx vuelve a pedirlo con la extensión puesta, y con tsx solo esta prueba no cae.
-//
-// El hijo no recibe `DATABASE_URL`: nada de lo que carga abre una conexión al importarse.
-//
-// `EXCEPTIONS` es para lo que no carga sin Next a propósito, con su razón. Antes de sumar uno, mirá
-// si el import puede ir dentro de la función.
+// El `index.ts` de un módulo también lo carga la E2E en Node, sin Next. `next` no trae mapa
+// `exports`: un `import` estático de `next/headers` ahí no resuelve y deja la E2E sin pruebas que
+// correr, y ni el lint, ni los tipos, ni Vitest lo ven (ADR-128). Lo que necesita Next se importa
+// dentro de la función que lo usa, como `writeSessionCookie` (ADR-127).
 
 interface Exception {
   /** El módulo, por su carpeta, o el archivo de `src` que importa la E2E, por su ruta. */
   entry: string;
-  /** Por qué necesita Next al cargarse, en una frase. */
   reason: string;
 }
 
@@ -56,10 +38,9 @@ const CONTROL = "control";
 const PLAYWRIGHT_CONFIG = "playwright.config.ts";
 const E2E = "tests/e2e/";
 
-// La respuesta de Node, en firme: si Node dice que un paquete que importa el código de la casa no
-// resuelve, ese es el error de la carga. Con otro código, para que tsx no lo tome por uno de los que
-// reintenta. Lo relativo y el alias `@/` no pasan por acá: ahí probar extensiones es lo que hacen
-// también Playwright y Next.
+// Si Node dice que un paquete que importa la casa no resuelve, ese es el error de la carga: sale
+// con otro código de error para que tsx no lo reintente con otra extensión. Lo relativo y el alias
+// `@/` no pasan por aquí, porque Playwright y Next también les prueban extensiones.
 const strictHook = String.raw`
 const PACKAGE = /^(?:@[^/]+\/)?[^@./#][^/:]*(?:\/|$)/;
 
@@ -81,17 +62,16 @@ export async function resolve(specifier, context, nextResolve) {
 }
 `;
 
-// El paso se registra con su propio `--import`, antes que tsx: así queda entre tsx y Node sea cual
-// sea la forma en que tsx registre lo suyo, recibe lo que tsx le pide a Node y ve lo que Node
-// contesta. El control de más abajo dice en cada corrida si sigue ahí.
+// Se registra con su propio `--import`, antes que tsx, para quedar entre tsx y Node y ver lo que
+// Node contesta.
 const registerStrictHook = `data:text/javascript,${encodeURIComponent(
   `import { register } from "node:module"; register(${JSON.stringify(
     `data:text/javascript,${encodeURIComponent(strictHook)}`,
   )});`,
 )}`;
 
-// Importa cada archivo y anota el error del que no carga. Termina solo: no llama a `process.exit`,
-// así que algo que quedara vivo (una conexión, un temporizador) lo deja colgado hasta el límite.
+// No llama a `process.exit` a propósito: algo que quedara vivo (una conexión, un temporizador) lo
+// deja colgado hasta el límite, y la prueba lo nota.
 const script = `
 import { pathToFileURL } from "node:url";
 const loaded = [];
@@ -115,7 +95,6 @@ interface Run {
   timedOut: boolean;
 }
 
-/** Los módulos de `src/modules`, por el nombre de su carpeta. */
 function moduleNames(): string[] {
   return readdirSync("src/modules", { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -126,8 +105,8 @@ function moduleNames(): string[] {
 const indexFileOf = (module: string) => `src/modules/${module}/index.ts`;
 
 /**
- * Lo que la E2E carga de `src`, leído de sus `import`: parte de la configuración de Playwright y de
- * cada archivo de `tests/e2e`, y sigue por lo que importan de `tests/`, la fábrica y los ayudantes.
+ * Parte de la configuración de Playwright y de cada archivo de `tests/e2e`, y sigue por la fábrica
+ * y los ayudantes que importan.
  */
 function e2eImports(): ImportClosure {
   const tests = [
@@ -141,7 +120,7 @@ function e2eImports(): ImportClosure {
   );
 }
 
-/** Carga cada archivo en un proceso de Node sin Next, con la condición `react-server` de la E2E. */
+/** Sin Next y con la condición `react-server`, como la E2E. */
 function loadInNode(entries: [name: string, file: string][]): Run {
   // Lo que un `node` corrido a mano trae del entorno, con el `NODE_ENV` de la corrida, y nada del
   // `.env`: una variable sin valor no se le pasa al hijo.
@@ -180,7 +159,6 @@ function loadInNode(entries: [name: string, file: string][]): Run {
   };
 }
 
-/** El error en un renglón y con las rutas desde la raíz del repo. */
 function readable(error: string): string {
   return error.replaceAll(`${root}/`, "").replace(/\s+/g, " ").trim();
 }
@@ -196,9 +174,8 @@ beforeAll(() => {
   e2e = e2eImports();
   const indexes = new Set(modules.map(indexFileOf));
   sources = e2e.leaves.filter((file) => !indexes.has(file));
-  // El control es un archivo con el `import` estático arriba, en una carpeta temporal que ve los
-  // paquetes del repo y es ESM como la casa: dice que eso es justo lo que no carga, y que la prueba
-  // se entera.
+  // El control tiene arriba el `import` estático que no debe cargar, en una carpeta temporal que ve
+  // los paquetes del repo y es ESM como la casa.
   const dir = mkdtempSync(join(tmpdir(), "carga-sin-next-"));
   try {
     symlinkSync(join(root, "node_modules"), join(dir, "node_modules"), "dir");
@@ -248,10 +225,8 @@ describe("el index.ts de cada módulo y lo que la E2E importa de src, cargados e
     expect(e2e.unread).toEqual([]);
     expect(specs.length).toBeGreaterThan(0);
     expect(e2e.walked).toEqual(expect.arrayContaining([PLAYWRIGHT_CONFIG, ...specs]));
-    // La fábrica y algún ayudante: la E2E los importa, y por ellos llega a más archivos de `src`.
     expect(e2e.walked).toContain("tests/factories/index.ts");
     expect(e2e.walked.some((path) => path.startsWith("tests/helpers/"))).toBe(true);
-    // Nada de lo recorrido es una prueba de otra suite, y nada de lo anotado está fuera de `src`.
     expect(e2e.walked.filter((path) => /^tests\/(?:unit|integration)\//.test(path))).toEqual([]);
     expect(e2e.leaves.filter((path) => !path.startsWith("src/"))).toEqual([]);
   });

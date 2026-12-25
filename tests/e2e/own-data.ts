@@ -22,5 +22,4 @@ export async function downloadOwnData(page: Page): Promise<APIResponse> {
   return response;
 }
 
-/** Lo que trae el archivo de «Mis datos». */
 export const exportedOwnData = async (page: Page) => (await downloadOwnData(page)).json();

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { routeStops, stopState } from "@/app/_lib/permanence-stops";
 
-// La ruta de permanencia de Mi OE: el estado de cada parada sale de lo logrado, su peso y lo que
-// todavía se puede sumar.
-
 describe("stopState", () => {
   it("lograda cuando suma todo su peso, aunque falten decimales por redondeo", () => {
     expect(stopState({ achieved: 20, weight: 20, remaining: 0 })).toBe("done");

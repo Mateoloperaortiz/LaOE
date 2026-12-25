@@ -15,11 +15,9 @@ type Props = {
   filters: FilterDefinition[];
   filterValues: Record<string, string>;
   exportHref: string;
-  /** Las columnas de la tabla, para elegir cuáles se ven (ADR-167). */
   columns: { key: string; label: string }[];
   /** Las visibles; `null` cuando se ven todas. */
   visibleColumns: string[] | null;
-  /** Vistas guardadas de esta tabla (ADR-170) y cómo guardar la actual. */
   views: SavedViews;
 };
 
@@ -128,7 +126,7 @@ function FilterFields({
 }
 
 // GET conserva una URL compartible. Cambiar búsqueda o filtros reinicia la paginación; las columnas
-// elegidas se conservan. Cada filtro activo es una ficha que se quita sola.
+// elegidas se conservan.
 export function ResourceToolbar({
   basePath,
   q,

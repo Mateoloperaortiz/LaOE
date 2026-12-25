@@ -43,7 +43,6 @@ function committeesKey(
     .join("|");
 }
 
-/** Las columnas que la fila de verdad le cambiaría a la persona. */
 function changedColumns(row: ValidatedRow, current: ExistingPerson): RosterColumn[] {
   const changes: RosterColumn[] = PERSON_FIELDS.filter(
     (field) => row[field] !== undefined && row[field] !== (current[field] ?? ""),
@@ -67,7 +66,7 @@ function changedColumns(row: ValidatedRow, current: ExistingPerson): RosterColum
   return changes;
 }
 
-/** Qué cambiaría en cada persona; las columnas ausentes no cuentan (modo actualización). */
+/** Las columnas ausentes no cuentan (modo actualización). */
 export function diffRoster(rows: ValidatedRow[], existing: Map<string, ExistingPerson>): DiffRow[] {
   return rows.map((row) => {
     if (row.errors.length > 0) {

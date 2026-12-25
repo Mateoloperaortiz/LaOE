@@ -51,7 +51,7 @@ function Board({
   );
 }
 
-/** Los cuatro tableros que quedaron congelados al cerrar los puntos. */
+/** Quedaron congelados al cerrar los puntos. */
 export function StandingBoards({ standing }: { standing: Standing }) {
   const [newcomers, veterans, committees] = tList("T-649");
   const { gamerRankingMetric } = standing.stats;

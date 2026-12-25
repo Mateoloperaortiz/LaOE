@@ -1,5 +1,5 @@
-// Avance de la campaña de activación (ADR-051). Vive en src/app porque compone el roster de `people` con
-// las credenciales de `identity`.
+// Vive en `src/app` porque compone el roster de `people` con las credenciales de `identity`
+// (ADR-051).
 
 interface RosterRow {
   personId: string;

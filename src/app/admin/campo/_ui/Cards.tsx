@@ -10,7 +10,6 @@ import { formatDateRange } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../../solicitudes/actions";
 
-/** Un grupo de tarjetas del modo de campo; sin ninguna, no se dibuja. */
 export function CardGroup({
   id,
   title,
@@ -119,7 +118,6 @@ export function CompetitionCard({
   );
 }
 
-/** Lo que hay que entregar o recibir hoy del inventario. */
 export function LoanCard({ loan }: { loan: InventoryReservationView }) {
   const [, handOver, receive] = tList("T-5070");
   const isOut = loan.status === "OUT";

@@ -76,7 +76,6 @@ function inductionFor(
   };
 }
 
-/** Las asambleas obligatorias y la inducción de una persona, con lo que le falta y lo que perdió. */
 export function mandatoryFor(facts: TermFacts, person: PersonFacts, now: Date): MandatoryView {
   const assemblies = facts.occasions.filter(
     (item): item is AssemblyFact =>

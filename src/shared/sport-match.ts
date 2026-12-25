@@ -1,4 +1,3 @@
-/** Lo que se le puede pedir a un partido: seguirlo, reportarlo o mover su marcador. */
 export const SPORT_MATCH_ACTIONS = [
   "claim",
   "release",

@@ -30,9 +30,6 @@ import { rosterCsv } from "../helpers/roster";
 import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
-// Una importación del roster sale de la vista previa una sola vez (ADR-113) y los permisos de líder
-// se registran sobre la importación ya aplicada (ADR-114), por la interfaz pública de `people`.
-
 const ANA = "prueba.ana@eafit.edu.co";
 const JUAN = "prueba.juan@eafit.edu.co";
 
@@ -61,7 +58,6 @@ function row(firstName: string, email: string): string {
   return `${firstName};Sintética;${email};;Derecho;A3;${currentTermCode()};Activo;`;
 }
 
-/** Un admin, el comité del archivo y una vista previa con esas filas. */
 async function previewOf(lines: string[]): Promise<{ admin: Admin; jobId: string }> {
   const termId = await seedTerm();
   await seedCommittee("a3");
@@ -70,7 +66,6 @@ async function previewOf(lines: string[]): Promise<{ admin: Admin; jobId: string
   return { admin, jobId };
 }
 
-/** Lo que una aplicación deja por fila: su auditoría y su evento. */
 async function importedBy(jobId: string): Promise<{ audits: number; events: number }> {
   const [audits] = await db()
     .select({ n: count() })
@@ -87,12 +82,11 @@ async function importedBy(jobId: string): Promise<{ audits: number; events: numb
   return { audits: audits?.n ?? 0, events: events?.n ?? 0 };
 }
 
-/** Cuántas veces se reescribió el trabajo: cada escritura deja su auditoría. */
+/** Cada escritura del trabajo deja su auditoría. */
 async function rewritesOf(jobId: string): Promise<number> {
   return (await auditRows("import.updated", jobId)).length;
 }
 
-/** Cómo quedó todo tras unas llamadas: quién se rechazó y con qué texto, el estado y lo aplicado. */
 async function outcomeOf(jobId: string, results: PromiseSettledResult<unknown>[]) {
   return {
     rejected: rejections(results),
@@ -101,7 +95,6 @@ async function outcomeOf(jobId: string, results: PromiseSettledResult<unknown>[]
   };
 }
 
-/** El texto de cada rechazo; uno que no es de dominio se nombra para que la prueba lo muestre. */
 function rejections(results: PromiseSettledResult<unknown>[]): string[] {
   return results.flatMap((result) => {
     if (result.status === "fulfilled") return [];
@@ -124,7 +117,6 @@ async function whileApplying(admin: Admin, jobId: string, late: () => Promise<vo
   return firstThenSecond(held, () => applyRosterImportAs(admin, jobId), late);
 }
 
-/** Dos aplicaciones de la misma importación a la vez. */
 async function applyTwice(admin: Admin, jobId: string) {
   await warmPool();
   return Promise.allSettled([applyRosterImportAs(admin, jobId), applyRosterImportAs(admin, jobId)]);
@@ -405,8 +397,7 @@ describe("los permisos de líder se registran sobre la importación ya aplicada"
   });
 });
 
-// Una importación se toma por su tipo (ADR-116): para el roster, un trabajo que no es del roster no
-// existe, esté en el estado que esté.
+// Una importación se toma por su tipo, esté en el estado que esté (ADR-116).
 
 describe("una importación que no es del roster no existe para el roster", () => {
   beforeEach(truncateAll);
@@ -445,7 +436,6 @@ describe("una importación que no es del roster no existe para el roster", () =>
     expect(await getImportJob(jobId)).toEqual(before);
     expect(await rewritesOf(jobId)).toBe(rewrites);
 
-    // Ocho a la vez responden lo mismo y ninguno escribe.
     const together = await Promise.allSettled(
       Array.from({ length: 8 }, () => recordLeaderGrantsAs(admin, jobId, GRANTS)),
     );
@@ -516,7 +506,6 @@ describe("una importación que no es del roster no existe para el roster", () =>
     );
     await expect(forgottenPreview).rejects.toMatchObject(missing);
 
-    // El tipo del roster, uno que no existe y lo que no es un tipo: ninguno toma el trabajo.
     const notItsType = [
       "ROSTER",
       "GHPOINTS",
@@ -530,7 +519,6 @@ describe("una importación que no es del roster no existe para el roster", () =>
       await expect(takePreview(type)).rejects.toMatchObject(missing);
     }
 
-    // Con su tipo sí se toma, cada uno en su estado.
     await expect(takeApplied("GHPOINTS_ATTENDANCE")).resolves.toMatchObject({
       id: applied.jobId,
       type: "GHPOINTS_ATTENDANCE",

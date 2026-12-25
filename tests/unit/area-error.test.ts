@@ -24,7 +24,7 @@ describe("pantalla de error por área", () => {
     for (const path of AREAS) {
       const source = readFileSync(path, "utf8");
       expect(source, path).toContain('import { AreaErrorScreen } from "@/shared/ui/ErrorScreen";');
-      // El área solo elige el tamaño del botón : `area="operation"` en /admin.
+      // El área solo elige el tamaño del botón: `area="operation"` en /admin.
       expect(source, path).toMatch(/<AreaErrorScreen reset=\{reset\}( area="operation")? \/>/);
       expect(source, path).not.toMatch(/\bt\(/);
     }

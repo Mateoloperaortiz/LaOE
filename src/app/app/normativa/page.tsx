@@ -15,8 +15,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { EmptyMessage } from "../_ui/EmptyMessage";
 
-// Normativa (ADR-034): los documentos publicados y un buscador sobre sus artículos.
-
 export const metadata: Metadata = { title: t("T-389") };
 
 /** Convierte los marcadores de ts_headline en <mark> sin HTML crudo. */

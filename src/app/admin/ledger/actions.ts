@@ -10,8 +10,8 @@ import { formOptional, formText, idSchema } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { adjustPointsAs, reverseEntryAs } from "@/modules/participation";
 
-// Ajustes y reversiones del ledger (ADR-007, ADR-035): solo ADMIN, siempre con motivo; vuelven al
-// ledger (o a la Persona 360 si se abrió desde ahí) con `guardado=1` o con el error del dominio.
+// Los ajustes y las reversiones van siempre con motivo (ADR-007, ADR-035). Vuelven al ledger, o a
+// la Persona 360 si se abrieron desde ahí.
 
 const adjustSchema = z.object({
   personId: idSchema,

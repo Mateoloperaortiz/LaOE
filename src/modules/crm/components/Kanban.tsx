@@ -7,9 +7,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink } from "@/shared/ui/AppLink";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 
-// Kanban de un pipeline (ADR-037): columnas por etapa; cada tarjeta se mueve con "Mover a…"
-// (selector y botón, sin JS) o arrastrándola a otra columna con la API nativa del navegador. Las
-// dos vías llaman a la misma acción de servidor.
+// Una tarjeta se mueve con «Mover a…», que funciona sin JS, o arrastrándola; las dos vías llaman a
+// la misma acción de servidor (ADR-037).
 
 interface KanbanCard {
   id: string;

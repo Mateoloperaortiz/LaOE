@@ -24,17 +24,9 @@ import { COMPUTED_INDEX_READS } from "./computed-index-lists.table";
 import { PAIRS } from "./enum-label-pairs.table";
 import { FALLBACKS_BY_FILE } from "./label-fallbacks.table";
 
-// La etiqueta de un valor de un enum se lee por valor, con `tLabels(código, ENUM)[valor]`, y no por
-// la posición del valor en una lista del catálogo de textos (ADR-126). Una lectura nueva por posición
-// funcionaría igual sin que nada lo notara: por eso esta prueba lee el código, con la misma cuenta
-// que suma `npm run audit:metrics`.
-//
-// Es un trinquete. Lee archivo por archivo y sin tipos: no sabe si una lista que llega por
-// parámetro o por props salió de un `tList`. Sobre una de esas caen las tres formas que caen sobre
-// cualquier lista (un `indexOf` o un `findIndex` en el subíndice, la búsqueda guardada y la
-// constante de posiciones) y, en un `.tsx`, el recorrido de otra secuencia que la lee con su índice
-// (ADR-128). Qué etiqueta le toca a cada valor lo sigue fijando la tabla de
-// `tests/unit/enum-label-pairs.test.ts`.
+// La etiqueta de un enum se lee por valor, con `tLabels(código, ENUM)[valor]`: una lectura por
+// posición funcionaría igual sin que nada lo notara (ADR-126). Lee sin tipos: no sabe si una lista
+// que llega por props salió de un `tList` (ADR-128).
 
 interface Exception {
   path: string;
@@ -43,7 +35,6 @@ interface Exception {
   read: string;
   /** Cuántas veces la escribe el archivo. Una más también cae. */
   times?: number;
-  /** Por qué esta lectura sigue por posición, en una frase. */
   reason: string;
 }
 
@@ -52,12 +43,9 @@ const NOT_LABELS = "No empareja un enum con sus etiquetas:";
 const NOT_TEXTS =
   "Lo que llega por props no es una lista de textos, y sin tipos la regla no lo distingue (ADR-128 regla 10):";
 
-// Las únicas lecturas por posición que quedan en `src`. Antes de sumar una acá, leela por valor: si
-// es la etiqueta de un valor de un enum, `tLabels(código, ENUM)[valor]` con el respaldo que el
-// sitio ya tenga. La lista es por expresión y por archivo: otra lectura en uno de estos archivos
-// también cae. Las de subíndice calculado no van acá: viven en `computed-index-lists.table.ts`,
-// donde cada una nombra la lista que lee, y esa lista tiene su fila en
-// `computed-index-lists.test.ts`.
+// Las únicas lecturas por posición que quedan en `src`. Antes de sumar una hay que intentar leerla
+// por valor, con `tLabels(código, ENUM)[valor]`. Las de subíndice calculado van en
+// `computed-index-lists.table.ts`.
 const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex"> })[] = [
   {
     path: "src/modules/availability/components/SlotGrid.tsx",
@@ -356,8 +344,6 @@ const SEEDED: { title: string; form: PositionalForm; path?: string; text: string
     form: "zip",
     text: `${HEAD}import { util } from "@/shared/lib/util";\nexport const labels = util.zip(KINDS, tList("T-444"));\n`,
   },
-  // En un componente, la lista y su orden llegan por props y un recorrido del orden lee la lista con
-  // su índice.
   {
     title: "un recorrido del orden que lee con su índice una lista, las dos por props",
     form: "paramTraversal",
@@ -555,11 +541,9 @@ describe("lo que la regla deja pasar", () => {
   });
 });
 
-// `tLabels` compara largos, no pares: `tLabels("T-381", CONDITIONS)` compila porque las dos listas
-// traen cuatro piezas, y mostraría el estado de una membresía con la etiqueta de una condición. La
-// tabla de pares dice qué lista lee cada orden; acá se comprueba que cada llamada de `src` arma uno
-// de esos pares. Donde el orden está escrito en el archivo se comparan sus valores con las
-// posiciones de la tabla; donde se importa, su nombre con el del par.
+// `tLabels` compara largos, no pares: `tLabels("T-381", CONDITIONS)` compila y mostraría una
+// condición con la etiqueta de un estado de membresía. Acá cada llamada de `src` tiene que armar un
+// par de la tabla.
 
 // Los órdenes que el código nombra distinto que la tabla y que no están escritos en el archivo que
 // los usa: acá va la tupla de verdad, y lo que se compara son sus valores.
@@ -651,11 +635,9 @@ describe("cada llamada a tLabels de src arma un par de la tabla", () => {
   });
 });
 
-// Qué muestra un sitio cuando un valor no tiene etiqueta espera la decisión abierta 75. Mientras
-// tanto ningún respaldo cambia sin que se note: quitar un `?? ""` o cambiarlo por el valor crudo
-// compila igual. La tabla dice, por archivo, cuántas lecturas caen a qué. Ve el `Record` leído en la
-// llamada o en la variable del archivo que lo guarda; el que llega por parámetro o por props lo
-// cuidan las pruebas de su sitio.
+// Quitar un `?? ""` o cambiarlo por el valor crudo compila igual: ningún respaldo cambia sin tocar
+// la tabla (decisión abierta 75). El `Record` que llega por parámetro o por props lo cuidan las
+// pruebas de su sitio.
 describe("cada lectura por valor conserva el respaldo que tenía", () => {
   /** Por archivo, cuántas lecturas tienen cada forma de respaldo, en el orden de `FALLBACK_SHAPES`. */
   const byFile = (found: LabelFallback[]) =>

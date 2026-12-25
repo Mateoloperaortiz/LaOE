@@ -7,10 +7,9 @@ import { type RouteStop, routeStopSchema } from "./route-pure";
 import { DAYS } from "./schedule-pure";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./team-pure";
 
-// El hub de capitanes (ADR-096), sin I/O: la sesión es una cookie firmada del equipo, no de una
-// persona, con la competencia, el equipo, cuándo se emitió su código y cuándo vence. Volver a emitir
-// el código la invalida, porque cambia `codeIssuedAt`. El estado que ve DÍAS identifica a los equipos
-// por número, nunca por id.
+// La sesión del hub es una cookie firmada del equipo, no de una persona (ADR-096). Volver a emitir
+// el código la invalida, porque cambia `codeIssuedAt`. DÍAS identifica a los equipos por número,
+// nunca por id.
 
 export const HUB_COOKIE = "oe_capitanes";
 export const HUB_API_PATH = "/api/v1/the-games/hub";
@@ -83,7 +82,6 @@ export class HubBetError extends DomainError {
   }
 }
 
-/** Los fallos recientes de una IP, sin los que ya salieron de la ventana. */
 export function recentFailures(times: readonly number[], now: Date): number[] {
   const since = now.getTime() - HUB_FAILURE_WINDOW_MS;
   return times.filter((time) => time > since);
@@ -109,10 +107,8 @@ export const hubStateSchema = z.object({
       myBet: z.object({ pick: z.number().int(), stake: z.number().int() }).nullable(),
     }),
   ),
-  /** El recorrido del equipo en las dos jornadas (ADR-097). */
   route: z.array(routeStopSchema),
-  /** Las tarjetas de poder del equipo (ADR-098), sin las anuladas: jornada, estado y, si se usó, dónde
-   *  y con qué efecto. El capitán solo consulta. */
+  /** Las tarjetas de poder del equipo, sin las anuladas (ADR-098). El capitán solo consulta. */
   powers: z.array(
     z.object({
       power: z.enum(POWER_TYPES),
@@ -128,7 +124,7 @@ export const hubStateSchema = z.object({
         .nullable(),
     }),
   ),
-  /** Las apuestas del equipo, de la más nueva a la más vieja. */
+  /** De la más nueva a la más vieja. */
   bets: z.array(
     z.object({
       marketId: z.string(),
@@ -173,7 +169,6 @@ function betResult(
   return received === "REFUND" ? "REFUNDED" : "LOST";
 }
 
-/** Arma el estado del hub para el equipo de la sesión, sin `serverNow`. */
 export function toHubState(source: HubSource): Omit<HubState, "serverNow"> {
   const teamOf = publicTeamLookup(source.teams);
   const markets = source.markets.map((market) => ({

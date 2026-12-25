@@ -9,7 +9,6 @@ export interface AssemblyRequirementView {
   requiresBoardElection: boolean;
   requiresRunoff: boolean;
   requiredRunoffs: number;
-  /** Viene de un ajuste de ADMIN con motivo. */
   adjusted: boolean;
   reason: string | null;
 }
@@ -110,7 +109,6 @@ function requiredRunoffs(requirement: RequiredAssemblies): number {
   return requirement.requiresRunoff ? (requirement.requiredRunoffs ?? 1) : 0;
 }
 
-/** Cuántas asambleas exige el requisito en total (ordinarias, elección y todas las vueltas). */
 export function requiredTotal(requirement: RequiredAssemblies): number {
   return (
     requirement.requiredOrdinary +

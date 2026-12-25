@@ -38,8 +38,8 @@ import { creditGameOf } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// ADR-136: el seam observado es el ranking público; los premios se escriben por sus comandos.
-// shrinkK=0 es una configuración válida que permite usar ejemplos de asistencia literales.
+// Los premios se escriben por sus comandos y se observa el ranking público (ADR-136). `shrinkK=0`
+// es una configuración válida que permite usar ejemplos de asistencia literales.
 const NOW = new Date("2026-10-16T15:00:00Z");
 const JOINED = new Date("2026-07-01T05:00:00Z");
 

@@ -15,9 +15,9 @@ import { session } from "../helpers/current-actor";
 import { redirectTarget } from "../helpers/redirects";
 import { truncateAll } from "./db";
 
-// Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
-// (ADR-014). Las dos guardas de la ruta dependen de que el recurso esté marcado: acá se prueba la ruta
-// con el registro de verdad y se recorre el registro para que ningún recurso se quede sin la marca.
+// Las dos guardas de la ruta, el paso de seguridad reciente y la fila de auditoría (ADR-014),
+// dependen de que el recurso esté marcado. Se recorre el registro de verdad para que ninguno se
+// quede sin la marca.
 
 // La ruta arma el actor del comando con la IP del request, que sale de las cabeceras del proxy.
 vi.mock("next/headers", () => import("../helpers/admin-session"));
@@ -25,7 +25,6 @@ vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const MINUTE = 60_000;
 
-/** Una sesión de ADMIN cuyo último paso de seguridad fue hace `minutes` minutos. */
 function adminSession(personId: string, minutes: number) {
   return adminActor(personId, { otpVerifiedAt: new Date(Date.now() - minutes * MINUTE) });
 }
@@ -67,8 +66,7 @@ describe("exportes del admin con nombres de personas", () => {
   });
 });
 
-// La fila que dice quién se llevó datos personales dice también desde dónde (ADR-082): el CSV de un
-// recurso del admin y el paquete de «Mis datos».
+// La fila que dice quién se llevó datos personales dice también desde dónde (ADR-082).
 describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -106,17 +104,10 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
   });
 });
 
-// «Columna de persona»: lo que `exportRow` lee de la fila y que, por cómo se llama, es de una persona.
-//  - `email`, o lo que termina en `Email`.
-//  - Lo que termina en `Name` o en `Names`, salvo los nombres de cosas de `THING_NAMES`.
-//  - `name` a secas, el nombre de lo que el recurso lista: es el de una persona (rankings, asambleas)
-//    salvo en los recursos de `LISTS_THINGS`, que listan cosas.
-//  - Las demás columnas de `person` que dicen algo de ella, por su nombre exacto: `PERSON_FIELDS`
-//    (ADR-120). Documento, celular, fecha de nacimiento e identificador externo no se llaman
-//    nombre ni correo.
-// Las listas son explícitas y la regla falla cerrado: un `…Name` nuevo, o el `name` de un recurso
-// nuevo, cuenta como nombre de persona hasta que alguien lo clasifique acá, y una columna nueva de
-// `person` no pasa hasta que alguien diga si es un dato de la persona.
+// «Columna de persona», por cómo se llama: lo que termina en `email`, `Name` o `Names` salvo
+// `THING_NAMES`, `name` salvo en los recursos de `LISTS_THINGS`, y las columnas de `PERSON_FIELDS`
+// (ADR-120). Falla cerrado: un `…Name` nuevo cuenta como nombre de persona, y una columna nueva de
+// `person` no pasa, hasta que alguien los clasifique acá.
 const THING_NAMES = new Set([
   "committeeName",
   "eventName",
@@ -179,9 +170,9 @@ function isPersonColumn(resourceKey: string, path: string): boolean {
 type Exportable = Pick<AnyResource, "key" | "personalData" | "exportRow">;
 
 /**
- * Una fila sonda. Anota cada ruta que se le lee, también adentro de un objeto (`person.fullName`) o de
- * los elementos de una lista (`members.map((member) => member.fullName)`), y aguanta lo que un exporte
- * le hace a un campo: llamarlo, recorrerlo o pegarlo. En las rutas de `absent` responde `undefined`.
+ * Una fila sonda: anota cada ruta que se le lee, también adentro de un objeto o de una lista, y
+ * aguanta que el exporte llame, recorra o pegue un campo. En las rutas de `absent` responde
+ * `undefined`.
  */
 function probe(path: string[], absent: ReadonlySet<string>, read: Set<string>): unknown {
   return new Proxy(() => {}, {
@@ -209,11 +200,9 @@ function probe(path: string[], absent: ReadonlySet<string>, read: Set<string>): 
 }
 
 /**
- * Lo que la sonda alcanza a leer al correr el exporte, por cualquiera de sus ramas. Una sonda
- * siempre es verdadera, así que sola no llega al `row.name` de `row.anonymized ? …: row.name` ni al
- * segundo de `row.firstName ?? row.personName`: cada ruta que aparece se vuelve a correr ausente,
- * junto con las ausencias que la destaparon. A la rama que depende del valor de un campo no llega
- * nunca (`row.kind === "PERSON" ? row.name: …`): eso lo cubre el texto, en `pathsReadByExport`.
+ * Una sonda siempre es verdadera y no llega sola al segundo de `row.firstName ?? row.personName`:
+ * cada ruta que aparece se vuelve a correr ausente, junto con las ausencias que la destaparon. La
+ * rama que depende del valor de un campo la cubre el texto, en `pathsReadByExport`.
  */
 function pathsProbed(resource: Exportable): string[] {
   const seen = new Set<string>();
@@ -296,12 +285,10 @@ interface RowText {
 }
 
 /**
- * Lo que dice de su fila el texto de una función, lo corra o no la sonda (ADR-123). Lee el texto
- * que Vitest ejecuta, sin los prefijos que les pone a los imports. Falla cerrado: si no reconoce
- * cómo la función llama a su fila, lanza; y la fila nombrada sin un campo detrás (pasada a otra
- * función, copiada con `...`, desarmada, o leída con una clave calculada) cuenta como entregada
- * entera. De lo que pasa adentro de otra función este texto no dice nada: por eso anota cada
- * función suelta que llama, reciba un campo, una variable o nada.
+ * Lo que dice de su fila el texto de una función, la corra o no la sonda (ADR-123), sin los
+ * prefijos que Vitest les pone a los imports. Falla cerrado: lanza si no reconoce cómo la función
+ * llama a su fila, y la fila nombrada sin un campo detrás cuenta como entregada entera. No ve qué
+ * pasa adentro de otra función: por eso anota cada función suelta que llama.
  */
 function rowText(reader: RowReader): RowText {
   const source = Function.prototype.toString
@@ -343,7 +330,6 @@ function rowText(reader: RowReader): RowText {
   return { paths: [...paths], loose: [...loose], calls: [...calls], rest };
 }
 
-/** Cuántas veces el texto le entrega la fila entera a `reader`, llamándola por su nombre. */
 function handoversTo(text: RowText, reader: RowReader): number {
   if (reader.name === "") {
     throw new Error("Una función a la que se le entrega la fila tiene que tener nombre");
@@ -356,12 +342,10 @@ function handoversTo(text: RowText, reader: RowReader): number {
 }
 
 /**
- * Todo lo que el exporte lee de la fila: lo que la sonda alcanza y lo que nombra su texto, que es
- * como se ve la rama que depende del valor de un campo. Del texto salen las rutas escritas desde la
- * fila; como `*.campo`, lo que se lee de otra cosa y la sonda no vio leer con ese nombre; y, como
- * `función()`, cada función suelta que llama: lo que esa función lee de un campo que recibe no está
- * en este texto, así que la llamada pasa por lo revisado como una ruta más. Va también el texto de
- * las funciones de `handedTo`, que reciben la fila entera y no se cuentan como llamada.
+ * Lo que la sonda alcanza más lo que nombra el texto, que es como se ve la rama que depende del
+ * valor de un campo. `*.campo` es lo que se lee de algo que no es la fila y la sonda no vio leer
+ * con ese nombre; `función()`, cada función suelta que llama. De las de `handedTo`, que reciben la
+ * fila entera, se lee el texto igual y no se cuentan como llamada.
  */
 function pathsReadByExport(resource: Exportable, handedTo: RowHandedTo = {}): string[] {
   const probed = pathsProbed(resource);
@@ -381,9 +365,8 @@ function pathsReadByExport(resource: Exportable, handedTo: RowHandedTo = {}): st
 }
 
 /**
- * Lo que no cuadra entre a quién le entrega la fila un exporte y lo declarado en `handedTo`: lo que
- * pasa adentro de otra función no está en el texto del exporte, así que no pasa hasta que alguien
- * declare esa función y su texto se lea igual.
+ * Lo que pasa adentro de otra función no está en el texto del exporte: no pasa hasta que alguien la
+ * declare en `handedTo` y su texto se lea igual.
  */
 function handoverDrift(resource: Exportable, readers: readonly RowReader[]): string[] {
   const own = rowText(resource.exportRow);
@@ -403,7 +386,6 @@ function handoverDrift(resource: Exportable, readers: readonly RowReader[]): str
   ];
 }
 
-/** Por cada recurso sin la marca que exporta una columna de persona, su clave y esas columnas. */
 function unmarkedPersonColumns(
   resources: readonly Exportable[],
   handedTo: RowHandedTo = {},
@@ -419,24 +401,14 @@ function unmarkedPersonColumns(
 }
 
 /**
- * Lo que lee el exporte de cada recurso que declara que no lleva datos personales, revisado ruta
- * por ruta. `isPersonColumn` reconoce un dato de persona por cómo se llama: no ve el nombre de
- * alguien bajo `title` o `label`. Por eso la lista es exacta y falla cerrado: una ruta nueva, o un
- * recurso nuevo con `false`, no pasa hasta que alguien lea ese exporte, confirme que no entrega
- * nada de una persona y lo sume acá. Va también lo que el exporte le hace al campo
- * (`createdAt.toISOString`), que es como la sonda lo anota, y con `*.` lo que el texto del exporte
- * lee de algo que no es la fila y la sonda no vio leer con ese nombre (`*.key`, de `field.key`;
- * ADR-123). Y con `()` cada función suelta que el exporte llama (`parseFields()`): lo que esa
- * función hace con el campo que recibe no está en el texto del exporte, así que sumarla acá es
- * haberla leído. Hoy son cinco y ninguna lee nada de una persona: cuatro cambian un código por su
- * etiqueta y `parseFields` valida la definición de los campos de un formulario. Si lo que se suma
- * es de una persona, lo que corresponde es marcar el recurso con `personalData: true`, no esta
- * lista.
+ * Lo que lee el exporte de cada recurso con `personalData: false`, revisado ruta por ruta:
+ * `isPersonColumn` no ve el nombre de alguien bajo `title` o `label` (ADR-120). Antes de sumar una
+ * ruta o una función (`parseFields()`, ADR-123) hay que leerla y confirmar que no entrega nada de
+ * una persona; si lo entrega, se marca el recurso con `personalData: true`.
  */
 const REVIEWED_PATHS: Record<string, readonly string[]> = {
   alias: ["createdAt", "createdAt.toISOString", "occasionTitle", "path"],
-  // Metas colectivas y recompensas (ADR-177): título, métrica, números, fechas y el id del comité o del
-  // semestre; ninguna dice quién.
+  // Metas colectivas y recompensas (ADR-177): ninguna ruta dice quién.
   "metas-colectivas": ["committeeId", "endsOn", "metric", "startsOn", "target", "title"],
   recompensas: ["points", "termId", "title"],
   // Oportunidades de los aliados (ADR-186): de una organización, nunca de una persona.
@@ -585,19 +557,13 @@ const REVIEWED_PATHS: Record<string, readonly string[]> = {
 };
 
 /**
- * Las funciones a las que el exporte de un recurso sin la marca le entrega la fila entera, leídas a
- * mano igual que sus rutas. Lo que una de ellas lee de la fila se suma a lo que lee el exporte, por
- * su texto: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es una asamblea.
+ * Leídas a mano, igual que las rutas: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es
+ * una asamblea.
  */
 const ROW_HANDED_TO: RowHandedTo = {
   ocasiones: [occasionKindLabel],
 };
 
-/**
- * Lo que no coincide entre lo revisado y lo que hoy leen los exportes de los recursos sin la marca:
- * rutas que nadie revisó, rutas revisadas que ya no se leen y revisiones de un recurso que ya no está
- * entre los que declaran `false`.
- */
 function reviewDrift(
   resources: readonly Exportable[],
   reviewed: Record<string, readonly string[]>,
@@ -649,10 +615,7 @@ interface ProbedRow {
   [field: string]: unknown;
 }
 
-/**
- * Un recurso de mentira que se declara sin datos personales: su clave y lo que su exporte lee de la
- * fila. La marca es obligatoria (ADR-119), así que «sin marca» ya solo puede ser un `false`.
- */
+/** La marca es obligatoria (ADR-119): «sin marca» solo puede ser un `false`. */
 function unmarked(key: string, exportRow: (row: ProbedRow) => Record<string, string>): Exportable {
   return { key, personalData: false, exportRow };
 }
@@ -730,7 +693,6 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // ADR-120: los datos de `person` que no se llaman nombre ni correo.
   it("el recorrido ve también el documento, el celular, la fecha de nacimiento y el identificador externo de una persona", () => {
     const found = unmarkedPersonColumns([
       unmarked("con-documento", (row) => ({

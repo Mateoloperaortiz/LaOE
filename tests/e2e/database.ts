@@ -1,7 +1,6 @@
 import { Client } from "pg";
 import { assertOwnedDatabase } from "./environment";
 
-/** Dónde vive lo que se restaura y dónde queda su foto. */
 export type SnapshotSchemas = { source: string; baseline: string };
 
 const E2E: SnapshotSchemas = { source: "public", baseline: "e2e_baseline" };
@@ -61,15 +60,10 @@ export async function saveSnapshot(
 }
 
 /**
- * Restaura en una transacción; las claves foráneas de la foto ya fueron verificadas al crearla.
- *
- * Borra y vuelve a llenar en vez de truncar (ADR-116): `TRUNCATE` le crea un archivo nuevo a cada
- * tabla, a su TOAST y a cada índice, y cuando Postgres cierra el checkpoint que los recoge, la
- * restauración siguiente no avanza y el escenario agota su tiempo en la preparación. `DELETE` no
- * crea ninguno.
- *
- * Cada secuencia vuelve a donde iba al tomar la foto, sea de una columna o no: con `RESTART IDENTITY`
- * volvería a su inicio, y la primera alta chocaría con una fila sembrada por esa secuencia.
+ * Borra y vuelve a llenar en vez de truncar (ADR-116): `TRUNCATE` crea archivos nuevos por tabla e
+ * índice, y el checkpoint que los recoge frena la restauración siguiente. Cada secuencia vuelve a
+ * donde iba al tomar la foto: con `RESTART IDENTITY` la primera alta chocaría con una fila
+ * sembrada. Las claves foráneas ya se verificaron al crear la foto.
  */
 export async function restoreSnapshot(
   client: Client,

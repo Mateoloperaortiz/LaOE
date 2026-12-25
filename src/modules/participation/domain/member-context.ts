@@ -8,9 +8,8 @@ import {
 import { requireConfig } from "@/modules/system";
 import type { RewardCaps } from "../gamification-types";
 
-// Contexto del miembro para la gamificación (ADR-067): estado de la membresía, primer término
-// (nuevo o veterano) y comités vigentes del término; lo resuelve el wrapper fuera del comando o
-// dentro con ctx.tx.
+// Contexto del miembro para la gamificación (ADR-067); lo resuelve el wrapper fuera del comando, o
+// dentro con `ctx.tx`.
 
 export interface MemberContext extends MembershipRef {
   committeeIds: string[];

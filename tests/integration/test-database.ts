@@ -18,7 +18,6 @@ function positiveWorkerCount(raw: string | undefined, label: string): number {
   return value;
 }
 
-/** Cuántos archivos de integración pueden correr a la vez en este proceso. */
 export function integrationWorkers(env: WorkerEnv = process.env): number {
   const raw = env.INTEGRATION_WORKERS;
   return raw ? positiveWorkerCount(raw, "INTEGRATION_WORKERS") : 2;

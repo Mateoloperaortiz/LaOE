@@ -10,8 +10,8 @@ import { boundedIdSchema } from "@/app/_lib/form";
 import { publishCredentialAs, revokeCredentialAs } from "@/modules/crm";
 import { requireSignedIn } from "@/modules/identity";
 
-// Publicar y dejar de publicar un elemento de la trayectoria (ADR-171): solo lo propio; el título
-// lo arma la casa a partir del registro, nunca lo que mande el formulario.
+// Solo lo propio. El título lo arma la casa a partir del registro, nunca lo que mande el formulario
+// (ADR-171).
 
 const BACK = "/app/yo/trayectoria";
 const kindSchema = z.enum(["COMMITTEE", "RECOGNITION"]);

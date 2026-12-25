@@ -9,10 +9,8 @@ import { boostCampaign, boosterItem, challenge, occasion } from "@/modules/parti
 import { logger } from "@/shared/log";
 import { activeMembers, DAY, HOUR } from "./seed-common";
 
-// Datos sintéticos de la gamificación (ADR-067): la activación, un reto publicado por formato
-// (trivia, misión con evidencia y presencial sobre una ocasión sintética con puntos), una
-// campaña +50 % sobre la trivia y un Impulso para el primer miembro demo. Idempotente por
-// publicId, título, nombre de campaña y motivo del booster; nunca corre en producción.
+// Datos sintéticos de la gamificación (ADR-067). Idempotente por `publicId`, título, nombre de
+// campaña y motivo del booster; nunca corre en producción.
 
 const OCCASION_PUBLIC_ID = "gamdemo001";
 const CAMPAIGN_NAME = "Campaña sintética +50 %";

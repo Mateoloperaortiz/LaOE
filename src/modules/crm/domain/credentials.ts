@@ -68,7 +68,6 @@ async function trajectorySources(personId: string): Promise<Omit<TrajectoryItem,
   );
 }
 
-/** La trayectoria de una persona, con lo que ya publicó. */
 export async function listTrajectory(personId: string): Promise<TrajectoryItem[]> {
   const [sources, published] = await Promise.all([
     trajectorySources(personId),
@@ -88,7 +87,6 @@ export async function listTrajectory(personId: string): Promise<TrajectoryItem[]
   });
 }
 
-/** Publicar un elemento propio de la trayectoria. */
 export function publishCredentialAs(
   actor: Actor,
   input: { kind: CredentialKind; sourceId: string },
@@ -140,7 +138,7 @@ export function publishCredentialAs(
   });
 }
 
-/** Dejar de publicar una credencial propia: su página dice que ya no está publicada. */
+/** Su página pública dice que ya no está publicada. */
 export function revokeCredentialAs(
   actor: Actor,
   publicId: string,
@@ -166,7 +164,7 @@ export function revokeCredentialAs(
 
 const PUBLIC_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** Lo que muestra la página pública de una credencial, o `null` si no existe. */
+/** `null` si no existe; una revocada sí se devuelve, con `revoked`. */
 export async function getPublicCredential(publicId: string): Promise<PublicCredential | null> {
   if (!PUBLIC_ID.test(publicId)) return null;
   const [row] = await getDb()

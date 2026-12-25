@@ -1,8 +1,8 @@
 import type { z } from "zod";
 import { formRaw } from "@/shared/lib/form-data";
 
-// Contratos del admin kit (ADR-017). Un módulo declara su recurso; el kit lo lista, edita y exporta.
-// El kit no conoce a los módulos: recibe estas definiciones por parámetro.
+// El kit no conoce a los módulos: cada uno declara su recurso y el kit recibe esa definición por
+// parámetro (ADR-017).
 
 interface ListParams {
   q: string;
@@ -86,7 +86,6 @@ export interface FieldDefinition {
   emptyOption?: string;
   required?: boolean;
   help?: string;
-  /** No se puede cambiar al editar (por ejemplo, una sigla). */
   lockedOnEdit?: boolean;
   placeholder?: string;
   /** Alto de un textarea en líneas (por defecto 5; los cuerpos en Markdown piden más). */
@@ -95,7 +94,7 @@ export interface FieldDefinition {
   textVariant?: "prose" | "code";
 }
 
-/** Quién lista o exporta: el kit solo necesita saber su id y si es ADMIN. */
+/** Quién lista o exporta. */
 interface KitViewer {
   personId: string;
   isAdmin: boolean;
@@ -113,7 +112,6 @@ export interface KitActor {
 export interface RowAction<Row> {
   key: string;
   label: string;
-  /** Solo se muestra cuando aplica a la fila. */
   applies?(row: Row): boolean;
 }
 
@@ -179,7 +177,6 @@ export function indexResources(resources: readonly AnyResource[]): Map<string, A
   return byKey;
 }
 
-/** Los campos y los filtros pueden ser una lista o una función que los lee de la base. */
 export async function resolveFields(resource: {
   fields: FieldDefinition[] | (() => Promise<FieldDefinition[]>);
 }): Promise<FieldDefinition[]> {
@@ -206,7 +203,6 @@ export const EXPORT_ROW_LIMIT = 10_000;
 /** Separador de los valores de un multiselect dentro de `FormState.values`. */
 export const MULTI_SEPARATOR = "\u001f";
 
-/** Lo elegido en un campo múltiple, desde el valor que lo lleva unido. */
 export function selectedValues(value: string): string[] {
   return value ? value.split(MULTI_SEPARATOR) : [];
 }
@@ -252,7 +248,6 @@ export function formDataToValues(
   return values;
 }
 
-/** Escribe el valor guardado de un campo; el de un multiselect va una vez por opción. */
 function setStoredValue(
   data: FormData,
   { name, type }: FieldDefinition,
@@ -281,7 +276,6 @@ export function withLockedFormValues(
   return result;
 }
 
-/** Los tipos de campo que se editan en una celda de la tabla. */
 const INLINE_FIELD_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
   "text",
   "number",
@@ -292,7 +286,6 @@ const INLINE_FIELD_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
   "select",
 ]);
 
-/** Si un campo se puede editar en la celda: simple y no bloqueado al editar. */
 export function isInlineField(field: FieldDefinition): boolean {
   return INLINE_FIELD_TYPES.has(field.type) && !field.lockedOnEdit;
 }

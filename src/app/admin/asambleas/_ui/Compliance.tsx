@@ -72,7 +72,6 @@ function ComplianceRow({ row, base }: { row: AssemblyOverviewRow; base: string }
   );
 }
 
-/** El cumplimiento de cada persona, con su filtro y el paso a ajustarle el requisito. */
 export function Compliance({
   rows,
   base,

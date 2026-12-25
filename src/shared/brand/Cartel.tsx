@@ -7,14 +7,13 @@ export type CartelVariant = "paper" | "azul" | "amarillo" | "naranja" | "navy";
 type Props = {
   variant: CartelVariant;
   title: ReactNode;
-  /** Nivel del encabezado del título. */
   level?: "h1" | "h2" | "h3";
   eyebrow?: ReactNode;
   subtitle?: ReactNode;
   committee?: { slug: string; name: string };
-  /** Elemento gráfico opcional detrás del título. */
+  /** Elemento gráfico del manual, decorativo; va detrás del título. */
   element?: ReactNode;
-  /** Isotipo decorativo a baja opacidad (activado por defecto). */
+  /** Activado por defecto. */
   isotype?: boolean;
   size?: "hero" | "card";
   className?: string;

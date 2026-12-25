@@ -27,9 +27,8 @@ import { drainEvents } from "./outbox";
 import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
-// Retos en Mi OE (ADR-067): la bandera se prende desde /admin/gamificacion/limites, el admin crea y
-// publica, el miembro participa y su historia queda en el ledger. La bandera vuelve a apagarse
-// sola: el baseline se restaura antes de cada prueba.
+// Retos en Mi OE (ADR-067). La bandera `gamification.enabled` vuelve a apagarse sola: el baseline
+// se restaura antes de cada prueba.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 /** Lo que muestra el check-in: el sello de marca ya dice «¡OE OE OE!», así que el texto no lo repite. */
@@ -37,7 +36,7 @@ function checkInOk(n: number): string {
   return t("T-092", { n }).replace(/\s*¡OE OE OE!$/, "");
 }
 
-/** Estado de la última corrida de conciliación seguido de sus conteos (T-2559 · T-2560). */
+/** La última corrida de conciliación: su estado y sus conteos. */
 function runSummary(status: 0 | 1, unlocked = "\\d+"): RegExp {
   const counts = copyPattern("T-2560", {
     procesadas: "PROCESADAS",
@@ -48,7 +47,6 @@ function runSummary(status: 0 | 1, unlocked = "\\d+"): RegExp {
   return new RegExp(`${tList("T-2559")[status]} · ${counts}`);
 }
 
-/** Prende `gamification.enabled` desde la pantalla de límites, como lo haría GH. */
 async function enableChallenges(admin: Page): Promise<void> {
   await admin.goto("/admin/gamificacion/limites");
   const flag = admin.getByLabel(t("T-2552"));
@@ -59,7 +57,7 @@ async function enableChallenges(admin: Page): Promise<void> {
   await expect(admin.getByText(t("T-2554"))).toBeVisible();
 }
 
-/** Reto publicado por la vía auditada (las mismas funciones que llaman las acciones del admin). */
+/** Lo crea y lo publica con los mismos comandos que llaman las acciones del admin. */
 async function createChallenge(
   input: Parameters<typeof challengeInputSchema.parse>[0],
 ): Promise<string> {
@@ -408,7 +406,6 @@ test("booster: el admin lo otorga, el miembro lo apunta a una trivia y suma el e
     basePoints: 5,
   });
 
-  // Alta manual desde el bloque de boosters de la página de insignias.
   const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/insignias");
   const block = admin.locator("section[aria-labelledby='otorgar-booster-titulo']");
@@ -425,7 +422,6 @@ test("booster: el admin lo otorga, el miembro lo apunta a una trivia y suma el e
   await expect(admin.getByText(tList("T-2548")[1])).toBeVisible();
   await admin.context().close();
 
-  // El miembro lo apunta a la trivia desde su inventario.
   await page.goto("/app/gh-points/boosters");
   await expect(page.getByRole("heading", { name: t("T-2452") })).toBeVisible();
   await expect(page.getByRole("heading", { name: tList("T-2451")[0] })).toBeVisible();
@@ -443,7 +439,7 @@ test("booster: el admin lo otorga, el miembro lo apunta a una trivia y suma el e
     ),
   ).toBeVisible();
 
-  // Responde la trivia: base 5 + booster floor(5 × 0.5) = 2.
+  // Base 5 más el booster: floor(5 × 0.5) = 2.
   const before = await memberBalance();
   await page.goto(`/app/gh-points/retos/${id}`);
   await expect(page.getByText(t("T-2415", { booster: tList("T-2451")[0] }))).toBeVisible();
@@ -489,7 +485,7 @@ test("campaña: el admin cubre una actividad y el check-in suma el extra", async
   await expect(admin.getByRole("cell", { name: "e2e-Campaña de bienvenida" })).toBeVisible();
   await admin.context().close();
 
-  // Check-in del miembro: 10 de asistencia + floor(10 × 0.5) = 5 de campaña.
+  // 10 de asistencia más floor(10 × 0.5) = 5 de campaña.
   const before = await memberBalance();
   await page.goto("/a/e2eboost01");
   await page.getByRole("button", { name: t("T-091") }).click();
@@ -545,7 +541,6 @@ async function winLightning(page: Page): Promise<void> {
   await drainEvents(); // badge.unlocked
 }
 
-/** Cierra el aviso de la insignia y comprueba que no vuelve a salir. */
 async function closeNotice(page: Page): Promise<void> {
   // dispatchEvent: el router.push de cierre re-renderiza la página y desmonta el diálogo a mitad del
   // click, y Playwright reintentaría sobre un nodo muerto. La espera del POST evita que el reload
@@ -594,7 +589,6 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
 }) => {
   await winLightning(page);
 
-  // El diálogo aparece una sola vez con el nombre, el nivel y el booster ganado.
   await page.goto("/app/gh-points/coleccion");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(t("T-2495"))).toBeVisible();
@@ -607,7 +601,6 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
   await expectNoViolations(page);
   await page.screenshot({ path: "test-results/coleccion-desktop.png", fullPage: true });
 
-  // Destacarla la lleva a la tarjeta del directorio.
   const family = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: tList("T-2473")[2], exact: true }) });

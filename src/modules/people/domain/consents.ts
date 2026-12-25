@@ -25,7 +25,6 @@ const CONSENT_TEXTS = {
   DATA_PROCESSING: "T-154",
 } as const satisfies Record<ConsentPurpose, string>;
 
-/** Lo que se autoriza, con la versión de la política. */
 export function consentText(purpose: ConsentPurpose, version: string | null | undefined): string {
   return t(CONSENT_TEXTS[purpose], { v: version ?? "—" });
 }
@@ -53,7 +52,6 @@ export interface ConsentState {
   history: ConsentRow[];
 }
 
-/** Estado por propósito: el consentimiento vivo (si hay) y su historial. */
 export async function listConsents(personId: string): Promise<ConsentState[]> {
   const rows = await getDb()
     .select()
@@ -66,7 +64,7 @@ export async function listConsents(personId: string): Promise<ConsentState[]> {
   });
 }
 
-/** Subconsulta `exists` sobre `person` para filtrar por consentimiento vivo (galería, directorio). */
+/** Subconsulta `exists`: la consulta que la usa tiene que traer la tabla `person`. */
 export function liveConsentExists(purpose: ConsentPurpose) {
   return exists(
     getDb()
@@ -85,7 +83,6 @@ export async function hasLiveConsent(personId: string, purpose: ConsentPurpose):
   return row !== undefined;
 }
 
-/** Quiénes, de una lista, tienen vivo el consentimiento del propósito (campañas, ADR-038). */
 export async function listLiveConsentHolders(
   personIds: string[],
   purpose: ConsentPurpose,
@@ -107,7 +104,7 @@ interface RecordConsentInput {
   ip?: string | null;
 }
 
-/** Registra un consentimiento vivo; si ya había uno, no duplica. */
+/** Si ya había uno vivo, no duplica. */
 export async function recordConsent(
   ctx: CommandContext,
   personId: string,
@@ -155,7 +152,7 @@ export async function recordConsent(
   return { id: row.id, created: true };
 }
 
-/** Revoca el consentimiento vivo de un propósito; devuelve false si no había ninguno. */
+/** `false` si no había ninguno vivo. */
 export async function revokeConsent(
   ctx: CommandContext,
   personId: string,
@@ -182,7 +179,6 @@ export async function revokeConsent(
   return true;
 }
 
-/** Deja el consentimiento como lo pide `granted` (lo registra o lo revoca) sin duplicar filas. */
 export async function syncConsent(
   ctx: CommandContext,
   personId: string,
@@ -197,7 +193,6 @@ export async function syncConsent(
   }
 }
 
-/** Revoca todos los consentimientos vivos (anonimización). */
 export async function revokeAllConsents(
   ctx: CommandContext,
   personId: string,

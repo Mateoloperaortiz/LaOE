@@ -3,8 +3,8 @@ import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { SurveyScreen } from "../../encuesta/[token]/SurveyScreen";
 
-// La encuesta de una ocasión abierta por su id con la sesión (ADR-174): la misma de `/app/encuesta/<token>`,
-// para llegar desde «Te toca». Solo la invitación de quien tiene la sesión; la respuesta va sin persona.
+// La misma encuesta de `/app/encuesta/<token>`, abierta por su id para llegar desde «Te toca»
+// (ADR-174). Solo la invitación de quien tiene la sesión; la respuesta va sin persona.
 
 export const metadata: Metadata = { title: t("T-1161"), robots: { index: false } };
 

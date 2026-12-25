@@ -90,7 +90,10 @@ export const occasionInputSchema = z
 
 export type OccasionInput = z.infer<typeof occasionInputSchema>;
 
-/** Lo que el wrapper resuelve antes de la transacción: término de la fecha y ventana por defecto. */
+/**
+ * Lo resuelve el wrapper, antes de la transacción; el término es el que contiene la fecha de
+ * inicio.
+ */
 export interface OccasionContext {
   termId: string;
   window: WindowConfig;

@@ -57,9 +57,6 @@ import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Retos (ADR-067): ciclo de vida, entregas de trivia y evidencia, revisión, anulación y el gancho
-// presencial sobre los check-ins.
-
 async function rewardStatusOf(participation: Awaited<ReturnType<typeof participationOf>>) {
   const [row] = await db()
     .select({ status: reward.status })
@@ -534,7 +531,6 @@ describe("retos: trivia", () => {
     ).toEqual({ ok: false, reason: "DISABLED" });
 
     await enableGamification(personId);
-    // No elegible: veterano excluido de un reto para nuevos.
     const veteran = await seedVeteran("retos.excluido@eafit.edu.co");
     const newcomersOnly = await seedTrivia(termId, { audience: "NEW" });
     expect(
@@ -649,7 +645,7 @@ describe("retos: evidencia y revisión", () => {
     expect(await balanceFor(personId, termId)).toBe(0);
   });
 
-  // Las dos lecturas alimentan las tablas del admin. Qué muestra cada tabla de la anulada lo fija
+  // Qué muestra cada tabla del admin de la entrega anulada lo fija
   // `tests/unit/admin-participation-states.test.ts`.
   it("una entrega anulada sigue llegando a la bandeja de revisión con «todas» y al detalle de su reto; sin «todas», la bandeja trae solo la pendiente", async () => {
     const termId = await seedTerm();
@@ -743,7 +739,6 @@ describe("retos: presencial con check-in", () => {
     expect(approved?.status).toBe("COMPLETED");
     expect(await balanceFor(personId, termId)).toBe(15);
 
-    // Rechazo sobre una ocasión manual nueva: libera la reserva y rechaza la entrega.
     const person2 = await seedMember("retos.manual2@eafit.edu.co");
     const occasion2 = await seedOccasion(termId, {
       points: 10,
@@ -780,7 +775,6 @@ describe("retos: presencial con check-in", () => {
     const pending = await participationOf(challengeId, personId);
     if (!pending) throw new Error("sin entrega presencial");
 
-    /** La entrega, su premio, el saldo y la asistencia, que es la que la decide. */
     const snapshot = async () => {
       const participation = await participationOf(challengeId, personId);
       const [attendance] = await db()
@@ -810,7 +804,7 @@ describe("retos: presencial con check-in", () => {
         () => null,
         (reason: unknown) => reason,
       );
-      // Sin la guarda, aprobar confirmaba el premio con la asistencia todavía pendiente.
+      // Sin la guarda, aprobar confirmaría el premio con la asistencia todavía pendiente.
       expect(await snapshot()).toEqual(untouched);
       expect(error).toBeInstanceOf(DomainError);
       expect((error as DomainError).message).toBe(t("T-032"));
@@ -888,7 +882,6 @@ describe("retos: presencial con check-in", () => {
     const personId = await seedMember("retos.tarde@eafit.edu.co");
     await enableGamification(personId);
     const occasion = await seedOccasion(termId, { points: 10, approval: "AUTO" });
-    // Reto ya cerrado cuando llega el check-in.
     const challengeId = await seedChallenge(termId, {
       kind: "PRESENTIAL",
       occasionId: occasion.id,

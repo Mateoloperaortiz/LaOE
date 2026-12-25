@@ -13,7 +13,7 @@ import { truncateAll } from "./db";
 
 const at = (day: string) => new Date(`${day}T17:00:00Z`);
 
-/** Una actividad ya cerrada de ese comité, o de toda la OE, publicada el 1 de septiembre. */
+/** Con `committeeId` nulo es de toda la OE. */
 const closedOccasion = (
   day: string,
   committeeId: string | null,

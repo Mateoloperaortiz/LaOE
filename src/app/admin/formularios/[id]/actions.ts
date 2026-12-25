@@ -11,8 +11,8 @@ import { withQuery } from "@/app/_lib/search";
 import { FIELD_TYPES, getFormView, setFormActionsAs, setFormFieldsAs } from "@/modules/forms";
 import { t } from "@/shared/copy";
 
-// Constructor de formularios (ADR-037): campos y acciones se guardan completos en cada escritura;
-// el dominio valida claves únicas, opciones y las acciones que exigen crear la persona.
+// Campos y acciones se guardan completos en cada escritura; el dominio valida claves únicas,
+// opciones y las acciones que exigen crear la persona (ADR-037).
 
 const keySchema = z.string().regex(/^[a-z0-9_]{1,40}$/);
 
@@ -20,7 +20,6 @@ function back(formId: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/formularios/${formId}`, extra);
 }
 
-/** El formulario que se edita y quien lo edita, que tiene que ser ADMIN. */
 async function formOf(formData: FormData) {
   const formId = idSchema.parse(formData.get("formId"));
   const actor = await requireAdminContext(back(formId));
@@ -31,7 +30,6 @@ async function formOf(formData: FormData) {
   return { formId, actor, view };
 }
 
-/** Corre el comando y vuelve al constructor con lo que pasó. */
 async function finish(
   formId: string,
   saved: "campos" | "acciones",

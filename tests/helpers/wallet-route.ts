@@ -14,14 +14,12 @@ export const walletAvailability = vi.fn();
 /** Lo que emite el carnet de la plataforma: el pase de Apple o el enlace de Google. */
 export const issuePass = vi.fn();
 
-/** Las dos plataformas prendidas y un miembro con sesión. */
 function resetWallet(): void {
   vi.resetAllMocks();
   walletAvailability.mockReturnValue({ apple: true, google: true });
   getActor.mockResolvedValue({ personId: "persona-sintetica", access: "MEMBER" });
 }
 
-/** La emisión falla con `error`: la respuesta de la ruta y lo que dejó en el registro. */
 export async function failing(
   route: () => Promise<Response>,
   error: unknown,
@@ -31,10 +29,7 @@ export async function failing(
   return { response, lines };
 }
 
-/**
- * Lo que las dos rutas cumplen igual: apagada, sin sesión, y un fallo que no se filtra. `delivers` es lo
- * que cada una entrega cuando sale bien.
- */
+/** `delivers` es lo que cada ruta entrega cuando sale bien. */
 export function describeWalletRoute(
   platform: "apple" | "google",
   GET: () => Promise<Response>,

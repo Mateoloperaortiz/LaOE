@@ -5,9 +5,8 @@ import { accessGrant, loginAttempt, otpChallenge, session } from "../schema";
 import { pruneCalendarTokens } from "./calendar-token";
 import { OTP_FAILED_WINDOW_MS } from "./pure";
 
-// Depuración diaria (ADR-012): sesiones vencidas, retos de OTP viejos, intentos de ingreso y
-// enlaces que ya no pueden servir, y los tokens del calendario de quien salió. Lo que se conserva
-// de un enlace vive en la auditoría, no en esta tabla.
+// Depuración diaria (ADR-012). Lo que se conserva de un enlace vive en la auditoría, no en su
+// tabla.
 
 interface PruneIdentityResult {
   sessions: number;

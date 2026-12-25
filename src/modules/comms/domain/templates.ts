@@ -20,9 +20,6 @@ import {
   wrapEmail,
 } from "./templates-pure";
 
-// Plantillas de correo (ADR-038): Markdown con variables por persona; vista previa y prueba al
-// propio correo desde el admin.
-
 export type TemplateRow = typeof emailTemplate.$inferSelect;
 
 export const templateInputSchema = z.object({
@@ -113,7 +110,6 @@ interface RenderedEmail {
   preview: string;
 }
 
-/** Asunto y cuerpo de una plantilla para una persona, envueltos según T-207 y T-208. */
 export function renderEmail(
   template: { subject: string; body: string },
   values: TemplateValues,
@@ -175,7 +171,6 @@ export function templateValuesFor(
   };
 }
 
-/** Vista previa con los datos de una persona (el actor, desde el admin). */
 export async function previewTemplateFor(
   templateId: string,
   personId: string,
@@ -197,8 +192,8 @@ export async function previewTemplateFor(
 }
 
 /**
- * "Enviarme una prueba": la plantilla al correo del actor. `sent` y la auditoría dependen de que el
- * proveedor haya aceptado el correo (ADR-118); el rechazo queda en `message`.
+ * `sent` y la auditoría dependen de que el proveedor haya aceptado el correo (ADR-118); el rechazo
+ * queda en `message`.
  */
 export async function sendTemplateTestAs(
   actor: Actor,

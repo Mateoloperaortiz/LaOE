@@ -9,7 +9,7 @@ import { idSchema } from "@/app/_lib/form";
 import { applyToCallAs, getCall } from "@/modules/crm";
 import { answersFromFormData, getFormView } from "@/modules/forms";
 
-// "Me apunto" (ADR-037): entra por orden de llegada o queda pendiente del líder.
+// Entra por orden de llegada o queda pendiente del líder (ADR-037).
 
 export async function applyAction(formData: FormData): Promise<void> {
   const callId = idSchema.parse(formData.get("callId"));

@@ -7,7 +7,7 @@ import {
 } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 
-/** Encola un aviso en tandas del tamaño que admite comms; devuelve cuántas. */
+/** Devuelve cuántas tandas encoló; el tamaño lo fija comms. */
 export async function enqueueInBatches(
   personIds: string[],
   notification: Omit<NotificationRequested, "recipients">,

@@ -1,8 +1,7 @@
 import { cleanCell, sheetRows, teamKey } from "./sheet-pure";
 
-// La hoja de rotaciones de la OE (ADR-094): una fila por equipo y rotación con Equipo, Rotación,
-// Base y Rival, pegada desde la hoja de cálculo. Aquí solo se lee y se comprueba que sea coherente;
-// qué equipo y qué base de la competencia es cada nombre lo resuelve el comando.
+// La hoja de rotaciones de la OE trae una fila por equipo y rotación (ADR-094). Aquí solo se
+// comprueba que sea coherente; qué equipo y qué base es cada nombre lo resuelve el comando.
 
 export const MAX_SHEET_LENGTH = 200_000;
 const MAX_NUMBER = 99;
@@ -103,7 +102,6 @@ function placeRow(
   return null;
 }
 
-/** Las filas de la hoja y los problemas de cada una por separado. */
 function readRows(text: string): { rows: Row[]; problems: SheetProblem[] } {
   const problems: SheetProblem[] = [];
   const rows: Row[] = [];
@@ -118,7 +116,7 @@ function readRows(text: string): { rows: Row[]; problems: SheetProblem[] } {
   return { rows, problems };
 }
 
-/** Lee la hoja pegada. Devuelve el calendario o, si algo no cuadra, todos los problemas con su línea. */
+/** Si algo no cuadra, `sheet` es `null` y salen todos los problemas con su línea. */
 export function parseScheduleSheet(text: string): {
   sheet: ScheduleSheet | null;
   problems: SheetProblem[];

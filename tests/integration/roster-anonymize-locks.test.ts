@@ -138,11 +138,9 @@ describe("importar el roster y anonimizar a la misma persona", () => {
   });
 });
 
-// ADR-120, la fila de quien actúa: GH figura en el roster. Quien da de baja o anonimiza a alguien
-// deja su `id` como actor en lo que escribe (`membership_event`, `audit_log`), y esa clave foránea
-// pide la fila de quien actúa. Si esa persona figura antes en el archivo, el roster ya la tiene
-// tomada y espera el consultivo de la siguiente: con la fila en `for update` los dos se quedarían
-// esperándose.
+// Quien da de baja o anonimiza deja su `id` como actor, y esa clave foránea pide su fila. Si figura
+// antes en el archivo, el roster ya la tiene tomada y espera el consultivo de la persona siguiente:
+// con `for update` los dos se quedarían esperándose (ADR-120).
 describe("importar el roster mientras actúa alguien que figura antes en el archivo", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

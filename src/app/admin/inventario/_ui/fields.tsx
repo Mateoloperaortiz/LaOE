@@ -1,7 +1,6 @@
 import { t } from "@/shared/copy";
 import { Field, TextInput } from "@/shared/ui/Field";
 
-/** El motivo que piden los ajustes, las cancelaciones y las pérdidas. */
 export function ReasonField({ id }: { id: string }) {
   return (
     <Field id={id} label={t("T-4326")}>

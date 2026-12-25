@@ -47,7 +47,6 @@ export function canRequestExcuse(existing: AttendanceFact | null | undefined): b
   return !existing || (existing.status !== "EXCUSED" && !isCompleteAttendance(existing));
 }
 
-/** Asistió a una sola toma y todavía puede excusar la que le faltó. */
 export function canExcuseMissedList(existing: AttendanceFact | null): boolean {
   return existing?.attendanceExtent === "PARTIAL" && canRequestExcuse(existing);
 }
@@ -123,7 +122,6 @@ export interface SelfCheckInFacts {
   };
   /** El término de la ocasión ya cerró sus puntos. */
   termClosed: boolean;
-  /** `null` si la persona no tiene membresía. */
   membership: MembershipRef | null;
   now: Date;
 }

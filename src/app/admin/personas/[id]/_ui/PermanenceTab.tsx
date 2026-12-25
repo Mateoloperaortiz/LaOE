@@ -30,10 +30,7 @@ type Props = {
   error: string;
 };
 
-/**
- * El mismo desglose que ve la persona (ADR-036), en vivo mientras el término está abierto, con los
- * créditos manuales de GH y las decisiones confirmadas del cierre.
- */
+/** El mismo desglose que ve la persona, en vivo mientras el término está abierto (ADR-036). */
 export async function PermanenceTab({ personId, termId, terms, action, error }: Props) {
   if (!termId) {
     return <p className="text-tinta-suave">{t("T-548")}</p>;

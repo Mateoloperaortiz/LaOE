@@ -3,7 +3,7 @@ import { buildIcs, listPublicEditionsForIcs } from "@/modules/events";
 import { t } from "@/shared/copy";
 import { siteUrl } from "@/shared/lib/site-url";
 
-// Calendario público (06-mapa-del-sitio.md): las ediciones publicadas de los eventos públicos.
+// Las ediciones publicadas de los eventos públicos (06-mapa-del-sitio.md).
 
 export const dynamic = "force-dynamic";
 

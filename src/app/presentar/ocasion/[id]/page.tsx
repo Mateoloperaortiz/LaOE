@@ -5,8 +5,6 @@ import { buildLiveSnapshot } from "@/modules/participation";
 import { OccasionPresentation } from "@/modules/participation/components/OccasionPresentation";
 import { t } from "@/shared/copy";
 
-// La consola de una ocasión en el proyector (ADR-181): para quien la opera.
-
 export const metadata: Metadata = { title: t("T-586") };
 
 export default async function OccasionPresentationPage({

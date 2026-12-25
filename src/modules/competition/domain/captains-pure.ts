@@ -1,10 +1,8 @@
 import { cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
-// Los capitanes de la hoja de inscripción de la OE (ADR-095): tres columnas, Equipo, Nombre y
-// Celular, pegadas desde la hoja de cálculo. Aquí se leen, se resuelve cada equipo contra los de la
-// competencia y se comprueba que todo cuadre. Una fila con más columnas se rechaza: la hoja completa
-// trae cédula y datos de salud, que la casa no guarda.
+// La hoja de inscripción de la OE trae Equipo, Nombre y Celular (ADR-095). Una fila con más
+// columnas se rechaza: la hoja completa trae cédula y datos de salud, que la casa no guarda.
 
 export const MAX_CAPTAINS_TEXT = 20_000;
 const MAX_CAPTAINS_PER_TEAM = 2;
@@ -54,8 +52,7 @@ function readCaptain(
   return { team, name, phone };
 }
 
-/** Lee la hoja pegada. Devuelve los capitanes o, si algo no cuadra, todos los problemas con su
- *  línea: entra la hoja completa o nada. */
+/** Si algo no cuadra, devuelve todos los problemas con su línea: entra la hoja completa o nada. */
 export function parseCaptainsSheet(
   text: string,
   teams: readonly NumberedTeam[],

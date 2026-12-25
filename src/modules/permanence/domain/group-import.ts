@@ -7,8 +7,6 @@ import { getGroupDetail } from "./group-reads";
 import { addMembersAs } from "./groups";
 import { parseGroupCsv } from "./groups-pure";
 
-// Importación de miembros a un grupo desde un CSV de correos.
-
 interface ImportPreviewRow {
   email: string;
   personId: string | null;
@@ -66,7 +64,7 @@ export async function previewMemberImport(
   return withCounts(rows);
 }
 
-/** Aplica la vista previa: solo las filas ADD. Devuelve la vista con lo que de verdad entró. */
+/** Devuelve la vista con lo que de verdad entró. */
 export async function applyMemberImportAs(actor: Actor, groupId: string, csvText: string) {
   const preview = await previewMemberImport(groupId, csvText);
   const ids = preview.rows.flatMap((row) =>

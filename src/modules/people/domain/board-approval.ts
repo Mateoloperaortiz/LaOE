@@ -9,7 +9,6 @@ import type { SeatAuthority } from "../schema";
 import { APPOINTMENT_KINDS, type BoardSeat } from "./appointment-kinds";
 import { currentSeatAuthority, currentSeatDeciders } from "./board-seats";
 
-/** Lo que un cargo decide sobre un aval. */
 export const BOARD_DECISIONS = ["APPROVED", "REJECTED"] as const;
 
 const approvalDecision = z.object({
@@ -35,7 +34,6 @@ export function boardSeatLabel(seat: BoardSeat, decidedAs?: SeatAuthority | null
   return tLabels("T-444", APPOINTMENT_KINDS)[decidedAs === "PRESIDENCY" ? "PRESIDENT" : seat];
 }
 
-/** Si quien actúa ocupa hoy la Presidencia. */
 export async function isPresidency(ctx: CommandContext): Promise<boolean> {
   return (
     ctx.actor.personId !== null &&

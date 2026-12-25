@@ -32,10 +32,6 @@ import { personFacts } from "../helpers/person-facts";
 import { pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Recompute por outbox (ADR-036): clave por persona o por término, snapshot igual a la función
-// pura, sin recalcular términos cerrados ni filas congeladas; la vista en vivo coincide con el
-// snapshot.
-
 async function setup() {
   const termId = await seedTerm();
   const committeeId = await seedCommittee("a3");

@@ -16,9 +16,9 @@ import { ItemPanel, modeLabel, NewItemPanel } from "./_ui/ItemPanels";
 import { ReferredIncident } from "./_ui/ReferredIncident";
 import { INVENTORY_PATHS } from "./_ui/tabs";
 
-// Los materiales de la OE (ADR-150, ADR-191): la tabla de trabajo a la izquierda y el material
-// abierto, o el alta de uno nuevo, a la derecha. Solo la VP administrativa vigente entra. ADMIN
-// llega aquí únicamente con una novedad remitida, que se lee aparte.
+// Solo entra quien decide por la VP administrativa: la titular o la Presidencia que la suple
+// (ADR-193). ADMIN llega aquí únicamente con una novedad remitida, que se lee aparte (ADR-150,
+// ADR-191).
 
 export default async function InventoryItemsPage({ searchParams }: PageProps<"/admin/inventario">) {
   const query = await searchParams;

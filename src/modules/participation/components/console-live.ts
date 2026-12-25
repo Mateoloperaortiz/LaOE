@@ -5,7 +5,6 @@
 /** Cómo terminó un sondeo: la casa respondió bien, respondió con error o no hubo respuesta. */
 type PollOutcome = "fresh" | "rejected" | "unreachable";
 
-/** Lo último que la consola sabe de la casa. */
 export type LiveStatus = "live" | "rejected" | "unreachable";
 
 /**

@@ -1,10 +1,7 @@
 import { attendedRequired, requiredTotal } from "@/modules/participation";
 import type { MandatoryView } from "./permanence-types";
 
-/**
- * Cuántas asambleas obligatorias lleva firmadas la persona y de cuántas, sobre lo que `permanence`
- * calculó o guardó de ella. La cuenta es la de `participation` (ADR-129).
- */
+/** La cuenta es la de `participation` (ADR-129), sobre lo que `permanence` calculó o guardó. */
 export function mandatoryCounts(mandatory: MandatoryView): { attended: number; total: number } {
   const requirement = {
     requiredOrdinary: mandatory.required.ordinary,

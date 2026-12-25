@@ -127,7 +127,6 @@ export async function request<T>(
 }
 export const loadScreen = (path: string, signal: AbortSignal) =>
   request<MobileScreen>(`/api/mobile/screen?path=${encodeURIComponent(path)}`, { signal });
-/** Corre un comando de la casa, que responde a dónde seguir. */
 export const runCommand = (id: string, values: Record<string, string>) =>
   request<{ href: string }>("/api/mobile/action", { method: "POST", body: { id, values } });
 

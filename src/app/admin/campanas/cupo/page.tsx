@@ -11,8 +11,8 @@ import { DoneNotice } from "@/shared/ui/Notice";
 import { CampaignAlert, CampaignCard, CampaignFact } from "../_ui/CampaignCard";
 import { CutSection, ReserveSection } from "./_ui/QuotaSections";
 
-// El cupo de correo de las campañas (ADR-116), solo ADMIN. «Hoy» es el día del proveedor, que no es
-// el de Colombia: la pantalla dice a qué hora vuelve a empezar (ADR-121).
+// Solo ADMIN (ADR-116). «Hoy» es el día del proveedor, que no es el de Colombia: la pantalla dice a
+// qué hora vuelve a empezar (ADR-121).
 
 const BASE = "/admin/campanas/cupo";
 

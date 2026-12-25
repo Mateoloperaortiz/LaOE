@@ -9,8 +9,8 @@ import { requireMemberContext } from "@/app/_lib/actor";
 import { idSchema } from "@/app/_lib/form";
 import { votePollAs } from "@/modules/participation";
 
-// Votar en una consulta de la asamblea (ADR-180): el dominio comprueba la asistencia aprobada, que la
-// consulta esté abierta y que sea el primer voto de la persona.
+// El dominio comprueba la asistencia aprobada, que la consulta esté abierta y que sea el primer
+// voto de la persona (ADR-180).
 
 export async function voteAction(formData: FormData): Promise<void> {
   const occasionId = idSchema.parse(formData.get("occasionId"));

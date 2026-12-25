@@ -5,8 +5,8 @@ import { tList } from "@/shared/copy";
 import { PageHeader } from "../_ui/PageHeader";
 import { Section } from "../_ui/Section";
 
-// Padrinos (ADR-185): el nuevo ve a su padrino y el padrino a sus ahijados, por su nombre y sus
-// comités del semestre. Un egresado con acceso (ADR-184) también entra: es padrino desde afuera.
+// El nuevo ve a su padrino y el padrino a sus ahijados (ADR-185). Un egresado con acceso también
+// entra: es padrino desde afuera (ADR-184).
 
 export const metadata: Metadata = { title: tList("T-5016")[0] };
 

@@ -304,17 +304,12 @@ describe("push por evento", () => {
       return { personId, requestId: created.id };
     }
 
-    /** GH responde la solicitud y el poller entrega el aviso. */
     async function decide(requestId: string, decision: Parameters<typeof decideRequestAs>[2]) {
       const gh = await seedMember("gh@eafit.edu.co");
       await decideRequestAs({ personId: gh, ip: null }, requestId, decision);
       await drainOutbox();
     }
 
-    /**
-     * El dispositivo recibió un solo aviso: T-189 sin recortar, con la decisión entera en el título y el
-     * tipo de solicitud a la vista.
-     */
     async function expectAnswer(personId: string, decision: string, kind = leaveKind) {
       expect(pushed).toHaveLength(1);
       const received = `${pushed[0]?.title} · ${pushed[0]?.body}`;

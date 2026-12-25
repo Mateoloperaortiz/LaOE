@@ -113,7 +113,7 @@ function NewMarketForm({ occasionId }: { occasionId: string }) {
   );
 }
 
-/** Un partido con sus pronósticos; `managed` es si quien mira lidera el Athletic y los maneja. */
+/** `managed`: quien mira lidera el Athletic y maneja los pronósticos. */
 export function Match({ match, now, managed }: { match: MatchData; now: Date; managed: boolean }) {
   const started = match.startsAt <= now;
   const parlayPoolLabel = tList("T-5147")[9];

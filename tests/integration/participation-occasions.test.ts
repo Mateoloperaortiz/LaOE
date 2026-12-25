@@ -28,7 +28,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { seedOccasion, seedTerm } from "../factories";
 import { db, truncateAll } from "./db";
 
-// Una fecha dentro del término actual, escrita como la escribe el admin (datetime-local en Bogotá).
+// Como la escribe el admin: datetime-local en Bogotá.
 function localInput(hour = "18:00"): string {
   return `${todayKey()}T${hour}`;
 }

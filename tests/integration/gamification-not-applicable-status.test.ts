@@ -42,7 +42,6 @@ type RewardStatus = (typeof REWARD_STATUSES)[number];
 const CAPS = { daily: 1_000, weekly: 1_000 };
 const REASONS = { base: "Reto sintético", extra: "Impulso sintético" };
 
-/** La palabra de cada estado, por valor: la lista de su enum con el orden escrito arriba. */
 const WORDS = {
   "T-3266": tLabels("T-3266", PARTICIPATION_STATUSES),
   "T-3267": tLabels("T-3267", REWARD_STATUSES),
@@ -62,7 +61,6 @@ const rewardIs = (status: RewardStatus) => t("T-676", { estado: word("T-3267", s
 const runIs = (status: (typeof RUN_STATUSES)[number]) =>
   t("T-3268", { estado: word("T-2559", status) });
 
-/** El texto con el que el dominio se niega. */
 async function refusal(run: Promise<unknown>): Promise<string> {
   const error = await run.then(
     () => null,
@@ -84,7 +82,7 @@ type Fixture = Awaited<ReturnType<typeof reviewers>>;
 
 let submissions = 0;
 
-/** Una entrega pendiente de un reto de evidencia nuevo: hay una sola por persona y reto. */
+/** Cada entrega va en un reto nuevo: hay una sola por persona y reto. */
 async function submitEvidence(f: Fixture): Promise<string> {
   submissions += 1;
   const challengeId = await seedChallenge(f.termId, {

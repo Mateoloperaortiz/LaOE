@@ -20,9 +20,6 @@ import { pendingEvents } from "../helpers/records";
 import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
-// Grupos de trabajo (ADR-036): siembra idempotente con líderes por cargo, altas solo de activos,
-// roles derivados, importación por CSV y recompute por persona.
-
 describe("grupos de trabajo", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

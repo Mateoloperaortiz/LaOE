@@ -49,8 +49,7 @@ import { Teams } from "./_ui/Teams";
 import { Tracking } from "./_ui/Tracking";
 import { AREAS, type Area } from "./areas";
 
-// Panel del operador de The Games (ADR-089, ADR-091): una pestaña por área, como la ficha de un
-// macroevento. Solo se leen los datos de la pestaña abierta. Seguimiento va de última (ADR-105).
+// Solo se leen los datos de la pestaña abierta. Seguimiento va de última (ADR-105).
 
 export async function generateMetadata() {
   return { title: t("T-2763") };
@@ -65,7 +64,6 @@ interface PanelInput {
   serverNow: string;
 }
 
-/** Cada pestaña lee sus datos y arma su panel. */
 const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
   resumen: async ({ id, actor, competition, context }) => {
     const [teams, bases, rotations, forms] = await Promise.all([

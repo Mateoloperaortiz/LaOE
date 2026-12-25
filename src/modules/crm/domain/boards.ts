@@ -8,7 +8,7 @@ import { organizationNames } from "./organizations";
 import { listStages } from "./pipelines";
 import { isOpenStage, type PipelineKind } from "./pipelines-pure";
 
-// Tarjetas (02-crm.md, ADR-037): una persona o una organización avanzando por un pipeline.
+// Una tarjeta es una persona o una organización que avanza por un pipeline (ADR-037).
 
 export type CardRecord = typeof card.$inferSelect;
 
@@ -88,7 +88,7 @@ async function toCardViews(rows: CardRecord[]): Promise<CardView[]> {
   });
 }
 
-/** El tablero completo: etapas en orden con sus tarjetas, primero la que más lleva en su etapa. */
+/** Las etapas en orden y, en cada una, primero la tarjeta que más lleva ahí. */
 export async function getBoard(pipelineId: string): Promise<BoardColumn[]> {
   const [stages, rows] = await Promise.all([
     listStages(pipelineId),

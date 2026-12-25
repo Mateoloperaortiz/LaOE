@@ -6,8 +6,8 @@ import { formatDay } from "@/shared/lib/dates";
 import { Markdown } from "@/shared/ui/Markdown";
 import { PageHeader } from "../_ui/PageHeader";
 
-// Oportunidades de los aliados (ADR-186): las publicadas que no han cerrado, para miembros o para
-// egresados (ADR-184) según a quién van. El enlace sale de la casa: la postulación es con el aliado.
+// Las publicadas que no han cerrado, para miembros o para egresados según a quién van (ADR-186). El
+// enlace sale de la casa: la postulación es con el aliado.
 
 export const metadata: Metadata = { title: tList("T-5020")[0] };
 

@@ -3,10 +3,9 @@ import { adminOnly, answerCommand, readBody, signedInActor } from "@/app/api/_li
 import { confirmUploadAs, confirmUploadSchema, type UploadScope } from "@/modules/content";
 import { lockPersonAnonymization } from "@/modules/people";
 
-// Paso 2 de la subida directa (ADR-022): comprueba el objeto, registra el medio y encola las
-// variantes. Qué clave se confirma lo decide el comando, no el propósito que mande el cliente. La
-// ruta le pasa la lectura de la persona bajo candado, que `content` no puede pedirle a `people`: la
-// foto propia de una persona anonimizada no se confirma (ADR-116).
+// Paso 2 de la subida directa (ADR-022). Qué clave se confirma lo decide el comando, no el cliente.
+// La ruta le pasa la lectura de la persona bajo candado, que `content` no puede pedirle a `people`:
+// la foto propia de una persona anonimizada no se confirma (ADR-116).
 
 export const dynamic = "force-dynamic";
 

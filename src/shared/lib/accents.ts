@@ -1,5 +1,5 @@
-// Quitar acentos (ADR-122, ADR-123). Es la única escritura de ese paso.
-// Lo que cada sitio hace después (mayúsculas, minúsculas, espacios, recorte) es suyo.
+// Quitar acentos se escribe solo acá (ADR-122, ADR-123). Mayúsculas, espacios y recorte son de cada
+// sitio.
 
 /**
  * Lo que Unicode clasifica como marca, también fuera del bloque de los acentos del español. Un

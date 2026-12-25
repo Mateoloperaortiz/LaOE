@@ -4,7 +4,6 @@ import { isImportCall, localTarget, nodesIn, parse, type TextFile } from "./ts-s
 // Las cargas de `src` que no nombran lo que toman (ADR-128): con ellas knip deja de marcar los exports
 // sin uso del archivo. Solo lee texto: quien llama decide qué archivos le pasa.
 
-/** Una carga de un archivo de `src` que no nombra lo que toma. */
 export interface UnnamedLoad {
   path: string;
   /**

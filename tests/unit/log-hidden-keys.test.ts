@@ -343,9 +343,8 @@ describe("las dos cabeceras de sesión, por cada camino por donde llegan al regi
   });
 });
 
-// DT-347: lo que sale de un `Error` que se interpola en el mensaje, con cada marcador. Quedó fijado
-// en el ciclo 15 antes de cambiar el error por lo que dice de sí mismo: como texto, su nombre y su
-// mensaje; como objeto, nada, porque un error no trae campos propios que se enumeren.
+// Como texto sale su nombre y su mensaje; como objeto, nada, porque un error no trae campos propios
+// que se enumeren.
 describe("un `Error` que se interpola en el mensaje", () => {
   it.each([
     ["%s", "Error: mensaje", "TypeError: mensaje", "Error: fuera"],

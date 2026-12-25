@@ -1,13 +1,12 @@
 import { escapeHtml } from "@/shared/copy/render";
 
-// Plantillas y correos de campaña sin I/O (ADR-038): variables por persona, un conversor propio del
-// subconjunto Markdown que admiten los correos (títulos, párrafos, negrita, cursiva, enlaces y
-// listas; el HTML crudo se escapa, como en el portal) y el envoltorio de T-207.
+// Los correos admiten solo un subconjunto de Markdown (títulos, párrafos, negrita, cursiva, enlaces
+// y listas) y el HTML crudo se escapa, como en el portal (ADR-038).
 
 type TemplateVariable = "nombre" | "apellido" | "correo" | "comités" | "semestre" | "url";
 export type TemplateValues = Record<TemplateVariable, string>;
 
-/** Sustituye `{variable}` por su valor; las desconocidas quedan tal cual. */
+/** Las variables desconocidas quedan tal cual. */
 export function renderTemplate(text: string, values: TemplateValues): string {
   return text.replace(/\{([a-zA-Zñáéíóú]+)\}/g, (match, key: string) =>
     key in values ? values[key as TemplateVariable] : match,
@@ -132,11 +131,9 @@ export function markdownToPlain(markdown: string): string {
 export const UNSUBSCRIBE_SLOT = "{enlace de baja si aplica}";
 
 interface EmailWrap {
-  /** Cabecera del correo (T-001). */
   siteName: string;
   bodyHtml: string;
   bodyText: string;
-  /** Cierre "Lo hacemos por vos" (T-002). */
   closing: string;
   /** Pie legal (T-208) con `UNSUBSCRIBE_SLOT` sin resolver. */
   footer: string;
@@ -144,7 +141,9 @@ interface EmailWrap {
   unsubscribe?: { label: string; url: string };
 }
 
-/** Envoltorio de T-207: cabecera textual, cuerpo, cierre y pie legal con el enlace de baja. */
+/**
+ * El envoltorio de la plantilla base de campañas (T-207), con la cabecera en texto en vez del logo.
+ */
 export function wrapEmail(wrap: EmailWrap): { html: string; text: string; preview: string } {
   const footerHtml = escapeHtml(wrap.footer).replace(
     UNSUBSCRIBE_SLOT,

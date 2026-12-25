@@ -159,7 +159,6 @@ export async function saveSubscriptionAs(
   });
 }
 
-/** La persona quita uno de sus dispositivos (por endpoint o por id). */
 export async function removeSubscriptionAs(
   actor: Actor,
   selector: { endpoint?: string; id?: string },
@@ -205,7 +204,6 @@ export async function countSubscriptionsFor(personId: string): Promise<number> {
   return getDb().$count(pushSubscription, eq(pushSubscription.personId, personId));
 }
 
-/** Cantidad de dispositivos y último uso, para la Persona 360. */
 export async function subscriptionSummaryFor(
   personId: string,
 ): Promise<{ devices: number; lastSeenAt: Date | null }> {
@@ -234,7 +232,6 @@ export function activeDeviceSession(exec: Executor, now: Date) {
   );
 }
 
-/** Suscripciones de varias personas, para el bus. */
 export async function listSubscriptionsForPeople(
   personIds: string[],
   now: Date,

@@ -88,7 +88,6 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
   return { title: t("T-4967", { comité: committee.name }), sections };
 }
 
-/** Un comando sobre el muro de un comité propio: vuelve a ese muro. */
 function wallCommand(
   run: (who: CommandActor, committeeId: string, values: Record<string, string>) => Promise<unknown>,
 ): MobileCommand {

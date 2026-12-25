@@ -2,7 +2,6 @@ import "server-only";
 import type { CommandActor } from "@/app/_lib/actor";
 import { decideManyAs, listCheckIns } from "@/modules/participation";
 
-/** «Aprobar todos»: los registros pendientes de una ocasión, en un solo lote. */
 export async function approvePendingCheckInsAs(
   who: CommandActor,
   occasionId: string,

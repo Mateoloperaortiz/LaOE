@@ -12,9 +12,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { Section, ViewLinks } from "./shared";
 
-// El seguimiento del registro (ADR-105): qué bases ya registraron la rotación en curso, qué resultados
-// se deben y quién se demora más en cada jornada. Solo lee; el líder y el calificador van solo por
-// nombre (ADR-014).
+// Solo lee (ADR-105); el líder y el calificador van solo por nombre (ADR-014).
 
 const nameList = (names: string[]) => names.join(", ") || t("T-3159");
 
@@ -98,7 +96,6 @@ function Debts({ debts }: { debts: RecordingTracker["debts"] }) {
   );
 }
 
-/** Cuánto se demora cada base en la jornada elegida. */
 function Delays({ tracker }: { tracker: RecordingTracker }) {
   const minutes = (value: number | null) =>
     value === null ? "—" : value.toLocaleString("es-CO", { maximumFractionDigits: 1 });

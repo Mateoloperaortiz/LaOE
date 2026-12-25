@@ -29,8 +29,6 @@ import { uniqueIds } from "@/shared/lib/unique-ids";
 import { editionCommittee, event, eventEdition } from "../schema";
 import { coverAssetIdSchema, PUBLICATION_STATUSES, slugSchema } from "./events";
 
-// Ediciones fechadas de un evento, con lugar, organizadores, portada e inscripción externa (ADR-033).
-
 type EditionRow = typeof eventEdition.$inferSelect;
 
 const localDateTime = z
@@ -74,7 +72,6 @@ interface EditionListParams extends PageRequest {
   publicationStatus?: string | undefined;
 }
 
-/** Las ediciones con su evento: la base de todas las lecturas. */
 function selectEditions<Columns extends SelectedFields>(
   columns: Columns,
   exec: Executor = getDb(),
@@ -183,11 +180,10 @@ interface EditionOption {
   startsAt: Date;
 }
 
-/** Cómo se nombra una edición: "Evento · Edición". */
 export const editionLabel = (edition: { eventName: string; name: string }) =>
   `${edition.eventName} · ${edition.name}`;
 
-/** Ediciones como opciones de un select, de la más reciente a la más vieja. */
+/** De la más reciente a la más vieja. */
 export async function listEditionOptions(): Promise<EditionOption[]> {
   const rows = await selectEditions(refColumns).orderBy(desc(eventEdition.startsAt)).limit(200);
   return rows.map((row) => ({
@@ -205,7 +201,7 @@ interface EditionRef {
   startsAt: Date;
 }
 
-/** Nombre y evento de estas ediciones, cuyos ids pueden venir repetidos o nulos (ADR-060). */
+/** Los ids pueden venir repetidos o nulos. */
 export async function listEditionRefs(
   ids: Iterable<string | null>,
   exec: Executor = getDb(),
@@ -306,7 +302,6 @@ export async function updateEdition(
   });
 }
 
-/** Lo que el portal muestra de una edición. */
 export interface PublicEdition {
   id: string;
   slug: string;
@@ -344,7 +339,6 @@ const isPublic = and(
   eq(event.audience, "PUBLIC"),
 );
 
-/** La lectura base del portal y de los calendarios; cada uno la ordena y la corta. */
 const selectPublic = (where: SQL | undefined) => selectEditions(publicColumns).where(where);
 
 type PublicRow = Awaited<ReturnType<typeof selectPublic>>[number];
@@ -358,7 +352,7 @@ async function withOrganizers<T extends PublicRow>(rows: T[]) {
   }));
 }
 
-/** Ediciones publicadas de un evento, de la más reciente a la más antigua. */
+/** De la más reciente a la más antigua. */
 export const listPublishedEditionsOf = cache(async (eventId: string): Promise<PublicEdition[]> => {
   const rows = await selectPublic(and(isPublic, eq(eventEdition.eventId, eventId))).orderBy(
     desc(eventEdition.startsAt),
@@ -394,7 +388,7 @@ export const findNextPublicEditions = cache(
   },
 );
 
-/** El próximo encuentro del inicio: la edición pública más cercana en el futuro. */
+/** El próximo encuentro que muestra el inicio. */
 export const findNextPublicEdition = cache(
   async (now = new Date()): Promise<PublicEdition | null> => {
     const rows = await selectPublic(and(isPublic, gte(eventEdition.startsAt, now)))
@@ -405,7 +399,7 @@ export const findNextPublicEdition = cache(
   },
 );
 
-/** Todas las ediciones públicas para el calendario ICS (pasadas y futuras). */
+/** Pasadas y futuras, para el calendario ICS. */
 export const listPublicEditionsForIcs = cache(async (): Promise<PublicEdition[]> => {
   const rows = await selectPublic(isPublic).orderBy(asc(eventEdition.startsAt)).limit(500);
   return withOrganizers(rows);

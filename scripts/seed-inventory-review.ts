@@ -125,7 +125,6 @@ type AccountKey = Account["key"];
 
 const POLICY_VERSION = "revision-sintetica-inventario-v1";
 
-/** Confirma que la conexión es la de revisión pedida y que está vacía. */
 async function requireEmptyReviewDatabase(databaseName: string) {
   const db = getDb();
   const actual = await db.execute<{ database: string }>(sql`select current_database() as database`);
@@ -150,7 +149,7 @@ async function createAccounts(): Promise<Account[]> {
   return accounts;
 }
 
-/** Los semestres de revisión, por código: el actual, el anterior y el de la edición. */
+/** Devuelve el id de cada semestre por su código. */
 async function seedTerms(
   tx: Tx,
   firstSeparatedCode: string,
@@ -186,7 +185,7 @@ async function seedPrivacy(tx: Tx) {
     .onConflictDoUpdate({ target: page.slug, set: content });
 }
 
-/** Una cuenta con su membresía, su acceso y su pertenencia; la de soporte es General y ADMIN. */
+/** La cuenta de soporte es General y ADMIN. */
 async function seedAccount(
   tx: Tx,
   entry: Account,
@@ -239,7 +238,6 @@ async function seedAccount(
   return who.id;
 }
 
-/** El CML con la VP al frente y la persona que opera la bodega. */
 async function seedWarehouse(tx: Tx, termId: string, vp: string, cml: string) {
   await tx.insert(appointment).values({ personId: vp, termId, kind: "VP_ADMIN" });
   const [warehouse] = await tx
@@ -339,7 +337,6 @@ async function logisticsSource(personId: string) {
   return { sourceKind: source.kind, sourceId: source.id };
 }
 
-/** Los dos cargos logísticos, con permiso para reservar. */
 async function grantLogistics({ people, committeeId, termId, editionId }: ReviewBase) {
   const manager = { ...actorFor(people.vp), isAdmin: false };
   await setLogisticsDirectorAs(
@@ -381,7 +378,6 @@ async function createCatalog(manager: Parameters<typeof createItemAs>[0]) {
   return { microphone, extension, tape };
 }
 
-/** Pide el préstamo, la VP lo aprueba y queda reservado. */
 async function reserveReview(
   vp: string,
   actorId: string,

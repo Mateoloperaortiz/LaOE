@@ -4,9 +4,9 @@ import { closeDb, getDb } from "@/db/client";
 import { seedTag } from "../factories";
 import { truncateAll } from "./db";
 
-// Qué tablas alcanza el vaciado de la base de pruebas (ADR-124). Lo que deja en cada una está en
-// `truncate-all.test.ts`; acá va lo que esa caracterización no puede decir con las tablas de las
-// migraciones: qué pasa con una tabla que nadie anotó y con lo que vive fuera de `public`.
+// Qué hace el vaciado (ADR-124) con una tabla que nadie anotó, que también vacía, y con lo que vive
+// fuera de `public`, que no toca. Lo que deja en cada tabla de las migraciones está en
+// `truncate-all.test.ts`.
 
 // Lo que estas pruebas crean. Nada de esto sale de una migración: se crea en la prueba y se borra al
 // terminar, y `global-setup.ts` arranca cada corrida con `public` desde cero.

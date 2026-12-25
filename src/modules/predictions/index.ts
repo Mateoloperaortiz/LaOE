@@ -1,5 +1,4 @@
-// API pública del módulo predictions (ADR-197): los pronósticos del Athletic con GH Points. Lo usa
-// src/app y nadie más.
+// Solo lo usa `src/app` (ADR-197).
 export {
   cancelMarketAs,
   createMarketAs,

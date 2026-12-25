@@ -38,7 +38,6 @@ interface LeadershipContext {
   officeBan: boolean;
 }
 
-/** Cargos directivos vivos, junta, condición de nuevo e inhabilidad de la persona en el término. */
 export async function leadershipContext(
   exec: Executor,
   personId: string,
@@ -264,7 +263,6 @@ export async function assertNoInhabilities(
   );
 }
 
-/** Cargos de comité de una lista como `HeldRole`, solo los de dirección del catálogo. */
 export async function leadershipRolesOf(
   exec: Executor,
   committeeId: string,

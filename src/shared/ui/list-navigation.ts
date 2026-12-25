@@ -3,7 +3,7 @@
 
 export type SelectionState = "none" | "some" | "all";
 
-/** Cuántas casillas marcadas de cuántas: nada, algunas o todas. Una lista vacía no está «toda». */
+/** Una lista vacía no cuenta como «toda» marcada. */
 export function selectionState(checked: number, total: number): SelectionState {
   if (checked <= 0 || total <= 0) return "none";
   return checked >= total ? "all" : "some";

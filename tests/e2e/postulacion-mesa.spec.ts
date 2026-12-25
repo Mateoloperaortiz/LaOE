@@ -91,7 +91,6 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     const refused = await appoint();
     await expect(refused.getByRole("alert")).toContainText(tList("T-2281")[2]);
 
-    // Ella pide el aval desde Comités en Mi OE.
     const mine = await signInAs(browser, founder, "/app/comites");
     const area = mine.locator("#postulaciones");
     const [, , committeeLabel, roleLabel, submit] = tList("T-5154");
@@ -112,7 +111,6 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     ).toBeVisible();
     await expect(page.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
 
-    // La VP de Gestión Humana, que no es ADMIN, la avala desde su Mesa.
     const board = await signInAs(browser, vp, "/admin/mesa");
     await board
       .getByRole("link")
@@ -123,7 +121,6 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await mine.reload();
     await expect(area.getByRole("listitem").filter({ hasText: name })).toContainText("Aprobado");
 
-    // Con el aval, el nombramiento entra.
     await appoint();
     await expect(page.getByText(t("T-259"))).toBeVisible();
     await expect(nameRow).toContainText("Logística");

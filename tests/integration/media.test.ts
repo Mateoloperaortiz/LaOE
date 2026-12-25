@@ -39,7 +39,6 @@ async function uploadDirect(bytes: Buffer | string, filename: string) {
   return prepared.key;
 }
 
-/** Confirma como ADMIN un medio ya subido. */
 function confirmMedia(key: string, filename: string, visibility: "PUBLIC" | "PRIVATE") {
   return confirmUploadAs(
     SYSTEM_ACTOR,
@@ -128,7 +127,6 @@ describe("medios", () => {
       expect(variant.byteSize).toBeGreaterThan(0);
     }
     expect(asset?.variants.w480?.height).toBe(320);
-    // Procesar de nuevo no repite el trabajo.
     expect(await processMedia(id)).toBe("skipped");
 
     const exact = await resolveMediaRedirect(id, 960, { authenticated: false });

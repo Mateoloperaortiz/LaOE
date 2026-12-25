@@ -68,7 +68,6 @@ function PersonalData({ person }: { person: Person }) {
   );
 }
 
-/** Un consentimiento con su texto y, si la persona no está anonimizada, el botón de darlo o retirarlo. */
 function Consent({
   person,
   consent: { purpose, live },

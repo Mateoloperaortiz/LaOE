@@ -23,16 +23,11 @@ import { type AnyElement, elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// La pestaña GH Points de Mi OE (ADR-035, ADR-067): el puesto propio, el top 10 del tablero elegido
-// y el diálogo de las insignias sin ver. Lo que la vista muestra se fija primero, y después cuánto
-// lee para armarlo.
-
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 const { GET } = await import("@/app/api/mobile/screen/route");
 
-/** Lo que la app recibe al pedir una ruta con la sesión puesta. */
 async function mobileScreen(path: string): Promise<MobileScreen> {
   const response = await GET(new Request(`https://example.org/api/mobile/screen?path=${path}`));
   return response.json();
@@ -127,7 +122,6 @@ const rankText = (rank: number, total: number) =>
 
 let badgeCounter = 0;
 
-/** Un logro de la persona sobre una insignia propia de la prueba. */
 async function seedAchievement(
   personId: string,
   termId: string,

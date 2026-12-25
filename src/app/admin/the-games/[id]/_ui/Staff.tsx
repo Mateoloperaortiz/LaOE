@@ -16,8 +16,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { importStaffAction } from "../actions";
 import { OperationForm, type PanelContext, RemoveSubmit, Section, Submit } from "./shared";
 
-// El personal de la edición (ADR-089): los operadores y, por jornada, los líderes y el apoyo de cada
-// base, que salen de la hoja del GAP (ADR-101).
+// El apoyo de cada base sale, por jornada, de la hoja del GAP; los líderes también, aunque uno se
+// puede asignar a mano (ADR-101).
 
 type StaffTables = {
   staff: StaffRow[];
@@ -127,7 +127,7 @@ function BaseCrew({
   );
 }
 
-/** El personal de una jornada, base por base. Una jornada sin nadie asignado no se pinta. */
+/** Una jornada sin nadie asignado no se pinta. */
 function DayStaff({
   context,
   day,

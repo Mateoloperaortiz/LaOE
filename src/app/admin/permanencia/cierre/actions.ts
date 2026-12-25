@@ -23,7 +23,7 @@ function baseFor(termId: string, filter = ""): string {
   return `/admin/permanencia/cierre?termId=${termId}${filter ? `&filtro=${filter}` : ""}`;
 }
 
-/** ADMIN con el paso reciente; si le falta, lo pide y vuelve con el panel `accion` abierto. */
+/** Si falta el paso reciente, lo pide y vuelve con el panel `accion` abierto. */
 async function requireRecentStepUp(
   back: string,
   action: "bloque" | "aplicar",
@@ -33,7 +33,7 @@ async function requireRecentStepUp(
   return actorContext(actor);
 }
 
-/** Confirmar la propuesta tal cual o con cambios: el formulario trae la decisión por comité y la de la persona. */
+/** El formulario trae la decisión por comité y la de la persona, tal cual o con cambios. */
 export async function confirmAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
   const filter = formRaw(formData, "filtro");

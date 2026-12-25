@@ -11,8 +11,7 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 
-// El seguimiento de los macroeventos (ADR-197): cada edición del último año y del próximo, con
-// cuántos empalmes de su mesa van y si su seguimiento se cerró. Lo leen la Presidencia y el CAP.
+// Las ediciones del último año y del próximo; las leen la Presidencia y el CAP (ADR-197).
 
 const [heading, intro, edition, handovers, status, open, closed, empty] = tList("T-5135");
 export const metadata: Metadata = { title: heading };

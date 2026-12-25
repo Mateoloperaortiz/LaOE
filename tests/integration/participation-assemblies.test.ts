@@ -81,7 +81,6 @@ describe("asambleas", () => {
     expect(after.compliance.compliant).toBe(true);
     expect(after.compliance.attendedTotal).toBe(2);
 
-    // Ajuste: exige dos ordinarias; deja de cumplir. Vuelve a ajustar sin duplicar filas.
     await expect(
       adjustRequirementAs(
         { personId, ip: null },

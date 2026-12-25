@@ -34,10 +34,8 @@ import { onlyDecidedBy } from "../helpers/decided-by";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// La compra aprobada aparta su saldo y se puede anular (ADR-207): lo comprometido cuenta contra el
-// disponible del rubro al pedir otra compra, al aprobarla, al aprobar una reasignación y al pagar;
-// una solicitud pendiente no aparta nada. El comité retira la pendiente o desiste de la aprobada sin
-// pago, y quien decide por la VP Financiera la anula. ADMIN no anula.
+// Lo comprometido por compras aprobadas y sin pagar cuenta contra el disponible del rubro; una
+// solicitud pendiente no aparta nada. ADMIN no anula compras (ADR-207).
 
 const now = new Date("2026-09-13T15:00:00Z");
 const [stale, noteRequired, alreadyPaid, cancelled] = tList("T-5214");
@@ -131,7 +129,6 @@ describe("lo comprometido por las compras aprobadas", () => {
       committed: 600,
       available: 900,
     });
-    // Al pedir otra compra: lo aprobado y sin pagar ya no está disponible.
     await expect(f.purchase(600, "Sonido")).rejects.toThrow(
       t("T-2196", { rubro: "Logística", monto: formatExactMoney(400) }),
     );
@@ -139,19 +136,16 @@ describe("lo comprometido por las compras aprobadas", () => {
     const lights = await f.purchase(300, "Luces");
     const stage = await f.purchase(400, "Tarima");
     await f.approve(lights.id);
-    // Al aprobar se vuelve a comprobar con lo comprometido, y el mensaje dice cuánto queda.
     await expect(f.approve(stage.id)).rejects.toThrow(
       t("T-2196", { rubro: "Logística", monto: formatExactMoney(100) }),
     );
     expect((await rowOf(stage.id))?.status).toBe("PENDING");
-    // La VP sí puede rechazarla con motivo.
     await decideBudgetApprovalAs(
       f.vp,
       stage.id,
       { decision: "REJECTED", note: "No alcanza el rubro" },
       now,
     );
-    // Al aprobar una reasignación que saca plata del rubro.
     const event = await seedApprovedBudgetEvent({
       committeeId: f.committeeId,
       budgetId: f.budgetId,
@@ -191,7 +185,6 @@ describe("lo comprometido por las compras aprobadas", () => {
     const f = await fixture();
     const whole = await f.purchase(600, "Carpas");
     await f.approve(whole.id);
-    // Disponible entero: "$ 400", sin coma ni ",00".
     await expect(f.purchase(500, "Exceso entero")).rejects.toThrow(/\$\s*400(?!,)/);
 
     const fractional = await f.purchase(100.5, "Cables");
@@ -200,7 +193,6 @@ describe("lo comprometido por las compras aprobadas", () => {
       committed: 700.5,
       available: 299.5,
     });
-    // Disponible con centavos: "$ 299,50" (dos decimales exactos).
     await expect(f.purchase(300, "Exceso con centavos")).rejects.toThrow(/\$\s*299,50\b/);
   });
 });
@@ -262,7 +254,6 @@ describe("anular una compra", () => {
     expect(await cancellationsOf(purchase.id)).toHaveLength(1);
     expect((await unpaidPurchases()).map((row) => row.id)).not.toContain(purchase.id);
     expect(await noticesTo(f.vp.personId)).toContain(tList("T-5213")[1]);
-    // El historial del presupuesto conserva la decisión y, aparte, quién desistió y cuándo.
     const history = (await getBudgetSummary(f.budgetId))?.budgetApprovals ?? [];
     expect(history.find((row) => row.id === purchase.id)).toMatchObject({
       cancellation: "CANCELLED",
@@ -326,7 +317,6 @@ describe("anular una compra", () => {
       cancellation: "REVOKED",
       cancelledAs: "PRESIDENCY",
     });
-    // La VP que asume después no la vuelve a anular.
     await seedAppointment(f.vp.personId, f.termId, "VP_FINANCE");
     await expect(revokePurchaseAs(f.vp, purchase.id, { note: "Otra vez" }, now)).rejects.toThrow(
       stale,

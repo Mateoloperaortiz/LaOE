@@ -15,8 +15,6 @@ import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { Reconciliation } from "./_ui/Reconciliation";
 
-// Panel de la gamificación (ADR-067).
-
 export const metadata: Metadata = { title: tList("T-2405")[0] };
 
 export default async function GamificationPage({ searchParams }: PageProps<"/admin/gamificacion">) {

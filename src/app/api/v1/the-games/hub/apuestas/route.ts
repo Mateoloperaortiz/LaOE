@@ -12,9 +12,8 @@ import { ipFromHeaders } from "@/shared/lib/request";
 import { logUnavailable } from "../../unavailable";
 import { hubJson, hubPreflight, sessionOf, writeAllowed } from "../shared";
 
-// La apuesta del capitán desde DÍAS (ADR-096): `pick` es el número del equipo elegido. Usa el mismo
-// núcleo que el operador y devuelve el estado nuevo del hub, o el motivo en `error`. El código de
-// estado de un rechazo sale de la razón que trae el error del dominio, nunca de su texto (ADR-114).
+// `pick` es el número del equipo elegido (ADR-096). El código de estado de un rechazo sale de la
+// razón que trae el error del dominio, nunca de su texto (ADR-114).
 
 export const dynamic = "force-dynamic";
 

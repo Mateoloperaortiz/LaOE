@@ -55,7 +55,6 @@ interface CommitteeMembershipView {
   leftAt: Date | null;
 }
 
-/** Cada pertenencia, por su `id`, con sus cargos vivos: solo lo que la interfaz muestra de ellos. */
 export async function withRoles<Row extends { id: string }>(
   exec: Executor,
   rows: Row[],
@@ -159,7 +158,6 @@ export interface CurrentCommittees {
   isNew: boolean;
 }
 
-/** Los comités vivos de la persona en el término actual (inicio de Mi OE, directorio, carnet). */
 export async function getCurrentCommittees(
   personId: string,
   exec: Executor = getDb(),
@@ -203,7 +201,7 @@ export async function lockCommitteeChanges(tx: Tx, personId: string): Promise<vo
 }
 
 /**
- * Los mismos comités vivos, para quien va a armar un cambio sobre ellos dentro de su comando: lo que
+ * Para quien va a armar un cambio sobre los comités de la persona dentro de su comando: lo que
  * devuelve no cambia hasta que la transacción confirme (ADR-121 regla 15).
  */
 export async function getCurrentCommitteesForUpdate(
@@ -250,7 +248,6 @@ async function liveCommitteesPayload(
   }));
 }
 
-/** Avisa que cambiaron los comités o los cargos de la persona en el término, con los que quedan vivos. */
 export async function emitCommitteesChanged(
   ctx: CommandContext,
   personId: string,
@@ -286,7 +283,6 @@ export async function findCommitteeMembership(
   return row ?? null;
 }
 
-/** La pertenencia viva de la persona al comité, o T-2173. */
 export async function requireLiveCommitteeMembership(
   exec: Executor,
   personId: string,
@@ -299,7 +295,6 @@ export async function requireLiveCommitteeMembership(
   return row;
 }
 
-/** Deja los cargos de una pertenencia como dice la lista; si cambian, lo audita y lo avisa. */
 export async function changeRoles(
   ctx: CommandContext,
   member: CommitteeMembershipRef,
@@ -336,9 +331,8 @@ export async function createCommitteeMembership(
 const COMMITTEE_CHANGE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
 /**
- * Deja las pertenencias de la persona en un término como dice la lista: cierra las que ya no figuran
- * (con sus cargos), actualiza las que siguen y crea las nuevas. No toma el candado del ciclo de
- * membresía: la admisión llega con la fila de `person`, y pedirlo acá invertiría el orden.
+ * `rows` es la lista completa: cierra las que ya no figuran, con sus cargos. No toma el candado del
+ * ciclo de membresía: la admisión llega con la fila de `person`, y pedirlo acá invertiría el orden.
  */
 export async function setCommitteeMemberships(
   ctx: CommandContext,
@@ -380,7 +374,6 @@ function wantedCommittees(rows: CommitteeMembershipInput[]): WantedCommittees {
   );
 }
 
-/** Si las pertenencias vivas son exactamente las pedidas: comités, transferencia y cargos. */
 function alreadyHolds(live: LiveCommitteePayload[], wanted: WantedCommittees): boolean {
   return (
     live.length === wanted.size &&
@@ -395,7 +388,6 @@ function alreadyHolds(live: LiveCommitteePayload[], wanted: WantedCommittees): b
   );
 }
 
-/** Los activos necesitan entre `committees.min` y `committees.max` comités. */
 async function assertCommitteeCount(size: number): Promise<void> {
   const [min, max] = await Promise.all([
     requireConfig("committees.min"),
@@ -422,7 +414,6 @@ async function assertNoneInactive(tx: Tx, committeeIds: string[]): Promise<void>
   }
 }
 
-/** Cierra, actualiza y crea las pertenencias hasta dejar las de la lista. */
 async function applyCommittees(
   ctx: CommandContext,
   ref: { personId: string; termId: string },

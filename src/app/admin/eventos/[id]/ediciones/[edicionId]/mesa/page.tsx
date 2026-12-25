@@ -21,8 +21,8 @@ import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { findEdition, requireEdition } from "../edition";
 import { addDirectorAction, removeDirectorAction } from "./actions";
 
-// Mesa directiva de una edición de macroevento (ADR-060): la elige la Asamblea; ADMIN registra aquí
-// el resultado con un titular y una codirección por cargo del catálogo.
+// La mesa la elige la Asamblea; ADMIN registra aquí el resultado, con un titular y una codirección
+// por cargo del catálogo (ADR-060).
 
 export async function generateMetadata({
   params,

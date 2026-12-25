@@ -61,7 +61,6 @@ async function handoverRolesOf(personId: string): Promise<HandoverRole[]> {
   return [...handoverRoles.values()];
 }
 
-/** Los documentos de empalme de los cargos que la persona tiene o va a tener. */
 export async function listHandoverDocsFor(personId: string): Promise<HandoverDocView[]> {
   const handoverRoles = await handoverRolesOf(personId);
   if (handoverRoles.length === 0) return [];
@@ -127,7 +126,6 @@ async function saveHandover(
     })
     .onConflictDoUpdate({
       target: [handoverDoc.committeeId, handoverDoc.roleCode],
-      // Editar deja el documento sin verificar.
       set: {
         body,
         updatedById: personId,
@@ -176,7 +174,6 @@ interface CommitteeHandoverStatus {
   verifiedAt: Date | null;
 }
 
-/** El estado de los documentos de un comité, para su pantalla en la Operación. */
 export async function listCommitteeHandover(
   committeeId: string,
 ): Promise<CommitteeHandoverStatus[]> {

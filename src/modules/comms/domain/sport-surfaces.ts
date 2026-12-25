@@ -160,7 +160,6 @@ function displayStateOf(match: Snapshot["match"], version: number) {
   );
 }
 
-/** Si a este dispositivo le toca esta versión del marcador. */
 function awaitsVersion(row: Device, status: string, version: number): boolean {
   if (version <= row.deliveredVersion) return false;
   const started = row.deliveredVersion >= 0;

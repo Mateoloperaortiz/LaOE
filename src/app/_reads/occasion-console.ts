@@ -17,7 +17,6 @@ import {
 } from "@/modules/people";
 import { groupBy } from "@/shared/lib/group-by";
 
-/** La consola de una ocasión: cada registro con su persona, sus comités vigentes y su excusa. */
 export async function loadOccasionConsole(
   occasion: Pick<OccasionListRow, "id" | "termId">,
   { q, status }: { q: string; status: CheckInStatus | undefined },

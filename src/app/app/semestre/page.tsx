@@ -8,8 +8,8 @@ import { Cartel, Numeral, SelloOE } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { Section } from "../_ui/Section";
 
-// «Tu semestre en la OE» (ADR-173): el resumen de un semestre cerrado, en la capa de marca. Se abre
-// cuando cerró la permanencia del semestre; antes los números todavía cambian. Solo de la persona.
+// «Tu semestre en la OE» (ADR-173). Se abre cuando cerró la permanencia del semestre: antes los
+// números todavía cambian. Solo muestra lo de la propia persona.
 
 export const metadata: Metadata = { title: tList("T-4961")[0] };
 

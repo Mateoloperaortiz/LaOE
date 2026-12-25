@@ -41,8 +41,6 @@ import {
   uploadKey,
 } from "./media-pure";
 
-// Medios (ADR-022, ADR-033): subida directa prefirmada, confirmación, y entrega por redirección.
-
 export type MediaRow = typeof mediaAsset.$inferSelect;
 
 const visibilitySchema = z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC");
@@ -274,7 +272,7 @@ const refColumns = {
   variants: mediaAsset.variants,
 };
 
-/** Medio público y listo por id, o null; para portadas de eventos y ediciones. */
+/** `null` si el medio no es público o no está listo. */
 export const getPublicMediaRef = cache(async (id: string): Promise<MediaRef | null> => {
   const [row] = await getDb()
     .select(refColumns)
@@ -290,7 +288,7 @@ export const getPublicMediaRef = cache(async (id: string): Promise<MediaRef | nu
   return row ?? null;
 });
 
-/** Opciones para elegir una portada en el admin: medios públicos listos, los más nuevos primero. */
+/** Los más nuevos primero. */
 export async function listReadyPublicMedia(): Promise<Array<{ id: string; label: string }>> {
   const rows = await getDb()
     .select({

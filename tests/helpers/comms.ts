@@ -4,13 +4,10 @@ import type { MailMessage, MailTransport } from "@/shared/adapters/mail";
 import type { PushPayload } from "@/shared/adapters/pusher";
 import { deferred, queuedForLock } from "./locks";
 
-/** Lo que comparten las pruebas de avisos: un dispositivo, un proveedor de mentira y un vecino que falla. */
-
 export const DEVICE_KEYS = { p256dh: "p".repeat(32), auth: "a".repeat(16) };
 
 export const fcmEndpoint = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
 
-/** La persona activa los avisos en un dispositivo sintético. */
 export function subscribeDevice(
   personId: string,
   endpoint: string,
@@ -25,7 +22,6 @@ export function subscribeDevice(
   );
 }
 
-/** Un servicio de push que acepta todo y le pasa a `note` el dispositivo y el aviso de cada envío. */
 export function acceptPushes(
   note: (endpoint: string, payload: PushPayload) => void,
 ): NonNullable<Parameters<typeof setPushSenderForTests>[0]> {
@@ -35,7 +31,6 @@ export function acceptPushes(
   };
 }
 
-/** Un servicio de push que acepta todo y deja en `inbox` el dispositivo de cada envío. */
 export const pushInto = (inbox: string[]) =>
   acceptPushes((endpoint) => {
     inbox.push(endpoint);

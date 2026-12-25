@@ -22,7 +22,7 @@ import { deleteAccessGrantsFor, lockAccessGrantsOf } from "./access-grant";
 import type { ActorPermission } from "./actor";
 import { normalizeEmail } from "./pure";
 
-// Permisos técnicos (ADR-011): ADMIN, líder de comité y junta. Se conceden con step-up y quedan auditados.
+// Permisos técnicos (ADR-011): se conceden con step-up y quedan auditados.
 
 export const PERMISSION_CODES = permissionCode.enumValues;
 
@@ -78,7 +78,6 @@ export async function listPermissions(params: PermissionListParams): Promise<Pag
   return { total, rows: await describePermissions(rows, committees) };
 }
 
-/** Le pone a cada permiso el nombre de la persona, el de quien lo concedió y el del comité. */
 async function describePermissions(
   rows: (typeof permission.$inferSelect)[],
   committees: { id: string; name: string }[],

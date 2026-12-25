@@ -5,10 +5,8 @@ import { labelsFromProps, tLabels } from "@/shared/copy/client";
 import { fillCopy } from "@/shared/copy/format";
 import { afterPoll, type LiveStatus, showsAsCurrent } from "./console-live";
 
-// Contador en vivo (ADR-035): pide el JSON de la ocasión cada pocos segundos, se pausa con la
-// pestaña oculta y redibuja el QR con el código rotativo vigente. Sin websockets. Si un sondeo
-// responde con error, avisa y deja de mostrar el QR, el código y el enlace que lo lleva hasta que
-// la casa vuelva a responder (ADR-122, `console-live.ts`).
+// El sondeo se pausa con la pestaña oculta. Si responde con error, avisa y deja de mostrar el QR,
+// el código y su enlace hasta que la casa vuelva a responder (ADR-122, `console-live.ts`).
 
 export interface LiveData {
   status: string;
@@ -54,10 +52,8 @@ const COUNTER_LABELS = tLabels("T-585", COUNTER_ORDER);
 const ATTENDANCE_LABELS = tLabels("T-3578", ["FULL", "PARTIAL"] as const);
 const LIST_LABELS = tLabels("T-3579", ["FIRST", "SECOND"] as const);
 
-/** Cada cuánto pregunta el sondeo. */
 const POLL_MS = 4_000;
 
-/** Cada cuánto pregunta el sondeo mientras el flujo en vivo está abierto (ADR-179). */
 const STREAMING_POLL_MS = 10_000;
 
 type Live = {
@@ -76,12 +72,12 @@ const toLive = (data: LiveData, status: LiveStatus): Live => ({
 const oneSecondLater = (live: Live): Live =>
   live.secondsLeft > 0 ? { ...live, secondsLeft: live.secondsLeft - 1 } : live;
 
-/** La ocasión al día, por el flujo y por el sondeo. */
 function useLiveOccasion(occasionId: string, initial: LiveData): Live {
   const [live, setLive] = useState(() => toLive(initial, "live"));
 
-  // Con el flujo SSE abierto el sondeo baja a cada 10 segundos, pero sigue: es el que comprueba la
-  // sesión y el permiso. Si lo rechazan, el flujo se cierra y no puede dar la consola por vigente.
+  // Con el flujo SSE abierto el sondeo espera al menos 10 segundos entre pedidos, pero sigue: es el
+  // que comprueba la sesión y el permiso. Si lo rechazan, el flujo se cierra y no puede dar la
+  // consola por vigente.
   const streaming = useRef(false);
   const source = useRef<EventSource | null>(null);
   const lastPoll = useRef(0);

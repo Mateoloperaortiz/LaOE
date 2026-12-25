@@ -6,7 +6,6 @@ import type { Page } from "@playwright/test";
 // (`ended`).
 
 type HeldCamera = {
-  /** Cuántas veces pidió la página un flujo de video. */
   requests: number;
   /** Los flujos que ya se entregaron. La página no los puede soltar: la prueba mira sus pistas. */
   streams: MediaStream[];
@@ -54,7 +53,6 @@ export async function holdCamera(page: Page): Promise<void> {
   });
 }
 
-/** La persona contesta el permiso: cada pedido que esperaba recibe su flujo de video. */
 export async function grantCamera(page: Page): Promise<void> {
   await page.evaluate(() => {
     for (const grant of (window as WithCamera).heldCamera.pending.splice(0)) {

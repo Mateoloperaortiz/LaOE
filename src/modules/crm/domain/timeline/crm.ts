@@ -16,8 +16,6 @@ import {
   textAt,
 } from "./kit";
 
-// Lo propio de crm y de los formularios: respuestas, inscripciones, pipelines, solicitudes y convocatorias.
-
 /** Una solicitud respondida o retirada se cuenta igual; sin motivo, el texto no deja los dos puntos colgando. */
 function requestOutcome(
   labels: TimelineLabels,

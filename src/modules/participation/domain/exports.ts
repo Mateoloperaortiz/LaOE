@@ -76,7 +76,7 @@ export async function listCheckInsForExport(
   return { rows: mapped, total };
 }
 
-// Export de participaciones en retos (ADR-067): cabeceras T-2570, con datos personales.
+// Cabeceras T-2570; lleva datos personales.
 
 export interface ChallengeParticipationExportRow {
   id: string;
@@ -149,7 +149,7 @@ export async function listParticipationsForExport(
   return { rows: mapped, total: total?.n ?? 0 };
 }
 
-// Export de insignias: cabeceras T-2571, una fila por logro con su persona.
+// Cabeceras T-2571: una fila por logro.
 
 export interface AchievementExportRow {
   id: string;

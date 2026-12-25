@@ -22,7 +22,7 @@ export async function listOutbox(state: OutboxState, limit = 50): Promise<Outbox
     .limit(limit);
 }
 
-/** Trabajos que agotaron sus intentos (tablero del admin, ADR-037). */
+/** Trabajos que agotaron sus intentos. */
 export async function countDeadLetters(): Promise<number> {
   return getDb().$count(outbox, isNotNull(outbox.deadLetterAt));
 }

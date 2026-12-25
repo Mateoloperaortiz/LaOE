@@ -21,7 +21,6 @@ const KEYS: Record<Game2048Move, string> = {
   R: "ArrowRight",
 };
 
-/** Lee las dieciséis casillas del tablero tal como las muestra la página. */
 async function readBoard(page: Page): Promise<number[]> {
   return page
     .locator("#game2048 ol li span[aria-hidden='true']")
@@ -64,11 +63,9 @@ async function visibleScore(page: Page): Promise<number> {
 }
 
 /**
- * Juega bien hasta pasar `threshold` y después se apura a dejar el tablero sin jugadas; con `threshold`
- * 0 lo busca desde el principio. Cuando ya no hay jugada, el tablero se cierra solo y se guarda.
- *
- * Ninguna de las dos maneras asegura el resultado, porque la semilla la reparte el servidor: jugar
- * bien se queda bajo el primer umbral de premio en el 2,4 % de las semillas. Lo que salió se le
+ * Juega bien hasta llegar a `threshold` y después busca el tablero sin jugadas, que se cierra y se
+ * guarda solo; con 0 lo busca desde el principio. La semilla la reparte el servidor y jugar bien no
+ * asegura el premio (el 2,4 % de las semillas no llega al primer umbral): lo que salió se le
  * pregunta a `closingForScore`.
  */
 async function playToTheEnd(page: Page, threshold: number): Promise<void> {
@@ -101,7 +98,6 @@ async function runs() {
   return getDb().select().from(game2048Run);
 }
 
-/** La partida que la página acaba de cerrar. */
 async function lastRun() {
   const [last] = await getDb()
     .select()
@@ -113,10 +109,8 @@ async function lastRun() {
 }
 
 /**
- * Comprueba el cierre de una partida sin suponer su premio: lee el puntaje que quedó en pantalla y
- * exige lo que le toca a ese puntaje, en la página y en la base. `alreadyCredited` son los GH Points
- * que el 2048 ya sumó hoy; devuelve los que sumó esta partida. Deja anotado qué caso vio la
- * corrida, porque no es el mismo cada vez.
+ * No supone el premio: exige el que le toca al puntaje que quedó en pantalla. `alreadyCredited` son
+ * los GH Points que el 2048 ya sumó hoy; devuelve los que sumó esta partida.
  */
 async function closingForScore(page: Page, alreadyCredited: number): Promise<number> {
   const score = await visibleScore(page);
@@ -176,9 +170,8 @@ test("cada partida real muestra el premio de su puntaje y el día acredita una s
   // Leer no reparte semillas: la partida nace al pulsar.
   expect(await runs()).toHaveLength(0);
 
-  // Un día de tres partidas. La primera se juega a cerrar el tablero cuanto antes, que se queda sin
-  // premio y deja libre el crédito; las otras dos se juegan bien, y la que cierre con el crédito del
-  // día ya tomado se guarda igual y no suma. Qué le toca a cada una lo dice su puntaje.
+  // La primera se juega a cerrar cuanto antes, sin premio, y deja libre el crédito; las otras dos
+  // se juegan bien, y la que cierre con el crédito del día ya tomado se guarda igual y no suma.
   let credited = 0;
   for (const [index, threshold] of [0, 1_500, 1_500].entries()) {
     // Con la página recargada, que hoy ya sumó sale de lo que guardó el servidor.
@@ -230,11 +223,10 @@ test("seguir un tablero retomado que ya terminó cierra la partida en vez de dej
   await page.goto("/app/juegos/2048");
   const game = page.locator("#game2048");
   await startRun(page);
-  // El cierre de una partida terminada no llegó a la casa y la persona recargó: la partida sigue
-  // abierta allá y el navegador guarda los movimientos de un tablero al que no le queda jugada.
+  // Es lo que queda cuando el cierre de una partida terminada no llegó a la casa y la persona
+  // recargó.
   await resumeWithoutMoves(page);
   await game.getByRole("button", { name: t("T-2647") }).click();
-  // La salida: la partida se cierra con lo jugado, como la habría cerrado su última jugada.
   await expect(game.getByRole("button", { name: t("T-2633") })).toBeVisible();
   await closingForScore(page, 0);
   expect(await runs()).toHaveLength(1);
@@ -246,10 +238,9 @@ test("un cierre que la casa responde «ya terminó» suelta el tablero y deja em
   await page.goto("/app/juegos/2048");
   const game = page.locator("#game2048");
   await startRun(page);
-  // La persona recargó con un tablero al que no le queda jugada, guardado en el navegador...
   await resumeWithoutMoves(page);
   await expect(game.getByRole("button", { name: t("T-2647") })).toBeVisible();
-  // ...y antes de decidir, cierra esa misma partida desde otra pestaña.
+  // Antes de decidir, la persona cierra esa misma partida desde otra pestaña.
   const other = await page.context().newPage();
   await other.goto("/app/juegos/2048");
   const otherGame = other.locator("#game2048");
@@ -262,7 +253,6 @@ test("un cierre que la casa responde «ya terminó» suelta el tablero y deja em
   // esa partida ya terminó.
   await game.getByRole("button", { name: t("T-2647") }).click();
   await expect(game.getByText(t("T-2656"))).toBeVisible();
-  // La salida: el tablero suelta la partida, deja de estar en juego y se puede empezar otra.
   await expect(game.getByRole("button", { name: t("T-2633") })).toBeVisible();
   await expect(game.getByRole("button", { name: tList("T-2639")[0] })).toHaveCount(0);
   await startRun(page);

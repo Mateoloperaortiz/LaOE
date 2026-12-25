@@ -17,9 +17,9 @@ import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Revisar y anular una entrega toman su fila con candado y recién después miran su estado.
-// Estas pruebas los llaman a la vez: sin esa espera, dos revisiones de la misma entrega valdrían
-// las dos y una anulación leería «pendiente» de una entrega que ya se estaba aprobando.
+// Revisar y anular una entrega toman su fila con candado antes de mirar su estado: sin esa espera,
+// dos revisiones valdrían las dos y una anulación leería «pendiente» de una entrega que ya se
+// estaba aprobando.
 
 const POINTS = 5;
 
@@ -95,7 +95,6 @@ function annul(f: Fixture, actor = f.reviewer) {
   return annulParticipationAs(actor, f.participationId, "Anulación de prueba");
 }
 
-/** Exactamente una pierde, y con un error de dominio: devuelve su mensaje. */
 function loserOf(outcomes: PromiseSettledResult<unknown>[]): string {
   expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(
     outcomes.length - 1,

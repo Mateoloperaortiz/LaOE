@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ruleFormLabels } from "@/app/admin/_kit/rule-form";
 import { tList } from "@/shared/copy";
 
-// Las opciones que el formulario de reglas de permanencia arma con un orden escrito en su archivo
-// (`src/app/admin/_kit/rule-form.ts`, ADR-126). El formulario ofrece siete categorías y T-566 trae
-// ocho piezas, porque el dominio de permanencia no admite `INDUCTION` en una regla. Acá queda qué
-// pieza lleva cada opción, comparada con posiciones literales de la lista.
+// El orden de las opciones está escrito en `rule-form.ts` (ADR-126) y se compara con posiciones
+// literales de la lista. T-566 trae una pieza de más: el dominio no admite `INDUCTION` en una
+// regla.
 
 function options(code: Parameters<typeof tList>[0], values: readonly string[]) {
   const list: readonly string[] = tList(code);

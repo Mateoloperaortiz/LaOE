@@ -14,7 +14,6 @@ export function verifyVitestReport(report) {
   return { cases: report.numTotalTests, files: report.testResults.length };
 }
 
-/** Un informe por partición, ni uno menos. */
 function verifyPartitionCount(reports, partitions, { missing, family }) {
   assert(Array.isArray(partitions) && partitions.length > 0, missing);
   assert.equal(
@@ -78,7 +77,6 @@ function casesByKey(report) {
   return result;
 }
 
-/** Lo que exige el CI de la corrida de un runner, antes de mirar caso por caso. */
 function verifyE2eRun({ config, stats }, shard) {
   assert.equal(config?.workers, 1, "Cada partición exige un worker");
   assert.equal(config.forbidOnly, true, "CI debe rechazar pruebas enfocadas");
@@ -88,7 +86,6 @@ function verifyE2eRun({ config, stats }, shard) {
   }
 }
 
-/** El único resultado de un caso, que aprobó sin reintentos ni errores. */
 function passedResult(key, test) {
   assert.equal(test.expectedStatus, "passed", `Se esperaba un fallo en ${key}`);
   assert.equal(test.status, "expected", `Estado final incorrecto en ${key}`);

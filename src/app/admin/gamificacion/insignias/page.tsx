@@ -16,10 +16,6 @@ import { BadgeCatalog } from "./_ui/BadgeCatalog";
 import { BoosterTable, GrantBoosterForm, PersonSearch } from "./_ui/ManualBoosters";
 import { SpecialBadgeForm } from "./_ui/SpecialBadgeForm";
 
-// Insignias (ADR-067): catálogo con desbloqueos, alta de ediciones especiales vinculadas a una
-// ocasión o a un reto, el bloque de boosters manuales y la lista de logros revocados cuyo booster ya
-// se usó.
-
 export const metadata: Metadata = { title: tList("T-2405")[4] };
 
 export default async function BadgesPage({

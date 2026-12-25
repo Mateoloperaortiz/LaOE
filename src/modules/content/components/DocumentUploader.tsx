@@ -26,7 +26,6 @@ type Props = {
   labels: Labels;
 };
 
-// Subida de un PDF de normativa (ADR-034).
 export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Props) {
   const router = useRouter();
   const base = useId();

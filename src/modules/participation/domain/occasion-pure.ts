@@ -66,7 +66,6 @@ export interface WindowConfig {
   closesMinutesAfter: number;
 }
 
-/** Ventana por defecto alrededor del inicio (`checkin.defaultWindow`). */
 export function defaultWindow(
   startsAt: Date,
   config: WindowConfig,

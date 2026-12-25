@@ -12,9 +12,8 @@ import { EmptyState } from "@/shared/ui/States";
 import { Match } from "./_ui/Match";
 import { setCapAction } from "./actions";
 
-// Los pronósticos del Athletic en la Operación (ADR-197): quien lidera el Athletic crea, abre,
-// resuelve y cancela los pronósticos de cada partido; quien decide por la VP de Gestión Humana fija
-// el tope por persona y por partido.
+// Quien lidera el Athletic crea, abre, resuelve y cancela los pronósticos; quien decide por la VP
+// de Gestión Humana fija el tope por persona y por partido (ADR-197).
 
 const [pageTitle] = tList("T-5146");
 export const metadata: Metadata = { title: pageTitle };

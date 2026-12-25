@@ -14,8 +14,6 @@ import {
 import type { ScanResult } from "@/modules/participation/components/scan-loop";
 import { sseComment, sseEvent, sseStream } from "@/shared/lib/sse";
 
-// El flujo SSE (ADR-179) y la cola del registro sin señal (ADR-182).
-
 async function drain(stream: ReadableStream<Uint8Array>): Promise<string> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();

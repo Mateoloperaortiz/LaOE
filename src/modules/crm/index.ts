@@ -1,5 +1,3 @@
-// API pública del módulo crm.
-
 export {
   type BoardColumn,
   type CardView,

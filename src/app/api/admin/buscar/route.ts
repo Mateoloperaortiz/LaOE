@@ -10,9 +10,9 @@ import { tLabels } from "@/shared/copy";
 import { stripAccents } from "@/shared/lib/accents";
 import { formatDateTime } from "@/shared/lib/dates";
 
-// Paleta ⌘K (ADR-190): cada rol busca dentro de su alcance. ADMIN encuentra personas (también por
-// correo), comités, ocasiones y organizaciones; la dirección de un comité, a su gente solo por
-// nombre y sin correo, y sus comités. Los destinos del menú los busca la paleta en el navegador.
+// Cada rol busca dentro de su alcance (ADR-190): ADMIN, personas (también por correo), comités,
+// ocasiones y organizaciones; la dirección de un comité, sus comités y a su gente, solo por nombre
+// y sin correo.
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +76,6 @@ export async function GET(request: Request) {
   return Response.json({ results }, { headers: NO_STORE });
 }
 
-/** Lo que busca quien no es ADMIN: la gente y los comités de su alcance. */
 async function scopedResults(
   roles: Awaited<ReturnType<typeof adminAreaRoles>>,
   q: string,

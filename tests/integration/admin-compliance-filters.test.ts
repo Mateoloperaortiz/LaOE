@@ -5,9 +5,8 @@ import { resolveFilters } from "@/shared/admin-kit/types";
 import { tList } from "@/shared/copy";
 import { truncateAll } from "./db";
 
-// El recurso de cumplimiento del kit ofrece seis filtros (`filtro` en su barra y en la URL del
-// exporte), cada uno con la etiqueta de su posición en T-789. Como la tabla de enum-label-pairs,
-// compara con posiciones literales de la lista y no con el orden que lee el código (ADR-126).
+// Compara con posiciones literales de T-789 y no con el orden que lee el código, como la tabla de
+// enum-label-pairs (ADR-126).
 
 describe("los filtros del recurso de cumplimiento", () => {
   beforeEach(truncateAll);

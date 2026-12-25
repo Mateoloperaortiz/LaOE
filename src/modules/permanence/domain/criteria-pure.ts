@@ -37,7 +37,6 @@ interface Outcome {
 
 type RuleOf<C extends Computation> = Extract<Rule, { computation: C }>;
 
-/** Lleva un puntaje al rango del criterio: de cero a su peso, con dos decimales. */
 function capped(value: number, weight: number): number {
   return Math.min(weight, Math.max(0, roundToHundredths(value)));
 }
@@ -175,7 +174,7 @@ function groupStanding(
   };
 }
 
-/** Valor del tramo alcanzado con `count` grupos buenos (tramos ordenados por cantidad). */
+/** Valor del tramo más alto que alcanzan `count` grupos buenos. */
 export function tierFor(
   tiers: ReadonlyArray<{ count: number; value: number }>,
   count: number,
@@ -384,7 +383,6 @@ function withBonuses(criterion: CriterionResult, bonuses: PersonFacts["bonuses"]
   };
 }
 
-/** El resultado de un criterio, con sus bonos aplicados. */
 export function criterionResult(rule: Rule, scoring: Scoring): CriterionResult {
   const { achieved, remaining, detail } = outcomeOf(rule, scoring);
   const criterion: CriterionResult = {

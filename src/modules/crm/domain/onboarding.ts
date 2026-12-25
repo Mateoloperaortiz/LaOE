@@ -8,8 +8,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { onboardingProgress } from "../schema";
 
-// Onboarding de nuevos (02-crm.md): los pasos salen de `onboarding.steps`; cada uno se marca a mano
-// o con evidencia automática, por persona y término.
+// Los pasos salen de `onboarding.steps`; cada uno se marca a mano o con evidencia automática, por
+// persona y término.
 
 interface OnboardingStep {
   key: string;
@@ -34,7 +34,7 @@ export async function getOnboarding(personId: string, termId: string): Promise<O
   }));
 }
 
-/** Marca un paso como hecho; devuelve false si ya lo estaba. */
+/** Devuelve false si ya estaba hecho o si la persona no es operativa. */
 export async function markOnboardingStep(
   ctx: CommandContext,
   personId: string,

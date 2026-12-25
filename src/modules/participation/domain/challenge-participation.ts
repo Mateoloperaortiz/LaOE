@@ -121,7 +121,6 @@ export async function updateParticipation(
   );
 }
 
-/** Cierra la participación a nombre de quien ejecuta el comando. */
 export function decideParticipation(
   ctx: CommandContext,
   id: string,
@@ -180,7 +179,6 @@ export async function emitRejected(
   );
 }
 
-/** Todas las participaciones de una persona (para Mis datos, G-T6). */
 export async function listParticipationsForPerson(personId: string): Promise<ParticipationRow[]> {
   return getDb()
     .select()

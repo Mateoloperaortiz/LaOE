@@ -46,9 +46,8 @@ describe("mesa directiva de macroevento", () => {
   });
 
   it("desde la mesa de una edición, el cargo de dirección de otra edición responde como si no existiera y sigue en su mesa; desde la suya se quita", async () => {
-    // ADR-122: el dueño que manda la página es la edición de su mesa, y el cargo es de otra edición
-    // de verdad, no un cargo de junta sin edición (ese caso está en
-    // people-appointment-owner.test.ts).
+    // El cargo es de otra edición de verdad: el caso de un cargo de junta sin edición está en
+    // `people-appointment-owner.test.ts` (ADR-122).
     const termId = await seedTerm();
     const inventiva = await editionOf();
     const enFemenino = await editionOf("enfemenino");

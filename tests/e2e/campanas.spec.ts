@@ -12,9 +12,8 @@ import { drainEvents } from "./outbox";
 import { openAs } from "./sessions";
 import { passStepUpIfNeeded } from "./stepup";
 
-// Campañas (ADR-038): plantilla y campaña e2e- a un segmento que solo contiene al
-// miembro (por su programa e2e-campana), envío con step-up al mailer de consola, el miembro se da
-// de baja por su enlace y una segunda campaña lo omite.
+// Campañas (ADR-038): el segmento solo contiene al miembro, por su programa e2e-campana, y el envío
+// sale por el mailer de consola.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

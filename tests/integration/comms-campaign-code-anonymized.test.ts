@@ -29,11 +29,8 @@ import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 // El correo de una campaña y el del código de ingreso cuando la persona se anonimiza mientras salen
-// (ADR-120). La limpieza de `comms` corre una sola vez, al procesar `person.anonymized`: el
-// registro que se escriba después queda para siempre a nombre de alguien anonimizado. Los dos
-// correos viajan sin transacción abierta (ADR-115; el código sale dentro del request), así que a la
-// persona se la retiene solo para escribir el registro. El proveedor de correo es el de pruebas y
-// se deja retener; el lote, el pedido del código, la anonimización y el poller son los reales.
+// (ADR-120). La limpieza de `comms` corre una sola vez: un registro escrito después quedaría para
+// siempre a nombre de alguien anonimizado.
 
 // La hora programada queda en el futuro del reloj real: así programar no encola el arranque inmediato
 // y el tick corre con el instante que le pasa la prueba.
@@ -48,7 +45,7 @@ let gate = mailGate();
 
 const sentTo = () => mails.map((mail) => mail.to).sort();
 
-/** Una campaña a todas las personas de la prueba, programada para `DUE` y con lote para todas. */
+/** El lote de 60 por minuto alcanza para todas las personas de la prueba. */
 async function scheduleCampaign(): Promise<string> {
   await setPerMinute(60);
   return scheduleCampaignAt(DUE, await seedCampaignParts());
@@ -61,10 +58,9 @@ async function waitForHeldMail(sending: Promise<unknown>): Promise<void> {
 }
 
 /**
- * Lo que hace GH desde otra llamada mientras `sending` tiene su correo retenido en el proveedor: el
- * pedido de borrado, la anonimización y el poller que procesa `person.anonymized`. Después suelta el
- * correo. El pedido llega recién acá para que la prueba no dependa de si a quien pidió el borrado le
- * sigue saliendo el correo.
+ * GH anonimiza a la persona mientras `sending` tiene su correo retenido en el proveedor, y después
+ * lo suelta. El pedido de borrado llega recién acá para que la prueba no dependa de si a quien lo
+ * pidió le sigue saliendo el correo.
  */
 async function anonymizeWhileInFlight(personId: string, sending: Promise<unknown>): Promise<void> {
   await whileMailHeld(gate, sending, async () => {

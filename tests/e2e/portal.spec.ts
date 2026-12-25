@@ -3,7 +3,6 @@ import { t } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
-// Editar y publicar pide la sesión de ADMIN; las rutas públicas no la necesitan.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const PAGES: Array<[string, string]> = [

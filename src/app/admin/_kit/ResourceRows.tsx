@@ -24,7 +24,6 @@ function inlineField({ name, label, type, options, emptyOption, required }: Fiel
   };
 }
 
-/** La tabla del listado, con sus acciones por fila, sus celdas editables y las casillas del lote. */
 export function ResourceRows({
   view,
   rows,

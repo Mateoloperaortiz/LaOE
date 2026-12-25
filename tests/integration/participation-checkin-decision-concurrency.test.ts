@@ -56,7 +56,6 @@ import { truncateAll } from "./db";
 const POINTS = 10;
 const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED", "EXCUSED"] as const;
 
-/** El estado como lo nombra el error de transición (T-676). */
 function notApplicable(status: (typeof STATUSES)[number]): string {
   return t("T-676", { estado: (tLabels("T-597", STATUSES)[status] ?? "").toLowerCase() });
 }
@@ -77,7 +76,6 @@ async function holdDecision(
   );
 }
 
-/** Suelta el término cuando las dos solicitudes ya lo esperan. */
 async function releaseWhenBothWait(held: Held): Promise<void> {
   try {
     await expect.poll(() => waitingOn(held.pid)).toBe(2);
@@ -101,7 +99,6 @@ function manualOccasion(f: Fixture) {
   return seedOccasion(f.termId, { title: "Taller de prueba", points: POINTS, approval: "MANUAL" });
 }
 
-/** Asistencia pendiente de un miembro nuevo en la ocasión, registrada por él mismo. */
 async function pendingAttendance(occasion: { id: string; publicId: string }, email: string) {
   const personId = await seedMember(email);
   const attendance = await checkInSelfAs({ personId, ip: null }, { publicId: occasion.publicId });
@@ -123,7 +120,6 @@ async function requestExcuse(
   return created.id;
 }
 
-/** Recálculos del puntaje de la ocasión que siguen pendientes en el outbox (`score:<ocasión>`). */
 async function pendingScoreRecomputes(occasionId: string): Promise<number> {
   return (await pendingEvents(undefined, `score:${occasionId}`)).length;
 }

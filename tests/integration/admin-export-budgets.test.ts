@@ -9,12 +9,9 @@ import { requestExport } from "../helpers/admin-export";
 import { signInAdmin } from "../helpers/admin-sign-in";
 import { truncateAll } from "./db";
 
-// El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con
-// su etiqueta (T-2286 y T-2202), y no con el código (ADR-126).
-
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
-/** Las filas del CSV, sin el BOM ni la cabecera, como un objeto por fila con las columnas del archivo. */
+/** Un objeto por fila, sin el BOM ni la cabecera. */
 async function exportedBudgets(): Promise<Record<string, string>[]> {
   const response = await requestExport("presupuestos");
   expect(response.status).toBe(200);
@@ -38,8 +35,8 @@ describe("el CSV de presupuestos", () => {
       seedCommittee("abierto", "Comité Abierto"),
       seedCommittee("cerrado", "Comité Cerrado"),
     ]);
-    // Uno por estado: en borrador, abierto con sus dos aprobaciones y cerrado. El cerrado es además
-    // el extraordinario, para que las dos piezas de los tipos salgan en el archivo.
+    // Uno por estado. El cerrado es además el extraordinario, para que las dos piezas de los tipos
+    // salgan en el archivo.
     await createBudgetAs(SYSTEM_ACTOR, { committeeId: draftCommittee, year: 2026 });
     await seedOpenBudget(openCommittee);
     const closed = await createBudgetAs(SYSTEM_ACTOR, {
@@ -62,7 +59,6 @@ describe("el CSV de presupuestos", () => {
       "Comité Abierto": { tipo: kinds[0], estado: statuses[1] },
       "Comité Cerrado": { tipo: kinds[1], estado: statuses[2] },
     });
-    // Tres piezas distintas de cada lista y ningún código del modelo en el archivo.
     expect(new Set([kinds[0], kinds[1]]).size).toBe(2);
     expect(new Set([statuses[0], statuses[1], statuses[2]]).size).toBe(3);
     const cells = rows.flatMap((row) => [row.tipo, row.estado]);

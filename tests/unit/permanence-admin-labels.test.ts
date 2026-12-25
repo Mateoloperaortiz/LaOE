@@ -3,10 +3,8 @@ import { complianceResource, workGroupsResource } from "@/modules/permanence/adm
 import { tList } from "@/shared/copy";
 import { STRANGERS } from "../helpers/strangers";
 
-// Etiquetas de `permanence` que salen de la casa en un CSV del admin: la condición y el estado de
-// cumplimiento de una persona (T-792 y T-791) y el tipo de un grupo de trabajo (T-725). Cada valor
-// lleva la pieza de su posición en la lista, y uno que el orden no trae sale tal cual (decisión
-// abierta 75). Como la tabla de enum-label-pairs, compara con posiciones literales de la lista.
+// Etiquetas que salen de la casa en un CSV del admin, comparadas con posiciones literales de la
+// lista. Un valor que el orden no trae sale tal cual (decisión abierta 75).
 
 type ComplianceRow = Parameters<NonNullable<typeof complianceResource.exportRow>>[0];
 type GroupRow = Parameters<NonNullable<typeof workGroupsResource.exportRow>>[0];

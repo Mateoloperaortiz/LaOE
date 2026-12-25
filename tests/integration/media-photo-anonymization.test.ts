@@ -33,20 +33,16 @@ import { afterBackoff, deliver, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116): con el
-// dominio de verdad, contra Postgres y Garage en local, y por la ruta que entrega un medio. Del
-// bucket solo se simula que falle: rechaza el borrado de una clave o la lectura mientras la prueba
-// lo pida.
+// La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116), contra
+// Postgres y Garage en local. Del bucket solo se simula que falle, mientras la prueba lo pida.
 
 const keys: string[] = [];
 const bucket = vi.hoisted(() => ({
-  /** La clave cuyo borrado rechaza el bucket. */
   rejectsDeleteOf: null as string | null,
   /** El bucket no deja leer: `media.process` falla y queda en espera. */
   unreadable: false,
   /** Lo que pasa justo después de la próxima escritura en el bucket, una sola vez. */
   afterNextPut: null as (() => Promise<unknown>) | null,
-  /** La clave cuya escritura rechaza el bucket. */
   rejectsPutOf: null as string | null,
 }));
 
@@ -100,7 +96,7 @@ interface Uploaded {
   objects: string[];
 }
 
-/** Sube la imagen como hace el navegador y no la confirma: devuelve lo que recibiría la confirmación. */
+/** Devuelve lo que recibiría la confirmación. */
 async function uploadUnconfirmed(
   personId: string,
   purpose: "media" | "photo" = "photo",
@@ -118,7 +114,7 @@ async function uploadUnconfirmed(
   return { key: prepared.key, filename: "retrato", visibility, purpose } as const;
 }
 
-/** Sube como hace el navegador y confirma. Con `process`, además corre el outbox que arma las variantes. */
+/** Con `process`, además corre el outbox que arma las variantes. */
 async function upload(
   personId: string,
   purpose: "media" | "photo",
@@ -142,7 +138,6 @@ async function upload(
   return { id, objects: [input.key, ...variants] };
 }
 
-/** Cuántos medios hay registrados con esa clave. */
 async function registered(key: string): Promise<number> {
   const rows = await getDb()
     .select({ id: mediaAsset.id })
@@ -151,7 +146,6 @@ async function registered(key: string): Promise<number> {
   return rows.length;
 }
 
-/** Cuáles de esas claves siguen en el bucket. */
 async function stillStored(objectKeys: string[]): Promise<string[]> {
   const found = await Promise.all(
     objectKeys.map(async (key) => ((await headObject(key)) ? key : null)),
@@ -159,7 +153,6 @@ async function stillStored(objectKeys: string[]): Promise<string[]> {
   return found.filter((key) => key !== null);
 }
 
-/** Lo que responde la ruta a `/api/media/<id>` a quien tiene sesión como `viewerId`. */
 async function statusFor(viewerId: string, id: string): Promise<number> {
   session.actor = memberActor(viewerId);
   const response = await GET(new Request(`https://oeeafit.com/api/media/${id}?w=480`), {
@@ -189,7 +182,6 @@ describe("la foto propia al anonimizar", () => {
     const other = await seedMember("otra.foto@eafit.edu.co");
     const photo = await upload(leaving, "photo");
     await setOwnPhotoAs({ personId: leaving, ip: null }, photo.id);
-    // Antes: el original, la de 480 y la completa están en el bucket, y otro miembro la recibe.
     expect(photo.objects).toContain(fullVariantKey(photo.id));
     expect(photo.objects).toContain(variantKey(photo.id, 480));
     expect(await stillStored(photo.objects)).toHaveLength(3);
@@ -374,7 +366,6 @@ describe("la foto propia al anonimizar", () => {
   // fila, aunque falle a la mitad y el reintento ya no encuentre el medio (ADR-119). La foto de 1000 de
   // ancho da tres escrituras: 480, 960 y la completa.
 
-  /** Una foto en proceso que se borra, por la anonimización de otro worker, justo después de su primera escritura. */
   async function photoRemovedAfterFirstWrite(email: string, then?: (photoId: string) => void) {
     const leaving = await seedMember(email);
     const photo = await upload(leaving, "photo", { process: false, width: 1000 });

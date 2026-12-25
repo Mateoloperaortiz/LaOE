@@ -38,7 +38,7 @@ function folded(value: string): string {
   return stripAccents(value).toLowerCase();
 }
 
-/** Los destinos cuya etiqueta contiene lo escrito, sin mirar acentos ni mayúsculas. */
+/** Sin mirar acentos ni mayúsculas. */
 export function matchDestinations(destinations: PaletteResult[], query: string): PaletteResult[] {
   const wanted = folded(query.trim());
   if (wanted.length < MIN_QUERY) {
@@ -131,7 +131,7 @@ function PaletteItem({
 }
 
 // Paleta ⌘K (ADR-017, con el alcance de ADR-190): busca los destinos del actor en el navegador y lo
-// demás en el servidor con pg_trgm, y navega con el teclado.
+// demás en el servidor.
 export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);

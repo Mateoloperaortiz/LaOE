@@ -53,7 +53,6 @@ export function AdminCheckbox({
   id: string;
   name: string;
   label: string;
-  /** Una ayuda debajo, que la casilla anuncia como su descripción. */
   help?: string;
   defaultChecked?: boolean;
   disabled?: boolean;

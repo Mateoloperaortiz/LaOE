@@ -14,8 +14,6 @@ import { uniqueIds } from "@/shared/lib/unique-ids";
 import { committee, committeeMembership, committeeStatus } from "../schema";
 import { committeeLifecycleError } from "./committee-lifecycle-pure";
 
-// Comités: ficha editorial con logo, presentación y contacto (03-modelo-de-datos.md).
-
 export type CommitteeRow = typeof committee.$inferSelect;
 export type CommitteeStatus = CommitteeRow["status"];
 
@@ -101,7 +99,6 @@ export async function listAllCommittees(exec: Executor = getDb()): Promise<Commi
 /** Los estados que siguen recibiendo gente (ADR-073). */
 export const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
 
-/** Las pertenencias vivas de un término: quien ya salió del comité no cuenta. */
 export const liveCommitteeMembershipIn = (termId: string) =>
   and(eq(committeeMembership.termId, termId), isNull(committeeMembership.leftAt));
 
@@ -124,7 +121,7 @@ export async function listCommitteesForSelection(
     .orderBy(asc(committee.name));
 }
 
-/** Ids de los comités vivos, para los cálculos que no pueden leer la tabla de `people`. */
+/** Para los cálculos que no pueden leer la tabla de `people`. */
 export async function listLiveCommitteeIds(): Promise<Set<string>> {
   const rows = await getDb()
     .select({ id: committee.id })
@@ -147,7 +144,7 @@ export async function searchCommittees(
     .limit(6);
 }
 
-/** Ficha editorial pública: logo, presentación y contacto; el roster nunca sale (ADR-014). */
+/** El roster nunca sale en la ficha pública (ADR-014). */
 export interface PublicCommittee {
   id: string;
   slug: string;
@@ -215,7 +212,6 @@ export function toCommitteeRef(
   };
 }
 
-/** Los comités de estos ids, que pueden venir repetidos o nulos. */
 export const listCommitteesByIds = cache(
   async (ids: ReadonlyArray<string | null>): Promise<CommitteeRef[]> => {
     const wanted = uniqueIds(ids);

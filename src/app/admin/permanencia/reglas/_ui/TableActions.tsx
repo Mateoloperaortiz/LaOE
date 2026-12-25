@@ -4,7 +4,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { RecordButton } from "../../../_kit/RecordForm";
 import { applyTemplateAction, copyPreviousAction, lockTableAction } from "../actions";
 
-/** Lo que GH puede hacerle a la tabla que muestra la página; `fields` la identifica. */
+/** `fields` identifica la tabla que muestra la página. */
 export function TableActions({
   view,
   base,

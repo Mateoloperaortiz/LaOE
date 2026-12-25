@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { ErrorNotice } from "@/shared/ui/Notice";
 
-/** El panel lateral de un registro, con el rechazo de su última action arriba. */
 export function RecordPanel({
   title,
   closeHref,

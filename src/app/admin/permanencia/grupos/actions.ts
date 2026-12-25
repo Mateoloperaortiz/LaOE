@@ -9,7 +9,7 @@ import { idSchema } from "@/app/_lib/form";
 import { seedWorkCommitteesAs } from "@/modules/permanence";
 import { getTerm } from "@/modules/terms";
 
-// Sembrar los comités de trabajo del término (ADR-036): ADMIN; idempotente por código.
+// Idempotente por código (ADR-036).
 
 export async function seedWorkCommitteesAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));

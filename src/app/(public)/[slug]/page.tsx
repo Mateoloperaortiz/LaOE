@@ -13,8 +13,8 @@ import { EditablePage } from "../_ui/EditablePage";
 import { OpenAdmissionLabel } from "../_ui/OpenAdmissionLabel";
 import { findOpenAdmission } from "../_ui/open-admission";
 
-// Páginas fijas y editables del portal (La OE, Unirse, Privacidad y las que el admin cree después).
-// Las rutas estáticas (cartelera, eventos, comités) tienen prioridad sobre este segmento.
+// Páginas del portal que edita el admin. Las rutas estáticas (cartelera, eventos, comités) tienen
+// prioridad sobre este segmento.
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;

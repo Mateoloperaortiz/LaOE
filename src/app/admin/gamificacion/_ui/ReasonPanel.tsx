@@ -4,7 +4,6 @@ import { ReasonField } from "../../_kit/fields";
 import { PanelForm } from "../../_kit/PanelForm";
 import { annulAction } from "../revision/actions";
 
-/** Panel que pide el motivo de una acción; los avisos van como hijos. */
 export function ReasonPanel({
   title,
   label = t("T-2526"),

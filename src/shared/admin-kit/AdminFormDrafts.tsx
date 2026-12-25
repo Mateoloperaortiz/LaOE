@@ -7,8 +7,10 @@ type DraftValue = { name: string; value: string; checked?: boolean; files?: File
 type DraftStore = Map<string, unknown>;
 const DraftContext = createContext<DraftStore | null>(null);
 
-/** Memoria de la navegación administrativa: los errores de una acción pueden remontar su formulario.
- * Se descarta al salir/cambiar de operación. No usa almacenamiento persistente ni pone datos en URL. */
+/**
+ * Los errores de una acción pueden remontar su formulario: el borrador vive en memoria hasta salir
+ * o cambiar de operación, nunca en almacenamiento persistente ni en la URL.
+ */
 export function AdminFormDrafts({ children }: { children: ReactNode }) {
   const [drafts] = useState<DraftStore>(() => new Map());
   const pathname = usePathname();

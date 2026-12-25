@@ -90,7 +90,6 @@ function NewContactForm({ unitId }: { unitId: string }) {
   );
 }
 
-/** Una dependencia con su gente, y el formulario para sumar a alguien. */
 export function UnitSection({ unit, media }: { unit: Unit; media: Media }) {
   return (
     <section

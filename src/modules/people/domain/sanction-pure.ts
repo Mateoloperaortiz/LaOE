@@ -1,8 +1,7 @@
 import { addDays, addMonths, addYears } from "@/shared/lib/dates-pure";
 import type { sanction } from "../schema";
 
-// Faltas y sanciones sin I/O (Regl. cap. 9 y Anexo 1; ADR-060): duraciones, vigencia, suspensión de
-// derechos y la advertencia de expulsión que el cierre convierte en propuesta.
+// Faltas y sanciones del Reglamento (cap. 9 y Anexo 1; ADR-060), sin I/O.
 
 export const SANCTION_KINDS = ["WARNING", "MINOR", "MAJOR", "SUSPENSION", "OFFICE_BAN"] as const;
 
@@ -97,7 +96,6 @@ export function suspendedUntil(items: ReadonlyArray<SanctionLike>, onKey: string
   return ends.sort().at(-1) ?? null;
 }
 
-/** Inhabilitado para cargos directivos ese día (Regl. art. 63 y 64). */
 export function hasOfficeBan(items: ReadonlyArray<SanctionLike>, onKey: string): boolean {
   return items.some((item) => item.kind === "OFFICE_BAN" && isLive(item, onKey));
 }

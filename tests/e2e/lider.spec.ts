@@ -7,8 +7,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { homeCommittee, memberPerson } from "./identities";
 
-// Vista de líder (ADR-035): el miembro de pruebas recibe COMMITTEE_LEADER de su comité por SQL,
-// entra al admin recortado y crea la serie semanal.
+// Vista de líder (ADR-035): el admin recortado al comité propio.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test("el líder entra a su comité, crea la serie semanal y no ve el resto del admin", async ({

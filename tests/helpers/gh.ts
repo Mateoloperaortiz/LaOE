@@ -43,7 +43,7 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
   return { personId, ip: null };
 }
 
-/** GH suspende diez días a una persona: queda con los derechos suspendidos desde hoy. */
+/** La suspensión va desde hoy y dura diez días. */
 export function suspendMember(gh: Actor, personId: string, termId: string): Promise<unknown> {
   return recordSanctionAs(
     gh,
@@ -59,7 +59,6 @@ export function suspendMember(gh: Actor, personId: string, termId: string): Prom
   );
 }
 
-/** GH deja a una persona en periodo de prueba en ese semestre. */
 export function putOnProbation(gh: Actor, personId: string, termId: string): Promise<unknown> {
   return setProbationAs(gh, personId, termId, {
     probation: true,
@@ -67,7 +66,6 @@ export function putOnProbation(gh: Actor, personId: string, termId: string): Pro
   });
 }
 
-/** Una persona pide que borren sus datos y se la anonimiza; firma el sistema si no se dice quién. */
 export async function anonymize(personId: string, by: Actor = SYSTEM_ACTOR): Promise<void> {
   await requestDeletionAs({ personId, ip: null });
   await anonymizePersonAs(by, personId);

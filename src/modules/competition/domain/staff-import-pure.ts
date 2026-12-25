@@ -3,10 +3,8 @@ import type { competitionSupport } from "../schema";
 import type { Day } from "./schedule-pure";
 import { cellWords, cleanCell, namedBases, trimCells } from "./sheet-pure";
 
-// El personal de una jornada desde la hoja del GAP de la OE (ADR-101): tres columnas, Persona, Base y
-// Función, pegadas desde la hoja de cálculo. La base va solo en la fila del líder y vale para las
-// filas de abajo. Aquí se lee lo pegado, se resuelve cada base dentro de la jornada y cada nombre
-// entre los miembros, y se calcula qué entra, qué sale y qué sigue. Entra la jornada completa o nada.
+// La hoja del GAP trae Persona, Base y Función (ADR-101). La base va solo en la fila del líder y
+// vale para las filas de abajo. Entra la jornada completa o nada.
 
 export const MAX_STAFF_TEXT = 30_000;
 
@@ -81,12 +79,9 @@ const LEADER_STATUS_SET = new Set(["ACTIVE", "HONORARY"]);
 export const SUPPORT_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 const SUPPORT_STATUS_SET = new Set<string>(SUPPORT_STATUSES);
 
-/** Si una membresía en ese estado admite esa función. */
 export function canHoldStaffRole(role: StaffSheetRole, status: string): boolean {
   return (role === "LEADER" ? LEADER_STATUS_SET : SUPPORT_STATUS_SET).has(status);
 }
-
-// --- Lectura del texto ---------------------------------------------------------------------------
 
 type Separator = "\t" | ";" | ",";
 
@@ -152,7 +147,6 @@ function detectSeparator(text: string): Separator {
   return best;
 }
 
-/** Las filas con contenido, sin las celdas vacías del final (la hoja las agrega al copiar de más). */
 export function splitStaffText(text: string): Array<{ line: number; cells: string[] }> {
   return rowsWith(text, detectSeparator(text))
     .map(({ line, cells }) => ({
@@ -161,8 +155,6 @@ export function splitStaffText(text: string): Array<{ line: number; cells: strin
     }))
     .filter((row) => row.cells.length > 0);
 }
-
-// --- Funciones y bases ---------------------------------------------------------------------------
 
 const ROLE_ALIASES: Record<string, StaffSheetRole> = {
   lider: "LEADER",
@@ -179,8 +171,6 @@ const ROLE_ALIASES: Record<string, StaffSheetRole> = {
   var: "VAR",
 };
 
-/** La función de una celda: líder de base, calificador, veedor o VAR, con tildes, plurales y
- *  espacios como vengan. */
 export function parseStaffRole(cell: string): StaffSheetRole | undefined {
   return ROLE_ALIASES[cellWords(cell)];
 }
@@ -223,9 +213,6 @@ function realign(cells: readonly string[]): readonly string[] {
   return cells;
 }
 
-// --- Personas ------------------------------------------------------------------------------------
-
-/** Las palabras de un nombre para comparar: sin mayúsculas, tildes, signos ni espacios de más. */
 function nameWords(value: string): string[] {
   return cellWords(value).split(" ").filter(Boolean);
 }
@@ -326,8 +313,6 @@ export function resolvePerson(cell: string, directory: StaffDirectory): PersonMa
   return { kind: "NOT_FOUND", suggestions };
 }
 
-// --- La hoja -------------------------------------------------------------------------------------
-
 /** La primera fila puede ser el encabezado («Persona», «Base», «Función»); si se copió desde más
  *  arriba, lo de antes del encabezado (el título de la hoja) no cuenta. */
 function headerIndex(rows: ReadonlyArray<{ cells: string[] }>): number {
@@ -377,8 +362,7 @@ function readStaffRow(
   };
 }
 
-/** Lee la hoja pegada de una jornada. Devuelve las filas resueltas o, si algo no cuadra, todos los
- *  problemas con su línea. */
+/** Si algo no cuadra, devuelve todos los problemas con su línea. */
 export function parseStaffSheet(
   text: string,
   day: Day,
@@ -435,8 +419,6 @@ export function parseStaffSheet(
   return problems.length > 0 ? { rows: null, problems } : { rows, problems };
 }
 
-// --- Qué cambia ----------------------------------------------------------------------------------
-
 /** Una fila vigente de la jornada: un juez (`STAFF`) o alguien del apoyo (`SUPPORT`). */
 export interface CurrentStaffRow {
   table: "STAFF" | "SUPPORT";
@@ -491,7 +473,7 @@ export function staffPlanFingerprint(
   return sha256Hex(payload);
 }
 
-/** Los avisos que no bloquean: una base de la jornada sin líder o con más de uno. */
+/** Avisos que no bloquean. */
 type LeaderWarning =
   | { kind: "NO_LEADER"; baseId: string }
   | { kind: "MANY_LEADERS"; baseId: string; n: number };

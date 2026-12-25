@@ -4,7 +4,6 @@ import { listFeaturedBadgesFor, loadGamificationSettings } from "@/modules/parti
 import { listTeamParticipations } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 
-/** Los equipos y las insignias que la tarjeta de cada persona suma a su nombre y sus comités. */
 export async function loadCardDetails(personIds: string[], termId: string | null) {
   const [teams, recognitions, { enabled }] = await Promise.all([
     termId ? listTeamParticipations(personIds, termId) : null,

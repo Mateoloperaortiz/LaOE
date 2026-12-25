@@ -22,8 +22,8 @@ test("cada página lleva canonical, og:image que responde PNG y noindex mientras
   page,
   request,
 }) => {
-  // Con el build recién hecho cada imagen se genera por primera vez (unos 2,6 s cada una): la prueba
-  // tarda cerca de 29 s, contra 4 s con las imágenes ya generadas, y con el límite de 30 s fallaba a veces.
+  // Con el build recién hecho cada imagen se genera por primera vez (unos 2,6 s cada una): la
+  // prueba tarda cerca de 29 s, al borde del límite de 30.
   test.setTimeout(120_000);
   for (const route of ROUTES) {
     await page.goto(route);

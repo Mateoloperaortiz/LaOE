@@ -15,7 +15,6 @@ type Labels = {
   cameraError: string;
   photoError: string;
   scanError: string;
-  /** El QR no es de una ocasión de la OE. */
   notOccasion: string;
 };
 

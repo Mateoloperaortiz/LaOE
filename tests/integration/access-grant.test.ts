@@ -46,7 +46,6 @@ const PASSWORD = "trapecio verde 41";
 const seedMember = (email: string, status?: "ACTIVE" | "INACTIVE") =>
   seedAccount(email, status, "Camila");
 
-/** `issuerId` le emite un enlace a `recipientId`. */
 const issue = (issuerId: string, recipientId: string, kind: "ACTIVATION" | "RECOVERY") =>
   issueAccessGrantAs({ personId: issuerId, ip: null }, { personId: recipientId, kind });
 
@@ -70,12 +69,11 @@ async function permissionOf(personId: string): Promise<string> {
   return row.id;
 }
 
-/** Un comité sin publicar, que es como nace una fila de `committee`. */
+/** Así nace una fila de `committee`. */
 function seedDraftCommittee(slug: string): Promise<string> {
   return seedCommittee(slug, `Comité ${slug}`, { publicationStatus: "DRAFT" });
 }
 
-/** Miembro activo con sus permisos técnicos, concedidos por el comando de permisos. */
 async function seedMemberWith(
   email: string,
   ...grants: Array<"ADMIN" | "BOARD" | { leaderOf: string }>
@@ -99,7 +97,6 @@ async function putOnLeave(personId: string): Promise<void> {
     .where(eq(membership.personId, personId));
 }
 
-/** El comando rechazó por la regla de privilegio y no dejó enlace, auditoría ni evento. */
 async function expectNoPrivilegeGain(issuerId: string, recipientId: string): Promise<void> {
   const attempt = issue(issuerId, recipientId, "RECOVERY");
   await expect(attempt).rejects.toBeInstanceOf(DomainError);
@@ -248,8 +245,8 @@ describe("enlace de acceso", () => {
     expect(await resolveAccessGrant(token, inTwoHours)).toBeNull();
     expect(await resolveAccessGrant("un-token-inventado")).toBeNull();
 
-    // Sale por la baja. El enlace sigue guardado: lo borra el handler cuando corre el outbox, y acá no
-    // corre, así que lo que deja de resolver es la membresía.
+    // El enlace sigue guardado: lo borra el handler cuando corre el outbox, y acá no corre. No
+    // resuelve porque la membresía ya no está activa.
     await endMembershipAs({ personId: issuer, ip: null }, recipient, {
       endReason: "OTHER",
       memorialConsent: false,
@@ -291,8 +288,7 @@ describe("enlace de acceso", () => {
       await expectNoPrivilegeGain(board, leader);
     });
 
-    // Basta un permiso de más: que quien emite cubra alguno de los del destinatario no alcanza, los
-    // tiene que cubrir todos.
+    // Basta un permiso de más: quien emite tiene que cubrir todos los del destinatario.
     it("la junta no emite para quien además de ser de la junta es ADMIN", async () => {
       const board = await seedMemberWith("junta@eafit.edu.co", "BOARD");
       const boardAndAdmin = await seedMemberWith("admin@eafit.edu.co", "BOARD", "ADMIN");
@@ -368,7 +364,6 @@ describe("enlace de acceso", () => {
     describe("mientras cambia el estado de quien emite", () => {
       const TODAY = new Date("2026-08-03T15:00:00Z");
 
-      /** Deja a la persona saliendo a licencia, escrito y sin confirmar. */
       function leavingOnHold(personId: string) {
         return holdCommand(SYSTEM_ACTOR, (ctx) =>
           changeMembershipStatus(
@@ -650,7 +645,6 @@ describe("enlace de acceso", () => {
   // ADR-122, «Revocar un permiso»: la fila se vuelve a leer con el candado tomado, y el último
   // ADMIN se cuenta con las revocaciones de ADMIN de a una (05-acceso.md, T-266).
   describe("revocar un permiso a la vez que otra revocación o que la baja", () => {
-    /** Cuántas veces quedó dicho que ese permiso se revocó: en la auditoría y en los eventos. */
     async function revocations(permissionId: string) {
       const audits = await auditRows("permission.revoked", permissionId);
       const events = await outboxRows("permission.revoked");

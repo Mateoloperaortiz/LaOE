@@ -46,7 +46,6 @@ const quoteInput = z.object({
   supportUrl: z.string().trim(),
 });
 
-/** Retira la versión vigente que se reemplaza, que es del mismo comité, evento y rubro. */
 async function supersedeQuote(
   ctx: CommandContext,
   previousId: string,

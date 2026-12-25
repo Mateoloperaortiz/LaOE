@@ -51,7 +51,7 @@ export function NewContactForm({ organizationId }: FormProps) {
   );
 }
 
-/** Vincular a alguien que ya está en la casa: el buscador y un formulario por resultado. */
+/** Vincula a alguien que ya está en la casa. */
 export function LinkContact({
   organizationId,
   q,

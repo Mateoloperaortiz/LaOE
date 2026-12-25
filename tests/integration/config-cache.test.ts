@@ -13,10 +13,9 @@ import { seedPerson } from "../factories";
 import { holdTransaction } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// La caché de `getConfig` por la interfaz pública de `system`: un comando cambia una clave y otra
-// lectura cae cuando el cambio ya está escrito y su transacción todavía no confirma (ADR-113). Esa
-// ventana se abre deteniendo el commit: un trigger diferido de la prueba, que corre al confirmar,
-// pide un candado consultivo que la prueba tiene tomado en otra sesión.
+// Una lectura de `getConfig` que cae con el cambio ya escrito y su transacción sin confirmar
+// (ADR-113). La ventana se abre deteniendo el commit: un trigger diferido pide un candado
+// consultivo que la prueba tiene tomado en otra sesión.
 
 const HOUR = 60 * 60_000;
 const NOW = new Date("2026-10-07T15:00:00.000Z");

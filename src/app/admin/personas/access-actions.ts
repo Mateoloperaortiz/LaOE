@@ -18,9 +18,9 @@ import { t } from "@/shared/copy";
 import { siteUrl } from "@/shared/lib/site-url";
 import { type IssueGrantState, initialIssueGrantState } from "./access-state";
 
-// Emisión del enlace de acceso (ADR-051). Vive en src/app porque compone identity —actor, guard y
-// step-up— con la ficha de la persona. Devuelve la URL una sola vez, en el estado del formulario:
-// no se guarda, no pasa por `message` y no vuelve a mostrarse.
+// Vive en `src/app` porque compone `identity` (actor, guard y step-up) con la ficha. La URL se
+// devuelve una sola vez, en el estado del formulario: no se guarda, no pasa por `message` y no
+// vuelve a mostrarse (ADR-051).
 
 const inputSchema = z.object({
   personId: idSchema,

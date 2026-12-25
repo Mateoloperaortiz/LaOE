@@ -11,9 +11,8 @@ import { drainOutbox } from "../helpers/outbox";
 import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Lo que queda de un push que el servicio rechaza (ADR-118): el código con que respondió, en el registro
-// del mensaje, y una advertencia en lugar de la línea «entregada». El envío va simulado con lo que
-// devuelve el adaptador; el bus, el outbox, el handler y el logger son los de verdad.
+// Un push que el servicio rechaza (ADR-118) deja el código con que respondió en el registro del
+// mensaje, y una advertencia en lugar de la línea «entregada».
 
 type PushSender = NonNullable<Parameters<typeof setPushSenderForTests>[0]>;
 
@@ -51,7 +50,6 @@ async function messageOf(personId: string) {
   return row;
 }
 
-/** Entrega el aviso por el outbox, como en producción, y devuelve lo que quedó en el registro. */
 async function deliverThroughOutbox(personIds: string[], retryable = false): Promise<LoggedLine[]> {
   await enqueueEvent(db(), eventOf(notificationRequested, request(personIds)));
   const { result, lines } = await captureLogs(() =>

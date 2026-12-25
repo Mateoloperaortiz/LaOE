@@ -13,8 +13,7 @@ import { canParticipate } from "@/modules/people";
 
 // Quién entra a The Games en el admin (ADR-089): ADMIN, la Dirección de The Games de la edición,
 // los operadores y los jueces asignados. El dominio de `competition` lo vuelve a leer dentro de
-// cada transacción; esto decide quién entra a las pantallas, a la tabla en vivo y al modo de campo
-// del celular.
+// cada transacción.
 
 interface CompetitionEntry {
   competition: CompetitionRow;

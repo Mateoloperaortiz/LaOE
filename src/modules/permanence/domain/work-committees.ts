@@ -5,9 +5,6 @@ import { type BoardSeat, isOperative, listAppointmentsForTerm } from "@/modules/
 import { workGroup, workGroupMembership } from "../schema";
 import { createGroup } from "./groups";
 
-// Los comités de trabajo: el catálogo, su siembra en el término, quién pertenece a cada uno y quién
-// lo lidera.
-
 /**
  * Los siete comités de trabajo por código (12-permanencia), con el líder que da su cargo de junta.
  * El CCM lo dirige la Vicepresidencia de Comunicaciones y Mercadeo (Est. art. 27.8; ADR-194).
@@ -24,7 +21,7 @@ export const WORK_COMMITTEES = [
 
 export type WorkCommitteeCode = (typeof WORK_COMMITTEES)[number]["code"];
 
-/** Siembra los comités de trabajo que falten en el término; devuelve cuántos creó. */
+/** Solo crea los que faltan; devuelve cuántos. */
 export async function seedWorkCommitteesAs(actor: Actor, termId: string): Promise<number> {
   const appointments = await listAppointmentsForTerm(termId);
   return runCommand(actor, async (ctx) => {
@@ -58,7 +55,6 @@ export async function listWorkCommitteeTermIds(personId: string): Promise<string
   return rows.map((row) => row.termId);
 }
 
-/** El comité de trabajo de ese código en el término. */
 export function workCommitteeWhere(termId: string, code: WorkCommitteeCode) {
   return and(
     eq(workGroup.termId, termId),
@@ -109,10 +105,7 @@ export async function listWorkCommitteeMemberIds(
   return members;
 }
 
-/**
- * Si la persona lidera en el término el comité de trabajo de ese código. Quien lidera el Athletic
- * maneja sus pronósticos (ADR-197).
- */
+/** Quien lidera el Athletic maneja sus pronósticos (ADR-197). */
 export async function leadsWorkCommittee(
   personId: string,
   termId: string,

@@ -1,6 +1,4 @@
-// Apuestas de The Games sin I/O (ADR-091): estado de una apuesta según la hora, reparto por bolsa
-// que conserva el total. Los puntos de apuestas no son dinero ni GH Points; suman a la tabla general
-// (ADR-104).
+// Los puntos de apuestas no son dinero ni GH Points (ADR-091); suman a la tabla general (ADR-104).
 
 export const MARKET_STATUSES = ["DRAFT", "OPEN", "CLOSED", "RESOLVED", "CANCELLED"] as const;
 export type MarketStatus = (typeof MARKET_STATUSES)[number];
@@ -24,7 +22,6 @@ interface BetLike {
   createdAt: Date;
 }
 
-/** Lo que recibe una apuesta: el pago si acertó o la devolución. */
 export interface BetReturn {
   kind: "PAYOUT" | "REFUND";
   amount: number;
@@ -82,7 +79,6 @@ export function settleParimutuel(
   }));
 }
 
-/** Cuánto sumó cada opción de una apuesta, para la vitrina. */
 export function poolByOption(
   bets: readonly Pick<BetLike, "pickTeamId" | "stake">[],
 ): Map<string, number> {

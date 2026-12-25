@@ -85,9 +85,9 @@ function fitToOutputPixels(source: ImageSize): ImageSize {
 
 /**
  * La caja en la que se codifica una imagen de tamaño `source` (ya derecha) reducida a `bound`, sin
- * agrandarse ni pasar de `IMAGE_MAX_OUTPUT_PIXELS`. A un ancho, el alto es el máximo que deja el
- * tope; si la imagen alta y angosta no cabe así, va entera y reducida a los píxeles del tope.
- * Un límite inválido es un error de quien llama, no de la imagen: no la deja fallida, rompe.
+ * agrandarse ni pasar de `IMAGE_MAX_OUTPUT_PIXELS`. Si no cabe al ancho pedido, va entera y
+ * reducida a los píxeles del tope. Un límite inválido es un error de quien llama: rompe en vez de
+ * dejar fallida la imagen.
  */
 export function outputBox(source: ImageSize, bound: ImageBound): ImageSize {
   const limit = "side" in bound ? bound.side : bound.width;

@@ -14,9 +14,8 @@ import { test } from "./fixtures";
 import { adminPerson, memberIds } from "./identities";
 import { openAs } from "./sessions";
 
-// En vivo (ADR-179, ADR-182): una consulta de asamblea que se crea en la consola, se vota desde el
-// celular y se ve en el proyector sin recargar; la consola de una ocasión en el proyector; y la
-// cola del modo anfitrión, que sube sola cuando vuelve la señal.
+// El flujo en vivo de la consola, el celular y el proyector (ADR-179) y la cola del modo anfitrión
+// sin señal (ADR-182).
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -26,7 +25,6 @@ const [, alreadyVoted, , vote] = tList("T-5002");
 const readQueue = (page: Page, key: string) =>
   page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key);
 
-/** Crea la consulta y la abre desde la consola de la ocasión. */
 async function openPoll(page: Page, occasionId: string, text: string): Promise<void> {
   await page.goto(`/admin/ocasiones/${occasionId}`);
   await page.getByLabel(question, { exact: true }).fill(text);

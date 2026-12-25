@@ -7,15 +7,12 @@ import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// El filtro «Otros» de la línea de tiempo de la Persona 360 (ADR-121) descarta en la consulta los
-// tipos con filtro propio: a un miembro con más de 200 filas de participación le sigue mostrando un
-// cargo o una permanencia de más atrás. La pantalla se monta entera contra Postgres; solo se
-// reemplaza quién tiene la sesión.
+// El filtro «Otros» (ADR-121) descarta en la consulta los tipos con filtro propio: a un miembro con
+// más de 200 filas de participación le sigue mostrando un cargo o una permanencia de más atrás.
 
 const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
 const { TimelineTab } = await import("@/app/admin/personas/[id]/_ui/TimelineTab");
 
-/** El primer instante de la siembra; cada fila que sigue ocurre un minuto después. */
 const START = new Date("2031-03-02T15:00:00.000Z");
 
 async function seedInteractions(
@@ -34,7 +31,6 @@ async function seedInteractions(
   );
 }
 
-/** Lo que la pestaña «Línea de tiempo» recibe para pintar con ese filtro en la URL. */
 async function timelineShown(personId: string, kind?: string): Promise<InteractionView[]> {
   const tree = await PersonPage({
     params: Promise.resolve({ id: personId }),

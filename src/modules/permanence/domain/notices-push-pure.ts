@@ -2,9 +2,8 @@ import { t } from "@/shared/copy";
 import { DAY_MS } from "@/shared/lib/dates-pure";
 import type { Notice } from "./permanence-pure";
 
-// Avisos de permanencia por push (ADR-038): cada aviso de `noticesFor` se traduce a su texto del
-// inventario (T-184 a T-188), su URL y una clave por término, persona y aviso (por comité cuando
-// aplica; por semana ISO en las evaluaciones). La asamblea obligatoria la recuerda participation.
+// La clave de cada aviso es por término, persona y aviso: por comité cuando aplica y por semana ISO
+// en las evaluaciones (ADR-038). La asamblea obligatoria la recuerda `participation`.
 
 export interface NoticePush {
   text: string;
@@ -22,7 +21,6 @@ export function isoWeek(date: Date): string {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
-/** El texto de los avisos de cómo va la persona en un comité. */
 const STATE_TEXTS = { MID_TERM: "T-184", CLOSING_WARNING: "T-185", NO_ALCANZA: "T-186" } as const;
 
 export function noticePush(

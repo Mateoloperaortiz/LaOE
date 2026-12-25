@@ -9,9 +9,8 @@ import { t } from "@/shared/copy";
 import { formData } from "../helpers/next";
 import { sourceFiles } from "../helpers/ratchet";
 
-// La cookie de sesión. Se reemplaza la tienda de cookies de Next y el comando del dominio de cada
-// camino; lo que se afirma es lo que la casa le manda a escribir al navegador. El nombre va
-// literal: es lo que tienen guardado los navegadores con sesión abierta, y cambiarlo las cierra.
+// El nombre de la cookie va literal: es lo que tienen guardado los navegadores con sesión abierta,
+// y cambiarlo las cierra.
 
 const state = vi.hoisted(() => ({
   appUrl: "",
@@ -85,7 +84,6 @@ function activate(): Promise<unknown> {
   );
 }
 
-/** Lo único que la casa le mandó a escribir al navegador en la solicitud. */
 function written(): unknown {
   expect(state.set).toHaveBeenCalledTimes(1);
   return state.set.mock.calls[0];

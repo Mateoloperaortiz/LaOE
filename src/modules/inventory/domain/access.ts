@@ -18,7 +18,6 @@ import { DomainError } from "@/shared/lib/errors";
 import { inventoryGrant } from "../schema";
 import type { InventoryContext, InventorySourceKind } from "./types";
 
-/** Un id que llega de un formulario. */
 export const idInput = z.string().min(1).max(160);
 
 export async function getInventoryContext(

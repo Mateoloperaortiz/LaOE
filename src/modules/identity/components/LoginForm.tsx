@@ -9,7 +9,6 @@ import type { LoginState } from "../sign-in-state";
 import { CurrentPassword } from "./CurrentPassword";
 import { EmailField } from "./SignInFields";
 
-// Ingreso con la contraseña propia (ADR-051).
 export function LoginForm({ initialState }: { initialState: LoginState }) {
   const [state, action, pending] = useGuardedActionState(
     loginAction,

@@ -272,7 +272,6 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     expect(sent?.pushCount).toBe(3);
     expect(await pendingEvents()).toEqual([]);
 
-    // Un segundo drenado no repite el aviso.
     await drainOutbox();
     expect(delivered).toHaveLength(3);
   });

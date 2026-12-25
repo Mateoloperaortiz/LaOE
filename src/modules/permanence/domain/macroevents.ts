@@ -55,7 +55,6 @@ export function prepareMacroeventGroupAs(
   return runCommand(actor, (ctx) => prepareMacroeventGroup(ctx, eventId, termId, kind));
 }
 
-/** El grupo de un macroevento, mientras su semestre siga abierto. */
 export async function requireOpenMacroeventGroup(tx: Tx, groupId: string) {
   const [group] = await tx.select().from(workGroup).where(eq(workGroup.id, groupId));
   if (!group?.eventId || !isMacroeventGroup(group.kind)) throw new DomainError(t("T-2353"));

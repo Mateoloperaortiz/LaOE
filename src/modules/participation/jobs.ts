@@ -66,7 +66,7 @@ function tickTime(at: unknown, fallback: Date): Date {
   return Number.isNaN(parsed.getTime()) ? fallback : parsed;
 }
 
-/** Corre un comando y se calla si el semestre se cerró entre la lectura y el candado compartido. */
+/** Se calla si el semestre se cerró entre la lectura y el candado compartido. */
 async function unlessTermClosed(run: (ctx: CommandContext) => Promise<void>): Promise<void> {
   try {
     await runCommand(SYSTEM_ACTOR, run);
@@ -141,8 +141,7 @@ registerHandler("participation.auto-close", async (_payload, ctx) => {
   ctx.log.info({ closed: due.length }, "cierre automático de ocasiones");
 });
 
-// Recordatorios a personas (ADR-038): actividades de hoy, reuniones y asambleas de mañana, asamblea
-// en dos horas. Sin hora del tick vale la del poller (`ctx.now`, ADR-118), no la del proceso.
+// Sin hora del tick vale la del poller (`ctx.now`, ADR-118), no la del proceso.
 registerHandler("participation.reminders", async (payload, ctx) => {
   const result = await runReminders(tickTime(payload.at, ctx.now));
   if (result.due > 0) {
@@ -150,8 +149,7 @@ registerHandler("participation.reminders", async (payload, ctx) => {
   }
 });
 
-// Aviso diario del Wordle (ADR-074): a las 9:00 de Bogotá, a quien todavía no abrió la partida del
-// día. Sin hora del tick usa la del proceso, a diferencia de los demás recordatorios.
+// Sin hora del tick usa la del proceso, a diferencia de los demás recordatorios (ADR-074).
 registerHandler("participation.wordle-reminder", async (payload, ctx) => {
   const result = await runWordleReminder(tickTime(payload.at, new Date()));
   if (result.enqueued > 0) {
@@ -210,14 +208,11 @@ onEvent(challengeCompleted, async ({ challengeId, personId }, ctx) => {
   }
 });
 
-// Una reunión de la Junta cambió de hora o se quitó: sus cruces pendientes se vuelven a mirar y se
-// cierran solos si ya no se cruzan (ADR-206).
 onEvent(boardCalendarChanged, async ({ eventId }, ctx) => {
   await settleScheduleConflictsAs(SYSTEM_ACTOR, `j:${eventId}`, ctx.now);
 });
 
 onEvent(occasionClosed, async ({ occasionId }, ctx) => {
-  // Representación de los comités en una asamblea cerrada (ADR-060).
   const represented = await recomputeCommitteeAssembly(occasionId);
   if (represented > 0) {
     ctx.log.info({ occasionId, represented }, "representación por comité calculada");
@@ -254,7 +249,6 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
   const featured = await clearFeaturedBadges(personId);
   const excuses = await clearExcuseReasonsFor(personId);
   const evidence = await deleteEvidenceFor(personId);
-  // La capa social (ADR-176, ADR-178): sus aplausos y sus ligas se van.
   const applause = await deleteApplauseFor(personId);
   const leagues = await deleteLeagueStandingsFor(personId);
   ctx.log.info(
@@ -278,9 +272,8 @@ onEvent(evidenceProcess, async ({ fileId }, ctx) => {
   ctx.log.info({ fileId, outcome }, "evidencia procesada");
 });
 
-// Conciliación histórica: cada evento procesa un lote del cursor y encadena el siguiente mientras
-// queden personas; el batch del payload es informativo (la corrida lleva su cursor), así un evento
-// duplicado o tardío no reprocesa nada.
+// El `batch` del payload es informativo: la corrida lleva su cursor, así un evento duplicado o
+// tardío no reprocesa nada.
 onEvent(gamificationReconcile, async ({ runId, batch }, ctx) => {
   const result = await processReconciliationBatch(runId);
   ctx.log.info({ runId, batch, ...result }, "lote de conciliación procesado");

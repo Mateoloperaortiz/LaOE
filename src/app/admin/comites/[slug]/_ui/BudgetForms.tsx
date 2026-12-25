@@ -10,8 +10,6 @@ import { formatDay, todayKey } from "@/shared/lib/dates";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { requestPurchaseAction, requestTransferAction, submitPrerequestAction } from "../actions";
 
-// Lo que el comité pide sobre un presupuesto abierto: la presolicitud del mes, una compra y un traslado.
-
 type MovementProps = {
   slug: string;
   budget: BudgetSummary["budget"];
@@ -40,7 +38,6 @@ function BudgetForm({
   );
 }
 
-/** Los avales aprobados que cubren un movimiento de este presupuesto. */
 function approvalOptions(
   budget: BudgetSummary["budget"],
   approvals: EventApprovalListRow[],

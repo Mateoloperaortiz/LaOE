@@ -13,7 +13,7 @@ import { RequestForm } from "./RequestForm";
 
 export const metadata: Metadata = { title: t("T-138") };
 
-/** La pantalla con otros parámetros: conserva los del historial al abrir, cambiar y cerrar el trámite. */
+/** Conserva los parámetros del historial al abrir, cambiar y cerrar el trámite. */
 function hrefFrom(search: SearchParams, extra: Record<string, string> = {}, section = ""): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {

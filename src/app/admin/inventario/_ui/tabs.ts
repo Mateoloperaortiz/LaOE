@@ -1,4 +1,4 @@
-/** Las pestañas de la Operación del inventario, en el orden de T-5064 (ADR-191). */
+/** En el orden de T-5064. */
 export const INVENTORY_TABS = [
   "materiales",
   "logistica",

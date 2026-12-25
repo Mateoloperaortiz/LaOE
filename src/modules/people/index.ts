@@ -1,5 +1,3 @@
-// API pública del módulo people.
-
 export {
   belongsToday,
   canParticipate,

@@ -8,7 +8,6 @@ export function isWordleWord(value: string): boolean {
   return /^[A-ZÑ]{5}$/.test(value);
 }
 
-/** Lo que queda de lo tecleado: hasta cinco letras del juego. */
 export function typedWordleWord(value: string): string {
   return normalizeGameWord(value)
     .replace(/[^A-ZÑ]/g, "")

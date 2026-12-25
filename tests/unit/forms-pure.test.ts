@@ -10,8 +10,6 @@ import {
   validateAnswers,
 } from "@/modules/forms/domain/pure";
 
-// Formularios propios (ADR-013, ADR-037): esquema de campos y acciones, apertura y validación de respuestas.
-
 const fields = parseFields([
   { key: "motivo", label: "¿Por qué querés entrar?", type: "TEXTAREA", required: true },
   { key: "correo_alterno", label: "Otro correo", type: "EMAIL" },

@@ -6,8 +6,7 @@ import type { Executor } from "@/db/tx";
 import { getPeopleByIds, personContactOf, searchPeople } from "@/modules/people";
 import { campaign, message, pushDelivery } from "../schema";
 
-// Lo enviado a una persona (pestaña Comunicaciones de la Persona 360 y "mis datos") y el registro
-// que escribe cada envío (ADR-038: una fila por persona y notificación).
+// Una fila por persona y notificación (ADR-038).
 
 type MessageKind = (typeof message.$inferSelect)["kind"];
 type MessageChannel = (typeof message.$inferSelect)["channel"];
@@ -86,7 +85,6 @@ export interface RecordedMessage {
   sentAt: Date | null;
 }
 
-/** El mensaje que ya quedó registrado para esa persona con esa clave, si existe. */
 export async function findRecordedMessage(
   personId: string,
   dedupeKey: string,

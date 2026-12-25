@@ -13,9 +13,8 @@ import { DomainError } from "@/shared/lib/errors";
 import { userAgent } from "@/shared/lib/request";
 import { logger } from "@/shared/log";
 
-// Suscripción push del actor (ADR-038). Un endpoint que ya es de otra persona responde 409, y el
-// navegador pide uno nuevo. Registrar marca el paso «Activa las notificaciones» del onboarding
-// después de responder; por eso la IP se lee antes de `after()`.
+// Un endpoint que ya es de otra persona responde 409, y el navegador pide uno nuevo (ADR-038). El
+// paso del onboarding se marca después de responder; por eso la IP se lee antes de `after()`.
 
 export const dynamic = "force-dynamic";
 

@@ -11,8 +11,6 @@ import { Switch } from "@/shared/ui/Choice";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { Surface } from "@/shared/ui/Surface";
 
-// Componentes base de la capa funcional (ADR-158, con el aspecto sobrio de ADR-163).
-
 describe("Banner", () => {
   it("anuncia un error como alerta y lo demás como estado, siempre con icono y texto", () => {
     for (const tone of ["error", "success", "warning", "info"] as const) {

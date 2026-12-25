@@ -29,7 +29,7 @@ export interface Level {
   remaining: number | null;
 }
 
-// ADR-035/0005: los semestres anteriores a la separación conservan esta escala sobre su saldo mixto.
+// Los semestres anteriores a la separación conservan esta escala sobre su saldo mixto (ADR-131).
 const HISTORICAL_LEVEL_CUTOFFS: readonly number[] = [0, 100, 250, 500, 1000];
 
 export function levelCutoffsForTerm(

@@ -56,7 +56,6 @@ export function Filters({
   );
 }
 
-/** Las personas que encontró la búsqueda: se elige una para ver sus movimientos o ajustarla. */
 export function PersonMatches({
   people,
   hrefFor,
@@ -84,7 +83,6 @@ export function PersonMatches({
   );
 }
 
-/** La persona elegida, para ajustarla o abrir su ficha. */
 export function SelectedPerson({
   id,
   name,

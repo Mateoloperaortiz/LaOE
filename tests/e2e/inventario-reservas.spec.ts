@@ -14,10 +14,8 @@ import { adminPerson, currentTerm, memberPerson } from "./identities";
 import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
-// Reservar desde Mi OE (ADR-191) y verlo en la Operación: el miembro de pruebas es dirección
-// logística de un comité sintético con el permiso de la VP; reserva con el carrito, «Hoy» le
-// recuerda recoger y, como VP por un momento, ve la reserva en la línea de tiempo y en el
-// Calendario.
+// Reservar desde Mi OE (ADR-191): el miembro de pruebas es dirección logística de un comité
+// sintético con el permiso de la VP.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

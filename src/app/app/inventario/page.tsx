@@ -96,7 +96,7 @@ function Header({ canManage, canOperate }: { canManage: boolean; canOperate: boo
   );
 }
 
-/** Una lista de reservas; las que pidió `requesterId` se pueden cancelar desde aquí. */
+/** Las que pidió `requesterId` se pueden cancelar desde aquí. */
 function Reservations({
   id,
   title,

@@ -51,7 +51,6 @@ export async function listPersonTags(personId: string): Promise<TagRow[]> {
     .orderBy(asc(tag.name));
 }
 
-/** El nombre repetido, como lo dice el formulario; lo demás sigue igual. */
 function tagWriteError(error: unknown): unknown {
   return duplicateError(error, "tag_name_unique", t("T-466"), "name");
 }

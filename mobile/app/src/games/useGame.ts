@@ -21,7 +21,6 @@ export type GameSlug = keyof GameDays;
 const failureText = (error: unknown, fallback: string) =>
   error instanceof ApiError ? error.message : t(fallback);
 
-/** Pide el juego de nuevo cuando empieza el día siguiente. */
 function useNextDay(startsAt: string | undefined, refresh: () => void) {
   useEffect(() => {
     if (!startsAt) return;

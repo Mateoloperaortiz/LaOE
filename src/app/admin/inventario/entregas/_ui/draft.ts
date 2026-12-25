@@ -45,7 +45,7 @@ function readDraft(key: string): Draft | null {
   }
 }
 
-/** El borrador de la consola, que también vive en el teléfono hasta que el servidor confirma. */
+/** El borrador también vive en el teléfono hasta que el servidor confirma. */
 export function useDraft(key: string) {
   const [draft, setDraft] = useState(emptyDraft);
   const [restored, setRestored] = useState(false);

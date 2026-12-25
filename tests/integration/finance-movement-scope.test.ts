@@ -22,14 +22,13 @@ import { seedOpenBudget } from "../factories/open-budget";
 import { holdTransaction, whileHeld } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// Quien tiene FINANCE lo tiene en un comité, y desde la página de finanzas de ese comité registra la
-// presolicitud, el gasto y el traslado (ADR-122). Los tres comandos reciben el comité de la página y
-// lo comprueban: el presupuesto de otro comité responde como uno que no existe (T-032), no se toma y
-// no deja movimiento ni auditoría.
+// La presolicitud, el gasto y el traslado reciben el comité de la página: el presupuesto de otro
+// comité responde como uno que no existe (T-032), no queda bajo candado y no deja movimiento ni
+// auditoría (ADR-122).
 
 /**
- * Dos comités con su presupuesto abierto. El de PIXEL ya tiene la presolicitud del mes y un aval
- * aprobado: lo único que le falta a un movimiento sobre él para entrar es venir de su página.
+ * El presupuesto de PIXEL ya tiene la presolicitud del mes y un aval aprobado: a un movimiento
+ * sobre él solo le falta venir de su página.
  */
 async function setup() {
   const a3 = await seedCommittee("a3", "A3");
@@ -92,7 +91,6 @@ function movementsOn(f: Fixture, scope: MovementScope) {
   ];
 }
 
-/** Lo que hay registrado en total: presolicitudes, gastos, traslados y auditoría. */
 async function written() {
   const db = getDb();
   return {

@@ -135,7 +135,6 @@ export function GamePreview({
 
 type GameProps = { row: Row; open: (path: string) => void };
 
-/** El juego del día, en grande. */
 export function GameHero({ row, title, open }: GameProps & { title: string }) {
   const { width } = useWindowDimensions();
   const wide = width >= 700;

@@ -1,7 +1,6 @@
 import { stripAccents } from "@/shared/lib/accents";
 
-// Las columnas del roster (13-importacion-del-roster.md, ADR-034) y las filas del archivo leídas con
-// ellas. Sin I/O.
+// Columnas del roster: 13-importacion-del-roster.md y ADR-034.
 
 export const ROSTER_COLUMNS = [
   "firstName",
@@ -71,7 +70,7 @@ export interface RosterRowInput {
   values: Partial<Record<RosterColumn, string>>;
 }
 
-/** Filas de datos (sin la cabecera) como valores por columna mapeada; las filas vacías se saltan. */
+/** Salta la cabecera y las filas vacías. */
 export function rowsFromCells(
   cells: string[][],
   mapping: Array<RosterColumn | null>,

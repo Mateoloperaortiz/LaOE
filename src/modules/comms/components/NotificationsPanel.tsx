@@ -52,7 +52,6 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
-/** Por qué este dispositivo no puede recibir avisos, si hay un motivo. */
 function unavailableStatus(vapidPublicKey: string | null): Status | null {
   if (isIos() && !isStandalone()) return "ios-install";
   if (!isPushSupported()) return "unsupported";
@@ -142,8 +141,8 @@ function PushControls({ status, labels, enable, disable }: ControlsProps) {
   }
 }
 
-// Activar y desactivar las notificaciones en este dispositivo e instalar Mi OE (ADR-038). El
-// servidor no sabe cuál es "este" dispositivo: lo resuelve el navegador con su suscripción.
+// El servidor no sabe cuál es "este" dispositivo: lo resuelve el navegador con su suscripción
+// (ADR-038).
 export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>("checking");

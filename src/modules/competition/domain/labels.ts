@@ -10,7 +10,6 @@ export function powerName(power: Power): string {
   return tLabels("T-3040", POWER_TYPES)[power] ?? power;
 }
 
-/** Los tres desenlaces en el orden en que se ofrecen. */
 export const OUTCOME_BUTTON_ORDER = [
   "A_WIN",
   "DRAW",
@@ -23,7 +22,7 @@ export function outcomeLabel(matchup: MatchupView, outcome: Outcome): string {
   return t("T-2846", { equipo: winner.name });
 }
 
-/** Quién acompaña al líder en una base (ADR-101), con el rótulo de cada función que tiene a alguien. */
+/** Solo las funciones que tienen a alguien (ADR-101). */
 export function crewByRole(crew: BaseCrew): { label: string; names: string }[] {
   const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
   return SUPPORT_ROLES.flatMap((role) =>
@@ -36,7 +35,6 @@ export function dayName(day: number): string {
   return (tList("T-3048")[day - 1] ?? String(day)).toLowerCase();
 }
 
-/** Un problema del validador con los nombres de los equipos y las bases, por id. */
 export function scheduleIssueText(
   issue: ScheduleIssue,
   names: ReadonlyMap<string, string>,

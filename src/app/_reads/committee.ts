@@ -8,7 +8,6 @@ import { listActiveGoals, listCommitteeApplause } from "@/modules/participation"
 import { listCommitteeMates, listInternalRoster } from "@/modules/people";
 import { dayKeyFor } from "@/shared/lib/dates-pure";
 
-/** El comité interno: quiénes están este semestre con sus insignias, y lo último de su cartelera. */
 export async function loadCommittee(actor: Actor, slug: string) {
   const roster = await listInternalRoster(slug);
   if (!roster) return null;
@@ -40,7 +39,6 @@ export async function findOwnWall(personId: string, slug: string) {
   return { committee: roster.committee, term: roster.term };
 }
 
-/** El muro del comité: a quién aplaudir, los aplausos, los reconocimientos y las metas del comité. */
 export async function loadCommitteeWall(personId: string, slug: string) {
   const wall = await findOwnWall(personId, slug);
   if (!wall) return null;

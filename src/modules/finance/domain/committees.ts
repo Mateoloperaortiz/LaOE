@@ -1,6 +1,5 @@
 import { listCommitteesByIds } from "@/modules/people";
 
-/** Cada fila con el nombre y el slug de su comité, por la API de people. */
 export async function withCommittees<Row extends { committeeId: string }>(
   rows: Row[],
 ): Promise<(Row & { committeeName: string; committeeSlug: string })[]> {

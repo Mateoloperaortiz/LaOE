@@ -20,13 +20,11 @@ import {
 } from "./_ui/Filters";
 import { AdjustPanel, ReversePanel } from "./_ui/Panels";
 
-// Ledger de GH Points para GH (ADR-007, ADR-035): filtros, ajustes con motivo y reversiones.
-
 export const metadata: Metadata = { title: t("T-622") };
 
 const PAGE_SIZE = 50;
 
-/** Los enlaces de la pantalla: conservan los filtros y la página, y cambian solo lo que se pide. */
+/** Conservan los filtros y la página, y cambian solo lo que se pide. */
 function ledgerLinks({ personId, termId, kind, q }: LedgerQuery, page: number): HrefFor {
   const current = { personId, termId, kind, pagina: page > 1 ? String(page) : "", q };
   const base = buildHref("/admin/ledger", current);

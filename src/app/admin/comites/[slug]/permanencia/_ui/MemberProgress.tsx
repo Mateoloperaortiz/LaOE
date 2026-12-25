@@ -6,7 +6,7 @@ import { t, tList } from "@/shared/copy";
 import { Section } from "../../../../_kit/Section";
 import { PlainTable } from "../../../../_kit/table";
 
-/** Cómo va cada miembro según su último snapshot; `results` trae el de este comité por persona. */
+/** `results` trae el último snapshot de este comité por persona. */
 export function MemberProgress({
   members,
   results,

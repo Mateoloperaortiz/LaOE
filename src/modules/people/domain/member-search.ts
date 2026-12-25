@@ -6,7 +6,6 @@ import { committeeMembership, membership, person } from "../schema";
 import { liveCommitteeMembershipIn } from "./committees";
 import { inCommittee } from "./persons";
 
-/** Del más parecido al menos, y por nombre entre iguales. */
 function byNameSimilarity(q: string) {
   return [sql`similarity(${person.fullName}, ${q}) desc`, asc(person.fullName)];
 }
@@ -20,8 +19,7 @@ export interface EligibleMember {
 }
 
 /**
- * Miembros activos que no están en el comité este término, por parecido del nombre (`pg_trgm`) y
- * sin correo ni celular, con cuántos comités tienen ya.
+ * Miembros activos que no están en el comité este término. La respuesta no trae correo ni celular.
  */
 export async function searchEligibleMembers(
   committeeId: string,

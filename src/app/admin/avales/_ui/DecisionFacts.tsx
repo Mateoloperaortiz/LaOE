@@ -3,7 +3,6 @@ import type { EventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
 import { Fact } from "../../_kit/facts";
 
-/** El motivo de la decisión y el semáforo con su porqué, en la ficha y en la hoja impresa. */
 export function DecisionFacts({ approval }: { approval: EventApprovalDetail }) {
   const [risk, why] = tList("T-5103");
   return (

@@ -49,8 +49,6 @@ import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Boosters y campañas de puntos (ADR-067).
-
 async function boosterOf(id: string) {
   const [row] = await db().select().from(boosterItem).where(eq(boosterItem.id, id));
   return row ?? null;
@@ -90,7 +88,7 @@ function answerTrivia(personId: string, challengeId: string) {
 
 type BoosterTarget = Parameters<typeof setBoosterTargetAs>[1]["target"];
 
-/** La persona apunta su booster a un reto o a una ocasión; `null` lo suelta. */
+/** `null` suelta el booster. */
 function aim(personId: string, boosterId: string, target: BoosterTarget) {
   return setBoosterTargetAs({ personId, ip: null }, { boosterId, target });
 }
@@ -109,7 +107,6 @@ function createBoostCampaigns(adminId: string, input: z.input<typeof boostCampai
  */
 const seedWideTerm = () => seedTerm(undefined, { startsOn: "2000-01-01", endsOn: "2098-12-31" });
 
-/** Una campaña ya corriendo que impulsa ese reto. */
 function seedRunningCampaign(adminId: string, challengeId: string, percent: number) {
   return createBoostCampaigns(adminId, {
     name: "Campaña sintética",
@@ -225,7 +222,6 @@ describe("boosters: apuntado (setBoosterTarget)", () => {
     const challengeId = await seedChallenge(termId);
     const boosterId = await seedBooster(personId, termId);
 
-    // Bandera apagada.
     await expect(aim(personId, boosterId, { challengeId })).rejects.toThrow(t("T-2442"));
 
     await enableGamification(personId);
@@ -330,19 +326,16 @@ describe("boosters: economía del impulso en retos", () => {
       "boost.carrera@eafit.edu.co",
     );
 
-    // La prueba retiene la fila del booster y fija el orden: el envío de A llega primero y el
-    // re-apunte a B hace cola detrás. Al soltarla, A se lo lleva; el re-apunte vuelve a leer el
-    // booster con la fila ya suya, lo encuentra usado y se rechaza. De los dos `for update` ve uno:
-    // sin el del re-apunte (`setBoosterTarget`) cae, porque entra con lo que leyó antes y mueve un
-    // booster ya consumido. Sin el de la reserva (`lockConsumableBooster`) sigue en verde: A espera
-    // igual la fila en su escritura condicionada al estado, que es la que cubre esta carrera.
+    // El envío de A llega primero y el re-apunte a B hace cola: vuelve a leer el booster con la
+    // fila ya suya y lo encuentra usado. Cubre el `for update` de `setBoosterTarget`; sin el de
+    // `lockConsumableBooster` sigue en verde, porque A espera igual la fila en su escritura
+    // condicionada al estado.
     const held = await holdBooster(boosterId);
     const [submitA, retarget] = await firstThenSecond(
       held,
       () => answerTrivia(personId, challengeA),
       () => aim(personId, boosterId, { challengeId: challengeB }),
     );
-    // A se llevó el booster; la entrega de B completa igual, sin él.
     const submitB = await answerTrivia(personId, challengeB);
     expect(submitA).toMatchObject({ status: "fulfilled", value: { ok: true } });
     expect(outcome(retarget)).toBe(tList("T-2466")[2]);
@@ -353,7 +346,6 @@ describe("boosters: economía del impulso en retos", () => {
     expect(consumed?.consumedRewardId).not.toBeNull();
     expect(consumed?.targetChallengeId).toBe(challengeA);
 
-    // Exactamente un premio consumió el booster; ambas participaciones existen.
     const rows = await db().select().from(reward).where(eq(reward.boosterItemId, boosterId));
     expect(rows).toHaveLength(1);
     const participations = await db()
@@ -368,11 +360,9 @@ describe("boosters: economía del impulso en retos", () => {
       "boost.reapunte@eafit.edu.co",
     );
 
-    // El orden inverso al de la prueba de arriba: el re-apunte a B llega primero y la entrega de A
-    // hace cola detrás. Acá la escritura condicionada al estado no alcanza, porque el re-apunte
-    // deja el booster disponible: lo único que le muestra a la entrega que ya no apunta a su reto
-    // es el `for update` de la reserva (`lockConsumableBooster`). Sin él entra con lo que leyó
-    // antes y gasta en A un booster apuntado a B.
+    // El re-apunte a B llega primero y deja el booster disponible, así que la escritura
+    // condicionada al estado no alcanza. Solo el `for update` de `lockConsumableBooster` le muestra
+    // a la entrega de A que ya no apunta a su reto; sin él gasta en A un booster apuntado a B.
     const held = await holdBooster(boosterId);
     const [retarget, submitA] = await firstThenSecond(
       held,
@@ -382,7 +372,6 @@ describe("boosters: economía del impulso en retos", () => {
     expect(outcome(retarget)).toBe("ok");
     expect(submitA).toMatchObject({ status: "fulfilled", value: { ok: true } });
 
-    // El booster sigue disponible y apuntado a B; el premio de A salió sin la parte personal.
     expect(await boosterOf(boosterId)).toMatchObject({
       status: "AVAILABLE",
       targetChallengeId: challengeB,
@@ -442,7 +431,6 @@ describe("boosters: asistencia impulsada (check-in)", () => {
     const [attendance] = await db().select().from(checkIn).where(eq(checkIn.id, result.checkInId));
     expect(attendance).toMatchObject({ status: "APPROVED", source });
 
-    // Reintentar desde el QR no duplica ni el registro ni sus puntos.
     expect(
       await checkInSelfAs({ personId, ip: null }, { publicId: occasion.publicId }),
     ).toMatchObject({
@@ -627,7 +615,6 @@ describe("boosters: asistencia impulsada (check-in)", () => {
     expect(applied?.status).toBe("CONSUMED");
     expect(applied?.targetOccasionId).toBe(occasion.id);
 
-    // Booster inválido → denial BOOSTER con el mensaje del dominio, sin crear el check-in.
     const other = await seedMember("boost.selector2@eafit.edu.co");
     const occasion2 = await seedOccasion(termId, { points: 10, approval: "AUTO" });
     const foreign = await seedBooster(other, termId);

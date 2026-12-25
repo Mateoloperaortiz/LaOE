@@ -11,7 +11,7 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CallHeading } from "./_ui/CallHeading";
 import { Entries } from "./_ui/Entries";
 
-// El detalle de una convocatoria interna (ADR-037); lo opera el líder del grupo o ADMIN.
+// La convocatoria la opera el líder del grupo o ADMIN (ADR-037).
 
 export async function generateMetadata({
   params,

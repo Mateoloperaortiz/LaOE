@@ -49,9 +49,8 @@ import {
 } from "./requests-pure";
 import { completeTask, openTaskForReason } from "./tasks";
 
-// Solicitudes del miembro (ADR-031, ADR-037): nada cambia hasta que GH aprueba; aprobar ejecuta en
-// la misma transacción el comando de `people` que haría a mano; rechazar exige motivo; la persona
-// puede retirar una pendiente. Una pendiente por persona y tipo.
+// Nada cambia hasta que GH aprueba, o la dirección del comité si es una excusa de una ocasión suya;
+// aprobar aplica el cambio en la misma transacción (ADR-031, ADR-037).
 
 /** Hasta cuándo se presenta la excusa de una ocasión: tres días hábiles después (Anexo 1, par. 1). */
 export function excuseDeadline(startsAt: Date): Date {
@@ -70,7 +69,6 @@ async function committeeLimits(): Promise<{ min: number; max: number }> {
   return { min, max };
 }
 
-/** El contenido ya validado de una solicitud nueva, con su tipo. */
 type SubmittedRequest = {
   [K in RequestKind]: { kind: K; payload: z.infer<(typeof REQUEST_PAYLOAD_SCHEMAS)[K]> };
 }[RequestKind];

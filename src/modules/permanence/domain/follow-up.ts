@@ -18,14 +18,13 @@ import {
 import { FOLLOW_UP_KINDS, type FollowUpKind } from "./follow-up-pure";
 import { hasWorkCommitteeMembership, workCommitteeWhere } from "./work-committees";
 
-// La bitácora de la Presidencia (ADR-197). En el CAP, cada comité del semestre tiene un
-// acompañante, que guarda el plan del mes y una nota por reunión; las leen la Presidencia y el CAP.
-// Las preguntas salen de plantillas que la Presidencia edita sin código; sin plantilla guardada,
-// valen las del catálogo de textos. Cada entrada guarda las preguntas como estaban al escribirla.
+// La bitácora de la Presidencia (ADR-197): cada comité del semestre tiene un acompañante del CAP,
+// que guarda el plan del mes y una nota por reunión; las leen la Presidencia y el CAP. Sin
+// plantilla guardada valen las preguntas del catálogo de textos, y cada entrada guarda las
+// preguntas como estaban al escribirla.
 
 export type FollowUpEntryRow = typeof followUpEntry.$inferSelect;
 
-/** Las preguntas de fábrica de cada formato, del catálogo de textos (hoja de la Presidencia 2027). */
 const DEFAULT_QUESTIONS: Record<FollowUpKind, Parameters<typeof tList>[0]> = {
   CAP_PLAN: "T-5124",
   CAP_MEETING: "T-5125",
@@ -34,7 +33,7 @@ const DEFAULT_QUESTIONS: Record<FollowUpKind, Parameters<typeof tList>[0]> = {
   EDITION_HANDOVER: "T-5128",
 };
 
-/** Las preguntas vigentes de un formato; con `roleCode`, las generales más las propias del cargo. */
+/** Con `roleCode`, las generales más las propias del cargo. */
 export async function templateQuestions(
   kind: FollowUpKind,
   roleCode: string | null = null,
@@ -55,7 +54,7 @@ export async function templateQuestions(
   return [...general, ...own];
 }
 
-/** Solo las preguntas propias de un cargo de la mesa, para editarlas aparte de las generales. */
+/** Solo las propias del cargo, sin las generales. */
 export async function roleQuestions(kind: FollowUpKind, roleCode: string): Promise<string[]> {
   const [row] = await getDb()
     .select()
@@ -64,7 +63,6 @@ export async function roleQuestions(kind: FollowUpKind, roleCode: string): Promi
   return row?.questions ?? [];
 }
 
-/** Solo quien ocupa hoy la Presidencia. */
 export async function assertPresidency(ctx: CommandContext): Promise<void> {
   if (!(await isPresidency(ctx))) throw new DomainError(tList("T-5129")[0]);
 }
@@ -81,7 +79,6 @@ const templateInputSchema = z.object({
 
 type TemplateInput = z.input<typeof templateInputSchema>;
 
-/** La Presidencia cambia las preguntas de un formato. */
 async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<void> {
   const input = templateInputSchema.parse(raw);
   await assertPresidency(ctx);
@@ -123,7 +120,6 @@ async function companionOf({ tx }: CommandContext, termId: string, committeeId: 
   return row;
 }
 
-/** La Presidencia asigna o quita el acompañante de un comité en el semestre. */
 async function assignCompanion(
   ctx: CommandContext,
   committeeId: string,
@@ -150,7 +146,6 @@ async function assignCompanion(
   });
 }
 
-/** Quienes están en el CAP del semestre, para elegir acompañante. */
 export async function listCapMembers(termId: string): Promise<string[]> {
   const rows = await getDb()
     .selectDistinct({ personId: workGroupMembership.personId })
@@ -222,7 +217,6 @@ export async function insertEntry(
   return row;
 }
 
-/** Cambia las respuestas de una entrada que ya existe. */
 export async function reviseEntry(
   ctx: CommandContext,
   before: FollowUpEntryRow,
@@ -243,7 +237,6 @@ export async function reviseEntry(
   return { id: before.id };
 }
 
-/** De quién es una bitácora. */
 type LogSubject = { committeeId: string } | { editionId: string };
 
 function entriesOf(subject: LogSubject) {
@@ -273,7 +266,7 @@ async function savePlan(
     : insertEntry(ctx, { ...values, month, occurredOn: `${month}-01` });
 }
 
-/** El plan del mes o una nota de reunión; sin fecha, los de hoy. */
+/** Sin fecha, el mes o el día de hoy. */
 export function saveLogEntry(
   ctx: CommandContext,
   values: LogEntryValues,
@@ -286,7 +279,7 @@ export function saveLogEntry(
     : insertEntry(ctx, { ...values, occurredOn: occurredOn ?? today });
 }
 
-/** Los planes y las reuniones, de lo más nuevo a lo más viejo. */
+/** De lo más nuevo a lo más viejo. */
 export function listLog(
   subject: LogSubject,
   kinds: Array<LogEntryValues["kind"]>,
@@ -298,7 +291,6 @@ export function listLog(
     .orderBy(desc(followUpEntry.occurredOn), desc(followUpEntry.createdAt));
 }
 
-/** El plan del mes del comité o una nota de reunión. */
 async function saveCapEntry(
   ctx: CommandContext,
   raw: CapEntryInput,

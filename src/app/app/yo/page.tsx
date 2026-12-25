@@ -22,7 +22,7 @@ import { StarIcon } from "@/shared/ui/icons/StarIcon";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
 import { Section } from "../_ui/Section";
 
-// «Yo» (ADR-160). El enlace a la Operación sale para quien tiene un rol (ADR-049).
+// El enlace a la Operación sale para quien tiene un rol (ADR-049).
 
 export const metadata: Metadata = { title: tList("T-5052")[4] };
 

@@ -18,7 +18,6 @@ import {
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
-/** Lo que registra la VP de una edición: la elección, la revisión del año o la reactivación. */
 async function govern(
   actor: CommandActor,
   eventId: string,

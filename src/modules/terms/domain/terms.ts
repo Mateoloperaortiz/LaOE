@@ -94,7 +94,6 @@ export async function listAllTerms(exec: Executor = getDb()): Promise<TermRow[]>
   return exec.select().from(term).orderBy(desc(term.startsOn));
 }
 
-/** El código de cada semestre por su id. */
 export async function termCodesById(): Promise<Map<string, string>> {
   return new Map((await listAllTerms()).map((row) => [row.id, row.code]));
 }
@@ -185,13 +184,11 @@ export async function updateTerm(ctx: CommandContext, id: string, input: TermInp
   });
 }
 
-/** El código del término siguiente: 2026-1 → 2026-2, 2026-2 → 2027-1. */
 export function nextTermCode(code: string): string {
   const year = Number.parseInt(code.slice(0, 4), 10);
   return semesterFromCode(code) === 1 ? `${year}-2` : `${year + 1}-1`;
 }
 
-/** El código del término anterior: 2026-2 → 2026-1, 2026-1 → 2025-2. */
 export function previousTermCode(code: string): string {
   const year = Number.parseInt(code.slice(0, 4), 10);
   return semesterFromCode(code) === 2 ? `${year}-1` : `${year - 1}-2`;

@@ -26,8 +26,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { organization, organizationContact, organizationTag } from "../schema";
 
-// Organizaciones y contactos (02-crm.md, ADR-037): empresas, unidades de EAFIT, grupos
-// estudiantiles y otras entidades; sus contactos son personas EXTERNAL que nunca inician sesión.
+// Los contactos de una organización son personas `EXTERNAL`, que nunca inician sesión (ADR-037).
 
 type OrganizationRecord = typeof organization.$inferSelect;
 type OrganizationKind = OrganizationRecord["kind"];
@@ -219,7 +218,6 @@ export async function searchOrganizations(q: string): Promise<OrganizationRef[]>
     .limit(8);
 }
 
-/** Opciones para selectores (nueva tarjeta, filtros). */
 export async function listOrganizationOptions(): Promise<Array<{ id: string; name: string }>> {
   return getDb()
     .select({ id: organization.id, name: organization.name })
@@ -299,7 +297,7 @@ async function clearPrimary(ctx: CommandContext, organizationId: string): Promis
     );
 }
 
-/** Vincula una persona externa como contacto; el principal es único por organización. */
+/** El contacto principal es único por organización. */
 async function addContact(
   ctx: CommandContext,
   organizationId: string,
@@ -346,7 +344,6 @@ export function addContactAs(
   return runCommand(actor, (ctx) => addContact(ctx, organizationId, input));
 }
 
-/** Crea la persona externa y la vincula en la misma transacción. */
 export async function createExternalContact(
   ctx: CommandContext,
   organizationId: string,

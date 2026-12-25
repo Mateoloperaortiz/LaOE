@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseGroupCsv } from "@/modules/permanence/domain/groups-pure";
 
-// CSV de correos para un grupo de trabajo (ADR-036): columna CORREO, normalización y repetidos.
-
 describe("parseGroupCsv", () => {
   it("toma la columna CORREO, normaliza y quita repetidos y vacíos", () => {
     const csv =

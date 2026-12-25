@@ -2,7 +2,6 @@ import type { SpaceCatalogView } from "@/modules/inventory";
 import { tList } from "@/shared/copy";
 import { addSpaceAction, setSpaceAction } from "../actions";
 
-/** Lo que administra quien lleva el catálogo: agregar un espacio, retirarlo o volver a ofrecerlo. */
 export function SpaceCatalog({ spaces }: { spaces: SpaceCatalogView["spaces"] }) {
   const [, spaceName, addSpace, retireSpace, restoreSpace, available, retired] = tList("T-5196");
   return (

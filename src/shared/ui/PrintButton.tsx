@@ -3,9 +3,9 @@
 import { t } from "@/shared/copy/client";
 import { PrinterIcon } from "@/shared/ui/icons/PrinterIcon";
 
-// Imprimir una pantalla (ADR-167): abre lo plegado de lo que se imprime, llama al diálogo del
-// navegador, que también guarda como PDF, y deja todo como estaba al terminar. La hoja de impresión
-// de la Operación quita el marco, los botones y los formularios.
+// Imprimir una pantalla (ADR-167): abre lo plegado que esté dentro de `data-imprimir` y lo deja
+// como estaba al terminar. La hoja de impresión de la Operación quita el marco, los botones y los
+// formularios.
 
 export function PrintButton() {
   return (

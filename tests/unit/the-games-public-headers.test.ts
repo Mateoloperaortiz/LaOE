@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DIAS } from "../helpers/hub";
 
-// Las cabeceras de las dos lecturas públicas de The Games que consume DÍAS: la vitrina (ADR-090) y
-// el recorrido de un equipo (ADR-097). Es contrato de la API pública v1: lo que guarda Cloudflare y
-// lo que el navegador deja leer desde DÍAS salen de aquí. Fija todas las cabeceras de cada
-// respuesta de cada ruta, con cada forma de `PUBLIC_API_ORIGINS`, además del estado y el cuerpo. El
-// dominio va simulado; las rutas y el CORS son los de verdad.
+// Contrato de la API pública v1: de estas cabeceras salen lo que guarda Cloudflare y lo que el
+// navegador deja leer desde DÍAS, en la vitrina (ADR-090) y en el recorrido de un equipo (ADR-097).
 
 const LOCAL_A = "http://localhost:3100";
 const LOCAL_B = "http://localhost:3101";
@@ -28,7 +25,6 @@ const READ_ONLY: HeaderMap = {
   "access-control-max-age": "86400",
 };
 
-/** Lo que el CORS de solo lectura responde según los orígenes permitidos y quién pide. */
 const origins: { name: string; allowed: string[]; origin: string | null; cors: HeaderMap }[] = [
   {
     name: "un solo origen permitido y pide DÍAS",

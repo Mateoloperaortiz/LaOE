@@ -4,8 +4,7 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
-// Tablero del inicio del admin (ADR-037): cada bloque enlaza a su sección. Se verifica la estructura
-// y no las cifras.
+// Tablero del inicio del admin (ADR-037): se verifica la estructura y no las cifras.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -55,7 +54,6 @@ test("el inicio del admin muestra el tablero con sus bloques y enlaces", async (
   ).toBeVisible();
   await expectNoViolations(page);
 
-  // El enlace de un bloque abre su sección.
   await page
     .getByRole("region", { name: pipelines, exact: true })
     .getByRole("link", { name: t("T-1041") })

@@ -8,8 +8,7 @@ import { requireAdminContext } from "@/app/_lib/actor";
 import { CHALLENGE_MAX_BASE_POINTS, setGamificationEnabledAs } from "@/modules/participation";
 import { setConfigAs } from "@/modules/system";
 
-// Guardado de límites y activación (ADR-067): solo ADMIN; cada clave es un comando auditado por
-// separado.
+// Cada clave es un comando auditado por separado (ADR-067).
 
 const capsSchema = z.object({
   daily: z.coerce.number().int().min(0).max(1000),

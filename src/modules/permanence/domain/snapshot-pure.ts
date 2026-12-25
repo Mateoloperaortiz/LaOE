@@ -12,8 +12,8 @@ import {
   type SnapshotResults,
 } from "./permanence-types";
 
-// Esquemas de los JSON del snapshot (03-modelo): se validan al leer con `.catch` para que una fila
-// vieja o dañada degrade a vacío en vez de romper la pantalla.
+// Los JSON del snapshot se validan al leer con `.catch`, para que una fila vieja o dañada degrade a
+// vacío en vez de romper la pantalla.
 
 const assemblyKind = z.enum(ASSEMBLY_KINDS);
 const upcoming = z.object({

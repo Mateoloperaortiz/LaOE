@@ -1,8 +1,5 @@
 import type { NotificationKind } from "@/domain-events/comms";
 
-// A quién le llega un aviso y qué queda escrito de su entrega, sin I/O (ADR-038).
-
-/** Lo que queda donde un texto traía una dirección de correo. */
 export const ADDRESS_MARK = "[correo]";
 
 /**

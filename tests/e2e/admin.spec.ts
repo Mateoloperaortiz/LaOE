@@ -7,9 +7,8 @@ import { expireStepUp, passStepUp } from "./stepup";
 // Sesión de ADMIN guardada por auth.setup.ts: una sola entrada para toda la suite del admin.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-// Sin conexión (ADR-118): el formulario del kit sigue ahí con lo escrito y con lo elegido en sus
-// listas, que React reinicia cuando la acción termina. Sin red no guarda nada; el reintento manda
-// lo que se ve, y el comité queda con sus dos listas.
+// React reinicia las listas del formulario cuando la acción termina, también sin conexión
+// (ADR-118): el kit repone lo elegido y el reintento manda lo que se ve.
 test("el formulario del kit sin conexión conserva lo escrito y lo elegido en sus listas", async ({
   page,
 }) => {
@@ -72,9 +71,6 @@ async function rejectThenSave(
   await expect(page.getByText(t("T-259"))).toBeVisible();
 }
 
-// El multiselect del kit y una lista, con los dos rechazos: primero la acción responde un error de
-// validación y después no responde. Lo marcado y lo elegido siguen a la vista las dos veces, y el
-// reintento los guarda.
 test("el formulario del kit conserva sus casillas y su lista cuando la acción rechaza o no responde, y el reintento las guarda", async ({
   page,
 }) => {
@@ -121,8 +117,7 @@ test("el formulario del kit conserva sus casillas y su lista cuando la acción r
   await expect(saved.getByLabel(fields[3], { exact: true })).toHaveValue("VETERAN");
 });
 
-// Los otros dos campos del kit que no son texto ni lista: una casilla suelta, que React también
-// desmarca al reiniciar el formulario, y un número. Mismos dos rechazos y el mismo reintento.
+// React también desmarca una casilla suelta al reiniciar el formulario.
 test("el formulario del kit conserva una casilla suelta y un número cuando la acción rechaza o no responde, y el reintento los guarda", async ({
   page,
 }) => {

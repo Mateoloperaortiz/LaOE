@@ -6,7 +6,6 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 import type { ApprovalKind } from "../../_kit/approval-kinds";
 import { decideApprovalAction } from "../actions";
 
-/** Aprobar o rechazar con motivo; a quien no le toca, le dice qué cargo lo decide. */
 export function Decision({
   kind,
   id,

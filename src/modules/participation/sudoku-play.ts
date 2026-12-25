@@ -2,7 +2,7 @@ import { isSudokuGivens, respectsGivens, SUDOKU_PEERS } from "./sudoku-engine";
 import type { SudokuDenial, SudokuPlay } from "./sudoku-types";
 
 // Estado de juego del Sudoku (ADR-078) como reductor puro, fuera del componente para que lo cubran
-// las unitarias. Nada de aquí conoce la solución: una pista llega con su dígito.
+// las unitarias. El reductor no conoce la solución: una pista llega con su dígito.
 
 const CELLS = 81;
 const ALL_NOTES = 0b111111111;
@@ -31,7 +31,6 @@ function isDigit(digit: number): boolean {
   return Number.isInteger(digit) && digit >= 1 && digit <= 9;
 }
 
-/** Una dada o una casilla revelada por pista: no se escribe encima. */
 export function isSudokuCellLocked(play: SudokuPlay, givens: string, cell: number): boolean {
   return givens[cell] !== "0" || play.hinted.includes(cell);
 }
@@ -103,7 +102,6 @@ export function applySudokuAction(
   }
 }
 
-/** Los dígitos anotados en una casilla, en orden. */
 export function sudokuNoteDigits(mask: number): number[] {
   const digits: number[] = [];
   for (let digit = 1; digit <= 9; digit += 1) {

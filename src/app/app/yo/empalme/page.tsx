@@ -10,8 +10,8 @@ import { Section } from "../../_ui/Section";
 import { CommitteeHandover } from "./_ui/CommitteeHandover";
 import { EditionHandover } from "./_ui/EditionHandover";
 
-// «Tu empalme» (ADR-172): el documento de cada cargo que la persona tiene o va a tener. Quien tiene el
-// cargo este semestre lo edita y lo verifica; quien lo recibe el siguiente lo lee.
+// «Tu empalme» (ADR-172). Quien tiene el cargo este semestre lo edita y lo verifica; quien lo
+// recibe el siguiente lo lee.
 
 export const metadata: Metadata = { title: tList("T-4954")[0] };
 

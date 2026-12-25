@@ -7,7 +7,7 @@ function escapePdf(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
-/** Construye un PDF de `pages.length` páginas; cada página es una lista de líneas. */
+/** Cada página es una lista de líneas. */
 export function minimalPdf(pages: string[][]): Buffer {
   const objects: string[] = [];
   const add = (body: string) => {
@@ -46,7 +46,6 @@ export function minimalPdf(pages: string[][]): Buffer {
   return Buffer.from(out, "latin1");
 }
 
-/** Dos páginas con un capítulo y tres artículos, como un estatuto sintético. */
 export function sampleDocumentPdf(): Buffer {
   return minimalPdf([
     [
@@ -70,7 +69,7 @@ export function sampleDocumentPdf(): Buffer {
   ]);
 }
 
-/** El JSON del extractor para el PDF de ejemplo, tal como lo cargaria el admin. */
+/** El JSON que el admin cargaría para `sampleDocumentPdf`. */
 export function sampleArticlesJson(): string {
   return JSON.stringify({
     format: "oe-normativa/1",
@@ -109,7 +108,6 @@ export function sampleArticlesJson(): string {
   });
 }
 
-/** Corpus v2 completamente sintético, con presentación, tabla, organigrama y anexo. */
 export function sampleDocumentV2Pdf(): Buffer {
   return minimalPdf([
     [

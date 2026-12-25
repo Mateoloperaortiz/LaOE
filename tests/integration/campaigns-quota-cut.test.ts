@@ -22,9 +22,8 @@ import {
 import { type MailAccept, mailGate, mailInto, untilHeld } from "../helpers/comms";
 import { truncateAll } from "./db";
 
-// El corte de las campañas guarda la causa del rechazo y dura según cuál (ADR-116). Todo por el
-// tick que exporta `comms`, con el reloj de cada tick inyectado y un Resend de pruebas, sin
-// desbordamiento: es por donde salen hoy las campañas.
+// El corte de las campañas guarda la causa del rechazo y dura según cuál (ADR-116). Resend va sin
+// desbordamiento, que es como salen las campañas.
 
 const KEY = "campaigns.quotaCut";
 /** Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Ya no se escribe. */
@@ -64,13 +63,11 @@ function rejectSecondWith(error: QuotaExceededError) {
   });
 }
 
-/** Una campaña a esa cantidad de personas, programada para `NIGHT`. */
 async function seedCampaign(size: number) {
   const people = await seedRecipients(size);
   return { id: await scheduleCampaignAt(NIGHT, await seedCampaignParts()), people };
 }
 
-/** Destinatarios de la campaña que siguen pendientes y que ningún lote tiene reclamados. */
 async function unclaimedPending(campaignId: string): Promise<number> {
   const rows = await getDb()
     .select({ id: campaignRecipient.id })

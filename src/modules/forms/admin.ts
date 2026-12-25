@@ -17,8 +17,8 @@ import { parseFields } from "./domain/pure";
 import { getRegistration, listRegistrations, type RegistrationRow } from "./domain/registrations";
 import { getSubmission, listSubmissions, type SubmissionListRow } from "./domain/submissions";
 
-// Recursos del admin de formularios (ADR-017, ADR-037): el listado, crear, editar, abrir y cerrar van
-// por el kit; los campos y las acciones se editan en el constructor a medida (/admin/formularios/[id]).
+// Los campos y las acciones se editan en el constructor a medida (/admin/formularios/[id]); lo
+// demás va por el kit (ADR-017, ADR-037).
 
 const emptySchema = z.object({});
 type Empty = z.infer<typeof emptySchema>;

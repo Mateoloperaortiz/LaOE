@@ -10,10 +10,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
-// El calendario de la junta (ADR-197): quien tiene un cargo de la junta agenda por su área o por la
-// junta en pleno; las fechas salen en la capa «Junta» del Calendario y lo que cae a la misma hora
-// se marca como cruce. Sin Google configurado, la pantalla lo dice y todo queda en la casa. ADMIN
-// lo ve sin agendar. El miembro de pruebas es Presidencia solo durante la prueba.
+// El calendario de la junta (ADR-197), sin Google configurado: la pantalla lo dice y todo queda en
+// la casa. ADMIN lo ve sin agendar. El miembro de pruebas es Presidencia solo durante la prueba.
 
 const stamp = randomBytes(3).toString("hex");
 // Un día dentro de cinco semanas: la pantalla muestra lo de los próximos meses.

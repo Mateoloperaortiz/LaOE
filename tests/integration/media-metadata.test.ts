@@ -25,13 +25,11 @@ import { warmPool } from "../helpers/pool";
 import { pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Lo que se entrega de un medio (ADR-114), por la interfaz pública de `content` y contra Garage en
-// local: se sube como sube el navegador, se procesa por el outbox y se descarga lo que firma el
-// 302.
+// Lo que se entrega de un medio (ADR-114), contra Garage en local: se sube como el navegador, se
+// procesa por el outbox y se descarga lo que firma el 302.
 
 const keys: string[] = [];
 
-/** El modelo del teléfono que viaja en el EXIF de las fotos de prueba. */
 const PHONE = "Telefono-de-prueba-XZ";
 
 /** Una foto como sale de un teléfono: JPEG con marca, modelo y ubicación en el EXIF. */
@@ -50,7 +48,6 @@ function phonePhoto(width: number, height: number): Promise<Buffer> {
     .toBuffer();
 }
 
-/** Sube y procesa ese JPEG como la foto de la persona. */
 function uploadPhoto(personId: string, bytes: Buffer): Promise<{ id: string }> {
   return uploadMedia(personId, "photo", { bytes, contentType: "image/jpeg" }, keys);
 }
@@ -63,7 +60,6 @@ async function assetOf(id: string) {
   return asset;
 }
 
-/** La dirección que se firma para quien pide el medio con sesión. */
 async function signed(id: string, width: number | null): Promise<string> {
   const result = await resolveMediaRedirect(id, width, { authenticated: true });
   if (result.status !== 302) {
@@ -72,7 +68,6 @@ async function signed(id: string, width: number | null): Promise<string> {
   return result.url;
 }
 
-/** Lo que recibe quien pide el medio con sesión: la dirección que se firmó y los bytes que entrega. */
 async function delivered(id: string, width: number | null): Promise<{ url: string; body: Buffer }> {
   const url = await signed(id, width);
   const response = await fetch(url);
@@ -80,7 +75,6 @@ async function delivered(id: string, width: number | null): Promise<{ url: strin
   return { url, body: Buffer.from(await response.arrayBuffer()) };
 }
 
-/** Qué metadatos trae lo entregado: el bloque EXIF, el XMP y el modelo del teléfono en claro. */
 async function metadataOf(body: Buffer): Promise<{ exif: boolean; xmp: boolean; phone: boolean }> {
   const metadata = await sharp(body).metadata();
   return {
@@ -96,8 +90,8 @@ const NONE = { exif: false, xmp: false, phone: false };
 const WIDTHS = [null, 1, 96, 479, 480, 700, 960, 1600, 9999, 0, -5, 0.5, Number.NaN, Infinity];
 
 /**
- * Deja un medio como quedaba procesado antes de ADR-114: listo, con sus variantes de ancho y sin la
- * completa. No hay comando que produzca ese estado: es el de las filas que ya existen.
+ * Deja un medio como las filas procesadas antes de ADR-114: listo, con sus variantes de ancho y sin
+ * la completa. Ningún comando produce ese estado.
  */
 async function asProcessedBefore(id: string): Promise<void> {
   const { full, ...ladder } = (await assetOf(id)).variants;
@@ -108,8 +102,8 @@ async function asProcessedBefore(id: string): Promise<void> {
 }
 
 /**
- * Un medio de antes, escrito a mano con un id que fija su lugar en el recorrido del relleno. `bytes`
- * es lo que hay en el bucket bajo su clave; null si el objeto ya no está.
+ * El `id` fija su lugar en el recorrido del relleno. `bytes` es lo que hay en el bucket bajo su
+ * clave; null si el objeto ya no está.
  */
 async function oldAsset(
   id: string,
@@ -147,7 +141,6 @@ async function withFullVariant(): Promise<string[]> {
   return rows.filter((row) => "full" in row.variants).map((row) => row.id);
 }
 
-/** El instante en que ya venció la pausa entre dos lotes. */
 function afterPause(): Date {
   return new Date(Date.now() + BACKFILL_PAUSE_MS + 1_000);
 }
@@ -212,7 +205,6 @@ describe("lo que se entrega de un medio", () => {
     expect(await signed(id, 100)).toContain(`variants/${id}/w480.webp`);
     expect(await signed(id, 1200)).toContain(`variants/${id}/w960.webp`);
     expect(await signed(id, 4000)).toContain(`variants/${id}/w960.webp`);
-    // El original no se firma con ningún ancho.
     for (const width of WIDTHS) {
       expect(await signed(id, width)).not.toContain(asset.objectKey);
     }
@@ -418,7 +410,6 @@ describe("el relleno de los medios procesados antes", () => {
     expect(await withFullVariant()).toEqual([good.id]);
     expect(await metadataOf((await delivered(good.id, null)).body)).toEqual(NONE);
     for (const item of stuck) {
-      // Sigue listo, sin error y servido desde su original, como antes del cambio.
       const asset = await assetOf(item.id);
       expect(asset).toMatchObject({ status: "READY", error: null });
       expect(asset.variants).toEqual({});

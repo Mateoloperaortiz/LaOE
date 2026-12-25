@@ -46,8 +46,8 @@ import {
 import { type StaffDirectory, SUPPORT_STATUSES } from "./staff-import-pure";
 import { createTeam, issueTeamCodes, setTeamStatus } from "./teams";
 
-// Comandos de The Games (ADR-089, ADR-091): cada uno corre en runCommand con auditoría e IP. Quién
-// puede llamarlos lo decide src/app, y el dominio lo relee dentro de la transacción (ADR-072).
+// Quién puede llamar estos comandos lo decide src/app, y el dominio lo relee dentro de la
+// transacción (ADR-072).
 
 /** Como `asCommand`, para los comandos que además reciben el `CompetitionActor` con su `isAdmin`. */
 function asCompetitionCommand<Args extends unknown[], Result>(
@@ -75,8 +75,10 @@ export const assignStaffAs = asCompetitionCommand(assignStaff);
 export const removeStaffAs = asCompetitionCommand(removeStaff);
 export const removeSupportAs = asCompetitionCommand(removeSupport);
 
-/** Revisa o guarda el personal de una jornada desde la hoja del GAP (ADR-101). Los miembros que
- *  pueden quedar se leen antes de la transacción; dentro, el dominio relee la membresía de quien entra. */
+/**
+ * Los miembros que pueden quedar se leen antes de la transacción; dentro, el dominio relee la
+ * membresía de quien entra (ADR-101).
+ */
 export async function importStaffSheetAs(
   actor: CompetitionActor,
   competitionId: string,

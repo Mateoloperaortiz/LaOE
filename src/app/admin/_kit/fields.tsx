@@ -63,7 +63,6 @@ export function SelectField({
   );
 }
 
-/** Título, responsable y vencimiento de una tarea nueva. */
 export function TaskFields({
   idPrefix,
   assignees,

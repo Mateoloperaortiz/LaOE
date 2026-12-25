@@ -46,7 +46,6 @@ type State =
   | { kind: "removed" }
   | { kind: "error"; message: string };
 
-/** Sube la foto al bucket y responde el id del medio confirmado. */
 async function uploadPhoto(file: File): Promise<string> {
   const { confirmation } = await uploadToBucket(file, {
     presign: {
@@ -68,7 +67,6 @@ async function uploadPhoto(file: File): Promise<string> {
   return id;
 }
 
-/** Guarda o quita la foto, una operación a la vez, y dice en qué va. */
 function usePhotoChange(onChange: Props["onChange"], errorUpload: string) {
   const router = useRouter();
   const inFlight = useRef(false);

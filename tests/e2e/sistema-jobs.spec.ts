@@ -7,9 +7,8 @@ import { t } from "@/shared/copy";
 import { test } from "./fixtures";
 import { adminPerson } from "./identities";
 
-// El botón «Reintentar» de la pantalla de jobs (T-245): ADMIN devuelve a la cola un evento que agotó
-// sus intentos. La action y el comando tienen su prueba (`tests/unit/outbox-retry-action.test.ts` y
-// `tests/integration/outbox-retry.test.ts`); acá se hace el clic.
+// Acá se hace el clic; la action y el comando tienen su prueba en
+// `tests/unit/outbox-retry-action.test.ts` y `tests/integration/outbox-retry.test.ts`.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 // Un tipo que no está en el catálogo ni tiene handler: el poller lo da por procesado (ADR-034), así

@@ -20,8 +20,8 @@ const NEW_EMAIL = "e2e-director-nuevo@eafit.edu.co";
 const [people, activities, communication, allies, finances] = tList("T-2174");
 
 /**
- * Da al miembro de pruebas un cargo en su comité base y siembra una persona activa sin comités. La
- * dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité (ADR-169).
+ * Da un cargo al miembro de pruebas y siembra una persona activa sin comités. La dirección entra al
+ * Panorama y de ahí a su comité (ADR-169).
  */
 async function enterAsDirector(page: Page, roleCode: string, coDirector = false): Promise<void> {
   const {

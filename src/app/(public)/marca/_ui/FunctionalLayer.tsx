@@ -7,7 +7,6 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { Surface } from "@/shared/ui/Surface";
 import { Sample } from "./Sample";
 
-// Los neutros de la capa funcional (ADR-158, ADR-163).
 const NEUTRALS = [
   ["superficie", "bg-superficie"],
   ["relleno", "bg-relleno"],
@@ -18,7 +17,6 @@ const NEUTRALS = [
   ["tinta-secundaria", "bg-tinta-secundaria"],
   ["tinta-sobre-fondo", "bg-tinta-sobre-fondo"],
 ] as const;
-// Filas ficticias de una tabla de la Operación en densidad de escritorio (ADR-161).
 const DEMO_PEOPLE = [
   ["Valeria Ochoa Restrepo", "GEMIS", "Activa", "success"],
   ["Santiago Restrepo Zapata", "A3 · GEMIS", "En prueba", "warning"],

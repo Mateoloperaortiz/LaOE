@@ -11,8 +11,8 @@ import { Section } from "../../../_ui/Section";
 import { ApplauseCard } from "./_ui/ApplauseCard";
 import { ApplauseForm } from "./_ui/ApplauseForm";
 
-// El muro del comité (ADR-176): lo ven sus miembros del semestre. Trae los aplausos entre personas
-// con la actividad prendida (ADR-175), los reconocimientos formales del comité y sus metas.
+// Lo ven los miembros del comité en el semestre (ADR-176). Los aplausos son solo entre personas con
+// la actividad prendida (ADR-175).
 
 export const metadata: Metadata = { title: tList("T-4972")[3] };
 

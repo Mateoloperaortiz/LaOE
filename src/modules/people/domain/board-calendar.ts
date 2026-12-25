@@ -39,13 +39,11 @@ import { currentSeatAuthority, seatsDecidedBy } from "./board-seats";
 export type BoardEventRow = typeof boardCalendarEvent.$inferSelect;
 
 const SYNC_ID = "JUNTA";
-/** Lo que la casa lee de Google: un mes atrás y un año adelante. */
 const PULL_BACK_DAYS = 30;
 const PULL_AHEAD_DAYS = 400;
 /** Un margen por si los relojes de Google y de la casa no coinciden del todo. */
 const PULL_OVERLAP_MS = 2 * 60 * 1000;
 
-/** Por qué no se agenda o no se edita una fecha. */
 const [seatRequired, areaNotOwn, editedInGoogle, notEditor, endsBeforeStart] = tList("T-5120");
 
 const boardEventInputSchema = z.object({
@@ -83,7 +81,6 @@ async function announceChange(ctx: CommandContext, id: string) {
   await ctx.emit(eventOf(boardCalendarChanged, { eventId: id }));
 }
 
-/** Los cargos de la junta por los que decide quien actúa, en el término actual. */
 async function actorSeats(ctx: CommandContext) {
   const term = await getCurrentTerm();
   return ctx.actor.personId && term ? seatsDecidedBy(ctx.actor.personId, term.id, ctx.tx) : [];
@@ -244,8 +241,8 @@ function syncErrorOf(error: unknown): string {
 }
 
 /**
- * Escribe en Google lo que nació en la casa (el trabajo del outbox). Sin Google configurado no hace
- * nada. Si Google falla, deja el error en la fila y relanza, para que el outbox reintente.
+ * Sin Google configurado no hace nada. Si Google falla, deja el error en la fila y relanza, para
+ * que el outbox reintente.
  */
 export async function pushBoardEvent(id: string): Promise<void> {
   if (!isGoogleCalendarConfigured()) return;
@@ -356,7 +353,6 @@ async function cancelGoogleEvent(ctx: CommandContext, id: string, now: Date): Pr
   await announceChange(ctx, id);
 }
 
-/** Lo que nació en Google entra, cambia o se quita aquí. */
 async function applyGoogleEvent(
   ctx: CommandContext,
   known: BoardEventRow | undefined,
@@ -417,7 +413,6 @@ async function cancelMissingEvents(
   }
 }
 
-/** Lee de Google lo que cambió desde la última lectura (el programado de cada pocos minutos). */
 export async function pullBoardCalendar(
   now = new Date(),
 ): Promise<{ read: number; queued: number }> {

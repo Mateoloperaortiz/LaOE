@@ -77,7 +77,6 @@ export interface AppointmentView {
   createdAt: Date;
 }
 
-/** Los cargos con el nombre de su edición, si son de un macroevento. */
 export async function withEditionLabels<Row extends { editionId: string | null }>(
   rows: readonly Row[],
 ): Promise<Array<Row & { editionLabel: string | null }>> {
@@ -88,7 +87,6 @@ export async function withEditionLabels<Row extends { editionId: string | null }
   });
 }
 
-/** De un cargo, solo lo que su etiqueta lee. */
 export function appointmentLabelInput(
   item: Required<AppointmentLabelInput>,
 ): Required<AppointmentLabelInput> {

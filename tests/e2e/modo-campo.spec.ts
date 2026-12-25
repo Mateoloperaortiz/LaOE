@@ -9,8 +9,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberIds } from "./identities";
 
-// El modo de campo (ADR-168) en el ancho de un celular: la ocasión de hoy con lo registrado y lo
-// pendiente, el camino al modo anfitrión y sus pendientes, y la excusa que se aprueba con un toque.
+// El modo de campo (ADR-168) en el ancho de un celular.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json", viewport: { width: 390, height: 844 } });
 

@@ -31,8 +31,6 @@ import {
   updatePage,
 } from "./domain/pages";
 
-// Recursos del admin de Contenido (ADR-017, ADR-033).
-
 const titleField: FieldDefinition = {
   name: "title",
   label: t("T-335"),
@@ -56,8 +54,6 @@ const bodyField = (rows: number): FieldDefinition => ({
   rows,
   help: t("T-337"),
 });
-
-// Páginas fijas (La OE, Unirse, Privacidad y las que se creen).
 
 const [pagesPlural, pagesSingular] = tList("T-330");
 
@@ -117,8 +113,6 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
     actualizado: row.updatedAt.toISOString(),
   }),
 };
-
-// Cartelera: se publica, se avisa por push y se despublica con acciones de fila (ADR-038).
 
 const [announcementsPlural, announcementsSingular] = tList("T-331");
 const [pushNone, pushSending, pushSent] = tList("T-1114");

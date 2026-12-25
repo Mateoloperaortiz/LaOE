@@ -1,6 +1,5 @@
 import { type GhManifest, ghManifestSchema } from "../../scripts/lib/ghpoints-plan";
 
-/** Un lote sintético de GHPOINTS: una actividad con una participante. */
 export const ghManifest = (overrides: Partial<GhManifest> = {}): GhManifest =>
   ghManifestSchema.parse({
     format: "oe-ghpoints/2",

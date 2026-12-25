@@ -9,9 +9,8 @@ import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Quién confirma qué clave (ADR-113), por la interfaz pública de `content` y contra Garage en
-// local. El alcance lo declara quien llama; el comando decide con la clave, no con el propósito
-// declarado.
+// El alcance lo declara quien llama; el comando decide con la clave, no con el propósito declarado
+// (ADR-113).
 
 const keys: string[] = [];
 
@@ -40,7 +39,6 @@ async function store(purpose: "media" | "photo", ownerId: string): Promise<strin
   return prepared.key;
 }
 
-/** Nada quedó registrado ni encolado, y el objeto sigue en el bucket para quien sí puede confirmarlo. */
 async function expectNothingConfirmed(key: string): Promise<void> {
   expect((await listMedia({ q: "", page: 1, pageSize: 20 })).total).toBe(0);
   expect(await drainOutbox()).toEqual({ processed: 0, failed: 0 });
@@ -95,7 +93,6 @@ describe("confirmar un medio", () => {
         ),
       ).rejects.toThrow(NOT_AN_ANSWER);
     }
-    // Es un error de quien programa: no se registra nada y el objeto queda para quien sí puede confirmarlo.
     await expectNothingConfirmed(photoKey);
   });
 

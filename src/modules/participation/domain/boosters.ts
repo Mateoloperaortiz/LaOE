@@ -69,7 +69,6 @@ export function boosterName(kind: BoosterKind): string {
   return tLabels("T-2451", BOOSTER_KINDS)[kind] ?? kind;
 }
 
-/** Las opciones para elegir un booster: ninguno, o cada uno con su vencimiento. */
 export function boosterOptions(boosters: readonly BoosterView[]) {
   const [none, option] = tList("T-2578");
   return [
@@ -114,7 +113,6 @@ function boosterOrigin({ item, badgeName, badgeLevel }: BoosterFetchRow): Booste
   return item.grantedById ? { kind: "MANUAL", reason: item.grantReason ?? "" } : null;
 }
 
-/** Junta los títulos de los objetivos apuntados y arma las vistas. */
 async function decorateBoosters(rows: BoosterFetchRow[], now: Date): Promise<BoosterView[]> {
   const db = getDb();
   const challengeIds = uniqueIds(rows.map((row) => row.item.targetChallengeId));
@@ -173,7 +171,6 @@ interface BoosterAdminRow extends BoosterView {
   personId: string;
 }
 
-/** Boosters emitidos en el término (panel de GH): mismas vistas más la persona. */
 export async function listBoostersForTerm(
   termId: string,
   now = new Date(),
@@ -186,9 +183,8 @@ export async function listBoostersForTerm(
   }));
 }
 
-// Apuntar un booster: un objetivo por booster y un booster por objetivo.
+// Un objetivo por booster y un booster por objetivo.
 
-/** Un reto que admite booster, de su audiencia y en el que no participa. */
 async function assertChallengeTargetable(
   tx: Tx,
   challengeId: string,
@@ -222,7 +218,6 @@ async function assertChallengeTargetable(
   }
 }
 
-/** Una ocasión que admite booster, con el check-in sin cerrar y sin asistencia propia. */
 async function assertOccasionTargetable(
   tx: Tx,
   occasionId: string,
@@ -259,7 +254,7 @@ async function assertOccasionTargetable(
   }
 }
 
-/** Un booster por objetivo: no puede haber otro propio apuntado ahí (el índice único es el respaldo). */
+/** El índice único respalda esta comprobación. */
 async function assertTargetFree(tx: Tx, row: BoosterRow, target: BoosterTarget): Promise<void> {
   const [conflict] = await tx
     .select({ id: boosterItem.id })
@@ -354,7 +349,6 @@ export async function setBoosterTarget(
   }
 }
 
-/** Retos y actividades a los que el miembro puede apuntar un booster ahora. */
 export async function listBoosterTargetsForMember(
   personId: string,
   termId: string,

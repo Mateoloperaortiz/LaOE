@@ -29,7 +29,6 @@ import { getResource } from "./registry";
 // Acciones genéricas del admin kit: validan con Zod, exigen ADMIN (y step-up si el recurso lo pide) y
 // llaman a los comandos del módulo, con la IP del request en el actor para la auditoría (ADR-116).
 
-/** ADMIN y, si el recurso lo pide, el paso de seguridad reciente. */
 async function requireResourceActor(resource: AnyResource, returnTo: string) {
   const actor = await requireAdminActor(returnTo);
   if (resource.stepUp) requireStepUp(actor, returnTo);
@@ -187,7 +186,6 @@ export async function inlineEditAction(
 /** Las rutas de tabla que se guardan como vista: las del admin. */
 const tablePath = z.string().regex(/^\/admin(\/[a-z0-9-]+)+$/);
 
-/** Guardar la vista actual de una tabla (ADR-170): vuelve a la tabla con la vista abierta. */
 export async function saveViewAction(formData: FormData): Promise<void> {
   const basePath = tablePath.parse(formData.get("__basePath"));
   const query = savedViewQuery(

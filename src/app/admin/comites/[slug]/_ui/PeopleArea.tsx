@@ -11,10 +11,7 @@ import { areaHref } from "./href";
 import { Representation } from "./Representation";
 import { AddPanel, RemovalPanel, RolesPanel } from "./RosterPanels";
 
-/**
- * Área Personas (ADR-058): el roster con sus cargos, agregar miembros activos con cupo y pedir a GH un
- * retiro. Los cargos de dirección solo se tocan con DIRECTION.
- */
+/** Los cargos de dirección solo se tocan con DIRECTION (ADR-058). */
 export function PeopleArea({ access, term, search }: AreaProps) {
   const { committee, members } = access.roster;
   const { slug } = committee;

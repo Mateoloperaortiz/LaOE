@@ -24,8 +24,6 @@ import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 
-// Lista de retos del admin (ADR-067).
-
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 
 const PAGE_SIZE = 50;

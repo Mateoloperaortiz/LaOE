@@ -19,8 +19,6 @@ import {
 } from "./role-history";
 import { listSanctionsForPerson, type SanctionView } from "./sanctions";
 
-// Todo lo que la Persona 360 necesita de `people` en una sola lectura (02-crm.md).
-
 export interface Person360 {
   person: PersonRecord;
   membership: (MembershipRecord & { firstTermCode: string; lastTermCode: string | null }) | null;

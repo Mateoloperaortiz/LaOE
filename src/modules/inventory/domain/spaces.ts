@@ -22,13 +22,12 @@ import { idInput, lockActors, repeatsDecision } from "./access";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
 const path = "/app/coordinacion";
-/** Cómo se liberó una solicitud, en el orden de su etiqueta (T-5206). */
+/** En el orden de las etiquetas de T-5206. */
 export const SPACE_BOOKING_RELEASES = spaceBookingRelease.enumValues;
 /** Una solicitud liberada conserva su historia, pero ya no ocupa la franja ni espera decisión. */
 const unreleased = isNull(spaceBooking.release);
 type Booking = typeof spaceBooking.$inferSelect;
 
-/** Por qué no se retira, cancela o revoca una solicitud de espacio. */
 const [stale, onlyRequester, ended, revokeNoteRequired] = tList("T-5209");
 
 const bookingInput = z.object({

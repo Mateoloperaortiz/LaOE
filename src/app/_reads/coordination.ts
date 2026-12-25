@@ -4,7 +4,6 @@ import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/partici
 import { todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn, mondayOf, parseDayKey } from "@/shared/lib/dates-pure";
 
-/** El lunes de la semana pedida en la dirección, o de la actual. */
 export function requestedWeek(value: string | null | undefined): string {
   return mondayOf(parseDayKey(value) ?? todayKey());
 }
@@ -34,7 +33,6 @@ export async function loadSpaces(personId: string, day: string) {
     manager: Boolean(catalog.manager),
     bookings,
     offered: catalog.spaces.filter((space) => space.active),
-    /** Sin espacios que manejar, pedir ni consultar. */
     empty: !catalog.manager && !catalog.sources.length && !bookings.length,
   };
 }

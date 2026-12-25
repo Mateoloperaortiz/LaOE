@@ -161,7 +161,6 @@ export async function loadTermFacts(
   };
 }
 
-/** Lo que tiene cada persona entre `rows`, sin repetir su id. */
 function ownRows<T extends { personId: string }>(rows: T[]) {
   const byPerson = groupBy(
     rows,
@@ -194,7 +193,6 @@ async function occasionsByPerson(
   return map;
 }
 
-/** Lo que permanence guarda de cada persona: grupos, puntajes, créditos y bonos. */
 async function loadOwnRecords(termId: string, ids: string[], db: Executor) {
   const memberships = await db
     .select({
@@ -248,10 +246,7 @@ async function loadOwnRecords(termId: string, ids: string[], db: Executor) {
   };
 }
 
-/**
- * Los hechos de las personas del término (todas, o solo `personIds`): pertenencias con condición,
- * check-ins aprobados, grupos, puntajes, créditos y requisito de asambleas.
- */
+/** Todas las personas del término, o solo `personIds`. */
 export async function loadPeopleFacts(
   facts: TermFacts,
   personIds?: string[],

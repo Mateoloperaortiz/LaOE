@@ -9,7 +9,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { saveFieldAction } from "../actions";
 
-/** Panel para agregar un campo o, si recibe uno, editarlo. */
 export function FieldPanel({
   formId,
   field,

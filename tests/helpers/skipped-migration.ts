@@ -13,7 +13,6 @@ const journal: { entries: { tag: string }[] } = JSON.parse(
 export const dropSchema = (schema: string) =>
   getDb().execute(sql`drop schema if exists ${sql.identifier(schema)} cascade`);
 
-/** Las tablas que hay en el esquema, por nombre. */
 export async function tablesIn(schema: string): Promise<string[]> {
   const result = await getDb().execute<{ table_name: string }>(
     sql`select table_name from information_schema.tables where table_schema = ${schema} order by table_name`,
@@ -31,7 +30,6 @@ export function copyMigrations(): string {
 export const removeMigrations = (folder: string) =>
   rmSync(folder, { recursive: true, force: true });
 
-/** Deja en el diario las primeras `count` entradas de la carpeta de mentira, menos la de `without`. */
 export function writeJournal(folder: string, count: number, without?: string): void {
   const entries = journal.entries.slice(0, count).filter((entry) => entry.tag !== without);
   writeFileSync(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));

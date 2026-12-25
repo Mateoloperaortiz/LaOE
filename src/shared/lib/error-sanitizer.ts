@@ -63,7 +63,6 @@ export function isErrorLike(value: unknown): value is Error {
  */
 const CODE_LOOKUP_DEPTH = 5;
 
-/** El código de la causa más cercana que traiga uno. */
 function causeCode(error: Error): string | number | undefined {
   let current: unknown = error.cause;
   for (let depth = 0; depth < CODE_LOOKUP_DEPTH && current instanceof Error; depth += 1) {
@@ -143,7 +142,6 @@ function withoutQuotedValue(error: Error, message: string): string {
     : message;
 }
 
-/** El código con que Node rechaza un certificado que no nombra al host al que iba la conexión. */
 const CERTIFICATE_MISMATCH = "ERR_TLS_CERT_ALTNAME_INVALID";
 
 interface ConnectionTarget {
@@ -294,11 +292,11 @@ function replaceOutsideStackFrames(text: string, written: string, replacement: s
 }
 
 /**
- * `text` es el mensaje o la traza de `error`, con sus causas dobladas adentro. Lo devuelve sin los
- * valores de la consulta que falló, sin el valor que cita Postgres y sin los datos de la conexión,
- * quitados por coincidencia exacta con lo que escribió cada error. También lo usa el poller para
- * `outbox.last_error` (ADR-119).
- * No lanza: si el error no se deja leer o la cadena pasa del tope, devuelve `[oculto]`.
+ * `text` es el mensaje o la traza de `error`, con sus causas dobladas adentro; sale sin los valores
+ * de la consulta, sin el valor que cita Postgres y sin los datos de la conexión. Los quita por
+ * coincidencia exacta con lo que escribió cada error: un texto ya cortado podría dejarlos pasar.
+ * También lo usa el poller para `outbox.last_error` (ADR-119). No lanza: si el error no se deja
+ * leer o la cadena pasa del tope, devuelve `[oculto]`.
  */
 export function withoutQueryValues(error: Error, text: string): string {
   try {
@@ -483,10 +481,8 @@ function trimmedAggregate(list: unknown[], listed: readonly object[], done: Trim
 
 /**
  * La copia de pino, recortada (ADR-118, ADR-129): recupera el código de la causa, que pino pierde
- * al doblarla (el `57P01` de una consulta que falló), y quita los valores de la consulta, el
- * destino de la conexión y lo mismo en todo lo que cuelga. El SQL se queda: es lo que sirve para
- * depurar.
- * Lanza si el error no se deja leer: de eso se ocupa `serializeError`.
+ * al doblarla, y quita los valores de la consulta y el destino de la conexión. El SQL se queda para
+ * depurar. Lanza si el error no se deja leer: de eso se ocupa `serializeError`.
  */
 function trimmedError(
   error: unknown,

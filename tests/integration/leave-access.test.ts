@@ -102,11 +102,10 @@ describe("consulta de Mi OE en licencia", () => {
     expect(await resolveActor(session.token)).toBeNull();
   });
 
-  // DT-383. `committeeCapabilities` y `canOperateOccasion` le dan todo a `actor.isAdmin` sin
-  // preguntar si participa, que es lo que `assertBoard` sí pregunta. Hoy eso no abre nada: a quien
-  // no participa `resolveActor` no le carga permisos, y sin permisos no hay `isAdmin`. Acá queda
-  // fijado por el camino de la sesión, que es por donde llega el actor de todo request. La persona
-  // no tiene cargo de dirección: lo que conserva un cargo en licencia es la decisión abierta 7.
+  // `committeeCapabilities` y `canOperateOccasion` le dan todo a `actor.isAdmin` sin preguntar si
+  // participa. No abre nada porque `resolveActor` no le carga permisos a quien no participa, y acá
+  // queda fijado por el camino de la sesión. Lo que conserva un cargo en licencia es la decisión
+  // abierta 7.
   it("quien es ADMIN y líder de un comité, en licencia, no recibe ninguna capacidad sobre el comité ni opera sus ocasiones: su sesión llega sin permisos", async () => {
     const personId = await seedMember("admin.licencia@eafit.edu.co");
     const committeeId = await seedCommittee("capacidades");

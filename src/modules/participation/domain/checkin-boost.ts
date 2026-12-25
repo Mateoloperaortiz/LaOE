@@ -98,7 +98,6 @@ function boostReasons(occasion: OccasionRow, percents: ExtraPercents) {
   return { base: "", extra: extraReason(percents, occasion.title) };
 }
 
-/** El extra que le toca a la asistencia por su booster o por la campaña, o `null` si no hay. */
 async function findBoost(
   ctx: CommandContext,
   { checkIn: current, occasion: row, selectedBooster, now }: CheckInBoostInput,

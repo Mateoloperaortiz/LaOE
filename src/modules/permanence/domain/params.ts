@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { OccasionCategory, OccasionKind } from "@/modules/participation";
 
-// Parámetros de cada tipo de cálculo (ADR-036): se validan al escribir la regla y se vuelven a
-// parsear al leerla. `weight` vive en la regla y es el máximo del criterio.
+// Los parámetros se validan al escribir la regla y se vuelven a parsear al leerla (ADR-036).
+// `weight` vive en la regla y es el máximo del criterio.
 
 const SCOPES = ["GENERAL", "COMMITTEE"] as const;
 export type Scope = (typeof SCOPES)[number];
@@ -31,7 +31,6 @@ export const WORK_GROUP_KINDS = [
 ] as const;
 export type WorkGroupKind = (typeof WORK_GROUP_KINDS)[number];
 
-/** Los grupos que pueden ser de un macroevento. */
 export const MACROEVENT_GROUP_KINDS = [
   "GT_MACROEVENT",
   "GAP",
@@ -66,7 +65,7 @@ export const RULE_OCCASION_KINDS = [
 export const GROUP_CODE = /^[A-Z0-9-]{2,20}$/;
 const RULE_KEY = /^[a-z0-9-]{2,40}$/;
 
-/** Qué ocasiones cuentan: categoría o tipo (al menos uno, salvo que se listen ocasiones concretas). */
+/** Categoría o tipo: al menos uno, salvo que se listen ocasiones concretas. */
 const occasionFilterSchema = z
   .object({
     category: z.enum(RULE_CATEGORIES).optional(),
@@ -132,7 +131,7 @@ const PARAMS_SCHEMAS = {
 
 type ParamsOf<C extends Computation> = z.infer<(typeof PARAMS_SCHEMAS)[C]>;
 
-/** Regla tipada por su cálculo: el discriminante es `computation` y `params` ya viene parseado. */
+/** `computation` es el discriminante y `params` ya viene parseado. */
 type RuleSpec = {
   [C in Computation]: { computation: C; params: ParamsOf<C> };
 }[Computation];
@@ -161,7 +160,6 @@ export function parseParams(computation: Computation, raw: unknown): RuleSpec {
   return { computation, params: parsed } as RuleSpec;
 }
 
-/** Lo que se escribe desde el editor. */
 export const ruleInputSchema = z
   .object({
     key: z.string().trim().regex(RULE_KEY),
@@ -185,7 +183,6 @@ export type RuleInput = z.infer<typeof ruleInputSchema>;
 /** Lo que llega antes de aplicar los valores por defecto (formularios, plantillas y pruebas). */
 export type RuleInputValues = z.input<typeof ruleInputSchema>;
 
-/** Una regla leída de la base: `params` se parsea con el esquema de su cálculo. */
 export function toRule(row: RuleBase & { computation: Computation; params: unknown }): Rule {
   return { ...row, ...parseParams(row.computation, row.params) };
 }

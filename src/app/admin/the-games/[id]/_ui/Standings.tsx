@@ -7,7 +7,7 @@ import { type PanelContext, Section, TeamChip, ViewLinks, VisibilityForm } from 
 
 const STANDING_SCOPES = ["overall", "day1", "day2"] as const;
 
-// Las posiciones de la edición y de cada jornada. Los puntos los calcula el servidor (ADR-089).
+// Los puntos los calcula el servidor (ADR-089).
 
 export function StandingsPanel({
   context,
@@ -70,7 +70,6 @@ export function StandingsPanel({
   );
 }
 
-/** La sala de operación (ADR-181): la tabla general en vivo y el proyector a un clic. */
 export function OperationsRoom({
   competition,
   standings,

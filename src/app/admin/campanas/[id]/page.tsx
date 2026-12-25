@@ -17,9 +17,6 @@ import { BacklogNote, CampaignSummary } from "./_ui/CampaignSummary";
 import { RecipientsSection } from "./_ui/RecipientsSection";
 import { cancelAction } from "./actions";
 
-// Detalle de una campaña (ADR-038): a quiénes les llega, programar o enviar ahora con step-up,
-// cancelar, progreso y destinatarios.
-
 function savedNotice(saved: string, scheduledAt: Date | null): string | null {
   if (saved === "programada" && scheduledAt) {
     return t("T-1139", { fecha: formatDateTime(scheduledAt) });

@@ -10,7 +10,6 @@ import { seedMember, seedOccasion, seedTerm } from "../factories";
 import { getOrCreateCarnetToken } from "../helpers/carnet-token";
 import { truncateAll } from "./db";
 
-/** El snapshot de una ocasión leída por su id, como la leen la ruta del sondeo y la consola. */
 async function liveSnapshotOf(id: string, now?: Date) {
   const row = await getOccasion(id);
   if (!row) throw new Error("la ocasión no existe");

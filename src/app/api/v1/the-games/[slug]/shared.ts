@@ -2,9 +2,8 @@ import { getEnv } from "@/env";
 import { corsHeaders } from "@/shared/lib/cors";
 import { logUnavailable } from "../unavailable";
 
-// Las cabeceras de las dos lecturas públicas de The Games para DÍAS, la vitrina y el recorrido de
-// un equipo: el CORS de solo lectura (ADR-090) y la caché de cada respuesta. Son contrato de la API
-// pública v1: las fija `tests/unit/the-games-public-headers.test.ts`.
+// Las cabeceras de las dos lecturas públicas (CORS de solo lectura y caché) son contrato de la API
+// pública v1 (ADR-090): las fija `tests/unit/the-games-public-headers.test.ts`.
 
 const SLUG = /^[a-z0-9-]{2,40}$/;
 export const isCompetitionSlug = (value: string) => SLUG.test(value);
@@ -23,7 +22,7 @@ function showcaseHeaders(request: Request, response: keyof typeof CACHE): Record
   };
 }
 
-/** Una lectura pública: lo que encuentre, 404 si no hay nada y 503, con su registro, si falla. */
+/** 404 si no hay nada y 503, con su registro, si falla. */
 export async function answerShowcase(
   request: Request,
   route: string,

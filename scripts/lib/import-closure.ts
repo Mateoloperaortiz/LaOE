@@ -5,9 +5,8 @@ import { isImportCall, localTarget, parse, type TextFile } from "./ts-source";
 // queda después de compilar: un import solo de tipos no cuenta, pero sí el de un nombre que el archivo
 // usa solo como tipo, porque contar un archivo de más no esconde nada.
 
-/** Una carga que la lectura no pudo llevar a un archivo. */
 interface UnreadImport {
-  /** El archivo que la escribe. */
+  /** El archivo que escribe la carga. */
   path: string;
   /** Lo que carga, como va escrito; `import(…)` si no es un texto. */
   specifier: string;
@@ -27,7 +26,6 @@ const ENDINGS = ["", ".ts", ".tsx", ".mts", ".mjs", "/index.ts", "/index.tsx"];
 /** Lo que se importa y no es código: no carga nada más. */
 const DATA = /\.(?:json|css|svg|png|jpg|webp|txt|md)$/;
 
-/** Si de esos nombres no queda ninguno al compilar: todos son tipos. */
 function onlyTypes(names: ts.NodeArray<ts.ImportSpecifier | ts.ExportSpecifier>): boolean {
   return names.length > 0 && names.every((name) => name.isTypeOnly);
 }
@@ -45,7 +43,6 @@ function erasedImport(clause: ts.ImportClause | undefined): boolean {
   );
 }
 
-/** Si el compilador borra ese `export … from`. */
 function erasedExport(node: ts.ExportDeclaration): boolean {
   if (node.isTypeOnly) return true;
   const { exportClause } = node;
@@ -76,10 +73,10 @@ function runtimeSpecifiers(file: TextFile): (string | null)[] {
 }
 
 /**
- * Lo que `entries` carga al ejecutarse. Sigue cada `import` de la casa, con `@/` o con una ruta
- * relativa: si lleva a uno de `files`, lo recorre también; si lleva a una de `leaves`, la anota y no
- * sigue por ahí; si no lleva a ninguno, queda en `unread`, igual que la carga que no es un texto.
- * Un paquete, un módulo de Node o un archivo de datos no se siguen. Las rutas van desde la raíz.
+ * Si un `import` de la casa lleva a uno de `files`, lo recorre también; si lleva a una de `leaves`,
+ * la anota y no sigue; si no lleva a ninguno, queda en `unread`, igual que una carga que no es un
+ * texto. Los paquetes, los módulos de Node y los archivos de datos no se siguen. Las rutas van
+ * desde la raíz.
  */
 export function importClosure(
   files: TextFile[],

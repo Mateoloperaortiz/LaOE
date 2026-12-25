@@ -32,7 +32,7 @@ export interface CreditInput {
   reason: string;
 }
 
-/** La entrada CHECKIN de un check-in, si existe (el unique parcial garantiza una sola). */
+/** El unique parcial garantiza una sola. */
 async function checkInEntry(ctx: CommandContext, checkInId: string): Promise<PointEntryRow | null> {
   const [row] = await ctx.tx
     .select()
@@ -129,7 +129,7 @@ export interface CreditRewardInput {
   reason: string;
 }
 
-/** La entrada del kind dado de un premio, si existe (el unique parcial garantiza una sola). */
+/** El unique parcial garantiza una sola. */
 async function rewardEntry(
   ctx: CommandContext,
   rewardId: string,
@@ -291,7 +291,6 @@ export async function reversePresenceBonus(
   await insertReversal(ctx, entry, reason);
 }
 
-/** La suma de las entradas que cumplen la condición; sin ninguna, 0. */
 export async function sumPoints(exec: Executor, where: SQL | undefined): Promise<number> {
   const [row] = await exec
     .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
@@ -312,7 +311,7 @@ export async function balanceFor(
   );
 }
 
-/** Movimientos de la persona en el término, del más reciente al más viejo. */
+/** Del más reciente al más viejo. */
 export async function listEntriesFor(personId: string, termId: string): Promise<PointEntryRow[]> {
   return getDb()
     .select()
@@ -441,7 +440,7 @@ export async function listLedger(params: LedgerListParams): Promise<Page<LedgerL
   );
 }
 
-/** Todas las entradas de una persona (todos los términos), para la Persona 360. */
+/** De todos los términos y de las dos cuentas, GH y gamer. */
 export async function listEntriesForPerson(personId: string): Promise<LedgerListRow[]> {
   return getDb()
     .select(ledgerColumns)
@@ -450,7 +449,6 @@ export async function listEntriesForPerson(personId: string): Promise<LedgerList
     .orderBy(desc(pointEntry.createdAt));
 }
 
-/** Los movimientos de un pronóstico del Athletic (ADR-197). */
 export type PredictionEntryKind = "PREDICTION_STAKE" | "PREDICTION_PAYOUT" | "PREDICTION_REFUND";
 
 /**

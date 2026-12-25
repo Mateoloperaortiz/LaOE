@@ -7,8 +7,7 @@ import { seedTerm } from "../factories";
 import { countQueries } from "../helpers/queries";
 import { db, truncateAll } from "./db";
 
-// El ayudante que cuenta consultas: lo que afirma una prueba de «esta lectura hace N consultas»
-// vale lo que valga esta cuenta.
+// Toda prueba de «esta lectura hace N consultas» vale lo que valga esta cuenta.
 
 describe("ayudante que cuenta las consultas de una lectura", () => {
   beforeEach(truncateAll);

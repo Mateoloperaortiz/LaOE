@@ -20,7 +20,6 @@ interface GoalProgress extends CollectiveGoalRow {
   done: boolean;
 }
 
-/** Lo sumado en una meta: el conteo de su métrica en su rango de días, en la hora de la OE. */
 async function progressOf(goal: CollectiveGoalRow): Promise<number> {
   const db = getDb();
   const from = atHourIn(APP_TIME_ZONE, goal.startsOn, 0);

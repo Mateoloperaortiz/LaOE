@@ -53,13 +53,11 @@ export interface ReserveRewardInput {
   now?: Date | undefined;
 }
 
-/** El booster propio y la campaña que apuntan a lo que se premia. */
 export interface RewardBoosts {
   booster: { id: string; kind: BoosterKind } | null;
   campaign: { id: string; percent: CampaignPercent } | null;
 }
 
-/** Los dos aportes como los pide la reserva. */
 export function boostValues({ booster, campaign }: RewardBoosts) {
   return {
     boosterItemId: booster?.id ?? null,
@@ -79,7 +77,6 @@ export function extraPercent({ personalPercent, campaignPercent }: ExtraPercents
   return Math.min(personalPercent + campaignPercent, 100);
 }
 
-/** El motivo del extra en el libro: su porcentaje y el título del reto o de la ocasión. */
 export function extraReason(percents: ExtraPercents, title: string): string {
   return t("T-2470", { porcentaje: extraPercent(percents), origen: title });
 }
@@ -164,7 +161,6 @@ async function markBoosterReserved(ctx: CommandContext, boosterId: string | null
     .where(and(eq(boosterItem.id, boosterId), eq(boosterItem.status, "AVAILABLE")));
 }
 
-/** Reserva el premio de una entrega o de un check-in impulsado, sin escribir en el libro. */
 export async function reserveReward(
   ctx: CommandContext,
   input: ReserveRewardInput,
@@ -256,10 +252,7 @@ async function rewardForUpdate(ctx: CommandContext, rewardId: string): Promise<R
   );
 }
 
-/**
- * Confirma una reserva: acredita la base (CHALLENGE) y el extra (BOOST) en el ledger, consume el
- * booster y estampa la decisión. Idempotente: un premio ya GRANTED se devuelve tal cual.
- */
+/** Idempotente: un premio ya GRANTED se devuelve tal cual. */
 export async function grantReward(
   ctx: CommandContext,
   rewardId: string,
@@ -314,7 +307,6 @@ export async function grantReward(
   return { ...row, status: "GRANTED", decidedAt: now, decidedById: ctx.actor.personId };
 }
 
-/** Reserva y confirma seguidas: el premio inmediato de la trivia y del reto presencial. */
 export async function reserveAndGrantReward(
   ctx: CommandContext,
   input: ReserveRewardInput,
@@ -361,9 +353,8 @@ export async function releaseReward(
 }
 
 /**
- * Revierte un premio entregado (anulación de GH con motivo y step-up, o la anulación del check-in
- * impulsado): escribe la REVERSAL de cada entrada viva y devuelve el booster consumido si sigue
- * vigente. Una reversión no reabre el cupo: REVERSED sigue contando en el día y la semana.
+ * Devuelve el booster consumido si sigue vigente. Una reversión no reabre el cupo: REVERSED sigue
+ * contando en el día y la semana.
  */
 export async function reverseReward(
   ctx: CommandContext,
@@ -423,7 +414,6 @@ export async function reverseReward(
   return { reversed };
 }
 
-/** Entregas de los retos del término en un estado. */
 export async function countTermParticipations(
   exec: Executor,
   termId: string,
@@ -455,7 +445,7 @@ export async function countPendingGamification(
   return { pendingParticipations, reservedRewards };
 }
 
-/** Premios de la persona para "Mis datos" (ADR-034), del más reciente al más viejo. */
+/** Para Mis datos (ADR-034), del más reciente al más viejo. */
 export async function listRewardsForPerson(personId: string): Promise<
   Array<{
     source: RewardRow["source"];

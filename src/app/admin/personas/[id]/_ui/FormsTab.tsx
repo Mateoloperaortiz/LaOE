@@ -6,7 +6,6 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-/** Lo que la persona ha enviado: respuestas, inscripciones a ediciones y tarjetas de pipeline (ADR-037). */
 export async function FormsTab({ personId }: { personId: string }) {
   const [submissions, registrations, cards] = await Promise.all([
     listSubmissionsByPerson(personId),

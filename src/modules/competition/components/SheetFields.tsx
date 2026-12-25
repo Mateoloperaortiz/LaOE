@@ -6,8 +6,6 @@ import { formRaw } from "@/shared/lib/form-data";
 import { inputClass } from "@/shared/ui/field-class";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
-// Las piezas de los formularios que reciben una hoja pegada.
-
 /**
  * El estado de un formulario de hoja pegada. Si la acción no responde, `kept` devuelve sus otros campos
  * escritos y suma un intento: `attempt` es la `key` que remonta el formulario con lo que quedó.
@@ -35,7 +33,7 @@ export function SheetHelp({ id, children }: { id: string; children: string }) {
   );
 }
 
-/** El campo donde se pega la hoja; su ayuda es un `SheetHelp` con el mismo `id`. */
+/** Su ayuda es un `SheetHelp` con el mismo `id`. */
 export function SheetField({
   id,
   label,
@@ -66,7 +64,6 @@ export function SheetField({
 
 const MAX_SHOWN = 20;
 
-/** Los primeros problemas de una hoja pegada y cuántos más hay. */
 export function Issues({ items }: { items: string[] }) {
   return (
     <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
@@ -80,7 +77,6 @@ export function Issues({ items }: { items: string[] }) {
   );
 }
 
-/** Lo que impide guardar la hoja, si hay algo. */
 export function SheetErrors({ errors }: { errors: string[] }) {
   if (errors.length === 0) return null;
   return (

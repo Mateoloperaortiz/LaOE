@@ -15,7 +15,6 @@ import type { Layout } from "./layout";
 import type { LoadedScreen } from "./useScreen";
 import type { ScreenActions } from "./useScreenActions";
 
-/** Lo que va encima de la lista: título, cabeceras propias, módulos en vivo y avisos de carga. */
 export function ScreenHeader({
   layout,
   loaded,

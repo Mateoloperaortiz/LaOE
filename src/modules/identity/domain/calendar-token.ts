@@ -21,7 +21,6 @@ function newToken(): string {
   return randomBytes(24).toString("base64url");
 }
 
-/** El token vigente de la persona; se crea al primer uso. */
 export async function getOrCreateCalendarToken(personId: string): Promise<string> {
   if (!canParticipate((await getMembershipRef(personId))?.status)) {
     throw new ForbiddenError();
@@ -51,7 +50,6 @@ export async function getOrCreateCalendarToken(personId: string): Promise<string
   });
 }
 
-/** Regenera el token del actor: el enlace anterior deja de funcionar. */
 export async function rotateCalendarTokenAs(actor: PersonActor): Promise<string> {
   const { personId } = actor;
   const token = newToken();

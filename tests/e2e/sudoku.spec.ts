@@ -65,7 +65,6 @@ async function start(page: Page, difficulty: Difficulty, mode: Mode) {
   return run;
 }
 
-/** Escribe con el teclado físico las casillas vacías, menos las que se pidan dejar. */
 async function solve(
   page: Page,
   run: { givens: string; solution: string },
@@ -156,7 +155,6 @@ test("un Difícil sin ayudas acredita 6 sin que la solución llegue al navegador
   expect(saved).toMatchObject({ status: "SOLVED", creditedPoints: 6 });
   expect(await credits()).toHaveLength(1);
 
-  // Ni el HTML ni las respuestas de las acciones trajeron la solución ni la semilla.
   await page.unrouteAll({ behavior: "ignoreErrors" });
   const seen = [await page.content(), ...bodies].join("\n");
   // El inicio y el cierre, como mínimo, y ninguno vacío: la comprobación no pasa en vacío.
@@ -187,7 +185,6 @@ test("con ayudas marca el error al instante, da pistas y paga la mitad", async (
   const [one, other] = emptyCells(run.givens);
   if (one === undefined || other === undefined) throw new Error("Tablero sin casillas vacías");
 
-  // Un dígito que no es el de la solución se marca al instante, con su aviso.
   const bad = String((Number(run.solution[one]) % 9) + 1);
   await cellInput(page, one).click();
   await page.keyboard.press(bad);
@@ -197,7 +194,6 @@ test("con ayudas marca el error al instante, da pistas y paga la mitad", async (
   await page.keyboard.press("Backspace");
   await expect(cellInput(page, one)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[0]}$`));
 
-  // La pista revela la casilla elegida y la deja fija.
   await cellInput(page, other).click();
   await game.getByRole("button", { name: tList("T-2701")[3] }).click();
   await expect(cellInput(page, other)).toHaveAccessibleName(
@@ -226,7 +222,6 @@ test("recargar conserva dígitos y notas, y abandonar deja elegir otra dificulta
   if (one === undefined || other === undefined) throw new Error("Tablero sin casillas vacías");
   await cellInput(page, one).click();
   await page.keyboard.press(run.solution.charAt(one));
-  // Notas a lápiz con la tecla N; después deshacer quita la última.
   await cellInput(page, other).click();
   await page.keyboard.press("n");
   await page.keyboard.press("1");
@@ -239,7 +234,6 @@ test("recargar conserva dígitos y notas, y abandonar deja elegir otra dificulta
   await expect(cellInput(page, other)).toHaveAccessibleName(
     new RegExp(`${copyPattern("T-2699", { notas: "1, 5" }).source}$`),
   );
-  // Las flechas mueven la selección dentro de la grilla.
   await cellInput(page, 40).click();
   await page.keyboard.press("ArrowRight");
   await expect(cellInput(page, 41)).toBeFocused();

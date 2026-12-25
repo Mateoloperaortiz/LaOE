@@ -12,7 +12,6 @@ export function pageOf(searchParams: SearchParams): number {
   return Math.max(1, Number.parseInt(single(searchParams.pagina), 10) || 1);
 }
 
-/** Lo que la dirección pide de un listado del kit, ya leído. */
 export async function readListView({
   resource,
   searchParams,
@@ -72,14 +71,12 @@ export function rowName(resource: AnyResource, row: { id: string }): string {
   return typeof value === "object" ? value.text : String(value);
 }
 
-/** Las acciones de fila que el recurso deja correr por lote (ADR-170). */
 export function batchActionsOf(resource: AnyResource) {
   return (resource.rowActions ?? []).filter(
     (action) => resource.batchActions?.includes(action.key) && resource.runRowAction,
   );
 }
 
-/** Tope de filas de un lote. */
 export const BATCH_LIMIT = 100;
 
 export const batchFormId = (resource: AnyResource) => `lote-${resource.key}`;

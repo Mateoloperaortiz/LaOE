@@ -202,7 +202,6 @@ export async function hostScreen(actor: Actor, id: string, url: URL): Promise<Mo
     sections,
   };
 }
-/** Un comando sobre una ocasión que la persona opera: vuelve a su pantalla de anfitrión. */
 function hostCommand(
   run: (
     who: CommandActor,

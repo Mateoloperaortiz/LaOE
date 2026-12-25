@@ -159,7 +159,6 @@ export async function submitEvidenceAs(
   });
 }
 
-/** La imagen que la persona subió y quitó de la lista antes de entregar. */
 export function discardEvidenceUploadAs(
   actor: PersonActor,
   input: { key: string },
@@ -188,7 +187,6 @@ export function annulParticipationAs(
   return runCommand(actor, (ctx) => annulParticipation(ctx, participationId, reason));
 }
 
-/** El término de la ocasión o del reto al que se apunta, si existe. */
 async function targetTermId(target: BoosterTarget | null): Promise<string | undefined> {
   if (!target) return undefined;
   const found =
@@ -244,9 +242,7 @@ export function cancelBoostCampaignAs(actor: PersonActor, id: string): Promise<v
   return runCommand(actor, (ctx) => cancelBoostCampaign(ctx, id));
 }
 
-// Insignias: destacar y marcar vistas son comandos del propio miembro.
-
-/** Edición especial vinculada a una ocasión o a un reto: el término es el del objetivo. */
+/** El término es el del objetivo: la ocasión o el reto. */
 export async function createSpecialBadgeAs(
   actor: PersonActor,
   input: SpecialBadgeInput,

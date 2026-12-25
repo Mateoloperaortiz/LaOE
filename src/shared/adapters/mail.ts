@@ -10,7 +10,7 @@ import { withTimeout } from "@/shared/lib/timeout";
 import { logger } from "@/shared/log";
 import type { MailProvider, QuotaReason } from "./mail-values";
 
-// Transportes de correo (ADR-023). Sin reglas de negocio: quién elige el transporte es el módulo comms.
+// Sin reglas de negocio: quién elige el transporte es el módulo comms (ADR-023).
 
 /** Límite por llamada al proveedor (ADR-079): un envío colgado falla en vez de frenar el outbox. */
 export const MAIL_REQUEST_TIMEOUT_MS = 30_000;

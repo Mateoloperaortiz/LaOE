@@ -3,12 +3,8 @@ import { describe, expect, it } from "vitest";
 import { QuotaExceededError } from "@/shared/adapters/mail";
 import { resendFailure, resendTransport } from "../helpers/resend";
 
-// El error de cuota dice su causa desde el adaptador, y la ráfaga que no cedió lleva lo que el
-// proveedor pidió esperar en su último rechazo (ADR-116).
-
 const message = { to: "persona@example.test", subject: "Prueba", text: "Mensaje de prueba" };
 
-/** El rechazo por cuota con el que termina un envío al que el proveedor siempre le responde eso. */
 async function rejection(response: CreateEmailResponse): Promise<QuotaExceededError> {
   const { mail, send } = resendTransport();
   send.mockResolvedValue(response);

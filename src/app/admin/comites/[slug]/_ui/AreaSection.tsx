@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** Un bloque de un área del comité; `action` va al lado del título. */
 export function AreaSection({
   title,
   action,
@@ -26,7 +25,6 @@ export function AreaSection({
   );
 }
 
-/** Lo que tiene título y fecha, uno por fila, o `empty` si no hay. */
 export function DatedList({
   empty,
   items,

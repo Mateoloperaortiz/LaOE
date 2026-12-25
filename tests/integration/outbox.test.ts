@@ -126,8 +126,7 @@ describe("poller del outbox", () => {
       "Failed query: select 1 / (length($1::text) - length($2::text)) as n",
     );
     expect(row?.lastError).not.toContain("valor.privado");
-    // Lo que se necesita para diagnosticar no se pierde: el SQL quedó arriba y el código de Postgres
-    // sale en la línea del fallo, que nombra al evento por su id.
+    // El código de Postgres sale en la línea del fallo, que nombra al evento por su id.
     expect(recordsOf(lines, "falló")).toEqual([
       expect.objectContaining({
         outboxId: row?.id,
@@ -153,7 +152,6 @@ describe("poller del outbox", () => {
       expect(await processOne(() => current)).toBe("failed");
       const [row] = await db().select().from(outbox);
       expect((row?.nextAttemptAt.getTime() ?? 0) - START.getTime()).toBe(TEN_MINUTES + 60_000);
-      // El tick que sigue al fallo todavía no lo encuentra.
       expect(await processOne(() => current)).toBe("idle");
     });
 
@@ -273,7 +271,6 @@ describe("poller del outbox", () => {
       return row?.n ?? 0;
     }
 
-    /** Un comando como los de la casa: cambia el estado y emite el recálculo con su clave. */
     const change = async (ctx: CommandContext) => {
       await ctx.audit({ action: "test.changed", entityType: "test", entityId: "1" });
       await ctx.emit({ type: TYPE, payload: {}, dedupeKey: KEY });
@@ -416,7 +413,6 @@ describe("poller del outbox", () => {
   });
 
   describe("un evento en curso", () => {
-    /** Deja `processOne` detenido adentro del handler hasta soltarlo. */
     async function holdInHandler(type: string) {
       const started = deferred<void>();
       const gate = deferred<void>();
@@ -608,7 +604,6 @@ describe("poller del outbox", () => {
           await killPollerConnection();
         });
         await emit(now);
-        /** Un arranque del proceso: devuelve las claves tomadas y entrega lo que esté vencido. */
         const boot = async () => {
           await restoreTakenKeys(() => now);
           return processOne(() => now).catch(() => "crashed" as const);
@@ -838,7 +833,6 @@ describe("poller del outbox", () => {
   it("cada programado del calendario tiene su handler al cargar handlers.ts", async () => {
     resetHandlersForTests();
     await import("@/jobs/handlers");
-    /** Los programados que nadie atiende, con su entrada del calendario. */
     const withoutHandler = (schedule: readonly ScheduleEntry[]) =>
       schedule.flatMap((entry) =>
         entry.events

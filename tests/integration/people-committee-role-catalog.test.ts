@@ -235,7 +235,6 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
       ]);
     expect(await directs(newcomer)).toEqual([["c9-a3", ["ROSTER", "BOARD"], ["C9_VOCERIA"]]]);
     expect(await directs(veteran)).toEqual([["c9-pixel", ["ROSTER", "BOARD"], ["C9_VOCERIA"]]]);
-    // Una sola fila de auditoría, la del cargo: ninguna nombra a quienes pasaron a dirigir.
     const audits = await db()
       .select({ action: auditLog.action, entityId: auditLog.entityId })
       .from(auditLog)

@@ -6,9 +6,8 @@ import { drainEvents } from "./outbox";
 import { subscribeDevice } from "./push-device";
 import { openAs } from "./sessions";
 
-// Anuncios con push (ADR-038): el miembro registra un dispositivo ficticio, ADMIN publica y avisa
-// por push, la prueba drena el outbox (en CI el poller está apagado), el registro de mensajes
-// muestra el envío por consola y el anuncio interno abre en Mi OE.
+// Anuncios con push (ADR-038): la prueba drena el outbox, porque en CI el poller está apagado, y el
+// envío sale por consola.
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-cartelera";
 const TITLE = `e2e-anuncio-con-push-${Date.now().toString(36)}`;

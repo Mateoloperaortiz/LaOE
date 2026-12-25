@@ -12,10 +12,8 @@ import {
   writeAllowed,
 } from "../shared";
 
-// Entrar y salir del hub de capitanes (ADR-096). Entrar con el código del equipo abre la sesión y
-// devuelve el estado del hub; muchos fallos desde la misma IP responden 429. La primera vez, el equipo
-// acepta las instrucciones: sin `accept` responde 409 con la versión vigente (ADR-099). Salir borra la
-// cookie.
+// Muchos fallos desde la misma IP responden 429 (ADR-096). La primera vez, el equipo acepta las
+// instrucciones: sin `accept` responde 409 con la versión vigente (ADR-099).
 
 export const dynamic = "force-dynamic";
 

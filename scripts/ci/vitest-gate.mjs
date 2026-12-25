@@ -4,7 +4,6 @@ import { verifyVitestReport } from "./reports.mjs";
 
 const PROJECTS = ["unit", "integration"];
 
-/** Los valores de una opción en sus dos formas: `--nombre=valor` y `--nombre valor`. */
 function optionValues(args, name) {
   const values = [];
   for (const [index, arg] of args.entries()) {

@@ -11,7 +11,6 @@ const LEVEL_COLORS = ["text-oe-blue", "text-oe-yellow", "text-oe-orange"] as con
 type Props = {
   family: BadgeFamily;
   level: number;
-  /** Falso cuando el nivel todavía está bloqueado. */
   unlocked: boolean;
   className?: string;
 };

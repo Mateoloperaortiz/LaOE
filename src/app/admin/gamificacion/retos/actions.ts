@@ -20,8 +20,7 @@ import {
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
 
-// Acciones del editor de retos (ADR-067): solo ADMIN. Cancelar un reto con premios entregados exige
-// step-up (T-2515).
+// Cancelar un reto con premios entregados exige step-up (T-2515).
 
 const LIST = "/admin/gamificacion/retos";
 
@@ -56,7 +55,6 @@ function parseChallenge(formData: FormData) {
   });
 }
 
-/** El reto que se cambia y la pantalla a la que se vuelve. */
 function challengeTarget(formData: FormData) {
   const id = idSchema.parse(formData.get("id"));
   const back = safeBack(formText(formData, "back"), "/admin", `${LIST}/${id}`);

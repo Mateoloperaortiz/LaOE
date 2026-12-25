@@ -3,7 +3,7 @@ import type { CheckInDecision, CheckInRow } from "@/modules/participation";
 import { tList } from "@/shared/copy";
 import { decideAction } from "../actions";
 
-/** Los campos de una decisión; `seen` es el estado que se estaba viendo al decidir. */
+/** `seen` es el estado que se estaba viendo al decidir. */
 export function decisionFields(checkIn: CheckInRow, decision: CheckInDecision) {
   return {
     occasionId: checkIn.occasionId,
@@ -13,7 +13,6 @@ export function decisionFields(checkIn: CheckInRow, decision: CheckInDecision) {
   };
 }
 
-/** El botón que aprueba o rechaza un registro. */
 export function DecideCheckIn({
   checkIn,
   decision,

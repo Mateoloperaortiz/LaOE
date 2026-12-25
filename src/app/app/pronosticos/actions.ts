@@ -10,8 +10,8 @@ import { withQuery } from "@/app/_lib/search";
 import { placePredictionAs } from "@/modules/predictions";
 import { t } from "@/shared/copy";
 
-// Pronosticar desde Mi OE (ADR-197): un pronóstico sencillo llega como «pronóstico:opción»; un
-// parley, como una elección por pronóstico. El dominio comprueba asistencia, hora, tope y saldo.
+// Un pronóstico sencillo llega como «pronóstico:opción»; un parley, como una elección por
+// pronóstico. El dominio comprueba asistencia, hora, tope y saldo (ADR-197).
 
 const PAGE = "/app/pronosticos";
 

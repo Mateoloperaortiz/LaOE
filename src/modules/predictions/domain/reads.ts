@@ -123,7 +123,7 @@ async function parlayPools(occasionIds: string[]): Promise<Map<string, number>> 
   return pools;
 }
 
-/** Los partidos del último mes y de los próximos dos meses, con sus pronósticos y bolsas. */
+/** Del último mes a los próximos dos meses. */
 export async function listPredictionMatches(now = new Date()): Promise<MatchView[]> {
   const matches = await listAthleticMatches(
     new Date(now.getTime() - 30 * DAY_MS),
@@ -159,7 +159,6 @@ interface MyPredictions {
   tickets: MyTicket[];
 }
 
-/** Lo que ve una persona en Mi OE: dónde puede pronosticar y lo que ya pronosticó. */
 export async function myPredictions(personId: string, now = new Date()): Promise<MyPredictions> {
   const term = await getCurrentTerm();
   const [allMatches, cap, balance, tickets] = await Promise.all([

@@ -9,7 +9,6 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { decideEntryAction } from "../actions";
 
-/** Los inscritos por estado, primero los que esperan decisión. */
 export function Entries({
   entries,
   form,

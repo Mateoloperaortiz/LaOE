@@ -4,10 +4,9 @@ import { type Actor, runCommand } from "@/db/tx";
 import { committeeMembership, person } from "../schema";
 import { liveCommitteeMembershipIn } from "./committees";
 
-// La capa social (ADR-175): la actividad de una persona se ve en la comunidad solo si ella lo prendió.
-// Este módulo guarda la preferencia y responde quién la tiene prendida y quién es del comité.
+// La capa social (ADR-175): la actividad de una persona se ve en la comunidad solo si ella lo
+// prendió.
 
-/** Si la persona tiene prendida su actividad en la comunidad. */
 export async function getSocialVisible(personId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ visible: person.socialVisible })
@@ -16,7 +15,7 @@ export async function getSocialVisible(personId: string): Promise<boolean> {
   return row?.visible ?? false;
 }
 
-/** De estas personas, las que tienen prendida su actividad (y no están anonimizadas). */
+/** Deja afuera a las personas anonimizadas. */
 export async function socialVisibleIds(personIds: string[]): Promise<Set<string>> {
   const ids = [...new Set(personIds)];
   if (ids.length === 0) return new Set();
@@ -29,7 +28,7 @@ export async function socialVisibleIds(personIds: string[]): Promise<Set<string>
   return new Set(rows.map((row) => row.id));
 }
 
-/** Prender o apagar la actividad propia; apagarla la esconde desde ya, también lo que ya salió. */
+/** Apagarla la esconde desde ya, también lo que ya salió. */
 export function setSocialVisibleAs(actor: Actor, visible: boolean): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const personId = ctx.actor.personId;
@@ -44,7 +43,6 @@ export function setSocialVisibleAs(actor: Actor, visible: boolean): Promise<void
   });
 }
 
-/** De estas personas, las que están hoy en el comité en ese semestre (pertenencia sin salida). */
 export async function committeeMembersAmong(
   committeeId: string,
   termId: string,
@@ -65,7 +63,6 @@ export async function committeeMembersAmong(
   return new Set(rows.map((row) => row.id));
 }
 
-/** Las personas del comité en el semestre, con su nombre, para elegir a quién aplaudir. */
 export async function listCommitteeMates(
   committeeId: string,
   termId: string,

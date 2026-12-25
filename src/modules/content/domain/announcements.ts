@@ -13,8 +13,8 @@ import { hasMarkdownImage } from "@/shared/lib/markdown";
 import { announcement } from "../schema";
 import { excerpt } from "./markdown-pure";
 
-// Cartelera (ADR-015, ADR-033, ADR-038): un anuncio es público cuando su audiencia es PUBLIC y ya pasó
-// su fecha de publicación.
+// Un anuncio es público cuando su audiencia es `PUBLIC` y ya pasó su fecha de publicación
+// (ADR-038).
 
 export type AnnouncementRow = typeof announcement.$inferSelect;
 
@@ -194,7 +194,6 @@ export async function requestAnnouncementPush(
   );
 }
 
-/** Publica y pide el push en la misma transacción ("Publicar y avisar por push"). */
 export async function publishAndPushAnnouncement(
   ctx: CommandContext,
   id: string,
@@ -280,7 +279,7 @@ function withDate<Row extends { publishedAt: Date | null }>(row: Row): Row & { p
   return { ...row, publishedAt: row.publishedAt ?? new Date(0) };
 }
 
-/** Anuncios públicos ya publicados: fijados primero, luego los más recientes. */
+/** Ya publicados: los fijados primero, luego los más recientes. */
 export const listPublicAnnouncements = cache(async (limit = 20): Promise<PublicAnnouncement[]> => {
   const rows = await getDb()
     .select(publicColumns)
@@ -370,7 +369,7 @@ export async function isCreativeOnBoard(creativeId: string, committeeId: string)
   return Boolean(row);
 }
 
-/** La cartelera interna de un comité: anuncios publicados con su `committeeId`, los fijados primero. */
+/** Solo anuncios ya publicados, los fijados primero. */
 export const listCommitteeAnnouncements = cache(
   async (
     committeeId: string,

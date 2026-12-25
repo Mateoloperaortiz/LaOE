@@ -45,11 +45,10 @@ import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 
-// Los borrados de la baja toleran el reintento (ADR-118). Cuando llega `membership.changed` hacia
-// INACTIVE, identity, crm, forms, comms y participation borran lo que no es historia, y deciden con el
-// estado de ahora y no con el `to` del evento: si la persona volvió antes del reintento, no pierde lo
-// que acaba de recibir. El poller es el real: corre en serie los handlers de un evento y, si uno
-// falla, lo reintenta completo.
+// Los borrados de la baja toleran el reintento (ADR-118): al llegar `membership.changed` hacia
+// INACTIVE, identity, crm, forms, comms y participation deciden con el estado de ahora y no con el
+// `to` del evento, así que quien volvió antes del reintento no pierde lo que acaba de recibir. El
+// poller corre en serie los handlers de un evento y, si uno falla, lo reintenta completo.
 
 const DEPARTURE = {
   endReason: "RESIGNATION" as const,
@@ -77,7 +76,7 @@ async function scene(): Promise<Scene> {
   return { board, personId, termId, committeeId };
 }
 
-/** Todo lo que una baja se lleva, recién creado: lo que la persona tiene mientras está adentro. */
+/** Todo lo que una baja se lleva. */
 async function equip({ board, personId, termId, committeeId }: Scene): Promise<void> {
   sequence += 1;
   await seedCredential(personId, "trapecio verde 41");
@@ -117,7 +116,6 @@ async function equip({ board, personId, termId, committeeId }: Scene): Promise<v
   await createSurveyInvites(occasionId);
 }
 
-/** Lo que la persona conserva de todo eso, módulo por módulo. */
 async function holdings(personId: string) {
   const [credentials, grants, calendars, tasks, submissions, subscriptions, preferences, invites] =
     await Promise.all([
@@ -184,7 +182,6 @@ async function sceneWithLeaveToRetry() {
   return who;
 }
 
-/** GH corrige la baja y la persona vuelve a recibir todo lo que tenía. */
 async function comeBack(who: Scene): Promise<void> {
   await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
     reason: "Fue un error",
@@ -252,7 +249,6 @@ describe("los borrados de la baja toleran el reintento", () => {
   it("mientras la baja siga vigente su reintento sigue borrando, también lo que apareció entre los dos intentos", async () => {
     const who = await sceneWithLeaveToRetry();
 
-    // Con la persona afuera, GH le anota una tarea y queda una respuesta suya de un formulario público.
     await createTaskAs(
       { personId: who.board, ip: null },
       { title: "Devolver el carné", kind: "GENERAL", personId: who.personId },
@@ -271,9 +267,9 @@ describe("los borrados de la baja toleran el reintento", () => {
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
 
-    // Sale otra vez antes de que el poller reintente la primera baja. Esta salida emite su evento: por
-    // eso el evento viejo puede no borrar nada cuando encuentra a la persona adentro sin que se pierda
-    // ningún borrado. Acá corren los dos, con la persona afuera.
+    // Sale otra vez antes del reintento de la primera baja y corren los dos eventos. Como cada
+    // salida emite el suyo, el evento viejo puede no borrar nada si encuentra a la persona adentro
+    // sin que se pierda ningún borrado.
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, DEPARTURE);
     await drainOutbox({ now: afterBackoff() });
 

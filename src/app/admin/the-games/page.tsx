@@ -13,8 +13,8 @@ import { ErrorNotice } from "@/shared/ui/Notice";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { createCompetitionAction } from "./actions";
 
-// The Games en el admin (ADR-089): ADMIN ve todas las competencias y crea la de cada edición; la
-// Dirección, los operadores y los jueces ven las suyas.
+// ADMIN ve todas las competencias y crea la de cada edición; la Dirección, los operadores y los
+// jueces ven las suyas (ADR-089).
 
 export async function generateMetadata() {
   return { title: t("T-2763") };

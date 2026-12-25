@@ -9,8 +9,8 @@ import type { StepUpState } from "../sign-in-state";
 import { CurrentPassword } from "./CurrentPassword";
 import { CodeField } from "./SignInFields";
 
-// Step-up (ADR-051): la contraseña del actor antes de una acción sensible; el código al correo
-// queda como alternativa para cuando vuelva a llegar.
+// Step-up (ADR-051): la contraseña del actor antes de una acción sensible; el código al correo es
+// la alternativa.
 export function StepUpForm({ initialState }: { initialState: StepUpState }) {
   const [state, action, pending] = useGuardedActionState(
     stepUpAction,

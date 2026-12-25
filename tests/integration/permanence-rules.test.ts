@@ -29,10 +29,6 @@ import {
 import { auditRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Reglas por término y tabla (ADR-036): claves únicas, bloqueo que el líder no salta, copia solo
-// sobre tabla vacía, referencia, borrado restringido, recompute encolado una vez y edición acotada
-// a la tabla autorizada (ADR-072).
-
 function manual(key: string, weight = 10) {
   return ruleInputSchema.parse({ key, label: key, weight, computation: "MANUAL", params: {} });
 }
@@ -90,7 +86,6 @@ describe("reglas de permanencia", () => {
     expect(await weights({ termId, committeeId: pixel })).toEqual([["reuniones", 20]]);
     expect(await weights(generalRef)).toEqual([["integraciones", 10]]);
     expect(await weights({ termId: previous, committeeId: a3 })).toEqual([["reuniones", 30]]);
-    // El propio sí: se edita, se borra y la auditoría del borrado guarda su tabla.
     await updateRuleAs(SYSTEM_ACTOR, ref, own, manual("reuniones", 14), { bypassLock: false });
     expect(await weights(ref)).toEqual([["reuniones", 14]]);
     await deleteRuleAs(SYSTEM_ACTOR, ref, own, { bypassLock: false });

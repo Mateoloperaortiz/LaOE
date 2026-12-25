@@ -188,7 +188,6 @@ type Props = {
   onFinish: (input: FinishGame2048Input) => Promise<Game2048Result>;
 };
 
-/** La partida en curso y lo que se puede hacer con ella. */
 function useGame2048({ initial, onStart, onFinish }: Props) {
   const router = useRouter();
   const board = useBoardGame<FinishGame2048Input, Live, Game2048RunView>(initial, openRun);

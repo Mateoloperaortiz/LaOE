@@ -10,8 +10,7 @@ import { formRaw } from "@/app/_lib/form";
 import { saveHandoverAs, verifyHandoverAs } from "@/modules/people";
 import { saveEditionHandoverAs } from "@/modules/permanence";
 
-// Guardar y verificar el empalme de un cargo propio (ADR-172): el dominio comprueba que la persona
-// tenga el cargo en el semestre actual.
+// El dominio comprueba que la persona tenga el cargo en el semestre actual (ADR-172).
 
 const BACK = "/app/yo/empalme";
 const handoverRefSchema = z.object({ committeeId: z.string().min(1), roleCode: z.string().min(1) });

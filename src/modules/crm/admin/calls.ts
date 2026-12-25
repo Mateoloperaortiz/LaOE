@@ -18,8 +18,6 @@ import {
 } from "../domain/calls";
 import { CALL_SELECTIONS, CALL_STATUSES } from "../domain/calls-pure";
 
-// Convocatorias internas: el kit lista, crea, edita, abre y cierra; el detalle es a medida.
-
 const [callSingular, callPlural] = tList("T-1016");
 const [
   callTitleField,

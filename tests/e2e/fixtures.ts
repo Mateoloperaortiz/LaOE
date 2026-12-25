@@ -24,10 +24,9 @@ function logRestore(testInfo: TestInfo, startedAt: Date, ms: number): void {
 /** Antes de los beforeEach del spec, también cuando se filtra un caso o se reintenta. */
 export const test = base.extend<{ isolatedData: undefined; newBarWelcomeSeen: boolean }>({
   /**
-   * La bienvenida a la barra nueva de Mi OE (ADR-160) sale una vez por navegador arriba de «Hoy»:
-   * en las pruebas del contexto de siempre ya está vista, para que no corra lo que miden, salvo en
-   * la que la prueba (`test.use({ newBarWelcomeSeen: false })`). No es modal: un contexto propio la
-   * ve y nada le queda tapado.
+   * La bienvenida a la barra de Mi OE (ADR-160) sale una vez por navegador y correría lo que miden
+   * las pruebas: va ya vista, salvo con `test.use({ newBarWelcomeSeen: false })`. Un contexto
+   * propio sí la ve, pero no es modal.
    */
   newBarWelcomeSeen: [true, { option: true }],
   context: async ({ context, newBarWelcomeSeen }, use) => {

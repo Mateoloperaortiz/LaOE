@@ -19,21 +19,16 @@ export type QueueLabels = {
   queued: string;
   /** Cuántos esperan para subir, con `{n}`. */
   pending: string;
-  /** Botón para reintentar la subida de la cola ahora mismo. */
   retry: string;
-  /** Etiqueta mientras la cola se está subiendo. */
   retrying: string;
   /** Confirmación cuando suben varias lecturas pendientes, con `{n}`. */
   uploaded: string;
-  /** Título del aviso cuando la casa rechaza lecturas que venían en la cola. */
   rejectedTitle: string;
-  /** Botón para cerrar el aviso de rechazos de la cola. */
   dismissRejected: string;
   /** Hora en que se escaneó una lectura rechazada de la cola, con `{hora}`. */
   scannedAt: string;
 };
 
-/** Dónde se guarda lo escaneado sin señal y con qué textos se muestra. */
 export type OfflineQueue = { key: string; labels: QueueLabels };
 
 function createLocalQueueStorage(key: string): QueueStorage {

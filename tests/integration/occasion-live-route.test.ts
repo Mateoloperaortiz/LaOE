@@ -20,15 +20,14 @@ import { session } from "../helpers/current-actor";
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// El sondeo de la consola en vivo (ADR-035): la ruta que la consola pide cada 4 segundos, con el
-// dominio de verdad contra Postgres. Solo se simula quién tiene sesión, que la ruta lee de las
+// La ruta que sondea la consola en vivo (ADR-035), contra Postgres: cada 4 segundos, o cada 10 si
+// el flujo de ADR-179 está abierto. Solo se simula quién tiene sesión, que la ruta lee de las
 // cookies de la solicitud.
 
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { GET } = await import("@/app/api/ocasiones/[id]/live/route");
 
-/** Un sondeo de la consola, como lo manda el navegador. */
 function poll(id: string): Promise<Response> {
   return GET(new Request(`http://casa.test/api/ocasiones/${id}/live`), {
     params: Promise.resolve({ id }),

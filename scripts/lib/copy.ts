@@ -171,10 +171,9 @@ export function generatedTexts(source: string): Record<string, string> {
 }
 
 /**
- * Los códigos cuyo texto trae las mismas piezas que antes en otro orden (ADR-128). El código lee
- * cada pieza de una lista por su posición: `tLabels` y la tabla de pares comparan largos y
- * posiciones, no redacciones, así que una lista reordenada le cambia la etiqueta a cada valor sin
- * que nada falle. No ve el reorden que además cambia una redacción o suma una pieza.
+ * Los códigos cuyo texto trae las mismas piezas que antes en otro orden (ADR-128): cada pieza se
+ * lee por su posición, así que reordenar cambia etiquetas sin que nada falle. No ve el reorden que
+ * además cambia una redacción o suma una pieza.
  */
 export function reorderedLists(
   before: Readonly<Record<string, string>>,
@@ -211,9 +210,9 @@ interface CopySync {
 }
 
 /**
- * Lo que hace `npm run copy:sync`: lee el inventario y escribe los dos generados, salvo que una lista
- * traiga las mismas piezas que en el generado anterior en otro orden y nadie lo haya confirmado.
- * `confirmed` es el valor de `COPY_SYNC_REORDERED`: los códigos confirmados, separados por comas.
+ * Escribe los dos generados, salvo que una lista traiga las mismas piezas que en el generado
+ * anterior en otro orden y nadie lo haya confirmado. `confirmed` es el valor de
+ * `COPY_SYNC_REORDERED`: los códigos confirmados, separados por comas.
  */
 export function syncCopy(
   options: { root?: string; confirmed?: string | undefined } = {},

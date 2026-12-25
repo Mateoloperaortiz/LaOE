@@ -11,7 +11,6 @@ const CHALLENGE_FILTERS: Record<
   cerrados: ["COMPLETED", "REJECTED", "EXPIRED"],
 };
 
-/** El filtro pedido en la dirección, o los abiertos, con los retos que le tocan. */
 export function filterChallenges(cards: MemberChallengeCard[], value: string | null) {
   const filter = CHALLENGE_FILTER_KEYS.find((key) => key === value) ?? "abiertos";
   return { filter, cards: cards.filter((card) => CHALLENGE_FILTERS[filter].includes(card.status)) };

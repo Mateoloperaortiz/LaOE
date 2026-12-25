@@ -2,7 +2,6 @@ import { NO_STORE } from "./json-route";
 
 type SignedFile = { status: 302; url: string; cacheControl: string } | { status: 403 | 404 };
 
-/** La entrega de un archivo del bucket: un 302 a su URL prefirmada, o por qué no se entrega. */
 export function signedFileResponse(file: SignedFile, forbidden: string): Response {
   if (file.status === 302) {
     const headers = { location: file.url, "cache-control": file.cacheControl };

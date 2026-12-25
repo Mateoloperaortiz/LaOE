@@ -7,14 +7,12 @@ import { cameraRequests, cameraTracks, grantCamera, holdCamera } from "./camera"
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 
-// Consola de la ocasión y modo anfitrión como ADMIN (ADR-035): QR, contador, alta manual y el
-// anfitrión que registra a una persona sin sesión por nombre. Y el lector del carnet montado, por
-// el camino de la cámara, con un permiso que la prueba contesta cuando quiere (ADR-127).
+// Consola de la ocasión y modo anfitrión como ADMIN (ADR-035). El permiso de la cámara lo contesta
+// la prueba cuando quiere (ADR-127).
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 let occasionId = "";
 
-/** Abre el modo anfitrión con el permiso de la cámara pendiente y toca «Escanear». */
 async function scanWithPermissionPending(page: Page): Promise<void> {
   await holdCamera(page);
   await page.goto(`/admin/ocasiones/${occasionId}/anfitrion`);

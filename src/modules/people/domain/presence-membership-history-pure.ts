@@ -50,7 +50,7 @@ interface MembershipChange {
   isSnapshot: boolean;
 }
 
-/** Los comités de antes y de después de un hecho; `null` si no se deja leer. */
+/** `null` si el hecho no se deja leer. */
 function readChange(fact: AuditFact, termId: string): MembershipChange | null {
   if (fact.action === "committee-membership.set") {
     const before = snapshotSchema.safeParse(fact.before);

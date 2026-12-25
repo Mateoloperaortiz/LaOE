@@ -83,7 +83,6 @@ async function readManualRun(event, read) {
   return resolveSmokeContext(deployment, approved);
 }
 
-/** El entorno que verifica el smoke, según la metadata de GitHub. */
 export async function readSmokeDeployment(eventName, event, read = readDeploymentApi) {
   if (eventName === "deployment_status") return readStatusEvent(event, read);
   assert.equal(eventName, "workflow_dispatch", "Evento de smoke desconocido");

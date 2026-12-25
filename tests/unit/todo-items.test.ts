@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { sortTodo, TODO_KINDS, type TodoItem } from "@/app/_lib/todo-items";
 import { tList } from "@/shared/copy";
 
-// «Te toca» de «Hoy» (ADR-160): lo que vence antes va primero y lo que no tiene fecha, al final.
-
 const item = (id: string, due: string | null): TodoItem => ({
   id,
   kind: "request",

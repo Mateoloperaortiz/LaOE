@@ -137,7 +137,6 @@ async function tablesWithRows(): Promise<string[]> {
   return rows.map((row) => row.name).sort();
 }
 
-/** Las tablas cuyo archivo principal tiene alguna página. */
 async function tablesWithPages(): Promise<string[]> {
   const rows = await query<{ name: string }>(
     `select relname as name from pg_class
@@ -265,7 +264,6 @@ async function writeKey(key: string, value: unknown): Promise<void> {
   });
 }
 
-/** Las filas de los catálogos de un esquema. */
 async function catalogsOf(schema: string): Promise<Record<string, unknown[]>> {
   return Object.fromEntries(
     await Promise.all(CATALOGS.map(async (table) => [table, await rowsOf(table, schema)] as const)),
@@ -306,7 +304,6 @@ function settingOnEveryConnection(name: string) {
   });
 }
 
-/** Cuántos interbloqueos lleva contados PostgreSQL en esta base. */
 async function deadlocks(): Promise<number> {
   const [row] = await query<{ n: number }>(
     "select deadlocks::int as n from pg_stat_database where datname = current_database()",
@@ -541,12 +538,11 @@ describe("el vaciado de la base entre pruebas", () => {
   });
 
   it("vuelve a intentar cuando PostgreSQL lo elige a él para romper un interbloqueo, con la revisión de interbloqueos bajada a 100 ms (ADR-124 regla 7)", async () => {
-    // Con el `deadlock_timeout` de siempre (1 s) esta rama no se alcanza: el plazo de 250 ms del
-    // vaciado vence antes de que PostgreSQL revise el ciclo, y el vaciado suelta con `55P03`. Para
-    // llegar a ella la prueba baja la revisión a 100 ms en las conexiones del pool y la sube en la
-    // transacción que cruza, así el elegido es el vaciado y no ella. Esa transacción retiene `tag` y
-    // pide `app_config` una y otra vez: cada intento del vaciado toma `app_config`, espera `tag` y
-    // cierra el ciclo. La prueba espera a que PostgreSQL cuente un interbloqueo y recién ahí la suelta.
+    // El plazo de 250 ms del vaciado vence antes que el `deadlock_timeout` de siempre (1 s), así
+    // que esta rama no se alcanza sola. La revisión baja a 100 ms en el pool y sube en la
+    // transacción que cruza, para que el elegido sea el vaciado y no ella. Esa transacción retiene
+    // `tag` y pide `app_config` una y otra vez; el vaciado toma `app_config`, espera `tag` y cierra
+    // el ciclo.
     await warmPool();
     await onEveryConnection((client) => client.query("set deadlock_timeout = '100ms'"));
     const holding = deferred<void>();

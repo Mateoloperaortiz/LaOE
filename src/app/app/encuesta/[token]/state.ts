@@ -1,4 +1,4 @@
-// Estado del formulario de la encuesta (un archivo "use server" solo exporta funciones).
+// Va aparte porque un archivo "use server" solo exporta funciones.
 
 export interface SurveyFormState {
   done: boolean;

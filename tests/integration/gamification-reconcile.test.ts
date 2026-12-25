@@ -22,9 +22,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Conciliación histórica (ADR-067): el barrido por lotes reconoce insignias por hechos de cualquier
-// semestre — importados incluidos, reuniones de comité no — sin puntos, boosters ni avisos; es
-// idempotente, reanudable por cursor y con una sola corrida a la vez.
+// La conciliación histórica reconoce insignias por hechos de cualquier semestre, importados
+// incluidos, sin puntos, boosters ni avisos (ADR-067). Se reanuda por cursor y hay una sola corrida
+// a la vez.
 
 async function startRun(mode: "DRY_RUN" | "APPLY"): Promise<string> {
   const { id } = await runCommand(SYSTEM_ACTOR, (ctx) => startReconciliation(ctx, { mode }));
@@ -90,7 +90,6 @@ describe("conciliación histórica", () => {
     expect(byWordle?.unlockedAt).toEqual(wordleAt);
     expect(byWordle?.sourceKind).toBe("WORDLE");
 
-    // Histórico: ni booster_item, ni message de comms, ni interaction de crm.
     expect(await db().select().from(boosterItem)).toEqual([]);
     expect(await db().select().from(message)).toEqual([]);
     expect(await db().select().from(interaction)).toEqual([]);
@@ -136,7 +135,6 @@ describe("conciliación histórica", () => {
       (error) => error instanceof DomainError && error.message === t("T-2561"),
     );
     await drainOutbox();
-    // Una vez DONE vuelve a poder arrancar.
     await expect(startRun("APPLY")).resolves.toBeTypeOf("string");
   });
 

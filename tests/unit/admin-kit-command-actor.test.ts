@@ -1,14 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// El kit del admin le entrega a cada recurso el actor de la escritura, con la IP del request, y el
-// recurso lo pasa entero a `runCommand` o a su comando «As» (ADR-082, ADR-116). Un recurso que lo
-// vuelve a armar a mano deja su auditoría sin IP y ninguna prueba de conducta lo nota: el comando
-// funciona igual.
-//
-// El tipo no alcanza: rechaza `{ personId: actor.personId }`, pero no `{ personId: actor.personId,
-// ip: null }`, que es justo el arreglo que sugiere su error. Por eso se lee el código de los recursos,
-// y se busca también el `ip: null` suelto, que delata al actor con cualquier nombre de parámetro.
+// Un recurso pasa entero a `runCommand` o a su comando «As» el actor que le da el kit (ADR-082,
+// ADR-116): si lo arma a mano, su auditoría queda sin IP y ninguna prueba de conducta lo nota. El
+// tipo no alcanza, porque acepta `{ personId: actor.personId, ip: null }`: por eso se lee el
+// código.
 
 const RESOURCE_FILES = [
   ...readdirSync("src/modules")

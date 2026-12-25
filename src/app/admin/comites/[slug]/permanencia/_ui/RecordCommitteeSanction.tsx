@@ -9,7 +9,7 @@ import { recordCommitteeSanctionAction } from "../actions";
 
 const fieldClass = "flex flex-col gap-1 text-sm";
 
-/** Anotar una falta a un miembro del comité, que queda por avalar (ADR-196). */
+/** La falta queda por avalar (ADR-196). */
 export function RecordCommitteeSanction({
   slug,
   members,

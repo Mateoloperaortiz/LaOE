@@ -76,7 +76,6 @@ export async function getRegistration(id: string): Promise<RegistrationRow | nul
   return toRow(row, people, edition);
 }
 
-/** Inscripciones de una persona con el nombre de la edición (pestaña Formularios de la 360, edición pública). */
 export async function listRegistrationsByPerson(
   personId: string,
 ): Promise<
@@ -103,7 +102,6 @@ export async function listRegistrationsByPerson(
   });
 }
 
-/** Cuántos inscritos tiene cada edición (columna del admin de ediciones). */
 export async function countRegistrationsByEdition(
   editionIds: string[],
 ): Promise<Map<string, number>> {
@@ -118,7 +116,6 @@ export async function countRegistrationsByEdition(
   return new Map(rows.map((row) => [row.editionId, row.n]));
 }
 
-/** Si la persona ya está inscrita a la edición (botón T-869 en la edición pública). */
 export async function isRegistered(editionId: string, personId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ id: editionRegistration.id })

@@ -110,7 +110,6 @@ export function createPollAs(
   });
 }
 
-/** Abrir un borrador o cerrar una consulta abierta. */
 export function setPollStatusAs(
   actor: Actor,
   pollId: string,
@@ -142,7 +141,7 @@ export function setPollStatusAs(
   });
 }
 
-/** La asamblea de una consulta: para que la Operación compruebe el permiso de operarla. */
+/** Para comprobar que la consulta es de la asamblea que quien llama puede operar. */
 export async function pollOccasionId(pollId: string): Promise<string | null> {
   const [row] = await getDb()
     .select({ occasionId: assemblyPoll.occasionId })
@@ -168,7 +167,6 @@ async function isPresent(personId: string, occasionId: string): Promise<boolean>
   return isOperative(personId);
 }
 
-/** Votar en una consulta abierta. */
 export function votePollAs(actor: Actor, pollId: string, optionIndex: number): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const personId = requireFound(ctx.actor.personId);
@@ -209,7 +207,6 @@ interface MemberPollView extends PollView {
   voted: boolean;
 }
 
-/** Lo que ve un miembro en su asamblea: las consultas abiertas y cerradas, y si ya votó. */
 export async function listPollsForMember(
   personId: string,
   occasionId: string,

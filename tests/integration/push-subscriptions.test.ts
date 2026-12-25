@@ -16,8 +16,6 @@ import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Qué suscripción de push se guarda (ADR-113), por la interfaz pública de `comms`.
-
 const FCM = "https://fcm.googleapis.com/fcm/send/";
 const MAX_DEVICES = 10;
 
@@ -90,7 +88,6 @@ describe("suscripciones de push", () => {
     expect(await listSubscriptionsFor(ana)).toMatchObject([
       { endpoint, userAgent: "Firefox/130", lastSeenAt: before },
     ]);
-    // Cuando su dueña lo quita, queda libre para quien lo registre.
     expect(await removeSubscriptionAs({ personId: ana, ip: null }, { endpoint })).toBe(true);
     expect(await save(bruno, endpoint)).toMatchObject({ created: true });
   });
@@ -121,7 +118,6 @@ describe("suscripciones de push", () => {
     // El tope es de cada persona, y volver a registrar uno propio no cuenta como nuevo.
     expect(await save(bruno, `${FCM}de-bruno`)).toMatchObject({ created: true });
     expect(await save(ana, `${FCM}dispositivo-0`)).toMatchObject({ created: false });
-    // Quitar uno deja entrar otro.
     expect(
       await removeSubscriptionAs({ personId: ana, ip: null }, { endpoint: `${FCM}dispositivo-1` }),
     ).toBe(true);
@@ -158,8 +154,6 @@ describe("suscripciones de push", () => {
     expect(rejectedMessages(results)).toEqual([t("T-3208")]);
     expect((await countSubscriptionsFor(ana)) + (await countSubscriptionsFor(bruno))).toBe(1);
   });
-
-  // Cerrar sesión retira el dispositivo (ADR-118).
 
   async function openSession(personId: string): Promise<string> {
     const { token } = await createSession(getDb(), {

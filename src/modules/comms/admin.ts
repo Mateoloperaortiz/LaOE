@@ -30,9 +30,8 @@ import {
 } from "./domain/templates";
 import { messageChannel, messageKind, messageStatus } from "./schema";
 
-// Recursos del admin de Comunicaciones (ADR-017, ADR-038): plantillas y campañas por el kit (la
-// campaña solo se edita en borrador; su detalle es UI a medida) y el registro de mensajes de solo
-// lectura, cuyo export lleva nombre y correo y por eso exige step-up.
+// La campaña solo se edita en borrador. El registro de mensajes es de solo lectura, y su export
+// exige step-up porque lleva nombre y correo (ADR-017, ADR-038).
 
 const emptySchema = z.object({});
 type Empty = z.infer<typeof emptySchema>;
@@ -233,7 +232,6 @@ export function campaignStatusLabel(status: string): string {
 const quotaProviderLabels: Readonly<Record<string, string>> = tLabels("T-3226", MAIL_PROVIDERS);
 const quotaReasonLabels: Readonly<Record<string, string>> = tLabels("T-3225", QUOTA_REASONS);
 
-/** Cómo nombra el cupo de correo a un proveedor; uno que no conoce sale como vino. */
 export function quotaProviderLabel(provider: string): string {
   return quotaProviderLabels[provider] ?? provider;
 }

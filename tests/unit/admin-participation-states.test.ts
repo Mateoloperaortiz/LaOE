@@ -6,11 +6,9 @@ import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { type AnyElement, elements, textOf } from "../helpers/react-tree";
 
-// Las dos tablas del admin que listan entregas de retos, la bandeja de revisión y el detalle de un
-// reto, leen el estado con la lista del miembro (T-2410), que no nombra el anulado: una entrega
-// anulada sale con el código del enum. Es una caracterización, no una regla: mostrar «Anulado» espera
-// la decisión abierta 75 (ADR-126). Que la anulada llega a las dos lecturas lo muestra, contra
-// Postgres, `tests/integration/gamification-challenges.test.ts`.
+// La bandeja de revisión y el detalle de un reto leen el estado con la lista del miembro (T-2410),
+// que no nombra el anulado: sale el código del enum. Es lo que hay, no una regla: mostrar «Anulado»
+// espera la decisión abierta 75 (ADR-126).
 
 type DeliveryStatus = (typeof challengeParticipationStatus.enumValues)[number];
 
@@ -98,7 +96,6 @@ const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", 
 const member = tLabels("T-2410", MEMBER_STATES);
 const delivery = tLabels("T-3266", challengeParticipationStatus.enumValues);
 
-/** Lo que cada tabla le muestra hoy a cada estado de una entrega. */
 const SHOWN = {
   PENDING: member.PENDING,
   COMPLETED: member.COMPLETED,
@@ -106,7 +103,6 @@ const SHOWN = {
   ANNULLED: "ANNULLED",
 } satisfies Record<DeliveryStatus, string>;
 
-/** El elemento con esa llave: la fila de la entrega en ese estado. */
 function rowOf(tree: AnyElement[], status: DeliveryStatus, type: string): AnyElement {
   const row = tree.find((element) => element.type === type && element.key === status);
   if (!row) {

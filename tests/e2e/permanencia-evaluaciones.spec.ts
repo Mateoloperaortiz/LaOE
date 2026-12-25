@@ -15,10 +15,6 @@ import { test } from "./fixtures";
 import { adminPerson, currentTerm, homeCommittee, memberPerson } from "./identities";
 import { drainEvents } from "./outbox";
 
-// Evaluaciones, puntajes del líder, destacado del mes y créditos (10-verificacion, e2e): el director
-// evalúa un GAP y el porcentaje del miembro cambia; el líder pone un puntaje con observación y nombra
-// al destacado; GH reconoce un crédito manual desde la Persona 360.
-
 async function scenario() {
   const admin = await adminPerson();
   const member = await memberPerson();

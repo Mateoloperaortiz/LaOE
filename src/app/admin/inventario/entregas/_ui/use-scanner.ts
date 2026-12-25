@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openReader } from "./code-reader";
 
-/** La cámara de la consola: `onRead` recibe cada código y `onFailure` avisa si no se pudo abrir. */
 export function useScanner(onRead: (code: string) => void, onFailure: () => void) {
   const [scanning, setScanning] = useState(false);
   const video = useRef<HTMLVideoElement>(null);

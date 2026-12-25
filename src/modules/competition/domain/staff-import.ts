@@ -33,10 +33,9 @@ import {
   staffPlanFingerprint,
 } from "./staff-import-pure";
 
-// El personal de una jornada desde la hoja del GAP (ADR-101). ADMIN o la Dirección pegan la hoja,
-// revisan y guardan: la carga reemplaza los jueces (líderes de base) y el apoyo de esa jornada, y no
-// toca a los operadores ni a la otra jornada. La auditoría lleva conteos y los ids de los jueces que
-// entran y salen, porque esos dan acceso; nunca nombres. El texto pegado no se guarda.
+// La carga reemplaza los líderes y el apoyo de la jornada, sin tocar a los operadores ni a la otra
+// jornada (ADR-101). La auditoría lleva conteos y los ids de los jueces, porque dan acceso; nunca
+// nombres. El texto pegado no se guarda.
 
 const importStaffInputSchema = z.object({
   day: dayField,
@@ -170,7 +169,7 @@ async function assertStillMembers(ctx: CommandContext, added: StaffPlan["add"]):
   }
 }
 
-/** Saca a quien sale y mete a quien entra. Una persona no cabe dos veces en la misma base. */
+/** Primero saca a quien sale: una persona no cabe dos veces en la misma base. */
 async function applyPlan(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -348,8 +347,7 @@ async function currentDayStaff(
   ];
 }
 
-/** Lo que muestra «Revisar»: cada base con su gente, los nombres parciales, quiénes salen y los
- *  avisos. Un líder que sale de una base en juego se avisa, porque deja de poder registrar ahí. */
+/** Un líder que sale de una base en juego se avisa, porque deja de poder registrar ahí. */
 async function buildPreview(
   ctx: CommandContext,
   competitionId: string,

@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { validateAnswers } from "@/modules/forms/domain/pure";
 import { SURVEY_TEXT_MIN, summarizeAnswers } from "@/modules/participation/domain/surveys-pure";
 
-// Encuesta tras la ocasión (ADR-038): calificación de 1 a 5 y agregados anónimos.
-
 const rating = { key: "calif", label: "¿Cómo estuvo?", type: "RATING" as const, required: true };
 const comment = {
   key: "comentario",

@@ -40,7 +40,8 @@ export async function getCompanionAssignments(access: QuoteAccess) {
 
 export type CompanionAssignments = Awaited<ReturnType<typeof getCompanionAssignments>>;
 
-// Opciones válidas para un registro nuevo. La escritura repite el control bajo bloqueo del presupuesto.
+// Solo arma las opciones del formulario: `sendQuoteAs` repite estas reglas con el presupuesto
+// bloqueado.
 async function quotableEvents(access: QuoteAccess) {
   const ids = access.committees.filter((row) => row.canSubmit).map((row) => row.id);
   if (ids.length === 0) return [];

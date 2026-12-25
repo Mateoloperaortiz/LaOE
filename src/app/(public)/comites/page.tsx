@@ -48,7 +48,7 @@ function CommitteeSearch({ q }: { q: string }) {
   );
 }
 
-// Los comités publicados, cada uno como cartel con su logo tintado; el roster nunca se muestra.
+// El roster nunca se muestra (ADR-014).
 export default async function CommitteesPage({ searchParams }: PageProps<"/comites">) {
   const [committees, params, admission] = await Promise.all([
     listPublishedCommittees(),

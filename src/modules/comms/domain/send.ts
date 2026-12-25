@@ -50,7 +50,7 @@ function getTransports(): MailTransports {
   return transports;
 }
 
-/** Solo para pruebas: reemplaza los transportes (undefined vuelve a los del entorno). */
+/** Solo para pruebas; `undefined` vuelve a los transportes del entorno. */
 export function setMailTransportsForTests(replacement: MailTransports | undefined): void {
   transports = replacement;
 }
@@ -147,7 +147,6 @@ async function recordAttempt(
   return messageId;
 }
 
-/** Por Resend mientras le quede cupo del día; si se le agota, por el de desbordamiento. */
 async function attemptWithOverflow(mail: MailMessage, now: Date): Promise<SendReceipt> {
   const { primary, overflow } = getTransports();
   if (!overflow) {
@@ -258,7 +257,6 @@ function receiptOf(record: RecordedMessage): CampaignReceipt {
   };
 }
 
-/** Lo que ya quedó registrado de esa campaña para esa persona, si su correo ya salió o fue rechazado. */
 export async function recordedCampaignEmail(
   personId: string,
   campaignId: string,

@@ -198,7 +198,6 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     );
   }
 
-  /** Un error con `fields` colgando. */
   const carrying = (fields: Record<string, unknown>) => Object.assign(new Error("fuera"), fields);
 
   /** Un error de consulta colgado del campo `original` de otro error, `levels` veces. */
@@ -584,10 +583,9 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     expect(reads).toBe(8);
   });
 
-  // El resultado de recortar un objeto no depende del camino por el que se llega a él: de cada lista y
-  // de cada objeto sale una sola copia, registrada antes de bajar, y quien lo vuelve a nombrar nombra
-  // esa copia. En los tres primeros grafos un objeto con un error adentro aparece por dos caminos, uno
-  // en el que un objeto de más arriba lo vuelve a nombrar y otro en el que no.
+  // De cada lista y de cada objeto sale una sola copia, registrada antes de bajar: el resultado no
+  // depende del camino por el que se llega. En los tres primeros grafos un objeto con un error
+  // adentro aparece por dos caminos, y solo en uno lo vuelve a nombrar un objeto de más arriba.
 
   /** El error de un cliente HTTP: la respuesta nombra a su solicitud y ella a la respuesta. */
   const httpClientError = () => {
@@ -613,7 +611,6 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     return carrying({ a: holder, b: inner });
   };
 
-  /** Un objeto del error que se nombra a sí mismo. */
   const namingItself = () => {
     const detail: Record<string, unknown> = { failure: queryError() };
     detail.self = detail;
@@ -810,7 +807,6 @@ describe("el recorte camina hasta cien causas, y de la cadena que sigue no escri
     return at(0);
   }
 
-  /** Cuenta las lecturas de una cadena que no se acaba, y la corta en `CUT`. */
   function endless(): { error: Error; reads: () => number } {
     let reads = 0;
     const error = freshCauses(Infinity, () => {

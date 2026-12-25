@@ -8,12 +8,8 @@ import { DomainError } from "@/shared/lib/errors";
 import { withCode } from "../helpers/log-fixtures";
 import { written } from "../helpers/logs";
 
-// Lo que deja en el registro una ruta de billetera que no entregó el carnet (ADR-120), por la
-// función que las dos comparten. La prueba de cada ruta lleva un solo caso, que dice que la llama con
-// su plataforma.
-//
-// El registro es el de verdad: lo que se afirma es la línea que sale, ya serializada. Y lo que es
-// seguro escribir lo decide el módulo, no la prueba.
+// La función que comparten las dos rutas de billetera cuando no entregan el carnet (ADR-120). El
+// registro es el de verdad, y lo que es seguro escribir lo decide el módulo, no la prueba.
 vi.mock("@/modules/identity", async () => {
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");
   return { ForbiddenError };
@@ -25,7 +21,6 @@ vi.mock("@/modules/wallet", async () => {
 
 const PLATFORMS = ["APPLE", "GOOGLE"] as const;
 
-/** Las líneas que deja la emisión que falla con `error`. */
 const linesOf = (platform: (typeof PLATFORMS)[number], error: unknown) =>
   written(() => logCarnetNotIssued(platform, error));
 

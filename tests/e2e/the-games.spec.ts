@@ -28,10 +28,8 @@ import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
 import { adminPerson, memberPerson } from "./identities";
 
-// The Games (ADR-089, ADR-090): el operador genera la jornada, avanza y registra un resultado; el juez
-// registra desde el celular en su base; la vitrina sale con CORS y sin datos personales. Con poderes
-// (ADR-098), el líder registra las tarjetas, empieza la base y ve el resultado oficial. El personal de
-// cada base sale de la hoja del GAP (ADR-101), con nombres sintéticos.
+// The Games (ADR-089, ADR-090), con los poderes (ADR-098) y el personal de cada base desde la hoja
+// del GAP (ADR-101), con nombres sintéticos.
 
 /** DÍAS en local; la casa de las pruebas lo tiene en PUBLIC_API_ORIGINS. */
 const DIAS_ORIGIN = "http://localhost:3101";

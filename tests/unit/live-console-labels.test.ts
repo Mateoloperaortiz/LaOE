@@ -5,9 +5,7 @@ import { tList } from "@/shared/copy";
 import { labelsFromProps } from "@/shared/copy/client";
 import { STRANGERS } from "../helpers/strangers";
 
-// Las etiquetas que la consola en vivo de una ocasión recibe por props, una por cada valor (ADR-126):
-// las cuatro fuentes y los cinco estados, incluida una excusa aceptada. Como la tabla de
-// enum-label-pairs, compara con posiciones literales de la lista.
+// Como la tabla de enum-label-pairs, compara con posiciones literales de la lista (ADR-126).
 
 describe("las etiquetas que la consola en vivo recibe por props", () => {
   it("cada fuente lleva la pieza de su posición en T-596", () => {

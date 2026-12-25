@@ -79,7 +79,6 @@ function memberTabs(): Tab[] {
   ];
 }
 
-/** La barra de un egresado (ADR-184): su red, sus oportunidades, sus ahijados y lo suyo. */
 function alumniTabs(): Tab[] {
   const [network, opportunities, mentees, me] = tList("T-5008");
   return [

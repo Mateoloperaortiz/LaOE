@@ -14,9 +14,6 @@ import { elements } from "../helpers/react-tree";
 import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// Los rankings del término para GH (ADR-008, ADR-024): la pantalla del admin con los tableros de
-// nuevos, veteranos y comités, y el exporte de los tableros de personas.
-
 const { default: RankingsPage } = await import("@/app/admin/rankings/page");
 
 function render(search: Record<string, string>) {

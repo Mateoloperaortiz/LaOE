@@ -300,7 +300,7 @@ describe("tope de píxeles de salida", () => {
   });
 
   it("una imagen que cabe sale byte a byte como salía antes del tope", async () => {
-    // La referencia es la codificación de antes de ADR-119, escrita acá tal cual.
+    // La referencia es la misma codificación sin el tope de píxeles de salida (ADR-119).
     const before = (bytes: Buffer, resize: ResizeOptions) =>
       sharp(bytes)
         .rotate()

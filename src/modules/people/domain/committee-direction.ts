@@ -60,7 +60,6 @@ export const removalRequestSchema = z.object({
 
 export type RemovalRequestInput = z.infer<typeof removalRequestSchema>;
 
-/** Sobre qué comité y término actúa el comando. */
 export interface RosterScope {
   committeeId: string;
   termId: string;
@@ -100,7 +99,6 @@ async function capabilitiesOn(
   return new Set(rows.flatMap((row) => row.capabilities));
 }
 
-/** Resuelve las capacidades del actor sobre el comité y exige la del roster (T-2162). */
 async function requireRosterDirection(
   ctx: CommandContext,
   scope: RosterScope,
@@ -173,7 +171,6 @@ async function targetPerson(exec: Executor, personId: string): Promise<TargetPer
   return { id: row.id, fullName: row.fullName?.trim() ?? "", status: row.status };
 }
 
-/** Las guardas de los cargos: qué puede tocar el actor y qué inhabilita a la persona. */
 async function assertRolesAllowed(
   ctx: CommandContext,
   scope: RosterScope,
@@ -202,8 +199,8 @@ async function assertRolesAllowed(
 }
 
 /**
- * Agrega al comité, en el término, a un miembro activo que no esté ya en él y tenga cupo, como
- * Miembro o con cargos. Exige `ROSTER`; los cargos pasan por las mismas guardas que un cambio.
+ * Solo entra un miembro activo que no esté ya en el comité y tenga cupo. Exige `ROSTER`; los cargos
+ * pasan por las mismas guardas que un cambio.
  */
 export async function addCommitteeMember(
   ctx: CommandContext,

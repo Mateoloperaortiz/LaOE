@@ -61,7 +61,6 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     await expect(appoint({ reason: "Mesa de un comité nuevo" })).rejects.toThrow(
       t("T-2282", { motivos: newMemberReason }),
     );
-    // Lo pide desde Mi OE y la VP de GH lo decide.
     const mine = await myCandidacies(personId);
     expect(mine.roles.map((role) => role.code)).toContain("LOGISTICA");
     const request = await requestCandidacyAs(

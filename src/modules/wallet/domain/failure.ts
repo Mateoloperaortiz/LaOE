@@ -12,10 +12,6 @@ type WalletIssueFailureReason =
   /** La membresía o el QR cambiaron mientras se emitía: la persona vuelve a intentar. */
   | "CHANGED_DURING_ISSUE";
 
-/**
- * Por qué no se pudo emitir o sincronizar un pase: los motivos del adaptador y los de la emisión
- * (ADR-123).
- */
 export type WalletFailureReason = WalletAdapterFailureReason | WalletIssueFailureReason;
 
 /**
@@ -50,12 +46,9 @@ function className(error: Error): string {
 }
 
 /**
- * Lo que es seguro registrar de un carnet que no se pudo emitir, o `REFUSED` si el dominio dijo que
- * a esa persona no se le emite: con `ForbiddenError` al reservar la credencial a quien no
- * participa, o con `DomainError` al leer el carnet de quien no tiene uno vigente. `errorType` dice
- * cuál de las dos.
- * De un error de billetera sale su motivo y el estado del proveedor; de cualquier otro, su clase y
- * su código. Nunca el mensaje ni la traza: pueden traer el token del QR o el enlace firmado
+ * Lo que es seguro registrar de un carnet que no se pudo emitir. `REFUSED`: el dominio no se lo
+ * emite a esa persona, con `ForbiddenError` si no participa o `DomainError` si no tiene un carnet
+ * vigente. Nunca el mensaje ni la traza: pueden traer el token del QR o el enlace firmado
  * (ADR-120).
  */
 export function walletFailure(error: unknown): WalletFailure | WalletRefusal {

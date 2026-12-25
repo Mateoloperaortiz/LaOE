@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { dayKeyFor } from "@/shared/lib/dates-pure";
 
-// Reglas puras sobre datos de la persona (sin I/O).
-
 /** Dominio institucional exacto o cualquiera de sus subdominios. Única definición de la regla. */
 export function hasInstitutionalDomain(email: string, domains: readonly string[]): boolean {
   const domain = email.split("@")[1] ?? "";

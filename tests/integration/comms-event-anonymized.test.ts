@@ -30,9 +30,8 @@ import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 // La bienvenida (T-200) y la respuesta a una solicitud (T-205 y el push T-189) cuando la persona se
-// anonimiza antes de que el evento termine de procesarse (ADR-116). El evento lleva su correo real
-// en el payload, y la anonimización borra el registro que evitaba el reenvío (ADR-115). El poller
-// es el real; el reintento se alcanza adelantándole el reloj.
+// anonimiza antes de que el poller termine de procesar el evento (ADR-116): el payload lleva su
+// correo real y la anonimización borra el registro que evitaba el reenvío (ADR-115).
 
 const DEVICE = fcmEndpoint("anonimizada");
 const until = leaveUntilSoon(60);

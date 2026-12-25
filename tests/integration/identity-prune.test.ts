@@ -7,8 +7,8 @@ import { accessGrant, loginAttempt, session } from "@/modules/identity/schema";
 import { seedAccount } from "../helpers/accounts";
 import { db, truncateAll } from "./db";
 
-// La depuración diaria también limpia lo que ADR-051 agrega: intentos de ingreso y enlaces que ya
-// no pueden servir. Lo que se conserva de un enlace vive en la auditoría, no en su fila.
+// La depuración diaria borra los intentos de ingreso y los enlaces que ya no pueden servir
+// (ADR-051). Lo que se conserva de un enlace vive en la auditoría, no en su fila.
 
 const DAY = 24 * 60 * 60_000;
 

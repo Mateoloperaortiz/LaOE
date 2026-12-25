@@ -14,9 +14,8 @@ import { ResultBanner } from "../_kit/ResultBanner";
 import { UnitSection } from "./_ui/UnitSection";
 import { createUnitAction } from "./actions";
 
-// El directorio institucional, del lado de la Presidencia (ADR-197): crea dependencias, suma a su
-// gente con su cargo y decide qué se publica. El correo solo sirve para no duplicar a la persona en
-// el CRM: no se publica. La foto sale de la mediateca y exige la autorización de la persona.
+// El correo solo sirve para no duplicar a la persona en el CRM: no se publica. La foto exige la
+// autorización de la persona (ADR-197).
 
 const [pageTitle] = tList("T-5142");
 export const metadata: Metadata = { title: pageTitle };

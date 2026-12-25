@@ -131,9 +131,7 @@ type CameraSteps<Stream> = {
   attach: (stream: Stream) => Promise<boolean>;
   /** Arranca el sondeo (`startScanLoop`) y devuelve cómo detenerlo. */
   poll: () => () => void;
-  /** Pinta el estado del lector. */
   show: (state: ScanState) => void;
-  /** El texto de la cámara que no se puede usar. */
   cameraError: string;
 };
 

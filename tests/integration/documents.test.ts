@@ -319,7 +319,6 @@ describe("normativa", () => {
       contentSha256: documentContentChecksum(replacement),
     });
     expect(draft?.articles).toHaveLength(2);
-    // Revisar el nuevo contenido y publicar con su huella sí funciona.
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       publishDocument(ctx, id, documentContentChecksum(replacement)),
     );

@@ -9,13 +9,10 @@ import { requestOtp, signInWithPassword } from "@/modules/identity";
 import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 
-// Un error de consulta que nadie captura durante el ingreso (ADR-120). Las actions del ingreso
-// llaman a `signInWithPassword` y a `requestOtp` sin `try/catch`
-// (`src/modules/identity/actions.ts`), así que lo que el comando lanza es lo que escapa, y de un
-// error que escapa se ocupa Next. Acá corre el código de Next que lo hace, sin levantar la
-// app: el `onRequestError` de su módulo de rutas, que primero imprime el error con `console.error`
-// y después le avisa a `src/instrumentation.ts`. Lo único que se reemplaza es cómo encuentra ese
-// archivo, que en producción sale del directorio de la compilación.
+// Las actions del ingreso no tienen `try/catch`: del error de consulta que escapa se ocupa Next
+// (ADR-120). Acá corre su `onRequestError` de verdad, que imprime con `console.error` y avisa a
+// `src/instrumentation.ts`; solo se reemplaza cómo encuentra ese archivo, que en producción sale de
+// la compilación.
 
 const { RouteModule } = createRequire(import.meta.url)(
   "next/dist/server/route-modules/route-module",

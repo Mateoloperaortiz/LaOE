@@ -55,7 +55,6 @@ async function fixture() {
   return { termId, vp, committeeId, candidate };
 }
 
-/** La VP pone o retira a esa persona como titular de Logística del comité. */
 function setLogistics(
   { vp, committeeId, termId }: Awaited<ReturnType<typeof fixture>>,
   input: { personId: string; assigned: boolean },

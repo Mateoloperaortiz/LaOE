@@ -22,8 +22,8 @@ import {
   teamOptions,
 } from "./shared";
 
-// Anuncios de la vitrina (ADR-089) y apuestas con puntos virtuales (ADR-091): el operador abre las
-// apuestas y registra la de cada equipo con su código; la vitrina muestra la bolsa.
+// Las apuestas van con puntos virtuales (ADR-091): el operador las abre y registra la de cada
+// equipo con su código; la vitrina muestra la bolsa.
 
 export function Announcements({
   context,
@@ -128,7 +128,6 @@ function CreateMarket({ context, teams }: { context: PanelContext; teams: TeamRo
   );
 }
 
-/** La apuesta de un equipo, que registra el operador con el código del equipo. */
 function PlaceBet({
   context,
   market,

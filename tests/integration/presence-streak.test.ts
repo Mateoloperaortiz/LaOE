@@ -71,7 +71,6 @@ function attend(personId: string, occasionId: string) {
   );
 }
 
-/** Aprueba la excusa de esa persona en esa ocasión, con la configuración vigente. */
 async function approveExcuse(personId: string, occasionId: string, reason: string): Promise<void> {
   const settings = await loadGamificationSettings();
   await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -79,7 +78,7 @@ async function approveExcuse(personId: string, occasionId: string, reason: strin
   );
 }
 
-/** Sale a licencia el 14 de septiembre y vuelve el 21; el reloj queda en `NOW`. */
+/** Deja el reloj en `NOW`. */
 async function leaveForAWeek(personId: string): Promise<void> {
   vi.setSystemTime(at("2026-09-14"));
   await runCommand(SYSTEM_ACTOR, (ctx) =>

@@ -1,4 +1,3 @@
-// API pública del módulo forms (ADR-013, ADR-037).
 export {
   createForm,
   type FormView,

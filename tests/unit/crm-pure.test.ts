@@ -63,7 +63,6 @@ const lookup = {
 
 const person = { actorId: null, personId: "p" };
 
-/** La entrada que deja un evento: su payload pasa por el contrato y después por la regla de su tipo. */
 function summarize<Definition extends DomainEventDefinition>(
   definition: Definition,
   payload: z.input<Definition["schema"]>,

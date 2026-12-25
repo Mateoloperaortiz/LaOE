@@ -19,7 +19,6 @@ export function publicMemo<T>() {
       value.catch(() => memo.delete(key));
       return value;
     },
-    /** Vacía el memo y dice cuántas entradas tenía. */
     clear(): number {
       const held = memo.size;
       memo.clear();

@@ -22,8 +22,8 @@ import { setPersonTags } from "./tags";
 import { leaveCommittee, type ProbationInput, setProbation } from "./term-outcomes";
 import { lockMembershipCycle } from "./wallet-member";
 
-// Los comandos abren su transacción aquí, para que las acciones de página (src/app) los usen sin
-// tocar src/db: cada uno es `runCommand` con auditoría y eventos en la misma transacción (ADR-012).
+// Los comandos abren su transacción aquí, para que `src/app` los use sin tocar `src/db`; la
+// auditoría y los eventos van en la misma (ADR-012).
 
 export const createPersonAs = asCommand(createPerson);
 export const updatePersonAs = asCommand(updatePerson);
@@ -122,7 +122,5 @@ export function recordSanctionAs(
 /** El aval de la VP de Gestión Humana a una falta por avalar (ADR-196). */
 export const decideSanctionAs = asCommand(decideSanction);
 export const revokeSanctionAs = asCommand(revokeSanction);
-
-// Representación ante la Asamblea Directiva.
 
 export const setRepresentativeAs = asCommand(setRepresentative);

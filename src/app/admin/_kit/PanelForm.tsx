@@ -14,14 +14,11 @@ export type PanelFormProps = {
   /** Botón cálido, para lo que da de alta o no se deshace. */
   warm?: boolean;
   disabled?: boolean;
-  /** Los botones quedan pegados abajo mientras se recorre un formulario largo. */
   stickyButtons?: boolean;
-  /** Lo que se lee antes del formulario. */
   intro?: ReactNode;
   children?: ReactNode;
 };
 
-/** El panel lateral de una sola acción: sus campos, el botón que la envía y cancelar. */
 export function PanelForm({
   title,
   closeHref,

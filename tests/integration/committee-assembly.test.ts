@@ -383,7 +383,6 @@ describe("representación en la asamblea", () => {
     expect(await representatives(departure.termId, departure.pixel)).toEqual([
       ["SUPLENTE", departure.holder],
     ]);
-    // La auditoría retira solo la del comité que se cerró.
     expect(await removalsByClosing()).toEqual([[departure.a3, "TITULAR"]]);
   });
 

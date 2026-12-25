@@ -65,7 +65,6 @@ function clearGo(pending: RefObject<number | null>) {
   pending.current = null;
 }
 
-/** Escucha las teclas de toda la Operación; `?` abre el mapa. */
 function useOperationKeys(spaces: ShortcutSpace[], map: RefObject<HTMLDialogElement | null>) {
   const router = useRouter();
   const pendingGo = useRef<number | null>(null);

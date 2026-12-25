@@ -27,7 +27,6 @@ import {
   homeCommittee,
 } from "./identities";
 
-/** Una persona sintética activa desde ese semestre. */
 async function seedIdentity(
   email: string,
   firstName: string,
@@ -44,7 +43,6 @@ export default async function globalSetup(): Promise<void> {
   if (process.env.E2E_RUN !== "1")
     throw new Error("Usá npm run test:e2e para preparar una base aislada");
   assertOwnedDatabase(process.env.DATABASE_URL ?? "");
-  // Las identidades y archivos sintéticos solo se siembran en servicios de loopback.
   for (const key of ["DATABASE_URL", "S3_ENDPOINT"]) {
     const hostname = new URL(process.env[key] ?? "http://sin-configurar.invalid").hostname;
     if (!LOCAL_HOSTS.has(hostname)) {

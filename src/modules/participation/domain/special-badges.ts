@@ -125,10 +125,7 @@ async function termOfSource(ctx: CommandContext, source: SpecialSource): Promise
   return linked?.termId ?? null;
 }
 
-/**
- * Otorga una edición especial a cada persona, idempotente por el único parcial. Devuelve cuántos
- * logros nuevos escribió.
- */
+/** Idempotente por el único parcial. Devuelve cuántos logros nuevos escribió. */
 async function awardSpecialBadge(
   ctx: CommandContext,
   badgeId: string,
@@ -197,7 +194,6 @@ function activeSpecials(ctx: CommandContext, target: SQL): Promise<BadgeRow[]> {
     .where(and(eq(badgeDefinition.family, "SPECIAL"), target, eq(badgeDefinition.active, true)));
 }
 
-/** Ediciones especiales de una ocasión que acaba de cerrar: una por asistente aprobado. */
 export async function awardSpecialBadgesForOccasion(occasionId: string): Promise<number> {
   return runCommand(SYSTEM_ACTOR, async (ctx) => {
     const specials = await activeSpecials(ctx, eq(badgeDefinition.specialOccasionId, occasionId));
@@ -226,7 +222,6 @@ export async function awardSpecialBadgesForOccasion(occasionId: string): Promise
   });
 }
 
-/** Ediciones especiales de un reto que la persona acaba de completar. */
 export async function awardSpecialBadgesForChallenge(
   challengeId: string,
   personId: string,

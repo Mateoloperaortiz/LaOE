@@ -5,8 +5,6 @@ import { DAY_MS } from "@/shared/lib/dates-pure";
 import { outbox } from "../schema";
 import { readConfigNow, setConfigAs } from "./config";
 
-// Depuración del outbox procesado y verificación de la copia externa (ADR-023).
-
 const OUTBOX_RETENTION_MS = 30 * DAY_MS;
 const BACKUP_MAX_AGE_MS = 35 * DAY_MS;
 

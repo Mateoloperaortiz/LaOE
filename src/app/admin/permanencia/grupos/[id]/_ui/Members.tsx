@@ -47,7 +47,6 @@ export function MembersTable({
   );
 }
 
-/** Lo que encontró la búsqueda por nombre, con el botón para agregar a quien no está. */
 export function Candidates({
   groupId,
   q,

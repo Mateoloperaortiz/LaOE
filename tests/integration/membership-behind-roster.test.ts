@@ -15,10 +15,9 @@ import { rosterCsv } from "../helpers/roster";
 import { previewRoster } from "../helpers/roster-preview";
 import { truncateAll } from "./db";
 
-// ADR-120, los otros dos caminos del ciclo de membresía: cambiar el estado y reactivar hacen cola
-// detrás de una importación del roster que ya pasó por la persona, igual que anonimizar y dar de
-// baja (`roster-anonymize-locks.test.ts`). Deciden con lo que la importación confirmó, y ninguno
-// responde con un error sin traducir.
+// Cambiar el estado y reactivar hacen cola detrás de una importación del roster que ya pasó por la
+// persona, igual que anonimizar y dar de baja (`roster-anonymize-locks.test.ts`), y deciden con lo
+// que la importación confirmó (ADR-120).
 
 const LEAVING_EMAIL = "prueba.sale@eafit.edu.co";
 const STAYING_EMAIL = "prueba.sigue@eafit.edu.co";

@@ -3,8 +3,8 @@ import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { SurveyScreen } from "./SurveyScreen";
 
-// Encuesta anónima de una ocasión cerrada (ADR-038): la URL del push T-191. Solo el asistente
-// invitado, una vez y dentro de la ventana; las respuestas se guardan sin persona.
+// La URL del push T-191 (ADR-038). Solo el asistente invitado, una vez y dentro de la ventana; las
+// respuestas se guardan sin persona.
 
 export const metadata: Metadata = { title: t("T-1161"), robots: { index: false } };
 

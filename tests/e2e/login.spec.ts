@@ -94,7 +94,6 @@ test("cerrar sesión sin conexión avisa, deja la página en pie y se puede rein
   await page.getByRole("link", { name: tList("T-5052")[4], exact: true }).click();
   await page.waitForURL(/\/app\/yo$/);
   const signOut = page.getByRole("main").getByRole("button", { name: t("T-231"), exact: true });
-  // El pedido de salida no llega a la casa.
   await page.route("**/app/**", (route) =>
     route.request().method() === "POST" ? route.abort() : route.continue(),
   );
@@ -102,7 +101,6 @@ test("cerrar sesión sin conexión avisa, deja la página en pie y se puede rein
   await expect(page.getByText(t("T-3263"))).toBeVisible();
   await expect(page).toHaveURL(/\/app\/yo$/);
 
-  // Con la conexión de vuelta, el mismo botón cierra la sesión.
   await page.unroute("**/app/**");
   await signOut.click();
   await expect(page).toHaveURL(/\/$/);

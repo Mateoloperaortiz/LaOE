@@ -10,7 +10,7 @@ import { recordVpFinanceApprovalDate } from "./index";
 
 type Line = Parameters<typeof setBudgetLinesAs>[2]["lines"][number];
 
-/** Le carga los rubros a un borrador, le deja sus dos aprobaciones y lo abre. Devuelve el id de cada rubro. */
+/** Devuelve el id de cada rubro, en el orden de `lines`. */
 export async function openDraftBudget<const Lines extends readonly Line[]>(
   budgetId: string,
   lines: Lines,
@@ -28,7 +28,6 @@ export async function openDraftBudget<const Lines extends readonly Line[]>(
   }) as { [Index in keyof Lines]: string };
 }
 
-/** El presupuesto ordinario de 2026 de un comité, abierto con 1000 en Logística y 500 en Alimentación. */
 export async function seedOpenBudget(committeeId: string, who: Actor = SYSTEM_ACTOR) {
   const { id } = await createBudgetAs(who, { committeeId, year: 2026 });
   const [logistics, catering] = await openDraftBudget(

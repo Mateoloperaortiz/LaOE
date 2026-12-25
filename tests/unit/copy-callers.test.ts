@@ -4,10 +4,9 @@ import { copyCatalog } from "@/shared/copy/textos.generated";
 import { groupBy } from "@/shared/lib/group-by";
 import { HAND_WRITTEN, sourceFiles, type TextFile } from "../helpers/ratchet";
 
-// `copy-format.test.ts` comprueba que cada marcador tenga una forma que `fillCopy` reconoce; esta
-// prueba mira el otro lado: lee cada llamada `t("T-…", { … })` del código y compara las claves que
-// pasa con los marcadores de ese texto. Una clave que el texto no trae (`decision` para
-// `{decisión}`) o un marcador que la llamada no pasa dejan el marcador a la vista de quien lee.
+// Compara las claves que pasa cada llamada `t("T-…", { … })` con los marcadores de su texto: si no
+// calzan, el marcador queda a la vista de quien lee. La forma de cada marcador la mira
+// `copy-format.test.ts`.
 
 const SOURCES = ["src", "scripts"];
 /** La misma forma de marcador que reemplaza `fillCopy`. */
@@ -79,7 +78,6 @@ function keysOf(values: ts.ObjectLiteralExpression): { keys: Set<string>; open: 
 interface Calls {
   /** Cuántas llamadas pasan valores. */
   checked: number;
-  /** Las que no calzan con su texto. */
   mismatches: Mismatch[];
   /** Los textos con marcadores que el archivo pide sin valores. */
   templates: { code: string; path: string }[];

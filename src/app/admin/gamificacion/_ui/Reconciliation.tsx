@@ -128,7 +128,6 @@ function RunReport({ run }: { run: Run }) {
   );
 }
 
-/** Conciliación histórica: simular, aplicar tras confirmar y las últimas corridas. */
 export function Reconciliation({
   runs,
   selected,

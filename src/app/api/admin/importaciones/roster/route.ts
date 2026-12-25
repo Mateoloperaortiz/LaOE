@@ -3,8 +3,8 @@ import { adminActor, answerCommand } from "@/app/api/_lib/json-route";
 import { createRosterPreviewAs, ROSTER_MAX_BYTES } from "@/modules/people";
 import { t } from "@/shared/copy";
 
-// Paso 1 del asistente del roster (ADR-034): el archivo (menos de 5 MB) llega al servidor, que lo guarda
-// en el bucket privado, lo lee y deja la vista previa en un ImportJob.
+// Paso 1 del asistente del roster (ADR-034): el archivo, de menos de 5 MB, se guarda en el bucket
+// privado y deja la vista previa en un `ImportJob`.
 
 export const dynamic = "force-dynamic";
 

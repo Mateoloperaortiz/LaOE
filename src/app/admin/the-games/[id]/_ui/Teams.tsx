@@ -22,9 +22,8 @@ import {
   VisibilityForm,
 } from "./shared";
 
-// Los equipos con sus códigos y capitanes (ADR-089). De la inscripción solo se ve el nombre del equipo.
-// De los capitanes, la operación ve el nombre y el celular; cargarlos, publicarlos y borrarlos es de
-// ADMIN (ADR-095).
+// De la inscripción solo se ve el nombre del equipo. De los capitanes, la operación ve el nombre y
+// el celular; cargarlos, publicarlos y borrarlos es de ADMIN (ADR-095).
 
 /** El celular como se lee en voz alta: 300 123 4567. */
 function phoneLabel(phone: string): string {
@@ -119,7 +118,6 @@ function TeamTable({
   );
 }
 
-/** Los capitanes de la edición, solo para ADMIN: publicarlos, borrarlos y cargarlos desde la hoja. */
 function CaptainsAdmin({
   context,
   captains,
@@ -169,7 +167,6 @@ function CaptainsAdmin({
   );
 }
 
-/** Las inscripciones que todavía no tienen equipo, cada una con el nombre y el número propuestos. */
 function PendingRegistrations({
   context,
   candidates,

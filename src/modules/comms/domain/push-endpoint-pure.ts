@@ -10,7 +10,7 @@ export const PUSH_SERVICES = [
   { name: "WNS (Edge en Windows)", host: "*.notify.windows.com" },
 ] as const;
 
-/** Dispositivos con notificaciones que puede tener una persona; el texto del tope es T-3209. */
+/** T-3209 repite este número en su texto: si cambia uno, cambia el otro. */
 export const MAX_DEVICES_PER_PERSON = 10;
 
 const SUBDOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;

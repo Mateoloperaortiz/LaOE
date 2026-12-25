@@ -5,8 +5,7 @@ import type {
 import { APP_TIME_ZONE, addDays, atHourIn, dayKeyFor } from "@/shared/lib/dates-pure";
 import { BOARD_SEATS } from "./appointment-kinds";
 
-// Reglas puras del calendario de la junta (ADR-197): las áreas que dan color, de dónde nació cada
-// fecha y cómo se ve un evento en Google Calendar. Sin base, para probarlas solas.
+// Reglas puras del calendario de la junta (ADR-197): sin base de datos, para probarlas solas.
 
 /** La junta en pleno y cada uno de sus seis cargos. */
 export const BOARD_CALENDAR_AREAS = ["BOARD", ...BOARD_SEATS] as const;
@@ -24,7 +23,6 @@ interface BoardEventContent {
   allDay: boolean;
 }
 
-/** Cómo se escribe en Google una fecha que nació en la casa. */
 export function googleBodyFor(id: string, content: BoardEventContent): GoogleCalendarEventBody {
   const time = (at: Date) =>
     content.allDay
@@ -68,7 +66,7 @@ export function contentFromGoogle(event: GoogleCalendarEvent): BoardEventContent
   };
 }
 
-/** Si Google dice lo mismo que la casa: si no, gana el lado donde nació. */
+/** Si Google y la casa no dicen lo mismo, gana el lado donde nació el evento. */
 export function sameContent(a: BoardEventContent, b: BoardEventContent): boolean {
   return (
     a.title === b.title &&

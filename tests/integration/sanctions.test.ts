@@ -49,11 +49,8 @@ import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows, requestedNotices } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Faltas y sanciones (Regl. cap. 9; ADR-060; ADR-196): registro con fechas derivadas y línea de
-// tiempo, suspensión que bloquea reconocimientos, revocación, y la falta grave más otra sanción que
-// el cierre convierte en expulsión. Registra, avala y anula quien decide por la VP de Gestión
-// Humana; la falta que anota un comité queda por avalar y sin efecto hasta su aval. ADMIN no
-// sanciona.
+// Registra, avala y anula quien decide por la VP de Gestión Humana (Regl. cap. 9; ADR-060,
+// ADR-196). La falta que anota un comité queda sin efecto hasta su aval. ADMIN no sanciona.
 
 /** Quien decide por la VP de Gestión Humana, desde «Faltas»: sin restricción de tipo ni de comité. */
 const asGh = { by: "GH" } as const;
@@ -159,7 +156,6 @@ describe("faltas y sanciones", () => {
         motivo: "La junta aceptó la revisión de los descargos",
       }),
     );
-    // Ahora sí se puede reconocer.
     const granted = await grantRecognitionAs(actor, {
       personId,
       kind: "MEMBER_OF_MONTH",
@@ -406,7 +402,6 @@ describe("faltas y sanciones", () => {
     ).rejects.toMatchObject({ name: "DomainError", message: t("T-260") });
     expect(await listSanctionsForPerson(personId)).toEqual([]);
 
-    // Quien decide por la VP de Gestión Humana sí registra la misma suspensión.
     await recordSanctionAs(await ghActor(), personId, suspension, asGh);
     expect((await listSanctionsForPerson(personId)).map((view) => view.kind)).toEqual([
       "SUSPENSION",
@@ -442,7 +437,6 @@ describe("faltas y sanciones", () => {
       expect((await sanctionStateFor(personId)).suspendedUntil).toBeNull();
     }
 
-    // Gestión Humana sí sanciona a cualquier miembro vivo.
     await recordSanctionAs(await ghActor(), outsider, { ...warning, committeeId: null }, asGh);
     expect(await listSanctionsForPerson(outsider)).toHaveLength(1);
   });
@@ -469,7 +463,6 @@ describe("faltas y sanciones", () => {
     ).rejects.toMatchObject({ name: "DomainError", message: t("T-032") });
     expect(await listSanctionsForPerson(personId)).toEqual([]);
 
-    // Desde el alcance del término en que sí fue del comité, la misma falta se registra.
     await recordSanctionAs(actor, personId, warning, {
       by: "COMMITTEE",
       committeeId: a3,
@@ -517,7 +510,6 @@ describe("faltas y sanciones", () => {
   // Revocar comprueba la persona (ADR-114): la ficha desde la que se revoca manda, y una sanción
   // que no es de esa persona se trata como inexistente.
 
-  /** Lo que deja una revocación: la entrada de auditoría y el evento que escribe la línea de tiempo. */
   async function revocationTraces(sanctionId: string) {
     const audits = await auditRows("sanction.revoked", sanctionId);
     const events = (await outboxRows("sanction.revoked")).filter(
@@ -548,7 +540,6 @@ describe("faltas y sanciones", () => {
     };
   }
 
-  /** Quedó revocada una sola vez, con un motivo de la junta. */
   async function expectRevokedByBoard(personId: string, sanctionId: string): Promise<void> {
     const [view] = await listSanctionsForPerson(personId);
     expect(view?.state).toBe("REVOKED");
@@ -584,7 +575,6 @@ describe("faltas y sanciones", () => {
     await expect(
       revokeSanctionAs(actor, bystander, id, "Motivo escrito en la ficha de otra persona", asGh),
     ).rejects.toMatchObject(missing);
-    // La misma respuesta que da una sanción que no existe.
     await expect(
       revokeSanctionAs(
         actor,
@@ -600,7 +590,6 @@ describe("faltas y sanciones", () => {
     expect((await sanctionStateFor(sanctioned)).suspendedUntil).not.toBeNull();
     expect(await revocationTraces(id)).toEqual({ audits: 0, events: 0 });
 
-    // Desde la ficha de la persona sancionada sí se revoca.
     await revokeSanctionAs(
       actor,
       sanctioned,
@@ -714,7 +703,6 @@ describe("faltas y sanciones", () => {
     expect((await sanctionStateFor(sanctioned)).suspendedUntil).not.toBeNull();
     expect(await revocationTraces(id)).toEqual({ audits: 0, events: 0 });
 
-    // Con el alcance de Gestión Humana declarado, la misma llamada sí revoca.
     await revokeSanctionAs(actor, sanctioned, id, reason, asGh);
     expect(await listSanctionsForPerson(sanctioned)).toMatchObject([
       { id, state: "REVOKED", revokeReason: reason },
@@ -737,8 +725,7 @@ describe("faltas y sanciones", () => {
     expect((await sanctionStateFor(personId)).suspendedUntil).not.toBeNull();
     expect(await revocationTraces(id)).toEqual({ audits: 0, events: 0 });
 
-    // El alcance no autoriza: lo arma quien autorizó. La misma sanción, desde Gestión Humana, sí se
-    // revoca.
+    // El alcance no autoriza: lo arma quien autorizó.
     await revokeSanctionAs(gh, personId, id, "La junta aceptó la revisión de los descargos", asGh);
     expect(await listSanctionsForPerson(personId)).toMatchObject([
       { id, state: "REVOKED", revokeReason: "La junta aceptó la revisión de los descargos" },

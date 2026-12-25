@@ -18,9 +18,8 @@ import { useScanner } from "./use-scanner";
 
 type Line = Reservation["lines"][number];
 
-// La consola de entregas y devoluciones del CML (ADR-191). Leer un código no mueve nada: el
-// movimiento se guarda al confirmar, con una clave que el servidor no repite, y la confirmación que
-// se quedó sin señal vuelve a salir sola al recuperarla.
+// Leer un código no mueve nada: el movimiento se guarda al confirmar, con una clave que el servidor
+// no repite. La confirmación que se quedó sin señal vuelve a salir sola (ADR-191).
 export function DeliveryConsole({
   reservation,
   places,

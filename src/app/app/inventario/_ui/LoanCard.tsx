@@ -6,7 +6,7 @@ import { utcToBogotaInput } from "@/shared/lib/dates";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { reserveAction } from "../actions";
 
-/** Un préstamo pedido y, si está avalado y le queda material, el formulario para reservarlo. */
+/** Si está avalado y le queda material, lleva el formulario para reservarlo. */
 export function LoanCard({ loan: { row, source, pending } }: { loan: MemberLoan }) {
   return (
     <article

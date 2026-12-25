@@ -136,7 +136,6 @@ describe("el código de un error en el registro", () => {
         { err: new DrizzleQueryError(query, values, cause) },
         "the-games: no disponible",
       );
-      // También cuando el error de la consulta llega como causa de otro.
       logger.warn(
         {
           err: new Error("no se pudo guardar", {

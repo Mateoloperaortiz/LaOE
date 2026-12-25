@@ -16,8 +16,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberIds, memberPerson } from "./identities";
 
-// La trayectoria verificable con su página pública (ADR-171), el empalme de un cargo (ADR-172) y la
-// encuesta pendiente que se abre desde «Te toca» (ADR-174).
+// La trayectoria verificable (ADR-171), el empalme de un cargo (ADR-172) y las encuestas pendientes
+// (ADR-174).
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

@@ -10,8 +10,8 @@ import { withQuery } from "@/app/_lib/search";
 import { decideRequestAs } from "@/modules/crm";
 import { safeNextPath } from "@/modules/identity";
 
-// Bandeja de solicitudes (ADR-037): aprobar ejecuta el comando en la misma transacción; rechazar
-// exige motivo. Vuelve a donde estaba (la bandeja o la Persona 360).
+// Aprobar ejecuta el comando en la misma transacción; rechazar exige motivo (ADR-037). Vuelve a
+// donde estaba: la bandeja o la Persona 360.
 
 export async function decideRequestAction(formData: FormData): Promise<void> {
   const requestId = idSchema.parse(formData.get("requestId"));

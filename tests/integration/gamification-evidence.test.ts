@@ -39,9 +39,6 @@ import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { deliver, drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
-// Evidencias (ADR-067): validación de subida, verificación de objetos, re-encode a WebP sin
-// metadatos y entrega prefirmada solo al autor o a un ADMIN.
-
 const errors = tList("T-2430");
 
 const domainError = (message: string) => (error: unknown) =>
@@ -98,8 +95,8 @@ async function uploadEvidence(
 }
 
 /**
- * La entrega de una misión con una imagen ya subida, por el comando del miembro, y su job por el
- * outbox: el camino de producción. Devuelve cómo quedó todo al llegar el outbox al reposo.
+ * El camino de producción: la entrega por el comando del miembro y su job por el outbox. Devuelve
+ * cómo quedó todo al llegar el outbox al reposo.
  */
 async function submitAndProcess(input: {
   email: string;
@@ -138,7 +135,6 @@ async function submitAndProcess(input: {
   return { personId, file, participation, rewards, jobs };
 }
 
-/** Un miembro con los retos prendidos, una misión de evidencia abierta y una imagen ya subida. */
 async function uploadedForMission(email: string, fileName: string) {
   const termId = await seedTerm();
   const personId = await seedMember(email);
@@ -330,7 +326,6 @@ describe("evidencias de retos", () => {
     const meta = await sharp(processed).metadata();
     expect(meta.format).toBe("webp");
     expect(meta.exif).toBeUndefined();
-    // La segunda corrida no repite trabajo.
     expect(await processEvidenceFile(fileId)).toBe("skipped");
   });
 
@@ -364,7 +359,6 @@ describe("evidencias de retos", () => {
 
     expect(file.status).toBe("FAILED");
     expect(file.error).toBe(tList("T-3207")[1]);
-    // No hay resultado que servir: ni objeto protegido ni redirección.
     expect(await headObject(processedEvidenceKey(file.id))).toBeNull();
     expect(await resolveEvidenceRedirect(file.id, { personId, isAdmin: true })).toEqual({
       status: 404,

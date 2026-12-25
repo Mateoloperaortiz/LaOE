@@ -15,7 +15,6 @@ export const CALENDAR_LAYERS = [
 ] as const;
 export type CalendarLayer = (typeof CALENDAR_LAYERS)[number];
 
-/** Los 7 días de la semana del día, de lunes a domingo. */
 export function weekDays(day: string): string[] {
   const start = mondayOf(day);
   return Array.from({ length: 7 }, (_, index) => addDays(start, index));
@@ -32,7 +31,6 @@ export function shiftMonth(day: string, months: number): string {
   return addMonths(`${day.slice(0, 7)}-01`, months);
 }
 
-/** Los días visibles de una vista: la semana o la cuadrícula del mes. */
 export function visibleDays(view: CalendarView, day: string): string[] {
   return view === "semana" ? weekDays(day) : monthDays(day);
 }
@@ -53,7 +51,6 @@ export function daysCovered(
   return visible.filter((day) => day >= firstDay && day <= lastDay);
 }
 
-/** Los elementos con hora que se cruzan con otro de la vista, según `calendarOverlap` (ADR-197). */
 export function overlappingIds(
   items: ReadonlyArray<{ id: string; startsAt: Date; endsAt: Date }>,
 ): Set<string> {

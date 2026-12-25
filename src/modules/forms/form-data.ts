@@ -7,10 +7,8 @@ import { formRaw } from "@/shared/lib/form-data";
 /** Lo que hace falta saber de un campo para leerlo; un `FormField` lo cumple. */
 type AnswerField = { key: string; type: string };
 
-/** El nombre con que un campo del formulario viaja en el FormData. */
 export const answerFieldName = (key: string) => `f.${key}`;
 
-/** Lee del FormData los valores de los campos tipados para validarlos. */
 export function answersFromFormData(
   formData: FormData,
   fields: readonly AnswerField[],

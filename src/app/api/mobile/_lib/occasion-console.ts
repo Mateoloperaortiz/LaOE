@@ -209,7 +209,6 @@ function filtersSection(id: string): MobileSection {
   };
 }
 
-/** La fila del registro y, para ADMIN, la decisión que admite su estado. */
 function registrationRows(
   actor: Actor,
   { check, name, cells }: Registration,

@@ -68,7 +68,6 @@ function Tags({ card }: { card: ChallengeCardData }) {
   );
 }
 
-/** Lo que un reto le avisa a su miembro: lo reservado, el premio que varía, la campaña y su booster. */
 export function challengeNotes(card: ChallengeCardData) {
   return {
     pending:

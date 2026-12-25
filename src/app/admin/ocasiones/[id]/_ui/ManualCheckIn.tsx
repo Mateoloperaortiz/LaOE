@@ -30,7 +30,6 @@ function AttendanceChoice() {
   );
 }
 
-/** Buscar a alguien por su nombre y registrarlo. */
 export function ManualCheckIn({
   occasion,
   q,

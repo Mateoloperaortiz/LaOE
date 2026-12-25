@@ -6,7 +6,7 @@ import { CommitteeLogo, Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 
-/** El comité y el término, con sus avisos de viabilidad (Regl. art. 25 y 26) y de cargos por llenar. */
+/** Los avisos de viabilidad salen del Regl. art. 25 y 26. */
 export async function CommitteeHeader({
   committee,
   term,

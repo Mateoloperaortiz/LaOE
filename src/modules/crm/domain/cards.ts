@@ -201,7 +201,7 @@ async function insertCard(
   return { id: row.id, created: true };
 }
 
-/** Tarjeta nueva desde el kanban, la Persona 360 o la organización, en la primera etapa abierta. */
+/** Entra en la primera etapa abierta. */
 export async function createCard(
   ctx: CommandContext,
   pipelineId: string,
@@ -405,7 +405,7 @@ async function cardOfPage(
   return row;
 }
 
-/** Nota sobre el sujeto de la tarjeta, persona u organización, desde la página de su pipeline. */
+/** La nota queda en el sujeto de la tarjeta, persona u organización. */
 export function addCardNoteAs(
   actor: Actor,
   cardId: string,
@@ -434,7 +434,7 @@ export const cardTaskInputSchema = taskInputSchema.pick({
 
 type CardTaskInput = z.infer<typeof cardTaskInputSchema>;
 
-/** Tarea ligada a la tarjeta y a su sujeto, desde la página de su pipeline. */
+/** La tarea queda ligada a la tarjeta y a su sujeto. */
 export function createCardTaskAs(
   actor: Actor,
   cardId: string,

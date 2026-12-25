@@ -16,11 +16,9 @@ import {
 } from "../helpers/broken-db";
 import { captureLogs, errOf, type LoggedLine, recordsOf } from "../helpers/logs";
 
-// Un fallo al conectar con la base, como lo registran el poller y el programador (ADR-120). Los
-// errores son los de verdad: un pool contra un puerto cerrado y contra el PostgreSQL de las pruebas con
-// una base y un usuario que no existen. Por una consulta suelta llegan envueltos por Drizzle; por una
-// transacción, crudos, con lo que Node les cuelga. Lo que PostgreSQL le responde a una conexión que ya
-// se autenticó (un tope, una base cerrada, un rol sin permiso) pide roles y bases propios:
+// Un fallo al conectar con la base, como lo registran el poller y el programador (ADR-120), con
+// errores de verdad: por una consulta llegan envueltos por Drizzle y por una transacción, crudos.
+// Los rechazos de PostgreSQL a una conexión ya autenticada van en
 // `log-connection-refusals.test.ts`.
 
 const SQL = "select $1::text";
@@ -64,9 +62,8 @@ describe("un fallo al conectar con la base en el registro", () => {
   });
 });
 
-// Las pruebas de arriba escriben las dos líneas con la forma que tienen en el código. Estas corren
-// el poller y el programador de verdad con la casa apuntando a una base que no abre: si una de esas
-// líneas deja de registrar el error por `err`, acá se nota.
+// Arriba las dos líneas están copiadas del código. Acá corren el poller y el programador de verdad
+// contra una base que no abre: si una deja de registrar el error por `err`, se nota.
 describe("las líneas del poller y del programador con la base sin abrir", () => {
   function expectNoTarget(failures: LoggedLine[]): void {
     for (const entry of failures) {

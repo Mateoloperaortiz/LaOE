@@ -39,7 +39,6 @@ interface TicketView {
   checkedInAt: Date | null;
 }
 
-/** La entrada por su código, para la página pública del inscrito. */
 export async function getTicket(code: string): Promise<TicketView | null> {
   if (!isTicketCode(code)) return null;
   const [row] = await getDb()
@@ -111,7 +110,6 @@ export function checkInTicketAs(
   });
 }
 
-/** Cuántos inscritos ya entraron, de cuántos. */
 export async function ticketCounts(editionId: string): Promise<{ inside: number; total: number }> {
   const [inside, total] = await Promise.all([
     getDb().$count(

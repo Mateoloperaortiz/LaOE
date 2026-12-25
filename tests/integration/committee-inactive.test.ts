@@ -82,7 +82,6 @@ describe("comité desactivado", () => {
       ),
     ).rejects.toMatchObject({ message: expect.stringContaining(t("T-2618", { comité: "SOS" })) });
 
-    // Y nadie nuevo entra.
     const other = await seedVeteran("otra@eafit.edu.co");
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) => setCommitteeMemberships(ctx, other, termId, [inSos])),

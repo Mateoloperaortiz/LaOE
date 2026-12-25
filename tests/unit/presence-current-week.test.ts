@@ -30,8 +30,7 @@ const sample = () =>
 
 describe("oferta presencial de la semana en curso", () => {
   it("no afirma que faltaba oferta cuando protege una actividad publicada después del lunes", () => {
-    // Caso sintético mínimo de una actividad de público general de la semana del reporte.
-    // No contiene identidad ni historia de asistencia de una persona real.
+    // Caso sintético de una actividad de público general, sin datos de una persona real.
     const result = presenceStreakFromFacts(sample());
     // La publicación tardía protege frente a una falta; no demuestra que falten actividades.
     expect(result.weekStatus).toBe("PAUSED");

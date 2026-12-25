@@ -15,8 +15,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { applyAction } from "../actions";
 
-// "Me apunto" a una convocatoria (ADR-037).
-
 export async function generateMetadata({
   params,
 }: PageProps<"/app/convocatorias/[id]">): Promise<Metadata> {

@@ -22,7 +22,6 @@ import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./m
 
 type Approval = typeof budgetApproval.$inferSelect;
 
-/** Por qué no se anula o no se paga una compra. */
 const [stale, noteRequired, alreadyPaid, purchaseCancelled] = tList("T-5214");
 
 const PURCHASE_FIELDS = [
@@ -148,7 +147,7 @@ export function recordPurchasePaymentAs(
   });
 }
 
-/** Cómo se anuló una compra, en el orden de su etiqueta (T-5211). */
+/** En el orden de las etiquetas de T-5211. */
 export const BUDGET_APPROVAL_CANCELLATIONS = budgetApprovalCancellation.enumValues;
 
 export const purchaseCancellationSchema = z.object({

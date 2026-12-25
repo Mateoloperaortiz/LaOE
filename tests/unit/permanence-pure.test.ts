@@ -96,7 +96,6 @@ function committeeRules(committeeId: string): Rule[] {
   return referenceCommitteeRules().map((input) => rule(input, "COMMITTEE", committeeId));
 }
 
-/** «Eventos», el criterio de 60 puntos que se acredita a mano, en un comité. */
 function eventsRule(committeeId: string): Rule {
   return rule(
     { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
@@ -105,7 +104,6 @@ function eventsRule(committeeId: string): Rule {
   );
 }
 
-/** «Reuniones», el criterio de la tasa de reuniones, en el comité a3. */
 function attendanceRateRule(weight: number, params: RuleInputValues["params"] = {}): Rule {
   return rule(
     { key: "reuniones", label: "Reuniones", weight, computation: "CHECKIN_RATE", params },
@@ -155,7 +153,7 @@ function group(kind: GroupFact["kind"], id: string, evaluatorIds = ["gh-director
 /** Dentro de la ventana de evaluación, que abre el 21 de noviembre. */
 const IN_WINDOW = new Date("2026-11-28T15:00:00Z");
 
-/** Una pertenencia a un grupo; la pendiente todavía no tiene quién ni cuándo la evaluó. */
+/** La pendiente todavía no tiene quién ni cuándo la evaluó. */
 function joined(
   groupId: string,
   evaluation: "PENDING" | "GOOD" | "INSUFFICIENT",
@@ -1152,11 +1150,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
     const REASONS = [0, 1, 2, 3, 4, 5] as const;
     type Result = ReturnType<typeof resultOf>;
 
-    /**
-     * Lo que mostraba la pestaña de la Persona 360 cuando la decisión no guardaba su motivo: la
-     * posición de lo propuesto en su lista y, para la salida de la OE, el 3 o el 4 según
-     * `mandatory.met`.
-     */
+    /** Lo que mostraba la pestaña de la Persona 360 cuando la decisión no guardaba su motivo. */
     const shownByOldTab = (result: Result, proposed: (typeof KINDS)[number]) => {
       if (proposed !== "EXIT_OE") {
         return KINDS.indexOf(proposed);
@@ -1165,10 +1159,9 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
     };
 
     /**
-     * Cada situación que el cierre distingue al proponerle a una persona: perdió o no una obligatoria,
-     * la expulsan o no sus sanciones, le queda o no un comité, y lo obligatorio cumplido o no. Con una
-     * perdida lo obligatorio no está cumplido; sin ninguna puede no estarlo igual, que es el nuevo con
-     * la inducción pendiente o la obligatoria que no se da por perdida. Son doce.
+     * Las doce situaciones que el cierre distingue. Con una obligatoria perdida lo obligatorio no
+     * está cumplido; sin ninguna puede no estarlo igual: el nuevo con la inducción pendiente o la
+     * obligatoria que no se da por perdida.
      */
     const situations: Array<{ name: string; result: Result }> = [];
     for (const lost of [false, true]) {
@@ -1213,7 +1206,6 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
       expect(exits.map((result) => proposalReason(null, result, "EXIT_OE"))).toEqual(
         exits.map((result) => proposeDecisions(result).person.reason),
       );
-      // Lo llevan en la propuesta, diga lo que diga hoy el resultado.
       for (const result of [stays, ...exits]) {
         expect(
           (["CONTINUES", "PROBATION", "EXIT_COMMITTEE"] as const).map((proposed) =>
@@ -1251,7 +1243,6 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
       });
       expect(Object.values(PROPOSAL_REASON)).toEqual([...REASONS]);
       expect(tList("T-801")).toHaveLength(REASONS.length);
-      // Donde el cierre lo decide: cada salida de la OE con su causa.
       expect(exits.map((result) => proposeDecisions(result).person.reason)).toEqual([
         PROPOSAL_REASON.NO_COMMITTEE,
         PROPOSAL_REASON.MANDATORY_LOST,
@@ -1261,8 +1252,8 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
 
     it("la causal de la baja y el motivo de la salida salen de una sola regla: en cada situación dicen lo que decían la condición que la baja escribía a mano y la función del motivo de antes del ciclo 17 (DT-398)", () => {
       /**
-       * Las dos reglas por separado: si la baja es una expulsión, y el motivo de la salida, con el 3
-       * cuando nada obliga a salir.
+       * Las dos reglas escritas por separado, para compararlas con la única; el 3 es cuando nada
+       * obliga a salir.
        */
       const expelledBefore = (result: Result) =>
         result.mandatory.lost.length > 0 || result.expulsionWarning;
@@ -1344,10 +1335,9 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
         }
       }
       expect(compared).toBe(144);
-      // Sin el motivo guardado no hay de dónde sacar por qué se propuso cuando los hechos cambian:
-      // de las 144 combinaciones, en 78 la fila vieja no muestra el motivo de su propuesta, y en 80
-      // no lo mostraba la pestaña de antes. Con el motivo guardado no hay ninguna. Es lo que deja
-      // el respaldo: los dos números lo fijan, para que nadie lo lea como una regla que acierta.
+      // En 78 de las 144 combinaciones la fila sin motivo guardado no muestra el de su propuesta, y
+      // en 80 no lo mostraba la pestaña de antes. Los dos números fijan el límite del respaldo,
+      // para que nadie lo lea como una regla que acierta.
       expect(unsavedAwayFromProposal).toHaveLength(78);
       expect(beforeAwayFromProposal).toHaveLength(80);
     });
@@ -1847,9 +1837,9 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
     });
   });
 
-  // Decisión abierta 23, primera pregunta: ¿una ocasión en borrador con fecha pasada cuenta como
-  // celebrada? Hoy sí (ADR-036 dice «no canceladas con fecha pasada»). Esta prueba fija la conducta
-  // de hoy, no la decide: una segunda vuelta en borrador propone la salida de quien la debía.
+  // Decisión abierta 23: fija la conducta de hoy, no la decide. Una segunda vuelta en borrador con
+  // fecha pasada propone la salida de quien la debía (ADR-036 dice «no canceladas con fecha
+  // pasada»).
   it("una segunda vuelta en borrador con fecha pasada cuenta como celebrada (decisión abierta 23)", () => {
     const draft = { ...runoff, status: "DRAFT" as const };
     const result = resultWith([ordinary, election, draft], voter());
@@ -1870,9 +1860,8 @@ describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23
     computePerson(facts({ rules: [meetingsRule], occasions, term }), who, NOW).results[0]
       ?.criteria[0];
 
-  // Decisión abierta 23, primera pregunta: ¿una ocasión en borrador con fecha pasada cuenta como
-  // celebrada? Hoy sí: entra al denominador y le baja la tasa a todo el comité. Esta prueba fija la
-  // conducta de hoy, no la decide.
+  // Decisión abierta 23: fija la conducta de hoy, no la decide. El borrador con fecha pasada entra
+  // al denominador y le baja la tasa a todo el comité.
   it("una reunión en borrador con fecha pasada cuenta como celebrada y baja la tasa (decisión abierta 23)", () => {
     const criterion = meetingsCriterion(
       [meeting("r1"), meeting("r2", { status: "DRAFT", startsAt: past(3) })],
@@ -1884,9 +1873,8 @@ describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23
     });
   });
 
-  // Decisión abierta 23, segunda pregunta: ¿cuánto vale la tasa cuando la persona no tiene ninguna
-  // reunión exigible? Hoy vale cero, igual que faltar a todas. Esta prueba fija la conducta de hoy, no
-  // la decide: con el término abierto el peso sigue siendo posible, y al cerrar queda en cero.
+  // Decisión abierta 23: fija la conducta de hoy, no la decide. Sin ninguna reunión exigible la
+  // tasa vale cero, igual que faltar a todas; con el término abierto el peso sigue siendo posible.
   it("sin ninguna reunión exigible la tasa vale 0 (decisión abierta 23)", () => {
     const excusedOnly = person({ committees: [committee("a3")], excused: new Set(["r1"]) });
     expect(meetingsCriterion([meeting("r1")], excusedOnly)).toMatchObject({
@@ -1910,9 +1898,8 @@ describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23
 });
 
 describe("tasa de reuniones en la tabla general", () => {
-  // Caracterización: la tasa se mide contra la pertenencia al comité de la regla. Una regla de la
-  // tabla general no tiene comité, así que no encuentra pertenencia ni reuniones exigibles: hoy
-  // vale 0 para todos y, con el término abierto, deja su peso entero como posible.
+  // La tasa se mide contra la pertenencia al comité de la regla, y una regla de la tabla general no
+  // tiene comité: vale 0 para todos y, con el término abierto, deja su peso entero como posible.
   it("no encuentra pertenencia contra la que medirse y vale 0", () => {
     const general = rule({
       key: "reuniones-general",

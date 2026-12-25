@@ -67,8 +67,10 @@ function countResult(row: StandingRow, outcome: Outcome, won: Outcome): void {
   else row.losses += 1;
 }
 
-/** Tabla de un alcance: general, jornada 1 o jornada 2. Los equipos retirados no aparecen. `credits`
- *  son los puntos de apuestas de cada equipo, y solo cuentan en la general. */
+/**
+ * Los equipos retirados no aparecen. `credits` son los puntos de apuestas de cada equipo, y solo
+ * cuentan en la general.
+ */
 export function computeStandings(
   teams: readonly StandingsTeam[],
   points: readonly PointRow[],

@@ -16,8 +16,7 @@ import { currentTerm } from "./identities";
 import { openAs } from "./sessions";
 import { passStepUpIfNeeded } from "./stepup";
 
-// Acceso sin correo (ADR-051): la junta emite el enlace, la persona elige su contraseña, entra y
-// después la cambia desde Ajustes. Todo con una persona desechable.
+// Acceso sin correo (ADR-051), todo con una persona desechable.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

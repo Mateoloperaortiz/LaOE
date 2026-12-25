@@ -22,10 +22,8 @@ import { lockAfterFailure, teamCodeMatches } from "./codes-pure";
 import { idField, inCompetition, openCompetition, writableCompetition } from "./command-scope";
 import { HUB_TERMS_VERSION, HubBetError, type HubSession } from "./hub-pure";
 
-// Apuestas de The Games (ADR-091): puntos virtuales en un libro propio, cuyo saldo suma a la tabla
-// general. Las abre el operador y las registra con el código del equipo; el capitán también apuesta
-// desde el hub con su sesión. La bolsa se reparte entre los que aciertan y cada apuesta se paga una
-// sola vez.
+// Puntos virtuales en un libro propio, cuyo saldo suma a la tabla general (ADR-091). El operador
+// registra la apuesta con el código del equipo; el capitán, desde el hub con su sesión.
 
 async function lockedMarket(ctx: CommandContext, competitionId: string, marketId: string) {
   return requireRow(
@@ -169,7 +167,7 @@ export async function createMarket(
   return market;
 }
 
-/** Abrir y cerrar a mano. El cierre por hora no necesita job: se deriva de `closesAt`. */
+/** El cierre por hora no necesita job: se deriva de `closesAt`. */
 export async function setMarketOpen(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -234,7 +232,7 @@ async function countCodeFailure(
   return lockedUntil ? t("T-2779", { hora: formatTime(lockedUntil) }) : t("T-2778");
 }
 
-/** Registra la apuesta de un equipo. Un código errado devuelve el motivo. */
+/** Un código errado no lanza: devuelve el motivo. */
 export async function placeBet(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -288,7 +286,7 @@ export async function placeBet(
   return { ok: true, ...placed };
 }
 
-/** El núcleo de una apuesta, del operador o del hub. El mercado y el saldo ya están bloqueados. */
+/** El mercado y el saldo ya están bloqueados. */
 async function recordBet(
   ctx: CommandContext,
   input: {

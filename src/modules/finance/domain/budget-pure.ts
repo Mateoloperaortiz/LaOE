@@ -1,9 +1,7 @@
 import { roundToHundredths, sumToHundredths } from "@/shared/lib/round";
 import type { budgetApproval } from "../schema";
 
-// Presupuesto del comité sin I/O (ADR-059, ADR-060): disponible por rubro, totales, sanción por
-// presentación tardía y la clave del mes de un gasto. Lo comprometido por las compras aprobadas sin
-// pago descuenta el disponible (ADR-207).
+// Lo comprometido por las compras aprobadas sin pago descuenta el disponible (ADR-207).
 
 export const APPROVERS = ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const;
 
@@ -29,7 +27,6 @@ interface TransferLike {
   amount: number;
 }
 
-/** Los rubros de un presupuesto y todo lo que mueve su disponible. */
 export interface BudgetMovements {
   lines: readonly LineLike[];
   expenses: readonly LineAmount[];

@@ -30,10 +30,8 @@ import type { Day } from "./schedule-pure";
 import { type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
 import { numberAndName, type TeamName } from "./team-pure";
 
-// Lecturas de los poderes de The Games (ADR-098): la pantalla del líder de base, el panel de Poderes y
-// las tarjetas del equipo en el hub. Ninguna lleva datos personales.
+// Ninguna de estas lecturas lleva datos personales (ADR-098).
 
-/** Las jornadas de la competencia que ya terminaron. */
 async function finishedDaysOf(competitionId: string) {
   const db = getDb();
   const [row] = await db
@@ -48,7 +46,7 @@ async function finishedDaysOf(competitionId: string) {
   return finishedDays(row?.status ?? "LIVE", rotations);
 }
 
-/** Los poderes activos de unos equipos en una rotación, en el orden en que se recibieron. */
+/** En el orden en que se recibieron. */
 export function activePowerUses(exec: Executor, rotationId: string, teamIds: string[]) {
   return exec
     .select({
@@ -90,8 +88,6 @@ async function effectsOf(uses: ReadonlyArray<{ rotationId: string }>) {
   return effects;
 }
 
-// --- Pantalla del líder de base ------------------------------------------------------------------
-
 export interface JudgeMatchupPowers {
   /** Los poderes registrados, con cómo están antes del resultado. */
   uses: Array<{
@@ -114,7 +110,6 @@ interface PoweredMatchup {
   teamBId: string;
 }
 
-/** Los poderes de un enfrentamiento: cómo está cada uno y qué daría cada desenlace. */
 function declaredPowers(
   { baseKind, teamAId, teamBId }: PoweredMatchup,
   rotationUses: ReadonlyArray<{ id: string; teamId: string; power: Power; receivedAt: Date }>,
@@ -137,7 +132,6 @@ function declaredPowers(
   };
 }
 
-/** Los poderes de los enfrentamientos de una rotación que ve un líder. */
 export async function judgePowers(
   rotation: { id: string; day: Day },
   matchups: readonly PoweredMatchup[],
@@ -193,8 +187,6 @@ export async function judgePowers(
   );
 }
 
-// --- Panel de Poderes ----------------------------------------------------------------------------
-
 export interface PowerBoardGrant {
   id: string;
   power: Power;
@@ -237,7 +229,6 @@ export interface PowerBoard {
   totals: { grants: number; delivered: number; completeTeams: number; teams: number };
 }
 
-/** Cuántas tarjetas activas tiene un equipo por jornada, cuántas entregadas y si le cuadra el reparto. */
 function grantCounts(grants: readonly PowerBoardGrant[]) {
   const active = grants.filter((grant) => grant.status !== "VOIDED");
   const dayOne = active.filter((grant) => grant.day === 1).length;
@@ -250,7 +241,6 @@ function grantCounts(grants: readonly PowerBoardGrant[]) {
   };
 }
 
-/** El reparto de cada equipo con el estado de sus tarjetas y los poderes registrados. */
 export async function listPowerBoard(competitionId: string): Promise<PowerBoard> {
   const db = getDb();
   const teams = await db
@@ -336,11 +326,8 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
   };
 }
 
-// --- Hub de capitanes ----------------------------------------------------------------------------
-
 type TeamPower = HubState["powers"][number];
 
-/** El rival de un equipo en cada una de esas rotaciones, por rotación. */
 async function rivalsOf(
   teamId: string,
   rotationIds: string[],
@@ -375,7 +362,7 @@ async function rivalsOf(
   );
 }
 
-/** Las tarjetas de un equipo para su hub (ADR-096): sin ids ni las anuladas. */
+/** Para el hub (ADR-096): sin ids ni tarjetas anuladas. */
 export async function listTeamPowers(competitionId: string, teamId: string): Promise<TeamPower[]> {
   const db = getDb();
   const grants = await db

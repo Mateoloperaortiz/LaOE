@@ -25,9 +25,8 @@ import { History } from "../../_ui/History";
 import { personName } from "../../_ui/person-name";
 import { closeEditionAction, saveEditionEntryAction } from "../../actions";
 
-// El seguimiento de una edición de macroevento (ADR-197): el plan del mes con las direcciones
-// generales y las reuniones con Desarrollo Estudiantil, que escribe la Presidencia, y el estado del
-// empalme de cada cargo de la mesa. Sin todos los empalmes, el seguimiento no se cierra.
+// La Presidencia escribe el plan del mes y las reuniones con Desarrollo Estudiantil. Sin todos los
+// empalmes de la mesa, el seguimiento no se cierra (ADR-197).
 
 const texts = tList("T-5137");
 export const metadata: Metadata = { title: texts[0] };

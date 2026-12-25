@@ -38,7 +38,6 @@ function saved(back: string): never {
   redirect(`${back}?guardado=1`);
 }
 
-/** La mesa que nombra el formulario y el ADMIN que la cambia. */
 async function boardForm(formData: FormData) {
   const eventId = formRaw(formData, "eventId");
   const editionId = formRaw(formData, "editionId");

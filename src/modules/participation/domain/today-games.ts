@@ -11,7 +11,7 @@ export interface TodayGame {
   credited: boolean;
 }
 
-/** Cómo va cada juego hoy, para la biblioteca. No inicia partidas. */
+/** Para la biblioteca; no inicia partidas. */
 export async function getTodayGames(personId: string): Promise<Record<GamerGame, TodayGame>> {
   const [wordle, game2048, sudoku, panal, color] = await Promise.all([
     getTodayWordle(personId),

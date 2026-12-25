@@ -28,9 +28,8 @@ import { personFacts } from "../helpers/person-facts";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Inhabilidades y topes al nombrar cargos (Regl. art. 11 y 27; ADR-060): entre comités,
-// macroeventos y junta; nuevos sin aval; inhabilidad viva; ADMIN fuerza con motivo y queda
-// auditado.
+// Inhabilidades y topes al nombrar cargos (Regl. art. 11 y 27; ADR-060). ADMIN fuerza con motivo y
+// queda auditado.
 
 const allCapabilities = { isAdmin: true, allCapabilities: true };
 const [
@@ -44,7 +43,6 @@ const [
   needsCoDirection,
 ] = tList("T-2281");
 
-/** Un activo veterano: su primer término es anterior al actual. */
 async function veteran(email: string): Promise<string> {
   const old = await seedTerm("2025-1");
   const personId = await seedPerson(email);
@@ -102,7 +100,6 @@ describe("inhabilidades y topes de cargos", () => {
       }),
     ).rejects.toThrow(needsCoDirection);
 
-    // Forzado con motivo: se nombra y queda la excepción auditada.
     await setCommitteeMembershipsAs(
       SYSTEM_ACTOR,
       gala,
@@ -210,11 +207,9 @@ describe("inhabilidades y topes de cargos", () => {
   });
 });
 
-// Quién es nuevo en un término, según la guarda de cargos (`leadershipContext`) y según la
-// permanencia (`personStanding`). Nuevo es quien ingresó en este término o retoma como nuevo (Est.
-// art. 5 par. 1; ADR-060). Para la permanencia, que GH lo reporte como activo lo saca de nuevo;
-// para la guarda de cargos no: las dos lecturas difieren solo en esa marca. No es el «nuevo» de la
-// agenda, el check-in «solo nuevos» y el onboarding, que miran solo el término de ingreso.
+// Nuevo es quien ingresó en este término o retoma como nuevo (Est. art. 5 par. 1; ADR-060). Que GH
+// lo reporte como activo lo saca de nuevo para la permanencia, pero no para la guarda de cargos. La
+// agenda, el check-in «solo nuevos» y el onboarding miran solo el término de ingreso.
 describe("quién es nuevo en el término, para la guarda de cargos y para la permanencia", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -278,12 +273,10 @@ describe("quién es nuevo en el término, para la guarda de cargos y para la per
       await seedMembershipTerm(personId, termId, false, scene.generalRow);
     }
 
-    // La permanencia: con qué condición llega la persona al cálculo.
     const { person } = await personFacts(termId, personId);
     expect(person.isNew).toBe(scene.isNew);
 
-    // La guarda de cargos: lo que lee, y lo que hace el comando con eso. Un nuevo no recibe cargo de
-    // mesa sin aval.
+    // Un nuevo no recibe cargo de mesa sin aval.
     expect((await leadershipContext(getDb(), personId, termId)).isNew).toBe(scene.isNewForSeat);
     const verdict = await setCommitteeMembershipsAs(SYSTEM_ACTOR, personId, termId, [
       { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },

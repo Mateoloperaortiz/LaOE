@@ -105,7 +105,7 @@ function LevelPiece({
   );
 }
 
-/** Una familia con el progreso sobre toda la historia y sus tres niveles. */
+/** El progreso es sobre toda la historia. */
 export function FamilySection({ family, back }: { family: CollectionFamily; back: string }) {
   const name = tLabels("T-2473", BADGE_FAMILIES)[family.family] ?? family.family;
   const { current } = family.progress;

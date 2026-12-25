@@ -42,7 +42,7 @@ type Options = {
   scroll: LineScroll;
 };
 
-/** Lo que hace cada toque de la pantalla. Un solo trabajo a la vez: `busy` es el que corre. */
+/** Un solo trabajo a la vez: `busy` es el que corre. */
 export function useScreenActions(options: Options) {
   const { path, open: navigate, refresh, scroll } = options;
   const [form, setForm] = useState<Command | null>(null);

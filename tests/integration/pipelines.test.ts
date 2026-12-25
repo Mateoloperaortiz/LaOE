@@ -42,11 +42,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditRows, messagesOf, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Pipelines y tarjetas (ADR-037): plantillas por tipo, un sujeto por tarjeta, mover con cierre y
-// reapertura, tarjeta por outbox desde la respuesta, postulante, dar de alta en una transacción,
-// patrocinio ganado con tarea y correo de bienvenida al drenar.
-
-/** Dos etapas abiertas, sin marca de ganada ni de perdida. */
 const openStages = [{ name: "Contacto" }, { name: "Propuesta" }];
 
 /** El recurso del kit exige un actor con persona: un ADMIN sintético por prueba. */
@@ -470,7 +465,6 @@ describe("pipelines y tarjetas", () => {
         { pipelineId: id },
       ),
     ).rejects.toThrow(t("T-988"));
-    // Al drenar: la bienvenida sale por el mailer y queda en `message`; la línea de tiempo anota el alta.
     await drainOutbox();
     const mails = await messagesOf(personId);
     expect(mails).toHaveLength(1);

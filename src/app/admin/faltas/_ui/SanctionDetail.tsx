@@ -27,7 +27,6 @@ export function StateBadge({ sanction }: { sanction: Sanction }) {
   );
 }
 
-/** La falta con su decisión; la que está viva se anula con motivo. */
 export function SanctionDetail({
   sanction,
   canRevoke,

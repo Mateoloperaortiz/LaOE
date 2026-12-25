@@ -10,10 +10,8 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
 
-// La Presidencia suple a la VP en el inventario (ADR-193, Reglamento art. 54). El miembro de pruebas es
-// Presidencia solo durante la prueba. La semilla compartida ya trae una VP Administrativa en el semestre:
-// la prueba la pasa a licencia con el comando de siempre, que es una de las ausencias de la ADR. Sin VP
-// activa, la Presidencia administra el inventario y lo ve dicho; en cuanto hay una VP, vuelve a ella.
+// La Presidencia suple a la VP en el inventario (ADR-193, Reglamento art. 54). La semilla ya trae
+// una VP Administrativa: la prueba la pasa a licencia, que es una de las ausencias de la ADR.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

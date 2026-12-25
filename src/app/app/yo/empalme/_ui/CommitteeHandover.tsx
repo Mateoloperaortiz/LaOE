@@ -8,7 +8,7 @@ import { saveHandoverAction, verifyHandoverAction } from "../actions";
 
 type HandoverDoc = Awaited<ReturnType<typeof listHandoverDocsFor>>[number];
 
-/** El documento de un cargo de comité: quien lo tiene lo edita y verifica; quien lo recibe lo lee. */
+/** Quien tiene el cargo lo edita y verifica; quien lo recibe lo lee. */
 export function CommitteeHandover({ doc }: { doc: HandoverDoc }) {
   const [, , unverified] = tList("T-4955");
   const id = `${doc.committeeId}-${doc.roleCode}`;

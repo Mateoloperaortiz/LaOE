@@ -108,7 +108,7 @@ async function workCommittee(
   await seedWorkGroupMembership(id, member);
 }
 
-/** Actores y casos ficticios comunes al ensayo de la Junta y a su verificación. La base la crea el lanzador. */
+/** Los usan el ensayo de la Junta y su verificación. La base la crea el lanzador. */
 export async function prepareBoardScenarios() {
   const day = dateKeyIn(APP_TIME_ZONE, new Date());
   const year = Number(day.slice(0, 4));

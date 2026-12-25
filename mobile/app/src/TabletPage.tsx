@@ -109,7 +109,6 @@ function ToolSection({
   );
 }
 
-/** El índice lateral de las secciones de la página. */
 function SectionIndex({
   sections,
   selected,

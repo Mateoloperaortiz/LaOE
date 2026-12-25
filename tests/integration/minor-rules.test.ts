@@ -23,9 +23,6 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Menores de la normativa (ADR-060): verificación académica, hechos de la elegibilidad a honorario,
-// Premios OE y horario preferencial.
-
 describe("menores de la normativa 2026", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

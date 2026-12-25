@@ -16,9 +16,8 @@ import { ReservationPanel } from "./_ui/ReservationPanel";
 import { ReservationTimeline } from "./_ui/ReservationTimeline";
 import { buildTimeline, timelineDays } from "./_ui/timeline";
 
-// Las reservas y los préstamos de toda la OE (ADR-150): quién reservó, quién recoge, el estado y lo
-// que falta por devolver. La VP cancela una reserva con su motivo y declara una pérdida con su
-// resolución; ninguna de las dos devuelve existencias por sí sola.
+// La VP cancela una reserva con su motivo y declara una pérdida con su resolución; ninguna de las
+// dos devuelve existencias por sí sola (ADR-150).
 
 export default async function InventoryLoansPage({
   searchParams,

@@ -100,7 +100,6 @@ test("el error de motivo conserva el texto y las casillas del cambio", async ({ 
   await expect(reason).toHaveValue("x");
   await expect(chosen).toBeChecked();
   await expect(join.getByRole("searchbox")).toHaveValue(`${prefix} comité 01`);
-  // ADR-073: un comité desactivado no se ofrece para entrar, ni buscándolo por su nombre.
   await join.getByRole("searchbox").fill(`${prefix} comité desactivado`);
   await expect(join.getByRole("checkbox")).toHaveCount(0);
   await join.getByRole("searchbox").fill("sin coincidencias");
@@ -307,7 +306,6 @@ test("Ajustes con sesión vencida vuelve al ingreso sin cambiar datos", async ({
   }
 });
 
-/** Las descargas de Mis datos que quedaron en la bitácora. */
 const selfExports = () =>
   getDb()
     .select({ id: auditLog.id })
@@ -315,9 +313,7 @@ const selfExports = () =>
     .where(and(eq(auditLog.action, "export.self"), eq(auditLog.entityId, personId)));
 
 // El enlace de Mis datos navega (no lleva `download`): con la sesión vencida, el navegador sigue la
-// redirección de la ruta hasta el ingreso en vez de guardar esa página como archivo, y el destino
-// que el ingreso recibe es la sección de Ajustes que origina la descarga, con su aviso (ADR-113).
-// La vuelta se abre con la sesión repuesta, sin pasar otra vez por el formulario de ingreso.
+// redirección hasta el ingreso en vez de guardar esa página como archivo (ADR-113).
 test("Mis datos con sesión vencida lleva al ingreso sin descargar nada, y de vuelta en Ajustes sí descarga", async ({
   page,
   context,

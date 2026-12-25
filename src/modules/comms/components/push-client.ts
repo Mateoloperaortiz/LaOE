@@ -1,4 +1,4 @@
-// Helpers del navegador para el push (ADR-038): solo corren en componentes cliente.
+// Solo corren en componentes cliente.
 
 const SW_PATH = "/sw.js";
 
@@ -15,7 +15,6 @@ export function isIos(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent);
 }
 
-/** Registra el service worker una vez por carga; devuelve el registro listo. */
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) {
     return null;

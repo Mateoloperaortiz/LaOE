@@ -22,7 +22,6 @@ export function memberActor(personId: string, changes: Partial<Actor> = {}): Act
   };
 }
 
-/** El mismo miembro con permiso de ADMIN. */
 export function adminActor(personId: string, changes: Partial<Actor> = {}): Actor {
   return memberActor(personId, {
     permissions: [{ code: "ADMIN", committeeId: null }],

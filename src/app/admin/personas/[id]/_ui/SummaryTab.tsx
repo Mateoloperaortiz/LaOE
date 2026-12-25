@@ -16,10 +16,8 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { permissionLabel } from "./person";
 import { RecentActivity } from "./TimelineTab";
 
-/** Cuántas entradas de la línea muestra la ficha como actividad reciente. */
 const RECENT_ACTIVITY = 8;
 
-/** La ficha abre con la actividad reciente y, al lado, las propiedades (ADR-169). */
 export async function SummaryTab({
   data,
   term,

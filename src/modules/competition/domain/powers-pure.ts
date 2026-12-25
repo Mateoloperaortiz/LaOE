@@ -4,9 +4,7 @@ import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 import { cellWords, cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
-// Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas, el resolvedor que fija
-// el resultado oficial y los puntos de una base, los límites del reparto y el lector de la hoja de
-// reparto. El resultado de la cancha nunca se toca: el oficial va aparte.
+// El resultado de la cancha nunca se toca: el oficial va aparte (ADR-098).
 
 export const POWER_TYPES = [
   "RESULT_SWAP",
@@ -32,7 +30,10 @@ export const POWER_RULES = { version: 1, confirmedOn: "2026-09-28" } as const;
 /** Cinco tarjetas por equipo, como mucho tres por jornada: el reparto completo es 2/3 o 3/2. */
 const POWERS_PER_TEAM = 5;
 const POWERS_PER_DAY = 3;
-/** «El adversario empieza 1 min tarde»: el rival arranca este tiempo después del inicio de la base. */
+/**
+ * «El adversario empieza 1 min tarde»: el rival arranca este tiempo después de que el líder
+ * confirma los poderes (ADR-106).
+ */
 export const LATE_START_SECONDS = 60;
 
 export const POWER_SIDES = ["A", "B"] as const;
@@ -177,8 +178,6 @@ export function powerNotices<T extends PowerUseInput>(
   });
 }
 
-// --- Reparto -------------------------------------------------------------------------------------
-
 type GrantLimitProblem =
   | { kind: "TEAM_TOTAL"; teamId: string }
   | { kind: "TEAM_DAY"; teamId: string; day: Day };
@@ -254,8 +253,6 @@ export function grantState(
   return finished.has(grant.day) ? "EXPIRED" : "DELIVERED";
 }
 
-// --- Hoja de reparto -----------------------------------------------------------------------------
-
 export const MAX_POWERS_TEXT = 20_000;
 
 export type PowerSheetProblem =
@@ -297,7 +294,6 @@ const POWER_ALIASES: Record<string, Power> = Object.fromEntries(
   ).flatMap(([power, aliases]) => aliases.map((alias) => [alias, power])),
 );
 
-/** El poder de una celda, por su nombre en la tarjeta o un nombre corto («x2», «cambio»). */
 export function parsePower(cell: string): Power | undefined {
   return POWER_ALIASES[cellWords(cell)];
 }
@@ -329,9 +325,10 @@ function readGrant(
   return { teamId: team.id, power, day };
 }
 
-/** Lee el reparto pegado: tres columnas, Equipo, Poder y Jornada. Devuelve las tarjetas o, si algo no
- *  cuadra, todos los problemas: entra la hoja completa o nada. `existing` son las tarjetas activas que
- *  ya tiene la competencia, para los límites por equipo. */
+/**
+ * Si algo no cuadra, devuelve todos los problemas: entra la hoja completa o nada. `existing` son
+ * las tarjetas activas que ya tiene la competencia, para los límites por equipo.
+ */
 export function parsePowerSheet(
   text: string,
   teams: readonly NumberedTeam[],

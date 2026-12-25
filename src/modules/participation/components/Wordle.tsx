@@ -220,7 +220,6 @@ function GuessForm({ attempts, draft, onDraft, pending, retrying, onSubmit }: Gu
   );
 }
 
-/** Convenciones, reglas y premios. */
 function Guide({ nextAvailableAt }: { nextAvailableAt: string | null }) {
   return (
     <aside
@@ -271,7 +270,6 @@ type Props = {
   onGuess: (input: SubmitWordleInput) => Promise<WordleResult>;
 };
 
-/** La partida del día y lo que se puede hacer con ella. */
 function useWordleGame({ initial, onStart, onGuess }: Props) {
   const today = useDailyGame<SubmitWordleInput, WordleGameView>(initial, "T-1254");
   const { busy, ask, setMessage, retry, game, draft, setDraft, canPlay } = today;
@@ -309,7 +307,6 @@ type ActionsProps = {
   availability: TodayWordle["availability"];
 };
 
-/** Empezar, repetir el envío que se perdió o pedir el estado, y por qué hoy no se puede. */
 function Actions({ play, availability }: ActionsProps) {
   const router = useRouter();
   const { message, retry, pending, newDay, game, act } = play;

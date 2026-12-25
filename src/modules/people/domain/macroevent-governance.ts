@@ -42,7 +42,6 @@ async function requireMacroevent(eventId: string, exec: Executor) {
   return event;
 }
 
-/** El último corte antes de ese año. */
 async function reviewBefore(eventId: string, year: number, exec: Executor) {
   const [review] = await exec
     .select()
@@ -53,7 +52,6 @@ async function reviewBefore(eventId: string, year: number, exec: Executor) {
   return review;
 }
 
-/** Todas las personas de la mesa propuesta son miembros activos, o T-4809. */
 async function assertActiveRoster(roster: ReactivationInput["roster"], exec: Executor) {
   const personIds = roster.map((row) => row.personId);
   const members = await exec

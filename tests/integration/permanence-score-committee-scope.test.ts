@@ -35,7 +35,6 @@ async function setup() {
     weight: 5,
     params: { mandatory: true },
   });
-  /** El líder le pone 5 en ese criterio a la persona. */
   const score = (personId: string, context = names) =>
     scoreCriterionAs(
       SYSTEM_ACTOR,
@@ -46,7 +45,6 @@ async function setup() {
   return { previous, termId, a3, pixel, score };
 }
 
-/** Lo que hay escrito: lo que no cambia si algo se rechaza. */
 async function written() {
   const rows = await getDb().select({ id: leaderScore.ruleId }).from(leaderScore);
   return { scores: rows.length, ...(await writtenRows()) };

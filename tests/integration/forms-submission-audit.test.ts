@@ -8,11 +8,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Lo que la auditoría guarda de una respuesta a un formulario. La entrada es de la entidad `form`,
-// así que la anonimización, que solo limpia la auditoría de la entidad `person` (ADR-030), no la
-// toca: lo que guarde junto al id de la persona se queda.
+// La entrada de auditoría es de la entidad `form` y la anonimización solo limpia la de `person`
+// (ADR-030): lo que se guarde junto al id de la persona se queda.
 
-/** Lo que quedó en `after` de cada `submission.received`. */
 async function receivedAudits(): Promise<unknown[]> {
   const rows = await auditRows("submission.received");
   return rows.map((row) => row.after);

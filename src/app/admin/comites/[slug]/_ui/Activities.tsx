@@ -22,7 +22,6 @@ import type { AreaProps } from "./area-props";
 import { areaHref } from "./href";
 import { NewOccasionPanel, SeriesPanel } from "./OccasionPanels";
 
-/** Actividades: la participación del comité, sus ocasiones y encuestas, y las ediciones que organiza. */
 export function Activities({ access, term, search }: AreaProps) {
   const { committee } = access.roster;
   const canOperate = access.capabilities.has("OCCASIONS");

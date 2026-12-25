@@ -32,7 +32,6 @@ type Props = {
   title?: string;
 };
 
-/** Cómo salió lo último que se hizo en la tabla: un lote, una vista guardada o un registro. */
 function doneText(searchParams: SearchParams): string | null {
   const done = single(searchParams.lote_hechas);
   if (done) {

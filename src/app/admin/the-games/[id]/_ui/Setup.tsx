@@ -14,8 +14,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { OperationForm, type PanelContext, Section, Submit } from "./shared";
 
-// Preparación de The Games (ADR-089): los ajustes y el estado de la edición, y las bases por jornada.
-
 type FormOption = { id: string; label: string };
 
 function SettingsForm({
@@ -137,7 +135,7 @@ export function Summary({
   );
 }
 
-/** Una base que ya existe o, sin `base`, la que se agrega a la jornada. */
+/** Sin `base`, agrega una a la jornada. */
 function BaseForm({
   context,
   day,

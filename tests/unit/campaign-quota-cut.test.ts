@@ -8,9 +8,6 @@ import {
   readQuotaCut,
 } from "@/modules/comms/domain/quota-pure";
 
-// Cuánto dura el corte de las campañas según la causa del rechazo, y cómo se lee lo que quedó
-// guardado en `campaigns.quotaExhaustedAt` (ADR-116).
-
 const ZONE = "America/Bogota";
 // Las 22:00 del 9 de marzo de 2031 en Colombia: en UTC ya es 10.
 const NIGHT = new Date("2031-03-10T03:00:00.000Z");

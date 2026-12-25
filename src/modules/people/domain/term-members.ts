@@ -7,9 +7,7 @@ import type { MembershipStatus } from "./access-pure";
 import { LIVE_COMMITTEE_STATUSES, liveCommitteeMembershipIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 
-// Quién está en cada comité en un término y quién tiene cargo de junta o de GH.
-
-/** Comités de la persona en un término, solo pertenencias vigentes (leftAt nulo). */
+/** Solo pertenencias vigentes (`leftAt` nulo). */
 export async function listCommitteeIdsForPersonInTerm(
   personId: string,
   termId: string,
@@ -83,7 +81,7 @@ export interface TermRosterRow {
   leftAt: Date | null;
 }
 
-/** Una fila por pertenencia del término, con estado, primer término y condición de prueba; opcionalmente solo algunas personas. */
+/** Una fila por pertenencia del término, no por persona. */
 export async function listTermRoster(
   termId: string,
   personIds?: string[],

@@ -27,7 +27,7 @@ export const teamMemberInputSchema = z.object({
   credit: z.boolean().default(false),
 });
 
-/** El término del equipo, si el grupo es de un macroevento, el término sigue abierto y las áreas son suyas. */
+/** Devuelve el id del término. */
 async function requireOpenTeam(tx: Tx, groupId: string, areas: string[]): Promise<string> {
   const group = await requireOpenMacroeventGroup(tx, groupId);
   const event = await getEventRef(group.eventId, tx);

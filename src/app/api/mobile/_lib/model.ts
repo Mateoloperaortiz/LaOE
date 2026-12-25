@@ -42,12 +42,10 @@ export function emptySection(text: string): MobileSection {
   return { id: "empty", rows: [textRow("empty", text)] };
 }
 
-/** La sección, solo si tiene filas. */
 export function filledSection(id: string, title: string, rows: MobileRow[]): MobileSection[] {
   return rows.length ? [{ id, title, rows }] : [];
 }
 
-/** Los semestres para elegir, si hay más de uno. */
 export function termsSection<Term extends { code: string }>(
   id: string,
   terms: Term[],
@@ -76,7 +74,6 @@ export function selectField(
 
 type Part = string | number | false | null | undefined;
 
-/** Los datos de una fila en un renglón; lo que falte no deja separador suelto. */
 export function dots(...parts: Part[]): string {
   return parts.filter(Boolean).join(" · ");
 }
@@ -96,13 +93,12 @@ export function emblem(
   return { element: FAMILY_ELEMENT[badge.family], level: badge.level, unlocked };
 }
 
-/** La ruta con sus filtros; los vacíos no van en la dirección. */
 export function filteredPath(path: string, values: Record<string, string>): string {
   const params = new URLSearchParams(Object.entries(values).filter(([, v]) => v));
   return params.size ? `${path}?${params}` : path;
 }
 
-/** Anterior y siguiente. Una página más allá del final vuelve a la última. */
+/** Una página más allá del final vuelve a la última. */
 export function pageLinks(page: number, pages: number, href: (page: number) => string) {
   const [previous, next] = tList("T-258");
   return [

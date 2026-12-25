@@ -3,14 +3,9 @@ import { serializeError } from "@/shared/lib/error-sanitizer";
 import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
 import { captureLogs } from "../helpers/logs";
 
-// Lo que sale de recortar un objeto que cuelga de un error no depende del camino por el que se llega a
-// él (ADR-129). Las formas escritas a mano viven en `log-error-shapes.test.ts`; acá los grafos los
-// arma un generador con semilla fija, la misma serie en cada corrida: objetos, listas, errores y
-// errores de consulta en sitios al azar, con aristas al azar que cierran ciclos y repiten un nodo por
-// varios caminos, todo colgado de un error que se registra.
-//
-// No arma lo que el recorte todavía no alcanza, que está en el otro archivo: la causa cuyo `message` no
-// es un texto, el error bajo una clave de la línea que no es `err` ni lo que escribe un `toJSON`.
+// El recorte de un objeto que cuelga de un error no depende del camino por el que se llega a él
+// (ADR-129). Acá los grafos los arma un generador con semilla fija; las formas escritas a mano y lo
+// que el recorte no alcanza están en `log-error-shapes.test.ts`.
 
 const { error } = untyped;
 

@@ -16,8 +16,8 @@ import { nodesIn, parse, type TextFile } from "./lib/ts-source";
 
 const GENERATED = "src/shared/copy/textos.generated.ts";
 const RAW_ELEMENTS = ["input", "select", "table", "button"];
-// La base de pruebas (spec #244): dónde se vacía. La fábrica que siembra vive en `tests/factories`,
-// fuera de `tests/integration`: el conteo de insert sueltos no tiene que apartarla.
+// Dónde se vacía la base de pruebas. La fábrica que siembra vive en `tests/factories`, fuera de
+// `tests/integration`: el conteo de insert sueltos no tiene que apartarla.
 const TEST_EMPTYING = "tests/integration/db.ts";
 
 interface SourceFile extends TextFile {
@@ -120,8 +120,8 @@ const linesOf = (files: SourceFile[]) => files.reduce((total, file) => total + f
 const longer = (limit: number) => functions.filter((fn) => fn.length > limit).length;
 const bigger = (limit: number) => [...src, ...scripts].filter((file) => file.lines > limit).length;
 
-// La interfaz pública de los módulos (spec #238): la misma cuenta que la prueba
-// `tests/unit/module-public-interface.test.ts` compara con su lista de excepciones.
+// La misma cuenta que `tests/unit/module-public-interface.test.ts` compara con su lista de
+// excepciones.
 const interfaces = moduleInterfaces(
   [...src, ...scripts, ...load(".railway")],
   load("tests"),
@@ -146,8 +146,7 @@ const insertsInE2e = looseInserts(load("tests/e2e"));
 const unguarded = unguardedConcurrencyTests(
   integration.filter((file) => file.path.endsWith(".test.ts")),
 );
-// Las lecturas por posición de una lista del catálogo de textos (spec #242): la misma cuenta que la
-// prueba `tests/unit/label-positions.test.ts` compara con su lista de excepciones.
+// La misma cuenta que `tests/unit/label-positions.test.ts` compara con su lista de excepciones.
 const positional = positionalLabelCounts(src);
 
 const rows: [string, string | number][] = [

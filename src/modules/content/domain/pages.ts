@@ -10,7 +10,7 @@ import { t } from "@/shared/copy";
 import { isSlug } from "@/shared/lib/slug";
 import { page } from "../schema";
 
-// Páginas fijas del portal (La OE, Unirse, Privacidad): cuerpo en Markdown, publicación y audiencia (ADR-033).
+// Páginas fijas del portal: La OE, Unirse, Privacidad y las que se creen (ADR-033).
 
 export type PageRow = typeof page.$inferSelect;
 
@@ -81,7 +81,10 @@ export async function updatePage(ctx: CommandContext, id: string, input: PageInp
   });
 }
 
-/** Lo que el portal muestra de una página: en borrador se ve el título y "en preparación". */
+/**
+ * En borrador el portal no muestra el cuerpo: queda el título con el aviso T-300, o el afiche
+ * propio de la página.
+ */
 export interface PublicPage {
   id: string;
   slug: string;
@@ -91,7 +94,7 @@ export interface PublicPage {
   updatedAt: Date;
 }
 
-/** Páginas públicas y publicadas, para el sitemap. */
+/** Para el sitemap. */
 export const listPublishedPublicPages = cache(
   async (): Promise<Array<{ slug: string; updatedAt: Date }>> =>
     getDb()

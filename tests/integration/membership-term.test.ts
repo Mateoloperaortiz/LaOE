@@ -19,9 +19,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
-// Condición del semestre desde la Persona 360 (ADR-056): el comando exige motivo, es idempotente,
-// audita, y su evento recalcula la permanencia de la persona y escribe la línea de tiempo.
-
 async function condition(personId: string, termId: string) {
   const [row] = await db()
     .select()
@@ -30,7 +27,6 @@ async function condition(personId: string, termId: string) {
   return row;
 }
 
-/** Lo que quedó sobre la permanencia en la línea de tiempo de la persona. */
 async function permanenceSummaries(personId: string): Promise<string[]> {
   const rows = await db()
     .select({ summary: interaction.summary })

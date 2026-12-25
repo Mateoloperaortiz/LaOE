@@ -6,7 +6,6 @@ import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import type { ChallengeSubmitReply } from "../gamification-types";
 import { type ContentDenial, SUBMIT_DENIAL_COPY } from "./submit-denial-copy";
 
-/** Lo que recibe cada formulario de un reto: a cuál responde y la acción que lo entrega. */
 export type SubmissionProps = {
   challengeId: string;
   onSubmit: (input: unknown) => Promise<ChallengeSubmitReply>;

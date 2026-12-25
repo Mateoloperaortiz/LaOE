@@ -45,9 +45,8 @@ import {
   taskHref,
 } from "./desk-items";
 
-// La Mesa (ADR-159): lo que le toca al actor, venga del módulo que venga. Lee solo de la API
-// pública de cada módulo y no escribe nada: cada elemento lleva a su pantalla de origen, que lo
-// resuelve. El alcance de cada grupo es el de esa pantalla.
+// La Mesa (ADR-159) solo lee, por la API pública de cada módulo: cada elemento lleva a su pantalla
+// de origen, que lo resuelve, y su grupo tiene el alcance de esa pantalla.
 
 type Viewer = {
   roles: AdminAreaRoles;
@@ -110,7 +109,6 @@ async function requestsSection({ roles }: Viewer): Promise<DeskSection[]> {
   );
 }
 
-/** Lo pendiente de una decisión, solo para quien la toma. */
 async function itemsIf<Row>(
   decides: boolean,
   load: () => Promise<Row[]>,

@@ -5,7 +5,6 @@ import { t } from "@/shared/copy";
 import { approveAllAction } from "../actions";
 import { DecideCheckIn } from "./DecideCheckIn";
 
-/** Los registros por aprobar, uno a uno o todos de una vez. */
 export function PendingCheckIns({
   occasionId,
   pending,

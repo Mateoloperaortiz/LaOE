@@ -60,12 +60,10 @@ async function waitForNotification(page: Page, matches: (n: Shown) => boolean): 
   );
 }
 
-/** Segundos desde un instante, con un decimal. */
 function secondsSince(start: number): number {
   return Number(((Date.now() - start) / 1000).toFixed(1));
 }
 
-/** Entra como el miembro y activa las notificaciones del navegador en Ajustes. */
 async function activatePush(page: Page): Promise<void> {
   await login(page, MEMBER_EMAIL);
   await page.goto(`${BASE}/app/ajustes`);
@@ -131,7 +129,6 @@ async function resetNotice(db: Db, memberId: string): Promise<void> {
     .where(and(eq(message.personId, memberId), eq(message.dedupeKey, `announcement:${notice.id}`)));
 }
 
-/** ADMIN avisa por push el anuncio de prueba y se mide cuánto tarda en llegarle al miembro. */
 async function checkNoticePush(
   db: Db,
   memberId: string,

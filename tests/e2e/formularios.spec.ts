@@ -6,9 +6,7 @@ import { test } from "./fixtures";
 import { addFormField } from "./form-fields";
 import { openAs } from "./sessions";
 
-// Formularios propios (ADR-013, ADR-037): ADMIN arma y abre un formulario e2e-; un visitante sin
-// sesión lo responde con consentimiento; la segunda respuesta con el mismo correo se rechaza y el
-// honeypot no crea fila; la respuesta aparece en la bandeja y en la Persona 360.
+// Formularios propios (ADR-013, ADR-037).
 
 const SLUG = "e2e-postulacion";
 const EMAIL = "e2e-formulario@gmail.com";
@@ -90,7 +88,6 @@ test("crear formulario público, responderlo y revisar la respuesta", async ({ b
     await expect(page.getByText(t("T-859"))).toBeVisible();
     await expectNoViolations(page);
 
-    // Segunda respuesta con el mismo correo.
     await page.goto(`/f/${SLUG}`);
     await page.getByLabel(tList("T-851")[0]).fill("Lu");
     await page.getByLabel(tList("T-851")[1]).fill("Prueba");
@@ -152,7 +149,6 @@ test("inscribirse a una edición mediante un formulario de miembros", async ({ b
   await test.step("el formulario de miembros exige sesión e inscribe a la edición", async () => {
     const page = await openAs(browser, "admin");
 
-    // Un formulario de miembros ligado a la primera edición publicada.
     await page.goto("/admin/formularios?nuevo=1");
     const panel = page.getByRole("dialog");
     await panel.getByLabel(tList("T-910")[0]).fill("e2e-inscripcion");
@@ -175,7 +171,7 @@ test("inscribirse a una edición mediante un formulario de miembros", async ({ b
       .click();
     await expect(page.getByText(tList("T-933")[1])).toBeVisible();
 
-    // Con sesión de ADMIN (también miembro): responde y queda inscrito.
+    // ADMIN también es miembro, así que puede responder.
     await page.goto("/f/e2e-inscripcion");
     await expect(page.getByText(copyPattern("T-872"))).toBeVisible();
     await page.getByRole("button", { name: t("T-852") }).click();

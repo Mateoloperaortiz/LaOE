@@ -18,9 +18,8 @@ import {
   toggleFavorite,
 } from "./pinned-pages";
 
-// Favoritos y Recientes de la Operación (ADR-167): la estrella de la barra superior fija la
-// pantalla que se mira, con sus filtros, y la barra lateral muestra lo fijado y las últimas
-// visitas. Viven en el navegador: si no hay almacenamiento, no aparecen y nada más cambia.
+// Favoritos y Recientes de la Operación (ADR-167), guardados en el navegador: si no hay
+// almacenamiento, no aparecen y nada más cambia.
 
 const CHANGE_EVENT = "oe-operacion-fijadas";
 const ALWAYS_THERE = new Set(["/admin", "/admin/mesa"]);
@@ -100,7 +99,6 @@ export function RecentTracker() {
   return null;
 }
 
-/** La estrella de la barra superior: fija o suelta la pantalla actual, con sus filtros. */
 export function FavoriteToggle() {
   const favorites = useStored(FAVORITES_KEY);
   const pathname = usePathname();
@@ -127,7 +125,6 @@ export function FavoriteToggle() {
   );
 }
 
-/** Las dos listas de la barra lateral; una lista vacía no se muestra. */
 export function PinnedLists({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const favorites = useStored(FAVORITES_KEY);
   const pathname = usePathname();

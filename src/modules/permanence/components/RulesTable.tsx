@@ -9,8 +9,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 
-// Una tabla de permanencia (general o de un comité) con sus sumas frente al nominal, su estado y sus
-// criterios; los enlaces de edición los arma la página según el rol.
+// Una tabla de permanencia, general o de un comité. Los enlaces de edición los arma la página según
+// el rol.
 
 type Props = {
   title: string;
@@ -20,7 +20,7 @@ type Props = {
   rules: Rule[];
   lockedAt: Date | null;
   comment: string | null;
-  /** Enlace para editar cada criterio; null cuando no se puede editar. */
+  /** `null` cuando no se puede editar. */
   editHref: ((id: string) => string) | null;
   deleteAction: ((formData: FormData) => void | Promise<void>) | null;
   /** Campos ocultos que la acción de borrar necesita (término, comité o slug). */

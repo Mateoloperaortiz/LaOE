@@ -33,7 +33,6 @@ const refuse = (): never => {
   throw new Error("no me leas");
 };
 
-/** Un error cuyo `message` lanza al leerlo. */
 function withUnreadableMessage(): Error {
   return Object.defineProperty(new Error("mensaje de origen"), "message", { get: refuse });
 }
@@ -47,7 +46,6 @@ const REFUSES = {
   getOwnPropertyDescriptor: refuse,
 };
 
-/** Un error que lanza con cualquier cosa que le pregunten. */
 function unreadable(): Error {
   return new Proxy(new Error("mensaje de origen"), REFUSES);
 }
@@ -385,10 +383,8 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   const child = (parent: typeof logger, bindings: unknown) =>
     parent.child(bindings as pino.Bindings);
 
-  /** Un objeto que lanza con cualquier cosa que le pregunten. */
   const unreadableObject = () => new Proxy({ pedido: "p-1" }, REFUSES);
 
-  /** Un objeto con una clave que lanza al leerla. */
   const withUnreadableKey = () => ({
     pedido: "p-1",
     get dato(): string {
@@ -449,10 +445,9 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
     ]);
   });
 
-  // `hasOwnProperty` es un nombre de una familia. Pino busca el serializador y el stringifier de cada
-  // clave que fija en objetos llanos (`serializers[key]`, `stringifiers[key]`): con una clave que se
-  // llama como algo de `Object.prototype` encuentra el método heredado, y lanza o escribe una línea
-  // que no es JSON.
+  // Pino busca el serializador y el stringifier de cada clave que fija en objetos llanos: con una
+  // clave que se llama como algo de `Object.prototype` encuentra el método heredado, y lanza o
+  // escribe una línea que no es JSON.
   it.each([
     "constructor",
     "toString",

@@ -56,9 +56,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Cierre de permanencia (ADR-036): precondiciones, propuestas derivadas, motivo al cambiar,
-// confirmación en bloque y aplicación reanudable por el job con comandos de `people`.
-
 const GH = { personId: null as string | null, ip: null };
 
 /**
@@ -153,7 +150,6 @@ async function confirmStaying({ termId, people, a3, pixel }: Closing): Promise<v
   });
 }
 
-/** Una salida de la OE real: la persona que cumple, cambiada con motivo. */
 async function confirmLeaving({ termId, people, a3 }: Closing): Promise<void> {
   await confirmDecisionsAs(GH, termId, {
     personId: people.cumple,
@@ -245,7 +241,6 @@ describe("cierre de permanencia", () => {
       reason: "Justificó la falta a la asamblea",
     });
     expect(summary).toMatchObject({ undecided: 0, exitOe: 1, continues: 2, toApply: 7 });
-    // Aplicar el cierre: estampa, congela, crea 2025-1 y encola el job.
     await expect(closeTermPermanenceAs(GH, termId)).resolves.toMatchObject({
       nextTermId: expect.any(String),
     });
@@ -265,7 +260,6 @@ describe("cierre de permanencia", () => {
     await confirmAllProposedAs(GH, termId);
     await confirmLeaving(closing);
     const { nextTermId } = await closeTermPermanenceAs(GH, termId);
-    // La primera pasada aplica todo lo pendiente y la segunda no repite nada.
     expect(await applyDecisions(termId, nextTermId)).toBe(7);
     expect(await applyDecisions(termId, nextTermId)).toBe(0);
     const db = getDb();
@@ -399,7 +393,6 @@ describe("cierre de permanencia", () => {
         for (const criterion of result.criteria) expect(criterion.remaining).toBe(0);
       }
     }
-    // Cumplimiento: cada fila dice Cumple, Prueba o No cumple, y sus filtros encuentran a cada quien.
     const stateOf = async (filter?: "no-alcanza" | "prueba") =>
       (await listCompliance(termId, filter)).map((row) => [row.personId, row.state]);
     expect((await stateOf()).sort()).toEqual(
@@ -561,8 +554,6 @@ describe("cierre de permanencia", () => {
       gap?.release();
       await Promise.allSettled([first.done, gap?.done, closing, recompute]);
     }
-    // Nada se aplicó: el término sigue abierto, no nació el siguiente, ningún snapshot quedó congelado
-    // y no hay evento de cierre que el job pueda tomar.
     expect((await getTerm(termId))?.permanenceClosedAt).toBeNull();
     expect(await getDb().select({ id: term.id }).from(term)).toHaveLength(termsBefore);
     for (const snapshot of await listSnapshots(termId)) expect(snapshot.frozenAt).toBeNull();
@@ -643,7 +634,6 @@ describe("cierre de permanencia", () => {
       expect(stored?.[column]).toEqual(broken);
     }
 
-    // Con lo guardado sano, congela todos.
     await db.update(permanenceSnapshot).set(sound).where(mine);
     await freeze();
     expect((await ofTerm()).filter((row) => row.frozenAt === null)).toEqual([]);

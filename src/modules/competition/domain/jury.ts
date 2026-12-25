@@ -9,9 +9,9 @@ import { idField, inCompetition, openCompetition, sheetTeams } from "./command-s
 import { type JuryProblem, MAX_JUDGE_NAME, MAX_JURY_TEXT, parseJurySheet } from "./jury-pure";
 import { THE_CHALLENGE_RUBRIC } from "./rubric-pure";
 
-// Las notas de los jurados de The Challenge (ADR-103). Cualquier operador carga la tabla de un
-// jurado junto a una extra de puntos directos; volver a cargarlo reemplaza solo sus notas. Nada de
-// esto toca el libro: el podio lo pone la Dirección en los puntos de la misma extra (ADR-100).
+// Cualquier operador carga la tabla de un jurado junto a una extra de puntos directos (ADR-103).
+// Nada de esto toca el libro: el podio lo pone la Dirección en los puntos de la misma extra
+// (ADR-100).
 
 const importJuryInputSchema = z.object({
   extraId: idField,
@@ -54,7 +54,7 @@ async function directExtra(ctx: CommandContext, competitionId: string, extraId: 
   return extra;
 }
 
-/** Borra las notas de un jurado, sin importar mayúsculas en su nombre, y dice cuántas había. */
+/** El nombre del jurado se compara sin importar mayúsculas. Devuelve cuántas notas había. */
 async function deleteScoresOf(ctx: CommandContext, extraId: string, judge: string) {
   const removed = await ctx.tx
     .delete(competitionExtraJuryScore)
@@ -116,7 +116,6 @@ const removeJuryInputSchema = z.object({
 });
 type RemoveJuryInput = z.input<typeof removeJuryInputSchema>;
 
-/** Quita todas las notas de un jurado en una extra, por si se cargó mal. */
 export async function removeJuryScores(
   ctx: CommandContext,
   actor: CompetitionActor,

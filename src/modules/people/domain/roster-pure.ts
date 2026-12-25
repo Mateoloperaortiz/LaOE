@@ -91,7 +91,6 @@ export interface ParsedCommittee {
   committeeId: string;
   slug: string;
   name: string;
-  /** Todos los cargos de la persona en ese comité, titulares o codirecciones (ADR-058). */
   roles: ParsedRole[];
 }
 
@@ -214,7 +213,6 @@ function shouted(name: string): boolean {
   return letters.length >= 4 && letters === letters.toUpperCase();
 }
 
-/** Lo que las reglas de una fila leen además de la fila. */
 interface RowContext {
   catalog: RosterCatalog;
   /** Al archivo le falta alguna columna obligatoria: solo actualiza a quien ya existe. */
@@ -222,7 +220,6 @@ interface RowContext {
   current: ExistingPerson | undefined;
 }
 
-/** El error de T-165 en esa posición, contada desde 0. */
 function errorText(index: number, values: CopyValues = {}): string {
   const errorTexts: string[] = tList("T-165");
   return fillCopy(errorTexts[index] ?? "", values);
@@ -239,7 +236,6 @@ function unknownCommittee(acronym: string, committees: RosterCommittee[]): strin
   });
 }
 
-/** El correo de una fila como se guarda, o `null` si no lo trae. */
 export function emailOf(input: RosterRowInput): string | null {
   return input.values.email?.toLowerCase() || null;
 }
@@ -343,7 +339,6 @@ function readEntry(row: ValidatedRow, current: ExistingPerson | undefined): void
   }
 }
 
-/** Los comités vivos de la columna COMITÉS, sin repetir. */
 function listedCommittees(
   row: ValidatedRow,
   raw: string,
@@ -375,7 +370,7 @@ function listedCommittees(
   return [...listed];
 }
 
-/** Los cargos que la columna CARGO le da a la persona, por sigla de comité. */
+/** Por sigla de comité. */
 function assignedRoles(
   { values, errors }: ValidatedRow,
   committees: RosterCommittee[],
@@ -587,7 +582,6 @@ export function staysInactive(
   return wanted === undefined || wanted === "INACTIVE" || current.endReason === "EXPULSION";
 }
 
-/** El nombre del archivo y, donde no lo trae, el guardado. */
 function rowDisplayName(result: ValidatedRow, current: ExistingPerson | undefined): string {
   return `${result.firstName || current?.firstName || ""} ${result.lastName || current?.lastName || ""}`.trim();
 }

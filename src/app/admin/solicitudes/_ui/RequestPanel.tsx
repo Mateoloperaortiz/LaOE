@@ -14,7 +14,7 @@ import { inputClass } from "@/shared/ui/field-class";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { decideRequestAction } from "../actions";
 
-// Panel de una solicitud: rechazar pide el motivo que la persona va a leer.
+// Rechazar pide el motivo que la persona va a leer.
 
 function RequestFacts({ request }: { request: RequestView }) {
   const [person, , detail, requestedAt, status, decidedBy] = tList("T-998");

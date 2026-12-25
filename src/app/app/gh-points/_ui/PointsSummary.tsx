@@ -6,7 +6,6 @@ import { Cartel, SelloOE } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 
-/** El afiche del saldo: nivel y cuánto falta para el siguiente. */
 export function PointsSummary({
   term,
   total,

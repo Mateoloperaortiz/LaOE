@@ -1,9 +1,8 @@
 import { VibrateOnce } from "@/shared/ui/VibrateOnce";
 import { SelloOE } from "./SelloOE";
 
-// Momento de marca (ADR-160): el sello «¡OE OE OE!» grande que cierra un éxito de la persona —la
-// asistencia registrada, el reto aprobado, la insignia nueva—, con una entrada breve y una
-// vibración que salen solo sin movimiento reducido.
+// Momento de marca (ADR-160): el sello «¡OE OE OE!» que cierra un éxito de la persona. La entrada y
+// la vibración salen solo sin movimiento reducido.
 
 type Props = {
   /** Identifica el momento: vibra una sola vez por cada uno. */

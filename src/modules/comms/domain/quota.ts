@@ -22,9 +22,6 @@ import {
 } from "./quota-pure";
 import { type CampaignDeferral, campaignProvider, sentTodayVia } from "./send";
 
-// El cupo de correo de las campañas (ADR-115, ADR-116): cuánto cabe hoy, el corte que deja un rechazo
-// del proveedor, lo que de eso muestran las pantallas y los comandos de un ADMIN.
-
 const RESERVE_KEY = "campaigns.transactionalReserve";
 
 /** El cupo del día del proveedor de las campañas, o `null` si acá no lleva uno: solo lo lleva Resend. */
@@ -33,7 +30,6 @@ function campaignDailyLimit(): number | null {
 }
 
 export interface CampaignQuota {
-  /** El proveedor por el que salen las campañas, que es el del cupo. */
   provider: string;
   /** Con cuántos correos salidos hoy por ese proveedor una campaña ya no manda otro. */
   ceiling: number;
@@ -66,12 +62,11 @@ export async function countClaimed(db: Executor, claim: SQL): Promise<number> {
   );
 }
 
-/** La clave de `AppConfig` donde queda el corte por cuota, con su causa. */
 const QUOTA_CUT_KEY = "campaigns.quotaCut";
 
 /**
- * Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Se lee para que ese corte
- * siga rigiendo, y nunca se escribe.
+ * Donde dejaban el corte las versiones anteriores a ADR-116, como una fecha sola. Se lee para que
+ * ese corte siga rigiendo, y nunca se escribe.
  */
 const LEGACY_QUOTA_CUT_KEY = "campaigns.quotaExhaustedAt";
 
@@ -132,7 +127,6 @@ function assertQuotaScope(actor: Actor, scope: QuotaScope): void {
 
 /** La cuenta del cupo del día de las campañas, como la hace el lote (ADR-115). */
 interface DailyQuotaStatus {
-  /** El cupo del día del proveedor. */
   limit: number;
   /** El margen que rige para lo transaccional: el fijado o el de por defecto. */
   reserve: number;
@@ -142,14 +136,12 @@ interface DailyQuotaStatus {
   sentToday: number;
   /** Lo que algún lote tiene reclamado y sin resultado: ya tiene su lugar reservado. */
   claimed: number;
-  /** Cuántos correos de campaña caben todavía hoy. */
   room: number;
   /** Cuándo vuelve a empezar la cuenta: cuando el proveedor empieza su día siguiente (ADR-121). */
   resetsAt: Date;
 }
 
 export interface CampaignQuotaStatus {
-  /** El proveedor por el que salen hoy las campañas. */
   provider: string;
   /** El margen fijado en la configuración, o `null` si rige el de por defecto. */
   reserveSetting: number | null;
@@ -233,13 +225,11 @@ function holdOf(
 }
 
 interface CampaignBacklog {
-  /** Destinatarios de la campaña que siguen pendientes. */
   pending: number;
   /** Qué los detiene, a todos o a una parte, o `null` si salen en los próximos lotes o no queda ninguno. */
   hold: CampaignHold | null;
 }
 
-/** Cuántos destinatarios le faltan a una campaña y qué los detiene a esa hora. */
 export async function getCampaignBacklog(
   campaignId: string,
   now = new Date(),

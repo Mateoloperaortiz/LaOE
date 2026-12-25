@@ -26,8 +26,6 @@ import {
   updateEvent,
 } from "./domain/events";
 
-// Recursos del admin de eventos y ediciones (ADR-017, ADR-033).
-
 async function coverField(): Promise<FieldDefinition> {
   const media = await listReadyPublicMedia();
   return {
@@ -76,8 +74,6 @@ const publicationColumn = {
 };
 
 const publicationFilter = { key: "publicationStatus", label: t("T-279"), options: statusOptions };
-
-// Eventos permanentes.
 
 const [eventsPlural, eventsSingular] = tList("T-332");
 
@@ -153,7 +149,7 @@ export const eventsResource: ResourceDefinition<EventListRow, EventInput> = {
   }),
 };
 
-// Ediciones: se montan bajo /admin/eventos/[id]/ediciones con el evento como filtro fijo.
+// Se montan bajo `/admin/eventos/[id]/ediciones` con el evento como filtro fijo.
 
 const [editionsPlural, editionsSingular] = tList("T-333");
 

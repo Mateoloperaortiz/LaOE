@@ -1,11 +1,6 @@
-// El respaldo de cada lectura por valor de un `Record` de `tLabels` o de `labelsFromProps` en
-// `src`, por archivo (ADR-126): cuántas caen al valor con el que se leyó (`?? valor`), cuántas a
-// una cadena vacía (`?? ""`), cuántas a otra cosa y cuántas no tienen respaldo. Lo compara
-// `tests/unit/label-positions.test.ts` con lo que lee del código. Qué ve la persona
-// cuando un valor no tiene etiqueta espera la decisión abierta 75: hasta entonces una fila de acá solo
-// cambia porque el archivo gana o pierde una lectura, nunca porque una lectura cambie de respaldo. La
-// cuenta es por archivo: no ve dos lecturas del mismo archivo que intercambien sus respaldos, ni un
-// respaldo escrito con `||` en vez de `??`, que hoy no hay ninguno y contaría como lectura sin
+// Cuántas lecturas por valor de cada archivo caen al valor crudo, a una cadena vacía, a otra cosa o
+// a nada (ADR-126). Una fila se toca solo si el archivo gana o pierde una lectura, nunca para
+// aceptar otro respaldo (decisión abierta 75). Un respaldo escrito con `||` cuenta como lectura sin
 // respaldo.
 export const FALLBACKS_BY_FILE: Record<
   string,

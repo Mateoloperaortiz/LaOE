@@ -34,7 +34,6 @@ async function memberWithConsent(email: string): Promise<string> {
   return personId;
 }
 
-/** A3 pide el destacado de agosto para esa persona. */
 function memberOfMonth(f: Awaited<ReturnType<typeof setup>>, personId: string) {
   return grantRecognitionAs(SYSTEM_ACTOR, {
     personId,

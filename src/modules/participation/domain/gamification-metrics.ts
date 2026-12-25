@@ -8,8 +8,6 @@ import {
   reward,
 } from "../schema";
 
-// Panel de la gamificación (ADR-067): participación, premios y errores del término.
-
 interface GamificationOverview {
   uniqueParticipants: number;
   pendingSubmissions: number;

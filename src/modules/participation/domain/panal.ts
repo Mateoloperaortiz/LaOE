@@ -49,7 +49,6 @@ const submitSchema = z.object({
 
 const DAILY_RULES = {
   lock: { key: "panal", per: "PERSON" },
-  // Con el semestre cerrado responde antes de mirar la partida guardada.
   startWhenClosed: "REFUSE",
   expiredAndClosed: "EXPIRED",
   movedTerm: "TERM_CLOSED",

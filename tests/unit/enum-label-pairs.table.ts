@@ -1,7 +1,6 @@
-// La tabla de tests/unit/enum-label-pairs.test.ts: cada par de un orden de valores (un enum, o la
-// tupla que hace sus veces) y una lista del catálogo de textos que el código empareja por posición
-// (ADR-126). `positions` dice qué posición LITERAL de la lista lee hoy cada valor. No se compara
-// ninguna redacción: un texto de docs/14-copy-y-textos.md cambia sin tocar esta tabla.
+// Cada par de un orden de valores y la lista del catálogo que el código empareja por posición
+// (ADR-126). `positions` es la posición literal que lee cada valor: cambiar una redacción de
+// docs/14-copy-y-textos.md no toca esta tabla.
 import { CALENDAR_LAYERS } from "@/app/_lib/calendar-grid";
 import { CHALLENGE_FILTER_KEYS } from "@/app/_lib/challenge-filters";
 import { STOP_STATES } from "@/app/_lib/permanence-stops";
@@ -221,7 +220,6 @@ const LABELS = {
 type ListCode = Parameters<typeof tList>[0];
 
 export type LabelPair = {
-  /** La lista del catálogo de textos. */
   code: ListCode;
   /** Cómo se llama el orden en el código, para leer el título de la prueba. */
   order: string;
@@ -1431,18 +1429,14 @@ export const PAIRS: readonly LabelPair[] = [
 ];
 
 /**
- * Los seis motivos automáticos del cierre (T-801) y las cuatro decisiones no son un par: el motivo es
- * un número que calcula el dominio (ADR-126 regla 13), y la pestaña de permanencia de la Persona 360
- * lee el que viene con cada decisión, como la página del cierre (ADR-128). La posición de la decisión
- * de subíndice sería una copia de la regla con la que el cierre propone, y no llegaría a la sexta
- * pieza. `positions` trae el motivo de las tres decisiones que siempre llevan el mismo; el de
+ * Los seis motivos automáticos del cierre (T-801) y las cuatro decisiones no son un par: el motivo
+ * es un número que calcula el dominio, y la pestaña lee ese (ADR-126 regla 13, ADR-128). El de
  * `EXIT_OE` depende del resultado y lo fija tests/unit/permanence-pure.test.ts.
  */
 export const DOMAIN_REASONS: {
   code: ListCode;
   order: string;
   file: string;
-  /** Cuántas piezas trae hoy la lista. */
   pieces: number;
   /** El motivo de cada decisión que siempre lleva el mismo. */
   positions: Record<string, number>;
@@ -1460,10 +1454,9 @@ export const DOMAIN_REASONS: {
 };
 
 /**
- * Órdenes que traen solo una parte de los valores de su lista y la leen por valor con la tupla
- * completa: los tres estados finales del cierre, que son las tres últimas piezas de los seis estados
- * de cumplimiento, y las siete categorías que admite una regla, las ocho de una ocasión menos
- * `INDUCTION`. `positions` es la posición literal de cada valor en la lista completa.
+ * Órdenes con solo una parte de los valores de su lista, que la leen por valor con la tupla
+ * completa: los tres estados finales del cierre y las siete categorías que admite una regla (las de
+ * una ocasión menos `INDUCTION`).
  */
 export const UNDONE_UNEVEN_PAIRS: readonly {
   code: ListCode;
@@ -1532,10 +1525,11 @@ export const UNZIPPED_FIELDS = {
   gone: ["function zip(", "FIELD_KEYS"],
 } satisfies { code: ListCode; [key: string]: unknown };
 
-/** Las etiquetas por valor que arma `timelineLabels()` en crm/jobs.ts: la clave, el orden y la lista.
- * Nueve se leen con `tLabels`; `fields`, el de largo distinto, lee posiciones escritas
- * (`UNZIPPED_FIELDS`). Qué etiqueta le toca a cada valor lo fija
- * tests/integration/crm-timeline-labels.test.ts, que lee el resumen guardado. */
+/**
+ * Las etiquetas por valor que arma `timelineLabels()` en crm/jobs.ts. `fields`, el de largo
+ * distinto, lee posiciones escritas (`UNZIPPED_FIELDS`). Qué etiqueta le toca a cada valor lo fija
+ * tests/integration/crm-timeline-labels.test.ts.
+ */
 export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode }[] = [
   { key: "sanctionKinds", order: "SANCTION_KINDS", code: "T-2229" },
   { key: "stages", order: "PERSON_STAGES", code: "T-1047" },
@@ -1706,7 +1700,6 @@ export type IndexPair = {
   file: string;
   /** La posición que la constante le da a cada valor, como está escrita en el archivo. */
   positions: Record<string, number>;
-  /** Cuántas piezas trae hoy la lista. */
   pieces: number;
   /** De dónde sale la lista, cuando la lectura pasa por una variable. */
   list?: string;

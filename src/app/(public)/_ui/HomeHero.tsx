@@ -98,8 +98,7 @@ function WeekEventHero({
   );
 }
 
-// El titular de la portada (ADR-189): la convocatoria abierta, la edición de la semana o el lema.
-// El momento lo decide `homeMoment`; aquí solo se dibuja.
+// El momento lo decide `homeMoment`; aquí solo se dibuja (ADR-189).
 export function HomeHero({
   moment,
   nextCover,

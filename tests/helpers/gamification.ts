@@ -4,7 +4,7 @@ import { setConfigAs } from "@/modules/system";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { seedChallenge, seedQuestion } from "../factories";
 
-/** Enciende retos, insignias y boosters, que nacen apagados, a nombre de esa persona o del sistema. */
+/** Retos, insignias y boosters nacen apagados. */
 export async function enableGamification(personId: string | null = null): Promise<void> {
   await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
 }

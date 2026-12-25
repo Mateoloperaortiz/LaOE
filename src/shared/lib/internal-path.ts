@@ -1,6 +1,4 @@
-// La única regla para decidir a dónde se vuelve dentro de este origen (ADR-114). La usan el destino
-// del ingreso (`safeNextPath`), la vuelta de una action (`safeBack`) y la pantalla que nombra una
-// descarga (`namedScreen`).
+// La única regla para decidir a dónde se vuelve dentro de este origen (ADR-114).
 
 /** Dónde puede quedar un destino. Los dos lados se declaran siempre: no hay área por omisión. */
 interface InternalPathArea {
@@ -50,7 +48,6 @@ function hasSpaceOrControl(value: string): boolean {
   return false;
 }
 
-/** Si la ruta es `base` o queda debajo de ella; `"/"` es todo el origen. */
 export function isUnder(path: string, base: string): boolean {
   return base === "/" || path === base || path.startsWith(`${base}/`);
 }

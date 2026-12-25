@@ -209,7 +209,6 @@ export async function readPreparedGalleryPhoto(
   return photo;
 }
 
-/** Si la foto ya quedó preparada en una corrida anterior, para esta misma colección. */
 async function alreadyPrepared(output: string, slug: string, hash: string): Promise<boolean> {
   const manifest = join(output, "photos", hash, "prepared.json");
   if (!(await optionalGalleryJson(manifest, preparedPhotoSchema))) return false;
@@ -414,7 +413,6 @@ async function planPreparation(
   };
 }
 
-/** Prepara las fotos del plan: cuántas quedaron listas y cuáles fallaron. */
 async function preparePhotos(
   options: PrepareGalleryOptions,
   output: string,

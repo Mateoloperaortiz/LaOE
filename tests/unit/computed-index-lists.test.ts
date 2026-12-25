@@ -11,15 +11,10 @@ import type { ProposalReason } from "@/modules/permanence/domain/permanence-pure
 import { type CopyCode, tList } from "@/shared/copy";
 import { COMPUTED_INDEX_READS, type ComputedIndexRead } from "./computed-index-lists.table";
 
-// Hay lecturas de `src` que llevan de subíndice de una lista del catálogo de textos un número que
-// calcula el dominio. No son la etiqueta de un valor de un enum, y los tipos no comparan el largo de
-// la lista con el rango de ese número: si The Games gana una jornada y T-3048 no, la pantalla muestra
-// el número en vez del nombre del día sin que nada falle. Acá va una fila por lista, con cuántas
-// piezas pide y de dónde sale ese número (ADR-128). Las lecturas viven en
-// `computed-index-lists.table.ts`, que comparte la regla de `tests/unit/label-positions.test.ts`.
-//
-// Ninguna fila lee la lista: la prueba se la pasa, entera y sin su última pieza, y con esa segunda
-// tiene que caer el caso. Así una fila no puede pasar por comparar la lista consigo misma.
+// Una fila por lista que se lee con un número calculado: los tipos no comparan el largo de la lista
+// con el rango de ese número (ADR-128). Ninguna fila saca sus piezas de la lista misma, porque
+// pasaría siempre. La prueba se la da entera y sin su última pieza, y con esa segunda tiene que
+// caer.
 
 const ROOT = process.cwd();
 const sourceOf = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -33,7 +28,6 @@ function writtenIn(path: string, pattern: RegExp): string {
   return found;
 }
 
-/** Cada número que ese patrón captura en el archivo. */
 const numbersIn = (path: string, pattern: RegExp) =>
   [...sourceOf(path).matchAll(pattern)].map(([, found]) => Number(found));
 
@@ -118,10 +112,8 @@ interface ListRow {
   code: CopyCode;
   /** Qué número la lee. */
   number: string;
-  /** De dónde sale ese número. */
   source: string;
   seen: Seen;
-  /** Cuántas piezas pide. */
   pieces: number;
   /** Las posiciones que ese número puede pedir. */
   positions: readonly number[];

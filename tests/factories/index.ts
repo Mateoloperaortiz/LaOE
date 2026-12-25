@@ -77,10 +77,9 @@ import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { dateIn } from "../helpers/date-in";
 import { TEST_POLICY_VERSION } from "./policy-version";
 
-// Fábricas de datos sintéticos para las pruebas de integración y de la E2E: nunca datos reales.
-// Escriben filas, no llaman comandos, y lo hacen por `getDb()`: en integración es la base `_test` y
-// en la E2E la base desechable que el lanzador deja en `DATABASE_URL`. No importan nada de
-// `tests/integration` ni de `tests/e2e`, para que las dos suites puedan compartirlas.
+// Datos sintéticos para integración y E2E, nunca reales. Escriben filas por `getDb()`, no llaman
+// comandos, y no importan nada de `tests/integration` ni de `tests/e2e`, para que las dos suites
+// las compartan.
 
 const db = () => getDb();
 
@@ -142,7 +141,7 @@ type PersonOverrides = Partial<{
   entryTermCode: string;
 }>;
 
-/** Varias personas en una sola escritura, cada una con sus overrides; devuelve sus ids en el orden pedido. */
+/** Devuelve los ids en el orden pedido. */
 export async function seedPeople(
   people: Array<{ email: string } & PersonOverrides>,
 ): Promise<string[]> {
@@ -198,11 +197,9 @@ interface MembershipExit {
 }
 
 /**
- * La membresía de varias personas en una sola escritura, con el mismo término de ingreso y el mismo
- * estado; devuelve sus ids en el orden pedido. Una inactiva queda como la deja `endMembership`
- * (`tests/integration/factory-parity.test.ts`), con lo que diga `exit`; con otro estado, `exit` hace
- * lanzar a la función. La baja también deja egresada a la persona, y eso lo siembra antes quien llama
- * con `seedPerson(correo, { stage: "ALUMNI" })`: si falta, la función lanza sin escribir.
+ * Devuelve los ids en el orden pedido. Una inactiva queda como la deja `endMembership`
+ * (`tests/integration/factory-parity.test.ts`), y la persona tiene que estar sembrada antes con
+ * `stage: "ALUMNI"`: si no, lanza sin escribir.
  */
 export async function seedMemberships(
   personIds: string[],
@@ -266,7 +263,7 @@ export async function seedMembership(
   return id;
 }
 
-/** Historia de un estado conocido en una fecha explícita, sin cambiar el estado final sembrado. */
+/** No cambia el estado final de la membresía. */
 export async function seedMembershipEvent(
   personId: string,
   input: { from: MembershipStatus | null; to: MembershipStatus; at: Date },
@@ -296,10 +293,9 @@ export async function seedVeteran(email: string, overrides: PersonOverrides = {}
 }
 
 /**
- * Permiso global (ADMIN, BOARD) o de líder de un comité. Deja la fila que deja `grantPermission`
- * (`tests/integration/factory-parity.test.ts`) y nada más de lo que hace el comando: no audita, no
- * emite el evento ni retira los enlaces de acceso de la persona. Si ya lo tiene, devuelve el que hay.
- * `grantedById` está para esa comparación: el comando escribe a quien concede, y sin decirlo queda nulo.
+ * Deja la fila que deja `grantPermission` (`tests/integration/factory-parity.test.ts`) y nada más:
+ * no audita, no emite el evento ni retira los enlaces de acceso. Sin `grantedById` esa columna
+ * queda nula, y el comando escribe a quien concede. Si ya lo tiene, devuelve el que hay.
  */
 export async function seedPermission(
   personId: string,
@@ -328,8 +324,8 @@ export async function seedPermission(
 }
 
 /**
- * Deja a la persona con esa contraseña. Si ya tenía credencial, se la cambia: la preparación de la
- * E2E vuelve a pasar por identidades que ya traen la suya.
+ * Si ya tenía credencial, se la cambia: la preparación de la E2E vuelve a pasar por identidades que
+ * ya traen la suya.
  */
 export async function seedCredential(personId: string, password: string): Promise<void> {
   const passwordHash = await hashPassword(password);
@@ -349,7 +345,6 @@ type CommitteeOverrides = Partial<{
   presentation: string | null;
 }>;
 
-/** Un comité activo y publicado, sin logo ni presentación, salvo que se diga otra cosa. */
 export async function seedCommittee(
   slug: string,
   name = slug.toUpperCase(),
@@ -374,9 +369,9 @@ export async function seedCommittee(
 }
 
 /**
- * La fecha de aprobación de la VP Financiera escrita como registro, igual que las que ADMIN anotó antes
- * de ADR-208 y se conservan: para las pruebas que solo necesitan un presupuesto que se pueda abrir. La
- * aprobación de hoy se pide como aval y la decide la VP (`requestBudgetDraftApprovalAs`).
+ * Escribe la fecha como registro, para las pruebas que solo necesitan un presupuesto que se pueda
+ * abrir. La aprobación de verdad se pide como aval y la decide la VP
+ * (`requestBudgetDraftApprovalAs`, ADR-208).
  */
 export async function recordVpFinanceApprovalDate(budgetId: string, on: string): Promise<void> {
   await db()
@@ -385,7 +380,6 @@ export async function recordVpFinanceApprovalDate(budgetId: string, on: string):
     .where(eq(committeeBudget.id, budgetId));
 }
 
-/** Aval de evento ya concedido para probar los movimientos financieros posteriores. */
 export async function seedApprovedBudgetEvent(input: {
   committeeId: string;
   budgetId: string | null;
@@ -409,9 +403,9 @@ function conventionalDeactivation(): string {
 }
 
 /**
- * Pertenencia en un comité y término. Un cargo distinto de MIEMBRO también se escribe como cargo
- * asignado (ADR-058), titular o, con `coDirector`, en codirección; `roleCode` queda como cargo
- * principal en los dos casos, igual que hace el dominio (`syncPrincipalRole`).
+ * Un cargo distinto de MIEMBRO también se escribe como cargo asignado (ADR-058), titular o, con
+ * `coDirector`, en codirección; `roleCode` queda como cargo principal en los dos casos, igual que
+ * en el dominio (`syncPrincipalRole`).
  */
 export async function seedCommitteeMembership(
   personId: string,
@@ -454,10 +448,8 @@ export async function seedCommitteeMembership(
 }
 
 /**
- * Cargo asignado a una pertenencia que ya existe, para la prueba que le da un cargo a quien ya está
- * en el comité. Deja las filas que deja nombrar a alguien
- * (`tests/integration/factory-parity.test.ts`): el cargo asignado, titular o en codirección, y de
- * cargo principal de la pertenencia el cargo vivo de menor orden, como `syncPrincipalRole`. No
+ * Para una pertenencia que ya existe. Deja las filas que deja nombrar a alguien
+ * (`tests/integration/factory-parity.test.ts`), con el cargo vivo de menor orden como principal. No
  * comprueba inhabilidades ni que el cargo admita codirección.
  */
 export async function seedCommitteeRole(
@@ -497,8 +489,8 @@ export async function seedCommitteeRole(
 }
 
 /**
- * Autorización viva de una persona para una finalidad, con la versión de la política que traen las
- * bases de prueba. Si ya tiene una viva no choca: queda la que había, como con `recordConsent`.
+ * Si ya tiene una autorización viva para esa finalidad, queda la que había, como con
+ * `recordConsent`.
  */
 export async function seedConsent(
   personId: string,
@@ -516,9 +508,8 @@ export async function seedConsent(
 }
 
 /**
- * Un segmento sin creador y con el filtro vacío, que alcanza a todas las personas. `createSegment`
- * escribe además cada filtro con su valor por defecto y a quien lo crea; el vacío se lee igual
- * (`tests/integration/factory-parity.test.ts`).
+ * Con el filtro vacío alcanza a todas las personas. `createSegment` escribe cada filtro con su
+ * valor por defecto; el vacío se lee igual (`tests/integration/factory-parity.test.ts`).
  */
 export async function seedSegment(name = "Todos"): Promise<string> {
   const [row] = await db()
@@ -529,7 +520,6 @@ export async function seedSegment(name = "Todos"): Promise<string> {
   return row.id;
 }
 
-/** Una etiqueta sin color. */
 export async function seedTag(name: string): Promise<string> {
   const [row] = await db().insert(tag).values({ name }).returning({ id: tag.id });
   if (!row) throw new Error("seed tag");
@@ -537,10 +527,9 @@ export async function seedTag(name: string): Promise<string> {
 }
 
 /**
- * Correos que el proveedor ya había enviado antes de la prueba, que es lo que cuenta contra el cupo:
- * ningún comando deja un envío hecho sin pasar por el proveedor. Llevan un asunto numerado, salvo
- * que se diga uno. Un lote de cero no escribe nada: las cantidades de las pruebas del cupo salen de
- * una resta contra el tope del día, y Drizzle lanza con una lista de valores vacía.
+ * Correos que el proveedor ya envió antes de la prueba, que son los que cuentan contra el cupo. Con
+ * cero no escribe nada: las cantidades salen de una resta contra el tope del día, y Drizzle lanza
+ * con una lista vacía.
  */
 export async function seedSentEmails(
   personId: string,
@@ -596,10 +585,7 @@ type OccasionOverrides = Partial<{
 
 let occasionCounter = 0;
 
-/**
- * Ocasión abierta ahora mismo, con 10 puntos, aprobación automática y sin descripción ni lugar,
- * salvo que se diga otra cosa.
- */
+/** Abierta ahora mismo, con 10 puntos y aprobación automática, salvo que se diga otra cosa. */
 export async function seedOccasion(
   termId: string,
   overrides: OccasionOverrides = {},
@@ -630,8 +616,8 @@ export async function seedOccasion(
 type CheckInRow = typeof checkIn.$inferInsert;
 
 /**
- * Check-in de una persona en una ocasión: aprobado, puesto por un admin y con la hora de ahora, salvo
- * que se diga otra cosa (sin crédito en el ledger: para permanencia).
+ * Aprobado, puesto por un admin y con la hora de ahora, salvo que se diga otra cosa. No acredita
+ * nada en el ledger.
  */
 export async function seedCheckIn(
   occasionId: string,
@@ -660,7 +646,6 @@ export async function seedCheckIn(
   return row.id;
 }
 
-/** Partida histórica de Panal para probar proyecciones, sin distribuir un tablero nuevo. */
 export async function seedPanalGame(input: typeof panalGame.$inferInsert): Promise<string> {
   const [row] = await db().insert(panalGame).values(input).returning({ id: panalGame.id });
   if (!row) throw new Error("seed panal game");
@@ -834,8 +819,6 @@ export async function seedWorkGroupMembership(
   return row.id;
 }
 
-// Formularios, organizaciones, pipelines, solicitudes y convocatorias (ADR-037).
-
 type FormOverrides = Partial<{
   title: string;
   audience: "PUBLIC" | "MEMBERS";
@@ -893,7 +876,7 @@ export async function seedSubmission(
   return row.id;
 }
 
-/** Un aviso del centro de Mi OE (ADR-166), con su tipo, su clave y, si se pide, su fecha. */
+/** Un aviso del centro de Mi OE (ADR-166). */
 export async function seedInboxItem(
   personId: string,
   item: {
@@ -923,7 +906,7 @@ export async function seedInboxItem(
   return row.id;
 }
 
-/** Tarea abierta de crm, a mano (sin motivo del sistema), con su responsable y su límite. */
+/** Una tarea puesta a mano, sin motivo del sistema. */
 export async function seedTask(
   title: string,
   overrides: { assigneeId?: string | null; dueAt?: Date | null } = {},
@@ -952,7 +935,7 @@ export async function seedOrganization(
   return row.id;
 }
 
-/** Pipeline con sus etapas; devuelve el id y las etapas en orden. Con una lista vacía nace sin etapas. */
+/** Devuelve las etapas en orden. Con una lista vacía nace sin etapas. */
 export async function seedPipeline(
   name: string,
   kind: "ADMISSION" | "SPONSORSHIP" | "CUSTOM" = "ADMISSION",
@@ -1080,8 +1063,6 @@ export async function seedCallEntry(
 export function leaveUntilSoon(days = 90): string {
   return dateIn(days);
 }
-
-// Gamificación (ADR-067): retos, participaciones y boosters.
 
 type ChallengeOverrides = Partial<{
   kind: "PRESENTIAL" | "TRIVIA" | "EVIDENCE";
@@ -1247,9 +1228,8 @@ type WordleGameSeed = {
 >;
 
 /**
- * Partidas de Wordle de un término, en una sola sentencia y en el orden dado: en curso, con la
- * respuesta `PRUEB` y las versiones `test`, salvo que cada una diga otra cosa. La que ya terminó
- * lleva su hora de cierre. No escribe intentos ni acredita nada.
+ * En curso, con la respuesta `PRUEB` y las versiones `test`, salvo que cada una diga otra cosa;
+ * devuelve los ids en el orden dado. No escribe intentos ni acredita nada.
  */
 export async function seedWordleGames(termId: string, games: WordleGameSeed[]): Promise<string[]> {
   if (games.length === 0) return [];
@@ -1274,7 +1254,6 @@ export async function seedWordleGames(termId: string, games: WordleGameSeed[]): 
   return rows.map((row) => row.id);
 }
 
-/** Una partida de Wordle de una persona en un día: lo mismo que `seedWordleGames`, de a una. */
 export async function seedWordleGame(
   personId: string,
   termId: string,
@@ -1287,8 +1266,8 @@ export async function seedWordleGame(
 }
 
 /**
- * Insignia de edición especial, activa y atada a una ocasión o a un reto. Las de serie no se
- * siembran: las llenan las migraciones y el vaciado las devuelve a su foto.
+ * Las insignias de serie no se siembran: las llenan las migraciones y el vaciado las devuelve a su
+ * foto.
  */
 export async function seedSpecialBadge(
   code: string,
@@ -1315,7 +1294,7 @@ type AchievementOverrides = Partial<
   Omit<typeof achievement.$inferInsert, "personId" | "badgeId" | "termId">
 >;
 
-/** Logro vivo de una persona sobre una insignia: de origen manual y desbloqueado ahora, salvo overrides. */
+/** De origen manual y desbloqueado ahora, salvo overrides. */
 export async function seedAchievement(
   personId: string,
   badgeId: string,
@@ -1334,10 +1313,7 @@ type EvidenceFileOverrides = Partial<
   Omit<typeof challengeEvidenceFile.$inferInsert, "participationId" | "objectKey">
 >;
 
-/**
- * Archivo de evidencia de una entrega: el primero, un JPEG de 10 kB todavía sin procesar, salvo
- * overrides. Escribe la fila y nada más: el objeto del bucket lo sube la prueba que lo necesite.
- */
+/** Escribe la fila y nada más: el objeto del bucket lo sube la prueba que lo necesite. */
 export async function seedChallengeEvidenceFile(
   participationId: string,
   objectKey: string,
@@ -1363,9 +1339,8 @@ type RewardOverrides = Partial<
 >;
 
 /**
- * Premio reservado de la entrega a un reto: 10 puntos base, todos concedidos y sin extra, con el día
- * y la semana de hoy y los topes 20 y 60, salvo overrides. Escribe la fila del premio y nada más: los
- * puntos son del libro, y la entrega no queda apuntando al premio.
+ * Escribe la fila del premio y nada más: los puntos son del libro, y la entrega no queda apuntando
+ * al premio.
  */
 export async function seedReward(
   personId: string,
@@ -1462,8 +1437,8 @@ export async function seedMacroeventDirector(
 type MediaAssetOverrides = Partial<Omit<typeof mediaAsset.$inferInsert, "objectKey">>;
 
 /**
- * Medio privado y listo, como queda una imagen ya procesada: un JPEG de 10 kB con el nombre de su
- * clave, salvo overrides. Escribe la fila y nada más: no sube el objeto ni arma sus variantes.
+ * Privado y listo, como queda una imagen ya procesada. Escribe la fila y nada más: no sube el
+ * objeto ni arma sus variantes.
  */
 export async function seedMediaAsset(
   objectKey: string,
@@ -1488,8 +1463,7 @@ export async function seedMediaAsset(
 type PageContent = Required<Pick<typeof page.$inferInsert, "body" | "status" | "audience">>;
 
 /**
- * La página de ese slug: en borrador, pública y sin texto, salvo overrides. Si ya existe, como las
- * que dejan las migraciones, conserva su título y cambia lo demás.
+ * Si la página ya existe, como las que dejan las migraciones, conserva su título y cambia lo demás.
  */
 export async function seedPage(
   slug: string,
@@ -1513,9 +1487,8 @@ export async function seedPage(
 type DocumentOverrides = Partial<Omit<typeof document.$inferInsert, "title">>;
 
 /**
- * Documento como lo deja la base si nadie dice más: en borrador, para miembros y de tipo OTRO, con un
- * PDF de 2 kB que lleva su título por nombre. Escribe la fila y nada más: no sube el archivo ni
- * guarda sus artículos.
+ * En borrador, para miembros y de tipo OTRO, como lo deja la base. Escribe la fila y nada más: no
+ * sube el archivo ni guarda sus artículos.
  */
 export async function seedDocument(
   title: string,
@@ -1536,7 +1509,6 @@ export async function seedDocument(
   return row.id;
 }
 
-/** Puntaje que el líder le puso a una persona en un criterio, sin nota y sin decir quién lo puso. */
 export async function seedLeaderScore(
   termId: string,
   ruleId: string,
@@ -1546,7 +1518,6 @@ export async function seedLeaderScore(
   await db().insert(leaderScore).values({ termId, ruleId, personId, value });
 }
 
-/** Crédito manual de una persona en un criterio, sin decir quién lo concedió, salvo overrides. */
 export async function seedManualCredit(
   termId: string,
   ruleId: string,
@@ -1574,7 +1545,6 @@ type InteractionSeed = {
   body?: string | null;
 };
 
-/** Interacciones de una persona en su línea de tiempo, en una sola sentencia y en el orden dado. */
 export async function seedInteractions(personId: string, items: InteractionSeed[]): Promise<void> {
   if (items.length === 0) return;
   await db()
@@ -1582,7 +1552,6 @@ export async function seedInteractions(personId: string, items: InteractionSeed[
     .values(items.map((item) => ({ personId, ...item })));
 }
 
-/** El carné de cada persona, en una sola sentencia: un token nuevo, en la época 0 y la revisión 1. */
 export async function seedCarnetTokens(personIds: string[]): Promise<void> {
   if (personIds.length === 0) return;
   await db()
@@ -1598,8 +1567,8 @@ export async function seedCarnetTokens(personIds: string[]): Promise<void> {
 }
 
 /**
- * El pase de Google Wallet de cada persona, en una sola sentencia: en la época 0 y la revisión 1 de
- * su token, todavía sin emitir. El objeto del proveedor lo arma la prueba que lo necesite.
+ * En la época 0 y la revisión 1 de su token, todavía sin emitir. El objeto del proveedor lo arma la
+ * prueba que lo necesite.
  */
 export async function seedWalletPasses(
   passes: { personId: string; externalId: string }[],
@@ -1618,9 +1587,8 @@ export async function seedWalletPasses(
 }
 
 /**
- * Una clave de configuración escrita directo en la base, pisando la que haya. No pasa por `setConfig`:
- * no audita ni emite, y tampoco le avisa a la caché de configuración de este proceso, que sigue con lo
- * que ya había leído hasta que alguien la limpie.
+ * No pasa por `setConfig`: no audita ni emite, y la caché de configuración de este proceso sigue
+ * con lo que ya había leído hasta que alguien la limpie.
  */
 export async function seedConfig(key: string, value: unknown): Promise<void> {
   await db()
@@ -1629,7 +1597,7 @@ export async function seedConfig(key: string, value: unknown): Promise<void> {
     .onConflictDoUpdate({ target: appConfig.key, set: { value } });
 }
 
-/** Apoyo de una base de la competencia, como lo deja la importación del personal, sin decir quién lo cargó. */
+/** Apoyo de una base de la competencia, como lo deja la importación del personal. */
 export async function seedCompetitionSupport(
   competitionId: string,
   baseId: string,
@@ -1640,8 +1608,8 @@ export async function seedCompetitionSupport(
 }
 
 /**
- * Alias de una ruta del sitio anterior hacia una ocasión (ADR-018), con la fila que deja `createAlias`.
- * No valida la forma de la ruta ni audita.
+ * Alias de una ruta del sitio anterior hacia una ocasión (ADR-018). No valida la forma de la ruta
+ * ni audita.
  */
 export async function seedAlias(path: string, targetId: string): Promise<void> {
   await db().insert(legacyAlias).values({ path, targetId });
@@ -1649,7 +1617,6 @@ export async function seedAlias(path: string, targetId: string): Promise<void> {
 
 type EmailTemplateOverrides = Partial<{ name: string; subject: string; body: string }>;
 
-/** Plantilla de correo con el slug por nombre, un asunto de prueba y sin texto, salvo overrides. */
 export async function seedEmailTemplate(
   slug: string,
   overrides: EmailTemplateOverrides = {},
@@ -1672,8 +1639,8 @@ type CampaignOverrides = Partial<
 >;
 
 /**
- * Campaña como la deja la base si nadie dice más: en borrador, sin programar y con los contadores en
- * cero. Una en curso dice su estado, sus horas y sus contadores: no reparte destinatarios ni envía.
+ * En borrador, sin programar y con los contadores en cero, como la deja la base. No reparte
+ * destinatarios ni envía.
  */
 export async function seedCampaign(
   name: string,
@@ -1691,10 +1658,7 @@ export async function seedCampaign(
 
 type CampaignRecipientSeed = Omit<typeof campaignRecipient.$inferInsert, "campaignId">;
 
-/**
- * Destinatarios de una campaña, en una sola sentencia y en el orden dado: pendientes, salvo que cada
- * uno diga su estado. No toca los contadores de la campaña.
- */
+/** Quedan pendientes, salvo que cada uno diga su estado. No toca los contadores de la campaña. */
 export async function seedCampaignRecipients(
   campaignId: string,
   recipients: CampaignRecipientSeed[],
@@ -1706,9 +1670,9 @@ export async function seedCampaignRecipients(
 }
 
 /**
- * Una sanción avalada con las fechas que deja `recordSanction` (ADR-196). Para lo que el comando no
- * permite armar, como una sanción viva un día sin semestre vigente, en que nadie decide por la VP de
- * Gestión Humana. Solo escribe la fila: no audita ni emite el evento.
+ * Para lo que `recordSanction` no permite armar (ADR-196), como una sanción viva un día sin
+ * semestre vigente, en que nadie decide por la VP de Gestión Humana. Solo escribe la fila: no
+ * audita ni emite el evento.
  */
 export async function seedSanction(
   personId: string,

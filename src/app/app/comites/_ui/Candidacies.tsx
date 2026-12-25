@@ -13,7 +13,6 @@ import { requestCandidacyAction } from "../actions";
 
 type MyCandidacies = Awaited<ReturnType<typeof myCandidacies>>;
 
-/** Las postulaciones a cargos de comité: el formulario mientras haya cargos abiertos y lo ya enviado. */
 export function Candidacies({
   candidacies,
   committees,

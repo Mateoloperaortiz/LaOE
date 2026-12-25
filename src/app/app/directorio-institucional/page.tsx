@@ -8,9 +8,8 @@ import { initials } from "../_ui/initials";
 import { PageHeader } from "../_ui/PageHeader";
 import { Section } from "../_ui/Section";
 
-// El directorio institucional (ADR-197): las personas de la Universidad con las que trabaja la OE,
-// para saber a quién le corresponde cada asunto. Lo ve toda la OE; solo trae datos de trabajo, y la
-// foto solo de quien autorizó publicarla.
+// Las personas de la Universidad con las que trabaja la OE (ADR-197). Lo ve toda la OE: solo trae
+// datos de trabajo, y la foto solo de quien autorizó publicarla.
 
 const [pageTitle] = tList("T-5141");
 export const metadata: Metadata = { title: pageTitle };

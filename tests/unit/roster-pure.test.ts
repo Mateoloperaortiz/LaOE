@@ -233,7 +233,6 @@ describe("validación por fila", () => {
     expect(result.rows[0]?.errors[0]).toContain(t("T-2084"));
   });
 
-  // ADR-073: la sigla de un comité desactivado se reconoce, pero la fila queda en error.
   it("rechaza la fila que manda a alguien a un comité desactivado y no lo sugiere", () => {
     const result = validate([
       "Ana;Arango;ana@eafit.edu.co;;Derecho;SOS;2026-2;Activo;",
@@ -431,10 +430,9 @@ describe("validación por fila", () => {
   });
 });
 
-// ADR-127: la única respuesta a «¿esta fila le deja escritos los comités a la persona?». La leen el
-// diff, la aplicación y la propuesta de líder, que sale de esa lista. La tabla trae cada estado de
-// hoy contra cada estado del archivo; `tests/integration/roster.test.ts` afirma lo mismo por lo que
-// la importación deja en la base, anuncia y propone.
+// La única respuesta a «¿esta fila le deja escritos los comités a la persona?»: la leen el diff, la
+// aplicación y la propuesta de líder (ADR-127). `tests/integration/roster.test.ts` afirma lo mismo
+// por lo que la importación deja en la base.
 describe("los comités que una fila le deja escritos a la persona", () => {
   type Current = Parameters<typeof committeesToWrite>[0];
   const listed: ParsedCommittee[] = [

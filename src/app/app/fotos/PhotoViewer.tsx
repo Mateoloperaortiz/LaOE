@@ -13,7 +13,7 @@ import styles from "./photos.module.css";
 
 type ViewerState = { index: number; trigger: HTMLButtonElement };
 
-/** Más fotos que las ya cargadas; `loadMore` resuelve con cuántas llegaron. */
+/** `loadMore` resuelve con cuántas fotos llegaron. */
 export type PhotoPaging = {
   hasMore: boolean;
   loading: boolean;
@@ -90,7 +90,6 @@ function ViewerImage({ photo }: { photo: GalleryPhoto }) {
   );
 }
 
-/** La foto grande: deslizar a los lados pasa a la anterior o a la siguiente. */
 function ViewerPicture({
   photo,
   onMove,
@@ -136,7 +135,6 @@ export function usePhotoViewer() {
   };
 }
 
-/** Si siguen llegando fotos, o si no llegaron. */
 function PageStatus({ paging, onRetry }: { paging: PhotoPaging | undefined; onRetry: () => void }) {
   return (
     <div className={styles.viewerPageStatus}>

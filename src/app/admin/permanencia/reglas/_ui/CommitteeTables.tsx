@@ -9,7 +9,6 @@ import { lockAllAction } from "../actions";
 
 type Committee = Awaited<ReturnType<typeof listCommitteesForSelection>>[number];
 
-/** Las tablas de los comités, para abrir una o bloquearlas todas. */
 export function CommitteeTables({
   term,
   tables,

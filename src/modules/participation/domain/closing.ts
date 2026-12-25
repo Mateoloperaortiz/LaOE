@@ -261,7 +261,6 @@ export async function scrubStandingName(personId: string): Promise<number> {
   return changed;
 }
 
-/** Cifras del término antes de cerrar (resumen de /admin/cierre). */
 export async function closingSummary(termId: string): Promise<{
   openOccasions: number;
   pendingCheckIns: number;

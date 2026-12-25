@@ -7,7 +7,7 @@ import { CHECK_IN_STATUSES, type CheckInStatus } from "./check-in-pure";
 
 export type CheckInRow = typeof checkIn.$inferSelect;
 
-/** Check-ins de una ocasión, del más reciente al más viejo; con `statuses` acota por estado. */
+/** Del más reciente al más viejo. */
 export async function listCheckIns(
   occasionId: string,
   statuses?: readonly CheckInStatus[],
@@ -18,7 +18,7 @@ export async function listCheckIns(
   return getDb().select().from(checkIn).where(where).orderBy(desc(checkIn.at));
 }
 
-/** Cuántos check-ins tiene una ocasión en cada estado; el estado que no tiene ninguno queda en 0. */
+/** El estado sin check-ins queda en 0. */
 export async function countCheckInsByStatus(
   occasionId: string,
 ): Promise<Record<CheckInStatus, number>> {
@@ -42,10 +42,7 @@ type RecentCheckIn = Pick<
   "id" | "personId" | "at" | "source" | "status" | "attendanceExtent" | "attendanceList"
 >;
 
-/**
- * Los últimos check-ins de una ocasión, del más reciente al más viejo, con lo que la consola en vivo
- * muestra de cada uno: sin el motivo ni quién lo decidió.
- */
+/** Del más reciente al más viejo, sin el motivo ni quién lo decidió. */
 export async function listRecentCheckIns(
   occasionId: string,
   limit: number,
@@ -66,7 +63,7 @@ export async function listRecentCheckIns(
     .limit(limit);
 }
 
-/** Check-ins de una persona (todas las ocasiones), del más reciente al más viejo. */
+/** Del más reciente al más viejo. */
 export async function listCheckInsForPerson(personId: string): Promise<CheckInRow[]> {
   return getDb()
     .select()
@@ -74,8 +71,6 @@ export async function listCheckInsForPerson(personId: string): Promise<CheckInRo
     .where(eq(checkIn.personId, personId))
     .orderBy(desc(checkIn.at));
 }
-
-// Lecturas para permanencia (ADR-036): solo de quién es la asistencia y en qué ocasión.
 
 interface CheckInRef {
   personId: string;
@@ -97,7 +92,6 @@ export async function listApprovedCheckInsForTerm(
   return termCheckIns(exec, termId, approvedCompleteAttendanceCondition());
 }
 
-/** Ocasiones del término con excusa aceptada, por persona. */
 export async function listExcusedCheckInsForTerm(
   termId: string,
   exec: Executor = getDb(),

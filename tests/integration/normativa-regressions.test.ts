@@ -239,10 +239,9 @@ describe("regresiones de la revisión normativa", () => {
       ]);
     });
 
-    // Conducta de hoy, sin elegir (ADR-123): la prueba guardada es la condición de la persona
-    // mientras no vuelva a activo y cuenta para cualquier semestre por el que se pregunte, como la
-    // suspensión. La prueba de un activo es la fila de un semestre y cuenta solo para ese. Si las
-    // dos deben medirse igual es la decisión abierta 72.
+    // Conducta de hoy, sin elegir (ADR-123): la prueba guardada cuenta para cualquier semestre
+    // mientras la persona no vuelva a activo, como la suspensión; la de un activo cuenta solo para
+    // su semestre. Si las dos deben medirse igual es la decisión abierta 72.
     it("con la prueba guardada tampoco recibe el reconocimiento de un semestre anterior a su prueba, que a un activo en prueba sí se le registra (decisión abierta 72)", async () => {
       const { termId, personId, award } = await onLeave(
         "premio-previo@eafit.edu.co",

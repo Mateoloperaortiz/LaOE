@@ -4,7 +4,6 @@ import type { ElementoKind } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { GraphicPanel } from "./Afiche";
 
-/** El lado gráfico del afiche de un evento o una edición, con su portada si la tiene. */
 export function CoverPanel({
   element,
   cover,

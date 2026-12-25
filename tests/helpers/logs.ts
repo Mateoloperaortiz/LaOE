@@ -32,9 +32,8 @@ export function redirectLogger(write: LogDestination["write"]): () => void {
 }
 
 /**
- * Corre `run` y devuelve lo que el logger escribió mientras tanto: las líneas ya serializadas y
- * redactadas, que es lo que llega a los registros del despliegue. `run` recibe las líneas que van
- * saliendo, por si tiene que esperar a que salga alguna.
+ * Las líneas salen ya serializadas y redactadas, que es lo que llega a los registros del
+ * despliegue. `run` recibe las que van saliendo, por si tiene que esperar alguna.
  */
 export async function captureLogs<T>(
   run: (written: LoggedLine[]) => Promise<T>,
@@ -68,20 +67,15 @@ export function rawLines(run: () => void): string[] {
   return lines;
 }
 
-/** Lo que una línea trae bajo `err`, o un objeto vacío si no trae nada. */
 export function errOf(entry: LoggedLine | undefined): Record<string, unknown> {
   return (entry?.record.err ?? {}) as Record<string, unknown>;
 }
 
-/** Las líneas con ese mensaje, en el orden en que salieron. */
 export function recordsOf(lines: LoggedLine[], msg: string): Record<string, unknown>[] {
   return lines.filter((entry) => entry.record.msg === msg).map((entry) => entry.record);
 }
 
-/**
- * Ninguna línea trae el correo ni lo que va antes de la arroba, se haya escrito como se haya
- * escrito, y ninguna tiene un campo `email`.
- */
+/** Tampoco lo que va antes de la arroba, en mayúsculas o minúsculas, ni un campo `email`. */
 export function expectNoEmail(lines: LoggedLine[], email: string): void {
   const written = email.trim().toLowerCase();
   const [localPart] = written.split("@");
@@ -92,7 +86,6 @@ export function expectNoEmail(lines: LoggedLine[], email: string): void {
   }
 }
 
-/** Las líneas que deja `run`, que no espera nada. */
 export async function written(run: () => void): Promise<LoggedLine[]> {
   const { lines } = await captureLogs(async () => run());
   return lines;

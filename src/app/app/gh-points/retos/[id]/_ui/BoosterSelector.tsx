@@ -5,7 +5,6 @@ import { controlClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { setBoosterTargetAction } from "../../../boosters/actions";
 
-/** Apunta un booster disponible al reto, o suelta el que ya lo apunta. */
 export function BoosterSelector({
   challengeId,
   available,

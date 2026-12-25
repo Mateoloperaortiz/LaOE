@@ -26,7 +26,7 @@ import {
 type ChallengeDetail = NonNullable<Awaited<ReturnType<typeof getChallengeAdmin>>>;
 type Challenge = ChallengeDetail["challenge"];
 
-/** El editor del reto; al publicarlo quedan congelados los campos que ya vio el miembro. */
+/** Al publicar el reto quedan congelados los campos que ya vio el miembro. */
 export function ChallengeForm({
   detail: { challenge, questions },
   occasions,
@@ -107,7 +107,6 @@ export function ChallengeActions({ challenge, back }: { challenge: Challenge; ba
   );
 }
 
-/** Cómo ve el reto un miembro, y la ocasión que lo cumple. */
 export function ChallengePreview({
   challenge,
   occasion,
@@ -202,7 +201,6 @@ function ParticipantActions({
   );
 }
 
-/** El panel que la dirección pide con `?accion=`: cancelar el reto, o rechazar o anular una entrega. */
 export function ActionPanel({
   action,
   challenge,
@@ -248,8 +246,9 @@ export function ActionPanel({
   return null;
 }
 
-/** Quiénes participaron, con su entrega y su premio. Va como función, no como componente: así sus
- *  enlaces de descarga siguen en el árbol de la página. */
+/**
+ * Va como función, no como componente: así sus enlaces de descarga siguen en el árbol de la página.
+ */
 export function participantsSection({
   kind,
   participants,

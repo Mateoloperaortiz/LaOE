@@ -40,9 +40,8 @@ import { generatedIdSchema, isGeneratedId } from "@/shared/lib/record-id";
 import { AREAS, type Area } from "./areas";
 import { OPERATIONS, type OperationName, outcomeSchema } from "./operations";
 
-// Acciones del panel de The Games (ADR-089, ADR-091): cada POST vuelve a comprobar el rol en la
-// competencia y el dominio lo relee dentro de la transacción. Vuelven a la pestaña de origen con
-// `?guardado=1` o `?error=…`.
+// Cada POST vuelve a comprobar el rol en la competencia y el dominio lo relee dentro de la
+// transacción (ADR-089, ADR-091).
 
 // Seguimiento solo muestra datos: ningún formulario vuelve a esa pestaña.
 const inputSchema = z.object({
@@ -51,7 +50,7 @@ const inputSchema = z.object({
   operation: z.custom<OperationName>((name) => Object.hasOwn(OPERATIONS, String(name))),
 });
 
-/** La competencia del formulario y el actor, si la opera. `null` si el identificador no es válido. */
+/** `null` si el identificador no es válido. */
 async function operatorOf(form: FormData, area: Area) {
   const id = generatedIdSchema.safeParse(formText(form, "competitionId"));
   if (!id.success) return null;
@@ -60,7 +59,7 @@ async function operatorOf(form: FormData, area: Area) {
   return { id: id.data, base, commandActor };
 }
 
-/** Lo mismo para la pantalla del juez, donde basta con ser parte del personal. */
+/** En la pantalla del juez basta con ser parte del personal. */
 async function judgeOf(form: FormData) {
   const id = generatedIdSchema.safeParse(formText(form, "competitionId"));
   if (!id.success) redirect("/admin");
@@ -69,14 +68,15 @@ async function judgeOf(form: FormData) {
   return { id: id.data, base, commandActor };
 }
 
-/** Vuelve a la pestaña con el resumen de lo importado, que solo lleva conteos. Se llama dentro del
- *  `try`: `rejectionMessage` relanza la redirección. */
+/**
+ * El aviso solo lleva conteos. Se llama dentro del `try`: `rejectionMessage` relanza la
+ * redirección.
+ */
 function redirectWithNotice(base: string, area: Area, notice: string): never {
   revalidatePath(base);
   redirect(`${base}?${new URLSearchParams({ area, aviso: notice })}`);
 }
 
-/** El despachador de todas las operaciones del panel del operador (`operations.ts`). */
 export async function competitionAction(form: FormData): Promise<void> {
   const parsed = inputSchema.safeParse({
     competitionId: formText(form, "competitionId"),
@@ -102,7 +102,7 @@ export async function competitionAction(form: FormData): Promise<void> {
   redirect(`${base}?${query}`);
 }
 
-/** El juez registra un desenlace; el dominio limita a su base y a la rotación en curso. */
+/** El dominio limita al juez a su base y a la rotación en curso. */
 export async function judgeResultAction(form: FormData): Promise<void> {
   const { id, base, commandActor } = await judgeOf(form);
   await attempt(
@@ -117,8 +117,7 @@ export async function judgeResultAction(form: FormData): Promise<void> {
   redirect(withQuery(base, { guardado: formText(form, "label") }));
 }
 
-/** Poderes en la pantalla del juez (ADR-098, ADR-106): registrar la tarjeta que le entregan, quitarla
- *  antes de confirmar y confirmar los poderes (la operación `start`). */
+/** Confirmar los poderes es la operación `start` (ADR-098, ADR-106). */
 export async function judgePowerAction(form: FormData): Promise<void> {
   const { id, base, commandActor } = await judgeOf(form);
   const matchupId = formText(form, "matchupId");
@@ -145,8 +144,10 @@ export async function judgePowerAction(form: FormData): Promise<void> {
   redirect(withQuery(back, { aviso: notice }));
 }
 
-/** Emite los códigos de equipo y los devuelve una sola vez al navegador, que arma las tarjetas: nunca
- *  viajan en una URL ni quedan en la auditoría. */
+/**
+ * Los códigos vuelven una sola vez al navegador, que arma las tarjetas: nunca viajan en una URL ni
+ * quedan en la auditoría.
+ */
 export async function issueCodesAction(
   _previous: { codes: IssuedCode[]; error: string | null },
   form: FormData,
@@ -205,7 +206,7 @@ export async function importDayAction(
   }
 }
 
-/** Una carga que solo lleva la hoja pegada. `save` devuelve el resumen o, si no guardó, los problemas. */
+/** `save` devuelve el resumen o, si no guardó, los problemas. */
 async function importSheet(
   previous: ImportSheetState,
   form: FormData,
@@ -252,7 +253,6 @@ export async function importPowersAction(
   });
 }
 
-/** La revisión del personal como la muestra la pantalla: cada base con sus cuatro funciones. */
 function staffPreviewState(
   { preview, summary }: Extract<ImportStaffResult, { kind: "REVIEW" }>,
   day: Day,
@@ -283,9 +283,10 @@ function staffPreviewState(
   };
 }
 
-/** Revisa o guarda el personal de una jornada desde la hoja del GAP (ADR-101). Revisar devuelve la
- *  revisión con su huella; guardar la exige y vuelve a Personal con el resumen, sin nombres en la
- *  dirección. */
+/**
+ * Revisar devuelve la revisión con su huella; guardar la exige y vuelve a Personal con el resumen,
+ * sin nombres en la dirección (ADR-101).
+ */
 export async function importStaffAction(
   previous: ImportStaffState,
   form: FormData,

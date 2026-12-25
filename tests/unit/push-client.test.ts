@@ -198,7 +198,6 @@ describe("activar con el gesto de la persona", () => {
 
 const NEVER = new Promise<never>(() => {});
 
-/** Un navegador con push cuyo service worker responde con esa suscripción. */
 function browser(current: unknown) {
   vi.stubGlobal("window", { PushManager: {}, Notification: {} });
   vi.stubGlobal("navigator", {

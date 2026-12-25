@@ -18,9 +18,8 @@ type ButtonStyle = {
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
-// En Mi OE la zona táctil mide al menos 44 px (ADR-158). En la Operación, 40 px con letra de 14 y
-// 32 px con letra de 13 el compacto. Las esquinas salen de `--radius-control`: 14 px en Mi OE y 10
-// px dentro del marco de escritorio.
+// En Mi OE la zona táctil mide al menos 44 px (ADR-158). Las esquinas salen de `--radius-control`:
+// 14 px en Mi OE y 10 px dentro del marco de escritorio.
 const SIZE: Record<Area, Record<Size, string>> = {
   "mi-oe": {
     normal: "min-h-11 px-5 text-cuerpo",
@@ -40,9 +39,8 @@ const LOOK: Record<Variant, string> = {
   link: "text-enlace underline underline-offset-4 hover:decoration-2",
 };
 
-// Sobre una superficie que flota (la barra de acciones en lote, un aviso), el fondo es navy en claro y
-// azul oscuro en oscuro, con texto paper: la principal va en paper con texto navy y la secundaria es un
-// velo claro sobre la barra.
+// Sobre una superficie que flota (la barra de acciones en lote, un aviso), con fondo navy en claro
+// y azul oscuro en oscuro.
 const FLOATING_LOOK: Record<Variant, string> = {
   primary:
     "bg-oe-paper text-oe-navy no-underline hover:bg-[color-mix(in_oklab,var(--color-oe-paper)_88%,var(--color-oe-navy))]",

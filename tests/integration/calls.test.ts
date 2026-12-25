@@ -30,10 +30,6 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Convocatorias internas (ADR-031, ADR-037): abierta por estado y ventana, solo activos que no
-// estén en el grupo, orden de llegada con cupo bajo concurrencia y lista de espera, selección
-// manual, respuesta con formulario y la pertenencia al grupo al drenar.
-
 async function member(email: string) {
   const personId = await seedMember(email);
   return { personId, actor: { personId, ip: null } };

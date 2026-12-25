@@ -14,8 +14,8 @@ import { formData, kitForm, settle } from "../helpers/next";
 import { auditActors, auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Vistas guardadas y acciones en lote del kit (ADR-170): una vista es una dirección con nombre, propia
-// o compartida; el lote corre la misma acción de fila, una por una, con su auditoría.
+// Una vista es una dirección con nombre, propia o compartida; el lote corre la misma acción de
+// fila, una por una, con su auditoría (ADR-170).
 
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));

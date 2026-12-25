@@ -28,7 +28,7 @@ type Props = {
   signOut: () => Promise<void>;
 };
 
-/** Pinta cualquier pantalla que describe la casa: la pide, la reparte y ejecuta sus acciones. */
+/** Pinta cualquier pantalla que describe la casa. */
 export function ScreenView({
   path,
   open,
@@ -96,7 +96,6 @@ export function ScreenView({
   );
 }
 
-/** La lista de la pantalla, con su índice al lado cuando cabe. */
 function ScreenList({
   path,
   layout,

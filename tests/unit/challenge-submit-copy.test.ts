@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { t } from "@/shared/copy";
 
-// Qué texto pinta el envío de un reto cuando la acción no responde (ADR-118). Las unitarias no
-// montan componentes: se lee qué código de copy pone el `catch` del envío, que los dos formularios
-// comparten.
+// Las unitarias no montan componentes: se lee en el código qué texto pone el `catch` del envío, que
+// los dos formularios comparten (ADR-118).
 
 const COMPONENTS = ["Trivia.tsx", "EvidenceUploader.tsx"].map(
   (name) => `src/modules/participation/components/${name}`,

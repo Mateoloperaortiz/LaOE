@@ -53,10 +53,9 @@ describe("catálogo de textos", () => {
   });
 });
 
-// `tLabels` y la tabla de pares comparan posiciones y leen la misma lista que el código, así que
-// ninguna otra prueba ve una lista del inventario con las mismas piezas en otro orden: cada valor
-// pasaría a mostrar la etiqueta de otro. Un reorden solo llega al código por `copy:sync`, y ahí se
-// detiene hasta que alguien lo confirme (ADR-128).
+// Ninguna otra prueba ve una lista del inventario con las mismas piezas en otro orden: cada valor
+// mostraría la etiqueta de otro. `copy:sync` se detiene ahí hasta que alguien lo confirme
+// (ADR-128).
 describe("copy:sync compara el orden de cada lista con el del generado anterior", () => {
   const sanctions = copyCatalog["T-2229"].text;
   const inverted = splitCopyList(sanctions).reverse().join(" · ");

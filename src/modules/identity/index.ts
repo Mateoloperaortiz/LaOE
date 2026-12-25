@@ -1,4 +1,3 @@
-// API pública del módulo identity.
 export { getActor } from "./current";
 export { codeDenialText, passwordProblemText } from "./denial-copy";
 export {

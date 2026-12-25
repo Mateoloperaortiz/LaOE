@@ -9,8 +9,7 @@ import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { openAs } from "./sessions";
 
-// La entrada externa (ADR-187): alguien de afuera se inscribe a una edición por el formulario propio,
-// recibe su entrada con el QR, y la puerta la lee desde una foto con la sesión de ADMIN.
+// La entrada externa (ADR-187); la puerta se opera con la sesión de ADMIN.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

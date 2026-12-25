@@ -7,8 +7,8 @@ import { loadCommitteeNames, type NameOf } from "./names";
 import type { CommitteeResult, PermanenceState } from "./permanence-types";
 import { latestComputedAt, listSnapshots, type SnapshotView } from "./snapshots";
 
-// Cumplimiento (12-permanencia, "Lo que ve GH"): una fila por persona y comité a partir de los
-// snapshots, con nombres resueltos, filtros de GH y el CSV con datos personales.
+// Cumplimiento (12-permanencia, «Lo que ve GH»): una fila por persona y comité, desde los
+// snapshots.
 
 export const COMPLIANCE_FILTERS = [
   "todos",
@@ -119,7 +119,7 @@ function complianceRows(
   }));
 }
 
-/** Todas las filas del término, ordenadas por nombre y comité. */
+/** Ordenadas por nombre y comité. */
 export async function listCompliance(
   termId: string,
   filter: ComplianceFilter = "todos",
@@ -151,7 +151,7 @@ export async function complianceSummary(termId: string): Promise<ComplianceSumma
   return { computedAt: latestComputedAt(snapshots), people: snapshots.length };
 }
 
-/** Para el kit: filtra por término (obligatorio) y por el filtro de GH, con búsqueda por nombre. */
+/** Sin un término que exista, la lista va vacía. */
 export async function listComplianceForExport(
   params: PageRequest & { q: string; termId: string | undefined; filter: string | undefined },
 ): Promise<Page<ComplianceRow>> {

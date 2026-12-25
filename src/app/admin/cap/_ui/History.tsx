@@ -4,7 +4,7 @@ import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { EmptyState } from "@/shared/ui/States";
 import { personName } from "./person-name";
 
-/** La bitácora de lo más nuevo a lo más viejo; `labels` titula los planes del mes y las reuniones. */
+/** De lo más nuevo a lo más viejo. */
 export function History({
   id,
   title,

@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 
-// El protocolo de subida directa al bucket que comparten los cuatro subidores (ADR-121). La casa y
-// el bucket se simulan con `fetch`: lo que se prueba es qué pide el navegador, en qué orden, y qué
-// hace con cada respuesta. Corre en node: `File`, `FormData` y `Response` son globales.
+// La casa y el bucket se simulan con `fetch`: se prueba qué pide el navegador, en qué orden y qué
+// hace con cada respuesta (ADR-121). Corre en node: `File`, `FormData` y `Response` son globales.
 
 const FALLBACK = "No se pudo subir el archivo de prueba.";
 const PRESIGN = "/api/prueba/presign";

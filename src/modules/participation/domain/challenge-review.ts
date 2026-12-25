@@ -18,7 +18,6 @@ import {
 } from "./challenge-participation";
 import { releaseReward, reverseReward } from "./rewards";
 
-/** Bloquea la participación que se va a decidir; T-676 nombra el estado en que ya está. */
 async function lockForDecision(
   ctx: CommandContext,
   id: string,
@@ -40,7 +39,6 @@ async function lockForDecision(
   return participation;
 }
 
-/** Revisión de GH sobre una entrega pendiente: aprobar entrega el premio; rechazar lo libera. */
 export async function reviewParticipation(
   ctx: CommandContext,
   input: {
@@ -89,7 +87,7 @@ export async function reviewParticipation(
   await emitRejected(ctx, row, participation, reason);
 }
 
-/** Anula un premio entregado: reversión con motivo; el step-up lo exige la acción (T-2586). */
+/** El step-up lo exige la acción, no este comando (T-2586). */
 export async function annulParticipation(
   ctx: CommandContext,
   participationId: string,
@@ -120,7 +118,7 @@ interface PendingReviewRow extends AdminParticipantRow {
   challenge: { id: string; title: string; kind: ChallengeRow["kind"] };
 }
 
-/** Entregas de evidencia del término por revisar (o todas), de la más vieja a la más nueva. */
+/** De la más vieja a la más nueva; con `all`, también las ya decididas. */
 export async function listPendingReviews(
   termId: string,
   options: { all?: boolean } = {},

@@ -8,7 +8,6 @@ import { CampaignFact } from "../../_ui/CampaignCard";
 
 export type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>;
 
-/** Nombre, estado y ficha de la campaña, con la velocidad de envío. */
 export function CampaignSummary({
   campaign,
   perMinute,
@@ -81,7 +80,6 @@ function holdText(hold: CampaignHold | null): string {
   return hold.by === "ROOM" ? t("T-3221", { fecha: formatDateTime(hold.until) }) : t("T-3222");
 }
 
-/** Cuántos faltan de una campaña en curso y qué los detiene. */
 export function BacklogNote({
   backlog,
 }: {

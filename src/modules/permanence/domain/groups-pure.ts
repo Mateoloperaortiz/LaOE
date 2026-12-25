@@ -1,8 +1,7 @@
 import { stripAccents } from "@/shared/lib/accents";
 import { parseCsv } from "@/shared/lib/csv";
 
-// Importación de miembros a un grupo desde un CSV (ADR-036): una columna CORREO, o una sola columna
-// de correos sin cabecera; devuelve los correos normalizados, sin repetidos ni vacíos.
+// El CSV de miembros trae una columna `CORREO` o, sin cabecera, una columna de correos (ADR-036).
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

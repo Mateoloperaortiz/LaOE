@@ -82,7 +82,6 @@ async function marketWithOptions(f: Fixture, title: string) {
   return { id, options: options.map((option) => option.id) };
 }
 
-/** Los dos pronósticos del partido, ya abiertos. */
 async function openResultAndGoals(f: Fixture) {
   const result = await marketWithOptions(f, "Resultado");
   const goals = await marketWithOptions(f, "Quién mete el primer gol");
@@ -103,7 +102,6 @@ function bet(f: Fixture, actor: Actor, stake: number, ...picks: [Market, number]
   });
 }
 
-/** Saldo GH para apostar, por el libro, como un ajuste de Gestión Humana. */
 async function giveGh(personId: string, termId: string, points: number) {
   const gh = await seedMember(`ajuste.${personId}@eafit.edu.co`);
   await adjustPointsAs(

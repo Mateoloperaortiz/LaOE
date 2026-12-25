@@ -15,7 +15,6 @@ function scoreOf(scores: LeaderScore[], rule: Rule, person: RosterMember) {
   return scores.find((item) => item.ruleId === rule.id && item.personId === person.personId);
 }
 
-/** Los criterios que puntúa el comité, con una fila por miembro. */
 export function Scores({
   base,
   rules,

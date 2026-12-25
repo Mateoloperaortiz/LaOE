@@ -38,8 +38,7 @@ import {
   isCallOpen,
 } from "./calls-pure";
 
-// Convocatorias internas (ADR-031, ADR-037): formulario opcional, cupo, ventana y selección por
-// orden de llegada (con lista de espera) o manual. La aceptación entra al grupo por outbox.
+// Quien es aceptado entra al grupo por outbox (ADR-031, ADR-037).
 
 type CallRecord = typeof internalCall.$inferSelect;
 type CallEntryRecord = typeof internalCallEntry.$inferSelect;
@@ -117,7 +116,7 @@ export async function getCall(id: string): Promise<CallListRow | null> {
   return (await withFormTitles(rows))[0] ?? null;
 }
 
-/** Convocatorias abiertas del término (Mi OE): OPEN y dentro de la ventana, las que cierran antes primero. */
+/** Las que están `OPEN` y dentro de su ventana, primero las que cierran antes. */
 export async function listOpenCalls(termId: string, now = new Date()): Promise<CallListRow[]> {
   const rows = await getDb()
     .select(listColumns)
@@ -149,7 +148,6 @@ export async function listCallEntries(callId: string): Promise<CallEntryView[]> 
   }));
 }
 
-/** Mis inscripciones con el título de la convocatoria (Mi OE). */
 export async function listMyEntries(
   personId: string,
 ): Promise<Array<CallEntryRecord & { callTitle: string; groupId: string }>> {
@@ -203,7 +201,7 @@ export async function createCall(ctx: CommandContext, input: CallInput): Promise
   return row;
 }
 
-/** Convocatoria abierta (ADR-038): comms manda T-190 a los activos. */
+/** `comms` la avisa por push a los miembros activos y honorarios (ADR-038). */
 async function emitCallOpened(
   ctx: CommandContext,
   id: string,
@@ -278,7 +276,7 @@ export function setCallStatusAs(
   });
 }
 
-/** Las aceptadas de una convocatoria; quien llama ya la tiene bloqueada. */
+/** Quien llama ya tiene bloqueada la convocatoria. */
 async function countAccepted(ctx: CommandContext, callId: string): Promise<number> {
   return ctx.tx.$count(
     internalCallEntry,
@@ -304,7 +302,7 @@ function emitEntryChanged(
   );
 }
 
-/** Las respuestas ya validadas, o `null` si la convocatoria no tiene formulario. */
+/** `null` si la convocatoria no tiene formulario. */
 async function answerCallForm(formId: string | null, raw: Record<string, unknown>) {
   const form = formId ? await getFormView(formId) : null;
   if (!form) {

@@ -19,7 +19,6 @@ import type { ErrorText } from "../helpers/api-error-texts";
 // `reader` dice quién lo recibe, con el archivo donde se comprobó. Si cambia quién llama a una ruta
 // (un componente que empieza a mostrar `body.error`, un enlace nuevo), cambia la clase de sus filas.
 
-/** Con qué status sale y por dónde viaja, como lo lee el lector, y cuántas veces. */
 type RowSite = Pick<ErrorText, "status" | "via"> & {
   /** Cuántas veces está escrito así en el archivo; una si no se dice. */
   count?: number;
@@ -40,7 +39,6 @@ const PUSH_CLIENT =
   "El cliente de push (`push-client.ts`) mira solo `response.ok` y el 409 al guardar, y no lee la respuesta al borrar.";
 const LIVE_OCCASION =
   "Ni la consola en vivo (`ConsolaEnVivo`) ni los flujos en vivo (`EventSource`) leen el cuerpo de un error: solo ven que la conexión falló.";
-/** Los flujos en vivo (ADR-179): `EventSource` no lee el cuerpo de un error, solo que falló. */
 const LIVE_STREAM =
   "Los flujos en vivo (`EventSource`) no leen el cuerpo de un error: solo ven que la conexión falló y se cierran.";
 const ONE_CLICK =

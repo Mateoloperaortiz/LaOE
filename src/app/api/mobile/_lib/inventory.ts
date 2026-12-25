@@ -133,7 +133,6 @@ function ownSection(personId: string, mine: InventoryReservationView[]) {
   };
 }
 
-/** Lo que el formulario de reserva necesita del rango elegido. */
 function reservationForm(inventory: MemberInventory, canReserve: boolean) {
   return {
     kind: "inventory" as const,

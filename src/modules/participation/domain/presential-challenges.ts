@@ -46,9 +46,8 @@ interface PresentialInput {
 }
 
 /**
- * Gancho del check-in: el reto presencial de la ocasión completa, reserva o anula la participación
- * según el desenlace del registro. Lo ya reservado o completado se decide aunque hayan cambiado la
- * bandera, el reto o la membresía.
+ * El reto presencial de la ocasión sigue el desenlace del registro. Lo ya reservado o completado se
+ * decide aunque hayan cambiado la bandera, el reto o la membresía.
  */
 export async function applyPresentialCheckIn(
   ctx: CommandContext,

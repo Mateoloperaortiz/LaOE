@@ -17,8 +17,8 @@ export function AppleWalletLink({
       rel="noopener"
       className={className}
       onClick={(event) => {
-        // ADR-040: evita la ventana secundaria que quedó en blanco en la PWA de iPhone.
-        // Se conserva la navegación nativa y el gesto del usuario, sin fetch ni blob.
+        // ADR-040: en la PWA de iPhone la ventana secundaria queda en blanco. Se conserva la
+        // navegación nativa y el gesto del usuario, sin fetch ni blob.
         event.currentTarget.target = isStandalone() ? "_self" : "_blank";
       }}
     >

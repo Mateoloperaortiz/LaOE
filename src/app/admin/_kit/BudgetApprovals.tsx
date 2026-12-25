@@ -55,7 +55,6 @@ function PaymentForm({ row, slug, budgetId, action }: FormProps) {
   );
 }
 
-/** En qué va una compra y lo que el comité puede hacer con ella. */
 function PurchaseSteps({
   row,
   budget,
@@ -89,7 +88,6 @@ function PurchaseSteps({
   );
 }
 
-/** Quién decidió, por qué y, si se anuló, quién la anuló. */
 function ApprovalHistory({ row }: { row: Row }) {
   const cancellations = tLabels("T-5211", BUDGET_APPROVAL_CANCELLATIONS);
   return (

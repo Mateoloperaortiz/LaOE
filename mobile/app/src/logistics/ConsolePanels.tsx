@@ -60,7 +60,7 @@ export function Polls({ polls }: { polls: ConsoleLive["polls"] }) {
   );
 }
 
-/** El QR de asistencia. `size` ya descuenta los bordes de la tarjeta. */
+/** `size` ya descuenta los bordes de la tarjeta. */
 export function AttendanceCode({
   attendance: { live, seconds, current },
   size,

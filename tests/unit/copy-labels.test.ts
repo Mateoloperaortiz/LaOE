@@ -6,11 +6,9 @@ import { labelsFromProps, tLabels as tLabelsInBrowser } from "@/shared/copy/clie
 import { pairCopyLabels } from "@/shared/copy/format";
 import { STRANGERS } from "../helpers/strangers";
 
-// `tLabels(código, ENUM)` da la etiqueta de un valor por valor y no por su posición en la lista
-// (ADR-126). Acá se fija el helper: que el par no compile si la lista y el enum no tienen el mismo
-// largo o si el enum no es una tupla, y que un valor que el enum no trae dé `undefined`, para que
-// entre el respaldo del sitio que lo lee. Qué posición lee cada valor de cada par lo fija
-// `enum-label-pairs.test.ts`.
+// `tLabels(código, ENUM)` no compila si los largos difieren o si el enum no es una tupla, y un
+// valor ajeno da `undefined` para que entre el respaldo del sitio (ADR-126). Qué posición lee cada
+// valor lo fija `enum-label-pairs.test.ts`.
 
 function read(labels: object, value: string): unknown {
   return (labels as Record<string, unknown>)[value];

@@ -1,6 +1,4 @@
 import { DAY_MS } from "@/shared/lib/dates-pure";
-// Pipelines sin I/O (02-crm.md, ADR-037): plantillas de etapas por tipo y cierre de la tarjeta al
-// llegar a una etapa ganada o perdida.
 
 export const PIPELINE_KINDS = ["ADMISSION", "SPONSORSHIP", "CUSTOM"] as const;
 export type PipelineKind = (typeof PIPELINE_KINDS)[number];
@@ -31,7 +29,6 @@ export function templateStages(kind: PipelineKind, names: string[]): StageTempla
 export const isOpenStage = (stage: { isWon: boolean; isLost: boolean }) =>
   !stage.isWon && !stage.isLost;
 
-/** `closedAt` de una tarjeta según su etapa: la fecha si es ganada o perdida, nulo si es abierta (ADR-118). */
 export function closedAtForStage(
   stage: { isWon: boolean; isLost: boolean },
   now = new Date(),
@@ -39,7 +36,6 @@ export function closedAtForStage(
   return isOpenStage(stage) ? null : now;
 }
 
-/** Días completos que la tarjeta lleva en su etapa (T-982). */
 export function daysInStage(enteredStageAt: Date, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - enteredStageAt.getTime()) / DAY_MS));
 }

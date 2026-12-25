@@ -1,8 +1,6 @@
 import { FULL_VARIANT, widthVariants } from "../media-variants";
 import type { MediaVariant, MediaVariants } from "../schema";
 
-// Reglas puras de medios (ADR-022, ADR-033): tipos y tamaños, claves del bucket, variantes.
-
 const MEDIA_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -126,7 +124,6 @@ export function mediaProcessDedupeKey(assetId: string): string {
   return `media.process:${assetId}`;
 }
 
-/** Anchos a generar para un original: solo los que no lo agrandan. */
 export function variantWidthsFor(originalWidth: number): number[] {
   return VARIANT_WIDTHS.filter((width) => width <= originalWidth);
 }

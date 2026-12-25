@@ -203,7 +203,6 @@ type TeamProps = {
   closed: boolean;
 };
 
-/** Quién lidera y quién evalúa el equipo: el formulario, o solo los nombres si ya se cerró. */
 function Responsibles({ context, detail, members, editions, closed }: TeamProps) {
   const gap = context.area === "gap";
   return (
