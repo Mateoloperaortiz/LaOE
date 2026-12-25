@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type CommandContext, type Executor, type PersonActor, runCommand } from "@/db/tx";
 import { getEditionRef, isMacroeventSlug } from "@/modules/events";
 import { findTermContaining, getCurrentTerm, getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -188,8 +188,7 @@ export async function listLogisticsSources(
   );
 }
 
-interface LogisticsManagerActor extends Actor {
-  personId: string;
+interface LogisticsManagerActor extends PersonActor {
   isAdmin: boolean;
 }
 
