@@ -1,9 +1,9 @@
-import { type NumberedTeam, resolveTeam } from "./captains-pure";
+import { resolveTeam } from "./captains-pure";
 import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
-import { teamLabel } from "./public-team-pure";
 import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
 import { DAYS, type Day, type RotationStatus } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
 // el resolvedor que fija el resultado oficial y los puntos de una base, los límites del reparto y el

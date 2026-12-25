@@ -11,9 +11,9 @@ import {
   competitionSupport,
   competitionTeam,
 } from "../schema";
-import { numberAndName } from "./public-team-pure";
 import type { Day } from "./schedule-pure";
 import type { BaseKind } from "./scoring-pure";
+import { numberAndName, type TeamName } from "./team-pure";
 import {
   type BaseState,
   type DelayRow,
@@ -36,11 +36,6 @@ export interface TrackerBase {
   graders: string[];
 }
 
-interface TrackerTeam {
-  number: number;
-  name: string;
-}
-
 export interface RecordingTracker {
   /** La jornada de la tabla de demoras. */
   day: Day;
@@ -56,8 +51,8 @@ export interface RecordingTracker {
     matchupId: string;
     rotation: { day: Day; number: number };
     base: TrackerBase;
-    teamA: TrackerTeam;
-    teamB: TrackerTeam;
+    teamA: TeamName;
+    teamB: TeamName;
   }>;
   /** Rotaciones de la jornada que ya empezaron. */
   playedRotations: number;

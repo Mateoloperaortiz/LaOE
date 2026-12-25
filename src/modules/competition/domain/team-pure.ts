@@ -8,12 +8,20 @@ export const publicTeamSchema = z.object({
 });
 export type PublicTeam = z.infer<typeof publicTeamSchema>;
 
+/** Un equipo con lo que hace falta para reconocerlo en una hoja pegada. */
+export interface NumberedTeam {
+  id: string;
+  number: number;
+  name: string;
+}
+
+export type TeamName = Pick<NumberedTeam, "number" | "name">;
+
 /** Un equipo en una línea: «7 Los Héroes». */
-export const teamLabel = ({ number, name }: { number: number; name: string }) =>
-  `${number} ${name}`;
+export const teamLabel = ({ number, name }: TeamName) => `${number} ${name}`;
 
 /** Solo el número y el nombre de un equipo; uno que no aparece queda en 0. */
-export const numberAndName = (team: { number: number; name: string } | undefined) => ({
+export const numberAndName = (team: TeamName | undefined): TeamName => ({
   number: team?.number ?? 0,
   name: team?.name ?? "",
 });

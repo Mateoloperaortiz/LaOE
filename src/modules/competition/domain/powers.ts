@@ -30,9 +30,9 @@ import {
   type PowerSheetProblem,
   parsePowerSheet,
 } from "./powers-pure";
-import { teamLabel } from "./public-team-pure";
 import { currentResult, lockedMatchup, rescoreMatchup } from "./results";
 import type { Day } from "./schedule-pure";
+import { teamLabel } from "./team-pure";
 
 // Los poderes de The Games (ADR-098). La operación carga el reparto y marca las entregas; el líder de
 // base registra la tarjeta que recibe antes de empezar; revertir después de empezar es de la operación

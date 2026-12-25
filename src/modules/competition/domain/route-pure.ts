@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { COMPETITION_STATUSES } from "./competition-status-pure";
-import { type PublicTeam, publicTeamSchema } from "./public-team-pure";
 import { DAYS, type Day, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
 import { BASE_KINDS, type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
+import { type PublicTeam, publicTeamSchema } from "./team-pure";
 
 // El recorrido de un equipo (ADR-097), sin I/O: una parada por rotación en la que juega, con la base,
 // el rival y cómo le fue. Público como la vitrina: por número de equipo, sin ids ni personas. Con

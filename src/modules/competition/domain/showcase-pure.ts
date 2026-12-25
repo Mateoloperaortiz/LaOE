@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { MARKET_STATUSES, type MarketStatus } from "./betting-pure";
 import { COMPETITION_STATUSES, type CompetitionStatus } from "./competition-status-pure";
-import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
 import { DAYS, type Day, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
 import { BASE_KINDS, type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
+import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./team-pure";
 
 // La vitrina pública de The Games (ADR-090): lo que lee dias.oeeafit.com. JSON versionado, sin datos
 // personales ni ids de persona, validado antes de salir. La única excepción son los nombres de los

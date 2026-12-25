@@ -10,11 +10,9 @@ import {
   competitionTeam,
 } from "../schema";
 import type { CompetitionActor } from "./access";
-import type { NumberedTeam } from "./captains-pure";
 import { dayField, openCompetition, sheetTeams } from "./command-scope";
 import { dayRotations, scheduleOf } from "./day-schedule";
 import { scheduleIssueText } from "./labels";
-import { teamLabel } from "./public-team-pure";
 import {
   MAX_SHEET_LENGTH,
   namedBases,
@@ -30,6 +28,7 @@ import {
   type ScheduleRotation,
   validateSchedule,
 } from "./schedule-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Importar el calendario de una jornada desde la hoja de la OE (ADR-094). La hoja la lee
 // schedule-import-pure; aquí se resuelven los equipos y las bases de la competencia, se pasa por el

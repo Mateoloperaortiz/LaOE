@@ -1,5 +1,5 @@
-import { teamLabel } from "./public-team-pure";
 import { cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Los capitanes de la hoja de inscripción de la OE (ADR-095): tres columnas, Equipo, Nombre y
 // Celular, pegadas desde la hoja de cálculo. Aquí se leen, se resuelve cada equipo contra los de la
@@ -18,12 +18,6 @@ export type CaptainsProblem =
   | { kind: "PHONE"; line: number }
   | { kind: "TOO_MANY"; line: number; team: string }
   | { kind: "EMPTY" };
-
-export interface NumberedTeam {
-  id: string;
-  number: number;
-  name: string;
-}
 
 interface ParsedCaptain {
   teamId: string;

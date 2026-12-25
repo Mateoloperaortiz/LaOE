@@ -26,9 +26,9 @@ import {
   powerNotices,
   resolvePowers,
 } from "./powers-pure";
-import { numberAndName } from "./public-team-pure";
 import type { Day } from "./schedule-pure";
 import { type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
+import { numberAndName, type TeamName } from "./team-pure";
 
 // Lecturas de los poderes de The Games (ADR-098): la pantalla del líder de base, el panel de Poderes y
 // las tarjetas del equipo en el hub. Ninguna lleva datos personales.
@@ -222,7 +222,7 @@ export interface PowerBoardUse {
   day: Day;
   rotation: number;
   base: string;
-  team: { number: number; name: string };
+  team: TeamName;
   power: Power;
   status: "ACTIVE" | "REVERTED";
   receivedAt: Date;

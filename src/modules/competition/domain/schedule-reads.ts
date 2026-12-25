@@ -12,11 +12,11 @@ import {
 import { baseCrew } from "./crew-reads";
 import type { PowerDetail } from "./powers-pure";
 import { type JudgeMatchupPowers, judgePowers } from "./powers-reads";
-import { type PublicTeam, publicTeamLookup } from "./public-team-pure";
 import { listBases, listTeams } from "./reads";
 import { type RouteStop, toRouteStops } from "./route-pure";
 import { nextPendingRotation, toSchedule } from "./schedule-pure";
 import type { BaseKind, Outcome } from "./scoring-pure";
+import { type PublicTeam, publicTeamLookup } from "./team-pure";
 import { listJudgeDebts } from "./tracking";
 import { judgeNudges } from "./tracking-pure";
 

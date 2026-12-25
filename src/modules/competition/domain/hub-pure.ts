@@ -3,9 +3,9 @@ import { z } from "zod";
 import { DomainError } from "@/shared/lib/errors";
 import type { BetReturn, MarketStatus } from "./betting-pure";
 import { GRANT_STATES, POWER_EFFECTS, POWER_TYPES } from "./powers-pure";
-import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
 import { type RouteStop, routeStopSchema } from "./route-pure";
 import { DAYS } from "./schedule-pure";
+import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./team-pure";
 
 // El hub de capitanes (ADR-096), sin I/O: la sesión es una cookie firmada del equipo, no de una
 // persona, con la competencia, el equipo, cuándo se emitió su código y cuándo vence. Volver a emitir

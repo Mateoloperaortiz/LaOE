@@ -1,5 +1,4 @@
-import { type NumberedTeam, resolveTeam } from "./captains-pure";
-import { teamLabel } from "./public-team-pure";
+import { resolveTeam } from "./captains-pure";
 import {
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
@@ -8,6 +7,7 @@ import {
   rubricLevel,
 } from "./rubric-pure";
 import { cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Las notas de los jurados de The Challenge (ADR-103), sin I/O. Cada jurado califica por aparte con la
 // rúbrica; aquí se lee la tabla que se pega de un jurado y se ordena a los equipos con el promedio de

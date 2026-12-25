@@ -83,7 +83,6 @@ export {
   type PowerBoardTeam,
   type PowerBoardUse,
 } from "./domain/powers-reads";
-export { teamLabel } from "./domain/public-team-pure";
 export {
   type AnnouncementRow,
   type BaseRow,
@@ -146,6 +145,7 @@ export {
 } from "./domain/showcase-pure";
 export type { ImportStaffResult, StaffPreviewBase } from "./domain/staff-import";
 export type { StandingRow } from "./domain/standings-pure";
+export { teamLabel } from "./domain/team-pure";
 export { type IssuedCode, TEAM_STATUSES } from "./domain/teams";
 export { getRecordingTracker, type RecordingTracker, type TrackerBase } from "./domain/tracking";
 export type { BaseState, DelayRow, JudgeNudge, RecordedBy } from "./domain/tracking-pure";
