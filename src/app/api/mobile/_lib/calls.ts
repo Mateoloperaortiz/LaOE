@@ -75,12 +75,9 @@ export async function callScreen(actor: Actor, id: string): Promise<MobileScreen
   const loaded = await loadCall(id);
   if (!loaded) return null;
   const { call, group, form, policyBlocked } = loaded;
+  const reason = actor.membershipStatus === "ON_LEAVE" ? t("T-2041") : policyBlocked && t("T-1178");
   const rows: MobileRow[] = [
     { id: "description", title: summary(call), markdown: call.description || undefined },
-  ];
-  const reason =
-    actor.membershipStatus === "ON_LEAVE" ? t("T-2041") : policyBlocked ? t("T-1178") : "";
-  rows.push(
     reason
       ? textRow("blocked", reason)
       : actionRow("apply", t("T-146"), {
@@ -89,7 +86,7 @@ export async function callScreen(actor: Actor, id: string): Promise<MobileScreen
           values: { callId: id },
           fields: nativeFields(form?.parsedFields ?? []),
         }),
-  );
+  ];
   return {
     title: call.title,
     subtitle: group,
