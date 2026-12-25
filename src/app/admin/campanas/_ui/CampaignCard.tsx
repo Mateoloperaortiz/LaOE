@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+import { BarraTitulo } from "@/shared/brand";
+
+export function CampaignCard({
+  id,
+  title,
+  color,
+  children,
+}: {
+  id: string;
+  title: string;
+  color: "amarillo" | "naranja" | "azul";
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4 sm:p-5"
+    >
+      <BarraTitulo color={color} className="self-start">
+        <span id={id}>{title}</span>
+      </BarraTitulo>
+      {children}
+    </section>
+  );
+}
