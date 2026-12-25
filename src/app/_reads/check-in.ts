@@ -6,6 +6,7 @@ import {
   type BoosterView,
   type CheckInRow,
   canExcuseMissedList,
+  excuseCell,
   findCheckIn,
   getOccasion,
   getOccasionByPublicId,
@@ -13,12 +14,12 @@ import {
   listBoostersFor,
   loadGamificationSettings,
   type OccasionRow,
+  occasionPointsText,
   occasionTakesBoost,
   type SelfCheckInEligibilityDenial,
   type SelfCheckInFacts,
   selfCheckInEligibilityDenial,
 } from "@/modules/participation";
-import { excuseCell, occasionPointsText } from "@/modules/participation/admin";
 import { getMembershipRef } from "@/modules/people";
 import { resolveAlias } from "@/modules/system";
 import { getTerm } from "@/modules/terms";

@@ -181,6 +181,14 @@ export {
   occasionTakesBoost,
 } from "./domain/gamification-pure";
 export { COLLECTIVE_GOAL_METRICS, listActiveGoals } from "./domain/goals";
+export {
+  attendanceCell,
+  attendanceChoices,
+  excuseCell,
+  occasionEnding,
+  occasionKindLabel,
+  occasionPointsText,
+} from "./domain/labels";
 export { LEAGUE_TIERS } from "./domain/league-pure";
 export { myLeague } from "./domain/leagues";
 export {

@@ -1,12 +1,12 @@
 import {
   ASSEMBLY_POLL_STATUSES,
+  attendanceCell,
   buildLiveData,
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
   listPolls,
   type OccasionListRow,
 } from "@/modules/participation";
-import { attendanceCell } from "@/modules/participation/admin";
 import { tLabels } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import type { ConsoleLive } from "@/shared/lib/mobile-logistics";

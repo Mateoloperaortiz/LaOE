@@ -4,7 +4,7 @@ import { listResources } from "@/app/admin/_kit/registry";
 import { GET as exportOwnData } from "@/app/api/mis-datos/route";
 import { closeDb, getDb } from "@/db/client";
 import { callsResource } from "@/modules/crm/admin";
-import { occasionKindLabel } from "@/modules/participation/admin";
+import { occasionKindLabel } from "@/modules/participation";
 import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import type { AnyResource } from "@/shared/admin-kit/types";

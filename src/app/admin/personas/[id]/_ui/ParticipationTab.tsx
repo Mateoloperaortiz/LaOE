@@ -1,6 +1,7 @@
 import { type ExcuseState, listExcuseStates } from "@/modules/crm";
 import {
   type AchievementRow,
+  attendanceCell,
   type BadgeRow,
   BOOSTER_STATES,
   type BoosterView,
@@ -8,6 +9,7 @@ import {
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
   type CheckInRow,
+  excuseCell,
   getOccasionsByIds,
   type LedgerListRow,
   listAchievementsForPerson,
@@ -17,7 +19,6 @@ import {
   type OccasionRow,
   POINT_ENTRY_KINDS,
 } from "@/modules/participation";
-import { attendanceCell, excuseCell } from "@/modules/participation/admin";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";

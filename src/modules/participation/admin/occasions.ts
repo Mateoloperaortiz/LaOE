@@ -16,17 +16,16 @@ import {
   openOccasionAs,
   updateOccasionAs,
 } from "../domain/commands";
+import { assemblyLabels, occasionKindLabel } from "../domain/labels";
 import { ASSEMBLY_KINDS, isShortNotice, OCCASION_CATEGORIES } from "../domain/occasion-pure";
 import { getOccasion, listOccasions, type OccasionListRow } from "../domain/occasion-reads";
 import { type OccasionInput, occasionInputSchema } from "../domain/occasions";
 import { occasionApproval, sportScoreMode } from "../schema";
 import {
   approvalLabels,
-  assemblyLabels,
   categoryLabels,
   filterLabels,
   kindOptions,
-  occasionKindLabel,
   occasionStatusCell,
   occasionsPlural,
   occasionsSingular,
@@ -58,11 +57,6 @@ export function liveConsoleLabels(): {
     sources: { ...tLabels("T-596", CHECK_IN_SOURCES) },
     statuses: { ...tLabels("T-597", CHECK_IN_STATUSES) },
   };
-}
-
-/** Lo que vale una ocasión: sus puntos o que no da. */
-export function occasionPointsText({ points }: { points: number }): string {
-  return points > 0 ? t("T-529", { n: points }) : t("T-530");
 }
 
 async function occasionFilters(): Promise<FilterDefinition[]> {

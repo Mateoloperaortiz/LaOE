@@ -1,12 +1,13 @@
 import type { OccasionConsole } from "@/app/_reads/occasion-console";
 import {
+  attendanceCell,
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
   type CheckInRow,
   type CheckInStatus,
   canExcuseMissedList,
+  excuseCell,
 } from "@/modules/participation";
-import { attendanceCell, excuseCell } from "@/modules/participation/admin";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";

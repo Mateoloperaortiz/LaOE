@@ -1415,7 +1415,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
       REJECTED: 4,
       WITHDRAWN: 5,
     },
-    copies: ["src/modules/participation/admin/attendance.ts"],
+    copies: ["src/modules/participation/domain/labels.ts"],
   },
   {
     code: "T-2824",

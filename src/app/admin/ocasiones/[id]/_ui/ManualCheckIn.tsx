@@ -1,7 +1,6 @@
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { OccasionListRow } from "@/modules/participation";
-import { attendanceChoices } from "@/modules/participation/admin";
+import { attendanceChoices, type OccasionListRow } from "@/modules/participation";
 import type { searchMembersByName } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";

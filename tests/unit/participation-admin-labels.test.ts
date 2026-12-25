@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ledgerResource, occasionKindLabel } from "@/modules/participation/admin";
+import { occasionKindLabel } from "@/modules/participation";
+import { ledgerResource } from "@/modules/participation/admin";
 import { tList } from "@/shared/copy";
 
 // Dos etiquetas de `participation` que salen de la casa en un CSV del admin: el tipo de una ocasión

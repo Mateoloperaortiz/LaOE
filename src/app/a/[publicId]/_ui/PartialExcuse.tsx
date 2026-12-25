@@ -1,5 +1,5 @@
 import type { CheckIn } from "@/app/_reads/check-in";
-import { excuseCell } from "@/modules/participation/admin";
+import { excuseCell } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 

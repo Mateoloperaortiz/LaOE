@@ -1,13 +1,6 @@
 import type { ResourceDefinition } from "@/shared/admin-kit/types";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { type AssemblyOverviewRow, assemblyOverview } from "../domain/assemblies";
-import {
-  ATTENDANCE_EXTENTS,
-  ATTENDANCE_LISTS,
-  type AttendanceChoice,
-  canRequestExcuse,
-} from "../domain/check-in-pure";
-import type { CheckInRow } from "../domain/check-in-reads";
 import { type CheckInExportRow, listCheckInsForExport } from "../domain/exports";
 import {
   type Empty,
@@ -17,50 +10,6 @@ import {
   readOnly,
   termFilter,
 } from "./shared";
-
-type AttendanceCellFact = Pick<CheckInRow, "status" | "attendanceExtent" | "attendanceList">;
-
-/** La cobertura conserva la parte asistida incluso después de aceptar una excusa. */
-export function attendanceCell(row: AttendanceCellFact): string {
-  if (row.attendanceExtent === null) return t("T-3580");
-  const extent = tLabels("T-3578", ATTENDANCE_EXTENTS)[row.attendanceExtent];
-  const list = row.attendanceList ? tLabels("T-3579", ATTENDANCE_LISTS)[row.attendanceList] : null;
-  return list ? `${extent} · ${list}` : extent;
-}
-
-/** Lo que se elige al registrar a mano en una asamblea: firmó todas las listas o solo una. */
-export function attendanceChoices(): { value: AttendanceChoice; label: string }[] {
-  const lists = tLabels("T-3579", ATTENDANCE_LISTS);
-  return [
-    { value: "FULL", label: tLabels("T-3578", ATTENDANCE_EXTENTS).FULL },
-    ...ATTENDANCE_LISTS.map((list) => ({
-      value: list,
-      label: t("T-3586", { lista: lists[list] }),
-    })),
-  ];
-}
-
-const EXCUSE_DISPLAY_STATES = [
-  "NOT_REQUIRED",
-  "NOT_SUBMITTED",
-  "PENDING",
-  "APPROVED",
-  "REJECTED",
-  "WITHDRAWN",
-] as const;
-type ExcuseRequestState = "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
-
-/** Solo recibe el estado del trámite: nunca su causal ni el texto de la persona. */
-export function excuseCell(
-  row: AttendanceCellFact,
-  requestState?: ExcuseRequestState | null,
-): string {
-  const state =
-    row.status === "EXCUSED"
-      ? "APPROVED"
-      : (requestState ?? (canRequestExcuse(row) ? "NOT_SUBMITTED" : "NOT_REQUIRED"));
-  return tLabels("T-3582", EXCUSE_DISPLAY_STATES)[state];
-}
 
 const [checkInsPlural, checkInsSingular] = tList("T-662");
 
