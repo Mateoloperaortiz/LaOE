@@ -56,8 +56,15 @@ function parseChallenge(formData: FormData) {
   });
 }
 
-function firstIssue(parsed: { success: false; error: z.ZodError }): string {
-  return parsed.error.issues[0]?.message ?? "T-260";
+/** El reto que se cambia y la pantalla a la que se vuelve. */
+function challengeTarget(formData: FormData) {
+  const id = idSchema.parse(formData.get("id"));
+  const back = safeBack(
+    formText(formData, "back") || undefined,
+    "/admin",
+    `/admin/gamificacion/retos/${id}`,
+  );
+  return { id, back };
 }
 
 export async function saveChallengeAction(formData: FormData): Promise<void> {
@@ -70,7 +77,7 @@ export async function saveChallengeAction(formData: FormData): Promise<void> {
   const actor = await requireAdminActor(back);
   const parsed = parseChallenge(formData);
   if (!parsed.success) {
-    redirect(withQuery(back, { error: firstIssue(parsed) }));
+    redirect(withQuery(back, { error: parsed.error.issues[0]?.message ?? "T-260" }));
   }
   try {
     if (id) {
@@ -88,12 +95,7 @@ export async function saveChallengeAction(formData: FormData): Promise<void> {
 }
 
 export async function publishChallengeAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("id"));
-  const back = safeBack(
-    formText(formData, "back") || undefined,
-    "/admin",
-    `/admin/gamificacion/retos/${id}`,
-  );
+  const { id, back } = challengeTarget(formData);
   const actor = await requireAdminActor(withQuery(back, { accion: "publicar" }));
   try {
     await publishChallengeAs(await actorContext(actor), id);
@@ -105,20 +107,11 @@ export async function publishChallengeAction(formData: FormData): Promise<void> 
 }
 
 export async function cancelChallengeAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("id"));
-  const back = safeBack(
-    formText(formData, "back") || undefined,
-    "/admin",
-    `/admin/gamificacion/retos/${id}`,
-  );
+  const { id, back } = challengeTarget(formData);
   const actor = await requireAdminActor(withQuery(back, { accion: "cancelar" }));
   const reason = formText(formData, "reason");
-  if (await hasGrantedRewards(id)) {
-    if (!hasRecentStepUp(actor)) {
-      redirect(
-        `/ingresar/paso?next=${encodeURIComponent(withQuery(back, { accion: "cancelar" }))}`,
-      );
-    }
+  if ((await hasGrantedRewards(id)) && !hasRecentStepUp(actor)) {
+    redirect(`/ingresar/paso?next=${encodeURIComponent(withQuery(back, { accion: "cancelar" }))}`);
   }
   try {
     await cancelChallengeAs(await actorContext(actor), id, reason);
@@ -130,12 +123,7 @@ export async function cancelChallengeAction(formData: FormData): Promise<void> {
 }
 
 export async function duplicateChallengeAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("id"));
-  const back = safeBack(
-    formText(formData, "back") || undefined,
-    "/admin",
-    `/admin/gamificacion/retos/${id}`,
-  );
+  const { id, back } = challengeTarget(formData);
   const actor = await requireAdminActor(back);
   let created: { id: string };
   try {

@@ -25,7 +25,7 @@ export default async function NuevoRetoPage({
   await requireAdminActor("/admin/gamificacion/retos/nuevo");
   const search = await searchParams;
   const error = single(search.error);
-  const [settings, committees, { terms, term }] = await Promise.all([
+  const [settings, committees, { term }] = await Promise.all([
     loadGamificationSettings(),
     listCommitteesForSelection(),
     resolveTerm(search.termId),

@@ -10,26 +10,23 @@ import {
   listOccasionsForTerm,
   loadGamificationSettings,
 } from "@/modules/participation";
-import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
-import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
 import { getPeopleByIds, listCommitteesForSelection } from "@/modules/people";
-import { ResourcePanel } from "@/shared/admin-kit";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
+import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { annulAction, reviewAction } from "../../revision/actions";
+import { evidenceState } from "../../_ui/evidence-state";
+import { AnnulPanel, ReasonPanel } from "../../_ui/ReasonPanel";
+import { reviewAction } from "../../revision/actions";
+import { cancelChallengeAction } from "../actions";
 import {
-  cancelChallengeAction,
-  duplicateChallengeAction,
-  publishChallengeAction,
-  saveChallengeAction,
-} from "../actions";
+  ChallengeActions,
+  ChallengeForm,
+  ChallengePreview,
+  ParticipantActions,
+  TriviaQuestions,
+} from "./_ui/ChallengeSections";
 
 // Detalle de un reto (ADR-067): editor con campos congelados tras publicar, vista previa de
 // miembro, acciones de ciclo de vida y la tabla de participantes con revisión.
@@ -60,12 +57,8 @@ export default async function RetoPage({
   // Un comité desactivado después de publicar el reto sigue visible en su audiencia.
   const committees = await listCommitteesForSelection(detail.challenge.audienceCommitteeIds);
   const { challenge, questions, occasion, participants } = detail;
-  const locked = challenge.status !== "DRAFT";
-  const actions = tList("T-2510");
   const participantColumns = tList("T-2518");
   const participationStates: Readonly<Record<string, string>> = tLabels("T-2410", MEMBER_STATES);
-  const imageStates = tList("T-2527");
-  const reviewActions = tList("T-2525");
   const granted = challenge.status !== "CANCELLED" ? await hasGrantedRewards(id) : false;
   const needsStepUp = accion === "cancelar" && granted && !hasRecentStepUp(actor);
   if (needsStepUp) {
@@ -100,118 +93,16 @@ export default async function RetoPage({
       </header>
 
       <DownloadNotice searchParams={search} />
-      <ActionForm action={saveChallengeAction} className="flex flex-col gap-6">
-        <AdminFormBody>
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="back" value={back} />
-          {locked ? <p className="text-sm text-tinta-suave">{t("T-2512")}</p> : null}
-          <ChallengeEditor
-            initial={{
-              kind: challenge.kind,
-              title: challenge.title,
-              description: challenge.description,
-              audience: challenge.audience,
-              audienceCommitteeIds: challenge.audienceCommitteeIds,
-              opensAt: utcToBogotaInput(challenge.opensAt),
-              closesAt: utcToBogotaInput(challenge.closesAt),
-              basePoints: challenge.basePoints,
-              passPercent: challenge.passPercent,
-              occasionId: challenge.occasionId,
-              questions: questions.map((question) => ({
-                prompt: question.prompt,
-                options: question.options,
-                correctIndex: question.correctIndex,
-              })),
-            }}
-            occasions={occasions
-              .filter((item) => item.points > 0)
-              .map((item) => ({ id: item.id, label: item.title }))}
-            committees={committees.map((item) => ({ id: item.id, name: item.name }))}
-            locked={locked}
-            defaults={settings.defaults}
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <AdminSubmitButton type="submit" className="boton-primario">
-              {actions[0]}
-            </AdminSubmitButton>
-            <Link href="/admin/gamificacion/retos" className="boton-secundario">
-              {t("T-254")}
-            </Link>
-          </div>
-        </AdminFormBody>
-      </ActionForm>
-
-      <div className="flex flex-wrap gap-3">
-        {challenge.status === "DRAFT" ? (
-          <ActionForm action={publishChallengeAction}>
-            <input type="hidden" name="id" value={id} />
-            <input type="hidden" name="back" value={back} />
-            <AdminSubmitButton type="submit" className="boton-calido">
-              {actions[1]}
-            </AdminSubmitButton>
-            <p className="mt-1 max-w-md text-xs text-tinta-suave">{t("T-2512")}</p>
-          </ActionForm>
-        ) : null}
-        {challenge.status !== "CANCELLED" ? (
-          <Link href={`${back}?accion=cancelar`} className="boton-secundario">
-            {actions[2]}
-          </Link>
-        ) : null}
-        <ActionForm action={duplicateChallengeAction}>
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="back" value={back} />
-          <AdminSubmitButton type="submit" className="boton-secundario">
-            {actions[3]}
-          </AdminSubmitButton>
-        </ActionForm>
-      </div>
-
-      <section aria-label={t("T-2516")} className="flex flex-col gap-3">
-        <h2 className="text-display-md">{t("T-2516")}</h2>
-        <ChallengeCard
-          card={{
-            title: challenge.title,
-            kind: challenge.kind,
-            audience: challenge.audience,
-            closesAt: challenge.closesAt,
-            basePoints: challenge.basePoints,
-            state: challenge.state,
-          }}
-        />
-        {occasion ? (
-          <p className="text-sm text-tinta-suave">
-            {occasion.title} · {formatDateTime(occasion.startsAt)} · {occasion.points} pts ·{" "}
-            <Link href={`/a/${occasion.publicId}`} className="underline">
-              /a/{occasion.publicId}
-            </Link>
-          </p>
-        ) : null}
-      </section>
-
-      {challenge.kind === "TRIVIA" ? (
-        <section aria-label={t("T-2509")} className="flex flex-col gap-3">
-          <h2 className="text-display-md">{t("T-2509")}</h2>
-          <ol className="flex list-decimal flex-col gap-4 pl-6">
-            {questions.map((question) => (
-              <li key={question.id}>
-                <p className="font-semibold">{question.prompt}</p>
-                <ul className="mt-1 flex list-none flex-col gap-1 p-0 text-sm">
-                  {question.options.map((option, index) => (
-                    <li
-                      key={`${question.id}-${index + 1}`}
-                      className={
-                        index === question.correctIndex ? "font-semibold text-oe-blue" : ""
-                      }
-                    >
-                      {option}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
+      <ChallengeForm
+        detail={detail}
+        occasions={occasions}
+        committees={committees}
+        defaults={settings.defaults}
+        back={back}
+      />
+      <ChallengeActions challenge={challenge} back={back} />
+      <ChallengePreview challenge={challenge} occasion={occasion} />
+      {challenge.kind === "TRIVIA" ? <TriviaQuestions questions={questions} /> : null}
 
       <section aria-label={t("T-2517")} className="flex flex-col gap-3">
         <h2 className="text-display-md">{t("T-2517")}</h2>
@@ -254,55 +145,24 @@ export default async function RetoPage({
                         : "—"}
                     </td>
                     <td className="py-2">
-                      <div className="flex flex-wrap gap-2">
-                        {row.participation.status === "PENDING" && challenge.kind === "EVIDENCE" ? (
-                          <>
-                            <ActionForm action={reviewAction}>
-                              <input
-                                type="hidden"
-                                name="participationId"
-                                value={row.participation.id}
-                              />
-                              <input type="hidden" name="decision" value="APPROVE" />
-                              <input type="hidden" name="back" value={back} />
-                              <AdminSubmitButton className="boton-primario min-h-8 px-3 py-1 text-xs">
-                                {reviewActions[0]}
-                              </AdminSubmitButton>
-                            </ActionForm>
-                            <Link
-                              href={`${back}?accion=rechazar&participationId=${row.participation.id}`}
-                              className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                            >
-                              {reviewActions[1]}
-                            </Link>
-                          </>
-                        ) : null}
-                        {row.participation.status === "COMPLETED" ? (
-                          <Link
-                            href={`${back}?accion=anular&participationId=${row.participation.id}`}
-                            className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                          >
-                            {reviewActions[2]}
-                          </Link>
-                        ) : null}
-                      </div>
+                      <ParticipantActions
+                        participation={row.participation}
+                        kind={challenge.kind}
+                        back={back}
+                      />
                       {row.files.length > 0 ? (
                         <ul className="mt-2 flex list-none flex-col gap-1 p-0 text-xs">
                           {row.files.map((file) => (
                             <li key={file.id}>
-                              {file.status === "READY" ? (
+                              {evidenceState(file) ? (
+                                <span className="text-tinta-suave">{evidenceState(file)}</span>
+                              ) : (
                                 <Link
                                   href={downloadHref(`/api/retos/evidencia/${file.id}`, back)}
                                   className="underline"
                                 >
                                   {file.objectKey}
                                 </Link>
-                              ) : (
-                                <span className="text-tinta-suave">
-                                  {file.status === "PENDING"
-                                    ? imageStates[0]
-                                    : `${imageStates[1]}${file.error ? `: ${file.error}` : ""}`}
-                                </span>
                               )}
                             </li>
                           ))}
@@ -318,77 +178,30 @@ export default async function RetoPage({
       </section>
 
       {accion === "cancelar" && challenge.status !== "CANCELLED" ? (
-        <ResourcePanel title={actions[2]} closeHref={back} closeLabel={t("T-291")}>
-          <ActionForm action={cancelChallengeAction} className="flex flex-col gap-4">
-            <AdminFormBody>
-              <input type="hidden" name="id" value={id} />
-              <input type="hidden" name="back" value={back} />
-              {granted ? (
-                <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 text-oe-navy">{t("T-2515")}</p>
-              ) : null}
-              <label className="flex flex-col gap-1">
-                <span className="eyebrow text-xs">{t("T-2514")}</span>
-                <textarea name="reason" required rows={3} className={inputClass} />
-              </label>
-              <div className="flex items-center gap-3">
-                <AdminSubmitButton type="submit" className="boton-calido">
-                  {actions[2]}
-                </AdminSubmitButton>
-                <Link href={back} className="boton-secundario">
-                  {t("T-254")}
-                </Link>
-              </div>
-            </AdminFormBody>
-          </ActionForm>
-        </ResourcePanel>
+        <ReasonPanel
+          title={tList("T-2510")[2]}
+          label={t("T-2514")}
+          action={cancelChallengeAction}
+          back={back}
+        >
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="back" value={back} />
+          {granted ? (
+            <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 text-oe-navy">{t("T-2515")}</p>
+          ) : null}
+        </ReasonPanel>
       ) : null}
 
       {accion === "rechazar" && participationId ? (
-        <ResourcePanel title={t("T-2526")} closeHref={back} closeLabel={t("T-291")}>
-          <ActionForm action={reviewAction} className="flex flex-col gap-4">
-            <AdminFormBody>
-              <input type="hidden" name="participationId" value={participationId} />
-              <input type="hidden" name="decision" value="REJECT" />
-              <input type="hidden" name="back" value={back} />
-              <label className="flex flex-col gap-1">
-                <span className="eyebrow text-xs">{t("T-2526")}</span>
-                <textarea name="reason" required rows={3} className={inputClass} />
-              </label>
-              <div className="flex items-center gap-3">
-                <AdminSubmitButton type="submit" className="boton-calido">
-                  {t("T-253")}
-                </AdminSubmitButton>
-                <Link href={back} className="boton-secundario">
-                  {t("T-254")}
-                </Link>
-              </div>
-            </AdminFormBody>
-          </ActionForm>
-        </ResourcePanel>
+        <ReasonPanel title={t("T-2526")} submit={t("T-253")} action={reviewAction} back={back}>
+          <input type="hidden" name="participationId" value={participationId} />
+          <input type="hidden" name="decision" value="REJECT" />
+          <input type="hidden" name="back" value={back} />
+        </ReasonPanel>
       ) : null}
 
       {accion === "anular" && participationId ? (
-        <ResourcePanel title={tList("T-2530")[0]} closeHref={back} closeLabel={t("T-291")}>
-          <ActionForm action={annulAction} className="flex flex-col gap-4">
-            <AdminFormBody>
-              <input type="hidden" name="participationId" value={participationId} />
-              <input type="hidden" name="back" value={back} />
-              <p className="text-sm">{tList("T-2530")[1]}</p>
-              <label className="flex flex-col gap-1">
-                <span className="eyebrow text-xs">{t("T-2526")}</span>
-                <textarea name="reason" required rows={3} className={inputClass} />
-              </label>
-              <div className="flex items-center gap-3">
-                <AdminSubmitButton type="submit" className="boton-calido">
-                  {tList("T-2530")[0]}
-                </AdminSubmitButton>
-                <Link href={back} className="boton-secundario">
-                  {t("T-254")}
-                </Link>
-              </div>
-            </AdminFormBody>
-          </ActionForm>
-        </ResourcePanel>
+        <AnnulPanel participationId={participationId} back={back} />
       ) : null}
     </div>
   );

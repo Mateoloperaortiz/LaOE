@@ -6,8 +6,6 @@ import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { listPendingReviews } from "@/modules/participation";
-import { ResourcePanel } from "@/shared/admin-kit";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -15,7 +13,9 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { annulAction, reviewAction } from "./actions";
+import { evidenceState } from "../_ui/evidence-state";
+import { AnnulPanel } from "../_ui/ReasonPanel";
+import { reviewAction } from "./actions";
 
 // Bandeja de revisión de evidencias (ADR-067): pendientes del término con texto, imágenes y premio
 // reservado; aprobar entrega, rechazar con motivo y anular con step-up.
@@ -26,22 +26,46 @@ export const metadata: Metadata = { title: tList("T-2405")[2] };
 // muestra su código: es el respaldo de siempre.
 const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 
+/** Aprobar o rechazar con motivo una evidencia pendiente. */
+function ReviewForms({ participationId, back }: { participationId: string; back: string }) {
+  const [approve, reject] = tList("T-2525");
+  return (
+    <div className="flex flex-wrap items-start gap-4">
+      <ActionForm action={reviewAction}>
+        <input type="hidden" name="participationId" value={participationId} />
+        <input type="hidden" name="decision" value="APPROVE" />
+        <input type="hidden" name="back" value={back} />
+        <AdminSubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
+          {approve}
+        </AdminSubmitButton>
+      </ActionForm>
+      <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="participationId" value={participationId} />
+        <input type="hidden" name="decision" value="REJECT" />
+        <input type="hidden" name="back" value={back} />
+        <label className="flex flex-col gap-1">
+          <span className="eyebrow text-xs">{t("T-2526")}</span>
+          <input name="reason" required className={inputClass} />
+        </label>
+        <AdminSubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">
+          {reject}
+        </AdminSubmitButton>
+      </ActionForm>
+    </div>
+  );
+}
+
 export default async function RevisionPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/revision">) {
   const actor = await requireAdminActor("/admin/gamificacion/revision");
   const search = await searchParams;
-  const termId = single(search.termId);
   const all = single(search.todas) === "1";
-  const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
   const accion = single(search.accion);
   const participationId = single(search.participationId);
   const { terms, term } = await resolveTerm(search.termId);
   const rows = term ? await listPendingReviews(term.id, { all }) : [];
-  const actions = tList("T-2525");
   const filters = tList("T-2531");
-  const imageStates = tList("T-2527");
   const states: Readonly<Record<string, string>> = tLabels("T-2410", MEMBER_STATES);
   const base = `/admin/gamificacion/revision?termId=${term?.id ?? ""}${all ? "&todas=1" : ""}`;
 
@@ -57,8 +81,8 @@ export default async function RevisionPage({
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
         <h1 className="text-display-lg">{t("T-2523")}</h1>
-        <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
-        <ErrorNotice>{error}</ErrorNotice>
+        <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+        <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
 
       <DownloadNotice searchParams={search} />
@@ -136,19 +160,15 @@ export default async function RevisionPage({
                 <ul className="flex list-none flex-wrap gap-3 p-0 text-sm">
                   {row.files.map((file) => (
                     <li key={file.id}>
-                      {file.status === "READY" ? (
+                      {evidenceState(file) ? (
+                        <span className="text-tinta-suave">{evidenceState(file)}</span>
+                      ) : (
                         <Link
                           href={downloadHref(`/api/retos/evidencia/${file.id}`, base)}
                           className="underline"
                         >
                           {file.objectKey.split("/").pop()}
                         </Link>
-                      ) : (
-                        <span className="text-tinta-suave">
-                          {file.status === "PENDING"
-                            ? imageStates[0]
-                            : `${imageStates[1]}${file.error ? `: ${file.error}` : ""}`}
-                        </span>
                       )}
                     </li>
                   ))}
@@ -156,28 +176,7 @@ export default async function RevisionPage({
               ) : null}
 
               {row.participation.status === "PENDING" ? (
-                <div className="flex flex-wrap items-start gap-4">
-                  <ActionForm action={reviewAction}>
-                    <input type="hidden" name="participationId" value={row.participation.id} />
-                    <input type="hidden" name="decision" value="APPROVE" />
-                    <input type="hidden" name="back" value={base} />
-                    <AdminSubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
-                      {actions[0]}
-                    </AdminSubmitButton>
-                  </ActionForm>
-                  <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
-                    <input type="hidden" name="participationId" value={row.participation.id} />
-                    <input type="hidden" name="decision" value="REJECT" />
-                    <input type="hidden" name="back" value={base} />
-                    <label className="flex flex-col gap-1">
-                      <span className="eyebrow text-xs">{t("T-2526")}</span>
-                      <input name="reason" required className={inputClass} />
-                    </label>
-                    <AdminSubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">
-                      {actions[1]}
-                    </AdminSubmitButton>
-                  </ActionForm>
-                </div>
+                <ReviewForms participationId={row.participation.id} back={base} />
               ) : null}
 
               {row.participation.status === "COMPLETED" ? (
@@ -186,7 +185,7 @@ export default async function RevisionPage({
                     href={`${base}&accion=anular&participationId=${row.participation.id}`}
                     className="boton-calido min-h-9 px-4 py-1 text-sm"
                   >
-                    {actions[2]}
+                    {tList("T-2525")[2]}
                   </Link>
                   {!hasRecentStepUp(actor) ? (
                     <p className="text-xs text-tinta-suave">{t("T-2586")}</p>
@@ -199,27 +198,7 @@ export default async function RevisionPage({
       )}
 
       {accion === "anular" && participationId ? (
-        <ResourcePanel title={tList("T-2530")[0]} closeHref={base} closeLabel={t("T-291")}>
-          <ActionForm action={annulAction} className="flex flex-col gap-4">
-            <AdminFormBody>
-              <input type="hidden" name="participationId" value={participationId} />
-              <input type="hidden" name="back" value={base} />
-              <p className="text-sm">{tList("T-2530")[1]}</p>
-              <label className="flex flex-col gap-1">
-                <span className="eyebrow text-xs">{t("T-2526")}</span>
-                <textarea name="reason" required rows={3} className={inputClass} />
-              </label>
-              <div className="flex items-center gap-3">
-                <AdminSubmitButton type="submit" className="boton-calido">
-                  {tList("T-2530")[0]}
-                </AdminSubmitButton>
-                <Link href={base} className="boton-secundario">
-                  {t("T-254")}
-                </Link>
-              </div>
-            </AdminFormBody>
-          </ActionForm>
-        </ResourcePanel>
+        <AnnulPanel participationId={participationId} back={base} />
       ) : null}
     </div>
   );
