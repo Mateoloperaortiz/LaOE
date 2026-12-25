@@ -23,6 +23,12 @@ import {
 } from "./availability-pure";
 import type { InventoryIncidentView, InventoryItemView, InventoryReservationView } from "./types";
 
+const unitView = ({ id, barcode, state }: typeof inventoryUnit.$inferSelect) => ({
+  id,
+  barcode,
+  state,
+});
+
 export async function readCatalog(exec: Executor = getDb()): Promise<InventoryItemView[]> {
   const [items, units] = await Promise.all([
     exec.select().from(inventoryItem).orderBy(asc(inventoryItem.name)),
@@ -31,9 +37,7 @@ export async function readCatalog(exec: Executor = getDb()): Promise<InventoryIt
   return items.map((item) => ({
     ...item,
     active: item.active === 1,
-    units: units
-      .filter((unit) => unit.itemId === item.id)
-      .map(({ id, barcode, state }) => ({ id, barcode, state })),
+    units: units.filter((unit) => unit.itemId === item.id).map(unitView),
   }));
 }
 
@@ -152,9 +156,7 @@ export async function listReservations(
           quantity: line.quantity,
           returned: line.returned,
           outstanding: outstanding(line.quantity, line.returned, line.lost),
-          units: units
-            .filter((unit) => ids.includes(unit.id))
-            .map(({ id, barcode, state }) => ({ id, barcode, state })),
+          units: units.filter((unit) => ids.includes(unit.id)).map(unitView),
         };
       }),
   }));
@@ -188,6 +190,20 @@ export async function listMyLiveReservations(personId: string, exec: Executor = 
     .orderBy(asc(inventoryReservation.startsAt));
 }
 
+function incidentView({
+  incident,
+  reservation,
+}: {
+  incident: typeof inventoryIncident.$inferSelect;
+  reservation: typeof inventoryReservation.$inferSelect;
+}): InventoryIncidentView {
+  return {
+    ...incident,
+    personName: reservation.collectorName,
+    scopeLabel: reservation.scopeLabel,
+  };
+}
+
 export async function listIncidents(
   personId: string,
   exec: Executor = getDb(),
@@ -198,11 +214,7 @@ export async function listIncidents(
     .select({ incident: inventoryIncident, reservation: inventoryReservation })
     .from(inventoryIncident)
     .innerJoin(inventoryReservation, eq(inventoryReservation.id, inventoryIncident.reservationId));
-  return rows.map(({ incident, reservation }) => ({
-    ...incident,
-    personName: reservation.collectorName,
-    scopeLabel: reservation.scopeLabel,
-  }));
+  return rows.map(incidentView);
 }
 
 /** La página de revisión exige ADMIN antes de esta lectura, como la Persona 360. */
@@ -216,13 +228,7 @@ export async function getIncidentForReview(
     .from(inventoryIncident)
     .innerJoin(inventoryReservation, eq(inventoryReservation.id, inventoryIncident.reservationId))
     .where(and(eq(inventoryIncident.id, incidentId), eq(inventoryIncident.personId, personId)));
-  return row
-    ? {
-        ...row.incident,
-        personName: row.reservation.collectorName,
-        scopeLabel: row.reservation.scopeLabel,
-      }
-    : null;
+  return row ? incidentView(row) : null;
 }
 
 /** Proyección propia para Mis datos: nunca incluye notas ni identificadores de otras personas. */

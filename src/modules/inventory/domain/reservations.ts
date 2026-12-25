@@ -12,15 +12,14 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   inventoryGrant,
-  type inventoryItem,
   inventoryReservation,
   inventoryReservationLine,
   inventoryReservationUnit,
   inventoryUnit,
 } from "../schema";
 import { assertManager, getInventoryContext, grantedSource, lockActors } from "./access";
-import { peakReserved } from "./availability-pure";
-import { lockItems } from "./catalog";
+import { type Period, peakReserved } from "./availability-pure";
+import { type Item, lockItems } from "./catalog";
 import { checkLoanAllowance } from "./loan-approvals";
 import { allocationsFor, busyUnitIds } from "./reads";
 import { INVENTORY_SOURCE_KINDS } from "./types";
@@ -48,11 +47,11 @@ const reserveSchema = sourceSchema.extend({
     .max(100),
 });
 export type ReserveInput = z.input<typeof reserveSchema>;
-export type CancelReservationInput = { reservationId: string; reason?: string };
 const cancelSchema = z.object({
   reservationId: z.string().min(1).max(160),
   reason: z.string().trim().max(1000).optional(),
 });
+export type CancelReservationInput = z.input<typeof cancelSchema>;
 
 /** Bloquea la reserva; cada comando decide qué responde cuando no existe. */
 export async function lockReservation(tx: Tx, id: string) {
@@ -142,9 +141,9 @@ export async function setReservationGrant(
 /** Comprueba que el material alcance en la franja y elige sus unidades, si se llevan por unidad. */
 async function freeUnits(
   tx: Tx,
-  item: typeof inventoryItem.$inferSelect,
+  item: Item,
   quantity: number,
-  { startsAt, endsAt }: { startsAt: Date; endsAt: Date },
+  { startsAt, endsAt }: Period,
 ): Promise<string[]> {
   const allocations = await allocationsFor(item.id, tx);
   if (peakReserved(allocations, startsAt, endsAt) + quantity > item.total - item.quarantined)
@@ -246,7 +245,7 @@ export async function cancelReservation(
   if (!row || (!access.canManage && row.requesterId !== actorId)) throw new DomainError(t("T-032"));
   if (row.status === "CANCELLED") return;
   if (row.status !== "CONFIRMED") throw new DomainError(t("T-4207"));
-  const reason = input.reason?.trim() ?? "";
+  const reason = input.reason ?? "";
   if (access.canManage && reason.length < 5) throw new DomainError(t("T-4208"));
   const lines = await reservationLines(ctx.tx, row.id);
   await lockItems(
