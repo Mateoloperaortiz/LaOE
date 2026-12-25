@@ -198,12 +198,11 @@ describe("inhabilidades y topes de cargos", () => {
   });
 });
 
-// Caracterización: quién es nuevo en un término lo decidían dos copias de la misma regla, la guarda
-// de cargos (`leadershipContext`) y la permanencia (`personStanding`). Nuevo es quien ingresó en
-// este término o retoma como nuevo (Est. art. 5 par. 1; ADR-060). Para la permanencia, que GH lo
-// reporte como activo lo saca de nuevo; para la guarda de cargos ya no: las dos lecturas difieren
-// solo en esa marca. No es el «nuevo» de la agenda, el check-in «solo nuevos» y el onboarding, que
-// miran solo el término de ingreso.
+// Quién es nuevo en un término, según la guarda de cargos (`leadershipContext`) y según la
+// permanencia (`personStanding`). Nuevo es quien ingresó en este término o retoma como nuevo (Est.
+// art. 5 par. 1; ADR-060). Para la permanencia, que GH lo reporte como activo lo saca de nuevo;
+// para la guarda de cargos no: las dos lecturas difieren solo en esa marca. No es el «nuevo» de la
+// agenda, el check-in «solo nuevos» y el onboarding, que miran solo el término de ingreso.
 describe("quién es nuevo en el término, para la guarda de cargos y para la permanencia", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

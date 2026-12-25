@@ -43,6 +43,7 @@ import {
   backendPid,
   deferred,
   holdCommand,
+  holdTerm,
   holdTransaction,
   outcome,
   waitingForLock,
@@ -125,13 +126,6 @@ async function decisionsOf(personId: string, termId: string) {
     throw new Error("el término no tiene hechos de permanencia");
   }
   return listPersonDecisions(personId, termId, view);
-}
-
-/** Retiene la fila del término: el cierre se detiene al estamparlo, con su transacción ya abierta. */
-function holdTerm(termId: string) {
-  return holdTransaction((tx) =>
-    tx.select({ id: term.id }).from(term).where(eq(term.id, termId)).for("update"),
-  );
 }
 
 type Closing = Awaited<ReturnType<typeof setup>>;

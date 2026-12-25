@@ -474,9 +474,9 @@ describe("importación del roster", () => {
     ]);
   });
 
-  // De la revisión del ciclo 15 (ADR-127): la propuesta de líder sale de la fila que se aplica. A
-  // quien sigue de baja el roster no le cambia los comités (ADR-118), y su fila proponía igual el
-  // permiso: la acción se lo concedía después del commit a quien no quedó en el comité.
+  // La propuesta de líder sale de la fila que se aplica (ADR-127): a quien sigue de baja el roster
+  // no le cambia los comités (ADR-118), y su fila tampoco propone el permiso, que la acción
+  // concedería después del commit a quien no quedó en el comité.
   it.each([
     ["fue expulsado", "Activo", "EXPULSION", []],
     ["fue expulsado", "Honorario", "EXPULSION", []],
@@ -501,11 +501,10 @@ describe("importación del roster", () => {
   });
 
   // A quién le deja escritos los comités una fila, por cómo está hoy la persona y cómo figura en el
-  // archivo: solo a quien la fila deja con membresía vigente. Es la caracterización de lo que la
-  // aplicación escribe y de lo que el diff anuncia, fijada antes de que los dos lean la misma
-  // función (`committeesToWrite`, ADR-127), y de esa misma lista sale la propuesta de líder. La
-  // persona figura siempre en A3 y de General de A3; quien hoy tiene membresía vigente ya está en
-  // A3, sin cargo.
+  // archivo: solo a quien la fila deja con membresía vigente. Lo que la aplicación escribe, lo que
+  // el diff anuncia y la propuesta de líder salen de la misma lista (`committeesToWrite`, ADR-127).
+  // La persona figura siempre en A3 y de General de A3; quien hoy tiene membresía vigente ya está
+  // en A3, sin cargo.
   type Left = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE" | "ROW_IN_ERROR";
   type Today =
     | "NOBODY"

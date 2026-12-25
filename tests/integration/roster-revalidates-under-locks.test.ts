@@ -231,10 +231,10 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     ).toEqual([{ label: "Cronista" }]);
   });
 
-  // La carrera que ejecutó la revisión del ciclo 15: la expulsión que se confirma mientras la
-  // importación espera sus consultivos. La primera pasada todavía proponía a esa persona de líder;
-  // la segunda, con los consultivos tomados, la encuentra de baja, su fila ya no le deja escrito
-  // ningún comité (`committeesToWrite`) y por eso el resumen no la propone.
+  // La expulsión se confirma mientras la importación espera sus consultivos. La primera pasada
+  // todavía proponía a esa persona de líder; la segunda, con los consultivos tomados, la encuentra
+  // de baja, su fila ya no le deja escrito ningún comité (`committeesToWrite`) y por eso el resumen
+  // no la propone.
   it("la expulsión que se confirma después de validar y antes de los candados deja a esa persona sin comités y sin propuesta de líder, y el resto del archivo se aplica", async () => {
     const { admin, first, honorary, jobId } = await scenario();
     const before = await getRosterPreview(jobId);
@@ -315,12 +315,11 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     expect(await stateOf(member.id)).toEqual({ status: "ACTIVE", committees: ["a3"] });
   });
 
-  // La carrera que ejecutó la tercera revisión del ciclo 15. La validación lee por el pool y
-  // encuentra el correo de la segunda fila sin dueño: fila nueva, con su propuesta. Los consultivos
-  // se toman de quien tenía un correo del archivo en ese momento, así que el de la persona
-  // expulsada no está tomado y GH le corrige el correo sin hacer cola. Al aplicarse, la fila
-  // encuentra a esa persona, que sigue de baja, y no le escribe ningún comité. El resumen salía de
-  // la validación y la proponía igual; ahora sale de lo que cada fila escribió.
+  // La validación lee por el pool y encuentra el correo de la segunda fila sin dueño: fila nueva,
+  // con su propuesta. Los consultivos se toman de quien tenía un correo del archivo en ese momento,
+  // así que el de la persona expulsada no está tomado y GH le corrige el correo sin hacer cola. Al
+  // aplicarse, la fila encuentra a esa persona, que sigue de baja, y no le escribe ningún comité.
+  // El resumen sale de lo que cada fila escribió, no de la validación.
   it("la persona expulsada que recibe el correo de una fila nueva mientras la importación se aplica no queda propuesta de líder: el resumen propone solo lo que la importación escribió", async () => {
     const { admin, member, expelledId, incoming, jobId } = await newGeneralScenario();
     const before = await getRosterPreview(jobId);
@@ -353,8 +352,7 @@ describe("la importación del roster vuelve a validar con los candados de las pe
   });
 
   // ADR-120, «Dentro de una importación»: el trabajo, los términos y los cargos que falten, y
-  // recién después cada persona. La revisión del ciclo 15 encontró los cargos creándose después de
-  // la segunda validación, con los consultivos de todo el archivo ya tomados.
+  // recién después cada persona.
   it("el cargo que el archivo trae nuevo ya está escrito cuando la importación espera el primer consultivo", async () => {
     const { admin, first, jobId } = await scenario();
 

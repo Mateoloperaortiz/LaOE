@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { person } from "@/modules/people/schema";
+import { term } from "@/modules/terms/schema";
 
 // Candados retenidos a propósito. Lanzar dos solicitudes a la vez no fija cuál entra primero: la prueba
 // deja una transacción escrita y sin confirmar, le pregunta a PostgreSQL si la otra ya hace cola y
@@ -46,6 +47,13 @@ export async function holdTransaction(take: (tx: Tx) => Promise<unknown>): Promi
 export function holdPerson(personId: string): Promise<Held> {
   return holdTransaction((tx) =>
     tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
+  );
+}
+
+/** Retiene la fila del término, como la retiene su cierre. */
+export function holdTerm(termId: string): Promise<Held> {
+  return holdTransaction((tx) =>
+    tx.select({ id: term.id }).from(term).where(eq(term.id, termId)).for("update"),
   );
 }
 

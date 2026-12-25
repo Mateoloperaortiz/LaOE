@@ -27,9 +27,9 @@ import {
 import { type MailAccept, mailInto } from "../helpers/comms";
 import { truncateAll } from "./db";
 
-// DT-115 (ADR-116): lo que la pantalla de una campaña y la del cupo de correo le muestran a un
-// ADMIN, y el comando con el que cambia el margen. Todo por lo que exporta `comms`, con el reloj
-// inyectado y un transporte de pruebas.
+// Lo que la pantalla de una campaña y la del cupo de correo le muestran a un ADMIN, y el comando
+// con el que cambia el margen (ADR-116). Todo por lo que exporta `comms`, con el reloj inyectado y
+// un transporte de pruebas.
 
 const RESERVE_KEY = "campaigns.transactionalReserve";
 const CUT_KEY = "campaigns.quotaCut";

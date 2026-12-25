@@ -5,11 +5,10 @@ import { seedInteractions as seedInteractionRows, seedMember } from "../factorie
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// El filtro «Otros» de la línea de tiempo de la Persona 360 (DT-226 inciso a, ADR-121). La pantalla
-// pedía las 200 interacciones más recientes de todos los tipos y descartaba en memoria las de los
-// tipos con filtro propio: a un miembro con más de 200 filas de participación (asistencias y juegos
-// diarios) «Otros» le salía vacía aunque tuviera, más atrás, un cargo o una permanencia. La
-// pantalla se monta entera contra Postgres; solo se reemplaza quién tiene la sesión.
+// El filtro «Otros» de la línea de tiempo de la Persona 360 (ADR-121) descarta en la consulta los
+// tipos con filtro propio: a un miembro con más de 200 filas de participación le sigue mostrando un
+// cargo o una permanencia de más atrás. La pantalla se monta entera contra Postgres; solo se
+// reemplaza quién tiene la sesión.
 
 const session = vi.hoisted(() => ({ personId: "" }));
 

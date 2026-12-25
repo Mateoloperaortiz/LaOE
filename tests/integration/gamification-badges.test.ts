@@ -33,7 +33,7 @@ import {
   checkIn,
 } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { setConfig, setConfigAs } from "@/modules/system";
+import { setConfig } from "@/modules/system";
 import { auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
@@ -44,13 +44,13 @@ import {
   seedMember,
   seedOccasion,
   seedParticipation,
-  seedQuestion,
   seedTerm,
   seedWordleGame,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
+import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -60,10 +60,6 @@ import { truncateAll } from "./db";
 // especiales y el flujo completo por el outbox (push + línea de tiempo).
 
 const db = () => getDb();
-
-async function enableGamification(personId: string): Promise<void> {
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
-}
 
 async function achievementsOf(personId: string) {
   return db().select().from(achievement).where(eq(achievement.personId, personId));
@@ -180,13 +176,6 @@ describe("insignias: hechos", () => {
     expect(facts.PALABRA_A_PALABRA[0]?.label).toBe("2024-05-10");
   });
 });
-
-/** Trivia publicada con una pregunta de dos opciones; la correcta es la 0. */
-async function seedTrivia(termId: string): Promise<string> {
-  const challengeId = await seedChallenge(termId);
-  await seedQuestion(challengeId);
-  return challengeId;
-}
 
 describe("insignias: desbloqueo y revocación", () => {
   beforeEach(async () => {

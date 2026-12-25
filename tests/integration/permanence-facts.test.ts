@@ -278,9 +278,9 @@ describe("cargador de hechos", () => {
   });
 });
 
-// Caracterización: lo que el cargador decide de cada persona antes de que el cálculo la vea. Nuevo
-// es quien ingresó en este término o retomó como nuevo, salvo que se reporte como activo (Est. art.
-// 5 par. 1); el estado y la prueba son de la persona, no del comité.
+// Lo que el cargador decide de cada persona antes de que el cálculo la vea. Nuevo es quien ingresó
+// en este término o retomó como nuevo, salvo que se reporte como activo (Est. art. 5 par. 1); el
+// estado y la prueba son de la persona, no del comité.
 describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueba", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -398,9 +398,9 @@ describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueb
   });
 });
 
-// Caracterización: con qué requisito de asambleas llega cada persona al cálculo. El de un miembro
-// activo es su ajuste o, si no tiene, el del término; quien no está activo llega con el del término
-// aunque tenga un ajuste, que sale de las ocasiones ya cargadas y no de la lectura de asambleas.
+// Con qué requisito de asambleas llega cada persona al cálculo. El de un miembro activo es su
+// ajuste o, si no tiene, el del término; quien no está activo llega con el del término aunque tenga
+// un ajuste, que sale de las ocasiones ya cargadas y no de la lectura de asambleas.
 describe("cargador de hechos: el requisito de asambleas de cada persona", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -590,9 +590,8 @@ async function growingTerm() {
   return { termId, grow };
 }
 
-// DT-223: la permanencia de una persona se arma con sus filas. Antes leía a todos los miembros
-// activos, todos los ajustes del término y todas las asistencias a sus asambleas para quedarse con un
-// requisito.
+// La permanencia de una persona se arma con sus filas, sin leer a los demás miembros, sus ajustes
+// ni sus asistencias.
 describe("la permanencia de una persona no carga a toda la OE", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -628,8 +627,8 @@ describe("la permanencia de una persona no carga a toda la OE", () => {
   });
 });
 
-// DT-326 (a): el requisito «del término» sale de las ocasiones que la permanencia ya leyó. Antes
-// `participation` volvía a leer las asambleas del término para derivarlo por su lado.
+// El requisito «del término» sale de las ocasiones que la permanencia ya leyó: `participation` no
+// las vuelve a leer.
 describe("la permanencia de una persona lee las ocasiones del término una sola vez", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());

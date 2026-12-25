@@ -39,10 +39,10 @@ import {
   seedCheckIn,
   seedMember,
   seedOccasion,
-  seedQuestion,
   seedTerm,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -51,10 +51,6 @@ import { truncateAll } from "./db";
 // concurrencia, administración manual y ciclo de vida de campañas.
 
 const db = () => getDb();
-
-async function enableGamification(personId: string): Promise<void> {
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
-}
 
 async function boosterOf(id: string) {
   const [row] = await db().select().from(boosterItem).where(eq(boosterItem.id, id));
@@ -85,13 +81,6 @@ async function entriesOf(personId: string, termId: string) {
     .select()
     .from(pointEntry)
     .where(and(eq(pointEntry.personId, personId), eq(pointEntry.termId, termId)));
-}
-
-/** Trivia publicada con una pregunta de dos opciones; la correcta es la 0. */
-async function seedTrivia(termId: string, overrides: Parameters<typeof seedChallenge>[1] = {}) {
-  const challengeId = await seedChallenge(termId, overrides);
-  await seedQuestion(challengeId);
-  return challengeId;
 }
 
 async function answerTrivia(personId: string, challengeId: string) {

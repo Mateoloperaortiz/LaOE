@@ -36,7 +36,6 @@ import {
   pointEntry,
   reward,
 } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -46,11 +45,11 @@ import {
   seedCommitteeMembership,
   seedMember,
   seedOccasion,
-  seedQuestion,
   seedTerm,
   seedVeteran,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -58,10 +57,6 @@ import { truncateAll } from "./db";
 // presencial sobre los check-ins.
 
 const db = () => getDb();
-
-async function enableGamification(personId: string): Promise<void> {
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
-}
 
 async function participationOf(challengeId: string, personId: string) {
   const [row] = await db()
@@ -79,13 +74,6 @@ async function participationOf(challengeId: string, personId: string) {
 async function outboxTypes(): Promise<string[]> {
   const rows = await db().select({ type: outbox.eventType }).from(outbox);
   return rows.map((row) => row.type);
-}
-
-/** Trivia publicada con una pregunta de dos opciones; la correcta es la 0. */
-async function seedTrivia(termId: string, overrides: Parameters<typeof seedChallenge>[1] = {}) {
-  const challengeId = await seedChallenge(termId, overrides);
-  await seedQuestion(challengeId);
-  return challengeId;
 }
 
 /** Un reto presencial de 5 puntos en una ocasión de 10 que se aprueba a mano, y la persona ya registrada. */

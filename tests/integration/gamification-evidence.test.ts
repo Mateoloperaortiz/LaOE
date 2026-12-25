@@ -24,7 +24,6 @@ import {
   challengeParticipation,
   reward,
 } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { outbox } from "@/modules/system/schema";
 import { deleteObject, getObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
@@ -36,6 +35,7 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
+import { enableGamification } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -90,7 +90,7 @@ async function submitAndProcess(
 ) {
   const termId = await seedTerm();
   const personId = await seedMember(input.email);
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const key = evidenceKey(personId, input.declaredType, input.fileName);
   keys.push(key);
@@ -125,7 +125,7 @@ async function submitAndProcess(
 async function uploadedForMission(email: string, fileName: string, keys: string[]) {
   const termId = await seedTerm();
   const personId = await seedMember(email);
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const key = evidenceKey(personId, "image/jpeg", fileName);
   keys.push(key);

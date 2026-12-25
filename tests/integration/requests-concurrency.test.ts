@@ -36,10 +36,10 @@ import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-148: decidir y retirar una solicitud toman su fila con candado y recién después miran si sigue
-// pendiente. Estas pruebas los llaman a la vez: aprobar un retiro da de baja, así que una segunda
-// decisión que no esperara repetiría la auditoría y el correo, y un retiro de la solicitud que no
-// esperara dejaría a la persona dada de baja con su solicitud «retirada».
+// Decidir y retirar una solicitud toman su fila con candado y recién después miran si sigue
+// pendiente. Aprobar un retiro da de baja: una segunda decisión que no esperara repetiría la
+// auditoría y el correo, y un retiro de la solicitud que no esperara dejaría a la persona dada de
+// baja con su solicitud «retirada».
 
 const db = () => getDb();
 
@@ -157,10 +157,9 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
   });
 });
 
-// DT-316: aprobar un cambio de comité arma el término siguiente desde los comités vivos de la persona.
-// Los leía antes de abrir su transacción, así que un cambio de sus comités que confirmara entre esa
-// lectura y la escritura quedaba fuera del término siguiente. El candado de la solicitud no lo evita:
-// serializa dos decisiones de la misma solicitud, no la aprobación con quien cambia los comités.
+// Aprobar un cambio de comité arma el término siguiente desde los comités vivos de la persona, y
+// los lee con su fila tomada. El candado de la solicitud no alcanza: serializa dos decisiones de la
+// misma solicitud, no la aprobación con quien cambia los comités.
 describe("aprobar un cambio de comité mientras otro comando cambia los comités de la persona", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -221,10 +220,8 @@ describe("aprobar un cambio de comité mientras otro comando cambia los comités
   });
 });
 
-// DT-325: la dirección de un comité cambiaba los cargos de un miembro sin tomar la fila de su
-// membresía, que es lo que toma la aprobación antes de leer los cargos que copia al término
-// siguiente (ADR-121). Un cambio de cargos ya escrito y sin confirmar no pasaba al término
-// siguiente.
+// La dirección de un comité cambia los cargos de un miembro con la fila de su membresía tomada, que
+// es lo que toma la aprobación antes de leer los cargos que copia al término siguiente (ADR-121).
 describe("aprobar un cambio de comité mientras la dirección cambia los cargos de la persona", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);

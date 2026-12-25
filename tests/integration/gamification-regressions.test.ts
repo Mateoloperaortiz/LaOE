@@ -42,6 +42,7 @@ import {
   seedTerm,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
 import { uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
@@ -53,7 +54,7 @@ afterAll(closeDb);
 async function presential(approval: "MANUAL" | "AUTO" = "AUTO") {
   const termId = await seedTerm();
   const personId = await seedMember("revision.gamificacion@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const occasion = await seedOccasion(termId, { points: 10, approval });
   const challengeId = await seedChallenge(termId, {
     kind: "PRESENTIAL",
@@ -120,7 +121,7 @@ it("no revive el premio de un reto cancelado al reaprobar su asistencia", async 
 it("absorbe envíos simultáneos y conserva el replay después del cierre", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("replay.concurrente@test.dev");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId);
   await seedQuestion(challengeId, { prompt: "¿Una?", options: ["A", "B"] });
   const input = { challengeId, requestId: randomUUID(), answers: [0] };
@@ -143,7 +144,7 @@ it("absorbe envíos simultáneos y conserva el replay después del cierre", asyn
 it("reintenta la evidencia con las mismas claves aunque el original ya se haya eliminado", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("replay.evidencia@test.dev");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const key = `evidence/${personId}/replayevidenciaprueba.jpg`;
   const bytes = await noisyPhoto().jpeg().toBuffer();
@@ -241,7 +242,7 @@ it("revisión: anular la asistencia revierte el premio aunque el reto esté canc
 it("revisión: apagar la bandera no impide revertir un BOOST ya entregado", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("revision.bandera@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const occasion = await seedOccasion(termId, { points: 10, approval: "AUTO" });
   await seedBooster(personId, termId, "PLUS_50", { targetOccasionId: occasion.id });
   const result = await checkInSelfAs({ personId, ip: null }, { publicId: occasion.publicId });
@@ -271,7 +272,7 @@ it("revisión: con la bandera apagada no emite boosters por un check-in ordinari
 it("revisión: requestId repetido con respuestas distintas se rechaza", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("revision.request@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId);
   await seedQuestion(challengeId, { prompt: "¿Una?", options: ["A", "B"] });
   const requestId = randomUUID();
@@ -286,7 +287,7 @@ it("revisión: requestId repetido con respuestas distintas se rechaza", async ()
 it("revisión: dos check-ins que compiten por el booster completan ambas asistencias", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("revision.carrera@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const first = await seedOccasion(termId, { points: 10, approval: "AUTO" });
   const second = await seedOccasion(termId, { points: 10, approval: "AUTO" });
   const boosterId = await seedBooster(personId, termId);

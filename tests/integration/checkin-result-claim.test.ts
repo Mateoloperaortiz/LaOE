@@ -20,10 +20,9 @@ import { truncateAll } from "./db";
 // El `r` de la dirección de `/a/[publicId]` (ADR-120): la action redirige con él recién escrita la
 // asistencia, pero cualquiera con sesión lo puede escribir a mano. Un resultado que anuncia un
 // registro vale solo con la fila que lo respalda; sin ella no pinta nada y decide la fila. Esta
-// matriz fija, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
-// marca y si lleva el sello, antes de juntar las dos listas que la página tenía de esos resultados
-// (DT-312, inciso 6). La pantalla se monta entera contra Postgres; solo se reemplaza quién tiene la
-// sesión.
+// matriz dice, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
+// marca y si lleva el sello. La pantalla se monta entera contra Postgres; solo se reemplaza quién
+// tiene la sesión.
 
 const db = () => getDb();
 

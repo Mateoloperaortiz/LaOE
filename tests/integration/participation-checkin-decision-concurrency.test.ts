@@ -29,13 +29,13 @@ import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { setConfigAs } from "@/modules/system";
 import { outbox } from "@/modules/system/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tLabels } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import {
   heldThenSettled,
   holdCommand,
+  holdTerm,
   holdTransaction,
   outcome,
   waitingForLock,
@@ -56,13 +56,6 @@ const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED", "EXCUSED"] as 
 /** El estado como lo nombra el error de transición (T-676). */
 function notApplicable(status: (typeof STATUSES)[number]): string {
   return t("T-676", { estado: (tLabels("T-597", STATUSES)[status] ?? "").toLowerCase() });
-}
-
-/** Retiene la fila del término como la retiene el cierre de puntos (`for update`). */
-function holdTerm(termId: string) {
-  return holdTransaction((tx) =>
-    tx.select({ id: term.id }).from(term).where(eq(term.id, termId)).for("update"),
-  );
 }
 
 /** Retiene el reto presencial de la ocasión: quien decide una asistencia se detiene al llegar a él. */

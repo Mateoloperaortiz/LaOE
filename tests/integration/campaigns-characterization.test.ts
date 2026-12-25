@@ -51,10 +51,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Caracterización del lote de una campaña (ADR-038) antes de tocarlo (ADR-109): lo que hoy funciona
-// queda fijado en verde, por el tick que exporta `comms` y con el transporte de pruebas; los
-// defectos quedan después, cada uno con su fila del ledger y su ticket, ya corregidos y como
-// pruebas corrientes (`fixedDefect`). Al final, lo que el lote hace desde ADR-115.
+// El lote de una campaña (ADR-038, ADR-115), por el tick que exporta `comms` y con el transporte de
+// pruebas: qué se envía y qué queda escrito; después, las carreras y las caídas que alguna vez
+// dejaron correos repetidos o perdidos; y al final, el orden, los contadores y el cierre.
 
 const db = () => getDb();
 
@@ -427,9 +426,8 @@ const settle = (work: Promise<unknown>): Promise<string | null> => work.then(() 
 const SCENARIO_DEADLINE_MS = 15_000;
 
 /**
- * Un defecto que la caracterización dejó escrito en rojo (`it.fails`) y que ya se corrigió: el mismo
- * escenario y la misma afirmación, ahora como prueba corriente. `observe` arma el escenario y devuelve
- * lo que pasó; `expectFixed` afirma lo que tiene que pasar. El escenario tiene que armarse y terminar.
+ * Un escenario que puede quedarse esperando: `observe` lo arma y devuelve lo que pasó, con un plazo
+ * propio, y `expectFixed` afirma lo que tiene que pasar.
  */
 function fixedDefect<T>(
   title: string,
@@ -495,8 +493,8 @@ async function deadlockTimeoutMs(): Promise<number> {
 }
 
 describe("los defectos que la caracterización le encontró al lote", () => {
-  // DT-067, corregido en #145 (ADR-115): el lote marcaba a los enviados en la misma transacción en
-  // la que enviaba, y al caerse la transacción los correos ya habían salido.
+  // El lote no marca a los enviados en la misma transacción en la que envía: si esa se cae, los
+  // correos ya salieron.
   fixedDefect(
     "un lote que se cae después de enviar no les repite el correo a quienes ya lo recibieron",
     async () => {
@@ -520,8 +518,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
     },
   );
 
-  // DT-068, corregido en #145: cancelar tomaba la campaña y esperaba al lote, que la necesitaba
-  // para registrar su mensaje.
+  // Cancelar toma la campaña, que el lote necesita para registrar su mensaje.
   fixedDefect(
     "cancelar con un lote en curso no los deja esperándose: la campaña queda cancelada y los contadores dicen lo que salió",
     async () => {
@@ -576,8 +573,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
     },
   );
 
-  // DT-066, corregido en #146: una campaña trataba el rechazo por cuota como uno definitivo y
-  // dejaba fallido para siempre a quien le faltaba el correo.
+  // El rechazo por cuota no es definitivo: a quien le falta el correo le llega después.
   fixedDefect(
     "con la cuota del proveedor agotada, a quien le faltaba el correo queda pendiente y lo recibe cuando vuelve el cupo",
     async () => {
@@ -618,7 +614,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
     },
   );
 
-  // DT-112, corregido en #145: cada lote recontaba sin ver al otro.
+  // Cada lote recuenta viendo lo que marcó el otro.
   fixedDefect(
     "dos lotes a la vez dejan la campaña cerrada y con los contadores de lo que salió",
     async () => {
@@ -966,7 +962,7 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
   it("lo que un lote interrumpido dejó reclamado no sale antes de que venza el reclamo, y al vencer sale", async () => {
     const roster = await seedRecipients(5);
     const id = await scheduleCampaign(5);
-    // Como en DT-067: el proveedor acepta el tercer correo y su registro falla, así que el lote se cae.
+    // El proveedor acepta el tercer correo y su registro falla, así que el lote se cae.
     useTransports({ overflow: (_mail, call) => (call === 3 ? "ses_\u0000" : `ses_${call}`) });
 
     expect(await settle(runCampaignTick(minute(0)))).toEqual(expect.any(String));
@@ -1002,7 +998,7 @@ describe("el lote reclama, envía sin transacción abierta y marca a cada destin
   it("cuando no caben todos, el relevo de un lote caído retoma primero a los que ese lote dejó reclamados y solo con el lugar que le sobra toma a quien nadie había reclamado", async () => {
     const roster = await seedRecipients(5);
     const id = await scheduleCampaign(3);
-    // Como en DT-067: el proveedor acepta el segundo correo y su registro falla, así que el lote se cae
+    // El proveedor acepta el segundo correo y su registro falla, así que el lote se cae
     // con un enviado y dos reclamados sin marcar. A los otros dos no los alcanzó a reclamar nadie.
     useTransports({ overflow: (_mail, call) => (call === 2 ? "ses_\u0000" : `ses_${call}`) });
     expect(await settle(runCampaignTick(minute(0)))).toEqual(expect.any(String));
@@ -1169,7 +1165,7 @@ describe("el cupo cuando un lote se cae, sigue vivo o cruza la medianoche (ADR-1
     const roster = await seedRecipients(5);
     const id = await scheduleForNight(2);
     await setReserve(DAILY_LIMIT - 3);
-    // El proveedor acepta el primer correo y su registro falla, como en DT-067: el lote se cae con sus
+    // El proveedor acepta el primer correo y su registro falla, y el lote se cae con sus
     // dos destinatarios reclamados y sin ningún correo anotado.
     useTransports({
       overflow: null,
@@ -1744,11 +1740,10 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
   });
 });
 
-// DT-114: una campaña `SENDING` sin ningún `PENDING` no la cerraba ningún tick, porque solo
-// recuenta quien marca a un destinatario. No hay comando que la deje así, y por eso las pruebas
-// escriben el estado a mano: es lo que dejaba la carrera de DT-112 antes de ADR-115, y lo que deja
-// un destinatario que desaparece con su persona (`campaign_recipient.person_id` es `ON DELETE
-// CASCADE`).
+// Una campaña `SENDING` sin ningún `PENDING`: solo recuenta quien marca a un destinatario, así que
+// la cierra el tick. No hay comando que la deje así, y por eso las pruebas escriben el estado a
+// mano: es lo que deja un destinatario que desaparece con su persona
+// (`campaign_recipient.person_id` es `ON DELETE CASCADE`).
 describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)", () => {
   /** El pendiente desaparece sin que ningún lote lo marque, como si se borrara su persona. */
   function dropPending(campaignId: string) {
@@ -1788,7 +1783,7 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
     const roster = await seedRecipients(3);
     const id = await scheduleCampaign(10);
     expect(await runCampaignTick(minute(0))).toEqual({ started: 1, sent: 3 });
-    // Como la dejaba DT-112: los tres marcados, la campaña en curso y el recuento del lote que perdió.
+    // Los tres marcados, la campaña en curso y el recuento del lote que perdió.
     await db()
       .update(campaign)
       .set({ status: "SENDING", finishedAt: null, sentCount: 1 })
