@@ -55,11 +55,7 @@ export function CommunicationView({
     <div className="flex flex-col gap-8">
       {canManageBoard ? <Pieces slug={slug} pieces={pieces} /> : null}
       {panel === "pieza" ? (
-        <ResourcePanel
-          title={tList("T-5178")[5]}
-          closeHref={areaHref(slug, "comunicacion")}
-          closeLabel={t("T-291")}
-        >
+        <ResourcePanel title={tList("T-5178")[5]} closeHref={areaHref(slug, "comunicacion")}>
           <CreativeForm
             directors={directors}
             id={createId()}

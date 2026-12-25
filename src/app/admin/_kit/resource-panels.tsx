@@ -36,7 +36,6 @@ export async function batchPanel(
       key={`${resource.key}:lote`}
       title={t("T-4938", { acción: action.label })}
       closeHref={href}
-      closeLabel={t("T-291")}
     >
       <div className="flex flex-col gap-4">
         <p className="font-semibold">{t("T-4939", { n: applies.length, total: found.length })}</p>
@@ -92,7 +91,6 @@ export async function formPanel(
       key={`${resource.key}:${editId ?? "new"}`}
       title={`${editId ? t("T-252") : t("T-251")} · ${resource.names.singular}`}
       closeHref={href}
-      closeLabel={t("T-291")}
     >
       <ResourceForm
         resourceKey={resource.key}

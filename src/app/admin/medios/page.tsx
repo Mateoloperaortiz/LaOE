@@ -93,7 +93,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/admin/medi
       />
       <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
       {uploading ? (
-        <ResourcePanel title={t("T-356")} closeHref={hrefFor(page)} closeLabel={t("T-291")}>
+        <ResourcePanel title={t("T-356")} closeHref={hrefFor(page)}>
           <MediaUploader
             successHref={hrefFor(1, { subido: "1" })}
             allowedTypes={[...MEDIA_LIMITS.types]}

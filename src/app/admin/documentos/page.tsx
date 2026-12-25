@@ -51,7 +51,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/admin/
       <DocumentsTable rows={rows} empty={q ? t("T-256") : t("T-1462")} />
       <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
       {uploading ? (
-        <ResourcePanel title={t("T-1460")} closeHref={hrefFor(page)} closeLabel={t("T-291")}>
+        <ResourcePanel title={t("T-1460")} closeHref={hrefFor(page)}>
           <DocumentUploader
             kindCodes={DOCUMENT_KINDS}
             minBytes={DOCUMENT_MIN_BYTES}

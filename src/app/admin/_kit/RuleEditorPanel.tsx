@@ -1,7 +1,7 @@
 import type { Rule } from "@/modules/permanence";
 import { RuleForm } from "@/modules/permanence/components/RuleForm";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { t, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 import { ruleFormLabels, ruleFormValues } from "./rule-form";
 
 /** El editor de un criterio, o el de uno nuevo si no llega `rule`; lo usan GH y el comité. */
@@ -21,11 +21,7 @@ export function RuleEditorPanel({
   error: string;
 }) {
   return (
-    <ResourcePanel
-      title={rule ? rule.label : tList("T-715")[0]}
-      closeHref={closeHref}
-      closeLabel={t("T-291")}
-    >
+    <ResourcePanel title={rule ? rule.label : tList("T-715")[0]} closeHref={closeHref}>
       <RuleForm
         action={action}
         values={ruleFormValues(rule)}

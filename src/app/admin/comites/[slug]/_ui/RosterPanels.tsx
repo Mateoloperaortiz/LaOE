@@ -96,7 +96,7 @@ export async function AddPanel({
     requireConfig("committees.max"),
   ]);
   return (
-    <ResourcePanel title={t("T-2147")} closeHref={areaHref(slug, area)} closeLabel={t("T-291")}>
+    <ResourcePanel title={t("T-2147")} closeHref={areaHref(slug, area)}>
       <div className="flex flex-col gap-4">
         <ActionForm
           key={q}

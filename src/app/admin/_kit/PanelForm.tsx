@@ -35,7 +35,7 @@ export function PanelForm({
   children,
 }: PanelFormProps) {
   return (
-    <ResourcePanel title={title} closeHref={closeHref} closeLabel={t("T-291")}>
+    <ResourcePanel title={title} closeHref={closeHref}>
       {intro}
       <RecordForm action={action} hidden={hidden} className="flex flex-col gap-4">
         {children}

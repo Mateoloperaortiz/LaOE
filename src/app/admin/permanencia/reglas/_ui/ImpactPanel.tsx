@@ -1,6 +1,6 @@
 import type { previewImpact } from "@/modules/permanence";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { t, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 
 type Impact = NonNullable<Awaited<ReturnType<typeof previewImpact>>>;
 
@@ -15,7 +15,7 @@ export function ImpactPanel({ impact, closeHref }: { impact: Impact; closeHref: 
     [average, `${impact.average} %`],
   ];
   return (
-    <ResourcePanel title={title} closeHref={closeHref} closeLabel={t("T-291")}>
+    <ResourcePanel title={title} closeHref={closeHref}>
       <dl className="grid grid-cols-2 gap-4">
         {figures.map(([label, value]) => (
           <div

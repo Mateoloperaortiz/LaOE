@@ -65,7 +65,7 @@ export async function BonusPanel({
   const back = withQuery(path, { termId, filtro: filter });
   if (!personId) {
     return (
-      <ResourcePanel title={t("T-4860")} closeHref={back} closeLabel={t("T-291")}>
+      <ResourcePanel title={t("T-4860")} closeHref={back}>
         <PersonPicker termId={termId} filter={filter} />
       </ResourcePanel>
     );
@@ -88,7 +88,7 @@ export async function BonusPanel({
   }));
 
   return (
-    <ResourcePanel title={t("T-4860")} closeHref={back} closeLabel={t("T-291")}>
+    <ResourcePanel title={t("T-4860")} closeHref={back}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {preview && person ? (
           <p className="min-w-0 break-words font-semibold">{personLabel(person)}</p>

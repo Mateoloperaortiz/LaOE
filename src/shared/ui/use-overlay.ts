@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type RefObject, useCallback, useEffect, useSyncExternalStore, useTransition } from "react";
 
-// Piezas comunes del panel de detalle y la hoja inferior. La URL es la fuente de verdad: abrir es
+// Piezas comunes de los paneles y la hoja inferior. La URL es la fuente de verdad: abrir es
 // llegar a una dirección con el registro o la hoja, y cerrar es volver a `closeHref`.
 
 const WIDE = "(min-width: 80rem)";
@@ -57,17 +57,60 @@ export function useFocusOnOpen(heading: RefObject<HTMLElement | null>, active = 
   }, [heading, active]);
 }
 
-/** Abre un `<dialog>` como modal mientras el componente vive, y bloquea el desplazamiento de la página. */
+/** Abre el `<dialog>` como modal y bloquea el desplazamiento de la página; devuelve cómo cerrarlo. */
+function openModal(dialog: HTMLDialogElement): () => void {
+  const previousOverflow = document.body.style.overflow;
+  if (!dialog.open) dialog.showModal();
+  document.body.style.overflow = "hidden";
+  return () => {
+    dialog.close();
+    document.body.style.overflow = previousOverflow;
+  };
+}
+
+/** Un `<dialog>` abierto como modal mientras el componente vive. */
 export function useModalDialog(dialog: RefObject<HTMLDialogElement | null>, active = true) {
   useEffect(() => {
-    const element = dialog.current;
-    if (!active || !element) return;
-    const previousOverflow = document.body.style.overflow;
-    if (!element.open) element.showModal();
-    document.body.style.overflow = "hidden";
-    return () => {
-      element.close();
-      document.body.style.overflow = previousOverflow;
-    };
+    if (active && dialog.current) return openModal(dialog.current);
   }, [dialog, active]);
+}
+
+function findLink(href: string) {
+  return [...document.querySelectorAll<HTMLAnchorElement>("a[href]")].find(
+    (link) => link.getAttribute("href") === href,
+  );
+}
+
+/**
+ * El diálogo de un panel. Al abrir, el foco va al título; al cerrar vuelve a lo que lo tenía antes, al
+ * enlace con la misma dirección si la lista se volvió a dibujar o, si no hay ninguno, al título de la
+ * pantalla. Quién tenía el foco se anota antes de abrir, porque `showModal()` lo mueve adentro.
+ */
+export function useModalPanel(
+  dialog: RefObject<HTMLDialogElement | null>,
+  heading: RefObject<HTMLElement | null>,
+) {
+  useEffect(() => {
+    if (!dialog.current) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const openerHref = opener?.closest("a")?.getAttribute("href");
+    const closeModal = openModal(dialog.current);
+    heading.current?.focus({ preventScroll: true });
+    return () => {
+      closeModal();
+      requestAnimationFrame(() => {
+        const target =
+          opener?.isConnected && opener !== document.body
+            ? opener
+            : openerHref && findLink(openerHref);
+        if (target) {
+          target.focus({ preventScroll: true });
+          return;
+        }
+        const pageTitle = document.querySelector<HTMLElement>("main h1");
+        pageTitle?.setAttribute("tabindex", "-1");
+        pageTitle?.focus({ preventScroll: true });
+      });
+    };
+  }, [dialog, heading]);
 }
