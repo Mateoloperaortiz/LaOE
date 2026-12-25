@@ -1,10 +1,13 @@
 import { expect } from "@playwright/test";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
+import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
+import { addDays } from "@/shared/lib/dates-pure";
 import { copyPattern } from "../helpers/copy";
 import { openActivity } from "./activities";
-import { withinTermInput } from "./calendar";
+import { E2E_CALENDAR, E2E_TERM, withinTermInput } from "./calendar";
 import { test } from "./fixtures";
 import { drainEvents } from "./outbox";
 import { subscribeDevice } from "./push-device";
@@ -13,10 +16,11 @@ import { openAs } from "./sessions";
 // Un recordatorio vence cuando su ocasión empieza (ADR-122) y el outbox se drena con la hora real:
 // el aviso de una actividad de hoy a las 23:00 se descartaría en una corrida posterior a esa hora.
 // Por eso la actividad es de mañana, y `at` fija la hora del tick (07:00 de Bogotá de ese día), no la
-// de la entrega. El último día del término no hay mañana dentro de él (`withinTermInput`): ese día,
-// de 23:00 a 23:59, la prueba falla.
+// de la entrega. El término se alarga un día para que también el último tenga un mañana.
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-recordatorio";
+const LONGER_TERM = { ...E2E_TERM, endsOn: addDays(E2E_TERM.endsOn, 1) };
+const TOMORROW = { ...E2E_CALENDAR, current: LONGER_TERM };
 const TITLE = `e2e-recordatorio-${Date.now().toString(36)}`;
 
 test("registrar dispositivo y recibir el recordatorio de la actividad", async ({ browser }) => {
@@ -29,9 +33,13 @@ test("registrar dispositivo y recibir el recordatorio de la actividad", async ({
   await test.step("el tick de las 07:00 deja el recordatorio en el registro de mensajes", async () => {
     const page = await openAs(browser, "admin");
 
-    await openActivity(page, TITLE, withinTermInput(23));
+    await getDb()
+      .update(term)
+      .set({ endsOn: LONGER_TERM.endsOn })
+      .where(eq(term.code, LONGER_TERM.code));
+    await openActivity(page, TITLE, withinTermInput(23, TOMORROW));
 
-    const at = new Date(`${withinTermInput(7)}:00-05:00`).toISOString();
+    const at = new Date(`${withinTermInput(7, TOMORROW)}:00-05:00`).toISOString();
     await enqueueEvent(getDb(), { type: "participation.reminders", payload: { at } });
     await drainEvents();
 
