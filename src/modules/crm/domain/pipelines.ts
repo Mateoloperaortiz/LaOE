@@ -75,19 +75,14 @@ export async function listPipelineOptions(): Promise<
 export async function listPipelines(
   params: PipelineListParams,
 ): Promise<{ rows: PipelineListRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(pipeline.name, `%${params.q}%`));
-  }
-  if ((PIPELINE_KINDS as readonly string[]).includes(params.kind ?? "")) {
-    conditions.push(eq(pipeline.kind, params.kind as PipelineKind));
-  }
-  if (params.archived === "yes") {
-    conditions.push(eq(pipeline.isArchived, true));
-  } else if (params.archived === "no") {
-    conditions.push(eq(pipeline.isArchived, false));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const kind = PIPELINE_KINDS.find((item) => item === params.kind);
+  const where = and(
+    params.q ? ilike(pipeline.name, `%${params.q}%`) : undefined,
+    kind && eq(pipeline.kind, kind),
+    params.archived === "yes" || params.archived === "no"
+      ? eq(pipeline.isArchived, params.archived === "yes")
+      : undefined,
+  );
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -192,68 +187,71 @@ export async function setPipelineArchived(
   });
 }
 
-async function requireStage(ctx: CommandContext, stageId: string): Promise<StageRecord> {
+/** ADR-122: la etapa de otro pipeline responde como una que no existe. */
+async function requireStage(
+  ctx: CommandContext,
+  stageId: string,
+  scope: PipelineScope,
+): Promise<StageRecord> {
   const [stage] = await ctx.tx.select().from(pipelineStage).where(eq(pipelineStage.id, stageId));
   if (!stage) {
     throw new DomainError(t("T-032"));
   }
+  assertInPipeline(stage, scope);
   return stage;
 }
 
 /**
- * Crea una etapa al final o renombra y marca una existente; nunca ganada y perdida a la vez
- * (T-979). Las tarjetas que ya están en la etapa siguen su marca (ADR-118): si la etapa queda
- * ganada o perdida, las que estaban abiertas se cierran con la fecha de ahora; si queda abierta,
- * las cerradas se reabren. Una tarjeta que ya estaba cerrada conserva su fecha, también de ganada a
- * perdida.
+ * Las tarjetas que ya están en la etapa siguen su marca (ADR-118): si queda ganada o perdida, las
+ * abiertas se cierran con la fecha de ahora; si queda abierta, las cerradas se reabren. Una que ya
+ * estaba cerrada conserva su fecha, también de ganada a perdida.
  */
-export async function saveStage(
+async function updateStage(
   ctx: CommandContext,
   pipelineId: string,
-  stageId: string | null,
+  stageId: string,
   input: StageInput,
 ): Promise<{ id: string }> {
-  if (input.isWon && input.isLost) {
-    throw new DomainError(t("T-979"), "isLost");
+  // La etapa se lee bajo candado: mover una tarjeta hacia ella la lee con candado compartido, así
+  // que espera a que la marca quede guardada, y la marca espera a un movimiento sin confirmar.
+  const [stage] = await ctx.tx
+    .select()
+    .from(pipelineStage)
+    .where(eq(pipelineStage.id, stageId))
+    .for("no key update");
+  if (!stage || stage.pipelineId !== pipelineId) {
+    throw new DomainError(t("T-032"));
   }
-  if (stageId) {
-    // La etapa se lee bajo candado: mover una tarjeta hacia ella la lee con candado compartido, así
-    // que espera a que la marca quede guardada, y la marca espera a un movimiento sin confirmar.
-    const [stage] = await ctx.tx
-      .select()
-      .from(pipelineStage)
-      .where(eq(pipelineStage.id, stageId))
-      .for("no key update");
-    if (!stage || stage.pipelineId !== pipelineId) {
-      throw new DomainError(t("T-032"));
-    }
-    await ctx.tx
-      .update(pipelineStage)
-      .set({ name: input.name, isWon: input.isWon, isLost: input.isLost })
-      .where(eq(pipelineStage.id, stageId));
-    const closes = input.isWon || input.isLost;
-    const touched = await ctx.tx
-      .update(card)
-      .set({ closedAt: closedAtForStage(input) })
-      .where(
-        and(eq(card.stageId, stageId), closes ? isNull(card.closedAt) : isNotNull(card.closedAt)),
-      )
-      .returning({ id: card.id });
-    const cards =
-      touched.length === 0
-        ? null
-        : closes
-          ? { closedCards: touched.length }
-          : { reopenedCards: touched.length };
-    await ctx.audit({
-      action: "pipeline.stage-updated",
-      entityType: "pipeline",
-      entityId: pipelineId,
-      before: { name: stage.name, isWon: stage.isWon, isLost: stage.isLost },
-      after: { ...input, ...cards },
-    });
-    return { id: stageId };
-  }
+  await ctx.tx
+    .update(pipelineStage)
+    .set({ name: input.name, isWon: input.isWon, isLost: input.isLost })
+    .where(eq(pipelineStage.id, stageId));
+  const closes = input.isWon || input.isLost;
+  const touched = await ctx.tx
+    .update(card)
+    .set({ closedAt: closedAtForStage(input) })
+    .where(
+      and(eq(card.stageId, stageId), closes ? isNull(card.closedAt) : isNotNull(card.closedAt)),
+    )
+    .returning({ id: card.id });
+  const affected = touched.length;
+  const cards = closes ? { closedCards: affected } : { reopenedCards: affected };
+  await ctx.audit({
+    action: "pipeline.stage-updated",
+    entityType: "pipeline",
+    entityId: pipelineId,
+    before: { name: stage.name, isWon: stage.isWon, isLost: stage.isLost },
+    after: { ...input, ...(affected > 0 ? cards : null) },
+  });
+  return { id: stageId };
+}
+
+/** La etapa nueva queda al final. */
+async function createStage(
+  ctx: CommandContext,
+  pipelineId: string,
+  input: StageInput,
+): Promise<{ id: string }> {
   const [last] = await ctx.tx
     .select({ max: sql<number>`coalesce(max(${pipelineStage.sortOrder}), -1)`.mapWith(Number) })
     .from(pipelineStage)
@@ -280,6 +278,21 @@ export async function saveStage(
   return row;
 }
 
+/** Crea una etapa o renombra y marca una existente; nunca ganada y perdida a la vez (T-979). */
+export async function saveStage(
+  ctx: CommandContext,
+  pipelineId: string,
+  stageId: string | null,
+  input: StageInput,
+): Promise<{ id: string }> {
+  if (input.isWon && input.isLost) {
+    throw new DomainError(t("T-979"), "isLost");
+  }
+  return stageId
+    ? updateStage(ctx, pipelineId, stageId, input)
+    : createStage(ctx, pipelineId, input);
+}
+
 /** Sube o baja una etapa intercambiando su orden con la vecina. */
 async function moveStage(
   ctx: CommandContext,
@@ -287,9 +300,7 @@ async function moveStage(
   direction: "up" | "down",
   scope: PipelineScope,
 ): Promise<void> {
-  const stage = await requireStage(ctx, stageId);
-  // ADR-122: la etapa de otro pipeline responde como una que no existe.
-  assertInPipeline(stage, scope);
+  const stage = await requireStage(ctx, stageId, scope);
   const stages = await ctx.tx
     .select()
     .from(pipelineStage)
@@ -325,12 +336,9 @@ export async function deleteStage(
   stageId: string,
   scope: PipelineScope,
 ): Promise<void> {
-  const stage = await requireStage(ctx, stageId);
-  // ADR-122: la etapa de otro pipeline responde como una que no existe.
-  assertInPipeline(stage, scope);
-  // La etapa se toma antes de contar sus tarjetas (ADR-122): crear una tarjeta y moverla hacia acá
-  // la toman compartida, así que el borrado espera a la que va en vuelo y la cuenta. Sin esto no la
-  // veía y terminaba en el error de la llave foránea, sin traducir.
+  const stage = await requireStage(ctx, stageId, scope);
+  // La etapa se toma antes de contar sus tarjetas: crear una tarjeta y moverla hacia acá la toman
+  // compartida, así que el borrado espera a la que va en vuelo y la cuenta.
   const [taken] = await ctx.tx
     .select({ id: pipelineStage.id })
     .from(pipelineStage)
