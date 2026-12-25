@@ -66,6 +66,57 @@ function matches(row: ComplianceRow, filter: ComplianceFilter): boolean {
  */
 const snapshotsForRender = cache((termId: string) => listSnapshots(termId));
 
+/** Una fila por comité, o una sola sin comité si la persona está exenta. */
+function complianceRows(
+  view: SnapshotView,
+  person: { fullName: string; email: string } | undefined,
+  committees: ReadonlyMap<string, string>,
+): ComplianceRow[] {
+  const mandatory = mandatoryCounts(view.mandatory);
+  const base = {
+    personId: view.personId,
+    personName: person?.fullName ?? "",
+    email: person?.email ?? "",
+    status: view.status,
+    isNew: view.isNew,
+    probation: view.probation,
+    generalTotal: view.generalTotal,
+    mandatoryMet: view.mandatory.met,
+    mandatoryAttended: mandatory.attended,
+    mandatoryTotal: mandatory.total,
+    computedAt: view.computedAt,
+    frozenAt: view.frozenAt,
+  };
+  if (view.results.length === 0 || view.status !== "ACTIVE") {
+    return [
+      {
+        ...base,
+        id: view.personId,
+        committeeId: null,
+        committeeName: "",
+        condition: null,
+        committeeTotal: 0,
+        total: view.generalTotal,
+        threshold: 0,
+        remaining: 0,
+        state: null,
+      },
+    ];
+  }
+  return view.results.map((result) => ({
+    ...base,
+    id: `${view.personId}:${result.committeeId}`,
+    committeeId: result.committeeId,
+    committeeName: committees.get(result.committeeId) ?? "",
+    condition: result.condition,
+    committeeTotal: result.committeeTotal,
+    total: result.total,
+    threshold: result.threshold,
+    remaining: result.remaining,
+    state: result.state,
+  }));
+}
+
 /** Todas las filas del término, ordenadas por nombre y comité. */
 export async function listCompliance(
   termId: string,
@@ -79,54 +130,9 @@ export async function listCompliance(
   const committees = new Map(
     (await listCommitteesByIds(committeeIds)).map((item) => [item.id, item.name]),
   );
-  const rows: ComplianceRow[] = [];
-  for (const view of snapshots) {
-    const person = people.get(view.personId);
-    const mandatory = mandatoryCounts(view.mandatory);
-    const base = {
-      personId: view.personId,
-      personName: person?.fullName ?? "",
-      email: person?.email ?? "",
-      status: view.status,
-      isNew: view.isNew,
-      probation: view.probation,
-      generalTotal: view.generalTotal,
-      mandatoryMet: view.mandatory.met,
-      mandatoryAttended: mandatory.attended,
-      mandatoryTotal: mandatory.total,
-      computedAt: view.computedAt,
-      frozenAt: view.frozenAt,
-    };
-    if (view.results.length === 0 || view.status !== "ACTIVE") {
-      rows.push({
-        ...base,
-        id: view.personId,
-        committeeId: null,
-        committeeName: "",
-        condition: null,
-        committeeTotal: 0,
-        total: view.generalTotal,
-        threshold: 0,
-        remaining: 0,
-        state: null,
-      });
-      continue;
-    }
-    for (const result of view.results) {
-      rows.push({
-        ...base,
-        id: `${view.personId}:${result.committeeId}`,
-        committeeId: result.committeeId,
-        committeeName: committees.get(result.committeeId) ?? "",
-        condition: result.condition,
-        committeeTotal: result.committeeTotal,
-        total: result.total,
-        threshold: result.threshold,
-        remaining: result.remaining,
-        state: result.state,
-      });
-    }
-  }
+  const rows = snapshots.flatMap((view) =>
+    complianceRows(view, people.get(view.personId), committees),
+  );
   return rows
     .filter((row) => matches(row, filter))
     .sort(
@@ -162,9 +168,7 @@ export async function listComplianceForExport(params: {
   if (!termId || !(await getTerm(termId))) {
     return { rows: [], total: 0 };
   }
-  const filter = COMPLIANCE_FILTERS.includes(params.filter as ComplianceFilter)
-    ? (params.filter as ComplianceFilter)
-    : "todos";
+  const filter = COMPLIANCE_FILTERS.find((item) => item === params.filter);
   const q = params.q.trim().toLowerCase();
   const rows = (await listCompliance(termId, filter)).filter(
     (row) => !q || row.personName.toLowerCase().includes(q) || row.email.toLowerCase().includes(q),

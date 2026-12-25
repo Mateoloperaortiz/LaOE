@@ -12,3 +12,10 @@ export function recomputePerson(ctx: CommandContext, termId: string, personId: s
     ),
   );
 }
+
+/** Encola el recálculo de todo el término. */
+export function recomputeTerm(ctx: CommandContext, termId: string) {
+  return ctx.emit(
+    eventOf(permanenceRecompute, { termId }, { dedupeKey: `permanence:${termId}:*` }),
+  );
+}

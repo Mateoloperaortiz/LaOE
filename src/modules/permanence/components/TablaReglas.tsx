@@ -37,6 +37,27 @@ type Props = {
   acciones: React.ReactNode;
 };
 
+function DeleteRuleForm({
+  action,
+  hidden,
+}: {
+  action: (formData: FormData) => void | Promise<void>;
+  hidden: Record<string, string>;
+}) {
+  return (
+    <ActionForm action={action} className="ml-3 inline">
+      <AdminFormBody>
+        {Object.entries(hidden).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        <AdminSubmitButton type="submit" className="underline">
+          {t("T-843")}
+        </AdminSubmitButton>
+      </AdminFormBody>
+    </ActionForm>
+  );
+}
+
 export function TablaReglas({
   titulo,
   nominal,
@@ -55,11 +76,11 @@ export function TablaReglas({
   // El cálculo de una regla llega como texto: uno que el modelo no trae cae al respaldo.
   const computationLabels: Readonly<Record<string, string>> = tLabels("T-718", COMPUTATIONS);
   const [clave, nombre, , peso, aplicaA, calculo, orden] = tList("T-716");
+  const vacia = rules.length === 0;
+  const abiertaOVacia = vacia ? sinCriterios : abierta;
   const estado = lockedAt
     ? t("T-738").split(" · ")[2]?.replace("{fecha}", formatDateTime(lockedAt))
-    : rules.length === 0
-      ? sinCriterios
-      : abierta;
+    : abiertaOVacia;
   return (
     <section
       aria-label={titulo}
@@ -72,10 +93,10 @@ export function TablaReglas({
             {t("T-713", { v: sums.veterans, n: sums.newcomers, nominal })}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Insignia fondo={lockedAt ? "naranja" : rules.length === 0 ? "paper" : "sky"}>
+            <Insignia fondo={lockedAt ? "naranja" : vacia ? "paper" : "sky"}>
               {estado ?? ""}
             </Insignia>
-            {deviates && rules.length > 0 ? (
+            {deviates && !vacia ? (
               <span className="text-sm font-semibold text-oe-navy">{t("T-714", { nominal })}</span>
             ) : null}
           </div>
@@ -85,29 +106,16 @@ export function TablaReglas({
         </div>
         <div className="flex flex-wrap gap-2">{acciones}</div>
       </div>
-      {rules.length > 0 ? (
+      {vacia ? null : (
         <AdminTableRegion label={titulo} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
-                <th scope="col" className="eyebrow py-2 pr-3 text-xs">
-                  {orden}
-                </th>
-                <th scope="col" className="eyebrow py-2 pr-3 text-xs">
-                  {nombre}
-                </th>
-                <th scope="col" className="eyebrow py-2 pr-3 text-xs">
-                  {clave}
-                </th>
-                <th scope="col" className="eyebrow py-2 pr-3 text-xs">
-                  {peso}
-                </th>
-                <th scope="col" className="eyebrow py-2 pr-3 text-xs">
-                  {aplicaA}
-                </th>
-                <th scope="col" className="eyebrow py-2 pr-3 text-xs">
-                  {calculo}
-                </th>
+                {[orden, nombre, clave, peso, aplicaA, calculo].map((columna) => (
+                  <th key={columna} scope="col" className="eyebrow py-2 pr-3 text-xs">
+                    {columna}
+                  </th>
+                ))}
                 {editHref ? <th scope="col" className="py-2" /> : null}
               </tr>
             </thead>
@@ -128,17 +136,10 @@ export function TablaReglas({
                         {t("T-252")}
                       </Link>
                       {deleteAction ? (
-                        <ActionForm action={deleteAction} className="ml-3 inline">
-                          <AdminFormBody>
-                            <input type="hidden" name="id" value={rule.id} />
-                            {Object.entries(deleteHidden).map(([name, value]) => (
-                              <input key={name} type="hidden" name={name} value={value} />
-                            ))}
-                            <AdminSubmitButton type="submit" className="underline">
-                              {t("T-843")}
-                            </AdminSubmitButton>
-                          </AdminFormBody>
-                        </ActionForm>
+                        <DeleteRuleForm
+                          action={deleteAction}
+                          hidden={{ id: rule.id, ...deleteHidden }}
+                        />
                       ) : null}
                     </td>
                   ) : null}
@@ -147,7 +148,7 @@ export function TablaReglas({
             </tbody>
           </table>
         </AdminTableRegion>
-      ) : null}
+      )}
     </section>
   );
 }

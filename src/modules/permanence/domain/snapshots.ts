@@ -1,13 +1,12 @@
 import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
-import { eventOf } from "@/domain-events/define";
-import { permanenceRecompute } from "@/domain-events/permanence";
 import { getTerm } from "@/modules/terms";
 import { permanenceSnapshot } from "../schema";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { closedResults, computePerson } from "./permanence-pure";
 import type { PersonPermanence } from "./permanence-types";
+import { recomputeTerm } from "./recompute";
 import { parseGeneral, parseMandatory, parseResults, parseStoredResults } from "./snapshot-pure";
 
 // Snapshots persistidos (ADR-036): el recompute corre por outbox con clave por término o por
@@ -172,7 +171,5 @@ function storedResults(row: { id: string; general: unknown; results: unknown }) 
 
 /** Recalcular ahora desde el admin: encola el recompute del término con su clave. */
 export function requestRecomputeAs(actor: Actor, termId: string): Promise<void> {
-  return runCommand(actor, (ctx) =>
-    ctx.emit(eventOf(permanenceRecompute, { termId }, { dedupeKey: `permanence:${termId}:*` })),
-  );
+  return runCommand(actor, (ctx) => recomputeTerm(ctx, termId));
 }

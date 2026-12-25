@@ -46,15 +46,27 @@ interface BoardComposition {
   issues: number;
 }
 
-export async function boardComposition(termId: string): Promise<BoardComposition> {
+function committeeState(
+  group: { leaderPersonId: string | null } | undefined,
+  holders: BoardSeatHolder[],
+): BoardCommitteeState {
+  if (!group) return "MISSING";
+  if (!group.leaderPersonId) return "NO_LEADER";
+  return holders.some((holder) => holder.personId === group.leaderPersonId) ? "OK" : "OTHER_LEADER";
+}
+
+/** Lo que falta por resolver en un cargo. */
+function seatIssues({ holders, committees }: BoardSeatRow): number {
+  return (
+    (holders.length === 0 ? 1 : 0) +
+    holders.filter((holder) => !holder.operational).length +
+    committees.filter((committee) => committee.state !== "OK").length
+  );
+}
+
+/** Los comités de trabajo de esos códigos en el término, con cuántos miembros vivos tiene cada uno. */
+async function loadCommitteeGroups(termId: string, codes: string[]) {
   const db = getDb();
-  const seatKinds: readonly string[] = BOARD_SEATS;
-  const appointments = (await listAppointmentsForTerm(termId)).filter((row) =>
-    seatKinds.includes(row.kind),
-  );
-  const catalog = WORK_COMMITTEES.filter(
-    (item) => item.leaderKind !== null && seatKinds.includes(item.leaderKind),
-  );
   const groups = await db
     .select({ id: workGroup.id, code: workGroup.code, leaderPersonId: workGroup.leaderPersonId })
     .from(workGroup)
@@ -62,28 +74,43 @@ export async function boardComposition(termId: string): Promise<BoardComposition
       and(
         eq(workGroup.termId, termId),
         eq(workGroup.kind, "WORK_COMMITTEE"),
-        inArray(
-          workGroup.code,
-          catalog.map((item) => item.code),
-        ),
+        inArray(workGroup.code, codes),
       ),
     );
-  const memberCounts =
-    groups.length === 0
-      ? []
-      : await db
-          .select({ groupId: workGroupMembership.groupId, n: count() })
-          .from(workGroupMembership)
-          .where(
-            and(
-              inArray(
-                workGroupMembership.groupId,
-                groups.map((group) => group.id),
-              ),
-              isNull(workGroupMembership.leftAt),
-            ),
-          )
-          .groupBy(workGroupMembership.groupId);
+  if (groups.length === 0) {
+    return [];
+  }
+  const counts = await db
+    .select({ groupId: workGroupMembership.groupId, n: count() })
+    .from(workGroupMembership)
+    .where(
+      and(
+        inArray(
+          workGroupMembership.groupId,
+          groups.map((group) => group.id),
+        ),
+        isNull(workGroupMembership.leftAt),
+      ),
+    )
+    .groupBy(workGroupMembership.groupId);
+  return groups.map((group) => ({
+    ...group,
+    members: counts.find((row) => row.groupId === group.id)?.n ?? 0,
+  }));
+}
+
+export async function boardComposition(termId: string): Promise<BoardComposition> {
+  const seatKinds: readonly string[] = BOARD_SEATS;
+  const appointments = (await listAppointmentsForTerm(termId)).filter((row) =>
+    seatKinds.includes(row.kind),
+  );
+  const catalog = WORK_COMMITTEES.filter(
+    (item) => item.leaderKind !== null && seatKinds.includes(item.leaderKind),
+  );
+  const groups = await loadCommitteeGroups(
+    termId,
+    catalog.map((item) => item.code),
+  );
   const people = await getPeopleByIds([
     ...new Set([
       ...appointments.map((row) => row.personId),
@@ -112,32 +139,18 @@ export async function boardComposition(termId: string): Promise<BoardComposition
     const committees = catalog
       .filter((item) => item.leaderKind === kind)
       .map((item): BoardSeatCommittee => {
-        const group = groups.find((row) => row.code === item.code) ?? null;
+        const group = groups.find((row) => row.code === item.code);
         const leaderId = group?.leaderPersonId ?? null;
         return {
           code: item.code,
           name: item.name,
           groupId: group?.id ?? null,
           leader: leaderId ? { personId: leaderId, name: nameOf(leaderId) } : null,
-          members: memberCounts.find((row) => row.groupId === group?.id)?.n ?? 0,
-          state: !group
-            ? "MISSING"
-            : !leaderId
-              ? "NO_LEADER"
-              : holders.some((holder) => holder.personId === leaderId)
-                ? "OK"
-                : "OTHER_LEADER",
+          members: group?.members ?? 0,
+          state: committeeState(group, holders),
         };
       });
     return { kind, holders, committees };
   });
-  const issues = seats.reduce(
-    (total, seat) =>
-      total +
-      (seat.holders.length === 0 ? 1 : 0) +
-      seat.holders.filter((holder) => !holder.operational).length +
-      seat.committees.filter((committee) => committee.state !== "OK").length,
-    0,
-  );
-  return { seats, issues };
+  return { seats, issues: seats.reduce((total, seat) => total + seatIssues(seat), 0) };
 }
