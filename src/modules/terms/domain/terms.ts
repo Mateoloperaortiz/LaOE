@@ -276,9 +276,21 @@ export async function closeTermPoints(
   return { ...before, pointsClosedAt: at };
 }
 
+/** La permanencia se cierra una sola vez y con los puntos ya cerrados. */
+export function assertPermanenceClosable(row: TermRow): void {
+  if (!row.pointsClosedAt) {
+    throw new DomainError(t("T-799", { término: row.code }));
+  }
+  if (row.permanenceClosedAt) {
+    throw new DomainError(
+      t("T-808", { término: row.code, fecha: row.permanenceClosedAt.toISOString() }),
+    );
+  }
+}
+
 /**
- * Estampa el cierre de permanencia: exige los puntos cerrados y no se reabre. Toma la fila del
- * término antes de leerla: un segundo cierre espera y recibe T-808.
+ * Estampa el cierre de permanencia, que no se reabre. Toma la fila del término antes de leerla: un
+ * segundo cierre espera y recibe T-808.
  */
 export async function closeTermPermanence(
   ctx: CommandContext,
@@ -286,14 +298,7 @@ export async function closeTermPermanence(
   at = new Date(),
 ): Promise<TermRow> {
   const before = await lockTermPoints(ctx.tx, id, "exclusive");
-  if (!before.pointsClosedAt) {
-    throw new DomainError(t("T-799", { término: before.code }));
-  }
-  if (before.permanenceClosedAt) {
-    throw new DomainError(
-      t("T-808", { término: before.code, fecha: before.permanenceClosedAt.toISOString() }),
-    );
-  }
+  assertPermanenceClosable(before);
   await ctx.tx.update(term).set({ permanenceClosedAt: at }).where(eq(term.id, id));
   await ctx.audit({
     action: "term.permanence-closed",

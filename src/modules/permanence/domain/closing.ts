@@ -6,7 +6,12 @@ import { type Actor, type CommandContext, type Executor, runCommand, type Tx } f
 import { eventOf } from "@/domain-events/define";
 import { permanenceClosed, permanenceDecided } from "@/domain-events/permanence";
 import { endMembershipAs, leaveCommitteeAs, setProbationAs } from "@/modules/people";
-import { closeTermPermanence, ensureNextTerm, getTerm } from "@/modules/terms";
+import {
+  assertPermanenceClosable,
+  closeTermPermanence,
+  ensureNextTerm,
+  getTerm,
+} from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
@@ -298,14 +303,7 @@ type DecisionInput = z.infer<typeof decisionInputSchema>;
 /** Confirmar y aplicar exigen los puntos cerrados y la permanencia abierta. */
 async function requireClosable(termId: string) {
   const term = requireFound(await getTerm(termId));
-  if (!term.pointsClosedAt) {
-    throw new DomainError(t("T-799", { término: term.code }));
-  }
-  if (term.permanenceClosedAt) {
-    throw new DomainError(
-      t("T-808", { término: term.code, fecha: term.permanenceClosedAt.toISOString() }),
-    );
-  }
+  assertPermanenceClosable(term);
   return term;
 }
 
