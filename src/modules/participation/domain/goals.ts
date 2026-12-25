@@ -1,20 +1,14 @@
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  or,
-  type SQL,
-} from "drizzle-orm";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { addDays, atHourIn } from "@/shared/lib/dates-pure";
@@ -47,16 +41,13 @@ interface GoalProgress extends CollectiveGoalRow {
   done: boolean;
 }
 
-async function countRows(table: PgTable, where?: SQL): Promise<number> {
-  return getDb().$count(table, where);
-}
-
 /** Lo sumado en una meta: el conteo de su métrica en su rango de días, en la hora de la OE. */
 async function progressOf(goal: CollectiveGoalRow): Promise<number> {
+  const db = getDb();
   const from = atHourIn(GAMIFICATION_TIMEZONE, goal.startsOn, 0);
   const to = atHourIn(GAMIFICATION_TIMEZONE, addDays(goal.endsOn, 1), 0);
   if (goal.metric === "CHECKINS") {
-    const [row] = await getDb()
+    const [row] = await db
       .select({ n: count() })
       .from(checkIn)
       .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
@@ -71,7 +62,7 @@ async function progressOf(goal: CollectiveGoalRow): Promise<number> {
     return row?.n ?? 0;
   }
   if (goal.metric === "CHALLENGES") {
-    return countRows(
+    return db.$count(
       challengeParticipation,
       and(
         eq(challengeParticipation.status, "COMPLETED"),
@@ -82,10 +73,10 @@ async function progressOf(goal: CollectiveGoalRow): Promise<number> {
   }
   const inDays = (day: AnyPgColumn) => and(gte(day, goal.startsOn), lte(day, goal.endsOn));
   const played = await Promise.all([
-    countRows(wordleGame, and(inDays(wordleGame.day), isNotNull(wordleGame.completedAt))),
-    countRows(sudokuRun, and(inDays(sudokuRun.day), isNotNull(sudokuRun.finishedAt))),
-    countRows(colorRun, and(inDays(colorRun.day), isNotNull(colorRun.finishedAt))),
-    countRows(panalGame, inDays(panalGame.day)),
+    db.$count(wordleGame, and(inDays(wordleGame.day), isNotNull(wordleGame.completedAt))),
+    db.$count(sudokuRun, and(inDays(sudokuRun.day), isNotNull(sudokuRun.finishedAt))),
+    db.$count(colorRun, and(inDays(colorRun.day), isNotNull(colorRun.finishedAt))),
+    db.$count(panalGame, inDays(panalGame.day)),
   ]);
   return played.reduce((sum, n) => sum + n, 0);
 }
@@ -153,8 +144,7 @@ export async function listRewardsFor(personId: string, termId: string): Promise<
 }
 
 async function claimReward(ctx: CommandContext, rewardId: string): Promise<void> {
-  const personId = ctx.actor.personId;
-  if (!personId) throw new DomainError(t("T-032"));
+  const personId = requireFound(ctx.actor.personId);
   const reward = await requireRow(
     ctx.tx.select().from(thresholdReward).where(eq(thresholdReward.id, rewardId)),
   );
@@ -229,7 +219,7 @@ export async function listRewardClaims(
   return readPage(
     params,
     claimRows().where(where).orderBy(desc(thresholdRewardClaim.claimedAt)),
-    countRows(thresholdRewardClaim, where),
+    getDb().$count(thresholdRewardClaim, where),
   );
 }
 
@@ -292,7 +282,7 @@ export async function listGoals(params: PageRequest): Promise<Page<CollectiveGoa
   return readPage(
     params,
     getDb().select().from(collectiveGoal).orderBy(desc(collectiveGoal.startsOn)),
-    countRows(collectiveGoal),
+    getDb().$count(collectiveGoal),
   );
 }
 
@@ -351,7 +341,7 @@ export async function listRewards(params: PageRequest): Promise<Page<ThresholdRe
   return readPage(
     params,
     getDb().select().from(thresholdReward).orderBy(desc(thresholdReward.createdAt)),
-    countRows(thresholdReward),
+    getDb().$count(thresholdReward),
   );
 }
 

@@ -1,6 +1,13 @@
 import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { pointsAdjusted, pointsReversed } from "@/domain-events/participation";
@@ -325,10 +332,7 @@ export async function adjustPoints(
   if (!Number.isInteger(input.points) || input.points === 0) {
     throw new DomainError(t("T-627"), "points");
   }
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-628"), "reason");
-  }
+  const reason = requireFound(input.reason.trim(), t("T-628"), "reason");
   const row = await writtenRow(
     ctx.tx
       .insert(pointEntry)
@@ -374,10 +378,7 @@ export async function reverseEntry(
   if (await reversalOf(ctx, entry.id)) {
     throw new DomainError(t("T-633"));
   }
-  const cleanReason = reason.trim();
-  if (!cleanReason) {
-    throw new DomainError(t("T-628"), "reason");
-  }
+  const cleanReason = requireFound(reason.trim(), t("T-628"), "reason");
   const row = await insertReversal(ctx, entry, cleanReason);
   await ctx.audit({
     action: "points.reversed",

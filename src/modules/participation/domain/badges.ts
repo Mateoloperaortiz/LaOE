@@ -866,41 +866,39 @@ export async function collectionFor(
     const badge = badgeById.get(row.badgeId);
     return badge && row.revokedAt === null ? [{ achievement: row, badge }] : [];
   });
-  const boosterByAchievement = await boosterKindsOf(
-    db,
-    held.map((row) => row.achievement.id),
-  );
   const featured = held
     .filter((row) => row.achievement.featuredPosition !== null)
     .sort((a, b) => (a.achievement.featuredPosition ?? 0) - (b.achievement.featuredPosition ?? 0));
   // La misma regla está escrita como consulta en `unseenBadgesFor`: si cambia acá, cambia allá. Que
   // las dos respondan lo mismo lo fija `gh-points-view-reads.test.ts`.
-  const unseen = held
-    .filter((row) => !row.achievement.historical && row.achievement.seenAt === null)
-    .map((row) => ({
-      ...row,
-      boosterKind: boosterByAchievement.get(row.achievement.id) ?? null,
-    }));
+  const unseen = await withBoosterKind(
+    db,
+    held.filter((row) => !row.achievement.historical && row.achievement.seenAt === null),
+  );
   const terms = [...new Set(allAchievements.flatMap((row) => row.termId ?? []))];
 
   return { families, specials, featured, unseen, terms };
 }
 
-/** El tipo de booster que dejó cada logro, por id del logro. */
-async function boosterKindsOf(
+/** Agrega el tipo de booster que dejó cada logro. */
+async function withBoosterKind(
   exec: Executor,
-  achievementIds: string[],
-): Promise<Map<string, BoosterKind>> {
-  if (achievementIds.length === 0) {
-    return new Map();
+  held: Array<{ achievement: AchievementRow; badge: BadgeRow }>,
+): Promise<BadgeCollection["unseen"]> {
+  if (held.length === 0) {
+    return [];
   }
-  const rows = await exec
+  const boosters = await exec
     .select({ sourceAchievementId: boosterItem.sourceAchievementId, kind: boosterItem.kind })
     .from(boosterItem)
-    .where(inArray(boosterItem.sourceAchievementId, achievementIds));
-  return new Map(
-    rows.flatMap((row) => (row.sourceAchievementId ? [[row.sourceAchievementId, row.kind]] : [])),
-  );
+    .where(
+      inArray(
+        boosterItem.sourceAchievementId,
+        held.map((row) => row.achievement.id),
+      ),
+    );
+  const kinds = new Map(boosters.map((row) => [row.sourceAchievementId, row.kind]));
+  return held.map((row) => ({ ...row, boosterKind: kinds.get(row.achievement.id) ?? null }));
 }
 
 /** Lo mismo que `collectionFor(personId).unseen`, sin armar la colección ni leer la historia. */
@@ -920,14 +918,7 @@ export async function unseenBadgesFor(personId: string): Promise<BadgeCollection
       ),
     )
     .orderBy(asc(achievement.unlockedAt));
-  const boosterByAchievement = await boosterKindsOf(
-    db,
-    rows.map((row) => row.achievement.id),
-  );
-  return rows.map((row) => ({
-    ...row,
-    boosterKind: boosterByAchievement.get(row.achievement.id) ?? null,
-  }));
+  return withBoosterKind(db, rows);
 }
 
 /** Las insignias destacadas de cada persona del directorio, en el orden de `featuredPosition`. */

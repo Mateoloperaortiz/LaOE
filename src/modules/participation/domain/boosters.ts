@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lte, ne, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
@@ -27,7 +27,7 @@ import {
   occasion,
 } from "../schema";
 import { completeAttendanceCondition } from "./attendance-query";
-import { listChallengesForMember, type MemberChallengeCard } from "./challenges";
+import { campaignIsLive, listChallengesForMember, type MemberChallengeCard } from "./challenges";
 import {
   audienceIncludes,
   boosterExpiresAt,
@@ -410,10 +410,7 @@ export async function grantBoosterManually(
   ctx: CommandContext,
   input: { personId: string; termId: string; kind: BoosterKind; reason: string },
 ): Promise<BoosterRow> {
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
+  const reason = requireFound(input.reason.trim(), t("T-2564"), "reason");
   const term = requireFound(await getTerm(input.termId, ctx.tx));
   const row = await writtenRow(
     ctx.tx
@@ -467,10 +464,7 @@ export async function revokeBooster(
   ctx: CommandContext,
   input: { boosterId: string; reason: string },
 ): Promise<void> {
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
+  const reason = requireFound(input.reason.trim(), t("T-2564"), "reason");
   const row = await requireRow(
     ctx.tx.select().from(boosterItem).where(eq(boosterItem.id, input.boosterId)).for("update"),
   );
@@ -666,14 +660,7 @@ export async function listActiveCampaignsForMember(
     .from(boostCampaign)
     .leftJoin(challenge, eq(challenge.id, boostCampaign.challengeId))
     .leftJoin(occasion, eq(occasion.id, boostCampaign.occasionId))
-    .where(
-      and(
-        eq(boostCampaign.termId, termId),
-        eq(boostCampaign.status, "ACTIVE"),
-        lte(boostCampaign.startsAt, now),
-        gt(boostCampaign.endsAt, now),
-      ),
-    )
+    .where(and(eq(boostCampaign.termId, termId), campaignIsLive(now)))
     .orderBy(boostCampaign.endsAt);
   return rows.flatMap((row): MemberCampaignView[] => {
     let target: BoosterTargetView;

@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gt, inArray, lte, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Page, type PageRequest, requireRow, writtenRow } from "@/db/rows";
+import { type Page, type PageRequest, requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { challengePublished, challengeRejected } from "@/domain-events/participation";
@@ -337,10 +337,7 @@ export async function cancelChallenge(
   if (row.status === "CANCELLED") {
     throw new DomainError(t("T-676", { estado: tList("T-2511")[4] }));
   }
-  const cleanReason = reason.trim();
-  if (!cleanReason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
+  const cleanReason = requireFound(reason.trim(), t("T-2564"), "reason");
   const pending = await ctx.tx
     .select()
     .from(challengeParticipation)
@@ -633,6 +630,11 @@ export async function findTargetedBooster(
   return row ?? null;
 }
 
+export function campaignIsLive(now: Date): SQL | undefined {
+  const { status, startsAt, endsAt } = boostCampaign;
+  return and(eq(status, "ACTIVE"), lte(startsAt, now), gt(endsAt, now));
+}
+
 /** Campaña vigente de mayor porcentaje sobre el objetivo. */
 export async function activeCampaignFor(
   exec: Executor,
@@ -644,21 +646,14 @@ export async function activeCampaignFor(
     .from(boostCampaign)
     .where(
       and(
-        eq(boostCampaign.status, "ACTIVE"),
-        lte(boostCampaign.startsAt, now),
-        gt(boostCampaign.endsAt, now),
+        campaignIsLive(now),
         "challengeId" in target
           ? eq(boostCampaign.challengeId, target.challengeId)
           : eq(boostCampaign.occasionId, target.occasionId),
       ),
     );
-  let best: { id: string; percent: CampaignPercent; endsAt: Date } | null = null;
-  for (const row of rows) {
-    if (!best || row.percent > best.percent) {
-      best = { id: row.id, percent: row.percent as CampaignPercent, endsAt: row.endsAt };
-    }
-  }
-  return best;
+  const [best] = rows.sort((a, b) => b.percent - a.percent);
+  return best ? { ...best, percent: best.percent as CampaignPercent } : null;
 }
 
 /** El booster y la campaña del objetivo. En serie: la conexión de una transacción es una sola. */
@@ -832,9 +827,7 @@ async function campaignPercentsFor(
     .from(boostCampaign)
     .where(
       and(
-        eq(boostCampaign.status, "ACTIVE"),
-        lte(boostCampaign.startsAt, now),
-        gt(boostCampaign.endsAt, now),
+        campaignIsLive(now),
         occasionIds.length > 0
           ? or(
               inArray(boostCampaign.challengeId, challengeIds),

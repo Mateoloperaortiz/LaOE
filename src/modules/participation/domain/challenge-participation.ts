@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { requireRow, writtenRow } from "@/db/rows";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -772,14 +772,6 @@ async function lockForDecision(
   return participation;
 }
 
-function requireReason(reason: string | null | undefined): string {
-  const clean = reason?.trim();
-  if (!clean) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
-  return clean;
-}
-
 /** Revisión de GH sobre una entrega pendiente: aprobar entrega el premio; rechazar lo libera. */
 export async function reviewParticipation(
   ctx: CommandContext,
@@ -815,7 +807,7 @@ export async function reviewParticipation(
     }
     return;
   }
-  const reason = requireReason(input.reason);
+  const reason = requireFound(input.reason?.trim(), t("T-2564"), "reason");
   if (participation.rewardId) {
     await releaseReward(ctx, participation.rewardId, reason);
   }
@@ -838,7 +830,7 @@ export async function annulParticipation(
   now = new Date(),
 ): Promise<void> {
   const participation = await lockForDecision(ctx, participationId, "COMPLETED");
-  const cleanReason = requireReason(reason);
+  const cleanReason = requireFound(reason.trim(), t("T-2564"), "reason");
   if (participation.rewardId) {
     await reverseReward(ctx, participation.rewardId, cleanReason, now);
   }

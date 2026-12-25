@@ -36,8 +36,7 @@ export function giveApplauseAs(
   now = new Date(),
 ): Promise<{ id: string }> {
   return runCommand(actor, async (ctx) => {
-    const fromPersonId = ctx.actor.personId;
-    if (!fromPersonId) throw new DomainError(t("T-032"));
+    const fromPersonId = requireFound(ctx.actor.personId);
     const message = input.message.trim();
     if (message.length < 2 || message.length > APPLAUSE_MAX) {
       throw new DomainError(t("T-4968", { n: APPLAUSE_MAX }), "message");
@@ -96,8 +95,7 @@ export function giveApplauseAs(
 /** Quien aplaudió borra su aplauso. */
 export function deleteApplauseAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, async (ctx) => {
-    const personId = ctx.actor.personId;
-    if (!personId) throw new DomainError(t("T-032"));
+    const personId = requireFound(ctx.actor.personId);
     await requireRow(
       ctx.tx
         .delete(applause)

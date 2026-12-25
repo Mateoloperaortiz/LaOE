@@ -3,7 +3,6 @@ import { type Actor, runCommand, type Tx } from "@/db/tx";
 import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import type { BoosterKind } from "../gamification-types";
 import { createSpecialBadge, markSeen, type SpecialBadgeInput, setFeatured } from "./badges";
 import {
@@ -283,10 +282,8 @@ export async function createSpecialBadgeAs(
   } else if (input.specialChallengeId) {
     termId = (await findChallenge(input.specialChallengeId))?.termId ?? null;
   }
-  if (!termId) {
-    throw new DomainError(t("T-675"));
-  }
-  return runCommand(actor, (ctx) => createSpecialBadge(ctx, input, { termId }));
+  const context = { termId: requireFound(termId, t("T-675")) };
+  return runCommand(actor, (ctx) => createSpecialBadge(ctx, input, context));
 }
 
 export function setFeaturedAs(

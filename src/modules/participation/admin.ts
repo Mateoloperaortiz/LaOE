@@ -189,21 +189,23 @@ export function occasionKindLabel(row: {
   return shortCategoryLabels[row.category] ?? "";
 }
 
+const byName = (item: { id: string; name: string }) => ({ value: item.id, label: item.name });
+
+async function termOptions(): Promise<{ value: string; label: string }[]> {
+  return (await listAllTerms()).map((term) => ({ value: term.id, label: term.code }));
+}
+
+async function termFilter(label: string): Promise<FilterDefinition> {
+  return { key: "termId", label, options: await termOptions() };
+}
+
 async function filters(): Promise<FilterDefinition[]> {
-  const [terms, committees] = await Promise.all([listAllTerms(), listAllCommittees()]);
+  const [term, committees] = await Promise.all([termFilter(filterLabels[0]), listAllCommittees()]);
   return [
-    {
-      key: "termId",
-      label: filterLabels[0],
-      options: terms.map((term) => ({ value: term.id, label: term.code })),
-    },
+    term,
     { key: "kind", label: filterLabels[1], options: kindOptions },
     { key: "status", label: filterLabels[2], options: statusOptions },
-    {
-      key: "committeeId",
-      label: filterLabels[3],
-      options: committees.map((item) => ({ value: item.id, label: item.name })),
-    },
+    { key: "committeeId", label: filterLabels[3], options: committees.map(byName) },
   ];
 }
 
@@ -258,7 +260,7 @@ async function fields(): Promise<FieldDefinition[]> {
       label: label(14),
       type: "select",
       emptyOption: t("T-582"),
-      options: committees.map((item) => ({ value: item.id, label: item.name })),
+      options: committees.map(byName),
     },
     {
       name: "editionId",
@@ -320,13 +322,11 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
   fields,
   list: (params) =>
     listOccasions({
-      q: params.q,
+      ...params,
       termId: params.filters.termId,
       kind: params.filters.kind,
       status: params.filters.status,
       committeeId: params.filters.committeeId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   get: getOccasion,
   toFormValues: (row) => ({
@@ -410,15 +410,6 @@ async function exportTerm(termId: string | undefined) {
   return { term, terms };
 }
 
-async function termFilter(label: string): Promise<FilterDefinition> {
-  const terms = await listAllTerms();
-  return {
-    key: "termId",
-    label,
-    options: terms.map((term) => ({ value: term.id, label: term.code })),
-  };
-}
-
 const [checkInsPlural, checkInsSingular] = tList("T-662");
 
 export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
@@ -432,11 +423,9 @@ export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
   ],
   list: (params) =>
     listCheckInsForExport({
-      q: params.q,
+      ...params,
       termId: params.filters.termId,
       occasionId: params.filters.occasionId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   ...readOnly,
   personalData: true,
@@ -480,11 +469,10 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
   list: async (params) => {
     const [result, terms] = await Promise.all([
       listLedger({
+        ...params,
         personId: params.filters.personId,
         termId: params.filters.termId,
         kind: params.filters.kind,
-        page: params.page,
-        pageSize: params.pageSize,
       }),
       listAllTerms(),
     ]);
@@ -685,10 +673,9 @@ export const challengeParticipationsResource: ResourceDefinition<
   filters: async () => [await termFilter(tList("T-2565")[0])],
   list: (params) =>
     listParticipationsForExport({
+      ...params,
       termId: params.filters.termId,
       challengeId: params.filters.challengeId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   ...readOnly,
   personalData: true,
@@ -728,9 +715,8 @@ export const achievementsResource: ResourceDefinition<AchievementExportRow, Empt
   filters: async () => [await termFilter(tList("T-2565")[0])],
   list: (params) =>
     listAchievementsForExport({
+      ...params,
       termId: params.filters.termId,
-      page: params.page,
-      pageSize: params.pageSize,
     }),
   ...readOnly,
   personalData: true,
@@ -804,7 +790,7 @@ export const aliasesResource: ResourceDefinition<AliasRow, AliasInput> = {
     ];
   },
   list: async (params) => {
-    const result = await listAliases({ q: params.q, page: params.page, pageSize: params.pageSize });
+    const result = await listAliases(params);
     return { total: result.total, rows: await aliasRows(result.rows) };
   },
   get: async (id) => {
@@ -874,13 +860,13 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
         name: "committeeId",
         label: metaCampos[3],
         type: "select",
-        options: committees.map((item) => ({ value: item.id, label: item.name })),
+        options: committees.map(byName),
       },
       { name: "startsOn", label: metaCampos[4], type: "date", required: true },
       { name: "endsOn", label: metaCampos[5], type: "date", required: true },
     ];
   },
-  list: (params) => listGoals({ page: params.page, pageSize: params.pageSize }),
+  list: listGoals,
   get: getGoal,
   toFormValues: (row) => ({
     title: row.title,
@@ -923,22 +909,19 @@ export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, Re
     { key: "points", label: recompensaCampos[1], render: (row) => row.points },
   ],
   schema: rewardInputSchema,
-  fields: async () => {
-    const terms = await listAllTerms();
-    return [
-      {
-        name: "termId",
-        label: recompensaCampos[0],
-        type: "select",
-        required: true,
-        options: terms.map((term) => ({ value: term.id, label: term.code })),
-      },
-      { name: "points", label: recompensaCampos[1], type: "number", required: true },
-      { name: "title", label: recompensaCampos[2], type: "text", required: true },
-      { name: "description", label: recompensaCampos[3], type: "textarea" },
-    ];
-  },
-  list: (params) => listRewards({ page: params.page, pageSize: params.pageSize }),
+  fields: async () => [
+    {
+      name: "termId",
+      label: recompensaCampos[0],
+      type: "select",
+      required: true,
+      options: await termOptions(),
+    },
+    { name: "points", label: recompensaCampos[1], type: "number", required: true },
+    { name: "title", label: recompensaCampos[2], type: "text", required: true },
+    { name: "description", label: recompensaCampos[3], type: "textarea" },
+  ],
+  list: listRewards,
   get: getReward,
   toFormValues: (row) => ({
     termId: row.termId,
@@ -1012,9 +995,8 @@ export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Record<st
   list: async (params) => {
     const state = params.filters.estado;
     const result = await listRewardClaims({
+      ...params,
       pending: state === "pendiente" ? true : state === "entregada" ? false : null,
-      page: params.page,
-      pageSize: params.pageSize,
     });
     return { total: result.total, rows: await claimViews(result.rows) };
   },

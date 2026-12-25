@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
-import { requireRow, writtenRow } from "@/db/rows";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { canParticipate, getMembershipRef } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -29,19 +29,14 @@ interface PollView {
   results: Array<{ option: string; votes: number }> | null;
 }
 
-async function tallies(pollIds: string[]): Promise<Map<string, Map<number, number>>> {
+/** Los votos de cada opción, por consulta y número de opción. */
+async function tallies(pollIds: string[]): Promise<Map<string, number>> {
   if (pollIds.length === 0) return new Map();
   const rows = await getDb()
     .select()
     .from(assemblyTally)
     .where(inArray(assemblyTally.pollId, pollIds));
-  const byPoll = new Map<string, Map<number, number>>();
-  for (const row of rows) {
-    const map = byPoll.get(row.pollId) ?? new Map<number, number>();
-    map.set(row.optionIndex, row.votes);
-    byPoll.set(row.pollId, map);
-  }
-  return byPoll;
+  return new Map(rows.map((row) => [`${row.pollId}:${row.optionIndex}`, row.votes]));
 }
 
 /**
@@ -61,12 +56,11 @@ export async function listPolls(
         : and(eq(assemblyPoll.occasionId, occasionId), ne(assemblyPoll.status, "DRAFT")),
     )
     .orderBy(asc(assemblyPoll.createdAt));
-  const counts = await tallies(polls.map((poll) => poll.id));
+  const votes = await tallies(polls.map((poll) => poll.id));
   return polls.map((poll) => {
-    const tally = counts.get(poll.id) ?? new Map<number, number>();
     const results = poll.options.map((option, index) => ({
       option,
-      votes: tally.get(index) ?? 0,
+      votes: votes.get(`${poll.id}:${index}`) ?? 0,
     }));
     return {
       id: poll.id,
@@ -177,8 +171,7 @@ async function isPresent(personId: string, occasionId: string): Promise<boolean>
 /** Votar en una consulta abierta. */
 export function votePollAs(actor: Actor, pollId: string, optionIndex: number): Promise<void> {
   return runCommand(actor, async (ctx) => {
-    const personId = ctx.actor.personId;
-    if (!personId) throw new DomainError(t("T-032"));
+    const personId = requireFound(ctx.actor.personId);
     const [poll] = await ctx.tx
       .select()
       .from(assemblyPoll)
