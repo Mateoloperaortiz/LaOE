@@ -70,7 +70,7 @@ export function addYears(key: string, years: number): string {
   return addMonths(key, years * 12);
 }
 
-interface DerivedDates {
+export interface DerivedDates {
   suspendedFrom: string | null;
   suspendedUntil: string | null;
   expiresOn: string;
