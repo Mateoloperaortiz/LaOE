@@ -1,12 +1,13 @@
 "use client";
 
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { type ComponentType, useRef, useState } from "react";
 import { trapFocus } from "@/app/_ui/trap-focus";
 import type { GalleryPhoto } from "@/modules/content";
 import { t } from "@/shared/copy/client";
 import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
+import { useModalDialog } from "@/shared/ui/use-overlay";
 import { photoSource } from "./photo-source";
 import styles from "./photos.module.css";
 
@@ -135,23 +136,6 @@ export function usePhotoViewer() {
   };
 }
 
-/** Un `<dialog>` modal mientras `open`: al abrirse, la página de atrás deja de desplazarse. */
-function useModal(open: boolean) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const element = dialog.current;
-    const previousOverflow = document.body.style.overflow;
-    element?.showModal();
-    document.body.style.overflow = "hidden";
-    return () => {
-      element?.close();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open]);
-  return dialog;
-}
-
 /** Si siguen llegando fotos, o si no llegaron. */
 function PageStatus({ paging, onRetry }: { paging: PhotoPaging | undefined; onRetry: () => void }) {
   return (
@@ -180,7 +164,8 @@ export function PhotoViewer({
   const isOpen = viewer.state !== null;
   const index = viewer.state?.index ?? 0;
   const photo = photos[index];
-  const dialog = useModal(isOpen);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useModalDialog(dialog, isOpen);
   const navigationRequest = useRef(0);
   const move = (offset: number) => {
     const request = ++navigationRequest.current;
