@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { isRecordId } from "@/app/_ui/record-id";
 import {
   type BudgetSummary,
   budgetKindLabel,
@@ -21,13 +22,11 @@ import { EventApprovals, Movements, Prerequests } from "./_ui/Records";
 // presolicitudes, avales (la Presidencia decide) y movimientos. ADMIN anota la aprobación de
 // Desarrollo Estudiantil y pide el aval de la VP Financiera, que lo decide en su Mesa (ADR-208).
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/presupuestos/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const summary = ID.test(id) ? await getBudgetSummary(id) : null;
+  const summary = isRecordId(id) ? await getBudgetSummary(id) : null;
   const [, singular] = tList("T-2200");
   return {
     title: summary
@@ -76,7 +75,7 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/presupuestos/[id]">) {
   const { id } = await params;
-  const summary = ID.test(id) ? await getBudgetSummary(id) : null;
+  const summary = isRecordId(id) ? await getBudgetSummary(id) : null;
   if (!summary) {
     notFound();
   }

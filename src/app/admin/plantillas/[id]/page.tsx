@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isId } from "@/app/_ui/record-id";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getTemplate, previewTemplateFor } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
@@ -13,20 +14,18 @@ import { sendTestAction } from "./actions";
 // con estilos el navegador se los aplica a la página (en oscuro desaparecían título, asunto y
 // botones).
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/plantillas/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const template = ID.test(id) ? await getTemplate(id) : null;
+  const template = isId(id) ? await getTemplate(id) : null;
   return { title: template?.name ?? t("T-1115") };
 }
 
 export default async function Page({ params, searchParams }: PageProps<"/admin/plantillas/[id]">) {
   const { id } = await params;
   const actor = await requireAdminActor(`/admin/plantillas/${id}`);
-  const template = ID.test(id) ? await getTemplate(id) : null;
+  const template = isId(id) ? await getTemplate(id) : null;
   if (!template) {
     notFound();
   }

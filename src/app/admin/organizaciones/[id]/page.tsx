@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { isRecordId } from "@/app/_ui/record-id";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import {
   getOrganization,
@@ -28,13 +29,11 @@ import { CardsSection, ContactsSection, TasksSection, TimelineSection } from "./
 
 type Organization = NonNullable<Awaited<ReturnType<typeof getOrganization>>>;
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/organizaciones/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const organization = ID.test(id) ? await getOrganization(id) : null;
+  const organization = isRecordId(id) ? await getOrganization(id) : null;
   return { title: organization?.name ?? tList("T-947")[1] };
 }
 
@@ -45,7 +44,7 @@ export default async function Page({
   const { id } = await params;
   const base = `/admin/organizaciones/${id}`;
   await requireAdminActor(base);
-  const organization = ID.test(id) ? await getOrganization(id) : null;
+  const organization = isRecordId(id) ? await getOrganization(id) : null;
   if (!organization) {
     notFound();
   }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { isRecordId } from "@/app/_ui/record-id";
 import {
   getRequest,
   getRequestByTask,
@@ -24,8 +25,6 @@ export const metadata: Metadata = { title: t("T-997") };
 
 const BASE = "/admin/solicitudes";
 const PAGE_SIZE = 25;
-const ID = /^[a-z0-9-]{10,40}$/;
-
 /** La primera página va sin parámetro. */
 function pageParam(page: number): string {
   return page > 1 ? String(page) : "";
@@ -33,8 +32,8 @@ function pageParam(page: number): string {
 
 /** La solicitud que abre la URL: por su id o por el de su tarea. */
 function openRequest(solicitudId: string, tareaId: string) {
-  if (ID.test(solicitudId)) return getRequest(solicitudId);
-  return ID.test(tareaId) ? getRequestByTask(tareaId) : null;
+  if (isRecordId(solicitudId)) return getRequest(solicitudId);
+  return isRecordId(tareaId) ? getRequestByTask(tareaId) : null;
 }
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {

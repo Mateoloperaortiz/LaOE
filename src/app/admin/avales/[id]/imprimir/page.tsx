@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { decidesAs } from "@/app/_authz/seats";
+import { isRecordId } from "@/app/_ui/record-id";
 import { findPublishedCrisisProtocol } from "@/modules/content";
 import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
@@ -20,11 +21,9 @@ import { DecisionFacts } from "../../_ui/DecisionFacts";
 const [, encabezado] = tList("T-5114");
 export const metadata: Metadata = { title: encabezado };
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export default async function Page({ params }: PageProps<"/admin/avales/[id]/imprimir">) {
   const { id } = await params;
-  if (!ID.test(id)) notFound();
+  if (!isRecordId(id)) notFound();
   const roles = await requireAdminAreaRoles(`/admin/avales/${id}/imprimir`);
   const aval = await getEventApprovalDetail(id);
   if (!aval) notFound();

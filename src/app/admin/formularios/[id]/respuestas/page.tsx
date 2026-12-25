@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { isRecordId } from "@/app/_ui/record-id";
 import { getFormView, getSubmission } from "@/modules/forms";
 import { submissionsResource } from "@/modules/forms/admin";
 import { ResourcePanel } from "@/shared/admin-kit";
@@ -13,13 +14,11 @@ import { ResourcePage } from "../../../_kit/ResourcePage";
 // Bandeja de respuestas de un formulario (ADR-037): el listado del kit con el formulario fijado y un
 // panel de solo lectura con las respuestas de cada envío (?ver=<id>).
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/formularios/[id]/respuestas">): Promise<Metadata> {
   const { id } = await params;
-  const view = ID.test(id) ? await getFormView(id) : null;
+  const view = isRecordId(id) ? await getFormView(id) : null;
   return {
     title: view
       ? `${submissionsResource.names.plural} · ${view.title}`
@@ -32,14 +31,14 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/formularios/[id]/respuestas">) {
   const { id } = await params;
-  const view = ID.test(id) ? await getFormView(id) : null;
+  const view = isRecordId(id) ? await getFormView(id) : null;
   if (!view) {
     notFound();
   }
   const search = await searchParams;
   const ver = single(search.ver);
   const basePath = `/admin/formularios/${view.id}/respuestas`;
-  const submission = ver && ID.test(ver) ? await getSubmission(ver) : null;
+  const submission = ver && isRecordId(ver) ? await getSubmission(ver) : null;
   const [fecha, nombre, correo, , , consentimiento] = tList("T-936");
   return (
     <>

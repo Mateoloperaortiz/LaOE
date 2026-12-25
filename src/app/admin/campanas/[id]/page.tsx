@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
+import { isId } from "@/app/_ui/record-id";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { estimateAudience, getCampaign, getCampaignBacklog, listRecipients } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
@@ -19,8 +20,6 @@ import { cancelAction } from "./actions";
 // Detalle de una campaña (ADR-038): a quiénes les llega, programar o enviar ahora con step-up,
 // cancelar, progreso y destinatarios.
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 function savedNotice(saved: string, scheduledAt: Date | null): string | null {
   if (saved === "programada" && scheduledAt) {
     return t("T-1139", { fecha: formatDateTime(scheduledAt) });
@@ -35,7 +34,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/admin/campanas/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const campaign = ID.test(id) ? await getCampaign(id) : null;
+  const campaign = isId(id) ? await getCampaign(id) : null;
   return { title: campaign?.name ?? t("T-1123") };
 }
 
@@ -43,7 +42,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const { id } = await params;
   const base = `/admin/campanas/${id}`;
   const actor = await requireAdminActor(base);
-  const campaign = ID.test(id) ? await getCampaign(id) : null;
+  const campaign = isId(id) ? await getCampaign(id) : null;
   if (!campaign) {
     notFound();
   }

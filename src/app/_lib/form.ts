@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { RECORD_ID } from "@/app/_ui/record-id";
 
 // Lectura de FormData en las server actions (ADR-082).
 
@@ -47,7 +48,7 @@ export const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 export const cuidSchema = z.string().regex(/^[a-z0-9]+$/);
 
 /** Lo mismo que `idSchema`, con el largo de un id de la base. */
-export const recordIdSchema = z.string().regex(/^[a-z0-9-]{10,40}$/);
+export const recordIdSchema = z.string().regex(RECORD_ID);
 
 /** El id de un registro; si no tiene la forma de uno, vuelve a `back`. */
 export function formRecordId(formData: FormData, name: string, back: string): string {

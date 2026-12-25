@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { isRecordId } from "@/app/_ui/record-id";
 import { listPipelineOptions } from "@/modules/crm";
 import { listEditionOptions } from "@/modules/events";
 import { getFormView } from "@/modules/forms";
@@ -16,20 +17,18 @@ import { FormHeader } from "./_ui/FormHeader";
 // Constructor de un formulario (ADR-037): campos tipados con orden y panel por URL, acciones de
 // cada respuesta y enlace público. Los datos generales se editan en el listado del kit.
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/formularios/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const view = ID.test(id) ? await getFormView(id) : null;
+  const view = isRecordId(id) ? await getFormView(id) : null;
   return { title: view ? view.title : tList("T-909")[1] };
 }
 
 export default async function Page({ params, searchParams }: PageProps<"/admin/formularios/[id]">) {
   const { id } = await params;
   await requireAdminActor(`/admin/formularios/${id}`);
-  const view = ID.test(id) ? await getFormView(id) : null;
+  const view = isRecordId(id) ? await getFormView(id) : null;
   if (!view) {
     notFound();
   }

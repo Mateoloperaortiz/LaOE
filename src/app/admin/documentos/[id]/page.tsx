@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { downloadHref, isDownloadPending } from "@/app/_lib/download";
+import { isId } from "@/app/_ui/record-id";
 import { DOCUMENT_KINDS, type DocumentRow, getDocumentWithArticles } from "@/modules/content";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { requireAdminActor } from "@/modules/identity";
@@ -12,11 +13,9 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { loadArticlesAction, publicationAction } from "../actions";
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 async function loadPreview(id: string) {
   await requireAdminActor(`/admin/documentos/${id}`);
-  return ID.test(id) ? getDocumentWithArticles(id) : null;
+  return isId(id) ? getDocumentWithArticles(id) : null;
 }
 
 export async function generateMetadata({

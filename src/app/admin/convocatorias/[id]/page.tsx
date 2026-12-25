@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireGroupOperator } from "@/app/_authz/group";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { isRecordId } from "@/app/_ui/record-id";
 import { CALL_ENTRY_STATUSES, getCall, listCallEntries } from "@/modules/crm";
 import { getFormView } from "@/modules/forms";
 import { getGroup } from "@/modules/permanence";
@@ -14,13 +15,11 @@ import { Entries } from "./_ui/Entries";
 // aceptar, rechazar y promover desde la lista de espera; abrir y cerrar. Lo opera el líder del
 // grupo o ADMIN.
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/convocatorias/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const call = ID.test(id) ? await getCall(id) : null;
+  const call = isRecordId(id) ? await getCall(id) : null;
   return { title: call?.title ?? tList("T-1016")[1] };
 }
 
@@ -29,7 +28,7 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/convocatorias/[id]">) {
   const { id } = await params;
-  const call = ID.test(id) ? await getCall(id) : null;
+  const call = isRecordId(id) ? await getCall(id) : null;
   if (!call) {
     notFound();
   }

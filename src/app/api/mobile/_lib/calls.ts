@@ -1,4 +1,5 @@
 import { actorContext } from "@/app/_lib/actor";
+import { isRecordId } from "@/app/_ui/record-id";
 import {
   applyToCallAs,
   CALL_ENTRY_STATUSES,
@@ -26,8 +27,6 @@ import {
 } from "./model";
 
 const base = "/app/convocatorias";
-const callId = /^[a-z0-9-]{10,40}$/;
-
 function summary(call: { capacity: number | null; closesAt: Date; selection: string }) {
   const fecha = formatDate(call.closesAt);
   const [first, manual] = tList("T-905");
@@ -106,7 +105,7 @@ export async function callsScreen(actor: Actor, url: URL): Promise<MobileScreen>
 }
 
 export async function callScreen(actor: Actor, id: string): Promise<MobileScreen | null> {
-  if (!callId.test(id)) return null;
+  if (!isRecordId(id)) return null;
   const call = await getCall(id);
   if (!call) return null;
   const [groups, form, policy] = await Promise.all([
@@ -144,7 +143,7 @@ export const applyCommand: MobileCommand = {
   path: base,
   async run(actor, values) {
     const id = values.callId ?? "";
-    const call = callId.test(id) ? await getCall(id) : null;
+    const call = isRecordId(id) ? await getCall(id) : null;
     if (!call) throw new DomainError(t("T-2721"));
     const [groups, form, policy] = await Promise.all([
       listGroupIdsOf(actor.personId),
