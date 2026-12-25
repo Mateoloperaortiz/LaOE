@@ -5,11 +5,12 @@ import {
   declarePowerAs,
   getCompetition,
   type JudgeMatchupPowers,
-  judgeStage,
   judgeView,
   LATE_START_SECONDS,
   type MatchupView,
-  type Outcome,
+  matchupStage,
+  OUTCOME_BUTTON_ORDER,
+  outcomeLabel,
   POWER_EFFECTS,
   POWER_TYPES,
   powerName,
@@ -45,11 +46,6 @@ type Side = (typeof sides)[number];
 type PowerUse = JudgeMatchupPowers["uses"][number];
 
 const teamOf = (m: MatchupView, side: Side) => (side === "A" ? m.teamA : m.teamB);
-
-function resultText(m: MatchupView, outcome: Outcome): string {
-  if (outcome === "DRAW") return t("T-2847");
-  return t("T-2846", { equipo: teamOf(m, outcome === "A_WIN" ? "A" : "B").name });
-}
 
 /** Una acción del juez, que confirma lo que dice el detalle de la fila. */
 function confirmRow(
@@ -141,7 +137,7 @@ function breakdownRows(m: MatchupView): MobileRow[] {
   return [
     textRow(
       "detail",
-      t("T-3112", { cancha: resultText(m, d.sporting), oficial: resultText(m, d.official) }),
+      t("T-3112", { cancha: outcomeLabel(m, d.sporting), oficial: outcomeLabel(m, d.official) }),
     ),
     ...sides.map((side) => {
       const { total, base, bonus } = d.teams[side],
@@ -165,13 +161,7 @@ function matchupSection(
   const uses = powers?.uses ?? [],
     normal = m.base.kind === "NORMAL",
     target = { competitionId, matchupId: m.id };
-  const stage = judgeStage({
-    normal,
-    powersClosed: !!m.startedAt,
-    recorded: !!m.outcome,
-    declared: uses.length,
-    available: (powers?.available.A.length ?? 0) + (powers?.available.B.length ?? 0),
-  });
+  const stage = matchupStage(m, powers);
   const rows: MobileRow[] = [
     textRow(
       "teams",
@@ -196,14 +186,14 @@ function matchupSection(
   }
   if (stage.confirmFirst) rows.push(textRow("confirm-first", t("T-3201")));
   if (stage.results)
-    for (const outcome of ["A_WIN", "DRAW", "B_WIN"] as const) {
+    for (const outcome of OUTCOME_BUTTON_ORDER) {
       const preview = powers?.preview?.[outcome],
-        result = resultText(m, outcome);
+        result = outcomeLabel(m, outcome);
       const detail = lines(
         t("T-3196", { resultado: result }),
         preview &&
           t("T-3111", {
-            resultado: resultText(m, preview.official),
+            resultado: outcomeLabel(m, preview.official),
             puntosA: preview.points.a,
             puntosB: preview.points.b,
           }),
@@ -217,7 +207,7 @@ function matchupSection(
       );
     }
   if (stage.locked && m.outcome)
-    rows.push(textRow("locked", t("T-3199", { resultado: resultText(m, m.outcome) })));
+    rows.push(textRow("locked", t("T-3199", { resultado: outcomeLabel(m, m.outcome) })));
   rows.push(...breakdownRows(m));
   return { id: m.id, title: m.base.name, rows };
 }
