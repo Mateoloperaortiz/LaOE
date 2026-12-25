@@ -69,6 +69,7 @@ export {
   eventApprovalRequestSchema,
   eventApprovalStatusLabel,
   eventApprovalVersionSchema,
+  eventFitsBudget,
   getEventApprovalDetail,
   listEventApprovals,
   RISK_LEVELS,

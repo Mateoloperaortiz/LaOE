@@ -16,6 +16,7 @@ import {
   financeSupplierNote,
 } from "../schema";
 import { lockCommitteeBudget } from "./budget-lock";
+import { eventFitsBudget } from "./event-approvals";
 import { type QuoteGrants, quoteAccess, reviewerAccess } from "./quote-access";
 import {
   QUOTE_FEEDBACK,
@@ -97,8 +98,7 @@ export function sendQuoteAs(actor: Actor, raw: z.input<typeof quoteInput>, grant
       !event ||
       budget.status !== "OPEN" ||
       event.status === "REJECTED" ||
-      (event.budgetId && event.budgetId !== budget.id) ||
-      Number(event.eventOn.slice(0, 4)) !== budget.year
+      !eventFitsBudget(event, budget)
     )
       throw new DomainError(t("T-5674"));
     let seriesId = data.requestId;

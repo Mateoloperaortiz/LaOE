@@ -12,6 +12,7 @@ import {
   financeQuoteReview,
   financeSupplierNote,
 } from "../schema";
+import { eventFitsBudget } from "./event-approvals";
 import { type QuoteGrants, quoteAccess } from "./quote-access";
 import { quoteState } from "./quote-rules";
 
@@ -73,8 +74,7 @@ async function quotableEvents(access: Access) {
       lines: lines.filter(
         (line) =>
           line.committeeId === event.committeeId &&
-          (!event.budgetId || event.budgetId === line.budgetId) &&
-          line.year === Number(event.eventOn.slice(0, 4)),
+          eventFitsBudget(event, { id: line.budgetId, year: line.year }),
       ),
     }))
     .filter((event) => event.lines.length > 0);

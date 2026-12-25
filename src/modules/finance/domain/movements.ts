@@ -18,6 +18,7 @@ import {
 } from "../schema";
 import { lockCommitteeBudget } from "./budget-lock";
 import { availableOf, committedOf, monthKey } from "./budget-pure";
+import { eventFitsBudget } from "./event-approvals";
 
 // Movimientos del Financiero sobre un presupuesto abierto (ADR-059, ADR-060). Nada se edita ni se
 // borra: un error se corrige con un movimiento contrario, con motivo.
@@ -87,8 +88,7 @@ async function approvedApproval(ctx: CommandContext, approvalId: string, budget:
     !row ||
     row.status !== "APPROVED" ||
     row.committeeId !== budget.committeeId ||
-    (row.budgetId !== null && row.budgetId !== budget.id) ||
-    Number(row.eventOn.slice(0, 4)) !== budget.year
+    !eventFitsBudget(row, budget)
   ) {
     throw new DomainError(t("T-2294"), "approvalId");
   }

@@ -113,6 +113,17 @@ export function riskLevelLabel(level: RiskLevel): string {
   return tLabels("T-5102", RISK_LEVELS)[level] ?? level;
 }
 
+/** Un aval sirve a un presupuesto si es suyo o de ninguno y el evento cae en su año. */
+export function eventFitsBudget(
+  event: { budgetId: string | null; eventOn: string },
+  budget: { id: string; year: number },
+): boolean {
+  return (
+    (event.budgetId === null || event.budgetId === budget.id) &&
+    Number(event.eventOn.slice(0, 4)) === budget.year
+  );
+}
+
 /** El comité declara por qué ese nivel. */
 function assertJustified(input: { riskJustification: string }) {
   if (input.riskJustification.length < 2) {
