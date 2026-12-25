@@ -726,10 +726,14 @@ type PersonPatch = Partial<Pick<typeof person.$inferInsert, (typeof PERSON_FIELD
 const CLEARABLE_FIELDS: ReadonlySet<string> = new Set(["phone", "program", "personalEmail"]);
 
 /**
- * Lo que la fila de verdad le cambia a la persona, comparado con su fila ya tomada: alguien pudo
- * editarla después del diff.
+ * Escribe lo que la fila de verdad le cambia a la persona, comparado con su fila ya tomada: alguien
+ * pudo editarla después del diff. Responde si había algo.
  */
-function personChanges(current: LockedPerson, row: PreviewRow): PersonPatch {
+async function updateRosterPerson(
+  ctx: CommandContext,
+  current: LockedPerson,
+  row: PreviewRow,
+): Promise<boolean> {
   const changes: PersonPatch = {};
   for (const field of PERSON_FIELDS) {
     const value = row[field];
@@ -740,7 +744,11 @@ function personChanges(current: LockedPerson, row: PreviewRow): PersonPatch {
       Object.assign(changes, { [field]: value || null });
     }
   }
-  return changes;
+  if (Object.keys(changes).length === 0) {
+    return false;
+  }
+  await ctx.tx.update(person).set(changes).where(eq(person.id, current.id));
+  return true;
 }
 
 async function createRosterPerson(
@@ -876,18 +884,15 @@ async function applyRow(ctx: CommandContext, row: PreviewRow, run: RosterRun): P
   const stage = status === "INACTIVE" ? "ALUMNI" : "MEMBER";
   // La fila se cuenta por lo que escribe acá, y no solo por lo que anotó el diff sin candados.
   let changed = row.group !== "UNCHANGED";
-  let current: Pick<typeof membership.$inferSelect, "status" | "endReason"> | undefined;
-  if (existing) {
-    const changes = personChanges(existing, row);
-    if (Object.keys(changes).length > 0) {
-      await ctx.tx.update(person).set(changes).where(eq(person.id, existing.id));
-      changed = true;
-    }
-    [current] = await ctx.tx
-      .select({ status: membership.status, endReason: membership.endReason })
-      .from(membership)
-      .where(eq(membership.personId, existing.id));
+  if (existing && (await updateRosterPerson(ctx, existing, row))) {
+    changed = true;
   }
+  const [current] = existing
+    ? await ctx.tx
+        .select({ status: membership.status, endReason: membership.endReason })
+        .from(membership)
+        .where(eq(membership.personId, existing.id))
+    : [];
   const personId = existing?.id ?? (await createRosterPerson(ctx, row.email, row, stage));
   if (!current) {
     await insertRosterMembership(ctx, {

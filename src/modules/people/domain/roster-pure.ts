@@ -645,6 +645,37 @@ function rejectSharedRoles(rows: ValidatedRow[], roles: RosterRole[]): void {
   }
 }
 
+function validateRow(
+  input: RosterRowInput,
+  catalog: RosterCatalog,
+  updateMode: boolean,
+  emailCounts: ReadonlyMap<string, number>,
+): ValidatedRow {
+  const email = emailOf(input);
+  const errors: string[] = [];
+  const row: ValidatedRow = { ...input, email, errors, warnings: [] };
+  const current = email ? catalog.existing.get(email) : undefined;
+  const context = { catalog, updateMode, current };
+  if (!email || !isInstitutional(email, catalog.domains)) {
+    errors.push(text(1));
+  } else if ((emailCounts.get(email) ?? 0) > 1) {
+    errors.push(text(0));
+  }
+  if (updateMode && !current) {
+    errors.push(text(9));
+  }
+  readPersonalData(row);
+  if (!updateMode && (!row.firstName || !row.lastName)) {
+    errors.push(text(9));
+  }
+  readIdentityData(row);
+  readStatus(row, current);
+  readEntry(row, current);
+  readCommittees(row, context);
+  readTransfer(row, context);
+  return row;
+}
+
 /** `inputs` sale de `rowsFromCells` con el mismo `mapping`: una columna sin mapear es `undefined`. */
 export function validateRoster(
   inputs: RosterRowInput[],
@@ -655,31 +686,7 @@ export function validateRoster(
   const updateMode = missingRequired.length > 0;
   const emailCounts = tally(inputs.flatMap((input) => emailOf(input) ?? []));
 
-  const rows = inputs.map((input) => {
-    const email = emailOf(input);
-    const errors: string[] = [];
-    const row: ValidatedRow = { ...input, email, errors, warnings: [] };
-    const current = email ? catalog.existing.get(email) : undefined;
-    const context = { catalog, updateMode, current };
-    if (!email || !isInstitutional(email, catalog.domains)) {
-      errors.push(text(1));
-    } else if ((emailCounts.get(email) ?? 0) > 1) {
-      errors.push(text(0));
-    }
-    if (updateMode && !current) {
-      errors.push(text(9));
-    }
-    readPersonalData(row);
-    if (!updateMode && (!row.firstName || !row.lastName)) {
-      errors.push(text(9));
-    }
-    readIdentityData(row);
-    readStatus(row, current);
-    readEntry(row, current);
-    readCommittees(row, context);
-    readTransfer(row, context);
-    return row;
-  });
+  const rows = inputs.map((input) => validateRow(input, catalog, updateMode, emailCounts));
   rejectSharedRoles(rows, catalog.roles);
 
   // La fila que una pasada anterior ya rechazó sigue en error, con lo que se le dijo entonces: para

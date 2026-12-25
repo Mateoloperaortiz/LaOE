@@ -46,6 +46,80 @@ type State =
   | { kind: "removed" }
   | { kind: "error"; message: string };
 
+/** Sube la foto al bucket y responde el id del medio confirmado. */
+async function uploadPhoto(file: File): Promise<string> {
+  const { confirmation } = await uploadToBucket(file, {
+    presign: {
+      url: "/api/media/presign",
+      body: {
+        filename: file.name,
+        contentType: file.type,
+        byteSize: file.size,
+        visibility: "PRIVATE",
+        purpose: "photo",
+      },
+    },
+    confirm: {
+      url: "/api/media/confirm",
+      body: { filename: file.name, visibility: "PRIVATE", purpose: "photo" },
+    },
+  });
+  const { id } = (await confirmation.json()) as { id: string };
+  return id;
+}
+
+function usePreviewUrl(file: File | null, allowedTypes: string[]): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file || !allowedTypes.includes(file.type)) {
+      setUrl(null);
+      return;
+    }
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file, allowedTypes]);
+  return url;
+}
+
+function Photo({ src, alt }: { src: string | null; alt: string }) {
+  if (!src) {
+    return (
+      <div
+        aria-hidden="true"
+        className="size-24 shrink-0 rounded-full border border-borde bg-fondo-suave"
+      />
+    );
+  }
+  return (
+    // biome-ignore lint/performance/noImgElement: vista previa local o URL de medio privado (ADR-022)
+    <img
+      src={src}
+      alt={alt}
+      width={96}
+      height={96}
+      className="size-24 shrink-0 rounded-full border border-borde object-cover"
+    />
+  );
+}
+
+function StatusMessage({ state, labels }: { state: State; labels: Labels }) {
+  switch (state.kind) {
+    case "idle":
+      return null;
+    case "uploading":
+      return labels.uploading.replace("{nombre}", state.name);
+    case "error":
+      return (
+        <p role="alert" className="inline-block rounded-lg bg-oe-orange px-2 py-1 text-oe-navy">
+          {state.message}
+        </p>
+      );
+    default:
+      return labels[state.kind];
+  }
+}
+
 export function PhotoUploader({
   currentAssetId,
   allowedTypes,
@@ -59,94 +133,54 @@ export function PhotoUploader({
   const input = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [state, setState] = useState<State>({ kind: "idle" });
   const busy = state.kind === "uploading" || state.kind === "removing";
-  const valid = (candidate: File) =>
+  const isValid = (candidate: File) =>
     allowedTypes.includes(candidate.type) &&
     candidate.size <= maxBytes &&
     candidate.size >= minBytes;
+  const valid = file !== null && isValid(file);
+  const preview = usePreviewUrl(file, allowedTypes);
 
-  useEffect(() => {
-    if (!file || !allowedTypes.includes(file.type)) {
-      setPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file, allowedTypes]);
-
-  function clearSelection() {
+  function resetFile() {
     setFile(null);
     if (input.current) input.current.value = "";
-    setState({ kind: "idle" });
+  }
+
+  async function perform(working: State, done: State, work: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setState(working);
+    try {
+      await work();
+      setState(done);
+      router.refresh();
+    } catch (error) {
+      unstable_rethrow(error);
+      setState({ kind: "error", message: uploadErrorMessage(error, labels.errorUpload) });
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  async function save(assetId: string | null) {
+    const result = await onChange(assetId);
+    if (!result.ok) throw new UploadError(result.error ?? labels.errorUpload);
   }
 
   async function upload() {
     if (inFlight.current || !file) return;
-    if (!valid(file)) {
+    if (!valid) {
       setState({ kind: "error", message: labels.errorFile });
       input.current?.focus();
       return;
     }
-    inFlight.current = true;
-    setState({ kind: "uploading", name: file.name });
-    try {
-      const { confirmation } = await uploadToBucket(file, {
-        presign: {
-          url: "/api/media/presign",
-          body: {
-            filename: file.name,
-            contentType: file.type,
-            byteSize: file.size,
-            visibility: "PRIVATE",
-            purpose: "photo",
-          },
-        },
-        confirm: {
-          url: "/api/media/confirm",
-          body: { filename: file.name, visibility: "PRIVATE", purpose: "photo" },
-        },
-      });
-      const { id } = (await confirmation.json()) as { id: string };
-      const result = await onChange(id);
-      if (!result.ok) throw new UploadError(result.error ?? labels.errorUpload);
-      clearSelection();
-      setState({ kind: "done" });
-      router.refresh();
-    } catch (error) {
-      unstable_rethrow(error);
-      setState({
-        kind: "error",
-        message: uploadErrorMessage(error, labels.errorUpload),
-      });
-    } finally {
-      inFlight.current = false;
-    }
+    await perform({ kind: "uploading", name: file.name }, { kind: "done" }, async () => {
+      await save(await uploadPhoto(file));
+      resetFile();
+    });
   }
 
-  async function remove() {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setState({ kind: "removing" });
-    try {
-      const result = await onChange(null);
-      if (!result.ok) throw new UploadError(result.error ?? labels.errorUpload);
-      setState({ kind: "removed" });
-      router.refresh();
-    } catch (error) {
-      unstable_rethrow(error);
-      setState({
-        kind: "error",
-        message: uploadErrorMessage(error, labels.errorUpload),
-      });
-    } finally {
-      inFlight.current = false;
-    }
-  }
-
-  const image = preview ?? (currentAssetId ? mediaUrl(currentAssetId, 480) : null);
   return (
     <ActionForm
       aria-label={labels.field}
@@ -160,21 +194,10 @@ export function PhotoUploader({
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
         <legend className="mb-3 font-bold">{labels.field}</legend>
         <div className="flex flex-wrap items-start gap-5">
-          {image ? (
-            // biome-ignore lint/performance/noImgElement: vista previa local o URL de medio privado (ADR-022)
-            <img
-              src={image}
-              alt={preview ? labels.preview : labels.alt}
-              width={96}
-              height={96}
-              className="size-24 shrink-0 rounded-full border border-borde object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="size-24 shrink-0 rounded-full border border-borde bg-fondo-suave"
-            />
-          )}
+          <Photo
+            src={preview ?? (currentAssetId ? mediaUrl(currentAssetId, 480) : null)}
+            alt={preview ? labels.preview : labels.alt}
+          />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <label htmlFor={inputId} className="sr-only">
               {labels.field}
@@ -185,13 +208,15 @@ export function PhotoUploader({
               type="file"
               accept={allowedTypes.join(",")}
               aria-describedby={`${inputId}-help ${inputId}-selection`}
-              aria-invalid={file && !valid(file) ? true : undefined}
+              aria-invalid={file && !valid ? true : undefined}
               onChange={(event) => {
                 const selected = event.target.files?.[0];
                 if (!selected) return;
                 setFile(selected);
                 setState(
-                  valid(selected) ? { kind: "idle" } : { kind: "error", message: labels.errorFile },
+                  isValid(selected)
+                    ? { kind: "idle" }
+                    : { kind: "error", message: labels.errorFile },
                 );
               }}
               className="sr-only"
@@ -206,7 +231,14 @@ export function PhotoUploader({
                 {file ? labels.replace : labels.choose}
               </button>
               {file ? (
-                <button type="button" onClick={clearSelection} className="boton-secundario text-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFile();
+                    setState({ kind: "idle" });
+                  }}
+                  className="boton-secundario text-sm"
+                >
                   {labels.clear}
                 </button>
               ) : null}
@@ -226,17 +258,15 @@ export function PhotoUploader({
           {labels.help}
         </p>
         <div className="flex flex-wrap gap-3">
-          <button
-            type="submit"
-            disabled={!file || !valid(file)}
-            className="boton-primario self-start"
-          >
+          <button type="submit" disabled={!valid} className="boton-primario self-start">
             {labels.button}
           </button>
           {currentAssetId ? (
             <button
               type="button"
-              onClick={() => void remove()}
+              onClick={() =>
+                void perform({ kind: "removing" }, { kind: "removed" }, () => save(null))
+              }
               className="boton-secundario self-start text-sm"
             >
               {labels.remove}
@@ -245,15 +275,7 @@ export function PhotoUploader({
         </div>
       </fieldset>
       <div aria-live="polite" aria-atomic="true" className="text-sm font-semibold">
-        {state.kind === "uploading" ? labels.uploading.replace("{nombre}", state.name) : null}
-        {state.kind === "removing" ? labels.removing : null}
-        {state.kind === "done" ? labels.done : null}
-        {state.kind === "removed" ? labels.removed : null}
-        {state.kind === "error" ? (
-          <p role="alert" className="inline-block rounded-lg bg-oe-orange px-2 py-1 text-oe-navy">
-            {state.message}
-          </p>
-        ) : null}
+        <StatusMessage state={state} labels={labels} />
       </div>
     </ActionForm>
   );
