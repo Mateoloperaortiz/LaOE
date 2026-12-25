@@ -29,7 +29,7 @@ function numero(summary: Record<string, unknown>, key: string): number {
 
 /** El resumen con las palabras de la vista previa (T-482) o del cierre (T-487). */
 function resumen(job: ImportJobRow): string {
-  const summary = job.summary as Record<string, unknown>;
+  const { summary } = job;
   if (job.status === "APPLIED") {
     return t("T-487", { n: numero(summary, "created"), m: numero(summary, "updated") });
   }

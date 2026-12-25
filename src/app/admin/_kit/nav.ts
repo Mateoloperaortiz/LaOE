@@ -1,11 +1,8 @@
 import type { AdminSpaceIcon } from "@/shared/admin-kit/navigation";
 import { t, tList } from "@/shared/copy";
 
-// Navegación de la Operación (ADR-083, con los espacios de ADR-159): la única lista. Cada destino
-// aparece una vez, dentro de su espacio y con su etiqueta. El layout la pinta para ADMIN y la usa
-// para ubicar en su espacio los destinos propios de los demás roles; `tests/unit/admin-nav.test.ts`
-// exige una página por destino. Los espacios reordenan por trabajo los grupos de antes; la Mesa, el
-// Panorama y el Calendario llegan con sus tramos.
+// Navegación de la Operación, por espacios (ADR-159). Cada destino aparece una vez; ADMIN los ve todos y
+// los demás roles, los suyos en su espacio.
 
 interface AdminNavItem {
   href: string;
