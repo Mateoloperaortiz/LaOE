@@ -6,8 +6,9 @@ import { View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label, useColors } from "../theme";
-import { Button, GameWorkspace, reward, Stage } from "./game";
+import { Button, GameWorkspace, Stage } from "./Stage";
 import { type ColorGameState, useColorGame } from "./useColorGame";
+import { reward } from "./useGame";
 
 const channels = ["h", "s", "l"] as const;
 const oneDecimal = new Intl.NumberFormat("es-CO", {

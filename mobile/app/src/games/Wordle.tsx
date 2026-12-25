@@ -15,7 +15,8 @@ import { Pressable, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { Button, GameWorkspace, Input, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, Input, Stage, styles } from "./Stage";
+import { reward } from "./useGame";
 import { useWordle, type WordleGame } from "./useWordle";
 
 const stateStyles = {

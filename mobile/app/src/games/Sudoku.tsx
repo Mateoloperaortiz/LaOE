@@ -11,8 +11,9 @@ import { Switch, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label } from "../theme";
-import { Button, GameWorkspace, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, Stage, styles } from "./Stage";
 import { SudokuGrid } from "./SudokuGrid";
+import { reward } from "./useGame";
 import { type SudokuBoard, type SudokuGame, useSudoku } from "./useSudoku";
 
 const keypad = [

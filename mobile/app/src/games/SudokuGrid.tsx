@@ -4,7 +4,7 @@ import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { useColors } from "../theme";
-import { styles } from "./game";
+import { styles } from "./Stage";
 import type { SudokuBoard } from "./useSudoku";
 
 const lines = [0, 1, 2, 3, 4, 5, 6, 7, 8];

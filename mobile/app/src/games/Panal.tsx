@@ -10,7 +10,8 @@ import Svg, { Polygon } from "react-native-svg";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { Button, GameWorkspace, Input, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, Input, Stage, styles } from "./Stage";
+import { reward } from "./useGame";
 import { type PanalGame, usePanal } from "./usePanal";
 
 const positions = [

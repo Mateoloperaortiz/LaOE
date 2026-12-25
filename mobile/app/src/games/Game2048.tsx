@@ -5,7 +5,8 @@ import { PanResponder, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { Button, GameWorkspace, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, Stage, styles } from "./Stage";
+import { reward } from "./useGame";
 import { type Game2048Play, type LiveTiles, useGame2048 } from "./useGame2048";
 
 const moves: Game2048Move[] = ["U", "D", "L", "R"];

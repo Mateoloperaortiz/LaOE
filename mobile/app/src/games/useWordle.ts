@@ -4,7 +4,7 @@ import type { WordleResult } from "@domain/participation/wordle-types";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { t } from "../copy";
-import { useGame } from "./game";
+import { useGame } from "./useGame";
 
 export type WordleGame = ReturnType<typeof useWordle>;
 

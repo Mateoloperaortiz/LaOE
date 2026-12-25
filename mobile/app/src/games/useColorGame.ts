@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { onForeground } from "../appState";
 import { t } from "../copy";
-import { useGame } from "./game";
+import { useGame } from "./useGame";
 import { watchClock } from "./watchClock";
 
 const initialMix: HslColor = { h: 180, s: 50, l: 50 };

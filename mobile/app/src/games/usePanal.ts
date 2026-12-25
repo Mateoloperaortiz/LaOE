@@ -9,7 +9,7 @@ import {
 import type { PanalResult } from "@domain/participation/panal-types";
 import { useEffect, useState } from "react";
 import { t } from "../copy";
-import { reward, useGame } from "./game";
+import { reward, useGame } from "./useGame";
 
 export type PanalGame = ReturnType<typeof usePanal>;
 

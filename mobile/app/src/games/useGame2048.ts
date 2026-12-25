@@ -17,8 +17,8 @@ import type {
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { t } from "../copy";
-import { useGame } from "./game";
 import { clearGame, saveGame, useSavedRun } from "./savedGame";
+import { useGame } from "./useGame";
 
 export type LiveTiles = {
   run: Game2048StartedView;

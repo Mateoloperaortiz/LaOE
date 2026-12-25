@@ -20,8 +20,8 @@ import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { t, tList } from "../copy";
-import { useGame } from "./game";
 import { clearGame, saveGame, useSavedRun } from "./savedGame";
+import { useGame } from "./useGame";
 
 export type SudokuBoard = {
   run: SudokuStartedView;
