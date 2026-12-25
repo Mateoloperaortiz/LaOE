@@ -1,11 +1,11 @@
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
 import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
 import { ApiError, origin, request } from "../api";
 import { t } from "../copy";
 import { privateStorage } from "../logistics/privateStorage";
 import { type Draft, emptyDraft, movement, readDraft, review } from "./delivery";
+import { everyWhileActive } from "./everyWhileActive";
 
 export type DeliveryTask = ReturnType<typeof useDelivery>;
 
@@ -15,18 +15,7 @@ function useRetryWhile(pending: Draft["pending"] | undefined, send: () => Promis
   sendRef.current = send;
   useEffect(() => {
     if (!pending) return;
-    let interval: ReturnType<typeof setInterval> | undefined;
-    function active() {
-      clearInterval(interval);
-      if (AppState.currentState === "active")
-        interval = setInterval(() => void sendRef.current(), 12000);
-    }
-    active();
-    const sub = AppState.addEventListener("change", active);
-    return () => {
-      clearInterval(interval);
-      sub.remove();
-    };
+    return everyWhileActive(() => void sendRef.current(), 12_000);
   }, [pending]);
 }
 
