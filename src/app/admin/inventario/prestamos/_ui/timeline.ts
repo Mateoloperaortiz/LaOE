@@ -1,5 +1,5 @@
 import { type InventoryReservationView, isLiveReservation } from "@/modules/inventory";
-import { addDays, dateKeyIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 
 // La línea de tiempo del inventario (ADR-191): una fila por material y una columna por día, con
 // cada reserva como una barra. Las reservas que se cruzan en el mismo material bajan a otro carril,
@@ -43,8 +43,8 @@ export function timelineDays(first: string, count = TIMELINE_DAYS): string[] {
 }
 
 /** El último instante de la reserva cae en el día anterior a su fin cuando termina a medianoche. */
-function lastDay(endsAt: Date, timeZone: string): string {
-  return dateKeyIn(timeZone, new Date(endsAt.getTime() - 1));
+function lastDay(endsAt: Date): string {
+  return dateKeyIn(APP_TIME_ZONE, new Date(endsAt.getTime() - 1));
 }
 
 type UnplacedBar = Omit<TimelineBar, "lane">;
@@ -57,7 +57,6 @@ function barFor(
   itemId: string,
   reservation: TimelineReservation,
   days: string[],
-  timeZone: string,
   now: Date,
 ): UnplacedBar | null {
   const quantity = reservation.lines
@@ -65,9 +64,9 @@ function barFor(
     .reduce((sum, line) => sum + line.quantity, 0);
   if (quantity === 0) return null;
   const out = reservation.status === "OUT";
-  const startDay = dateKeyIn(timeZone, reservation.startsAt);
+  const startDay = dateKeyIn(APP_TIME_ZONE, reservation.startsAt);
   // Un préstamo vencido sigue ocupando el material hasta hoy.
-  const endDay = lastDay(out && reservation.endsAt < now ? now : reservation.endsAt, timeZone);
+  const endDay = lastDay(out && reservation.endsAt < now ? now : reservation.endsAt);
   const start = days.findIndex((day) => day >= startDay);
   const end = days.findLastIndex((day) => day <= endDay);
   if (start === -1 || end === -1) return null;
@@ -102,13 +101,12 @@ export function buildTimeline(
   items: Array<{ id: string; name: string }>,
   reservations: TimelineReservation[],
   days: string[],
-  timeZone: string,
   now = new Date(),
 ): TimelineRow[] {
   const live = reservations.filter(isLiveReservation);
   return items.map((item) => ({
     itemId: item.id,
     itemName: item.name,
-    ...placeInLanes(live.flatMap((row) => barFor(item.id, row, days, timeZone, now) ?? [])),
+    ...placeInLanes(live.flatMap((row) => barFor(item.id, row, days, now) ?? [])),
   }));
 }

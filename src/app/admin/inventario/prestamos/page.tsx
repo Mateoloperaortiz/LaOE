@@ -4,7 +4,7 @@ import { ReservationBadge } from "@/app/_ui/reservation-status";
 import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listLoanApprovals, listReservations, readCatalog } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
-import { APP_TIME_ZONE, formatDateTime, todayKey } from "@/shared/lib/dates";
+import { formatDateTime, todayKey } from "@/shared/lib/dates";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
@@ -39,7 +39,6 @@ export default async function InventoryLoansPage({
     items.filter((item) => item.active),
     reservations,
     days,
-    APP_TIME_ZONE,
   );
   const selected = reservations.find((row) => row.id === single(query.reserva));
 
@@ -51,13 +50,7 @@ export default async function InventoryLoansPage({
           <LoanRequest key={row.id} row={row} />
         ))}
       </section>
-      <ReservationTimeline
-        rows={timeline}
-        days={days}
-        today={today}
-        timeZone={APP_TIME_ZONE}
-        basePath={INVENTORY_PATHS.prestamos}
-      />
+      <ReservationTimeline rows={timeline} days={days} today={today} />
       <SplitView
         list={
           <WorkTable
