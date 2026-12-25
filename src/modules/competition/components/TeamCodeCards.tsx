@@ -15,8 +15,8 @@ type State = { codes: IssuedCode[]; error: string | null };
 type Props = {
   competitionId: string;
   action: (state: State, form: FormData) => Promise<State>;
-  /** Dónde apuesta el capitán con este código (ADR-096), impreso en cada tarjeta. */
-  hub?: string | undefined;
+  /** La dirección donde apuesta el capitán con este código (ADR-096), impresa en cada tarjeta. */
+  hub: string | null;
 };
 
 export function TeamCodeCards({ competitionId, action, hub }: Props) {
@@ -70,7 +70,7 @@ export function TeamCodeCards({ competitionId, action, hub }: Props) {
                   {t("T-2820", { n: item.number, nombre: item.name })}
                 </span>
                 <span className="font-mono text-2xl tracking-widest">{item.code}</span>
-                {hub ? <span className="text-sm">{hub}</span> : null}
+                {hub ? <span className="text-sm">{t("T-3039", { direccion: hub })}</span> : null}
               </li>
             ))}
           </ul>

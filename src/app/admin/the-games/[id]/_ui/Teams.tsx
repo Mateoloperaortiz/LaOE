@@ -241,7 +241,6 @@ export function Teams({
 }) {
   const columns = tList("T-2811");
   const nextNumber = Math.max(0, ...teams.map((team) => team.number)) + 1;
-  const hub = hubAddress();
   return (
     <Section title={tList("T-2805")[1]}>
       {teams.length === 0 ? (
@@ -288,7 +287,7 @@ export function Teams({
       <TeamCodeCards
         competitionId={context.competitionId}
         action={issueCodesAction}
-        hub={hub ? t("T-3039", { direccion: hub }) : undefined}
+        hub={hubAddress()}
       />
     </Section>
   );

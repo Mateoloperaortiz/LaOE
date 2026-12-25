@@ -377,6 +377,7 @@ export const clientCopyCatalog = {
   "T-3012": "Guardar avance",
   "T-3013": "Ya alcanzaste una meta. Guardá tu avance para registrar los puntos gamer pendientes.",
   "T-3020": "Cargando…",
+  "T-3039": "Apuesta en {direccion}",
   "T-3048": "Jueves · Viernes",
   "T-309": "Comités",
   "T-310": "Este comité todavía no publicó su presentación.",
