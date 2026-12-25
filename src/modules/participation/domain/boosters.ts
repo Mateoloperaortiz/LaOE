@@ -283,17 +283,21 @@ async function assertTargetFree(tx: Tx, row: BoosterRow, target: BoosterTarget):
 async function saveBoosterTarget(
   ctx: CommandContext,
   row: BoosterRow,
-  target: Pick<BoosterRow, "targetChallengeId" | "targetOccasionId">,
+  target: BoosterTarget | null,
 ): Promise<BoosterRow> {
-  await ctx.tx.update(boosterItem).set(target).where(eq(boosterItem.id, row.id));
+  const columns = {
+    targetChallengeId: target && "challengeId" in target ? target.challengeId : null,
+    targetOccasionId: target && "occasionId" in target ? target.occasionId : null,
+  };
+  await ctx.tx.update(boosterItem).set(columns).where(eq(boosterItem.id, row.id));
   await ctx.audit({
     action: "booster.targeted",
     entityType: "booster_item",
     entityId: row.id,
     before: { targetChallengeId: row.targetChallengeId, targetOccasionId: row.targetOccasionId },
-    after: target,
+    after: columns,
   });
-  return { ...row, ...target };
+  return { ...row, ...columns };
 }
 
 export async function setBoosterTarget(
@@ -332,7 +336,7 @@ export async function setBoosterTarget(
   }
   const { target } = input;
   if (target === null) {
-    return saveBoosterTarget(ctx, row, { targetChallengeId: null, targetOccasionId: null });
+    return saveBoosterTarget(ctx, row, null);
   }
 
   if ("challengeId" in target) {
@@ -344,10 +348,7 @@ export async function setBoosterTarget(
   }
   await assertTargetFree(ctx.tx, row, target);
   try {
-    return await saveBoosterTarget(ctx, row, {
-      targetChallengeId: "challengeId" in target ? target.challengeId : null,
-      targetOccasionId: "occasionId" in target ? target.occasionId : null,
-    });
+    return await saveBoosterTarget(ctx, row, target);
   } catch (error) {
     throw isUniqueViolation(error) ? new DomainError(errors.targetTaken) : error;
   }
