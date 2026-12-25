@@ -3,7 +3,7 @@ import {
   buildTimeline,
   type TimelineReservation,
   timelineDays,
-} from "@/app/admin/inventario/_ui/timeline";
+} from "@/app/admin/inventario/prestamos/_ui/timeline";
 
 // La línea de tiempo del inventario (ADR-191): una barra por reserva viva, en su carril.
 const timeZone = "America/Bogota";
