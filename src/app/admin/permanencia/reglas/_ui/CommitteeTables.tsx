@@ -7,7 +7,7 @@ import { tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { lockAllAction } from "../actions";
 
-export type Committee = Awaited<ReturnType<typeof listCommitteesForSelection>>[number];
+type Committee = Awaited<ReturnType<typeof listCommitteesForSelection>>[number];
 
 /** Las tablas de los comités, para abrir una o bloquearlas todas. */
 export function CommitteeTables({

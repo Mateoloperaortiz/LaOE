@@ -26,7 +26,7 @@ export function BonusLink({ row, bonusHref }: { row: ComplianceRow; bonusHref: s
 
 /** De la condición al estado: cómo va la persona en el comité de la fila. */
 export function ComplianceCells({ row }: { row: ComplianceRow }) {
-  const stateLabels: Readonly<Record<string, string>> = tLabels("T-791", COMPLIANCE_STATES);
+  const stateLabels = tLabels("T-791", COMPLIANCE_STATES);
   return (
     <>
       <td className="py-2 pr-3">

@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import {
   closeTermPermanenceAs,
@@ -12,7 +12,7 @@ import {
   confirmDecisionsAs,
   decisionInputSchema,
 } from "@/modules/permanence";
-import { redirectRejected } from "../_lib/rejected";
+import { redirectRejected, redirectWithError } from "../_lib/rejected";
 
 // Cierre de permanencia (ADR-036): confirmar por persona, confirmar en bloque y aplicar; las dos
 // últimas con step-up. Solo ADMIN.
@@ -21,6 +21,18 @@ const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function baseFor(termId: string, filtro: string): string {
   return `/admin/permanencia/cierre?termId=${termId}${filtro ? `&filtro=${filtro}` : ""}`;
+}
+
+/** ADMIN con el paso reciente; si le falta, lo pide y vuelve con el panel `accion` abierto. */
+async function requireRecentStepUp(
+  back: string,
+  accion: "bloque" | "aplicar",
+): Promise<CommandActor> {
+  const actor = await requireAdminActor(back);
+  if (!hasRecentStepUp(actor)) {
+    redirect(`/ingresar/paso?next=${encodeURIComponent(`${back}&accion=${accion}`)}`);
+  }
+  return actorContext(actor);
 }
 
 /** Confirmar la propuesta tal cual o con cambios: el formulario trae la decisión por comité y la de la persona. */
@@ -44,7 +56,7 @@ export async function confirmAction(formData: FormData): Promise<void> {
   });
   const panel = formData.get("cambiar") === "1" ? `&persona=${personId}` : "";
   if (!parsed.success) {
-    redirect(`${back}${panel}&error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "")}`);
+    redirectWithError(`${back}${panel}`, parsed.error.issues[0]?.message ?? "");
   }
   try {
     await confirmDecisionsAs(await actorContext(actor), termId, parsed.data);
@@ -58,13 +70,10 @@ export async function confirmAction(formData: FormData): Promise<void> {
 export async function confirmAllAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
   const back = baseFor(termId, "");
-  const actor = await requireAdminActor(back);
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${back}&accion=bloque`)}`);
-  }
+  const actor = await requireRecentStepUp(back, "bloque");
   let count = 0;
   try {
-    count = await confirmAllProposedAs(await actorContext(actor), termId);
+    count = await confirmAllProposedAs(actor, termId);
   } catch (error) {
     redirectRejected(back, error);
   }
@@ -75,12 +84,9 @@ export async function confirmAllAction(formData: FormData): Promise<void> {
 export async function applyAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
   const back = baseFor(termId, "");
-  const actor = await requireAdminActor(back);
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${back}&accion=aplicar`)}`);
-  }
+  const actor = await requireRecentStepUp(back, "aplicar");
   try {
-    await closeTermPermanenceAs(await actorContext(actor), termId);
+    await closeTermPermanenceAs(actor, termId);
   } catch (error) {
     redirectRejected(back, error);
   }

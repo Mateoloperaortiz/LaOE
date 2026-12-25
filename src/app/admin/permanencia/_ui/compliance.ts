@@ -1,14 +1,14 @@
+import type { CommitteeResult } from "@/modules/permanence";
 import { tLabels } from "@/shared/copy";
 
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
 
-export function conditionLabel(condition: string): string {
-  const labels: Readonly<Record<string, string>> = tLabels("T-792", CONDITIONS);
-  return labels[condition] ?? "";
+export function conditionLabel(condition: (typeof CONDITIONS)[number]): string {
+  return tLabels("T-792", CONDITIONS)[condition] ?? "";
 }
 
 /** El color de la insignia de un estado de cumplimiento. */
-export function complianceTone(state: string): "naranja" | "amarillo" | "sky" {
+export function complianceTone(state: CommitteeResult["state"]): "naranja" | "amarillo" | "sky" {
   switch (state) {
     case "NO_ALCANZA":
     case "NO_CUMPLE":

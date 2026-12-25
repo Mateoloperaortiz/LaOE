@@ -72,25 +72,30 @@ export function reglaFormLabels(): ReglaFormLabels {
 
 type Params = Record<string, unknown>;
 
-function paramText(key: string, value: unknown): string {
-  if (key === "tiers" && Array.isArray(value)) {
-    return (value as Array<{ count: number; value: number }>)
-      .map((tier) => `${tier.count} ${tier.value}`)
-      .join("\n");
-  }
-  return value === undefined || value === null ? "" : String(value);
-}
-
-function paramTexts(params: Params): Record<string, string> {
+/** Una lista queda separada por comas, como la parte `ReglaForm`. */
+function paramTexts(params: object): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(params).map(([key, value]) => [key, paramText(key, value)]),
+    Object.entries(params).map(([key, value]) => [
+      key,
+      value === undefined || value === null ? "" : String(value),
+    ]),
   );
 }
 
 function ruleParamTexts(rule: Rule): Record<string, string> {
-  if (rule.computation !== "COMPOSITE") return paramTexts(rule.params);
-  const { checkIns, group, eitherEvidence } = rule.params;
-  return { ...paramTexts(checkIns), ...paramTexts(group), ...paramTexts({ eitherEvidence }) };
+  switch (rule.computation) {
+    case "COMPOSITE": {
+      const { checkIns, group, eitherEvidence } = rule.params;
+      return paramTexts({ ...checkIns, ...group, eitherEvidence });
+    }
+    case "GROUP_EVALUATED": {
+      const { tiers } = rule.params;
+      const lines = tiers?.map((tier) => `${tier.count} ${tier.value}`).join("\n");
+      return paramTexts(tiers ? { ...rule.params, tiers: lines } : rule.params);
+    }
+    default:
+      return paramTexts(rule.params);
+  }
 }
 
 /** Valores del formulario a partir de una regla guardada (los tramos se muestran como líneas "cantidad valor"). */
@@ -210,7 +215,7 @@ export function ruleInputFromForm(formData: FormData, committeeScoped: boolean):
     appliesTo: (formOptional(formData, "appliesTo") ?? "ALL") as RuleInputValues["appliesTo"],
     computation,
     // Por JSON se van las claves sin valor, también las anidadas.
-    params: JSON.parse(JSON.stringify(params)) as Params,
+    params: JSON.parse(JSON.stringify(params)),
     sortOrder: Number(formText(formData, "sortOrder") || "0"),
   };
 }
