@@ -2,7 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { listTermRoster } from "@/modules/people";
 import { occasion } from "../schema";
-import type { OccasionRow } from "./occasions";
+import type { OccasionRow } from "./occasion-reads";
 
 interface PersonAgendaContext {
   personId: string;

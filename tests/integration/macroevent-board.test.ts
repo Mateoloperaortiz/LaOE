@@ -4,14 +4,16 @@ import { isCheckViolation } from "@/db/errors";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { removeAppointmentAs } from "@/modules/people";
 import {
-  addMacroeventDirector,
   appointmentLabel,
   listAppointments,
+  removeAppointment,
+} from "@/modules/people/domain/appointments";
+import {
+  addMacroeventDirector,
   listMacroeventBoard,
   listMacroeventDirectorsForTerm,
   listMacroeventRoles,
-  removeAppointment,
-} from "@/modules/people/domain/appointments";
+} from "@/modules/people/domain/macroevent-seats";
 import { appointment } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";

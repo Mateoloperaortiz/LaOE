@@ -3,13 +3,11 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { getChallengeAdmin, listPendingReviews } from "@/modules/participation";
-import { submitTrivia } from "@/modules/participation/domain/challenge-participation";
+import { submitTrivia } from "@/modules/participation/domain/challenge-submissions";
 import {
   challengeInputSchema,
   findChallenge,
-  getChallengeForMember,
   hasGrantedRewards,
-  listChallengesForMember,
 } from "@/modules/participation/domain/challenges";
 import { cancelOccasionAs, checkInSelfAs } from "@/modules/participation/domain/commands";
 import {
@@ -24,6 +22,10 @@ import {
   updateChallengeAs,
 } from "@/modules/participation/domain/gamification-commands";
 import { balanceFor } from "@/modules/participation/domain/ledger";
+import {
+  getChallengeForMember,
+  listChallengesForMember,
+} from "@/modules/participation/domain/member-challenges";
 import {
   loadGamificationSettings,
   resolveMemberContext,

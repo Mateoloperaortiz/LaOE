@@ -48,7 +48,7 @@ import {
   excuseCauseLabel,
   requestKindLabel,
   requestStatusLabel,
-} from "@/modules/crm/domain/requests";
+} from "@/modules/crm/domain/request-reads";
 import { EXCUSE_CAUSES, REQUEST_KINDS, REQUEST_STATUSES } from "@/modules/crm/domain/requests-pure";
 import { BRAND_STATUSES, BRAND_UPDATES } from "@/modules/crm/schema";
 import { approvalStatusLabel, riskLevelLabel } from "@/modules/finance/domain/approvals";
@@ -59,7 +59,7 @@ import {
   BUDGET_STATUSES,
   RISK_LEVELS,
 } from "@/modules/finance/domain/budget-pure";
-import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budgets";
+import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budget-reads";
 import {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,
@@ -108,7 +108,8 @@ import {
 } from "@/modules/participation/schema";
 import { SUDOKU_DIFFICULTIES } from "@/modules/participation/sudoku-engine";
 import { statusLabel as memberStatusLabel, stageLabel } from "@/modules/people/admin";
-import { APPOINTMENT_KINDS, appointmentLabel } from "@/modules/people/domain/appointments";
+import { APPOINTMENT_KINDS } from "@/modules/people/domain/appointment-kinds";
+import { appointmentLabel } from "@/modules/people/domain/appointments";
 import { COMMITTEE_AREA_KEYS, COMMITTEE_CAPABILITIES } from "@/modules/people/domain/capabilities";
 import { CONSENT_PURPOSES } from "@/modules/people/domain/consents";
 import { INHABILITY_CODES, inhabilityLabels } from "@/modules/people/domain/inhabilities-pure";
@@ -237,7 +238,7 @@ export const PAIRS: readonly LabelPair[] = [
     positions: { ACTIVE: 0, ON_LEAVE: 1, HONORARY: 2, INACTIVE: 3 },
     label: LABELS.memberStatus,
     copies: [
-      "src/modules/people/admin.ts",
+      "src/modules/people/admin/labels.ts",
       "src/modules/permanence/components/PermanenceBreakdown.tsx",
       "src/app/app/_ui/PersonCard.tsx",
       "src/modules/crm/jobs.ts",
@@ -254,7 +255,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "STAGE_CODES",
     positions: { PROSPECT: 0, APPLICANT: 1, MEMBER: 2, ALUMNI: 3 },
     label: LABELS.stage,
-    copies: ["src/modules/people/admin.ts"],
+    copies: ["src/modules/people/admin/labels.ts"],
   },
   {
     code: "T-432",
@@ -308,13 +309,13 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-469",
     order: "ENTRY_CODES",
     positions: { ANY: 0, NEW: 1, VETERAN: 2 },
-    copies: ["src/modules/people/admin.ts"],
+    copies: ["src/modules/people/admin/segments.ts"],
   },
   {
     code: "T-470",
     order: "CONSENT_CODES",
     positions: { ANY: 0, COMMS_YES: 1, COMMS_NO: 2, PHOTO_YES: 3, MEMORIAL_YES: 4 },
-    copies: ["src/modules/people/admin.ts"],
+    copies: ["src/modules/people/admin/segments.ts"],
   },
   {
     code: "T-516",
@@ -1373,7 +1374,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
       REJECTED: 4,
       WITHDRAWN: 5,
     },
-    copies: ["src/modules/participation/admin.ts"],
+    copies: ["src/modules/participation/admin/attendance.ts"],
   },
 ];
 

@@ -15,7 +15,7 @@ import {
   closeOccasionAs,
   createOccasionSeriesAs,
 } from "@/modules/participation/domain/commands";
-import { weeklyDates } from "@/modules/participation/domain/occasions";
+import { weeklyDates } from "@/modules/participation/domain/occasion-series";
 import { listCommitteeScores } from "@/modules/participation/domain/scores";
 import { occasion } from "@/modules/participation/schema";
 import { createAlias, resolveAlias } from "@/modules/system/domain/aliases";

@@ -12,7 +12,7 @@ import {
 import type { CompetitionActor } from "./access";
 import type { CaptainsTeam } from "./captains-pure";
 import { dayField, openCompetition, sheetTeams } from "./command-scope";
-import { dayRotations, scheduleOf } from "./play";
+import { dayRotations, scheduleOf } from "./day-schedule";
 import {
   MAX_SHEET_LENGTH,
   namedBases,

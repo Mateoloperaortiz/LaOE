@@ -29,12 +29,8 @@ import { findTermByCode, getCurrentTerm, getTerm, nextTermCode } from "@/modules
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { deleteApplauseFor } from "./domain/applause";
-import {
-  awardSpecialBadgesForChallenge,
-  awardSpecialBadgesForOccasion,
-  clearFeaturedBadges,
-  recomputeBadgesFor,
-} from "./domain/badges";
+import { clearFeaturedBadges } from "./domain/badge-collection";
+import { recomputeBadgesFor } from "./domain/badges";
 import { clearExcuseReasonsFor } from "./domain/check-ins";
 import { scrubStandingName } from "./domain/closing";
 import { recomputeCommitteeAssembly } from "./domain/committee-assembly";
@@ -42,12 +38,17 @@ import { deleteEvidenceFor, processEvidenceFile } from "./domain/evidence";
 import { runGamerStreakReminder } from "./domain/gamer-streak-reminder";
 import { closeLeagueWeek, deleteLeagueStandingsFor } from "./domain/leagues";
 import { isAutoCloseDue } from "./domain/occasion-pure";
-import { closeOccasion, getOccasion, listOccasionsForTerm } from "./domain/occasions";
+import { getOccasion, listOccasionsForTerm } from "./domain/occasion-reads";
+import { closeOccasion } from "./domain/occasions";
 import { reconcilePresenceBonuses, reconcileTermPresenceBonuses } from "./domain/presence-streak";
 import { processReconciliationBatch } from "./domain/reconciliation";
 import { runReminders } from "./domain/reminders";
 import { settleScheduleConflictsAs } from "./domain/schedule-conflicts";
 import { recomputeOccasionScore } from "./domain/scores";
+import {
+  awardSpecialBadgesForChallenge,
+  awardSpecialBadgesForOccasion,
+} from "./domain/special-badges";
 import { createSurveyInvites, deleteSurveyInvitesFor } from "./domain/surveys";
 import { runWordleReminder } from "./domain/wordle-reminder";
 

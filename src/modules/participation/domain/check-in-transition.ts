@@ -15,7 +15,6 @@ import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { checkIn } from "../schema";
 import { type BoosterRow, setBoosterTarget } from "./boosters";
-import { applyPresentialCheckIn } from "./challenge-participation";
 import {
   type AttendanceExtent,
   type AttendanceList,
@@ -30,8 +29,9 @@ import { applyCheckInBoost, type CheckInBoostOutcome } from "./checkin-boost";
 import { creditCheckIn, reverseCheckInCredit } from "./ledger";
 import { lockPersonRewards } from "./locks";
 import type { GamificationSettings, MemberContext } from "./member-context";
-import type { OccasionRow } from "./occasions";
+import type { OccasionRow } from "./occasion-reads";
 import { reconcilePresenceBonuses } from "./presence-streak";
+import { applyPresentialCheckIn } from "./presential-challenges";
 
 // Una asistencia cambia de estado por aquí y solo por aquí (ADR-119): los cinco caminos de
 // check-ins.ts validan su entrada, toman sus candados y llaman a `transitionCheckIn`. Qué efecto

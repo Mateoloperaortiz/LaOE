@@ -18,14 +18,10 @@ import {
   signHubSession,
   toHubState,
 } from "./hub-pure";
+import { creditBalances, listMarkets, listTeamBetReturns } from "./market-reads";
 import { listTeamPowers } from "./powers-reads";
-import {
-  creditBalances,
-  listMarkets,
-  listRouteStops,
-  listTeamBetReturns,
-  listTeams,
-} from "./reads";
+import { listTeams } from "./reads";
+import { listRouteStops } from "./schedule-reads";
 
 // El hub de capitanes (ADR-096): el capitán entra con el código de su equipo, sin cuenta, y solo ve y
 // hace las apuestas de su equipo. La página es de DÍAS y esto es lo que sirve su API. Los fallos se

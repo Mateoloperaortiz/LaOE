@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { createCampaigns, grantBoosterManually } from "@/modules/participation/domain/boosters";
+import { createCampaigns } from "@/modules/participation/domain/boost-campaigns";
+import { grantBoosterManually } from "@/modules/participation/domain/boosters";
 import { createChallenge, publishChallenge } from "@/modules/participation/domain/challenges";
 import { setGamificationEnabledAs } from "@/modules/participation/domain/gamification-launch";
 import { boostCampaign, boosterItem, challenge, occasion } from "@/modules/participation/schema";

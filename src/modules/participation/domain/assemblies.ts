@@ -14,7 +14,7 @@ import {
   termAssemblyRequirement,
 } from "./assembly-pure";
 import type { AttendanceExtent, AttendanceList, CheckInStatus } from "./check-in-pure";
-import type { OccasionRow } from "./occasions";
+import type { OccasionRow } from "./occasion-reads";
 
 // Asambleas (ADR-024, ADR-028, ADR-035): el requisito se deriva del término y solo los ajustes se
 // guardan; el cumplimiento se calcula con los check-ins aprobados en asambleas.

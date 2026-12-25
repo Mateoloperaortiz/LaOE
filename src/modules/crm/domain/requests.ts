@@ -1,9 +1,7 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { filterBy } from "@/db/filters";
-import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
+import { requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { requestCreated, requestDecided, requestWithdrawn } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
@@ -12,8 +10,6 @@ import {
   excuseCheckIn,
   findCheckIn,
   type GamificationSettings,
-  getOccasionsByIds,
-  listOccasionsForTerm,
   loadGamificationSettings,
 } from "@/modules/participation";
 import {
@@ -22,7 +18,6 @@ import {
   getMembershipRef,
   getMyMembership,
   getMyMembershipForUpdate,
-  getPeopleByIds,
   getPersonRecord,
   leaveUntilError,
   leaveWindow,
@@ -31,173 +26,36 @@ import {
 } from "@/modules/people";
 import { requireConfig, requirePrivacyPolicyVersion } from "@/modules/system";
 import { ensureNextTerm, getCurrentTerm, type TermRow } from "@/modules/terms";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { addBusinessDays, formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { request } from "../schema";
 import {
+  excuseCauseLabel,
+  findOccasion,
+  getRequest,
+  type RequestRecord,
+  type RequestView,
+  requestKindLabel,
+} from "./request-reads";
+import {
   EXCUSE_BUSINESS_DAYS,
-  EXCUSE_CAUSES,
   type ExcusePayload,
   type LeavePayload,
-  REQUEST_KINDS,
   REQUEST_PAYLOAD_SCHEMAS,
-  REQUEST_STATUSES,
   type RequestKind,
-  type RequestStatus,
   resultingCommittees,
   type TransferPayload,
 } from "./requests-pure";
 import { completeTask, openTaskForReason } from "./tasks";
-
-// Solicitudes del miembro (ADR-031, ADR-037): nada cambia hasta que GH aprueba; aprobar ejecuta en
-// la misma transacción el comando de `people` que haría a mano; rechazar exige motivo; la persona
-// puede retirar una pendiente. Una pendiente por persona y tipo.
-
-type RequestRecord = typeof request.$inferSelect;
-
-export interface RequestView extends RequestRecord {
-  personName: string;
-  personEmail: string;
-  kindLabel: string;
-  statusLabel: string;
-  /** Resumen legible del payload (T-1010 a T-1012). */
-  detail: string;
-  decidedByName: string | null;
-}
-
-export function requestKindLabel(kind: RequestKind): string {
-  return tLabels("T-894", REQUEST_KINDS)[kind] ?? kind;
-}
-
-export function requestStatusLabel(status: RequestStatus): string {
-  return tLabels("T-876", REQUEST_STATUSES)[status] ?? status;
-}
-
-/** Causal del Anexo 1 en el orden de T-2215 (ADR-060). */
-export function excuseCauseLabel(cause: string): string {
-  const causes: Readonly<Record<string, string>> = tLabels("T-2215", EXCUSE_CAUSES);
-  return causes[cause] ?? cause;
-}
 
 /** Hasta cuándo se presenta la excusa de una ocasión: tres días hábiles después (Anexo 1, par. 1). */
 export function excuseDeadline(startsAt: Date): Date {
   return addBusinessDays(startsAt, EXCUSE_BUSINESS_DAYS);
 }
 
-async function findOccasion(id: string | null) {
-  return id ? (await getOccasionsByIds([id])).get(id) : undefined;
-}
-
 function isPastDeadline(row: RequestRecord, occasion: { startsAt: Date }): boolean {
   return row.createdAt > excuseDeadline(occasion.startsAt);
-}
-
-async function describeExcuse(payload: unknown, occasionId: string | null): Promise<string> {
-  const parsed = REQUEST_PAYLOAD_SCHEMAS.EXCUSE.safeParse(payload);
-  const occasion = await findOccasion(occasionId);
-  return t("T-2216", {
-    ocasión: occasion?.title ?? "",
-    causal: parsed.success ? excuseCauseLabel(parsed.data.cause) : t("T-1015"),
-  });
-}
-
-function describeLeave(payload: unknown): string {
-  const parsed = REQUEST_PAYLOAD_SCHEMAS.LEAVE.safeParse(payload);
-  const [withDate, withoutDate] = tList("T-1010");
-  return parsed.success && parsed.data.until
-    ? withDate.replace("{fecha}", formatDay(parsed.data.until))
-    : withoutDate;
-}
-
-async function describeTransfer(payload: unknown): Promise<string> {
-  const parsed = REQUEST_PAYLOAD_SCHEMAS.TRANSFER.safeParse(payload);
-  const leaving = parsed.success ? parsed.data.leaveCommitteeIds : [];
-  const joining = parsed.success ? parsed.data.joinCommitteeIds : [];
-  const committees = await listCommitteesByIds([...leaving, ...joining]);
-  const nameById = new Map(committees.map((row) => [row.id, row.name]));
-  const names = (ids: string[]) =>
-    ids.map((id) => nameById.get(id) ?? id).join(", ") || t("T-1015");
-  return t("T-1011", { deja: names(leaving), entra: names(joining) });
-}
-
-async function describe(row: RequestRecord): Promise<string> {
-  switch (row.kind) {
-    case "EXCUSE":
-      return describeExcuse(row.payload, row.occasionId);
-    case "LEAVE":
-      return describeLeave(row.payload);
-    case "RESIGNATION":
-      return t("T-1012");
-    case "TRANSFER":
-      return describeTransfer(row.payload);
-  }
-}
-
-async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
-  const people = await getPeopleByIds(rows.flatMap((row) => [row.personId, row.decidedById]));
-  return Promise.all(
-    rows.map(async (row) => ({
-      ...row,
-      personName: people.get(row.personId)?.fullName ?? "",
-      personEmail: people.get(row.personId)?.email ?? "",
-      kindLabel: requestKindLabel(row.kind),
-      statusLabel: requestStatusLabel(row.status),
-      detail: await describe(row),
-      decidedByName: row.decidedById ? (people.get(row.decidedById)?.fullName ?? null) : null,
-    })),
-  );
-}
-
-interface RequestListParams extends PageRequest {
-  status?: string | undefined;
-  kind?: string | undefined;
-  personId?: string | undefined;
-  /** La Mesa lee primero las más viejas (ADR-159); la bandeja, las más recientes. */
-  order?: "newest" | "oldest" | undefined;
-}
-
-export async function listRequests(params: RequestListParams): Promise<Page<RequestView>> {
-  const where = and(
-    filterBy(request.status, params.status),
-    filterBy(request.kind, params.kind),
-    filterBy(request.personId, params.personId),
-  );
-  const db = getDb();
-  const { rows, total } = await readPage(
-    params,
-    db
-      .select()
-      .from(request)
-      .where(where)
-      .orderBy(params.order === "oldest" ? asc(request.createdAt) : desc(request.createdAt)),
-    db.$count(request, where),
-  );
-  return { rows: await toViews(rows), total };
-}
-
-export async function getRequest(id: string): Promise<RequestView | null> {
-  const rows = await getDb().select().from(request).where(eq(request.id, id)).limit(1);
-  return (await toViews(rows))[0] ?? null;
-}
-
-export async function getRequestByTask(taskId: string): Promise<RequestView | null> {
-  const rows = await getDb().select().from(request).where(eq(request.taskId, taskId)).limit(1);
-  return (await toViews(rows))[0] ?? null;
-}
-
-/** Las solicitudes de una persona, de la más reciente a la más vieja (Mi OE y Persona 360). */
-export async function listRequestsByPerson(personId: string): Promise<RequestView[]> {
-  const rows = await getDb()
-    .select()
-    .from(request)
-    .where(eq(request.personId, personId))
-    .orderBy(desc(request.createdAt));
-  return toViews(rows);
-}
-
-export async function countPendingRequests(): Promise<number> {
-  return getDb().$count(request, eq(request.status, "PENDING"));
 }
 
 async function committeeLimits(): Promise<{ min: number; max: number }> {
@@ -595,34 +453,6 @@ async function apply(
     case "TRANSFER":
       return applyTransfer(ctx, row, context);
   }
-}
-
-// Excusas por comité: quien tiene PERMANENCE en el comité decide las excusas sobre las ocasiones de
-// ese comité; la comprobación de la capacidad la hace la acción.
-
-/** Excusas pendientes sobre ocasiones de un comité en un término, de la más reciente a la más vieja. */
-export async function listPendingExcusesForCommittee(
-  committeeId: string,
-  termId: string,
-): Promise<RequestView[]> {
-  const occasionIds = (await listOccasionsForTerm(termId))
-    .filter((row) => row.committeeId === committeeId)
-    .map((row) => row.id);
-  if (occasionIds.length === 0) {
-    return [];
-  }
-  const rows = await getDb()
-    .select()
-    .from(request)
-    .where(
-      and(
-        eq(request.kind, "EXCUSE"),
-        eq(request.status, "PENDING"),
-        inArray(request.occasionId, occasionIds),
-      ),
-    )
-    .orderBy(desc(request.createdAt));
-  return toViews(rows);
 }
 
 /** La dirección del comité decide una excusa solo si la ocasión es de su comité. */

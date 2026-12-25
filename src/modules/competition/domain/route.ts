@@ -2,8 +2,9 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { competitionTeam } from "../schema";
 import { publicMemo } from "./public-memo";
-import { getCompetitionBySlug, listRouteStops } from "./reads";
+import { getCompetitionBySlug } from "./reads";
 import { ROUTE_VERSION, type TeamRoute, teamRouteSchema } from "./route-pure";
+import { listRouteStops } from "./schedule-reads";
 
 // El recorrido público de un equipo (ADR-097), con el memo de la vitrina.
 

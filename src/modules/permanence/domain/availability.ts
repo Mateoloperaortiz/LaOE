@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
 import { workGroup, workGroupMembership } from "../schema";
-import { liveMembersOf } from "./groups";
+import { liveMembersOf } from "./group-reads";
 
 /** El líder pertenece al equipo; evaluar o tener un permiso global no concede este acceso. */
 export async function listAvailabilityWorkGroups(exec: Executor, personId: string, termId: string) {

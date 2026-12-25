@@ -5,14 +5,13 @@ import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
 import { BUDGET_KINDS, BUDGET_STATUSES } from "./domain/budget-pure";
 import {
-  type BudgetInput,
   type BudgetListRow,
-  budgetInputSchema,
   budgetKindLabel,
   budgetStatusLabel,
   getBudget,
   listBudgets,
-} from "./domain/budgets";
+} from "./domain/budget-reads";
+import { type BudgetInput, budgetInputSchema } from "./domain/budgets";
 import { createBudgetAs, updateBudgetAs } from "./domain/commands";
 
 // Recurso Presupuestos del kit (ADR-059): ADMIN crea el ordinario del año y los extraordinarios;

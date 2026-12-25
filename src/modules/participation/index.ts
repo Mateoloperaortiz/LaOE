@@ -32,47 +32,42 @@ export {
   termAssemblyRequirement,
 } from "./domain/assembly-pure";
 export {
-  type AchievementRow,
-  type BadgeRow,
   type CollectionFamily,
   collectionFor,
+  listFeaturedBadgesFor,
+  unseenBadgesFor,
+} from "./domain/badge-collection";
+export {
+  type AchievementRow,
+  type BadgeRow,
   listAchievementsForPerson,
   listBadgeCatalogAdmin,
-  listFeaturedBadgesFor,
   listRevokedWithUsedBooster,
-  unseenBadgesFor,
 } from "./domain/badges";
+export {
+  campaignInputSchema,
+  listActiveCampaignsForMember,
+  listCampaignsAdmin,
+} from "./domain/boost-campaigns";
 export {
   type BoosterTarget,
   type BoosterView,
   boosterName,
   boosterOptions,
-  campaignInputSchema,
-  listActiveCampaignsForMember,
   listBoostersFor,
   listBoostersForTerm,
   listBoosterTargetsForMember,
-  listCampaignsAdmin,
 } from "./domain/boosters";
+export { getChallengeAdmin, listChallengesAdmin } from "./domain/challenge-admin-reads";
+export { listParticipationsForPerson } from "./domain/challenge-participation";
+export { listPendingReviews } from "./domain/challenge-review";
 export {
   ChallengeAlreadySubmitted,
   EVIDENCE_TEXT_MAX,
   EVIDENCE_TEXT_MIN,
-  listParticipationsForPerson,
-  listPendingReviews,
   type SubmitResult,
-} from "./domain/challenge-participation";
-export {
-  challengeInputSchema,
-  getChallengeAdmin,
-  getChallengeForMember,
-  hasGrantedRewards,
-  listChallengesAdmin,
-  listChallengesForMember,
-  type MemberChallengeCard,
-  type MemberChallengeDetail,
-  nextChallengeForMember,
-} from "./domain/challenges";
+} from "./domain/challenge-submissions";
+export { challengeInputSchema, hasGrantedRewards } from "./domain/challenges";
 export {
   ATTENDANCE_EXTENTS,
   ATTENDANCE_LISTS,
@@ -88,13 +83,15 @@ export {
 } from "./domain/check-in-pure";
 export {
   type CheckInRow,
-  excuseCheckIn,
-  findCheckIn,
   listApprovedCheckInsForTerm,
-  listAttendedOccasionIdsForPersonInTerm,
   listCheckIns,
   listCheckInsForPerson,
   listExcusedCheckInsForTerm,
+} from "./domain/check-in-reads";
+export {
+  excuseCheckIn,
+  findCheckIn,
+  listAttendedOccasionIdsForPersonInTerm,
   listExcusedOccasionIdsForPersonInTerm,
   type SelfCheckInResult,
 } from "./domain/check-ins";
@@ -199,6 +196,13 @@ export {
   type PointEntryKind,
 } from "./domain/ledger-pure";
 export { buildLiveData, buildLiveSnapshot, checkInLink } from "./domain/live";
+export {
+  getChallengeForMember,
+  listChallengesForMember,
+  type MemberChallengeCard,
+  type MemberChallengeDetail,
+  nextChallengeForMember,
+} from "./domain/member-challenges";
 export { type GamificationSettings, loadGamificationSettings } from "./domain/member-context";
 export {
   ASSEMBLY_KINDS,
@@ -219,9 +223,9 @@ export {
   listOccasionsForTerm,
   type OccasionListRow,
   type OccasionRow,
-  occasionInputSchema,
   searchOccasions,
-} from "./domain/occasions";
+} from "./domain/occasion-reads";
+export { occasionInputSchema } from "./domain/occasions";
 export { collectOwnParticipationData } from "./domain/own-data";
 export { getTodayPanal, listPanalGamesFor, startPanalAs, submitPanalWordAs } from "./domain/panal";
 export { activatePresenceNotice24hAs } from "./domain/presence-notice-policy";

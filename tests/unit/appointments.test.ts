@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { APPOINTMENT_KINDS } from "@/modules/people/domain/appointment-kinds";
 import {
-  APPOINTMENT_KINDS,
   appointmentInputSchema,
   appointmentLabel,
   BOARD_APPOINTMENT_KINDS,
+} from "@/modules/people/domain/appointments";
+import {
   MACROEVENT_ROLE_CODES,
   macroeventDirectorInputSchema,
-} from "@/modules/people/domain/appointments";
+} from "@/modules/people/domain/macroevent-seats";
 import { t, tLabels, tList } from "@/shared/copy";
 
 // Cargos de junta y de GH (ADR-034, ADR-057) y de macroevento (ADR-060): las etiquetas de T-444 se

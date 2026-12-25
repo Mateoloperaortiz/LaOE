@@ -25,7 +25,7 @@ import {
   startMatchupAs,
   startRotationAs,
 } from "@/modules/competition";
-import { addMacroeventDirector } from "@/modules/people/domain/appointments";
+import { addMacroeventDirector } from "@/modules/people/domain/macroevent-seats";
 import { membership } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { seedMember, seedTerm, seedVeteran } from "../factories";

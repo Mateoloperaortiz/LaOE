@@ -22,7 +22,7 @@ import {
 import { getPersonRecord } from "@/modules/people/domain/persons";
 import { appointment, committeeRoleAssignment, membership, person } from "@/modules/people/schema";
 import { removeMemberAs } from "@/modules/permanence";
-import { hasCurrentCmlMembership } from "@/modules/permanence/domain/groups";
+import { hasCmlMembershipInTerm } from "@/modules/permanence/domain/work-committees";
 import { workGroupMembership } from "@/modules/permanence/schema";
 import { auditLog } from "@/modules/system/schema";
 import { DomainError } from "@/shared/lib/errors";
@@ -201,30 +201,30 @@ describe("dirección logística con alcance limitado", () => {
     expect(await listLogisticsSources(f.candidate)).toEqual([]);
   });
 
-  it("reconoce solo la pertenencia viva al CML del semestre vigente", async () => {
+  it("reconoce solo la pertenencia viva al CML de ese semestre", async () => {
     const f = await fixture();
     const groupId = await seedWorkGroup(f.termId, "CML sintético", {
       kind: "WORK_COMMITTEE",
       code: "CML",
     });
     const rowId = await seedWorkGroupMembership(groupId, f.candidate);
-    expect(await hasCurrentCmlMembership(f.candidate, f.termId)).toBe(true);
+    expect(await hasCmlMembershipInTerm(f.candidate, f.termId)).toBe(true);
     await getDb()
       .update(workGroupMembership)
       .set({ leftAt: new Date() })
       .where(eq(workGroupMembership.id, rowId));
-    expect(await hasCurrentCmlMembership(f.candidate, f.termId)).toBe(false);
+    expect(await hasCmlMembershipInTerm(f.candidate, f.termId)).toBe(false);
     await getDb()
       .update(workGroupMembership)
       .set({ leftAt: null })
       .where(eq(workGroupMembership.id, rowId));
     const past = await seedTerm("2026-1");
-    expect(await hasCurrentCmlMembership(f.candidate, past)).toBe(false);
+    expect(await hasCmlMembershipInTerm(f.candidate, past)).toBe(false);
     await getDb()
       .update(membership)
       .set({ status: "ON_LEAVE" })
       .where(eq(membership.personId, f.candidate));
-    expect(await hasCurrentCmlMembership(f.candidate, f.termId)).toBe(false);
+    expect(await hasCmlMembershipInTerm(f.candidate, f.termId)).toBe(false);
   });
 });
 
@@ -396,7 +396,7 @@ describe("barreras de retiro de cargos y pertenencias logísticas", () => {
       removeMemberAs({ personId: f.vp, ip: null }, groupId, operator),
     );
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    expect(await hasCurrentCmlMembership(operator, f.termId)).toBe(false);
+    expect(await hasCmlMembershipInTerm(operator, f.termId)).toBe(false);
     const [updated] = await getDb()
       .select()
       .from(inventoryReservation)

@@ -4,29 +4,26 @@ import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import type { BoosterKind } from "../gamification-types";
-import { createSpecialBadge, markSeen, type SpecialBadgeInput, setFeatured } from "./badges";
+import { markSeen, setFeatured } from "./badge-collection";
+import { type CampaignInput, cancelCampaign, createCampaigns } from "./boost-campaigns";
 import {
   type BoosterRow,
   type BoosterTarget,
-  type CampaignInput,
-  cancelCampaign,
-  createCampaigns,
   grantBoosterManually,
   revokeBooster,
   setBoosterTarget,
 } from "./boosters";
+import { challengeBoosts } from "./challenge-boosts";
+import { annulParticipation, reviewParticipation } from "./challenge-review";
 import {
-  annulParticipation,
   replaySubmission,
-  reviewParticipation,
   type SubmitResult,
   submitEvidence,
   submitTrivia,
-} from "./challenge-participation";
+} from "./challenge-submissions";
 import {
   type ChallengeInput,
   cancelChallenge,
-  challengeBoosts,
   createChallenge,
   duplicateChallenge,
   findChallenge,
@@ -40,8 +37,9 @@ import {
   verifyEvidenceObjects,
 } from "./evidence";
 import { loadGamificationSettings, resolveMemberContext } from "./member-context";
-import { getOccasion } from "./occasions";
+import { getOccasion } from "./occasion-reads";
 import { resumeReconciliation, startReconciliation } from "./reconciliation";
+import { createSpecialBadge, type SpecialBadgeInput } from "./special-badges";
 
 // Comandos de la gamificación (ADR-012): el término, la membresía y los objetos ya subidos se
 // resuelven antes de abrir la transacción; el booster apuntado y la campaña vigente se leen

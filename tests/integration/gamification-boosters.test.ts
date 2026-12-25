@@ -5,9 +5,9 @@ import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import {
   campaignInputSchema,
-  grantBoosterForAchievement,
   listCampaignsAdmin,
-} from "@/modules/participation/domain/boosters";
+} from "@/modules/participation/domain/boost-campaigns";
+import { grantBoosterForAchievement } from "@/modules/participation/domain/boosters";
 import { checkInSelfAs, hostCheckInAs } from "@/modules/participation/domain/commands";
 import {
   cancelCampaignAs,

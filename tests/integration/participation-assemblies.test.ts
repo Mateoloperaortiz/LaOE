@@ -19,7 +19,7 @@ import {
   closeOccasionAs,
   closeTermPointsAs,
 } from "@/modules/participation/domain/commands";
-import { getOccasion } from "@/modules/participation/domain/occasions";
+import { getOccasion } from "@/modules/participation/domain/occasion-reads";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { membership, person } from "@/modules/people/schema";
 import { getTerm } from "@/modules/terms/domain/terms";

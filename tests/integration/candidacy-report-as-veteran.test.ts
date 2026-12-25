@@ -8,11 +8,8 @@ import {
   setCommitteeMembershipsAs,
 } from "@/modules/people";
 import { leadershipContext } from "@/modules/people/domain/inhabilities";
-import {
-  applyRosterImportAs,
-  createRosterPreviewAs,
-  getRosterPreview,
-} from "@/modules/people/domain/roster";
+import { applyRosterImportAs } from "@/modules/people/domain/roster-apply";
+import { createRosterPreviewAs, getRosterPreview } from "@/modules/people/domain/roster-preview";
 import { committeeRoleAssignment, membership, person } from "@/modules/people/schema";
 import { loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";

@@ -22,7 +22,6 @@ import {
   writableCompetition,
 } from "./command-scope";
 import { dayName, powerName } from "./labels";
-import { currentResult, lockedMatchup, rescoreMatchup } from "./play";
 import {
   checkGrantLimits,
   MAX_POWERS_TEXT,
@@ -31,6 +30,7 @@ import {
   type PowerSheetProblem,
   parsePowerSheet,
 } from "./powers-pure";
+import { currentResult, lockedMatchup, rescoreMatchup } from "./results";
 
 // Los poderes de The Games (ADR-098). La operación carga el reparto y marca las entregas; el líder de
 // base registra la tarjeta que recibe antes de empezar; revertir después de empezar es de la operación

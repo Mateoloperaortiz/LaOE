@@ -1,6 +1,6 @@
 import { t, tLabels, tList } from "@/shared/copy";
 import { POWER_TYPES, type Power } from "./powers-pure";
-import type { MatchupView } from "./reads";
+import type { MatchupView } from "./schedule-reads";
 import type { Outcome } from "./scoring-pure";
 
 export function powerName(power: Power): string {

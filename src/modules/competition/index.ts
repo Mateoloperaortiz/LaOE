@@ -11,6 +11,17 @@ export { MARKET_STATUSES, type MarketStatus } from "./domain/betting-pure";
 export { formatTeamCode, normalizeTeamCode, TEAM_CODE_LENGTH } from "./domain/codes-pure";
 export * from "./domain/commands";
 export {
+  type CaptainRow,
+  listCaptains,
+  listStaff,
+  listStaffFor,
+  listSupport,
+  type StaffRow,
+  type SupportRow,
+} from "./domain/crew-reads";
+export type { RotationMatchupsResult } from "./domain/day-schedule";
+export { EXTRA_KINDS } from "./domain/extras";
+export {
   type EnterHubResult,
   getHubState,
   getHubTeam,
@@ -31,8 +42,13 @@ export {
 export { matchupStage } from "./domain/judge-pure";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
 export { dayName, OUTCOME_BUTTON_ORDER, outcomeLabel, powerName } from "./domain/labels";
+export {
+  creditBalances,
+  listMarkets,
+  listTeamBetReturns,
+  type MarketView,
+} from "./domain/market-reads";
 export type { PlaceBetResult } from "./domain/markets";
-export type { RotationMatchupsResult } from "./domain/play";
 export type { ImportPowersResult } from "./domain/powers";
 export {
   LATE_START_SECONDS,
@@ -56,41 +72,15 @@ export {
 export {
   type AnnouncementRow,
   type BaseRow,
-  type CaptainRow,
   type CompetitionRow,
-  creditBalances,
-  type ExtraRubricTeam,
-  type ExtraView,
   getCompetition,
   getCompetitionBySlug,
-  getLiveRotations,
-  getRotation,
-  getScheduleForValidation,
-  judgeView,
   listAnnouncements,
   listBases,
-  listCaptains,
   listCompetitions,
-  listExtras,
-  listLedger,
-  listMarkets,
-  listPendingMatchups,
   listRegistrationCandidates,
-  listRotations,
-  listStaff,
-  listStaffFor,
-  listStandings,
-  listSupport,
-  listTeamBetReturns,
   listTeams,
-  type MarketView,
-  type MatchupView,
   type RegistrationCandidate,
-  type RotationSummary,
-  type RotationView,
-  type StaffRow,
-  type Standings,
-  type SupportRow,
   TEAM_NAME_FIELD,
   type TeamRow,
 } from "./domain/reads";
@@ -108,16 +98,31 @@ export {
   type ScheduleReport,
   validateSchedule,
 } from "./domain/schedule-pure";
-export { BASE_KINDS, type BaseKind, OUTCOMES, type Outcome, POINTS } from "./domain/scoring-pure";
 export {
-  COMPETITION_STATUSES,
-  type CompetitionStatus,
-  EXTRA_KINDS,
-  type IssuedCode,
-} from "./domain/setup";
+  getLiveRotations,
+  getRotation,
+  getScheduleForValidation,
+  judgeView,
+  listPendingMatchups,
+  listRotations,
+  type MatchupView,
+  type RotationSummary,
+  type RotationView,
+} from "./domain/schedule-reads";
+export {
+  type ExtraRubricTeam,
+  type ExtraView,
+  listExtras,
+  listLedger,
+  listStandings,
+  type Standings,
+} from "./domain/score-reads";
+export { BASE_KINDS, type BaseKind, OUTCOMES, type Outcome, POINTS } from "./domain/scoring-pure";
+export { COMPETITION_STATUSES, type CompetitionStatus } from "./domain/setup";
 export { clearShowcaseMemo, getShowcase } from "./domain/showcase";
 export { SHOWCASE_VERSION, type Showcase, showcaseSchema } from "./domain/showcase-pure";
 export type { ImportStaffResult, StaffPreviewBase } from "./domain/staff-import";
 export type { StandingRow } from "./domain/standings-pure";
+export type { IssuedCode } from "./domain/teams";
 export { getRecordingTracker, type RecordingTracker, type TrackerBase } from "./domain/tracking";
 export type { BaseState, DelayRow, JudgeNudge, RecordedBy } from "./domain/tracking-pure";

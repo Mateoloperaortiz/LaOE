@@ -1,7 +1,12 @@
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { findMembersByEmails, listMemberRefsByStatus } from "@/modules/people";
 import type { CompetitionActor } from "./access";
+import { createAnnouncement, setAnnouncementActive } from "./announcements";
+import { saveBase } from "./bases";
 import { clearCaptains, importCaptains, setCaptainsVisibility } from "./captains";
+import { assignStaff, removeStaff, removeSupport } from "./crew";
+import { deleteDaySchedule, generateDaySchedule, saveRotationMatchups } from "./day-schedule";
+import { addAdjustment, createExtra, setExtraPoints, setRubricScores } from "./extras";
 import { type EnterHubResult, enterHub } from "./hub";
 import type { HubSession } from "./hub-pure";
 import { importJuryScores, removeJuryScores } from "./jury";
@@ -16,18 +21,6 @@ import {
   setMarketOpen,
 } from "./markets";
 import {
-  adjustRotationTimer,
-  advanceRotation,
-  closeRotation,
-  deleteDaySchedule,
-  generateDaySchedule,
-  recordResult,
-  saveRotationMatchups,
-  startMatchup,
-  startRotation,
-  voidResult,
-} from "./play";
-import {
   addPowerGrant,
   declarePower,
   deliverPowerGrants,
@@ -35,26 +28,14 @@ import {
   revertPowerUse,
   voidPowerGrant,
 } from "./powers";
+import { recordResult, startMatchup, voidResult } from "./results";
+import { adjustRotationTimer, advanceRotation, closeRotation, startRotation } from "./rotations";
 import { importDaySchedule } from "./schedule-import";
 import {
-  addAdjustment,
-  assignStaff,
-  createAnnouncement,
   createCompetition,
-  createExtra,
-  createTeam,
-  issueTeamCodes,
-  removeStaff,
-  removeSupport,
-  saveBase,
-  setAnnouncementActive,
   setCompetitionStatus,
-  setExtraPoints,
-  setRubricScores,
   setStandingsVisibility,
-  setTeamStatus,
   updateCompetitionSettings,
-  updateTeam,
 } from "./setup";
 import {
   type ImportStaffInput,
@@ -63,6 +44,7 @@ import {
   staffSheetEmails,
 } from "./staff-import";
 import { type StaffDirectory, SUPPORT_STATUSES } from "./staff-import-pure";
+import { createTeam, issueTeamCodes, setTeamStatus, updateTeam } from "./teams";
 
 // Comandos de The Games (ADR-089, ADR-091): cada uno corre en runCommand con auditoría e IP. Quién
 // puede llamarlos lo decide src/app, y el dominio lo relee dentro de la transacción (ADR-072).

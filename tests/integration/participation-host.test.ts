@@ -4,7 +4,7 @@ import { issueCarnet, readCarnet } from "@/modules/identity/domain/carnet";
 import { getOrCreateCarnetToken } from "@/modules/identity/domain/carnet-token";
 import { checkInSelfAs, hostCheckInAs } from "@/modules/participation/domain/commands";
 import { buildLiveSnapshot, checkInLink } from "@/modules/participation/domain/live";
-import { getOccasion } from "@/modules/participation/domain/occasions";
+import { getOccasion } from "@/modules/participation/domain/occasion-reads";
 import { rotatingCodeAt } from "@/modules/participation/domain/rotating-code-pure";
 import { searchMembersByName } from "@/modules/people/domain/people-reads";
 import { currentTermCode, seedMember, seedOccasion, seedTerm } from "../factories";

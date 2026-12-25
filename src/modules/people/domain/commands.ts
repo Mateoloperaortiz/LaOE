@@ -4,8 +4,6 @@ import {
   type AppointmentInput,
   type AppointmentOwner,
   addAppointment,
-  addMacroeventDirector,
-  type MacroeventDirectorInput,
   removeAppointment,
 } from "./appointments";
 import type { BoardDecision } from "./board-approval";
@@ -22,6 +20,7 @@ import { type CommitteeMembershipInput, setCommitteeMemberships } from "./commit
 import { type CommitteeProfileInput, updateCommitteeProfile } from "./committees";
 import { type ConsentPurpose, type ConsentSource, recordConsent, revokeConsent } from "./consents";
 import type { Override } from "./inhabilities";
+import { addMacroeventDirector, type MacroeventDirectorInput } from "./macroevent-seats";
 import {
   anonymizePerson,
   type ChangeStatusInput,

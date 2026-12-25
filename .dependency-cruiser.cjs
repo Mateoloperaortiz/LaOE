@@ -124,10 +124,10 @@ module.exports = {
     {
       name: "app-no-entra-al-dominio",
       comment:
-        "src/app usa la API pública de los módulos (index.ts y actions.ts), no domain/ ni schema.ts.",
+        "src/app usa la API pública de los módulos (index.ts y admin.ts), no domain/, admin/ ni schema.ts.",
       severity: "error",
       from: { path: "^src/app/" },
-      to: { path: "^src/modules/[^/]+/(domain/|schema\\.ts$|jobs\\.ts$)" },
+      to: { path: "^src/modules/[^/]+/(domain/|admin/|schema\\.ts$|jobs\\.ts$)" },
     },
     {
       name: "componentes-sin-servidor",

@@ -16,10 +16,9 @@ import {
   getOccasion,
   getOccasionByPublicId,
   listOccasions,
-  type OccasionInput,
-  occasionInputSchema,
   searchOccasions,
-} from "@/modules/participation/domain/occasions";
+} from "@/modules/participation/domain/occasion-reads";
+import { type OccasionInput, occasionInputSchema } from "@/modules/participation/domain/occasions";
 import { occasion } from "@/modules/participation/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";

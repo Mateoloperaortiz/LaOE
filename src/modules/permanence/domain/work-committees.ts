@@ -2,7 +2,6 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { isOperative } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { workGroup, workGroupMembership } from "../schema";
 
 // Quién pertenece a un comité de trabajo del término y quién lo lidera.
@@ -17,18 +16,7 @@ export async function listWorkCommitteeTermIds(personId: string): Promise<string
   return rows.map((row) => row.termId);
 }
 
-/** Pertenencia operativa al CML del término, sin conceder permisos del resto de permanencia. */
-export async function hasCurrentCmlMembership(
-  personId: string,
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  const current = await getCurrentTerm(new Date(), exec);
-  if (current?.id !== termId) return false;
-  return hasCmlMembershipInTerm(personId, termId, exec);
-}
-
-/** Pertenencia operativa al CML en ese término, sin comprobar que sea el vigente. */
+/** Si la persona está en el CML del semestre, con membresía operativa; no concede el resto de permanencia. */
 export async function hasCmlMembershipInTerm(
   personId: string,
   termId: string,

@@ -1,58 +1,27 @@
 import { t, tList } from "@/shared/copy";
 import { type CopyValues, fillCopy } from "@/shared/copy/format";
-import { stripAccents } from "@/shared/lib/accents";
 import { parseCsv } from "@/shared/lib/csv";
-import { rolesKey } from "./committee-direction-pure";
 import {
   documentTypeSchema,
   hasInstitutionalDomain,
   normalizePhone,
   parseBirthDate,
 } from "./person-pure";
-
-// Reglas puras del roster (13-importacion-del-roster.md, ADR-029, ADR-034): lectura del CSV, mapeo de
-// columnas, validación fila por fila y diff contra lo existente. Sin I/O.
-
-export const ROSTER_COLUMNS = [
-  "firstName",
-  "lastName",
-  "email",
-  "phone",
-  "program",
-  "committees",
-  "entry",
-  "status",
-  "role",
-  "transfer",
-  "personalEmail",
-  "notes",
-  "documentType",
-  "documentNumber",
-  "epikId",
-  "birthDate",
-] as const;
-
-export type RosterColumn = (typeof ROSTER_COLUMNS)[number];
-
-/** Cabeceras que se reconocen (ya normalizadas: mayúsculas, sin tildes); la primera es el nombre oficial. */
-export const HEADER_ALIASES: Record<RosterColumn, string[]> = {
-  firstName: ["NOMBRE", "NOMBRES"],
-  lastName: ["APELLIDO", "APELLIDOS"],
-  email: ["CORREO", "CORREO INSTITUCIONAL", "EMAIL", "E-MAIL"],
-  phone: ["CELULAR", "TELEFONO", "CEL"],
-  program: ["PREGRADO", "PROGRAMA", "CARRERA"],
-  committees: ["COMITES", "COMITE"],
-  entry: ["ENTRADA A LA OE", "ENTRADA", "SEMESTRE DE INGRESO", "INGRESO", "INGRESO A LA OE"],
-  status: ["ESTADO"],
-  role: ["CARGO", "CARGOS"],
-  transfer: ["TRANSFERENCIA"],
-  personalEmail: ["CORREO PERSONAL", "EMAIL PERSONAL"],
-  notes: ["OBSERVACIONES", "OBSERVACION", "NOTAS"],
-  documentType: ["TIPO DE DOCUMENTO"],
-  documentNumber: ["DOCUMENTO", "NUMERO DE DOCUMENTO"],
-  epikId: ["ID EPIK", "ID DE EPIK"],
-  birthDate: ["FECHA DE NACIMIENTO"],
-};
+import {
+  HEADER_ALIASES,
+  normalizeHeader,
+  type RosterColumn,
+  type RosterRowInput,
+} from "./roster-file-pure";
+import {
+  normalizeText,
+  parseEntryTerm,
+  parseStatus,
+  type RosterStatus,
+  similarity,
+  splitList,
+  tally,
+} from "./roster-parse-pure";
 
 /** Columnas sin las cuales una persona nueva no se puede crear (el correo siempre es obligatoria). */
 export const REQUIRED_FOR_NEW: readonly RosterColumn[] = [
@@ -76,141 +45,6 @@ export const PERSON_FIELDS = [
   "epikId",
   "birthDate",
 ] as const satisfies readonly RosterColumn[];
-
-export function normalizeHeader(raw: string): string {
-  return stripAccents(raw)
-    .replace(/[^A-Za-z0-9 -]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toUpperCase();
-}
-
-export function normalizeText(raw: string): string {
-  return stripAccents(raw).replace(/\s+/g, " ").trim().toLowerCase();
-}
-
-export function detectMapping(headers: string[]): Array<RosterColumn | null> {
-  const used = new Set<RosterColumn>();
-  return headers.map((header) => {
-    const normalized = normalizeHeader(header);
-    for (const column of ROSTER_COLUMNS) {
-      if (!used.has(column) && HEADER_ALIASES[column].includes(normalized)) {
-        used.add(column);
-        return column;
-      }
-    }
-    return null;
-  });
-}
-
-interface RosterRowInput {
-  row: number;
-  values: Partial<Record<RosterColumn, string>>;
-}
-
-/** Filas de datos (sin la cabecera) como valores por columna mapeada; las filas vacías se saltan. */
-export function rowsFromCells(
-  cells: string[][],
-  mapping: Array<RosterColumn | null>,
-): RosterRowInput[] {
-  const inputs: RosterRowInput[] = [];
-  cells.slice(1).forEach((line, index) => {
-    const values: Partial<Record<RosterColumn, string>> = {};
-    mapping.forEach((column, position) => {
-      if (column) {
-        values[column] = (line[position] ?? "").trim();
-      }
-    });
-    if (Object.values(values).some((value) => value !== "")) {
-      inputs.push({ row: index + 2, values });
-    }
-  });
-  return inputs;
-}
-
-const TERM_CODE = /^(\d{4})\s*-\s*([12])$/;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const LATIN_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
-
-/** `2024-2`, `2024 - 2`, `2024-08-15` o `15/08/2024` → `2024-2`; null si no se entiende. */
-export function parseEntryTerm(raw: string): string | null {
-  const value = raw.trim().toUpperCase().replace("II", "2").replace("I", "1");
-  const code = value.match(TERM_CODE);
-  if (code) {
-    return `${code[1]}-${code[2]}`;
-  }
-  const iso = value.match(ISO_DATE);
-  if (iso) {
-    return `${iso[1]}-${Number(iso[2]) <= 6 ? 1 : 2}`;
-  }
-  const latin = value.match(LATIN_DATE);
-  if (latin) {
-    return `${latin[3]}-${Number(latin[2]) <= 6 ? 1 : 2}`;
-  }
-  return null;
-}
-
-export type RosterStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-
-const STATUS_WORDS: Record<string, { status: RosterStatus; probation: boolean }> = {
-  activo: { status: "ACTIVE", probation: false },
-  activa: { status: "ACTIVE", probation: false },
-  nuevo: { status: "ACTIVE", probation: false },
-  nueva: { status: "ACTIVE", probation: false },
-  junta: { status: "ACTIVE", probation: false },
-  licencia: { status: "ON_LEAVE", probation: false },
-  "en licencia": { status: "ON_LEAVE", probation: false },
-  practica: { status: "ON_LEAVE", probation: false },
-  intercambio: { status: "ON_LEAVE", probation: false },
-  honorario: { status: "HONORARY", probation: false },
-  honoraria: { status: "HONORARY", probation: false },
-  retirado: { status: "INACTIVE", probation: false },
-  retirada: { status: "INACTIVE", probation: false },
-  prueba: { status: "ACTIVE", probation: true },
-  "en prueba": { status: "ACTIVE", probation: true },
-  "periodo de prueba": { status: "ACTIVE", probation: true },
-};
-
-export function parseStatus(raw: string): { status: RosterStatus; probation: boolean } | null {
-  return STATUS_WORDS[normalizeText(raw)] ?? null;
-}
-
-function splitList(raw: string): string[] {
-  return raw
-    .split(/[,;]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-/** Cuántas veces aparece cada valor. */
-function tally(values: string[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const value of values) {
-    counts.set(value, (counts.get(value) ?? 0) + 1);
-  }
-  return counts;
-}
-
-/** Coeficiente de Dice sobre bigramas: sugerencia de sigla parecida. */
-export function similarity(a: string, b: string): number {
-  const normalizedA = normalizeText(a);
-  const normalizedB = normalizeText(b);
-  if (normalizedA === normalizedB) {
-    return 1;
-  }
-  if (normalizedA.length < 2 || normalizedB.length < 2) {
-    return 0;
-  }
-  const bigrams = (value: string) =>
-    tally(Array.from({ length: value.length - 1 }, (_, i) => value.slice(i, i + 2)));
-  const left = bigrams(normalizedA);
-  const right = bigrams(normalizedB);
-  let shared = 0;
-  for (const [key, n] of left) {
-    shared += Math.min(n, right.get(key) ?? 0);
-  }
-  return (2 * shared) / (normalizedA.length - 1 + (normalizedB.length - 1));
-}
 
 export function suggestCommittee(acronym: string, candidates: string[]): string | null {
   let best: { value: string; score: number } | null = null;
@@ -265,7 +99,7 @@ export interface ParsedCommittee {
   newRoleLabel?: string;
 }
 
-interface ParsedRole {
+export interface ParsedRole {
   roleCode: string;
   coDirector: boolean;
   /** Cargo que no está en el catálogo: se crea al aplicar (T-486). */
@@ -277,7 +111,7 @@ interface RoleLabelAssignment {
   coDirector: boolean;
 }
 
-interface ValidatedRow {
+export interface ValidatedRow {
   row: number;
   email: string | null;
   values: Partial<Record<RosterColumn, string>>;
@@ -751,7 +585,7 @@ export interface ExistingPerson {
 }
 
 /** Los cargos de una pertenencia existente, derivados del principal cuando la lectura no los trae. */
-function existingRoles(
+export function existingRoles(
   item: Pick<ExistingPerson["committees"][number], "roleCode" | "roles">,
 ): ParsedRole[] {
   if (item.roles) {
@@ -774,21 +608,6 @@ export function staysInactive(
   return wanted === undefined || wanted === "INACTIVE" || current.endReason === "EXPULSION";
 }
 
-/**
- * Los comités que esta fila le deja escritos a la persona, o `null` si no le escribe ninguno: solo se
- * le cambian a quien queda con membresía vigente. `current` es la membresía que la fila encuentra;
- * quien no tiene la recibe en el estado de la fila.
- */
-export function committeesToWrite<Listed>(
-  current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
-  row: { status?: RosterStatus | undefined; committees?: Listed[] | undefined },
-): Listed[] | null {
-  if (row.committees === undefined || row.status === "INACTIVE") {
-    return null;
-  }
-  return staysInactive(current, row.status) ? null : row.committees;
-}
-
 /** El nombre del archivo y, donde no lo trae, el guardado. */
 function rowDisplayName(result: ValidatedRow, current: ExistingPerson | undefined): string {
   return `${result.firstName || current?.firstName || ""} ${result.lastName || current?.lastName || ""}`.trim();
@@ -805,64 +624,6 @@ function honoraryRejected(current: ExistingPerson | undefined): boolean {
   return (
     current.status !== null && current.status !== "HONORARY" && !staysInactive(current, "HONORARY")
   );
-}
-
-export type DiffGroup = "NEW" | "CHANGED" | "UNCHANGED" | "ERROR";
-
-interface DiffRow {
-  row: ValidatedRow;
-  group: DiffGroup;
-  changes: RosterColumn[];
-}
-
-/** Los comités de una persona como texto comparable, sin importar el orden. */
-function committeesKey(
-  items: Array<{ slug: string; roles: ParsedRole[]; transferredIn: boolean }>,
-): string {
-  return items
-    .map(({ slug, roles, transferredIn }) => `${slug}:${rolesKey(roles)}:${transferredIn}`)
-    .sort()
-    .join("|");
-}
-
-/** Las columnas que la fila de verdad le cambiaría a la persona. */
-function changedColumns(row: ValidatedRow, current: ExistingPerson): RosterColumn[] {
-  const changes: RosterColumn[] = PERSON_FIELDS.filter(
-    (field) => row[field] !== undefined && row[field] !== (current[field] ?? ""),
-  );
-  // Quien sigue de baja conserva su estado (ADR-060, con el aviso T-2208 si fue expulsado) y su fila
-  // del término, con la prueba que tuviera. A quien ya existe sin membresía el roster se la crea,
-  // traiga o no ESTADO el archivo: eso es un cambio aunque ninguna columna lo diga.
-  const wantsOther =
-    (row.status !== undefined && row.status !== current.status) ||
-    (row.probation !== undefined && row.probation !== current.probation);
-  if (current.status === null || (wantsOther && !staysInactive(current, row.status))) {
-    changes.push("status");
-  }
-  const written = committeesToWrite(current, row)?.map((item) => ({
-    ...item,
-    transferredIn: row.transferSlug === item.slug,
-  }));
-  const held = current.committees.map((item) => ({ ...item, roles: existingRoles(item) }));
-  if (written && committeesKey(written) !== committeesKey(held)) {
-    changes.push("committees");
-  }
-  return changes;
-}
-
-/** Qué cambiaría en cada persona; las columnas ausentes no cuentan (modo actualización). */
-export function diffRoster(rows: ValidatedRow[], existing: Map<string, ExistingPerson>): DiffRow[] {
-  return rows.map((row) => {
-    if (row.errors.length > 0) {
-      return { row, group: "ERROR", changes: [] };
-    }
-    const current = row.email ? existing.get(row.email) : undefined;
-    if (!current) {
-      return { row, group: "NEW", changes: [] };
-    }
-    const changes = changedColumns(row, current);
-    return { row, group: changes.length > 0 ? "CHANGED" : "UNCHANGED", changes };
-  });
 }
 
 export { parseCsv };

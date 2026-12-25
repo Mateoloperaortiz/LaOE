@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { decideFinancialApprovalAs, requestBudgetApprovalAs } from "@/modules/finance";
-import { getBudgetSummary } from "@/modules/finance/domain/budgets";
+import { getBudgetSummary } from "@/modules/finance/domain/budget-reads";
 import {
   approveBudgetAs,
   createBudgetAs,

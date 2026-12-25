@@ -3,7 +3,8 @@ import type { Actor } from "@/db/tx";
 import { findMembersByEmails } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { addMembersAs, getGroupDetail } from "./groups";
+import { getGroupDetail } from "./group-reads";
+import { addMembersAs } from "./groups";
 import { parseGroupCsv } from "./groups-pure";
 
 // Importación de miembros a un grupo desde un CSV de correos.

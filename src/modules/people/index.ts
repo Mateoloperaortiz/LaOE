@@ -8,20 +8,11 @@ export {
   isInstitutionalEmail,
 } from "./domain/admission";
 export { listAlumniByYear } from "./domain/alumni";
+export { APPOINTMENT_KINDS } from "./domain/appointment-kinds";
 export {
-  APPOINTMENT_KINDS,
   appointmentInputSchema,
   appointmentLabel,
   BOARD_APPOINTMENT_KINDS,
-  isMacroeventDirector,
-  listDirectedEditionIds,
-  listMacroeventBoard,
-  listMacroeventRoles,
-  listMyMacroeventSeats,
-  MACROEVENT_ROLE_CODES,
-  myEditionOffices,
-  requireEditionOfficer,
-  requireEditionTerm,
 } from "./domain/appointments";
 export { listAvailabilityCommittees, listAvailabilityPeople } from "./domain/availability";
 export { assertBenefitsAvailable, assertNotSuspended } from "./domain/benefits";
@@ -100,15 +91,14 @@ export {
   updatePersonAs,
 } from "./domain/commands";
 export {
-  type EligibleMember,
   listCommitteesMissingRequiredRoles,
   listMyCommitteeCapabilities,
   listScopeDirectorIds,
+} from "./domain/committee-capabilities";
+export {
   type RosterActorContext,
   removalRequestSchema,
   rosterChangeSchema,
-  searchCommitteeMembers,
-  searchEligibleMembers,
 } from "./domain/committee-direction";
 export {
   assignedRoleLabel,
@@ -196,7 +186,23 @@ export {
   MACROEVENT_STATUSES,
   REACTIVATION_STATUSES,
 } from "./domain/macroevent-governance-pure";
+export {
+  isMacroeventDirector,
+  listDirectedEditionIds,
+  listMacroeventBoard,
+  listMacroeventRoles,
+  listMyMacroeventSeats,
+  MACROEVENT_ROLE_CODES,
+  myEditionOffices,
+  requireEditionOfficer,
+  requireEditionTerm,
+} from "./domain/macroevent-seats";
 export { listMarketingDirectors, marketingParticipants } from "./domain/marketing-directors";
+export {
+  type EligibleMember,
+  searchCommitteeMembers,
+  searchEligibleMembers,
+} from "./domain/member-search";
 export {
   changeMembershipStatus,
   changeStatusSchema,
@@ -267,17 +273,19 @@ export {
 } from "./domain/role-history";
 export {
   applyRosterImportAs,
-  createRosterPreviewAs,
   discardRosterImportAs,
+  recordLeaderGrantsAs,
+} from "./domain/roster-apply";
+export { ROSTER_MAX_BYTES } from "./domain/roster-file";
+export { HEADER_ALIASES, ROSTER_COLUMNS, type RosterColumn } from "./domain/roster-file-pure";
+export {
+  createRosterPreviewAs,
   getRosterPreview,
   type PreviewRow,
   type RosterPreview,
-  recordLeaderGrantsAs,
   remapRosterPreviewAs,
   rosterColumnCountSchema,
-} from "./domain/roster";
-export { ROSTER_MAX_BYTES } from "./domain/roster-file";
-export { HEADER_ALIASES, ROSTER_COLUMNS, type RosterColumn } from "./domain/roster-pure";
+} from "./domain/roster-preview";
 export {
   COMMITTEE_SANCTION_KINDS,
   SANCTION_KINDS,

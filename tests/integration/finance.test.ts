@@ -9,7 +9,7 @@ import {
   requestTransferAs,
 } from "@/modules/finance";
 import { decideEventApproval, listEventApprovals } from "@/modules/finance/domain/approvals";
-import { getBudgetSummary, listCommitteeBudgets } from "@/modules/finance/domain/budgets";
+import { getBudgetSummary, listCommitteeBudgets } from "@/modules/finance/domain/budget-reads";
 import {
   approveBudgetAs,
   closeBudgetAs,

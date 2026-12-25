@@ -1,5 +1,5 @@
 import type { JudgeMatchupPowers } from "./powers-reads";
-import type { MatchupView } from "./reads";
+import type { MatchupView } from "./schedule-reads";
 
 // Qué ve el líder de base en cada enfrentamiento (ADR-106), sin I/O. La base empieza con la rotación:
 // los poderes siguen abiertos hasta que el líder los confirma o registra el resultado, y el resultado

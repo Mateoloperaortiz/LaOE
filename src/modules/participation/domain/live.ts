@@ -7,9 +7,9 @@ import type {
   CheckInSource,
   CheckInStatus,
 } from "./check-in-pure";
-import { countCheckInsByStatus, listRecentCheckIns } from "./check-ins";
+import { countCheckInsByStatus, listRecentCheckIns } from "./check-in-reads";
 import type { OccasionStatus } from "./occasion-pure";
-import type { OccasionRow } from "./occasions";
+import type { OccasionRow } from "./occasion-reads";
 import { rotatingCodeAt, secondsUntilRotation } from "./rotating-code-pure";
 
 // Contador en vivo de la consola (ADR-035): un JSON que el cliente pide cada pocos segundos, con el

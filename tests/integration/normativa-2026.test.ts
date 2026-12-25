@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { macroeventRoleCodes } from "@/modules/events/domain/macroevents-pure";
-import { addMacroeventDirector, removeAppointment } from "@/modules/people/domain/appointments";
+import { removeAppointment } from "@/modules/people/domain/appointments";
 import {
   decideMacroeventReactivationAs,
   getMacroeventGovernance,
@@ -12,6 +12,7 @@ import {
   reviewMacroeventAs,
 } from "@/modules/people/domain/macroevent-governance";
 import { electionRecordSchema } from "@/modules/people/domain/macroevent-governance-pure";
+import { addMacroeventDirector } from "@/modules/people/domain/macroevent-seats";
 import { membership } from "@/modules/people/schema";
 import { loadTermFacts } from "@/modules/permanence/domain/facts";
 import { recomputeSnapshots } from "@/modules/permanence/domain/snapshots";

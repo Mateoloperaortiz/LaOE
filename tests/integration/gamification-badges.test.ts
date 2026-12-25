@@ -9,13 +9,15 @@ import { setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
 import {
-  badgeFactsFor,
   collectionFor,
   listFeaturedBadgesFor,
-  listRevokedWithUsedBooster,
   markSeen,
-  recomputeBadgesFor,
   setFeatured,
+} from "@/modules/participation/domain/badge-collection";
+import { badgeFactsFor } from "@/modules/participation/domain/badge-facts";
+import {
+  listRevokedWithUsedBooster,
+  recomputeBadgesFor,
 } from "@/modules/participation/domain/badges";
 import { checkInSelfAs } from "@/modules/participation/domain/commands";
 import {

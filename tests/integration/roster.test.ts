@@ -13,13 +13,12 @@ import {
 import { changeMembershipStatus } from "@/modules/people/domain/membership";
 import { getPerson360 } from "@/modules/people/domain/person-360";
 import { listPeople } from "@/modules/people/domain/persons";
+import { applyRosterImportAs, discardRosterImportAs } from "@/modules/people/domain/roster-apply";
 import {
-  applyRosterImportAs,
   createRosterPreviewAs,
-  discardRosterImportAs,
   getRosterPreview,
   remapRosterPreviewAs,
-} from "@/modules/people/domain/roster";
+} from "@/modules/people/domain/roster-preview";
 import {
   committee,
   committeeMembership,

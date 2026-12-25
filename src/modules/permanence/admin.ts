@@ -12,16 +12,8 @@ import {
   type ComplianceRow,
   listComplianceForExport,
 } from "./domain/compliance";
-import {
-  createGroupAs,
-  type GroupInput,
-  type GroupListRow,
-  getGroup,
-  getGroupDetail,
-  groupInputSchema,
-  listGroups,
-  updateGroupAs,
-} from "./domain/groups";
+import { type GroupListRow, getGroup, getGroupDetail, listGroups } from "./domain/group-reads";
+import { createGroupAs, type GroupInput, groupInputSchema, updateGroupAs } from "./domain/groups";
 import { WORK_GROUP_KINDS } from "./domain/params";
 import { COMPLIANCE_STATES } from "./domain/snapshot-pure";
 

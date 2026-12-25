@@ -6,7 +6,7 @@ import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
 import { formatDate, formatTime } from "@/shared/lib/dates";
 import { enqueueInBatches } from "./notification-batches";
-import { listOccasionsForTerm, type OccasionRow } from "./occasions";
+import { listOccasionsForTerm, type OccasionRow } from "./occasion-reads";
 import { type DueReminder, reminderSlots } from "./reminders-pure";
 
 // Recordatorios de participación (ADR-038): cada hora, las ocasiones que tocan aviso salen al bus

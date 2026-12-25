@@ -1,7 +1,7 @@
 import type { TermRow } from "@/modules/terms";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
-import { listMyGroupRoles } from "./groups";
+import { listMyGroupRoles } from "./group-reads";
 import { computePerson, evaluationWindow, type Notice, noticesFor } from "./permanence-pure";
 import type { PermanenceConfig, PersonPermanence, TermLike } from "./permanence-types";
 import { EMPTY_MANDATORY } from "./snapshot-pure";

@@ -64,7 +64,7 @@ import {
   competitionTeam,
 } from "@/modules/competition/schema";
 import { getEdition } from "@/modules/events";
-import { addMacroeventDirector } from "@/modules/people/domain/appointments";
+import { addMacroeventDirector } from "@/modules/people/domain/macroevent-seats";
 import { membership } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";

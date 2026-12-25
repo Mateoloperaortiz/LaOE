@@ -11,7 +11,7 @@ import {
 } from "@/modules/participation/domain/commands";
 import { balanceFor, listEntriesFor } from "@/modules/participation/domain/ledger";
 import { rawRate, round4, smoothedRate } from "@/modules/participation/domain/ledger-pure";
-import { getOccasion } from "@/modules/participation/domain/occasions";
+import { getOccasion } from "@/modules/participation/domain/occasion-reads";
 import { rotatingCodeAt } from "@/modules/participation/domain/rotating-code-pure";
 import { listOccasionScores } from "@/modules/participation/domain/scores";
 import { checkIn, committeeParticipation, pointEntry } from "@/modules/participation/schema";

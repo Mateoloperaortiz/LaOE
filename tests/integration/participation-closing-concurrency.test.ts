@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
-import { reviewParticipation } from "@/modules/participation/domain/challenge-participation";
+import { reviewParticipation } from "@/modules/participation/domain/challenge-review";
 import { getTermStanding } from "@/modules/participation/domain/closing";
 import {
   adjustPointsAs,

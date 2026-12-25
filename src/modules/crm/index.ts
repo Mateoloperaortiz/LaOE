@@ -1,5 +1,6 @@
 // API pública del módulo crm.
 
+export { getBoard, getCard, listCardsByOrganization, listCardsByPerson } from "./domain/boards";
 export {
   brandFormFor,
   canAccessBrandCommitments,
@@ -30,10 +31,6 @@ export {
   cardUpdateSchema,
   createCardAs,
   createCardTaskAs,
-  getBoard,
-  getCard,
-  listCardsByOrganization,
-  listCardsByPerson,
   moveCardAs,
   updateCardAs,
 } from "./domain/cards";
@@ -117,10 +114,6 @@ export {
 } from "./domain/recognitions";
 export {
   countPendingRequests,
-  createRequestAs,
-  decideExcuseForCommitteeAs,
-  decideRequestAs,
-  excuseDeadline,
   getRequest,
   getRequestByTask,
   listPendingExcusesForCommittee,
@@ -128,6 +121,12 @@ export {
   listRequestsByPerson,
   type RequestView,
   requestKindLabel,
+} from "./domain/request-reads";
+export {
+  createRequestAs,
+  decideExcuseForCommitteeAs,
+  decideRequestAs,
+  excuseDeadline,
   withdrawRequestAs,
 } from "./domain/requests";
 export {

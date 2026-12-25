@@ -4,7 +4,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { getSnapshot, recomputeSnapshots } from "@/modules/permanence";
-import { getGroupDetail, removeMember } from "@/modules/permanence/domain/groups";
+import { getGroupDetail } from "@/modules/permanence/domain/group-reads";
+import { removeMember } from "@/modules/permanence/domain/groups";
 import { prepareMacroeventGroup } from "@/modules/permanence/domain/macroevents";
 import {
   listTeamParticipations,

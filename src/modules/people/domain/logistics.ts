@@ -17,11 +17,12 @@ import {
   person,
 } from "../schema";
 import { canParticipate } from "./access-pure";
-import { addMacroeventDirector, removeAppointment } from "./appointments";
+import { removeAppointment } from "./appointments";
 import { seatAuthorityInTerm } from "./board-seats";
 import { changeRoles, requireLiveMembership } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
+import { addMacroeventDirector } from "./macroevent-seats";
 import { isOperative } from "./people-reads";
 import { lockMembershipCycles } from "./wallet-member";
 

@@ -2,10 +2,10 @@ import { eq } from "drizzle-orm";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { type boosterItem, type checkIn, reward } from "../schema";
-import { activeCampaignFor, findTargetedBooster } from "./challenges";
+import { activeCampaignFor, findTargetedBooster } from "./challenge-boosts";
 import { isVoluntaryOccasion } from "./gamification-pure";
 import type { GamificationSettings } from "./member-context";
-import type { OccasionRow } from "./occasions";
+import type { OccasionRow } from "./occasion-reads";
 import {
   boostValues,
   type ExtraPercents,

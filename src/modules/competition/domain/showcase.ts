@@ -1,14 +1,9 @@
+import { listCaptainNames } from "./crew-reads";
+import { creditBalances, listMarkets } from "./market-reads";
 import { publicMemo } from "./public-memo";
-import {
-  creditBalances,
-  getCompetitionBySlug,
-  getLiveRotations,
-  listAnnouncements,
-  listCaptainNames,
-  listMarkets,
-  listStandings,
-  listTeams,
-} from "./reads";
+import { getCompetitionBySlug, listAnnouncements, listTeams } from "./reads";
+import { getLiveRotations } from "./schedule-reads";
+import { listStandings } from "./score-reads";
 import { type Showcase, type ShowcaseBody, showcaseSchema, toShowcase } from "./showcase-pure";
 
 // La vitrina pública (ADR-090): un resultado por slug durante 3 segundos.

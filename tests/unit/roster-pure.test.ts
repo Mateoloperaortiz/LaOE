@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { committeesToWrite, diffRoster } from "@/modules/people/domain/roster-diff-pure";
 import {
-  committeesToWrite,
   detectMapping,
-  diffRoster,
-  type ExistingPerson,
   normalizeHeader,
+  rowsFromCells,
+} from "@/modules/people/domain/roster-file-pure";
+import {
+  parseEntryTerm,
+  parseStatus,
+  type RosterStatus,
+} from "@/modules/people/domain/roster-parse-pure";
+import {
+  type ExistingPerson,
   type ParsedCommittee,
   parseCsv,
-  parseEntryTerm,
   parseRoleAssignments,
-  parseStatus,
   type RosterCatalog,
   type RosterCommittee,
-  type RosterStatus,
-  rowsFromCells,
   suggestCommittee,
   validateRoster,
 } from "@/modules/people/domain/roster-pure";

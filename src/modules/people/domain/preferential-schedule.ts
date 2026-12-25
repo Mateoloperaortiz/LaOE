@@ -9,7 +9,8 @@ import {
   macroeventRole,
   person,
 } from "../schema";
-import { APPOINTMENT_KINDS, withEditionLabels } from "./appointments";
+import { APPOINTMENT_KINDS } from "./appointment-kinds";
+import { withEditionLabels } from "./appointments";
 import { blockedBenefits } from "./benefits";
 import { BOARD_SEATS } from "./board-seats";
 import { assignedRoleLabel } from "./committee-direction-pure";

@@ -8,7 +8,8 @@ import {
   listAppointmentsForTerm,
 } from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
-import { liveMembersOf, WORK_COMMITTEES } from "./groups";
+import { liveMembersOf } from "./group-reads";
+import { WORK_COMMITTEES } from "./groups";
 import { loadPersonNames } from "./names";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos de los Estatutos (art. 21),

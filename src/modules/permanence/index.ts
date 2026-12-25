@@ -57,23 +57,25 @@ export {
 export { FOLLOW_UP_KINDS, questionsFromText } from "./domain/follow-up-pure";
 export { applyMemberImportAs, previewMemberImport } from "./domain/group-import";
 export {
-  addMembersAs,
-  createGroupAs,
-  evaluatorIdsSchema,
   type GroupRef,
   getGroup,
   getGroupDetail,
-  groupJoinBlocker,
   isOfficeDecorationGroup,
   listGroupIdsOf,
   listGroupOptions,
   listGroupRefs,
   listGroups,
   listMyGroupRoles,
+  type WorkGroupRow,
+} from "./domain/group-reads";
+export {
+  addMembersAs,
+  createGroupAs,
+  evaluatorIdsSchema,
+  groupJoinBlocker,
   removeMemberAs,
   seedWorkCommitteesAs,
   setEvaluatorsAs,
-  type WorkGroupRow,
 } from "./domain/groups";
 export {
   grantManualCreditAs,

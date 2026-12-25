@@ -10,7 +10,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
-import { type GroupRef, liveMembersOf } from "./groups";
+import { type GroupRef, liveMembersOf } from "./group-reads";
 import { loadPersonNames } from "./names";
 import { evaluationWindow } from "./permanence-pure";
 import type { Evaluation } from "./permanence-types";

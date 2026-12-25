@@ -11,8 +11,8 @@ vi.mock("@/modules/identity", () => ({
   hasRecentStepUp: vi.fn(),
 }));
 vi.mock("@/modules/people", async () => {
-  const { ROSTER_COLUMNS } = await import("@/modules/people/domain/roster-pure");
-  const { rosterColumnCountSchema } = await import("@/modules/people/domain/roster");
+  const { ROSTER_COLUMNS } = await import("@/modules/people/domain/roster-file-pure");
+  const { rosterColumnCountSchema } = await import("@/modules/people/domain/roster-preview");
   return {
     ROSTER_COLUMNS,
     rosterColumnCountSchema,

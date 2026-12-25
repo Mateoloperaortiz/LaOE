@@ -1,6 +1,6 @@
+import { type BoardSummary, listBoardSummaries } from "./boards";
 import { type CallListRow, listOpenCalls } from "./calls";
-import { type BoardSummary, listBoardSummaries } from "./cards";
-import { countPendingRequests } from "./requests";
+import { countPendingRequests } from "./request-reads";
 import { listTasks, type TaskRow } from "./tasks";
 
 // Tablero del inicio del admin (ADR-037): lo que crm sabe de los pendientes. Las respuestas

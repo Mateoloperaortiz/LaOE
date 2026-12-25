@@ -1,7 +1,5 @@
-import { and, asc, eq, inArray, isNull, not, sql } from "drizzle-orm";
-import { cache } from "react";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -10,7 +8,6 @@ import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
-  appointment,
   committee,
   committeeMembership,
   committeeRole,
@@ -19,16 +16,12 @@ import {
   person,
 } from "../schema";
 import { OPERATING_STATUSES } from "./access-pure";
-import {
-  COMMITTEE_CAPABILITIES,
-  type CommitteeCapability,
-  parseCapabilities,
-} from "./capabilities";
+import { COMMITTEE_CAPABILITIES, type CommitteeCapability } from "./capabilities";
+import { isLiveDirection } from "./committee-capabilities";
 import {
   checkRolesChange,
   type DirectionActor,
   type RoleState,
-  type RoleView,
   rolesChangeMessage,
 } from "./committee-direction-pure";
 import {
@@ -46,292 +39,12 @@ import {
   replaceRoles,
   roleAssignmentInputSchema,
 } from "./committee-role-assignments";
-import {
-  type CommitteeRef,
-  committeeRefColumns,
-  LIVE_COMMITTEE_STATUSES,
-  liveMembershipIn,
-  toCommitteeRef,
-} from "./committees";
+import { liveMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
-import { nameMatches } from "./people-reads";
-import { inCommittee } from "./persons";
 
 // La dirección del comité (ADR-058). Las guardas releen la dirección de los datos aunque la página ya
 // la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan desde
 // `src/app` con todas las capacidades.
-
-/** Quien está en licencia conserva las capacidades de su cargo de mesa (Regl. art. 27 par. 9; ADR-060). */
-const DIRECTION_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
-
-/** Un cargo vivo de dirección. */
-const isLiveDirection = and(
-  isNull(committeeRoleAssignment.endedAt),
-  eq(committeeRole.isLeadership, true),
-);
-
-/** El mismo, de quien puede ejercerlo y en un comité que sigue vivo. */
-const isExercisedDirection = and(
-  isLiveDirection,
-  inArray(committee.status, LIVE_COMMITTEE_STATUSES),
-  inArray(membership.status, DIRECTION_STATUSES),
-);
-
-interface DirectedCommittee {
-  committee: CommitteeRef;
-  roles: RoleView[];
-  capabilities: CommitteeCapability[];
-  isGeneral: boolean;
-}
-
-/**
- * Comités que la persona dirige en el término: cargos vivos de dirección, membresía que puede operar y
- * comité activo. Las capacidades son la unión de las de sus cargos.
- */
-export const listMyCommitteeCapabilities = cache(
-  async (
-    personId: string,
-    termId: string,
-    exec: Executor = getDb(),
-  ): Promise<DirectedCommittee[]> => {
-    const rows = await exec
-      .select({
-        ...committeeRefColumns,
-        roleCode: committeeRoleAssignment.roleCode,
-        roleLabel: committeeRole.label,
-        coDirector: committeeRoleAssignment.coDirector,
-        capabilities: committeeRole.capabilities,
-      })
-      .from(committeeRoleAssignment)
-      .innerJoin(committeeRole, eq(committeeRole.code, committeeRoleAssignment.roleCode))
-      .innerJoin(committee, eq(committee.id, committeeRoleAssignment.committeeId))
-      .innerJoin(membership, eq(membership.personId, committeeRoleAssignment.personId))
-      .where(
-        and(
-          eq(committeeRoleAssignment.personId, personId),
-          eq(committeeRoleAssignment.termId, termId),
-          isExercisedDirection,
-        ),
-      )
-      .orderBy(asc(committee.name), asc(committeeRole.sortOrder), asc(committeeRole.label));
-    const byCommittee = new Map<string, DirectedCommittee>();
-    for (const row of rows) {
-      let entry = byCommittee.get(row.id);
-      if (!entry) {
-        entry = {
-          committee: toCommitteeRef(row),
-          roles: [],
-          capabilities: [],
-          isGeneral: false,
-        };
-        byCommittee.set(row.id, entry);
-      }
-      entry.roles.push({
-        roleCode: row.roleCode,
-        roleLabel: row.roleLabel,
-        coDirector: row.coDirector,
-      });
-      entry.capabilities = parseCapabilities([...entry.capabilities, ...row.capabilities]);
-      entry.isGeneral = entry.isGeneral || row.roleCode === "GENERAL";
-    }
-    return [...byCommittee.values()];
-  },
-);
-
-/**
- * Quiénes dirigen en el término cada ámbito de un calendario (ADR-206): «c:<comité>» es la dirección de
- * `listMyCommitteeCapabilities` y «m:<edición>» la mesa de `listMyMacroeventSeats`.
- */
-export async function listScopeDirectorIds(
-  termId: string,
-  scopes: readonly string[],
-  exec: Executor = getDb(),
-): Promise<string[]> {
-  const idsWith = (prefix: string) =>
-    scopes.filter((scope) => scope.startsWith(prefix)).map((scope) => scope.slice(prefix.length));
-  const committees = idsWith("c:");
-  const editions = idsWith("m:");
-  const ids = new Set<string>();
-  if (committees.length > 0) {
-    const rows = await exec
-      .selectDistinct({ personId: committeeRoleAssignment.personId })
-      .from(committeeRoleAssignment)
-      .innerJoin(committeeRole, eq(committeeRole.code, committeeRoleAssignment.roleCode))
-      .innerJoin(committee, eq(committee.id, committeeRoleAssignment.committeeId))
-      .innerJoin(membership, eq(membership.personId, committeeRoleAssignment.personId))
-      .where(
-        and(
-          inArray(committeeRoleAssignment.committeeId, committees),
-          eq(committeeRoleAssignment.termId, termId),
-          isExercisedDirection,
-        ),
-      );
-    for (const row of rows) ids.add(row.personId);
-  }
-  if (editions.length > 0) {
-    const rows = await exec
-      .selectDistinct({ personId: appointment.personId })
-      .from(appointment)
-      .where(
-        and(
-          inArray(appointment.editionId, editions),
-          eq(appointment.kind, "MACROEVENT_DIRECTOR"),
-          eq(appointment.termId, termId),
-        ),
-      );
-    for (const row of rows) ids.add(row.personId);
-  }
-  return [...ids].sort();
-}
-
-interface MissingRequiredRoles {
-  committee: CommitteeRef;
-  missing: Array<{ roleCode: string; roleLabel: string }>;
-}
-
-/**
- * Comités activos con gente en el término a los que les falta el titular de un cargo obligatorio
- * (T-2175). Un comité sin nadie todavía no cuenta: el roster llega a medias.
- */
-export async function listCommitteesMissingRequiredRoles(
-  termId: string,
-): Promise<MissingRequiredRoles[]> {
-  const db = getDb();
-  const [required, populated, holders] = await Promise.all([
-    db
-      .select({ code: committeeRole.code, label: committeeRole.label })
-      .from(committeeRole)
-      .where(eq(committeeRole.required, true))
-      .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label)),
-    db
-      .selectDistinct(committeeRefColumns)
-      .from(committee)
-      .innerJoin(committeeMembership, eq(committeeMembership.committeeId, committee.id))
-      .where(and(inArray(committee.status, LIVE_COMMITTEE_STATUSES), liveMembershipIn(termId)))
-      .orderBy(asc(committee.name)),
-    db
-      .select({
-        committeeId: committeeRoleAssignment.committeeId,
-        roleCode: committeeRoleAssignment.roleCode,
-      })
-      .from(committeeRoleAssignment)
-      .where(
-        and(
-          eq(committeeRoleAssignment.termId, termId),
-          eq(committeeRoleAssignment.coDirector, false),
-          isNull(committeeRoleAssignment.endedAt),
-        ),
-      ),
-  ]);
-  if (required.length === 0) {
-    return [];
-  }
-  const held = new Set(holders.map((row) => `${row.committeeId}:${row.roleCode}`));
-  const result: MissingRequiredRoles[] = [];
-  for (const row of populated) {
-    const missing = required
-      .filter((role) => !held.has(`${row.id}:${role.code}`))
-      .map((role) => ({ roleCode: role.code, roleLabel: role.label }));
-    if (missing.length > 0) {
-      result.push({
-        committee: toCommitteeRef(row),
-        missing,
-      });
-    }
-  }
-  return result;
-}
-
-/** Del más parecido al menos, y por nombre entre iguales. */
-function byNameSimilarity(q: string) {
-  return [sql`similarity(${person.fullName}, ${q}) desc`, asc(person.fullName)];
-}
-
-export interface EligibleMember {
-  id: string;
-  fullName: string;
-  preferredName: string | null;
-  /** Comités vivos que ya tiene en el término, para comparar con `committees.max`. */
-  committeeCount: number;
-}
-
-/**
- * Miembros activos que no están en el comité este término, por parecido del nombre (`pg_trgm`) y
- * sin correo ni celular, con cuántos comités tienen ya.
- */
-export async function searchEligibleMembers(
-  committeeId: string,
-  termId: string,
-  q: string,
-  limit = 8,
-): Promise<EligibleMember[]> {
-  const rows = await getDb()
-    .select({
-      id: person.id,
-      fullName: person.fullName,
-      preferredName: person.preferredName,
-      committeeCount: sql<number>`(
-        select count(*) from ${committeeMembership}
-        where ${committeeMembership.personId} = ${person.id}
-          and ${committeeMembership.termId} = ${termId}
-          and ${committeeMembership.leftAt} is null
-      )`.mapWith(Number),
-    })
-    .from(person)
-    .innerJoin(membership, eq(membership.personId, person.id))
-    .where(
-      and(
-        eq(membership.status, "ACTIVE"),
-        eq(person.stage, "MEMBER"),
-        isNull(person.anonymizedAt),
-        not(inCommittee(committeeId, termId)),
-        nameMatches(q),
-      ),
-    )
-    .orderBy(...byNameSimilarity(q))
-    .limit(limit);
-  return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
-}
-
-interface CommitteeMemberMatch {
-  id: string;
-  fullName: string;
-  committeeId: string;
-}
-
-/**
- * La gente de unos comités en un término, por nombre y sin correo, para la paleta ⌘K. El llamador ya
- * recortó los comités a su alcance (ADR-072); quien está en dos sale una vez por cada uno.
- */
-export async function searchCommitteeMembers(
-  q: string,
-  committeeIds: string[],
-  termId: string,
-  limit = 8,
-): Promise<CommitteeMemberMatch[]> {
-  if (committeeIds.length === 0) {
-    return [];
-  }
-  const rows = await getDb()
-    .select({
-      id: person.id,
-      fullName: person.fullName,
-      committeeId: committeeMembership.committeeId,
-    })
-    .from(committeeMembership)
-    .innerJoin(person, eq(person.id, committeeMembership.personId))
-    .where(
-      and(
-        inArray(committeeMembership.committeeId, committeeIds),
-        liveMembershipIn(termId),
-        isNull(person.anonymizedAt),
-        nameMatches(q),
-      ),
-    )
-    .orderBy(...byNameSimilarity(q))
-    .limit(limit);
-  return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
-}
 
 export const rosterChangeSchema = z.object({
   personId: z.string().trim().min(1),
