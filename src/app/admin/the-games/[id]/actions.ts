@@ -17,6 +17,7 @@ import {
   importStaffSheetAs,
   issueTeamCodesAs,
   POWER_TYPES,
+  powerName,
   recordResultAs,
   revertPowerUseAs,
   startMatchupAs,
@@ -29,7 +30,7 @@ import type {
   StaffPreviewState,
 } from "@/modules/competition/components/ImportarPersonal";
 import type { ImportPowersState } from "@/modules/competition/components/ImportarPoderes";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { cuid, OPERATIONS, type OperationName, outcomeSchema } from "./operations";
 
 // Acciones del panel de The Games (ADR-089, ADR-091): cada POST vuelve a comprobar el rol en la
@@ -143,7 +144,7 @@ export async function judgePowerAction(form: FormData): Promise<void> {
       query.set(
         "aviso",
         t("T-3115", {
-          poder: tLabels("T-3040", POWER_TYPES)[power] ?? power,
+          poder: powerName(power),
           equipo: formText(form, "teamName"),
         }),
       );

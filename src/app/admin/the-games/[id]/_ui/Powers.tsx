@@ -4,13 +4,14 @@ import {
   POWER_TYPES,
   type PowerBoard,
   type PowerBoardGrant,
+  powerName,
 } from "@/modules/competition";
 import { ImportarPoderes } from "@/modules/competition/components/ImportarPoderes";
 import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
 import { importPowersAction } from "../actions";
-import { PowerMedal, powerLabel } from "./Judge";
+import { PowerMedal } from "./Judge";
 import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";
 
 // El panel de Poderes (ADR-098): el reparto de cada equipo con sus entregas, los poderes registrados
@@ -100,7 +101,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
                               <li key={grant.id} className="flex flex-wrap items-center gap-2">
                                 <PowerMedal power={grant.power} size={28} />
                                 <span className={grant.status === "VOIDED" ? "line-through" : ""}>
-                                  {powerLabel(grant.power)}
+                                  {powerName(grant.power)}
                                 </span>
                                 <span className="text-xs text-tinta-suave">
                                   {stateOf(grant)}
@@ -181,7 +182,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
                 <select id="poder-tipo" name="power" required className={inputClass}>
                   {POWER_TYPES.map((power) => (
                     <option key={power} value={power}>
-                      {powerLabel(power)}
+                      {powerName(power)}
                     </option>
                   ))}
                 </select>
@@ -234,7 +235,7 @@ export function Poderes({ context, board }: { context: PanelContext; board: Powe
                   <td data-label={useColumns[3]} className="py-2">
                     <span className="inline-flex items-center gap-2">
                       <PowerMedal power={use.power} size={28} />
-                      {powerLabel(use.power)}
+                      {powerName(use.power)}
                     </span>
                   </td>
                   <td data-label={useColumns[4]} className="py-2">

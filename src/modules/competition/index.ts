@@ -34,7 +34,7 @@ export { type JudgeStage, judgeStage } from "./domain/judge-pure";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
 export type { PlaceBetResult } from "./domain/markets";
 export type { RotationMatchupsResult } from "./domain/play";
-export type { ImportPowersResult } from "./domain/powers";
+export { type ImportPowersResult, powerName } from "./domain/powers";
 export {
   LATE_START_SECONDS,
   POWER_EFFECTS,

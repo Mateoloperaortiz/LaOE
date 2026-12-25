@@ -34,9 +34,12 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { Anuncios, Apuestas } from "./_ui/Community";
-import { Extras, Posiciones, Resultados, Rotaciones } from "./_ui/Play";
+import { Extras } from "./_ui/Extras";
 import { Poderes } from "./_ui/Powers";
+import { Resultados } from "./_ui/Results";
+import { Rotaciones } from "./_ui/Rotations";
 import { Bases, Equipos, Personal, Resumen } from "./_ui/Setup";
+import { Posiciones } from "./_ui/Standings";
 import { Seguimiento } from "./_ui/Tracking";
 
 // Panel del operador de The Games (ADR-089, ADR-091): una pestaña por área, como la ficha de un
