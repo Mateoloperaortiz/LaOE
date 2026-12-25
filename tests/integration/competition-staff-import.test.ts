@@ -161,10 +161,12 @@ describe("personal desde la hoja del GAP", () => {
     });
     expect(preview.preview.bases[0]).toMatchObject({
       name: "Base 1",
-      leaders: ["Ana María de Ensayo Pérez"],
-      graders: ["Luis Felipe Prueba Gómez"],
-      overseers: ["Sara Ensayo Sánchez"],
-      vars: [],
+      crew: {
+        LEADER: ["Ana María de Ensayo Pérez"],
+        GRADER: ["Luis Felipe Prueba Gómez"],
+        OVERSEER: ["Sara Ensayo Sánchez"],
+        VAR: [],
+      },
     });
     expect(preview.preview.partial).toEqual([
       t("T-3133", { linea: 3, hoja: "LUIS PRUEBA GOMEZ", nombre: "Luis Felipe Prueba Gómez" }),

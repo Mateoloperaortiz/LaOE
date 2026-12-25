@@ -53,10 +53,7 @@ export type ImportStaffInput = z.input<typeof importStaffInputSchema>;
 export interface StaffPreviewBase {
   name: string;
   location: string | null;
-  leaders: string[];
-  graders: string[];
-  overseers: string[];
-  vars: string[];
+  crew: Record<StaffSheetRole, string[]>;
 }
 
 interface StaffPreview {
@@ -385,10 +382,12 @@ async function buildPreview(
     bases: dayBases.map((base) => ({
       name: base.name,
       location: base.location,
-      leaders: names(base.id, "LEADER"),
-      graders: names(base.id, "GRADER"),
-      overseers: names(base.id, "OVERSEER"),
-      vars: names(base.id, "VAR"),
+      crew: {
+        LEADER: names(base.id, "LEADER"),
+        GRADER: names(base.id, "GRADER"),
+        OVERSEER: names(base.id, "OVERSEER"),
+        VAR: names(base.id, "VAR"),
+      },
     })),
     partial: rows
       .filter((item) => item.match === "PARTIAL")

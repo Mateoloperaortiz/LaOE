@@ -3,11 +3,12 @@ import {
   type BaseState,
   DAYS,
   type RecordingTracker,
+  STAFF_SHEET_ROLES,
   type TrackerBase,
   teamLabel,
 } from "@/modules/competition";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { Section, ViewLinks } from "./shared";
 
@@ -18,8 +19,8 @@ import { Section, ViewLinks } from "./shared";
 const nameList = (names: string[]) => names.join(", ") || t("T-3159");
 
 function crewLine(base: TrackerBase): string {
-  const [leader, grader] = tList("T-3155");
-  return `${leader}: ${nameList(base.judges)} · ${grader}: ${nameList(base.graders)}`;
+  const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
+  return `${labels.LEADER}: ${nameList(base.judges)} · ${labels.GRADER}: ${nameList(base.graders)}`;
 }
 
 function stateLabel(state: BaseState): string {

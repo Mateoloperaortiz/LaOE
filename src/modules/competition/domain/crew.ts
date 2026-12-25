@@ -11,11 +11,14 @@ import {
   competitionStaff,
   competitionStaffRole,
   competitionSupport,
+  competitionSupportRole,
 } from "../schema";
 import type { CompetitionActor } from "./access";
 import { assertDirector, idField, inCompetition, openCompetition } from "./command-scope";
 
 export const STAFF_ROLES = competitionStaffRole.enumValues;
+/** Las funciones de apoyo, en el orden en que se muestran. */
+export const SUPPORT_ROLES = competitionSupportRole.enumValues;
 
 const staffInputSchema = z.object({
   personId: idField,

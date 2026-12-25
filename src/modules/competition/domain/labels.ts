@@ -1,4 +1,5 @@
 import { t, tLabels, tList } from "@/shared/copy";
+import { SUPPORT_ROLES } from "./crew";
 import type { BaseCrew } from "./crew-reads";
 import { POWER_TYPES, type Power } from "./powers-pure";
 import { SCHEDULE_ISSUE_KINDS, type ScheduleIssue } from "./schedule-pure";
@@ -26,7 +27,7 @@ export function outcomeLabel(matchup: MatchupView, outcome: Outcome): string {
 /** Quién acompaña al líder en una base (ADR-101), con el rótulo de cada función que tiene a alguien. */
 export function crewByRole(crew: BaseCrew): { label: string; names: string }[] {
   const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
-  return (["GRADER", "OVERSEER", "VAR"] as const).flatMap((role) =>
+  return SUPPORT_ROLES.flatMap((role) =>
     crew[role].length > 0 ? [{ label: labels[role], names: crew[role].join(", ") }] : [],
   );
 }

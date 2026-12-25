@@ -25,6 +25,7 @@ import {
   powerName,
   recordResultAs,
   revertPowerUseAs,
+  STAFF_SHEET_ROLES,
   startMatchupAs,
 } from "@/modules/competition";
 import type { ImportDayState } from "@/modules/competition/components/ImportDay";
@@ -34,7 +35,7 @@ import type {
   ImportStaffState,
   StaffPreviewState,
 } from "@/modules/competition/components/ImportStaff";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { generatedIdSchema, isGeneratedId } from "@/shared/lib/record-id";
 import { AREAS, type Area } from "./areas";
 import { OPERATIONS, type OperationName, outcomeSchema } from "./operations";
@@ -256,7 +257,7 @@ function staffPreviewState(
   { preview, summary }: Extract<ImportStaffResult, { kind: "REVIEW" }>,
   day: Day,
 ): StaffPreviewState {
-  const [leader, grader, overseers, vars] = tList("T-3155");
+  const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
   const empty = t("T-3159");
   const names = (items: string[]) => (items.length > 0 ? items.join(", ") : empty);
   return {
@@ -274,12 +275,10 @@ function staffPreviewState(
     bases: preview.bases.map((base) => ({
       name: base.name,
       location: base.location,
-      roles: [
-        { label: leader, names: names(base.leaders) },
-        { label: grader, names: names(base.graders) },
-        { label: overseers, names: names(base.overseers) },
-        { label: vars, names: names(base.vars) },
-      ],
+      roles: STAFF_SHEET_ROLES.map((role) => ({
+        label: labels[role],
+        names: names(base.crew[role]),
+      })),
     })),
     canSave: summary.added > 0 || summary.removed > 0,
     save: t("T-3129", { dia: dayName(day) }),

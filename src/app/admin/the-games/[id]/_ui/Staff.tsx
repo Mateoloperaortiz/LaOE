@@ -5,11 +5,13 @@ import {
   type BaseRow,
   DAYS,
   type Day,
+  STAFF_SHEET_ROLES,
   type StaffRow,
+  SUPPORT_ROLES,
   type SupportRow,
 } from "@/modules/competition";
 import { ImportStaff } from "@/modules/competition/components/ImportStaff";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { importStaffAction } from "../actions";
 import { OperationForm, type PanelContext, RemoveSubmit, Section, Submit } from "./shared";
@@ -81,12 +83,7 @@ function BaseCrew({
   helpers: SupportRow[];
   withPassword: ReadonlySet<string>;
 }) {
-  const [leader, grader, overseers, vars] = tList("T-3155");
-  const supportRoles = [
-    ["GRADER", grader],
-    ["OVERSEER", overseers],
-    ["VAR", vars],
-  ] as const;
+  const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
   return (
     <li className="flex flex-col gap-2 py-3">
       <p className="font-semibold">
@@ -96,7 +93,7 @@ function BaseCrew({
         ) : null}
       </p>
       <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-[8rem_1fr]">
-        <Role label={leader}>
+        <Role label={labels.LEADER}>
           {leaders
             .filter((row) => row.baseId === base.id)
             .map((row) => (
@@ -110,8 +107,8 @@ function BaseCrew({
               />
             ))}
         </Role>
-        {supportRoles.map(([role, label]) => (
-          <Role key={role} label={label}>
+        {SUPPORT_ROLES.map((role) => (
+          <Role key={role} label={labels[role]}>
             {helpers
               .filter((row) => row.baseId === base.id && row.role === role)
               .map((row) => (
