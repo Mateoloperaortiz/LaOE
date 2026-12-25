@@ -1,14 +1,13 @@
 import { scheduledJobs } from "croner";
 import { DrizzleQueryError } from "drizzle-orm/errors";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { startPoller } from "@/jobs/poller";
 import { startScheduler } from "@/jobs/scheduler";
 import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import {
-  connectionFailure,
+  CLOSED_PORT,
+  failureAt,
   NOBODY,
   NOWHERE,
   PRIVATE_VALUE,
@@ -25,23 +24,13 @@ import { captureLogs, errOf, type LoggedLine, recordsOf } from "../helpers/logs"
 // `log-connection-refusals.test.ts`.
 
 const SQL = "select $1::text";
-const CLOSED_PORT = `postgres://${NOBODY}:clave-sintetica@127.0.0.1:1/${NOWHERE}`;
-
-async function failureOf(connectionString: string, how: "consulta" | "transacción") {
-  const pool = new Pool({ connectionString, connectionTimeoutMillis: 5_000 });
-  try {
-    return await connectionFailure(drizzle({ client: pool }), how);
-  } finally {
-    await pool.end();
-  }
-}
 
 describe("un fallo al conectar con la base en el registro", () => {
   describe.each(["consulta", "transacción"] as const)("por una %s", (how) => {
     it.each(
       UNREACHABLE,
     )("si %s, la línea no trae usuario, base, host ni puerto, y el código sigue legible", async (_name, connectionString, code, rest) => {
-      const error = await failureOf(connectionString(), how);
+      const error = await failureAt(connectionString(), how);
       const { lines } = await captureLogs(async () => {
         // Las dos líneas, como las escriben `src/jobs/poller.ts` y `src/jobs/scheduler.ts`.
         logger.error({ err: error }, "el poller falló");

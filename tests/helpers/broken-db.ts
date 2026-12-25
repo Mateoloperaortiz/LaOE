@@ -17,14 +17,11 @@ function testDatabaseWith(change: (url: URL) => void): string {
   return url.toString();
 }
 
+export const CLOSED_PORT = `postgres://${NOBODY}:clave-sintetica@127.0.0.1:1/${NOWHERE}`;
+
 /** Cada fallo: su nombre, a dónde se conecta, el código del error y lo que el mensaje deja ver. */
 export const UNREACHABLE: [string, () => string, RegExp, string][] = [
-  [
-    "el puerto no responde",
-    () => `postgres://${NOBODY}:clave-sintetica@127.0.0.1:1/${NOWHERE}`,
-    /^ECONNREFUSED$/,
-    "connect ECONNREFUSED",
-  ],
+  ["el puerto no responde", () => CLOSED_PORT, /^ECONNREFUSED$/, "connect ECONNREFUSED"],
   [
     "la base no existe",
     () =>
@@ -46,9 +43,11 @@ export const UNREACHABLE: [string, () => string, RegExp, string][] = [
   ],
 ];
 
+/** Dónde guarda `getDb()` la base de la casa: la prueba que la cambia devuelve la que había. */
+export const house = globalThis as typeof globalThis & { __casaDigitalDb?: unknown };
+
 /** Corre `run` con el pool de la casa apuntando a `connectionString`, y le devuelve el suyo al terminar. */
 export async function withHouseAt<T>(connectionString: string, run: () => Promise<T>): Promise<T> {
-  const house = globalThis as typeof globalThis & { __casaDigitalDb?: unknown };
   const original = house.__casaDigitalDb;
   const pool = new Pool({ connectionString, connectionTimeoutMillis: 5_000 });
   house.__casaDigitalDb = drizzle({ client: pool, casing: "snake_case" });
@@ -79,4 +78,17 @@ export async function connectionFailure(
     }
   }
   throw new Error("la conexión abrió y no debía");
+}
+
+/** Lo mismo por un pool propio contra `connectionString`, que no es el de la casa. */
+export async function failureAt(
+  connectionString: string,
+  how: "consulta" | "transacción",
+): Promise<Error> {
+  const pool = new Pool({ connectionString, connectionTimeoutMillis: 5_000 });
+  try {
+    return await connectionFailure(drizzle({ client: pool }), how);
+  } finally {
+    await pool.end();
+  }
 }

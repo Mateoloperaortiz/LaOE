@@ -1,25 +1,15 @@
 import { createServer, type Socket } from "node:net";
 import { connect as connectTls } from "node:tls";
-import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { markConnectionFailure, withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import { hostNotFound } from "../helpers/log-fixtures";
-import { errOf, type LoggedLine, written } from "../helpers/logs";
+import { loggedAloneAndAsCause } from "../helpers/logged-error";
+import { errOf, written } from "../helpers/logs";
 
 // Por dónde más puede salir a dónde iba una conexión (ADR-123): el host que Node deja como campo en
 // un error de socket sin `syscall` y el host configurado en un fallo que quien abre la conexión
 // marcó. Los renglones `at …` de la traza no se tocan.
-
-/** `error` como se registra suelto y como causa de una consulta. */
-async function logged(error: Error): Promise<LoggedLine[]> {
-  const lines = await written(() => {
-    logger.error({ err: error }, "falló");
-    logger.error({ err: new DrizzleQueryError("select 1", [], error) }, "falló la consulta");
-  });
-  expect(lines).toHaveLength(2);
-  return lines;
-}
 
 const frames = (stack: unknown) =>
   String(stack)
@@ -59,7 +49,7 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
     expect(error).not.toHaveProperty("syscall");
     expect(typeof error.port).toBe("number");
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     for (const { line } of lines) {
       expect(line).not.toContain("127.0.0.1");
@@ -99,7 +89,7 @@ describe("los renglones `at …` de la traza", () => {
       true,
     );
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0]).message).toBe("getaddrinfo ENOTFOUND [oculto]");
     expect(String(errOf(lines[0]).stack).split("\n")[0]).toBe(
@@ -129,7 +119,7 @@ describe("un fallo al conectar que marcó quien abre la conexión", () => {
     markConnectionFailure(error, URL_WITH_SHORT_HOST);
     const original = frames(error.stack);
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0])).toMatchObject({
       code: "08004",
@@ -148,7 +138,7 @@ describe("un fallo al conectar que marcó quien abre la conexión", () => {
   it("sin la marca, la misma palabra no se toca: un host corto no se borra de cualquier mensaje", async () => {
     const error = refusedByProxy();
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0])).toMatchObject({
       message: "el balanceador no encontró un servidor para db:6543 (db)",
@@ -162,7 +152,7 @@ describe("un fallo al conectar que marcó quien abre la conexión", () => {
     markConnectionFailure(error, "esto no es una URL");
     markConnectionFailure("no es un error", URL_WITH_SHORT_HOST);
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0]).message).toBe(
       "el balanceador no encontró un servidor para db:6543 (db)",
