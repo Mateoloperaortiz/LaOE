@@ -5,10 +5,9 @@ import type { Row, Screen } from "./api";
 import { t } from "./copy";
 import { PrivateImage } from "./Media";
 import { type PhotoGroup, tabletPhotoRows } from "./tabletPhotoLayout";
-import { Label, useColors } from "./theme";
+import { brand, Label, useColors } from "./theme";
 
-const navy = "#001f3e";
-const paper = "#f6f6f6";
+const { navy, yellow, paper } = brand;
 type Open = (path: string) => void;
 const icons = {
   arrow: "M6 18 18 6M6 6h12v12",
@@ -246,7 +245,7 @@ function Cover({ cover, width }: { cover: Row; width: number }) {
       >
         <Label
           kind="section"
-          color="#ffd84b"
+          color={yellow}
           style={[styles.heroTitle, { fontSize: size, lineHeight: size * 0.92 }]}
         >
           {cover.title.replace(/ (\d{4})$/, "\n$1")}

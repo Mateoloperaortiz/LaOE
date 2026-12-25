@@ -14,11 +14,10 @@ import { feedVariant } from "../../../src/shared/brand/feed";
 import type { Row, Section } from "./api";
 import { PrivateImage } from "./Media";
 import { Scanner } from "./Scanner";
-import { type Button, Card, Label, useColors } from "./theme";
+import { type Button, brand, Card, Label, useColors } from "./theme";
 
-const navy = "#001f3e";
-const paper = "#f6f6f6";
-const posterColors = { azul: "#94b6f0", amarillo: "#ffd84b", naranja: "#ff881b", navy };
+const { navy, blue, yellow, orange, paper } = brand;
+const posterColors = { azul: blue, amarillo: yellow, naranja: orange, navy };
 const isotipo = require("../assets/isotipo.png");
 
 function TabletButton({
@@ -201,7 +200,7 @@ export function TabletMemberCard({
     return (
       <Card style={[styles.empty, { backgroundColor: c.panel, borderColor: c.line }]}>
         <Svg width={48} height={48} viewBox="0 0 100 100" accessible={false}>
-          <Path d={emblemPaths.estrella.d} fill="#ffd84b" />
+          <Path d={emblemPaths.estrella.d} fill={yellow} />
         </Svg>
         <Label style={styles.emptyText}>{row.title}</Label>
       </Card>

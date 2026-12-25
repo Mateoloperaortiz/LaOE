@@ -10,6 +10,16 @@ import {
   type ViewProps,
 } from "react-native";
 
+/** Los colores de la marca que no cambian con el tema. */
+export const brand = {
+  navy: "#001f3e",
+  blue: "#94b6f0",
+  sky: "#d4dff0",
+  yellow: "#ffd84b",
+  orange: "#ff881b",
+  paper: "#f6f6f6",
+};
+
 export const ThemeOverride = createContext<"light" | "dark" | null>(null);
 const light = {
   dark: false,

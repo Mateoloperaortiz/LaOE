@@ -5,13 +5,11 @@ import { t, tList } from "./copy";
 import { Emblem } from "./Emblem";
 import { GamePreview } from "./GameCatalogue";
 import { Icon } from "./Icon";
-import { Label, useColors } from "./theme";
+import { brand, Label, useColors } from "./theme";
 
+const { navy, blue, sky, yellow, paper } = brand;
 type Kind = "games" | "profile";
 type Open = (href: string) => void;
-const navy = "#001f3e";
-const sky = "#d4dff0";
-const yellow = "#ffd84b";
 
 function Arrow({ color }: { color: string }) {
   return (
@@ -70,7 +68,7 @@ export function TabletGamesHeader({ screen, open }: { screen: Screen; open: Open
 
 function GameStatus({ value }: { value: string }) {
   const [available, credited] = tList("T-2623");
-  const backgroundColor = value === credited ? yellow : value === available ? sky : "#f6f6f6";
+  const backgroundColor = value === credited ? yellow : value === available ? sky : paper;
   return (
     <View
       style={{
@@ -104,7 +102,7 @@ function ColorArt({ wide }: { wide: boolean }) {
       }}
     >
       {[
-        { color: "#94b6f0", fraction: 0.74, offset: -12 },
+        { color: blue, fraction: 0.74, offset: -12 },
         { color: yellow, fraction: 0.88, offset: 18 },
         { color: "#eba15e", fraction: 0.58, offset: -26 },
       ].map(({ color, fraction, offset }) => (
@@ -150,7 +148,7 @@ function ColorFeature({
         <Text
           accessibilityRole="header"
           style={{
-            color: "#f6f6f6",
+            color: paper,
             fontFamily: "Sofia",
             fontSize: wide ? 60 : 52,
             lineHeight: wide ? 59 : 52,

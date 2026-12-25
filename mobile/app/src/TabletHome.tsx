@@ -7,7 +7,7 @@ import { t } from "./copy";
 import { Icon } from "./Icon";
 import { MemberHomeHeader } from "./MemberHomeHeader";
 import type { ScreenActions } from "./screen/useScreenActions";
-import { Button, Card, Label, useColors } from "./theme";
+import { Button, brand, Card, Label, useColors } from "./theme";
 
 type ActionsProp = { actions: ScreenActions };
 
@@ -86,10 +86,10 @@ function NextActivity({ row, actions }: ActionsProp & { row: Row }) {
                 borderRadius: 15,
                 paddingHorizontal: 9,
                 paddingVertical: 2,
-                backgroundColor: row.badge.active ? "#ffd84b" : c.selected,
+                backgroundColor: row.badge.active ? brand.yellow : c.selected,
               }}
             >
-              <Label kind="label" color={row.badge.active ? "#001f3e" : c.ink}>
+              <Label kind="label" color={row.badge.active ? brand.navy : c.ink}>
                 {row.badge.label}
               </Label>
             </View>
@@ -158,7 +158,8 @@ function Progress({ progress }: { progress: NonNullable<Row["progress"]> }) {
           height: 12,
           borderRadius: 6,
           width: percent(value),
-          backgroundColor: threshold !== undefined && value >= threshold ? "#ffd84b" : "#94b6f0",
+          backgroundColor:
+            threshold !== undefined && value >= threshold ? brand.yellow : brand.blue,
         }}
       />
       {threshold !== undefined && (
@@ -180,7 +181,7 @@ function Progress({ progress }: { progress: NonNullable<Row["progress"]> }) {
 
 function Notice({ row, actions }: ActionsProp & { row: Row }) {
   const warning = row.noticeTone === "warning";
-  const color = "#001f3e";
+  const color = brand.navy;
   return (
     <Target
       row={row}
@@ -188,7 +189,7 @@ function Notice({ row, actions }: ActionsProp & { row: Row }) {
       style={{
         padding: 16,
         borderRadius: 14,
-        backgroundColor: warning ? "#ffe279" : "#d4dff0",
+        backgroundColor: warning ? "#ffe279" : brand.sky,
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 12,
@@ -324,7 +325,6 @@ function ChallengePreview({ row }: { row: Row }) {
         {row.detail && <Label kind="secondary">{row.detail}</Label>}
       </Card>
     );
-  const tones = { paper: "#f6f6f6", sky: "#d4dff0", yellow: "#ffd84b", orange: "#ff881b" };
   return (
     <View
       style={{
@@ -357,7 +357,7 @@ function ChallengePreview({ row }: { row: Row }) {
         </Label>
         <View
           style={{
-            backgroundColor: tones[preview.status.tone],
+            backgroundColor: brand[preview.status.tone],
             borderColor: "#b2c6e8",
             borderWidth: preview.status.tone === "paper" ? 1 : 0,
             borderRadius: 24,
@@ -365,7 +365,7 @@ function ChallengePreview({ row }: { row: Row }) {
             paddingVertical: 4,
           }}
         >
-          <Label kind="label" color="#001f3e">
+          <Label kind="label" color={brand.navy}>
             {preview.status.label}
           </Label>
         </View>

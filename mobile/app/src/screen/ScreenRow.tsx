@@ -7,15 +7,15 @@ import { LoanReminderButton } from "../logistics/LoanReminderButton";
 import { Markdown } from "../Markdown";
 import { PrivateImage } from "../Media";
 import { FieldTimer } from "../operations/FieldTimer";
-import { Label, useColors } from "../theme";
+import { brand, Label, useColors } from "../theme";
 import type { RowLine } from "./lines";
 import type { ScreenActions } from "./useScreenActions";
 
 const featuredTones = {
   surface: "#0b3158",
   meta: "#b2c6e8",
-  title: "#f6f6f6",
-  detail: "#d4dff0",
+  title: brand.paper,
+  detail: brand.sky,
   action: "#fff",
   icon: "#fff",
 };
@@ -203,7 +203,7 @@ function RowBadge({ label, active }: { label: string; active: boolean }) {
         backgroundColor: active ? "#ffd64a" : c.selected,
       }}
     >
-      <Label kind="label" color={active ? "#001f3e" : c.ink}>
+      <Label kind="label" color={active ? brand.navy : c.ink}>
         {label}
       </Label>
     </View>

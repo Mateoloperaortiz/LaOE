@@ -15,7 +15,7 @@ import { Markdown } from "./Markdown";
 import type { LoadedScreen } from "./screen/useScreen";
 import type { ScreenActions } from "./screen/useScreenActions";
 import { desktopPageWidth } from "./tabletLayout";
-import { Button, Card, ErrorText, Label, useColors } from "./theme";
+import { Button, brand, Card, ErrorText, Label, useColors } from "./theme";
 
 function TabletAgendaHeader({ screen, open }: { screen: Screen; open: (href: string) => void }) {
   const c = useColors();
@@ -86,10 +86,10 @@ function AgendaDetail({
             borderRadius: 7,
             paddingVertical: 3,
             paddingHorizontal: 8,
-            backgroundColor: row.badge?.active ? "#ffd84b" : c.selected,
+            backgroundColor: row.badge?.active ? brand.yellow : c.selected,
           }}
         >
-          <Label kind="label" color={row.badge?.active ? "#001f3e" : c.ink}>
+          <Label kind="label" color={row.badge?.active ? brand.navy : c.ink}>
             {row.badge?.label ?? row.meta}
           </Label>
         </View>
