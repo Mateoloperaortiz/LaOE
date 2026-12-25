@@ -33,13 +33,12 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // La capa social (ADR-175, ADR-178): aplausos con su tope y su comité, el muro que respeta la
 // actividad apagada, las metas colectivas, las recompensas por umbral y las ligas semanales.
-
-const actor = (personId: string) => ({ personId, ip: null });
 
 beforeEach(truncateAll);
 afterAll(() => closeDb());
@@ -170,6 +169,20 @@ describe("metas colectivas y recompensas (ADR-177)", () => {
   });
 });
 
+/** Ana y Beto abrieron su liga esta semana; Ana, con puntos, asciende la que viene. */
+async function openLeague() {
+  const termId = await seedTerm();
+  const ana = await seedMember("ana.liga.abierta@eafit.edu.co");
+  const beto = await seedMember("beto.liga.abierta@eafit.edu.co");
+  await setSocialVisibleAs(actor(ana), true);
+  await setSocialVisibleAs(actor(beto), true);
+  await adjustPointsAs(actor(ana), { personId: ana, termId, points: 15, reason: "Sintético" });
+  const now = new Date();
+  await myLeague(beto, now);
+  await myLeague(ana, now);
+  return { ana, beto, nextWeek: new Date(now.getTime() + 7 * 86_400_000) };
+}
+
 describe("ligas semanales (ADR-178)", () => {
   it("con la actividad apagada no entra; prendida empieza en Bronce y sube al cerrar la semana", async () => {
     const termId = await seedTerm();
@@ -197,18 +210,9 @@ describe("ligas semanales (ADR-178)", () => {
   });
 
   it("quien abre su liga antes del cierre del lunes no pierde su ascenso", async () => {
-    const termId = await seedTerm();
-    const ana = await seedMember("ana.madruga@eafit.edu.co");
-    const beto = await seedMember("beto.madruga@eafit.edu.co");
-    await setSocialVisibleAs(actor(ana), true);
-    await setSocialVisibleAs(actor(beto), true);
-    await adjustPointsAs(actor(ana), { personId: ana, termId, points: 15, reason: "Sintético" });
-    const now = new Date();
-    await myLeague(beto, now);
-    await myLeague(ana, now);
+    const { ana, beto, nextWeek } = await openLeague();
 
     // El lunes siguiente Ana abre su liga antes de que corra el cierre programado.
-    const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
     expect(await myLeague(ana, nextWeek)).toMatchObject({ tier: "PLATA", promoted: true });
     // El cierre que llega después encuentra la semana ya cerrada y no cambia nada.
     expect(await closeLeagueWeek(nextWeek)).toEqual({ moved: 0 });
@@ -218,17 +222,8 @@ describe("ligas semanales (ADR-178)", () => {
 
   for (const first of ["el cierre", "la persona"] as const) {
     it(`si ${first} llega primero y el otro a la vez, el resultado se aplica una sola vez`, async () => {
-      const termId = await seedTerm();
-      const ana = await seedMember("ana.alavez@eafit.edu.co");
-      const beto = await seedMember("beto.alavez@eafit.edu.co");
-      await setSocialVisibleAs(actor(ana), true);
-      await setSocialVisibleAs(actor(beto), true);
-      await adjustPointsAs(actor(ana), { personId: ana, termId, points: 15, reason: "Sintético" });
-      const now = new Date();
-      await myLeague(beto, now);
-      await myLeague(ana, now);
+      const { ana, beto, nextWeek } = await openLeague();
 
-      const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
       const weekStart = leagueWeekOf(dayKeyFor(nextWeek));
       const closing = () => closeLeagueWeek(nextWeek);
       const opening = () => myLeague(ana, nextWeek);

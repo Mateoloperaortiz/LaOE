@@ -132,8 +132,8 @@ test("un aviso del comité con imagen en una nota al pie GFM se rechaza y uno so
   const slug = "teatro-avisos-gfm";
   await seedCommittee(slug, "Teatro avisos GFM");
   await page.goto(`/admin/comites/${slug}?area=comunicacion`);
-  const [, nuevoAnuncio] = tList("T-2182");
-  await page.getByRole("link", { name: nuevoAnuncio, exact: true }).click();
+  const [, newAnnouncement] = tList("T-2182");
+  await page.getByRole("link", { name: newAnnouncement, exact: true }).click();
   await page.getByLabel(t("T-335"), { exact: true }).fill("Aviso con nota al pie");
   await page
     .getByLabel(t("T-336"))

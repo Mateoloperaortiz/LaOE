@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { cameraRequests, cameraTracks, grantCamera, holdCamera } from "./camera";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
@@ -63,10 +63,10 @@ test("la consola muestra el QR y el contador, y el modo anfitrión registra por 
   await expect(
     page.getByText(t("T-611", { url: `${process.env.APP_URL}/a/e2econsol1` })),
   ).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // Anfitrión: buscar por nombre y registrar a una persona sin sesión.
-  const registrar = async () => {
+  const register = async () => {
     await page.getByRole("textbox", { name: t("T-599") }).fill("Miembro E2E");
     await page.getByRole("button", { name: t("T-250"), exact: true }).click();
     await page
@@ -80,13 +80,13 @@ test("la consola muestra el QR y el contador, y el modo anfitrión registra por 
     t("T-614", { título: "e2e-Consola de prueba" }),
   );
   await expect(page.getByRole("button", { name: tList("T-616")[0] })).toBeVisible();
-  await registrar();
+  await register();
   await expect(page.getByText(t("T-602", { nombre: "Miembro E2E" }))).toBeVisible();
   await expect(page.locator("main")).not.toContainText("@eafit.edu.co");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // Otra vez: ya estaba registrado.
-  await registrar();
+  await register();
   await expect(page.getByText(t("T-601", { nombre: "Miembro E2E" }))).toBeVisible();
 
   // La consola refleja el registro y el código rotativo se activa desde ahí.
@@ -121,7 +121,7 @@ test("la consola avisa cuando el sondeo responde con error y deja de mostrar el 
   // El código tampoco queda a la vista dentro del enlace.
   await expect(link).toHaveCount(0);
   await expect(page.getByText("?c=")).toHaveCount(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // La casa vuelve a responder: la consola se recupera sola en el siguiente sondeo.
   await page.unroute("**/api/ocasiones/*/live");

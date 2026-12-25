@@ -1,42 +1,28 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { verifyReviewSession } from "../../scripts/lib/board-review-environment";
+import {
+  copyMigrations,
+  dropSchema,
+  removeMigrations,
+  tablesIn,
+  writeJournal,
+} from "../helpers/skipped-migration";
 
 // Comprueba contra PostgreSQL que `junta:ensayo abrir` detecta migraciones pendientes o cambio de
 // revisión y se detiene sin migrar la base de la sesión.
-const FIXTURE = fileURLToPath(new URL("../fixtures/skipped-migration/", import.meta.url));
 const SCHEMA = "board_review_guard_test";
-const journal: { entries: { tag: string }[] } = JSON.parse(
-  readFileSync(join(FIXTURE, "meta/_journal.json"), "utf8"),
-);
 
 describe("verificación al abrir una sesión de la Junta", () => {
   let folder = "";
-  const dropSchema = () =>
-    getDb().execute(sql`drop schema if exists ${sql.identifier(SCHEMA)} cascade`);
-
-  function writeJournal(count: number): void {
-    const entries = journal.entries.slice(0, count);
-    writeFileSync(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
-  }
-
-  async function tables(): Promise<string[]> {
-    const result = await getDb().execute<{ table_name: string }>(
-      sql`select table_name from information_schema.tables where table_schema = ${SCHEMA} order by table_name`,
-    );
-    return result.rows.map((row) => row.table_name);
-  }
 
   beforeEach(async () => {
-    await dropSchema();
-    folder = mkdtempSync(join(tmpdir(), "board-review-guard-"));
-    cpSync(FIXTURE, folder, { recursive: true });
+    await dropSchema(SCHEMA);
+    folder = copyMigrations();
     for (const file of readdirSync(folder)) {
       if (!file.endsWith(".sql")) continue;
       const target = join(folder, file);
@@ -48,18 +34,18 @@ describe("verificación al abrir una sesión de la Junta", () => {
   });
 
   afterEach(() => {
-    rmSync(folder, { recursive: true, force: true });
+    removeMigrations(folder);
   });
 
   afterAll(async () => {
-    await dropSchema();
+    await dropSchema(SCHEMA);
     await closeDb();
   });
 
   it("pasa con la misma revisión y el diario al día, y se detiene sin migrar si hay una migración pendiente o cambió la revisión", async () => {
     const databaseUrl = process.env.DATABASE_URL;
     if (!databaseUrl) throw new Error("Falta DATABASE_URL en integración");
-    writeJournal(2);
+    writeJournal(folder, 2);
     await migrate(getDb(), { migrationsFolder: folder, migrationsSchema: SCHEMA });
 
     await expect(
@@ -84,7 +70,7 @@ describe("verificación al abrir una sesión de la Junta", () => {
     ).rejects.toThrow(/95cf0803aaaa.*a432336abbbb.*preparar/);
 
     // Si aparece una migración nueva en el diario, se detiene sin aplicarla.
-    writeJournal(4);
+    writeJournal(folder, 4);
     await expect(
       verifyReviewSession({
         sessionRevision: "95cf0803aaaa",
@@ -94,6 +80,6 @@ describe("verificación al abrir una sesión de la Junta", () => {
         migrationsSchema: SCHEMA,
       }),
     ).rejects.toThrow(/0003_nueva.*preparar/);
-    expect(await tables()).toEqual(["__drizzle_migrations", "primera", "tercera"]);
+    expect(await tablesIn(SCHEMA)).toEqual(["__drizzle_migrations", "primera", "tercera"]);
   });
 });

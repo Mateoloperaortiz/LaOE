@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto";
 import {
   countSolutions,
   generateSudoku,
   SUDOKU_MAX_ATTEMPTS,
 } from "../src/modules/participation/domain/sudoku-generator";
 import { SUDOKU_DIFFICULTIES } from "../src/modules/participation/sudoku-engine";
+import { percentile } from "./lib/percentile";
+import { sha256 } from "./lib/sha256";
 
 // Medición del generador del Sudoku (ADR-078): las constantes salen de medir, no de estimar. Uso:
 // node --import tsx scripts/sudoku-bench.ts [semillas por dificultad] [muestras de unicidad] Las
@@ -14,11 +15,7 @@ const seeds = Number(process.argv[2] ?? 2000);
 const uniquenessSamples = Number(process.argv[3] ?? 300);
 
 function seedFor(difficulty: string, index: number): string {
-  return createHash("sha256").update(`${difficulty}:${index}`).digest("hex").slice(0, 16);
-}
-
-function percentile(sorted: number[], fraction: number): number {
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] ?? 0;
+  return sha256(`${difficulty}:${index}`).slice(0, 16);
 }
 
 function summary(values: number[], digits: number): string {

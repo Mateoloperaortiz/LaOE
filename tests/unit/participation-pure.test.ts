@@ -193,12 +193,12 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   const during = new Date("2026-03-10T16:00:00Z");
   const after = new Date("2026-03-10T17:00:01Z");
 
-  const nueva = { status: "ACTIVE", firstTermId: TERM } as const;
-  const veterana = { status: "ACTIVE", firstTermId: "termino-anterior" } as const;
-  const honoraria = { status: "HONORARY", firstTermId: "termino-anterior" } as const;
-  const enLicencia = { status: "ON_LEAVE", firstTermId: TERM } as const;
-  const deBaja = { status: "INACTIVE", firstTermId: TERM } as const;
-  const deBajaVeterana = { status: "INACTIVE", firstTermId: "termino-anterior" } as const;
+  const newcomer = { status: "ACTIVE", firstTermId: TERM } as const;
+  const veteran = { status: "ACTIVE", firstTermId: "termino-anterior" } as const;
+  const honorary = { status: "HONORARY", firstTermId: "termino-anterior" } as const;
+  const onLeave = { status: "ON_LEAVE", firstTermId: TERM } as const;
+  const departed = { status: "INACTIVE", firstTermId: TERM } as const;
+  const departedVeteran = { status: "INACTIVE", firstTermId: "termino-anterior" } as const;
 
   type Over = Partial<Omit<SelfCheckInFacts, "occasion">> & {
     occasion?: Partial<SelfCheckInFacts["occasion"]>;
@@ -208,7 +208,7 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   function facts(over: Over = {}): SelfCheckInFacts {
     return {
       termClosed: false,
-      membership: nueva,
+      membership: newcomer,
       now: during,
       ...over,
       occasion: {
@@ -224,10 +224,10 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
 
   it.each<[string, Over, ReturnType<typeof selfCheckInEligibilityDenial>]>([
     ["una activa se registra", {}, null],
-    ["una honoraria se registra", { membership: honoraria }, null],
+    ["una honoraria se registra", { membership: honorary }, null],
     [
       "una veterana se registra si la ocasión no es solo para nuevos",
-      { membership: veterana },
+      { membership: veteran },
       null,
     ],
     [
@@ -243,12 +243,12 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
     ["antes de la ventana", { now: before }, "NOT_OPEN_YET"],
     ["después de la ventana", { now: after }, "WINDOW_CLOSED"],
     ["la ventana cierra en su hora exacta", { now: closesAt }, "WINDOW_CLOSED"],
-    ["una persona en licencia", { membership: enLicencia }, "NOT_ELIGIBLE"],
-    ["una persona de baja", { membership: deBaja }, "NOT_ELIGIBLE"],
+    ["una persona en licencia", { membership: onLeave }, "NOT_ELIGIBLE"],
+    ["una persona de baja", { membership: departed }, "NOT_ELIGIBLE"],
     ["quien no tiene membresía", { membership: null }, "NOT_ELIGIBLE"],
     [
       "una veterana en una ocasión solo para nuevos",
-      { membership: veterana, occasion: { newMembersOnly: true } },
+      { membership: veteran, occasion: { newMembersOnly: true } },
       "NEW_MEMBERS_ONLY",
     ],
   ])("un motivo por caso: %s", (_title, over, expected) => {
@@ -262,10 +262,10 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
       "CANCELLED",
     ],
     ["el término antes que la ventana", { termClosed: true, now: after }, "TERM_CLOSED"],
-    ["la ventana antes que la membresía", { now: before, membership: deBaja }, "NOT_OPEN_YET"],
+    ["la ventana antes que la membresía", { now: before, membership: departed }, "NOT_OPEN_YET"],
     [
       "la membresía antes que solo nuevos",
-      { membership: deBajaVeterana, occasion: { newMembersOnly: true } },
+      { membership: departedVeteran, occasion: { newMembersOnly: true } },
       "NOT_ELIGIBLE",
     ],
     [
@@ -279,7 +279,7 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
         occasion: { status: "DRAFT", newMembersOnly: true },
         termClosed: true,
         now: after,
-        membership: deBajaVeterana,
+        membership: departedVeteran,
       },
       "DRAFT",
     ],
@@ -290,7 +290,7 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   it("con el término cerrado siempre hay motivo: el comando no escribe sin tomarlo", () => {
     for (const status of ["OPEN", "DRAFT", "CLOSED", "CANCELLED"] as const) {
       for (const now of [before, during, after]) {
-        for (const membership of [nueva, veterana, honoraria, enLicencia, deBaja, null]) {
+        for (const membership of [newcomer, veteran, honorary, onLeave, departed, null]) {
           for (const newMembersOnly of [true, false]) {
             const denial = selfCheckInEligibilityDenial(
               facts({ termClosed: true, now, membership, occasion: { status, newMembersOnly } }),

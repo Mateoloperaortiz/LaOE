@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   aliasesResource,
@@ -30,9 +30,7 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 describe("vista de líder, exportes y alias", () => {
   beforeEach(truncateAll);
@@ -120,15 +118,15 @@ describe("vista de líder, exportes y alias", () => {
   it("los recursos de exporte producen filas con nombre y nunca dependen de la pantalla", async () => {
     const termId = await seedTerm(currentTermCode());
     const admin = await seedMember("admin@eafit.edu.co", { firstName: "Admin", lastName: "GH" });
-    const socia = await seedMember("socia@eafit.edu.co", {
+    const partner = await seedMember("socia@eafit.edu.co", {
       firstName: "Socia",
       lastName: "Activa",
     });
     const { id, publicId } = await seedOccasion(termId, { points: 10, title: "Charla" });
-    await checkInSelfAs({ personId: socia, ip: null }, { publicId });
+    await checkInSelfAs({ personId: partner, ip: null }, { publicId });
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: socia, termId, points: 5, reason: "bono" },
+      { personId: partner, termId, points: 5, reason: "bono" },
     );
     const params = { q: "", page: 1, pageSize: 100, filters: { termId } };
     const checkIns = await checkInsResource.list({ ...params, filters: { occasionId: id } });

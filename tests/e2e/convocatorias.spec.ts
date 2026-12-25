@@ -1,11 +1,11 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL } from "./identities";
-import { drenarOutbox } from "./outbox";
+import { drainEvents } from "./outbox";
 import { openAs, signInWithCode } from "./sessions";
 
 // "Listo cuando" de la fase 5 (ADR-037): una convocatoria interna a un GT sin Excel. ADMIN crea un
@@ -22,11 +22,11 @@ test("abrir convocatoria, llenar el cupo y comprobar la lista de espera", async 
     const page = await openAs(browser, "admin");
 
     await page.goto("/admin/permanencia/grupos?nuevo=1");
-    const grupo = page.getByRole("dialog");
-    await grupo.getByLabel(tList("T-743")[0]).selectOption({ label: E2E_TERM.code });
-    await grupo.getByLabel(tList("T-743")[2]).fill(GROUP);
-    await grupo.getByLabel(tList("T-743")[1]).selectOption("GT_MACROEVENT");
-    await grupo.getByRole("button", { name: t("T-253") }).click();
+    const group = page.getByRole("dialog");
+    await group.getByLabel(tList("T-743")[0]).selectOption({ label: E2E_TERM.code });
+    await group.getByLabel(tList("T-743")[2]).fill(GROUP);
+    await group.getByLabel(tList("T-743")[1]).selectOption("GT_MACROEVENT");
+    await group.getByRole("button", { name: t("T-253") }).click();
     await expect(page.getByText(t("T-259"))).toBeVisible();
 
     await page.goto("/admin/convocatorias?nuevo=1");
@@ -47,14 +47,14 @@ test("abrir convocatoria, llenar el cupo y comprobar la lista de espera", async 
     await panel.getByRole("button", { name: t("T-253") }).click();
     await expect(page.getByText(t("T-259"))).toBeVisible();
     await expect(page.getByRole("link", { name: CALL })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
   await test.step("queda aceptado por orden de llegada y lo ve en sus inscripciones", async () => {
     const page = await openAs(browser, "member");
 
     await page.goto("/app/convocatorias");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-144"));
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page
       .getByRole("listitem")
       .filter({ hasText: CALL })
@@ -64,7 +64,7 @@ test("abrir convocatoria, llenar el cupo y comprobar la lista de espera", async 
     await page.getByRole("button", { name: t("T-146") }).click();
     await expect(page.getByText(t("T-148", { grupo: GROUP }))).toBeVisible();
     await expect(page.getByText(tList("T-899")[1]).first()).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
   await test.step("con el cupo lleno ve T-147", async () => {
     const page = await openAs(browser, "visitor");
@@ -80,7 +80,7 @@ test("abrir convocatoria, llenar el cupo y comprobar la lista de espera", async 
     await page.getByRole("button", { name: t("T-146") }).click();
     await expect(page.getByText(t("T-147"))).toBeVisible();
     await expect(page.getByText(tList("T-899")[2]).first()).toBeVisible();
-    await drenarOutbox();
+    await drainEvents();
   });
   await test.step("el detalle de la convocatoria y el del grupo lo muestran", async () => {
     const page = await openAs(browser, "admin");
@@ -91,7 +91,7 @@ test("abrir convocatoria, llenar el cupo y comprobar la lista de espera", async 
     await expect(page.getByText(t("T-1027", { aceptados: 1, cupo: 1 }))).toBeVisible();
     await expect(page.getByText("Miembro E2E")).toBeVisible();
     await expect(page.getByText("Licencia E2E")).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.getByRole("link", { name: GROUP }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(GROUP);
     await expect(page.getByRole("cell", { name: "Miembro E2E" })).toBeVisible();

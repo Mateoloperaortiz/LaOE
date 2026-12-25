@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { decideCheckInAs } from "@/modules/participation";
 import { checkIn } from "@/modules/participation/schema";
+import { seedCheckIn } from "../factories";
 
 type Decide = Parameters<typeof decideCheckInAs>;
 
@@ -19,4 +20,12 @@ export async function decideInOwnOccasion(
     .from(checkIn)
     .where(eq(checkIn.id, input.checkInId));
   return decideCheckInAs(actor, { ...input, occasionId: row?.occasionId ?? "" });
+}
+
+/** Una asistencia aprobada importada de GHPOINTS, en su fecha: las importadas cuentan como hechos (ADR-067). */
+export async function seedImportedCheckIn(occasionId: string, personId: string, at: Date) {
+  const id = await seedCheckIn(occasionId, personId, "APPROVED", { source: "IMPORT", at });
+  const [row] = await getDb().select().from(checkIn).where(eq(checkIn.id, id));
+  if (!row) throw new Error("seed import");
+  return row;
 }

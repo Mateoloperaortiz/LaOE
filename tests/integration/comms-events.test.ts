@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   listMessagesFor,
@@ -39,16 +39,11 @@ import {
 } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { messagesOf } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 // Push por evento (ADR-038): anuncio con audiencia por comité, puntos solo con puntos, convocatoria
 // abierta y reconocimiento publicado. El envío real se reemplaza por un contador.
-
-const db = () => getDb();
-
-async function messagesOf(personId: string) {
-  return db().select().from(message).where(eq(message.personId, personId));
-}
 
 describe("push por evento", () => {
   const delivered: string[] = [];
@@ -65,11 +60,11 @@ describe("push por evento", () => {
   it("un anuncio de comité llega solo a sus miembros del término y estampa el envío", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("e2e-pixel", "Pixel");
-    const dentro = await seedMember("dentro@eafit.edu.co");
-    const fuera = await seedMember("fuera@eafit.edu.co");
-    await seedCommitteeMembership(dentro, committeeId, termId);
-    await subscribeDevice(dentro, fcmEndpoint("dentro"));
-    await subscribeDevice(fuera, fcmEndpoint("fuera"));
+    const inside = await seedMember("dentro@eafit.edu.co");
+    const outside = await seedMember("fuera@eafit.edu.co");
+    await seedCommitteeMembership(inside, committeeId, termId);
+    await subscribeDevice(inside, fcmEndpoint("dentro"));
+    await subscribeDevice(outside, fcmEndpoint("fuera"));
 
     const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
       createAnnouncement(ctx, {
@@ -91,14 +86,14 @@ describe("push por evento", () => {
     row = await getAnnouncement(id);
     expect(row?.pushSentAt).toBeInstanceOf(Date);
     expect(row?.pushCount).toBe(1);
-    const [sent] = await messagesOf(dentro);
+    const [sent] = await messagesOf(inside);
     expect(sent).toMatchObject({
       channel: "PUSH",
       kind: "ANNOUNCEMENT",
       subject: "Destacado de Pixel",
       dedupeKey: `announcement:${id}`,
     });
-    expect(await messagesOf(fuera)).toHaveLength(0);
+    expect(await messagesOf(outside)).toHaveLength(0);
 
     // Pedirlo otra vez no hace nada: una sola vez por anuncio.
     await runCommand(SYSTEM_ACTOR, (ctx) => requestAnnouncementPush(ctx, id));
@@ -108,21 +103,18 @@ describe("push por evento", () => {
 
   it("un anuncio general llega a activos y honorarios, no a quien está en licencia", async () => {
     const termId = await seedTerm();
-    const activo = await seedMember("activo@eafit.edu.co");
-    const honorario = await seedMember("honorario@eafit.edu.co");
-    const licencia = await seedMember("licencia@eafit.edu.co");
+    const active = await seedMember("activo@eafit.edu.co");
+    const honorary = await seedMember("honorario@eafit.edu.co");
+    const leave = await seedMember("licencia@eafit.edu.co");
     await db()
       .update(membership)
       .set({ status: "HONORARY" })
-      .where(eq(membership.personId, honorario));
-    await db()
-      .update(membership)
-      .set({ status: "ON_LEAVE" })
-      .where(eq(membership.personId, licencia));
+      .where(eq(membership.personId, honorary));
+    await db().update(membership).set({ status: "ON_LEAVE" }).where(eq(membership.personId, leave));
     for (const [person, endpoint] of [
-      [activo, "activo"],
-      [honorario, "honorario"],
-      [licencia, "licencia"],
+      [active, "activo"],
+      [honorary, "honorario"],
+      [leave, "licencia"],
     ] as const) {
       await subscribeDevice(person, fcmEndpoint(endpoint));
     }
@@ -144,19 +136,19 @@ describe("push por evento", () => {
     const termId = await seedTerm();
     const ana = await seedMember("ana.puntos@eafit.edu.co");
     await subscribeDevice(ana, fcmEndpoint("ana"));
-    const conPuntos = await seedOccasion(termId, { title: "Integración", points: 10 });
-    const sinPuntos = await seedOccasion(termId, { title: "Reunión", points: 0 });
+    const withPoints = await seedOccasion(termId, { title: "Integración", points: 10 });
+    const withoutPoints = await seedOccasion(termId, { title: "Reunión", points: 0 });
     expect(
-      (await checkInSelfAs({ personId: ana, ip: null }, { publicId: conPuntos.publicId })).ok,
+      (await checkInSelfAs({ personId: ana, ip: null }, { publicId: withPoints.publicId })).ok,
     ).toBe(true);
     expect(
-      (await checkInSelfAs({ personId: ana, ip: null }, { publicId: sinPuntos.publicId })).ok,
+      (await checkInSelfAs({ personId: ana, ip: null }, { publicId: withoutPoints.publicId })).ok,
     ).toBe(true);
     await drainOutbox();
     const rows = (await messagesOf(ana)).filter((row) => row.kind === "POINTS");
     expect(rows).toHaveLength(1);
     expect(rows[0]?.subject).toBe(t("T-181", { n: 10 }).split(" · ")[0]);
-    expect(rows[0]?.dedupeKey).toBe(`points:${conPuntos.id}:${ana}`);
+    expect(rows[0]?.dedupeKey).toBe(`points:${withPoints.id}:${ana}`);
   });
 
   it("abrir una convocatoria desde el formulario de edición manda el mismo aviso que el botón, una sola vez", async () => {
@@ -164,8 +156,8 @@ describe("push por evento", () => {
     // cambiando el Estado en el formulario emiten `call.opened`.
     const termId = await seedTerm();
     const gh = await seedMember("gh.convocatorias@eafit.edu.co");
-    const miembro = await seedMember("a3@eafit.edu.co");
-    await subscribeDevice(miembro, fcmEndpoint("a3"));
+    const member = await seedMember("a3@eafit.edu.co");
+    await subscribeDevice(member, fcmEndpoint("a3"));
     const groupId = await seedWorkGroup(termId, "e2e-gt");
     const actor = { personId: gh, ip: null };
     const draft = {
@@ -186,7 +178,7 @@ describe("push por evento", () => {
         .from(outbox)
         .where(eq(outbox.eventType, "call.opened"));
     const pushes = async () =>
-      (await messagesOf(miembro)).filter((row) => row.dedupeKey === `call:${callId}`);
+      (await messagesOf(member)).filter((row) => row.dedupeKey === `call:${callId}`);
     expect(await openedEvents()).toEqual([]);
 
     // GH la abre cambiando el Estado en el formulario de edición.
@@ -212,11 +204,11 @@ describe("push por evento", () => {
   it("abrir una convocatoria manda T-190 a los activos y nombrar un destacado manda T-192 al comité", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("e2e-a3", "A3");
-    const miembro = await seedMember("a3@eafit.edu.co");
-    const otro = await seedMember("otro@eafit.edu.co");
-    await seedCommitteeMembership(miembro, committeeId, termId);
-    await subscribeDevice(miembro, fcmEndpoint("a3"));
-    await subscribeDevice(otro, fcmEndpoint("otro"));
+    const member = await seedMember("a3@eafit.edu.co");
+    const other = await seedMember("otro@eafit.edu.co");
+    await seedCommitteeMembership(member, committeeId, termId);
+    await subscribeDevice(member, fcmEndpoint("a3"));
+    await subscribeDevice(other, fcmEndpoint("otro"));
     const groupId = await seedWorkGroup(termId, "e2e-gt");
     const closesAt = new Date(Date.now() + 7 * 24 * 60 * 60_000);
     const { id: callId } = await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -241,9 +233,9 @@ describe("push por evento", () => {
     expect(call).toHaveLength(2);
     expect(call[0]?.subject).toBe(t("T-190", { convocatoria: "GT de pruebas" }).split(" · ")[0]);
 
-    await recordConsentAs(SYSTEM_ACTOR, miembro, "DIRECTORY_PHOTO", "SELF");
+    await recordConsentAs(SYSTEM_ACTOR, member, "DIRECTORY_PHOTO", "SELF");
     const result = await grantRecognitionAs(SYSTEM_ACTOR, {
-      personId: miembro,
+      personId: member,
       kind: "MEMBER_OF_MONTH",
       committeeId,
       termId,
@@ -257,7 +249,7 @@ describe("push por evento", () => {
       .from(message)
       .where(eq(message.dedupeKey, `recognition:${result.id}`));
     expect(recog).toHaveLength(1);
-    expect(recog[0]?.personId).toBe(miembro);
+    expect(recog[0]?.personId).toBe(member);
     expect(recog[0]?.subject).toBe(tList("T-192")[0]);
   });
 
@@ -267,7 +259,7 @@ describe("push por evento", () => {
     const DEVICE = fcmEndpoint("solicitud");
     // Regreso previsto dentro de la ventana de una licencia (ADR-060): en dos meses.
     const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
-    const tipoLicencia = tList("T-894")[0];
+    const leaveKind = tList("T-894")[0];
     const pushed: Array<{ endpoint: string; title: string; body: string }> = [];
 
     beforeEach(() => {
@@ -323,13 +315,13 @@ describe("push por evento", () => {
      * El dispositivo recibió un solo aviso: T-189 sin recortar, con la decisión entera en el título y el
      * tipo de solicitud a la vista.
      */
-    async function expectAnswer(personId: string, decisión: string, tipo = tipoLicencia) {
+    async function expectAnswer(personId: string, decision: string, kind = leaveKind) {
       expect(pushed).toHaveLength(1);
       const received = `${pushed[0]?.title} · ${pushed[0]?.body}`;
       expect(received).not.toMatch(/[{}]/);
-      expect(pushed[0]?.title).toContain(decisión);
-      expect(received).toContain(tipo);
-      const expected = splitPush(t("T-189", { tipo, decisión }));
+      expect(pushed[0]?.title).toContain(decision);
+      expect(received).toContain(kind);
+      const expected = splitPush(t("T-189", { tipo: kind, decisión: decision }));
       expect(pushed).toEqual([{ endpoint: DEVICE, ...expected }]);
       const records = await pushesOf(personId);
       expect(records).toHaveLength(1);

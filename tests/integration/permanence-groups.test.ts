@@ -1,6 +1,5 @@
-import { and, count, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   addMembersAs,
   applyMemberImportAs,
@@ -13,9 +12,9 @@ import {
   seedWorkCommitteesAs,
   setEvaluatorsAs,
 } from "@/modules/permanence";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { pendingEvents } from "../helpers/records";
 import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
@@ -24,30 +23,22 @@ import { truncateAll } from "./db";
 
 const admin = { personId: null, ip: null };
 
-async function pendingRecomputes(): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(outbox)
-    .where(and(eq(outbox.eventType, "permanence.recompute"), isNull(outbox.processedAt)));
-  return row?.n ?? 0;
-}
-
 describe("grupos de trabajo", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("nadie entra a más de dos comités de trabajo en el término (Est. art. 4 par. 3)", async () => {
     const termId = await seedTerm();
-    const persona = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
+    const person = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
     const [cap, cgh, cml] = await seedWorkCommittees(termId);
     if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
-    expect((await addMembersAs(admin, cap, [persona])).added).toBe(1);
-    expect((await addMembersAs(admin, cgh, [persona])).added).toBe(1);
-    await expect(addMembersAs(admin, cml, [persona])).rejects.toThrow(
+    expect((await addMembersAs(admin, cap, [person])).added).toBe(1);
+    expect((await addMembersAs(admin, cgh, [person])).added).toBe(1);
+    await expect(addMembersAs(admin, cml, [person])).rejects.toThrow(
       t("T-2284", { nombre: "Tere Tres" }),
     );
     // Repetir donde ya está no cuenta.
-    expect((await addMembersAs(admin, cap, [persona])).added).toBe(0);
+    expect((await addMembersAs(admin, cap, [person])).added).toBe(0);
   });
 
   it("siembra los siete comités de trabajo con el líder de su cargo y no los repite", async () => {
@@ -96,7 +87,7 @@ describe("grupos de trabajo", () => {
     expect(detail?.members.map((member) => member.personId)).toEqual([active]);
     expect(detail?.evaluators.map((item) => item.personId)).toEqual([evaluator]);
     expect((await listMyGroupRoles(evaluator, termId)).evaluates.map((g) => g.id)).toEqual([id]);
-    expect(await pendingRecomputes()).toBe(1);
+    expect(await pendingEvents("permanence.recompute")).toHaveLength(1);
     expect(await removeMemberAs(admin, id, active)).toBe(true);
     expect(await removeMemberAs(admin, id, active)).toBe(false);
     expect((await getGroupDetail(id))?.members[0]?.leftAt).toBeInstanceOf(Date);

@@ -16,17 +16,14 @@ import {
 } from "../factories";
 import { adminActor } from "../factories/actor";
 import { exportAudits, requestExport } from "../helpers/admin-export";
+import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
 
 // Un exporte tiene un tope de filas (ADR-118). Lo que pasa del tope no viaja, y el archivo y la
 // auditoría lo dicen: la última fila avisa cuántas van de cuántas, y `export.csv` guarda las filas
 // exportadas y el total real. El exporte completo, por lotes, es otro trabajo.
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 /** `count` movimientos de un punto para esa persona en ese término, cada uno un segundo más viejo. */
 async function seedPointEntries(personId: string, termId: string, count: number): Promise<void> {
@@ -51,7 +48,7 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, EXPORT_ROW_LIMIT + 1);
-    session.getActor.mockResolvedValue(adminActor(adminId));
+    session.actor = adminActor(adminId);
 
     const response = await requestExport("ledger", `termId=${termId}`);
 
@@ -72,7 +69,7 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, 3);
-    session.getActor.mockResolvedValue(adminActor(adminId));
+    session.actor = adminActor(adminId);
 
     const response = await requestExport("ledger", `termId=${termId}`);
 

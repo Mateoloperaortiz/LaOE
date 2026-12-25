@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { occasionClosed, wordleCompleted } from "@/domain-events/participation";
@@ -45,19 +45,17 @@ import {
   seedTerm,
   seedWordleGame,
 } from "../factories";
-import { decideInOwnOccasion } from "../helpers/check-ins";
+import { decideInOwnOccasion, seedImportedCheckIn } from "../helpers/check-ins";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
-import { auditActors, auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { auditActors, auditRows, messagesOf, outboxRows } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 // Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
 // idempotente con su booster, la revocación cuando el hecho desaparece, destacadas, ediciones
 // especiales y el flujo completo por el outbox (push + línea de tiempo).
-
-const db = () => getDb();
 
 async function achievementsOf(personId: string) {
   return db().select().from(achievement).where(eq(achievement.personId, personId));
@@ -80,20 +78,8 @@ async function badgeOf(code: string) {
   return row;
 }
 
-async function messagesOf(personId: string) {
-  return db().select().from(message).where(eq(message.personId, personId));
-}
-
 async function interactionsOf(personId: string) {
   return db().select().from(interaction).where(eq(interaction.personId, personId));
-}
-
-/** Check-in aprobado importado de GHPOINTS (ADR-067: las importadas cuentan como hechos). */
-async function seedImportedCheckIn(occasionId: string, personId: string, at: Date) {
-  const id = await seedCheckIn(occasionId, personId, "APPROVED", { source: "IMPORT", at });
-  const [row] = await db().select().from(checkIn).where(eq(checkIn.id, id));
-  if (!row) throw new Error("seed import");
-  return row;
 }
 
 describe("insignias: hechos", () => {
@@ -134,11 +120,11 @@ describe("insignias: hechos", () => {
     const a1 = await seedOccasion(termId, { committeeId: committeeA });
     const a2 = await seedOccasion(termId, { committeeId: committeeA });
     const b1 = await seedOccasion(termId, { committeeId: committeeB });
-    const sinComite = await seedOccasion(termId);
+    const withoutCommittee = await seedOccasion(termId);
     await seedCheckIn(a1.id, personId);
     await seedCheckIn(a2.id, personId);
     await seedCheckIn(b1.id, personId);
-    await seedCheckIn(sinComite.id, personId);
+    await seedCheckIn(withoutCommittee.id, personId);
 
     const facts = await badgeFactsFor(personId);
     expect(facts.EN_PARCHE).toHaveLength(4);
@@ -186,23 +172,23 @@ describe("insignias: desbloqueo y revocación", () => {
     expect(delta.unlocked[0]?.code).toBe("EN_PARCHE_1");
     expect(delta.unlocked[0]?.boosterKind).toBe("PLUS_50");
 
-    const [logro] = await liveAchievementsOf(personId);
-    expect(logro?.unlockedAt.getTime()).toBe(checkInRow?.at.getTime());
-    expect(logro?.termId).toBe(termId);
-    expect(logro?.sourceKind).toBe("CHECKIN");
-    expect(logro?.sourceRef).toBe(checkInId);
-    expect(logro?.historical).toBe(false);
+    const [achievement] = await liveAchievementsOf(personId);
+    expect(achievement?.unlockedAt.getTime()).toBe(checkInRow?.at.getTime());
+    expect(achievement?.termId).toBe(termId);
+    expect(achievement?.sourceKind).toBe("CHECKIN");
+    expect(achievement?.sourceRef).toBe(checkInId);
+    expect(achievement?.historical).toBe(false);
 
     const boosters = await boostersOf(personId);
     expect(boosters).toHaveLength(1);
     expect(boosters[0]?.kind).toBe("PLUS_50");
-    expect(boosters[0]?.sourceAchievementId).toBe(logro?.id);
+    expect(boosters[0]?.sourceAchievementId).toBe(achievement?.id);
     expect(boosters[0]?.status).toBe("AVAILABLE");
 
     const events = await outboxRows("badge.unlocked");
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).toMatchObject({
-      achievementId: logro?.id,
+      achievementId: achievement?.id,
       personId,
       code: "EN_PARCHE_1",
       historical: false,
@@ -230,8 +216,8 @@ describe("insignias: desbloqueo y revocación", () => {
     const delta = await recomputeBadgesFor(personId, { historical: true });
     expect(delta.unlocked).toHaveLength(1);
     expect(delta.unlocked[0]?.boosterKind).toBeNull();
-    const [logro] = await liveAchievementsOf(personId);
-    expect(logro?.historical).toBe(true);
+    const [achievement] = await liveAchievementsOf(personId);
+    expect(achievement?.historical).toBe(true);
     expect(await boostersOf(personId)).toHaveLength(0);
     expect(await outboxRows("badge.unlocked")).toHaveLength(0);
   });
@@ -282,9 +268,9 @@ describe("insignias: desbloqueo y revocación", () => {
     expect(delta.revoked[0]?.boosterUsed).toBe(false);
 
     expect(await liveAchievementsOf(personId)).toHaveLength(0);
-    const [logro] = await achievementsOf(personId);
-    expect(logro?.revokedAt).not.toBeNull();
-    expect(logro?.revokeReason).toBe("SOURCE_REMOVED");
+    const [achievement] = await achievementsOf(personId);
+    expect(achievement?.revokedAt).not.toBeNull();
+    expect(achievement?.revokeReason).toBe("SOURCE_REMOVED");
     const [booster] = await boostersOf(personId);
     expect(booster?.status).toBe("REVOKED");
     expect(booster?.revokeReason).toBe("ACHIEVEMENT_REVOKED");
@@ -359,34 +345,34 @@ describe("insignias: destacadas, vistas y colección", () => {
       completedAt: new Date("2024-07-01T18:00:00Z"),
     });
     await recomputeBadgesFor(personId, { historical: true });
-    const logros = await liveAchievementsOf(personId);
-    expect(logros).toHaveLength(4);
+    const achievements = await liveAchievementsOf(personId);
+    expect(achievements).toHaveLength(4);
 
-    for (const logro of logros.slice(0, 3)) {
+    for (const achievement of achievements.slice(0, 3)) {
       await runCommand({ personId, ip: null }, (ctx) =>
-        setFeatured(ctx, { personId, achievementId: logro.id, featured: true }),
+        setFeatured(ctx, { personId, achievementId: achievement.id, featured: true }),
       );
     }
     const featured = await listFeaturedBadgesFor([personId]);
     expect(featured.get(personId)).toHaveLength(3);
-    const posiciones = (await liveAchievementsOf(personId))
+    const positions = (await liveAchievementsOf(personId))
       .map((item) => item.featuredPosition)
       .filter((item): item is number => item !== null)
       .sort();
-    expect(posiciones).toEqual([1, 2, 3]);
+    expect(positions).toEqual([1, 2, 3]);
 
     await expect(
       runCommand({ personId, ip: null }, (ctx) =>
-        setFeatured(ctx, { personId, achievementId: logros[3]?.id ?? "", featured: true }),
+        setFeatured(ctx, { personId, achievementId: achievements[3]?.id ?? "", featured: true }),
       ),
     ).rejects.toMatchObject({ message: expect.stringContaining(t("T-2493")) });
 
     // Quitar una libera su posición y la cuarta la puede ocupar.
     await runCommand({ personId, ip: null }, (ctx) =>
-      setFeatured(ctx, { personId, achievementId: logros[0]?.id ?? "", featured: false }),
+      setFeatured(ctx, { personId, achievementId: achievements[0]?.id ?? "", featured: false }),
     );
     await runCommand({ personId, ip: null }, (ctx) =>
-      setFeatured(ctx, { personId, achievementId: logros[3]?.id ?? "", featured: true }),
+      setFeatured(ctx, { personId, achievementId: achievements[3]?.id ?? "", featured: true }),
     );
     expect((await listFeaturedBadgesFor([personId])).get(personId)).toHaveLength(3);
   });
@@ -396,17 +382,19 @@ describe("insignias: destacadas, vistas y colección", () => {
     const personId = await seedMember("vistas1@test.dev");
     await seedCheckIn((await seedOccasion(termId)).id, personId);
     await recomputeBadgesFor(personId, { historical: false });
-    const [logro] = await liveAchievementsOf(personId);
+    const [achievement] = await liveAchievementsOf(personId);
 
     let collection = await collectionFor(personId);
     expect(collection.unseen).toHaveLength(1);
     expect(collection.unseen[0]?.boosterKind).toBe("PLUS_50");
-    const enParche = collection.families.find((item) => item.family === "EN_PARCHE");
-    expect(enParche?.progress).toMatchObject({ current: 1, next: 5, level: 1 });
-    expect(enParche?.levels[0]?.achievement?.id).toBe(logro?.id);
-    expect(enParche?.levels[0]?.origin).not.toBe("");
+    const enParcheFamily = collection.families.find((item) => item.family === "EN_PARCHE");
+    expect(enParcheFamily?.progress).toMatchObject({ current: 1, next: 5, level: 1 });
+    expect(enParcheFamily?.levels[0]?.achievement?.id).toBe(achievement?.id);
+    expect(enParcheFamily?.levels[0]?.origin).not.toBe("");
 
-    await runCommand({ personId, ip: null }, (ctx) => markSeen(ctx, personId, [logro?.id ?? ""]));
+    await runCommand({ personId, ip: null }, (ctx) =>
+      markSeen(ctx, personId, [achievement?.id ?? ""]),
+    );
     collection = await collectionFor(personId);
     expect(collection.unseen).toHaveLength(0);
     const [after] = await achievementsOf(personId);
@@ -424,11 +412,11 @@ describe("ediciones especiales", () => {
   it("vinculada a una ocasión ya cerrada otorga a los asistentes aprobados de inmediato", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("especial1-admin@test.dev");
-    const asistente = await seedMember("especial1@test.dev");
-    const ausente = await seedMember("especial1-b@test.dev");
+    const attendee = await seedMember("especial1@test.dev");
+    const absent = await seedMember("especial1-b@test.dev");
     const occ = await seedOccasion(termId, { status: "CLOSED", title: "Edición de prueba" });
-    await seedCheckIn(occ.id, asistente);
-    await seedCheckIn(occ.id, ausente, "REJECTED");
+    await seedCheckIn(occ.id, attendee);
+    await seedCheckIn(occ.id, absent, "REJECTED");
 
     const { id } = await createSpecialBadgeAs(
       { personId: adminId, ip: null },
@@ -444,13 +432,13 @@ describe("ediciones especiales", () => {
     expect(badge?.family).toBe("SPECIAL");
     expect(badge?.code.startsWith("SPECIAL_")).toBe(true);
 
-    const logrosAsistente = await liveAchievementsOf(asistente);
-    expect(logrosAsistente).toHaveLength(1);
-    expect(logrosAsistente[0]?.sourceKind).toBe("OCCASION");
-    expect(logrosAsistente[0]?.sourceRef).toBe(occ.id);
-    expect(await liveAchievementsOf(ausente)).toHaveLength(0);
+    const attendeeAchievements = await liveAchievementsOf(attendee);
+    expect(attendeeAchievements).toHaveLength(1);
+    expect(attendeeAchievements[0]?.sourceKind).toBe("OCCASION");
+    expect(attendeeAchievements[0]?.sourceRef).toBe(occ.id);
+    expect(await liveAchievementsOf(absent)).toHaveLength(0);
     // La especial de nivel 1 también trae su booster.
-    const boosters = await boostersOf(asistente);
+    const boosters = await boostersOf(attendee);
     expect(boosters).toHaveLength(1);
     expect(boosters[0]?.kind).toBe("PLUS_50");
     expect(await outboxRows("badge.unlocked")).toHaveLength(1);
@@ -459,13 +447,13 @@ describe("ediciones especiales", () => {
   it("el cierre de la ocasión otorga la especial a los aprobados por el outbox", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("especial2-admin@test.dev");
-    const asistente = await seedMember("especial2@test.dev");
+    const attendee = await seedMember("especial2@test.dev");
     const occ = await seedOccasion(termId, {
       status: "OPEN",
       title: "Ocasión especial",
       points: 10,
     });
-    await seedCheckIn(occ.id, asistente);
+    await seedCheckIn(occ.id, attendee);
     await createSpecialBadgeAs(
       { personId: adminId, ip: null },
       {
@@ -475,15 +463,15 @@ describe("ediciones especiales", () => {
         specialChallengeId: null,
       },
     );
-    expect(await liveAchievementsOf(asistente)).toHaveLength(0);
+    expect(await liveAchievementsOf(attendee)).toHaveLength(0);
 
     // El mismo payload que emite closeOccasion (occasionId + termId + points).
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       ctx.emit(eventOf(occasionClosed, { occasionId: occ.id, termId, points: 10 })),
     );
     await drainOutbox();
-    const logros = await liveAchievementsOf(asistente);
-    expect(logros).toHaveLength(1);
+    const achievements = await liveAchievementsOf(attendee);
+    expect(achievements).toHaveLength(1);
   });
 });
 
@@ -510,12 +498,12 @@ describe("flujo en vivo por el outbox", () => {
     expect(result.ok).toBe(true);
     await drainOutbox();
 
-    const logros = await liveAchievementsOf(personId);
-    expect(logros).toHaveLength(1);
+    const achievements = await liveAchievementsOf(personId);
+    expect(achievements).toHaveLength(1);
     const [badge] = await db()
       .select()
       .from(badgeDefinition)
-      .where(eq(badgeDefinition.id, logros[0]?.badgeId ?? ""));
+      .where(eq(badgeDefinition.id, achievements[0]?.badgeId ?? ""));
     expect(badge?.code).toBe("EN_PARCHE_1");
     expect(await boostersOf(personId)).toHaveLength(1);
 
@@ -523,8 +511,8 @@ describe("flujo en vivo por el outbox", () => {
     // Puntos del check-in + insignia desbloqueada.
     const badgePush = messages.find((item) => item.dedupeKey?.startsWith("badge:"));
     expect(badgePush?.subject).toContain(tList("T-2569")[0]);
-    const interacciones = await interactionsOf(personId);
-    const badgeInteraction = interacciones.find((item) =>
+    const interactions = await interactionsOf(personId);
+    const badgeInteraction = interactions.find((item) =>
       item.summary.includes(fillCopy(tList("T-667")[9], { insignia: "En parche", nivel: 1 })),
     );
     expect(badgeInteraction?.kind).toBe("PARTICIPATION");
@@ -552,12 +540,12 @@ describe("flujo en vivo por el outbox", () => {
       ),
     );
     await drainOutbox();
-    const logros = await liveAchievementsOf(personId);
-    expect(logros).toHaveLength(1);
+    const achievements = await liveAchievementsOf(personId);
+    expect(achievements).toHaveLength(1);
     const [badge] = await db()
       .select()
       .from(badgeDefinition)
-      .where(eq(badgeDefinition.id, logros[0]?.badgeId ?? ""));
+      .where(eq(badgeDefinition.id, achievements[0]?.badgeId ?? ""));
     expect(badge?.code).toBe("PALABRA_A_PALABRA_1");
     expect(await boostersOf(personId)).toHaveLength(0);
   });
@@ -565,17 +553,17 @@ describe("flujo en vivo por el outbox", () => {
   it("publicar un reto pushea solo a su audiencia y completarlo pushea y anota", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("flujo3-admin@test.dev");
-    const nuevo = await seedMember("flujo3-nuevo@test.dev");
-    const veterano = await seedMember("flujo3-viejo@test.dev");
+    const newcomer = await seedMember("flujo3-nuevo@test.dev");
+    const veteran = await seedMember("flujo3-viejo@test.dev");
     // El veterano entró en un término anterior: firstTermId distinto.
-    const termViejo = await seedTerm("2023-1");
+    const oldTerm = await seedTerm("2023-1");
     await db()
       .update(membership)
-      .set({ firstTermId: termViejo })
-      .where(eq(membership.personId, veterano));
-    await subscribeDevice(nuevo, fcmEndpoint("nuevo"));
-    await subscribeDevice(veterano, fcmEndpoint("viejo"));
-    await enableGamification(nuevo);
+      .set({ firstTermId: oldTerm })
+      .where(eq(membership.personId, veteran));
+    await subscribeDevice(newcomer, fcmEndpoint("nuevo"));
+    await subscribeDevice(veteran, fcmEndpoint("viejo"));
+    await enableGamification(newcomer);
 
     const challengeId = await seedTrivia(termId);
     await db()
@@ -585,18 +573,18 @@ describe("flujo en vivo por el outbox", () => {
     await publishChallengeAs({ personId: adminId, ip: null }, challengeId);
     await drainOutbox();
 
-    const pushNuevo = (await messagesOf(nuevo)).find(
+    const newcomerPush = (await messagesOf(newcomer)).find(
       (item) => item.dedupeKey === `challenge:${challengeId}`,
     );
-    expect(pushNuevo).toBeTruthy();
-    expect(pushNuevo?.subject).toMatch(itemPattern(tList("T-2566")[0]));
+    expect(newcomerPush).toBeTruthy();
+    expect(newcomerPush?.subject).toMatch(itemPattern(tList("T-2566")[0]));
     expect(
-      (await messagesOf(veterano)).filter((item) => item.dedupeKey === `challenge:${challengeId}`),
+      (await messagesOf(veteran)).filter((item) => item.dedupeKey === `challenge:${challengeId}`),
     ).toHaveLength(0);
 
     // Completar la trivia: push T-2567 + interacción PARTICIPATION + insignia Relámpago 1.
     const result = await submitTriviaAs(
-      { personId: nuevo, ip: null },
+      { personId: newcomer, ip: null },
       { challengeId, requestId: randomUUID(), answers: [0] },
     );
     expect(result.ok).toBe(true);
@@ -608,21 +596,21 @@ describe("flujo en vivo por el outbox", () => {
       .where(
         and(
           eq(challengeParticipation.challengeId, challengeId),
-          eq(challengeParticipation.personId, nuevo),
+          eq(challengeParticipation.personId, newcomer),
         ),
       );
     expect(completed[0]?.status).toBe("COMPLETED");
-    const pushCompleto = (await messagesOf(nuevo)).find((item) =>
+    const completePush = (await messagesOf(newcomer)).find((item) =>
       item.dedupeKey?.startsWith(`challenge:${completed[0]?.id}`),
     );
-    expect(pushCompleto).toBeTruthy();
-    const interacciones = await interactionsOf(nuevo);
-    expect(interacciones.some((item) => itemPattern(tList("T-667")[8]).test(item.summary))).toBe(
+    expect(completePush).toBeTruthy();
+    const interactions = await interactionsOf(newcomer);
+    expect(interactions.some((item) => itemPattern(tList("T-667")[8]).test(item.summary))).toBe(
       true,
     );
-    const relampago = (await liveAchievementsOf(nuevo)).map((item) => item.badgeId);
-    const relampagoBadge = await badgeOf("RELAMPAGO_1");
-    expect(relampago).toContain(relampagoBadge.id);
+    const lightning = (await liveAchievementsOf(newcomer)).map((item) => item.badgeId);
+    const lightningBadge = await badgeOf("RELAMPAGO_1");
+    expect(lightning).toContain(lightningBadge.id);
   });
 
   it("una entrega rechazada pushea T-2568 y anota en la línea de tiempo", async () => {
@@ -652,13 +640,13 @@ describe("flujo en vivo por el outbox", () => {
     );
     await drainOutbox();
 
-    const pushRechazo = (await messagesOf(personId)).find((item) =>
+    const rejectionPush = (await messagesOf(personId)).find((item) =>
       item.dedupeKey?.endsWith(":rejected"),
     );
-    expect(pushRechazo).toBeTruthy();
-    const interacciones = await interactionsOf(personId);
+    expect(rejectionPush).toBeTruthy();
+    const interactions = await interactionsOf(personId);
     expect(
-      interacciones.some(
+      interactions.some(
         (item) =>
           item.kind === "PARTICIPATION" &&
           item.summary.includes(

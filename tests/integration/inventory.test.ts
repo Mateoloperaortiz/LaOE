@@ -6,7 +6,6 @@ import {
 } from "@/app/api/mobile/_lib/field-operations";
 import { inventoryScreen } from "@/app/api/mobile/_lib/logistics-inventory";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
 import {
   adjustStockAs,
@@ -29,68 +28,26 @@ import {
 } from "@/modules/inventory";
 import { inventoryItem, inventoryMovement, inventoryReservation } from "@/modules/inventory/schema";
 import { listLogisticsSources, setLogisticsDirectorAs } from "@/modules/people";
-import { updateOwnContact } from "@/modules/people/domain/own-data";
 import { sanction } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import {
-  seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
   seedEdition,
   seedEvent,
-  seedMember,
-  seedTerm,
   seedVeteran,
-  seedWorkGroup,
-  seedWorkGroupMembership,
 } from "../factories";
 import { memberActor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { actor, inventoryWorld, seedCables } from "../helpers/inventory";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
 const now = "2026-10-29T12:00:00Z";
 const interval = { startsAt: "2026-10-30T13:00:00Z", endsAt: "2026-10-30T16:00:00Z" };
 const laterInterval = { startsAt: "2026-11-02T13:00:00Z", endsAt: "2026-11-02T16:00:00Z" };
-
-async function fixture() {
-  const termId = await seedTerm("2026-2");
-  const vp = await seedMember("vp.inventario.sintetica@eafit.edu.co");
-  await seedAppointment(vp, termId, "VP_ADMIN");
-  const committeeId = await seedCommittee("materiales-sinteticos", "Comité sintético");
-  const director = await seedVeteran("director.inventario.sintetico@eafit.edu.co");
-  await seedCommitteeMembership(director, committeeId, termId, "LOGISTICA");
-  const delegate = await seedMember("delegado.inventario.sintetico@eafit.edu.co");
-  await seedCommitteeMembership(delegate, committeeId, termId);
-  const cml = await seedMember("cml.inventario.sintetico@eafit.edu.co");
-  const group = await seedWorkGroup(termId, "CML sintético", {
-    kind: "WORK_COMMITTEE",
-    code: "CML",
-    leaderPersonId: vp,
-  });
-  await seedWorkGroupMembership(group, cml);
-  const [source] = await listLogisticsSources(director);
-  if (!source) throw new Error("Falta el cargo logístico de prueba");
-  const ref = { sourceKind: source.kind, sourceId: source.id };
-  await setReservationGrantAs(actor(vp), { ...ref, enabled: true });
-  await runCommand(actor(delegate), (ctx) =>
-    updateOwnContact(ctx, delegate, { cardUid: "00112233", phone: "", personalEmail: "" }),
-  );
-  return { termId, vp, committeeId, director, delegate, cml, source, ref };
-}
-
-async function createQuantity(vp: string, total = 10) {
-  return createItemAs(actor(vp), {
-    name: "Cables sintéticos",
-    mode: "QUANTITY",
-    total,
-    location: "Bodega sintética",
-    box: "Caja A",
-  });
-}
 
 async function reservationView(personId: string, id: string) {
   const row = (await listReservations(personId)).find((entry) => entry.id === id);
@@ -108,8 +65,8 @@ afterAll(closeDb);
 
 describe("inventario y préstamos de la OE", () => {
   it("en móvil, solo el operador vigente abre la entrega y recibe la ubicación de la reserva", async () => {
-    const f = await fixture();
-    const item = await createQuantity(f.vp);
+    const f = await inventoryWorld();
+    const item = await seedCables(f.vp);
     const reservation = await reserveFromApprovedList(actor(f.director), {
       ...f.ref,
       ...interval,
@@ -136,7 +93,7 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("la VP administra y CML opera, sin conceder esas facultades a otro director", async () => {
-    const f = await fixture();
+    const f = await inventoryWorld();
     expect(await getInventoryContext(f.vp)).toMatchObject({ canManage: true, canOperate: true });
     expect(await getInventoryContext(f.cml)).toMatchObject({
       canManage: false,
@@ -148,11 +105,11 @@ describe("inventario y préstamos de la OE", () => {
       canOperate: false,
       canReserve: true,
     });
-    await expect(createQuantity(f.cml)).rejects.toThrow(t("T-4200"));
+    await expect(seedCables(f.cml)).rejects.toThrow(t("T-4200"));
     await expect(
       setReservationGrantAs(actor(f.director), { ...f.ref, enabled: false }),
     ).rejects.toThrow(t("T-4200"));
-    await createQuantity(f.vp);
+    await seedCables(f.vp);
     const catalog = await readCatalog();
     expect(catalog[0]).toMatchObject({
       total: 10,
@@ -164,8 +121,8 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("confirma directamente, permite horarios consecutivos y calcula el pico de cantidades", async () => {
-    const f = await fixture();
-    const item = await createQuantity(f.vp, 10);
+    const f = await inventoryWorld();
+    const item = await seedCables(f.vp, 10);
     await reserveFromApprovedList(actor(f.director), {
       ...f.ref,
       ...interval,
@@ -193,8 +150,8 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("dos directores con una sola existencia no confirman dos reservas a la vez", async () => {
-    const f = await fixture();
-    const item = await createQuantity(f.vp, 1);
+    const f = await inventoryWorld();
+    const item = await seedCables(f.vp, 1);
     const otherCommittee = await seedCommittee("otro-inventario-sintetico");
     const other = await seedVeteran("otro.director.inventario.sintetico@eafit.edu.co");
     await seedCommitteeMembership(other, otherCommittee, f.termId, "LOGISTICA");
@@ -226,8 +183,8 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("revocar impide reservar de nuevo y conserva la reserva y la cancelación propia", async () => {
-    const f = await fixture();
-    const item = await createQuantity(f.vp);
+    const f = await inventoryWorld();
+    const item = await seedCables(f.vp);
     const r = await reserveFromApprovedList(actor(f.director), {
       ...f.ref,
       ...interval,
@@ -252,7 +209,7 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("una fuente retirada y reemplazada no hereda su permiso anterior", async () => {
-    const f = await fixture();
+    const f = await inventoryWorld();
     await setLogisticsDirectorAs(
       actor(f.vp),
       { kind: "COMMITTEE", committeeId: f.committeeId, termId: f.termId },
@@ -269,8 +226,8 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("entrega solo dentro del horario, al mismo comité y con UID, y el reintento no duplica", async () => {
-    const f = await fixture();
-    const item = await createQuantity(f.vp);
+    const f = await inventoryWorld();
+    const item = await seedCables(f.vp);
     const r = await reserveFromApprovedList(actor(f.director), {
       ...f.ref,
       ...interval,
@@ -310,8 +267,8 @@ describe("inventario y préstamos de la OE", () => {
     "actual",
     "anterior al aval",
   ] as const)("la devolución parcial conserva faltantes y daños en una reserva %s", async (version) => {
-    const f = await fixture();
-    const item = await createQuantity(f.vp, 10);
+    const f = await inventoryWorld();
+    const item = await seedCables(f.vp, 10);
     const r = await reserveFromApprovedList(actor(f.director), {
       ...f.ref,
       ...interval,
@@ -422,7 +379,7 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("asigna etiquetas por unidad y rechaza devolver o dañar una unidad ajena", async () => {
-    const f = await fixture();
+    const f = await inventoryWorld();
     const item = await createItemAs(actor(f.vp), {
       name: "Sonido sintético",
       mode: "UNIT",
@@ -510,8 +467,8 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("CML anota, VP gestiona y remite una vez sin registrar sanciones ni liberar pendientes", async () => {
-    const f = await fixture();
-    const item = await createQuantity(f.vp);
+    const f = await inventoryWorld();
+    const item = await seedCables(f.vp);
     const r = await reserveFromApprovedList(actor(f.director), {
       ...f.ref,
       ...interval,
@@ -574,7 +531,7 @@ describe("inventario y préstamos de la OE", () => {
   });
 
   it("un macroevento permite recoger solo a la dirección que reservó", async () => {
-    const f = await fixture();
+    const f = await inventoryWorld();
     const eventId = await seedEvent("inventiva", "Macroevento sintético");
     const editionId = await seedEdition(eventId, "sintetico", "Edición sintética", {
       startsAt: new Date("2026-11-20T12:00:00Z"),
@@ -590,7 +547,7 @@ describe("inventario y préstamos de la OE", () => {
     if (!source) throw new Error("Falta la fuente de macroevento");
     const ref = { sourceKind: source.kind, sourceId: source.id };
     await setReservationGrantAs(actor(f.vp), { ...ref, enabled: true });
-    const item = await createQuantity(f.vp);
+    const item = await seedCables(f.vp);
     await expect(
       reserveFromApprovedList(actor(f.director), {
         ...ref,

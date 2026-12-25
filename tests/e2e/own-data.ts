@@ -1,6 +1,6 @@
 import { type APIResponse, expect, type Page } from "@playwright/test";
 import { t } from "@/shared/copy";
-import { pasarStepUp } from "./stepup";
+import { passStepUp } from "./stepup";
 
 /** La sesión guardada puede superar quince minutos: confirma por la UI y repite la descarga. */
 export async function downloadOwnData(page: Page): Promise<APIResponse> {
@@ -11,7 +11,7 @@ export async function downloadOwnData(page: Page): Promise<APIResponse> {
   expect(target.pathname).toBe("/ingresar/paso");
   expect(target.searchParams.get("next")).toBe("/app/ajustes?descarga=1");
   await page.goto(target.href);
-  await pasarStepUp(page);
+  await passStepUp(page);
   await expect(page).toHaveURL(
     (url) => url.pathname === "/app/ajustes" && url.searchParams.get("descarga") === "1",
   );

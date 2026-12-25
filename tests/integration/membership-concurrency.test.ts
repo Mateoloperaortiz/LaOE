@@ -1,15 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { admitPersonAs, endMembershipAs } from "@/modules/people";
 import { committeeMembership, membership, membershipEvent } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
-import { heldThenSettled, holdTransaction } from "../helpers/locks";
+import { heldThenSettled, holdTransaction, rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // DT-148: dar de alta toma la fila de la persona con candado antes de mirar si ya tiene membresía, y
 // dar de baja toma el candado de la persona y la fila de su membresía antes de mirar su estado.
@@ -18,7 +18,6 @@ import { truncateAll } from "./db";
 // la fila sola, contra un escritor que no toma el consultivo.
 
 const admin = { personId: null, ip: null };
-const db = () => getDb();
 
 function membershipsOf(personId: string) {
   return db().select().from(membership).where(eq(membership.personId, personId));
@@ -51,13 +50,11 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
     const outcomes = await Promise.allSettled([admit(), admit()]);
 
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    const rejections = outcomes.filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
+    const rejections = rejectionsOf(outcomes);
     expect(rejections).toHaveLength(1);
     // La que esperó la fila de la persona ya vio la membresía: responde el dominio, no el índice único.
-    expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
-    expect(rejections[0]?.reason).toMatchObject({ message: t("T-986", { nombre: "Ana Doble" }) });
+    expect(rejections[0]).toBeInstanceOf(DomainError);
+    expect(rejections[0]).toMatchObject({ message: t("T-986", { nombre: "Ana Doble" }) });
     const memberships = await membershipsOf(personId);
     expect(memberships).toHaveLength(1);
     const membershipId = memberships[0]?.id ?? "";

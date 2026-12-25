@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
@@ -15,7 +15,6 @@ import {
   hasLiveConsent,
 } from "@/modules/people";
 import { consent, membership, person, personTag } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { ensureNextTerm, findTermByCode, getTerm, nextTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import {
@@ -36,20 +35,12 @@ import {
   seedWorkGroup,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { outboxRows } from "../helpers/records";
+import { outboxRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Fase 5, tramo 1 (ADR-037): restricciones del esquema 0007, "dar de alta" y el vínculo por correo.
 
 const admin = { personId: null, ip: null };
-
-async function pendingEvents(type: string): Promise<number> {
-  const rows = await getDb()
-    .select({ id: outbox.id })
-    .from(outbox)
-    .where(and(eq(outbox.eventType, type), isNull(outbox.processedAt)));
-  return rows.length;
-}
 
 describe("restricciones del esquema 0007", () => {
   beforeEach(truncateAll);
@@ -134,8 +125,8 @@ describe("dar de alta", () => {
     expect(mine?.committees.map((row) => row.committeeSlug).sort()).toEqual(["a3", "pixel"]);
     expect(mine?.isNew).toBe(true);
     expect(await hasLiveConsent(personId, "MEMBERSHIP")).toBe(true);
-    expect(await pendingEvents("membership.changed")).toBe(1);
-    expect(await pendingEvents("stage.changed")).toBe(1);
+    expect(await pendingEvents("membership.changed")).toHaveLength(1);
+    expect(await pendingEvents("stage.changed")).toHaveLength(1);
     const [admitted] = await outboxRows("person.admitted");
     expect(admitted?.payload).toMatchObject({
       personId,

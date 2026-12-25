@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { interaction, task } from "@/modules/crm/schema";
 import {
   addCommitteeMemberAs,
@@ -32,7 +32,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { memberActor } from "../factories/actor";
+import { actor, memberActor } from "../factories/actor";
 import { copyPattern } from "../helpers/copy";
 import {
   firstThenSecond,
@@ -43,12 +43,10 @@ import {
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // La dirección del comité por áreas (ADR-058): capacidades derivadas de los cargos, alerta de cargos
 // obligatorios, elegibles para entrar, y los comandos con eje comité con cada una de sus guardas.
-
-const db = () => getDb();
 
 interface Fixture {
   termId: string;
@@ -56,7 +54,7 @@ interface Fixture {
   pixel: string;
   general: string;
   gh: string;
-  logistica: string;
+  logistics: string;
   member: string;
   newbie: string;
 }
@@ -71,7 +69,7 @@ async function fixture(): Promise<Fixture> {
     lastName: "General",
   });
   const gh = await seedMember("gh@eafit.edu.co", { firstName: "Gema", lastName: "Humana" });
-  const logistica = await seedMember("logistica@eafit.edu.co", {
+  const logistics = await seedMember("logistica@eafit.edu.co", {
     firstName: "Lucho",
     lastName: "Logi",
   });
@@ -82,13 +80,12 @@ async function fixture(): Promise<Fixture> {
   const newbie = await seedMember("nuevo@eafit.edu.co", { firstName: "Nico", lastName: "Nuevo" });
   await seedCommitteeMembership(general, a3, termId, "GENERAL");
   await seedCommitteeMembership(gh, a3, termId, "GESTION_HUMANA");
-  await seedCommitteeMembership(logistica, a3, termId, "LOGISTICA");
+  await seedCommitteeMembership(logistics, a3, termId, "LOGISTICA");
   await seedCommitteeMembership(member, a3, termId);
   await seedCommitteeMembership(member, pixel, termId);
-  return { termId, a3, pixel, general, gh, logistica, member, newbie };
+  return { termId, a3, pixel, general, gh, logistics, member, newbie };
 }
 
-const actor = (personId: string) => ({ personId, ip: null });
 const director = { isAdmin: false, allCapabilities: false };
 const admin = { isAdmin: true, allCapabilities: true };
 
@@ -226,9 +223,13 @@ describe("agregar, cargos y pedido de retiro", () => {
 
   // ADR-118 por «Agregar»: el estado y el cupo se leen con la fila de la membresía tomada, la misma
   // que toman la baja y el cambio de comités.
-  const BAJA = { endReason: "RESIGNATION", memorialConsent: false, contactConsent: false } as const;
+  const DEPARTURE = {
+    endReason: "RESIGNATION",
+    memorialConsent: false,
+    contactConsent: false,
+  } as const;
 
-  async function vivasDe(personId: string): Promise<string[]> {
+  async function liveOf(personId: string): Promise<string[]> {
     const rows = await db()
       .select({ committeeId: committeeMembership.committeeId })
       .from(committeeMembership)
@@ -239,7 +240,7 @@ describe("agregar, cargos y pedido de retiro", () => {
   it("si la baja entra primero, el «Agregar» que hacía cola responde que la persona no está activa", async () => {
     const f = await fixture();
     const scope = { committeeId: f.a3, termId: f.termId };
-    const held = await holdCommand(actor(f.gh), (ctx) => endMembership(ctx, f.newbie, BAJA));
+    const held = await holdCommand(actor(f.gh), (ctx) => endMembership(ctx, f.newbie, DEPARTURE));
     const { during, after } = await heldThenSettled(held, () =>
       addCommitteeMemberAs(actor(f.gh), scope, director, { personId: f.newbie, roles: [] }),
     );
@@ -249,7 +250,7 @@ describe("agregar, cargos y pedido de retiro", () => {
       status: "rejected",
       reason: new DomainError(t("T-2164"), "personId"),
     });
-    expect(await vivasDe(f.newbie)).toEqual([]);
+    expect(await liveOf(f.newbie)).toEqual([]);
   });
 
   it("si el «Agregar» entra primero, la baja que hacía cola cierra también esa pertenencia", async () => {
@@ -259,12 +260,12 @@ describe("agregar, cargos y pedido de retiro", () => {
       addCommitteeMember(ctx, scope, director, { personId: f.newbie, roles: [] }),
     );
     const { during, after } = await heldThenSettled(held, () =>
-      endMembershipAs(actor(f.gh), f.newbie, BAJA),
+      endMembershipAs(actor(f.gh), f.newbie, DEPARTURE),
     );
 
     expect(during).toBe("hizo cola");
     expect(outcome(after)).toBe("ok");
-    expect(await vivasDe(f.newbie)).toEqual([]);
+    expect(await liveOf(f.newbie)).toEqual([]);
   });
 
   it("si GH saca a la persona del comité primero, el cambio de cargos que hacía cola responde que ya no es del comité (DT-325)", async () => {
@@ -323,7 +324,7 @@ describe("agregar, cargos y pedido de retiro", () => {
 
     expect([outcome(changed), outcome(anonymized)]).toEqual(["ok", "ok"]);
     // La anonimización entró después: cierra las pertenencias y, con ellas, el cargo recién puesto.
-    expect(await vivasDe(f.member)).toEqual([]);
+    expect(await liveOf(f.member)).toEqual([]);
     const live = await db()
       .select({ roleCode: committeeRoleAssignment.roleCode })
       .from(committeeRoleAssignment)
@@ -356,15 +357,15 @@ describe("agregar, cargos y pedido de retiro", () => {
 
     expect(during).toBe("hizo cola");
     expect(outcome(after)).toMatch(copyPattern("T-2166", { max: 3 }));
-    expect(await vivasDe(f.member)).toEqual([f.a3, f.pixel, cigma].sort());
+    expect(await liveOf(f.member)).toEqual([f.a3, f.pixel, cigma].sort());
   });
 
   it("cambia cargos con sus guardas: propia fila, dirección, obligatorios y titular repetido", async () => {
     const f = await fixture();
     const scope = { committeeId: f.a3, termId: f.termId };
-    const logistica = [{ roleCode: "LOGISTICA", coDirector: false }];
+    const logistics = [{ roleCode: "LOGISTICA", coDirector: false }];
     await expect(
-      setMemberRolesAs(actor(f.gh), scope, director, { personId: f.member, roles: logistica }),
+      setMemberRolesAs(actor(f.gh), scope, director, { personId: f.member, roles: logistics }),
     ).rejects.toMatchObject({ message: expect.stringContaining(t("T-2167")) });
     await expect(
       setMemberRolesAs(actor(f.general), scope, director, { personId: f.general, roles: [] }),
@@ -375,7 +376,7 @@ describe("agregar, cargos y pedido de retiro", () => {
 
     // Un segundo titular de Logística choca; la codirección convive.
     await expect(
-      setMemberRolesAs(actor(f.general), scope, director, { personId: f.member, roles: logistica }),
+      setMemberRolesAs(actor(f.general), scope, director, { personId: f.member, roles: logistics }),
     ).rejects.toMatchObject({
       message: expect.stringContaining(t("T-452", { comité: "A3", cargo: "Logística" })),
     });

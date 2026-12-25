@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { inventoryItem } from "@/modules/inventory/schema";
 import { t } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
@@ -15,7 +15,7 @@ import { currentTerm, memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-const marca = randomBytes(3).toString("hex");
+const stamp = randomBytes(3).toString("hex");
 
 test.beforeEach(async () => {
   const member = await memberPerson();
@@ -34,32 +34,32 @@ test("la VP crea un material, ve sus etiquetas y no entra a Personas", async ({ 
     .first()
     .click();
   await expect(page).toHaveURL(/nuevo=1/);
-  const nombre = `Parlante sintético ${marca}`;
-  await page.getByLabel(t("T-4334"), { exact: true }).fill(nombre);
+  const name = `Parlante sintético ${stamp}`;
+  await page.getByLabel(t("T-4334"), { exact: true }).fill(name);
   await page.getByLabel(t("T-4310"), { exact: true }).fill("2");
   await page.getByLabel(t("T-4311"), { exact: true }).fill("Bodega sintética");
   await page.getByLabel(t("T-4312"), { exact: true }).fill("Caja E2E");
   await page.getByRole("button", { name: t("T-4338"), exact: true }).click();
   await expect(page.getByText(t("T-4302"), { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: nombre })).toBeVisible();
-  await expect(page.getByRole("link", { name: nombre })).toBeVisible();
-  await sinViolaciones(page);
+  await expect(page.getByRole("heading", { name: name })).toBeVisible();
+  await expect(page.getByRole("link", { name: name })).toBeVisible();
+  await expectNoViolations(page);
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  const [item] = await getDb().select().from(inventoryItem).where(eq(inventoryItem.name, nombre));
+  const [item] = await getDb().select().from(inventoryItem).where(eq(inventoryItem.name, name));
   if (!item) throw new Error("No se guardó el material desde el formulario");
   await page.getByRole("link", { name: t("T-4404"), exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/inventario/etiquetas\\?material=${item.id}`));
   await expect(page.getByRole("main").getByRole("img")).toHaveCount(2);
   const src = await page.getByRole("main").getByRole("img").first().getAttribute("src");
   if (!src) throw new Error("Falta la etiqueta");
-  const etiqueta = await page.request.get(src);
-  expect(etiqueta.status()).toBe(200);
-  expect(etiqueta.headers()["content-type"]).toContain("image/svg+xml");
-  await sinViolaciones(page);
+  const tag = await page.request.get(src);
+  expect(tag.status()).toBe(200);
+  expect(tag.headers()["content-type"]).toContain("image/svg+xml");
+  await expectNoViolations(page);
 
   await page.goto("/admin/personas");
   await expect(page).not.toHaveURL(/\/admin\/personas$/);
@@ -69,22 +69,25 @@ test("la VP habilita y quita el permiso de reservar de una dirección logística
   page,
 }) => {
   const current = await currentTerm();
-  const director = await seedMember(`e2e-logistica-${marca}@eafit.edu.co`, {
+  const director = await seedMember(`e2e-logistica-${stamp}@eafit.edu.co`, {
     firstName: "Logística",
-    lastName: `Sintética ${marca}`,
+    lastName: `Sintética ${stamp}`,
     source: "E2E",
   });
-  const comite = await seedCommittee(`e2e-inventario-${marca}`, `Comité del inventario ${marca}`);
-  await seedCommitteeMembership(director, comite, current.id, "LOGISTICA");
+  const committee = await seedCommittee(
+    `e2e-inventario-${stamp}`,
+    `Comité del inventario ${stamp}`,
+  );
+  await seedCommitteeMembership(director, committee, current.id, "LOGISTICA");
 
   await page.goto("/admin/inventario/logistica");
-  const permisos = page.getByRole("table", { name: t("T-4343") });
-  const fila = permisos.getByRole("row").filter({ hasText: `Logística Sintética ${marca}` });
-  await expect(fila.getByText(t("T-4360"), { exact: true })).toBeVisible();
-  await fila.getByRole("button", { name: new RegExp(`^${t("T-4344")}`) }).click();
+  const permissions = page.getByRole("table", { name: t("T-4343") });
+  const row = permissions.getByRole("row").filter({ hasText: `Logística Sintética ${stamp}` });
+  await expect(row.getByText(t("T-4360"), { exact: true })).toBeVisible();
+  await row.getByRole("button", { name: new RegExp(`^${t("T-4344")}`) }).click();
   await expect(page.getByText(t("T-4302"), { exact: true })).toBeVisible();
-  await expect(fila.getByText(t("T-4359"), { exact: true })).toBeVisible();
-  await sinViolaciones(page);
-  await fila.getByRole("button", { name: new RegExp(`^${t("T-4345")}`) }).click();
-  await expect(fila.getByText(t("T-4360"), { exact: true })).toBeVisible();
+  await expect(row.getByText(t("T-4359"), { exact: true })).toBeVisible();
+  await expectNoViolations(page);
+  await row.getByRole("button", { name: new RegExp(`^${t("T-4345")}`) }).click();
+  await expect(row.getByText(t("T-4360"), { exact: true })).toBeVisible();
 });

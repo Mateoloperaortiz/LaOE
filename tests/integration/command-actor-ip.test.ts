@@ -13,6 +13,7 @@ import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 import { auditLog } from "@/modules/system/schema";
 import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
+import { session } from "../helpers/current-actor";
 import { formData, settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
 import { auditActors } from "../helpers/records";
@@ -27,7 +28,6 @@ import { truncateAll } from "./db";
 // evidencia automática del onboarding que agenda una puerta, que tienen request y salían sin IP,
 // ahora la reciben de sus puertas (ADR-123).
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 const IP = "203.0.113.7";
 
 vi.mock("next/headers", () => ({
@@ -38,8 +38,6 @@ vi.mock("next/headers", () => ({
       "user-agent": "Chrome/140 Android",
     }),
 }));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
 // `after` solo existe dentro de un request de Next: acá guarda lo que la puerta agenda, y lo corre a
 // mano la prueba que lo mira.
 const scheduled = vi.hoisted(() => ({ tasks: [] as Array<() => unknown> }));
@@ -49,7 +47,7 @@ vi.mock("next/server", async (importOriginal) => ({
     scheduled.tasks.push(task);
   },
 }));
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 // Del lector de normativa acá solo importa lo que agenda al abrir un documento: el documento lo pone
 // la prueba, sin subir un PDF ni publicar nada.
 vi.mock("@/modules/content", async (importOriginal) => ({
@@ -70,13 +68,13 @@ async function seedUnsubscribeToken(email: string): Promise<{ personId: string; 
 
 async function seedSession(email: string): Promise<string> {
   const personId = await seedMember(email);
-  session.getActor.mockResolvedValue(memberActor(personId, { email }));
+  session.actor = memberActor(personId, { email });
   return personId;
 }
 
 describe("la IP del actor de un comando llega a la auditoría según la puerta", () => {
   beforeEach(async () => {
-    session.getActor.mockReset();
+    session.actor = null;
     scheduled.tasks.length = 0;
     await truncateAll();
   });

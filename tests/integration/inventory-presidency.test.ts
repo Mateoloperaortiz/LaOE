@@ -17,12 +17,12 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { actor } from "../helpers/inventory";
 import { truncateAll } from "./db";
 
 // La Presidencia suple a la VP en el inventario (ADR-193, Reglamento art. 54): solo cuando el
 // término no tiene una VP Administrativa con membresía operativa, y deja de hacerlo apenas la hay.
 
-const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
 const material = {
   name: "Carpas sintéticas",
   mode: "QUANTITY" as const,
@@ -39,7 +39,7 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 afterAll(closeDb);
 
-async function presidencia() {
+async function presidency() {
   const termId = await seedTerm("2026-2");
   const president = await seedMember("presidencia.sintetica@eafit.edu.co");
   await seedAppointment(president, termId, "PRESIDENT");
@@ -48,7 +48,7 @@ async function presidencia() {
 
 describe("la Presidencia suple a la VP en el inventario", () => {
   it("sin VP en el término, la Presidencia administra y registra direcciones logísticas", async () => {
-    const { termId, president } = await presidencia();
+    const { termId, president } = await presidency();
     expect(await currentInventoryManagerRole(president)).toBe("PRESIDENCY");
     expect(await getInventoryContext(president)).toMatchObject({
       canManage: true,
@@ -69,7 +69,7 @@ describe("la Presidencia suple a la VP en el inventario", () => {
   });
 
   it("con una VP activa en el término, la Presidencia no administra", async () => {
-    const { termId, president } = await presidencia();
+    const { termId, president } = await presidency();
     const vp = await seedMember("vp.suplencia.sintetica@eafit.edu.co");
     await seedAppointment(vp, termId, "VP_ADMIN");
     expect(await currentInventoryManagerRole(vp)).toBe("VP");
@@ -82,7 +82,7 @@ describe("la Presidencia suple a la VP en el inventario", () => {
   });
 
   it("con la VP en licencia, suple la Presidencia y la VP no administra", async () => {
-    const { termId, president } = await presidencia();
+    const { termId, president } = await presidency();
     const vp = await seedPerson("vp.licencia.sintetica@eafit.edu.co");
     await seedMembership(vp, termId, "ON_LEAVE");
     await seedAppointment(vp, termId, "VP_ADMIN");
@@ -91,7 +91,7 @@ describe("la Presidencia suple a la VP en el inventario", () => {
   });
 
   it("otro cargo de la Junta no suple a la VP", async () => {
-    const { termId } = await presidencia();
+    const { termId } = await presidency();
     const finance = await seedMember("finanzas.suplencia.sintetica@eafit.edu.co");
     await seedAppointment(finance, termId, "VP_FINANCE");
     expect(await currentInventoryManagerRole(finance)).toBeNull();

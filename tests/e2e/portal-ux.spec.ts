@@ -6,15 +6,15 @@ import { form } from "@/modules/forms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCommittee, seedForm, seedPipeline } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 /** Cada enlace con ese nombre en el contenido apunta a `href`: el titular y el cierre llevan la misma acción. */
-async function enlacesA(page: import("@playwright/test").Page, nombre: string, href: string) {
-  const enlaces = page.getByRole("main").getByRole("link", { name: nombre, exact: true });
-  await expect(enlaces).not.toHaveCount(0);
-  for (const enlace of await enlaces.all()) {
-    await expect(enlace).toHaveAttribute("href", href);
+async function linksTo(page: import("@playwright/test").Page, name: string, href: string) {
+  const links = page.getByRole("main").getByRole("link", { name, exact: true });
+  await expect(links).not.toHaveCount(0);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute("href", href);
   }
 }
 
@@ -51,7 +51,7 @@ test("menú móvil: foco contenido, Escape, retorno y cierre al navegar", async 
   await expect(menu).not.toBeVisible();
   await trigger.click();
   await expect(menu.locator('[aria-current="page"]')).toHaveText(tList("T-038")[4]);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(menu).not.toBeVisible();
   await expect(
@@ -89,7 +89,7 @@ test("comités: busca nombre sin tildes y sigla, limpia y conserva la búsqueda 
   await expect(page).toHaveURL(/\/comites$/);
   await expect(search.getByRole("searchbox")).toHaveValue("");
   await expect(result.getByRole("link", { name: new RegExp(slug, "i") })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vigente", async ({
@@ -102,7 +102,7 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
     .set({ status: "CLOSED" })
     .where(and(eq(form.status, "OPEN"), eq(form.audience, "PUBLIC")));
   await page.goto("/");
-  await enlacesA(page, t("T-1543"), "/unirse");
+  await linksTo(page, t("T-1543"), "/unirse");
   await expect(
     page.getByRole("main").getByRole("link", { name: t("T-027"), exact: true }),
   ).toHaveCount(0);
@@ -138,7 +138,7 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
   );
   await expect(page.getByRole("link", { name: t("T-868") })).toHaveCount(0);
   await page.goto("/");
-  await enlacesA(page, t("T-027"), `/f/${admissionSlug}`);
+  await linksTo(page, t("T-027"), `/f/${admissionSlug}`);
   // Con la convocatoria abierta, el titular es la invitación a postularse (ADR-189).
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     new RegExp(t("T-025").replace(/[?¿]/g, "\\$&").replace(/\s+/g, "\\s+"), "i"),
@@ -150,8 +150,8 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
     .set({ closesAt: new Date(Date.now() - 60_000) })
     .where(eq(form.id, admissionId));
   await page.reload();
-  await enlacesA(page, t("T-1543"), "/unirse");
-  await sinViolaciones(page);
+  await linksTo(page, t("T-1543"), "/unirse");
+  await expectNoViolations(page);
 });
 
 for (const width of [360, 390, 768, 1440]) {
@@ -167,14 +167,14 @@ for (const width of [360, 390, 768, 1440]) {
       if (width < 640) {
         // El titular es un afiche: su texto y su acción caben en la primera pantalla, y el lado
         // gráfico queda debajo.
-        const acciones = page.locator(
+        const actions = page.locator(
           ".portal-afiche[data-tamano='portada'] .portal-afiche-acciones",
         );
         expect(
-          await acciones.evaluate((element) => element.getBoundingClientRect().bottom),
+          await actions.evaluate((element) => element.getBoundingClientRect().bottom),
         ).toBeLessThan(630);
       }
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await page.screenshot({
         path: testInfo.outputPath(`portal-inicio-${width}-${theme}.png`),
         fullPage: true,
@@ -185,7 +185,7 @@ for (const width of [360, 390, 768, 1440]) {
       if (width < 1024) {
         await page.getByRole("button", { name: t("T-1541"), exact: true }).click();
         await expect(page.getByRole("dialog")).toBeVisible();
-        await sinViolaciones(page);
+        await expectNoViolations(page);
         await page.screenshot({ path: testInfo.outputPath(`portal-menu-${width}-${theme}.png`) });
       }
     });
@@ -207,5 +207,5 @@ test("portal con texto al 200 % mantiene navegación y búsqueda accesibles", as
   await page.getByRole("searchbox").fill("sin-resultados-zoom");
   await page.getByRole("button", { name: t("T-1545"), exact: true }).click();
   await expect(page.getByRole("status")).toContainText(copyPattern("T-1547", { n: 0 }));
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });

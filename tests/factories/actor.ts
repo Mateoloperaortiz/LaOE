@@ -1,5 +1,8 @@
 import type { Actor } from "@/modules/identity";
 
+/** Quien corre un comando, sin IP: basta cuando la prueba no mira de dónde vino el request. */
+export const actor = (personId: string) => ({ personId, ip: null });
+
 /** Un miembro activo con la sesión recién verificada. */
 export function memberActor(personId: string, changes: Partial<Actor> = {}): Actor {
   return {

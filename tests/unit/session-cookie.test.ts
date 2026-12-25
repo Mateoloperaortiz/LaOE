@@ -11,6 +11,7 @@ import {
   signOutAction,
 } from "@/modules/identity/actions";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
 import { sourceFiles } from "../helpers/ratchet";
 
 // La cookie de sesión. Se reemplaza la tienda de cookies de Next y el comando del dominio de cada
@@ -32,8 +33,6 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "user-agent": "navegador-sintetico" }),
 }));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_URL: state.appUrl }) }));
 vi.mock("@/modules/identity/domain/password", async (original) => ({
   ...(await original<typeof import("@/modules/identity/domain/password")>()),
@@ -57,18 +56,10 @@ const token = "token-de-sesion-sintetico";
 const expiresAt = new Date("2027-01-10T15:00:00.000Z");
 const opened = { ok: true, token, sessionId: "sesion-sintetica", expiresAt, personId: "persona" };
 
-function form(fields: Record<string, string>): FormData {
-  const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) {
-    data.set(name, value);
-  }
-  return data;
-}
-
 async function enterWithPassword(remember: boolean): Promise<unknown> {
   return loginAction(
     await initialLoginState("/app/ajustes"),
-    form({
+    formData({
       email: "persona@eafit.edu.co",
       password: "contraseña-sintetica",
       ...(remember ? { remember: "on" } : {}),
@@ -79,7 +70,7 @@ async function enterWithPassword(remember: boolean): Promise<unknown> {
 async function enterWithCode(remember: boolean): Promise<unknown> {
   return codeLoginAction(
     await initialCodeLoginState("/app/ajustes"),
-    form({
+    formData({
       intent: "verify",
       email: "persona@eafit.edu.co",
       code: "123456",
@@ -91,7 +82,7 @@ async function enterWithCode(remember: boolean): Promise<unknown> {
 function activate(): Promise<unknown> {
   return activateAction(
     { error: null },
-    form({
+    formData({
       token: "enlace-sintetico",
       password: "contraseña-sintetica",
       confirmation: "contraseña-sintetica",

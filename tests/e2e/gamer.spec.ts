@@ -10,7 +10,7 @@ import { lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 import { seedMember, seedWordleGame } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./identities";
 import { openAs } from "./sessions";
@@ -92,7 +92,7 @@ test("la historia del semestre vive en gamer, muestra sus hitos y conserva GH se
   await expect(
     page.getByRole("region", { name: t("T-3400"), exact: true }).getByText("18", { exact: true }),
   ).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -100,10 +100,10 @@ test("la historia del semestre vive en gamer, muestra sus hitos y conserva GH se
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBe(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-mobile.png", fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page.goto("/app/gh-points");
   await expect(page.getByRole("heading", { name: t("T-081", { n: 20 }) })).toBeVisible();
@@ -111,7 +111,7 @@ test("la historia del semestre vive en gamer, muestra sus hitos y conserva GH se
   await expect(page.getByRole("heading", { name: t("T-3440") })).toBeVisible();
   await page.getByText(t("T-3435"), { exact: true }).click();
   await expect(page.getByText(t("T-3436", { n: 25 }), { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("las rachas esperan el lanzamiento y siguen activas después de apagar los retos", async ({
@@ -136,7 +136,7 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBe(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({
     path: ".impeccable/review/podio-gamer/preparado-mobile.png",
     fullPage: true,
@@ -164,7 +164,7 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
   await page.goto("/app/gh-points");
   await expect(page.getByText(t("T-3462"), { exact: true })).toHaveCount(0);
   await expect(page.getByText(t("T-3449"), { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 async function capturePodium(
@@ -181,7 +181,7 @@ async function capturePodium(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBe(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: `.impeccable/review/podio-gamer/${name}.png`, fullPage: true });
   if (name === "tres-1280-light" || name === "tres-360-light") {
     await page

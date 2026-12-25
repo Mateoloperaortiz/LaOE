@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { getEnv } from "@/env";
-import { getPublicForm, getTicket, submitFormAs, ticketCounts } from "@/modules/forms";
+import { getTicket, submitFormAs, ticketCounts } from "@/modules/forms";
 import { checkInTicketAs } from "@/modules/forms/domain/tickets";
 import { t } from "@/shared/copy";
-import { seedEdition, seedEvent, seedForm } from "../factories";
+import { seedEdition, seedEvent } from "../factories";
+import { openForm } from "../helpers/forms";
 import { truncateAll } from "./db";
 
 // La entrada externa y la inscripción por la API (ADR-187): cada inscripción a una edición lleva su
@@ -19,19 +20,17 @@ afterAll(() => closeDb());
 const admin = { personId: null, ip: null };
 const fields = [{ key: "colegio", label: "Colegio", type: "TEXT", required: true }];
 
-async function edicionConFormulario(publicationStatus: "PUBLISHED" | "DRAFT" = "PUBLISHED") {
+async function editionWithForm(publicationStatus: "PUBLISHED" | "DRAFT" = "PUBLISHED") {
   const eventId = await seedEvent("dias-eafit", "Días EAFIT", { publicationStatus: "PUBLISHED" });
   const editionId = await seedEdition(eventId, "2026-2", "2026-2", {
     startsAt: new Date(Date.now() + 10 * 86_400_000),
     publicationStatus,
   });
-  await seedForm("inscripcion-dias", {
+  const { view } = await openForm("inscripcion-dias", {
     fields,
     consentRequired: false,
     actions: { createPerson: true, editionId },
   });
-  const view = await getPublicForm("inscripcion-dias");
-  if (!view) throw new Error("form");
   return { editionId, view };
 }
 
@@ -41,7 +40,7 @@ function context(id: string) {
 
 describe("la entrada externa", () => {
   it("quien se inscribe recibe su entrada y la puerta la lee una sola vez", async () => {
-    const { editionId, view } = await edicionConFormulario();
+    const { editionId, view } = await editionWithForm();
     const result = await submitFormAs(null, view, {
       identity: { firstName: "Sara", lastName: "Visitante", email: "sara@example.com" },
       answers: { colegio: "Colegio de prueba" },
@@ -55,14 +54,14 @@ describe("la entrada externa", () => {
       checkedInAt: null,
     });
 
-    const enlace = `${getEnv().APP_URL}/entrada/${result.ticket}`;
-    expect(await checkInTicketAs(admin, editionId, enlace)).toEqual({
+    const link = `${getEnv().APP_URL}/entrada/${result.ticket}`;
+    expect(await checkInTicketAs(admin, editionId, link)).toEqual({
       ok: true,
       message: t("T-5028", { nombre: "Sara Visitante" }),
     });
-    const segunda = await checkInTicketAs(admin, editionId, result.ticket);
-    expect(segunda.ok).toBe(false);
-    expect(segunda.message).toContain("Sara Visitante");
+    const second = await checkInTicketAs(admin, editionId, result.ticket);
+    expect(second.ok).toBe(false);
+    expect(second.message).toContain("Sara Visitante");
     expect(await checkInTicketAs(admin, "otra-edicion-0000", result.ticket)).toEqual({
       ok: false,
       message: t("T-5026"),
@@ -74,14 +73,14 @@ describe("la entrada externa", () => {
 
 describe("la API de ediciones", () => {
   it("lee la edición con sus campos e inscribe con el mismo formulario, una vez por correo", async () => {
-    const { editionId } = await edicionConFormulario();
-    const lectura = await GET(
+    const { editionId } = await editionWithForm();
+    const reading = await GET(
       new Request(`http://casa.test/api/v1/ediciones/${editionId}`),
       context(editionId),
     );
-    expect(lectura.status).toBe(200);
-    const edicion = await lectura.json();
-    expect(edicion).toMatchObject({
+    expect(reading.status).toBe(200);
+    const edition = await reading.json();
+    expect(edition).toMatchObject({
       version: 1,
       edition: { id: editionId, event: "Días EAFIT", name: "2026-2" },
       registration: {
@@ -90,7 +89,7 @@ describe("la API de ediciones", () => {
       },
     });
 
-    const inscribir = (body: unknown) =>
+    const register = (body: unknown) =>
       POST(
         new Request(`http://casa.test/api/v1/ediciones/${editionId}/inscripciones`, {
           method: "POST",
@@ -99,46 +98,46 @@ describe("la API de ediciones", () => {
         }),
         context(editionId),
       );
-    const datos = {
+    const data = {
       firstName: "Tomás",
       lastName: "Afuera",
       email: "tomas@example.com",
       answers: { colegio: "Colegio de prueba" },
     };
-    const creada = await inscribir(datos);
-    expect(creada.status).toBe(201);
-    const cuerpo = await creada.json();
-    expect(cuerpo).toMatchObject({ version: 1, registered: true });
-    expect(cuerpo.ticketUrl).toMatch(/\/entrada\/[A-Za-z0-9_-]{24}$/);
+    const created = await register(data);
+    expect(created.status).toBe(201);
+    const body = await created.json();
+    expect(body).toMatchObject({ version: 1, registered: true });
+    expect(body.ticketUrl).toMatch(/\/entrada\/[A-Za-z0-9_-]{24}$/);
 
-    expect((await inscribir(datos)).status).toBe(409);
-    const sinColegio = await inscribir({ ...datos, email: "otra@example.com", answers: {} });
-    expect(sinColegio.status).toBe(422);
-    expect((await sinColegio.json()).fields).toHaveProperty("colegio");
-    const basura = await POST(
+    expect((await register(data)).status).toBe(409);
+    const withoutSchool = await register({ ...data, email: "otra@example.com", answers: {} });
+    expect(withoutSchool.status).toBe(422);
+    expect((await withoutSchool.json()).fields).toHaveProperty("colegio");
+    const garbage = await POST(
       new Request(`http://casa.test/api/v1/ediciones/${editionId}/inscripciones`, {
         method: "POST",
         body: "no es json",
       }),
       context(editionId),
     );
-    expect(basura.status).toBe(400);
+    expect(garbage.status).toBe(400);
   });
 
   it("una edición en borrador no existe para la API", async () => {
-    const { editionId } = await edicionConFormulario("DRAFT");
-    const lectura = await GET(
+    const { editionId } = await editionWithForm("DRAFT");
+    const reading = await GET(
       new Request(`http://casa.test/api/v1/ediciones/${editionId}`),
       context(editionId),
     );
-    expect(lectura.status).toBe(404);
-    const escritura = await POST(
+    expect(reading.status).toBe(404);
+    const writeResponse = await POST(
       new Request(`http://casa.test/api/v1/ediciones/${editionId}/inscripciones`, {
         method: "POST",
         body: "{}",
       }),
       context(editionId),
     );
-    expect(escritura.status).toBe(404);
+    expect(writeResponse.status).toBe(404);
   });
 });

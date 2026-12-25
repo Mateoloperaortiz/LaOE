@@ -16,7 +16,7 @@ import { truncateAll } from "./db";
 // Egresados con acceso (ADR-184): quien salió por grado vuelve a entrar con el enlace de la junta, como
 // egresado y sin permisos; las demás salidas no. La baja depura lo de antes, no lo que vino después.
 
-const CLAVE = "trapecio verde 41";
+const PASSWORD = "trapecio verde 41";
 
 beforeEach(truncateAll);
 afterAll(() => closeDb());
@@ -45,23 +45,28 @@ function leave(board: string, personId: string, endReason: "GRADUATION" | "RESIG
 describe("egresados con acceso", () => {
   it("quien egresó recibe su enlace, entra como egresado y sin permisos", async () => {
     const board = await seedBoard();
-    const egresada = await seedActive("egresada@eafit.edu.co");
+    const alumna = await seedActive("egresada@eafit.edu.co");
     await grantPermissionAs(SYSTEM_ACTOR, { email: "egresada@eafit.edu.co", code: "BOARD" });
-    await leave(board, egresada, "GRADUATION");
+    await leave(board, alumna, "GRADUATION");
     await drainOutbox();
 
     expect((await findEligibleMemberByEmail("egresada@eafit.edu.co"))?.access).toBe("ALUMNI");
     const { token } = await issueAccessGrantAs(
       { personId: board, ip: null },
-      { personId: egresada, kind: "ACTIVATION" },
+      { personId: alumna, kind: "ACTIVATION" },
     );
-    const result = await consumeAccessGrant({ token, password: CLAVE, ip: null, userAgent: null });
+    const result = await consumeAccessGrant({
+      token,
+      password: PASSWORD,
+      ip: null,
+      userAgent: null,
+    });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
     const actor = await resolveActor(result.token);
     expect(actor).toMatchObject({
-      personId: egresada,
+      personId: alumna,
       access: "ALUMNI",
       membershipStatus: "INACTIVE",
     });
@@ -71,42 +76,47 @@ describe("egresados con acceso", () => {
 
   it("quien renunció no recibe enlace ni entra", async () => {
     const board = await seedBoard();
-    const salio = await seedActive("renuncia@eafit.edu.co");
-    await leave(board, salio, "RESIGNATION");
+    const left = await seedActive("renuncia@eafit.edu.co");
+    await leave(board, left, "RESIGNATION");
 
     expect(await findEligibleMemberByEmail("renuncia@eafit.edu.co")).toBeNull();
     await expect(
-      issueAccessGrantAs({ personId: board, ip: null }, { personId: salio, kind: "ACTIVATION" }),
+      issueAccessGrantAs({ personId: board, ip: null }, { personId: left, kind: "ACTIVATION" }),
     ).rejects.toThrow(t("T-2127"));
   });
 
   it("la baja retira la contraseña y las sesiones de antes, no las del enlace nuevo", async () => {
     const board = await seedBoard();
-    const egresada = await seedActive("tarde@eafit.edu.co");
-    await seedCredential(egresada, "la clave de miembro");
-    const vieja = await getDb().transaction((tx) =>
-      createSession(tx, { personId: egresada, remember: true, userAgent: null, ip: null }),
+    const alumna = await seedActive("tarde@eafit.edu.co");
+    await seedCredential(alumna, "la clave de miembro");
+    const old = await getDb().transaction((tx) =>
+      createSession(tx, { personId: alumna, remember: true, userAgent: null, ip: null }),
     );
-    await leave(board, egresada, "GRADUATION");
+    await leave(board, alumna, "GRADUATION");
     // La sesión de miembro dejó de valer en la misma transacción de la baja (ADR-034).
-    expect(await resolveActor(vieja.token)).toBeNull();
+    expect(await resolveActor(old.token)).toBeNull();
 
     // La junta le emite el enlace antes de que el outbox corra los efectos de la baja.
     await new Promise((resolve) => setTimeout(resolve, 5));
     const { token } = await issueAccessGrantAs(
       { personId: board, ip: null },
-      { personId: egresada, kind: "RECOVERY" },
+      { personId: alumna, kind: "RECOVERY" },
     );
-    const nueva = await consumeAccessGrant({ token, password: CLAVE, ip: null, userAgent: null });
-    if (!nueva.ok) throw new Error("el enlace del egresado no se consumió");
+    const newcomer = await consumeAccessGrant({
+      token,
+      password: PASSWORD,
+      ip: null,
+      userAgent: null,
+    });
+    if (!newcomer.ok) throw new Error("el enlace del egresado no se consumió");
     await drainOutbox();
 
-    expect(await findPasswordHash(egresada)).not.toBeNull();
-    expect(await resolveActor(nueva.token)).toMatchObject({ access: "ALUMNI" });
-    const sesiones = await getDb()
+    expect(await findPasswordHash(alumna)).not.toBeNull();
+    expect(await resolveActor(newcomer.token)).toMatchObject({ access: "ALUMNI" });
+    const sessions = await getDb()
       .select({ id: session.id })
       .from(session)
-      .where(eq(session.personId, egresada));
-    expect(sesiones).toEqual([{ id: nueva.sessionId }]);
+      .where(eq(session.personId, alumna));
+    expect(sessions).toEqual([{ id: newcomer.sessionId }]);
   });
 });

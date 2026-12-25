@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { seedRule, seedTerm } from "../factories";
 import { deferred } from "../helpers/locks";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
@@ -74,7 +74,7 @@ test("GH completa dos criterios con un bono y el miembro ve el motivo en Mi OE",
     await expect(panel.getByText(t("T-4865", { n: 10 }))).toBeVisible();
   }
   await total.fill("10");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await save.click();
   await expect(page.getByRole("status").filter({ hasText: t("T-4875") })).toBeVisible();
   const memberPage = await openAs(browser, "member");
@@ -87,7 +87,7 @@ test("GH completa dos criterios con un bono y el miembro ve el motivo en Mi OE",
     await expect(criterion.getByText(t("T-4876", { n: value }))).toBeVisible();
     await expect(criterion.getByText(reason)).toBeVisible();
   }
-  await sinViolaciones(memberPage);
+  await expectNoViolations(memberPage);
   await memberPage.goto(
     `/admin/permanencia/cumplimiento?termId=${termId}&bono=1&persona=${member.id}`,
   );

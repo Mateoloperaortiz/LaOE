@@ -7,7 +7,7 @@ import { type Env, getEnv } from "@/env";
 import { processOne } from "@/jobs/poller";
 import { SCHEDULE } from "@/jobs/schedule";
 import { getCarnetCredential, readCarnet } from "@/modules/identity";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
 import "@/modules/identity/jobs";
 import { setCommitteeMembershipsAs, updatePersonAs } from "@/modules/people";
 import {
@@ -237,8 +237,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     for (const field of ["barcode", "textModulesData", "subheader", "linksModuleData"])
       expect(tombstone).not.toHaveProperty(field);
     const count = server.calls.length;
-    await enqueueEvent(getDb(), eventOf(walletSync, { personId }));
-    await drainOutbox();
+    await deliver(eventOf(walletSync, { personId }));
     expect(server.calls).toHaveLength(count);
   });
 
@@ -276,8 +275,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     await drainOutbox();
     expect((await listPassesFor(personId))[0]?.renderedTermId).toBe(firstTerm);
     vi.setSystemTime(new Date("2026-07-01T05:05:00Z"));
-    await enqueueEvent(getDb(), eventOf(walletReconcile, {}));
-    await drainOutbox();
+    await deliver(eventOf(walletReconcile, {}));
     const [pass] = await listPassesFor(personId);
     expect(pass?.renderedTermId).toBe(nextTerm);
     const remote = server.objects.get(pass?.externalId ?? "");
@@ -286,8 +284,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     expect(JSON.stringify(remote)).not.toContain("Comité anterior");
     const credential = await getCarnetCredential(personId);
     server.calls.length = 0;
-    await enqueueEvent(getDb(), eventOf(walletReconcile, {}));
-    await drainOutbox();
+    await deliver(eventOf(walletReconcile, {}));
     // La diaria también recupera cambios de nombre/comités cuyos eventos no llegaron al proveedor.
     expect(server.writes()).toHaveLength(1);
     expect(server.writes()[0]?.method).toBe("PUT");
@@ -318,8 +315,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
         state: "ACTIVE",
       });
     }
-    await enqueueEvent(getDb(), eventOf(walletReconcile, {}));
-    await drainOutbox();
+    await deliver(eventOf(walletReconcile, {}));
     const jobs = await getDb().select().from(outbox);
     expect(jobs.filter((job) => job.eventType === "wallet.reconcile")).toHaveLength(2);
     expect(jobs.filter((job) => job.eventType === "wallet.sync")).toHaveLength(101);

@@ -9,6 +9,7 @@ import {
 } from "../src/modules/participation";
 import { occasion } from "../src/modules/participation/schema";
 import { getCurrentTerm } from "../src/modules/terms";
+import { percentile } from "./lib/percentile";
 
 // Medición de base para la ADR técnica de escala (ADR-183): cuánto tarda cada lectura caliente de las
 // olas con picos, contra la base que tenga `DATABASE_URL`. Primero se mide aquí y en staging; después
@@ -16,10 +17,6 @@ import { getCurrentTerm } from "../src/modules/terms";
 // Uso: node --env-file-if-exists=.env --conditions=react-server --import tsx scripts/medir-escala.ts [vueltas]
 
 const rounds = Number(process.argv[2] ?? 30);
-
-function percentile(sorted: number[], fraction: number): number {
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] ?? 0;
-}
 
 async function measure(name: string, read: () => Promise<unknown>): Promise<void> {
   await read();

@@ -12,7 +12,7 @@ import {
   seedForm,
   seedOccasion,
 } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberIds, memberPerson } from "./identities";
 
@@ -21,8 +21,8 @@ import { memberIds, memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-const [publicar, despublicar, verPagina, linkedin] = tList("T-4948");
-const [guardar, verificar] = tList("T-4955");
+const [publish, unpublish, viewPage, linkedin] = tList("T-4948");
+const [save, verify] = tList("T-4955");
 
 test("la trayectoria publica un comité, su página lo verifica y se deja de publicar", async ({
   page,
@@ -34,13 +34,13 @@ test("la trayectoria publica un comité, su página lo verifica y se deja de pub
 
   await page.goto("/app/yo/trayectoria");
   const item = page.locator("li").filter({ hasText: "Comité Trayectoria E2E" });
-  await item.getByRole("button", { name: publicar, exact: true }).click();
+  await item.getByRole("button", { name: publish, exact: true }).click();
   await expect(item.getByRole("link", { name: linkedin, exact: true })).toHaveAttribute(
     "href",
     /^https:\/\/www\.linkedin\.com\/profile\/add\?/,
   );
-  await sinViolaciones(page);
-  await item.getByRole("link", { name: verPagina, exact: true }).click();
+  await expectNoViolations(page);
+  await item.getByRole("link", { name: viewPage, exact: true }).click();
   await expect(page).toHaveURL(/\/verificar\//);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(page.getByText(/Comité Trayectoria E2E/)).toBeVisible();
@@ -50,13 +50,13 @@ test("la trayectoria publica un comité, su página lo verifica y se deja de pub
   await page
     .locator("li")
     .filter({ hasText: "Comité Trayectoria E2E" })
-    .getByRole("button", { name: despublicar, exact: true })
+    .getByRole("button", { name: unpublish, exact: true })
     .click();
   await expect(
     page
       .locator("li")
       .filter({ hasText: "Comité Trayectoria E2E" })
-      .getByRole("button", { name: publicar, exact: true }),
+      .getByRole("button", { name: publish, exact: true }),
   ).toBeVisible();
   await page.goto(publicUrl);
   await expect(page.getByText(t("T-4952"), { exact: true })).toBeVisible();
@@ -69,20 +69,20 @@ test("el empalme de un cargo se escribe, se verifica y lo dice", async ({ page }
   await seedCommitteeRole(membershipId, "GESTION_HUMANA");
 
   await page.goto("/app/yo/empalme");
-  const seccion = page.getByRole("region", { name: /Comité Empalme E2E/ });
-  await seccion
+  const section = page.getByRole("region", { name: /Comité Empalme E2E/ });
+  await section
     .getByRole("textbox")
     .fill("Los contactos de la universidad y lo que quedó pendiente.");
-  await seccion.getByRole("button", { name: guardar, exact: true }).click();
+  await section.getByRole("button", { name: save, exact: true }).click();
   await expect(page).toHaveURL(/guardado=1/);
   await page
     .getByRole("region", { name: /Comité Empalme E2E/ })
-    .getByRole("button", { name: verificar, exact: true })
+    .getByRole("button", { name: verify, exact: true })
     .click();
   await expect(page.getByRole("region", { name: /Comité Empalme E2E/ })).toContainText(
     /Verificado el/,
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("la encuesta pendiente sale en «Te toca» y se responde desde ahí", async ({ page }) => {

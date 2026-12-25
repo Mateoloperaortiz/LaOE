@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -16,9 +16,7 @@ import {
 } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { seedCommittee, seedMembership, seedPermission, seedPerson, seedTerm } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 const createPerson = (email: string) => seedPerson(email);
 const createTerm = () => seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });

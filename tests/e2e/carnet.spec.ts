@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { verifyCarnet } from "@/modules/identity/domain/carnet-pure";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { downloadOwnData } from "./own-data";
 import { openAs } from "./sessions";
@@ -16,16 +16,16 @@ test("el carnet muestra un QR con un token firmado de 24 horas", async ({ page }
   await expect(
     page.getByRole("heading", { level: 2, name: "Miembro E2E", exact: true }),
   ).toHaveText("Miembro E2E");
-  const figura = page.locator("figure[data-token]");
-  await expect(figura.locator("svg")).toBeVisible();
-  await expect(figura.getByText(copyPattern("T-401"))).toBeVisible();
-  const token = (await figura.getAttribute("data-token")) ?? "";
+  const figure = page.locator("figure[data-token]");
+  await expect(figure.locator("svg")).toBeVisible();
+  await expect(figure.getByText(copyPattern("T-401"))).toBeVisible();
+  const token = (await figure.getAttribute("data-token")) ?? "";
   const result = verifyCarnet(token, { secret: process.env.SESSION_SECRET ?? "" });
   expect(result.ok).toBe(true);
   if (result.ok) {
     expect(result.expiresAt.getTime() - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
   }
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 interface CarnetExport {
@@ -51,7 +51,7 @@ test("ofrece el pase Apple y explica sus datos; Google apagado no se ofrece", as
   expect(response.headers()["content-disposition"]).toContain("carnet-oe.pkpass");
   expect(response.headers()["cache-control"]).toContain("no-store");
   expect((await response.body()).subarray(0, 4).toString("hex")).toBe("504b0304");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 for (const standalone of [false, true]) {
@@ -112,7 +112,7 @@ test("revoca el QR de billetera y conserva el carnet de Mi OE", async ({ page })
 
   await page.goto("/app/carnet");
   await expect(page.getByText(copyPattern("T-1196"))).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   expect((await page.request.get("/api/wallet/apple")).status()).toBe(200);
   await page.reload();
   await expect(page.getByText(copyPattern("T-1196"))).toHaveCount(0);
@@ -138,7 +138,7 @@ test("ADMIN revoca desde Comunicaciones de la 360 y el miembro ve el aviso", asy
   await adminPage.getByRole("button", { name: t("T-1212"), exact: true }).click();
   await expect(adminPage).toHaveURL(/guardado=carnet/);
   await expect(adminPage.getByText(copyPattern("T-1213"))).toBeVisible();
-  await sinViolaciones(adminPage);
+  await expectNoViolations(adminPage);
   const after = (await (await downloadOwnData(page)).json()) as CarnetExport;
   expect(after.carnet.revision).toBe(before.carnet.revision + 1);
   await page.goto("/app/carnet");

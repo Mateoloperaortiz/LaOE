@@ -1,44 +1,32 @@
 import { readFileSync } from "node:fs";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { balanceFor, getTermStanding } from "@/modules/participation";
 import { loadGamerParticipations } from "@/modules/participation/domain/gamer";
-import { creditGame } from "@/modules/participation/domain/ledger";
 import { pointEntry } from "@/modules/participation/schema";
 import { appConfig } from "@/modules/system/schema";
-import { createTerm, lockOpenTermPoints, updateTerm } from "@/modules/terms";
+import { createTerm, updateTerm } from "@/modules/terms";
 import { pointSeparationPolicy, term } from "@/modules/terms/schema";
 import { seedTerm, seedTermStanding, seedVeteran, seedWordleGame } from "../factories";
-import { truncateAll } from "./db";
+import { creditGameOf } from "../helpers/gamification";
+import { termInput } from "../helpers/terms";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const migration = (name: string) =>
   readFileSync(`drizzle/${name}.sql`, "utf8").split("--> statement-breakpoint");
 const oldBoundary = migration("0054_compatibilidad_de_semestres_cerrados")[1] ?? "";
 const anchor = migration("0055_frontera_inmutable_gh_y_juegos").slice(1).join("\n");
-const input = (code: string, startsOn: string, endsOn: string) => ({
-  code,
-  startsOn,
-  endsOn,
-  requiredOrdinaryAssemblies: 1,
-  permanenceGeneralNominal: 50,
-  permanenceCommitteeNominal: 60,
-});
-
 async function won(personId: string, termId: string, day: string) {
   const gameId = await seedWordleGame(personId, termId, day, { status: "WON" });
-  await runCommand(SYSTEM_ACTOR, async (ctx) => {
-    await lockOpenTermPoints(ctx.tx, termId);
-    await creditGame(ctx, {
-      game: "WORDLE",
-      runId: gameId,
-      personId,
-      termId,
-      points: 6,
-      reason: "Victoria histórica sintética",
-    });
+  await creditGameOf({
+    game: "WORDLE",
+    runId: gameId,
+    personId,
+    termId,
+    points: 6,
+    reason: "Victoria histórica sintética",
   });
 }
 
@@ -48,10 +36,10 @@ afterAll(closeDb);
 describe("frontera histórica de GH Points y Juegos", () => {
   it("clasifica un término histórico creado después del lanzamiento y uno futuro por el ancla, no por la fecha de creación", async () => {
     const old = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createTerm(ctx, input("2026-1", "2026-01-01", "2026-06-30")),
+      createTerm(ctx, termInput("2026-1", "2026-01-01", "2026-06-30")),
     );
     const future = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createTerm(ctx, input("2027-1", "2027-01-01", "2027-06-30")),
+      createTerm(ctx, termInput("2027-1", "2027-01-01", "2027-06-30")),
     );
     const [historical] = await db().select().from(term).where(eq(term.id, old.id));
     const [next] = await db().select().from(term).where(eq(term.id, future.id));
@@ -82,10 +70,10 @@ describe("frontera histórica de GH Points y Juegos", () => {
     expect(await balanceFor(personId, current)).toBe(0);
     expect(await loadGamerParticipations(old)).toHaveLength(1);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updateTerm(ctx, old, input("2026-1", "2024-01-01", "2024-06-30")),
+      updateTerm(ctx, old, termInput("2026-1", "2024-01-01", "2024-06-30")),
     );
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updateTerm(ctx, current, input("2026-2", "2027-07-01", "2027-12-31")),
+      updateTerm(ctx, current, termInput("2026-2", "2027-07-01", "2027-12-31")),
     );
     expect(await balanceFor(personId, old)).toBe(6);
     expect(await balanceFor(personId, current)).toBe(0);
@@ -132,10 +120,10 @@ describe("frontera histórica de GH Points y Juegos", () => {
       expect((await tx.select().from(pointSeparationPolicy))[0]?.firstTermCode).toBe("2028-1");
     });
     const historical = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createTerm(ctx, input("2027-2", "2027-07-01", "2027-12-31")),
+      createTerm(ctx, termInput("2027-2", "2027-07-01", "2027-12-31")),
     );
     const future = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createTerm(ctx, input("2028-2", "2028-07-01", "2028-12-31")),
+      createTerm(ctx, termInput("2028-2", "2028-07-01", "2028-12-31")),
     );
     expect(
       (await db().select().from(term).where(eq(term.id, historical.id)))[0]?.gamePointsSeparated,

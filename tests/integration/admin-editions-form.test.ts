@@ -9,8 +9,6 @@ import { truncateAll } from "./db";
 // de ediciones y la action de guardar. `events` no importa `people` (ADR-110): las opciones de comité
 // las pone el registro.
 
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-
 describe("formulario de ediciones del admin", () => {
   beforeEach(() => truncateAll());
   afterAll(() => closeDb());

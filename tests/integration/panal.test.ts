@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { interaction } from "@/modules/crm/schema";
 import { getTermStanding } from "@/modules/participation/domain/closing";
 import { closeTermPointsAs } from "@/modules/participation/domain/commands";
@@ -24,9 +24,8 @@ import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const submit = (personId: string, gameId: string, word: string) =>
   submitPanalWordAs({ personId, ip: null }, { gameId, word });
 async function start(personId: string) {

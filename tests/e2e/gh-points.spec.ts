@@ -5,7 +5,7 @@ import { closeTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { seedTerm, seedTermStanding } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
@@ -33,11 +33,11 @@ test("el miembro ve su saldo, su nivel, sus movimientos y los rankings", async (
   await expect(page.getByText(copyPattern("T-535"))).toBeVisible();
   await expect(page.getByText("e2e-Ajuste de prueba")).toBeVisible();
   await expect(page.getByText(t("T-559"))).toBeVisible();
-  await sinViolaciones(page);
-  const tableros = page.getByRole("navigation", { name: t("T-539") });
-  await tableros.getByRole("link", { name: tList("T-083")[2], exact: true }).click();
+  await expectNoViolations(page);
+  const boards = page.getByRole("navigation", { name: t("T-539") });
+  await boards.getByRole("link", { name: tList("T-083")[2], exact: true }).click();
   await expect(page).toHaveURL(/tablero=comites/);
-  await tableros.getByRole("link", { name: tList("T-083")[1], exact: true }).click();
+  await boards.getByRole("link", { name: tList("T-083")[1], exact: true }).click();
   await expect(page.getByText(copyPattern("T-551"))).toBeVisible();
 });
 
@@ -73,5 +73,5 @@ test("el semestre histórico conserva Pilar con 500 GH y distingue un cierre sin
   await expect(page.getByText(t("T-3469"), { exact: true })).toBeVisible();
   await expect(page.getByText(t("T-3462"), { exact: true })).toHaveCount(0);
   await expect(page.getByText(t("T-3447", { n: 0 }), { exact: true })).toHaveCount(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });

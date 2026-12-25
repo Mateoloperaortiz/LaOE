@@ -9,7 +9,6 @@ import { t } from "@/shared/copy";
 // El aviso de que un CSV sale recortado, fuera del listado del kit (DT-250 inciso b, ADR-121).
 
 // La tabla monta componentes de marca que cargan sus fuentes con `next/font`, que fuera de Next no existe.
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
 
 const over = EXPORT_ROW_LIMIT + 1;
 

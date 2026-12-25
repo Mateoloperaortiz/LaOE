@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { getDb } from "@/db/client";
 import { mediaAsset } from "@/modules/content/schema";
 import { t, tList } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
 
@@ -18,7 +18,7 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   page,
 }) => {
   test.setTimeout(120_000);
-  const nombre = `e2e-portada-${Date.now().toString(36)}.png`;
+  const name = `e2e-portada-${Date.now().toString(36)}.png`;
   // Ruido sin compresión: 1400 × 1400 × 3 bytes ≈ 5,9 MB de PNG.
   const buffer = await sharp(randomBytes(1400 * 1400 * 3), {
     raw: { width: 1400, height: 1400, channels: 3 },
@@ -28,44 +28,44 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   expect(buffer.byteLength).toBeGreaterThan(5 * 1024 * 1024);
 
   await page.goto("/admin/medios");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.getByRole("link", { name: t("T-356"), exact: true }).click();
-  const subidas = page.waitForResponse(
+  const uploads = page.waitForResponse(
     (response) => response.url().includes("/api/media/confirm") && response.status() === 201,
   );
   await page
     .getByRole("dialog")
     .getByLabel(t("T-356"))
-    .setInputFiles({ name: nombre, mimeType: "image/png", buffer });
+    .setInputFiles({ name: name, mimeType: "image/png", buffer });
   await page
     .getByRole("dialog")
     .locator('button[type="submit"]', { hasText: t("T-356") })
     .click();
-  await subidas;
+  await uploads;
   await expect(page.getByText(t("T-360"))).toBeVisible();
 
   // Genera las variantes aquí mismo (en local el poller también puede haberlo hecho ya).
-  const buscar = () =>
+  const search = () =>
     getDb()
       .select()
       .from(mediaAsset)
-      .where(eq(mediaAsset.originalFilename, nombre))
+      .where(eq(mediaAsset.originalFilename, name))
       .orderBy(desc(mediaAsset.createdAt))
       .limit(1);
-  const [pendiente] = await buscar();
-  expect(pendiente).toBeTruthy();
+  const [pending] = await search();
+  expect(pending).toBeTruthy();
   // Idempotente: si el poller del dev server ya la procesó, no repite el trabajo.
   const { processMedia } = await import("@/modules/content/domain/media-process");
-  await processMedia(pendiente?.id ?? "");
-  const [asset] = await buscar();
+  await processMedia(pending?.id ?? "");
+  const [asset] = await search();
   expect(asset?.status).toBe("READY");
   // `full` es la variante completa, la que se entrega en lugar del original (ADR-114).
   expect(Object.keys(asset?.variants ?? {}).sort()).toEqual(["full", "w480", "w960"]);
 
   await page.reload();
-  const fila = page.getByRole("row", { name: new RegExp(nombre) });
-  await expect(fila.getByText(tList("T-358")[1])).toBeVisible();
-  await expect(fila.getByText("1400 × 1400")).toBeVisible();
+  const row = page.getByRole("row", { name: new RegExp(name) });
+  await expect(row.getByText(tList("T-358")[1])).toBeVisible();
+  await expect(row.getByText("1400 × 1400")).toBeVisible();
 
   const redirect = await page.request.get(`/api/media/${asset?.id}?w=960`, {
     maxRedirects: 0,
@@ -74,9 +74,9 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   expect(redirect.headers()["cache-control"]).toBe("public, max-age=518400");
   const location = redirect.headers().location ?? "";
   expect(location).toContain(`variants/${asset?.id}/w960.webp`);
-  const imagen = await page.request.get(location);
-  expect(imagen.status()).toBe(200);
-  expect(imagen.headers()["content-type"]).toBe("image/webp");
+  const image = await page.request.get(location);
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toBe("image/webp");
 });
 
 test("la imagen y su visibilidad se conservan después de un fallo", async ({ page }) => {
@@ -110,7 +110,7 @@ test("la imagen y su visibilidad se conservan después de un fallo", async ({ pa
   await submit.click();
   await expect.poll(() => attempts).toBe(2);
   await expect(panel.getByRole("alert")).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 const smallImage = (compressionLevel: number) =>

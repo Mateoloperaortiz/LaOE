@@ -1,13 +1,8 @@
-import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import {
-  NOTIFICATION_MAX_RECIPIENTS,
-  notificationRequested,
-  notificationRequestedSchema,
-} from "@/domain-events/comms";
+import { NOTIFICATION_MAX_RECIPIENTS } from "@/domain-events/comms";
 import { occasionClosed } from "@/domain-events/participation";
 import { setPushSenderForTests } from "@/modules/comms";
 import {
@@ -16,6 +11,7 @@ import {
   getSurveyInviteForActor,
 } from "@/modules/participation";
 import { occasion, occasionSurveyInvite } from "@/modules/participation/schema";
+import { sha256 } from "../../scripts/lib/sha256";
 import {
   seedCheckIn,
   seedForm,
@@ -28,18 +24,15 @@ import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { requestedNotices } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 // Las invitaciones a la encuesta toleran el reintento (ADR-118). El enlace de cada persona solo
 // existe en memoria mientras corre el handler del cierre: en la base queda su huella. Si la
 // invitación se confirmaba y su aviso no llegaba a encolarse, el reintento la encontraba hecha y la
 // saltaba: la persona se quedaba sin encuesta, sin error y con el evento «procesado».
 
-const db = () => getDb();
 const tokenOf = (url: string) => url.replace("/app/encuesta/", "");
-const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
-
 /**
  * La base rechaza el aviso de encuesta que se intente encolar: es la sentencia que falla entre crear
  * las invitaciones y encolar su aviso. Con «partial-batch» solo rechaza la tanda que no va llena, que
@@ -70,9 +63,7 @@ async function acceptSurveyNotices(): Promise<void> {
 
 /** Cada destinatario de los avisos de encuesta que quedaron en el outbox, entregados o no. */
 async function surveyNotices(occasionId: string): Promise<{ personId: string; url: string }[]> {
-  const rows = await outboxRows(notificationRequested.type);
-  return rows
-    .map((row) => notificationRequestedSchema.parse(row.payload))
+  return (await requestedNotices())
     .filter((notice) => notice.kind === "SURVEY" && notice.tag === `survey-${occasionId}`)
     .flatMap((notice) => notice.recipients)
     .map((recipient) => ({ personId: recipient.personId, url: recipient.url ?? "" }));
@@ -183,7 +174,7 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
     // Nadie se queda sin aviso, nadie lo recibe dos veces, y cada enlace es el de su invitación.
     expect(notices.map((notice) => notice.personId).sort()).toEqual([...attendees].sort());
     expect(
-      notices.map((notice) => `${notice.personId}:${hashOf(tokenOf(notice.url))}`).sort(),
+      notices.map((notice) => `${notice.personId}:${sha256(tokenOf(notice.url))}`).sort(),
     ).toEqual(invites.map((invite) => `${invite.personId}:${invite.tokenHash}`).sort());
   });
 
@@ -202,7 +193,7 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
       tx.insert(occasionSurveyInvite).values({
         occasionId,
         personId: ana,
-        tokenHash: hashOf("enlace-de-la-otra-corrida-000001"),
+        tokenHash: sha256("enlace-de-la-otra-corrida-000001"),
         sentAt: new Date(),
       }),
     );

@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { t } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 test.describe("cambio de área con la misma cuenta", () => {
@@ -20,7 +20,7 @@ test.describe("cambio de área con la misma cuenta", () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
-        await sinViolaciones(page);
+        await expectNoViolations(page);
         await page.screenshot({ path: testInfo.outputPath(`admin-${width}-${theme}.png`) });
         await member.click();
         await expect(page).toHaveURL(/\/app$/);
@@ -34,7 +34,7 @@ test.describe("cambio de área con la misma cuenta", () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
-        await sinViolaciones(page);
+        await expectNoViolations(page);
         await page.screenshot({ path: testInfo.outputPath(`mi-oe-${width}-${theme}.png`) });
         await admin.focus();
         await page.keyboard.press("Enter");

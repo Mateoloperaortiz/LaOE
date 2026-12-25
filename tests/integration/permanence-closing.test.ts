@@ -73,7 +73,7 @@ async function setup() {
   const gh = await seedPerson("gh@eafit.edu.co");
   await seedMembership(gh, previous);
   GH.personId = gh;
-  const eventos = await seedRule(termId, "eventos", {
+  const events = await seedRule(termId, "eventos", {
     committeeId: a3,
     weight: 60,
     computation: "MANUAL",
@@ -100,9 +100,9 @@ async function setup() {
     joinedAt: new Date("2024-07-20T12:00:00Z"),
   });
   for (const [ruleId, personId, value] of [
-    [eventos, people.cumple, 60],
-    [eventos, people.prueba, 55],
-    [eventos, people.sale, 10],
+    [events, people.cumple, 60],
+    [events, people.prueba, 55],
+    [events, people.sale, 10],
     [pixelRule, people.sale, 20],
   ] as const) {
     await seedManualCredit(termId, ruleId, personId, value, { reason: "seed", grantedById: gh });
@@ -232,15 +232,15 @@ describe("cierre de permanencia", () => {
     expect(await confirmAllProposedAs(GH, termId)).toBe(0);
     const { rows, summary } = await listClosingRows(termId);
     expect(rows.every((row) => row.decided)).toBe(true);
-    const prueba = rows.find((row) => row.personId === people.prueba);
-    expect(prueba).toMatchObject({
+    const probation = rows.find((row) => row.personId === people.prueba);
+    expect(probation).toMatchObject({
       effective: "CONTINUES",
       personProposed: "EXIT_OE",
       overridden: true,
       drifted: false,
       decidedByName: expect.any(String),
     });
-    expect(prueba?.personDecision).toMatchObject({
+    expect(probation?.personDecision).toMatchObject({
       decidedById: gh,
       reason: "Justificó la falta a la asamblea",
     });
@@ -271,11 +271,11 @@ describe("cierre de permanencia", () => {
     expect(applied).toBe(7);
     expect(await applyDecisions(termId, nextTermId)).toBe(0);
     const db = getDb();
-    const [cumple] = await db
+    const [meets] = await db
       .select()
       .from(membership)
       .where(eq(membership.personId, people.cumple));
-    expect(cumple).toMatchObject({
+    expect(meets).toMatchObject({
       status: "INACTIVE",
       endReason: "PERMANENCE",
       lastTermId: termId,
@@ -417,7 +417,7 @@ describe("cierre de permanencia", () => {
     ]);
     expect(await stateOf("prueba")).toEqual([[people.prueba, "PRUEBA"]]);
     // Y el exporte lleva la etiqueta del estado final (T-791: Cumple, Prueba, No cumple).
-    const [, , , cumple, prueba, noCumple] = tList("T-791");
+    const [, , , meets, probation, doesNotMeet] = tList("T-791");
     const stateHeader = tList("T-836")[9] ?? "";
     const exported = await complianceResource.list({
       q: "",
@@ -427,7 +427,7 @@ describe("cierre de permanencia", () => {
     });
     expect(
       exported.rows.map((row) => complianceResource.exportRow?.(row)[stateHeader]).sort(),
-    ).toEqual([cumple, prueba, noCumple, noCumple].sort());
+    ).toEqual([meets, probation, doesNotMeet, doesNotMeet].sort());
   });
 
   it("un recálculo que llega con el cierre en vuelo lo espera y encuentra los snapshots congelados", async () => {
@@ -504,9 +504,9 @@ describe("cierre de permanencia", () => {
         .toBe(true);
       next.resolve();
       const [closed, recomputed] = await Promise.allSettled([closing, recompute]);
-      expect({ cierre: outcome(closed), recalculo: outcome(recomputed) }).toEqual({
-        cierre: "ok",
-        recalculo: "ok",
+      expect({ closing: outcome(closed), recalculation: outcome(recomputed) }).toEqual({
+        closing: "ok",
+        recalculation: "ok",
       });
     } finally {
       held.release();

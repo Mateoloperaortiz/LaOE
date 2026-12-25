@@ -12,12 +12,12 @@ vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }))
 describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
   it("LoanDetails y Carrito leen T-5220 con tLabels y no por posición desde T-5189", () => {
     const details = readFileSync("src/app/app/inventario/_ui/LoanDetails.tsx", "utf8");
-    const carrito = readFileSync("src/app/app/inventario/_ui/Carrito.tsx", "utf8");
+    const cart = readFileSync("src/app/app/inventario/_ui/Carrito.tsx", "utf8");
     expect(details).toContain('tLabels("T-5220", LOAN_PURPOSES)');
     expect(details).not.toContain("l[2]");
-    expect(carrito).toContain('tLabels("T-5220", LOAN_PURPOSES)');
-    expect(carrito).not.toContain("labels[2]");
-    expect(carrito).not.toContain("labels[3]");
+    expect(cart).toContain('tLabels("T-5220", LOAN_PURPOSES)');
+    expect(cart).not.toContain("labels[2]");
+    expect(cart).not.toContain("labels[3]");
   });
 
   it("LoanDetails muestra la etiqueta de cada propósito del modelo", () => {

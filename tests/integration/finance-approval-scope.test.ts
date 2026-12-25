@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { notificationRequested } from "@/domain-events/comms";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
 import { eventApproval } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
-import { outboxRows, writtenRows } from "../helpers/records";
+import { requestedNotices, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-195 (que reemplaza la ADR-122 para el aval de evento): el aval lo decide la Presidencia por
@@ -16,7 +15,7 @@ import { truncateAll } from "./db";
 // lo pidió, otro cuando se decide.
 
 const admin = { personId: null, ip: null };
-const presidencia = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
+const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
 
 async function setup(withPresident = true) {
   const termId = await seedTerm();
@@ -51,13 +50,6 @@ async function approvalOf(id: string) {
   return row;
 }
 
-async function avisos() {
-  return (await outboxRows(notificationRequested.type)).map(
-    (row) =>
-      row.payload as { dedupeKey: string; body: string; recipients: Array<{ personId: string }> },
-  );
-}
-
 describe("quién decide el aval de evento", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -74,7 +66,7 @@ describe("quién decide el aval de evento", () => {
       for (const decision of ["APPROVED", "REJECTED"] as const) {
         await expect(
           decideEventApprovalAs(actor, f.aval, { decision, note: "Sin el cargo" }),
-        ).rejects.toThrow(t("T-5088", { cargo: presidencia }));
+        ).rejects.toThrow(t("T-5088", { cargo: presidency }));
       }
     }
 
@@ -97,14 +89,14 @@ describe("quién decide el aval de evento", () => {
 
   it("rechazar exige el motivo", async () => {
     const f = await setup();
-    const presidenta = { personId: f.presidentId, ip: null };
+    const president = { personId: f.presidentId, ip: null };
 
     await expect(
-      decideEventApprovalAs(presidenta, f.aval, { decision: "REJECTED", note: " " }),
+      decideEventApprovalAs(president, f.aval, { decision: "REJECTED", note: " " }),
     ).rejects.toThrow(t("T-5087"));
     expect((await approvalOf(f.aval))?.status).toBe("PENDING");
 
-    await decideEventApprovalAs(presidenta, f.aval, {
+    await decideEventApprovalAs(president, f.aval, {
       decision: "REJECTED",
       note: "El evento se cruza con la asamblea",
     });
@@ -117,7 +109,7 @@ describe("quién decide el aval de evento", () => {
   it("avisa a la Presidencia cuando se pide y a quien lo pidió cuando se decide, con el motivo", async () => {
     const f = await setup();
 
-    expect(await avisos()).toEqual([
+    expect(await requestedNotices()).toEqual([
       expect.objectContaining({
         dedupeKey: `aval-evento:${f.aval}`,
         recipients: [expect.objectContaining({ personId: f.presidentId })],
@@ -129,22 +121,22 @@ describe("quién decide el aval de evento", () => {
       note: "Falta el plan de seguridad",
     });
 
-    const decidido = (await avisos()).find(
+    const decided = (await requestedNotices()).find(
       (row) => row.dedupeKey === `aval-evento-decidido:${f.aval}`,
     );
-    expect(decidido?.recipients).toEqual([expect.objectContaining({ personId: f.requesterId })]);
-    expect(decidido?.body).toContain("Falta el plan de seguridad");
+    expect(decided?.recipients).toEqual([expect.objectContaining({ personId: f.requesterId })]);
+    expect(decided?.body).toContain("Falta el plan de seguridad");
   });
 
   it("sin Presidencia activa el aval se crea y espera: nadie recibe aviso ni puede decidirlo", async () => {
     const f = await setup(false);
 
-    expect(await avisos()).toEqual([]);
+    expect(await requestedNotices()).toEqual([]);
     await expect(
       decideEventApprovalAs({ personId: f.presidentId, ip: null }, f.aval, {
         decision: "APPROVED",
       }),
-    ).rejects.toThrow(t("T-5088", { cargo: presidencia }));
+    ).rejects.toThrow(t("T-5088", { cargo: presidency }));
     expect((await approvalOf(f.aval))?.status).toBe("PENDING");
   });
 });

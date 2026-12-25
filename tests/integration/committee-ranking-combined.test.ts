@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   adjustPointsAs,
   checkInSelfAs,
@@ -16,10 +16,9 @@ import {
   startSudokuAs,
   submitTriviaAs,
 } from "@/modules/participation";
-import { creditGame } from "@/modules/participation/domain/ledger";
 import { setCommitteeMembershipsAs } from "@/modules/people";
 import { writeConfig } from "@/modules/system";
-import { getTerm, lockOpenTermPoints } from "@/modules/terms";
+import { getTerm } from "@/modules/terms";
 import {
   seedChallenge,
   seedCommittee,
@@ -34,6 +33,7 @@ import {
   seedTerm,
   seedWordleGame,
 } from "../factories";
+import { creditGameOf } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -79,14 +79,6 @@ async function attendAndClose(termId: string, attendees: string[]) {
   }
   await closeOccasionAs(SYSTEM_ACTOR, occasion.id);
   await drainOutbox();
-}
-
-async function gameCredit(input: Parameters<typeof creditGame>[1]) {
-  // Mismo escritor de acreditación que los juegos; no se insertan entradas del ledger a mano.
-  await runCommand({ personId: input.personId, ip: null }, async (ctx) => {
-    await lockOpenTermPoints(ctx.tx, input.termId);
-    await creditGame(ctx, input);
-  });
 }
 
 describe("ranking combinado de comités por promedio GH y participación", () => {
@@ -439,7 +431,7 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
       dictionaryVersion: "test",
       rulesVersion: "test",
     });
-    const credits: Array<Parameters<typeof creditGame>[1]> = [
+    const credits: Array<Parameters<typeof creditGameOf>[0]> = [
       { game: "WORDLE", runId: wordleId, personId: a.member, termId, points: 6, reason: "Wordle" },
       {
         game: "GAME2048",
@@ -477,7 +469,7 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
     ];
     expect(committee(await rankCommittees(termId), a.committeeId).row.ghAverage).toBe(10);
     for (const input of credits) {
-      await gameCredit(input);
+      await creditGameOf(input);
       const ranking = await rankCommittees(termId);
       expect(committee(ranking, a.committeeId)).toMatchObject({
         rank: 2,

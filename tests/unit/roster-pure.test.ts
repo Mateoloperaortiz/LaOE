@@ -19,6 +19,7 @@ import {
 } from "@/modules/people/domain/roster-pure";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
+import { ROSTER_HEADER } from "../helpers/roster";
 
 const committees: RosterCommittee[] = [
   { id: "c-a3", slug: "a3", name: "A3", status: "ACTIVE" },
@@ -57,9 +58,7 @@ const catalog: RosterCatalog = {
   ]),
 };
 
-const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
-
-function validate(lines: string[], header = HEADER) {
+function validate(lines: string[], header = ROSTER_HEADER) {
   const cells = parseCsv([header, ...lines].join("\n"));
   const mapping = detectMapping(cells[0] ?? []);
   return validateRoster(rowsFromCells(cells, mapping), mapping, catalog);
@@ -216,11 +215,11 @@ describe("validación por fila", () => {
       expect(parseStatus(value)).toEqual({ status: "ACTIVE", probation: true });
     for (const value of ["PRÁCTICA", "INTERCAMBIO"])
       expect(parseStatus(value)).toEqual({ status: "ON_LEAVE", probation: false });
-    const junta = validate(
+    const board = validate(
       ["Nueva;Persona;nueva@eafit.edu.co;;Derecho;A3;2026-2;JUNTA"],
-      HEADER.split(";CARGO")[0],
+      ROSTER_HEADER.split(";CARGO")[0],
     );
-    expect(junta.rows[0]?.committees?.[0]?.roleCode).toBe("MIEMBRO");
+    expect(board.rows[0]?.committees?.[0]?.roleCode).toBe("MIEMBRO");
     expect(
       validate(["Nueva;Persona;nueva@eafit.edu.co;;Derecho;A3;2026-2;GRADUADO;"]).rows[0]
         ?.errors[0],
@@ -233,7 +232,7 @@ describe("validación por fila", () => {
       entryTerm: "2024-1",
     });
     const cells = parseCsv(
-      `${HEADER}\nAna;Arango;ana@eafit.edu.co;;Derecho;A3;2024-2;Activo;General`,
+      `${ROSTER_HEADER}\nAna;Arango;ana@eafit.edu.co;;Derecho;A3;2024-2;Activo;General`,
     );
     const mapping = detectMapping(cells[0] ?? []);
     const result = validateRoster(rowsFromCells(cells, mapping), mapping, { ...catalog, existing });
@@ -314,7 +313,7 @@ describe("validación por fila", () => {
     };
     const cells = parseCsv(
       [
-        HEADER,
+        ROSTER_HEADER,
         "Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2026-2;Activo;Publicidad de A3",
         "Beto;Bedoya;beto@eafit.edu.co;;Derecho;A3;2026-2;Activo;Tesorería de A3",
       ].join("\n"),
@@ -377,12 +376,12 @@ describe("validación por fila", () => {
   // esa fila. Solo cuenta la que de verdad pasaría por el cambio de estado.
   describe("la fila que trae como honoraria a quien no puede pasar a honorario", () => {
     type Held = Pick<ExistingPerson, "status" | "endReason" | "honoraryBlocked">;
-    const errorsFor = (held: Held, estado = "Honorario") => {
+    const errorsFor = (held: Held, status = "Honorario") => {
       const original = catalog.existing.get("ana@eafit.edu.co");
       if (!original) throw new Error("Falta la persona sintética");
       const existing = new Map([["ana@eafit.edu.co", { ...original, ...held }]]);
       const cells = parseCsv(
-        [HEADER, `Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2026-2;${estado};`].join("\n"),
+        [ROSTER_HEADER, `Ana;Arango;ana@eafit.edu.co;;Derecho;A3;2026-2;${status};`].join("\n"),
       );
       const mapping = detectMapping(cells[0] ?? []);
       const rows = validateRoster(rowsFromCells(cells, mapping), mapping, { ...catalog, existing });
@@ -397,7 +396,7 @@ describe("validación por fila", () => {
         "renunció y el roster la reactivaría",
         { status: "INACTIVE", endReason: "RESIGNATION", honoraryBlocked: true },
       ],
-    ])("es un error de la fila, con su nombre, si %s", (_caso, held) => {
+    ])("es un error de la fila, con su nombre, si %s", (_case, held) => {
       expect(errorsFor(held)).toEqual({ errors: rejected, group: "ERROR" });
     });
 
@@ -412,7 +411,7 @@ describe("validación por fila", () => {
       ],
       ["no tiene membresía: el roster se la crea", { status: null, honoraryBlocked: true }],
       ["nada le impide el paso a honorario", { status: "ACTIVE", honoraryBlocked: false }],
-    ])("no es un error si %s", (_caso, held) => {
+    ])("no es un error si %s", (_case, held) => {
       expect(errorsFor(held).errors).toEqual([]);
     });
 
@@ -425,7 +424,7 @@ describe("validación por fila", () => {
   // personas. La segunda pasada puede sacar una fila, nunca sumar una que la primera ya rechazó.
   describe("la fila que una validación anterior del mismo archivo ya dejó en error", () => {
     const again = (lines: string[], rejected: ReadonlyMap<number, readonly string[]>) => {
-      const cells = parseCsv([HEADER, ...lines].join("\n"));
+      const cells = parseCsv([ROSTER_HEADER, ...lines].join("\n"));
       const mapping = detectMapping(cells[0] ?? []);
       return validateRoster(rowsFromCells(cells, mapping), mapping, { ...catalog, rejected });
     };

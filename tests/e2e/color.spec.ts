@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -38,7 +38,7 @@ test("Juegos presenta Color sin perder los cuatro juegos ni la clasificación", 
   await expect(page.getByRole("heading", { name: t("T-3487"), exact: true })).toBeVisible();
   await expect(page.getByText(t("T-3522"), { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: t("T-3498"), exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await capture(page, "color-ready-desktop");
 });
 
@@ -56,7 +56,7 @@ async function completeColor(page: Page, captureMix: string) {
       await expect(slider).toHaveValue("0");
     }
     if (round === 1) {
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await capture(page, captureMix);
     }
     await panel.getByRole("button", { name: t("T-3508"), exact: true }).click();
@@ -88,12 +88,12 @@ test("completa tres rondas con teclado, ve el promedio y conserva su premio diar
   expect(points).toBeGreaterThanOrEqual(1);
   expect(points).toBeLessThanOrEqual(6);
   await expect(panel.getByText(t("T-3524"), { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await captureMatrix(page, "color-final");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await panel.getByRole("button", { name: t("T-3517"), exact: true }).click();
   await completeColor(page, "color-mix-mobile-dark");
@@ -104,7 +104,7 @@ test("completa tres rondas con teclado, ve el promedio y conserva su premio diar
   const ranking = page.getByRole("table", { name: t("T-3425"), exact: true });
   await expect(ranking.getByRole("row").last().getByRole("cell").nth(1)).toHaveText(String(points));
   await expect(page.getByText(t("T-3409", { n: 1 }), { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await capture(page, "juegos-credited-mobile-dark");
   await page.goto("/app/gh-points");
   await expect(page.getByRole("heading", { name: copyPattern("T-081") })).toHaveText(

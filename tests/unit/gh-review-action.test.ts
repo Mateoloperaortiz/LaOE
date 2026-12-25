@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveGhRubricAction } from "@/app/admin/avales/gh/actions";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { formData } from "../helpers/next";
 
 const auth = vi.hoisted(() => ({
   roles: vi.fn(),
@@ -17,18 +18,17 @@ vi.mock("@/modules/people", async () => {
   return { ghRubricInput, saveGhReviewRubricAs: auth.save };
 });
 vi.mock("next/cache", () => ({ revalidatePath: auth.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next"));
 
 const actor = { personId: "persona-sintetica" };
 function form() {
-  const data = new FormData();
-  data.set("kind", "CANDIDACY");
-  data.set("revision", "2");
-  data.set("criteria", "Está el semestre\r\n\r\n Se indica el cargo");
-  data.set("decision", "APPROVED");
-  data.set("note", "Texto que no debe persistir");
-  data.set("personId", "otra-persona");
-  return data;
+  return formData({
+    kind: "CANDIDACY",
+    revision: "2",
+    criteria: "Está el semestre\r\n\r\n Se indica el cargo",
+    decision: "APPROVED",
+    note: "Texto que no debe persistir",
+    personId: "otra-persona",
+  });
 }
 
 describe("Edición de la rúbrica desde Operación", () => {

@@ -84,10 +84,10 @@ test("las dos direcciones ven el acuerdo de GH y el cruce del comité llega a Ad
   await reported.getByLabel(prompts[7]).fill(resolution);
   await reported.getByRole("button", { name: prompts[8] }).click();
   await expect(reported).toContainText(resolution);
-  const dias = await signIn(browser, session, "dias", week);
-  await expect(dias.locator("article").filter({ hasText: "Ensayo de INVENTIVA" })).toContainText(
-    resolution,
-  );
+  const diasEafit = await signIn(browser, session, "dias", week);
+  await expect(
+    diasEafit.locator("article").filter({ hasText: "Ensayo de INVENTIVA" }),
+  ).toContainText(resolution);
 
   const committee = await signIn(browser, session, "general", week);
   const other = committee

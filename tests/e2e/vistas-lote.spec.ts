@@ -4,16 +4,16 @@ import { getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
 import { t, tList } from "@/shared/copy";
 import { seedTask } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 // Vistas guardadas y acciones en lote con vista previa en la tabla del kit (ADR-170).
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-const [vistasLabel, , nombreVista, compartirVista, guardarLabel] = tList("T-4930");
-const [, , verVistaPrevia] = tList("T-4935");
-const [confirmar] = tList("T-4940");
+const [viewsLabel, , viewName, shareView, saveLabel] = tList("T-4930");
+const [, , viewPreview] = tList("T-4935");
+const [confirm] = tList("T-4940");
 
 test("una vista se guarda con sus filtros, se comparte y queda marcada al abrirla", async ({
   page,
@@ -21,12 +21,12 @@ test("una vista se guarda con sus filtros, se comparte y queda marcada al abrirl
   await page.goto("/admin/tareas?status=OPEN");
   const menu = page.locator(".admin-views");
   await menu.locator("summary").click();
-  await menu.getByRole("textbox", { name: nombreVista, exact: true }).fill("e2e-Vistas abiertas");
-  await menu.getByRole("checkbox", { name: compartirVista, exact: true }).check();
-  await menu.getByRole("button", { name: guardarLabel, exact: true }).click();
+  await menu.getByRole("textbox", { name: viewName, exact: true }).fill("e2e-Vistas abiertas");
+  await menu.getByRole("checkbox", { name: shareView, exact: true }).check();
+  await menu.getByRole("button", { name: saveLabel, exact: true }).click();
   await expect(page).toHaveURL(/vista=guardada/);
   await expect(page.getByText(t("T-4931"), { exact: true })).toBeVisible();
-  await expect(page.locator(".admin-views summary")).toContainText(vistasLabel);
+  await expect(page.locator(".admin-views summary")).toContainText(viewsLabel);
 
   await page.goto("/admin/tareas");
   await page.locator(".admin-views summary").click();
@@ -41,7 +41,7 @@ test("una vista se guarda con sus filtros, se comparte y queda marcada al abrirl
     "aria-current",
     "page",
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("el lote muestra la vista previa y marca como hechas las tareas elegidas", async ({
@@ -54,10 +54,10 @@ test("el lote muestra la vista previa y marca como hechas las tareas elegidas", 
   }
   const barra = page.locator(".superficie-flotante");
   await expect(barra).toContainText("2");
-  await barra.getByRole("button", { name: verVistaPrevia, exact: true }).click();
+  await barra.getByRole("button", { name: viewPreview, exact: true }).click();
   const panel = page.getByRole("dialog");
   await expect(panel).toContainText(t("T-4939", { n: 2, total: 2 }));
-  await panel.getByRole("button", { name: confirmar, exact: true }).click();
+  await panel.getByRole("button", { name: confirm, exact: true }).click();
   await expect(
     page.getByText(t("T-4941", { hechas: 2, fallidas: 0 }), { exact: true }),
   ).toBeVisible();

@@ -4,6 +4,7 @@ import { DELIVERY } from "@/modules/content/domain/media-pure";
 import { deleteObject } from "@/shared/adapters/storage";
 import { seedMember } from "../factories";
 import { memberActor } from "../factories/actor";
+import { session } from "../helpers/current-actor";
 import { noisePng, uploadMedia } from "../helpers/media";
 import { truncateAll } from "./db";
 
@@ -13,11 +14,7 @@ import { truncateAll } from "./db";
 
 const keys: string[] = [];
 
-let signedInAs: string | null = null;
-
-vi.mock("@/modules/identity/current", () => ({
-  getActor: async () => (signedInAs === null ? null : memberActor(signedInAs)),
-}));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { GET } = await import("@/app/api/media/[id]/route");
 
@@ -42,14 +39,14 @@ afterAll(async () => {
 describe("GET /api/media/[id]", () => {
   beforeEach(async () => {
     await truncateAll();
-    signedInAs = null;
+    session.actor = null;
   });
 
   it("la foto de un miembro sale en su variante completa y nunca en su original, se pida lo que se pida", async () => {
     const member = await seedMember("foto.ruta@eafit.edu.co");
     // De menos de 480 px: no tiene variantes de ancho, y antes salía entera con cualquier ancho.
     const photo = await uploadMedia(member, "photo", { bytes: await noisePng(300, 200) }, keys);
-    signedInAs = member;
+    session.actor = memberActor(member);
 
     for (const search of [
       "",
@@ -109,7 +106,7 @@ describe("GET /api/media/[id]", () => {
     expect(anonymous.headers.get("location")).toBeNull();
     expect(anonymous.headers.get("cache-control")).toBe("no-store");
 
-    signedInAs = member;
+    session.actor = memberActor(member);
     const unknown = await request("a".repeat(24));
     expect(unknown.status).toBe(404);
     expect(unknown.headers.get("cache-control")).toBe("no-store");

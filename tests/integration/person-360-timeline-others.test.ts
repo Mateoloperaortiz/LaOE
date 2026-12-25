@@ -1,25 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { type InteractionView, listInteractions } from "@/modules/crm";
 import type { InteractionKind } from "@/modules/crm/schema";
 import { seedInteractions as seedInteractionRows, seedMember } from "../factories";
+import { adminActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // El filtro «Otros» de la línea de tiempo de la Persona 360 (ADR-121) descarta en la consulta los
 // tipos con filtro propio: a un miembro con más de 200 filas de participación le sigue mostrando un
 // cargo o una permanencia de más atrás. La pantalla se monta entera contra Postgres; solo se
 // reemplaza quién tiene la sesión.
-
-const session = vi.hoisted(() => ({ personId: "" }));
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireAdminActor: async () => ({ personId: session.personId, ip: null }),
-}));
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
 const { TabLinea } = await import("@/app/admin/personas/[id]/_ui/Tabs");
@@ -48,10 +39,10 @@ async function seedInteractions(
 }
 
 /** Lo que la pestaña «Línea de tiempo» recibe para pintar con ese filtro en la URL. */
-async function timelineShown(personId: string, tipo?: string): Promise<InteractionView[]> {
+async function timelineShown(personId: string, kind?: string): Promise<InteractionView[]> {
   const tree = await PersonaPage({
     params: Promise.resolve({ id: personId }),
-    searchParams: Promise.resolve({ pestana: "linea", ...(tipo ? { tipo } : {}) }),
+    searchParams: Promise.resolve({ pestana: "linea", ...(kind ? { tipo: kind } : {}) }),
   });
   const tab = elements(tree).find((element) => element.type === TabLinea);
   if (!tab) {
@@ -64,7 +55,7 @@ let personId = "";
 
 beforeEach(async () => {
   await truncateAll();
-  session.personId = await seedMember("admin.linea@eafit.edu.co");
+  session.actor = adminActor(await seedMember("admin.linea@eafit.edu.co"));
   personId = await seedMember("miembro.linea@eafit.edu.co");
   // Lo más viejo: un cargo, una permanencia y un permiso, que no tienen filtro propio, y una nota.
   await seedInteractions(personId, "APPOINTMENT", 1, 0);

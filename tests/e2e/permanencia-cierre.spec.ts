@@ -5,7 +5,7 @@ import { applyDecisions, recomputeSnapshots } from "@/modules/permanence";
 import { permanenceDecision } from "@/modules/permanence/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import {
   E2E_CLOSING_EMAIL,
@@ -29,12 +29,12 @@ test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la deci
   await recomputeSnapshots(termId);
   await page.goto(`/admin/permanencia/cierre?termId=${termId}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-798"));
-  const fila = page.getByRole("listitem").filter({ hasText: "Cierre E2E" }).first();
-  await expect(fila.getByText(copyPattern("T-164", { estado: tList("T-802")[3] }))).toBeVisible();
-  await sinViolaciones(page);
+  const row = page.getByRole("listitem").filter({ hasText: "Cierre E2E" }).first();
+  await expect(row.getByText(copyPattern("T-164", { estado: tList("T-802")[3] }))).toBeVisible();
+  await expectNoViolations(page);
 
   // Cambiar sin motivo se rechaza; con motivo queda confirmada y marcada por quién.
-  await fila.getByRole("link", { name: tList("T-803")[1] }).click();
+  await row.getByRole("link", { name: tList("T-803")[1] }).click();
   const panel = page.getByRole("dialog");
   await panel
     .getByLabel(new RegExp(`^${tList("T-804")[0]} · (?!Cierre E2E)`))
@@ -45,14 +45,14 @@ test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la deci
   // La validación redirige y reinicia los controles no gestionados por React. Abrimos el documento
   // ya redirigido antes de editar: un mensaje visible aún puede preceder al reset del formulario.
   await page.reload();
-  const correccion = page.getByRole("dialog");
-  const decision = correccion.getByLabel(new RegExp(`^${tList("T-804")[0]} · (?!Cierre E2E)`));
-  const motivo = correccion.getByLabel(tList("T-804")[1]);
+  const correction = page.getByRole("dialog");
+  const decision = correction.getByLabel(new RegExp(`^${tList("T-804")[0]} · (?!Cierre E2E)`));
+  const reason = correction.getByLabel(tList("T-804")[1]);
   await decision.selectOption("PROBATION");
-  await motivo.fill("e2e: se queda en prueba");
+  await reason.fill("e2e: se queda en prueba");
   await expect(decision).toHaveValue("PROBATION");
-  await expect(motivo).toHaveValue("e2e: se queda en prueba");
-  await correccion.getByRole("button", { name: tList("T-803")[0] }).click();
+  await expect(reason).toHaveValue("e2e: se queda en prueba");
+  await correction.getByRole("button", { name: tList("T-803")[0] }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByText(copyPattern("T-817"))).toBeVisible();
   await expect(page.getByRole("link", { name: tList("T-803")[2] })).toHaveCount(0);
@@ -82,7 +82,7 @@ test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la deci
   await page.reload();
   await expect(page.getByText(t("T-810", { n: 2, m: 2 }))).toBeVisible();
   await expect(page.getByRole("link", { name: tList("T-803")[3] })).toHaveCount(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // La Persona 360 muestra la decisión confirmada y la baja por permanencia.
   await page.goto(`/admin/personas/${personId}?pestana=permanencia&semestre=${termId}`);

@@ -11,22 +11,17 @@ import type { AnyResource } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
 import { exportAudits, requestExport } from "../helpers/admin-export";
+import { IP } from "../helpers/admin-session";
+import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
 
 // Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
 // (ADR-014). Las dos guardas de la ruta dependen de que el recurso esté marcado: acá se prueba la ruta
 // con el registro de verdad y se recorre el registro para que ningún recurso se quede sin la marca.
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-const IP = "203.0.113.7";
-
 // La ruta arma el actor del comando con la IP del request, que sale de las cabeceras del proxy.
-vi.mock("next/headers", () => ({
-  headers: async () =>
-    new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
-}));
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const MINUTE = 60_000;
 
@@ -45,7 +40,7 @@ describe("exportes del admin con nombres de personas", () => {
     ["gamer-rankings", "/admin/gamer-rankings"],
   ])("el exporte de %s sin paso de seguridad reciente manda al paso y no entrega ni registra nada", async (key, screen) => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 16));
+    session.actor = adminSession(adminId, 16);
 
     const response = await requestExport(key);
 
@@ -62,7 +57,7 @@ describe("exportes del admin con nombres de personas", () => {
     "gamer-rankings",
   ])("el exporte de %s con paso de seguridad reciente entrega el CSV y deja su fila de auditoría", async (key) => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 1));
+    session.actor = adminSession(adminId, 1);
 
     const response = await requestExport(key);
 
@@ -87,7 +82,7 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
 
   it("el CSV de un recurso con datos personales queda auditado con la IP del request", async () => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 1));
+    session.actor = adminSession(adminId, 1);
 
     const response = await requestExport("tareas");
 
@@ -99,7 +94,7 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
 
   it("«Mis datos» queda auditado a nombre de la propia persona y con la IP del request", async () => {
     const personId = await seedMember("miembro.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue({ ...adminSession(personId, 1), isAdmin: false });
+    session.actor = { ...adminSession(personId, 1), isAdmin: false };
 
     const response = await exportOwnData();
 
@@ -883,14 +878,14 @@ describe("marca de datos personales en el registro del admin", () => {
   });
 
   it("un exporte que entrega la fila entera no pasa hasta que alguien declare a quién, y lo que esa función lee cuenta como suyo", () => {
-    const quien = (row: ProbedRow) => (row.kind === "PERSON" ? row.name : row.slug);
-    const copia = (row: ProbedRow) => ({ ...row });
+    const who = (row: ProbedRow) => (row.kind === "PERSON" ? row.name : row.slug);
+    const copy = (row: ProbedRow) => ({ ...row });
     const field = "phone";
     const resources = [
-      unmarked("entrega", (row) => ({ quien: quien(row) })),
-      unmarked("entrega-declarada", (row) => ({ quien: quien(row) })),
+      unmarked("entrega", (row) => ({ quien: who(row) })),
+      unmarked("entrega-declarada", (row) => ({ quien: who(row) })),
       unmarked("entrega-a-dos", (row) => ({
-        quien: quien(row),
+        quien: who(row),
         cuantos: String(Object.keys(row).length),
       })),
       unmarked("clave-calculada", (row) => ({ valor: String(row[field]) })),
@@ -899,21 +894,21 @@ describe("marca de datos personales en el registro del admin", () => {
         return { titulo: title };
       }),
       unmarked("ya-no-entrega", (row) => ({ titulo: row.title })),
-      unmarked("entrega-en-cadena", (row) => ({ titulo: row.title, filas: String(copia(row)) })),
-      { ...unmarked("ya-marcado", (row) => ({ quien: quien(row) })), personalData: true },
+      unmarked("entrega-en-cadena", (row) => ({ titulo: row.title, filas: String(copy(row)) })),
+      { ...unmarked("ya-marcado", (row) => ({ quien: who(row) })), personalData: true },
     ];
     const handedTo = {
-      "entrega-declarada": [quien as RowReader],
-      "entrega-a-dos": [quien as RowReader],
-      "ya-no-entrega": [quien as RowReader],
-      "entrega-en-cadena": [copia as RowReader],
-      "ya-marcado": [quien as RowReader],
+      "entrega-declarada": [who as RowReader],
+      "entrega-a-dos": [who as RowReader],
+      "ya-no-entrega": [who as RowReader],
+      "entrega-en-cadena": [copy as RowReader],
+      "ya-marcado": [who as RowReader],
     };
     const drift = reviewDrift(
       resources,
       {
         // Con la fila entera no alcanza con revisar la llamada: hay que declarar la función.
-        entrega: ["kind", "quien()", "slug"],
+        entrega: ["kind", "who()", "slug"],
         "entrega-declarada": ["kind", "name", "slug"],
         "entrega-a-dos": ["*.keys", "*.length", "String()", "kind", "name", "slug"],
         "clave-calculada": ["String()", "phone"],
@@ -929,8 +924,8 @@ describe("marca de datos personales en el registro del admin", () => {
       "entrega-a-dos: entrega la fila entera y nadie declaró a quién",
       "clave-calculada: entrega la fila entera y nadie declaró a quién",
       "desarmada: entrega la fila entera y nadie declaró a quién",
-      "ya-no-entrega: ya no le entrega la fila a quien",
-      "entrega-en-cadena: copia entrega la fila a su vez, y hasta ahí no se sigue",
+      "ya-no-entrega: ya no le entrega la fila a who",
+      "entrega-en-cadena: copy entrega la fila a su vez, y hasta ahí no se sigue",
       "ya-marcado: declara a quién le entrega la fila, y no es un recurso sin datos personales",
     ]);
     // Declarada la función, la lectura que hace por un valor sale como dato de persona del recurso. Lo
@@ -1022,11 +1017,11 @@ describe("marca de datos personales en el registro del admin", () => {
   });
 
   it("un exporte cuyo texto no deja ver cómo llama a su fila no pasa", () => {
-    const sinTexto = unmarked(
+    const withoutText = unmarked(
       "sin-texto",
       ((row: ProbedRow) => ({ titulo: row.title })).bind(null),
     );
-    const desarmado = {
+    const unassembled = {
       key: "desarmado",
       personalData: false,
       exportRow: (({ title }: ProbedRow) => ({
@@ -1034,7 +1029,7 @@ describe("marca de datos personales en el registro del admin", () => {
       })) as unknown as Exportable["exportRow"],
     };
 
-    expect(() => reviewDrift([sinTexto], {})).toThrow(/no deja leer cómo llama a su fila/);
-    expect(() => unmarkedPersonColumns([desarmado])).toThrow(/no deja leer cómo llama a su fila/);
+    expect(() => reviewDrift([withoutText], {})).toThrow(/no deja leer cómo llama a su fila/);
+    expect(() => unmarkedPersonColumns([unassembled])).toThrow(/no deja leer cómo llama a su fila/);
   });
 });

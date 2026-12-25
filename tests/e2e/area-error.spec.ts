@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, type Request } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 
@@ -125,7 +125,7 @@ test.describe("/admin", () => {
 
     await expect(content.getByRole("heading", { level: 1 })).toHaveText(`${headline}.`);
     await expect(page.locator(".admin-navigation:visible").first()).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.unroute("**/admin/ocasiones/**");
     await content.getByRole("button", { name: t("T-230"), exact: true }).click();
@@ -159,7 +159,7 @@ test.describe("/app", () => {
 
     await expect(content.getByRole("heading", { level: 1 })).toHaveText(`${headline}.`);
     await expect(page.getByRole("navigation", { name: t("T-1663"), exact: true })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.unroute("**/app/ajustes**");
     await content.getByRole("button", { name: t("T-230"), exact: true }).click();

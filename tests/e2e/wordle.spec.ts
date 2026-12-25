@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { pointEntry, wordleGame } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 import { downloadOwnData } from "./own-data";
@@ -61,7 +61,7 @@ test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una 
     .where(eq(pointEntry.wordleGameId, saved.id));
   expect(credits).toHaveLength(1);
   expect(credits[0]?.points).toBe(6);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: "test-results/wordle-desktop.png", fullPage: true });
 });
 
@@ -100,7 +100,7 @@ test("retoma los intentos en otra pestaña y funciona en móvil con teclado tác
     true,
   );
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: "test-results/wordle-mobile.png", fullPage: true });
 });
 

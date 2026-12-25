@@ -21,9 +21,9 @@ vi.mock("@/modules/identity", async (importOriginal) => ({
 
 /** Sin sesión, el destino de vuelta que nombra el exporte para ese enlace. */
 async function comeBack(href: string): Promise<string> {
-  const tipo = new URL(href, "http://local").pathname.split("/").pop() ?? "";
+  const kind = new URL(href, "http://local").pathname.split("/").pop() ?? "";
   const response = await exportCsv(new Request(`http://0.0.0.0:8080${href}`), {
-    params: Promise.resolve({ tipo }),
+    params: Promise.resolve({ tipo: kind }),
   });
   expect(response.status).toBe(302);
   const location = new URL(response.headers.get("location") ?? "http://sin-redireccion.invalid");

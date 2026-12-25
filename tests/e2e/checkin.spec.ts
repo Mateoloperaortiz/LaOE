@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { seedAlias, seedCheckIn, seedOccasion } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 
@@ -48,14 +48,14 @@ test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una so
   await expect(page).toHaveURL(new RegExp(`/a/${PUBLIC_ID}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("e2e-Integración por QR");
   await expect(page.getByText(t("T-529", { n: 20 }))).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page.getByRole("button", { name: t("T-091") }).click();
   await expect(page).toHaveURL(new RegExp(`/a/${PUBLIC_ID}\\?r=puntos$`));
   await expect(page.getByText(t("T-092", { n: 20 }).replace(t("T-037"), "").trim())).toBeVisible();
   await expect(page.getByText(t("T-037"))).toBeVisible();
   await expect(page.getByRole("link", { name: t("T-531") })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // El mismo enlace otra vez: ya registrado, sin segundo crédito.
   await page.goto(`/a/${PUBLIC_ID}`);
@@ -75,15 +75,15 @@ test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una so
 test.describe("la dirección de un resultado, abierta a mano", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-  const exito = t("T-092", { n: 20 }).replace(t("T-037"), "").trim();
+  const success = t("T-092", { n: 20 }).replace(t("T-037"), "").trim();
 
   test("sin asistencia no pinta el sello ni el éxito: ofrece registrarse", async ({ page }) => {
-    for (const resultado of ["puntos", "registrado", "pendiente"]) {
-      await page.goto(`/a/${PUBLIC_ID}?r=${resultado}`);
+    for (const result of ["puntos", "registrado", "pendiente"]) {
+      await page.goto(`/a/${PUBLIC_ID}?r=${result}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("e2e-Integración por QR");
-      await expect(page.getByText(t("T-037")), `sello con r=${resultado}`).toHaveCount(0);
-      await expect(page.getByText(exito), `éxito con r=${resultado}`).toHaveCount(0);
-      await expect(page.locator("[data-resultado]"), `mensaje con r=${resultado}`).toHaveCount(0);
+      await expect(page.getByText(t("T-037")), `sello con r=${result}`).toHaveCount(0);
+      await expect(page.getByText(success), `éxito con r=${result}`).toHaveCount(0);
+      await expect(page.locator("[data-resultado]"), `mensaje con r=${result}`).toHaveCount(0);
       await expect(page.getByRole("link", { name: t("T-531") })).toHaveCount(0);
       await expect(page.getByRole("button", { name: t("T-091") })).toBeVisible();
     }
@@ -104,7 +104,7 @@ test.describe("la dirección de un resultado, abierta a mano", () => {
     await page.goto(`/a/${PUBLIC_ID}?r=puntos`);
     await expect(page.locator('[data-resultado="estado"]')).toHaveText(t("T-094"));
     await expect(page.getByText(t("T-037"))).toHaveCount(0);
-    await expect(page.getByText(exito)).toHaveCount(0);
+    await expect(page.getByText(success)).toHaveCount(0);
 
     // La pendiente que acaba de nacer conserva su pantalla: el texto y el camino a los puntos.
     await page.goto(`/a/${PUBLIC_ID}?r=pendiente`);
@@ -112,8 +112,8 @@ test.describe("la dirección de un resultado, abierta a mano", () => {
     await expect(page.getByRole("link", { name: t("T-531") })).toBeVisible();
 
     await db.update(checkIn).set({ status: "REJECTED" }).where(eq(checkIn.id, attendanceId));
-    for (const resultado of ["puntos", "registrado", "pendiente"]) {
-      await page.goto(`/a/${PUBLIC_ID}?r=${resultado}`);
+    for (const result of ["puntos", "registrado", "pendiente"]) {
+      await page.goto(`/a/${PUBLIC_ID}?r=${result}`);
       await expect(page.locator('[data-resultado="estado"]')).toHaveText(t("T-532"));
       await expect(page.getByText(t("T-037"))).toHaveCount(0);
       await expect(page.getByRole("link", { name: t("T-531") })).toHaveCount(0);

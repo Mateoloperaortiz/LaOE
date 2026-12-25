@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { subscribeDevice } from "./push-device";
 
@@ -14,7 +14,7 @@ const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-dispositivo";
 // El aviso T-1082 del guardado anterior sigue en pantalla mientras corre el siguiente, así que no
 // sirve de espera: una recarga en ese momento lee las preferencias de antes. Next responde la acción
 // cuando esta ya terminó.
-async function guardarPreferencias(page: Page) {
+async function savePreferences(page: Page) {
   await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -69,29 +69,29 @@ test("un dispositivo se registra, se ve en Ajustes, las preferencias se guardan 
   await expect(page.getByRole("heading", { name: tList("T-1092")[0] })).toHaveCount(0);
 
   await page.goto("/app/ajustes#notificaciones");
-  const notificaciones = page.locator("#notificaciones");
-  await expect(notificaciones.getByRole("heading", { name: t("T-1074") })).toBeVisible();
-  await expect(notificaciones.locator("tbody").getByRole("row")).toHaveCount(1);
-  await sinViolaciones(page);
+  const notifications = page.locator("#notificaciones");
+  await expect(notifications.getByRole("heading", { name: t("T-1074") })).toBeVisible();
+  await expect(notifications.locator("tbody").getByRole("row")).toHaveCount(1);
+  await expectNoViolations(page);
 
-  const anuncios = notificaciones.getByLabel(tList("T-1080")[0]);
-  await expect(anuncios).toBeChecked();
-  await anuncios.uncheck();
-  await guardarPreferencias(page);
+  const announcements = notifications.getByLabel(tList("T-1080")[0]);
+  await expect(announcements).toBeChecked();
+  await announcements.uncheck();
+  await savePreferences(page);
   await expect(page.locator("#notificaciones").getByLabel(tList("T-1080")[0])).not.toBeChecked();
   await page.locator("#notificaciones").getByLabel(tList("T-1080")[0]).check();
-  await guardarPreferencias(page);
+  await savePreferences(page);
   await expect(page.locator("#notificaciones").getByLabel(tList("T-1080")[0])).toBeChecked();
 
   // El Wordle tiene su propia casilla y se apaga sin tocar las demás (ADR-074).
   const wordle = page.locator("#notificaciones").getByLabel(tList("T-1080")[4]);
   await expect(wordle).toBeChecked();
   await wordle.uncheck();
-  await guardarPreferencias(page);
+  await savePreferences(page);
   await page.reload();
   await expect(page.locator("#notificaciones").getByLabel(tList("T-1080")[4])).not.toBeChecked();
-  for (const otra of tList("T-1080").slice(0, 4)) {
-    await expect(page.locator("#notificaciones").getByLabel(otra)).toBeChecked();
+  for (const other of tList("T-1080").slice(0, 4)) {
+    await expect(page.locator("#notificaciones").getByLabel(other)).toBeChecked();
   }
 
   await page

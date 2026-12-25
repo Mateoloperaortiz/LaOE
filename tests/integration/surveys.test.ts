@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { setPushSenderForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
 import {
   answerSurveyAs,
   closeOccasionAs,
@@ -30,13 +29,12 @@ import {
 } from "../factories";
 import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { auditRows, messagesOf } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 // Encuesta anónima tras la ocasión (ADR-038): una invitación por asistente aprobado al cerrar, push
 // con URL propia, una respuesta por invitación sin persona, ventana y agregados.
 
-const db = () => getDb();
 const fields = [
   { key: "calif", label: "¿Cómo estuvo?", type: "RATING", required: true },
   { key: "comentario", label: "Comentario", type: "TEXTAREA", required: false },
@@ -67,14 +65,14 @@ describe("encuesta tras la ocasión", () => {
     });
     const ana = await seedMember("ana.enc@eafit.edu.co");
     const bruno = await seedMember("bruno.enc@eafit.edu.co");
-    const pendiente = await seedMember("pendiente.enc@eafit.edu.co");
+    const pending = await seedMember("pendiente.enc@eafit.edu.co");
     await seedCommitteeMembership(ana, committeeId, termId);
     await subscribeDevice(ana, fcmEndpoint("ana"));
     const { id } = await seedOccasion(termId, { title: "Integración", committeeId, points: 10 });
     await db().update(occasion).set({ surveyFormId: formId }).where(eq(occasion.id, id));
     await seedCheckIn(id, ana, "APPROVED");
     await seedCheckIn(id, bruno, "APPROVED");
-    await seedCheckIn(id, pendiente, "PENDING");
+    await seedCheckIn(id, pending, "PENDING");
     await closeOccasionAs(SYSTEM_ACTOR, id);
     // El cierre encola la invitación y esta encola el push.
     await drainOutbox();
@@ -85,7 +83,7 @@ describe("encuesta tras la ocasión", () => {
     expect(invites.map((row) => row.personId).sort()).toEqual([ana, bruno].sort());
     expect(pushed).toHaveLength(1);
     expect(pushed[0]?.url).toMatch(/^\/app\/encuesta\/[A-Za-z0-9_-]{24,}$/);
-    const rows = await db().select().from(message).where(eq(message.personId, ana));
+    const rows = await messagesOf(ana);
     expect(rows[0]).toMatchObject({
       kind: "SURVEY",
       subject: t("T-191", { actividad: "Integración" }).split(" · ")[0],
@@ -106,7 +104,7 @@ describe("encuesta tras la ocasión", () => {
       actions: { createPerson: false },
     });
     const ana = await seedMember("ana.resp@eafit.edu.co");
-    const otra = await seedMember("otra.resp@eafit.edu.co");
+    const other = await seedMember("otra.resp@eafit.edu.co");
     const { id: created } = await createOccasionAs(SYSTEM_ACTOR, {
       title: "Charla",
       kind: "ACTIVITY",
@@ -128,7 +126,7 @@ describe("encuesta tras la ocasión", () => {
     const token = invites.find((item) => item.personId === ana)?.token ?? "";
     expect(token).not.toBe("");
 
-    expect((await getSurveyInviteForActor(otra, token)).state).toBe("NOT_FOUND");
+    expect((await getSurveyInviteForActor(other, token)).state).toBe("NOT_FOUND");
     const open = await getSurveyInviteForActor(ana, token);
     expect(open.state).toBe("OPEN");
     const invalid = await answerSurveyAs({ personId: ana, ip: null }, token, { calif: "9" });

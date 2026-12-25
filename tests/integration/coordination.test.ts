@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { overlappingIds } from "@/app/admin/_kit/calendar-grid";
 import { closeDb, getDb } from "@/db/client";
-import { notificationRequested } from "@/domain-events/comms";
 import {
   addSpaceAs,
   cancelSpaceAs,
@@ -45,14 +44,14 @@ import {
   seedPermission,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-16T14:00:00Z");
 const start = new Date("2026-09-18T14:00:00Z"),
   end = new Date("2026-09-18T15:00:00Z");
-const actor = (personId: string) => ({ personId, ip: null });
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);
@@ -199,12 +198,8 @@ it("los cruces sin acuerdo van a GH entre macroeventos y a Administrativa con un
   expect((await reportedConflictsFor(director)).filter((r) => r.resolvedAt)).toHaveLength(2);
 });
 
-const notices = async () =>
-  (await outboxRows(notificationRequested.type)).map((row) =>
-    notificationRequested.schema.parse(row.payload),
-  );
 const recipientsOf = async (dedupeKey: string) =>
-  (await notices())
+  (await requestedNotices())
     .filter((notice) => notice.dedupeKey === dedupeKey)
     .flatMap((notice) => notice.recipients.map((r) => r.personId))
     .sort();
@@ -314,12 +309,12 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
   await decideSpaceAs(actor(vp), waiting, { decision: "APPROVED" });
 
   // Revocar: lo decide la VP (no ADMIN), con motivo; quien pidió recibe el aviso con el motivo.
-  const cargo = tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN;
+  const position = tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN;
   await expect(revokeSpaceAs(actor(admin), waiting, "Se cruzó con mantenimiento")).rejects.toThrow(
-    t("T-5088", { cargo }),
+    t("T-5088", { cargo: position }),
   );
   await expect(revokeSpaceAs(actor(dir), waiting, "Se cruzó con mantenimiento")).rejects.toThrow(
-    t("T-5088", { cargo }),
+    t("T-5088", { cargo: position }),
   );
   expect(() => revokeSpaceAs(actor(vp), waiting, " ")).toThrow(noteRequired);
   await revokeSpaceAs(actor(vp), waiting, "Se cruzó con mantenimiento");
@@ -332,7 +327,7 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
     releasedAs: "HOLDER",
     releaseNote: "Se cruzó con mantenimiento",
   });
-  const [revoked] = (await notices()).filter(
+  const [revoked] = (await requestedNotices()).filter(
     (notice) => notice.dedupeKey === `espacio-liberado:${waiting}`,
   );
   expect(revoked).toMatchObject({

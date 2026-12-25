@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { requestDecided, requestWithdrawn } from "@/domain-events/crm";
 import { createRequestAs, decideRequestAs, getRequest, withdrawRequestAs } from "@/modules/crm";
 import { request, task } from "@/modules/crm/schema";
@@ -30,18 +30,17 @@ import {
   holdCommand,
   holdTransaction,
   outcome,
+  rejectionsOf,
   whileHeld,
 } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Decidir y retirar una solicitud toman su fila con candado y recién después miran si sigue
 // pendiente. Aprobar un retiro da de baja: una segunda decisión que no esperara repetiría la
 // auditoría y el correo, y un retiro de la solicitud que no esperara dejaría a la persona dada de
 // baja con su solicitud «retirada».
-
-const db = () => getDb();
 
 async function resignation(email: string) {
   const termId = await seedTerm();
@@ -78,22 +77,20 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
   it("dos aprobaciones a la vez del mismo retiro: vale una y la otra recibe que ya fue decidida", async () => {
     const { personId, requestId } = await resignation("retiro.doble@eafit.edu.co");
     const gh = await reviewer("gh.uno@eafit.edu.co");
-    const otra = await reviewer("gh.dos@eafit.edu.co");
+    const other = await reviewer("gh.dos@eafit.edu.co");
 
     await warmPool();
     const outcomes = await Promise.allSettled([
       decideRequestAs(gh, requestId, { decision: "APPROVED" }),
-      decideRequestAs(otra, requestId, { decision: "APPROVED" }),
+      decideRequestAs(other, requestId, { decision: "APPROVED" }),
     ]);
 
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    const rejections = outcomes.filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
+    const rejections = rejectionsOf(outcomes);
     expect(rejections).toHaveLength(1);
     // La que esperó el candado de la solicitud ya la encontró decidida.
-    expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
-    expect(rejections[0]?.reason).toMatchObject({ message: t("T-1007") });
+    expect(rejections[0]).toBeInstanceOf(DomainError);
+    expect(rejections[0]).toMatchObject({ message: t("T-1007") });
     // La baja, la auditoría y el aviso a la persona salen una sola vez.
     expect(await getMembershipRef(personId)).toMatchObject({ status: "INACTIVE" });
     expect(await departures(personId)).toHaveLength(1);
@@ -222,7 +219,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
   afterAll(closeDb);
 
   const direction = { isAdmin: true, allCapabilities: true };
-  const logistica = [{ roleCode: "LOGISTICA", coDirector: false }];
+  const logistics = [{ roleCode: "LOGISTICA", coDirector: false }];
 
   async function transfer(email: string) {
     const termId = await seedTerm();
@@ -264,7 +261,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
     const gh = await reviewer("gh.cargo@eafit.edu.co");
     // La dirección le da Logística en A3: queda escrito y sin confirmar.
     const held = await holdCommand(gh, (ctx) =>
-      setMemberRoles(ctx, f.scope, direction, { personId: f.personId, roles: logistica }),
+      setMemberRoles(ctx, f.scope, direction, { personId: f.personId, roles: logistics }),
     );
 
     const how = await whileHeld(held, () =>
@@ -294,7 +291,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
     const [approved, changed] = await firstThenSecond(
       held,
       () => decideRequestAs(gh, f.requestId, { decision: "APPROVED" }),
-      () => setMemberRolesAs(gh, f.scope, direction, { personId: f.personId, roles: logistica }),
+      () => setMemberRolesAs(gh, f.scope, direction, { personId: f.personId, roles: logistics }),
     );
 
     expect([outcome(approved), outcome(changed)]).toEqual(["ok", "ok"]);

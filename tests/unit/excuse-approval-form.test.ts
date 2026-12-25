@@ -4,7 +4,6 @@ import type { RequestView } from "@/modules/crm";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { elements } from "../helpers/react-tree";
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
 vi.mock("@/env", () => ({
   getEnv: () => ({ APP_URL: "https://oe-sintetica.example", APP_TIMEZONE: "America/Bogota" }),
 }));

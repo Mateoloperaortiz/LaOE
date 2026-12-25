@@ -14,7 +14,7 @@ import {
   seedMember,
   seedOccasion,
 } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { holdPost } from "./hold-post";
@@ -52,12 +52,12 @@ test.beforeEach(async ({ browser }) => {
     active.push(await seedCommittee(`${prefix}-${index}`, name, { publicationStatus: "DRAFT" }));
   }
   // ADR-073: uno desactivado, que no se debe ofrecer para entrar.
-  const desactivado = await seedCommittee(`${prefix}-off`, `${prefix} comité desactivado`, {
+  const disabled = await seedCommittee(`${prefix}-off`, `${prefix} comité desactivado`, {
     status: "INACTIVE",
     deactivatedOn: "2026-06-30",
     publicationStatus: "DRAFT",
   });
-  committeeIds = [...active, desactivado];
+  committeeIds = [...active, disabled];
   await seedCommitteeMembership(personId, committeeIds[0] as string, current.id, "MIEMBRO", {
     joinedAt: null,
   });
@@ -87,7 +87,7 @@ test("elegís un trámite y el historial conserva su contexto", async ({ page })
   await page.getByRole("link", { name: t("T-1582") }).click();
   await expect(page).toHaveURL(/solicitudes\?origen=agenda$/);
   await expect(page.getByRole("form", { name: t("T-1593") })).toHaveCount(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("el error de motivo conserva el texto y las casillas del cambio", async ({ page }) => {
@@ -111,7 +111,7 @@ test("el error de motivo conserva el texto y las casillas del cambio", async ({ 
   await expect(join.getByRole("checkbox")).toHaveCount(0);
   await expect(join.getByText(t("T-1590", { n: 1 }))).toBeVisible();
   await expect(join.getByText(t("T-1591"))).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await form.getByLabel(t("T-880"), { exact: true }).fill(`${prefix} motivo del cambio`);
   await form.getByRole("button", { name: t("T-893"), exact: true }).click();
   await expect(page).toHaveURL(/enviada=1#solicitudes$/);
@@ -136,7 +136,7 @@ test("el retiro conserva consentimiento y correo al corregir un campo", async ({
     "aria-invalid",
     "true",
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("un fallo de red conserva los datos y permite reintentar", async ({ page }) => {
@@ -252,7 +252,7 @@ test("el envío bloquea cambios y dobles envíos y permite retirar la solicitud"
   await item.getByRole("button", { name: t("T-878"), exact: true }).click();
   await expect(page).toHaveURL(/origen=agenda&retirada=1#solicitudes$/);
   await expect(item.getByText(tList("T-876")[3], { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("una sesión vencida vuelve al ingreso sin crear solicitudes", async ({ page, context }) => {

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   ForbiddenError,
   getOrCreateCalendarToken,
@@ -28,16 +28,19 @@ import {
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // El token del calendario se retira con la persona (ADR-116): la baja y la anonimización lo borran
 // junto al carnet, la contraseña, los enlaces, las sesiones y los permisos. Antes quedaba dormido,
 // porque la ruta exige una membresía activa, y revivía si la persona volvía.
 
-const db = () => getDb();
 /** Un token que quedó en la base de quien salió antes de ADR-116. */
 const LEFTOVER = "anterior-a-la-regla-salida-0001";
-const SALIDA = { endReason: "RESIGNATION" as const, memorialConsent: false, contactConsent: false };
+const DEPARTURE = {
+  endReason: "RESIGNATION" as const,
+  memorialConsent: false,
+  contactConsent: false,
+};
 
 function tokensOf(personId: string) {
   return db()
@@ -73,7 +76,7 @@ describe("el token del calendario se retira con la persona", () => {
     const old = await getOrCreateCalendarToken(personId);
     const untouched = await getOrCreateCalendarToken(board);
 
-    await endMembershipAs({ personId: board, ip: null }, personId, SALIDA);
+    await endMembershipAs({ personId: board, ip: null }, personId, DEPARTURE);
     await drainOutbox();
 
     expect(await tokensOf(personId)).toEqual([]);
@@ -169,7 +172,7 @@ describe("el token del calendario se retira con la persona", () => {
       held,
       () => write(personId),
       async () => {
-        await endMembershipAs({ personId: board, ip: null }, personId, SALIDA);
+        await endMembershipAs({ personId: board, ip: null }, personId, DEPARTURE);
         await drainOutbox();
       },
     );
@@ -194,7 +197,7 @@ describe("el token del calendario se retira con la persona", () => {
     // ciclo y queda esperando esa fila, y quien lee sin candado sigue viendo una membresía activa.
     const [left, written] = await firstThenSecond(
       await holdMembership(personId),
-      () => endMembershipAs({ personId: board, ip: null }, personId, SALIDA),
+      () => endMembershipAs({ personId: board, ip: null }, personId, DEPARTURE),
       () => write(personId),
     );
 
@@ -215,7 +218,7 @@ describe("el token del calendario se retira con la persona", () => {
     const away = await seedMember("en-licencia-con-calendario@eafit.edu.co");
     const kept = await getOrCreateCalendarToken(board);
     const onLeave = await getOrCreateCalendarToken(away);
-    await endMembershipAs({ personId: board, ip: null }, gone, SALIDA);
+    await endMembershipAs({ personId: board, ip: null }, gone, DEPARTURE);
     await requestDeletionAs({ personId: erased, ip: null });
     await anonymizePersonAs({ personId: board, ip: null }, erased);
     await changeMembershipStatusAs({ personId: board, ip: null }, away, {
@@ -258,7 +261,7 @@ describe("el token del calendario se retira con la persona", () => {
   it("la depuración no se lleva el enlace de quien vuelve mientras ella corre", async () => {
     const board = await seedMember("junta-calendario@eafit.edu.co");
     const personId = await seedMember("vuelve-durante-la-depuracion@eafit.edu.co");
-    await endMembershipAs({ personId: board, ip: null }, personId, SALIDA);
+    await endMembershipAs({ personId: board, ip: null }, personId, DEPARTURE);
     await drainOutbox();
     await db().insert(calendarToken).values({ personId, token: LEFTOVER });
     await warmPool();

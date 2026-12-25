@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   createRequestAs,
@@ -25,13 +25,12 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Excusa válida como solicitud (ADR-060): plazo de tres días hábiles, una pendiente por ocasión,
 // aceptar escribe un check-in excusado que no expulsa por una obligatoria ni cuenta como falta, y
 // la dirección del comité decide solo sobre las ocasiones de su comité.
 
-const db = () => getDb();
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 

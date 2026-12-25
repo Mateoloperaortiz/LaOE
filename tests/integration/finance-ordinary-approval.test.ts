@@ -199,15 +199,15 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
 
   it("no cambia el monto de un rubro, no borra uno ni crea uno con monto, y remite a la reasignación o a un extraordinario", async () => {
     const f = await opened();
-    const [logistica, alimentacion] = f.current;
-    if (!logistica || !alimentacion) throw new Error("Faltan rubros");
+    const [logistics, catering] = f.current;
+    if (!logistics || !catering) throw new Error("Faltan rubros");
     const blocked = t("T-5164");
     await expect(
       setBudgetLinesAs(admin, f.id, {
-        lines: [{ ...logistica, assigned: 1500 }, alimentacion],
+        lines: [{ ...logistics, assigned: 1500 }, catering],
       }),
     ).rejects.toThrow(blocked);
-    await expect(setBudgetLinesAs(admin, f.id, { lines: [logistica] })).rejects.toThrow(blocked);
+    await expect(setBudgetLinesAs(admin, f.id, { lines: [logistics] })).rejects.toThrow(blocked);
     await expect(
       setBudgetLinesAs(admin, f.id, {
         lines: [...f.current, { name: "Sonido", assigned: 100, sortOrder: 3 }],
@@ -218,12 +218,12 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
 
   it("sí renombra, reordena y crea un rubro en cero, que sirve de destino de una reasignación avalada", async () => {
     const f = await opened();
-    const [logistica, alimentacion] = f.current;
-    if (!logistica || !alimentacion) throw new Error("Faltan rubros");
+    const [logistics, catering] = f.current;
+    if (!logistics || !catering) throw new Error("Faltan rubros");
     await setBudgetLinesAs(admin, f.id, {
       lines: [
-        { ...alimentacion, name: "Refrigerios", sortOrder: 1 },
-        { ...logistica, sortOrder: 2 },
+        { ...catering, name: "Refrigerios", sortOrder: 1 },
+        { ...logistics, sortOrder: 2 },
         { name: "Sonido", assigned: 0, sortOrder: 3 },
       ],
     });
@@ -233,8 +233,8 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
       ["Logística", 1000],
       ["Sonido", 0],
     ]);
-    const sonido = summary?.rawLines.find((line) => line.name === "Sonido");
-    if (!sonido) throw new Error("Falta el rubro en cero");
+    const sound = summary?.rawLines.find((line) => line.name === "Sonido");
+    if (!sound) throw new Error("Falta el rubro en cero");
     const event = await seedApprovedBudgetEvent({
       committeeId: f.committeeId,
       budgetId: f.id,
@@ -246,8 +246,8 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
       f.finance,
       {
         budgetId: f.id,
-        fromLineId: logistica.id,
-        toLineId: sonido.id,
+        fromLineId: logistics.id,
+        toLineId: sound.id,
         amount: 200,
         reason: "Sonido de la obra",
         approvalId: event.id,

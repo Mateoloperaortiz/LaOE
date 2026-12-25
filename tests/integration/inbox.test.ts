@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { personAnonymized } from "@/domain-events/people";
 import {
@@ -17,7 +16,7 @@ import { pruneInbox, recordInbox } from "@/modules/comms/domain/inbox";
 import { inboxItem } from "@/modules/comms/schema";
 import { person } from "@/modules/people/schema";
 import { seedInboxItem, seedMember } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // El centro de avisos de Mi OE (ADR-166): lo que entra, una sola vez; lo que no entra; quién lo lee y
@@ -95,7 +94,7 @@ describe("centro de avisos", () => {
   it("filtra por tipo, abre solo lo propio y marca leído", async () => {
     const ana = await seedMember("ana.filtro@oe-sintetica.example");
     const beto = await seedMember("beto.filtro@oe-sintetica.example");
-    const juego = await seedInboxItem(ana, {
+    const game = await seedInboxItem(ana, {
       kind: "WORDLE",
       title: "Juego",
       href: "/app/juegos",
@@ -104,9 +103,9 @@ describe("centro de avisos", () => {
     await seedInboxItem(ana, { kind: "CAMPAIGN", title: "Campaña", dedupeKey: "c" });
     expect((await listInbox(ana, "campanas")).map((item) => item.title)).toEqual(["Campaña"]);
     expect(await countUnreadInbox(ana)).toBe(2);
-    expect(await openInboxItem(beto, juego)).toBeNull();
+    expect(await openInboxItem(beto, game)).toBeNull();
     expect(await countUnreadInbox(ana)).toBe(2);
-    expect(await openInboxItem(ana, juego)).toEqual({ href: "/app/juegos" });
+    expect(await openInboxItem(ana, game)).toEqual({ href: "/app/juegos" });
     expect(await countUnreadInbox(ana)).toBe(1);
     expect(await markInboxRead(ana)).toBe(1);
     expect(await countUnreadInbox(ana)).toBe(0);
@@ -137,8 +136,7 @@ describe("centro de avisos", () => {
     const beto = await seedMember("beto.borrado@oe-sintetica.example");
     await seedInboxItem(ana, { kind: "POINTS", title: "De Ana", dedupeKey: "a" });
     await seedInboxItem(beto, { kind: "POINTS", title: "De Beto", dedupeKey: "b" });
-    await enqueueEvent(getDb(), eventOf(personAnonymized, { actorId: null, personId: ana }));
-    await drainOutbox();
+    await deliver(eventOf(personAnonymized, { actorId: null, personId: ana }));
     expect(await listInbox(ana, null)).toEqual([]);
     expect((await listInbox(beto, null)).map((item) => item.title)).toEqual(["De Beto"]);
   });

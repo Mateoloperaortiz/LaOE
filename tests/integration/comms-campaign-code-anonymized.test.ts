@@ -9,7 +9,7 @@ import {
   setMailTransportsForTests,
 } from "@/modules/comms";
 import { requestOtp } from "@/modules/identity";
-import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
+import { requestDeletionAs } from "@/modules/people";
 import { anonymizePerson } from "@/modules/people/domain/membership";
 import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
@@ -22,6 +22,7 @@ import {
   setPerMinute,
 } from "../helpers/campaigns";
 import { mailGate, mailInto, untilHeld, whileMailHeld } from "../helpers/comms";
+import { anonymize } from "../helpers/gh";
 import { type Held, holdCommand, waitingOn } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
@@ -60,8 +61,7 @@ async function scheduleCampaign(): Promise<string> {
  * prueba no dependa de si a quien pidió el borrado le sigue saliendo el correo.
  */
 async function anonymizeAndClean(personId: string): Promise<void> {
-  await requestDeletionAs({ personId, ip: null });
-  await anonymizePersonAs(admin, personId);
+  await anonymize(personId);
   await drainOutbox();
 }
 

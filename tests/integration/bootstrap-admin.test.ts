@@ -15,6 +15,7 @@ import {
   bootstrapAdmin,
 } from "../../scripts/lib/bootstrap-admin";
 import { seedPerson, seedTerm } from "../factories";
+import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -128,12 +129,10 @@ describe("bootstrap del primer ADMIN (ADR-039)", () => {
       bootstrapAdmin({ ...input, email: "concurrent-admin.demo@eafit.edu.co" }),
     ]);
     expect(results.filter((row) => row.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.filter(
-      (row): row is PromiseRejectedResult => row.status === "rejected",
-    );
+    const rejected = rejectionsOf(results);
     expect(rejected).toHaveLength(1);
     // El que esperó el candado ya encontró al ADMIN del otro: lo rechaza el bootstrap, no un índice.
-    expect(rejected[0]?.reason).toBeInstanceOf(BootstrapAdminError);
+    expect(rejected[0]).toBeInstanceOf(BootstrapAdminError);
     expect(await getDb().select().from(person)).toHaveLength(1);
     expect(await getDb().select().from(permission)).toHaveLength(1);
   });

@@ -7,26 +7,20 @@ import { deleteSavedViewsOf, listSavedViews } from "@/modules/system/domain/save
 import { t } from "@/shared/copy";
 import { seedMember, seedTask } from "../factories";
 import { adminActor } from "../factories/actor";
-import { formData, settle } from "../helpers/next";
+import { session } from "../helpers/current-actor";
+import { formData, kitForm, settle } from "../helpers/next";
 import { auditActors, auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Vistas guardadas y acciones en lote del kit (ADR-170): una vista es una dirección con nombre, propia
 // o compartida; el lote corre la misma acción de fila, una por una, con su auditoría.
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 async function adminSession(email: string): Promise<string> {
   const id = await seedMember(email);
-  session.getActor.mockResolvedValue(adminActor(id));
+  session.actor = adminActor(id);
   return id;
 }
 
@@ -111,8 +105,7 @@ describe("acciones en lote", () => {
       .update(task)
       .set({ status: "DONE" })
       .where(eq(task.id, ids[2] ?? ""));
-    const data = formData({
-      __resource: "tareas",
+    const data = kitForm("tareas", {
       __action: "done",
       __returnTo: "/admin/tareas?status=OPEN",
       ids,
@@ -134,12 +127,7 @@ describe("acciones en lote", () => {
 
   it("una acción que el recurso no declaró para el lote no corre", async () => {
     await adminSession("lote.admin@eafit.edu.co");
-    const data = formData({
-      __resource: "permisos",
-      __action: "revoke",
-      __returnTo: "/admin/permisos",
-      ids: "cualquiera",
-    });
+    const data = kitForm("permisos", { __action: "revoke", ids: "cualquiera" });
 
     expect(await settle(batchRowAction(data))).toBe("redirect:/admin");
   });

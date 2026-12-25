@@ -1,6 +1,5 @@
-import { and, count, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import type { SYSTEM_ACTOR } from "@/db/tx";
 import {
   applyTemplateAs,
@@ -16,7 +15,6 @@ import {
   setTableLockAs,
   updateRuleAs,
 } from "@/modules/permanence";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCheckIn,
@@ -28,7 +26,7 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
-import { auditRows } from "../helpers/records";
+import { auditRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Reglas por término y tabla (ADR-036): claves únicas, bloqueo que el líder no salta, copia solo
@@ -39,20 +37,6 @@ const admin = { personId: null, ip: null } as typeof SYSTEM_ACTOR;
 
 function manual(key: string, weight = 10) {
   return ruleInputSchema.parse({ key, label: key, weight, computation: "MANUAL", params: {} });
-}
-
-async function pendingRecomputes(termId: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(outbox)
-    .where(
-      and(
-        eq(outbox.eventType, "permanence.recompute"),
-        isNull(outbox.processedAt),
-        eq(outbox.dedupeKey, `permanence:${termId}:*`),
-      ),
-    );
-  return row?.n ?? 0;
 }
 
 describe("reglas de permanencia", () => {
@@ -70,7 +54,7 @@ describe("reglas de permanencia", () => {
     const view = await getTableView(ref);
     expect(view.rules.map((rule) => [rule.key, rule.weight])).toEqual([["integraciones", 12]]);
     expect(view.sums).toEqual({ veterans: 12, newcomers: 12 });
-    expect(await pendingRecomputes(termId)).toBe(1);
+    expect(await pendingEvents("permanence.recompute", `permanence:${termId}:*`)).toHaveLength(1);
     await deleteRuleAs(admin, ref, id, { bypassLock: true });
     expect((await getTableView(ref)).rules).toEqual([]);
   });
@@ -100,7 +84,7 @@ describe("reglas de permanencia", () => {
     await expect(
       updateRuleAs(admin, generalRef, own, manual("cambiada", 1), { bypassLock: true }),
     ).rejects.toThrow(t("T-032"));
-    expect(await pendingRecomputes(termId)).toBe(0);
+    expect(await pendingEvents("permanence.recompute", `permanence:${termId}:*`)).toHaveLength(0);
     const weights = async (tableRef: Parameters<typeof getTableView>[0]) =>
       (await getTableView(tableRef)).rules.map((rule) => [rule.key, rule.weight]);
     expect(await weights({ termId, scope: "COMMITTEE", committeeId: pixel })).toEqual([

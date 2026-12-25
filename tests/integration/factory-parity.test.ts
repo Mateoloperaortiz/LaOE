@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { message } from "@/modules/comms/schema";
 import { grantPermissionAs, setOwnPassword } from "@/modules/identity";
@@ -54,14 +54,12 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // La fábrica escribe filas y no llama comandos: «siempre por comandos» quedó descartado. Donde hay
 // un comando equivalente, acá se compara lo que deja cada uno (ADR-124). Si el comando empieza a
 // escribir otra cosa en la fila y la fábrica no lo sigue, la siembra arma un estado que la casa no
 // produce y esta prueba cae.
-
-const db = () => getDb();
 
 const GRANTOR = "quien.concede@eafit.edu.co";
 const BY_COMMAND = "por.comando@eafit.edu.co";
@@ -452,9 +450,9 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
       .where(eq(committeeRoleAssignment.personId, personId))
       .orderBy(asc(committeeRoleAssignment.roleCode));
     return {
-      pertenencia: without(seats[0], "id", "personId", "committeeId", "joinedAt", "createdAt"),
+      membership: without(seats[0], "id", "personId", "committeeId", "joinedAt", "createdAt"),
       // La hora del cierre es propia de cada fila; que el cargo esté cerrado o vivo, no.
-      cargos: roles.map((row) => ({
+      roles: roles.map((row) => ({
         ...without(
           row,
           "id",
@@ -465,7 +463,7 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
           "endedAt",
           "createdAt",
         ),
-        cerrado: row.endedAt !== null,
+        closed: row.endedAt !== null,
       })),
     };
   }
@@ -525,8 +523,8 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     }
 
     const named = await seatOf(byCommand);
-    expect(named.pertenencia).toMatchObject({ roleCode: principal });
-    expect(named.cargos).toHaveLength(roles.length);
+    expect(named.membership).toMatchObject({ roleCode: principal });
+    expect(named.roles).toHaveLength(roles.length);
     expect(await seatOf(byFactory)).toEqual(named);
   });
 
@@ -557,10 +555,10 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     await seedCommitteeRole(seat, "GESTION_HUMANA");
 
     const named = await seatOf(byCommand);
-    expect(named.pertenencia).toMatchObject({ roleCode: "GESTION_HUMANA" });
-    expect(named.cargos).toMatchObject([
-      { roleCode: "GESTION_HUMANA", cerrado: false },
-      { roleCode: "LOGISTICA", cerrado: true },
+    expect(named.membership).toMatchObject({ roleCode: "GESTION_HUMANA" });
+    expect(named.roles).toMatchObject([
+      { roleCode: "GESTION_HUMANA", closed: false },
+      { roleCode: "LOGISTICA", closed: true },
     ]);
     expect(await seatOf(byFactory)).toEqual(named);
   });

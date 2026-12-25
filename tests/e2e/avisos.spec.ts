@@ -5,7 +5,7 @@ import { countUnreadInbox } from "@/modules/comms";
 import { inboxItem } from "@/modules/comms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedInboxItem } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 
@@ -36,30 +36,30 @@ test("la campana cuenta lo nuevo, el filtro separa por tipo y abrir marca leído
   // La base de la E2E ya trae avisos del bus (los retos publicados): se cuenta lo de la persona.
   const unread = await countUnreadInbox(member.id);
   expect(unread).toBeGreaterThanOrEqual(2);
-  const [, uno, varios] = tList("T-4889");
-  const campana = page.getByRole("link", {
-    name: (unread === 1 ? uno : varios)?.replace("{n}", String(unread)),
+  const [, one, several] = tList("T-4889");
+  const bell = page.getByRole("link", {
+    name: (unread === 1 ? one : several)?.replace("{n}", String(unread)),
     exact: true,
   });
-  await expect(campana).toBeVisible();
-  await campana.click();
+  await expect(bell).toBeVisible();
+  await bell.click();
   await expect(page).toHaveURL(/\/app\/avisos$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-4884")[0]);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
-  const filtros = page.getByRole("navigation", { name: t("T-4885"), exact: true });
-  const [, , juegos, , , campanas] = tList("T-4886");
-  await filtros.getByRole("link", { name: campanas, exact: true }).click();
+  const filters = page.getByRole("navigation", { name: t("T-4885"), exact: true });
+  const [, , games, , , campaigns] = tList("T-4886");
+  await filters.getByRole("link", { name: campaigns, exact: true }).click();
   await expect(page).toHaveURL(/tipo=campanas$/);
   await expect(page.getByRole("button", { name: /e2e-Aviso: la campaña/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /e2e-Aviso: el Wordle/ })).toHaveCount(0);
 
-  await filtros.getByRole("link", { name: juegos, exact: true }).click();
+  await filters.getByRole("link", { name: games, exact: true }).click();
   await page.getByRole("button", { name: /e2e-Aviso: el Wordle/ }).click();
   await expect(page).toHaveURL(/\/app\/juegos$/);
-  const [leido] = await db
+  const [read] = await db
     .select({ readAt: inboxItem.readAt })
     .from(inboxItem)
     .where(eq(inboxItem.dedupeKey, "e2e-aviso-wordle"));
-  expect(leido?.readAt).not.toBeNull();
+  expect(read?.readAt).not.toBeNull();
 });

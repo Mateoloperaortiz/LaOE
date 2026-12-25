@@ -11,16 +11,13 @@ import { tList } from "@/shared/copy";
 import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
 import { requestExport } from "../helpers/admin-export";
+import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
 
 // El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con
 // su etiqueta (T-2286 y T-2202), y no con el código (ADR-126).
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
-vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const admin = { personId: null, ip: null };
 
@@ -43,16 +40,16 @@ describe("el CSV de presupuestos", () => {
 
   it("lleva en cada fila la etiqueta de su tipo y la de su estado, y no el código", async () => {
     const adminId = await seedMember("admin.presupuestos@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminActor(adminId));
-    const [borrador, abierto, cerrado] = await Promise.all([
+    session.actor = adminActor(adminId);
+    const [draft, openTerm, closedBudget] = await Promise.all([
       seedCommittee("borrador", "Comité Borrador"),
       seedCommittee("abierto", "Comité Abierto"),
       seedCommittee("cerrado", "Comité Cerrado"),
     ]);
     // Uno por estado: en borrador, abierto con sus dos aprobaciones y cerrado. El cerrado es además
     // el extraordinario, para que las dos piezas de los tipos salgan en el archivo.
-    await createBudgetAs(admin, { committeeId: borrador, year: 2026 });
-    const open = await createBudgetAs(admin, { committeeId: abierto, year: 2026 });
+    await createBudgetAs(admin, { committeeId: draft, year: 2026 });
+    const open = await createBudgetAs(admin, { committeeId: openTerm, year: 2026 });
     await setBudgetLinesAs(admin, open.id, {
       lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
     });
@@ -60,7 +57,7 @@ describe("el CSV de presupuestos", () => {
     await recordVpFinanceApprovalDate(open.id, "2026-01-10");
     await openBudgetAs(admin, open.id);
     const closed = await createBudgetAs(admin, {
-      committeeId: cerrado,
+      committeeId: closedBudget,
       year: 2026,
       kind: "EXTRAORDINARY",
       title: "Semana de la carrera",

@@ -3,6 +3,7 @@ import { publicationAction } from "@/app/admin/documentos/actions";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { ADMIN_SESSION, resolveActor } from "../helpers/admin-session";
+import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
   publish: vi.fn(),
@@ -10,7 +11,6 @@ const state = vi.hoisted(() => ({
   revalidate: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/modules/content", () => ({
   publishDocumentAs: state.publish,
   unpublishDocumentAs: state.unpublish,
@@ -25,9 +25,7 @@ const documentId = "documentosintetico123";
 // La action entrega al dominio quién ejecuta y desde dónde (ADR-082), no el actor de sesión.
 const commandActor = { personId: ADMIN_SESSION.personId, ip: "203.0.113.7" };
 function publication(checksum: string | null) {
-  const form = new FormData();
-  form.set("id", documentId);
-  form.set("intent", "publish");
+  const form = formData({ id: documentId, intent: "publish" });
   if (checksum !== null) form.set("contentSha256", checksum);
   return publicationAction(form);
 }

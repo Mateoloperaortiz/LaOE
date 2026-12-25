@@ -1,6 +1,6 @@
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { interaction, onboardingProgress } from "@/modules/crm/schema";
 import { findCheckIn } from "@/modules/participation/domain/check-ins";
@@ -37,12 +37,8 @@ import { itemPattern } from "../helpers/copy";
 import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
+import { outboxRows, pendingEvents } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 /** Personas activas en lote, repartidas entre comités; devuelve sus ids. */
 async function seedMembersBulk(
@@ -68,14 +64,6 @@ async function seedMembersBulk(
     ),
   );
   return ids;
-}
-
-async function pendingRecomputes(): Promise<number> {
-  const [row] = await db()
-    .select({ n: count() })
-    .from(outbox)
-    .where(and(eq(outbox.eventType, "score.recompute"), isNull(outbox.processedAt)));
-  return row?.n ?? 0;
 }
 
 describe("check-in propio", () => {
@@ -118,7 +106,7 @@ describe("check-in propio", () => {
       expect(checkIns?.n).toBe(500);
       expect(entries?.n).toBe(500);
       expect(entries?.total).toBe(5000);
-      expect(await pendingRecomputes()).toBe(1);
+      expect(await pendingEvents("score.recompute")).toHaveLength(1);
       const [pending] = await outboxRows("score.recompute");
       expect(pending?.dedupeKey).toBe(`score:${id}`);
 
@@ -131,11 +119,11 @@ describe("check-in propio", () => {
       const [entriesAgain] = await db().select({ n: count() }).from(pointEntry);
       expect(checkInsAgain?.n).toBe(500);
       expect(entriesAgain?.n).toBe(500);
-      expect(await pendingRecomputes()).toBe(1);
+      expect(await pendingEvents("score.recompute")).toHaveLength(1);
 
       // El recompute deja una fila por comité con elegibles, igual a la función pura.
       await drainOutbox();
-      expect(await pendingRecomputes()).toBe(0);
+      expect(await pendingEvents("score.recompute")).toHaveLength(0);
       const scores = await listOccasionScores(id);
       expect(scores).toHaveLength(4);
       for (const row of scores) {

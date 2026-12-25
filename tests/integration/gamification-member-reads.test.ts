@@ -55,21 +55,21 @@ describe("retos: lo que ve un miembro en el término vigente", () => {
     const closesIn = (hours: number) => new Date(now.getTime() + hours * HOUR);
     const termId = await seedTerm();
     const gh = await seedCommittee("gh");
-    const mercadeo = await seedCommittee("mercadeo");
-    const veterano = await seedVeteran("lecturas.veterano@eafit.edu.co");
-    await seedCommitteeMembership(veterano, gh, termId);
-    const nuevo = await seedMember("lecturas.nuevo@eafit.edu.co");
+    const marketing = await seedCommittee("mercadeo");
+    const veteran = await seedVeteran("lecturas.veterano@eafit.edu.co");
+    await seedCommitteeMembership(veteran, gh, termId);
+    const newcomer = await seedMember("lecturas.nuevo@eafit.edu.co");
 
-    const paraGh = await seedChallenge(termId, {
+    const forGh = await seedChallenge(termId, {
       title: "Para GH",
       audience: "COMMITTEES",
       audienceCommitteeIds: [gh],
       closesAt: closesIn(1),
     });
-    const paraMercadeo = await seedChallenge(termId, {
+    const forMarketing = await seedChallenge(termId, {
       title: "Para Mercadeo",
       audience: "COMMITTEES",
-      audienceCommitteeIds: [mercadeo],
+      audienceCommitteeIds: [marketing],
       closesAt: closesIn(2),
     });
     await seedChallenge(termId, { title: "Para nuevos", audience: "NEW", closesAt: closesIn(3) });
@@ -86,35 +86,35 @@ describe("retos: lo que ve un miembro en el término vigente", () => {
       closesAt: closesIn(8),
     });
 
-    expect(await seenBy(veterano, termId, now)).toEqual({
+    expect(await seenBy(veteran, termId, now)).toEqual({
       list: ["Para GH", "Para veteranos", "Para todos", "Sin premio", "Programado"],
       next: "Para GH",
       targets: ["Para GH", "Para veteranos", "Para todos", "Programado"],
     });
-    expect(await seenBy(nuevo, termId, now)).toEqual({
+    expect(await seenBy(newcomer, termId, now)).toEqual({
       list: ["Para nuevos", "Para todos", "Sin premio", "Programado"],
       next: "Para nuevos",
       targets: ["Para nuevos", "Para todos", "Programado"],
     });
 
-    expect((await detailFor(paraGh, veterano, now))?.title).toBe("Para GH");
-    expect(await detailFor(paraMercadeo, veterano, now)).toBeNull();
-    expect(await detailFor(paraGh, nuevo, now)).toBeNull();
+    expect((await detailFor(forGh, veteran, now))?.title).toBe("Para GH");
+    expect(await detailFor(forMarketing, veteran, now)).toBeNull();
+    expect(await detailFor(forGh, newcomer, now)).toBeNull();
   });
 
   it("sin membresía, o con la membresía de baja, no hay retos, ni siguiente, ni destinos, ni detalle", async () => {
     const now = new Date();
     const termId = await seedTerm();
-    const sinMembresia = await seedPerson("lecturas.sin@eafit.edu.co");
-    const deBaja = await seedPerson("lecturas.baja@eafit.edu.co", { stage: "ALUMNI" });
-    await seedMembership(deBaja, termId, "INACTIVE");
-    const paraTodos = await seedChallenge(termId, { title: "Para todos" });
+    const withoutMembership = await seedPerson("lecturas.sin@eafit.edu.co");
+    const departed = await seedPerson("lecturas.baja@eafit.edu.co", { stage: "ALUMNI" });
+    await seedMembership(departed, termId, "INACTIVE");
+    const forEveryone = await seedChallenge(termId, { title: "Para todos" });
 
     const nothing = { list: [], next: null, targets: [] };
-    expect(await seenBy(sinMembresia, termId, now)).toEqual(nothing);
-    expect(await seenBy(deBaja, termId, now)).toEqual(nothing);
-    expect(await detailFor(paraTodos, sinMembresia, now)).toBeNull();
-    expect(await detailFor(paraTodos, deBaja, now)).toBeNull();
+    expect(await seenBy(withoutMembership, termId, now)).toEqual(nothing);
+    expect(await seenBy(departed, termId, now)).toEqual(nothing);
+    expect(await detailFor(forEveryone, withoutMembership, now)).toBeNull();
+    expect(await detailFor(forEveryone, departed, now)).toBeNull();
   });
 });
 
@@ -128,11 +128,11 @@ describe("retos: el detalle de un reto por comités de un término anterior (DT-
     const oldTermId = await seedTerm("2025-1");
     const termId = await seedTerm();
     const gh = await seedCommittee("gh");
-    const mercadeo = await seedCommittee("mercadeo");
+    const marketing = await seedCommittee("mercadeo");
     // Era de GH en el término del reto y participó; en el vigente está en Mercadeo.
     const participant = await seedVeteran("lecturas.cambio@eafit.edu.co");
     await seedCommitteeMembership(participant, gh, oldTermId);
-    await seedCommitteeMembership(participant, mercadeo, termId);
+    await seedCommitteeMembership(participant, marketing, termId);
     // Entró a GH en el término vigente: el reto nunca fue para ella.
     const newcomer = await seedVeteran("lecturas.despues@eafit.edu.co");
     await seedCommitteeMembership(newcomer, gh, termId);

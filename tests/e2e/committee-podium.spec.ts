@@ -19,7 +19,7 @@ import {
   seedTermStanding,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 import { switchTheme } from "./theme";
@@ -150,7 +150,7 @@ test("índice combinado del semestre, top diez, detalle por teclado y cambio de 
   await podium.getByRole("button", { name: t("T-2607") }).click();
   await expect(last).toBeFocused();
   await expect(last).toBeInViewport();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   const emptyTermId = await seedTerm("1900-1");
   await page.reload();
   await page.getByLabel(t("T-550"), { exact: true }).selectOption(emptyTermId);
@@ -188,7 +188,7 @@ test("empates en el mismo escalón y un único grupo con nombres extensos", asyn
   await expect(first.getByRole("button")).toHaveCount(4);
   await expect(podium.getByRole("list")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   if (process.env.PODIUM_REVIEW_DIR) {
     await mkdir(process.env.PODIUM_REVIEW_DIR, { recursive: true });
     await podium.screenshot({
@@ -282,7 +282,7 @@ test("GH cambia el puesto con asistencia igual y el detalle es legible en ambos 
     }, scale);
     await podium.scrollIntoViewIfNeeded();
     expect(await podium.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (directory) {
       // Las barras fijas quedan fuera de la captura del componente, incluso cuando es más alto
       // que el viewport. Siguen presentes durante las comprobaciones de interacción y axe.
@@ -307,7 +307,7 @@ test("GH cambia el puesto con asistencia igual y el detalle es legible en ambos 
     await expect(detail.getByText(t("T-3562"), { exact: true }).locator("+ dd")).toHaveText(
       /40,00\s*%/,
     );
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (directory)
       await podium.screenshot({
         path: `${directory}/${name}-detalle.png`,

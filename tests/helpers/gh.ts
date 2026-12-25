@@ -1,7 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Actor } from "@/db/tx";
-import { recordSanctionAs, setProbationAs } from "@/modules/people";
+import { type Actor, SYSTEM_ACTOR } from "@/db/tx";
+import {
+  anonymizePersonAs,
+  recordSanctionAs,
+  requestDeletionAs,
+  setProbationAs,
+} from "@/modules/people";
 import { appointment, person } from "@/modules/people/schema";
 import { getCurrentTerm } from "@/modules/terms";
 import { todayKey } from "@/shared/lib/dates";
@@ -25,7 +30,7 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
   const personId =
     existing?.id ??
     (await seedMember(GH_EMAIL, { firstName: "Vicepresidencia", lastName: "de Gestión Humana" }));
-  const [cargo] = await getDb()
+  const [position] = await getDb()
     .select({ id: appointment.id })
     .from(appointment)
     .where(
@@ -35,7 +40,7 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
         eq(appointment.kind, "VP_GH"),
       ),
     );
-  if (!cargo) await seedAppointment(personId, term.id, "VP_GH");
+  if (!position) await seedAppointment(personId, term.id, "VP_GH");
   return { personId, ip: null };
 }
 
@@ -61,4 +66,10 @@ export function putOnProbation(gh: Actor, personId: string, termId: string): Pro
     probation: true,
     reason: "Bajo desempeño el semestre pasado",
   });
+}
+
+/** Una persona pide que borren sus datos y GH la anonimiza. */
+export async function anonymize(personId: string): Promise<void> {
+  await requestDeletionAs({ personId, ip: null });
+  await anonymizePersonAs(SYSTEM_ACTOR, personId);
 }

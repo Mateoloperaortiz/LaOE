@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
@@ -41,18 +41,18 @@ test.describe("miembro", () => {
     await page.goto("/app/permanencia");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-110"));
     // Otras suites ya pudieron registrar al miembro en integraciones e2e: se compara contra lo que había.
-    const integraciones = page
+    const integrations = page
       .getByRole("listitem")
       .filter({ hasText: tList("T-125")[0] })
       .first();
-    await expect(integraciones).toContainText(copyPattern("T-682", { peso: 10 }));
+    await expect(integrations).toContainText(copyPattern("T-682", { peso: 10 }));
     const before = Number(
-      (await integraciones.innerText()).match(
+      (await integrations.innerText()).match(
         new RegExp(t("T-682", { logrado: "(\\d+)", peso: 10 })),
       )?.[1] ?? "0",
     );
     await expect(page.getByText(copyPattern("T-124"))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.goto(`/a/${publicId}`);
     await page.getByRole("button", { name: t("T-091") }).click();
@@ -84,7 +84,7 @@ test.describe("miembro", () => {
       .first();
     await expect(gap).toContainText("e2e-GT que cumple el GAP");
     await expect(gap).toContainText(t("T-2617", { tipo: tList("T-725")[1] }));
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -102,11 +102,11 @@ test.describe("GH", () => {
     await expect(page.getByText(t("T-795"))).toBeVisible();
     await page.getByRole("link", { name: tList("T-789")[5] }).click();
     await expect(page).toHaveURL(/filtro=exentos/);
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.goto(`/admin/personas/${member.id}?pestana=permanencia`);
     await expect(page.getByText(tList("T-829")[0])).toBeVisible();
     await expect(page.getByText(t("T-120"))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });

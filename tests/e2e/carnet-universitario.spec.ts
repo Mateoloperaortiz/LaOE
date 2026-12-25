@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 
@@ -15,45 +15,45 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 test("«Hoy» pide el carnet, Ajustes lo guarda normalizado y el pendiente desaparece", async ({
   page,
 }) => {
-  const vaciado = await getDb()
+  const cleared = await getDb()
     .update(person)
     .set({ cardUid: null })
     .where(eq(person.email, E2E_MEMBER_EMAIL))
     .returning({ id: person.id });
-  expect(vaciado).toHaveLength(1);
+  expect(cleared).toHaveLength(1);
 
-  const [, teToca] = tList("T-4890");
+  const [, yourTurn] = tList("T-4890");
   const carnet = tList("T-4891")[6];
   await page.goto("/app");
-  const pendientes = page.getByRole("region", { name: teToca, exact: true });
-  const enlace = pendientes.getByRole("link", { name: carnet, exact: true });
-  await expect(enlace).toBeVisible();
-  await enlace.click();
+  const pending = page.getByRole("region", { name: yourTurn, exact: true });
+  const link = pending.getByRole("link", { name: carnet, exact: true });
+  await expect(link).toBeVisible();
+  await link.click();
   await expect(page).toHaveURL(/\/app\/ajustes#cardUid$/);
 
-  const contacto = page.getByRole("group", { name: t("T-1630") });
-  const guardar = contacto.getByRole("button", { name: t("T-253"), exact: true });
-  const campo = contacto.getByRole("textbox", { name: t("T-4100"), exact: true });
-  await expect(campo).toBeFocused();
-  await campo.fill("zz");
-  await guardar.click();
+  const contact = page.getByRole("group", { name: t("T-1630") });
+  const save = contact.getByRole("button", { name: t("T-253"), exact: true });
+  const field = contact.getByRole("textbox", { name: t("T-4100"), exact: true });
+  await expect(field).toBeFocused();
+  await field.fill("zz");
+  await save.click();
   await expect(page.getByText(t("T-4102")).first()).toBeVisible();
-  await expect(campo).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
 
-  await campo.fill("0a 1b 2c 3d");
+  await field.fill("0a 1b 2c 3d");
   await Promise.all([
     page.waitForResponse((response) => response.request().method() === "POST"),
-    guardar.click(),
+    save.click(),
   ]);
   await expect(page.getByText(t("T-259")).first()).toBeVisible();
-  await expect(campo).toHaveValue("0A 1B 2C 3D");
-  await sinViolaciones(page);
+  await expect(field).toHaveValue("0A 1B 2C 3D");
+  await expectNoViolations(page);
 
-  const guardado = await memberPerson();
-  expect(guardado?.cardUid).toBe("0A 1B 2C 3D");
+  const saved = await memberPerson();
+  expect(saved?.cardUid).toBe("0A 1B 2C 3D");
 
   await page.goto("/app");
   await expect(
-    page.getByRole("region", { name: teToca, exact: true }).getByRole("link", { name: carnet }),
+    page.getByRole("region", { name: yourTurn, exact: true }).getByRole("link", { name: carnet }),
   ).toHaveCount(0);
 });

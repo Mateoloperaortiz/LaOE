@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readReviewReply, reviewPacket } from "@/app/admin/avales/gh/packet";
 import { ghRubricInput } from "@/modules/people/domain/gh-review";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
 
 const rubric = {
   kind: "SANCTION" as const,
@@ -37,10 +38,7 @@ describe("La rúbrica es de GH y la consulta solo lleva evidencia desidentificad
     expect(ghRubricInput.safeParse({ ...rubric, ...bad }).success).toBe(false);
   });
   it("copia el sentido de los criterios y los respaldos sin copiar valores del aval", () => {
-    const form = new FormData();
-    form.set("C1", t("T-5774"));
-    form.set("C2", t("T-5776"));
-    form.set("note", "texto reservado");
+    const form = formData({ C1: t("T-5774"), C2: t("T-5776"), note: "texto reservado" });
     const record = {
       kind: "SANCTION" as const,
       cause: true,
@@ -68,8 +66,7 @@ describe("La rúbrica es de GH y la consulta solo lleva evidencia desidentificad
     expect(() => reviewPacket(record, rubric.criteria, form, code)).toThrow();
   });
   it("en postulación no comparte nombres de cargo o comité ni el semestre", () => {
-    const form = new FormData();
-    form.set("C1", t("T-5773"));
+    const form = formData({ C1: t("T-5773") });
     const fields = {
       kind: "CANDIDACY" as const,
       role: true,

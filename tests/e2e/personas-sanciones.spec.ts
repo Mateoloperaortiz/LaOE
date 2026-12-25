@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
@@ -14,20 +14,20 @@ import { currentTerm, memberPerson } from "./identities";
 // (ADR-196); la Persona 360 solo las muestra. El miembro de pruebas es VP de GH solo durante la
 // prueba.
 
-const marca = randomBytes(3).toString("hex");
+const stamp = randomBytes(3).toString("hex");
 const CAUSE = "e2e-Incumplió un compromiso con un aliado y presentó descargos por escrito";
 const REASON = "e2e-La junta revisó los descargos y levantó la sanción";
 
-async function sancionable() {
+async function sanctionable() {
   const current = await currentTerm();
-  const comite = await seedCommittee(`e2e-faltas-${marca}`, `Comité Faltas ${marca}`);
-  const target = await seedMember(`e2e-sancionable-${marca}@eafit.edu.co`, {
+  const committee = await seedCommittee(`e2e-faltas-${stamp}`, `Comité Faltas ${stamp}`);
+  const target = await seedMember(`e2e-sancionable-${stamp}@eafit.edu.co`, {
     firstName: "Persona",
-    lastName: `Sancionable ${marca}`,
+    lastName: `Sancionable ${stamp}`,
     source: "E2E",
   });
-  await seedCommitteeMembership(target, comite, current.id);
-  return { termId: current.id, target, name: `Persona Sancionable ${marca}` };
+  await seedCommitteeMembership(target, committee, current.id);
+  return { termId: current.id, target, name: `Persona Sancionable ${stamp}` };
 }
 
 test.describe("la VP de Gestión Humana", () => {
@@ -36,7 +36,7 @@ test.describe("la VP de Gestión Humana", () => {
   test("registra una falta grave en «Faltas» y después la anula con su motivo", async ({
     page,
   }) => {
-    const f = await sancionable();
+    const f = await sanctionable();
     const member = await memberPerson();
     await seedAppointment(member.id, f.termId, "VP_GH");
 
@@ -69,7 +69,7 @@ test.describe("la VP de Gestión Humana", () => {
     });
 
     await page.getByRole("link", { name: f.name }).click();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.getByLabel(t("T-2240"), { exact: true }).fill(REASON);
     await page.getByRole("button", { name: revokeLabel, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
@@ -90,7 +90,7 @@ test.describe("ADMIN", () => {
   test("ve las sanciones en la Persona 360 sin poder registrarlas ni anularlas", async ({
     page,
   }) => {
-    const f = await sancionable();
+    const f = await sanctionable();
 
     await page.goto(`/admin/personas/${f.target}?pestana=membresia`);
     const [recordLabel = "", revokeLabel = ""] = tList("T-2232");

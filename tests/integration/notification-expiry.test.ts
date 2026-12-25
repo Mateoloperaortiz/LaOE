@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -17,14 +17,12 @@ import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Un aviso puede traer su vencimiento y, vencido, no se entrega (ADR-122; DT-216, inciso c). El
 // reloj es el del poller: `drainOutbox` lo adelanta con `now` y nada espera de verdad. La fecha del
 // proceso queda quieta en el tick para que lo encolado nazca ahí y no a la hora en que corre la
 // prueba.
-
-const db = () => getDb();
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

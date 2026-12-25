@@ -15,25 +15,17 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
+import { termInput } from "../helpers/terms";
 import { truncateAll } from "./db";
 
 // Dos términos no comparten un día (ADR-118): el término vigente se deriva de la fecha (ADR-004),
 // así que un solape deja a `findTermContaining` eligiendo uno sin que nadie lo decida.
 
-const input = (code: string, startsOn: string, endsOn: string) => ({
-  code,
-  startsOn,
-  endsOn,
-  requiredOrdinaryAssemblies: 1,
-  permanenceGeneralNominal: 50,
-  permanenceCommitteeNominal: 60,
-});
-
 const create = (code: string, startsOn: string, endsOn: string) =>
-  runCommand(SYSTEM_ACTOR, (ctx) => createTerm(ctx, input(code, startsOn, endsOn)));
+  runCommand(SYSTEM_ACTOR, (ctx) => createTerm(ctx, termInput(code, startsOn, endsOn)));
 
 const update = (id: string, code: string, startsOn: string, endsOn: string) =>
-  runCommand(SYSTEM_ACTOR, (ctx) => updateTerm(ctx, id, input(code, startsOn, endsOn)));
+  runCommand(SYSTEM_ACTOR, (ctx) => updateTerm(ctx, id, termInput(code, startsOn, endsOn)));
 
 const overlap = (code: string) => t("T-3254", { término: code });
 
@@ -74,7 +66,7 @@ describe("términos sin solape", () => {
 
   it("dos altas a la vez sobre las mismas fechas: la segunda espera a la primera y recibe el error", async () => {
     const held = await holdCommand(SYSTEM_ACTOR, (ctx) =>
-      createTerm(ctx, input("2026-1", "2026-01-20", "2026-06-06")),
+      createTerm(ctx, termInput("2026-1", "2026-01-20", "2026-06-06")),
     );
     const { during, after } = await heldThenSettled(held, () =>
       create("2026-2", "2026-06-01", "2026-11-28"),
@@ -91,7 +83,7 @@ describe("términos sin solape", () => {
     const second = await create("2026-2", "2026-07-13", "2026-11-28");
     // Cada una vale contra lo confirmado; juntas dejarían del 15 al 30 de junio en los dos términos.
     const held = await holdCommand(SYSTEM_ACTOR, (ctx) =>
-      updateTerm(ctx, first.id, input("2026-1", "2026-01-20", "2026-06-30")),
+      updateTerm(ctx, first.id, termInput("2026-1", "2026-01-20", "2026-06-30")),
     );
     const { during, after } = await heldThenSettled(held, () =>
       update(second.id, "2026-2", "2026-06-15", "2026-11-28"),
@@ -118,7 +110,7 @@ describe("términos sin solape", () => {
       .where(eq(term.id, first.id));
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       updateTerm(ctx, first.id, {
-        ...input("2026-1", "2026-01-19", "2026-06-30"),
+        ...termInput("2026-1", "2026-01-19", "2026-06-30"),
         requiredOrdinaryAssemblies: 2,
       }),
     );

@@ -20,7 +20,6 @@ import { copyPattern } from "../helpers/copy";
 // número.
 
 // El Desglose trae la marca, y la marca carga sus fuentes con Next.
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
 
 type Counts = { attended: number; total: number };
 

@@ -1,19 +1,17 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import type { CheckInSource, CheckInStatus } from "@/modules/participation";
 import { buildLiveSnapshot, getOccasion } from "@/modules/participation";
 import { checkIn } from "@/modules/participation/schema";
 import { person } from "@/modules/people/schema";
 import { currentTermCode, seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { countQueries } from "../helpers/queries";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // La consola en vivo de una ocasión (ADR-035): cinco conteos por estado y los diez últimos
 // registros con nombre, hora, origen, estado y presencia. La consola lo pide cada 4 segundos: lo
 // que devuelve se fija primero, y después cuánto lee para armarlo.
-
-const db = () => getDb();
 
 const SOURCES: readonly CheckInSource[] = ["SELF_QR", "HOST", "ADMIN", "IMPORT"];
 const BASE = Date.parse("2026-03-02T19:00:00.000Z");

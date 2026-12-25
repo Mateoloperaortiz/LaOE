@@ -1,5 +1,4 @@
-// Lo que las pruebas reemplazan de Next para llamar una pantalla o una action sin servidor. Cada
-// archivo enchufa el módulo que necesite: `vi.mock("next/navigation", () => import("../helpers/next"))`.
+// Lo que `tests/next.ts` pone en lugar de Next para llamar una pantalla o una action sin servidor.
 // knip no sigue esa carga: por eso llevan `@public`.
 
 /** `next/font/local`: las piezas de marca cargan ahí sus fuentes, y fuera de Next no existe. */
@@ -35,10 +34,15 @@ export async function settle(action: Promise<unknown>): Promise<unknown> {
 }
 
 /** Lo que manda un formulario; un valor en lista va una vez por elemento. */
-export function formData(values: Record<string, string | string[]>): FormData {
+export function formData(values: Record<string, string | Blob | string[]>): FormData {
   const data = new FormData();
   for (const [name, value] of Object.entries(values)) {
     for (const item of [value].flat()) data.append(name, item);
   }
   return data;
+}
+
+/** Lo que manda el formulario de un recurso del kit del admin: el recurso, a dónde vuelve y sus campos. */
+export function kitForm(resource: string, values: Record<string, string | string[]>): FormData {
+  return formData({ __resource: resource, __returnTo: `/admin/${resource}`, ...values });
 }

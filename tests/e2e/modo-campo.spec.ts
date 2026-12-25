@@ -5,7 +5,7 @@ import { request } from "@/modules/crm/schema";
 import { checkIn } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion, seedRequest } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberIds } from "./identities";
 
@@ -14,10 +14,10 @@ import { memberIds } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json", viewport: { width: 390, height: 844 } });
 
-const [campoTitulo] = tList("T-4909");
-const [, escanear] = tList("T-4910");
-const [excusasTitulo, aprobarExcusa] = tList("T-4912");
-const [aprobar] = tList("T-592");
+const [titleField] = tList("T-4909");
+const [, scan] = tList("T-4910");
+const [excusesTitle, approveExcuse] = tList("T-4912");
+const [approve] = tList("T-592");
 
 test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente", async ({
   page,
@@ -30,20 +30,18 @@ test("la ocasión de hoy lleva al modo anfitrión, donde se aprueba lo pendiente
   await seedCheckIn(seeded.id, memberId, "PENDING");
 
   await page.goto("/admin/campo");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(campoTitulo);
-  const tarjeta = page
-    .locator(".admin-campo-tarjeta")
-    .filter({ hasText: "e2e-Campo ocasión de hoy" });
-  await expect(tarjeta).toContainText(t("T-4911", { n: 0, p: 1 }));
-  await sinViolaciones(page);
-  await tarjeta.getByRole("link", { name: escanear, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleField);
+  const card = page.locator(".admin-campo-tarjeta").filter({ hasText: "e2e-Campo ocasión de hoy" });
+  await expect(card).toContainText(t("T-4911", { n: 0, p: 1 }));
+  await expectNoViolations(page);
+  await card.getByRole("link", { name: scan, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/ocasiones/${seeded.id}/anfitrion`));
 
-  const pendientes = page.getByRole("region", { name: new RegExp(`^${t("T-591")}`) });
-  await expect(pendientes).toBeVisible();
-  await pendientes.getByRole("button", { name: aprobar, exact: true }).click();
+  const pending = page.getByRole("region", { name: new RegExp(`^${t("T-591")}`) });
+  await expect(pending).toBeVisible();
+  await pending.getByRole("button", { name: approve, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/ocasiones/${seeded.id}/anfitrion`));
-  await expect(pendientes).toBeHidden();
+  await expect(pending).toBeHidden();
   const [row] = await getDb()
     .select({ status: checkIn.status })
     .from(checkIn)
@@ -66,12 +64,12 @@ test("una excusa a tiempo se aprueba con un toque y vuelve al campo", async ({ p
   });
 
   await page.goto("/admin/campo");
-  const excusas = page.getByRole("region", { name: excusasTitulo, exact: true });
-  const tarjeta = excusas
+  const excuses = page.getByRole("region", { name: excusesTitle, exact: true });
+  const card = excuses
     .locator(".admin-campo-tarjeta")
     .filter({ hasText: "e2e-Campo asamblea con excusa" });
-  await expect(tarjeta).toBeVisible();
-  await tarjeta.getByRole("button", { name: aprobarExcusa, exact: true }).click();
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: approveExcuse, exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/campo\?.*decidida=APPROVED/);
   await expect
     .poll(async () => {
@@ -89,7 +87,7 @@ test("la Mesa ofrece el modo de campo en el celular y el menú lo lleva", async 
   await expect(page.getByRole("link", { name: t("T-4916"), exact: true })).toBeVisible();
   await page.getByRole("button", { name: t("T-1402") }).click();
   await expect(
-    page.getByRole("dialog").getByRole("link", { name: campoTitulo, exact: true }),
+    page.getByRole("dialog").getByRole("link", { name: titleField, exact: true }),
   ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole("link", { name: t("T-4916"), exact: true })).toBeHidden();

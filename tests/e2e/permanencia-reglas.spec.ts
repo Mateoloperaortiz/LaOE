@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedPermission, seedRule, seedTable } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import {
   currentTerm,
@@ -36,7 +36,7 @@ test.describe("GH", () => {
     await page.getByRole("button", { name: tList("T-715")[2] }).click();
     await expect(page.getByText(t("T-735", { n: 9 }))).toBeVisible();
     await expect(page.getByText(t("T-713", { v: 50, n: 45, nominal: 50 }))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.goto(`/admin/permanencia/reglas?termId=${termId}&comite=${slug}&accion=nueva`);
     const panel = page.getByRole("dialog");
@@ -54,7 +54,7 @@ test.describe("GH", () => {
       page.getByText(new RegExp(tList("T-738")[2].split(" {fecha}")[0] ?? "")),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: tList("T-715")[5] })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.getByRole("link", { name: tList("T-715")[3] }).click();
     await expect(page.getByRole("dialog")).toContainText(tList("T-737")[0]);
@@ -69,23 +69,23 @@ test.describe("GH", () => {
     await panel.getByLabel(tList("T-716")[3]).fill("5");
     await panel.getByLabel(tList("T-716")[5]).selectOption("GROUP_EVALUATED");
     await panel.getByLabel(tList("T-723")[0]).selectOption("GAP");
-    const equivalencia = panel.getByRole("group", { name: t("T-2615") });
+    const equivalence = panel.getByRole("group", { name: t("T-2615") });
     // El propio tipo no se ofrece, y el GT llega marcado porque siempre cumple el GAP (ADR-071).
     await expect(
-      equivalencia.getByRole("checkbox", { name: tList("T-725")[2], exact: true }),
+      equivalence.getByRole("checkbox", { name: tList("T-725")[2], exact: true }),
     ).toHaveCount(0);
-    await expect(equivalencia.getByRole("checkbox", { name: tList("T-725")[1] })).toBeChecked();
+    await expect(equivalence.getByRole("checkbox", { name: tList("T-725")[1] })).toBeChecked();
     await panel.getByRole("button", { name: t("T-253") }).click();
     await expect(page.getByText(t("T-259"))).toBeVisible();
 
-    const fila = page.getByRole("row", { name: /e2e-GAP con GT/ });
-    await fila.getByRole("link", { name: t("T-252") }).click();
+    const row = page.getByRole("row", { name: /e2e-GAP con GT/ });
+    await row.getByRole("link", { name: t("T-252") }).click();
     const gt = page
       .getByRole("dialog")
       .getByRole("group", { name: t("T-2615") })
       .getByRole("checkbox", { name: tList("T-725")[1] });
     await expect(gt).toBeChecked();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     // Quitarla se guarda y se respeta al releer: la marca solo es el punto de partida.
     await gt.uncheck();
@@ -128,7 +128,7 @@ test.describe("líder", () => {
     await page.goto(`/admin/comites/${slug}/permanencia`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(copyPattern("T-818"));
     await expect(page.getByRole("link", { name: tList("T-715")[0] })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.getByRole("link", { name: tList("T-715")[0] }).click();
     const panel = page.getByRole("dialog");
@@ -146,7 +146,7 @@ test.describe("líder", () => {
       .getByRole("link", { name: t("T-252") })
       .click();
     await expect(page.getByRole("dialog")).toContainText("e2e-Evento del comité");
-    const ajenaId = await seedRule(currentTermId, "e2e-ajena", {
+    const foreignId = await seedRule(currentTermId, "e2e-ajena", {
       scope: "GENERAL",
       committeeId: null,
       label: "e2e-Criterio ajeno",
@@ -156,7 +156,7 @@ test.describe("líder", () => {
       computation: "MANUAL",
       params: {},
     });
-    await page.goto(`/admin/comites/${slug}/permanencia?accion=editar&regla=${ajenaId}`);
+    await page.goto(`/admin/comites/${slug}/permanencia?accion=editar&regla=${foreignId}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(copyPattern("T-818"));
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("e2e-Criterio ajeno")).toHaveCount(0);

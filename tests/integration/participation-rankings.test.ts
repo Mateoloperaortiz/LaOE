@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { interaction } from "@/modules/crm/schema";
 import {
   adjustPointsAs,
@@ -28,9 +28,7 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 describe("tableros y ledger manual", () => {
   beforeEach(truncateAll);
@@ -39,55 +37,58 @@ describe("tableros y ledger manual", () => {
   it("separa nuevos y veteranos por el primer término, solo activos, con empates 1, 1, 3, 3 y puesto propio", async () => {
     const termId = await seedTerm(currentTermCode());
     const oldTermId = await seedTerm("2019-1");
-    const nueva = await seedMember("nueva@eafit.edu.co", { firstName: "Nueva", lastName: "Uno" });
-    const nuevo2 = await seedMember("nuevo2@eafit.edu.co", { firstName: "Nuevo", lastName: "Dos" });
-    const sinPuntos = await seedMember("sin@eafit.edu.co", {
+    const newcomer = await seedMember("nueva@eafit.edu.co", {
+      firstName: "Nueva",
+      lastName: "Uno",
+    });
+    const newcomer2 = await seedMember("nuevo2@eafit.edu.co", {
+      firstName: "Nuevo",
+      lastName: "Dos",
+    });
+    const withoutPoints = await seedMember("sin@eafit.edu.co", {
       firstName: "Sin",
       lastName: "Puntos",
     });
-    const veterana = await seedMember("vet@eafit.edu.co", { firstName: "Vete", lastName: "Rana" });
-    const licencia = await seedMember("lic@eafit.edu.co", {
+    const veteran = await seedMember("vet@eafit.edu.co", { firstName: "Vete", lastName: "Rana" });
+    const leave = await seedMember("lic@eafit.edu.co", {
       firstName: "En",
       lastName: "Licencia",
     });
     await db()
       .update(membership)
       .set({ firstTermId: oldTermId })
-      .where(eq(membership.personId, veterana));
-    await db()
-      .update(membership)
-      .set({ status: "ON_LEAVE" })
-      .where(eq(membership.personId, licencia));
+      .where(eq(membership.personId, veteran));
+    await db().update(membership).set({ status: "ON_LEAVE" }).where(eq(membership.personId, leave));
     const admin = await seedMember("admin@eafit.edu.co");
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: nueva, termId, points: 30, reason: "bono" },
+      { personId: newcomer, termId, points: 30, reason: "bono" },
     );
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: nuevo2, termId, points: 30, reason: "bono" },
+      { personId: newcomer2, termId, points: 30, reason: "bono" },
     );
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: veterana, termId, points: 50, reason: "bono" },
+      { personId: veteran, termId, points: 50, reason: "bono" },
     );
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: licencia, termId, points: 99, reason: "bono" },
+      { personId: leave, termId, points: 99, reason: "bono" },
     );
 
-    const nuevos = await peopleBoards(termId).rank("NEW");
-    expect(nuevos.map((item) => [item.rank, item.row.name, item.total])).toEqual([
+    const newcomers = await peopleBoards(termId).rank("NEW");
+    expect(newcomers.map((item) => [item.rank, item.row.name, item.total])).toEqual([
       [1, "Nueva Uno", 30],
       [1, "Nuevo Dos", 30],
       [3, "Persona Sintética", 0],
       [3, "Sin Puntos", 0],
     ]);
-    const veteranos = await peopleBoards(termId).rank("VETERAN");
-    expect(veteranos.map((item) => item.row.name)).toEqual(["Vete Rana"]);
-    const mine = await peopleBoards(termId).position(sinPuntos, termId);
+    const veterans = await peopleBoards(termId).rank("VETERAN");
+    expect(veterans.map((item) => item.row.name)).toEqual(["Vete Rana"]);
+    const mine = await peopleBoards(termId).position(withoutPoints, termId);
     expect(mine).toEqual({ board: "NEW", rank: null, total: 0, of: 2 });
-    const hers = await peopleBoards(termId).position(nueva, termId);
+    const hers = await peopleBoards(termId).position(newcomer, termId);
     expect(hers.rank).toBe(1);
   });
 

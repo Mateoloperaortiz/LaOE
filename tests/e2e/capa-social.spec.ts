@@ -4,7 +4,7 @@ import { adjustPointsAs, giveApplauseAs } from "@/modules/participation";
 import { createGoal, createReward } from "@/modules/participation/domain/goals";
 import { tList } from "@/shared/copy";
 import { seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberIds } from "./identities";
 
@@ -14,19 +14,19 @@ import { memberIds } from "./identities";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 test.describe.configure({ mode: "serial" });
 
-const [, casilla, , guardarComunidad] = tList("T-4965");
-const [aplaudir, aQuien, mensaje] = tList("T-4972");
-const [, reclamar, reclamada] = tList("T-4978");
+const [, cell, , saveCommunity] = tList("T-4965");
+const [applaud, toWhom, message] = tList("T-4972");
+const [, claim, claimed] = tList("T-4978");
 
 test("prender la actividad abre la liga, que empieza en Bronce", async ({ page }) => {
   await page.goto("/app/ajustes#notificaciones");
-  await page.getByRole("checkbox", { name: casilla, exact: true }).check();
-  await page.getByRole("button", { name: guardarComunidad, exact: true }).click();
+  await page.getByRole("checkbox", { name: cell, exact: true }).check();
+  await page.getByRole("button", { name: saveCommunity, exact: true }).click();
   await expect(page.getByText(tList("T-4966")[0], { exact: true })).toBeVisible();
 
   await page.goto("/app/juegos/liga");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(tList("T-4983")[0]);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("se aplaude en el muro del comité y un aplauso recibido sale en «Yo»", async ({ page }) => {
@@ -37,11 +37,11 @@ test("se aplaude en el muro del comité y un aplauso recibido sale en «Yo»", a
   await seedCommitteeMembership(mate, committeeId, termId);
 
   await page.goto("/app/comites/e2e-social-muro/muro");
-  await page.getByLabel(aQuien, { exact: true }).selectOption({ index: 0 });
-  await page.getByLabel(mensaje, { exact: true }).fill("Gracias por la logística de ayer");
-  await page.getByRole("button", { name: aplaudir, exact: true }).click();
+  await page.getByLabel(toWhom, { exact: true }).selectOption({ index: 0 });
+  await page.getByLabel(message, { exact: true }).fill("Gracias por la logística de ayer");
+  await page.getByRole("button", { name: applaud, exact: true }).click();
   await expect(page).toHaveURL(/aplauso=1/);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await giveApplauseAs(
     { personId: mate, ip: null },
@@ -76,9 +76,9 @@ test("la meta del parche sale en «Hoy» y una recompensa alcanzada se reclama",
   );
 
   await page.goto("/app/gh-points");
-  const recompensa = page.locator("#recompensas li").filter({ hasText: "e2e-Social sticker" });
-  await recompensa.getByRole("button", { name: reclamar, exact: true }).click();
+  const reward = page.locator("#recompensas li").filter({ hasText: "e2e-Social sticker" });
+  await reward.getByRole("button", { name: claim, exact: true }).click();
   await expect(
     page.locator("#recompensas li").filter({ hasText: "e2e-Social sticker" }),
-  ).toContainText(reclamada);
+  ).toContainText(claimed);
 });

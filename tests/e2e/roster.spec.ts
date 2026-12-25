@@ -5,12 +5,12 @@ import { getDb } from "@/db/client";
 import { page as contentPage } from "@/modules/content/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCommittee, seedTerm } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_EMAIL } from "./identities";
 import { signInWithCode } from "./sessions";
-import { pasarStepUp } from "./stepup";
+import { passStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -22,7 +22,7 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
   test.setTimeout(120_000);
   await page.goto("/admin/personas/importar");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-509")[1]);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.getByLabel(t("T-476")).setInputFiles({
     name: "roster-e2e.csv",
     mimeType: "text/csv",
@@ -43,7 +43,7 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
   await expect(page).toHaveURL(/paso=revision/);
   await expect(page.getByText(t("T-166", { n: 3, m: 0, k: 0 }))).toBeVisible();
   await expect(page.getByRole("cell", { name: "e2e-roster-rosa@eafit.edu.co" })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await expect(page.getByRole("button", { name: tList("T-479")[2] })).toHaveCount(0);
   await page.getByRole("link", { name: t("T-1476") }).click();
@@ -59,7 +59,7 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
   await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
-  await pasarStepUp(page);
+  await passStepUp(page);
   await expect(page).toHaveURL(/\/admin\/personas\/importar\?job=/);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page.getByText(t("T-487", { n: 3, m: 0 }))).toBeVisible();
@@ -126,7 +126,7 @@ test("la reautenticación conserva una propuesta de líder desmarcada", async ({
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   expect(decodeURIComponent(page.url())).not.toContain(email);
-  await pasarStepUp(page);
+  await passStepUp(page);
   await expect(page).toHaveURL(/paso=confirmacion/);
   await expect(page.getByRole("checkbox")).not.toBeChecked();
   await page.getByRole("button", { name: tList("T-479")[2] }).click();

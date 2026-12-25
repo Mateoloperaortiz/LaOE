@@ -24,10 +24,10 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-16T15:00:00Z");
-const actor = (personId: string) => ({ personId, ip: null });
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);

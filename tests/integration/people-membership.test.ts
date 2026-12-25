@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantPermission } from "@/modules/identity/domain/permissions";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
@@ -37,9 +37,7 @@ import {
   seedVeteran,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 async function openSession(personId: string): Promise<string> {
   const { token } = await createSession(db(), {
@@ -114,13 +112,13 @@ describe("salida, reactivación y anonimización", () => {
   beforeEach(truncateAll);
 
   it("la licencia exige regreso dentro de un año y al volver retoma la condición que tenía (ADR-060 regla 10)", async () => {
-    const previo = await seedTerm("2026-1");
+    const previous = await seedTerm("2026-1");
     const personId = await seedMember("condicion@eafit.edu.co", { entryTermCode: "2026-1" });
-    await seedMembershipTerm(personId, previo, true);
-    const hoy = new Date("2026-06-01T15:00:00Z");
+    await seedMembershipTerm(personId, previous, true);
+    const today = new Date("2026-06-01T15:00:00Z");
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        changeMembershipStatus(ctx, personId, { to: "ON_LEAVE", reason: "Sin fecha" }, hoy),
+        changeMembershipStatus(ctx, personId, { to: "ON_LEAVE", reason: "Sin fecha" }, today),
       ),
     ).rejects.toThrow(new DomainError(t("T-2274"), "leaveUntil"));
     await expect(
@@ -129,7 +127,7 @@ describe("salida, reactivación y anonimización", () => {
           ctx,
           personId,
           { to: "ON_LEAVE", reason: "Muy larga", leaveUntil: "2027-06-02" },
-          hoy,
+          today,
         ),
       ),
     ).rejects.toThrow(copyPattern("T-2275"));
@@ -138,7 +136,7 @@ describe("salida, reactivación y anonimización", () => {
         ctx,
         personId,
         { to: "ON_LEAVE", reason: "Intercambio", leaveUntil: "2027-06-01" },
-        hoy,
+        today,
       ),
     );
     const leaveUntilOf = async () =>
@@ -155,7 +153,7 @@ describe("salida, reactivación y anonimización", () => {
       changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Volvió" }),
     );
     expect(await leaveUntilOf()).toBeNull();
-    const condiciones = await db()
+    const conditions = await db()
       .select({
         termId: membershipTerm.termId,
         probation: membershipTerm.probation,
@@ -163,8 +161,8 @@ describe("salida, reactivación y anonimización", () => {
       })
       .from(membershipTerm)
       .where(eq(membershipTerm.personId, personId));
-    expect(condiciones).toHaveLength(2);
-    const actual = condiciones.find((row) => row.termId !== previo);
+    expect(conditions).toHaveLength(2);
+    const actual = conditions.find((row) => row.termId !== previous);
     expect(actual).toMatchObject({ probation: true, reason: t("T-2276") });
   });
 
@@ -173,9 +171,9 @@ describe("salida, reactivación y anonimización", () => {
    * ventana; en prueba salvo que se diga que no.
    */
   async function onLeaveWithProbation(email: string, probation = true) {
-    const previo = await seedTerm("2026-1");
+    const previous = await seedTerm("2026-1");
     const personId = await seedMember(email, { entryTermCode: "2026-1" });
-    await seedMembershipTerm(personId, previo, probation);
+    await seedMembershipTerm(personId, previous, probation);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       changeMembershipStatus(
         ctx,
@@ -196,13 +194,16 @@ describe("salida, reactivación y anonimización", () => {
         .select({ termId: membershipTerm.termId, probation: membershipTerm.probation })
         .from(membershipTerm)
         .where(eq(membershipTerm.personId, personId));
-    return { previo, personId, saved, conditions };
+    return { previous, personId, saved, conditions };
   }
 
   it("quien vuelve de licencia pasando por honorario retoma la condición que tenía (ADR-118 regla 8)", async () => {
     const actual = await seedTerm();
     // Salió como nueva y sin prueba: con una prueba guardada no pasaría a honoraria (ADR-120).
-    const { previo, personId, saved } = await onLeaveWithProbation("honoraria@eafit.edu.co", false);
+    const { previous, personId, saved } = await onLeaveWithProbation(
+      "honoraria@eafit.edu.co",
+      false,
+    );
     expect((await honoraryFacts(personId)).benefitsBlocked).toBe(false);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       changeMembershipStatus(ctx, personId, { to: "HONORARY", reason: "Pasa a honoraria" }),
@@ -217,7 +218,7 @@ describe("salida, reactivación y anonimización", () => {
     );
 
     expect(await saved()).toBeNull();
-    const retomadas = await db()
+    const resumed = await db()
       .select({
         termId: membershipTerm.termId,
         probation: membershipTerm.probation,
@@ -225,9 +226,9 @@ describe("salida, reactivación y anonimización", () => {
       })
       .from(membershipTerm)
       .where(eq(membershipTerm.personId, personId));
-    expect(retomadas.sort((a, b) => a.termId.localeCompare(b.termId))).toEqual(
+    expect(resumed.sort((a, b) => a.termId.localeCompare(b.termId))).toEqual(
       [
-        { termId: previo, probation: false, resumedNew: false },
+        { termId: previous, probation: false, resumedNew: false },
         { termId: actual, probation: false, resumedNew: true },
       ].sort((a, b) => a.termId.localeCompare(b.termId)),
     );
@@ -237,10 +238,10 @@ describe("salida, reactivación y anonimización", () => {
   // honorario (ADR-061), aunque en el semestre vigente no tenga ninguna fila.
   it("quien salió a licencia en prueba en un semestre anterior no pasa a honorario", async () => {
     await seedTerm();
-    const { personId, saved, conditions, previo } =
+    const { personId, saved, conditions, previous } =
       await onLeaveWithProbation("congelada@eafit.edu.co");
     // En el semestre vigente no tiene fila: la prueba vive solo en la condición guardada.
-    expect(await conditions()).toEqual([{ termId: previo, probation: true }]);
+    expect(await conditions()).toEqual([{ termId: previous, probation: true }]);
 
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -248,11 +249,11 @@ describe("salida, reactivación y anonimización", () => {
       ),
     ).rejects.toThrow(new DomainError(t("T-2331"), "personId"));
 
-    const [quedo] = await db()
+    const [after] = await db()
       .select({ status: membership.status })
       .from(membership)
       .where(eq(membership.personId, personId));
-    expect(quedo?.status).toBe("ON_LEAVE");
+    expect(after?.status).toBe("ON_LEAVE");
     expect(await saved()).toEqual([
       expect.objectContaining({ committeeId: null, probation: true }),
     ]);
@@ -261,10 +262,13 @@ describe("salida, reactivación y anonimización", () => {
   it("la lectura de elegibilidad a honorario da por bloqueado a quien está en licencia con una prueba guardada", async () => {
     await seedTerm();
     const { personId } = await onLeaveWithProbation("ficha@eafit.edu.co");
-    const { personId: sinPrueba } = await onLeaveWithProbation("ficha.limpia@eafit.edu.co", false);
+    const { personId: withoutProbation } = await onLeaveWithProbation(
+      "ficha.limpia@eafit.edu.co",
+      false,
+    );
     // Un historial que cumple cuatro de los cinco requisitos (cargo de comité, macroevento, junta y
     // comité de trabajo): entre las dos personas lo único que cambia es la prueba con la que salió una.
-    const historial = {
+    const history = {
       terms: [
         { id: "t1", code: "2024-1", endsOn: "2024-06-01" },
         { id: "t2", code: "2024-2", endsOn: "2024-12-01" },
@@ -277,15 +281,15 @@ describe("salida, reactivación y anonimización", () => {
       boardTermIds: ["t1", "t2"],
       workCommitteeTermIds: ["t1", "t2"],
     };
-    const elegible = async (id: string) =>
+    const eligible = async (id: string) =>
       honoraryEligibility({
-        ...historial,
+        ...history,
         benefitsBlocked: (await honoraryFacts(id)).benefitsBlocked === true,
       }).eligible;
 
     expect((await honoraryFacts(personId)).benefitsBlocked).toBe(true);
-    expect(await elegible(sinPrueba)).toBe(true);
-    expect(await elegible(personId)).toBe(false);
+    expect(await eligible(withoutProbation)).toBe(true);
+    expect(await eligible(personId)).toBe(false);
   });
 
   // ADR-120, lo que no cambia: quien ya es honorario con una prueba guardada, porque pasó antes de
@@ -293,7 +297,7 @@ describe("salida, reactivación y anonimización", () => {
   // el comando ya no deja llegar a él.
   it("quien ya es honorario con una prueba guardada la retoma al volver a activo", async () => {
     const actual = await seedTerm();
-    const { previo, personId, saved, conditions } =
+    const { previous, personId, saved, conditions } =
       await onLeaveWithProbation("antes@eafit.edu.co");
     await db()
       .update(membership)
@@ -308,13 +312,13 @@ describe("salida, reactivación y anonimización", () => {
     );
 
     expect(await saved()).toBeNull();
-    const porTermino = (a: { termId: string }, b: { termId: string }) =>
+    const byTerm = (a: { termId: string }, b: { termId: string }) =>
       a.termId.localeCompare(b.termId);
-    expect((await conditions()).sort(porTermino)).toEqual(
+    expect((await conditions()).sort(byTerm)).toEqual(
       [
-        { termId: previo, probation: true },
+        { termId: previous, probation: true },
         { termId: actual, probation: true },
-      ].sort(porTermino),
+      ].sort(byTerm),
     );
   });
 
@@ -335,14 +339,14 @@ describe("salida, reactivación y anonimización", () => {
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       reactivateMembership(ctx, personId, { reason: "Vuelve" }),
     );
-    const estado = async () =>
+    const status = async () =>
       (
         await db()
           .select({ status: membership.status })
           .from(membership)
           .where(eq(membership.personId, personId))
       )[0]?.status;
-    expect(await estado()).toBe("ACTIVE");
+    expect(await status()).toBe("ACTIVE");
     expect(await saved()).toEqual([
       expect.objectContaining({ committeeId: null, probation: true }),
     ]);
@@ -352,13 +356,13 @@ describe("salida, reactivación y anonimización", () => {
       changeMembershipStatus(ctx, personId, { to: "HONORARY", reason: "Pasa a honoraria" }),
     );
 
-    expect(await estado()).toBe("HONORARY");
+    expect(await status()).toBe("HONORARY");
     expect(await saved()).toBeNull();
   });
 
   // Conducta de hoy, sin elegir: depende de que haya huecos entre términos.
   it("volver de licencia un día sin semestre vigente pierde la condición guardada (decisión abierta 27)", async () => {
-    const { previo, personId, saved, conditions } =
+    const { previous, personId, saved, conditions } =
       await onLeaveWithProbation("hueco@eafit.edu.co");
 
     await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -371,7 +375,7 @@ describe("salida, reactivación y anonimización", () => {
     );
 
     expect(await saved()).toBeNull();
-    expect(await conditions()).toEqual([{ termId: previo, probation: true }]);
+    expect(await conditions()).toEqual([{ termId: previous, probation: true }]);
   });
 
   it("dar de baja depura lo que no es historia y registra los consentimientos; reactivar recupera el perfil", async () => {

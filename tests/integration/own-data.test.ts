@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { drainOutbox } from "../helpers/outbox";
 import "@/modules/crm/jobs";
@@ -31,9 +31,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 describe("datos propios desde Ajustes", () => {
   beforeEach(truncateAll);

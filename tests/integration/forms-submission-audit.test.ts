@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import { getPublicForm, submitFormAs } from "@/modules/forms";
-import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
-import { seedForm, seedMember } from "../factories";
+import { submitFormAs } from "@/modules/forms";
+import { seedMember } from "../factories";
+import { openForm } from "../helpers/forms";
+import { anonymize } from "../helpers/gh";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -12,13 +13,6 @@ import { truncateAll } from "./db";
 // toca: lo que guarde junto al id de la persona se queda.
 
 const admin = { personId: null, ip: null };
-
-async function openForm(slug: string, overrides: Parameters<typeof seedForm>[1] = {}) {
-  await seedForm(slug, { fields: [], ...overrides });
-  const view = await getPublicForm(slug);
-  if (!view) throw new Error("form");
-  return view;
-}
 
 /** Lo que quedó en `after` de cada `submission.received`. */
 async function receivedAudits(): Promise<unknown[]> {
@@ -33,7 +27,7 @@ describe("auditoría de una respuesta a un formulario", () => {
   it("la respuesta de un miembro queda con su id y el de la respuesta, sin su correo, y así sigue después de anonimizarlo", async () => {
     const email = "responde.interno@eafit.edu.co";
     const personId = await seedMember(email, { firstName: "Ana" });
-    const view = await openForm("encuesta-interna", { audience: "MEMBERS" });
+    const { view } = await openForm("encuesta-interna", { fields: [], audience: "MEMBERS" });
     const result = await submitFormAs({ personId, email, firstName: "Ana" }, view, {
       answers: {},
       consent: false,
@@ -43,8 +37,7 @@ describe("auditoría de una respuesta a un formulario", () => {
 
     expect(await receivedAudits()).toEqual([{ submissionId: result.submissionId, personId }]);
 
-    await requestDeletionAs({ personId, ip: null });
-    await anonymizePersonAs(admin, personId);
+    await anonymize(personId);
     await drainOutbox();
     // El par que volvía a identificar a la persona era su id junto a su correo: ya no se escribe.
     const audits = await receivedAudits();
@@ -54,7 +47,7 @@ describe("auditoría de una respuesta a un formulario", () => {
 
   it("la respuesta pública de alguien que no es persona de la casa queda identificada por el id de la respuesta", async () => {
     const email = "visitante@example.com";
-    const view = await openForm("contacto", { actions: { createPerson: false } });
+    const { view } = await openForm("contacto", { fields: [], actions: { createPerson: false } });
     const result = await submitFormAs(null, view, {
       identity: { firstName: "Lu", lastName: "Gómez", email },
       answers: {},

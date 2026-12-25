@@ -29,3 +29,7 @@ export const hostNotFound = (hostname: string) =>
     syscall: "getaddrinfo",
     hostname,
   });
+
+/** Un error con código, como los de Postgres y los de red. */
+export const withCode = (message: string, code: unknown) =>
+  Object.assign(new Error(message), { code });

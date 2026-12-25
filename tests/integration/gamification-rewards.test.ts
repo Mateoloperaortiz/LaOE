@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { isCheckViolation } from "@/db/errors";
 import { runCommand } from "@/db/tx";
 import { closeTermPointsAs, reverseEntryAs } from "@/modules/participation/domain/commands";
@@ -23,12 +23,11 @@ import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { seedBooster, seedChallenge, seedMember, seedParticipation, seedTerm } from "../factories";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Economía de la gamificación (ADR-067): reserva con cupo, entrega en el ledger, ciclo del booster,
 // liberación, reversión e idempotencia, todo dentro de la transacción.
 
-const db = () => getDb();
 const CAPS = { daily: 20, weekly: 60 };
 const REASONS = { base: "Reto sintético", extra: "Impulso sintético" };
 

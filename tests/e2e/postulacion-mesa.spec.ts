@@ -101,14 +101,14 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     await expect(area.getByRole("listitem").filter({ hasText: name })).toContainText("Pendiente");
 
     // ADMIN ve la postulación y no la decide.
-    const [approve, , , loDecide] = tList("T-5086");
+    const [approve, , , decidedBy] = tList("T-5086");
     await page.goto("/admin/avales");
     await page
       .getByRole("link")
       .filter({ hasText: `Reportada ${key}` })
       .click();
     await expect(
-      page.getByText(loDecide.replace("{cargo}", tLabels("T-444", APPOINTMENT_KINDS).VP_GH)),
+      page.getByText(decidedBy.replace("{cargo}", tLabels("T-444", APPOINTMENT_KINDS).VP_GH)),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
 

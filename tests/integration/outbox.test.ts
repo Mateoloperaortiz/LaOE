@@ -1,6 +1,6 @@
 import { asc, count, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { type CommandContext, enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { BACKOFF_MS } from "@/jobs/backoff";
 import { drain, processOne, restoreTakenKeys, startPoller } from "@/jobs/poller";
@@ -11,12 +11,12 @@ import { listOutbox, retryDeadLetter } from "@/modules/system/domain/outbox";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { backendPid, deferred, holdCommand, waitingOn } from "../helpers/locks";
 import { captureLogs, recordsOf } from "../helpers/logs";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 /** Un reloj quieto en el instante dado: el poller recibe su reloj como función (ADR-118). */
 const at = (instant: Date) => () => instant;
+
+const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
 
 describe("poller del outbox", () => {
   beforeEach(async () => {
@@ -299,8 +299,6 @@ describe("poller del outbox", () => {
       await started.promise;
       return { seen, running, release: () => gate.resolve() };
     }
-
-    const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
 
     it("no se pierde: entra como evento nuevo y se procesa después del que estaba en curso", async () => {
       const held = await holdAfterReading();
@@ -600,8 +598,6 @@ describe("poller del outbox", () => {
       const after = (ms: number) => new Date(START.getTime() + ms);
       const emit = (now: Date) =>
         enqueueEvent(db(), { type: "test.crash", payload: {}, dedupeKey: KEY }, now);
-      const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
-
       it("con un emit de su clave en cada corrida, el evento que tumba el proceso corre cinco veces en total, con su espera, y deja un solo dead letter", async () => {
         let now = START;
         let runs = 0;

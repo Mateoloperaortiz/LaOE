@@ -318,7 +318,7 @@ const prize = (source: "CHALLENGE" | "CHECKIN", status: string, reason: string |
 
 /** Motivos automáticos con que el reto presencial cierra su entrega (ADR-111). */
 const notApproved = t("T-2579", { actividad: TITLE });
-const annulled = (motivo: string) => t("T-2580", { actividad: TITLE, motivo });
+const annulled = (reason: string) => t("T-2580", { actividad: TITLE, motivo: reason });
 const excusedDelivery = t("T-3205", { actividad: TITLE });
 /** El premio de la asistencia excusada se libera con el estado, no con el texto de la persona. */
 const excusedLabel = tList("T-597")[4] ?? "";

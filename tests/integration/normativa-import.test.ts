@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +22,7 @@ import { grantPermissionAs, listSessionsFor } from "@/modules/identity";
 import { changeMembershipStatus, getMemberSummary } from "@/modules/people";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { deleteObject, getObject } from "@/shared/adapters/storage";
+import { sha256 } from "../../scripts/lib/sha256";
 import { leaveUntilSoon, seedMember } from "../factories";
 import { sampleNormativaPdf } from "../helpers/pdf";
 import { truncateAll } from "./db";
@@ -30,10 +31,6 @@ import { isTestDatabaseUrl } from "./test-database";
 const runFile = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
 let directory = "";
-
-function hash(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
 
 /** Solo las variables de la base/bucket de pruebas; el hijo nunca carga.env ni hereda NODE_OPTIONS. */
 function childEnvironment(): NodeJS.ProcessEnv {
@@ -105,7 +102,7 @@ async function fixture(kind: "ESTATUTOS" | "REGLAMENTO" = "ESTATUTOS", wrongHash
     kind,
     source: `${name}.pdf`,
     pages: 2,
-    sha256: wrongHash ? "0".repeat(64) : hash(pdf),
+    sha256: wrongHash ? "0".repeat(64) : sha256(pdf),
     units: [
       {
         key: "art-1",
@@ -149,7 +146,7 @@ async function fixture(kind: "ESTATUTOS" | "REGLAMENTO" = "ESTATUTOS", wrongHash
       title: `${kind} sintéticos del CLI`,
       version: "2040-05-08",
       audience: "MEMBERS",
-      assets: { organigrama: { path: `${name}.png`, sha256: hash(png) } },
+      assets: { organigrama: { path: `${name}.png`, sha256: sha256(png) } },
     },
     pdf,
     png,
@@ -228,7 +225,7 @@ describe("comando operativo de normativa", () => {
         status: "DRAFT",
         articleCount: 1,
         unitCount: 2,
-        sha256: hash(input.pdf),
+        sha256: sha256(input.pdf),
         uploadedById: actorId,
       });
       expect(document.contentSha256).toMatch(/^[a-f0-9]{64}$/);
@@ -245,7 +242,7 @@ describe("comando operativo de normativa", () => {
         height: 96,
         uploadedById: actorId,
       });
-      expect(hash(await getObject(image.objectKey))).toBe(hash(input.png));
+      expect(sha256(await getObject(image.objectKey))).toBe(sha256(input.png));
       expect(detail?.articles[0]?.blocks).toContainEqual({
         type: "image",
         assetId: image.id,

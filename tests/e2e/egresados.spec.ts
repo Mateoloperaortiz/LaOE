@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 // Galería de egresados (ADR-030): el seed sintético trae egresados de varios años con consentimiento.
@@ -26,5 +26,5 @@ test("la galería de egresados muestra un cartel por año y pasa axe", async ({ 
       .first(),
   ).toBeVisible();
   await expect(page.locator("main")).not.toContainText("@eafit.edu.co");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });

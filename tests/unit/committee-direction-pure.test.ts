@@ -18,14 +18,14 @@ const general: RoleState = {
   isLeadership: true,
   required: true,
 };
-const financiero: RoleState = {
+const financial: RoleState = {
   roleCode: "FINANCIERO",
   roleLabel: "Financiero",
   coDirector: false,
   isLeadership: true,
   required: true,
 };
-const logistica: RoleState = {
+const logistics: RoleState = {
   roleCode: "LOGISTICA",
   roleLabel: "Logística",
   coDirector: false,
@@ -35,7 +35,7 @@ const logistica: RoleState = {
 const coGeneral: RoleState = { ...general, coDirector: true };
 
 const admin: DirectionActor = { isAdmin: true, capabilities: new Set(["ROSTER", "DIRECTION"]) };
-const generalDelComite: DirectionActor = {
+const committeeGeneral: DirectionActor = {
   isAdmin: false,
   capabilities: new Set(["ROSTER", "DIRECTION", "PERMANENCE"]),
 };
@@ -45,13 +45,13 @@ describe("etiqueta de los cargos", () => {
   it("compone uno, dos o varios cargos y marca la codirección", () => {
     expect(committeeRolesLabel([], "Miembro")).toBe("Miembro");
     expect(committeeRolesLabel([general], "Miembro")).toBe("General");
-    expect(committeeRolesLabel([general, logistica], "Miembro")).toBe(
+    expect(committeeRolesLabel([general, logistics], "Miembro")).toBe(
       t("T-2178", { lista: "General", último: "Logística" }),
     );
     expect(
       committeeRolesLabel(
         [
-          financiero,
+          financial,
           { roleCode: "PUBLICIDAD", roleLabel: "Publicidad", coDirector: false },
           { roleCode: "RELACIONES_PUBLICAS", roleLabel: "Relaciones Públicas", coDirector: true },
         ],
@@ -70,12 +70,12 @@ describe("guardas de un cambio de cargos", () => {
   it("nadie toca su propia fila salvo ADMIN", () => {
     expect(checkRolesChange({ actor: gh, isSelf: true, current: [], target: [] })).toBe("T-2163");
     expect(
-      checkRolesChange({ actor: admin, isSelf: true, current: [], target: [logistica] }),
+      checkRolesChange({ actor: admin, isSelf: true, current: [], target: [logistics] }),
     ).toBeNull();
   });
 
   it("la codirección solo aplica a cargos de dirección", () => {
-    const apoyoCo: RoleState = {
+    const supportCoDirector: RoleState = {
       roleCode: "APOYO",
       roleLabel: "Apoyo",
       coDirector: true,
@@ -83,29 +83,34 @@ describe("guardas de un cambio de cargos", () => {
       required: false,
     };
     expect(
-      checkRolesChange({ actor: generalDelComite, isSelf: false, current: [], target: [apoyoCo] }),
+      checkRolesChange({
+        actor: committeeGeneral,
+        isSelf: false,
+        current: [],
+        target: [supportCoDirector],
+      }),
     ).toBe("T-2169");
   });
 
   it("asignar o quitar un cargo de dirección exige nombrar cargos", () => {
-    expect(checkRolesChange({ actor: gh, isSelf: false, current: [], target: [logistica] })).toBe(
+    expect(checkRolesChange({ actor: gh, isSelf: false, current: [], target: [logistics] })).toBe(
       "T-2167",
     );
-    expect(checkRolesChange({ actor: gh, isSelf: false, current: [logistica], target: [] })).toBe(
+    expect(checkRolesChange({ actor: gh, isSelf: false, current: [logistics], target: [] })).toBe(
       "T-2167",
     );
     expect(checkRolesChange({ actor: gh, isSelf: false, current: [], target: [] })).toBeNull();
     expect(
       checkRolesChange({
-        actor: generalDelComite,
+        actor: committeeGeneral,
         isSelf: false,
         current: [],
-        target: [logistica],
+        target: [logistics],
       }),
     ).toBeNull();
     expect(
       checkRolesChange({
-        actor: generalDelComite,
+        actor: committeeGeneral,
         isSelf: false,
         current: [],
         target: [coGeneral],
@@ -116,39 +121,39 @@ describe("guardas de un cambio de cargos", () => {
   it("un director no deja un cargo obligatorio sin titular; ADMIN sí", () => {
     expect(
       checkRolesChange({
-        actor: generalDelComite,
+        actor: committeeGeneral,
         isSelf: false,
-        current: [financiero],
-        target: [logistica],
+        current: [financial],
+        target: [logistics],
       }),
     ).toBe("T-2168");
     expect(
       checkRolesChange({
-        actor: generalDelComite,
+        actor: committeeGeneral,
         isSelf: false,
-        current: [financiero],
-        target: [financiero, logistica],
+        current: [financial],
+        target: [financial, logistics],
       }),
     ).toBeNull();
     expect(
       checkRolesChange({
-        actor: generalDelComite,
+        actor: committeeGeneral,
         isSelf: false,
         current: [coGeneral],
         target: [],
       }),
     ).toBeNull();
     expect(
-      checkRolesChange({ actor: admin, isSelf: false, current: [financiero], target: [] }),
+      checkRolesChange({ actor: admin, isSelf: false, current: [financial], target: [] }),
     ).toBeNull();
   });
 
   it("nombra el cargo obligatorio que quedaría vacante en el texto del error", () => {
-    expect(vacatedRequiredRole([financiero], [logistica])?.roleCode).toBe("FINANCIERO");
+    expect(vacatedRequiredRole([financial], [logistics])?.roleCode).toBe("FINANCIERO");
     expect(vacatedRequiredRole([coGeneral], [])).toBeNull();
-    expect(rolesChangeMessage("T-2168", [financiero], [])).toContain(
+    expect(rolesChangeMessage("T-2168", [financial], [])).toContain(
       t("T-2168", { cargo: "Financiero" }),
     );
-    expect(rolesChangeMessage("T-2167", [], [logistica])).toContain(t("T-2167"));
+    expect(rolesChangeMessage("T-2167", [], [logistics])).toContain(t("T-2167"));
   });
 });

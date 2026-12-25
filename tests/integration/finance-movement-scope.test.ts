@@ -51,8 +51,8 @@ async function openBudgetFor(committeeId: string) {
   const lines = (await getBudgetSummary(id))?.rawLines ?? [];
   return {
     id,
-    logistica: lines.find((line) => line.name === "Logística")?.id ?? "",
-    alimentacion: lines.find((line) => line.name === "Alimentación")?.id ?? "",
+    logistics: lines.find((line) => line.name === "Logística")?.id ?? "",
+    catering: lines.find((line) => line.name === "Alimentación")?.id ?? "",
   };
 }
 
@@ -75,9 +75,9 @@ async function setup() {
     riskJustification: "Actividad de rutina, sin publicaciones sensibles",
   });
   // El aval lo decide la Presidencia por su cargo (ADR-195).
-  const presidencia = await seedMember("presidencia.movimientos@eafit.edu.co");
-  await seedAppointment(presidencia, await seedTerm(), "PRESIDENT");
-  await decideEventApprovalAs({ personId: presidencia, ip: null }, approvalId, {
+  const presidency = await seedMember("presidencia.movimientos@eafit.edu.co");
+  await seedAppointment(presidency, await seedTerm(), "PRESIDENT");
+  await decideEventApprovalAs({ personId: presidency, ip: null }, approvalId, {
     decision: "APPROVED",
   });
   await submitPrerequestAs(actor, { budgetId: other.id, month: "2026-09" }, { committeeId: pixel });
@@ -95,7 +95,7 @@ function movementsOn(f: Fixture, scope: never) {
         f.actor,
         {
           budgetId: f.other.id,
-          lineId: f.other.logistica,
+          lineId: f.other.logistics,
           plannedOn: "2026-09-13",
           amount: 100,
           description: "Carpas",
@@ -107,8 +107,8 @@ function movementsOn(f: Fixture, scope: never) {
         f.actor,
         {
           budgetId: f.other.id,
-          fromLineId: f.other.logistica,
-          toLineId: f.other.alimentacion,
+          fromLineId: f.other.logistics,
+          toLineId: f.other.catering,
           amount: 100,
           reason: "Sobró logística",
           approvalId: f.approvalId,

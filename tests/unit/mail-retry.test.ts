@@ -1,10 +1,11 @@
-import type { CreateEmailResponse, ErrorResponse } from "resend";
+import type { CreateEmailResponse } from "resend";
 import { describe, expect, it, vi } from "vitest";
 import {
   MAIL_REQUEST_TIMEOUT_MS,
   QuotaExceededError,
   ResendTransport,
 } from "@/shared/adapters/mail";
+import { resendFailure } from "../helpers/resend";
 
 const message = {
   to: "persona@example.test",
@@ -14,12 +15,6 @@ const message = {
   headers: { "List-Unsubscribe": "<https://example.test/baja/prueba>" },
 };
 const success: CreateEmailResponse = { data: { id: "email-prueba" }, error: null, headers: null };
-function failure(
-  name: ErrorResponse["name"],
-  headers: Record<string, string> = {},
-): CreateEmailResponse {
-  return { data: null, error: { name, message: "error de prueba", statusCode: 429 }, headers };
-}
 function transport() {
   const send = vi.fn<(_: unknown) => Promise<CreateEmailResponse>>().mockResolvedValue(success);
   const wait = vi.fn<(_: number) => Promise<void>>().mockResolvedValue(undefined);
@@ -58,7 +53,7 @@ describe("Resend: reintentos de ráfaga", () => {
 
   it("respeta retry-after y conserva cuerpo y cabeceras", async () => {
     const { mail, send, wait } = transport();
-    send.mockResolvedValueOnce(failure("rate_limit_exceeded", { "retry-after": "3" }));
+    send.mockResolvedValueOnce(resendFailure("rate_limit_exceeded", { "retry-after": "3" }));
     await expect(mail.send(message)).resolves.toEqual({ id: "email-prueba" });
     expect(wait).toHaveBeenCalledWith(3000);
     expect(send).toHaveBeenCalledTimes(2);
@@ -68,7 +63,7 @@ describe("Resend: reintentos de ráfaga", () => {
 
   it("agota tres reintentos con esperas de 1, 2 y 4 segundos", async () => {
     const { mail, send, wait } = transport();
-    send.mockResolvedValue(failure("rate_limit_exceeded", { "retry-after": "inválido" }));
+    send.mockResolvedValue(resendFailure("rate_limit_exceeded", { "retry-after": "inválido" }));
     await expect(mail.send(message)).rejects.toBeInstanceOf(QuotaExceededError);
     expect(send).toHaveBeenCalledTimes(4);
     expect(wait.mock.calls).toEqual([[1000], [2000], [4000]]);
@@ -79,7 +74,7 @@ describe("Resend: reintentos de ráfaga", () => {
     try {
       const { mail, send, wait } = transport();
       send.mockResolvedValueOnce(
-        failure("rate_limit_exceeded", {
+        resendFailure("rate_limit_exceeded", {
           "retry-after": "Thu, 01 Jan 2026 00:00:05 GMT",
         }),
       );
@@ -92,7 +87,7 @@ describe("Resend: reintentos de ráfaga", () => {
 
   it("mantiene tres reintentos cuando Retry-After exige más de 30 segundos", async () => {
     const { mail, send, wait } = transport();
-    send.mockResolvedValue(failure("rate_limit_exceeded", { "retry-after": "60" }));
+    send.mockResolvedValue(resendFailure("rate_limit_exceeded", { "retry-after": "60" }));
     await expect(mail.send(message)).rejects.toBeInstanceOf(QuotaExceededError);
     expect(send).toHaveBeenCalledTimes(4);
     expect(wait.mock.calls).toEqual([[60_000], [60_000], [60_000]]);
@@ -103,14 +98,14 @@ describe("Resend: reintentos de ráfaga", () => {
     "monthly_quota_exceeded",
   ] as const)("%s no se reintenta", async (name) => {
     const { mail, send, wait } = transport();
-    send.mockResolvedValue(failure(name));
+    send.mockResolvedValue(resendFailure(name));
     await expect(mail.send(message)).rejects.toBeInstanceOf(QuotaExceededError);
     expect(send).toHaveBeenCalledOnce();
     expect(wait).not.toHaveBeenCalled();
   });
 
   it("no reintenta otros errores de API ni fallos de red", async () => {
-    for (const error of [failure("validation_error"), new Error("conexión perdida")]) {
+    for (const error of [resendFailure("validation_error"), new Error("conexión perdida")]) {
       const { mail, send, wait } = transport();
       if (error instanceof Error) send.mockRejectedValue(error);
       else send.mockResolvedValue(error);

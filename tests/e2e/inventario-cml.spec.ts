@@ -20,7 +20,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
@@ -30,7 +30,7 @@ import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-const marca = randomBytes(3).toString("hex");
+const stamp = randomBytes(3).toString("hex");
 
 test("el CML entrega con la señal caída y recibe una devolución parcial con daño", async ({
   page,
@@ -38,24 +38,26 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
 }) => {
   const member = await memberPerson();
   const current = await currentTerm();
-  const vp = await seedMember(`e2e-vp-cml-${marca}@eafit.edu.co`, {
+  const vp = await seedMember(`e2e-vp-cml-${stamp}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
-    lastName: `CML ${marca}`,
+    lastName: `CML ${stamp}`,
     source: "E2E",
   });
   await seedAppointment(vp, current.id, "VP_ADMIN");
-  const director = await seedMember(`e2e-director-cml-${marca}@eafit.edu.co`, {
+  const director = await seedMember(`e2e-director-cml-${stamp}@eafit.edu.co`, {
     firstName: "Dirección",
-    lastName: `Logística ${marca}`,
+    lastName: `Logística ${stamp}`,
     source: "E2E",
   });
   await getDb()
     .update(person)
-    .set({ cardUid: `CC ${marca.slice(0, 2).toUpperCase()} 0D 0E` })
+    .set({ cardUid: `CC ${stamp.slice(0, 2).toUpperCase()} 0D 0E` })
     .where(eq(person.id, director));
-  const comite = await seedCommittee(`e2e-cml-${marca}`, `Comité CML ${marca}`);
-  await seedCommitteeMembership(director, comite, current.id, "LOGISTICA");
-  const source = (await listLogisticsSources(director)).find((row) => row.committeeId === comite);
+  const committee = await seedCommittee(`e2e-cml-${stamp}`, `Comité CML ${stamp}`);
+  await seedCommitteeMembership(director, committee, current.id, "LOGISTICA");
+  const source = (await listLogisticsSources(director)).find(
+    (row) => row.committeeId === committee,
+  );
   if (!source) throw new Error("Falta el cargo logístico sintético");
   await setReservationGrantAs(
     { personId: vp, ip: null },
@@ -64,14 +66,14 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   const created = await createItemAs(
     { personId: vp, ip: null },
     {
-      name: `Cables CML ${marca}`,
+      name: `Cables CML ${stamp}`,
       mode: "QUANTITY",
       total: 2,
       location: "Bodega sintética",
       box: "Caja E2E",
     },
   );
-  const reserva = await reserveFromApprovedList(
+  const reservation = await reserveFromApprovedList(
     { personId: director, ip: null },
     {
       sourceKind: source.kind,
@@ -85,7 +87,7 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   await getDb()
     .update(inventoryReservation)
     .set({ startsAt: new Date(Date.now() - 60_000) })
-    .where(eq(inventoryReservation.id, reserva.id));
+    .where(eq(inventoryReservation.id, reservation.id));
   await seedWorkGroupMembership(await workCommitteeId("CML"), member.id);
   const item = (await readCatalog()).find((row) => row.id === created.id);
   if (!item) throw new Error("Falta la etiqueta del material sintético");
@@ -93,16 +95,16 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/campo$/);
   await expect(page.locator('a[href="/admin/personas"]')).toHaveCount(0);
-  const [inventarioDeHoy, entregar] = tList("T-5070");
-  const bloque = page.getByRole("region", { name: inventarioDeHoy });
-  await bloque.getByRole("link", { name: entregar }).first().click();
+  const [todayInventory, deliver] = tList("T-5070");
+  const block = page.getByRole("region", { name: todayInventory });
+  await block.getByRole("link", { name: deliver }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: t("T-4301") })).toBeVisible();
 
   await page.getByLabel(t("T-4369"), { exact: true }).fill(item.barcode.toLowerCase());
   await page.getByRole("button", { name: t("T-4370"), exact: true }).click();
-  const ultima = page.getByRole("region", { name: t("T-5071") });
-  await expect(ultima.getByText("Bodega sintética · Caja E2E")).toBeVisible();
-  await sinViolaciones(page);
+  const last = page.getByRole("region", { name: t("T-5071") });
+  await expect(last.getByText("Bodega sintética · Caja E2E")).toBeVisible();
+  await expectNoViolations(page);
 
   // El borrador vive en el teléfono: sobrevive a una recarga.
   await page.reload();
@@ -117,11 +119,11 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(t("T-5073"));
   await context.setOffline(false);
   await expect(page.getByRole("main").getByRole("status")).toHaveText(t("T-4302"));
-  const [entregada] = await getDb()
+  const [delivered] = await getDb()
     .select()
     .from(inventoryReservation)
-    .where(eq(inventoryReservation.id, reserva.id));
-  expect(entregada?.status).toBe("OUT");
+    .where(eq(inventoryReservation.id, reservation.id));
+  expect(delivered?.status).toBe("OUT");
 
   // Devolución parcial: uno vuelve, y con daño.
   await expect(page.getByRole("button", { name: t("T-4376"), exact: true })).toBeVisible();
@@ -134,18 +136,18 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
     .fill("El cable volvió con el conector roto");
   await page.getByRole("button", { name: t("T-4376"), exact: true }).click();
   await expect(page.getByRole("main").getByRole("status")).toHaveText(t("T-4302"));
-  const [linea] = await getDb()
+  const [line] = await getDb()
     .select()
     .from(inventoryReservationLine)
-    .where(eq(inventoryReservationLine.reservationId, reserva.id));
-  expect(linea?.returned).toBe(1);
-  const [danado] = await getDb().select().from(inventoryItem).where(eq(inventoryItem.id, item.id));
-  expect(danado?.quarantined).toBe(1);
-  const novedades = await getDb()
+    .where(eq(inventoryReservationLine.reservationId, reservation.id));
+  expect(line?.returned).toBe(1);
+  const [damaged] = await getDb().select().from(inventoryItem).where(eq(inventoryItem.id, item.id));
+  expect(damaged?.quarantined).toBe(1);
+  const incidents = await getDb()
     .select()
     .from(inventoryIncident)
-    .where(eq(inventoryIncident.reservationId, reserva.id));
-  expect(novedades.length).toBeGreaterThan(0);
-  const sanciones = await getDb().select().from(sanction).where(eq(sanction.personId, director));
-  expect(sanciones).toHaveLength(0);
+    .where(eq(inventoryIncident.reservationId, reservation.id));
+  expect(incidents.length).toBeGreaterThan(0);
+  const sanctions = await getDb().select().from(sanction).where(eq(sanction.personId, director));
+  expect(sanctions).toHaveLength(0);
 });

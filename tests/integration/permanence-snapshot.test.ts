@@ -1,7 +1,7 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { drain } from "@/jobs/poller";
 import { checkInSelfAs } from "@/modules/participation";
 import {
@@ -30,26 +30,13 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
+import { pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Recompute por outbox (ADR-036): clave por persona o por término, snapshot igual a la función
 // pura, sin recalcular términos cerrados ni filas congeladas; la vista en vivo coincide con el
 // snapshot.
-
-async function pending(eventType: string, dedupeKey?: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(outbox)
-    .where(
-      and(
-        eq(outbox.eventType, eventType),
-        isNull(outbox.processedAt),
-        dedupeKey ? eq(outbox.dedupeKey, dedupeKey) : undefined,
-      ),
-    );
-  return row?.n ?? 0;
-}
 
 async function setup() {
   const termId = await seedTerm();
@@ -80,9 +67,11 @@ describe("snapshot de permanencia", () => {
     // Un solo lote del poller con el reloj fijo: el recompute que encolan los handlers cruzados nace
     // después y queda pendiente para contarlo. El drenado lo corre.
     expect((await drain(50)).failed).toBe(0);
-    expect(await pending("permanence.recompute", `permanence:${termId}:${personId}`)).toBe(1);
+    expect(
+      await pendingEvents("permanence.recompute", `permanence:${termId}:${personId}`),
+    ).toHaveLength(1);
     await drainOutbox();
-    expect(await pending("permanence.recompute")).toBe(0);
+    expect(await pendingEvents("permanence.recompute")).toHaveLength(0);
     const snapshot = await getSnapshot(personId, termId);
     expect(snapshot).not.toBeNull();
     const facts = await loadTermFacts(termId);
@@ -120,7 +109,7 @@ describe("snapshot de permanencia", () => {
       }),
       { bypassLock: true },
     );
-    expect(await pending("permanence.recompute", `permanence:${termId}:*`)).toBe(1);
+    expect(await pendingEvents("permanence.recompute", `permanence:${termId}:*`)).toHaveLength(1);
     await drainOutbox();
     const snapshots = await listSnapshots(termId);
     expect(snapshots.map((item) => item.personId).sort()).toEqual([other, personId].sort());
@@ -137,9 +126,8 @@ describe("snapshot de permanencia", () => {
   it("el programado diario recalcula el término actual para que lo posible envejezca", async () => {
     const { termId, personId } = await setup();
     expect(await getSnapshot(personId, termId)).toBeNull();
-    await enqueueEvent(getDb(), { type: "permanence.daily", payload: {} });
-    await drainOutbox();
-    expect(await pending("permanence.daily")).toBe(0);
+    await deliver({ type: "permanence.daily", payload: {} });
+    expect(await pendingEvents("permanence.daily")).toHaveLength(0);
     expect(await getSnapshot(personId, termId)).not.toBeNull();
   });
 

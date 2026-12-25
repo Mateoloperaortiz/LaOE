@@ -6,7 +6,7 @@ import { copyPattern } from "../helpers/copy";
 import { openActivity } from "./activities";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
+import { drainEvents } from "./outbox";
 import { subscribeDevice } from "./push-device";
 import { openAs } from "./sessions";
 
@@ -23,7 +23,7 @@ import { openAs } from "./sessions";
 // en rojo.
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-recordatorio";
-const TITULO = `e2e-recordatorio-${Date.now().toString(36)}`;
+const TITLE = `e2e-recordatorio-${Date.now().toString(36)}`;
 
 test("registrar dispositivo y recibir el recordatorio de la actividad", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -35,24 +35,24 @@ test("registrar dispositivo y recibir el recordatorio de la actividad", async ({
   await test.step("el tick de las 07:00 deja el recordatorio en el registro de mensajes", async () => {
     const page = await openAs(browser, "admin");
 
-    await openActivity(page, TITULO, withinTermInput(23));
+    await openActivity(page, TITLE, withinTermInput(23));
 
     const at = new Date(`${withinTermInput(7)}:00-05:00`).toISOString();
     await enqueueEvent(getDb(), { type: "participation.reminders", payload: { at } });
-    await drenarOutbox();
+    await drainEvents();
 
     await page.goto("/admin/mensajes?kind=REMINDER");
-    const mensaje = page
+    const message = page
       .getByRole("row", {
         name: new RegExp(
-          `Miembro E2E.*${copyPattern("T-182", { actividad: TITULO }).source.split(" · ")[0]}`,
+          `Miembro E2E.*${copyPattern("T-182", { actividad: TITLE }).source.split(" · ")[0]}`,
         ),
       })
       .first();
-    await expect(mensaje).toBeVisible();
-    await expect(mensaje).toContainText("Miembro E2E");
-    await expect(mensaje).toContainText(tList("T-1146")[3]);
-    await expect(mensaje).toContainText(tList("T-1147")[0]);
+    await expect(message).toBeVisible();
+    await expect(message).toContainText("Miembro E2E");
+    await expect(message).toContainText(tList("T-1146")[3]);
+    await expect(message).toContainText(tList("T-1147")[0]);
   });
   await test.step("el miembro retira el dispositivo sintético", async () => {
     const page = await openAs(browser, "member");

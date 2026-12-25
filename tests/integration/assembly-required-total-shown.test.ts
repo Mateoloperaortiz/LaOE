@@ -1,10 +1,11 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { adjustRequirementAs } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
 import { type AnyElement, elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // Las asambleas obligatorias que leen el miembro en GH Points (T-545) y GH en el Resumen de la
@@ -12,25 +13,15 @@ import { truncateAll } from "./db";
 // la segunda vuelta cuando aplican; y cuántas lleva firmadas (ADR-128). Las dos pantallas dicen lo
 // mismo. Se montan enteras contra Postgres; solo se reemplaza quién tiene la sesión.
 
-const session = vi.hoisted(() => ({ member: "", admin: "" }));
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireActor: async () => memberActor(session.member),
-  requireAdminActor: async () => adminActor(session.admin),
-}));
-
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
 const { TabResumen } = await import("@/app/admin/personas/[id]/_ui/Tabs");
 
+let adminId = "";
+
 /** La línea de asambleas obligatorias que GH Points le muestra al miembro. */
 async function memberReads(personId: string): Promise<unknown> {
-  session.member = personId;
+  session.actor = memberActor(personId);
   const tree = await GhPointsPage({
     params: Promise.resolve({}),
     searchParams: Promise.resolve({}),
@@ -45,6 +36,7 @@ async function memberReads(personId: string): Promise<unknown> {
 
 /** Lo que el Resumen de la Persona 360 recibe para pintar en «Asambleas». */
 async function ghReads(personId: string): Promise<unknown> {
+  session.actor = adminActor(adminId);
   const tree = await PersonaPage({
     params: Promise.resolve({ id: personId }),
     searchParams: Promise.resolve({}),
@@ -69,7 +61,7 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
   beforeEach(async () => {
     await truncateAll();
     termId = await seedTerm();
-    session.admin = await seedMember("admin.asambleas@test.dev");
+    adminId = await seedMember("admin.asambleas@test.dev");
     personId = await seedMember("miembro.asambleas@test.dev");
   });
   afterAll(closeDb);
@@ -79,14 +71,21 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
     seedOccasion(termId, { kind: "ASSEMBLY", assemblyKind, points: 0 });
 
   /** GH le ajusta el requisito a la persona, con motivo (ADR-024). */
-  const adjustRequirement = (requirement: {
-    requiredOrdinary: number;
-    requiresBoardElection: boolean;
-    requiresRunoff: boolean;
-  }) =>
+  const adjust = (
+    requiredOrdinary: number,
+    requiresBoardElection: boolean,
+    requiresRunoff: boolean,
+  ) =>
     adjustRequirementAs(
-      { personId: session.admin, ip: null },
-      { termId, personId, ...requirement, reason: "Ajuste sintético" },
+      { personId: adminId, ip: null },
+      {
+        termId,
+        personId,
+        requiredOrdinary,
+        requiresBoardElection,
+        requiresRunoff,
+        reason: "Ajuste sintético",
+      },
     );
 
   it("sin elección de junta ni segunda vuelta citadas, el total es el de las ordinarias del semestre", async () => {
@@ -107,16 +106,13 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
   it("con el requisito ajustado a la persona, el total sale del ajuste: sus ordinarias y solo lo que el ajuste exige", async () => {
     await seedAssembly("BOARD_ELECTION");
     await seedAssembly("RUNOFF");
-    const adjust = (requiresBoardElection: boolean, requiresRunoff: boolean) =>
-      adjustRequirement({ requiredOrdinary: 4, requiresBoardElection, requiresRunoff });
-
-    await adjust(false, false);
+    await adjust(4, false, false);
     await expectBoth(personId, 0, 4);
-    await adjust(true, false);
+    await adjust(4, true, false);
     await expectBoth(personId, 0, 5);
-    await adjust(false, true);
+    await adjust(4, false, true);
     await expectBoth(personId, 0, 5);
-    await adjust(true, true);
+    await adjust(4, true, true);
     await expectBoth(personId, 0, 6);
   });
 
@@ -128,17 +124,9 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
     await expectBoth(personId, 1, 4);
     await seedCheckIn(third.id, personId, "EXCUSED");
     await expectBoth(personId, 1, 4);
-    await adjustRequirement({
-      requiredOrdinary: 0,
-      requiresBoardElection: false,
-      requiresRunoff: true,
-    });
+    await adjust(0, false, true);
     await expectBoth(personId, 1, 3);
-    await adjustRequirement({
-      requiredOrdinary: 0,
-      requiresBoardElection: false,
-      requiresRunoff: false,
-    });
+    await adjust(0, false, false);
     await expectBoth(personId, 0, 0);
   });
 
@@ -163,11 +151,9 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
 
     // El tope es el del requisito de la persona: sube con el ajuste, y por debajo del tope cuentan
     // todas las firmadas.
-    const adjust = (requiredOrdinary: number) =>
-      adjustRequirement({ requiredOrdinary, requiresBoardElection: false, requiresRunoff: false });
-    await adjust(2);
+    await adjust(2, false, false);
     await expectBoth(personId, 2, 2);
-    await adjust(4);
+    await adjust(4, false, false);
     await expectBoth(personId, 3, 4);
   });
 
@@ -187,16 +173,13 @@ describe("las asambleas obligatorias que muestran GH Points y la Persona 360: cu
     const runoff = await seedAssembly("RUNOFF");
     await seedCheckIn(election.id, personId);
     await seedCheckIn(runoff.id, personId);
-    const adjust = (requiresBoardElection: boolean, requiresRunoff: boolean) =>
-      adjustRequirement({ requiredOrdinary: 4, requiresBoardElection, requiresRunoff });
-
-    await adjust(false, false);
+    await adjust(4, false, false);
     await expectBoth(personId, 0, 4);
-    await adjust(true, false);
+    await adjust(4, true, false);
     await expectBoth(personId, 1, 5);
-    await adjust(false, true);
+    await adjust(4, false, true);
     await expectBoth(personId, 1, 5);
-    await adjust(true, true);
+    await adjust(4, true, true);
     await expectBoth(personId, 2, 6);
   });
 });

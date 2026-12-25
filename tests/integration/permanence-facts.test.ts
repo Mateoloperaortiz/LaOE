@@ -534,7 +534,7 @@ describe("cargador de hechos: el requisito de asambleas de cada persona", () => 
     ["en licencia", "onLeave", "ON_LEAVE"],
     ["honoraria", "honorary", "HONORARY"],
     ["de baja", "departed", "INACTIVE"],
-  ] as const)("quien está %s llega con el requisito del término aunque tenga un ajuste (decisión abierta 65)", async (_estado, who, status) => {
+  ] as const)("quien está %s llega con el requisito del término aunque tenga un ajuste (decisión abierta 65)", async (_status, who, status) => {
     const { termId, people } = await arrange();
     expect(await requirementOf(termId, people[who])).toEqual({
       status,

@@ -4,7 +4,7 @@ import sharp from "sharp";
 
 // Sube una imagen sintética por la API (presign → bucket → confirm) y drena el outbox para que quede lista.
 
-export async function subirPortada(page: Page, nombre: string): Promise<string> {
+export async function uploadCover(page: Page, name: string): Promise<string> {
   const buffer = await sharp(randomBytes(640 * 360 * 3), {
     raw: { width: 640, height: 360, channels: 3 },
   })
@@ -12,7 +12,7 @@ export async function subirPortada(page: Page, nombre: string): Promise<string> 
     .toBuffer();
   const presign = await page.request.post("/api/media/presign", {
     data: {
-      filename: nombre,
+      filename: name,
       contentType: "image/png",
       byteSize: buffer.byteLength,
       visibility: "PUBLIC",
@@ -27,13 +27,13 @@ export async function subirPortada(page: Page, nombre: string): Promise<string> 
     fields: Record<string, string>;
   };
   const stored = await page.request.post(prepared.url, {
-    multipart: { ...prepared.fields, file: { name: nombre, mimeType: "image/png", buffer } },
+    multipart: { ...prepared.fields, file: { name: name, mimeType: "image/png", buffer } },
   });
   if (!stored.ok()) {
     throw new Error(`bucket ${stored.status()}: ${await stored.text()}`);
   }
   const confirm = await page.request.post("/api/media/confirm", {
-    data: { key: prepared.key, filename: nombre, visibility: "PUBLIC" },
+    data: { key: prepared.key, filename: name, visibility: "PUBLIC" },
   });
   if (!confirm.ok()) {
     throw new Error(`confirm ${confirm.status()}: ${await confirm.text()}`);

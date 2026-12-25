@@ -73,13 +73,13 @@ describe("cambiar los comités exige una membresía vigente", () => {
 
   it("a quien no tiene membresía tampoco", async () => {
     const { termId, a3, gh } = await scene();
-    const prospecto = await seedPerson("prospecto@example.com");
+    const prospect = await seedPerson("prospecto@example.com");
 
     await expect(
-      setCommitteeMembershipsAs(gh, prospecto, termId, [{ committeeId: a3 }]),
+      setCommitteeMembershipsAs(gh, prospect, termId, [{ committeeId: a3 }]),
     ).rejects.toThrow(new DomainError(t("T-3246"), "committeeId"));
 
-    expect(await liveCommittees(prospecto)).toEqual([]);
+    expect(await liveCommittees(prospect)).toEqual([]);
   });
 
   it("un semestre que no existe responde un error de dominio, no el de la base", async () => {
@@ -120,11 +120,11 @@ describe("cambiar los comités exige una membresía vigente", () => {
 
     expect(during).toBe("hizo cola");
     expect(outcome(after)).toBe("ok");
-    const [fila] = await getDb()
+    const [row] = await getDb()
       .select({ status: membership.status })
       .from(membership)
       .where(eq(membership.personId, personId));
-    expect(fila?.status).toBe("INACTIVE");
+    expect(row?.status).toBe("INACTIVE");
     expect(await liveCommittees(personId)).toEqual([]);
     expect(await liveRoles(personId)).toEqual([]);
   });

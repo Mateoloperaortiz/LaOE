@@ -175,7 +175,7 @@ async function seedBooster(db: Db, termId: string) {
   );
 }
 
-export async function seedGamificacion(db: Db, termId: string): Promise<void> {
+export async function seedGamification(db: Db, termId: string): Promise<void> {
   await setGamificationEnabledAs(SYSTEM_ACTOR, true);
   const now = Date.now();
   const opensAt = new Date(now - HOUR);

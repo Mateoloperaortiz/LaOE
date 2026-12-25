@@ -1,13 +1,11 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { sendTransactionalEmail, setMailTransportsForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { type MailTransport, QuotaExceededError } from "@/shared/adapters/mail";
 import { seedMembership, seedPerson, seedTerm } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 function fakeTransport(
   name: MailTransport["name"],

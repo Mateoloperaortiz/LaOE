@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { createRequestAs } from "@/modules/crm";
@@ -29,13 +29,10 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { truncateAll } from "./db";
+import { openForm } from "../helpers/forms";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
-
-async function setPolicy(version: string): Promise<void> {
-  await seedConfig("privacy.policyVersion", version);
-}
+const setPolicy = (version: string) => seedConfig("privacy.policyVersion", version);
 
 describe("política pendiente (ADR-039)", () => {
   beforeEach(truncateAll);
@@ -101,9 +98,7 @@ describe("política pendiente (ADR-039)", () => {
   });
 
   it("revierte la persona y los efectos de un formulario público, también sin persona vinculada", async () => {
-    await seedForm("politica-publica");
-    const form = await getPublicForm("politica-publica");
-    if (!form) throw new Error("formulario de prueba");
+    const { view: form } = await openForm("politica-publica");
     await setPolicy("pendiente");
     expect(
       await submitFormAs(null, form, {

@@ -6,6 +6,9 @@ import { errorCode } from "@/shared/lib/error-sanitizer";
 import { TEST_POLICY_VERSION } from "../factories/policy-version";
 import { TEST_FIRST_SEPARATED_TERM } from "../factories/recognition-policy";
 
+/** La base de pruebas de este worker. */
+export const db = () => getDb();
+
 // Deja la base de pruebas como recién migrada entre una prueba y la siguiente: las tablas de `public`
 // sin filas y los catálogos de migración como en la foto que tomó la preparación de la suite (ADR-124).
 

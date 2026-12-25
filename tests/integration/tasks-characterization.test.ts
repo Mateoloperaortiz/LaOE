@@ -1,8 +1,8 @@
 import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent, SYSTEM_ACTOR } from "@/db/tx";
+import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { getHandlers } from "@/jobs/registry";
 import {
   completePersonTaskAs,
@@ -34,9 +34,9 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Las tareas de GH (ADR-115). Ocho sitios abren una: cuatro handlers de `crm/jobs.ts` (pedido de
 // borrado, pedido de retiro de un comité, término siguiente sin crear, licencia vencida), la
@@ -45,7 +45,6 @@ import { truncateAll } from "./db";
 // motivo»: los seis primeros pasan por `openTaskForReason`, que la identifica por su motivo y su
 // sujeto.
 
-const db = () => getDb();
 const director = { isAdmin: false, allCapabilities: false };
 const MINUTE = 60_000;
 /** Más comandos a la vez que conexiones tiene el pool, que son 10 (`src/db/client.ts`). */
@@ -80,15 +79,9 @@ async function handle(type: string, payload: Record<string, unknown>, id: string
   }
 }
 
-async function leaveCheck(): Promise<void> {
-  await enqueueEvent(db(), { type: "membership.leave-check", payload: {} });
-  await drainOutbox();
-}
+const leaveCheck = () => deliver({ type: "membership.leave-check", payload: {} });
 
-async function termCheck(): Promise<void> {
-  await enqueueEvent(db(), { type: "participation.term-check", payload: {} });
-  await drainOutbox();
-}
+const termCheck = () => deliver({ type: "participation.term-check", payload: {} });
 
 /** Un comité con su directora de GH (capacidad `ROSTER`) y una veterana que está en dos comités. */
 async function committeeFixture() {
@@ -542,8 +535,12 @@ describe("las tareas abiertas antes de que existiera la clave", () => {
 
   it("la de un pedido de retiro se reconoce por su título, como antes, y la de otro comité no la tapa", async () => {
     const f = await committeeFixture();
-    const title = (comité: string) =>
-      t("T-2170", { nombre: "Mila Miembro", comité, motivo: "No volvió a las reuniones" });
+    const title = (committee: string) =>
+      t("T-2170", {
+        nombre: "Mila Miembro",
+        comité: committee,
+        motivo: "No volvió a las reuniones",
+      });
     await oldTask({ title: title("PIXEL"), kind: "COMMITTEE_REMOVAL", personId: f.member });
     await f.ask(f.pixel, "No volvió a las reuniones");
     await drainOutbox();

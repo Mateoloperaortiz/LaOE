@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { prepareBoardScenarios } from "../review/board-scenarios";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { signIn } from "./board-sign-in";
 import { test } from "./fixtures";
 
@@ -58,5 +58,5 @@ test("Finanzas de INVENTIVA abre su presupuesto con dos autorizaciones y el pago
   expect(await finance.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
   );
-  await sinViolaciones(finance);
+  await expectNoViolations(finance);
 });

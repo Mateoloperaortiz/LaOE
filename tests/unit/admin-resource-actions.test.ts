@@ -3,6 +3,7 @@ import { z } from "zod";
 import { rowActionAction, saveResourceAction } from "@/app/admin/_kit/actions";
 import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -13,11 +14,8 @@ const state = vi.hoisted(() => ({
   rowAction: vi.fn(),
   revalidate: vi.fn(),
 }));
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/modules/identity/current", () => ({ getActor: state.actor }));
 // Del barrel del admin kit van nombradas las tres funciones que la action toma, con el código de
 // verdad: devuelto entero, `types` le tapaba a knip sus exports sin uso.
@@ -29,12 +27,12 @@ vi.mock("@/shared/admin-kit", async () => {
 vi.mock("@/app/admin/_kit/registry", () => ({ getResource: state.resource }));
 const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
 function form() {
-  const data = new FormData();
-  data.set("__resource", "ejemplo");
-  data.set("__id", "registro-sintetico");
-  data.set("__returnTo", "/admin/ejemplo?status=ACTIVE");
-  data.set("name", "Nombre editado");
-  return data;
+  return formData({
+    __resource: "ejemplo",
+    __id: "registro-sintetico",
+    __returnTo: "/admin/ejemplo?status=ACTIVE",
+    name: "Nombre editado",
+  });
 }
 
 beforeEach(() => {

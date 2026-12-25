@@ -6,7 +6,7 @@ import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedEvent, seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, E2E_MEMBER_EMAIL } from "./identities";
 
@@ -52,7 +52,7 @@ test("la agenda da detalles de miembros y de una actividad antes de abrir el reg
   ).toBeVisible();
   await expect(details.getByText(copyPattern("T-1671"))).toBeVisible();
   await expect(details.getByRole("link", { name: t("T-1670") })).toHaveCount(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   // El runner hereda test.use en contextos manuales; sobrescribirlo garantiza una visita anónima.
   const anonymous = await page
     .context()
@@ -113,7 +113,7 @@ for (const width of [360, 390, 768, 1440])
       await expect(nav.getByRole("link")).toHaveCount(5);
       await nav.getByRole("link", { name: tList("T-5052")[4], exact: true }).click();
       await expect(page).toHaveURL(/\/app\/yo$/);
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await page
         .getByRole("main")
         .getByRole("link", { name: tList("T-061")[3], exact: true })
@@ -140,7 +140,7 @@ for (const width of [360, 390, 768, 1440])
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           path,
         ).toBe(true);
-        await sinViolaciones(page);
+        await expectNoViolations(page);
       }
     });
   }
@@ -159,5 +159,5 @@ test("Mi OE mantiene acceso con texto al 200 %: las cinco pestañas y «Yo»", a
     page.getByRole("main").getByRole("button", { name: t("T-231"), exact: true }),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });

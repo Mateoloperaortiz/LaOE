@@ -13,7 +13,7 @@ import { committee } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedAppointment, seedTerm } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
@@ -86,7 +86,7 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
   await expect(history).toContainText(paid);
   await expect(history.getByRole("button", { name: register, exact: true })).toHaveCount(0);
   await expect(page.getByLabel(t("T-2334"), { exact: true })).toHaveAttribute("required", "");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   const summary = await getBudgetSummary(id);
   expect(summary?.expenses).toHaveLength(1);
   expect(summary?.totals).toEqual({ assigned: 1500, spent: 100, committed: 0, available: 1400 });

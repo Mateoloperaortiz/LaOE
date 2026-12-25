@@ -4,7 +4,7 @@ import { SYSTEM_ACTOR } from "@/db/tx";
 import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
 import { t } from "@/shared/copy";
 import { seedConsent, seedCredential, seedMember } from "../factories";
-import { pasarStepUp } from "./stepup";
+import { passStepUp } from "./stepup";
 
 const SESSIONS = {
   admin: "tests/e2e/.auth/admin.json",
@@ -36,7 +36,7 @@ export async function signInAs(
   const page = await openAs(browser, "visitor");
   await page.goto(`/ingresar?next=${encodeURIComponent(destination)}`);
   await page.getByLabel(t("T-042")).fill(account.email);
-  await pasarStepUp(page, account.password);
+  await passStepUp(page, account.password);
   await expect(page).toHaveURL((url) => url.pathname === new URL(destination, url).pathname);
   return page;
 }

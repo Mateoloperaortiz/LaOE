@@ -19,11 +19,11 @@ describe("excerpt", () => {
   });
 
   it("corta en una palabra y cierra con puntos suspensivos", () => {
-    const largo = "palabra ".repeat(60).trim();
-    const corto = excerpt(largo, 50);
-    expect(corto.length).toBeLessThanOrEqual(51);
-    expect(corto.endsWith("…")).toBe(true);
-    expect(corto).not.toContain("palabr…");
+    const long = "palabra ".repeat(60).trim();
+    const short = excerpt(long, 50);
+    expect(short.length).toBeLessThanOrEqual(51);
+    expect(short.endsWith("…")).toBe(true);
+    expect(short).not.toContain("palabr…");
   });
 
   it("devuelve vacío para un cuerpo vacío", () => {

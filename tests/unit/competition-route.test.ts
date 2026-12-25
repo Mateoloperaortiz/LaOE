@@ -136,9 +136,9 @@ vi.mock("@/env", () => ({ getEnv: () => ({ PUBLIC_API_ORIGINS: ["https://dias.oe
 
 describe("ruta GET /api/v1/the-games/[slug]/equipos/[numero]", async () => {
   const { GET } = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
-  const call = (slug: string, numero: string) =>
-    GET(new Request(`http://localhost/api/v1/the-games/${slug}/equipos/${numero}`), {
-      params: Promise.resolve({ slug, numero }),
+  const call = (slug: string, teamNumber: string) =>
+    GET(new Request(`http://localhost/api/v1/the-games/${slug}/equipos/${teamNumber}`), {
+      params: Promise.resolve({ slug, numero: teamNumber }),
     });
 
   beforeEach(() => vi.resetAllMocks());

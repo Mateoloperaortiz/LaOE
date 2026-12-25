@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { macroeventAction } from "@/app/admin/macroeventos/[slug]/actions";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({ configure: vi.fn(), members: vi.fn(), revalidate: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),
   assertAdmin: vi.fn(),
@@ -41,12 +40,12 @@ vi.mock("@/modules/permanence", async () => {
 });
 
 function configureForm() {
-  const form = new FormData();
-  form.set("slug", "inventiva");
-  form.set("termId", "term-sintetico");
-  form.set("area", "equipo");
-  form.set("operation", "configure");
-  return form;
+  return formData({
+    slug: "inventiva",
+    termId: "term-sintetico",
+    area: "equipo",
+    operation: "configure",
+  });
 }
 
 beforeEach(() => {

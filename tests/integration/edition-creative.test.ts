@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it, onTestFinished } from "vitest";
@@ -17,6 +16,7 @@ import { appointment } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
+import { sha256 } from "../../scripts/lib/sha256";
 import {
   seedAppointment,
   seedCommittee,
@@ -26,6 +26,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { seedCreativePiece } from "../factories/creative";
 import { truncateAll } from "./db";
 
@@ -33,8 +34,6 @@ beforeEach(truncateAll);
 afterAll(closeDb);
 
 const now = new Date("2026-09-13T15:00:00Z");
-const actor = (personId: string) => ({ personId, ip: null });
-
 async function setup() {
   const term = await seedTerm("2026-2");
   const event = await seedEvent("inventiva", "Inventiva");
@@ -56,7 +55,7 @@ it("la edición solicita un aval de canal externo y registra la publicación sol
   const committeeId = await seedCommittee("piezas-aisladas", "Comité de prueba");
   const id = createId();
   const bytes = Buffer.from("Pieza sintética");
-  const digest = createHash("sha256").update(bytes).digest("hex");
+  const digest = sha256(bytes);
   const upload = { id, digest, byteSize: bytes.length };
   const target = { editionId };
   for (const stranger of [finance, outside, vp]) {

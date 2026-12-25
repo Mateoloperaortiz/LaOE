@@ -34,7 +34,6 @@ vi.mock("@/env", () => ({
 }));
 vi.mock("next/server", () => ({ after: () => {} }));
 // El lector de normativa lee la IP del request para la evidencia que agenda (ADR-123).
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not-found");
@@ -255,13 +254,13 @@ function props<P>(params: P, search: Search) {
 }
 
 const screens = {
-  junta: (search: Search) => JuntaPage(props({}, search)),
-  cumplimiento: (search: Search) => CumplimientoPage(props({}, search)),
-  ajustes: (search: Search) => AjustesPage(props({}, search)),
-  lectorDeMiOe: (search: Search) => DocumentoPage(props({ id: documentId }, search)),
-  lectorDelAdmin: (search: Search) => DocumentPreviewPage(props({ id: documentId }, search)),
-  bandeja: (search: Search) => RevisionPage(props({}, search)),
-  reto: (search: Search) => RetoPage(props({ id: challengeId }, search)),
+  board: (search: Search) => JuntaPage(props({}, search)),
+  compliance: (search: Search) => CumplimientoPage(props({}, search)),
+  settings: (search: Search) => AjustesPage(props({}, search)),
+  miOeReader: (search: Search) => DocumentoPage(props({ id: documentId }, search)),
+  adminReader: (search: Search) => DocumentPreviewPage(props({ id: documentId }, search)),
+  reviewTray: (search: Search) => RevisionPage(props({}, search)),
+  challenge: (search: Search) => RetoPage(props({ id: challengeId }, search)),
 };
 
 const RESOLVED: readonly unknown[] = [DownloadNotice, DocumentReader, DoneNotice];
@@ -308,13 +307,13 @@ function comeBack(response: Response): { path: string; search: Search } {
 
 describe("la pantalla que origina una descarga avisa cuando se vuelve a ella sin la descarga", () => {
   it.each([
-    ["el panel de la junta", screens.junta],
-    ["cumplimiento de permanencia", screens.cumplimiento],
-    ["Ajustes", screens.ajustes],
-    ["el lector de normativa de Mi OE", screens.lectorDeMiOe],
-    ["el lector de normativa del admin", screens.lectorDelAdmin],
-    ["la bandeja de revisión de evidencias", screens.bandeja],
-    ["el detalle de un reto", screens.reto],
+    ["el panel de la junta", screens.board],
+    ["cumplimiento de permanencia", screens.compliance],
+    ["Ajustes", screens.settings],
+    ["el lector de normativa de Mi OE", screens.miOeReader],
+    ["el lector de normativa del admin", screens.adminReader],
+    ["la bandeja de revisión de evidencias", screens.reviewTray],
+    ["el detalle de un reto", screens.challenge],
   ])("%s avisa que hay que pedirla otra vez, y solo con la marca que reconoce", async (_name, screen) => {
     expect(showsNotice(await painted(screen({ descarga: "1" })))).toBe(true);
     for (const search of [{}, { descarga: "" }, { descarga: "0" }, { descarga: "si" }]) {
@@ -324,7 +323,7 @@ describe("la pantalla que origina una descarga avisa cuando se vuelve a ella sin
 
   it("Ajustes abre en la sección de privacidad, donde está la descarga de Mis datos", async () => {
     const section = async (search: Search) =>
-      (await painted(screens.ajustes(search))).find((element) => element.type === SettingsSections)
+      (await painted(screens.settings(search))).find((element) => element.type === SettingsSections)
         ?.props.initialSection;
     expect(await section({ descarga: "1" })).toBe("privacidad");
     expect(await section({})).toBe("mis-datos");
@@ -333,14 +332,14 @@ describe("la pantalla que origina una descarga avisa cuando se vuelve a ella sin
 
 describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantalla, que avisa", () => {
   it("Mis datos pedido desde Ajustes vuelve a Ajustes", async () => {
-    downloadRequest(await painted(screens.ajustes({})), "/api/mis-datos");
+    downloadRequest(await painted(screens.settings({})), "/api/mis-datos");
     const back = comeBack(await personalData());
     expect(back).toEqual({ path: "/app/ajustes", search: { descarga: "1" } });
-    expect(showsNotice(await painted(screens.ajustes(back.search)))).toBe(true);
+    expect(showsNotice(await painted(screens.settings(back.search)))).toBe(true);
   });
 
   it("el enlace de Mis datos navega: no le pide al navegador guardar lo que la ruta responda", async () => {
-    const link = (await painted(screens.ajustes({}))).find(
+    const link = (await painted(screens.settings({}))).find(
       (element) => element.props.href === "/api/mis-datos",
     );
     expect(link?.type).toBe("a");
@@ -350,8 +349,8 @@ describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantall
   });
 
   it.each([
-    ["de Mi OE", screens.lectorDeMiOe, `/app/normativa/${documentId}`],
-    ["del admin", screens.lectorDelAdmin, `/admin/documentos/${documentId}`],
+    ["de Mi OE", screens.miOeReader, `/app/normativa/${documentId}`],
+    ["del admin", screens.adminReader, `/admin/documentos/${documentId}`],
   ])("el PDF pedido desde el lector %s vuelve a ese lector", async (_name, screen, path) => {
     const request = downloadRequest(await painted(screen({})), `/api/documentos/${documentId}/pdf`);
     const back = comeBack(
@@ -363,7 +362,7 @@ describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantall
 
   it("la evidencia pedida desde la bandeja de revisión vuelve a la bandeja, con su término y su filtro", async () => {
     const request = downloadRequest(
-      await painted(screens.bandeja({ todas: "1" })),
+      await painted(screens.reviewTray({ todas: "1" })),
       `/api/retos/evidencia/${fileId}`,
     );
     const back = comeBack(await evidenceFile(request, { params: Promise.resolve({ id: fileId }) }));
@@ -371,12 +370,12 @@ describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantall
       path: "/admin/gamificacion/revision",
       search: { termId: "terminosintetico", todas: "1", descarga: "1" },
     });
-    expect(showsNotice(await painted(screens.bandeja(back.search)))).toBe(true);
+    expect(showsNotice(await painted(screens.reviewTray(back.search)))).toBe(true);
   });
 
   it("la evidencia pedida desde el detalle de un reto vuelve a ese reto", async () => {
     const request = downloadRequest(
-      await painted(screens.reto({})),
+      await painted(screens.challenge({})),
       `/api/retos/evidencia/${fileId}`,
     );
     const back = comeBack(await evidenceFile(request, { params: Promise.resolve({ id: fileId }) }));
@@ -384,7 +383,7 @@ describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantall
       path: `/admin/gamificacion/retos/${challengeId}`,
       search: { descarga: "1" },
     });
-    expect(showsNotice(await painted(screens.reto(back.search)))).toBe(true);
+    expect(showsNotice(await painted(screens.challenge(back.search)))).toBe(true);
   });
 });
 
@@ -392,8 +391,8 @@ describe("una descarga pedida sin sesión desde su pantalla vuelve a esa pantall
 // job dejó en la fila va junto al estado de la imagen, como en `/admin/medios`.
 describe("la revisión de evidencias dice por qué no se procesó una imagen", () => {
   it.each([
-    ["la bandeja de revisión", screens.bandeja],
-    ["el detalle de un reto", screens.reto],
+    ["la bandeja de revisión", screens.reviewTray],
+    ["el detalle de un reto", screens.challenge],
   ])("%s muestra el motivo guardado junto al estado", async (_name, screen) => {
     const texts = (await painted(screen({}))).map((element) => element.props.children);
     expect(texts).toContain(`${tList("T-2527")[1]}: Motivo sintético.`);

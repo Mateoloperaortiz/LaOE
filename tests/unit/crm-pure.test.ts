@@ -53,7 +53,7 @@ const lookup = {
   roleLabel: (code: string) => (code === "GENERAL" ? "General" : "Miembro"),
 };
 
-const persona = { actorId: null, personId: "p" };
+const person = { actorId: null, personId: "p" };
 
 describe("línea de tiempo", () => {
   it("conserva una presencia parcial como tal en la historia de la persona", () => {
@@ -101,7 +101,7 @@ describe("línea de tiempo", () => {
     expect(
       summarizeEvent(
         membershipChanged,
-        { ...persona, from: "ACTIVE", to: "INACTIVE", reason: null, endReason: "GRADUATION" },
+        { ...person, from: "ACTIVE", to: "INACTIVE", reason: null, endReason: "GRADUATION" },
         labels,
         lookup,
       )?.summary,
@@ -110,7 +110,7 @@ describe("línea de tiempo", () => {
     expect(
       summarizeEvent(
         membershipChanged,
-        { ...persona, from: null, to: "ACTIVE", reason: null },
+        { ...person, from: null, to: "ACTIVE", reason: null },
         labels,
         lookup,
       ),
@@ -120,7 +120,7 @@ describe("línea de tiempo", () => {
       summarizeEvent(
         committeeMembershipChanged,
         {
-          ...persona,
+          ...person,
           termId: "t1",
           committees: [
             { committeeId: "c1", roleCode: "GENERAL", transferredIn: false, roles: [] },
@@ -137,7 +137,7 @@ describe("línea de tiempo", () => {
       summarizeEvent(
         committeeMembershipChanged,
         {
-          ...persona,
+          ...person,
           termId: "t1",
           committees: [
             {
@@ -174,7 +174,7 @@ describe("línea de tiempo", () => {
     expect(
       summarizeEvent(
         appointmentChanged,
-        { ...persona, action: "ADDED", kind: "VP_GH", termId: "t1" },
+        { ...person, action: "ADDED", kind: "VP_GH", termId: "t1" },
         labels,
         lookup,
       )?.summary,
@@ -182,19 +182,19 @@ describe("línea de tiempo", () => {
     expect(
       summarizeEvent(
         consentChanged,
-        { ...persona, purpose: "DIRECTORY_PHOTO", action: "REVOKED" },
+        { ...person, purpose: "DIRECTORY_PHOTO", action: "REVOKED" },
         labels,
         lookup,
       )?.summary,
     ).toBe(fillCopy(tList("T-458")[8], { propósito: "Foto en el directorio" }));
     expect(
-      summarizeEvent(personUpdated, { ...persona, fields: ["phone", "program"] }, labels, lookup)
+      summarizeEvent(personUpdated, { ...person, fields: ["phone", "program"] }, labels, lookup)
         ?.summary,
     ).toBe(fillCopy(tList("T-458")[9], { campos: "Celular, Programa" }));
     expect(
       summarizeEvent(
         permissionGranted,
-        { ...persona, code: "ADMIN", committeeId: null },
+        { ...person, code: "ADMIN", committeeId: null },
         labels,
         lookup,
       ),
@@ -269,21 +269,21 @@ describe("línea de tiempo", () => {
       email: "p@example.com",
       firstName: "Ana",
     };
-    const sinMotivo = summarizeEvent(
+    const withoutReason = summarizeEvent(
       requestDecided,
       { ...base, status: "APPROVED", reason: null },
       labels,
       lookup,
     );
-    const conMotivo = summarizeEvent(
+    const withReason = summarizeEvent(
       requestDecided,
       { ...base, status: "REJECTED", reason: "Fuera de plazo" },
       labels,
       lookup,
     );
-    expect(sinMotivo?.summary.endsWith(":")).toBe(false);
-    expect(conMotivo?.summary).toContain("Fuera de plazo");
-    expect(sinMotivo?.metadata).toMatchObject({ status: "APPROVED", requestId: "r1" });
+    expect(withoutReason?.summary.endsWith(":")).toBe(false);
+    expect(withReason?.summary).toContain("Fuera de plazo");
+    expect(withoutReason?.metadata).toMatchObject({ status: "APPROVED", requestId: "r1" });
   });
 
   it("un Sudoku acreditado entra como participación con su dificultad y su modo (ADR-078)", () => {
@@ -339,12 +339,12 @@ describe("celular", () => {
 
 describe("línea de tiempo de permanencia (fase 4)", () => {
   it("traduce evaluaciones, puntajes, créditos, grupos y decisiones con los textos de T-832", () => {
-    const evaluacion = { ...persona, termId: "t1", groupId: "g1", kind: "GAP" };
+    const evaluation = { ...person, termId: "t1", groupId: "g1", kind: "GAP" };
     expect(
       summarizeEvent(
         evaluationRecorded,
         {
-          ...evaluacion,
+          ...evaluation,
           groupName: "GAP Días EAFIT",
           evaluation: "GOOD",
           evaluatorName: "Miguel",
@@ -361,17 +361,17 @@ describe("línea de tiempo de permanencia (fase 4)", () => {
     expect(
       summarizeEvent(
         evaluationRecorded,
-        { ...evaluacion, groupName: "GT", evaluation: "INSUFFICIENT", note: "No fue" },
+        { ...evaluation, groupName: "GT", evaluation: "INSUFFICIENT", note: "No fue" },
         labels,
         lookup,
       )?.summary,
     ).toBe(fillCopy(tList("T-832")[1], { grupo: "GT", evaluador: "GH", nota: "No fue" }));
-    const puntaje = { ...persona, termId: "t1", ruleId: "r1" };
+    const score = { ...person, termId: "t1", ruleId: "r1" };
     expect(
       summarizeEvent(
         leaderScoreRecorded,
         {
-          ...puntaje,
+          ...score,
           committeeId: "c1",
           criterion: "Convivencia",
           value: 3,
@@ -387,17 +387,17 @@ describe("línea de tiempo de permanencia (fase 4)", () => {
     expect(
       summarizeEvent(
         manualCreditGranted,
-        { ...puntaje, criterion: "Extra", value: 4, weight: 5, reason: "Apoyo" },
+        { ...score, criterion: "Extra", value: 4, weight: 5, reason: "Apoyo" },
         labels,
         lookup,
       )?.summary,
     ).toBe(fillCopy(tList("T-832")[3], { criterio: "Extra", valor: 4, motivo: "Apoyo" }));
     // Condición del semestre (ADR-056): marcada o retirada, con el término y el motivo.
-    const condicion = { personId: "p", termId: "t1", committeeId: null, reportAsVeteran: false };
+    const condition = { personId: "p", termId: "t1", committeeId: null, reportAsVeteran: false };
     expect(
       summarizeEvent(
         membershipTermChanged,
-        { ...condicion, probation: true, reason: "Roster mal cargado", actorId: "a" },
+        { ...condition, probation: true, reason: "Roster mal cargado", actorId: "a" },
         labels,
         lookup,
       ),
@@ -410,7 +410,7 @@ describe("línea de tiempo de permanencia (fase 4)", () => {
     expect(
       summarizeEvent(
         membershipTermChanged,
-        { ...condicion, actorId: null, probation: false, reason: "" },
+        { ...condition, actorId: null, probation: false, reason: "" },
         labels,
         lookup,
       )?.summary,
@@ -418,7 +418,7 @@ describe("línea de tiempo de permanencia (fase 4)", () => {
     expect(
       summarizeEvent(
         workGroupMembershipChanged,
-        { ...persona, termId: "t1", groupId: "g1", groupName: "CGH", kind: "CGH", change: "LEFT" },
+        { ...person, termId: "t1", groupId: "g1", groupName: "CGH", kind: "CGH", change: "LEFT" },
         labels,
         lookup,
       )?.summary,
@@ -426,7 +426,7 @@ describe("línea de tiempo de permanencia (fase 4)", () => {
     expect(
       summarizeEvent(
         permanenceDecided,
-        { ...persona, termId: "t1", committeeId: "c1", decision: "PROBATION", reason: "" },
+        { ...person, termId: "t1", committeeId: "c1", decision: "PROBATION", reason: "" },
         labels,
         lookup,
       )?.summary,

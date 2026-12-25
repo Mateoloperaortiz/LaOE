@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   anonymizePersonAs,
   applyRosterImportAs,
@@ -19,7 +19,7 @@ import {
   waitingForLock,
   waitingOn,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // ADR-127: registrar una sanción y fijar el periodo de prueba toman el consultivo del ciclo de
 // membresía (`wallet-member:<persona>`) al empezar, antes de cualquier fila. Sin él, los dos
@@ -34,8 +34,6 @@ interface Admin {
   personId: string;
   ip: null;
 }
-
-const db = () => getDb();
 
 /** Dos personas activas y un archivo que deja a la primera como está y pasa a la segunda a honoraria. */
 async function scenario() {

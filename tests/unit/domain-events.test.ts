@@ -163,26 +163,24 @@ describe("contratos de participation y de comms", () => {
     const { notificationRequested, NOTIFICATION_MAX_RECIPIENTS } = await import(
       "@/domain-events/comms"
     );
-    const pedido = {
+    const request = {
       kind: "REMINDER",
       recipients: [{ personId: "p1" }],
       title: "Hoy",
       url: "/app",
       dedupeKey: "k",
     };
-    expect(notificationRequested.schema.parse(pedido)).toMatchObject({ body: "" });
-    expect(() => notificationRequested.schema.parse({ ...pedido, kind: "OTRO" })).toThrow();
-    const demasiados = Array.from({ length: NOTIFICATION_MAX_RECIPIENTS + 1 }, (_, n) => ({
+    expect(notificationRequested.schema.parse(request)).toMatchObject({ body: "" });
+    expect(() => notificationRequested.schema.parse({ ...request, kind: "OTRO" })).toThrow();
+    const tooMany = Array.from({ length: NOTIFICATION_MAX_RECIPIENTS + 1 }, (_, n) => ({
       personId: `p${n}`,
     }));
-    expect(() =>
-      notificationRequested.schema.parse({ ...pedido, recipients: demasiados }),
-    ).toThrow();
+    expect(() => notificationRequested.schema.parse({ ...request, recipients: tooMany })).toThrow();
   });
 
   it("el vencimiento de un pedido de notificación es opcional, y si viene es un instante ISO en UTC", async () => {
     const { notificationRequested } = await import("@/domain-events/comms");
-    const pedido = {
+    const request = {
       kind: "REMINDER",
       recipients: [{ personId: "p1" }],
       title: "Hoy",
@@ -190,20 +188,20 @@ describe("contratos de participation y de comms", () => {
       dedupeKey: "k",
     };
     // Sin él pasa, y no nace con un valor por defecto: así llegan los pedidos de la versión anterior.
-    expect(notificationRequested.schema.parse(pedido)).not.toHaveProperty("expiresAt");
+    expect(notificationRequested.schema.parse(request)).not.toHaveProperty("expiresAt");
     expect(
-      notificationRequested.schema.parse({ ...pedido, expiresAt: "2026-09-14T23:00:00.000Z" }),
+      notificationRequested.schema.parse({ ...request, expiresAt: "2026-09-14T23:00:00.000Z" }),
     ).toMatchObject({ expiresAt: "2026-09-14T23:00:00.000Z" });
-    for (const ilegible of ["", "mañana a las seis", "2026-09-14", "2026-09-14T18:00:00-05:00"]) {
+    for (const unreadable of ["", "mañana a las seis", "2026-09-14", "2026-09-14T18:00:00-05:00"]) {
       expect(
-        () => notificationRequested.schema.parse({ ...pedido, expiresAt: ilegible }),
-        ilegible,
+        () => notificationRequested.schema.parse({ ...request, expiresAt: unreadable }),
+        unreadable,
       ).toThrow();
     }
     // Un campo que esta versión no conoce no hace fallar el pedido: por eso el poller anterior, que no
     // conoce el vencimiento, sigue entregando lo que encola el nuevo mientras dura un despliegue.
     expect(() =>
-      notificationRequested.schema.parse({ ...pedido, campoDeOtraVersion: 1 }),
+      notificationRequested.schema.parse({ ...request, campoDeOtraVersion: 1 }),
     ).not.toThrow();
   });
 });
@@ -221,7 +219,7 @@ describe("contratos de permanence", () => {
 
   it("la decisión por persona no tiene comité y la puede tomar el sistema", async () => {
     const { permanenceDecided } = await import("@/domain-events/permanence");
-    const fila = {
+    const row = {
       actorId: null,
       personId: "p1",
       termId: "t1",
@@ -229,12 +227,12 @@ describe("contratos de permanence", () => {
       decision: "CONTINUES",
       reason: "",
     };
-    expect(() => permanenceDecided.schema.parse(fila)).not.toThrow();
+    expect(() => permanenceDecided.schema.parse(row)).not.toThrow();
     expect(() =>
-      permanenceDecided.schema.parse({ ...fila, decision: "DECISION_FUTURA" }),
+      permanenceDecided.schema.parse({ ...row, decision: "DECISION_FUTURA" }),
     ).not.toThrow();
-    const { committeeId: _sinComite, ...incompleta } = fila;
-    expect(() => permanenceDecided.schema.parse(incompleta)).toThrow();
+    const { committeeId: _committee, ...incomplete } = row;
+    expect(() => permanenceDecided.schema.parse(incomplete)).toThrow();
   });
 
   it("la importación histórica registra una evaluación sin saber quién evaluó", async () => {

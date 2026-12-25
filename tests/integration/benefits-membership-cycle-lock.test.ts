@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs } from "@/modules/crm";
 import { recognition } from "@/modules/crm/schema";
@@ -36,15 +36,13 @@ import {
   holdTransaction,
   outcome,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // El reconocimiento y el aval toman el consultivo del ciclo de membresía de la persona
 // (`wallet-member:<persona>`) antes de leer si tiene los beneficios bloqueados (ADR-127). Esa
 // lectura son tres sentencias: sin el candado, lo que cambia la condición de la persona confirma
 // entre ellas y el beneficio se concede a alguien en prueba o suspendido. Cada prueba cae al quitar
 // el candado de `assertBenefitsAvailable`.
-
-const db = () => getDb();
 
 interface Scenario {
   termId: string;
@@ -241,7 +239,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
-  const requestAval = (f: Scenario): Promise<unknown> =>
+  const requestApproval = (f: Scenario): Promise<unknown> =>
     requestEventApprovalAs(
       { personId: f.personId, ip: null },
       {
@@ -252,7 +250,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
         riskJustification: "Actividad de rutina, sin publicaciones sensibles",
       },
     );
-  const avales = async (f: Scenario): Promise<number> =>
+  const approvals = async (f: Scenario): Promise<number> =>
     (
       await db()
         .select({ id: eventApproval.id })
@@ -266,11 +264,11 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const results = await firstThenSecond(
       await holdPerson(f.personId),
       () => suspension(f),
-      () => requestAval(f),
+      () => requestApproval(f),
     );
 
     expect(results.map(outcome)).toEqual(["ok", t("T-5089")]);
-    expect(await avales(f)).toBe(0);
+    expect(await approvals(f)).toBe(0);
   });
 
   it("mientras le fijan el periodo de prueba, el aval se crea: la prueba no lo impide", async () => {
@@ -279,11 +277,11 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const results = await firstThenSecond(
       await holdPerson(f.personId),
       () => putOnProbation(f.admin, f.personId, f.termId),
-      () => requestAval(f),
+      () => requestApproval(f),
     );
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    expect(await avales(f)).toBe(1);
+    expect(await approvals(f)).toBe(1);
   });
 
   it("sin semestre vigente, la suspensión, que va por fechas, también lo impide", async () => {
@@ -306,7 +304,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     });
     expect((await getCurrentTerm()) ?? null).toBeNull();
 
-    await expect(requestAval(f)).rejects.toThrow(t("T-5089"));
-    expect(await avales(f)).toBe(0);
+    await expect(requestApproval(f)).rejects.toThrow(t("T-5089"));
+    expect(await approvals(f)).toBe(0);
   });
 });

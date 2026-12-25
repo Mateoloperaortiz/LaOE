@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { tList } from "@/shared/copy";
 
-vi.mock("next/font/local", () => ({ default: () => ({ variable: "", className: "" }) }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/admin/comites/teatro",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),

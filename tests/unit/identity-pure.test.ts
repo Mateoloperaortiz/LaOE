@@ -126,30 +126,30 @@ describe("contraseña propia (ADR-051)", () => {
   });
 
   it("usa una sal distinta en cada hash", async () => {
-    const [uno, otro] = await Promise.all([
+    const [one, other] = await Promise.all([
       hashPassword("misma clave"),
       hashPassword("misma clave"),
     ]);
-    expect(uno).not.toBe(otro);
+    expect(one).not.toBe(other);
   });
 
   it("sigue verificando un hash con parámetros viejos", async () => {
     // Sube el costo sin migración: lo que decide es lo que está guardado, no lo que rige hoy.
     const salt = Buffer.from("sal-de-prueba-16");
     const derived = scryptSync("clave de antes", salt, 32, { N: 1024, r: 8, p: 1 });
-    const viejo = `scrypt$1024$8$1$${salt.toString("base64url")}$${derived.toString("base64url")}`;
-    expect(await verifyPassword(viejo, "clave de antes")).toBe(true);
-    expect(await verifyPassword(viejo, "otra cosa")).toBe(false);
+    const old = `scrypt$1024$8$1$${salt.toString("base64url")}$${derived.toString("base64url")}`;
+    expect(await verifyPassword(old, "clave de antes")).toBe(true);
+    expect(await verifyPassword(old, "otra cosa")).toBe(false);
   });
 
   it("rechaza un hash mal formado sin reventar", async () => {
-    for (const roto of [
+    for (const broken of [
       "",
       "scrypt$32768$8$1$solo-cinco",
       "argon2$1$2$3$a$b",
       "scrypt$x$8$1$a$b",
     ]) {
-      expect(await verifyPassword(roto, "lo que sea")).toBe(false);
+      expect(await verifyPassword(broken, "lo que sea")).toBe(false);
     }
   });
 
@@ -180,31 +180,31 @@ describe("contraseña propia (ADR-051)", () => {
 });
 
 describe("checkPassword", () => {
-  const contexto = {
+  const context = {
     email: "camila.inventada@eafit.edu.co",
     names: ["Camila", "Inventada Prueba"],
   };
 
   it("acepta una contraseña larga que no es de nadie", () => {
-    expect(checkPassword("caracol de tinta 91", contexto)).toBeNull();
+    expect(checkPassword("caracol de tinta 91", context)).toBeNull();
   });
 
   it("exige el mínimo de diez caracteres", () => {
-    expect(checkPassword("nueve car", contexto)).toBe("SHORT");
-    expect(checkPassword("diez chars", contexto)).toBeNull();
+    expect(checkPassword("nueve car", context)).toBe("SHORT");
+    expect(checkPassword("diez chars", context)).toBeNull();
   });
 
   it("rechaza las comunes y las de un solo carácter repetido", () => {
-    expect(checkPassword("qwertyuiop", contexto)).toBe("COMMON");
-    expect(checkPassword("Contraseña123", contexto)).toBe("COMMON");
-    expect(checkPassword("aaaaaaaaaaaa", contexto)).toBe("COMMON");
+    expect(checkPassword("qwertyuiop", context)).toBe("COMMON");
+    expect(checkPassword("Contraseña123", context)).toBe("COMMON");
+    expect(checkPassword("aaaaaaaaaaaa", context)).toBe("COMMON");
   });
 
   it("rechaza lo que lleva el correo o el nombre, con o sin tildes", () => {
-    expect(checkPassword("camila es la mejor", contexto)).toBe("PERSONAL");
-    expect(checkPassword("xx inventada xx 2026", contexto)).toBe("PERSONAL");
-    expect(checkPassword("nada de INVENTADA acá", contexto)).toBe("PERSONAL");
-    expect(checkPassword("un rato con Cámílá", contexto)).toBe("PERSONAL");
+    expect(checkPassword("camila es la mejor", context)).toBe("PERSONAL");
+    expect(checkPassword("xx inventada xx 2026", context)).toBe("PERSONAL");
+    expect(checkPassword("nada de INVENTADA acá", context)).toBe("PERSONAL");
+    expect(checkPassword("un rato con Cámílá", context)).toBe("PERSONAL");
   });
 
   it("no se confunde con fragmentos de menos de cuatro letras", () => {
@@ -216,9 +216,9 @@ describe("checkPassword", () => {
 
 describe("generateAccessToken", () => {
   it("da tokens opacos distintos y sin caracteres de URL", () => {
-    const uno = generateAccessToken();
-    expect(uno).not.toBe(generateAccessToken());
-    expect(uno).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const one = generateAccessToken();
+    expect(one).not.toBe(generateAccessToken());
+    expect(one).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 });
 
@@ -228,75 +228,70 @@ describe("personAttemptKey", () => {
 
     expect(key).not.toBe(personAttemptKey("otra"));
     // Lo que el ingreso sin sesión escribe y cuenta pasa siempre por `normalizeEmail`.
-    for (const escrito of [key, ` ${key} `, key.toUpperCase(), key.toLowerCase()]) {
-      expect(normalizeEmail(escrito)).not.toBe(key);
+    for (const written of [key, ` ${key} `, key.toUpperCase(), key.toLowerCase()]) {
+      expect(normalizeEmail(written)).not.toBe(key);
     }
   });
 });
 
 describe("emailLogDigest (ADR-114, regla 5)", () => {
-  const CLAVE = "clave-sintetica-de-prueba-0123456789abcdef";
-  const CORREO = "ana.prueba@eafit.edu.co";
+  const PASSWORD = "clave-sintetica-de-prueba-0123456789abcdef";
+  const EMAIL = "ana.prueba@eafit.edu.co";
 
   it("da el mismo resumen para el mismo correo, se escriba como se escriba", () => {
-    const resumen = emailLogDigest(CLAVE, CORREO);
+    const digest = emailLogDigest(PASSWORD, EMAIL);
 
-    for (const escrito of [
-      CORREO,
-      "Ana.Prueba@EAFIT.edu.co",
-      `  ${CORREO}\n`,
-      CORREO.toUpperCase(),
-    ]) {
-      expect(emailLogDigest(CLAVE, escrito)).toBe(resumen);
+    for (const written of [EMAIL, "Ana.Prueba@EAFIT.edu.co", `  ${EMAIL}\n`, EMAIL.toUpperCase()]) {
+      expect(emailLogDigest(PASSWORD, written)).toBe(digest);
     }
   });
 
   it("es corto, en hexadecimal, y no deja ver ninguna parte del correo", () => {
-    const resumen = emailLogDigest(CLAVE, CORREO);
+    const digest = emailLogDigest(PASSWORD, EMAIL);
 
-    expect(resumen).toMatch(/^[0-9a-f]{16}$/);
-    for (const parte of ["ana", "prueba", "eafit", "@"]) {
-      expect(resumen).not.toContain(parte);
+    expect(digest).toMatch(/^[0-9a-f]{16}$/);
+    for (const part of ["ana", "prueba", "eafit", "@"]) {
+      expect(digest).not.toContain(part);
     }
   });
 
   it("distingue correos: dos distintos no comparten resumen", () => {
-    const resumenes = new Set(
-      [CORREO, "ana.prueba@eafit.edu.com", "ana.pruebas@eafit.edu.co", "ana@eafit.edu.co", ""].map(
-        (correo) => emailLogDigest(CLAVE, correo),
+    const digests = new Set(
+      [EMAIL, "ana.prueba@eafit.edu.com", "ana.pruebas@eafit.edu.co", "ana@eafit.edu.co", ""].map(
+        (mail) => emailLogDigest(PASSWORD, mail),
       ),
     );
 
-    expect(resumenes.size).toBe(5);
+    expect(digests.size).toBe(5);
   });
 
   it("depende de la clave del servidor: sin ella una lista de correos no lo reproduce", () => {
-    const resumen = emailLogDigest(CLAVE, CORREO);
-    const largo = resumen.length;
+    const digest = emailLogDigest(PASSWORD, EMAIL);
+    const long = digest.length;
 
-    expect(emailLogDigest(`${CLAVE}x`, CORREO)).not.toBe(resumen);
+    expect(emailLogDigest(`${PASSWORD}x`, EMAIL)).not.toBe(digest);
     // Lo que alguien con el roster a mano podría calcular por su cuenta: hashes sin clave.
-    for (const algoritmo of ["sha256", "sha1", "md5"]) {
-      expect(createHash(algoritmo).update(CORREO).digest("hex").slice(0, largo)).not.toBe(resumen);
+    for (const algorithm of ["sha256", "sha1", "md5"]) {
+      expect(createHash(algorithm).update(EMAIL).digest("hex").slice(0, long)).not.toBe(digest);
     }
   });
 
   it("lleva un separador propio: no es la firma que la misma clave da en otro uso", () => {
-    const resumen = emailLogDigest(CLAVE, CORREO);
-    const largo = resumen.length;
+    const digest = emailLogDigest(PASSWORD, EMAIL);
+    const long = digest.length;
 
     // La clave sola firma el carnet; con ella sobre el correo saldría un valor de otro dominio.
-    expect(createHmac("sha256", CLAVE).update(CORREO).digest("hex").slice(0, largo)).not.toBe(
-      resumen,
+    expect(createHmac("sha256", PASSWORD).update(EMAIL).digest("hex").slice(0, long)).not.toBe(
+      digest,
     );
-    expect(hashCode(CLAVE, CORREO, "").slice(0, largo)).not.toBe(resumen);
+    expect(hashCode(PASSWORD, EMAIL, "").slice(0, long)).not.toBe(digest);
   });
 
   it("no cambia de una versión a otra: los registros viejos se siguen correlacionando", () => {
-    expect(emailLogDigest(CLAVE, CORREO)).toBe("97ea576e28f9905a");
+    expect(emailLogDigest(PASSWORD, EMAIL)).toBe("97ea576e28f9905a");
   });
 
   it("sin clave no hay resumen: se niega antes que dar un hash que se pueda invertir", () => {
-    expect(() => emailLogDigest("", CORREO)).toThrow("falta la clave del servidor");
+    expect(() => emailLogDigest("", EMAIL)).toThrow("falta la clave del servidor");
   });
 });

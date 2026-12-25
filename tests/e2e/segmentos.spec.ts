@@ -2,10 +2,10 @@ import { expect } from "@playwright/test";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { E2E_EMAIL } from "./identities";
-import { pasarStepUp } from "./stepup";
+import { passStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -22,7 +22,7 @@ test("un segmento se crea con filtros, cuenta personas y su export exige step-up
   await expect(page.getByText(t("T-259"))).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(`e2e-${stamp}`) });
   await expect(row).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   const href = await row.getByRole("link", { name: t("T-472") }).getAttribute("href");
   expect(href).toMatch(/^\/api\/export\/personas\?segmento=/);
 
@@ -37,7 +37,7 @@ test("un segmento se crea con filtros, cuenta personas y su export exige step-up
   expect(blocked.headers().location).toContain("/ingresar/paso");
 
   await page.goto(`/ingresar/paso?next=${encodeURIComponent(href ?? "/admin/segmentos")}`);
-  await pasarStepUp(page);
+  await passStepUp(page);
   await expect(page).toHaveURL(/\/admin/);
   const csv = await page.request.get(href ?? "");
   expect(csv.status()).toBe(200);

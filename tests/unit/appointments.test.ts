@@ -54,16 +54,16 @@ describe("mesa directiva de macroevento", () => {
   });
 
   it("etiqueta el cargo con la edición y marca la codirección (T-2268, T-2269)", () => {
-    const titular = {
+    const holder = {
       kind: "MACROEVENT_DIRECTOR" as const,
       title: null,
       roleLabel: "Dirección de Logística",
       editionLabel: "Inventiva · 2026",
     };
-    expect(appointmentLabel(titular)).toBe(
+    expect(appointmentLabel(holder)).toBe(
       t("T-2268", { cargo: "Dirección de Logística", edición: "Inventiva · 2026" }),
     );
-    expect(appointmentLabel({ ...titular, coDirector: true })).toBe(
+    expect(appointmentLabel({ ...holder, coDirector: true })).toBe(
       t("T-2269", { cargo: "Dirección de Logística", edición: "Inventiva · 2026" }),
     );
     expect(appointmentLabel({ kind: "OTHER", title: "Tesorería" })).toBe("Tesorería");

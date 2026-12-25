@@ -1,13 +1,12 @@
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
+import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, errOf } from "../helpers/logs";
 
 // Lo que el registro oculta y lo que deja leer (ADR-118). La regla `*.code` se puso para el código
 // de ingreso y tapaba también el código de un error registrado como `err`: `57P01`, `ECONNRESET`.
 // Las líneas se leen ya serializadas, como llegan a los registros del despliegue.
-
-const withCode = (message: string, code: string) => Object.assign(new Error(message), { code });
 
 describe("el código de un error en el registro", () => {
   it("el código de un error de Postgres o de red sale legible en las líneas que registran `err`", async () => {

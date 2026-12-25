@@ -1,14 +1,16 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { approveBudgetAs, closeBudgetAs, openBudgetAs, setBudgetLinesAs } from "@/modules/finance";
 import { budgetsResource } from "@/modules/finance/admin";
 import { committeeBudget } from "@/modules/finance/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember } from "../factories";
-import { truncateAll } from "./db";
+import { actor } from "../factories/actor";
+import { pendingEvents } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 // Caracterización de `updateBudgetAs` por su única puerta, el recurso Presupuestos del kit
 // (`budgetsResource.update`): en borrador se edita todo; abierto o cerrado, solo notas, actividad y
@@ -18,9 +20,6 @@ import { truncateAll } from "./db";
 // cerrado sigue aceptando cambios.
 
 type BudgetInput = Parameters<NonNullable<typeof budgetsResource.update>>[2];
-
-const db = () => getDb();
-const actor = (personId: string) => ({ personId, ip: null });
 
 function create(personId: string, input: BudgetInput): Promise<{ id: string }> {
   if (!budgetsResource.create) {
@@ -47,13 +46,6 @@ async function updatesOf(id: string) {
         eq(auditLog.action, "budget.updated"),
       ),
     );
-}
-
-function pendingEvents() {
-  return db()
-    .select({ eventType: outbox.eventType })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
 }
 
 async function fixture() {
@@ -326,16 +318,16 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
 
   it("la auditoría de una edición guarda en su antes el comité, el año, el tipo y «presentado el» que había, también con el presupuesto cerrado (DT-149 d)", async () => {
     const f = await fixture();
-    const borrador = await draft(f);
-    const cerrado = await closed({ ...f, a3: f.pixel });
+    const draftId = await draft(f);
+    const closedId = await closed({ ...f, a3: f.pixel });
 
-    await update(f.admin, borrador, {
+    await update(f.admin, draftId, {
       committeeId: f.pixel,
       year: 2027,
       notes: "Nota nueva",
       submittedOn: "2026-02-01",
     });
-    await update(f.admin, cerrado, {
+    await update(f.admin, closedId, {
       committeeId: f.pixel,
       year: 2026,
       notes: "Nota inicial",
@@ -344,7 +336,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
 
     // El antes trae lo que había en cada dato que la edición puede cambiar: con él se reconstruye qué
     // fecha de presentación, qué año y qué comité tenía el presupuesto antes de tocarlo.
-    expect((await updatesOf(borrador)).map((row) => row.before)).toEqual([
+    expect((await updatesOf(draftId)).map((row) => row.before)).toEqual([
       {
         status: "DRAFT",
         committeeId: f.a3,
@@ -355,7 +347,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
         submittedOn: "2026-01-05",
       },
     ]);
-    expect((await updatesOf(cerrado)).map((row) => row.before)).toEqual([
+    expect((await updatesOf(closedId)).map((row) => row.before)).toEqual([
       {
         status: "CLOSED",
         committeeId: f.pixel,
@@ -367,7 +359,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
       },
     ]);
     // Y el después de la del cerrado dice a qué fecha pasó: las dos puntas del cambio quedan escritas.
-    expect((await updatesOf(cerrado)).map((row) => row.after)).toEqual([
+    expect((await updatesOf(closedId)).map((row) => row.after)).toEqual([
       { title: "", notes: "Nota inicial", submittedOn: "2026-04-15" },
     ]);
   });
@@ -385,11 +377,11 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
   it("el comando no comprueba quién llama: que sea ADMIN lo exige el kit de /admin (ADR-082 regla 5) y la auditoría guarda a quien llegó", async () => {
     const f = await fixture();
     const id = await draft(f);
-    const cualquiera = await seedMember("cualquiera@eafit.edu.co");
+    const anyone = await seedMember("cualquiera@eafit.edu.co");
 
-    await update(cualquiera, id, { committeeId: f.a3, year: 2026, notes: "Nota de cualquiera" });
+    await update(anyone, id, { committeeId: f.a3, year: 2026, notes: "Nota de cualquiera" });
 
     expect(await budgetsResource.get(id)).toMatchObject({ notes: "Nota de cualquiera" });
-    expect((await updatesOf(id)).map((row) => row.actorId)).toEqual([cualquiera]);
+    expect((await updatesOf(id)).map((row) => row.actorId)).toEqual([anyone]);
   });
 });

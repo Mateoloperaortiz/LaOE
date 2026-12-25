@@ -103,10 +103,10 @@ describe("faltas y sanciones en la Persona 360", () => {
     const html = renderToStaticMarkup(
       createElement(Sanciones, { sanctions: [view("vigente", {})] }),
     );
-    const [registrar, revocar] = tList("T-2232");
+    const [register, revoke] = tList("T-2232");
 
     expect(html).toContain(t("T-5100"));
-    expect(html).not.toContain(registrar);
-    expect(html).not.toContain(revocar);
+    expect(html).not.toContain(register);
+    expect(html).not.toContain(revoke);
   });
 });

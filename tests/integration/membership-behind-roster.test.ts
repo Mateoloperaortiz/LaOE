@@ -19,10 +19,10 @@ import { truncateAll } from "./db";
 // baja (`roster-anonymize-locks.test.ts`). Deciden con lo que la importación confirmó, y ninguno
 // responde con un error sin traducir.
 
-const SALE = "prueba.sale@eafit.edu.co";
-const SIGUE = "prueba.sigue@eafit.edu.co";
+const LEAVING_EMAIL = "prueba.sale@eafit.edu.co";
+const STAYING_EMAIL = "prueba.sigue@eafit.edu.co";
 
-async function estadoDe(personId: string) {
+async function statusOf(personId: string) {
   const [row] = await getDb()
     .select({ status: membership.status })
     .from(membership)
@@ -31,15 +31,15 @@ async function estadoDe(personId: string) {
 }
 
 /** El roster ya dio de baja a la persona y espera la fila siguiente; el comando llega detrás. */
-async function detrasDeLaImportacion(
+async function behindTheImport(
   command: (admin: { personId: string; ip: null }, personId: string) => Promise<unknown>,
 ) {
   const termId = await seedTerm();
   const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  const sale = await seedMember(SALE);
-  const sigue = await seedMember(SIGUE);
+  const leaving = await seedMember(LEAVING_EMAIL);
+  const staying = await seedMember(STAYING_EMAIL);
   const bytes = new TextEncoder().encode(
-    `${["CORREO;ESTADO", `${SALE};Retirado`, `${SIGUE};Activo`].join("\r\n")}\r\n`,
+    `${["CORREO;ESTADO", `${LEAVING_EMAIL};Retirado`, `${STAYING_EMAIL};Activo`].join("\r\n")}\r\n`,
   );
   const { jobId } = await createRosterPreviewAs(admin, {
     filename: "estados.csv",
@@ -50,11 +50,11 @@ async function detrasDeLaImportacion(
   // La importación es una sola transacción: da de baja a la primera persona y se queda esperando la
   // fila de la segunda, que alguien retiene, con el candado del ciclo de la primera todavía tomado.
   const results = await firstThenSecond(
-    await holdPerson(sigue),
+    await holdPerson(staying),
     () => applyRosterImportAs(admin, jobId),
-    () => command(admin, sale),
+    () => command(admin, leaving),
   );
-  return { results, sale };
+  return { results, leaving };
 }
 
 describe("cambiar el estado o reactivar a quien el roster acaba de dar de baja", () => {
@@ -62,7 +62,7 @@ describe("cambiar el estado o reactivar a quien el roster acaba de dar de baja",
   afterAll(() => closeDb());
 
   it("el cambio de estado que llega detrás responde, con un error de dominio, que esa persona ya está de baja", async () => {
-    const { results, sale } = await detrasDeLaImportacion((admin, personId) =>
+    const { results, leaving } = await behindTheImport((admin, personId) =>
       changeMembershipStatusAs(admin, personId, { to: "HONORARY", reason: "Pasa a honoraria" }),
     );
 
@@ -70,15 +70,15 @@ describe("cambiar el estado o reactivar a quien el roster acaba de dar de baja",
     const [, rejected] = results as [unknown, PromiseRejectedResult];
     expect(rejected.reason).toBeInstanceOf(DomainError);
     expect((rejected.reason as Error).message).toBe(t("T-3258"));
-    expect(await estadoDe(sale)).toBe("INACTIVE");
+    expect(await statusOf(leaving)).toBe("INACTIVE");
   });
 
   it("la reactivación que llega detrás la deja activa, sin error", async () => {
-    const { results, sale } = await detrasDeLaImportacion((admin, personId) =>
+    const { results, leaving } = await behindTheImport((admin, personId) =>
       reactivateMembershipAs(admin, personId, { reason: "Vuelve" }),
     );
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    expect(await estadoDe(sale)).toBe("ACTIVE");
+    expect(await statusOf(leaving)).toBe("ACTIVE");
   });
 });

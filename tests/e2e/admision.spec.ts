@@ -1,9 +1,9 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
+import { drainEvents } from "./outbox";
 import { openAs, signInWithCode } from "./sessions";
 
 // "Listo cuando" de la fase 5 (ADR-037): una convocatoria de admisión completa sin Excel. ADMIN crea el
@@ -29,17 +29,17 @@ test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async
     await page.getByRole("link", { name: PIPELINE }).click();
     await page.waitForURL(/\/admin\/pipelines\/[^/?]+$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(PIPELINE);
-    for (const etapa of tList("T-965")) {
-      await expect(page.getByRole("region", { name: etapa, exact: true })).toBeVisible();
+    for (const stage of tList("T-965")) {
+      await expect(page.getByRole("region", { name: stage, exact: true })).toBeVisible();
     }
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.goto("/admin/formularios?nuevo=1");
-    const formulario = page.getByRole("dialog");
-    await formulario.getByLabel(tList("T-910")[0]).fill(FORM);
-    await formulario.getByLabel(tList("T-910")[1]).fill("e2e Convocatoria de admisión");
-    await formulario.getByLabel(tList("T-910")[4]).selectOption("OPEN");
-    await formulario.getByRole("button", { name: t("T-253") }).click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel(tList("T-910")[0]).fill(FORM);
+    await form.getByLabel(tList("T-910")[1]).fill("e2e Convocatoria de admisión");
+    await form.getByLabel(tList("T-910")[4]).selectOption("OPEN");
+    await form.getByRole("button", { name: t("T-253") }).click();
     await expect(page.getByText(t("T-259"))).toBeVisible();
     await page.getByRole("link", { name: "e2e Convocatoria de admisión" }).click();
     await page.waitForURL(/\/admin\/formularios\/[^/?]+$/);
@@ -67,34 +67,36 @@ test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async
     await page.getByLabel(copyPattern("T-154")).check();
     await page.getByRole("button", { name: t("T-852") }).click();
     await expect(page.getByText(t("T-859"))).toBeVisible();
-    await drenarOutbox();
+    await drainEvents();
   });
   await test.step("la tarjeta aparece en Recibida, pasa a Entrevista y se da de alta con un comité", async () => {
     const page = await openAs(browser, "admin");
 
     await page.goto("/admin/pipelines");
     await page.getByRole("link", { name: PIPELINE }).click();
-    const recibida = page.getByRole("region", { name: tList("T-965")[0], exact: true });
-    await expect(recibida.getByRole("link", { name: "Postulante E2E" })).toBeVisible();
+    const received = page.getByRole("region", { name: tList("T-965")[0], exact: true });
+    await expect(received.getByRole("link", { name: "Postulante E2E" })).toBeVisible();
     // Mover con el selector y el botón.
-    await recibida
+    await received
       .locator("summary")
       .filter({ hasText: tList("T-971")[0] })
       .click();
-    await recibida.getByLabel(tList("T-971")[0]).selectOption(tList("T-965")[1]);
-    await recibida.getByRole("button", { name: tList("T-971")[1] }).click();
+    await received.getByLabel(tList("T-971")[0]).selectOption(tList("T-965")[1]);
+    await received.getByRole("button", { name: tList("T-971")[1] }).click();
     await expect(page.getByText(t("T-992", { etapa: tList("T-965")[1] }))).toBeVisible();
-    const entrevista = page.getByRole("region", { name: tList("T-965")[1], exact: true });
-    await entrevista.getByRole("link", { name: "Postulante E2E" }).click();
+    const interview = page.getByRole("region", { name: tList("T-965")[1], exact: true });
+    await interview.getByRole("link", { name: "Postulante E2E" }).click();
     const panel = page.getByRole("dialog");
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Postulante E2E");
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await panel.getByRole("link", { name: t("T-983") }).click();
-    const alta = page.getByRole("dialog");
-    await expect(alta.getByText(copyPattern("T-984", { nombre: "Postulante E2E" }))).toBeVisible();
-    const primera = "A3";
-    await alta.getByRole("checkbox", { name: primera, exact: true }).check();
-    await alta.getByRole("button", { name: t("T-983") }).click();
+    const admission = page.getByRole("dialog");
+    await expect(
+      admission.getByText(copyPattern("T-984", { nombre: "Postulante E2E" })),
+    ).toBeVisible();
+    const first = "A3";
+    await admission.getByRole("checkbox", { name: first, exact: true }).check();
+    await admission.getByRole("button", { name: t("T-983") }).click();
     await expect(page.getByText(t("T-990", { nombre: "Postulante E2E" }))).toBeVisible();
     await expect(
       page
@@ -106,16 +108,16 @@ test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async
     await page.goto(`/admin/personas?q=${encodeURIComponent(EMAIL)}`);
     await page.getByRole("link", { name: "Postulante E2E" }).first().click();
     await page.waitForURL(/\/admin\/personas\/[^/?]+$/);
-    const cabecera = page.locator("header").filter({
+    const header = page.locator("header").filter({
       has: page.getByRole("heading", { name: "Postulante E2E", level: 1 }),
     });
-    await expect(cabecera.getByText(tList("T-429")[2], { exact: true })).toBeVisible();
+    await expect(header.getByText(tList("T-429")[2], { exact: true })).toBeVisible();
     await page
       .getByRole("link", { name: tList("T-432")[2], exact: true })
       .last()
       .click();
-    await expect(page.getByText(new RegExp(`${primera} · Miembro`))).toBeVisible();
-    await drenarOutbox();
+    await expect(page.getByText(new RegExp(`${first} · Miembro`))).toBeVisible();
+    await drainEvents();
   });
   await test.step("entra por OTP y ve su primera semana en Mi OE", async () => {
     const page = await openAs(browser, "visitor");
@@ -126,6 +128,6 @@ test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async
       t("T-060", { "nombre preferido": "Postulante" }),
     );
     await expect(page.getByText(t("T-066"))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });

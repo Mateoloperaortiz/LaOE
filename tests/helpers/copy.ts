@@ -23,15 +23,15 @@ export function copyPattern(code: CopyCode, values: CopyValues = {}, flags = "")
 }
 
 /**
- * Lo mismo sobre un texto ya sacado del catálogo, como un ítem de `tList("T-…")[i]`. `hueco` es lo que
+ * Lo mismo sobre un texto ya sacado del catálogo, como un ítem de `tList("T-…")[i]`. `gap` es lo que
  * acepta cada variable sin valor: `"\\d+"` cuando es un número y el texto de al lado también calza.
  */
-export function itemPattern(text: string, flags = "", hueco = ".+?"): RegExp {
+export function itemPattern(text: string, flags = "", gap = ".+?"): RegExp {
   return new RegExp(
     text
       .split(/\{[^}]+\}/)
       .map(escapeRegExp)
-      .join(hueco),
+      .join(gap),
     flags,
   );
 }

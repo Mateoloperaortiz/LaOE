@@ -18,12 +18,12 @@ describe("portadaMomento", () => {
   });
 
   it("es semana de evento desde siete días antes hasta el mismo día", () => {
-    const caso = (inicio: string) =>
-      portadaMomento({ admisionAbierta: false, proximoInicio: new Date(inicio), now, timeZone });
-    expect(caso("2026-03-10T23:00:00Z")).toEqual({ tipo: "evento", dias: 0 });
-    expect(caso("2026-03-11T13:00:00Z")).toEqual({ tipo: "evento", dias: 1 });
-    expect(caso("2026-03-17T23:00:00Z")).toEqual({ tipo: "evento", dias: 7 });
-    expect(caso("2026-03-18T13:00:00Z")).toEqual({ tipo: "semestre" });
+    const caseOf = (start: string) =>
+      portadaMomento({ admisionAbierta: false, proximoInicio: new Date(start), now, timeZone });
+    expect(caseOf("2026-03-10T23:00:00Z")).toEqual({ tipo: "evento", dias: 0 });
+    expect(caseOf("2026-03-11T13:00:00Z")).toEqual({ tipo: "evento", dias: 1 });
+    expect(caseOf("2026-03-17T23:00:00Z")).toEqual({ tipo: "evento", dias: 7 });
+    expect(caseOf("2026-03-18T13:00:00Z")).toEqual({ tipo: "semestre" });
   });
 
   it("sin convocatoria ni edición cercana, es el resto del semestre", () => {

@@ -1,6 +1,6 @@
 import { and, count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
@@ -27,9 +27,7 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { currentTermCode, seedOccasion, seedTerm } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 // Una fecha dentro del término actual, escrita como la escribe el admin (datetime-local en Bogotá).
 function localInput(hour = "18:00"): string {

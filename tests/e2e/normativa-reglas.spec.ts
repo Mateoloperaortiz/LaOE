@@ -9,7 +9,7 @@ import { person } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { seedEdition, seedMember, seedTerm } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { openAs } from "./sessions";
 
@@ -113,7 +113,7 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   }
 });
 

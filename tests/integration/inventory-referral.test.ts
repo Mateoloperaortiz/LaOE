@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
 import { listTasks } from "@/modules/crm";
@@ -11,7 +11,7 @@ import { completeTask } from "@/modules/crm/domain/tasks";
 import { task } from "@/modules/crm/schema";
 import { sanction } from "@/modules/people/schema";
 import { seedMember, seedTerm } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -31,8 +31,7 @@ describe("Remisión de novedades de inventario", () => {
       termId,
       committeeId: null,
     };
-    await enqueueEvent(getDb(), eventOf(inventoryIncidentReferred, payload));
-    await drainOutbox();
+    await deliver(eventOf(inventoryIncidentReferred, payload));
     const { rows } = await listTasks({ q: "", page: 1, pageSize: 20 });
     expect(rows).toHaveLength(1);
     const row = rows[0];
@@ -51,8 +50,7 @@ describe("Remisión de novedades de inventario", () => {
     });
     expect(await getDb().select().from(sanction)).toHaveLength(0);
     await runCommand(SYSTEM_ACTOR, (ctx) => completeTask(ctx, row.id));
-    await enqueueEvent(getDb(), eventOf(inventoryIncidentReferred, payload));
-    await drainOutbox();
+    await deliver(eventOf(inventoryIncidentReferred, payload));
     expect(await getDb().select().from(task)).toMatchObject([{ id: row.id, status: "DONE" }]);
     expect(await getDb().select().from(sanction)).toHaveLength(0);
   });

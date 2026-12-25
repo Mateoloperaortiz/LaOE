@@ -1,6 +1,6 @@
 import { and, eq, getTableName, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import type { Tx } from "@/db/tx";
 import {
   applyRosterImportAs,
@@ -37,7 +37,8 @@ import {
   queuedWhile,
   waitingWithWritesTo,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { rosterCsv } from "../helpers/roster";
+import { db, truncateAll } from "./db";
 
 // ADR-127: después de tomar los consultivos de las personas de su archivo, la importación del
 // roster vuelve a validar por el camino de la vista previa y aplica, resume y guarda lo de esa
@@ -45,14 +46,10 @@ import { truncateAll } from "./db";
 // confirmaba entre esa lectura y la fila llegaba a `changeMembershipStatus`, que rechaza con
 // T-2331, y la importación entera se deshacía.
 
-const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
-
 interface Admin {
   personId: string;
   ip: null;
 }
-
-const db = () => getDb();
 
 /**
  * Dos personas activas y un archivo que le suma A3 a la primera y trae a la segunda como honoraria,
@@ -76,13 +73,10 @@ async function scenario() {
   // La importación toma los consultivos de menor a mayor `id` (ADR-122). En el de la de menor `id`
   // la prueba la detiene, cuando ya validó y todavía no tomó el de quien pasa a honoraria.
   const [first, honorary] = one.id < other.id ? [one, other] : [other, one];
-  const bytes = new TextEncoder().encode(
-    `${[
-      HEADER,
-      `Ana;Pérez;${first.email};;Derecho;A3;${code};Activo;`,
-      `Juan;Gómez;${honorary.email};;Economía;A3;${code};Honorario;General de A3, Cronista de A3`,
-    ].join("\r\n")}\r\n`,
-  );
+  const bytes = rosterCsv([
+    `Ana;Pérez;${first.email};;Derecho;A3;${code};Activo;`,
+    `Juan;Gómez;${honorary.email};;Economía;A3;${code};Honorario;General de A3, Cronista de A3`,
+  ]);
   const { jobId } = await createRosterPreviewAs(admin, {
     filename: "roster.csv",
     contentType: "text/csv",
@@ -149,13 +143,10 @@ async function newGeneralScenario() {
     contactConsent: false,
   });
   const incoming = "prueba.nueva@eafit.edu.co";
-  const bytes = new TextEncoder().encode(
-    `${[
-      HEADER,
-      `Ana;Pérez;${member.email};;Derecho;A3;${code};Activo;`,
-      `Juan;Gómez;${incoming};;Economía;A3;${code};Activo;General de A3`,
-    ].join("\r\n")}\r\n`,
-  );
+  const bytes = rosterCsv([
+    `Ana;Pérez;${member.email};;Derecho;A3;${code};Activo;`,
+    `Juan;Gómez;${incoming};;Economía;A3;${code};Activo;General de A3`,
+  ]);
   const { jobId } = await createRosterPreviewAs(admin, {
     filename: "roster.csv",
     contentType: "text/csv",

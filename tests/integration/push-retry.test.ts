@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { type NotificationRequested, notificationRequested } from "@/domain-events/comms";
 import { announcementPushRequested } from "@/domain-events/content";
@@ -18,16 +18,15 @@ import {
 import { recordMessage } from "@/modules/comms/domain/messages";
 import { message, pushDelivery } from "@/modules/comms/schema";
 import { createAnnouncement, getAnnouncement, publishAndPushAnnouncement } from "@/modules/content";
-import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { seedMember } from "../factories";
 import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
+import { anonymize } from "../helpers/gh";
 import { deferred, waitingForLock } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 const MINUTE = 60_000;
-const db = () => getDb();
 const endpoint = (name: string) => fcmEndpoint(`reintento-${name}`);
 const subscribe = (personId: string, name: string) => subscribeDevice(personId, endpoint(name));
 
@@ -324,8 +323,7 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
     await enqueueNotification(personId);
     await drainOutbox({ expectFailures: [notificationRequested] });
     expect(await db().select().from(pushDelivery)).toHaveLength(1);
-    await requestDeletionAs({ personId, ip: null });
-    await anonymizePersonAs({ personId: null, ip: null }, personId);
+    await anonymize(personId);
     await drainOutbox({ now: afterBackoff() });
     expect(attempts).toBe(1);
     expect(await db().select().from(pushDelivery)).toEqual([]);

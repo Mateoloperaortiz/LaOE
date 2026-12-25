@@ -22,6 +22,7 @@ import {
   subscribeDevice,
   whileMailHeld,
 } from "../helpers/comms";
+import { anonymize } from "../helpers/gh";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -60,11 +61,6 @@ async function decideLeave(actor: { personId: string; ip: null }) {
     decision: "REJECTED",
     reason: "Todavía no",
   });
-}
-
-async function anonymize(personId: string): Promise<void> {
-  await requestDeletionAs({ personId, ip: null });
-  await anonymizePersonAs(admin, personId);
 }
 
 describe("correos de un evento cuando la persona ya fue anonimizada", () => {

@@ -19,7 +19,7 @@ import { pipelinesResource } from "@/modules/crm/admin";
 import { createCard, moveCard } from "@/modules/crm/domain/cards";
 import { deleteStage, saveStage } from "@/modules/crm/domain/pipelines";
 import { card, interaction, task } from "@/modules/crm/schema";
-import { getPublicForm, submitFormAs } from "@/modules/forms";
+import { submitFormAs } from "@/modules/forms";
 import { getMembershipRef, getMyMembership } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
@@ -28,7 +28,6 @@ import { DomainError } from "@/shared/lib/errors";
 import {
   seedCard,
   seedCommittee,
-  seedForm,
   seedMember,
   seedOrganization,
   seedPerson,
@@ -37,6 +36,7 @@ import {
 } from "../factories";
 import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
+import { openForm } from "../helpers/forms";
 import { heldThenSettled, holdCommand, outcome, whileHeld } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
@@ -324,12 +324,10 @@ describe("pipelines y tarjetas", () => {
 
   it("la tarjeta de una respuesta también espera a la marca sin confirmar de su primera etapa", async () => {
     const { id, stages } = await pipelineWithTemplate("ADMISSION", "Admisión en carrera");
-    await seedForm("admision-carrera", {
+    const { view } = await openForm("admision-carrera", {
       fields: [{ key: "motivo", label: "Motivo", type: "TEXTAREA", required: true }],
       actions: { createPerson: true, pipelineId: id },
     });
-    const view = await getPublicForm("admision-carrera");
-    if (!view) throw new Error("form");
     const result = await submitFormAs(null, view, {
       identity: { firstName: "Ana", lastName: "Ruiz", email: "ana.ruiz@eafit.edu.co" },
       answers: { motivo: "Quiero aportar" },
@@ -395,12 +393,10 @@ describe("pipelines y tarjetas", () => {
 
   it("una respuesta con pipeline crea la tarjeta por outbox una sola vez y la persona pasa a postulante", async () => {
     const { id } = await pipelineWithTemplate("ADMISSION");
-    const formId = await seedForm("admision", {
+    const { view } = await openForm("admision", {
       fields: [{ key: "motivo", label: "Motivo", type: "TEXTAREA", required: true }],
       actions: { createPerson: true, pipelineId: id },
     });
-    const view = await getPublicForm("admision");
-    if (!view) throw new Error("form");
     const result = await submitFormAs(null, view, {
       identity: { firstName: "Lu", lastName: "Gómez", email: "lu@eafit.edu.co" },
       answers: { motivo: "Quiero aportar" },
@@ -431,7 +427,6 @@ describe("pipelines y tarjetas", () => {
         .from(card)
         .where(and(eq(card.pipelineId, id), isNull(card.closedAt))),
     ).toHaveLength(1);
-    void formId;
   });
 
   it("dar de alta desde la tarjeta crea la membresía, mueve a la etapa ganada y manda la bienvenida", async () => {

@@ -63,7 +63,6 @@ vi.mock("@/modules/participation", async () => {
   };
 });
 vi.mock("@/app/app/gh-points/coleccion/actions", () => ({ markSeenAction: async () => {} }));
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
 
 describe("nombre del comité en un cierre de GH Points", () => {

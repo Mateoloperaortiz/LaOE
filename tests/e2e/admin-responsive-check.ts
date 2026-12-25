@@ -1,7 +1,7 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 
 /**
  * La administración a un ancho y tema: documentos sin desborde ni violaciones de axe, el cajón
@@ -25,13 +25,13 @@ export async function checkAdminResponsive(
     path: testInfo.outputPath(`documentos-${width}-${colorScheme}.png`),
     fullPage: true,
   });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   if (width < 1024) {
     const button = page.getByRole("button", { name: t("T-1402"), exact: true });
     await button.click();
     const drawer = page.getByRole("dialog", { name: t("T-236"), exact: true });
     await expect(drawer).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await expect(button).toBeFocused();
@@ -49,7 +49,7 @@ export async function checkAdminResponsive(
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({
     path: testInfo.outputPath(`panel-${width}-${colorScheme}.png`),
     fullPage: true,
