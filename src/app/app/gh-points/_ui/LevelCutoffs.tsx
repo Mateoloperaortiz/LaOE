@@ -1,7 +1,6 @@
 import { pointLevelLabel } from "@/app/_lib/point-labels";
 import { t } from "@/shared/copy";
 
-/** Desde cuántos puntos empieza cada nivel. */
 export function LevelCutoffs({ cutoffs }: { cutoffs: readonly number[] }) {
   return (
     <details className="text-sm">

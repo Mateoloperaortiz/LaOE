@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `permanence`. Los campos de tipo enumerado (clase de grupo, evaluación, decisión)
-// viajan como texto: un valor nuevo en la base no debe dejar eventos en dead letter.
+// Eventos que emite `permanence`.
 
 const id = z.string().min(1);
 

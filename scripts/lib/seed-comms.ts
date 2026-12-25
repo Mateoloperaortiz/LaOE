@@ -37,7 +37,6 @@ async function templateBySlug(
     .where(eq(emailTemplate.slug, input.slug))
     .limit(1);
   if (existing) return existing.id;
-  // Un script no tiene request: el ADMIN de la semilla va sin IP.
   const { id } = await runCommand({ personId: admin, ip: null }, (ctx) =>
     createTemplate(ctx, input),
   );

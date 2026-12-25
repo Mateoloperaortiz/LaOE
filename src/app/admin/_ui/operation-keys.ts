@@ -1,6 +1,6 @@
 import type { AdminSpaceIcon } from "../_kit/nav";
 
-// Los atajos de la Operación (ADR-167, plan maestro anexo A): qué hace cada tecla, sin el DOM, para
+// Los atajos de la Operación (ADR-167): qué hace cada tecla, sin el DOM, para
 // que se puedan probar solas. El componente `OperationShortcuts` las escucha y las ejecuta.
 
 /** La letra de cada espacio después de G. La Mesa, el Panorama (inicio) y el Calendario no son espacios, pero también van. */

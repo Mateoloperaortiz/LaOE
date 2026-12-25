@@ -53,7 +53,6 @@ export const callEntryStatus = pgEnum("call_entry_status", [
   "REJECTED",
 ]);
 
-/** Tipos de interacción: fase 2, PARTICIPATION, PERMANENCE y FORM, PIPELINE, REQUEST y CALL. */
 export type InteractionKind =
   | "NOTE"
   | "IMPORTED"
@@ -194,7 +193,6 @@ export const card = pgTable(
 );
 
 // Automáticas inmutables (escritas por el handler crm.timeline con refType = 'outbox'); notas editables por su autor.
-// Desde la fase 5 el sujeto puede ser una organización.
 export const interaction = pgTable(
   "interaction",
   {
@@ -239,7 +237,7 @@ export const task = pgTable(
     /**
      * El motivo y el sujeto de una tarea que abrió el sistema (ADR-115), por ejemplo
      * `LEAVE_EXPIRED:person:<id>`: hay una sola abierta por clave. Nula en las creadas a mano y en
-     * las anteriores a la regla. Todavía sin índice único.
+     * las anteriores a la regla. Sin índice único: la cuida el candado de `openTaskForReason`.
      */
     reasonKey: text(),
     createdById: text().references(() => person.id, { onDelete: "set null" }),

@@ -65,7 +65,7 @@ export async function issueAccessGrant(
   await lockAccessGrantsOf(ctx.tx, input.personId);
   // Sin emisor es el arranque del sistema: el camino de vuelta de un ADMIN. Y con ese candado nadie
   // le concede nada al destinatario: si no tiene permisos, la regla de privilegio no aplica y a
-  // quien emite no se lo espera, como antes.
+  // quien emite no se lo espera.
   const issuerId = ctx.actor.personId;
   const privilegeRuleApplies = issuerId !== null && (await hasPermissions(ctx.tx, input.personId));
   // De menor a mayor `id` (`lockMembershipCycles`): dos emisiones cruzadas, cada uno para el otro, y la

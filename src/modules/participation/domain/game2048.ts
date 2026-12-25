@@ -51,9 +51,7 @@ const finishSchema = z.object({
   requestId: gameRequestId,
 });
 
-/** Lo que el 2048 le declara a la guardia de la partida diaria (ADR-119). */
 const DAILY_RULES = {
-  // Serializa por persona: el crédito del día y la partida abierta se deciden de a uno.
   lock: { key: "game2048", per: "PERSON" },
   startWhenClosed: "SAVED_FIRST",
   expiredAndClosed: "EXPIRED",

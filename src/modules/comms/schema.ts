@@ -189,7 +189,7 @@ export const message = pgTable(
     campaignId: text().references(() => campaign.id, { onDelete: "set null" }),
     subject: text().notNull(),
     status: messageStatus().notNull(),
-    provider: text().notNull(), // console, resend, ses, webpush
+    provider: text().notNull(), // console, resend, ses, webpush, push
     providerId: text(),
     error: text(),
     // Clave de la notificación: una fila por persona y clave hace idempotente al bus, al lote de

@@ -254,7 +254,7 @@ export const competitionStaff = pgTable(
 
 /**
  * El apoyo de una base: calificador, veedores y VAR, desde la hoja del GAP. No da ningún
- *  acceso: el acceso a la competencia sale solo de `competition_staff`.
+ * acceso: el acceso a la competencia sale solo de `competition_staff`.
  */
 export const competitionSupport = pgTable(
   "competition_support",
@@ -334,8 +334,8 @@ export const competitionMatchup = pgTable(
     source: competitionMatchupSource().notNull().default("GENERATED"),
     /**
      * Cuándo se cerraron los poderes de la base (ADR-106): lo marca el líder al
-     *  confirmarlos o el registro del resultado, y desde ahí no se declaran poderes. La base en sí
-     *  empieza con la rotación.
+     * confirmarlos o el registro del resultado, y desde ahí no se declaran poderes. La base en sí
+     * empieza con la rotación.
      */
     startedAt: timestampTz(),
     startedById: text().references(() => person.id, { onDelete: "set null" }),
@@ -367,7 +367,7 @@ export const competitionResult = pgTable(
     supersedeReason: text(),
     /**
      * Con poderes: el resultado oficial y su desglose. `outcome` sigue siendo el de
-     *  la cancha; sin poderes, los dos van nulos y el oficial es el de la cancha.
+     * la cancha; sin poderes, los dos van nulos y el oficial es el de la cancha.
      */
     officialOutcome: competitionOutcome(),
     powerDetail: jsonb().$type<PowerDetail>(),
@@ -668,7 +668,7 @@ export const competitionCreditEntry = pgTable(
 
 /**
  * Una tarjeta física de poder de un equipo para una jornada. Se asigna, se entrega
- *  y se usa una vez; anularla exige motivo.
+ * y se usa una vez; anularla exige motivo.
  */
 export const competitionPowerGrant = pgTable(
   "competition_power_grant",
@@ -712,8 +712,8 @@ export const competitionPowerGrant = pgTable(
 
 /**
  * La declaración de una tarjeta en una rotación: va por rotación y equipo, porque
- *  editar una rotación reescribe sus enfrentamientos. Un uso activo por tarjeta y uno por equipo en
- *  cada rotación; revertirlo exige motivo.
+ * editar una rotación reescribe sus enfrentamientos. Un uso activo por tarjeta y uno por equipo en
+ * cada rotación; revertirlo exige motivo.
  */
 export const competitionPowerUse = pgTable(
   "competition_power_use",

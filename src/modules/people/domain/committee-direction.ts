@@ -43,8 +43,8 @@ import { liveCommitteeMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
 
 // La dirección del comité (ADR-058). Las guardas releen la dirección de los datos aunque la página ya
-// la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan desde
-// `src/app` con todas las capacidades.
+// la haya comprobado (ADR-011). `people` no conoce `ActorPermission`: ADMIN y el líder técnico llegan
+// desde `src/app` con todas las capacidades.
 
 export const rosterChangeSchema = z.object({
   personId: z.string().trim().min(1),

@@ -13,7 +13,9 @@ import { lockBudget } from "./budget-lock";
 import { APPROVERS, openingBlocker } from "./budget-pure";
 import { BUDGET_KINDS, type BudgetLineRow } from "./budget-reads";
 
-// Los comandos de un presupuesto (ADR-059): src/app exige ADMIN antes de llamarlos.
+// Presupuestos (ADR-059, ADR-060): los lleva ADMIN, salvo la aprobación de la VP Financiera, que se
+// pide como aval y la decide el cargo (ADR-208). Cada comando audita `budget.*`; no emite eventos.
+// src/app exige ADMIN antes de llamar estos comandos.
 
 export const budgetInputSchema = z
   .object({

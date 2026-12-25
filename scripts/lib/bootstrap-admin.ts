@@ -11,7 +11,7 @@ import { createTerm, semesterFromCode, TERM_CODE } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 
 // Excepción de arranque (ADR-039): un único acceso real, sin roster, comités, consentimiento ni
-// bienvenida. Los datos vienen de Mateo en un JSON privado; nunca del seed ni de GHPOINTS.
+// bienvenida. Los datos vienen de un JSON privado; nunca del seed ni de GHPOINTS.
 
 const firstTermSchema = z
   .object({

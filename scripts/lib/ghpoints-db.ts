@@ -246,7 +246,6 @@ const hasChanges = (plan: GhPlan) =>
   plan.activities.some((a) => a.rows.some((r) => ["ADD", "EVALUATE"].includes(r.evidenceAction)));
 
 export async function applyGhImport(manifest: GhManifest, options: GhApplyOptions) {
-  // Un script no tiene request: el ADMIN que lo corre va sin IP.
   return runCommand({ personId: options.actorId, ip: null }, async (ctx) => {
     // Lote administrativo acotado: bloquea escritores durante el cruce final y la carga.
     // Evita carreras con cambios de membresía, cierre, créditos y edición de las reglas.

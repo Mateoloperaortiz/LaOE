@@ -14,7 +14,6 @@ type Line = {
   available: number;
 };
 
-/** Los rubros de un presupuesto con lo asignado, lo gastado y lo que queda. */
 export function BudgetLinesTable({ label, lines }: { label: string; lines: readonly Line[] }) {
   return (
     <AdminTableRegion

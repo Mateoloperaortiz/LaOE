@@ -530,7 +530,7 @@ export const sanction = pgTable(
     revokedAt: timestampTz(),
     revokedById: text().references(() => person.id, { onDelete: "set null" }),
     revokeReason: text(),
-    /** Las que ya existían quedan avaladas: nada cambia para ellas. */
+    /** Por defecto APPROVED: las anteriores al aval (ADR-196) quedan avaladas. */
     status: sanctionStatus().notNull().default("APPROVED"),
     decidedAt: timestampTz(),
     decidedById: text().references(() => person.id, { onDelete: "set null" }),

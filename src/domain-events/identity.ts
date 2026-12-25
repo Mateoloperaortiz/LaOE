@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `identity`. El código de un permiso y la clase de un enlace viajan como texto.
+// Eventos que emite `identity`.
 
 const id = z.string().min(1);
 

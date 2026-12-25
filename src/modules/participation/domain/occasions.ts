@@ -31,6 +31,8 @@ import { newPublicId } from "./public-id-pure";
 import { newRotatingSecret } from "./rotating-code-pure";
 import { settleScheduleConflicts } from "./schedule-conflicts";
 
+// Ocasiones (ADR-006, ADR-035): ciclo DRAFT → OPEN → CLOSED; CANCELLED con motivo.
+
 const localDateTime = z
   .string()
   .trim()

@@ -4,7 +4,6 @@ import { tList } from "@/shared/copy";
 
 type Impact = NonNullable<Awaited<ReturnType<typeof previewImpact>>>;
 
-/** Cómo quedaría la gente con los criterios de la tabla. */
 export function ImpactPanel({ impact, closeHref }: { impact: Impact; closeHref: string }) {
   const [title, people, onTrack, atRisk, short, average] = tList("T-737");
   const figures: Array<[string, number | string]> = [

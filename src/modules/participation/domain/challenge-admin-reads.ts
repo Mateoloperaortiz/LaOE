@@ -20,8 +20,6 @@ import type { RewardRow } from "./rewards";
 
 type EvidenceFileRow = typeof challengeEvidenceFile.$inferSelect;
 
-// Lecturas del admin.
-
 interface ChallengeAdminRow extends ChallengeRow {
   state: ChallengeState;
   participants: number;

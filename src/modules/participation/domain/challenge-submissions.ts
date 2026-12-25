@@ -115,7 +115,7 @@ export async function replaySubmission(
 ): Promise<SubmitResult | null> {
   const existing = await existingParticipation(ctx, input.challengeId, input.personId);
   if (!existing) return null;
-  // Las entregas anteriores a la regla 18 guardaron el `requestId` tal como llegó.
+  // Las entregas anteriores a ADR-118 (regla 18) guardaron el `requestId` tal como llegó.
   const sameRequest =
     existing.requestId === submissionRequestId(input.personId, input.requestId) ||
     existing.requestId === input.requestId;

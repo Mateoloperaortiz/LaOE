@@ -6,8 +6,8 @@ import type { Executor } from "@/db/tx";
 import { occasion, occasionKind } from "../schema";
 import { OCCASION_STATUSES, type OccasionStatus } from "./occasion-pure";
 
-// Lecturas de ocasiones (ADR-006, ADR-035). Las cruzadas (término, comités, ediciones) se resuelven
-// fuera de la transacción: aquí solo se tocan tablas propias.
+// Las lecturas cruzadas (término, comités, ediciones) se resuelven fuera de la transacción: aquí solo
+// se tocan tablas propias.
 
 export type OccasionRow = typeof occasion.$inferSelect;
 
@@ -25,8 +25,7 @@ export interface OccasionListRow extends OccasionRow {
   approvedCount: number;
 }
 
-// SQL crudo con la tabla exterior calificada: dentro de una plantilla `sql` las columnas salen sin
-// calificar y `"id"` resolvería al id de `ci`.
+// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
 const approvedCount = sql<number>`(
   select count(*)::int from check_in ci
   where ci.occasion_id = occasion.id and ci.status = 'APPROVED' and ci.attendance_extent = 'FULL'

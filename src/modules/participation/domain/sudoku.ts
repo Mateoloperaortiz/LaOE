@@ -65,9 +65,7 @@ const finishSchema = z.object({
 });
 const abandonSchema = z.object({ runId });
 
-/** Lo que el Sudoku le declara a la guardia de la partida diaria (ADR-119). */
 const DAILY_RULES = {
-  // Serializa por persona: el crédito del día y la partida abierta se deciden de a uno.
   lock: { key: "sudoku", per: "PERSON" },
   startWhenClosed: "SAVED_FIRST",
   expiredAndClosed: "EXPIRED",
