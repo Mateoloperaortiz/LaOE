@@ -3,10 +3,10 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { formChecked, formText } from "@/app/_lib/form";
+import { attempt } from "@/app/_lib/action";
+import type { CommandActor } from "@/app/_lib/actor";
+import { requireAreaContext } from "@/app/_lib/area-actor";
+import { formChecked, formRecordId, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { addUnitContactAs, createUnitAs, saveDirectoryEntryAs } from "@/modules/crm";
 import { t } from "@/shared/copy";
@@ -15,16 +15,10 @@ import { t } from "@/shared/copy";
 // la acción lee el formulario y vuelve con lo que pasó.
 
 const PAGE = "/admin/directorio-institucional";
-const ID = /^[a-z0-9-]{10,40}$/;
 
-async function run(work: (actor: Awaited<ReturnType<typeof actorContext>>) => Promise<unknown>) {
-  const roles = await requireAdminAreaRoles(PAGE);
-  const actor = await actorContext(roles.actor);
-  try {
-    await work(actor);
-  } catch (error) {
-    redirect(withQuery(PAGE, { error: rejectionMessage(error, t("T-260")) }));
-  }
+async function run(work: (actor: CommandActor) => Promise<unknown>) {
+  const actor = await requireAreaContext(PAGE);
+  await attempt(PAGE, () => work(actor), t("T-260"));
   revalidatePath(PAGE);
   revalidatePath("/app/directorio-institucional");
   redirect(withQuery(PAGE, { guardado: "1" }));
@@ -35,8 +29,7 @@ export async function createUnitAction(formData: FormData): Promise<void> {
 }
 
 export async function addUnitContactAction(formData: FormData): Promise<void> {
-  const organizationId = formText(formData, "organizationId");
-  if (!ID.test(organizationId)) redirect(PAGE);
+  const organizationId = formRecordId(formData, "organizationId", PAGE);
   await run((actor) =>
     addUnitContactAs(actor, organizationId, {
       firstName: formText(formData, "firstName"),
@@ -48,8 +41,7 @@ export async function addUnitContactAction(formData: FormData): Promise<void> {
 }
 
 export async function saveDirectoryEntryAction(formData: FormData): Promise<void> {
-  const contactId = formText(formData, "contactId");
-  if (!ID.test(contactId)) redirect(PAGE);
+  const contactId = formRecordId(formData, "contactId", PAGE);
   await run((actor) =>
     saveDirectoryEntryAs(actor, contactId, {
       functions: formText(formData, "functions"),

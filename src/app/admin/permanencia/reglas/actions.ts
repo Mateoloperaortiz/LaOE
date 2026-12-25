@@ -3,6 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { attempt } from "@/app/_lib/action";
 import { type CommandActor, requireAdminContext } from "@/app/_lib/actor";
 import { formText, idSchema } from "@/app/_lib/form";
 import { listCommitteesForSelection } from "@/modules/people";
@@ -13,14 +14,11 @@ import {
   createRuleAs,
   deleteRuleAs,
   lockAllCommitteeTablesAs,
-  ruleInputSchema,
   setTableLockAs,
   type TableRef,
   updateRuleAs,
 } from "@/modules/permanence";
-import { t } from "@/shared/copy";
-import { redirectRejected, redirectWithError } from "../_lib/rejected";
-import { ruleInputFromForm } from "../_ui/reglas";
+import { validRule } from "../_lib/valid-rule";
 
 // Editor de reglas de GH (ADR-036): ADMIN edita cualquier tabla, salta el bloqueo, comenta y
 // bloquea. Editar y borrar declaran la tabla que muestra la página; un criterio de otra responde
@@ -61,33 +59,21 @@ async function changeTable(
 ): Promise<never> {
   const { ref, back } = refFrom(formData);
   const actor = await requireAdminContext(back);
-  try {
-    await change(actor, ref);
-  } catch (error) {
-    redirectRejected(`${back}${panel}`, error);
-  }
+  await attempt(`${back}${panel}`, () => change(actor, ref));
   saved(back);
 }
 
 export async function saveRuleAction(formData: FormData): Promise<void> {
   const { ref, back } = refFrom(formData);
   const id = formText(formData, "id");
-  const panel = id ? `&accion=editar&regla=${id}` : "&accion=nueva";
+  const panel = `${back}${id ? `&accion=editar&regla=${id}` : "&accion=nueva"}`;
   const actor = await requireAdminContext(back);
-  const parsed = ruleInputSchema.safeParse(ruleInputFromForm(formData, ref.committeeId !== null));
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
-    redirectWithError(`${back}${panel}`, t("T-730", { detalle: detail }));
-  }
-  try {
-    if (id) {
-      await updateRuleAs(actor, ref, idSchema.parse(id), parsed.data, { bypassLock: true });
-    } else {
-      await createRuleAs(actor, ref, parsed.data, { bypassLock: true });
-    }
-  } catch (error) {
-    redirectRejected(`${back}${panel}`, error);
-  }
+  const input = validRule(panel, formData, ref.committeeId !== null);
+  await attempt<unknown>(panel, () =>
+    id
+      ? updateRuleAs(actor, ref, idSchema.parse(id), input, { bypassLock: true })
+      : createRuleAs(actor, ref, input, { bypassLock: true }),
+  );
   saved(back);
 }
 
@@ -106,12 +92,7 @@ export async function copyPreviousAction(formData: FormData): Promise<void> {
 export async function applyTemplateAction(formData: FormData): Promise<void> {
   const { ref, back } = refFrom(formData);
   const actor = await requireAdminContext(back);
-  let n = 0;
-  try {
-    n = await applyTemplateAs(actor, ref, { bypassLock: true });
-  } catch (error) {
-    redirectRejected(back, error);
-  }
+  const n = await attempt(back, () => applyTemplateAs(actor, ref, { bypassLock: true }));
   saved(back, `&referencia=${n}`);
 }
 
@@ -134,15 +115,12 @@ export async function lockAllAction(formData: FormData): Promise<void> {
   const back = base(termId, "");
   const actor = await requireAdminContext(back);
   const committees = await listCommitteesForSelection();
-  let n = 0;
-  try {
-    n = await lockAllCommitteeTablesAs(
+  const n = await attempt(back, () =>
+    lockAllCommitteeTablesAs(
       actor,
       termId,
       committees.map((item) => item.id),
-    );
-  } catch (error) {
-    redirectRejected(back, error);
-  }
+    ),
+  );
   saved(back, `&bloqueadas=${n}`);
 }

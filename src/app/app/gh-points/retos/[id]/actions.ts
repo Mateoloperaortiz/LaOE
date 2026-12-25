@@ -3,8 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { requireActor } from "@/modules/identity";
+import { type CommandActor, requireActorContext } from "@/app/_lib/actor";
 import {
   ChallengeAlreadySubmitted,
   type ChallengeSubmitReply,
@@ -70,13 +69,13 @@ async function submit<Input extends { challengeId: string }>(
   input: unknown,
   command: (actor: CommandActor, input: Input) => Promise<SubmitResult>,
 ): Promise<ChallengeSubmitReply> {
-  const actor = await requireActor("/app/gh-points/retos");
+  const actor = await requireActorContext("/app/gh-points/retos");
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "INVALID_INPUT" };
   }
   try {
-    const result = await command(await actorContext(actor), parsed.data);
+    const result = await command(actor, parsed.data);
     if (result.ok) {
       revalidate(parsed.data.challengeId);
     }
@@ -105,13 +104,13 @@ export async function submitEvidenceAction(input: unknown): Promise<ChallengeSub
  * ya la sacó de la lista: lo que el comando rechaza queda donde estaba, sin aviso.
  */
 export async function discardEvidenceUploadAction(input: unknown): Promise<void> {
-  const actor = await requireActor("/app/gh-points/retos");
+  const actor = await requireActorContext("/app/gh-points/retos");
   const parsed = discardSchema.safeParse(input);
   if (!parsed.success) {
     return;
   }
   try {
-    await discardEvidenceUploadAs(await actorContext(actor), parsed.data);
+    await discardEvidenceUploadAs(actor, parsed.data);
   } catch (error) {
     if (error instanceof DomainError) {
       return;

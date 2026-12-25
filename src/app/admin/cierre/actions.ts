@@ -3,7 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { idSchema } from "@/app/_lib/form";
 import { requireAdminActor } from "@/modules/identity";
@@ -16,11 +16,7 @@ export async function closeTermAction(formData: FormData): Promise<void> {
   const back = `/admin/cierre?termId=${termId}`;
   const actor = await requireAdminActor(back);
   requireStepUp(actor, `${back}&accion=cerrar`);
-  try {
-    await closeTermPointsAs(await actorContext(actor), termId);
-  } catch (error) {
-    redirect(`${back}&error=${encodeURIComponent(rejectionMessage(error))}`);
-  }
+  await attempt(back, async () => closeTermPointsAs(await actorContext(actor), termId));
   revalidatePath("/admin/cierre");
   redirect(`${back}&guardado=1`);
 }

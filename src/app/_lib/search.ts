@@ -9,13 +9,13 @@ export function single(value: SearchParams[string]): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
-/** Ruta interna con parámetros agregados o reemplazados; conserva los que `base` ya traía. */
+/** Ruta interna con parámetros agregados o reemplazados; conserva los que `base` ya traía y su ancla. */
 export function withQuery(base: string, extra: Record<string, string>): string {
   const url = new URL(base, "http://local");
   for (const [key, value] of Object.entries(extra)) {
     url.searchParams.set(key, value);
   }
-  return `${url.pathname}${url.search}`;
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 const SAFE_PATH = /^\/[A-Za-z0-9\-._~/[\]?=&%+]*$/;

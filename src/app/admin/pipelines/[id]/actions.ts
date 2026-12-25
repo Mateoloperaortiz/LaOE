@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
+import { rejectionMessage, validInput } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
 import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
@@ -164,19 +164,18 @@ export async function createCardTaskAction(formData: FormData): Promise<void> {
 export async function admitFromCardAction(formData: FormData): Promise<void> {
   const { pipelineId, cardId, panel, actor } = await cardOf(formData);
   const admission = { ...panel, alta: "1" };
-  const parsed = admitInputSchema.safeParse({
-    termId: formText(formData, "termId"),
-    committeeIds: formIds(formData, "committeeIds"),
-  });
-  if (!parsed.success) {
-    redirect(back(pipelineId, { ...admission, error: t("T-451", { min: 1, max: 3 }) }));
-  }
-  await save(
-    pipelineId,
-    admission,
-    () => admitFromCardAs(actor, cardId, parsed.data, { pipelineId }),
-    { ...panel, alta: "ok" },
+  const input = validInput(
+    back(pipelineId, { ...admission }),
+    admitInputSchema.safeParse({
+      termId: formText(formData, "termId"),
+      committeeIds: formIds(formData, "committeeIds"),
+    }),
+    t("T-451", { min: 1, max: 3 }),
   );
+  await save(pipelineId, admission, () => admitFromCardAs(actor, cardId, input, { pipelineId }), {
+    ...panel,
+    alta: "ok",
+  });
 }
 
 export async function saveStageAction(formData: FormData): Promise<void> {

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireOperator } from "@/app/_authz/occasion";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { formChecked, formText, idSchema } from "@/app/_lib/form";
 import {
@@ -57,12 +57,7 @@ async function run(
   command: () => Promise<Record<string, string> | undefined>,
   extra: Record<string, string> = {},
 ): Promise<never> {
-  let done: Record<string, string> | undefined;
-  try {
-    done = await command();
-  } catch (error) {
-    redirect(pageUrl(id, back, { ...extra, error: rejectionMessage(error) }));
-  }
+  const done = await attempt(pageUrl(id, back, { ...extra }), () => command());
   revalidatePath(pageUrl(id, back));
   redirect(pageUrl(id, back, { guardado: "1", ...done }));
 }

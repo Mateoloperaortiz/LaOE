@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireGroupOperator } from "@/app/_authz/group";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, reject, rejectionMessage } from "@/app/_lib/action";
 import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { findMembersByEmails } from "@/modules/people";
@@ -17,7 +17,6 @@ import {
 } from "@/modules/permanence";
 import type { ImportState } from "@/modules/permanence/components/ImportadorGrupo";
 import { t } from "@/shared/copy";
-import { redirectRejected, redirectWithError } from "../../_lib/rejected";
 import type { AltaOutcome } from "./alta";
 
 // Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
@@ -39,13 +38,9 @@ export async function addMemberAction(formData: FormData): Promise<void> {
   const personId = idSchema.parse(formData.get("personId"));
   const { actor } = await requireGroupOperator(groupId, back(groupId));
   // La pantalla dice qué pasó con la persona: entró, volvió o ya estaba (ADR-116).
-  let outcome: AltaOutcome;
-  try {
-    const result = await addMembersAs(actor, groupId, [personId]);
-    outcome = result.added === 0 ? "ya-estaba" : result.returned.length > 0 ? "volvio" : "entro";
-  } catch (error) {
-    redirectRejected(back(groupId), error);
-  }
+  const result = await attempt(back(groupId), () => addMembersAs(actor, groupId, [personId]));
+  const outcome: AltaOutcome =
+    result.added === 0 ? "ya-estaba" : result.returned.length > 0 ? "volvio" : "entro";
   saved(groupId, { alta: outcome });
 }
 
@@ -53,11 +48,7 @@ export async function removeMemberAction(formData: FormData): Promise<void> {
   const groupId = idSchema.parse(formData.get("groupId"));
   const personId = idSchema.parse(formData.get("personId"));
   const { actor } = await requireGroupOperator(groupId, back(groupId));
-  try {
-    await removeMemberAs(actor, groupId, personId);
-  } catch (error) {
-    redirectRejected(back(groupId), error);
-  }
+  await attempt(back(groupId), () => removeMemberAs(actor, groupId, personId));
   saved(groupId);
 }
 
@@ -74,17 +65,15 @@ export async function setEvaluatorsAction(formData: FormData): Promise<void> {
   const found = await findMembersByEmails(emails);
   const unknown = emails.filter((email) => !found.has(email));
   if (unknown.length > 0) {
-    redirectWithError(back(groupId), t("T-754", { n: 0, m: 0, k: 0, j: unknown.length }));
+    reject(back(groupId), t("T-754", { n: 0, m: 0, k: 0, j: unknown.length }));
   }
-  try {
-    await setEvaluatorsAs(
+  await attempt(back(groupId), () =>
+    setEvaluatorsAs(
       actor,
       groupId,
       [...found.values()].map((person) => person.id),
-    );
-  } catch (error) {
-    redirectRejected(back(groupId), error);
-  }
+    ),
+  );
   saved(groupId);
 }
 

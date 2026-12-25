@@ -4,9 +4,9 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { formChecked, idSchema } from "@/app/_lib/form";
+import { attempt, validInput } from "@/app/_lib/action";
+import { requireAdminContext } from "@/app/_lib/actor";
+import { formChecked, formRaw, idSchema } from "@/app/_lib/form";
 import { requireAdminActor } from "@/modules/identity";
 import { adjustRequirementAs, recomputeCommitteeAssembly } from "@/modules/participation";
 
@@ -21,30 +21,30 @@ const schema = z.object({
   reason: z.string().trim().max(500),
 });
 
+function termHref(termId: string): string {
+  return `/admin/asambleas?termId=${encodeURIComponent(termId)}`;
+}
+
 export async function adjustRequirementAction(formData: FormData): Promise<void> {
-  const parsed = schema.safeParse({
-    termId: formData.get("termId"),
-    personId: formData.get("personId"),
-    requiredOrdinary: formData.get("requiredOrdinary"),
-    requiresBoardElection: formChecked(formData, "requiresBoardElection"),
-    requiresRunoff: formChecked(formData, "requiresRunoff"),
-    reason: formData.get("reason"),
-  });
-  const termId = typeof formData.get("termId") === "string" ? String(formData.get("termId")) : "";
-  const back = `/admin/asambleas?termId=${encodeURIComponent(termId)}`;
-  const actor = await requireAdminActor(back);
-  if (!parsed.success) {
-    redirect(`${back}&error=${encodeURIComponent("T-260")}`);
-  }
-  try {
-    await adjustRequirementAs(await actorContext(actor), parsed.data);
-  } catch (error) {
-    redirect(
-      `${back}&accion=ajustar&personId=${parsed.data.personId}&error=${encodeURIComponent(rejectionMessage(error))}`,
-    );
-  }
+  const back = termHref(formRaw(formData, "termId"));
+  const actor = await requireAdminContext(back);
+  const input = validInput(
+    back,
+    schema.safeParse({
+      termId: formData.get("termId"),
+      personId: formData.get("personId"),
+      requiredOrdinary: formData.get("requiredOrdinary"),
+      requiresBoardElection: formChecked(formData, "requiresBoardElection"),
+      requiresRunoff: formChecked(formData, "requiresRunoff"),
+      reason: formData.get("reason"),
+    }),
+    "T-260",
+  );
+  await attempt(`${back}&accion=ajustar&personId=${input.personId}`, () =>
+    adjustRequirementAs(actor, input),
+  );
   revalidatePath("/admin/asambleas");
-  redirect(`${back}&guardado=${encodeURIComponent(parsed.data.personId)}`);
+  redirect(`${back}&guardado=${input.personId}`);
 }
 
 // Representación por comité (ADR-060): dato derivado; ADMIN puede recalcularlo a pedido.
@@ -58,12 +58,10 @@ export async function recomputeRepresentationAction(formData: FormData): Promise
     occasionId: formData.get("occasionId"),
     termId: formData.get("termId"),
   });
-  const back = `/admin/asambleas?termId=${encodeURIComponent(parsed.success ? parsed.data.termId : "")}`;
+  const back = termHref(parsed.data?.termId ?? "");
   await requireAdminActor(back);
-  if (!parsed.success) {
-    redirect(`${back}&error=${encodeURIComponent("T-260")}`);
-  }
-  await recomputeCommitteeAssembly(parsed.data.occasionId);
+  const { occasionId } = validInput(back, parsed, "T-260");
+  await recomputeCommitteeAssembly(occasionId);
   revalidatePath("/admin/asambleas");
   redirect(back);
 }

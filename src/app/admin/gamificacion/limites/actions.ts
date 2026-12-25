@@ -4,8 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
-import { requireAdminActor } from "@/modules/identity";
+import { requireAdminContext } from "@/app/_lib/actor";
 import { setGamificationEnabledAs } from "@/modules/participation";
 import { setConfigAs } from "@/modules/system";
 
@@ -26,7 +25,7 @@ const defaultsSchema = z.object({
 const BACK = "/admin/gamificacion/limites";
 
 export async function saveLimitsAction(formData: FormData): Promise<void> {
-  const actor = await requireAdminActor(BACK);
+  const actor = await requireAdminContext(BACK);
   const caps = capsSchema.safeParse({
     daily: formData.get("daily"),
     weekly: formData.get("weekly"),
@@ -40,7 +39,7 @@ export async function saveLimitsAction(formData: FormData): Promise<void> {
   if (!caps.success || !defaults.success) {
     redirect(`${BACK}?error=T-260`);
   }
-  const me = await actorContext(actor);
+  const me = actor;
   await setConfigAs(me, "gamification.caps", caps.data);
   await setConfigAs(me, "gamification.defaults", defaults.data);
   await setGamificationEnabledAs(me, formData.get("enabled") === "1");

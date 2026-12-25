@@ -1,5 +1,12 @@
 import { redirect } from "next/navigation";
-import { type Actor, hasRecentStepUp, requireAdminActor, stepUpUrl } from "@/modules/identity";
+import {
+  type Actor,
+  hasRecentStepUp,
+  requireActor,
+  requireAdminActor,
+  requireMemberActor,
+  stepUpUrl,
+} from "@/modules/identity";
 import { clientIp } from "@/shared/lib/request";
 
 // Quién ejecuta un comando, con la IP del request (ADR-082). `runCommand` escribe la IP del actor en la
@@ -25,7 +32,16 @@ export async function sessionActorContext<Session extends { personId: string }>(
   return { ...actor, ip: await clientIp() };
 }
 
-/** Guard de ADMIN y actor del comando en un paso, para las actions que no necesitan nada más del actor. */
+// El guard y el actor del comando en un paso, para las actions que no necesitan nada más de la sesión.
+
+export async function requireActorContext(returnTo: string): Promise<CommandActor> {
+  return actorContext(await requireActor(returnTo));
+}
+
+export async function requireMemberContext(returnTo: string): Promise<CommandActor> {
+  return actorContext(await requireMemberActor(returnTo));
+}
+
 export async function requireAdminContext(returnTo: string): Promise<CommandActor> {
   return actorContext(await requireAdminActor(returnTo));
 }

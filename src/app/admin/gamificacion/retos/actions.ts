@@ -3,8 +3,8 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { attempt, firstIssue, validInput } from "@/app/_lib/action";
+import { actorContext, requireAdminContext, requireStepUp } from "@/app/_lib/actor";
 import { formText, idSchema } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
@@ -21,6 +21,8 @@ import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 
 // Acciones del editor de retos (ADR-067): solo ADMIN. Cancelar un reto con premios entregados exige
 // step-up (T-2515).
+
+const LIST = "/admin/gamificacion/retos";
 
 /** Un `datetime-local` se escribe en hora de Colombia; el servidor corre en UTC. */
 function bogotaInstant(formData: FormData, name: string): Date | string {
@@ -56,74 +58,47 @@ function parseChallenge(formData: FormData) {
 /** El reto que se cambia y la pantalla a la que se vuelve. */
 function challengeTarget(formData: FormData) {
   const id = idSchema.parse(formData.get("id"));
-  const back = safeBack(formText(formData, "back"), "/admin", `/admin/gamificacion/retos/${id}`);
+  const back = safeBack(formText(formData, "back"), "/admin", `${LIST}/${id}`);
   return { id, back };
 }
 
 export async function saveChallengeAction(formData: FormData): Promise<void> {
   const id = formText(formData, "id");
-  const back = safeBack(
-    formText(formData, "back"),
-    "/admin",
-    id ? `/admin/gamificacion/retos/${id}` : "/admin/gamificacion/retos",
-  );
-  const actor = await requireAdminActor(back);
-  const parsed = parseChallenge(formData);
-  if (!parsed.success) {
-    redirect(withQuery(back, { error: parsed.error.issues[0]?.message ?? "T-260" }));
-  }
-  try {
-    if (id) {
-      await updateChallengeAs(await actorContext(actor), id, parsed.data);
-    } else {
-      const created = await createChallengeAs(await actorContext(actor), parsed.data);
-      revalidatePath("/admin/gamificacion/retos");
-      redirect(`/admin/gamificacion/retos/${created.id}?guardado=1`);
-    }
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
-  }
-  revalidatePath("/admin/gamificacion/retos");
-  redirect(withQuery(back, { guardado: "1" }));
+  const back = safeBack(formText(formData, "back"), "/admin", id ? `${LIST}/${id}` : LIST);
+  const actor = await requireAdminContext(back);
+  const input = validInput(back, parseChallenge(formData), firstIssue);
+  let saved = back;
+  await attempt(back, async () => {
+    if (id) await updateChallengeAs(actor, id, input);
+    else saved = `${LIST}/${(await createChallengeAs(actor, input)).id}`;
+  });
+  revalidatePath(LIST);
+  redirect(withQuery(saved, { guardado: "1" }));
 }
 
 export async function publishChallengeAction(formData: FormData): Promise<void> {
   const { id, back } = challengeTarget(formData);
-  const actor = await requireAdminActor(withQuery(back, { accion: "publicar" }));
-  try {
-    await publishChallengeAs(await actorContext(actor), id);
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
-  }
-  revalidatePath("/admin/gamificacion/retos");
+  const actor = await requireAdminContext(withQuery(back, { accion: "publicar" }));
+  await attempt(back, () => publishChallengeAs(actor, id));
+  revalidatePath(LIST);
   redirect(withQuery(back, { guardado: "1" }));
 }
 
 export async function cancelChallengeAction(formData: FormData): Promise<void> {
   const { id, back } = challengeTarget(formData);
-  const actor = await requireAdminActor(withQuery(back, { accion: "cancelar" }));
+  const panel = withQuery(back, { accion: "cancelar" });
+  const actor = await requireAdminActor(panel);
   const reason = formText(formData, "reason");
-  if (await hasGrantedRewards(id)) {
-    requireStepUp(actor, withQuery(back, { accion: "cancelar" }));
-  }
-  try {
-    await cancelChallengeAs(await actorContext(actor), id, reason);
-  } catch (error) {
-    redirect(withQuery(back, { accion: "cancelar", error: rejectionMessage(error) }));
-  }
-  revalidatePath("/admin/gamificacion/retos");
+  if (await hasGrantedRewards(id)) requireStepUp(actor, panel);
+  await attempt(panel, async () => cancelChallengeAs(await actorContext(actor), id, reason));
+  revalidatePath(LIST);
   redirect(withQuery(back, { guardado: "1" }));
 }
 
 export async function duplicateChallengeAction(formData: FormData): Promise<void> {
   const { id, back } = challengeTarget(formData);
-  const actor = await requireAdminActor(back);
-  let created: { id: string };
-  try {
-    created = await duplicateChallengeAs(await actorContext(actor), id);
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
-  }
-  revalidatePath("/admin/gamificacion/retos");
-  redirect(`/admin/gamificacion/retos/${created.id}?guardado=1`);
+  const actor = await requireAdminContext(back);
+  const created = await attempt(back, () => duplicateChallengeAs(actor, id));
+  revalidatePath(LIST);
+  redirect(`${LIST}/${created.id}?guardado=1`);
 }

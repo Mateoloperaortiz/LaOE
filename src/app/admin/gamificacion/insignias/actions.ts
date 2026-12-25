@@ -4,11 +4,10 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { attempt, reject, validInput } from "@/app/_lib/action";
+import { requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { requireAdminActor } from "@/modules/identity";
 import { createSpecialBadgeAs, grantBoosterAs, revokeBoosterAs } from "@/modules/participation";
 
 // Insignias (ADR-067): alta de ediciones especiales y otorgamiento/retiro manual de boosters — todo
@@ -42,75 +41,67 @@ function termBack(formData: FormData): string {
 }
 
 export async function createSpecialBadgeAction(formData: FormData): Promise<void> {
-  const actor = await requireAdminActor(BACK);
-  const parsed = specialSchema.safeParse({
-    name: formData.get("name"),
-    description: formData.get("description") ?? "",
-    vinculo: formData.get("vinculo"),
-    occasionId: formData.get("occasionId") ?? "",
-    challengeId: formData.get("challengeId") ?? "",
-  });
-  if (!parsed.success) {
-    redirect(withQuery(BACK, { error: "T-260" }));
-  }
-  const { vinculo, occasionId, challengeId, ...rest } = parsed.data;
+  const actor = await requireAdminContext(BACK);
+  const { vinculo, occasionId, challengeId, ...rest } = validInput(
+    BACK,
+    specialSchema.safeParse({
+      name: formData.get("name"),
+      description: formData.get("description") ?? "",
+      vinculo: formData.get("vinculo"),
+      occasionId: formData.get("occasionId") ?? "",
+      challengeId: formData.get("challengeId") ?? "",
+    }),
+    "T-260",
+  );
   const input = {
     ...rest,
     specialOccasionId: vinculo === "ocasion" ? occasionId || null : null,
     specialChallengeId: vinculo === "reto" ? challengeId || null : null,
   };
   if (!input.specialOccasionId && !input.specialChallengeId) {
-    redirect(withQuery(BACK, { error: "T-260" }));
+    reject(BACK, "T-260");
   }
-  try {
-    await createSpecialBadgeAs(await actorContext(actor), input);
-  } catch (error) {
-    redirect(withQuery(BACK, { error: rejectionMessage(error) }));
-  }
+  await attempt(BACK, () => createSpecialBadgeAs(actor, input));
   revalidatePath(BACK);
   redirect(withQuery(BACK, { guardado: "1" }));
 }
 
 export async function grantBoosterAction(formData: FormData): Promise<void> {
   const back = termBack(formData);
-  const actor = await requireAdminActor(back);
-  const parsed = grantSchema.safeParse({
-    personId: formData.get("personId"),
-    termId: formData.get("termId"),
-    kind: formData.get("kind"),
-    reason: formData.get("reason"),
-  });
-  if (!parsed.success) {
-    redirect(withQuery(back, { error: "T-260" }));
-  }
-  try {
-    await grantBoosterAs(await actorContext(actor), parsed.data);
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
-  }
+  const actor = await requireAdminContext(back);
+  const input = validInput(
+    back,
+    grantSchema.safeParse({
+      personId: formData.get("personId"),
+      termId: formData.get("termId"),
+      kind: formData.get("kind"),
+      reason: formData.get("reason"),
+    }),
+    "T-260",
+  );
+  await attempt(back, () => grantBoosterAs(actor, input));
   revalidatePath(BACK);
   redirect(withQuery(back, { otorgado: "1" }));
 }
 
 export async function revokeBoosterAction(formData: FormData): Promise<void> {
   const back = termBack(formData);
-  const actor = await requireAdminActor(back);
-  const parsed = revokeSchema.safeParse({
-    boosterId: formData.get("boosterId"),
-    termId: formData.get("termId"),
-    reason: formData.get("reason"),
-  });
-  if (!parsed.success) {
-    redirect(withQuery(back, { error: "T-260" }));
-  }
-  try {
-    await revokeBoosterAs(await actorContext(actor), {
-      boosterId: parsed.data.boosterId,
-      reason: parsed.data.reason,
-    });
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
-  }
+  const actor = await requireAdminContext(back);
+  const input = validInput(
+    back,
+    revokeSchema.safeParse({
+      boosterId: formData.get("boosterId"),
+      termId: formData.get("termId"),
+      reason: formData.get("reason"),
+    }),
+    "T-260",
+  );
+  await attempt(back, () =>
+    revokeBoosterAs(actor, {
+      boosterId: input.boosterId,
+      reason: input.reason,
+    }),
+  );
   revalidatePath(BACK);
   redirect(withQuery(back, { retirado: "1" }));
 }

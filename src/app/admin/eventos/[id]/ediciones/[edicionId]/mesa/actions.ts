@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { formChecked, formRaw } from "@/app/_lib/form";
+import { formChecked, formRaw, formText, recordIdSchema } from "@/app/_lib/form";
 import { getEdition } from "@/modules/events";
 import {
   addMacroeventDirectorAs,
@@ -19,21 +19,18 @@ import {
 // Asamblea; el cargo queda en el término que contiene la fecha de la edición, y si ese término
 // todavía no existe no se nombra (ADR-118).
 
-const ID = /^[a-z0-9-]{10,40}$/;
-const idSchema = z.string().regex(ID);
-
 const addSchema = z.object({
-  eventId: idSchema,
-  editionId: idSchema,
-  personId: idSchema,
+  eventId: recordIdSchema,
+  editionId: recordIdSchema,
+  personId: recordIdSchema,
   roleCode: z.enum(MACROEVENT_ROLE_CODES),
   coDirector: z.boolean(),
 });
 
 const removeSchema = z.object({
-  eventId: idSchema,
-  editionId: idSchema,
-  appointmentId: idSchema,
+  eventId: recordIdSchema,
+  editionId: recordIdSchema,
+  appointmentId: recordIdSchema,
 });
 
 function base(eventId: string, editionId: string): string {
@@ -59,7 +56,7 @@ export async function addDirectorAction(formData: FormData): Promise<void> {
   if (!edition || edition.eventId !== parsed.data.eventId) {
     redirect(`${back}?error=${encodeURIComponent("T-260")}`);
   }
-  const overrideReason = formRaw(formData, "overrideReason").trim();
+  const overrideReason = formText(formData, "overrideReason");
   try {
     const term = await requireEditionTerm(edition.startsAt);
     await addMacroeventDirectorAs(

@@ -2,17 +2,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { requireActorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { requireActor } from "@/modules/identity";
 import { requestCandidacyAs } from "@/modules/people";
 
 export async function requestCandidacyAction(data: FormData) {
   const page = "/app/comites";
-  const actor = await requireActor(page);
+  const actor = await requireActorContext(page);
   try {
-    await requestCandidacyAs(await actorContext(actor), {
+    await requestCandidacyAs(actor, {
       termId: formText(data, "termId"),
       committeeId: formText(data, "committeeId"),
       roleCode: formText(data, "roleCode"),

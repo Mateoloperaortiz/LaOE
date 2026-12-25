@@ -3,7 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, firstIssue, validInput } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
 import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
@@ -43,36 +43,31 @@ async function contactOf(formData: FormData) {
 
 export async function createContactAction(formData: FormData): Promise<void> {
   const { id, actor } = await organizationOf(formData);
-  const parsed = externalContactSchema.safeParse({
-    firstName: formText(formData, "firstName"),
-    lastName: formText(formData, "lastName"),
-    email: formText(formData, "email"),
-    phone: formOptional(formData, "phone"),
-    role: formOptional(formData, "role"),
-    isPrimary: formChecked(formData, "isPrimary"),
-  });
-  if (!parsed.success) {
-    redirect(back(id, { accion: "contacto", error: parsed.error.issues[0]?.message ?? "" }));
-  }
-  try {
-    await createExternalContactAs(actor, id, parsed.data);
-  } catch (error) {
-    redirect(back(id, { accion: "contacto", error: rejectionMessage(error) }));
-  }
+  const input = validInput(
+    back(id, { accion: "contacto" }),
+    externalContactSchema.safeParse({
+      firstName: formText(formData, "firstName"),
+      lastName: formText(formData, "lastName"),
+      email: formText(formData, "email"),
+      phone: formOptional(formData, "phone"),
+      role: formOptional(formData, "role"),
+      isPrimary: formChecked(formData, "isPrimary"),
+    }),
+    firstIssue,
+  );
+  await attempt(back(id, { accion: "contacto" }), () => createExternalContactAs(actor, id, input));
   done(id);
 }
 
 export async function linkContactAction(formData: FormData): Promise<void> {
   const { id, actor, personId } = await contactOf(formData);
-  try {
-    await addContactAs(actor, id, {
+  await attempt(back(id, { accion: "vincular" }), () =>
+    addContactAs(actor, id, {
       personId,
       role: formOptional(formData, "role"),
       isPrimary: formChecked(formData, "isPrimary"),
-    });
-  } catch (error) {
-    redirect(back(id, { accion: "vincular", error: rejectionMessage(error) }));
-  }
+    }),
+  );
   done(id);
 }
 
@@ -100,16 +95,17 @@ export async function addNoteAction(formData: FormData): Promise<void> {
 
 export async function createTaskAction(formData: FormData): Promise<void> {
   const { id, actor } = await organizationOf(formData);
-  const parsed = taskInputSchema.safeParse({
-    title: formText(formData, "title"),
-    assigneeId: formOptional(formData, "assigneeId"),
-    dueAt: formOptional(formData, "dueAt"),
-    organizationId: id,
-  });
-  if (!parsed.success) {
-    redirect(back(id, { accion: "tarea", error: parsed.error.issues[0]?.message ?? "" }));
-  }
-  await createTaskAs(actor, parsed.data);
+  const input = validInput(
+    back(id, { accion: "tarea" }),
+    taskInputSchema.safeParse({
+      title: formText(formData, "title"),
+      assigneeId: formOptional(formData, "assigneeId"),
+      dueAt: formOptional(formData, "dueAt"),
+      organizationId: id,
+    }),
+    firstIssue,
+  );
+  await createTaskAs(actor, input);
   done(id);
 }
 

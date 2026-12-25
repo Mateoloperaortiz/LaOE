@@ -1,8 +1,7 @@
 "use server";
 
 import "server-only";
-import { actorContext } from "@/app/_lib/actor";
-import { requireActor } from "@/modules/identity";
+import { requireActorContext } from "@/app/_lib/actor";
 import {
   finishGame2048As,
   type Game2048Result,
@@ -14,8 +13,8 @@ import { revalidateGame } from "../revalidate";
 // El navegador manda partida, movimientos y requestId; nunca un puntaje. El dominio rejuega.
 
 async function ownActor() {
-  const actor = await requireActor("/app/juegos/2048");
-  return await actorContext(actor);
+  const actor = await requireActorContext("/app/juegos/2048");
+  return actor;
 }
 
 export async function startGame2048Action(input: unknown): Promise<Game2048StartResult> {

@@ -4,6 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
+import { attempt, reject, validInput } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
@@ -19,15 +20,13 @@ import {
   createRuleAs,
   deleteRuleAs,
   leaderScoreInputSchema,
-  ruleInputSchema,
   scoreCriterionAs,
   type TableRef,
   updateRuleAs,
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { redirectRejected, redirectWithError } from "../../../permanencia/_lib/rejected";
-import { ruleInputFromForm } from "../../../permanencia/_ui/reglas";
+import { validRule } from "../../../permanencia/_lib/valid-rule";
 
 // Tabla de permanencia del comité (ADR-026, ADR-036, ADR-058): quien tiene la capacidad PERMANENCE
 // (ADMIN, líder técnico o la dirección por su cargo), sobre el término actual; solo ADMIN pasa por
@@ -68,12 +67,7 @@ async function changeTable(
 ): Promise<never> {
   const slug = idSchema.parse(formData.get("slug"));
   const table = await tableEditor(slug, back(slug));
-  let extra: Record<string, string>;
-  try {
-    extra = await change(table);
-  } catch (error) {
-    redirectRejected(back(slug), error);
-  }
+  const extra = await attempt(back(slug), () => change(table));
   saved(slug, extra);
 }
 
@@ -83,20 +77,12 @@ export async function saveCommitteeRuleAction(formData: FormData): Promise<void>
   const panel = id ? { accion: "editar", regla: id } : { accion: "nueva" };
   const returnTo = back(slug, panel);
   const { actor, editor, ref } = await tableEditor(slug, returnTo);
-  const parsed = ruleInputSchema.safeParse(ruleInputFromForm(formData, true));
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
-    redirectWithError(returnTo, t("T-730", { detalle: detail }));
-  }
-  try {
-    if (id) {
-      await updateRuleAs(actor, ref, idSchema.parse(id), parsed.data, editor);
-    } else {
-      await createRuleAs(actor, ref, parsed.data, editor);
-    }
-  } catch (error) {
-    redirectRejected(returnTo, error);
-  }
+  const input = validRule(returnTo, formData, true);
+  await attempt<unknown>(returnTo, () =>
+    id
+      ? updateRuleAs(actor, ref, idSchema.parse(id), input, editor)
+      : createRuleAs(actor, ref, input, editor),
+  );
   saved(slug);
 }
 
@@ -130,23 +116,21 @@ export async function scoreAction(formData: FormData): Promise<void> {
   const { actor, ref } = await tableEditor(slug, returnTo);
   const roster = await listInternalRoster(slug);
   const member = roster?.members.find((item) => item.personId === personId);
-  const parsed = leaderScoreInputSchema.safeParse({
-    ruleId,
-    personId,
-    value: Number(formText(formData, "value")),
-    note: formText(formData, "note"),
-  });
-  if (!parsed.success) {
-    redirectWithError(returnTo, t("T-260"));
-  }
-  try {
-    await scoreCriterionAs(actor, ref, parsed.data, {
+  const input = validInput(
+    returnTo,
+    leaderScoreInputSchema.safeParse({
+      ruleId,
+      personId,
+      value: Number(formText(formData, "value")),
+      note: formText(formData, "note"),
+    }),
+  );
+  await attempt(returnTo, () =>
+    scoreCriterionAs(actor, ref, input, {
       personName: member?.fullName ?? personId,
       committeeName: roster?.committee.name ?? slug,
-    });
-  } catch (error) {
-    redirectRejected(returnTo, error);
-  }
+    }),
+  );
   saved(slug);
 }
 
@@ -163,14 +147,9 @@ export async function recognizeAction(formData: FormData): Promise<void> {
     month: formText(formData, "month"),
   });
   if (!parsed.success || !roster?.members.some((item) => item.personId === parsed.data.personId)) {
-    redirectWithError(returnTo, t("T-260"));
+    reject(returnTo);
   }
-  let published = false;
-  try {
-    published = (await grantRecognitionAs(actor, parsed.data)).published;
-  } catch (error) {
-    redirectRejected(returnTo, error);
-  }
+  const { published } = await attempt(returnTo, () => grantRecognitionAs(actor, parsed.data));
   saved(slug, {
     destacado: published ? "publicado" : "registrado",
     persona: parsed.data.personId,
@@ -186,16 +165,14 @@ export async function decideExcuseAction(formData: FormData): Promise<void> {
   const decision = formText(formData, "decision") === "APPROVED" ? "APPROVED" : "REJECTED";
   const returnTo = back(slug);
   const access = await requireCommitteeCapability(slug, "PERMANENCE", returnTo);
-  try {
-    await decideExcuseForCommitteeAs(
+  await attempt(returnTo, async () =>
+    decideExcuseForCommitteeAs(
       await actorContext(access.actor),
       requestId,
       access.roster.committee.id,
       { decision, reason: formText(formData, "reason") || undefined },
-    );
-  } catch (error) {
-    redirectRejected(returnTo, error);
-  }
+    ),
+  );
   revalidatePath(returnTo);
   revalidatePath("/admin/solicitudes");
   redirect(back(slug, { guardado: "1", excusa: decision }));
@@ -211,30 +188,26 @@ export async function recordCommitteeSanctionAction(formData: FormData): Promise
   const returnTo = back(slug);
   const access = await requireCommitteeCapability(slug, "PERMANENCE", returnTo);
   const term = await getCurrentTerm();
-  if (!term) {
-    redirectWithError(returnTo, t("T-032"));
-  }
+  if (!term) reject(returnTo, t("T-032"));
   const scope = {
     by: "COMMITTEE",
     committeeId: access.roster.committee.id,
     termId: term.id,
   } as const;
-  const parsed = sanctionInputSchema.safeParse({
-    termId: scope.termId,
-    kind: formText(formData, "kind"),
-    cause: formText(formData, "cause"),
-    reference: formText(formData, "reference") || null,
-    occurredOn: formText(formData, "occurredOn"),
-    suspendedUntil: null,
-    committeeId: scope.committeeId,
-  });
-  if (!parsed.success) {
-    redirectWithError(returnTo, t("T-260"));
-  }
-  try {
-    await recordSanctionAs(await actorContext(access.actor), personId, parsed.data, scope);
-  } catch (error) {
-    redirectRejected(returnTo, error);
-  }
+  const input = validInput(
+    returnTo,
+    sanctionInputSchema.safeParse({
+      termId: scope.termId,
+      kind: formText(formData, "kind"),
+      cause: formText(formData, "cause"),
+      reference: formText(formData, "reference") || null,
+      occurredOn: formText(formData, "occurredOn"),
+      suspendedUntil: null,
+      committeeId: scope.committeeId,
+    }),
+  );
+  await attempt(returnTo, async () =>
+    recordSanctionAs(await actorContext(access.actor), personId, input, scope),
+  );
   saved(slug, { sancion: "1" });
 }

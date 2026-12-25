@@ -4,9 +4,8 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
+import { requireMemberContext } from "@/app/_lib/actor";
 import { markOnboardingStepAs } from "@/modules/crm";
-import { requireMemberActor } from "@/modules/identity";
 import { DomainError } from "@/shared/lib/errors";
 
 // Acciones del inicio de Mi OE: marcar un paso del onboarding como hecho.
@@ -17,18 +16,14 @@ const stepSchema = z.object({
 });
 
 export async function markStepAction(formData: FormData): Promise<void> {
-  const actor = await requireMemberActor("/app");
+  const actor = await requireMemberContext("/app");
   const parsed = stepSchema.safeParse({
     termId: formData.get("termId"),
     stepKey: formData.get("stepKey"),
   });
   if (parsed.success) {
     try {
-      await markOnboardingStepAs(
-        await actorContext(actor),
-        parsed.data.termId,
-        parsed.data.stepKey,
-      );
+      await markOnboardingStepAs(actor, parsed.data.termId, parsed.data.stepKey);
     } catch (error) {
       if (!(error instanceof DomainError)) {
         throw error;

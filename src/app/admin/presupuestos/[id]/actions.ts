@@ -3,7 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { type CommandActor, requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import {
@@ -42,11 +42,7 @@ async function budgetForm(formData: FormData): Promise<[string, CommandActor]> {
 }
 
 async function run(id: string, work: () => Promise<unknown>): Promise<void> {
-  try {
-    await work();
-  } catch (error) {
-    redirect(`${base(id)}?error=${encodeURIComponent(rejectionMessage(error))}`);
-  }
+  await attempt(base(id), () => work());
   revalidatePath(base(id));
   revalidatePath("/admin/presupuestos");
   redirect(`${base(id)}?guardado=1`);

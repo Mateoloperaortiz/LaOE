@@ -4,9 +4,8 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
+import { requireActorContext } from "@/app/_lib/actor";
 import { safeBack } from "@/app/_lib/search";
-import { requireActor } from "@/modules/identity";
 import { markSeenAs, setFeaturedAs } from "@/modules/participation";
 import { DomainError } from "@/shared/lib/errors";
 
@@ -27,12 +26,12 @@ export async function setFeaturedAction(formData: FormData): Promise<void> {
     back: formData.get("back") ?? "",
   });
   const back = safeBack(parsed.success ? parsed.data.back : "", COLLECTION, COLLECTION);
-  const actor = await requireActor("/app/gh-points/coleccion");
+  const actor = await requireActorContext("/app/gh-points/coleccion");
   if (!parsed.success) {
     redirect(back);
   }
   try {
-    await setFeaturedAs(await actorContext(actor), {
+    await setFeaturedAs(actor, {
       achievementId: parsed.data.achievementId,
       featured: parsed.data.featured === "1",
     });
@@ -54,8 +53,8 @@ export async function markSeenAction(achievementIds: string[]): Promise<void> {
   if (!parsed.success) {
     return;
   }
-  const actor = await requireActor("/app/gh-points/coleccion");
-  await markSeenAs(await actorContext(actor), parsed.data);
+  const actor = await requireActorContext("/app/gh-points/coleccion");
+  await markSeenAs(actor, parsed.data);
   revalidatePath("/app/gh-points/coleccion");
   revalidatePath("/app/gh-points");
 }

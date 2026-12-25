@@ -3,8 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
-import { requireActor } from "@/modules/identity";
+import { requireActorContext } from "@/app/_lib/actor";
 import { startWordleAs, submitWordleGuessAs } from "@/modules/participation";
 import type { WordleResult } from "@/modules/participation/wordle-types";
 
@@ -16,8 +15,8 @@ const inputSchema = z.object({
 });
 
 async function ownActor() {
-  const actor = await requireActor("/app/juegos/wordle");
-  return await actorContext(actor);
+  const actor = await requireActorContext("/app/juegos/wordle");
+  return actor;
 }
 
 /** Revalida también el resumen y la biblioteca: los dos muestran el estado del juego. */

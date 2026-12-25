@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 // Lectura de FormData en las server actions (ADR-082). Una sola definición de cada regla: antes había
@@ -32,5 +33,22 @@ export function formIds(formData: FormData, name: string): string[] {
     .filter((value): value is string => typeof value === "string" && value !== "");
 }
 
+/** Las líneas de un campo de varias, recortadas y sin las vacías. */
+export function formLines(formData: FormData, name: string): string[] {
+  return formRaw(formData, name)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 /** Un id o un slug que llega de la ruta o de un campo oculto. */
 export const idSchema = z.string().regex(/^[a-z0-9-]+$/);
+
+/** Lo mismo, con el largo de un id de la base. */
+export const recordIdSchema = z.string().regex(/^[a-z0-9-]{10,40}$/);
+
+/** El id de un registro; si no tiene la forma de uno, vuelve a `back`. */
+export function formRecordId(formData: FormData, name: string, back: string): string {
+  const id = recordIdSchema.safeParse(formText(formData, name));
+  return id.success ? id.data : redirect(back);
+}

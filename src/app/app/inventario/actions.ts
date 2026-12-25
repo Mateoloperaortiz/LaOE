@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, rejectionMessage } from "@/app/_lib/action";
 import { formText } from "@/app/_lib/form";
 import { cancelReservationAs, requestLoanApprovalAs, reserveAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
@@ -95,14 +95,15 @@ async function submitMaterials(formData: FormData, request: boolean): Promise<vo
 
 export async function cancelReservationAction(formData: FormData): Promise<void> {
   const { actor } = await requireInventoryAccess("/app/inventario");
-  try {
-    await cancelReservationAs(actor, {
-      reservationId: formText(formData, "reservationId"),
-      reason: formText(formData, "reason"),
-    });
-  } catch (error) {
-    redirect(`/app/inventario?error=${encodeURIComponent(rejectionMessage(error, t("T-4357")))}`);
-  }
+  await attempt(
+    "/app/inventario",
+    () =>
+      cancelReservationAs(actor, {
+        reservationId: formText(formData, "reservationId"),
+        reason: formText(formData, "reason"),
+      }),
+    t("T-4357"),
+  );
   refresh();
   redirect("/app/inventario?guardado=1");
 }

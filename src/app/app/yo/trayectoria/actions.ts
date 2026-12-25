@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { publishCredentialAs, revokeCredentialAs } from "@/modules/crm";
 import { requireSignedIn } from "@/modules/identity";
@@ -20,11 +20,9 @@ export async function publishAction(formData: FormData): Promise<void> {
   const actor = await requireSignedIn(BACK);
   const kind = kindSchema.parse(formData.get("kind"));
   const sourceId = idSchema.parse(formData.get("sourceId"));
-  try {
-    await publishCredentialAs(await actorContext(actor), { kind, sourceId });
-  } catch (error) {
-    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}`);
-  }
+  await attempt(BACK, async () =>
+    publishCredentialAs(await actorContext(actor), { kind, sourceId }),
+  );
   revalidatePath(BACK);
   redirect(BACK);
 }
@@ -32,11 +30,7 @@ export async function publishAction(formData: FormData): Promise<void> {
 export async function revokeAction(formData: FormData): Promise<void> {
   const actor = await requireSignedIn(BACK);
   const publicId = idSchema.parse(formData.get("publicId"));
-  try {
-    await revokeCredentialAs(await actorContext(actor), publicId);
-  } catch (error) {
-    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}`);
-  }
+  await attempt(BACK, async () => revokeCredentialAs(await actorContext(actor), publicId));
   revalidatePath(BACK);
   redirect(BACK);
 }

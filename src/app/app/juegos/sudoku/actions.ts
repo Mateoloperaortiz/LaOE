@@ -2,8 +2,7 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { actorContext } from "@/app/_lib/actor";
-import { requireActor } from "@/modules/identity";
+import { requireActorContext } from "@/app/_lib/actor";
 import {
   abandonSudokuAs,
   finishSudokuAs,
@@ -16,8 +15,8 @@ import { revalidateGame } from "../revalidate";
 // El navegador manda partida, cuadrícula y requestId; el dominio compara con la solución que guarda.
 
 async function ownActor() {
-  const actor = await requireActor("/app/juegos/sudoku");
-  return await actorContext(actor);
+  const actor = await requireActorContext("/app/juegos/sudoku");
+  return actor;
 }
 
 export async function startSudokuAction(input: unknown): Promise<SudokuStartResult> {
