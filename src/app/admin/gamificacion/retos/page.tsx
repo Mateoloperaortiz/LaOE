@@ -138,7 +138,7 @@ export default async function ChallengesPage({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{title}</h1>
-          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         <Link href="/admin/gamificacion/retos/nuevo" className="boton-calido">

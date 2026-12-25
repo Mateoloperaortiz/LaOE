@@ -12,7 +12,6 @@ const ERROR = {
 const DONE = {
   text: "block font-semibold text-titulo",
   small: "block text-sm font-semibold text-titulo",
-  blue: "block font-semibold text-oe-blue",
   box: "block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy",
 };
 

@@ -105,7 +105,7 @@ export default async function ClosingPage({ searchParams }: PageProps<"/admin/ci
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-644", { término: term.code })}</h1>
-          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         <TermFilter action="/admin/cierre" term={term} terms={terms} />

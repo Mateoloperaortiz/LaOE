@@ -66,7 +66,7 @@ export default async function ChallengePage({
             </Link>
           </p>
           <h1 className="text-display-lg">{challenge.title}</h1>
-          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
       </header>

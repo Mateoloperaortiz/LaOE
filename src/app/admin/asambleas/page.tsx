@@ -46,7 +46,7 @@ export default async function AssembliesPage({ searchParams }: PageProps<"/admin
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-637", { término: term.code })}</h1>
-          <DoneNotice look="blue">
+          <DoneNotice>
             {savedId ? t("T-641", { nombre: savedPerson?.fullName.trim() ?? "" }) : null}
           </DoneNotice>
           <ErrorNotice>{action ? null : error}</ErrorNotice>
