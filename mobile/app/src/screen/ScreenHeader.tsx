@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import type { Screen } from "../api";
 import { t } from "../copy";
+import { LoadError } from "../LoadError";
 import { LogisticsPanel } from "../logistics/LogisticsPanel";
 import { MemberHomeHeader } from "../MemberHomeHeader";
 import { DeliveryView } from "../operations/DeliveryView";
@@ -162,14 +163,5 @@ function FirstLoad({
       {spinner}
       {error && <LoadError error={error} retry={refresh} />}
     </Card>
-  );
-}
-
-function LoadError({ error, retry }: { error: string; retry: () => void }) {
-  return (
-    <>
-      <ErrorText text={error} />
-      <Button label={t("T-245")} onPress={retry} />
-    </>
   );
 }
