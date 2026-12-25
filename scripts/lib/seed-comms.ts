@@ -9,7 +9,14 @@ import { occasion } from "@/modules/participation/schema";
 import { committee, segment } from "@/modules/people/schema";
 import { appConfig } from "@/modules/system/schema";
 import { logger } from "@/shared/log";
-import { activeMembers, DAY, HOUR, requireSeedAdmin, seedAttendance } from "./seed-common";
+import {
+  activeMembers,
+  DAY,
+  demoEmail,
+  HOUR,
+  requireSeedAdmin,
+  seedAttendance,
+} from "./seed-common";
 
 // Datos sintéticos de comunicaciones y encuestas (ADR-038): dos plantillas, una campaña enviada
 // (mensajes por consola, una baja) y una programada, preferencias variadas, unos push registrados, el
@@ -95,7 +102,7 @@ async function seedSentCampaign(db: Db, refs: CampaignRefs, members: Member[]): 
   if (await campaignExists(db, name)) return;
   const startedAt = new Date(Date.now() - 2 * DAY);
   const optedOut = new Set(
-    members.filter((who) => who.email.includes("oe.demo.04")).map((who) => who.id),
+    members.filter((who) => who.email === demoEmail(4)).map((who) => who.id),
   );
   const [row] = await db
     .insert(campaign)
@@ -168,15 +175,15 @@ async function seedCampaigns(db: Db, admin: string, members: Member[]): Promise<
 }
 
 async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void> {
-  const findMember = (fragment: string) => members.find((who) => who.email.includes(fragment));
-  const variations: Array<[string, Partial<typeof DEFAULT_PREFERENCES>]> = [
-    ["oe.demo.04", { emailCampaigns: false }],
-    ["oe.demo.07", { pushPoints: false }],
-    ["oe.demo.08", { pushAnnouncements: false, pushReminders: false }],
-    ["oe.demo.09", { pushWordle: false }],
+  const findMember = (n: number) => members.find((who) => who.email === demoEmail(n));
+  const variations: Array<[number, Partial<typeof DEFAULT_PREFERENCES>]> = [
+    [4, { emailCampaigns: false }],
+    [7, { pushPoints: false }],
+    [8, { pushAnnouncements: false, pushReminders: false }],
+    [9, { pushWordle: false }],
   ];
-  for (const [fragment, change] of variations) {
-    const who = findMember(fragment);
+  for (const [n, change] of variations) {
+    const who = findMember(n);
     if (!who) continue;
     await updatePreferencesAs(
       { personId: who.id, ip: null },
@@ -184,13 +191,13 @@ async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void
     );
   }
   // Unos push ya registrados, para que Mensajes y la Persona 360 muestren los tres tipos.
-  const pushes: Array<[string, "ANNOUNCEMENT" | "POINTS" | "REMINDER", string]> = [
-    ["oe.demo.01", "ANNOUNCEMENT", "Nuevo anuncio: Convocatoria abierta"],
-    ["oe.demo.01", "POINTS", "Sumaste 10 GH Points"],
-    ["oe.demo.02", "REMINDER", "Hoy: Integración de prueba"],
+  const pushes: Array<[number, "ANNOUNCEMENT" | "POINTS" | "REMINDER", string]> = [
+    [1, "ANNOUNCEMENT", "Nuevo anuncio: Convocatoria abierta"],
+    [1, "POINTS", "Sumaste 10 GH Points"],
+    [2, "REMINDER", "Hoy: Integración de prueba"],
   ];
-  for (const [index, [fragment, kind, subject]] of pushes.entries()) {
-    const who = findMember(fragment);
+  for (const [index, [n, kind, subject]] of pushes.entries()) {
+    const who = findMember(n);
     if (!who) continue;
     const sentAt = new Date(Date.now() - (index + 1) * 6 * HOUR);
     await db

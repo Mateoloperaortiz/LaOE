@@ -28,7 +28,9 @@ async function seedTestEvent(): Promise<void> {
     startsAt: new Date("2026-10-01T18:00:00Z"),
   });
   await seedMember("oe.demo.admin@eafit.edu.co");
-  for (const index of ["01", "02", "03"]) await seedMember(`oe.demo.${index}@eafit.edu.co`);
+  for (const index of ["01", "02", "03"]) {
+    await seedMember(`oe.demo.${index}@eafit.edu.co`, { source: "SEED" });
+  }
 }
 
 describe("ensayo sintético de The Games", () => {
