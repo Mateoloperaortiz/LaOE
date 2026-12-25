@@ -181,12 +181,14 @@ function settingIssues(env: RawEnv): EnvIssue[] {
   return issues;
 }
 
-/** Las variables que van juntas: con una sola declarada, faltan las demás. */
-export interface Platform {
+export interface PlatformVariables {
   required: (keyof RawEnv)[];
+  /** Pueden faltar, pero declarar una también exige las `required`. */
   optional?: (keyof RawEnv)[];
+  /** Se pueden declarar solas, antes de cargar las credenciales. */
+  independent?: (keyof RawEnv)[];
 }
-export const APPLE_WALLET: Platform = {
+export const APPLE_WALLET: PlatformVariables = {
   required: [
     "APPLE_PASS_TYPE_ID",
     "APPLE_TEAM_ID",
@@ -195,11 +197,12 @@ export const APPLE_WALLET: Platform = {
   ],
   optional: ["APPLE_PASS_KEY_PASSPHRASE"],
 };
-// `GOOGLE_WALLET_CLASS_SUFFIX` puede declararse antes de cargar las credenciales.
-export const GOOGLE_WALLET: Platform = {
+export const GOOGLE_WALLET: PlatformVariables = {
   required: ["GOOGLE_WALLET_ISSUER_ID", "GOOGLE_WALLET_SA_EMAIL", "GOOGLE_WALLET_SA_KEY_BASE64"],
+  independent: ["GOOGLE_WALLET_CLASS_SUFFIX"],
 };
-const PLATFORMS: Platform[] = [
+/** Las variables que van juntas: con una sola declarada, faltan las demás. */
+const PLATFORMS: PlatformVariables[] = [
   APPLE_WALLET,
   {
     required: [

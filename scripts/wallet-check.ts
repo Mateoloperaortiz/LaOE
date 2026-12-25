@@ -4,7 +4,13 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { APPLE_WALLET, type Env, GOOGLE_WALLET, type Platform, parseEnv } from "../src/env";
+import {
+  APPLE_WALLET,
+  type Env,
+  GOOGLE_WALLET,
+  type PlatformVariables,
+  parseEnv,
+} from "../src/env";
 
 // Auditoría local: no importa DB, dominio ni transportes. --fixtures usa solo suites unitarias.
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -117,15 +123,19 @@ function checkAppleCertificate(env: Env, g4: X509Certificate | undefined): void 
   } else report("OK", "Apple: firma del certificado comprobada contra WWDR G4.");
 }
 
+function isDeclared({ required, optional = [] }: PlatformVariables): boolean {
+  return [...required, ...optional].some((key) => process.env[key]);
+}
+
 /** Valida lo configurado de un proveedor; `inspect` mira más allá del parser. */
 function checkProvider(
   label: string,
-  { required, optional = [] }: Platform,
+  { required, optional = [], independent = [] }: PlatformVariables,
   enabled: boolean,
   inspect?: (env: Env) => void,
 ): void {
   try {
-    const env = walletEnv([...required, ...optional]);
+    const env = walletEnv([...required, ...optional, ...independent]);
     report("OK", `${label}: ${enabled ? "configuración completa y PEM/IDs válidos" : "apagado"}.`);
     inspect?.(env);
   } catch {
@@ -161,12 +171,10 @@ function checkAppUrl(): void {
 }
 
 function checkConfig(g4: X509Certificate | undefined): void {
-  const { required, optional = [] } = APPLE_WALLET;
-  const appleOn = [...required, ...optional].some((key) => process.env[key]);
-  const googleOn = GOOGLE_WALLET.required.some((key) => process.env[key]);
+  const appleOn = isDeclared(APPLE_WALLET);
+  const googleOn = isDeclared(GOOGLE_WALLET);
   checkProvider("Apple Wallet", APPLE_WALLET, appleOn, (env) => checkAppleCertificate(env, g4));
-  const google: Platform = { ...GOOGLE_WALLET, optional: ["GOOGLE_WALLET_CLASS_SUFFIX"] };
-  checkProvider("Google Wallet", google, googleOn);
+  checkProvider("Google Wallet", GOOGLE_WALLET, googleOn);
   if (appleOn || googleOn) checkAppUrl();
   if (googleOn && process.env.JOBS_ENABLED !== "true") {
     report("AVISO", "JOBS_ENABLED no está activo: comprobar el worker antes de habilitar Google.");
