@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   type Page,
@@ -291,17 +291,25 @@ export async function reversePresenceBonus(
   await insertReversal(ctx, entry, reason);
 }
 
+/** La suma de las entradas que cumplen la condición; sin ninguna, 0. */
+export async function sumPoints(exec: Executor, where: SQL | undefined): Promise<number> {
+  const [row] = await exec
+    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
+    .from(pointEntry)
+    .where(where);
+  return row?.total ?? 0;
+}
+
 /** Saldo del término: `SUM(points)`, nunca persistido. */
 export async function balanceFor(
   personId: string,
   termId: string,
   exec: Executor = getDb(),
 ): Promise<number> {
-  const [row] = await exec
-    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
-    .from(pointEntry)
-    .where(and(eq(pointEntry.personId, personId), eq(pointEntry.termId, termId), ghPointCondition));
-  return row?.total ?? 0;
+  return sumPoints(
+    exec,
+    and(eq(pointEntry.personId, personId), eq(pointEntry.termId, termId), ghPointCondition),
+  );
 }
 
 /** Movimientos de la persona en el término, del más reciente al más viejo. */

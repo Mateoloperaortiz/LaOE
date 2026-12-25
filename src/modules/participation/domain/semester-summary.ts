@@ -13,6 +13,7 @@ import {
   sudokuRun,
   wordleGame,
 } from "../schema";
+import { sumPoints } from "./ledger";
 import { ghPointCondition } from "./ledger-classification";
 
 // «Tu semestre en la OE» (ADR-173): lo que una persona hizo en un semestre, contado desde lo que ya
@@ -53,18 +54,14 @@ export async function semesterSummaryFor(
           ),
         ),
     ),
-    readNumber(
-      db
-        .select({ n: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
-        .from(pointEntry)
-        .where(
-          and(
-            eq(pointEntry.personId, personId),
-            eq(pointEntry.termId, termId),
-            ghPointCondition,
-            sql`${pointEntry.points} > 0`,
-          ),
-        ),
+    sumPoints(
+      db,
+      and(
+        eq(pointEntry.personId, personId),
+        eq(pointEntry.termId, termId),
+        ghPointCondition,
+        sql`${pointEntry.points} > 0`,
+      ),
     ),
     readNumber(
       db
