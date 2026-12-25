@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Linking } from "react-native";
-import { type Command, errorMessage, openFile, origin, type Row, runCommand } from "../api";
+import { type Command, errorMessage, origin, type Row, runCommand } from "../api";
 import { t } from "../copy";
+import { openFile } from "../files";
 import { isLocalRoute } from "../routes";
 import type { LineScroll } from "./useLineScroll";
 

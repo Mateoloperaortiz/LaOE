@@ -2,8 +2,8 @@ import { Image, type ImageSource } from "expo-image";
 import { type ImagePickerAsset, launchImageLibraryAsync } from "expo-image-picker";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { acceptsImage, imageSource } from "./api";
 import { t } from "./copy";
+import { acceptsImage, imageSource } from "./files";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label, useColors } from "./theme";
 
