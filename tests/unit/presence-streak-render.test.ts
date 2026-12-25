@@ -47,7 +47,10 @@ describe("explicación de la pausa presencial", () => {
     expect(html).toContain(t("T-3472"));
     expect(html).toContain(t("T-3470"));
     expect(html).not.toContain(t("T-3471"));
+    expect(html).not.toContain(t("T-3473"));
     expect(html).not.toContain(t("T-3474"));
+    expect(html).not.toContain(t("T-3475"));
+    expect(html).not.toContain(t("T-3476"));
   });
 
   it("identifica una licencia sin afirmar que no había actividades", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GAME2048_REWARDS } from "@/modules/participation/game2048-engine";
 import {
   isSudokuGivens,
   isSudokuGrid,
@@ -11,6 +12,7 @@ import {
   sudokuConflicts,
   sudokuReward,
 } from "@/modules/participation/sudoku-engine";
+import { wordleReward } from "@/modules/participation/wordle-rules";
 
 // Motor compartido del Sudoku (ADR-078): geometría, formatos, duplicados y premios. Sin solver.
 
@@ -129,5 +131,7 @@ describe("premios del Sudoku", () => {
 
   it("el techo es 6, el mismo del Wordle y del 2048", () => {
     expect(Math.max(...SUDOKU_DIFFICULTIES.map((d) => sudokuReward(d, false)))).toBe(6);
+    expect(wordleReward(1)).toBe(6);
+    expect(Math.max(...GAME2048_REWARDS.map(([, points]) => points))).toBe(6);
   });
 });
