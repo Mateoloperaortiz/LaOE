@@ -26,14 +26,9 @@ type Props = {
   personNames: Names;
   /** Cuando la tabla general no tiene criterios (T-678). */
   generalMissing: boolean;
-  /** Voseo para la persona (Mi OE) o tercera persona (admin): solo cambia los textos de estado. */
+  /** A quién le habla: a la persona (Mi OE) o de ella (admin). Solo cambia los textos de estado. */
   voice: "self" | "admin";
 };
-
-function pendingText(generalMissing: boolean, committeeMissing: boolean, committee: string) {
-  if (!generalMissing) return t("T-679", { comité: committee });
-  return committeeMissing ? t("T-5303") : t("T-678");
-}
 
 export function ProjectionPending({
   generalMissing,
@@ -44,11 +39,12 @@ export function ProjectionPending({
   committeeMissing: boolean;
   committee: string;
 }) {
+  const withoutGeneral = t(committeeMissing ? "T-5303" : "T-678");
   return (
     <div className="flex flex-col gap-1">
       <p className="font-semibold text-titulo">{t("T-5302")}</p>
       <p className="text-sm text-tinta-suave">
-        {pendingText(generalMissing, committeeMissing, committee)}
+        {generalMissing ? withoutGeneral : t("T-679", { comité: committee })}
       </p>
     </div>
   );
