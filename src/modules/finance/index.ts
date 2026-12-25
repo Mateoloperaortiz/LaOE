@@ -3,6 +3,7 @@
 export {
   type BudgetApprovalView,
   decideBudgetApprovalAs,
+  isBudgetDraftProposal,
   pendingBudgetApprovals,
   proposalTitle,
   requestBudgetDraftApprovalAs,

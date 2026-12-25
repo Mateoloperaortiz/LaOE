@@ -46,7 +46,7 @@ export type BudgetApprovalRecord = Approval & {
 type BudgetDraftProposal = Extract<BudgetProposal, { kind: "EXTRAORDINARY" | "ORDINARY" }>;
 
 /** El aval de un presupuesto en borrador, ordinario (ADR-208) o extraordinario (ADR-199). */
-function isBudgetDraftProposal(p: BudgetProposal): p is BudgetDraftProposal {
+export function isBudgetDraftProposal(p: BudgetProposal): p is BudgetDraftProposal {
   return p.kind === "EXTRAORDINARY" || p.kind === "ORDINARY";
 }
 

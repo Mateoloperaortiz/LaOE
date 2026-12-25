@@ -1,6 +1,7 @@
 import {
   BUDGET_APPROVAL_CANCELLATIONS,
   type BudgetSummary,
+  isBudgetDraftProposal,
   proposalTitle,
 } from "@/modules/finance";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
@@ -137,11 +138,7 @@ export function BudgetApprovals({
   const canRequest =
     budget.status === "DRAFT" &&
     !budget.vpFinanceApprovedOn &&
-    !history.some(
-      (r) =>
-        (r.proposal.kind === "EXTRAORDINARY" || r.proposal.kind === "ORDINARY") &&
-        r.status === "PENDING",
-    );
+    !history.some((r) => r.status === "PENDING" && isBudgetDraftProposal(r.proposal));
   if (!canRequest && !history.length) return null;
   const purchaseActions = {
     pay: paymentAction,
