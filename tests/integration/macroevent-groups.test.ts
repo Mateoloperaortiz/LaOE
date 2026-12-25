@@ -59,7 +59,7 @@ describe("equipo del macroevento por semestre", () => {
     ).rejects.toThrow(t("T-2352"));
   });
 
-  it("guarda responsables juntos: ni una edición de otro evento ni una lista de evaluadores inválida los cambian a medias", async () => {
+  it("guarda responsables juntos, y un rechazo no los cambia a medias", async () => {
     const { eventId, termId } = await setup();
     const group = await prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, termId, "GT_MACROEVENT");
     const leader = await seedMember("lider@example.com");

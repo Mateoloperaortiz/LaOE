@@ -450,6 +450,7 @@ describe("evidencias de retos", () => {
     const key = await uploadEvidence(personId, "archivo6prueba", bytes);
     const fileId = await seedChallengeEvidenceFile(participationId, key, {
       byteSize: bytes.length,
+      status: "READY",
     });
     // Procesada, pero con el original todavía sin borrar: los dos objetos existen.
     const processedKey = processedEvidenceKey(fileId);
