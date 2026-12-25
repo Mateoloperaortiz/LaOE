@@ -19,9 +19,6 @@ export const roleAssignmentInputSchema = z.object({
 
 export type RoleAssignmentInput = z.infer<typeof roleAssignmentInputSchema>;
 
-/** Un cargo como llega de un formulario o de un lector viejo: la codirección puede faltar. */
-type RoleAssignmentLike = { roleCode: string; coDirector?: boolean | undefined };
-
 interface LiveRole extends RoleAssignmentInput {
   roleLabel: string;
   isLeadership: boolean;
@@ -75,7 +72,9 @@ export async function listLiveRolesByMembership(
 }
 
 /** Sin MIEMBRO (no es un cargo) y sin repetir código: el último gana. */
-export function normalizeRoles(roles: RoleAssignmentLike[]): RoleAssignmentInput[] {
+export function normalizeRoles(
+  roles: z.input<typeof roleAssignmentInputSchema>[],
+): RoleAssignmentInput[] {
   const byCode = new Map<string, RoleAssignmentInput>();
   for (const { roleCode, coDirector = false } of roles) {
     if (roleCode !== MEMBER_ROLE) {
