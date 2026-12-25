@@ -115,6 +115,16 @@ const viewColumns = {
   leftAt: committeeMembership.leftAt,
 };
 
+/** «Cargo del comité», o que fue del comité si no tuvo cargo. */
+export function membershipTitle({
+  roles,
+  committeeName: comité,
+}: Pick<CommitteeMembershipView, "roles" | "committeeName">): string {
+  return roles.length > 0
+    ? t("T-4950", { cargo: roles.map((role) => role.roleLabel).join(" y "), comité })
+    : t("T-4949", { comité });
+}
+
 /** Comités por término, del más reciente al más viejo, con el cargo en cada uno. */
 export async function listCommitteeMembershipsByTerm(personId: string): Promise<TermCommittees[]> {
   const [rows, terms] = await Promise.all([

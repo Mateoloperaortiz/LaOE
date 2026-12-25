@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import { getPeopleByIds, listCommitteeMembershipsByTerm } from "@/modules/people";
+import { getPeopleByIds, listCommitteeMembershipsByTerm, membershipTitle } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -45,13 +45,7 @@ async function trajectorySources(personId: string): Promise<Omit<TrajectoryItem,
       group.items.map((item) => ({
         kind: "COMMITTEE" as const,
         sourceId: item.id,
-        title:
-          item.roles.length > 0
-            ? t("T-4950", {
-                cargo: item.roles.map((role) => role.roleLabel).join(" y "),
-                comité: item.committeeName,
-              })
-            : t("T-4949", { comité: item.committeeName }),
+        title: membershipTitle(item),
         termCode: group.termCode,
       })),
     ),

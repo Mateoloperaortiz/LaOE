@@ -122,6 +122,7 @@ export {
   listCommitteeMembershipsByTerm,
   listCommitteeRoles,
   type MyMembership as MyMembershipView,
+  membershipTitle,
   setCommitteeMemberships,
 } from "./domain/committee-memberships";
 export {

@@ -1,17 +1,17 @@
 import { loadPermanence } from "@/app/_reads/permanence";
+import { loadSemester } from "@/app/_reads/semester";
 import { noticeText } from "@/app/app/_ui/avisos";
 import { STOP_STATES, stopState } from "@/app/app/permanencia/_ui/route-stops";
-import { SEMESTER_CARDS, semesterCards } from "@/app/app/semestre/semester-cards";
+import { SEMESTER_CARDS } from "@/app/app/semestre/semester-cards";
 import type { Actor } from "@/modules/identity";
-import { ASSEMBLY_KINDS, semesterSummaryFor } from "@/modules/participation";
-import { listCommitteeMembershipsByTerm } from "@/modules/people";
+import { ASSEMBLY_KINDS } from "@/modules/participation";
+import { membershipTitle } from "@/modules/people";
 import { type CriterionResult, type GroupStanding, mandatoryCounts } from "@/modules/permanence";
 import {
   groupTexts,
   progressText,
   stateText,
 } from "@/modules/permanence/components/criterion-text";
-import { listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import {
@@ -27,20 +27,11 @@ import {
 } from "./model";
 
 export async function semesterScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const terms = await listAllTerms(),
-    selected = url.searchParams.get("semestre");
-  const closed = terms
-    .filter((item) => item.permanenceClosedAt)
-    .sort((a, b) => b.startsOn.localeCompare(a.startsOn));
-  const term = terms.find((item) => item.code === selected) ?? closed[0];
+  const selected = url.searchParams.get("semestre");
+  const { term, closed, summary } = await loadSemester(actor.personId, selected);
   const [title, , open, empty] = tList("T-4961");
-  if (!term?.permanenceClosedAt) return { title, subtitle: term ? open : empty, sections: [] };
-  const [summary, history] = await Promise.all([
-    semesterSummaryFor(actor.personId, term.id),
-    listCommitteeMembershipsByTerm(actor.personId),
-  ]);
-  const groups = history.find((by) => by.termId === term.id)?.items ?? [],
-    labels = tLabels("T-4962", SEMESTER_CARDS);
+  if (!term || !summary) return { title, subtitle: term ? open : empty, sections: [] };
+  const labels = tLabels("T-4962", SEMESTER_CARDS);
   return {
     title,
     eyebrow: term.code,
@@ -49,24 +40,12 @@ export async function semesterScreen(actor: Actor, url: URL): Promise<MobileScre
       {
         id: "summary",
         style: "feature",
-        rows: semesterCards(summary).map((card) =>
-          textRow(card.key, String(card.value), labels[card.key]),
-        ),
+        rows: summary.cards.map((card) => textRow(card.key, String(card.value), labels[card.key])),
       },
       ...filledSection(
         "committees",
         t("T-4963"),
-        groups.map((g) =>
-          textRow(
-            g.id,
-            g.roles.length
-              ? t("T-4950", {
-                  cargo: g.roles.map((r) => r.roleLabel).join(" y "),
-                  comité: g.committeeName,
-                })
-              : t("T-4949", { comité: g.committeeName }),
-          ),
-        ),
+        summary.committees.map((item) => textRow(item.id, membershipTitle(item))),
       ),
       ...termsSection(
         "terms",
