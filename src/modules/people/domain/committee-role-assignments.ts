@@ -4,6 +4,7 @@ import { isUniqueViolation } from "@/db/errors";
 import type { Executor } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
 import { assignedRoleLabel, sameRole } from "./committee-direction-pure";
 
@@ -54,9 +55,8 @@ export async function listLiveRolesByMembership(
   exec: Executor,
   membershipIds: string[],
 ): Promise<Map<string, LiveRole[]>> {
-  const grouped = new Map<string, LiveRole[]>();
   if (membershipIds.length === 0) {
-    return grouped;
+    return new Map();
   }
   const rows = await exec
     .select(liveColumns)
@@ -69,12 +69,11 @@ export async function listLiveRolesByMembership(
       ),
     )
     .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label));
-  for (const { membershipId, ...role } of rows) {
-    const list = grouped.get(membershipId) ?? [];
-    list.push(role);
-    grouped.set(membershipId, list);
-  }
-  return grouped;
+  return groupBy(
+    rows,
+    (row) => row.membershipId,
+    ({ membershipId: _membershipId, ...role }) => role,
+  );
 }
 
 /** Sin MIEMBRO (no es un cargo) y sin repetir código: el último gana. */

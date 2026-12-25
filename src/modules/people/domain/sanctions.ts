@@ -18,6 +18,7 @@ import {
   requireApprovalAuthority,
 } from "./board-approval";
 import { currentSeatDeciders } from "./board-seats";
+import { liveIn } from "./committees";
 import { getPeopleByIds } from "./people-reads";
 import {
   COMMITTEE_SANCTION_KINDS,
@@ -128,8 +129,7 @@ async function assertCommitteeScope(
         and(
           eq(committeeMembership.personId, personId),
           eq(committeeMembership.committeeId, scope.committeeId),
-          eq(committeeMembership.termId, scope.termId),
-          isNull(committeeMembership.leftAt),
+          liveIn(scope.termId),
         ),
       ),
   );

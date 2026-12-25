@@ -2,6 +2,7 @@ import { t, tList } from "@/shared/copy";
 import { type CopyValues, fillCopy } from "@/shared/copy/format";
 import { stripAccents } from "@/shared/lib/accents";
 import { parseCsv } from "@/shared/lib/csv";
+import { rolesKey } from "./committee-direction-pure";
 import {
   documentTypeSchema,
   hasInstitutionalDomain,
@@ -817,10 +818,7 @@ function committeesKey(
   items: Array<{ slug: string; roles: ParsedRole[]; transferredIn: boolean }>,
 ): string {
   return items
-    .map(({ slug, roles, transferredIn }) => {
-      const codes = roles.map((role) => `${role.roleCode}${role.coDirector ? "*" : ""}`);
-      return `${slug}:${codes.sort().join("+")}:${transferredIn}`;
-    })
+    .map(({ slug, roles, transferredIn }) => `${slug}:${rolesKey(roles)}:${transferredIn}`)
     .sort()
     .join("|");
 }

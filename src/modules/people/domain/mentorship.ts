@@ -13,11 +13,13 @@ import {
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { committee, committeeMembership, membership, mentorship, person } from "../schema";
 import { canParticipate, type MembershipStatus, signInAccess } from "./access-pure";
+import { liveIn } from "./committees";
+import { termCodesById } from "./persons";
 
 // Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
 // participa o un egresado con acceso (ADR-184). Lo asigna ADMIN desde la Operación; cada uno ve al otro
@@ -233,7 +235,7 @@ function selectMentorships() {
 async function withTermCodes(
   rows: Awaited<ReturnType<typeof selectMentorships>>,
 ): Promise<MentorshipRow[]> {
-  const codes = new Map((await listAllTerms()).map((item) => [item.id, item.code]));
+  const codes = await termCodesById();
   return rows.map((row) => ({
     ...row,
     menteeName: row.menteeName ?? "",
@@ -328,13 +330,7 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
       .select({ personId: committeeMembership.personId, name: committee.name })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(
-        and(
-          inArray(committeeMembership.personId, personIds),
-          eq(committeeMembership.termId, termId),
-          isNull(committeeMembership.leftAt),
-        ),
-      )
+      .where(and(inArray(committeeMembership.personId, personIds), liveIn(termId)))
       .orderBy(asc(committee.name)),
   ]);
   return personIds.flatMap((id) => {
