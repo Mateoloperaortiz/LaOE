@@ -16,7 +16,7 @@ import {
   sudokuCompleted,
   wordleCompleted,
 } from "@/domain-events/participation";
-import { BOOSTER_KINDS } from "@/modules/participation";
+import { BOOSTER_KINDS, panalCheckpointWords } from "@/modules/participation";
 import { fillCopy } from "@/shared/copy/format";
 import { rule, type TimelineRule, textAt } from "./kit";
 
@@ -136,7 +136,7 @@ export const PARTICIPATION_RULES: readonly TimelineRule[] = [
       kind: "PARTICIPATION",
       summary: textAt(labels.participationTexts, 15, {
         fecha: day,
-        palabras: checkpoint === 1 ? 5 : 10,
+        palabras: panalCheckpointWords(checkpoint),
         n: points,
       }),
       metadata: { gameId, termId, day, checkpoint, words, points },

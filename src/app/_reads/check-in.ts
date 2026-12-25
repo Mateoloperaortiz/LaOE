@@ -10,7 +10,6 @@ import {
   getOccasion,
   getOccasionByPublicId,
   isCompleteAttendance,
-  isPublicId,
   isVoluntaryOccasion,
   listBoostersFor,
   loadGamificationSettings,
@@ -25,6 +24,7 @@ import { resolveAlias } from "@/modules/system";
 import { getTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
+import { isPublicId } from "@/shared/lib/occasion-public-id";
 
 type CheckInView =
   | { kind: "message"; text: string; success?: boolean; points?: number }

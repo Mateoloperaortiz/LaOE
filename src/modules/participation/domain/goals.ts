@@ -11,7 +11,7 @@ import {
 } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import {
   challengeParticipation,
@@ -25,7 +25,6 @@ import {
   thresholdRewardClaim,
   wordleGame,
 } from "../schema";
-import { GAMIFICATION_TIMEZONE } from "./gamification-pure";
 import { balanceFor } from "./ledger";
 
 // Metas colectivas y recompensas por umbral (ADR-177). Una meta suma lo de todos, sin nombres, y
@@ -44,8 +43,8 @@ interface GoalProgress extends CollectiveGoalRow {
 /** Lo sumado en una meta: el conteo de su métrica en su rango de días, en la hora de la OE. */
 async function progressOf(goal: CollectiveGoalRow): Promise<number> {
   const db = getDb();
-  const from = atHourIn(GAMIFICATION_TIMEZONE, goal.startsOn, 0);
-  const to = atHourIn(GAMIFICATION_TIMEZONE, addDays(goal.endsOn, 1), 0);
+  const from = atHourIn(APP_TIME_ZONE, goal.startsOn, 0);
+  const to = atHourIn(APP_TIME_ZONE, addDays(goal.endsOn, 1), 0);
   if (goal.metric === "CHECKINS") {
     const [row] = await db
       .select({ n: count() })

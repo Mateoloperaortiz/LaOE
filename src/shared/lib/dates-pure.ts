@@ -122,6 +122,12 @@ export function daysBetween(fromKey: string, toKey: string): number {
   );
 }
 
+/** El lunes de la semana de un día ("AAAA-MM-DD"): las semanas de la casa van de lunes a domingo. */
+export function mondayOf(dayKey: string): string {
+  const weekday = new Date(`${dayKey}T00:00:00Z`).getUTCDay();
+  return addDays(dayKey, weekday === 0 ? -6 : 1 - weekday);
+}
+
 /**
  * El día de la mitad entre dos días ("AAAA-MM-DD"), hacia abajo. Es la única escritura de «la mitad
  * del término» (ADR-122); quien la compara con «hoy» trae el día civil de Colombia.

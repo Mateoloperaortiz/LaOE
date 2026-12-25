@@ -1,11 +1,10 @@
-import { addDays } from "@/shared/lib/dates-pure";
+import { addDays, mondayOf } from "@/shared/lib/dates-pure";
 import type {
   GamerCredit,
   GamerMilestone,
   GamerParticipation,
   GamerStanding,
 } from "../gamer-types";
-import { leagueWeekOf } from "./league-pure";
 
 /** Un premio positivo habilita una participación; los avances posteriores no vuelven a contar. */
 export function uniqueGamerParticipations(
@@ -106,14 +105,14 @@ export function gamerStreak(
         if (currentStreak >= milestone.days) milestone.reachedOn ??= day;
       }
     } else if (day < today) {
-      if (currentStreak > 0 && wildcardWeek !== leagueWeekOf(day)) wildcardWeek = leagueWeekOf(day);
+      if (currentStreak > 0 && wildcardWeek !== mondayOf(day)) wildcardWeek = mondayOf(day);
       else currentStreak = 0;
     }
   }
   return {
     currentStreak,
     longestStreak,
-    weekWildcardUsed: today >= startsOn && today <= endsOn && wildcardWeek === leagueWeekOf(today),
+    weekWildcardUsed: today >= startsOn && today <= endsOn && wildcardWeek === mondayOf(today),
     milestones,
     nextMilestone: milestones.find((item) => !item.reachedOn)?.days ?? null,
   };

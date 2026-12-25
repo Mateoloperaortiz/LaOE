@@ -3,7 +3,7 @@ import { z } from "zod";
 import { shortAdvisoryLock } from "@/db/locks";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import { getOccasion, ghBalanceIn, recordPredictionEntry } from "@/modules/participation";
+import { balanceFor, getOccasion, recordPredictionEntry } from "@/modules/participation";
 import { currentSeatAuthority } from "@/modules/people";
 import { leadsWorkCommittee } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
@@ -354,7 +354,7 @@ async function placePrediction(
   // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.
   await shortAdvisoryLock(ctx.tx, `prediction:${personId}`);
   await assertWithinCap(ctx, personId, input);
-  if ((await ghBalanceIn(ctx, personId, termId)) < input.stake) {
+  if ((await balanceFor(personId, termId, ctx.tx)) < input.stake) {
     throw new DomainError(guardMessage(12), "stake");
   }
   const ticket = await writtenRow(

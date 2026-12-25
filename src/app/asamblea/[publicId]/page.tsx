@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { getOccasion, isPublicId } from "@/modules/participation";
+import { getOccasion } from "@/modules/participation";
 import { resolveAlias } from "@/modules/system";
+import { isPublicId } from "@/shared/lib/occasion-public-id";
 
 // Alias legado de GHPOINTS (ADR-018, ADR-035): /asamblea/{publicId} resuelve a la ocasión nueva y
 // redirige a /a/[publicId]; sin sesión, el proxy pide entrar allá.

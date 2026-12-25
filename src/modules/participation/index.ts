@@ -181,7 +181,6 @@ export { LEAGUE_TIERS } from "./domain/league-pure";
 export { myLeague } from "./domain/leagues";
 export {
   balanceFor,
-  ghBalanceIn,
   type LedgerListRow,
   listEntriesFor,
   listEntriesForPerson,
@@ -230,7 +229,6 @@ export { collectOwnParticipationData } from "./domain/own-data";
 export { getTodayPanal, listPanalGamesFor, startPanalAs, submitPanalWordAs } from "./domain/panal";
 export { activatePresenceNotice24hAs } from "./domain/presence-notice-policy";
 export { getPresenceStreak } from "./domain/presence-streak";
-export { isPublicId } from "./domain/public-id-pure";
 export { peopleBoards, rankCommittees } from "./domain/rankings";
 export {
   getReconciliationRun,
@@ -307,4 +305,5 @@ export {
   TRIVIA_MAX_OPTIONS,
   TRIVIA_MAX_QUESTIONS,
 } from "./gamification-types";
+export { panalCheckpointWords } from "./panal-engine";
 export type { SudokuResult, SudokuStartResult } from "./sudoku-types";

@@ -10,6 +10,7 @@ import {
   atHourIn,
   dateKeyIn,
   midpointDay,
+  mondayOf,
   startOfNextDayIn,
   startOfTodayIn,
 } from "@/shared/lib/dates-pure";
@@ -57,6 +58,15 @@ const commsNextDay = (timeZone: string, at: Date): Date => {
   const noonTomorrow = new Date(startOfTodayIn(timeZone, at).getTime() + 36 * 3_600_000);
   return startOfTodayIn(timeZone, noonTomorrow);
 };
+
+// Las de hoy, que cuentan en la hora de Colombia; en otra zona, la suma única de la que salen.
+
+const weekToday = (at: Date, timeZone: string): string =>
+  timeZone === APP_TIME_ZONE ? weekKeyFor(at) : mondayOf(dateKeyIn(timeZone, at));
+const nextDayToday = (day: string, timeZone: string): string =>
+  timeZone === APP_TIME_ZONE
+    ? nextDayAt(day)
+    : atHourIn(timeZone, addDays(day, 1), 0).toISOString();
 
 // El calendario contado a mano, sin `Date`: de a un día, con los meses y los bisiestos escritos.
 
@@ -192,7 +202,7 @@ describe("la semana y el día siguiente", () => {
       DAYS.forEach((day, index) => {
         const monday = walk(day, -((FIRST_DAY_FROM_MONDAY + index) % 7));
         for (const at of instantsOf(day, timeZone)) {
-          const got = [weekKeyFor(at, timeZone), gameWeek(at, timeZone)];
+          const got = [weekToday(at, timeZone), gameWeek(at, timeZone)];
           if (got.some((value) => value !== monday)) {
             different.push(`${timeZone} ${at.toISOString()}: ${got.join(" ")} y a mano ${monday}`);
           }
@@ -208,7 +218,7 @@ describe("la semana y el día siguiente", () => {
       for (const day of DAYS) {
         const expected = atHourIn(timeZone, walk(day, 1), 0).toISOString();
         const got = [
-          nextDayAt(day, timeZone),
+          nextDayToday(day, timeZone),
           gameNextDay(day, timeZone),
           atHourIn(timeZone, addDays(day, 1), 0).toISOString(),
         ];
@@ -229,7 +239,7 @@ describe("la semana y el día siguiente", () => {
           const got = [
             startOfNextDayIn(timeZone, at).toISOString(),
             commsNextDay(timeZone, at).toISOString(),
-            nextDayAt(dateKeyIn(timeZone, at), timeZone),
+            nextDayToday(dateKeyIn(timeZone, at), timeZone),
           ];
           if (got.some((value) => value !== expected)) {
             different.push(

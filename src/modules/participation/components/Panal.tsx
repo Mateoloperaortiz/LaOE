@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
-import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
+import { civilNoon } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { normalizeGameWord } from "../game-word";
@@ -85,7 +85,7 @@ function DayBar({ day, puzzle, score }: DayBarProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde pb-4">
       <time dateTime={day} className="text-sm text-tinta-suave">
-        {dayLabel(atHourIn(APP_TIME_ZONE, day, 12))}
+        {dayLabel(civilNoon(day))}
       </time>
       <span className="font-semibold">{t("T-2762", { rango: rank })}</span>
     </div>

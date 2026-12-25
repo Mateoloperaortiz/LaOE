@@ -1,14 +1,13 @@
 import "server-only";
-import { parseDayKey, visibleDays } from "@/app/_lib/calendar-grid";
+import { parseDayKey } from "@/app/_lib/calendar-grid";
 import { spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
 import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
 import { todayKey } from "@/shared/lib/dates";
-import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, mondayOf } from "@/shared/lib/dates-pure";
 
 /** El lunes de la semana de una fecha, o de la actual. */
 export function weekStart(value: string | null | undefined): string {
-  const date = parseDayKey(value) ?? todayKey();
-  return visibleDays("semana", date)[0] ?? date;
+  return mondayOf(parseDayKey(value) ?? todayKey());
 }
 
 /** Los cruces de la semana que empieza en `day`: los que faltan por enviar y los enviados. */

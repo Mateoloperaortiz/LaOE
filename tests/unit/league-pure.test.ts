@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  type LeagueRow,
-  leagueWeekOf,
-  nextTiers,
-  promoted,
-} from "@/modules/participation/domain/league-pure";
+import { type LeagueRow, nextTiers, promoted } from "@/modules/participation/domain/league-pure";
 
-// Las ligas semanales (ADR-178): subir, bajar y quedarse, la semana de lunes a domingo y el ascenso.
+// Las ligas semanales (ADR-178): subir, bajar, quedarse y el ascenso.
 
 const row = (personId: string, tier: LeagueRow["tier"], points: number): LeagueRow => ({
   personId,
@@ -44,13 +39,7 @@ describe("nextTiers", () => {
   });
 });
 
-describe("la semana y el ascenso", () => {
-  it("la semana empieza el lunes, también desde un domingo y al cruzar el año", () => {
-    expect(leagueWeekOf("2026-11-13")).toBe("2026-11-09");
-    expect(leagueWeekOf("2026-11-15")).toBe("2026-11-09");
-    expect(leagueWeekOf("2027-01-01")).toBe("2026-12-28");
-  });
-
+describe("el ascenso", () => {
   it("solo es ascenso si la liga nueva es más alta que la anterior", () => {
     expect(promoted("BRONCE", "PLATA")).toBe(true);
     expect(promoted("ORO", "ORO")).toBe(false);

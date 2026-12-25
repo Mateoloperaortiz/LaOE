@@ -3,17 +3,10 @@ import { getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, isOperative, personNameOf, socialVisibleIds } from "@/modules/people";
-import { addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, mondayOf } from "@/shared/lib/dates-pure";
 import { leagueStanding, pointEntry } from "../schema";
-import { dayKeyFor, GAMIFICATION_TIMEZONE } from "./gamification-pure";
-import {
-  type LeagueRow,
-  type LeagueTier,
-  leagueTable,
-  leagueWeekOf,
-  nextTiers,
-  promoted,
-} from "./league-pure";
+import { dayKeyFor } from "./gamification-pure";
+import { type LeagueRow, type LeagueTier, leagueTable, nextTiers, promoted } from "./league-pure";
 import { ghPointCondition } from "./ledger-classification";
 
 // Las ligas semanales (ADR-178): la liga de cada persona vive en `league_standing` por semana; la
@@ -52,8 +45,8 @@ async function weekPoints(
   exec: Executor = getDb(),
 ): Promise<Map<string, number>> {
   if (personIds.length === 0) return new Map();
-  const from = atHourIn(GAMIFICATION_TIMEZONE, weekStart, 0);
-  const to = atHourIn(GAMIFICATION_TIMEZONE, addDays(weekStart, 7), 0);
+  const from = atHourIn(APP_TIME_ZONE, weekStart, 0);
+  const to = atHourIn(APP_TIME_ZONE, addDays(weekStart, 7), 0);
   const rows = await exec
     .select({
       personId: pointEntry.personId,
@@ -108,7 +101,7 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
     isOperative(personId),
   ]);
   if (!visible.has(personId) || !operative) return null;
-  const weekStart = leagueWeekOf(dayKeyFor(now));
+  const weekStart = mondayOf(dayKeyFor(now));
   const tier = await ensureStanding(personId, weekStart);
   const db = getDb();
   const [peers, previousTier] = await Promise.all([
@@ -144,7 +137,7 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
  * semana actual. Es idempotente: una liga ya puesta para esta semana no se toca.
  */
 export async function closeLeagueWeek(now = new Date()): Promise<{ moved: number }> {
-  return closeWeek(leagueWeekOf(dayKeyFor(now)));
+  return closeWeek(mondayOf(dayKeyFor(now)));
 }
 
 /**
