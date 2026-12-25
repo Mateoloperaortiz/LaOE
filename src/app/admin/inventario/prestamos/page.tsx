@@ -5,6 +5,7 @@ import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listLoanApprovals, listReservations, readCatalog } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, todayKey } from "@/shared/lib/dates";
+import { parseDayKey } from "@/shared/lib/dates-pure";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
@@ -33,8 +34,7 @@ export default async function InventoryLoansPage({
     listLoanApprovals({ pendingOnly: false }),
   ]);
   const today = todayKey();
-  const from = single(query.desde);
-  const days = timelineDays(/^\d{4}-\d{2}-\d{2}$/.test(from) ? from : today);
+  const days = timelineDays(parseDayKey(single(query.desde)) ?? today);
   const timeline = buildTimeline(
     items.filter((item) => item.active),
     reservations,
