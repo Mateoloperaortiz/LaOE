@@ -16,7 +16,7 @@ import {
   workGroupMembership,
 } from "../schema";
 import { FOLLOW_UP_KINDS, type FollowUpKind } from "./follow-up-pure";
-import { isCapMember, workCommitteeWhere } from "./work-committees";
+import { hasWorkCommitteeMembership, workCommitteeWhere } from "./work-committees";
 
 // La bitácora de la Presidencia (ADR-197). En el CAP, cada comité del semestre tiene un
 // acompañante, que guarda el plan del mes y una nota por reunión; las leen la Presidencia y el CAP.
@@ -131,7 +131,7 @@ async function assignCompanion(
 ): Promise<void> {
   await assertPresidency(ctx);
   const termId = await currentTermId();
-  if (personId && !(await isCapMember(personId, termId, ctx.tx))) {
+  if (personId && !(await hasWorkCommitteeMembership(personId, termId, "CAP", ctx.tx))) {
     throw new DomainError(tList("T-5129")[1], "personId");
   }
   const before = await companionOf(ctx, termId, committeeId);

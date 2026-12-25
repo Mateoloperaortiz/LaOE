@@ -11,7 +11,7 @@ import {
   lockPersonAnonymization,
   resolveLogisticsSource,
 } from "@/modules/people";
-import { hasCmlMembershipInTerm } from "@/modules/permanence";
+import { hasWorkCommitteeMembership } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -33,7 +33,9 @@ export async function getInventoryContext(
       : null;
   const canManage = managerRole !== null;
   const isCml =
-    operational && current !== null && (await hasCmlMembershipInTerm(personId, current.id, exec));
+    operational &&
+    current !== null &&
+    (await hasWorkCommitteeMembership(personId, current.id, "CML", exec));
   const sources = operational
     ? await listLogisticsSources(canManage ? undefined : personId, exec)
     : [];

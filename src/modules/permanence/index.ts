@@ -79,7 +79,6 @@ export {
   evaluatorIdsSchema,
   groupJoinBlocker,
   removeMemberAs,
-  seedWorkCommitteesAs,
   setEvaluatorsAs,
 } from "./domain/groups";
 export {
@@ -174,11 +173,10 @@ export {
 } from "./domain/team-members";
 export { referenceCommitteeRules, referenceGeneralRules } from "./domain/templates";
 export {
-  hasCmlMembershipInTerm,
   hasWorkCommitteeMembership,
-  isCafMember,
-  isCapMember,
   leadsWorkCommittee,
   listWorkCommitteeMemberIds,
   listWorkCommitteeTermIds,
+  seedWorkCommitteesAs,
+  type WorkCommitteeCode,
 } from "./domain/work-committees";

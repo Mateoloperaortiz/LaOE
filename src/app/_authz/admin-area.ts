@@ -14,11 +14,10 @@ import {
 } from "@/modules/people";
 import {
   type GroupRef,
-  hasCmlMembershipInTerm,
-  isCafMember,
-  isCapMember,
+  hasWorkCommitteeMembership,
   leadsWorkCommittee,
   listMyGroupRoles,
+  type WorkCommitteeCode,
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { decidesAs, holdsPresidency } from "./seats";
@@ -110,18 +109,17 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
   const isBoard = hasPermission(actor, "BOARD");
   const term = await getCurrentTerm();
   const activeTerm = onLeave ? null : term;
-  const inActiveTerm = async (check: (personId: string, termId: string) => Promise<boolean>) =>
-    activeTerm !== null && check(personId, activeTerm.id);
+  const inWorkCommittee = async (code: WorkCommitteeCode) =>
+    activeTerm !== null && hasWorkCommitteeMembership(personId, activeTerm.id, code);
   const boardSeats = activeTerm ? await seatsDecidedBy(personId, activeTerm.id) : [];
   // El inventario es de quien decide por la VP Administrativa: la titular o, sin VP activa en el
   // término, la Presidencia (ADR-193).
   const managesInventory = decidesAs({ boardSeats }, "VP_ADMIN");
-  const operatesInventory = managesInventory || (await inActiveTerm(hasCmlMembershipInTerm));
-  const readsCapLog = holdsPresidency({ boardSeats }) || (await inActiveTerm(isCapMember));
-  const inCaf = await inActiveTerm(isCafMember);
-  const leadsAthletic = await inActiveTerm((person, termId) =>
-    leadsWorkCommittee(person, termId, "ATHLETIC"),
-  );
+  const operatesInventory = managesInventory || (await inWorkCommittee("CML"));
+  const readsCapLog = holdsPresidency({ boardSeats }) || (await inWorkCommittee("CAP"));
+  const inCaf = await inWorkCommittee("CAF");
+  const leadsAthletic =
+    activeTerm !== null && (await leadsWorkCommittee(personId, activeTerm.id, "ATHLETIC"));
   const ledCommittees = isAdmin
     ? []
     : await listCommitteesByIds(

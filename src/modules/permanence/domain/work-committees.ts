@@ -1,10 +1,56 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Executor } from "@/db/tx";
-import { isOperative } from "@/modules/people";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type BoardSeat, isOperative, listAppointmentsForTerm } from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
+import { createGroup } from "./groups";
 
-// Quién pertenece a un comité de trabajo del término y quién lo lidera.
+// Los comités de trabajo: el catálogo, su siembra en el término, quién pertenece a cada uno y quién
+// lo lidera.
+
+/**
+ * Los siete comités de trabajo por código (12-permanencia), con el líder que da su cargo de junta.
+ * El CCM lo dirige la Vicepresidencia de Comunicaciones y Mercadeo (Est. art. 27.8; ADR-194).
+ */
+export const WORK_COMMITTEES = [
+  { code: "CAP", name: "Comité de Acompañamiento Presidencial", leaderKind: "PRESIDENT" },
+  { code: "CGH", name: "Comité de Gestión Humana", leaderKind: "VP_GH" },
+  { code: "CCM", name: "Comité de Creatividad y Mercadeo", leaderKind: "VP_COMMUNICATIONS" },
+  { code: "CAE", name: "Comité de Alianzas Estratégicas", leaderKind: "VP_PUBLIC_RELATIONS" },
+  { code: "CML", name: "Comité de Mejoramiento Logístico", leaderKind: "VP_ADMIN" },
+  { code: "CAF", name: "Comité de Acompañamiento Financiero", leaderKind: "VP_FINANCE" },
+  { code: "ATHLETIC", name: "Equipo deportivo Athletic OE", leaderKind: null },
+] as const satisfies ReadonlyArray<{ code: string; name: string; leaderKind: BoardSeat | null }>;
+
+export type WorkCommitteeCode = (typeof WORK_COMMITTEES)[number]["code"];
+
+/** Siembra los comités de trabajo que falten en el término; devuelve cuántos creó. */
+async function seedWorkCommittees(
+  ctx: CommandContext,
+  termId: string,
+  appointments: ReadonlyArray<{ personId: string; kind: string }>,
+): Promise<number> {
+  const existing = await ctx.tx
+    .select({ code: workGroup.code })
+    .from(workGroup)
+    .where(and(eq(workGroup.termId, termId), eq(workGroup.kind, "WORK_COMMITTEE")));
+  const missing = WORK_COMMITTEES.filter(({ code }) => !existing.some((row) => row.code === code));
+  for (const { code, name, leaderKind } of missing) {
+    await createGroup(ctx, {
+      termId,
+      kind: "WORK_COMMITTEE",
+      name,
+      code,
+      leaderPersonId: appointments.find((item) => item.kind === leaderKind)?.personId,
+    });
+  }
+  return missing.length;
+}
+
+export async function seedWorkCommitteesAs(actor: Actor, termId: string): Promise<number> {
+  const appointments = await listAppointmentsForTerm(termId);
+  return runCommand(actor, (ctx) => seedWorkCommittees(ctx, termId, appointments));
+}
 
 /** Términos en los que la persona perteneció a un comité de trabajo (Regl. art. 23.5; ADR-060). */
 export async function listWorkCommitteeTermIds(personId: string): Promise<string[]> {
@@ -16,29 +62,8 @@ export async function listWorkCommitteeTermIds(personId: string): Promise<string
   return rows.map((row) => row.termId);
 }
 
-/** Si la persona está en el CML del semestre, con membresía operativa; no concede el resto de permanencia. */
-export async function hasCmlMembershipInTerm(
-  personId: string,
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  return hasWorkCommitteeMembership(personId, termId, "CML", exec);
-}
-
-/** Acompañamiento Financiero vigente en el semestre, con membresía operativa (ADR-220). */
-export function isCafMember(personId: string, termId: string, exec: Executor = getDb()) {
-  return hasWorkCommitteeMembership(personId, termId, "CAF", exec);
-}
-
-/** Si la persona está en el CAP del semestre, con membresía operativa (ADR-197). */
-export function isCapMember(personId: string, termId: string, exec: Executor = getDb()) {
-  return hasWorkCommitteeMembership(personId, termId, "CAP", exec);
-}
-
-type WorkCommitteeCode = "CAP" | "CCM" | "CML" | "CAF";
-
 /** El comité de trabajo de ese código en el término. */
-export function workCommitteeWhere(termId: string, code: string) {
+export function workCommitteeWhere(termId: string, code: WorkCommitteeCode) {
   return and(
     eq(workGroup.termId, termId),
     eq(workGroup.kind, "WORK_COMMITTEE"),
@@ -95,7 +120,7 @@ export async function listWorkCommitteeMemberIds(
 export async function leadsWorkCommittee(
   personId: string,
   termId: string,
-  code: string,
+  code: WorkCommitteeCode,
   exec: Executor = getDb(),
 ): Promise<boolean> {
   const [row] = await exec
