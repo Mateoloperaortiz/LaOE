@@ -25,6 +25,9 @@ import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { Numeral } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { NoTerm } from "../_ui/NoTerm";
+import { Section } from "../_ui/Section";
+import { TermForm } from "../_ui/TermForm";
 import { Vacio } from "../_ui/Vacio";
 import { AssemblyList } from "./_ui/AssemblyList";
 import { GamesInvite } from "./_ui/GamesInvite";
@@ -33,7 +36,6 @@ import { NextChallenge } from "./_ui/NextChallenge";
 import { PointsSummary } from "./_ui/PointsSummary";
 import { Rankings } from "./_ui/Rankings";
 import { Rewards } from "./_ui/Rewards";
-import { TermSelect } from "./_ui/TermSelect";
 import { CommitteePodium, type CommitteePodiumEntry } from "./CommitteePodium";
 import { markSeenAction } from "./coleccion/actions";
 import { committeeEntries } from "./committee-entries";
@@ -72,13 +74,11 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
   const term = terms.find((item) => item.id === single(search.semestre)) ?? current;
   if (!term) {
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-080")}</h1>
-        <Vacio texto={t("T-548")} />
+      <NoTerm title={t("T-080")}>
         <Link href="/app/juegos" className="boton-secundario">
           {t("T-2625")}
         </Link>
-      </div>
+      </NoTerm>
     );
   }
 
@@ -87,7 +87,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
   const [total, entries, position, assemblies, presenceStreak, rewards] = await Promise.all([
     balanceFor(actor.personId, term.id),
     listEntriesFor(actor.personId, term.id),
-    membership ? boards.position(actor.personId, membership.firstTermId) : Promise.resolve(null),
+    membership ? boards.position(actor.personId, membership.firstTermId) : null,
     assemblyStatusFor(actor.personId, term),
     getPresenceStreak(actor.personId, term.id),
     listRewardsFor(actor.personId, term.id),
@@ -108,7 +108,21 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
       <BadgeUnlock unseen={unseenCards(unseen)} onSeen={markSeenAction} />
       <header className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-080")}</h1>
-        {terms.length > 1 ? <TermSelect terms={terms} selected={term.id} board={tablero} /> : null}
+        {terms.length > 1 ? (
+          <TermForm
+            terms={terms}
+            selected={term.id}
+            action="/app/gh-points"
+            look={{
+              form: "flex items-center gap-2 text-sm",
+              label: "eyebrow text-xs",
+              select: "rounded-xl border-2 border-borde bg-fondo px-3 py-1",
+              button: "boton-secundario min-h-8 px-3 py-1 text-sm",
+            }}
+          >
+            <input type="hidden" name="tablero" value={tablero} />
+          </TermForm>
+        ) : null}
       </header>
 
       <PointsSummary term={term} total={total} level={level}>
@@ -146,10 +160,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
       {/* Los juegos viven en su propia sección (ADR-075); aquí queda el camino de vuelta. */}
       <GamesInvite />
       <Movements entries={entries} />
-      <section aria-labelledby="asambleas" className="flex flex-col gap-4">
-        <h2 id="asambleas" className="text-display-md">
-          {t("T-544")}
-        </h2>
+      <Section id="asambleas" title={t("T-544")} gap={4} display>
         <p className="font-semibold">
           {t("T-545", {
             n: attendedRequired(assemblies.requirement, assemblies.compliance),
@@ -157,7 +168,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
           })}
         </p>
         <AssemblyList assemblies={assemblies.assemblies} />
-      </section>
+      </Section>
       <Rankings termId={term.id} board={tablero}>
         {committees.length > 0 ? (
           <CommitteePodium key={term.id} entries={committees} />

@@ -21,9 +21,9 @@ import {
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
+import { TermForm } from "../_ui/TermForm";
 import styles from "./Juegos.module.css";
 
 // Biblioteca de juegos (ADR-134). Cada juego vive en su ruta: las lecturas de aquí no inician
@@ -41,40 +41,6 @@ function estadoDe(hoy: { availability: string }, sumado: unknown): Estado {
 function EstadoDeHoy({ estado }: { estado: Estado }) {
   const fondos = ["sky", "amarillo", "paper"] as const;
   return <Insignia fondo={fondos[estado]}>{tList("T-2623")[estado]}</Insignia>;
-}
-
-function SemesterForm({
-  terms,
-  selected,
-}: {
-  terms: Awaited<ReturnType<typeof listAllTerms>>;
-  selected: string | undefined;
-}) {
-  return (
-    <ActionForm
-      key={JSON.stringify([selected])}
-      action="/app/juegos#mas-gamer"
-      method="get"
-      className={styles.semester}
-    >
-      <label htmlFor="gamer-semestre">{t("T-550")}</label>
-      <select
-        id="gamer-semestre"
-        name="semestre"
-        defaultValue={selected}
-        className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
-      >
-        {terms.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.code}
-          </option>
-        ))}
-      </select>
-      <button type="submit" className="boton-secundario px-3 py-2 text-sm">
-        {t("T-250")}
-      </button>
-    </ActionForm>
-  );
 }
 
 export default async function JuegosPage({ searchParams }: PageProps<"/app/juegos">) {
@@ -191,7 +157,19 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
       </section>
 
       <div id="mas-gamer" className={styles.gamer}>
-        {terms.length > 1 ? <SemesterForm terms={terms} selected={term?.id} /> : null}
+        {terms.length > 1 ? (
+          <TermForm
+            terms={terms}
+            selected={term?.id}
+            action="/app/juegos#mas-gamer"
+            id="gamer-semestre"
+            look={{
+              form: styles.semester,
+              select: "rounded-xl border-2 border-borde bg-fondo px-3 py-2",
+              button: "boton-secundario px-3 py-2 text-sm",
+            }}
+          />
+        ) : null}
         {term && profile ? (
           <>
             <GamerSeason profile={profile} termCode={term.code} closed={closed} />

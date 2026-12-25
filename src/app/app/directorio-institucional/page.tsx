@@ -4,6 +4,9 @@ import { getPublicMediaRef, Imagen } from "@/modules/content";
 import { listInstitutionalDirectory } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { tList } from "@/shared/copy";
+import { initials } from "../_ui/initials";
+import { PageHeader } from "../_ui/PageHeader";
+import { Section } from "../_ui/Section";
 
 // El directorio institucional (ADR-197): las personas de la Universidad con las que trabaja la OE,
 // para saber a quién le corresponde cada asunto. Lo ve toda la OE; solo trae datos de trabajo, y la
@@ -11,15 +14,6 @@ import { tList } from "@/shared/copy";
 
 const [titulo] = tList("T-5141");
 export const metadata: Metadata = { title: titulo };
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 export default async function Page({ searchParams }: PageProps<"/app/directorio-institucional">) {
   await requireActor("/app/directorio-institucional");
@@ -47,10 +41,7 @@ export default async function Page({ searchParams }: PageProps<"/app/directorio-
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">{heading}</h1>
-        <p className="text-secundario text-tinta-secundaria">{intro}</p>
-      </header>
+      <PageHeader title={heading} intro={intro} />
       <form method="get" className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
           <span className="etiqueta-corta">{buscar}</span>
@@ -67,14 +58,7 @@ export default async function Page({ searchParams }: PageProps<"/app/directorio-
       </form>
       {shown.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
       {shown.map((unit) => (
-        <section
-          key={unit.id}
-          aria-labelledby={`unidad-${unit.id}`}
-          className="flex flex-col gap-3"
-        >
-          <h2 id={`unidad-${unit.id}`} className="titulo-seccion">
-            {unit.name}
-          </h2>
+        <Section key={unit.id} id={`unidad-${unit.id}`} title={unit.name} gap={3}>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
             {unit.people.map((item) => {
               const photo = item.photoAssetId ? photos.get(item.photoAssetId) : null;
@@ -117,7 +101,7 @@ export default async function Page({ searchParams }: PageProps<"/app/directorio-
               );
             })}
           </ul>
-        </section>
+        </Section>
       ))}
     </div>
   );

@@ -8,6 +8,7 @@ import {
 import { Insignia } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
+import { initials } from "./initials";
 
 // Tarjeta de una persona en el directorio y en los comités internos: nombre, foto con consentimiento
 // (o iniciales), comités con cargo y cargos de junta. Nunca correos ni celulares.
@@ -36,15 +37,6 @@ export function cargoEnComite(
     cargo: committeeRolesLabel(item.roles, item.roleLabel),
     comité: committeeName,
   });
-}
-
-function iniciales(nombre: string): string {
-  return nombre
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((palabra) => palabra[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 function BadgeList({
@@ -110,7 +102,7 @@ export function PersonaTarjeta({
             aria-hidden="true"
             className="flex size-14 shrink-0 items-center justify-center rounded-full bg-oe-blue-soft font-bold text-oe-navy"
           >
-            {iniciales(nombre)}
+            {initials(nombre)}
           </span>
         )}
         <div className="flex min-w-0 flex-col gap-1">

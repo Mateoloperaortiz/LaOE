@@ -2,6 +2,7 @@ import type { CommitteeResult } from "@/modules/permanence";
 import { t, tLabels } from "@/shared/copy";
 import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
 import { CircleDotIcon } from "@/shared/ui/icons/CircleDotIcon";
+import { Section } from "../../_ui/Section";
 import { routeStops, STOP_STATES } from "./route-stops";
 
 // La ruta de permanencia (plan maestro §7, ola 2, inspirada en Duolingo): por cada comité, sus
@@ -19,10 +20,7 @@ export function Ruta({
   const titulo = t("T-4942");
   if (results.length === 0) return null;
   return (
-    <section aria-labelledby="ruta-titulo" className="flex flex-col gap-4">
-      <h2 id="ruta-titulo" className="titulo-seccion">
-        {titulo}
-      </h2>
+    <Section id="ruta-titulo" title={titulo} gap={4}>
       {results.map((result) => {
         const stops = routeStops(result);
         const reached = result.total >= result.threshold;
@@ -61,6 +59,6 @@ export function Ruta({
           </div>
         );
       })}
-    </section>
+    </Section>
   );
 }

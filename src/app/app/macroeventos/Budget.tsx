@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { editionBudgetsFor } from "@/modules/finance";
 import { boardApprovalLabel } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
-import { bogotaHourToUtc, formatDate, todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { editionFinanceAction } from "./actions";
 
@@ -11,7 +11,6 @@ const [payDay, pay, paid] = tList("T-6046");
 const [authorize, authorizedOn, record, missing, open] = tList("T-6047");
 
 type Budget = Awaited<ReturnType<typeof editionBudgetsFor>>[number];
-const fmt = (day: string) => formatDate(bogotaHourToUtc(day, 12));
 
 function Decision({ id, kind }: { id: string; kind: "budget" | "purchase" }) {
   const [approve, reject, reason] = tList("T-6048");
@@ -120,7 +119,7 @@ function PurchaseOrder({
         {item.line} · {item.prerequest}
       </p>
       <strong>
-        {item.paidOn ? `${paid} · ${fmt(item.paidOn)}` : boardApprovalLabel(item.status)}
+        {item.paidOn ? `${paid} · ${formatDay(item.paidOn)}` : boardApprovalLabel(item.status)}
       </strong>
       {item.note && <p>{item.note}</p>}
       {decides && item.status === "PENDING" && <Decision id={item.id} kind="purchase" />}
@@ -204,7 +203,7 @@ export function BudgetPanel({
       {decides && row.status === "PENDING" && <Decision id={row.id} kind="budget" />}
       {row.authorizedOn ? (
         <p>
-          {authorize} · {fmt(row.authorizedOn)}
+          {authorize} · {formatDay(row.authorizedOn)}
         </p>
       ) : (
         row.status !== "REJECTED" && <p>{missing}</p>

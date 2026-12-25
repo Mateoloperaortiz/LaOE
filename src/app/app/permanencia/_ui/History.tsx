@@ -1,15 +1,13 @@
 import type { listInteractions } from "@/modules/crm";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { Section } from "../../_ui/Section";
 
 type Interaction = Awaited<ReturnType<typeof listInteractions>>[number];
 
 export function History({ interactions }: { interactions: Interaction[] }) {
   return (
-    <section aria-labelledby="historial" className="flex flex-col gap-3">
-      <h2 id="historial" className="text-display-md">
-        {t("T-697")}
-      </h2>
+    <Section id="historial" title={t("T-697")} gap={3} display>
       <ul className="flex list-none flex-col gap-2 p-0">
         {interactions.map((item) => (
           <li
@@ -21,6 +19,6 @@ export function History({ interactions }: { interactions: Interaction[] }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }

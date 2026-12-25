@@ -20,6 +20,7 @@ import { ClipboardCheckIcon } from "@/shared/ui/icons/ClipboardCheckIcon";
 import { IdIcon } from "@/shared/ui/icons/IdIcon";
 import { StarIcon } from "@/shared/ui/icons/StarIcon";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
+import { Section } from "../_ui/Section";
 
 // «Yo» (ADR-160): solo enlaces, cada destino conserva su pantalla. El de la Operación sale para quien
 // tiene un rol (ADR-049).
@@ -42,11 +43,15 @@ function Group({
   footer?: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="titulo-seccion">
-        {icon}
-        {title}
-      </h2>
+    <Section
+      id={id}
+      title={
+        <>
+          {icon}
+          {title}
+        </>
+      }
+    >
       <ul className="member-row-list flex list-none flex-col rounded-tarjeta bg-superficie p-1 sombra-flota">
         {rows.map((row) => (
           <li key={row.href}>
@@ -66,7 +71,7 @@ function Group({
         ))}
       </ul>
       {footer}
-    </section>
+    </Section>
   );
 }
 
@@ -206,10 +211,7 @@ function RecentBadges({
 }) {
   const [title, seeAll] = tList("T-4946");
   return (
-    <section aria-labelledby="yo-insignias" className="flex flex-col gap-2">
-      <h2 id="yo-insignias" className="titulo-seccion">
-        {title}
-      </h2>
+    <Section id="yo-insignias" title={title}>
       <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
         {achievements.map((item) => (
           <li key={item.id} className="flex w-24 flex-col items-center gap-1 text-center">
@@ -221,7 +223,7 @@ function RecentBadges({
       <Link href="/app/gh-points/coleccion" className="self-start text-sm font-semibold underline">
         {seeAll}
       </Link>
-    </section>
+    </Section>
   );
 }
 
@@ -231,10 +233,7 @@ function ApplauseReceived({
   applause: Awaited<ReturnType<typeof listApplauseReceived>>;
 }) {
   return (
-    <section aria-labelledby="yo-aplausos" className="flex flex-col gap-2">
-      <h2 id="yo-aplausos" className="titulo-seccion">
-        {tList("T-4974")[0]}
-      </h2>
+    <Section id="yo-aplausos" title={tList("T-4974")[0]}>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {applause.map((item) => (
           <li key={item.id} className="rounded-tarjeta bg-superficie p-3">
@@ -243,6 +242,6 @@ function ApplauseReceived({
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }

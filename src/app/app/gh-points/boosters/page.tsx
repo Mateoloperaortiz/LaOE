@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import {
@@ -10,7 +9,6 @@ import {
   listActiveCampaignsForMember,
   listBoostersFor,
   listBoosterTargetsForMember,
-  loadGamificationSettings,
 } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
@@ -19,7 +17,9 @@ import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { NoTerm } from "../../_ui/NoTerm";
 import { Vacio } from "../../_ui/Vacio";
+import { requireGamification } from "../_ui/require-gamification";
 import { setBoosterTargetAction } from "./actions";
 
 // Inventario de boosters del miembro (ADR-067): cada uno se apunta a un reto abierto o a una
@@ -157,22 +157,14 @@ function BoosterCard({
 
 export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-points/boosters">) {
   const actor = await requireActor("/app/gh-points/boosters");
-  const settings = await loadGamificationSettings();
-  if (!settings.enabled) {
-    redirect("/app/gh-points");
-  }
+  await requireGamification();
   const search = await searchParams;
   const guardadoId = single(search.guardado);
   const error = single(search.error);
   const errorBooster = single(search.booster);
   const term = await getCurrentTerm();
   if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-2452")}</h1>
-        <Vacio texto={t("T-548")} />
-      </div>
-    );
+    return <NoTerm title={t("T-2452")} />;
   }
   const [boosters, targets, campaigns] = await Promise.all([
     listBoostersFor(actor.personId),

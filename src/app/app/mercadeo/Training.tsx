@@ -1,6 +1,6 @@
 import type { communicationsTrainingFor } from "@/modules/comms";
 import { t, tList } from "@/shared/copy";
-import { bogotaHourToUtc, formatDate } from "@/shared/lib/dates";
+import { formatDay } from "@/shared/lib/dates";
 import { addDays } from "@/shared/lib/dates-pure";
 import { recordTrainingAction } from "./actions";
 
@@ -8,7 +8,6 @@ const [addWorkshop, topicLabel, workshopDay, saveWorkshop, complete] = tList("T-
 const [meetings, meetingDay, agreement, saveMeeting, nextMeeting, noMeetings] = tList("T-5866");
 
 type TrainingData = NonNullable<Awaited<ReturnType<typeof communicationsTrainingFor>>>;
-const localDate = (day: string) => formatDate(bogotaHourToUtc(day, 12));
 
 type Participant = TrainingData["participants"][number];
 type Topic = { label: string; number: number };
@@ -102,7 +101,7 @@ function Meetings({ data, person }: { data: TrainingData; person: Participant })
       <h3 className="font-semibold">{meetings}</h3>
       {last ? (
         <p>
-          {nextMeeting} · {localDate(addDays(last.day, 14))}
+          {nextMeeting} · {formatDay(addDays(last.day, 14))}
         </p>
       ) : (
         <p>{noMeetings}</p>
@@ -111,7 +110,7 @@ function Meetings({ data, person }: { data: TrainingData; person: Participant })
         {person.meetings.map((row) => (
           <li key={row.day} className="grid gap-1">
             <time dateTime={row.day} className="font-semibold">
-              {localDate(row.day)}
+              {formatDay(row.day)}
             </time>
             <p className="whitespace-pre-wrap wrap-anywhere">{row.agreement}</p>
           </li>
@@ -157,7 +156,7 @@ function ParticipantDetails({
             {person.completed.map((row) => (
               <li key={row.workshop}>
                 {topics.find((item) => item.number === row.workshop)?.label} ·{" "}
-                <time dateTime={row.day}>{localDate(row.day)}</time>
+                <time dateTime={row.day}>{formatDay(row.day)}</time>
               </li>
             ))}
           </ul>

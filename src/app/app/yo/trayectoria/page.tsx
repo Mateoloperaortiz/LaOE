@@ -8,6 +8,8 @@ import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { PageHeader } from "../../_ui/PageHeader";
+import { Section } from "../../_ui/Section";
 import { publishAction, revokeAction } from "./actions";
 
 // La trayectoria verificable (ADR-171): lo que la persona hizo en la OE, del semestre más reciente al
@@ -23,17 +25,11 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/
   const terms = [...new Set(items.map((item) => item.termCode))];
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">{titulo}</h1>
-        <p className="text-secundario text-tinta-secundaria">{intro}</p>
-      </header>
+      <PageHeader title={titulo} intro={intro} />
       <ErrorNotice>{error}</ErrorNotice>
       {items.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
       {terms.map((term) => (
-        <section key={term} aria-labelledby={`semestre-${term}`} className="flex flex-col gap-2">
-          <h2 id={`semestre-${term}`} className="titulo-seccion">
-            {term}
-          </h2>
+        <Section key={term} id={`semestre-${term}`} title={term}>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {items
               .filter((item) => item.termCode === term)
@@ -41,7 +37,7 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/
                 <TrajectoryEntry key={`${item.kind}-${item.sourceId}`} item={item} />
               ))}
           </ul>
-        </section>
+        </Section>
       ))}
     </div>
   );

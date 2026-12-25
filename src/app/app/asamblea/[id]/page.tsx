@@ -6,6 +6,7 @@ import { ASSEMBLY_POLL_STATUSES, getOccasion, listPollsForMember } from "@/modul
 import { ConsultasEnVivo } from "@/modules/participation/components/ConsultasEnVivo";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { PageHeader } from "../../_ui/PageHeader";
 import { voteAction } from "./actions";
 
 // Las votaciones de una asamblea desde el celular (ADR-180): vota quien tiene su asistencia
@@ -28,10 +29,7 @@ export default async function AsambleaPage({
   const error = single(search.error);
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">{titulo}</h1>
-        <p className="text-secundario text-tinta-secundaria">{occasion.title}</p>
-      </header>
+      <PageHeader title={titulo} intro={occasion.title} />
       <DoneNotice>{single(search.votado) === "1" ? yaVotaste : null}</DoneNotice>
       <ErrorNotice>{error}</ErrorNotice>
       {present ? null : <p className="text-tinta-secundaria">{sinAsistencia}</p>}

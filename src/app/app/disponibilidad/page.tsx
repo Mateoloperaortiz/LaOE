@@ -9,10 +9,10 @@ import { MeetingPollForm } from "@/modules/availability/components/MeetingPollFo
 import { requireActor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
+import { notFoundOnRefusal } from "../_ui/not-found-on-refusal";
 import { createMeetingPollAction, saveAvailabilityAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -100,10 +100,7 @@ export default async function AvailabilityPage({ searchParams }: PageProps<"/app
   const data = await getAvailabilityAs(
     { personId: actor.personId, ip: null },
     group ? { group } : {},
-  ).catch((error: unknown) => {
-    if (error instanceof DomainError) notFound();
-    throw error;
-  });
+  ).catch(notFoundOnRefusal);
   const selected = data.groups.find((item) => item.type === group?.type && item.id === group.id);
   const days = [...tList("T-4619")];
   return (

@@ -14,7 +14,8 @@ import { hasProjection, visibleNotices } from "@/modules/permanence/components/p
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
+import { NoTerm } from "../_ui/NoTerm";
+import { TermForm } from "../_ui/TermForm";
 import { Vacio } from "../_ui/Vacio";
 import { History } from "./_ui/History";
 import { Notices } from "./_ui/Notices";
@@ -33,12 +34,7 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
   const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
   const term = terms.find((item) => item.id === single(search.semestre)) ?? current;
   if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-110")}</h1>
-        <Vacio texto={t("T-548")} />
-      </div>
-    );
+    return <NoTerm title={t("T-110")} />;
   }
   const view = await getPersonPermanence(actor.personId, term);
   const notices = actor.membershipStatus === "ON_LEAVE" || !view ? [] : visibleNotices(view);
@@ -70,31 +66,17 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
             {closed ? t("T-698", { término: term.code }) : t("T-5310")}
           </p>
         </div>
-        <ActionForm
-          key={term.id}
+        <TermForm
+          terms={terms}
+          selected={term.id}
           action="/app/permanencia"
-          method="get"
-          className="flex flex-wrap items-center gap-2 text-sm"
-        >
-          <label htmlFor="semestre" className="font-semibold">
-            {t("T-550")}
-          </label>
-          <select
-            id="semestre"
-            name="semestre"
-            defaultValue={term.id}
-            className="min-h-11 rounded-xl border border-borde bg-fondo px-3 py-1 text-tinta"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="boton-secundario min-h-11 px-3 py-1 text-sm">
-            {t("T-250")}
-          </button>
-        </ActionForm>
+          look={{
+            form: "flex flex-wrap items-center gap-2 text-sm",
+            label: "font-semibold",
+            select: "min-h-11 rounded-xl border border-borde bg-fondo px-3 py-1 text-tinta",
+            button: "boton-secundario min-h-11 px-3 py-1 text-sm",
+          }}
+        />
       </header>
 
       <Notices notices={notices} committeeNames={committeeNames} />
