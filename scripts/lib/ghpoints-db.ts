@@ -279,7 +279,7 @@ export async function applyGhImport(manifest: GhManifest, options: GhApplyOption
       if (change.action !== "CREATE") continue;
       const input = manifest.permanenceRules.find((r) => r.key === change.key);
       if (!input) throw new GhImportError("Regla sin definición");
-      await createRule(ctx, { termId, committeeId: null, scope: "GENERAL" }, input, {
+      await createRule(ctx, { termId, committeeId: null }, input, {
         bypassLock: false,
         closed: false,
       });

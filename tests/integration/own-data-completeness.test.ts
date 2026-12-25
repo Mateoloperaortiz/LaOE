@@ -578,7 +578,7 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
         await markOnboardingStep(ctx, who, termId, "exportacion");
         await scoreCriterion(
           ctx,
-          { scope: "COMMITTEE", committeeId, termId },
+          { committeeId, termId },
           { personId: who, ruleId: leaderRuleId, value: 10, note: "" },
           { personName: "Persona sintética", committeeName: "Comité sintético", closed: false },
         );

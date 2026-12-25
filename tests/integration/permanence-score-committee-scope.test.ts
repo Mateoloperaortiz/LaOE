@@ -38,7 +38,7 @@ async function setup() {
   const score = (personId: string, context = names) =>
     scoreCriterionAs(
       { personId: null, ip: null },
-      { termId, scope: "COMMITTEE", committeeId: a3 },
+      { termId, committeeId: a3 },
       { ruleId, personId, value: 5, note: "" },
       context,
     );

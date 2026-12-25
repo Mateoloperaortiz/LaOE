@@ -28,7 +28,7 @@ type PermanenceTableRow = typeof permanenceTable.$inferSelect;
 
 export interface TableRef {
   termId: string;
-  scope: Scope;
+  /** `null` es la tabla general. */
   committeeId: string | null;
 }
 
@@ -77,7 +77,6 @@ function tableView(
 ): TableView {
   return {
     termId,
-    scope: scopeOf(committeeId),
     committeeId,
     rules: rules.sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key)),
     sums: tableSums(rules),
@@ -106,12 +105,16 @@ export async function listTableViews(termId: string): Promise<TableView[]> {
   );
 }
 
-export async function getTableView({ termId, committeeId }: TableRef): Promise<TableView> {
-  const views = await listTableViews(termId);
+/** La tabla entre las del término; una sin reglas ni bloqueo sale vacía. */
+export function tableViewOf(views: TableView[], { termId, committeeId }: TableRef): TableView {
   return (
     views.find((item) => item.committeeId === committeeId) ??
     tableView(termId, committeeId, [], undefined)
   );
+}
+
+export async function getTableView(ref: TableRef): Promise<TableView> {
+  return tableViewOf(await listTableViews(ref.termId), ref);
 }
 
 export async function getRule(id: string): Promise<Rule | null> {
@@ -380,7 +383,7 @@ async function lockAllCommitteeTables(
   committeeIds: string[],
 ): Promise<number> {
   for (const committeeId of committeeIds) {
-    await setTableLock(ctx, { termId, scope: "COMMITTEE", committeeId }, { locked: true });
+    await setTableLock(ctx, { termId, committeeId }, { locked: true });
   }
   return committeeIds.length;
 }

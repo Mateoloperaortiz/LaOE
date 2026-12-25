@@ -155,6 +155,7 @@ export {
   setTableLockAs,
   type TableRef,
   type TableView,
+  tableViewOf,
   updateRuleAs,
 } from "./domain/rules";
 export { parseResults } from "./domain/snapshot-pure";

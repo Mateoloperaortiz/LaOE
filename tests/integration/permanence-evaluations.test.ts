@@ -198,9 +198,9 @@ describe("evaluaciones", () => {
     });
     await updateRuleAs(
       SYSTEM_ACTOR,
-      { termId, scope: "GENERAL", committeeId: null },
+      { termId, committeeId: null },
       integrationRuleId,
-      ruleInputSchema.parse(ruleInputFromForm(form, "GENERAL")),
+      ruleInputSchema.parse(ruleInputFromForm(form, { committeeScoped: false })),
       { bypassLock: true },
     );
 
@@ -260,7 +260,7 @@ describe("puntajes del líder y créditos manuales", () => {
       params: { mandatory: true },
     });
     const leader = { personId: null, ip: null };
-    const ref = { termId, scope: "COMMITTEE" as const, committeeId };
+    const ref = { termId, committeeId };
     const names = { personName: "M", committeeName: "A3" };
     await expect(
       scoreCriterionAs(leader, ref, { ruleId, personId: member, value: 6, note: "" }, names),
@@ -310,7 +310,7 @@ describe("puntajes del líder y créditos manuales", () => {
     const general = await seedRule(termId, "actitud", scored);
     const old = await seedRule(previous, "convivencia", { committeeId: a3, ...scored });
     const leader = { personId: null, ip: null };
-    const ref = { termId, scope: "COMMITTEE" as const, committeeId: a3 };
+    const ref = { termId, committeeId: a3 };
     const names = { personName: "M", committeeName: "A3" };
     for (const ruleId of [foreign, general, old]) {
       await expect(

@@ -98,7 +98,7 @@ describe("snapshot de permanencia", () => {
     await seedMembershipTerm(other, termId, true);
     await createRuleAs(
       { personId: null, ip: null },
-      { termId, scope: "GENERAL", committeeId: null },
+      { termId, committeeId: null },
       ruleInputSchema.parse({
         key: "asambleas",
         label: "Asambleas",
