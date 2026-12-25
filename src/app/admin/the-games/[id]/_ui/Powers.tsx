@@ -137,7 +137,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
 }
 
 function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoardTeam[] }) {
-  const [teamLabel, powerLabel, dayLabel] = tList("T-3119");
+  const [teamFieldLabel, powerLabel, dayLabel] = tList("T-3119");
   const [dayOne, dayTwo] = tList("T-3048");
   return (
     <details className="rounded-xl border border-borde p-4">
@@ -149,7 +149,7 @@ function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard
       >
         <SelectField
           id="poder-equipo"
-          label={teamLabel}
+          label={teamFieldLabel}
           name="teamId"
           required
           options={teams.map((team) => ({

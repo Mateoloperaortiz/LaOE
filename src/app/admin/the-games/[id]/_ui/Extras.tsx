@@ -288,7 +288,7 @@ export function Extras({
   ledger: Awaited<ReturnType<typeof listLedger>>;
 }) {
   const [extraNameLabel, extraDayLabel] = tList("T-2855");
-  const [teamLabel, dayLabel, pointsLabel, reasonLabel] = tList("T-2858");
+  const [teamFieldLabel, dayLabel, pointsLabel, reasonLabel] = tList("T-2858");
   const active = activeTeams(teams);
   return (
     <Section title={tList("T-2805")[7]}>
@@ -336,7 +336,7 @@ export function Extras({
       >
         <SelectField
           id="adj-team"
-          label={teamLabel}
+          label={teamFieldLabel}
           name="teamId"
           required
           options={teamOptions(active)}

@@ -139,7 +139,7 @@ function PlaceBet({
   options: TeamRow[];
   teams: TeamRow[];
 }) {
-  const [teamLabel, codeLabel, pickLabel, stakeLabel] = tList("T-2871");
+  const [teamFieldLabel, codeLabel, pickLabel, stakeLabel] = tList("T-2871");
   return (
     <OperationForm
       context={context}
@@ -149,7 +149,7 @@ function PlaceBet({
     >
       <SelectField
         id={`bet-team-${market.id}`}
-        label={teamLabel}
+        label={teamFieldLabel}
         name="teamId"
         required
         options={teamOptions(teams)}
