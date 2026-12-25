@@ -104,6 +104,19 @@ function committeesByPerson(
   );
 }
 
+function consoleLabels() {
+  return {
+    qrTitle: t("T-586"),
+    qrAlt: t("T-586"),
+    link: t("T-611", { url: "{url}" }),
+    code: t("T-587", { codigo: "{codigo}", s: "{s}" }),
+    stale: t("T-3260"),
+    recentTitle: t("T-603"),
+    recentEmpty: t("T-671"),
+    ...liveConsoleLabels(),
+  };
+}
+
 export default async function ConsolaPage({
   params,
   searchParams,
@@ -158,16 +171,7 @@ export default async function ConsolaPage({
         initial={snapshot}
         locale="es-CO"
         timeZone={getEnv().APP_TIMEZONE}
-        labels={{
-          qrTitle: t("T-586"),
-          qrAlt: t("T-586"),
-          link: t("T-611", { url: "{url}" }),
-          code: t("T-587", { codigo: "{codigo}", s: "{s}" }),
-          stale: t("T-3260"),
-          recentTitle: t("T-603"),
-          recentEmpty: t("T-671"),
-          ...liveConsoleLabels(),
-        }}
+        labels={consoleLabels()}
       />
       {canRegisterByHand(actor, occasion) ? (
         <ManualCheckIn occasion={occasion} q={q} results={results} />

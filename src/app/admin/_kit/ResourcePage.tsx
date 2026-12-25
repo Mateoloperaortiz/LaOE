@@ -96,6 +96,25 @@ function Header({
   );
 }
 
+/** La última página que sí existe, con el panel y el aviso que ya traía la dirección. */
+function lastPageHref(
+  { basePath, q, filters, params }: ListView,
+  totalPages: number,
+  searchParams: SearchParams,
+  { editId, creating }: { editId: string | null; creating: boolean },
+): string {
+  return buildHref(basePath, {
+    q,
+    ...filters,
+    [COLUMNS_PARAM]: params[COLUMNS_PARAM] ?? "",
+    pagina: totalPages > 1 ? String(totalPages) : "",
+    editar: editId ?? "",
+    nuevo: creating ? "1" : "",
+    guardado: single(searchParams.guardado) === "1" ? "1" : "",
+    error: single(searchParams.error),
+  });
+}
+
 // Página de recurso: listado y panel por URL, con los mismos comandos y permisos del módulo.
 export async function ResourcePage({
   resource,
@@ -121,18 +140,7 @@ export async function ResourcePage({
   });
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   if (page > totalPages) {
-    redirect(
-      buildHref(basePath, {
-        q,
-        ...filters,
-        [COLUMNS_PARAM]: params[COLUMNS_PARAM] ?? "",
-        pagina: totalPages > 1 ? String(totalPages) : "",
-        editar: editId ?? "",
-        nuevo: creating ? "1" : "",
-        guardado: single(searchParams.guardado) === "1" ? "1" : "",
-        error: rowError,
-      }),
-    );
+    redirect(lastPageHref(view, totalPages, searchParams, { editId, creating }));
   }
   const inlineFields =
     resource.update && resource.inlineEdit

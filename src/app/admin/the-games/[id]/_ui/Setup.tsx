@@ -7,6 +7,77 @@ import { OperationForm, type PanelContext, Section, Submit } from "./shared";
 
 // Preparación de The Games (ADR-089): los ajustes y el estado de la edición, y las bases por jornada.
 
+type FormOption = { id: string; label: string };
+
+/** Los ajustes de la edición. */
+function SettingsForm({
+  context,
+  competition,
+  forms,
+}: {
+  context: PanelContext;
+  competition: CompetitionRow;
+  forms: FormOption[];
+}) {
+  const [nombre, dia1, dia2, formulario, apuestas, puntos, propio] = tList("T-2806");
+  return (
+    <OperationForm
+      context={context}
+      operation="settings"
+      className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2"
+    >
+      <TextField id="name" label={nombre} name="name" defaultValue={competition.name} />
+      <SelectField
+        id="registrationFormId"
+        label={formulario}
+        name="registrationFormId"
+        defaultValue={competition.registrationFormId ?? ""}
+        blank="—"
+        options={forms.map((form) => ({ value: form.id, label: form.label }))}
+      />
+      <TextField
+        id="firstDayOn"
+        label={dia1}
+        name="firstDayOn"
+        type="date"
+        defaultValue={competition.firstDayOn ?? ""}
+      />
+      <TextField
+        id="secondDayOn"
+        label={dia2}
+        name="secondDayOn"
+        type="date"
+        defaultValue={competition.secondDayOn ?? ""}
+      />
+      <TextField
+        id="startingCredits"
+        label={puntos}
+        name="startingCredits"
+        type="number"
+        min={0}
+        defaultValue={competition.startingCredits ?? ""}
+      />
+      <div className="flex flex-col gap-2">
+        <Casilla
+          id="bettingEnabled"
+          name="bettingEnabled"
+          label={apuestas}
+          defaultChecked={competition.bettingEnabled}
+        />
+        <Casilla
+          id="allowSelfBet"
+          name="allowSelfBet"
+          label={propio}
+          defaultChecked={competition.allowSelfBet}
+        />
+      </div>
+      <div className="sm:col-span-2">
+        <Submit variant="primario">{t("T-2807")}</Submit>
+      </div>
+    </OperationForm>
+  );
+}
+
 export function Resumen({
   context,
   competition,
@@ -17,11 +88,10 @@ export function Resumen({
   context: PanelContext;
   competition: CompetitionRow;
   counts: { teams: number; bases: number; rotations: number };
-  forms: Array<{ id: string; label: string }>;
+  forms: FormOption[];
   isAdmin: boolean;
 }) {
   const statuses = tLabels("T-2804", COMPETITION_STATUSES);
-  const [nombre, dia1, dia2, formulario, apuestas, puntos, propio] = tList("T-2806");
   const actions = tLabels("T-2808", COMPETITION_STATUSES);
   const closed = competition.status === "FINISHED" || competition.status === "ARCHIVED";
   return (
@@ -52,60 +122,7 @@ export function Resumen({
           {t("T-2809")}
         </Link>
       </div>
-      <OperationForm
-        context={context}
-        operation="settings"
-        className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2"
-      >
-        <TextField id="name" label={nombre} name="name" defaultValue={competition.name} />
-        <SelectField
-          id="registrationFormId"
-          label={formulario}
-          name="registrationFormId"
-          defaultValue={competition.registrationFormId ?? ""}
-          blank="—"
-          options={forms.map((form) => ({ value: form.id, label: form.label }))}
-        />
-        <TextField
-          id="firstDayOn"
-          label={dia1}
-          name="firstDayOn"
-          type="date"
-          defaultValue={competition.firstDayOn ?? ""}
-        />
-        <TextField
-          id="secondDayOn"
-          label={dia2}
-          name="secondDayOn"
-          type="date"
-          defaultValue={competition.secondDayOn ?? ""}
-        />
-        <TextField
-          id="startingCredits"
-          label={puntos}
-          name="startingCredits"
-          type="number"
-          min={0}
-          defaultValue={competition.startingCredits ?? ""}
-        />
-        <div className="flex flex-col gap-2">
-          <Casilla
-            id="bettingEnabled"
-            name="bettingEnabled"
-            label={apuestas}
-            defaultChecked={competition.bettingEnabled}
-          />
-          <Casilla
-            id="allowSelfBet"
-            name="allowSelfBet"
-            label={propio}
-            defaultChecked={competition.allowSelfBet}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Submit variant="primario">{t("T-2807")}</Submit>
-        </div>
-      </OperationForm>
+      <SettingsForm context={context} competition={competition} forms={forms} />
     </Section>
   );
 }

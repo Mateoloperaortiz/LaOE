@@ -41,6 +41,66 @@ function Crew({
   );
 }
 
+function Done({ children }: { children: string | null }) {
+  return children ? (
+    <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
+      {children}
+    </output>
+  ) : null;
+}
+
+type JudgeView = Awaited<ReturnType<typeof judgeView>>;
+
+/** La rotación en juego: su reloj y los enfrentamientos de las bases del líder. */
+function CurrentRotation({
+  competitionId,
+  view,
+  current,
+  serverNow,
+}: {
+  competitionId: string;
+  view: JudgeView;
+  current: NonNullable<JudgeView["current"]>;
+  serverNow: string;
+}) {
+  return (
+    <>
+      <section className="flex items-baseline justify-between gap-3">
+        <h2 className="font-semibold">{t("T-2837", { n: current.number, dia: current.day })}</h2>
+        {current.endsAt ? (
+          <RotationClock
+            endsAt={current.endsAt}
+            serverNow={serverNow}
+            className="text-display-md"
+          />
+        ) : null}
+      </section>
+      {view.currentMatchups.map((matchup) => {
+        const nudge = view.nudges.find((item) => item.matchupId === matchup.id);
+        return (
+          <Fragment key={matchup.id}>
+            {nudge ? (
+              <p className="rounded-xl border-2 border-oe-orange px-4 py-3 font-semibold">
+                {t("T-3194", {
+                  registradas: nudge.recorded,
+                  total: nudge.total,
+                  base: matchup.base.name,
+                })}
+              </p>
+            ) : null}
+            <JudgeMatchup
+              competitionId={competitionId}
+              matchup={matchup}
+              powers={view.powers.get(matchup.id)}
+              serverNow={serverNow}
+            />
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
 export default async function JudgePage({
   params,
   searchParams,
@@ -74,16 +134,8 @@ export default async function JudgePage({
         const crew = view.crew.get(base.id);
         return crew ? <Crew key={base.id} baseName={base.name} crew={crew} /> : null;
       })}
-      {saved ? (
-        <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
-          {t("T-2879", { resultado: saved })}
-        </output>
-      ) : null}
-      {notice ? (
-        <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
-          {notice}
-        </output>
-      ) : null}
+      <Done>{saved ? t("T-2879", { resultado: saved }) : null}</Done>
+      <Done>{notice}</Done>
       <ErrorNotice>{error}</ErrorNotice>
       {view.debts.map((debt) => (
         <p
@@ -96,42 +148,12 @@ export default async function JudgePage({
       {view.bases.length === 0 ? (
         <p className="rounded-xl border border-borde bg-fondo px-4 py-3">{t("T-2876")}</p>
       ) : view.current && view.currentMatchups.length > 0 ? (
-        <>
-          <section className="flex items-baseline justify-between gap-3">
-            <h2 className="font-semibold">
-              {t("T-2837", { n: view.current.number, dia: view.current.day })}
-            </h2>
-            {view.current.endsAt ? (
-              <RotationClock
-                endsAt={view.current.endsAt}
-                serverNow={serverNow}
-                className="text-display-md"
-              />
-            ) : null}
-          </section>
-          {view.currentMatchups.map((matchup) => {
-            const nudge = view.nudges.find((item) => item.matchupId === matchup.id);
-            return (
-              <Fragment key={matchup.id}>
-                {nudge ? (
-                  <p className="rounded-xl border-2 border-oe-orange px-4 py-3 font-semibold">
-                    {t("T-3194", {
-                      registradas: nudge.recorded,
-                      total: nudge.total,
-                      base: matchup.base.name,
-                    })}
-                  </p>
-                ) : null}
-                <JudgeMatchup
-                  competitionId={id}
-                  matchup={matchup}
-                  powers={view.powers.get(matchup.id)}
-                  serverNow={serverNow}
-                />
-              </Fragment>
-            );
-          })}
-        </>
+        <CurrentRotation
+          competitionId={id}
+          view={view}
+          current={view.current}
+          serverNow={serverNow}
+        />
       ) : (
         <p className="rounded-xl border border-borde bg-fondo px-4 py-3">{t("T-2877")}</p>
       )}

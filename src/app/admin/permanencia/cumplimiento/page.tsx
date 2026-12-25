@@ -20,6 +20,39 @@ import { BonusPanel } from "./BonusPanel";
 
 export const metadata: Metadata = { title: t("T-788") };
 
+function ComplianceTable({
+  rows,
+  bonusHref,
+}: {
+  rows: Awaited<ReturnType<typeof listCompliance>>;
+  /** El panel del bono, mientras la permanencia siga abierta. */
+  bonusHref: string | null;
+}) {
+  return (
+    <PlainTable label={t("T-788")} look="tight" columns={tList("T-790")}>
+      {rows.map((row) => (
+        <tr key={row.id} className="border-borde border-t">
+          <td className="py-2 pr-3 font-semibold">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Link
+                href={`/admin/personas/${row.personId}?pestana=permanencia`}
+                className="underline"
+              >
+                {row.personName}
+              </Link>
+              {bonusHref ? <BonusLink row={row} bonusHref={bonusHref} /> : null}
+            </div>
+          </td>
+          <ComplianceCells row={row} />
+          <td className="py-2 pr-3 tabular-nums">
+            {row.state ? `${row.mandatoryAttended} / ${row.mandatoryTotal}` : ""}
+          </td>
+        </tr>
+      ))}
+    </PlainTable>
+  );
+}
+
 export default async function CumplimientoPage({
   searchParams,
 }: PageProps<"/admin/permanencia/cumplimiento">) {
@@ -88,27 +121,7 @@ export default async function CumplimientoPage({
       {rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-797")}</p>
       ) : (
-        <PlainTable label={t("T-788")} look="tight" columns={tList("T-790")}>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-borde border-t">
-              <td className="py-2 pr-3 font-semibold">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <Link
-                    href={`/admin/personas/${row.personId}?pestana=permanencia`}
-                    className="underline"
-                  >
-                    {row.personName}
-                  </Link>
-                  {bonusHref ? <BonusLink row={row} bonusHref={bonusHref} /> : null}
-                </div>
-              </td>
-              <ComplianceCells row={row} />
-              <td className="py-2 pr-3 tabular-nums">
-                {row.state ? `${row.mandatoryAttended} / ${row.mandatoryTotal}` : ""}
-              </td>
-            </tr>
-          ))}
-        </PlainTable>
+        <ComplianceTable rows={rows} bonusHref={bonusHref} />
       )}
       {bonusHref && single(search.bono) === "1" ? (
         <BonusPanel termId={term.id} personId={single(search.persona)} filter={filter} />

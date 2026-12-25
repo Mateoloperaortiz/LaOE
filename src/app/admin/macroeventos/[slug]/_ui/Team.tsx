@@ -208,19 +208,51 @@ function ConfigureForm({
   );
 }
 
+type TeamProps = {
+  context: MacroContext;
+  detail: Detail;
+  members: MemberRef[];
+  editions: Edition[];
+  closed: boolean;
+};
+
+/** Quién lidera y quién evalúa el equipo: el formulario, o solo los nombres si ya se cerró. */
+function Responsibles({ context, detail, members, editions, closed }: TeamProps) {
+  const gap = context.area === "gap";
+  return (
+    <section aria-labelledby="responsables" className="flex flex-col gap-4">
+      <h2 id="responsables" className="text-display-md">
+        {t(gap ? "T-2388" : "T-2358")}
+      </h2>
+      {closed ? (
+        <>
+          <p>
+            {t(gap ? "T-2389" : "T-2364")}: {detail.leaderName || t("T-2357")}
+          </p>
+          <p>
+            {t("T-2365")}: {detail.evaluators.map((row) => row.name).join(" · ") || t("T-2357")}
+          </p>
+        </>
+      ) : (
+        <ConfigureForm context={context} detail={detail} members={members} editions={editions} />
+      )}
+      <Link
+        href={`/admin/permanencia/grupos/${detail.group.id}`}
+        className="self-start text-sm underline"
+      >
+        {tList("T-747")[2]}
+      </Link>
+    </section>
+  );
+}
+
 export function Team({
   context,
   detail,
   members,
   editions,
   closed,
-}: {
-  context: MacroContext;
-  detail: Detail | null;
-  members: MemberRef[];
-  editions: Edition[];
-  closed: boolean;
-}) {
+}: Omit<TeamProps, "detail"> & { detail: Detail | null }) {
   const gap = context.area === "gap";
   if (!detail) return <MissingGroup context={context} gap={gap} closed={closed} />;
   const live = detail.members.filter((row) => !row.leftAt);
@@ -254,29 +286,13 @@ export function Team({
           )}
         />
       ) : null}
-      <section aria-labelledby="responsables" className="flex flex-col gap-4">
-        <h2 id="responsables" className="text-display-md">
-          {t(gap ? "T-2388" : "T-2358")}
-        </h2>
-        {closed ? (
-          <>
-            <p>
-              {t(gap ? "T-2389" : "T-2364")}: {detail.leaderName || t("T-2357")}
-            </p>
-            <p>
-              {t("T-2365")}: {detail.evaluators.map((row) => row.name).join(" · ") || t("T-2357")}
-            </p>
-          </>
-        ) : (
-          <ConfigureForm context={context} detail={detail} members={members} editions={editions} />
-        )}
-        <Link
-          href={`/admin/permanencia/grupos/${detail.group.id}`}
-          className="self-start text-sm underline"
-        >
-          {tList("T-747")[2]}
-        </Link>
-      </section>
+      <Responsibles
+        context={context}
+        detail={detail}
+        members={members}
+        editions={editions}
+        closed={closed}
+      />
       {former.length ? (
         <details>
           <summary className="cursor-pointer font-semibold">
