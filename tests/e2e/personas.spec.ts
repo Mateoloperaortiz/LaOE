@@ -6,6 +6,7 @@ import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { drainEvents } from "./outbox";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -198,9 +199,7 @@ test("la ficha separa cargos vigentes e históricos y agrupa GH dentro de Junta 
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await expect(header.getByRole("heading", { name: t("T-374"), exact: true })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    await expectNoOverflow(page);
     await page.screenshot({ path: test.info().outputPath(`cargos-${name}.png`), fullPage: true });
   }
 });

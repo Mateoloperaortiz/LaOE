@@ -4,6 +4,7 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 import { switchTheme } from "./theme";
 
@@ -92,9 +93,7 @@ async function inspectLayouts(page: Page, surface: string) {
       await page.setViewportSize({ width, height: 1000 });
       await switchTheme(page, theme);
       await page.evaluate(() => window.scrollTo(0, 0));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
+      await expectNoOverflow(page);
       await expectNoViolations(page);
       if (dir)
         await page.screenshot({

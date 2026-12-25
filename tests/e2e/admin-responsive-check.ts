@@ -2,6 +2,7 @@ import { expect, type Page, type TestInfo } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
+import { expectNoOverflow } from "./overflow";
 
 /**
  * La administración a un ancho y tema: documentos sin desborde ni violaciones de axe, el cajón
@@ -18,9 +19,7 @@ export async function checkAdminResponsive(
   await page.emulateMedia({ colorScheme });
   await page.goto("/admin/documentos");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-425")[0]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await page.screenshot({
     path: testInfo.outputPath(`documentos-${width}-${colorScheme}.png`),
     fullPage: true,
@@ -46,9 +45,7 @@ export async function checkAdminResponsive(
   await panel
     .getByLabel(t("T-273"), { exact: true })
     .fill("Comité de prueba con un nombre extenso para revisar el ancho");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await expectNoViolations(page);
   await page.screenshot({
     path: testInfo.outputPath(`panel-${width}-${colorScheme}.png`),

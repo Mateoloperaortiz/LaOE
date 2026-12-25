@@ -4,6 +4,7 @@ import { t } from "@/shared/copy";
 import { seedSyntheticGallery } from "../factories/gallery";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -92,9 +93,7 @@ test("Fotos conserva proporciones y accesibilidad en escritorio y celular", asyn
       await page.goto("/app/fotos");
       await expect(page.getByRole("heading", { name: t("T-3270"), level: 1 })).toBeVisible();
       await expectNoViolations(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
+      await expectNoOverflow(page);
       await page.screenshot({
         path: testInfo.outputPath(`fotos-${width}-${theme}.png`),
         fullPage: true,

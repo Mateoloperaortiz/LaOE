@@ -7,6 +7,7 @@ import { seedCommittee } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -82,9 +83,7 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
     expect(transitionState.property).toContain("background-color");
     expect(transitionState.durationMs).toBeGreaterThan(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-309"));
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    );
+    await expectNoOverflow(page);
     await expectNoViolations(page);
     if (screenshotDir) {
       await page.screenshot({
@@ -100,7 +99,7 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expectNoOverflow(page);
   await expect(page.getByRole("searchbox")).toBeVisible();
   await expectNoViolations(page);
 });

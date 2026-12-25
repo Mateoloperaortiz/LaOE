@@ -7,6 +7,7 @@ import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { prepareBoardScenarios } from "../review/board-scenarios";
 import { signIn } from "./board-sign-in";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test("Mercadeo, su VP y el CCM llevan una pieza del ensayo desde la solicitud hasta la observación", async ({
   browser,
@@ -126,9 +127,7 @@ test("el préstamo del ensayo pasa de la Mesa a Logística y el CML recibe una d
   await expect(vp).toHaveURL(/guardado=1/);
   const logistics = await signIn(browser, session, "logistics", "/app/inventario");
   await logistics.setViewportSize({ width: 375, height: 812 });
-  expect(await logistics.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(logistics);
   await logistics.getByRole("button", { name: tList("T-5189")[16], exact: true }).click();
   await expect(logistics.getByRole("region", { name: t("T-4405") })).toContainText(
     "2 × Extensiones de ensayo",

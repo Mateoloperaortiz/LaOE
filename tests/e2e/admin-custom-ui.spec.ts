@@ -3,6 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { holdPost } from "./hold-post";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -24,9 +25,7 @@ test("la Persona 360 permite cambiar de sección en móvil y cerrar acciones con
   await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: tList("T-433")[1] })).toBeHidden();
   await expect(more).toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await expectNoViolations(page);
 });
 
@@ -41,9 +40,7 @@ test("las matrices de junta se recorren con teclado sin desbordar la página mó
   await matrix.focus();
   await expect(matrix).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await expectNoViolations(page);
 });
 

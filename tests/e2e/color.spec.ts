@@ -3,6 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -90,9 +91,7 @@ test("completa tres rondas con teclado, ve el promedio y conserva su premio diar
   await expect(panel.getByText(t("T-3524"), { exact: true })).toBeVisible();
   await expectNoViolations(page);
   await captureMatrix(page, "color-final");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await expectNoViolations(page);
 
   await panel.getByRole("button", { name: t("T-3517"), exact: true }).click();

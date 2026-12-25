@@ -21,6 +21,7 @@ import {
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm } from "./identities";
+import { expectNoOverflow } from "./overflow";
 
 export interface AdminDetails {
   routes: string[];
@@ -132,10 +133,7 @@ export async function checkAdminDetails(
       const response = await page.goto(href);
       expect(response?.status()).toBeLessThan(400);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-        href,
-      ).toBe(true);
+      await expectNoOverflow(page, href);
       await expectNoViolations(page);
       if (/\/(pipelines|formularios|ocasiones)\/[^/]+$/.test(href)) {
         await page.screenshot({

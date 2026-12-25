@@ -8,6 +8,7 @@ import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } f
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
+import { expectNoOverflow } from "./overflow";
 
 // La Operación de la VP administrativa (ADR-150, ADR-191): el miembro de pruebas es VP solo durante
 // la prueba. Entra a la Operación derecho al inventario, sin Personas, crea un material, imprime
@@ -46,7 +47,7 @@ test("la VP crea un material, ve sus etiquetas y no entra a Personas", async ({ 
   await expectNoViolations(page);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoOverflow(page);
   await page.setViewportSize({ width: 1440, height: 900 });
 
   const [item] = await getDb().select().from(inventoryItem).where(eq(inventoryItem.name, name));

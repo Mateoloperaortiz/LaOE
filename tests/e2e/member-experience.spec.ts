@@ -9,6 +9,7 @@ import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, E2E_MEMBER_EMAIL } from "./identities";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -126,10 +127,7 @@ for (const width of [360, 390, 768, 1440])
       ]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-          path,
-        ).toBe(true);
+        await expectNoOverflow(page, path);
         await expectNoViolations(page);
       }
     });
@@ -148,6 +146,6 @@ test("Mi OE mantiene acceso con texto al 200 %: las cinco pestañas y «Yo»", a
   await expect(
     page.getByRole("main").getByRole("button", { name: t("T-231"), exact: true }),
   ).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoOverflow(page);
   await expectNoViolations(page);
 });
