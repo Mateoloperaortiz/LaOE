@@ -18,13 +18,8 @@ import {
 } from "../schema";
 import { loadPeopleFacts, loadRules, loadTermFacts } from "./facts";
 import { type Rule, type RuleInput, ruleInputSchema, type Scope, toRule } from "./params";
-import {
-  type CommitteeResult,
-  computePerson,
-  type Distribution,
-  distribution,
-  tableSums,
-} from "./permanence-pure";
+import { computePerson, type Distribution, distribution, tableSums } from "./permanence-pure";
+import type { CommitteeResult } from "./permanence-types";
 import { referenceCommitteeRules, referenceGeneralRules } from "./templates";
 
 // Reglas por término y tabla (ADR-036): GH edita la general y cada líder la de su comité mientras

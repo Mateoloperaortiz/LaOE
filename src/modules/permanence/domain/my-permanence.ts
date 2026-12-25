@@ -2,15 +2,8 @@ import type { TermRow } from "@/modules/terms";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { listMyGroupRoles } from "./groups";
-import {
-  computePerson,
-  evaluationWindow,
-  type Notice,
-  noticesFor,
-  type PermanenceConfig,
-  type PersonPermanence,
-  type TermLike,
-} from "./permanence-pure";
+import { computePerson, evaluationWindow, type Notice, noticesFor } from "./permanence-pure";
+import type { PermanenceConfig, PersonPermanence, TermLike } from "./permanence-types";
 import { getSnapshot, snapshotToResult } from "./snapshots";
 
 // La vista propia (ADR-036): en vivo mientras el término está abierto, congelada después. Sirve a

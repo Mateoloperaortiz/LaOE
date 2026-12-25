@@ -1,5 +1,5 @@
 import { attendedRequired, requiredTotal } from "@/modules/participation";
-import type { MandatoryView } from "./permanence-pure";
+import type { MandatoryView } from "./permanence-types";
 
 /**
  * Cuántas asambleas obligatorias lleva firmadas la persona y de cuántas, sobre lo que `permanence`

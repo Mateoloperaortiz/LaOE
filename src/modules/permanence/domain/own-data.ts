@@ -13,7 +13,7 @@ import {
   workGroupEvaluator,
   workGroupMembership,
 } from "../schema";
-import type { CriterionResult } from "./permanence-pure";
+import type { CriterionResult } from "./permanence-types";
 import { committeeResultSchema, criterionSchema, mandatorySchema } from "./snapshot-pure";
 
 function ownCriterion(row: CriterionResult) {

@@ -2,7 +2,7 @@ import { cache } from "react";
 import { getPeopleByIds, listCommitteesByIds } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { mandatoryCounts } from "./mandatory-counts";
-import type { CommitteeResult, PermanenceState } from "./permanence-pure";
+import type { CommitteeResult, PermanenceState } from "./permanence-types";
 import { listSnapshots, type SnapshotView } from "./snapshots";
 
 // Cumplimiento (12-permanencia, "Lo que ve GH"): una fila por persona y comité a partir de los

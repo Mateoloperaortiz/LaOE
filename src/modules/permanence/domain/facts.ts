@@ -25,15 +25,15 @@ import {
 } from "../schema";
 import { probationMarginsForTerm } from "./normative-policy-pure";
 import { toRule } from "./params";
-import {
-  type AssemblyRequirementFact,
-  type GroupFact,
-  type OccasionFact,
-  type PermanenceConfig,
-  type PersonFacts,
-  personStanding,
-  type TermFacts,
-} from "./permanence-pure";
+import { personStanding } from "./permanence-pure";
+import type {
+  AssemblyRequirementFact,
+  GroupFact,
+  OccasionFact,
+  PermanenceConfig,
+  PersonFacts,
+  TermFacts,
+} from "./permanence-types";
 
 // Cargadores de hechos (ADR-036): todo lo que el cálculo necesita, leído en serie (pool de diez)
 // desde los módulos por su API pública y desde las tablas propias. Acá se lee y se arma; lo que se

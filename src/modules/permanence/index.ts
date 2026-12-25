@@ -116,16 +116,18 @@ export {
   type WorkGroupKind,
 } from "./domain/params";
 export {
-  type CommitteeResult,
-  type CriterionResult,
   computePerson,
   deviatesFromNominal,
   evaluationWindow,
-  type MandatoryView,
   type Notice,
-  type PersonPermanence,
   resultEvaluatorIds,
 } from "./domain/permanence-pure";
+export type {
+  CommitteeResult,
+  CriterionResult,
+  MandatoryView,
+  PersonPermanence,
+} from "./domain/permanence-types";
 export {
   applyTemplateAs,
   commentTableAs,

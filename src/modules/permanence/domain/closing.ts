@@ -18,17 +18,14 @@ import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceDecision } from "../schema";
 import {
   type CommitteeDecision,
-  type DecisionKind,
   exitEndReason,
-  type FinalState,
-  type PersonPermanence,
   PROPOSAL_REASON,
   type Proposal,
   type ProposalReason,
   proposalReason,
   proposeDecisions,
-  type TermLike,
 } from "./permanence-pure";
+import type { DecisionKind, FinalState, PersonPermanence, TermLike } from "./permanence-types";
 import {
   freezeSnapshots,
   getSnapshot,

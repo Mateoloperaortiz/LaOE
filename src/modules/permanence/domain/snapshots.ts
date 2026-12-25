@@ -6,14 +6,13 @@ import { permanenceRecompute } from "@/domain-events/permanence";
 import { getTerm } from "@/modules/terms";
 import { permanenceSnapshot } from "../schema";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
-import {
-  type CommitteeResult,
-  type CriterionResult,
-  closedResults,
-  computePerson,
-  type MandatoryView,
-  type PersonPermanence,
-} from "./permanence-pure";
+import { closedResults, computePerson } from "./permanence-pure";
+import type {
+  CommitteeResult,
+  CriterionResult,
+  MandatoryView,
+  PersonPermanence,
+} from "./permanence-types";
 import { parseGeneral, parseMandatory, parseResults, parseStoredResults } from "./snapshot-pure";
 
 // Snapshots persistidos (ADR-036): el recompute corre por outbox con clave por término o por

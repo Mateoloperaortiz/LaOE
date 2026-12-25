@@ -2,7 +2,8 @@ import { listApprovedCheckInsForTerm, listOccasionsForTerm } from "@/modules/par
 import { listCommitteesByIds, listTermRoster, type TermRosterRow } from "@/modules/people";
 import { getTerm, listAllTerms } from "@/modules/terms";
 import { tList } from "@/shared/copy";
-import { type Distribution, distribution, round2 } from "./permanence-pure";
+import { round2 } from "./criteria-pure";
+import { type Distribution, distribution } from "./permanence-pure";
 import { listSnapshots } from "./snapshots";
 
 // Panel de la junta (ADR-036): indicadores agregados del término sin nombres ni ids de personas. Se

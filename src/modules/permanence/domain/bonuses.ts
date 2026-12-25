@@ -9,8 +9,10 @@ import { errorCode } from "@/shared/lib/error-sanitizer";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceBonus, permanenceBonusAllocation, permanenceRule } from "../schema";
+import { round2 } from "./criteria-pure";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
-import { type CriterionResult, computePerson, round2 } from "./permanence-pure";
+import { computePerson } from "./permanence-pure";
+import type { CriterionResult } from "./permanence-types";
 import { lockTermSnapshots, saveSnapshot } from "./snapshots";
 
 const id = z.string().regex(/^[a-z0-9-]+$/);
