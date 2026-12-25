@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { requestDecided, requestWithdrawn } from "@/domain-events/crm";
 import { createRequestAs, decideRequestAs, getRequest, withdrawRequestAs } from "@/modules/crm";
 import { request, task } from "@/modules/crm/schema";
@@ -34,14 +34,12 @@ import {
 } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Decidir y retirar una solicitud toman su fila con candado y recién después miran si sigue
 // pendiente. Aprobar un retiro da de baja: una segunda decisión que no esperara repetiría la
 // auditoría y el correo, y un retiro de la solicitud que no esperara dejaría a la persona dada de
 // baja con su solicitud «retirada».
-
-const db = () => getDb();
 
 async function resignation(email: string) {
   const termId = await seedTerm();

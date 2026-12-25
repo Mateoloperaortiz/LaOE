@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   aliasesResource,
@@ -30,9 +30,7 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 describe("vista de líder, exportes y alias", () => {
   beforeEach(truncateAll);

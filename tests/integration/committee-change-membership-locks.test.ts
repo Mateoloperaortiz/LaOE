@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import type { Tx } from "@/db/tx";
 import { createRequestAs, decideRequestAs } from "@/modules/crm";
 import {
@@ -34,7 +34,7 @@ import {
   holdTransaction,
   outcome,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // ADR-123: los tres comandos que le cambian los comités a una persona por su propia puerta toman el
 // consultivo del ciclo de membresía, `wallet-member:<persona>`, antes que la fila de su membresía.
@@ -45,8 +45,6 @@ import { truncateAll } from "./db";
 //
 // El cuarto es nombrar a la persona representante de su comité: tomaba la membresía con `for share`
 // y después escribía la representación, que también referencia la fila de `person`.
-
-const db = () => getDb();
 
 const EMAIL = "prueba.cruce@eafit.edu.co";
 const ADMIN = { isAdmin: true, allCapabilities: true };

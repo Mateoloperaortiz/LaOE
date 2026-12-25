@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { task } from "@/modules/crm/schema";
 import {
@@ -14,13 +14,12 @@ import { term } from "@/modules/terms/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { currentTermCode, seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Una licencia lleva su fecha de regreso (Est. art. 5.4; ADR-060). El roster no la trae: la que
 // importa vence al fin del término del roster, dentro de la ventana de un año. Sin fecha, la
 // licencia nunca vence y el programado diario no le abre a GH la tarea de licencia vencida.
 
-const db = () => getDb();
 const DAY = 24 * 60 * 60 * 1000;
 const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
 const NEW_EMAIL = "nueva.licencia@eafit.edu.co";

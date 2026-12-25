@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   achievementsResource,
   challengeParticipationsResource,
@@ -13,12 +13,10 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Exportes personales de la gamificación (ADR-067): "retos" lista entregas con premio e "insignias"
 // los logros de la colección; ambos piden step-up (personalData) en la interfaz.
-
-const db = () => getDb();
 
 describe("exportes de gamificación", () => {
   beforeEach(truncateAll);

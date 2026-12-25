@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
@@ -28,9 +28,7 @@ import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { playOut, SEED_OVER_THRESHOLD } from "../helpers/game2048";
 import { drainOutbox, redeliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 /** Prefijo de una lista válida: sigue siendo válido, y sirve para quedarse bajo un puntaje. */
 function prefixUnder(seed: string, limit: number): { moves: string; score: number } {

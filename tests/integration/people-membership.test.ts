@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantPermission } from "@/modules/identity/domain/permissions";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
@@ -37,9 +37,7 @@ import {
   seedVeteran,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 async function openSession(personId: string): Promise<string> {
   const { token } = await createSession(db(), {

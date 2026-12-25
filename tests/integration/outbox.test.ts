@@ -1,6 +1,6 @@
 import { asc, count, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { type CommandContext, enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { BACKOFF_MS } from "@/jobs/backoff";
 import { drain, processOne, restoreTakenKeys, startPoller } from "@/jobs/poller";
@@ -11,9 +11,7 @@ import { listOutbox, retryDeadLetter } from "@/modules/system/domain/outbox";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { backendPid, deferred, holdCommand, waitingOn } from "../helpers/locks";
 import { captureLogs, recordsOf } from "../helpers/logs";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 /** Un reloj quieto en el instante dado: el poller recibe su reloj como función (ADR-118). */
 const at = (instant: Date) => () => instant;

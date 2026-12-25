@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { ReactNode } from "react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { checkInSelfAs } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
 import { term } from "@/modules/terms/schema";
@@ -11,15 +11,13 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { currentTermCode, seedMembership, seedOccasion, seedPerson, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // El registro propio (ADR-035) responde dos veces a la misma pregunta: el comando decide si la
 // asistencia nace y la pantalla de `/a/[publicId]` decide qué texto o formulario muestra antes de
 // que la persona toque nada. Esta matriz fija, por cada motivo de rechazo y por el caso que pasa,
 // las dos respuestas juntas. La pantalla se monta entera contra Postgres; solo se reemplaza quién
 // tiene la sesión.
-
-const db = () => getDb();
 
 type Status = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
 

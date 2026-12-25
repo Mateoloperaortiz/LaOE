@@ -1,6 +1,6 @@
 import { and, eq, getTableName, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import type { Tx } from "@/db/tx";
 import {
   applyRosterImportAs,
@@ -37,7 +37,7 @@ import {
   queuedWhile,
   waitingWithWritesTo,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // ADR-127: después de tomar los consultivos de las personas de su archivo, la importación del
 // roster vuelve a validar por el camino de la vista previa y aplica, resume y guarda lo de esa
@@ -51,8 +51,6 @@ interface Admin {
   personId: string;
   ip: null;
 }
-
-const db = () => getDb();
 
 /**
  * Dos personas activas y un archivo que le suma A3 a la primera y trae a la segunda como honoraria,

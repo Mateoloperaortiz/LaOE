@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { interaction, task } from "@/modules/crm/schema";
 import {
   addCommitteeMemberAs,
@@ -43,12 +43,10 @@ import {
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // La dirección del comité por áreas (ADR-058): capacidades derivadas de los cargos, alerta de cargos
 // obligatorios, elegibles para entrar, y los comandos con eje comité con cada una de sus guardas.
-
-const db = () => getDb();
 
 interface Fixture {
   termId: string;

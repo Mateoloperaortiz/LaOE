@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   finishGame2048As,
   finishSudokuAs,
@@ -26,14 +26,13 @@ import {
 import { t, tList } from "@/shared/copy";
 import { seedMember } from "../factories";
 import { playOut, SEED_OVER_THRESHOLD } from "../helpers/game2048";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // El ledger de los juegos: la fila exacta que cada juego deja al acreditar, entera, por sus
 // comandos públicos. Lo demás de un crédito ya tiene su prueba en el archivo de cada juego
 // (`wordle.test.ts`, `game2048.test.ts`, `sudoku.test.ts`, `panal.test.ts`): el evento, la
 // auditoría, el saldo y que no se acredite dos veces.
 
-const db = () => getDb();
 const TODAY = new Date("2026-09-24T15:00:00Z");
 /** Las 23:59:59 del 23 en Colombia: el último día del Panal de premio único. */
 const BEFORE_CHECKPOINTS = new Date("2026-09-24T04:59:59Z");

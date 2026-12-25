@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { evidenceProcess } from "@/domain-events/participation";
@@ -38,12 +38,11 @@ import {
 import { enableGamification } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Evidencias (ADR-067): validación de subida, verificación de objetos, re-encode a WebP sin
 // metadatos y entrega prefirmada solo al autor o a un ADMIN.
 
-const db = () => getDb();
 const errors = tList("T-2430");
 
 /** JPEG sintético de más de 5 KB con un EXIF marcador. */

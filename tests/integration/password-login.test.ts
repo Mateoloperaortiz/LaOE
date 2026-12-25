@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { getEnv } from "@/env";
 import { findPasswordHash, signInWithPassword } from "@/modules/identity/domain/password";
 import {
@@ -12,11 +12,10 @@ import { resolveActor } from "@/modules/identity/domain/session";
 import { loginAttempt } from "@/modules/identity/schema";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Ingreso con la contraseña propia (ADR-051): la respuesta no distingue quién está en el roster.
 
-const db = () => getDb();
 const CLAVE = "trapecio verde 41";
 const IP = "10.0.0.7";
 

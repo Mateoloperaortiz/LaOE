@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { approveBudgetAs, closeBudgetAs, openBudgetAs, setBudgetLinesAs } from "@/modules/finance";
 import { budgetsResource } from "@/modules/finance/admin";
 import { committeeBudget } from "@/modules/finance/schema";
@@ -8,7 +8,7 @@ import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember } from "../factories";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Caracterización de `updateBudgetAs` por su única puerta, el recurso Presupuestos del kit
 // (`budgetsResource.update`): en borrador se edita todo; abierto o cerrado, solo notas, actividad y
@@ -19,7 +19,6 @@ import { truncateAll } from "./db";
 
 type BudgetInput = Parameters<NonNullable<typeof budgetsResource.update>>[2];
 
-const db = () => getDb();
 const actor = (personId: string) => ({ personId, ip: null });
 
 function create(personId: string, input: BudgetInput): Promise<{ id: string }> {

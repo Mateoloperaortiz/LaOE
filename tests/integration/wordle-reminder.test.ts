@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { DEFAULT_PREFERENCES, setPushSenderForTests, updatePreferencesAs } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { runWordleReminder, startWordleAs } from "@/modules/participation";
@@ -11,12 +11,10 @@ import { tList } from "@/shared/copy";
 import { seedMember, seedTerm } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Aviso diario del Wordle (ADR-074): a los activos que todavía no abrieron la partida, una sola vez
 // por día, con el interruptor propio `pushWordle` y solo mientras haya puntos abiertos.
-
-const db = () => getDb();
 
 describe("aviso diario del Wordle", () => {
   const delivered: string[] = [];

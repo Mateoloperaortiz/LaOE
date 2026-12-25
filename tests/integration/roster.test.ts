@@ -1,6 +1,6 @@
 import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { personImported } from "@/domain-events/people";
 import {
@@ -51,9 +51,7 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 /** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
 const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";

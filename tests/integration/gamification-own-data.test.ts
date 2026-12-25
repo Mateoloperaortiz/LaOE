@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { finishSudokuAs, startSudokuAs } from "@/modules/participation/domain/sudoku";
 import { badgeDefinition, sudokuRun } from "@/modules/participation/schema";
 import {
@@ -15,13 +15,12 @@ import {
   seedTerm,
 } from "../factories";
 import { memberActor } from "../factories/actor";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // "Mis datos" (ADR-034, ADR-067): el export incluye la actividad de la gamificación — entregas,
 // evidencias, boosters, logros y premios — sin los campos internos (`requestId`, `objectKey`) ni la
 // posición correcta de la trivia (`correctIndex`).
 
-const db = () => getDb();
 let currentPerson = "";
 
 vi.mock("next/headers", () => import("../helpers/next"));

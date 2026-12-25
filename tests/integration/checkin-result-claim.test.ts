@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { ReactNode } from "react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -15,7 +15,7 @@ import {
 } from "../factories";
 import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // El `r` de la dirección de `/a/[publicId]` (ADR-120): la action redirige con él recién escrita la
 // asistencia, pero cualquiera con sesión lo puede escribir a mano. Un resultado que anuncia un
@@ -23,8 +23,6 @@ import { truncateAll } from "./db";
 // matriz dice, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
 // marca y si lleva el sello. La pantalla se monta entera contra Postgres; solo se reemplaza quién
 // tiene la sesión.
-
-const db = () => getDb();
 
 let signedIn = "";
 

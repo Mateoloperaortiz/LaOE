@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import {
   campaignInputSchema,
@@ -45,12 +45,10 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Boosters y campañas (ADR-067): apuntado, economía del impulso en retos y asistencias,
 // concurrencia, administración manual y ciclo de vida de campañas.
-
-const db = () => getDb();
 
 async function boosterOf(id: string) {
   const [row] = await db().select().from(boosterItem).where(eq(boosterItem.id, id));

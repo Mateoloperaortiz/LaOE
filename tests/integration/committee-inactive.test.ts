@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { createRequestAs } from "@/modules/crm";
 import {
@@ -31,12 +31,10 @@ import {
   seedVeteran,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Un comité desactivado sale de la app (ADR-073): no se ofrece para elegir, no recibe pertenencias
 // nuevas, no compite en el ranking y no acumula faltas de asamblea; lo que ya existe se puede cerrar.
-
-const db = () => getDb();
 
 describe("comité desactivado", () => {
   beforeEach(truncateAll);

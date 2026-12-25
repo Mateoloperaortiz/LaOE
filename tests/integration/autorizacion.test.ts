@@ -1,16 +1,14 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { hasLiveConsent, recordConsentAs } from "@/modules/people";
 import { consent } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { seedConfig, seedMember } from "../factories";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // ADR-048: la autorización de membresía la da el titular en su primer ingreso.
-
-const db = () => getDb();
 
 async function setPolicy(version: string): Promise<void> {
   await seedConfig("privacy.policyVersion", version);

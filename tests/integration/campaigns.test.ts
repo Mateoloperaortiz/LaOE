@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   cancelCampaignAs,
@@ -24,12 +24,10 @@ import { seedMember, seedMemberships, seedPerson, seedSegment, seedTerm } from "
 import { optOutOfCampaigns } from "../helpers/campaigns";
 import { mailInto } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Campañas (ADR-038): audiencia congelada con elegibilidad por motivo, lotes por minuto por el
 // transporte de desbordamiento, baja por token y cancelación en curso.
-
-const db = () => getDb();
 
 async function seedTemplate(slug = "prueba"): Promise<string> {
   const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>

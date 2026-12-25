@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { interaction } from "@/modules/crm/schema";
 import { listTermRoster, probationInputSchema, setProbationAs } from "@/modules/people";
 import { membershipTerm } from "@/modules/people/schema";
@@ -17,12 +17,10 @@ import {
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Condición del semestre desde la Persona 360 (ADR-056): el comando exige motivo, es idempotente,
 // audita, y su evento recalcula la permanencia de la persona y escribe la línea de tiempo.
-
-const db = () => getDb();
 
 async function condition(personId: string, termId: string) {
   const [row] = await db()

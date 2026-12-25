@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
@@ -33,9 +33,7 @@ import { itemPattern } from "../helpers/copy";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { drainOutbox, redeliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 /** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
 

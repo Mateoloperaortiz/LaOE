@@ -1,16 +1,15 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { pruneIdentity } from "@/modules/identity/domain/maintenance";
 import { hashToken } from "@/modules/identity/domain/pure";
 import { accessGrant, loginAttempt, session } from "@/modules/identity/schema";
 import { seedMembership, seedPerson, seedTerm } from "../factories";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // La depuración diaria también limpia lo que ADR-051 agrega: intentos de ingreso y enlaces que ya
 // no pueden servir. Lo que se conserva de un enlace vive en la auditoría, no en su fila.
 
-const db = () => getDb();
 const DAY = 24 * 60 * 60_000;
 
 async function seedMember(email: string): Promise<string> {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { balanceFor, getTermStanding } from "@/modules/participation";
 import { loadGamerParticipations } from "@/modules/participation/domain/gamer";
@@ -11,9 +11,8 @@ import { appConfig } from "@/modules/system/schema";
 import { createTerm, lockOpenTermPoints, updateTerm } from "@/modules/terms";
 import { pointSeparationPolicy, term } from "@/modules/terms/schema";
 import { seedTerm, seedTermStanding, seedVeteran, seedWordleGame } from "../factories";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const migration = (name: string) =>
   readFileSync(`drizzle/${name}.sql`, "utf8").split("--> statement-breakpoint");
 const oldBoundary = migration("0054_compatibilidad_de_semestres_cerrados")[1] ?? "";

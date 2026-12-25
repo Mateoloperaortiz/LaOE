@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
@@ -41,9 +41,8 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const at = (day: string) => new Date(`${day}T17:00:00Z`);
 const NOW = at("2026-09-30");
 

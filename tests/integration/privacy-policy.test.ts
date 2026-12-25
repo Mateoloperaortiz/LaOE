@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { createRequestAs } from "@/modules/crm";
@@ -29,9 +29,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 async function setPolicy(version: string): Promise<void> {
   await seedConfig("privacy.policyVersion", version);

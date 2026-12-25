@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { agendaScreen } from "@/app/api/mobile/_lib/member";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   ForbiddenError,
   getOrCreateCalendarToken,
@@ -18,14 +18,12 @@ import {
   seedTerm,
 } from "../factories";
 import { memberActor } from "../factories/actor";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 vi.mock("next/font/local", () => import("../helpers/next"));
 
 // Calendario personal (ADR-038): el token se crea al primer uso, resuelve a la persona, regenerarlo
 // invalida el anterior; la agenda trae lo general, las asambleas y sus comités.
-
-const db = () => getDb();
 
 describe("token del calendario", () => {
   beforeEach(truncateAll);

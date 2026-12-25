@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { getEnv } from "@/env";
 import { SCHEDULE } from "@/jobs/schedule";
@@ -54,13 +54,11 @@ import {
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // El lote de una campaña (ADR-038, ADR-115), por el tick que exporta `comms` y con el transporte de
 // pruebas: qué se envía y qué queda escrito; después, las carreras y las caídas que alguna vez
 // dejaron correos repetidos o perdidos; y al final, el orden, los contadores y el cierre.
-
-const db = () => getDb();
 
 // La hora programada queda en el futuro del reloj real: así programar no encola el arranque inmediato
 // y cada tick corre con el instante que le pasa la prueba.

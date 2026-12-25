@@ -1,7 +1,7 @@
 import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent, SYSTEM_ACTOR } from "@/db/tx";
 import { getHandlers } from "@/jobs/registry";
 import {
@@ -36,7 +36,7 @@ import {
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Las tareas de GH (ADR-115). Ocho sitios abren una: cuatro handlers de `crm/jobs.ts` (pedido de
 // borrado, pedido de retiro de un comité, término siguiente sin crear, licencia vencida), la
@@ -45,7 +45,6 @@ import { truncateAll } from "./db";
 // motivo»: los seis primeros pasan por `openTaskForReason`, que la identifica por su motivo y su
 // sujeto.
 
-const db = () => getDb();
 const director = { isAdmin: false, allCapabilities: false };
 const MINUTE = 60_000;
 /** Más comandos a la vez que conexiones tiene el pool, que son 10 (`src/db/client.ts`). */

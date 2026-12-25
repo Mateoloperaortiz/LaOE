@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { type NotificationRequested, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -20,9 +20,7 @@ import { optOutOfCampaigns } from "../helpers/campaigns";
 import { DEVICE_KEYS, fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 async function subscribe(personId: string, endpoint: string) {
   return subscribeDevice(personId, endpoint, "Chrome/140 Android");

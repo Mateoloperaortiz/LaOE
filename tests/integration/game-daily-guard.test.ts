@@ -34,14 +34,13 @@ import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { holdTransaction, waitingOn } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // La guardia de la partida diaria: lo que cada juego responde al empezar y al seguir según el día,
 // el término, su cierre y la elegibilidad. La matriz fija la conducta de los cuatro juegos por sus
 // comandos públicos; lo que no es igual entre ellos lleva su valor por juego y nombra la decisión
 // abierta que lo espera.
 
-const db = () => getDb();
 const TODAY = new Date("2026-09-24T15:00:00Z");
 const TOMORROW = new Date("2026-09-25T15:00:00Z");
 const YESTERDAY_KEY = "2026-09-23";

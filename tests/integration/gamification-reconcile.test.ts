@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
@@ -18,13 +18,11 @@ import { DomainError } from "@/shared/lib/errors";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWordleGame } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Conciliación histórica (ADR-067): el barrido por lotes reconoce insignias por hechos de cualquier
 // semestre — importados incluidos, reuniones de comité no — sin puntos, boosters ni avisos; es
 // idempotente, reanudable por cursor y con una sola corrida a la vez.
-
-const db = () => getDb();
 
 async function startRun(mode: "DRY_RUN" | "APPLY"): Promise<string> {
   const { id } = await runCommand(SYSTEM_ACTOR, (ctx) => startReconciliation(ctx, { mode }));

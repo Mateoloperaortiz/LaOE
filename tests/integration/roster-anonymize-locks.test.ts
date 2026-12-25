@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   anonymizePersonAs,
   applyRosterImportAs,
@@ -20,14 +20,12 @@ import {
   outcome,
   waitingOn,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // ADR-120: el roster toma a cada persona en el orden del ciclo de membresía, primero el consultivo
 // `wallet-member:<persona>` y después su fila. Antes tomaba la fila y recién después, al dar de
 // baja o cambiar el estado, el consultivo: cruzado con anonimizar, que siempre fue consultivo y
 // después fila, las dos se quedaban esperándose.
-
-const db = () => getDb();
 
 const EMAIL = "prueba.sale@eafit.edu.co";
 const OTRA = "prueba.sigue@eafit.edu.co";

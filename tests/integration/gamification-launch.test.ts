@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
@@ -14,9 +14,8 @@ import { appConfig } from "@/modules/system/schema";
 import { pointSeparationPolicy } from "@/modules/terms/schema";
 import { seedCheckIn, seedOccasion, seedTerm, seedVeteran } from "../factories";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const at = (day: string) => new Date(`${day}T17:00:00Z`);
 const launchMigration = readFileSync(
   "drizzle/0056_lanzamiento_efectivo_de_gamificacion.sql",

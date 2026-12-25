@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { occasionClosed, wordleCompleted } from "@/domain-events/participation";
@@ -51,13 +51,11 @@ import { itemPattern } from "../helpers/copy";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { auditActors, auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
 // idempotente con su booster, la revocación cuando el hecho desaparece, destacadas, ediciones
 // especiales y el flujo completo por el outbox (push + línea de tiempo).
-
-const db = () => getDb();
 
 async function achievementsOf(personId: string) {
   return db().select().from(achievement).where(eq(achievement.personId, personId));

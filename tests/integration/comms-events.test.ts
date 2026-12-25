@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   listMessagesFor,
@@ -39,12 +39,10 @@ import {
 } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Push por evento (ADR-038): anuncio con audiencia por comité, puntos solo con puntos, convocatoria
 // abierta y reconocimiento publicado. El envío real se reemplaza por un contador.
-
-const db = () => getDb();
 
 async function messagesOf(personId: string) {
   return db().select().from(message).where(eq(message.personId, personId));

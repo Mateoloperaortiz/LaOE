@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permanenceDecided } from "@/domain-events/permanence";
@@ -24,12 +24,10 @@ import {
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Recordatorios (ADR-038) y avisos de permanencia: audiencia por comité o solo nuevos, una vez por
 // ocasión y slot, y el correo T-202 solo a quien cumple.
-
-const db = () => getDb();
 
 /** Hoy a la hora dada en Bogotá (UTC-5), como instante. */
 function todayBogota(hour: number, minute = 0): Date {

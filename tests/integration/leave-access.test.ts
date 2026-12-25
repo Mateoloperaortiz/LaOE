@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { committeeCapabilities } from "@/app/_authz/committee";
 import { canOperateOccasion } from "@/app/_authz/occasion";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { markOnboardingStepAs } from "@/modules/crm";
 import { onboardingProgress } from "@/modules/crm/schema";
@@ -33,9 +33,7 @@ import {
   seedTerm,
   seedWorkGroup,
 } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 async function onLeave(personId: string) {
   await runCommand(SYSTEM_ACTOR, (ctx) =>

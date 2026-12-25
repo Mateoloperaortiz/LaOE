@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { type NotificationRequested, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -10,7 +10,7 @@ import { seedMember } from "../factories";
 import { DEVICE_KEYS, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Lo que queda de un push que el servicio rechaza (ADR-118). Antes, un 401 por una clave VAPID mala
 // y un 500 del servicio dejaban la misma frase en el registro del mensaje, y el handler escribía
@@ -22,7 +22,6 @@ type PushSender = NonNullable<Parameters<typeof setPushSenderForTests>[0]>;
 const DELIVERED = "notificación entregada";
 const NOT_DELIVERED = "push sin entregar";
 
-const db = () => getDb();
 const device = (name: string) => fcmEndpoint(`credencial-${name}`);
 const subscribe = (personId: string, name: string) =>
   subscribeDevice(personId, device(name), "Chrome/140 Android");

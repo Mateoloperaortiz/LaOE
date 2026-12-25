@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantPermission, grantPermissionAs, revokePermission } from "@/modules/identity";
 import {
@@ -38,11 +38,10 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Enlace de un solo uso que emite la junta (ADR-051).
 
-const db = () => getDb();
 const CLAVE = "trapecio verde 41";
 
 async function seedMember(

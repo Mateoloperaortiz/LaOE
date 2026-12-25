@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
@@ -31,12 +31,11 @@ import {
 import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Encuesta anónima tras la ocasión (ADR-038): una invitación por asistente aprobado al cerrar, push
 // con URL propia, una respuesta por invitación sin persona, ventana y agregados.
 
-const db = () => getDb();
 const fields = [
   { key: "calif", label: "¿Cómo estuvo?", type: "RATING", required: true },
   { key: "comentario", label: "Comentario", type: "TEXTAREA", required: false },

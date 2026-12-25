@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   annulParticipationAs,
   balanceFor,
@@ -15,14 +15,13 @@ import { enableGamification } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // DT-148: revisar y anular una entrega toman su fila con candado y recién después miran su estado.
 // Estas pruebas los llaman a la vez: sin esa espera, dos revisiones de la misma entrega valdrían
 // las dos y una anulación leería «pendiente» de una entrega que ya se estaba aprobando.
 
 const POINTS = 5;
-const db = () => getDb();
 
 /** Los estados de una entrega en el orden de su enum, que es el de la lista T-3266. */
 const STATUSES = ["PENDING", "COMPLETED", "REJECTED", "ANNULLED"] as const;

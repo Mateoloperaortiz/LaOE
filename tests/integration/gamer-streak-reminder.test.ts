@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   DEFAULT_PREFERENCES,
@@ -25,10 +25,9 @@ import { seedMember, seedPerson, seedTerm } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 const NOW = new Date("2026-10-14T01:00:00Z"); // Martes 13, 20:00 de Colombia.
-const db = () => getDb();
 
 async function winOn(personId: string, day: string): Promise<void> {
   vi.setSystemTime(new Date(`${day}T15:00:00Z`));

@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs } from "@/modules/crm";
 import { recognition } from "@/modules/crm/schema";
@@ -36,15 +36,13 @@ import {
   holdTransaction,
   outcome,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // El reconocimiento y el aval toman el consultivo del ciclo de membresía de la persona
 // (`wallet-member:<persona>`) antes de leer si tiene los beneficios bloqueados (ADR-127). Esa
 // lectura son tres sentencias: sin el candado, lo que cambia la condición de la persona confirma
 // entre ellas y el beneficio se concede a alguien en prueba o suspendido. Cada prueba cae al quitar
 // el candado de `assertBenefitsAvailable`.
-
-const db = () => getDb();
 
 interface Scenario {
   termId: string;

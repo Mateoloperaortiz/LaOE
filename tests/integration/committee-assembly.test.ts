@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   listAssemblyRepresentation,
@@ -39,13 +39,11 @@ import {
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Representación de los comités ante la Asamblea Directiva (ADR-060): titular y suplente activos
 // del comité, asistencia por comité derivada al cerrar la asamblea (titular, suplente o cualquier
 // cargo de dirección), excusa aceptada y la escalera del término.
-
-const db = () => getDb();
 
 async function assembly(termId: string, title: string, daysAgo: number) {
   const startsAt = new Date(Date.now() - daysAgo * 86_400_000);

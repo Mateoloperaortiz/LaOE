@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { message } from "@/modules/comms/schema";
 import { grantPermissionAs, setOwnPassword } from "@/modules/identity";
@@ -54,14 +54,12 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // La fábrica escribe filas y no llama comandos: «siempre por comandos» quedó descartado. Donde hay
 // un comando equivalente, acá se compara lo que deja cada uno (ADR-124). Si el comando empieza a
 // escribir otra cosa en la fila y la fábrica no lo sigue, la siembra arma un estado que la casa no
 // produce y esta prueba cae.
-
-const db = () => getDb();
 
 const GRANTOR = "quien.concede@eafit.edu.co";
 const BY_COMMAND = "por.comando@eafit.edu.co";

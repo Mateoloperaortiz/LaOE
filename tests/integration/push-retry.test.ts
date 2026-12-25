@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { type NotificationRequested, notificationRequested } from "@/domain-events/comms";
 import { announcementPushRequested } from "@/domain-events/content";
@@ -24,10 +24,9 @@ import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
 import { deferred, waitingForLock } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 const MINUTE = 60_000;
-const db = () => getDb();
 const endpoint = (name: string) => fcmEndpoint(`reintento-${name}`);
 const subscribe = (personId: string, name: string) => subscribeDevice(personId, endpoint(name));
 

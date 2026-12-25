@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   NOTIFICATION_MAX_RECIPIENTS,
@@ -29,14 +29,13 @@ import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Las invitaciones a la encuesta toleran el reintento (ADR-118). El enlace de cada persona solo
 // existe en memoria mientras corre el handler del cierre: en la base queda su huella. Si la
 // invitación se confirmaba y su aviso no llegaba a encolarse, el reintento la encontraba hecha y la
 // saltaba: la persona se quedaba sin encuesta, sin error y con el evento «procesado».
 
-const db = () => getDb();
 const tokenOf = (url: string) => url.replace("/app/encuesta/", "");
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
 

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { grantRecognitionAs } from "@/modules/crm";
@@ -47,7 +47,7 @@ import { outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Faltas y sanciones (Regl. cap. 9; ADR-060; ADR-196): registro con fechas derivadas y línea de
 // tiempo, suspensión que bloquea reconocimientos, revocación, y la falta grave más otra sanción que
@@ -55,7 +55,6 @@ import { truncateAll } from "./db";
 // Humana; la falta que anota un comité queda por avalar y sin efecto hasta su aval. ADMIN ya no
 // sanciona.
 
-const db = () => getDb();
 /** Quien decide por la VP de Gestión Humana, desde «Faltas»: sin restricción de tipo ni de comité. */
 const asGh = { by: "GH" } as const;
 

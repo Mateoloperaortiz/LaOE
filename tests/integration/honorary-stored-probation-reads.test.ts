@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { changeMembershipStatus, honoraryFacts } from "@/modules/people";
 // La regla de la vista previa del roster no sale por el `index.ts` del módulo: solo la usa `people`.
@@ -18,7 +18,7 @@ import {
   seedTerm,
 } from "../factories";
 import { type CountedQuery, countQueries } from "../helpers/queries";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // DT-343 inciso (d), ADR-127: quién no puede pasar a honorario lo responden el comando, la ficha y
 // la vista previa del roster con la misma regla (ADR-061, ADR-120, ADR-123). Con semestre vigente
@@ -31,8 +31,6 @@ import { truncateAll } from "./db";
 // 17 y dos en la ficha y 21 y cuatro en la vista previa de dos personas. El paso que procede la
 // pedía además para dejarla escrita (`conditionToKeep`): el comando la lee una vez y con esa misma
 // decide y escribe, haya o no semestre vigente.
-
-const db = () => getDb();
 
 interface Departure {
   /** Salió en prueba. */

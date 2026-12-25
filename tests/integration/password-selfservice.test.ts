@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { hasRecentStepUp } from "@/modules/identity/domain/guards";
 import {
   findPasswordHash,
@@ -20,11 +20,10 @@ import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { loginAttempt, session } from "@/modules/identity/schema";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Step-up con la contraseña propia y contraseña desde Ajustes (ADR-051).
 
-const db = () => getDb();
 const CLAVE = "trapecio verde 41";
 const NUEVA = "bulevar de tinta 88";
 const EMAIL = "propia@eafit.edu.co";

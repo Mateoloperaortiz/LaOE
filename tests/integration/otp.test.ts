@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { count, desc, eq, sum } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { getEnv } from "@/env";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
@@ -39,9 +39,8 @@ import { tList } from "@/shared/copy";
 import { seedMembership, seedPermission, seedPerson, seedTerm } from "../factories";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 const sent: MailMessage[] = [];
 

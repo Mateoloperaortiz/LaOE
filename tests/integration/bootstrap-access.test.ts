@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { grantPermissionAs } from "@/modules/identity";
 import { consumeAccessGrant } from "@/modules/identity/domain/access-grant";
@@ -9,11 +9,9 @@ import { accessGrant } from "@/modules/identity/schema";
 import { BootstrapAccessError, bootstrapAccess } from "../../scripts/lib/bootstrap-access";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Arranque del acceso (ADR-051): el único camino de vuelta cuando nadie puede entrar.
-
-const db = () => getDb();
 
 async function seedMember(
   email: string,

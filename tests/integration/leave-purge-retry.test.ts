@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { membershipChanged } from "@/domain-events/people";
 import {
   setMailTransportsForTests,
@@ -43,7 +43,7 @@ import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Los borrados de la baja toleran el reintento (ADR-118). Identity, crm, forms, comms y
 // participation borran lo que no es historia cuando llega `membership.changed` hacia INACTIVE.
@@ -52,7 +52,6 @@ import { truncateAll } from "./db";
 // recibir. El poller es el real: corre en serie los handlers de un evento y, si uno falla, lo
 // reintenta completo.
 
-const db = () => getDb();
 const SALIDA = { endReason: "RESIGNATION" as const, memorialConsent: false, contactConsent: false };
 const EMAIL = "vuelve@eafit.edu.co";
 

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { membershipChanged, personAnonymized } from "@/domain-events/people";
@@ -11,12 +11,11 @@ import { accessGrant, session } from "@/modules/identity/schema";
 import { endMembershipAs } from "@/modules/people";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Salir de la OE también retira la credencial (ADR-030, ADR-051): un hash de contraseña no es
 // historia institucional, y la anonimización existe justamente para no dejar datos personales.
 
-const db = () => getDb();
 const CLAVE = "trapecio verde 41";
 const sessionRowsOf = (personId: string) =>
   db().select({ id: session.id }).from(session).where(eq(session.personId, personId));

@@ -1,6 +1,6 @@
 import { and, count, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { personImported } from "@/domain-events/people";
 import {
@@ -27,7 +27,7 @@ import { currentTermCode, seedCommittee, seedMember, seedTerm } from "../factori
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Una importación del roster sale de la vista previa una sola vez (ADR-113) y los permisos de líder
 // se registran sobre la importación ya aplicada (ADR-114), por la interfaz pública de `people`.
@@ -54,8 +54,6 @@ const SWAPPED: Array<RosterColumn | null> = [
   "status",
   "role",
 ];
-
-const db = () => getDb();
 
 type Admin = { personId: string; ip: null };
 

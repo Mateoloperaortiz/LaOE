@@ -1,6 +1,6 @@
 import { asc, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   listMessagesFor,
   saveSubscriptionAs,
@@ -25,13 +25,12 @@ import {
 } from "../factories";
 import { fcmEndpoint, pushInto } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
 // Caracterización de `createCommitteeAnnouncementAs`: el anuncio que la dirección de un comité
 // publica en su cartelera interna, con y sin aviso push, hasta que el outbox queda en reposo. El
 // envío real se reemplaza por una lista de las direcciones a las que salió.
 
-const db = () => getDb();
 const system = { personId: null, ip: null };
 const actor = (personId: string) => ({ personId, ip: null });
 
