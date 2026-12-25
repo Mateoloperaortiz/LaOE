@@ -1,7 +1,6 @@
 "use server";
 
 import "server-only";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
@@ -53,7 +52,6 @@ async function finishMaterials(
 ): Promise<never> {
   await attempt(back, command, t("T-4357"));
   refreshReservations();
-  revalidatePath("/admin/mesa");
   redirect(withQuery(back, { guardado: saved }));
 }
 

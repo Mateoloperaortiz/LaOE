@@ -1,5 +1,4 @@
 import { createId } from "@paralleldrive/cuid2";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { inventoryRange } from "@/app/_lib/inventory-range";
@@ -249,10 +248,6 @@ function parseMaterial(values: Record<string, string>) {
 function rangePath(v: Record<string, string>) {
   return `${path}?${new URLSearchParams({ desde: v.startsAt ?? "", hasta: v.endsAt ?? "" })}`;
 }
-function refreshWithDesk() {
-  refreshReservations();
-  revalidatePath("/admin/mesa");
-}
 /** Un comando sobre el material elegido: vuelve a las mismas fechas. */
 function materialCommand(
   run: (
@@ -265,7 +260,7 @@ function materialCommand(
     path,
     async run(actor, values) {
       await run(actor, parseMaterial(values), values);
-      refreshWithDesk();
+      refreshReservations();
       return rangePath(values);
     },
   };
@@ -276,7 +271,7 @@ export const inventoryCommands: Record<string, MobileCommand> = {
       reservationId: v.reservationId ?? "",
       reason: v.reason ?? "",
     });
-    refreshWithDesk();
+    refreshReservations();
   }),
   "inventory.reserve": materialCommand(async (actor, material, v) =>
     reserveAs(await actorContext(actor), {
