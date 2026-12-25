@@ -3,10 +3,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb } from "@/db/client";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { quotaProviderLabel } from "@/modules/comms/admin";
-import type { MailProvider, MailTransport } from "@/shared/adapters/mail";
+import type { MailProvider } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { seedMember, seedSentEmails } from "../factories";
+import { mailInto } from "../helpers/comms";
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
@@ -35,13 +36,7 @@ vi.mock("@/modules/identity", async (importOriginal) => ({
 const { default: QuotaPage } = await import("@/app/admin/campanas/cupo/page");
 
 function useProvider(name: MailProvider): void {
-  const primary: MailTransport = {
-    name,
-    async send() {
-      return { id: null };
-    },
-  };
-  setMailTransportsForTests({ primary, overflow: null });
+  setMailTransportsForTests({ primary: mailInto([], null, name), overflow: null });
 }
 
 interface Shown {

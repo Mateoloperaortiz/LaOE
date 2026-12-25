@@ -43,6 +43,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { itemPattern } from "../helpers/copy";
+import { formData } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -189,8 +190,7 @@ describe("evaluaciones", () => {
       computation: "GROUP_EVALUATED",
       params: { groupKind: "NEW_MEMBER_TASK", code: "OFICINA", mode: "FIXED" },
     });
-    const form = new FormData();
-    for (const [name, value] of Object.entries({
+    const form = formData({
       key: "integracion-de-nuevos",
       label: "Integración de nuevos",
       appliesTo: "NEW",
@@ -202,9 +202,7 @@ describe("evaluaciones", () => {
       groupKind: "NEW_MEMBER_TASK",
       code: "INT-NUEVOS",
       eitherEvidence: "on",
-    })) {
-      form.set(name, value);
-    }
+    });
     await updateRuleAs(
       SYSTEM_ACTOR,
       { termId, scope: "GENERAL", committeeId: null },

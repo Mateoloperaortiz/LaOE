@@ -12,7 +12,7 @@ import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { seedMember, seedTerm } from "../factories";
 import { fcmEndpoint, mailInto, subscribeDevice } from "../helpers/comms";
-import { deferred, waitingForLock } from "../helpers/locks";
+import { deferred, queuedForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -56,16 +56,11 @@ async function anonymizeWhileSending(personId: string): Promise<void> {
   const hold = deferred<void>();
   providerHold = hold.promise;
   const sending = drainOutbox();
-  let cleaned = false;
   let cleaning: Promise<unknown> = Promise.resolve();
   try {
     await expect.poll(() => providerBusy).toBe(true);
-    cleaning = anonymizePersonAs(admin, personId)
-      .then(() => drainOutbox())
-      .then(() => {
-        cleaned = true;
-      });
-    await expect.poll(async () => cleaned || (await waitingForLock()) > 0).toBe(true);
+    cleaning = anonymizePersonAs(admin, personId).then(() => drainOutbox());
+    await queuedForLock(1, cleaning);
   } finally {
     hold.resolve();
   }

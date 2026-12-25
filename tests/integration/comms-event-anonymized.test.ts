@@ -14,7 +14,7 @@ import {
   seedTerm,
 } from "../factories";
 import { fcmEndpoint, flakyNeighbour, mailInto, pushInto, subscribeDevice } from "../helpers/comms";
-import { waitingForLock } from "../helpers/locks";
+import { deferred, queuedForLock } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -152,24 +152,17 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
     await requestDeletionAs({ personId, ip: null });
     await decideLeave(actor);
     await warmPool(6);
-    let release: () => void = () => undefined;
-    providerHold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let cleaned = false;
+    const hold = deferred<void>();
+    providerHold = hold.promise;
     const sending = drainOutbox();
     let cleaning: Promise<unknown> = Promise.resolve();
     try {
       await expect.poll(() => providerBusy).toBe(true);
-      cleaning = anonymizePersonAs(admin, personId)
-        .then(() => drainOutbox())
-        .then(() => {
-          cleaned = true;
-        });
+      cleaning = anonymizePersonAs(admin, personId).then(() => drainOutbox());
       // El segundo worker ya hizo lo que podía: terminó, o espera la fila de la persona.
-      await expect.poll(async () => cleaned || (await waitingForLock()) > 0).toBe(true);
+      await queuedForLock(1, cleaning);
     } finally {
-      release();
+      hold.resolve();
     }
     await Promise.all([sending, cleaning]);
     await drainOutbox();

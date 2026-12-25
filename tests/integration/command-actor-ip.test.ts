@@ -18,7 +18,7 @@ import {
 import { auditLog } from "@/modules/system/schema";
 import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
-import { settle } from "../helpers/next";
+import { formData, settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -100,10 +100,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
   it("una action audita con la IP del request: revocar el carnet propio", async () => {
     const personId = await seedSession("carnet.ip@eafit.edu.co");
     await getOrCreateCarnetToken(personId);
-    const form = new FormData();
-    form.set("confirm", "1");
-
-    const revoked = revokeCarnetAction(form);
+    const revoked = revokeCarnetAction(formData({ confirm: "1" }));
 
     expect(await settle(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
     expect(await audits("carnet-token.rotated")).toEqual([{ actorId: personId, ip: IP }]);
@@ -179,10 +176,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
 
   it("la baja de campañas confirmada en su página audita a nombre del dueño del token y con la IP del request", async () => {
     const { personId, token } = await seedUnsubscribeToken("baja.pagina@eafit.edu.co");
-    const form = new FormData();
-    form.set("token", token);
-
-    const confirmed = unsubscribeAction(form);
+    const confirmed = unsubscribeAction(formData({ token: token }));
 
     expect(await settle(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
     expect(await audits("notification-preference.unsubscribed")).toEqual([

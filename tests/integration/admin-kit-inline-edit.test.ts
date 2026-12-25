@@ -9,7 +9,7 @@ import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
-import { settle } from "../helpers/next";
+import { formData, settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
 // Edición en línea de una celda del kit (ADR-167): pasa por el mismo esquema y el mismo `update`
@@ -34,13 +34,7 @@ const initialForm: FormState = { ok: false, message: null, errors: {}, values: {
 const initial: InlineState = { ok: false, message: null, at: 0 };
 
 function form(resource: string, values: Record<string, string | string[]>): FormData {
-  const data = new FormData();
-  data.set("__resource", resource);
-  data.set("__returnTo", `/admin/${resource}`);
-  for (const [name, value] of Object.entries(values)) {
-    for (const item of Array.isArray(value) ? value : [value]) data.append(name, item);
-  }
-  return data;
+  return formData({ __resource: resource, __returnTo: `/admin/${resource}`, ...values });
 }
 
 function cell(resource: string, id: string, field: string, value: string): FormData {

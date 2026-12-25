@@ -1,10 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getResource } from "@/app/admin/_kit/registry";
-import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { closeDb, getDb } from "@/db/client";
 import { badgeDefinition, checkIn } from "@/modules/participation/schema";
-import { auditLog } from "@/modules/system/schema";
 import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import {
@@ -17,6 +15,7 @@ import {
   seedTerm,
 } from "../factories";
 import { adminActor } from "../factories/actor";
+import { exportAudits, requestExport } from "../helpers/admin-export";
 import { truncateAll } from "./db";
 
 // Un exporte tiene un tope de filas (ADR-118). Lo que pasa del tope no viaja, y el archivo y la
@@ -35,19 +34,6 @@ vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,
 }));
-
-function requestExport(key: string, query: string): Promise<Response> {
-  return exportCsv(new Request(`http://localhost/api/export/${key}?${query}`), {
-    params: Promise.resolve({ tipo: key }),
-  });
-}
-
-function exportAudits(key: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, after: auditLog.after })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "export.csv"), eq(auditLog.entityId, key)));
-}
 
 /** `count` movimientos de un punto para esa persona en ese término, cada uno un segundo más viejo. */
 async function seedPointEntries(personId: string, termId: string, count: number): Promise<void> {

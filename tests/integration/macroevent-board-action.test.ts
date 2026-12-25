@@ -8,7 +8,7 @@ import { createEvent } from "@/modules/events/domain/events";
 import { appointment } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { seedTerm, seedVeteran } from "../factories";
-import { settle } from "../helpers/next";
+import { formData, settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
 // La mesa de una edición queda en el término que contiene su fecha (ADR-060; ADR-118 regla
@@ -57,12 +57,7 @@ async function seedEdition(): Promise<{ eventId: string; editionId: string }> {
 }
 
 function boardForm(ids: { eventId: string; editionId: string }, personId: string): FormData {
-  const data = new FormData();
-  data.set("eventId", ids.eventId);
-  data.set("editionId", ids.editionId);
-  data.set("personId", personId);
-  data.set("roleCode", "GENERAL");
-  return data;
+  return formData({ ...ids, personId, roleCode: "GENERAL" });
 }
 
 describe("mesa directiva desde la edición", () => {

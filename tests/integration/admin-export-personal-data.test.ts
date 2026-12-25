@@ -1,7 +1,6 @@
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { listResources } from "@/app/admin/_kit/registry";
-import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { GET as exportOwnData } from "@/app/api/mis-datos/route";
 import { closeDb, getDb } from "@/db/client";
 import { callsResource } from "@/modules/crm/admin";
@@ -11,6 +10,7 @@ import { auditLog } from "@/modules/system/schema";
 import type { AnyResource } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
+import { exportAudits, requestExport } from "../helpers/admin-export";
 import { truncateAll } from "./db";
 
 // Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
@@ -40,19 +40,6 @@ const MINUTE = 60_000;
 /** Una sesión de ADMIN cuyo último paso de seguridad fue hace `minutes` minutos. */
 function adminSession(personId: string, minutes: number) {
   return adminActor(personId, { otpVerifiedAt: new Date(Date.now() - minutes * MINUTE) });
-}
-
-function requestExport(key: string): Promise<Response> {
-  return exportCsv(new Request(`http://localhost/api/export/${key}`), {
-    params: Promise.resolve({ tipo: key }),
-  });
-}
-
-function exportAudits(key: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, after: auditLog.after })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "export.csv"), eq(auditLog.entityId, key)));
 }
 
 describe("exportes del admin con nombres de personas", () => {

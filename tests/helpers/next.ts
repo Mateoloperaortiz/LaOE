@@ -31,3 +31,12 @@ export async function settle(action: Promise<unknown>): Promise<unknown> {
     return error instanceof Error ? error.message : error;
   }
 }
+
+/** Lo que manda un formulario; un valor en lista va una vez por elemento. */
+export function formData(values: Record<string, string | string[]>): FormData {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(values)) {
+    for (const item of [value].flat()) data.append(name, item);
+  }
+  return data;
+}

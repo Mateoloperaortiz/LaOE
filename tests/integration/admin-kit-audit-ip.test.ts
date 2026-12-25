@@ -8,7 +8,7 @@ import { auditLog } from "@/modules/system/schema";
 import type { FormState } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
-import { settle } from "../helpers/next";
+import { formData, settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
 // Lo que se escribe por el admin kit se audita con la IP del request (ADR-082; ADR-116 regla
@@ -36,11 +36,7 @@ const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
 const TARGET = "destino.kit@eafit.edu.co";
 
 function kitForm(values: Record<string, string>, resource = "permisos"): FormData {
-  const data = new FormData();
-  data.set("__resource", resource);
-  data.set("__returnTo", `/admin/${resource}`);
-  for (const [name, value] of Object.entries(values)) data.set(name, value);
-  return data;
+  return formData({ __resource: resource, __returnTo: `/admin/${resource}`, ...values });
 }
 
 function audits(action: string) {

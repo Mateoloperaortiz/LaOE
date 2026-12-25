@@ -8,7 +8,7 @@ import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember, seedTask } from "../factories";
 import { adminActor } from "../factories/actor";
-import { settle } from "../helpers/next";
+import { formData, settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
 // Vistas guardadas y acciones en lote del kit (ADR-170): una vista es una dirección con nombre, propia
@@ -35,12 +35,12 @@ async function adminSession(email: string): Promise<string> {
 }
 
 function viewForm(name: string, query: string, shared = false): FormData {
-  const data = new FormData();
-  data.set("__basePath", "/admin/tareas");
-  data.set("__query", query);
-  data.set("name", name);
-  if (shared) data.set("shared", "on");
-  return data;
+  return formData({
+    __basePath: "/admin/tareas",
+    __query: query,
+    name,
+    ...(shared ? { shared: "on" } : {}),
+  });
 }
 
 describe("vistas guardadas", () => {
@@ -75,9 +75,7 @@ describe("vistas guardadas", () => {
     expect(seen.map((view) => view.name)).toEqual(["Del equipo"]);
     const shared = seen[0];
     if (!shared) throw new Error("falta la compartida");
-    const data = new FormData();
-    data.set("__id", shared.id);
-    data.set("__returnTo", "/admin/tareas");
+    const data = formData({ __id: shared.id, __returnTo: "/admin/tareas" });
     expect(await settle(deleteViewAction(data))).toBe(
       `redirect:/admin/tareas?error=${encodeURIComponent(t("T-032"))}`,
     );
@@ -121,11 +119,12 @@ describe("acciones en lote", () => {
       .update(task)
       .set({ status: "DONE" })
       .where(eq(task.id, ids[2] ?? ""));
-    const data = new FormData();
-    data.set("__resource", "tareas");
-    data.set("__action", "done");
-    data.set("__returnTo", "/admin/tareas?status=OPEN");
-    for (const id of ids) data.append("ids", id);
+    const data = formData({
+      __resource: "tareas",
+      __action: "done",
+      __returnTo: "/admin/tareas?status=OPEN",
+      ids,
+    });
 
     const result = await settle(batchRowAction(data));
 
@@ -147,11 +146,12 @@ describe("acciones en lote", () => {
 
   it("una acción que el recurso no declaró para el lote no corre", async () => {
     await adminSession("lote.admin@eafit.edu.co");
-    const data = new FormData();
-    data.set("__resource", "permisos");
-    data.set("__action", "revoke");
-    data.set("__returnTo", "/admin/permisos");
-    data.append("ids", "cualquiera");
+    const data = formData({
+      __resource: "permisos",
+      __action: "revoke",
+      __returnTo: "/admin/permisos",
+      ids: "cualquiera",
+    });
 
     expect(await settle(batchRowAction(data))).toBe("redirect:/admin");
   });

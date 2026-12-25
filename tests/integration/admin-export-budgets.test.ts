@@ -1,5 +1,4 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { closeDb } from "@/db/client";
 import {
   approveBudgetAs,
@@ -11,12 +10,11 @@ import {
 import { tList } from "@/shared/copy";
 import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
+import { requestExport } from "../helpers/admin-export";
 import { truncateAll } from "./db";
 
 // El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con
-// su etiqueta (T-2286 y T-2202). Ninguna prueba lo nombraba (spec #242, «Testing Decisions»): esta
-// fija, pasando por la ruta, qué pieza literal de cada lista lleva cada fila, para que leer la
-// etiqueta por valor no le cambie una letra al archivo (ADR-126).
+// su etiqueta (T-2286 y T-2202), y no con el código (ADR-126).
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 
@@ -35,9 +33,7 @@ const admin = { personId: null, ip: null };
 
 /** Las filas del CSV, sin el BOM ni la cabecera, como un objeto por fila con las columnas del archivo. */
 async function exportedBudgets(): Promise<Record<string, string>[]> {
-  const response = await exportCsv(new Request("http://localhost/api/export/presupuestos"), {
-    params: Promise.resolve({ tipo: "presupuestos" }),
-  });
+  const response = await requestExport("presupuestos");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
   const [header = "", ...lines] = (await response.text()).replace(/^﻿/, "").trimEnd().split("\r\n");
