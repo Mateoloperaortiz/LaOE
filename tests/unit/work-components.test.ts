@@ -1,18 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { formatCount } from "@/shared/copy/format";
 import { BatchBar } from "@/shared/ui/BatchBar";
 import { buttonClass } from "@/shared/ui/Button";
 import { Checkbox, RadioGroup, Switch } from "@/shared/ui/Choice";
 import { ErrorSummary } from "@/shared/ui/ErrorSummary";
 import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
-import {
-  formatCount,
-  isTextEntry,
-  listCommand,
-  moveIndex,
-  selectionState,
-} from "@/shared/ui/list-navigation";
+import { isTextEntry, listCommand, moveIndex, selectionState } from "@/shared/ui/list-navigation";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState, ErrorState, LoadingState, Skeleton } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";

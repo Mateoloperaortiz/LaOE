@@ -8,11 +8,11 @@ import {
   type DeskSection,
 } from "@/app/admin/_kit/desk-items";
 import { t, tLabels, tList } from "@/shared/copy";
+import { formatCount } from "@/shared/copy/format";
 import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
-import { formatCount } from "@/shared/ui/list-navigation";
 import { EmptyState } from "@/shared/ui/States";
 
 // La Mesa (ADR-159): lo que le toca al actor, agrupado y con lo más urgente arriba en cada grupo.

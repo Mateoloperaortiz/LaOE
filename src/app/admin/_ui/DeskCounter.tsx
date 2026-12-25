@@ -1,8 +1,8 @@
 import { loadDesk } from "@/app/admin/_kit/desk";
 import { t, tList } from "@/shared/copy";
+import { formatCount } from "@/shared/copy/format";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { InboxIcon } from "@/shared/ui/icons/InboxIcon";
-import { formatCount } from "@/shared/ui/list-navigation";
 
 // El contador de la Mesa en la barra superior (ADR-159). Llega en streaming: el layout lo envuelve
 // en `Suspense` para que leer la Mesa no demore ninguna página, y mientras tanto se ve el enlace

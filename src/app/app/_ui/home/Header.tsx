@@ -2,9 +2,9 @@ import type { Actor } from "@/modules/identity";
 import { dayKeyFor } from "@/modules/participation";
 import { Elemento } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
+import { formatCount } from "@/shared/copy/format";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { BellIcon } from "@/shared/ui/icons/BellIcon";
-import { formatCount } from "@/shared/ui/list-navigation";
 
 export function Header({
   name,

@@ -5,6 +5,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { boardSeatLabel } from "@/modules/people";
 import { BOARD_COMMITTEE_STATES, boardComposition } from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
+import { formatCount } from "@/shared/copy/format";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
@@ -102,7 +103,7 @@ export default async function BoardCompositionPage({
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
   const [heading, intro] = tList("T-5078");
-  const [, , oneIssue, manyIssues, upToDate, seedMissing] = tList("T-5081");
+  const [, , one, other, upToDate, seedMissing] = tList("T-5081");
   if (!term) {
     return <ScreenHeader title={heading} description={t("T-827")} />;
   }
@@ -119,10 +120,7 @@ export default async function BoardCompositionPage({
       {issues === 0 ? (
         <Banner tone="success" title={upToDate} />
       ) : (
-        <Banner
-          tone="warning"
-          title={issues === 1 ? oneIssue : manyIssues.replace("{n}", String(issues))}
-        >
+        <Banner tone="warning" title={formatCount(issues, { one, other })}>
           {missing ? (
             <Link href="/admin/permanencia/grupos" className="underline">
               {seedMissing}
