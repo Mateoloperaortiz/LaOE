@@ -2,12 +2,10 @@
 
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { accessInputClass } from "@/shared/ui/field-class";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { activateAction } from "./actions";
 import { initialActivateState } from "./state";
-
-// El marco pone el tamaño de la letra; de `text-lg` queda el interlineado, que da el alto.
-const fieldClass = "px-4 py-3 text-lg";
 
 export function ActivateForm({ token }: { token: string }) {
   const [state, action, pending] = useGuardedActionState(
@@ -31,7 +29,7 @@ export function ActivateForm({ token }: { token: string }) {
           required
           aria-describedby="password-hint"
           aria-invalid={state.error ? true : undefined}
-          className={fieldClass}
+          className={accessInputClass}
         />
         <p id="password-hint" className="text-sm text-tinta-suave">
           {t("T-2105")}
@@ -49,7 +47,7 @@ export function ActivateForm({ token }: { token: string }) {
           required
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "activar-error" : undefined}
-          className={fieldClass}
+          className={accessInputClass}
         />
       </div>
       {state.error ? (
