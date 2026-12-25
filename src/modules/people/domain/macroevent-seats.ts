@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireFound } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
-import { getMacroeventEdition, isMacroeventSlug, macroeventRoleCodes } from "@/modules/events";
+import { getEditionRef, isMacroeventSlug, macroeventRoleCodes } from "@/modules/events";
 import { findTermContaining, getCurrentTerm, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
@@ -135,7 +135,7 @@ export async function addMacroeventDirector(
   override?: Override,
 ): Promise<{ id: string }> {
   const input = macroeventDirectorInputSchema.parse(raw);
-  const edition = await getMacroeventEdition(input.editionId, ctx.tx);
+  const edition = await getEditionRef(input.editionId, ctx.tx);
   if (!edition || !macroeventRoleCodes(edition.eventSlug).includes(input.roleCode)) {
     throw new DomainError(t("T-2351"), "roleCode");
   }
@@ -234,7 +234,7 @@ export async function requireEditionOfficer(
 ): Promise<void> {
   const offices = personId ? await myEditionOffices(personId, exec, now) : [];
   const holdsOffice = offices.some((row) => row.editionId === editionId && row.roleCode === role);
-  const edition = holdsOffice ? await getMacroeventEdition(editionId, exec) : null;
+  const edition = holdsOffice ? await getEditionRef(editionId, exec) : null;
   if (!edition || !isMacroeventSlug(edition.eventSlug)) {
     throw new DomainError(t("T-032"));
   }

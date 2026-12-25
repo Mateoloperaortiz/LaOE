@@ -1,5 +1,5 @@
 import type { CommandContext } from "@/db/tx";
-import { getEventRef, getMacroeventEdition } from "@/modules/events";
+import { getEditionRef, getEventRef } from "@/modules/events";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { isMacroeventGroup } from "./params";
@@ -10,7 +10,7 @@ export async function resolveGroupEvent(
   input: { kind: string; eventId?: string | undefined; editionId?: string | undefined },
 ): Promise<string | undefined> {
   if (!isMacroeventGroup(input.kind)) return input.eventId;
-  const edition = input.editionId ? await getMacroeventEdition(input.editionId, ctx.tx) : null;
+  const edition = input.editionId ? await getEditionRef(input.editionId, ctx.tx) : null;
   if (input.editionId && !edition) throw new DomainError(t("T-2353"));
   if (edition && input.eventId && input.eventId !== edition.eventId)
     throw new DomainError(t("T-2353"));

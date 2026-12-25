@@ -11,7 +11,7 @@ vi.mock("@/modules/identity", () => ({
 vi.mock("@/modules/events", () => ({
   MACROEVENT_SLUGS: ["inventiva"],
   listMacroevents: async () => [{ id: "event-sintetico", slug: "inventiva" }],
-  getMacroeventEdition: vi.fn(),
+  getEditionRef: vi.fn(),
 }));
 vi.mock("@/modules/terms", () => ({
   getTerm: async () => ({ id: "term-sintetico", permanenceClosedAt: null }),

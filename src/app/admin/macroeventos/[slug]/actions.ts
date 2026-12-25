@@ -6,7 +6,7 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { formChecked, formOptional, formText } from "@/app/_lib/form";
-import { getMacroeventEdition, listMacroevents, MACROEVENT_SLUGS } from "@/modules/events";
+import { getEditionRef, listMacroevents, MACROEVENT_SLUGS } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import {
   addMacroeventDirectorAs,
@@ -58,7 +58,7 @@ async function changeBoard(
   operation: BoardOperation,
   form: FormData,
 ): Promise<void> {
-  const edition = await getMacroeventEdition(recordIdSchema.parse(formText(form, "editionId")));
+  const edition = await getEditionRef(recordIdSchema.parse(formText(form, "editionId")));
   if (!edition || edition.eventId !== eventId) throw new DomainError(t("T-2353"));
   if (operation === "remove-director") {
     const appointmentId = recordIdSchema.parse(formText(form, "appointmentId"));

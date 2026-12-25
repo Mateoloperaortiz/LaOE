@@ -5,7 +5,7 @@ import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { appointmentChanged } from "@/domain-events/people";
-import { editionLabel, getMacroeventEdition, listEditionRefs } from "@/modules/events";
+import { editionLabel, getEditionRef, listEditionRefs } from "@/modules/events";
 import { listAllTerms } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -225,7 +225,7 @@ export async function removeAppointment(
     .where(eq(appointment.id, id));
   if (!reference || !ownsAppointment(reference, owner)) throw new DomainError(t("T-032"));
   if (reference.editionId) {
-    const edition = await getMacroeventEdition(reference.editionId, ctx.tx);
+    const edition = await getEditionRef(reference.editionId, ctx.tx);
     if (edition) await lockMacroeventGovernance(ctx.tx, edition.eventId);
   }
   // Quien reserva u opera bajo ese cargo termina primero (ADR-150); después se relee el dueño bajo la barrera.

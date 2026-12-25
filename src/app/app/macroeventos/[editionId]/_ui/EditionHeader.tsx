@@ -1,10 +1,8 @@
 import { withQuery } from "@/app/_lib/search";
-import { editionLabel, type getMacroeventEdition } from "@/modules/events";
+import { editionLabel } from "@/modules/events";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
-
-type Edition = NonNullable<Awaited<ReturnType<typeof getMacroeventEdition>>>;
 
 /** La vuelta a macroeventos y la cabecera de un trámite de la edición, con «nueva» si no está abierta. */
 export function EditionHeader({
@@ -14,7 +12,7 @@ export function EditionHeader({
   request,
 }: {
   title: string;
-  edition: Edition;
+  edition: { eventName: string; name: string };
   back: string;
   request: { path: string; label: string } | null;
 }) {

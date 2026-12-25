@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
-import { getMacroeventEdition, isMacroeventSlug } from "@/modules/events";
+import { getEditionRef, isMacroeventSlug } from "@/modules/events";
 import { findTermContaining, getCurrentTerm, getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn, todayKey } from "@/shared/lib/dates";
@@ -117,7 +117,7 @@ async function resolveMacroeventSource(
     )
     .limit(1);
   if (!row?.editionId) return null;
-  const edition = await getMacroeventEdition(row.editionId, exec);
+  const edition = await getEditionRef(row.editionId, exec);
   const term = await getTerm(row.termId, exec);
   if (!edition || !isMacroeventSlug(edition.eventSlug) || !term) return null;
   const editionTerm = await findTermContaining(dateKeyIn(APP_TIME_ZONE, edition.startsAt), exec);
@@ -217,7 +217,7 @@ async function setMacroeventDirector(
   input: ParsedDirector,
   now: Date,
 ): Promise<{ changed: boolean }> {
-  const edition = await getMacroeventEdition(scope.editionId, ctx.tx);
+  const edition = await getEditionRef(scope.editionId, ctx.tx);
   const term = edition
     ? await findTermContaining(dateKeyIn(APP_TIME_ZONE, edition.startsAt), ctx.tx)
     : null;
