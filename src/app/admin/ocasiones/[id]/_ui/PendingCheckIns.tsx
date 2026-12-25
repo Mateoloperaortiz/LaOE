@@ -1,5 +1,6 @@
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import type { CheckInRow } from "@/modules/participation";
+import { personNameOf } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { approveAllAction } from "../actions";
 import { DecideCheckIn } from "./DecideCheckIn";
@@ -28,7 +29,7 @@ export function PendingCheckIns({
             key={item.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-2"
           >
-            <span className="font-semibold">{people.get(item.personId)?.fullName.trim()}</span>
+            <span className="font-semibold">{personNameOf(people, item.personId)}</span>
             <div className="flex gap-2">
               <DecideCheckIn
                 checkIn={item}

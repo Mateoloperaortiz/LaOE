@@ -7,7 +7,7 @@ import { requireRow } from "@/db/rows";
 import { type Actor, type Executor, enqueueEvent, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { contractUploadExpires } from "@/domain-events/finance";
-import { listEditionRefs } from "@/modules/events";
+import { editionLabel, listEditionRefs } from "@/modules/events";
 import {
   type BoardDecision,
   currentSeatAuthority,
@@ -242,9 +242,7 @@ export async function listContracts(filter: ContractFilter) {
     const edition = row.editionId ? editions.get(row.editionId) : null;
     return {
       ...row,
-      scopeName: edition
-        ? [edition.eventName, edition.name].join(" · ")
-        : (names.get(row.committeeId ?? "") ?? ""),
+      scopeName: edition ? editionLabel(edition) : (names.get(row.committeeId ?? "") ?? ""),
       requestedByName: people.get(row.requestedById ?? "")?.fullName,
       decidedByName: people.get(row.decidedById ?? "")?.fullName,
     };

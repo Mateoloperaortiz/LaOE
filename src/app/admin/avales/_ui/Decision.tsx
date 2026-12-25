@@ -1,5 +1,5 @@
-import { APPOINTMENT_KINDS, type BoardSeat } from "@/modules/people";
-import { t, tLabels, tList } from "@/shared/copy";
+import { type BoardSeat, boardSeatLabel } from "@/modules/people";
+import { t, tList } from "@/shared/copy";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
@@ -46,10 +46,9 @@ export function Decision({
 }
 
 export function DecidedBy({ seat }: { seat: BoardSeat }) {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   return (
     <p className="text-sm text-tinta-secundaria">
-      {tList("T-5086")[3].replace("{cargo}", seats[seat])}
+      {tList("T-5086")[3].replace("{cargo}", boardSeatLabel(seat))}
     </p>
   );
 }

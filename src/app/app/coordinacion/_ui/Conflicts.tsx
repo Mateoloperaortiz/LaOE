@@ -1,6 +1,6 @@
 import type { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
-import { APPOINTMENT_KINDS } from "@/modules/people";
-import { tLabels, tList } from "@/shared/copy";
+import { boardSeatLabel } from "@/modules/people";
+import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { reportConflictAction, resolveConflictAction } from "../actions";
 import { LabeledText } from "./LabeledText";
@@ -13,7 +13,6 @@ export function PendingConflict({
   conflict: Awaited<ReturnType<typeof weeklyScheduleConflicts>>[number];
   day: string;
 }) {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const [, , , , attempts, send] = tList("T-5195");
   return (
     <form action={reportConflictAction} className="grid gap-2 rounded-tarjeta bg-superficie p-4">
@@ -22,7 +21,7 @@ export function PendingConflict({
       </h3>
       <p>
         {formatDateTime(conflict.startsAt)} – {formatDateTime(conflict.endsAt)} ·{" "}
-        {seats[conflict.seat]}
+        {boardSeatLabel(conflict.seat)}
       </p>
       <input type="hidden" name="fecha" value={day} />
       <input type="hidden" name="pairKey" value={conflict.pairKey} />
@@ -41,7 +40,6 @@ export function ReportedConflict({
   conflict: Awaited<ReturnType<typeof reportedConflictsFor>>[number];
   day: string;
 }) {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const [, , , , , , , resolution, saveResolution, pending, resolved] = tList("T-5195");
   const [closedLabel, closedText] = tList("T-5210");
   return (
@@ -51,7 +49,7 @@ export function ReportedConflict({
       </h4>
       <p>
         {!conflict.resolvedAt ? pending : conflict.resolvedById ? resolved : closedLabel} ·{" "}
-        {seats[conflict.seat]} · {formatDateTime(conflict.startsAt)} –{" "}
+        {boardSeatLabel(conflict.seat)} · {formatDateTime(conflict.startsAt)} –{" "}
         {formatDateTime(conflict.endsAt)}
       </p>
       <p>
@@ -64,8 +62,7 @@ export function ReportedConflict({
       )}
       {conflict.resolvedAt && conflict.resolvedById && (
         <p>
-          {conflict.resolvedByName} ·{" "}
-          {conflict.resolvedAs === "PRESIDENCY" ? seats.PRESIDENT : seats[conflict.seat]} ·{" "}
+          {conflict.resolvedByName} · {boardSeatLabel(conflict.seat, conflict.resolvedAs)} ·{" "}
           {formatDateTime(conflict.resolvedAt)}
           <br />
           {conflict.resolution}

@@ -85,9 +85,7 @@ export async function runReminders(now = new Date()): Promise<RemindersResult> {
   }
   const byId = new Map(occasions.map((row) => [row.id, row]));
   const audience = await loadAudience(term.id);
-  const committees = await listCommitteesByIds([
-    ...new Set(occasions.map((row) => row.committeeId).filter((id) => id !== null)),
-  ]);
+  const committees = await listCommitteesByIds(occasions.map((row) => row.committeeId));
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   let enqueued = 0;
   for (const item of due) {

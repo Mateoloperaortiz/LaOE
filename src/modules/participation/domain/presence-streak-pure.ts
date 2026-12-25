@@ -3,6 +3,7 @@ import type { PresencePauseReason, PresenceStreak, PresenceWeek } from "../prese
 import {
   type AttendanceExtent,
   type CheckInStatus,
+  ELIGIBLE_STATUSES,
   isCompleteAttendance,
   type MembershipRef,
 } from "./check-in-pure";
@@ -87,8 +88,7 @@ function wasAttended({ member, now }: WeekScope, row: PresenceOccasionFact): boo
 
 function wasInvited({ term, member, joinedAt }: WeekScope, row: PresenceOccasionFact): boolean {
   if (!member || row.startsAt < joinedAt) return false;
-  const status = statusAt(member, row.startsAt);
-  if (status !== "ACTIVE" && status !== "HONORARY") return false;
+  if (!ELIGIBLE_STATUSES.includes(statusAt(member, row.startsAt))) return false;
   if (row.newMembersOnly && member.firstTermId !== term.id) return false;
   return (
     !row.committeeId ||

@@ -6,7 +6,7 @@ import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { getEdition } from "@/modules/events";
 import { getSubmission } from "@/modules/forms";
-import { getMembershipRef } from "@/modules/people";
+import { isOperative } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -23,7 +23,7 @@ import {
   competitionSupport,
   competitionTeam,
 } from "../schema";
-import { assertOperator, type CompetitionActor, OPERATING_STATUSES } from "./access";
+import { assertOperator, type CompetitionActor } from "./access";
 import { generateTeamCode, hashTeamCode } from "./codes-pure";
 import {
   assertDirector,
@@ -466,8 +466,7 @@ export async function assignStaff(
       : [];
     if (!base) throw new DomainError(t("T-2764"), "baseId");
   }
-  const membership = await getMembershipRef(input.personId, ctx.tx);
-  if (!membership || !OPERATING_STATUSES.has(membership.status)) {
+  if (!(await isOperative(input.personId, ctx.tx))) {
     throw new DomainError(t("T-2796"), "personId");
   }
   try {

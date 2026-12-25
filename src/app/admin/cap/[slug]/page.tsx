@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { personNames } from "@/app/admin/_kit/person-names";
+import { holdsPresidency } from "@/app/_authz/seats";
+import { personNames } from "@/app/_lib/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
-import { currentSeatAuthority, listCommitteesForSelection } from "@/modules/people";
+import { listCommitteesForSelection } from "@/modules/people";
 import { listCommitteeLog, listCompanions, templateQuestions } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { tList } from "@/shared/copy";
@@ -29,15 +30,14 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const term = await getCurrentTerm();
   if (!committee || !term) notFound();
   const query = await searchParams;
-  const [companions, log, planQuestions, meetingQuestions, presidency] = await Promise.all([
+  const [companions, log, planQuestions, meetingQuestions] = await Promise.all([
     listCompanions(term.id),
     listCommitteeLog(committee.id),
     templateQuestions("CAP_PLAN"),
     templateQuestions("CAP_MEETING"),
-    currentSeatAuthority(roles.actor.personId, "PRESIDENT"),
   ]);
   const companionId = companions.get(committee.id);
-  const writes = presidency === "HOLDER" || companionId === roles.actor.personId;
+  const writes = holdsPresidency(roles) || companionId === roles.actor.personId;
   const names = await personNames([companionId, ...log.map((entry) => entry.authorId)]);
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "CAP_PLAN" && entry.month === month);

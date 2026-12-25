@@ -19,7 +19,7 @@ import type {
   RewardBreakdown,
   RewardCaps,
 } from "../gamification-types";
-import type { MembershipRef } from "./check-in-pure";
+import { ELIGIBLE_STATUSES, type MembershipRef } from "./check-in-pure";
 import type { OccasionCategory, OccasionKind } from "./occasion-pure";
 
 // Reglas puras de la gamificación (ADR-067): sin I/O. Las claves de día y semana usan el día civil
@@ -144,7 +144,7 @@ export function audienceIncludes(
   },
   member: (MembershipRef & { committeeIds: readonly string[] }) | null,
 ): boolean {
-  if (!member || (member.status !== "ACTIVE" && member.status !== "HONORARY")) {
+  if (!member || !ELIGIBLE_STATUSES.includes(member.status)) {
     return false;
   }
   switch (challenge.audience) {

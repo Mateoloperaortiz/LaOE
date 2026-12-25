@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { editionLabel } from "@/modules/events";
 import { ticketCounts } from "@/modules/forms";
 import { requireAdminActor } from "@/modules/identity";
 import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
@@ -25,7 +26,7 @@ export default async function EntradaPage({
     <div className="flex max-w-2xl flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="admin-page-title">
-          {titulo} · {edicion.eventName} · {edicion.name}
+          {titulo} · {editionLabel(edicion)}
         </h1>
         <p className="text-tinta-secundaria">{explicacion}</p>
       </header>

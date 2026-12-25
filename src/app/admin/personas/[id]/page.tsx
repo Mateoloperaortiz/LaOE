@@ -30,7 +30,7 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { listAllTerms, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { isTab, isTimelineFilter, MAIN_KINDS, type Tab, tabLabels } from "./_ui/etiquetas";
+import { MAIN_KINDS, TABS, type Tab, TIMELINE_FILTERS, tabLabels } from "./_ui/etiquetas";
 import { Paneles } from "./_ui/Paneles";
 import { PersonHeader } from "./_ui/PersonHeader";
 import { PersonTabs } from "./_ui/PersonTabs";
@@ -70,7 +70,7 @@ export default async function PersonaPage({
     notFound();
   }
   const requested = single(search.pestana);
-  const tab: Tab = isTab(requested) ? requested : "resumen";
+  const tab = TABS.find((key) => key === requested) ?? "resumen";
   const accion = single(search.accion);
   if (accion === "anonimizar") {
     requireStepUp(actor, personHref(id, tab, { accion }));
@@ -176,7 +176,7 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       return <TabSolicitudes personId={personId} />;
     case "linea": {
       const requested = single(search.tipo);
-      const filter = isTimelineFilter(requested) ? requested : "ALL";
+      const filter = TIMELINE_FILTERS.find((key) => key === requested) ?? "ALL";
       return (
         <TabLinea
           personId={personId}

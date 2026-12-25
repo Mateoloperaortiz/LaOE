@@ -4,7 +4,7 @@ import { single, withQuery } from "@/app/_lib/search";
 import { pageOf } from "@/app/admin/_kit/list-view";
 import { requireAdminActor } from "@/modules/identity";
 import { listLedger } from "@/modules/participation";
-import { getPeopleByIds, searchPeople } from "@/modules/people";
+import { getPeopleByIds, personNameOf, searchPeople } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
@@ -58,13 +58,10 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
     }),
   ]);
   const people = await getPeopleByIds([
-    ...new Set(
-      [personId, ...ledger.rows.flatMap((row) => [row.personId, row.createdById ?? ""])].filter(
-        Boolean,
-      ),
-    ),
+    personId,
+    ...ledger.rows.flatMap((row) => [row.personId, row.createdById]),
   ]);
-  const nameOf = (id: string) => people.get(id)?.fullName.trim() ?? "";
+  const nameOf = (id: string) => personNameOf(people, id);
   const totalPages = Math.max(1, Math.ceil(ledger.total / PAGE_SIZE));
   const hrefFor = ledgerLinks(query, page);
   const backHref = hrefFor({});

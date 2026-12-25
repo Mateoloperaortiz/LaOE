@@ -1,3 +1,4 @@
+import { canParticipate } from "@/modules/people";
 import type { Actor, ActorPermission } from "./actor";
 import { ForbiddenError } from "./errors";
 import { STEP_UP_WINDOW_MS } from "./pure";
@@ -8,7 +9,7 @@ import { STEP_UP_WINDOW_MS } from "./pure";
 
 /** Los permisos guardados no habilitan operaciones mientras la persona está en licencia. */
 export function canOperate(actor: Actor): boolean {
-  return actor.membershipStatus === "ACTIVE" || actor.membershipStatus === "HONORARY";
+  return canParticipate(actor.membershipStatus);
 }
 
 export function hasPermission(

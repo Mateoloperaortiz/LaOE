@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { holdsPresidency } from "@/app/_authz/seats";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
-import { currentSeatAuthority, listMacroeventRoles } from "@/modules/people";
+import { listMacroeventRoles } from "@/modules/people";
 import { FOLLOW_UP_KINDS, roleQuestions, templateQuestions } from "@/modules/permanence";
 import { tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -53,7 +54,7 @@ function TemplateForm({
 
 export default async function Page({ searchParams }: PageProps<"/admin/cap/plantillas">) {
   const roles = await requireAdminAreaRoles("/admin/cap/plantillas");
-  if ((await currentSeatAuthority(roles.actor.personId, "PRESIDENT")) !== "HOLDER") {
+  if (!holdsPresidency(roles)) {
     redirect("/admin/cap");
   }
   const query = await searchParams;

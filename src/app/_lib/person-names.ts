@@ -4,6 +4,6 @@ import { getPeopleByIds } from "@/modules/people";
 export async function personNames(
   ids: (string | null | undefined)[],
 ): Promise<Map<string, string>> {
-  const people = await getPeopleByIds([...new Set(ids.filter((id) => typeof id === "string"))]);
+  const people = await getPeopleByIds(ids);
   return new Map([...people].map(([id, person]) => [id, person.fullName]));
 }

@@ -20,6 +20,7 @@ import {
   listAllSegments,
   listLiveConsentHolders,
   listMailingRefs,
+  personContactOf,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -338,8 +339,7 @@ export async function listRecipients(
   return {
     rows: rows.map((row) => ({
       ...row,
-      personName: people.get(row.personId)?.fullName.trim() ?? "",
-      email: people.get(row.personId)?.email ?? "",
+      ...personContactOf(people, row.personId),
     })),
     total,
   };

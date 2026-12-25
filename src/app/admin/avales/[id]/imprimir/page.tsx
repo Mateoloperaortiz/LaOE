@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { decidesAs } from "@/app/_authz/seats";
+import { personNames } from "@/app/_lib/person-names";
 import { findPublishedCrisisProtocol } from "@/modules/content";
 import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
@@ -11,7 +12,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { AvalHistoria, RiesgoRojo } from "../../../_kit/aval";
 import { Fact } from "../../../_kit/facts";
-import { personNames } from "../../../_kit/person-names";
 import { DecisionFacts } from "../../_ui/DecisionFacts";
 
 // El aval de evento en una hoja para imprimir o guardar en PDF (ADR-197), con la versión vigente,

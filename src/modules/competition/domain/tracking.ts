@@ -162,9 +162,7 @@ async function trackerBases({
   judges,
   graders,
 }: TrackerRows): Promise<Map<string, TrackerBase>> {
-  const people = await getPeopleByIds([
-    ...new Set([...judges, ...graders].map((row) => row.personId)),
-  ]);
+  const people = await getPeopleByIds([...judges, ...graders].map((row) => row.personId));
   const namesByBase = (rows: ReadonlyArray<{ baseId: string | null; personId: string }>) =>
     groupBy(
       rows,

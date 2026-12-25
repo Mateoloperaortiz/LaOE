@@ -1,5 +1,5 @@
 import { single } from "@/app/_lib/search";
-import { listEditionsByCommittee } from "@/modules/events";
+import { editionLabel, listEditionsByCommittee } from "@/modules/events";
 import {
   listCommitteeScores,
   listOccasions,
@@ -240,7 +240,7 @@ async function Editions({ committeeId }: { committeeId: string }) {
         empty={t("T-256")}
         items={editions.map((row) => ({
           id: row.id,
-          title: `${row.eventName} · ${row.name}`,
+          title: editionLabel(row),
           date: formatDate(row.startsAt),
         }))}
       />

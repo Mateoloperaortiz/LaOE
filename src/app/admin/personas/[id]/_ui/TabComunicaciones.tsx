@@ -9,7 +9,7 @@ import {
 } from "@/modules/comms";
 import { channelLabel, kindLabel, statusLabel } from "@/modules/comms/admin";
 import { type Actor, getCarnetMetadata } from "@/modules/identity";
-import type { Person360 } from "@/modules/people";
+import { canParticipate, type Person360 } from "@/modules/people";
 import { listPassesFor, type WalletPassRecord } from "@/modules/wallet";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
@@ -28,7 +28,6 @@ export async function TabComunicaciones({ data, actor }: { data: Person360; acto
     listPassesFor(personId),
     getCarnetMetadata(personId),
   ]);
-  const status = data.membership?.status;
   // Emiten ADMIN y BOARD, y nunca para sí mismos (ADR-051).
   const canIssue =
     (actor.isAdmin || actor.permissions.some((item) => item.code === "BOARD")) &&
@@ -39,7 +38,7 @@ export async function TabComunicaciones({ data, actor }: { data: Person360; acto
       <Wallet
         personId={personId}
         passes={passes}
-        canRevoke={carnet !== null && (status === "ACTIVE" || status === "HONORARY")}
+        canRevoke={carnet !== null && canParticipate(data.membership?.status)}
         canIssue={canIssue}
       />
       {messages.length === 0 ? (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
-import { getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { type ImportJobRow, listImportJobs } from "@/modules/system";
 import { termCodesById } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
@@ -43,9 +43,7 @@ function resumen(job: ImportJobRow): string {
 export default async function ImportacionesPage() {
   await requireAdminActor("/admin/sistema/importaciones");
   const [jobs, termCode] = await Promise.all([listImportJobs(), termCodesById()]);
-  const people = await getPeopleByIds(
-    jobs.flatMap((job) => (job.createdById ? [job.createdById] : [])),
-  );
+  const people = await getPeopleByIds(jobs.map((job) => job.createdById));
   const columnas = tList("T-492");
   const estados = tList("T-493");
   return (
@@ -93,9 +91,7 @@ export default async function ImportacionesPage() {
                     {formatDateTime(job.createdAt)}
                   </td>
                   <td data-label={columnas[6]} className="px-3 py-2">
-                    {job.createdById
-                      ? (people.get(job.createdById)?.fullName?.trim() ?? "")
-                      : t("T-515")}
+                    {job.createdById ? personNameOf(people, job.createdById) : t("T-515")}
                   </td>
                 </tr>
               ))}

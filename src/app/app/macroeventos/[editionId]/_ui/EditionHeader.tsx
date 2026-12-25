@@ -1,5 +1,5 @@
 import { withQuery } from "@/app/_lib/search";
-import type { getMacroeventEdition } from "@/modules/events";
+import { editionLabel, type getMacroeventEdition } from "@/modules/events";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
@@ -28,7 +28,7 @@ export function EditionHeader({
       </Link>
       <ScreenHeader
         title={title}
-        description={`${edition.eventName} · ${edition.name}`}
+        description={editionLabel(edition)}
         actions={
           request ? (
             <Link href={withQuery(request.path, { nueva: "1" })} className={buttonClass({})}>

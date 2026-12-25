@@ -1,9 +1,8 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, readSnapshot, runCommand } from "@/db/tx";
 import { canParticipate, listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -135,42 +134,39 @@ export async function createMeetingPollAs(actor: Actor, input: unknown) {
 }
 
 export async function getMeetingPollAs(actor: Actor, pollId: string) {
-  return getDb().transaction(
-    async (tx) => {
-      const { poll, group, member } = await authorizedPoll(tx, actor, pollId);
-      const people = await listAvailabilityPeople(tx, group.personIds);
-      const responses = people.length
-        ? await tx
-            .select()
-            .from(meetingAvailability)
-            .where(
-              and(
-                eq(meetingAvailability.pollId, poll.id),
-                inArray(
-                  meetingAvailability.personId,
-                  people.map((person) => person.personId),
-                ),
+  return readSnapshot(async (tx) => {
+    const { poll, group, member } = await authorizedPoll(tx, actor, pollId);
+    const people = await listAvailabilityPeople(tx, group.personIds);
+    const responses = people.length
+      ? await tx
+          .select()
+          .from(meetingAvailability)
+          .where(
+            and(
+              eq(meetingAvailability.pollId, poll.id),
+              inArray(
+                meetingAvailability.personId,
+                people.map((person) => person.personId),
               ),
-            )
-        : [];
-      return {
-        termId: poll.termId,
-        poll: {
-          id: poll.id,
-          title: poll.title,
-          dates: poll.dates,
-          startMinute: poll.startMinute,
-          endMinute: poll.endMinute,
-          closed: pollIsClosed(poll),
-          canClose: poll.createdById === member.personId && canParticipate(member.status),
-        },
-        group: { type: group.type, id: group.id, name: group.name },
-        own: responses.find((response) => response.personId === member.personId) ?? null,
-        comparison: compareAvailability(people, responses, poll.dates.length * SLOTS_PER_DAY),
-      };
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+            ),
+          )
+      : [];
+    return {
+      termId: poll.termId,
+      poll: {
+        id: poll.id,
+        title: poll.title,
+        dates: poll.dates,
+        startMinute: poll.startMinute,
+        endMinute: poll.endMinute,
+        closed: pollIsClosed(poll),
+        canClose: poll.createdById === member.personId && canParticipate(member.status),
+      },
+      group: { type: group.type, id: group.id, name: group.name },
+      own: responses.find((response) => response.personId === member.personId) ?? null,
+      comparison: compareAvailability(people, responses, poll.dates.length * SLOTS_PER_DAY),
+    };
+  });
 }
 
 export async function saveMeetingAvailabilityAs(actor: Actor, input: unknown) {

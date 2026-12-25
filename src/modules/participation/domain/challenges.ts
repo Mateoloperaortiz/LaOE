@@ -5,21 +5,23 @@ import { type Page, type PageRequest, requireFound, requireRow, writtenRow } fro
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { challengePublished, challengeRejected } from "@/domain-events/participation";
-import { getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
-import type {
-  BoosterKind,
-  CampaignPercent,
-  ChallengeAudience,
-  ChallengeKind,
-  ChallengeState,
-  MemberChallengeStatus,
-  ParticipationStatus,
-  RewardBreakdown,
-  RewardStatus,
+import {
+  type BoosterKind,
+  type CampaignPercent,
+  CHALLENGE_AUDIENCES,
+  CHALLENGE_KINDS,
+  type ChallengeAudience,
+  type ChallengeKind,
+  type ChallengeState,
+  type MemberChallengeStatus,
+  type ParticipationStatus,
+  type RewardBreakdown,
+  type RewardStatus,
 } from "../gamification-types";
 import {
   boostCampaign,
@@ -33,7 +35,6 @@ import {
 } from "../schema";
 import { audienceIncludes, challengeState, memberChallengeStatus } from "./gamification-pure";
 import { resolveMemberContext } from "./member-context";
-import { nameOf } from "./person-names";
 import { extraPercent, type RewardBoosts, type RewardRow, releaseReward } from "./rewards";
 
 // Retos relámpago (ADR-067): el editor del admin escribe borradores; publicar congela formato,
@@ -78,10 +79,10 @@ export const challengeInputSchema = z.preprocess(
   withoutForeignQuestions,
   z
     .object({
-      kind: z.enum(["PRESENTIAL", "TRIVIA", "EVIDENCE"]),
+      kind: z.enum(CHALLENGE_KINDS),
       title: z.string().trim().min(1).max(120),
       description: z.string().max(4000).default(""),
-      audience: z.enum(["ALL", "NEW", "VETERAN", "COMMITTEES"]).default("ALL"),
+      audience: z.enum(CHALLENGE_AUDIENCES).default("ALL"),
       audienceCommitteeIds: z.array(z.string().trim().min(1).max(80)).max(60).default([]),
       opensAt: z.coerce.date(),
       closesAt: z.coerce.date(),
@@ -551,7 +552,7 @@ export async function listParticipantRows(
   return rows.map((row) => ({
     ...row,
     personId: row.participation.personId,
-    personName: nameOf(people, row.participation.personId),
+    personName: personNameOf(people, row.participation.personId),
     files: filesByParticipation.get(row.participation.id) ?? [],
   }));
 }

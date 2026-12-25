@@ -5,6 +5,7 @@ import type { Actor } from "@/modules/identity";
 import { buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
 import type { RowAction } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { batchRowAction, saveResourceAction } from "./actions";
@@ -16,7 +17,7 @@ import { resourceFields } from "./resource-fields";
 
 function selectedIds(ids: SearchParams[string]): string[] {
   const all = (Array.isArray(ids) ? ids : [ids ?? ""]).flatMap((item) => item.split(","));
-  return [...new Set(all.filter(Boolean))].slice(0, BATCH_LIMIT);
+  return uniqueIds(all).slice(0, BATCH_LIMIT);
 }
 
 /** La vista previa de un lote: qué filas entran y a cuáles no les aplica la acción. */

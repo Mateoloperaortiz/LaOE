@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import { canParticipate, getMembershipRef } from "@/modules/people";
+import { isOperative } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { assemblyPoll, assemblyTally, assemblyVoter, checkIn, occasion } from "../schema";
@@ -165,7 +165,7 @@ async function isPresent(personId: string, occasionId: string): Promise<boolean>
     )
     .limit(1);
   if (!present) return false;
-  return canParticipate((await getMembershipRef(personId))?.status);
+  return isOperative(personId);
 }
 
 /** Votar en una consulta abierta. */

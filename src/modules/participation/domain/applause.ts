@@ -4,14 +4,18 @@ import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, runCommand } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { committeeMembersAmong, getPeopleByIds, socialVisibleIds } from "@/modules/people";
+import {
+  committeeMembersAmong,
+  getPeopleByIds,
+  personNameOf,
+  socialVisibleIds,
+} from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { applause } from "../schema";
 import { dayKeyFor, GAMIFICATION_TIMEZONE } from "./gamification-pure";
-import { nameOf } from "./person-names";
 
 // Aplausos entre miembros de un comité (ADR-176): un mensaje corto a alguien del mismo comité en el
 // semestre, hasta cinco al día. Quien lo recibe siempre lo ve; en el muro solo sale si los dos tienen
@@ -113,8 +117,8 @@ async function withNames(
   const people = await getPeopleByIds(rows.flatMap((row) => [row.fromPersonId, row.toPersonId]));
   return rows.map((row) => ({
     ...row,
-    fromName: nameOf(people, row.fromPersonId),
-    toName: nameOf(people, row.toPersonId),
+    fromName: personNameOf(people, row.fromPersonId),
+    toName: personNameOf(people, row.toPersonId),
   }));
 }
 

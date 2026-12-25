@@ -12,6 +12,7 @@ import {
   getPeopleByIds,
   listAllCommittees,
   listTermCommitteeMembers,
+  personNameOf,
   searchMembersByName,
 } from "@/modules/people";
 import { groupBy } from "@/shared/lib/group-by";
@@ -44,7 +45,7 @@ export async function loadOccasionConsole(
     results,
     entries: checkIns.map((checkIn) => ({
       checkIn,
-      name: people.get(checkIn.personId)?.fullName.trim(),
+      name: personNameOf(people, checkIn.personId),
       committees: committeesOf.get(checkIn.personId) ?? [],
       excuse: excuseStates.get(checkIn.personId),
     })),

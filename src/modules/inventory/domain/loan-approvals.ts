@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -16,6 +15,7 @@ import {
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   inventoryItem,
   inventoryLoanApproval,
@@ -90,9 +90,7 @@ function loanWindow(input: LoanInput, eventStartsOn: string, now: Date) {
 
 export function requestLoanApprovalAs(actor: Actor, raw: LoanRequest, now = new Date()) {
   const input = requestSchema.parse(raw);
-  const fingerprint = createHash("sha256")
-    .update(JSON.stringify({ ...input, lines: orderedLines(input.lines) }))
-    .digest("hex");
+  const fingerprint = sha256Hex(JSON.stringify({ ...input, lines: orderedLines(input.lines) }));
   return runCommand(actor, async (ctx) => {
     const personId = await lockActors(ctx.tx, actor);
     const [prior] = await ctx.tx

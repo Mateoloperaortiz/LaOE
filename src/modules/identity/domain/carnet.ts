@@ -1,5 +1,5 @@
 import { getEnv } from "@/env";
-import { canParticipate, getMembershipRef } from "@/modules/people";
+import { isOperative } from "@/modules/people";
 import {
   CARNET_TOKEN,
   type SignedCarnet,
@@ -13,8 +13,7 @@ import { ForbiddenError } from "./errors";
 // El carnet de la persona con sesión (ADR-034): el secreto vive aquí, nunca en src/app.
 
 export async function issueCarnet(personId: string, now = new Date()): Promise<SignedCarnet> {
-  const member = await getMembershipRef(personId);
-  if (!canParticipate(member?.status)) throw new ForbiddenError();
+  if (!(await isOperative(personId))) throw new ForbiddenError();
   return signCarnet(personId, { secret: getEnv().SESSION_SECRET, now });
 }
 

@@ -1,6 +1,6 @@
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { type CalendarLayer, daysCovered } from "@/app/admin/_kit/calendar-grid";
-import { listEditionsBetween } from "@/modules/events";
+import { editionLabel, listEditionsBetween } from "@/modules/events";
 import { isLiveReservation, listReservations } from "@/modules/inventory";
 import { dayKeyFor, listOccasionsBetween } from "@/modules/participation";
 import { type BoardCalendarArea, listBoardEventsBetween } from "@/modules/people";
@@ -60,7 +60,7 @@ async function editionItems({ from, to, days }: Range) {
   return (await listEditionsBetween(from, to)).map((row) => ({
     id: row.id,
     layer: "EDITION" as const,
-    title: `${row.eventName} · ${row.name}`,
+    title: editionLabel(row),
     time: null,
     href: `/admin/eventos/${row.eventId}/ediciones?editar=${row.id}`,
     days: daysCovered(dayKeyFor(row.startsAt), dayKeyFor(row.endsAt ?? row.startsAt), days),

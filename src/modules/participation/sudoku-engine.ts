@@ -117,5 +117,5 @@ export function sudokuReward(difficulty: SudokuDifficulty, assisted: boolean): n
 }
 
 export function isSudokuDifficulty(value: string): value is SudokuDifficulty {
-  return (SUDOKU_DIFFICULTIES as readonly string[]).includes(value);
+  return SUDOKU_DIFFICULTIES.some((difficulty) => difficulty === value);
 }

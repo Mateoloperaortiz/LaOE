@@ -1,10 +1,15 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { BOARD_SEATS, type BoardSeat, listAppointmentsForTerm } from "@/modules/people";
+import {
+  BOARD_SEATS,
+  type BoardSeat,
+  isBoardSeat,
+  isOperative,
+  listAppointmentsForTerm,
+} from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
 import { liveMembersOf, WORK_COMMITTEES } from "./groups";
 import { loadPersonNames } from "./names";
-import { isOperative } from "./work-committees";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos de los Estatutos (art. 21),
 // en ese orden, con quién los tiene y el comité de trabajo que dirige cada uno (art. 43 par. 1). Es una
@@ -87,12 +92,11 @@ async function loadCommitteeGroups(termId: string, codes: string[]) {
 }
 
 export async function boardComposition(termId: string): Promise<BoardComposition> {
-  const seatKinds: readonly string[] = BOARD_SEATS;
   const appointments = (await listAppointmentsForTerm(termId)).filter((row) =>
-    seatKinds.includes(row.kind),
+    isBoardSeat(row.kind),
   );
   const catalog = WORK_COMMITTEES.filter(
-    (item) => item.leaderKind !== null && seatKinds.includes(item.leaderKind),
+    (item) => item.leaderKind !== null && isBoardSeat(item.leaderKind),
   );
   const groups = await loadCommitteeGroups(
     termId,

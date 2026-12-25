@@ -45,6 +45,7 @@ import {
   committeeProfileSchema,
   getPeopleByIds,
   listCommitteeRoles,
+  personNameOf,
   type RoleView,
   removalRequestSchema,
   requestCommitteeRemovalAs,
@@ -230,7 +231,7 @@ export async function addMemberAction(formData: FormData): Promise<void> {
   );
   await attempt(origin.back, () => addCommitteeMemberAs(actor, scope, context, input));
   const people = await getPeopleByIds([input.personId]);
-  finish(origin, { agregado: people.get(input.personId)?.fullName?.trim() ?? "" });
+  finish(origin, { agregado: personNameOf(people, input.personId) });
 }
 
 export async function setRolesAction(formData: FormData): Promise<void> {

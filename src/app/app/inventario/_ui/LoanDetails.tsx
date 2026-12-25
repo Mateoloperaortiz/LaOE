@@ -1,5 +1,5 @@
 import { LOAN_PURPOSES, type listLoanApprovals, loanEnd } from "@/modules/inventory";
-import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 export function LoanDetails({
@@ -8,7 +8,6 @@ export function LoanDetails({
   row: Awaited<ReturnType<typeof listLoanApprovals>>[number];
 }) {
   const l = tList("T-5189");
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const purpose = tLabels("T-5220", LOAN_PURPOSES)[row.purpose];
   return (
     <div className="grid gap-2">
@@ -46,8 +45,8 @@ export function LoanDetails({
       </ul>
       {row.decidedAt && (
         <p>
-          {row.decidedByName} · {row.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN}{" "}
-          · {formatDateTime(row.decidedAt)} {row.decisionNote}
+          {row.decidedByName} · {boardSeatLabel("VP_ADMIN", row.decidedAs)} ·{" "}
+          {formatDateTime(row.decidedAt)} {row.decisionNote}
         </p>
       )}
     </div>

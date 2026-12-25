@@ -6,8 +6,8 @@ import { listCreativeApprovals } from "@/modules/comms";
 import { listContracts } from "@/modules/finance";
 import {
   currentSeatAuthority,
-  getMembershipRef,
   getPeopleByIds,
+  isOperative,
   listAllCommittees,
   listCommitteeIdsForPersonInTerm,
   listMyCommitteeCapabilities,
@@ -19,7 +19,6 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { brandCommitment, brandCommitmentUpdate } from "../schema";
 import {
   allowedBrandUpdates,
@@ -32,8 +31,7 @@ import {
 // ADR-219. Se comprueba el cargo específico, incluida la codirección, y la pertenencia
 // que lo sostiene. Tener permiso técnico para administrar la cartelera no asigna una marca.
 async function assignments(personId: string, termId: string, exec: Executor) {
-  const member = await getMembershipRef(personId, exec);
-  if (!member || !["ACTIVE", "HONORARY"].includes(member.status)) return [];
+  if (!(await isOperative(personId, exec))) return [];
   const roles = await listMyCommitteeCapabilities(personId, termId, exec);
   if (!roles.length) return [];
   const ids = await listCommitteeIdsForPersonInTerm(personId, termId, exec);
@@ -179,14 +177,12 @@ export async function getBrandCommitment(personId: string, id: string, now = new
     .where(eq(brandCommitmentUpdate.commitmentId, row.id))
     .orderBy(desc(brandCommitmentUpdate.revision));
   const [people, committees, contracts, pieces] = await Promise.all([
-    getPeopleByIds(
-      uniqueIds([
-        row.marketingId,
-        row.liaisonId,
-        row.createdById,
-        ...history.map((item) => item.authorId),
-      ]),
-    ),
+    getPeopleByIds([
+      row.marketingId,
+      row.liaisonId,
+      row.createdById,
+      ...history.map((item) => item.authorId),
+    ]),
     listAllCommittees(),
     row.contractId ? signedContracts(row.committeeId) : [],
     allowed.DELIVER || history.some((entry) => entry.creativeId)

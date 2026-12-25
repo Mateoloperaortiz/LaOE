@@ -20,7 +20,7 @@ import {
   requestLoanApprovalAs,
   reserveAs,
 } from "@/modules/inventory";
-import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
@@ -63,8 +63,7 @@ function reservation(row: Reservation, own: boolean): MobileRow {
 type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
 
 function approvalDetail(row: MemberLoan["row"]): string {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS),
-    purposes = tLabels("T-5220", LOAN_PURPOSES);
+  const purposes = tLabels("T-5220", LOAN_PURPOSES);
   const [, , , , , , , , , , starts, , minutes, record, late] = tList("T-5189");
   return lines(
     `${row.scopeLabel} · ${row.requesterName} · ${purposes[row.purpose]}`,
@@ -78,7 +77,7 @@ function approvalDetail(row: MemberLoan["row"]): string {
     row.decidedAt &&
       dots(
         row.decidedByName,
-        row.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN,
+        boardSeatLabel("VP_ADMIN", row.decidedAs),
         formatDateTime(row.decidedAt),
         row.decisionNote,
       ),

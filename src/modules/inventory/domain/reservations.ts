@@ -3,10 +3,9 @@ import { z } from "zod";
 import { requireFound, writtenRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import {
-  canParticipate,
-  getMembershipRef,
   getPersonRecord,
   isInInternalRoster,
+  isOperative,
   resolveLogisticsSource,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -81,11 +80,11 @@ export async function assertCollector(
   sourceRef: { requesterId: string; committeeId: string | null; termId: string },
   requireUid: boolean,
 ): Promise<string> {
-  const [member, person] = await Promise.all([
-    getMembershipRef(collectorId, tx),
+  const [operative, person] = await Promise.all([
+    isOperative(collectorId, tx),
     getPersonRecord(collectorId, tx),
   ]);
-  if (!person || !canParticipate(member?.status)) throw new DomainError(t("T-4204"));
+  if (!person || !operative) throw new DomainError(t("T-4204"));
   const { committeeId, termId, requesterId } = sourceRef;
   const allowed = committeeId
     ? await isInInternalRoster(tx, collectorId, { committeeId, termId })

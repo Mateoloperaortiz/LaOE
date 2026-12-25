@@ -3,7 +3,12 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import { getPeopleByIds, listCommitteeMembershipsByTerm, membershipTitle } from "@/modules/people";
+import {
+  getPeopleByIds,
+  listCommitteeMembershipsByTerm,
+  membershipTitle,
+  personNameOf,
+} from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -173,7 +178,7 @@ export async function getPublicCredential(publicId: string): Promise<PublicCrede
   if (!row) return null;
   const people = await getPeopleByIds([row.personId]);
   return {
-    personName: people.get(row.personId)?.fullName.trim() ?? "",
+    personName: personNameOf(people, row.personId),
     title: row.title,
     termCode: row.termCode,
     publishedAt: row.publishedAt,

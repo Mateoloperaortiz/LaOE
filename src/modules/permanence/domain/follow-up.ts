@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
-import { currentSeatAuthority } from "@/modules/people";
+import { isPresidency } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -69,13 +69,6 @@ export async function roleQuestions(kind: FollowUpKind, roleCode: string): Promi
 /** Solo quien ocupa hoy la Presidencia. */
 export async function assertPresidency(ctx: CommandContext): Promise<void> {
   if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
-}
-
-async function isPresidency(ctx: CommandContext): Promise<boolean> {
-  return (
-    ctx.actor.personId !== null &&
-    (await currentSeatAuthority(ctx.actor.personId, "PRESIDENT", ctx.tx)) === "HOLDER"
-  );
 }
 
 export async function currentTermId(): Promise<string> {

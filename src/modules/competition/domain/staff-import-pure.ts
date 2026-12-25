@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { cellWords, cleanTeamName, namedBases, trimCells } from "./schedule-import-pure";
 import type { Day } from "./schedule-pure";
 
@@ -481,7 +481,7 @@ export function staffPlanFingerprint(
     desired: sorted(desired.map(rowKey)),
     current: sorted(current.map((row) => `${row.table}:${row.id}:${rowKey(row)}`)),
   });
-  return createHash("sha256").update(payload).digest("hex");
+  return sha256Hex(payload);
 }
 
 /** Los avisos que no bloquean: una base de la jornada sin líder o con más de uno. */

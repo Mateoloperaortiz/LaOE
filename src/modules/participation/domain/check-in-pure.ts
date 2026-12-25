@@ -93,7 +93,7 @@ export interface MembershipRef {
   firstTermId: string;
 }
 
-/** Las membresías que registran asistencia, por cuenta propia o por el organizador. */
+/** Quien participa, como `canParticipate` de people, que un archivo puro no puede importar. */
 export const ELIGIBLE_STATUSES: readonly MembershipRef["status"][] = ["ACTIVE", "HONORARY"];
 
 export type SelfCheckInEligibilityDenial =

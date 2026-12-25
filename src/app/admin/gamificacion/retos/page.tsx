@@ -4,7 +4,12 @@ import { pageOf } from "@/app/admin/_kit/list-view";
 import { PlainTableHead } from "@/app/admin/_kit/table";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
-import { CHALLENGE_KINDS, type ChallengeState, listChallengesAdmin } from "@/modules/participation";
+import {
+  CHALLENGE_KINDS,
+  CHALLENGE_STATES,
+  type ChallengeState,
+  listChallengesAdmin,
+} from "@/modules/participation";
 import { Pagination } from "@/shared/admin-kit";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
@@ -23,13 +28,6 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 
 const PAGE_SIZE = 50;
-const STATES = [
-  "DRAFT",
-  "SCHEDULED",
-  "OPEN",
-  "CLOSED",
-  "CANCELLED",
-] as const satisfies readonly ChallengeState[];
 
 type ChallengeRow = Awaited<ReturnType<typeof listChallengesAdmin>>["rows"][number];
 
@@ -38,7 +36,7 @@ function kindLabel(kind: ChallengeRow["kind"]): string {
 }
 
 function stateLabel(state: ChallengeState): string {
-  return tLabels("T-2511", STATES)[state] ?? state;
+  return tLabels("T-2511", CHALLENGE_STATES)[state] ?? state;
 }
 
 function FilterSelect({
@@ -122,7 +120,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
   const result = term
     ? await listChallengesAdmin({
         termId: term.id,
-        state: STATES.find((value) => value === estado),
+        state: CHALLENGE_STATES.find((value) => value === estado),
         kind: CHALLENGE_KINDS.find((value) => value === formato),
         page,
         pageSize: PAGE_SIZE,
@@ -166,7 +164,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
           label={filters[1]}
           value={estado}
           blank="—"
-          options={STATES.map((state) => ({ value: state, label: stateLabel(state) }))}
+          options={CHALLENGE_STATES.map((state) => ({ value: state, label: stateLabel(state) }))}
         />
         <FilterSelect
           name="formato"

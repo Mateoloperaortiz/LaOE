@@ -9,6 +9,7 @@ import {
   getPeopleByIds,
   listLiveConsentHolders,
   listMemberAgendaScopes,
+  personNameOf,
 } from "@/modules/people";
 import { getLatestVersionedAuditFact } from "@/modules/system";
 import { t } from "@/shared/copy";
@@ -149,7 +150,7 @@ async function detail(
   ]);
   return {
     ...match,
-    reporterName: (reporterId && people.get(reporterId)?.fullName.trim()) || null,
+    reporterName: (reporterId && personNameOf(people, reporterId)) || null,
     scoreUpdatedAt: last?.at.toISOString() ?? null,
     lastPointSide:
       match.mine && match.canReport && match.status === "live" ? pointSide(last?.action) : null,

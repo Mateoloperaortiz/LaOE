@@ -20,6 +20,10 @@ export const BOARD_SEATS = [
 ] as const;
 export type BoardSeat = (typeof BOARD_SEATS)[number];
 
+export function isBoardSeat(kind: string): kind is BoardSeat {
+  return BOARD_SEATS.some((seat) => seat === kind);
+}
+
 /** Cómo decide: como titular del cargo o como Presidencia que suple a una VP ausente. */
 export type SeatAuthority = "HOLDER" | "PRESIDENCY";
 

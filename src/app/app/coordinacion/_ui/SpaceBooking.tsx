@@ -1,6 +1,6 @@
 import { bookingActions } from "@/app/_reads/coordination";
 import { SPACE_BOOKING_RELEASES, type spaceBookingsFor } from "@/modules/inventory";
-import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import {
@@ -22,10 +22,7 @@ export function SpaceBooking({
   personId: string;
   manager: boolean;
 }) {
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES);
-  const seat = (as: Booking["decidedAs"]) =>
-    as === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_ADMIN;
   return (
     <article id={booking.id} className="grid gap-2 rounded-tarjeta bg-superficie p-4">
       <h4>
@@ -41,14 +38,16 @@ export function SpaceBooking({
       <p>{booking.purpose}</p>
       {booking.decidedAt && (
         <p>
-          {booking.decidedByName} · {seat(booking.decidedAs)} · {formatDateTime(booking.decidedAt)}{" "}
-          {booking.decisionNote}
+          {booking.decidedByName} · {boardSeatLabel("VP_ADMIN", booking.decidedAs)} ·{" "}
+          {formatDateTime(booking.decidedAt)} {booking.decisionNote}
         </p>
       )}
       {booking.release && booking.releasedAt && (
         <p>
           {releases[booking.release]} · {booking.releasedByName} ·{" "}
-          {booking.release === "REVOKED" ? `${seat(booking.releasedAs)} · ` : ""}
+          {booking.release === "REVOKED"
+            ? `${boardSeatLabel("VP_ADMIN", booking.releasedAs)} · `
+            : ""}
           {formatDateTime(booking.releasedAt)} {booking.releaseNote}
         </p>
       )}

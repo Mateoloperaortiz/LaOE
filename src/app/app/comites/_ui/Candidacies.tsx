@@ -1,10 +1,10 @@
 import {
-  APPOINTMENT_KINDS,
   boardApprovalLabel,
+  boardSeatLabel,
   type listInternalCommittees,
   type myCandidacies,
 } from "@/modules/people";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { Banner } from "@/shared/ui/Banner";
 import { Button } from "@/shared/ui/Button";
@@ -103,15 +103,13 @@ function CandidacyForm({
 function PastCandidacy({ candidacy }: { candidacy: MyCandidacies["history"][number] }) {
   const reason = tList("T-5154")[6];
   const [expiredLabel] = tList("T-5205");
-  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   return (
     <li>
       {candidacy.committeeName} · {candidacy.roleLabel} · {formatDate(candidacy.requestedAt)} ·{" "}
       {candidacy.expired ? expiredLabel : boardApprovalLabel(candidacy.status)}
       {candidacy.decidedAt && (
         <p>
-          {candidacy.decidedByName ?? "—"} ·{" "}
-          {candidacy.decidedAs === "PRESIDENCY" ? seats.PRESIDENT : seats.VP_GH} ·{" "}
+          {candidacy.decidedByName ?? "—"} · {boardSeatLabel("VP_GH", candidacy.decidedAs)} ·{" "}
           {formatDate(candidacy.decidedAt)}
         </p>
       )}

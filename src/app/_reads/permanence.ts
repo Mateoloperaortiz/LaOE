@@ -1,5 +1,5 @@
 import "server-only";
-import { personNames } from "@/app/admin/_kit/person-names";
+import { personNames } from "@/app/_lib/person-names";
 import { getOnboarding, listInteractions } from "@/modules/crm";
 import { listCommitteesByIds, listSanctionsForPerson, sanctionStateFor } from "@/modules/people";
 import { getPersonPermanence, resultEvaluatorIds } from "@/modules/permanence";

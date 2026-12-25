@@ -1,8 +1,7 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
-import type { Actor, CommandContext, Executor } from "@/db/tx";
-import { getMembershipRef } from "@/modules/people";
+import { type Actor, type CommandContext, type Executor, readSnapshot } from "@/db/tx";
+import { isOperative } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
 import type { DailyGameRefusal, DailyGameToday } from "../daily-game-types";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
@@ -50,25 +49,11 @@ type DailyGameStart =
   | { ok: false; reason: DailyGameRefusal }
   | { ok: true; day: string; term: TermRow; open: boolean; now: Date };
 
-/** Activos y honorarios (ADR-075). Se relee en cada comando: no se confía en el actor. */
-async function isEligibleToPlay(personId: string, exec: Executor): Promise<boolean> {
-  const membership = await getMembershipRef(personId, exec);
-  return membership?.status === "ACTIVE" || membership?.status === "HONORARY";
-}
-
 interface TodayInGame {
   now: Date;
   day: string;
   term: TermRow | null;
   header: DailyGameToday;
-}
-
-/** Varias lecturas sobre el mismo snapshot, aunque otro dispositivo termine la partida al leer. */
-export function readSnapshot<T>(read: (db: Executor) => Promise<T>): Promise<T> {
-  return getDb().transaction(read, {
-    isolationLevel: "repeatable read",
-    accessMode: "read only",
-  });
 }
 
 /** Lectura de la pantalla de hoy, sin crear partidas. */
@@ -80,7 +65,7 @@ export function readToday<T>(
   const day = dayKeyFor(now);
   return readSnapshot(async (db) => {
     const term = await findTermContaining(day, db);
-    const eligible = await isEligibleToPlay(personId, db);
+    const eligible = await isOperative(personId, db);
     const header = {
       day,
       nextAvailableAt: nextDayAt(day),
@@ -214,7 +199,7 @@ export async function startDailyGame(
   if (dayKeyFor(now) !== day || (expectedDay !== null && expectedDay !== day)) {
     return { ok: false, reason: "EXPIRED" };
   }
-  if (!(await isEligibleToPlay(personId, ctx.tx))) {
+  if (!(await isOperative(personId, ctx.tx))) {
     return { ok: false, reason: "NOT_ELIGIBLE" };
   }
   if (!open && rules.startWhenClosed === "REFUSE") {
@@ -272,7 +257,7 @@ export async function refusalToContinue(
   if ((await findTermContaining(today, ctx.tx))?.id !== game.termId) {
     return rules.movedTerm;
   }
-  if (!(await isEligibleToPlay(game.personId, ctx.tx))) {
+  if (!(await isOperative(game.personId, ctx.tx))) {
     return "NOT_ELIGIBLE";
   }
   return null;

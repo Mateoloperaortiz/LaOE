@@ -9,8 +9,8 @@ import {
   committeeRoleAssignment,
 } from "../schema";
 import { blockedBenefits } from "./benefits";
+import { isBoardSeat } from "./board-seats";
 import type { HonoraryFacts } from "./honorary-pure";
-import { BOARD_KINDS } from "./inhabilities";
 import { leftOnProbationOf } from "./membership";
 
 // Los hechos de `people` para la elegibilidad a honorario (ADR-060); los términos en comités de
@@ -71,8 +71,6 @@ export async function honoraryFacts(
         return row.leftAt === null || (termEnd !== undefined && row.leftAt >= termEnd);
       })
       .map((row) => row.termId),
-    boardTermIds: appointments
-      .filter((row) => (BOARD_KINDS as readonly string[]).includes(row.kind))
-      .map((row) => row.termId),
+    boardTermIds: appointments.filter((row) => isBoardSeat(row.kind)).map((row) => row.termId),
   };
 }

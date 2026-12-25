@@ -1,13 +1,11 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 // La URL de retorno guarda posiciones, nunca correos. La huella impide que una posición
 // seleccione otra persona si alguien modifica el mapeo durante la verificación por OTP.
 type Proposal = { email: string; committeeId: string };
 
 export function proposalSelectionVersion(proposals: readonly Proposal[]): string {
-  return createHash("sha256")
-    .update(JSON.stringify(proposals.map((item) => [item.email, item.committeeId])))
-    .digest("hex");
+  return sha256Hex(JSON.stringify(proposals.map((item) => [item.email, item.committeeId])));
 }
 
 export function parseProposalIndexes(value: string): number[] {

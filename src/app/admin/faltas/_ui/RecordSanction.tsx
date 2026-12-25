@@ -10,7 +10,7 @@ import { recordGhSanctionAction } from "../actions";
 export async function listCandidates(termId: string) {
   const roster = await listTermRoster(termId);
   const active = roster.filter((row) => row.status !== "INACTIVE" && row.leftAt === null);
-  const people = await getPeopleByIds([...new Set(active.map((row) => row.personId))]);
+  const people = await getPeopleByIds(active.map((row) => row.personId));
   return [...people.values()].sort((a, b) => a.fullName.localeCompare(b.fullName, "es-CO"));
 }
 

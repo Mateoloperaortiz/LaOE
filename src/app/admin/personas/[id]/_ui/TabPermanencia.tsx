@@ -1,6 +1,6 @@
+import { personNames } from "@/app/_lib/person-names";
 import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { PanelForm } from "@/app/admin/_kit/PanelForm";
-import { personNames } from "@/app/admin/_kit/person-names";
 import { TermFilter } from "@/app/admin/_kit/terms";
 import { listCommitteesByIds } from "@/modules/people";
 import {

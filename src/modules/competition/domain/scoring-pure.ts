@@ -22,7 +22,7 @@ export function pointsFor(kind: BaseKind, outcome: Outcome): { a: number; b: num
 }
 
 export function isOutcome(value: unknown): value is Outcome {
-  return typeof value === "string" && (OUTCOMES as readonly string[]).includes(value);
+  return OUTCOMES.some((outcome) => outcome === value);
 }
 
 /** Lo que hay que insertar para que el total de un equipo en una extra quede en `target`. */

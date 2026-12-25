@@ -28,10 +28,6 @@ function jobUrl(jobId: string, extra: Record<string, string> = {}): string {
   return `/admin/personas/importar?${query.toString()}`;
 }
 
-function isColumn(value: string): value is RosterColumn {
-  return (ROSTER_COLUMNS as readonly string[]).includes(value);
-}
-
 export async function remapAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));
   const actor = await requireAdminContext(jobUrl(jobId));
@@ -40,7 +36,7 @@ export async function remapAction(formData: FormData): Promise<void> {
   const mapping: Array<RosterColumn | null> = [];
   for (let index = 0; index < count; index += 1) {
     const value = formRaw(formData, `col_${index}`);
-    mapping.push(isColumn(value) ? value : null);
+    mapping.push(ROSTER_COLUMNS.find((column) => column === value) ?? null);
   }
   await attempt(step, () => remapRosterPreviewAs(actor, jobId, mapping));
   revalidatePath("/admin/personas/importar");

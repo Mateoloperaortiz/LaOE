@@ -5,7 +5,6 @@ import { inventoryIncidentReferred } from "@/domain-events/inventory";
 import { checkinApproved, termSuccessorMissing } from "@/domain-events/participation";
 import {
   committeeRemovalRequested,
-  membershipChanged,
   personAnonymized,
   personDeletionRequested,
 } from "@/domain-events/people";
@@ -20,7 +19,8 @@ import {
   listAllCommittees,
   listCommitteeRoles,
   listExpiredLeaves,
-  purgeIfMembershipEnded,
+  onMembershipEnded,
+  personNameOf,
   SANCTION_KINDS,
 } from "@/modules/people";
 import { isOfficeDecorationGroup } from "@/modules/permanence";
@@ -112,8 +112,7 @@ async function timeline(rule: TimelineRule, payload: unknown, ctx: { id: string 
 }
 
 async function fullNameOf(personId: string): Promise<string> {
-  const people = await getPeopleByIds([personId]);
-  return people.get(personId)?.fullName.trim() ?? "";
+  return personNameOf(await getPeopleByIds([personId]), personId);
 }
 
 // Una regla por tipo de evento, cada una con su contrato: `onEvent` valida el payload antes de contarlo.
@@ -124,20 +123,9 @@ for (const rule of TIMELINE_RULES) {
   });
 }
 
-// Solo si la baja sigue vigente cuando corre el evento (ADR-118): uno atrasado no se lleva las
-// tareas de quien ya volvió.
-onEvent(membershipChanged, async ({ personId, to }, ctx) => {
-  if (to !== "INACTIVE") {
-    return;
-  }
-  const tasks = await purgeIfMembershipEnded(personId, (command) =>
-    deleteTasksFor(command.tx, personId),
-  );
-  if (tasks === null) {
-    ctx.log.info({ personId }, "baja atrasada: la persona ya volvió y conserva sus tareas");
-    return;
-  }
-  ctx.log.info({ personId, tasks }, "tareas borradas al salir");
+onMembershipEnded(async (tx, personId) => ({ tasks: await deleteTasksFor(tx, personId) }), {
+  kept: "baja atrasada: la persona ya volvió y conserva sus tareas",
+  purged: "tareas borradas al salir",
 });
 
 onEvent(personAnonymized, async ({ personId }, ctx) => {

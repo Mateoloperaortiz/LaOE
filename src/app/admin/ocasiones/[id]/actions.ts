@@ -25,7 +25,7 @@ import {
   setPollStatusAs,
   setRotatingCodeAs,
 } from "@/modules/participation";
-import { getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { recordHostScan } from "./scan";
@@ -151,7 +151,7 @@ export async function registerAction(formData: FormData): Promise<void> {
   );
   const { actor, context } = await operator(id, screen);
   const people = await getPeopleByIds([personId]);
-  const personName = people.get(personId)?.fullName?.trim() ?? "";
+  const personName = personNameOf(people, personId);
   await run(
     screen,
     () =>

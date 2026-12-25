@@ -3,7 +3,7 @@ import { EventApprovalBadge, RiesgoBadge } from "@/app/admin/_kit/aval";
 import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
-import { listEditionsByCommittee } from "@/modules/events";
+import { editionLabel, listEditionsByCommittee } from "@/modules/events";
 import {
   type EventApprovalListRow,
   getEventApprovalDetail,
@@ -61,7 +61,7 @@ export async function EventApprovals({
             blank="—"
             options={editions.map((item) => ({
               value: item.id,
-              label: `${item.eventName} · ${item.name}`,
+              label: editionLabel(item),
             }))}
           />
         </EventFields>

@@ -102,7 +102,7 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
   }
   const db = getDb();
   const [people, organizations, pipelines, stages, editions] = await Promise.all([
-    getPeopleByIds(uniqueIds(rows.flatMap((row) => [row.personId, row.ownerId]))),
+    getPeopleByIds(rows.flatMap((row) => [row.personId, row.ownerId])),
     organizationNames(uniqueIds(rows.map((row) => row.organizationId))),
     db
       .select()

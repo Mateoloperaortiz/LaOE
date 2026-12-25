@@ -3,7 +3,7 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { type Actor, readCarnet } from "@/modules/identity";
 import { hostCheckInAs } from "@/modules/participation";
-import { getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { t } from "@/shared/copy";
 
 export async function recordHostScan(
@@ -25,7 +25,7 @@ export async function recordHostScan(
     };
   }
   const people = await getPeopleByIds([carnet.personId]);
-  const personName = people.get(carnet.personId)?.fullName?.trim() ?? "";
+  const personName = personNameOf(people, carnet.personId);
   try {
     await hostCheckInAs(await actorContext(actor), {
       occasionId: id,

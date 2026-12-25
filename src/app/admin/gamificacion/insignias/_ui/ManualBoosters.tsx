@@ -140,7 +140,7 @@ export function BoosterTable({
           {boosters.map((item) => (
             <tr key={item.id} className="border-b border-borde align-top">
               <td className="py-2 pr-4 font-semibold">
-                {people.get(item.personId)?.fullName?.trim() ?? item.personId}
+                {people.get(item.personId)?.fullName.trim() ?? item.personId}
               </td>
               <td className="py-2 pr-4">{boosterName(item.kind)}</td>
               <td className="py-2 pr-4">{states[item.state] ?? item.state}</td>

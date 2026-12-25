@@ -1,8 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, readSnapshot, runCommand } from "@/db/tx";
 import { lockMembershipCycle, lockPersonAnonymization } from "@/modules/people";
 import { lockTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -50,17 +49,14 @@ function eligibleGroups(result: ReturnType<typeof computePerson>) {
 }
 
 export function previewPermanenceBonus(termId: string, personId: string) {
-  return getDb().transaction(
-    async (tx) => {
-      const facts = await loadTermFacts(termId, tx);
-      if (!facts || facts.term.permanenceClosedAt) return null;
-      const [person] = await loadPeopleFacts(facts, [personId], tx);
-      if (!person) return null;
-      const result = computePerson(facts, person, new Date());
-      return result.evaluated ? eligibleGroups(result) : null;
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return readSnapshot(async (tx) => {
+    const facts = await loadTermFacts(termId, tx);
+    if (!facts || facts.term.permanenceClosedAt) return null;
+    const [person] = await loadPeopleFacts(facts, [personId], tx);
+    if (!person) return null;
+    const result = computePerson(facts, person, new Date());
+    return result.evaluated ? eligibleGroups(result) : null;
+  });
 }
 
 export type PermanenceBonusGroup = ReturnType<typeof eligibleGroups>[number];

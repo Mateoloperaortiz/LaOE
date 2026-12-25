@@ -1,6 +1,6 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
-import { personNames } from "@/app/admin/_kit/person-names";
-import { listEditions, listMacroevents } from "@/modules/events";
+import { personNames } from "@/app/_lib/person-names";
+import { editionLabel, listEditions, listMacroevents } from "@/modules/events";
 import { type ActiveMemberRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -127,7 +127,7 @@ function DirectorForm({
               ))}
             {editions.map((edition) => (
               <option key={edition.id} value={`MACROEVENT:${edition.id}`}>
-                {edition.eventName} · {edition.name}
+                {editionLabel(edition)}
               </option>
             ))}
           </Select>

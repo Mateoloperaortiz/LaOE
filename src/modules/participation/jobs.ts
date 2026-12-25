@@ -17,12 +17,12 @@ import {
   termSuccessorMissing,
   wordleCompleted,
 } from "@/domain-events/participation";
-import { boardCalendarChanged, membershipChanged, personAnonymized } from "@/domain-events/people";
+import { boardCalendarChanged, personAnonymized } from "@/domain-events/people";
 import { type JobContext, onEvent, onEvents, registerHandler } from "@/jobs/registry";
 import {
   listLiveCommitteeIds,
   listTermCommitteeMembers,
-  purgeIfMembershipEnded,
+  onMembershipEnded,
 } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { findTermByCode, getCurrentTerm, getTerm, nextTermCode } from "@/modules/terms";
@@ -260,21 +260,13 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
   );
 });
 
-// Solo si la baja sigue vigente cuando corre el evento: uno atrasado no se lleva las invitaciones
-// de quien ya volvió.
-onEvent(membershipChanged, async ({ personId, to }, ctx) => {
-  if (to !== "INACTIVE") {
-    return;
-  }
-  const invites = await purgeIfMembershipEnded(personId, (command) =>
-    deleteSurveyInvitesFor(command.tx, personId),
-  );
-  if (invites === null) {
-    ctx.log.info({ personId }, "baja atrasada: la persona ya volvió y conserva sus invitaciones");
-    return;
-  }
-  ctx.log.info({ personId, invites }, "invitaciones de encuesta borradas al salir");
-});
+onMembershipEnded(
+  async (tx, personId) => ({ invites: await deleteSurveyInvitesFor(tx, personId) }),
+  {
+    kept: "baja atrasada: la persona ya volvió y conserva sus invitaciones",
+    purged: "invitaciones de encuesta borradas al salir",
+  },
+);
 
 // Evidencia de una misión: re-encodea a WebP sin metadatos y marca READY; un objeto indecodificable
 // queda FAILED sin reintento y un fallo del bucket reintenta con backoff.

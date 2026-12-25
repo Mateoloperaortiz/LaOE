@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { listEntityAuditFacts } from "@/modules/system";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import {
   appointment,
   committee,
@@ -12,7 +13,7 @@ import {
   membershipTerm,
   person,
 } from "../schema";
-import { OPERATING_STATUSES } from "./access-pure";
+import { canParticipate, OPERATING_STATUSES } from "./access-pure";
 import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 import {
@@ -38,10 +39,10 @@ function named<Row extends { fullName: string | null }>(row: Row): Row & { fullN
 
 /** Las personas de estos ids, que pueden venir repetidos o nulos. */
 export async function getPeopleByIds(
-  ids: Iterable<string | null>,
+  ids: Iterable<string | null | undefined>,
   exec: Executor = getDb(),
 ): Promise<Map<string, PersonRef>> {
-  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  const wanted = uniqueIds(ids);
   if (wanted.length === 0) {
     return new Map();
   }
@@ -108,6 +109,11 @@ export async function getMembershipRef(
     .where(eq(membership.personId, personId))
     .limit(1);
   return row ?? null;
+}
+
+/** Si la persona participa hoy, con la membresía activa u honoraria leída de la base. */
+export async function isOperative(personId: string, exec: Executor = getDb()): Promise<boolean> {
+  return canParticipate((await getMembershipRef(personId, exec))?.status);
 }
 
 /** Historia mínima de elegibilidad presencial; se lee por la conexión del comando que la usa. */

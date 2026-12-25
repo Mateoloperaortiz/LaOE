@@ -28,6 +28,8 @@ export { assertBenefitsAvailable, assertNotSuspended } from "./domain/benefits";
 export {
   type BoardDecision,
   boardApprovalLabel,
+  boardSeatLabel,
+  isPresidency,
   notifyApproval,
   notifySeat,
   readBoardDecision,
@@ -50,6 +52,7 @@ export {
   type BoardSeat,
   currentSeatAuthority,
   currentSeatDeciders,
+  isBoardSeat,
   type SeatAuthority,
   seatDeciders,
   seatsDecidedBy,
@@ -202,6 +205,7 @@ export {
   listExpiredLeaves,
   reactivateSchema,
 } from "./domain/membership";
+export { onMembershipEnded, purgeIfMembershipEnded } from "./domain/membership-ended";
 export { type MentorshipPerson, mentorshipsFor } from "./domain/mentorship";
 export {
   collectPersonalData,
@@ -215,6 +219,7 @@ export {
   getMembershipRef,
   getPeopleByIds,
   getPresenceMembershipHistory,
+  isOperative,
   listActiveMemberRefs,
   listAppointmentsForTerm,
   listCommitteeIdsForPersonInTerm,
@@ -231,6 +236,7 @@ export {
   type TermRosterRow,
 } from "./domain/people-reads";
 export { getPerson360, type Person360 } from "./domain/person-360";
+export { personContactOf, personNameOf } from "./domain/person-names";
 export {
   DOCUMENT_TYPE_CODES,
   formatBirthDate,
@@ -305,6 +311,5 @@ export {
   getWalletMemberState,
   lockMembershipCycle,
   lockMembershipCycles,
-  purgeIfMembershipEnded,
   type WalletMemberState,
 } from "./domain/wallet-member";

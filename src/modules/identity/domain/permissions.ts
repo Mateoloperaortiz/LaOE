@@ -16,7 +16,6 @@ import {
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { permission } from "../schema";
 import { deleteAccessGrantsFor, lockAccessGrantsOf } from "./access-grant";
 import { normalizeEmail } from "./pure";
@@ -82,9 +81,7 @@ async function describePermissions(
   rows: (typeof permission.$inferSelect)[],
   committees: { id: string; name: string }[],
 ): Promise<PermissionRow[]> {
-  const people = await getPeopleByIds(
-    uniqueIds(rows.flatMap((row) => [row.personId, row.grantedById])),
-  );
+  const people = await getPeopleByIds(rows.flatMap((row) => [row.personId, row.grantedById]));
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   return rows.map((row) => ({
     id: row.id,

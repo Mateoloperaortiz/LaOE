@@ -52,7 +52,7 @@ function closeSessionsUnlessSignedIn(personId: string): Promise<number | null> {
 
 onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   // Un estado que este código no conozca tampoco conserva la sesión: ante la duda, se cierra.
-  if (!(SIGN_IN_STATUSES as readonly string[]).includes(to)) {
+  if (!SIGN_IN_STATUSES.some((status) => status === to)) {
     const sessions = await closeSessionsUnlessSignedIn(personId);
     if (sessions === null) {
       ctx.log.info(

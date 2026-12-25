@@ -1,4 +1,4 @@
-import { listActiveMemberRefs, listTermCommitteeMembers } from "@/modules/people";
+import { canParticipate, listActiveMemberRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 
 // Quién recibe cada aviso (ADR-038): comms resuelve la audiencia con lecturas de people. Quien está
@@ -19,10 +19,7 @@ export async function committeeAudience(committeeId: string): Promise<string[]> 
   const rows = await listTermCommitteeMembers(term.id);
   return rows
     .filter(
-      (row) =>
-        row.committeeId === committeeId &&
-        row.leftAt === null &&
-        (row.status === "ACTIVE" || row.status === "HONORARY"),
+      (row) => row.committeeId === committeeId && row.leftAt === null && canParticipate(row.status),
     )
     .map((row) => row.personId);
 }

@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Page, PageRequest } from "@/db/rows";
-import { getEdition, listEditions } from "@/modules/events";
+import { editionLabel, getEdition, listEditions } from "@/modules/events";
 import { getPeopleByIds } from "@/modules/people";
 import { editionRegistration } from "../schema";
 
@@ -96,7 +96,7 @@ export async function listRegistrationsByPerson(
     const edition = byId.get(row.editionId);
     return {
       ...row,
-      editionName: edition ? `${edition.eventName} · ${edition.name}` : "",
+      editionName: edition ? editionLabel(edition) : "",
       eventSlug: edition?.eventSlug ?? "",
       editionSlug: edition?.slug ?? "",
     };

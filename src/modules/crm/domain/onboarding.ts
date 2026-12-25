@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type CommandContext, runCommand } from "@/db/tx";
-import { canParticipate, getMembershipRef, getMyMembership } from "@/modules/people";
+import { getMyMembership, isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -43,7 +43,7 @@ export async function markOnboardingStep(
   source: "MANUAL" | "AUTO" = "MANUAL",
   now = new Date(),
 ): Promise<boolean> {
-  if (!canParticipate((await getMembershipRef(personId, ctx.tx))?.status)) return false;
+  if (!(await isOperative(personId, ctx.tx))) return false;
   const steps = await requireConfig("onboarding.steps");
   if (!steps.some((step) => step.key === stepKey)) {
     throw new DomainError(t("T-032"));

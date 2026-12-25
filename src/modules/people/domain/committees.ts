@@ -8,6 +8,7 @@ import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { committee, committeeMembership } from "../schema";
 import { committeeLifecycleError } from "./committee-lifecycle-pure";
 
@@ -220,7 +221,7 @@ export function toCommitteeRef(
 /** Los comités de estos ids, que pueden venir repetidos o nulos. */
 export const listCommitteesByIds = cache(
   async (ids: ReadonlyArray<string | null>): Promise<CommitteeRef[]> => {
-    const wanted = [...new Set(ids)].filter((id) => id !== null);
+    const wanted = uniqueIds(ids);
     if (wanted.length === 0) {
       return [];
     }

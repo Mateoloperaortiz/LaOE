@@ -70,9 +70,7 @@ interface TaskListParams extends PageRequest {
 }
 
 async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow[]> {
-  const people = await getPeopleByIds(
-    uniqueIds(rows.flatMap((row) => [row.assigneeId, row.personId])),
-  );
+  const people = await getPeopleByIds(rows.flatMap((row) => [row.assigneeId, row.personId]));
   const organizations = await organizationNames(uniqueIds(rows.map((row) => row.organizationId)));
   const name = (id: string | null) => (id ? (people.get(id)?.fullName.trim() ?? null) : null);
   return rows.map((row) => ({

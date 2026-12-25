@@ -39,9 +39,7 @@ export default async function InsigniasPage({
     listOccasionsForTerm(term.id),
     listRevokedWithUsedBooster(term.id),
   ]);
-  const people = await getPeopleByIds(
-    [...new Set([persona, ...boosters.map((item) => item.personId)])].filter(Boolean),
-  );
+  const people = await getPeopleByIds([persona, ...boosters.map((item) => item.personId)]);
   const [created, granted, revoked] = tList("T-2548");
 
   return (
@@ -70,7 +68,7 @@ export default async function InsigniasPage({
           <GrantBoosterForm
             termId={term.id}
             personId={persona}
-            name={people.get(persona)?.fullName?.trim()}
+            name={people.get(persona)?.fullName.trim()}
           />
         ) : null}
 

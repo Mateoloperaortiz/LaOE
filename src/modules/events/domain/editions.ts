@@ -23,6 +23,7 @@ import { t } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { groupBy } from "@/shared/lib/group-by";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { editionCommittee, event, eventEdition } from "../schema";
 import { coverAssetIdSchema, PUBLICATION_STATUSES, slugSchema } from "./events";
 
@@ -217,7 +218,7 @@ export async function listEditionRefs(
   ids: Iterable<string | null>,
   exec: Executor = getDb(),
 ): Promise<Map<string, EditionRef>> {
-  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  const wanted = uniqueIds(ids);
   if (wanted.length === 0) {
     return new Map();
   }

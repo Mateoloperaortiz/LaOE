@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { type CommandContext, type Executor, runCommand, SYSTEM_ACTOR, type Tx } from "@/db/tx";
+import type { Executor, Tx } from "@/db/tx";
 import { membership, person } from "../schema";
 import type { MembershipStatus } from "./reads";
 
@@ -91,24 +91,4 @@ export async function lockMembershipCycleByEmail(tx: Tx, email: string): Promise
     .from(person)
     .where(eq(person.email, email));
   return row?.id ?? null;
-}
-
-/**
- * Corre `purge` solo si la baja de la persona sigue vigente (ADR-118): el poller puede entregar el
- * evento después de que volvió. Quien no tiene membresía no está adentro, y también se le borra.
- *
- * `purge` escribe con la transacción que recibe. Nada de lo que llame puede tomar este mismo candado
- * desde otra conexión, o se queda esperándose a sí mismo.
- */
-export async function purgeIfMembershipEnded<Purged>(
-  personId: string,
-  purge: (ctx: CommandContext) => Promise<Purged>,
-): Promise<Purged | null> {
-  return runCommand(SYSTEM_ACTOR, async (ctx) => {
-    const state = await lockMembershipCycle(ctx.tx, personId);
-    if (state && state.status !== "INACTIVE") {
-      return null;
-    }
-    return purge(ctx);
-  });
 }

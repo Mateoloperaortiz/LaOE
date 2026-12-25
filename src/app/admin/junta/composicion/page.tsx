@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PlainTable } from "@/app/admin/_kit/table";
 import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
-import { APPOINTMENT_KINDS } from "@/modules/people";
+import { boardSeatLabel } from "@/modules/people";
 import { BOARD_COMMITTEE_STATES, boardComposition } from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -61,7 +61,7 @@ function SeatRow({ seat }: { seat: Seat }) {
   return (
     <tr className="border-borde border-t">
       <th scope="row" className={`${CELL} text-left font-semibold`}>
-        {tLabels("T-444", APPOINTMENT_KINDS)[seat.kind]}
+        {boardSeatLabel(seat.kind)}
       </th>
       <td className={CELL}>
         <Holders holders={seat.holders} />

@@ -1,12 +1,7 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
-import {
-  canParticipate,
-  getMembershipRef,
-  getPeopleByIds,
-  socialVisibleIds,
-} from "@/modules/people";
+import { getPeopleByIds, isOperative, personNameOf, socialVisibleIds } from "@/modules/people";
 import { addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { leagueStanding, pointEntry } from "../schema";
 import { dayKeyFor, GAMIFICATION_TIMEZONE } from "./gamification-pure";
@@ -19,7 +14,6 @@ import {
   promoted,
 } from "./league-pure";
 import { ghPointCondition } from "./ledger-classification";
-import { nameOf } from "./person-names";
 
 // Las ligas semanales (ADR-178): la liga de cada persona vive en `league_standing` por semana; la
 // tabla se arma con los GH Points ganados en la semana, del mismo libro de puntos. Entra quien tiene la
@@ -112,11 +106,11 @@ async function ensureStanding(personId: string, weekStart: string): Promise<Leag
  * apagada. La tabla solo trae a quienes tienen la actividad prendida.
  */
 export async function myLeague(personId: string, now = new Date()): Promise<LeagueView | null> {
-  const [visible, membership] = await Promise.all([
+  const [visible, operative] = await Promise.all([
     socialVisibleIds([personId]),
-    getMembershipRef(personId),
+    isOperative(personId),
   ]);
-  if (!visible.has(personId) || !canParticipate(membership?.status)) return null;
+  if (!visible.has(personId) || !operative) return null;
   const weekStart = leagueWeekOf(dayKeyFor(now));
   const tier = await ensureStanding(personId, weekStart);
   const db = getDb();
@@ -135,7 +129,7 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
     ids.map((id) => ({ personId: id, tier, points: points.get(id) ?? 0 })),
   ).map((row) => ({
     personId: row.personId,
-    name: nameOf(people, row.personId),
+    name: personNameOf(people, row.personId),
     points: row.points,
     me: row.personId === personId,
   }));

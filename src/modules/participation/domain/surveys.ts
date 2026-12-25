@@ -1,15 +1,16 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { NOTIFICATION_MAX_RECIPIENTS, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { type FormField, getForm, parseFields, validateAnswers } from "@/modules/forms";
-import { canParticipate, getMembershipRef } from "@/modules/people";
+import { isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
 import { isGeneratedId } from "@/shared/lib/record-id";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { roundTo2, type SurveySummary, summarizeAnswers } from "./surveys-pure";
@@ -17,10 +18,6 @@ import { roundTo2, type SurveySummary, summarizeAnswers } from "./surveys-pure";
 // Encuesta anónima tras la ocasión (ADR-038): al cerrar, una invitación con token por asistente
 // aprobado; la respuesta se guarda sin persona y la invitación queda marcada como respondida. Los
 // agregados salen por ocasión y por comité.
-
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
 
 interface CreatedInvite {
   personId: string;
@@ -76,7 +73,7 @@ export async function createSurveyInvites(
           batch.map((item) => ({
             occasionId,
             personId: item.personId,
-            tokenHash: hashToken(item.token),
+            tokenHash: sha256Hex(item.token),
             sentAt: now,
           })),
         )
@@ -138,7 +135,7 @@ export async function getSurveyInviteForActor(
   now = new Date(),
 ): Promise<SurveyInviteState> {
   const valid = typeof key === "string" ? TOKEN.test(key) : isGeneratedId(key.inviteId);
-  if (!valid || !canParticipate((await getMembershipRef(personId))?.status)) {
+  if (!valid || !(await isOperative(personId))) {
     return { state: "NOT_FOUND" };
   }
   const db = getDb();
@@ -147,7 +144,7 @@ export async function getSurveyInviteForActor(
     .from(occasionSurveyInvite)
     .where(
       typeof key === "string"
-        ? eq(occasionSurveyInvite.tokenHash, hashToken(key))
+        ? eq(occasionSurveyInvite.tokenHash, sha256Hex(key))
         : eq(occasionSurveyInvite.id, key.inviteId),
     )
     .limit(1);
@@ -190,8 +187,7 @@ async function answerSurvey(
   answers: Record<string, unknown>,
   now: Date,
 ): Promise<boolean> {
-  if (!canParticipate((await getMembershipRef(ctx.actor.personId ?? "", ctx.tx))?.status))
-    return false;
+  if (!(await isOperative(ctx.actor.personId ?? "", ctx.tx))) return false;
   const [row] = await ctx.tx
     .select()
     .from(occasionSurveyInvite)

@@ -6,19 +6,18 @@ import { type Actor, type Executor, enqueueEvent, runCommand, type Tx } from "@/
 import { creativeUploadExpires } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { createAnnouncement, isCreativeOnBoard, publishAnnouncement } from "@/modules/content";
-import { listEditionRefs } from "@/modules/events";
+import { editionLabel, listEditionRefs } from "@/modules/events";
 import {
   type BoardDecision,
   boardApprovalLabel,
   getPeopleByIds,
   listCommitteesByIds,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
   requireEditionOfficer,
-  seatDeciders,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import {
   archiveReviewFile,
   ownsReviewUpload,
@@ -30,7 +29,6 @@ import {
 import { deleteObject, presignRead } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { creativeApproval } from "../schema";
 import {
   canReadMentoredPiece,
@@ -161,14 +159,12 @@ export async function requestCreativeAs(
       entityId: id,
       after: values,
     });
-    const term = await getCurrentTerm(now, ctx.tx);
-    if (term)
-      await notifyApproval(ctx, await seatDeciders("VP_COMMUNICATIONS", term.id, ctx.tx), {
-        title: tList("T-5179")[0],
-        body: title,
-        url: `/admin/avales?pieza=${id}`,
-        dedupeKey: `pieza-pedida:${id}`,
-      });
+    await notifySeat(ctx, "VP_COMMUNICATIONS", now, {
+      title: tList("T-5179")[0],
+      body: title,
+      url: `/admin/avales?pieza=${id}`,
+      dedupeKey: `pieza-pedida:${id}`,
+    });
     return { id };
   }).catch(async (error: unknown) => {
     // La copia se archiva antes del cierre. Si la transacción falla, también al confirmarse, se borra.
@@ -302,16 +298,12 @@ export async function listCreativeApprovals(filter: CreativeFilter, now = new Da
     .where(filterCondition(filter))
     .orderBy(desc(creativeApproval.requestedAt), desc(creativeApproval.id));
   const [committees, editions, people] = await Promise.all([
-    listCommitteesByIds(uniqueIds(rows.map((row) => row.committeeId))),
-    listEditionRefs(uniqueIds(rows.map((row) => row.editionId))),
-    getPeopleByIds(
-      uniqueIds(rows.flatMap((row) => [row.requestedById, row.decidedById, row.publishedById])),
-    ),
+    listCommitteesByIds(rows.map((row) => row.committeeId)),
+    listEditionRefs(rows.map((row) => row.editionId)),
+    getPeopleByIds(rows.flatMap((row) => [row.requestedById, row.decidedById, row.publishedById])),
   ]);
   const names = new Map(committees.map((c) => [c.id, c.name]));
-  const originNames = new Map(
-    [...editions].map(([id, edition]) => [id, `${edition.eventName} · ${edition.name}`]),
-  );
+  const originNames = new Map([...editions].map(([id, edition]) => [id, editionLabel(edition)]));
   return rows.map((row) => ({
     ...row,
     committeeName: row.committeeId

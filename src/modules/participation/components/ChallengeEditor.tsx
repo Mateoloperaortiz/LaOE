@@ -7,7 +7,12 @@ import { inputClass as baseInputClass } from "@/shared/ui/field-class";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { LabeledField } from "@/shared/ui/LabeledField";
-import { CHALLENGE_KINDS, type ChallengeAudience, type ChallengeKind } from "../gamification-types";
+import {
+  CHALLENGE_AUDIENCES,
+  CHALLENGE_KINDS,
+  type ChallengeAudience,
+  type ChallengeKind,
+} from "../gamification-types";
 
 // Editor del admin para retos (ADR-067): serializa las preguntas como JSON en un input oculto y
 // deja solo título y descripción editables cuando el reto ya está publicado.
@@ -48,14 +53,6 @@ interface EditorState {
   questions: ChallengeQuestionDraft[];
 }
 
-// No hay tupla canónica de las audiencias: el orden vive acá y en `ChallengeCard`, y lo cuida la tabla
-// de tests/unit/enum-label-pairs.test.ts.
-const AUDIENCES = [
-  "ALL",
-  "NEW",
-  "VETERAN",
-  "COMMITTEES",
-] as const satisfies readonly ChallengeAudience[];
 const inputClass = `${baseInputClass} disabled:opacity-60`;
 const [
   kindLabel,
@@ -362,7 +359,7 @@ export function ChallengeEditor({
   defaults,
 }: ChallengeEditorProps) {
   const kinds = tLabels("T-2409", CHALLENGE_KINDS);
-  const audiences = tLabels("T-2411", AUDIENCES);
+  const audiences = tLabels("T-2411", CHALLENGE_AUDIENCES);
   // Tras un error el formulario se remonta: se retoma lo elegido para que el borrador encaje.
   const memory = useAdminFormState<EditorState>("reto");
   const [saved] = useState(() => memory.read());
@@ -440,7 +437,7 @@ export function ChallengeEditor({
           onChange={(event) => setAudience(event.target.value as ChallengeAudience)}
           className={inputClass}
         >
-          {AUDIENCES.map((value) => (
+          {CHALLENGE_AUDIENCES.map((value) => (
             <option key={value} value={value}>
               {audiences[value] ?? value}
             </option>

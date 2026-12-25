@@ -2,7 +2,7 @@ import { getEnv } from "@/env";
 import { buildIcs, listMemberEditionsForIcs } from "@/modules/events";
 import { resolveCalendarToken } from "@/modules/identity";
 import { agendaEntries, listAgendaForPerson } from "@/modules/participation";
-import { getMembershipRef } from "@/modules/people";
+import { canParticipate, getMembershipRef } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     return new Response("No existe", { status: 404 });
   }
   const membership = await getMembershipRef(personId);
-  if (!membership || (membership.status !== "ACTIVE" && membership.status !== "HONORARY")) {
+  if (!membership || !canParticipate(membership.status)) {
     return new Response("No existe", { status: 404 });
   }
   const base = getEnv().APP_URL.replace(/\/$/, "");
