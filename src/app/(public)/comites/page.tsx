@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
+import { matchesCommittee } from "@/app/_lib/committee-search";
 import { excerpt } from "@/modules/content";
 import { listPublishedCommittees } from "@/modules/people";
 import { Cartel, feedVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { stripAccents } from "@/shared/lib/accents";
 import { pageMetadata } from "@/shared/lib/seo";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -56,12 +56,9 @@ export default async function CommitteesPage({ searchParams }: PageProps<"/comit
     findOpenAdmission(),
   ]);
   const q = (typeof params.q === "string" ? params.q : "").trim().slice(0, 120);
-  const normalize = (value: string) => stripAccents(value).toLocaleLowerCase("es");
   const matching = committees
     .map((committee, index) => ({ committee, index }))
-    .filter(({ committee }) =>
-      normalize(`${committee.name} ${committee.slug}`).includes(normalize(q)),
-    );
+    .filter(({ committee }) => matchesCommittee(committee, q));
   return (
     <>
       <Afiche
