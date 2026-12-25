@@ -12,6 +12,7 @@ import {
   type BoardDecision,
   boardApprovalLabel,
   getPeopleByIds,
+  isEditionOfficer,
   listCommitteesByIds,
   notifyApproval,
   notifySeat,
@@ -200,27 +201,14 @@ interface CreativeAccess {
   personId?: string;
 }
 
-async function isEditionMarketing(
-  personId: string | null,
-  editionId: string,
-  now: Date,
-): Promise<boolean> {
-  try {
-    await requireEditionOfficer(personId, editionId, "MERCADEO", getDb(), now);
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError) return false;
-    throw error;
-  }
-}
-
 async function canReadCreative(
   row: typeof creativeApproval.$inferSelect,
   { all, committees, readableCommittees, personId }: CreativeAccess,
   now: Date,
 ): Promise<boolean> {
   const { committeeId, editionId } = row;
-  if (editionId) return all || isEditionMarketing(personId ?? null, editionId, now);
+  if (editionId)
+    return all || isEditionOfficer(personId ?? null, editionId, "MERCADEO", getDb(), now);
   if (!committeeId) return false;
   if (all || committees.includes(committeeId)) return true;
   if (row.marketingAssignmentId && personId && (await canReadMentoredPiece(personId, row.id)))

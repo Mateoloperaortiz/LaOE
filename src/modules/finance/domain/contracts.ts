@@ -14,6 +14,7 @@ import {
   currentSeatAuthority,
   currentSeatDeciders,
   getPeopleByIds,
+  isEditionOfficer,
   listCommitteesByIds,
   notifyApproval,
   readBoardDecision,
@@ -314,14 +315,7 @@ async function canRead(
 ): Promise<boolean> {
   if (access.all) return true;
   if (!row.editionId) return !!row.committeeId && access.committees.includes(row.committeeId);
-  if (!access.personId) return false;
-  try {
-    await requireEditionOfficer(access.personId, row.editionId, "FINANZAS");
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError) return false;
-    throw error;
-  }
+  return isEditionOfficer(access.personId ?? null, row.editionId, "FINANZAS");
 }
 
 export async function contractFileUrl(id: string, slot: ContractFileSlot, access: ContractAccess) {
