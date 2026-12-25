@@ -101,6 +101,10 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+function totalAmount(rows: readonly { amount: number }[]): number {
+  return round2(rows.reduce((sum, row) => sum + row.amount, 0));
+}
+
 /** Lo asignado tras la sanción por presentación tardía (Regl. art. 67), a dos decimales. */
 export function sanctioned(assigned: number, percent: number): number {
   return round2(assigned * (1 - Math.min(Math.max(percent, 0), 100) / 100));
@@ -121,20 +125,10 @@ export function summarizeLines(
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"))
     .map((line) => {
       const assigned = sanctioned(line.assigned, sanctionPercent);
-      const spent = round2(
-        expenses.filter((item) => item.lineId === line.id).reduce((sum, i) => sum + i.amount, 0),
-      );
-      const transferredIn = round2(
-        transfers.filter((item) => item.toLineId === line.id).reduce((sum, i) => sum + i.amount, 0),
-      );
-      const transferredOut = round2(
-        transfers
-          .filter((item) => item.fromLineId === line.id)
-          .reduce((sum, i) => sum + i.amount, 0),
-      );
-      const reserved = round2(
-        committed.filter((item) => item.lineId === line.id).reduce((sum, i) => sum + i.amount, 0),
-      );
+      const spent = totalAmount(expenses.filter((item) => item.lineId === line.id));
+      const transferredIn = totalAmount(transfers.filter((item) => item.toLineId === line.id));
+      const transferredOut = totalAmount(transfers.filter((item) => item.fromLineId === line.id));
+      const reserved = totalAmount(committed.filter((item) => item.lineId === line.id));
       return {
         id: line.id,
         name: line.name,

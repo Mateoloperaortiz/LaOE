@@ -19,7 +19,7 @@ export function reasonFor(kind: PredictionEntryKind, match: string): string {
     PREDICTION_PAYOUT: payout,
     PREDICTION_REFUND: refund,
   };
-  return (texts[kind] ?? "").replace("{partido}", match);
+  return texts[kind].replace("{partido}", match);
 }
 
 interface Settling {

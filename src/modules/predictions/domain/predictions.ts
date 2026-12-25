@@ -51,11 +51,9 @@ async function athleticMatch(occasionId: string) {
   return match;
 }
 
-/**
- * Apostar, abrir, resolver y cancelar en un mismo partido van de a uno: la bolsa de parleys se reparte
- * cuando se resuelve el último pronóstico, y dos cierres a la vez no lo verían. Va antes que la fila del
- * pronóstico, que el candado por persona y que el del semestre.
- */
+// Todo en un mismo partido va de a uno: la bolsa de parleys se reparte cuando se resuelve el último
+// pronóstico, y dos cierres a la vez no lo verían. Va antes que la fila del pronóstico, que el candado
+// por persona y que el del semestre.
 async function lockMatch(ctx: CommandContext, occasionId: string): Promise<void> {
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`prediction-match:${occasionId}`}))`,
@@ -222,9 +220,8 @@ export async function cancelMarket(
 }
 
 /**
- * Al cancelar el partido se anulan sus pronósticos sin resolver y se devuelve lo apostado en ellos
- * (ADR-197, precisión de la regla 7). Repetirlo no devuelve dos veces: no encuentra apuestas abiertas, y
- * el libro admite un solo movimiento por apuesta y tipo.
+ * Anula los pronósticos sin resolver del partido cancelado y devuelve lo apostado (ADR-197, precisión de
+ * la regla 7). Repetirlo no devuelve dos veces: ya no hay apuestas abiertas.
  */
 export async function cancelMatchPredictions(
   ctx: CommandContext,
