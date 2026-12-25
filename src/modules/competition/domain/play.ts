@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { CommandContext } from "@/db/tx";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   competitionBase,
@@ -15,7 +15,8 @@ import {
   competitionTeam,
 } from "../schema";
 import { assertCanRecordAt, type CompetitionActor } from "./access";
-import { POWER_TYPES, type PowerUseInput, resolvePowers } from "./powers-pure";
+import { powerName } from "./labels";
+import { type PowerUseInput, resolvePowers } from "./powers-pure";
 import {
   type Day,
   dayOneRounds,
@@ -234,6 +235,34 @@ export interface RotationMatchupsResult {
   newWarnings: ScheduleIssue[];
 }
 
+/** Los cruces de una rotación no se cambian con resultados, con poderes o con una base empezada: los
+ *  poderes van por rotación y equipo, así que cambiaría la base de uno ya registrado. */
+async function assertUnplayed(ctx: CommandContext, rotationId: string, matchupIds: string[]) {
+  const [withResult] = await ctx.tx
+    .select({ id: competitionResult.id })
+    .from(competitionResult)
+    .where(
+      and(inArray(competitionResult.matchupId, matchupIds), isNull(competitionResult.supersededAt)),
+    )
+    .limit(1);
+  if (withResult) throw new DomainError(t("T-2791"));
+  const [withPower] = await ctx.tx
+    .select({ id: competitionPowerUse.id })
+    .from(competitionPowerUse)
+    .where(
+      and(eq(competitionPowerUse.rotationId, rotationId), eq(competitionPowerUse.status, "ACTIVE")),
+    )
+    .limit(1);
+  const [started] = await ctx.tx
+    .select({ id: competitionMatchup.id })
+    .from(competitionMatchup)
+    .where(
+      and(eq(competitionMatchup.rotationId, rotationId), isNotNull(competitionMatchup.startedAt)),
+    )
+    .limit(1);
+  if (withPower || started) throw new DomainError(t("T-3058"));
+}
+
 /**
  * Reemplaza los enfrentamientos de una rotación sin resultados. Los errores del validador bloquean;
  *  las advertencias nuevas piden confirmar.
@@ -252,42 +281,8 @@ export async function saveRotationMatchups(
   if (!rotation) throw new DomainError(t("T-2764"));
   if (rotation.status === "CLOSED") throw new DomainError(t("T-2774"));
   const existing = current.schedule.find((item) => item.id === rotationId)?.matchups ?? [];
-  if (existing.length > 0) {
-    const [withResult] = await ctx.tx
-      .select({ id: competitionResult.id })
-      .from(competitionResult)
-      .where(
-        and(
-          inArray(
-            competitionResult.matchupId,
-            existing.flatMap((matchup) => (matchup.id ? [matchup.id] : [])),
-          ),
-          isNull(competitionResult.supersededAt),
-        ),
-      )
-      .limit(1);
-    if (withResult) throw new DomainError(t("T-2791"));
-    // Los poderes van por rotación y equipo: cambiar los cruces cambiaría la base de un poder ya
-    // registrado.
-    const [withPower] = await ctx.tx
-      .select({ id: competitionPowerUse.id })
-      .from(competitionPowerUse)
-      .where(
-        and(
-          eq(competitionPowerUse.rotationId, rotationId),
-          eq(competitionPowerUse.status, "ACTIVE"),
-        ),
-      )
-      .limit(1);
-    const [started] = await ctx.tx
-      .select({ id: competitionMatchup.id })
-      .from(competitionMatchup)
-      .where(
-        and(eq(competitionMatchup.rotationId, rotationId), isNotNull(competitionMatchup.startedAt)),
-      )
-      .limit(1);
-    if (withPower || started) throw new DomainError(t("T-3058"));
-  }
+  const existingIds = existing.flatMap((matchup) => (matchup.id ? [matchup.id] : []));
+  if (existingIds.length > 0) await assertUnplayed(ctx, rotationId, existingIds);
   const before = validateSchedule(current.schedule, current.teams, current.bases);
   const proposed = current.schedule.map((item) =>
     item.id === rotationId ? { ...item, matchups: input.matchups } : item,
@@ -297,7 +292,6 @@ export async function saveRotationMatchups(
   if (report.errors.length > 0 || (newWarnings.length > 0 && !input.confirmWarnings)) {
     return { saved: false, report, newWarnings };
   }
-  const existingIds = existing.flatMap((matchup) => (matchup.id ? [matchup.id] : []));
   if (existingIds.length > 0) {
     await ctx.tx
       .update(competitionMarket)
@@ -600,11 +594,8 @@ async function writeResult(
     })
     .returning({ id: competitionResult.id });
   if (!result) throw new Error("result insert");
-  const names = tLabels("T-3040", POWER_TYPES);
   const reason = resolution
-    ? t("T-3061", {
-        poderes: uses.map((use) => names[use.power] ?? use.power).join(", "),
-      })
+    ? t("T-3061", { poderes: uses.map((use) => powerName(use.power)).join(", ") })
     : "";
   const entries = [
     { teamId: matchup.teamAId, points: points.a },

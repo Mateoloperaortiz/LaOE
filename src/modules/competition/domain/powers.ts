@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
 import type { CommandContext } from "@/db/tx";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   competitionMatchup,
@@ -12,6 +12,7 @@ import {
   competitionTeam,
 } from "../schema";
 import { assertCanRecordAt, type CompetitionActor } from "./access";
+import { dayName, powerName } from "./labels";
 import { lockedMatchup, rescoreMatchup } from "./play";
 import {
   checkGrantLimits,
@@ -34,14 +35,6 @@ const day = z.coerce
   .pipe(z.union([z.literal(1), z.literal(2)]));
 const idField = z.string().trim().min(1);
 const reasonField = z.string().trim().min(2).max(200);
-
-export function powerName(power: Power): string {
-  return tLabels("T-3040", POWER_TYPES)[power] ?? power;
-}
-
-function dayName(value: number): string {
-  return (tList("T-3048")[value - 1] ?? String(value)).toLowerCase();
-}
 
 function describeProblem(problem: PowerSheetProblem): string {
   switch (problem.kind) {
@@ -284,11 +277,77 @@ const declarePowerInputSchema = z.object({
 });
 export type DeclarePowerInput = z.input<typeof declarePowerInputSchema>;
 
-/**
- * El líder registra la tarjeta que le entregó un equipo antes de empezar la base (ADR-098
- *  y 4). Toma la tarjeta entregada más antigua de ese poder para la jornada de la rotación. Repetir el
- *  mismo pedido no registra otra.
- */
+/** Si el enfrentamiento ya tiene un resultado vigente. */
+async function hasResult(ctx: CommandContext, matchupId: string): Promise<boolean> {
+  const [row] = await ctx.tx
+    .select({ id: competitionResult.id })
+    .from(competitionResult)
+    .where(and(eq(competitionResult.matchupId, matchupId), isNull(competitionResult.supersededAt)))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** La tarjeta entregada y sin usar más antigua de un equipo para ese poder y esa jornada. */
+async function lockAvailableGrant(
+  ctx: CommandContext,
+  competitionId: string,
+  { teamId, power, day }: { teamId: string; power: Power; day: number },
+) {
+  const [grant] = await ctx.tx
+    .select({ id: competitionPowerGrant.id })
+    .from(competitionPowerGrant)
+    .where(
+      and(
+        eq(competitionPowerGrant.competitionId, competitionId),
+        eq(competitionPowerGrant.teamId, teamId),
+        eq(competitionPowerGrant.day, day),
+        eq(competitionPowerGrant.power, power),
+        eq(competitionPowerGrant.status, "DELIVERED"),
+        notExists(
+          ctx.tx
+            .select({ one: sql`1` })
+            .from(competitionPowerUse)
+            .where(
+              and(
+                eq(competitionPowerUse.grantId, competitionPowerGrant.id),
+                eq(competitionPowerUse.status, "ACTIVE"),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(competitionPowerGrant.createdAt), asc(competitionPowerGrant.id))
+    .limit(1)
+    .for("update");
+  return grant;
+}
+
+/** Guarda el uso. Los índices únicos atajan una tarjeta o un equipo que se registraron a la vez. */
+async function insertPowerUse(
+  ctx: CommandContext,
+  values: typeof competitionPowerUse.$inferInsert,
+  names: { equipo: string; poder: string },
+): Promise<string> {
+  try {
+    const [use] = await ctx.tx
+      .insert(competitionPowerUse)
+      .values(values)
+      .returning({ id: competitionPowerUse.id });
+    if (!use) throw new Error("power use insert");
+    return use.id;
+  } catch (error) {
+    if (isUniqueViolation(error, "competition_power_use_team_unique")) {
+      throw new DomainError(t("T-3052", names));
+    }
+    if (isUniqueViolation(error, "competition_power_use_grant_unique")) {
+      throw new DomainError(t("T-3053", { equipo: names.equipo }));
+    }
+    throw error;
+  }
+}
+
+/** El líder registra la tarjeta que le entregó un equipo antes de empezar la base. Toma la entregada
+ *  más antigua de ese poder para la jornada; repetir el mismo pedido no registra otra. */
 export async function declarePower(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -331,64 +390,28 @@ export async function declarePower(
   if (rotation.status === "PENDING" || (!operator && rotation.status !== "ACTIVE")) {
     throw new DomainError(t("T-3051"));
   }
-  const [withResult] = await ctx.tx
-    .select({ id: competitionResult.id })
-    .from(competitionResult)
-    .where(and(eq(competitionResult.matchupId, matchup.id), isNull(competitionResult.supersededAt)))
-    .limit(1);
-  if (matchup.startedAt || withResult) throw new DomainError(t("T-3050"));
-  const [grant] = await ctx.tx
-    .select({ id: competitionPowerGrant.id })
-    .from(competitionPowerGrant)
-    .where(
-      and(
-        eq(competitionPowerGrant.competitionId, competitionId),
-        eq(competitionPowerGrant.teamId, input.teamId),
-        eq(competitionPowerGrant.day, rotation.day),
-        eq(competitionPowerGrant.power, input.power),
-        eq(competitionPowerGrant.status, "DELIVERED"),
-        notExists(
-          ctx.tx
-            .select({ one: sql`1` })
-            .from(competitionPowerUse)
-            .where(
-              and(
-                eq(competitionPowerUse.grantId, competitionPowerGrant.id),
-                eq(competitionPowerUse.status, "ACTIVE"),
-              ),
-            ),
-        ),
-      ),
-    )
-    .orderBy(asc(competitionPowerGrant.createdAt), asc(competitionPowerGrant.id))
-    .limit(1)
-    .for("update");
-  if (!grant) throw new DomainError(t("T-3053", { equipo: team.name }));
-  let useId: string;
-  try {
-    const [use] = await ctx.tx
-      .insert(competitionPowerUse)
-      .values({
-        competitionId,
-        grantId: grant.id,
-        rotationId: rotation.id,
-        teamId: input.teamId,
-        baseId: matchup.baseId,
-        receivedById: actor.personId,
-        createdAt: now,
-      })
-      .returning({ id: competitionPowerUse.id });
-    if (!use) throw new Error("power use insert");
-    useId = use.id;
-  } catch (error) {
-    if (isUniqueViolation(error, "competition_power_use_team_unique")) {
-      throw new DomainError(t("T-3052", { equipo: team.name, poder: powerName(input.power) }));
-    }
-    if (isUniqueViolation(error, "competition_power_use_grant_unique")) {
-      throw new DomainError(t("T-3053", { equipo: team.name }));
-    }
-    throw error;
+  if (matchup.startedAt || (await hasResult(ctx, matchup.id))) {
+    throw new DomainError(t("T-3050"));
   }
+  const grant = await lockAvailableGrant(ctx, competitionId, {
+    teamId: input.teamId,
+    power: input.power,
+    day: rotation.day,
+  });
+  if (!grant) throw new DomainError(t("T-3053", { equipo: team.name }));
+  const useId = await insertPowerUse(
+    ctx,
+    {
+      competitionId,
+      grantId: grant.id,
+      rotationId: rotation.id,
+      teamId: input.teamId,
+      baseId: matchup.baseId,
+      receivedById: actor.personId,
+      createdAt: now,
+    },
+    { equipo: team.name, poder: powerName(input.power) },
+  );
   await ctx.audit({
     action: "competition.power.declare",
     entityType: "competition_matchup",
@@ -403,6 +426,14 @@ const revertPowerInputSchema = z.object({
   reason: z.string().trim().max(200).default(""),
 });
 export type RevertPowerInput = z.input<typeof revertPowerInputSchema>;
+
+/** El motivo de una reversión: obligatorio si la base ya empezó. */
+function revertReason(raw: string, started: boolean): string {
+  const parsed = reasonField.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  if (started) throw new DomainError(t("T-3057"), "reason");
+  return t("T-3063");
+}
 
 /** Revierte un poder registrado. Antes de empezar la base lo quita el líder o la operación; después,
  *  solo la operación y con motivo, y si la base ya tiene resultado se vuelve a calcular con reversiones
@@ -441,21 +472,10 @@ export async function revertPowerUse(
     .limit(1);
   if (!found) throw new DomainError(t("T-2764"));
   const { matchup } = await lockedMatchup(ctx, competitionId, found.id);
-  const [current] = await ctx.tx
-    .select({ id: competitionResult.id })
-    .from(competitionResult)
-    .where(and(eq(competitionResult.matchupId, matchup.id), isNull(competitionResult.supersededAt)))
-    .limit(1);
-  const started = matchup.startedAt !== null || current !== undefined;
+  const withResult = await hasResult(ctx, matchup.id);
+  const started = matchup.startedAt !== null || withResult;
   if (started && !operator) throw new DomainError(t("T-3056"));
-  let reason = t("T-3063");
-  if (started) {
-    const parsed = reasonField.safeParse(input.reason);
-    if (!parsed.success) throw new DomainError(t("T-3057"), "reason");
-    reason = parsed.data;
-  } else if (input.reason.length >= 2) {
-    reason = input.reason;
-  }
+  const reason = revertReason(input.reason, started);
   await ctx.tx
     .update(competitionPowerUse)
     .set({
@@ -465,16 +485,9 @@ export async function revertPowerUse(
       revertReason: reason,
     })
     .where(and(eq(competitionPowerUse.id, use.id), eq(competitionPowerUse.status, "ACTIVE")));
-  const rescored = current
-    ? await rescoreMatchup(
-        ctx,
-        actor,
-        competitionId,
-        matchup.id,
-        t("T-3062", { motivo: reason }),
-        now,
-      )
-    : false;
+  const rescoreReason = t("T-3062", { motivo: reason });
+  const rescored =
+    withResult && (await rescoreMatchup(ctx, actor, competitionId, matchup.id, rescoreReason, now));
   await ctx.audit({
     action: "competition.power.revert",
     entityType: "competition_power_use",

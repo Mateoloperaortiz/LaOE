@@ -27,6 +27,7 @@ import { marketState, poolByOption } from "./betting-pure";
 import { type JuryTeamResult, juryRanking } from "./jury-pure";
 import type { PowerDetail } from "./powers-pure";
 import { type JudgeMatchupPowers, judgePowers } from "./powers-reads";
+import { publicTeamLookup } from "./public-team-pure";
 import { type RouteStop, toRouteStops } from "./route-pure";
 import { type RubricLevel, rubricLevel, rubricTotal, THE_CHALLENGE_RUBRIC } from "./rubric-pure";
 import { type Day, nextPendingRotation, toSchedule } from "./schedule-pure";
@@ -99,10 +100,7 @@ export interface CaptainRow {
   phone: string | null;
 }
 
-/**
- * Los capitanes con su celular, por número de equipo y puesto. Solo para la operación de
- *  la competencia: nunca para la vitrina.
- */
+/** Los capitanes con su celular: solo para la operación, nunca para la vitrina. */
 export async function listCaptains(competitionId: string): Promise<CaptainRow[]> {
   return getDb()
     .select({
@@ -284,46 +282,44 @@ export interface RotationView extends RotationRow {
   matchups: MatchupView[];
 }
 
+/** Los equipos de unos enfrentamientos, por id. */
+async function teamsOf(matchups: ReadonlyArray<{ teamAId: string; teamBId: string }>) {
+  const ids = [...new Set(matchups.flatMap(({ teamAId, teamBId }) => [teamAId, teamBId]))];
+  const teams = ids.length
+    ? await getDb().select().from(competitionTeam).where(inArray(competitionTeam.id, ids))
+    : [];
+  const teamOf = publicTeamLookup(teams);
+  return (id: string) => ({ id, ...teamOf(id) });
+}
+
+/** El resultado vigente de cada enfrentamiento que lo tiene. */
+async function currentResults(matchupIds: string[]) {
+  const results = matchupIds.length
+    ? await getDb()
+        .select()
+        .from(competitionResult)
+        .where(
+          and(
+            inArray(competitionResult.matchupId, matchupIds),
+            isNull(competitionResult.supersededAt),
+          ),
+        )
+    : [];
+  return new Map(results.map((result) => [result.matchupId, result]));
+}
+
 async function matchupsOf(rotationIds: string[]): Promise<MatchupView[]> {
   if (rotationIds.length === 0) return [];
-  const db = getDb();
-  const rows = await db
+  const rows = await getDb()
     .select({ matchup: competitionMatchup, base: competitionBase })
     .from(competitionMatchup)
     .innerJoin(competitionBase, eq(competitionBase.id, competitionMatchup.baseId))
     .where(inArray(competitionMatchup.rotationId, rotationIds))
     .orderBy(asc(competitionBase.orderIndex));
-  const teamIds = [...new Set(rows.flatMap((row) => [row.matchup.teamAId, row.matchup.teamBId]))];
-  const teams = teamIds.length
-    ? await db.select().from(competitionTeam).where(inArray(competitionTeam.id, teamIds))
-    : [];
-  const teamById = new Map(teams.map((team) => [team.id, team]));
-  const results = rows.length
-    ? await db
-        .select()
-        .from(competitionResult)
-        .where(
-          and(
-            inArray(
-              competitionResult.matchupId,
-              rows.map((row) => row.matchup.id),
-            ),
-            isNull(competitionResult.supersededAt),
-          ),
-        )
-    : [];
-  const resultByMatchup = new Map(results.map((result) => [result.matchupId, result]));
-  const teamView = (id: string) => {
-    const team = teamById.get(id);
-    return {
-      id,
-      number: team?.number ?? 0,
-      name: team?.name ?? "",
-      color: team?.color ?? null,
-    };
-  };
+  const teamOf = await teamsOf(rows.map((row) => row.matchup));
+  const resultOf = await currentResults(rows.map((row) => row.matchup.id));
   return rows.map(({ matchup, base }) => {
-    const result = resultByMatchup.get(matchup.id);
+    const result = resultOf.get(matchup.id);
     return {
       id: matchup.id,
       rotationId: matchup.rotationId,
@@ -334,8 +330,8 @@ async function matchupsOf(rotationIds: string[]): Promise<MatchupView[]> {
         location: base.location,
         orderIndex: base.orderIndex,
       },
-      teamA: teamView(matchup.teamAId),
-      teamB: teamView(matchup.teamBId),
+      teamA: teamOf(matchup.teamAId),
+      teamB: teamOf(matchup.teamBId),
       outcome: result?.outcome ?? null,
       official: result ? (result.officialOutcome ?? result.outcome) : null,
       powerDetail: result?.powerDetail ?? null,
@@ -348,8 +344,7 @@ async function matchupsOf(rotationIds: string[]): Promise<MatchupView[]> {
 /** Las paradas de un equipo en las dos jornadas (ADR-097): solo sus enfrentamientos, con el rival y
  *  el resultado vigente. */
 export async function listRouteStops(competitionId: string, teamId: string): Promise<RouteStop[]> {
-  const db = getDb();
-  const rows = await db
+  const rows = await getDb()
     .select({
       matchup: competitionMatchup,
       base: competitionBase,
@@ -370,46 +365,24 @@ export async function listRouteStops(competitionId: string, teamId: string): Pro
       ),
     );
   if (rows.length === 0) return [];
-  const teamIds = [...new Set(rows.flatMap((row) => [row.matchup.teamAId, row.matchup.teamBId]))];
-  const teams = await db.select().from(competitionTeam).where(inArray(competitionTeam.id, teamIds));
-  const teamById = new Map(teams.map((team) => [team.id, team]));
-  const results = await db
-    .select({
-      matchupId: competitionResult.matchupId,
-      outcome: competitionResult.outcome,
-      official: competitionResult.officialOutcome,
-      detail: competitionResult.powerDetail,
-    })
-    .from(competitionResult)
-    .where(
-      and(
-        inArray(
-          competitionResult.matchupId,
-          rows.map((row) => row.matchup.id),
-        ),
-        isNull(competitionResult.supersededAt),
-      ),
-    );
-  const resultOf = new Map(results.map((result) => [result.matchupId, result]));
-  const teamView = (id: string) => {
-    const team = teamById.get(id);
-    return { id, number: team?.number ?? 0, name: team?.name ?? "", color: team?.color ?? null };
-  };
+  const teamOf = await teamsOf(rows.map((row) => row.matchup));
+  const resultOf = await currentResults(rows.map((row) => row.matchup.id));
   return toRouteStops({
     teamId,
     rotations: rows.map((row) => row.rotation),
-    matchups: rows.map(({ matchup, base }) => ({
-      rotationId: matchup.rotationId,
-      base: { name: base.name, kind: base.kind, location: base.location },
-      teamA: teamView(matchup.teamAId),
-      teamB: teamView(matchup.teamBId),
-      outcome: resultOf.get(matchup.id)?.outcome ?? null,
-      official: resultOf.get(matchup.id)?.official ?? null,
-      points: (() => {
-        const detail = resultOf.get(matchup.id)?.detail;
-        return detail ? { a: detail.teams.A.total, b: detail.teams.B.total } : null;
-      })(),
-    })),
+    matchups: rows.map(({ matchup, base }) => {
+      const result = resultOf.get(matchup.id);
+      const totals = result?.powerDetail?.teams;
+      return {
+        rotationId: matchup.rotationId,
+        base: { name: base.name, kind: base.kind, location: base.location },
+        teamA: teamOf(matchup.teamAId),
+        teamB: teamOf(matchup.teamBId),
+        outcome: result?.outcome ?? null,
+        official: result?.officialOutcome ?? null,
+        points: totals ? { a: totals.A.total, b: totals.B.total } : null,
+      };
+    }),
   });
 }
 
@@ -614,6 +587,52 @@ export interface ExtraView {
   } | null;
 }
 
+/** Las notas de la rúbrica de un extra, por equipo calificado. */
+function rubricView(
+  scale: number,
+  criteria: ReadonlyArray<typeof competitionExtraCriterion.$inferSelect>,
+  allScores: ReadonlyArray<typeof competitionExtraScore.$inferSelect>,
+): NonNullable<ExtraView["rubric"]> {
+  const ids = new Set(criteria.map((criterion) => criterion.id));
+  const scores = allScores.filter((score) => ids.has(score.criterionId));
+  const teamIds = [...new Set(scores.map((score) => score.teamId))];
+  return {
+    scale,
+    criteria: criteria.map(({ id, name, weight }) => ({ id, name, weight })),
+    teams: new Map(
+      teamIds.map((teamId) => {
+        const own = scores.filter((score) => score.teamId === teamId);
+        const values = criteria.map(
+          ({ id }) => own.find((score) => score.criterionId === id)?.score ?? null,
+        );
+        const total = rubricTotal(criteria, values);
+        return [
+          teamId,
+          { scores: values, total, level: total === null ? null : rubricLevel(total) },
+        ];
+      }),
+    ),
+  };
+}
+
+/** Los jurados de un extra, sin importar mayúsculas en su nombre, y el orden que dan sus notas. */
+function juryView(
+  rows: ReadonlyArray<{ teamId: string; judge: string; scores: number[] }>,
+  teamIds: readonly string[],
+): NonNullable<ExtraView["jury"]> {
+  const judges = new Map<string, { name: string; teams: number }>();
+  for (const { judge } of rows) {
+    const key = judge.toLowerCase();
+    const entry = judges.get(key) ?? { name: judge, teams: 0 };
+    entry.teams += 1;
+    judges.set(key, entry);
+  }
+  return {
+    judges: [...judges.values()].sort((a, b) => a.name.localeCompare(b.name, "es")),
+    ranking: juryRanking(THE_CHALLENGE_RUBRIC.criteria, teamIds, rows),
+  };
+}
+
 export async function listExtras(competitionId: string): Promise<ExtraView[]> {
   const db = getDb();
   const extras = await db
@@ -673,49 +692,8 @@ export async function listExtras(competitionId: string): Promise<ExtraView[]> {
         )
     : [];
   return extras.map((extra) => {
-    const own = criteria.filter((criterion) => criterion.extraId === extra.id);
-    let rubric: ExtraView["rubric"] = null;
-    if (extra.rubricScale !== null) {
-      const teams = new Map<string, ExtraRubricTeam>();
-      const teamIds = new Set(
-        scores
-          .filter((score) => own.some((criterion) => criterion.id === score.criterionId))
-          .map((score) => score.teamId),
-      );
-      for (const teamId of teamIds) {
-        const values = own.map(
-          (criterion) =>
-            scores.find((score) => score.criterionId === criterion.id && score.teamId === teamId)
-              ?.score ?? null,
-        );
-        const total = rubricTotal(own, values);
-        teams.set(teamId, {
-          scores: values,
-          total,
-          level: total === null ? null : rubricLevel(total),
-        });
-      }
-      rubric = {
-        scale: extra.rubricScale,
-        criteria: own.map(({ id, name, weight }) => ({ id, name, weight })),
-        teams,
-      };
-    }
+    const { rubricScale } = extra;
     const juryRows = jurySheets.filter((row) => row.extraId === extra.id);
-    let jury: ExtraView["jury"] = null;
-    if (extra.rubricScale === null && juryRows.length > 0) {
-      const judges = new Map<string, { name: string; teams: number }>();
-      for (const row of juryRows) {
-        const key = row.judge.toLowerCase();
-        const entry = judges.get(key) ?? { name: row.judge, teams: 0 };
-        entry.teams += 1;
-        judges.set(key, entry);
-      }
-      jury = {
-        judges: [...judges.values()].sort((a, b) => a.name.localeCompare(b.name, "es")),
-        ranking: juryRanking(THE_CHALLENGE_RUBRIC.criteria, activeTeamIds, juryRows),
-      };
-    }
     return {
       id: extra.id,
       name: extra.name,
@@ -723,8 +701,15 @@ export async function listExtras(competitionId: string): Promise<ExtraView[]> {
       totals: new Map(
         totals.filter((row) => row.extraId === extra.id).map((row) => [row.teamId, row.total]),
       ),
-      rubric,
-      jury,
+      rubric:
+        rubricScale === null
+          ? null
+          : rubricView(
+              rubricScale,
+              criteria.filter((criterion) => criterion.extraId === extra.id),
+              scores,
+            ),
+      jury: rubricScale === null && juryRows.length > 0 ? juryView(juryRows, activeTeamIds) : null,
     };
   });
 }
@@ -769,11 +754,8 @@ export async function listAnnouncements(
 
 // --- Juez ----------------------------------------------------------------------------------------
 
-/**
- * Lo que ve un juez: sus bases, los enfrentamientos de la rotación en curso en ellas y, en cada uno,
- *  los poderes registrados y las tarjetas disponibles. También el aviso cuando le falta
- *  registrar y las rotaciones cerradas que quedaron sin su resultado (ADR-105).
- */
+/** Lo que ve un juez de sus bases en la rotación en curso: los enfrentamientos con sus poderes, el
+ *  aviso cuando le falta registrar y las rotaciones cerradas sin su resultado (ADR-105). */
 export async function judgeView(competitionId: string, personId: string) {
   const db = getDb();
   const own = await db
@@ -835,10 +817,8 @@ interface BaseCrew {
   VAR: string[];
 }
 
-/**
- * El apoyo de unas bases, solo con nombres, para la pantalla del líder. Las bases salen
- *  de las filas de juez de quien mira: el apoyo nunca decide qué se ve.
- */
+/** El apoyo de unas bases, solo con nombres. Las bases salen de las filas de juez de quien mira: el
+ *  apoyo nunca decide qué se ve. */
 async function baseCrew(baseIds: string[]): Promise<Map<string, BaseCrew>> {
   if (baseIds.length === 0) return new Map();
   const rows = await getDb()

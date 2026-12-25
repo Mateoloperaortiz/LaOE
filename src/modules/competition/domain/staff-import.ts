@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
 import type { CommandContext } from "@/db/tx";
 import { getMembershipRef, getPeopleByIds, isMacroeventDirector } from "@/modules/people";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   competitionBase,
@@ -13,6 +13,7 @@ import {
   competitionSupport,
 } from "../schema";
 import { type CompetitionActor, THE_GAMES_ROLE_CODE } from "./access";
+import { dayName } from "./labels";
 import type { Day } from "./schedule-pure";
 import { openCompetition } from "./setup";
 import {
@@ -110,11 +111,6 @@ const NOTHING_SAVED: ImportStaffResult = {
     kept: 0,
   },
 };
-
-/** El día en minúscula, como lo usan los textos («el jueves»). */
-export function dayName(day: Day): string {
-  return (tList("T-3048")[day - 1] ?? String(day)).toLowerCase();
-}
 
 function roleLabel(role: StaffSheetRole): string {
   return tLabels("T-3155", STAFF_SHEET_ROLES)[role] ?? role;
