@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import {
-  ASSEMBLY_KINDS,
   assemblyStatusFor,
-  attendedRequired,
   balanceFor,
   getPresenceStreak,
   levelCutoffsForTerm,
@@ -13,27 +11,25 @@ import {
   listRewardsFor,
   loadGamificationSettings,
   nextChallengeForMember,
-  POINT_ENTRY_KINDS,
   peopleBoards,
   rankCommittees,
-  requiredTotal,
   unseenBadgesFor,
 } from "@/modules/participation";
 import { BadgeUnlock } from "@/modules/participation/components/BadgeUnlock";
-import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { PresenceStreak } from "@/modules/participation/components/PresenceStreak";
 import { getMembershipRef, listCommitteesByIds } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { Cartel, Insignia, Numeral, SelloOE } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Vacio } from "../_ui/Vacio";
-import { claimRewardAction } from "./actions";
+import { Movements } from "./_ui/Movements";
+import { NextChallenge } from "./_ui/NextChallenge";
+import { PointsSummary } from "./_ui/PointsSummary";
+import { PeopleRanking, type PersonStanding, Rankings } from "./_ui/Rankings";
+import { Rewards } from "./_ui/Rewards";
+import { TermAssemblies } from "./_ui/TermAssemblies";
 import { CommitteePodium, type CommitteePodiumEntry } from "./CommitteePodium";
 import { markSeenAction } from "./coleccion/actions";
 import { committeeEntries } from "./committee-entries";
@@ -41,19 +37,36 @@ import { pointLevelLabel } from "./point-labels";
 import { BOARDS } from "./point-routes";
 
 // GH Points en Mi OE (06-mapa-del-sitio.md, ADR-035): saldo, nivel, movimientos y los tableros del
-// semestre (top 10 con nombres más el puesto propio). Las asambleas llegan en F3-T6.
+// semestre (top 10 con nombres más el puesto propio).
 
 export const metadata: Metadata = { title: t("T-080") };
 
-type BoardKey = (typeof BOARDS)[number];
+/** Los diez primeros con puntos, sin el nombre de quien ya no se muestra. */
+function topPeople(
+  ranked: Awaited<ReturnType<ReturnType<typeof peopleBoards>["rank"]>>,
+  personId: string,
+): PersonStanding[] {
+  return ranked
+    .filter((item) => item.total > 0)
+    .slice(0, 10)
+    .map((item) => ({
+      rank: item.rank,
+      name: item.row.anonymized ? t("T-223") : item.row.name,
+      total: String(item.total),
+      mine: item.row.personId === personId,
+    }));
+}
+
+async function loadCommitteeEntries(termId: string): Promise<CommitteePodiumEntry[]> {
+  const ranked = await rankCommittees(termId);
+  const committees = await listCommitteesByIds(ranked.map((item) => item.row.committeeId));
+  return committeeEntries(ranked, new Map(committees.map((item) => [item.id, item.name])));
+}
 
 export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-points">) {
   const actor = await requireActor("/app/gh-points");
   const search = await searchParams;
-  const tableroParam = single(search.tablero);
-  const tablero: BoardKey = BOARDS.includes(tableroParam as BoardKey)
-    ? (tableroParam as BoardKey)
-    : "nuevos";
+  const tablero = BOARDS.find((key) => key === single(search.tablero)) ?? "nuevos";
   const [terms, current, membership, configuredCutoffs, gamification] = await Promise.all([
     listAllTerms(),
     getCurrentTerm(),
@@ -61,12 +74,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
     requireConfig("points.levels"),
     loadGamificationSettings(),
   ]);
-  const termParam = single(search.semestre);
-  const term = terms.find((item) => item.id === termParam) ?? current;
-  const boardNames = tLabels("T-083", BOARDS);
-  const kindLabels = tLabels("T-085", POINT_ENTRY_KINDS);
-  const [colFecha, colMovimiento, colPuntos] = tList("T-552");
-
+  const term = terms.find((item) => item.id === single(search.semestre)) ?? current;
   if (!term) {
     return (
       <div className="flex flex-col gap-6">
@@ -89,45 +97,19 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
     getPresenceStreak(actor.personId, term.id),
     listRewardsFor(actor.personId, term.id),
   ]);
-  const [recompensasTitulo, reclamar, reclamada, entregada] = tList("T-4978");
-  const assemblyKindLabels = tLabels("T-546", ASSEMBLY_KINDS);
-  const [firmada, pendienteAsamblea, noFuiste] = tList("T-547");
-  const requiredTotalCount = requiredTotal(assemblies.requirement);
-  const attendedRequiredCount = attendedRequired(assemblies.requirement, assemblies.compliance);
   const cutoffs = levelCutoffsForTerm(term, configuredCutoffs);
   const level = levelFor(total, cutoffs);
-  const nextLabel = level.next === null ? null : pointLevelLabel(level.index + 1);
   // «Tu próximo reto» es de quien tiene membresía, con la gamificación encendida.
   const showNextChallenge = gamification.enabled && membership !== null;
   const nextChallenge = showNextChallenge
     ? await nextChallengeForMember(actor.personId, term.id)
     : null;
   const unseen = gamification.enabled ? await unseenBadgesFor(actor.personId) : [];
-  let board: Array<{ rank: number; name: string; total: string; mine: boolean }> = [];
-  let committeeBoard: CommitteePodiumEntry[] = [];
-  if (tablero === "comites") {
-    const ranked = await rankCommittees(term.id);
-    const committees = await listCommitteesByIds(ranked.map((item) => item.row.committeeId));
-    const names = new Map(committees.map((item) => [item.id, item.name]));
-    committeeBoard = committeeEntries(ranked, names);
-  } else {
-    const ranked = await boards.rank(tablero === "nuevos" ? "NEW" : "VETERAN");
-    board = ranked
-      .filter((item) => item.total > 0)
-      .slice(0, 10)
-      .map((item) => ({
-        rank: item.rank,
-        name: item.row.anonymized ? t("T-223") : item.row.name,
-        total: String(item.total),
-        mine: item.row.personId === actor.personId,
-      }));
-  }
-  const tabs: Array<[BoardKey, string]> = [
-    ["nuevos", boardNames.nuevos],
-    ["veteranos", boardNames.veteranos],
-    ["comites", boardNames.comites],
-  ];
-  const base = `/app/gh-points?semestre=${term.id}`;
+  const committees = tablero === "comites" ? await loadCommitteeEntries(term.id) : [];
+  const people =
+    tablero === "comites"
+      ? []
+      : topPeople(await boards.rank(tablero === "nuevos" ? "NEW" : "VETERAN"), actor.personId);
 
   return (
     <div className="flex flex-col gap-10">
@@ -173,85 +155,16 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         ) : null}
       </header>
 
-      <Cartel
-        className="member-points-summary"
-        variante="amarillo"
-        nivel="h2"
-        tamano="hero"
-        eyebrow={term.code}
-        titulo={t("T-081", { n: total })}
-        subtitulo={
-          term.pointsClosedAt
-            ? t("T-549", { fecha: formatDate(term.pointsClosedAt) })
-            : `${t("T-535", { nivel: pointLevelLabel(level.index) })}${
-                nextLabel !== null && level.remaining !== null
-                  ? ` · ${t("T-536", { n: level.remaining, nivel: nextLabel })}`
-                  : ""
-              }`
-        }
-        elemento={null}
-      >
-        {nextLabel === null ? (
-          <div className="mt-6 flex flex-col items-start gap-2">
-            <p className="font-semibold">{t("T-537").replace(/\s*¡OE OE OE!$/, "")}</p>
-            <SelloOE tamano="md" />
-          </div>
-        ) : null}
-        <p className="mt-6 text-sm" data-puesto={position?.rank ?? ""}>
-          {position && position.rank !== null
-            ? `${t("T-559")}: ${t("T-540", { puesto: position.rank, total: position.of })}`
-            : t("T-541")}
-        </p>
-      </Cartel>
-
+      <PointsSummary term={term} total={total} level={level} position={position} />
       <PresenceStreak streak={presenceStreak} />
 
       {rewards.length > 0 ? (
-        <section
-          id="recompensas"
-          aria-labelledby="recompensas-titulo"
-          className="flex flex-col gap-3"
-        >
-          <h2 id="recompensas-titulo" className="text-display-md">
-            {recompensasTitulo}
-          </h2>
-          <DoneNotice>{single(search.recompensa) === "1" ? t("T-259") : null}</DoneNotice>
-          <ErrorNotice>{single(search.recompensa_error)}</ErrorNotice>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {rewards.map((reward) => (
-              <li key={reward.id} className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-semibold">{reward.title}</span>
-                  <span className="text-secundario text-tinta-secundaria">
-                    {t("T-3436", { n: reward.points })}
-                  </span>
-                </div>
-                {reward.description ? <p className="text-sm">{reward.description}</p> : null}
-                <progress
-                  max={reward.points}
-                  value={Math.min(total, reward.points)}
-                  aria-label={reward.title}
-                />
-                {reward.deliveredAt ? (
-                  <span className="etiqueta-corta text-tinta-secundaria">{entregada}</span>
-                ) : reward.claimedAt ? (
-                  <span className="etiqueta-corta text-tinta-secundaria">{reclamada}</span>
-                ) : total >= reward.points ? (
-                  <ActionForm action={claimRewardAction}>
-                    <input type="hidden" name="rewardId" value={reward.id} />
-                    <AdminSubmitButton type="submit" className="boton-primario self-start">
-                      {reclamar}
-                    </AdminSubmitButton>
-                  </ActionForm>
-                ) : (
-                  <span className="text-secundario text-tinta-secundaria">
-                    {t("T-4979", { n: reward.points - total })}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Rewards
+          rewards={rewards}
+          total={total}
+          claimed={single(search.recompensa) === "1"}
+          error={single(search.recompensa_error)}
+        />
       ) : null}
 
       <details className="text-sm">
@@ -266,23 +179,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         </dl>
       </details>
 
-      {showNextChallenge ? (
-        <section aria-labelledby="proximo-reto" className="flex flex-col items-start gap-4">
-          <h2 id="proximo-reto" className="text-display-md">
-            {t("T-2445")}
-          </h2>
-          {nextChallenge ? (
-            <>
-              <ChallengeCard card={nextChallenge} />
-              <Link href={`/app/gh-points/retos/${nextChallenge.id}`} className="boton-primario">
-                {t("T-2446")}
-              </Link>
-            </>
-          ) : (
-            <p className="text-sm text-tinta-suave">{t("T-2447")}</p>
-          )}
-        </section>
-      ) : null}
+      {showNextChallenge ? <NextChallenge card={nextChallenge} /> : null}
 
       {/* Los juegos viven en su propia sección (ADR-075); aquí queda el camino de vuelta. */}
       <section aria-labelledby="juegos" className="flex flex-col items-start gap-3">
@@ -300,136 +197,15 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         </div>
       </section>
 
-      <section aria-labelledby="movimientos" className="flex flex-col gap-4">
-        <h2 id="movimientos" className="text-display-md">
-          {t("T-538")}
-        </h2>
-        {entries.length === 0 ? (
-          <Vacio texto={t("T-086")} elemento="estrella" color="text-oe-yellow" />
+      <Movements entries={entries} />
+      <TermAssemblies {...assemblies} />
+      <Rankings termId={term.id} board={tablero}>
+        {committees.length > 0 ? (
+          <CommitteePodium key={term.id} entries={committees} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left">
-                  <th className="eyebrow py-2 pr-4 text-xs">{colFecha}</th>
-                  <th className="eyebrow py-2 pr-4 text-xs">{colMovimiento}</th>
-                  <th className="eyebrow py-2 text-right text-xs">{colPuntos}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((entry) => (
-                  <tr key={entry.id} className="border-borde border-t">
-                    <td className="py-2 pr-4 whitespace-nowrap">
-                      {formatDateTime(entry.createdAt)}
-                    </td>
-                    <td className="py-2 pr-4">
-                      <span className="font-semibold">{kindLabels[entry.kind] ?? entry.kind}</span>
-                      <span className="text-tinta-suave"> · {entry.reason}</span>
-                    </td>
-                    <td className="py-2 text-right font-semibold tabular-nums">
-                      {entry.points < 0 ? (
-                        <Insignia fondo="naranja">{entry.points}</Insignia>
-                      ) : (
-                        `+${entry.points}`
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PeopleRanking people={people} />
         )}
-      </section>
-
-      <section aria-labelledby="asambleas" className="flex flex-col gap-4">
-        <h2 id="asambleas" className="text-display-md">
-          {t("T-544")}
-        </h2>
-        <p className="font-semibold">
-          {t("T-545", { n: attendedRequiredCount, total: requiredTotalCount })}
-        </p>
-        {assemblies.assemblies.length === 0 ? (
-          <p className="text-tinta-suave">{t("T-643")}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {assemblies.assemblies.map((item) => {
-              const past = item.occasion.checkInClosesAt < new Date();
-              const label =
-                item.status === "APPROVED" ? firmada : past ? noFuiste : pendienteAsamblea;
-              return (
-                <li
-                  key={item.occasion.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-3"
-                >
-                  <span className="flex flex-col">
-                    <span className="font-semibold">{item.occasion.title}</span>
-                    <span className="text-sm text-tinta-suave">
-                      {assemblyKindLabels[item.occasion.assemblyKind ?? "ORDINARY"] ?? ""}
-                      {" · "}
-                      {formatDateTime(item.occasion.startsAt)}
-                    </span>
-                  </span>
-                  {item.status !== "APPROVED" && past ? (
-                    // Naranja sobre fondo claro no da contraste AA en texto pequeño: va como insignia.
-                    <Insignia fondo="naranja">{label}</Insignia>
-                  ) : (
-                    <span
-                      className={`text-sm font-semibold ${item.status === "APPROVED" ? "" : "text-tinta-suave"}`}
-                    >
-                      {label}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="rankings" className="flex flex-col gap-4">
-        <h2 id="rankings" className="text-display-md">
-          {t("T-539")}
-        </h2>
-        <nav aria-label={t("T-539")} className="flex flex-wrap gap-2">
-          {tabs.map(([key, label]) => (
-            <Link
-              key={key}
-              href={`${base}&tablero=${key}`}
-              aria-current={key === tablero ? "page" : undefined}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                key === tablero ? "bg-oe-navy text-oe-paper" : "border border-borde text-titulo"
-              }`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        {tablero !== "comites" && (
-          <p className="max-w-prose text-sm text-tinta-suave">{t("T-551")}</p>
-        )}
-        {tablero === "comites" && committeeBoard.length > 0 ? (
-          <CommitteePodium key={term.id} entries={committeeBoard} />
-        ) : board.length === 0 ? (
-          <Vacio texto={t("T-542")} elemento="bucle" color="text-oe-blue" />
-        ) : (
-          <ol className="flex list-none flex-col gap-2 p-0">
-            {board.map((item) => (
-              <li
-                key={`${item.rank}-${item.name}`}
-                aria-current={item.mine ? "true" : undefined}
-                className={`flex items-center gap-4 rounded-[var(--radius-cartel)] border border-borde p-3 ${item.mine ? "bg-oe-yellow-soft text-oe-navy" : "bg-fondo"}`}
-              >
-                <Numeral
-                  valor={item.rank}
-                  className={`w-14 text-display-md ${item.mine ? "text-oe-navy" : "text-titulo"}`}
-                />
-                <span className="flex-1 text-lg font-semibold">{item.name}</span>
-                <span className="font-semibold tabular-nums">{item.total}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      </Rankings>
     </div>
   );
 }

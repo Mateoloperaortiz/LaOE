@@ -1664,7 +1664,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     { file: "src/app/api/mobile/_lib/rewards.ts", order: "HREFS", code: "T-2402", own: false },
     { file: "src/app/api/mobile/_lib/rewards.ts", order: "BOARDS", code: "T-083", own: false },
     {
-      file: "src/app/app/gh-points/page.tsx",
+      file: "src/app/app/gh-points/_ui/Rankings.tsx",
       order: "BOARDS",
       code: "T-083",
       own: false,

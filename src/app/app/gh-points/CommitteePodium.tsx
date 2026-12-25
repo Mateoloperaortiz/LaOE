@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { t, tList } from "@/shared/copy/client";
 import styles from "./committee-podium.module.css";
 
@@ -24,6 +24,78 @@ export interface CommitteePodiumEntry {
   attendanceContribution: string | null;
 }
 
+function buttonLabel(entry: CommitteePodiumEntry) {
+  if (entry.rankingMetric === "COMBINED") {
+    return t("T-3556", { comité: entry.name, puesto: entry.rank, puntaje: entry.score });
+  }
+  return t("T-2603", { comité: entry.name, puesto: entry.rank, porcentaje: entry.score });
+}
+
+/** Lista de concepto y valor; un valor que la foto no guardó sale con T-3574. */
+function Breakdown({ rows }: { rows: [label: string, value: string | number | null][] }) {
+  return (
+    <dl className={styles.breakdown}>
+      {rows.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt>{label}</dt>
+          <dd>{value ?? t("T-3574")}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+function EntryBreakdown({ entry, id }: { entry: CommitteePodiumEntry; id: string }) {
+  const [rawLabel, adjustmentLabel, scoreLabel, occasionsLabel] = tList("T-2608");
+  if (entry.rankingMetric === "ATTENDANCE") {
+    return (
+      <Breakdown
+        rows={[
+          [rawLabel, entry.rawScore],
+          [adjustmentLabel, entry.adjustment],
+          [scoreLabel, entry.score],
+          [occasionsLabel, entry.occasions],
+        ]}
+      />
+    );
+  }
+  return (
+    <>
+      <div className={styles.dimensions}>
+        <section aria-labelledby={`${id}-gh-title`}>
+          <h5 id={`${id}-gh-title`}>{t("T-3568")}</h5>
+          <Breakdown
+            rows={[
+              [t("T-3559"), entry.ghAverage],
+              [t("T-3560"), entry.activeMembers],
+              [t("T-3561"), entry.ghTotal],
+              [t("T-3563"), entry.ghNormalized],
+              [t("T-3564"), entry.ghContribution],
+            ]}
+          />
+        </section>
+        <section aria-labelledby={`${id}-attendance-title`}>
+          <h5 id={`${id}-attendance-title`}>{t("T-3569")}</h5>
+          <Breakdown
+            rows={[
+              [t("T-3562"), entry.attendanceScore],
+              [rawLabel, entry.rawScore],
+              [adjustmentLabel, entry.adjustment],
+              [occasionsLabel, entry.occasions],
+              [t("T-3563"), entry.attendanceNormalized],
+              [t("T-3564"), entry.attendanceContribution],
+            ]}
+          />
+        </section>
+      </div>
+      <dl className={styles.total}>
+        <dt>{t("T-3557")}</dt>
+        <dd>{t("T-3565", { n: entry.score })}</dd>
+      </dl>
+    </>
+  );
+}
+
 export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }) {
   const id = useId();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -35,7 +107,6 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
     .map((rank) => ({ rank, entries: entries.filter((entry) => entry.rank === rank) }))
     .filter((group) => group.entries.length > 0);
   const remaining = entries.filter((entry) => entry.rank > 3);
-  const [rawLabel, adjustmentLabel, scoreLabel, occasionsLabel] = tList("T-2608");
 
   useEffect(() => {
     if (selectedId) {
@@ -47,13 +118,6 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
   function select(entry: CommitteePodiumEntry, trigger: HTMLButtonElement) {
     triggerRef.current = trigger;
     setSelectedId((current) => (current === entry.id ? null : entry.id));
-  }
-
-  function buttonLabel(entry: CommitteePodiumEntry) {
-    if (entry.rankingMetric === "COMBINED") {
-      return t("T-3556", { comité: entry.name, puesto: entry.rank, puntaje: entry.score });
-    }
-    return t("T-2603", { comité: entry.name, puesto: entry.rank, porcentaje: entry.score });
   }
 
   return (
@@ -119,66 +183,14 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
               {t("T-2607")}
             </button>
           </div>
-          {selected?.rankingMetric === "COMBINED" ? (
-            <>
-              <div className={styles.dimensions}>
-                <section aria-labelledby={`${id}-gh-title`}>
-                  <h5 id={`${id}-gh-title`}>{t("T-3568")}</h5>
-                  <dl className={styles.breakdown}>
-                    <dt>{t("T-3559")}</dt>
-                    <dd>{selected.ghAverage ?? t("T-3574")}</dd>
-                    <dt>{t("T-3560")}</dt>
-                    <dd>{selected.activeMembers ?? t("T-3574")}</dd>
-                    <dt>{t("T-3561")}</dt>
-                    <dd>{selected.ghTotal ?? t("T-3574")}</dd>
-                    <dt>{t("T-3563")}</dt>
-                    <dd>{selected.ghNormalized ?? t("T-3574")}</dd>
-                    <dt>{t("T-3564")}</dt>
-                    <dd>{selected.ghContribution ?? t("T-3574")}</dd>
-                  </dl>
-                </section>
-                <section aria-labelledby={`${id}-attendance-title`}>
-                  <h5 id={`${id}-attendance-title`}>{t("T-3569")}</h5>
-                  <dl className={styles.breakdown}>
-                    <dt>{t("T-3562")}</dt>
-                    <dd>{selected.attendanceScore}</dd>
-                    <dt>{rawLabel}</dt>
-                    <dd>{selected.rawScore}</dd>
-                    <dt>{adjustmentLabel}</dt>
-                    <dd>{selected.adjustment}</dd>
-                    <dt>{occasionsLabel}</dt>
-                    <dd>{selected.occasions}</dd>
-                    <dt>{t("T-3563")}</dt>
-                    <dd>{selected.attendanceNormalized ?? t("T-3574")}</dd>
-                    <dt>{t("T-3564")}</dt>
-                    <dd>{selected.attendanceContribution ?? t("T-3574")}</dd>
-                  </dl>
-                </section>
-              </div>
-              <dl className={styles.total}>
-                <dt>{t("T-3557")}</dt>
-                <dd>{t("T-3565", { n: selected.score })}</dd>
-              </dl>
-            </>
-          ) : selected ? (
-            <dl className={styles.breakdown}>
-              <dt>{rawLabel}</dt>
-              <dd>{selected.rawScore}</dd>
-              <dt>{adjustmentLabel}</dt>
-              <dd>{selected.adjustment}</dd>
-              <dt>{scoreLabel}</dt>
-              <dd>{selected.score}</dd>
-              <dt>{occasionsLabel}</dt>
-              <dd>{selected.occasions}</dd>
-            </dl>
-          ) : null}
+          {selected && <EntryBreakdown entry={selected} id={id} />}
           <p className={styles.note}>{t("T-2610")}</p>
         </section>
         {remaining.length > 0 && (
           <>
             <div className={styles.listHeading} aria-hidden="true">
               <span>{t("T-2611")}</span>
-              <span>{combined ? t("T-3557") : scoreLabel}</span>
+              <span>{combined ? t("T-3557") : tList("T-2608")[2]}</span>
             </div>
             <ol className={styles.list} start={remaining[0]?.rank} aria-label={t("T-2611")}>
               {remaining.map((entry) => (
