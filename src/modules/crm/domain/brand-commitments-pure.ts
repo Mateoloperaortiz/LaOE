@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { type BRAND_STATUSES, BRAND_UPDATES } from "../schema";
+import type { BRAND_STATUSES, BRAND_UPDATES } from "../schema";
 
 type Status = (typeof BRAND_STATUSES)[number];
 type Kind = (typeof BRAND_UPDATES)[number];
@@ -39,7 +39,7 @@ export function checkBrief(
 export const progressSchema = z.object({
   id,
   revision: z.coerce.number().int().nonnegative(),
-  kind: z.enum(BRAND_UPDATES),
+  kind: z.enum(["NOTE", "START", "DELIVER", "CONFIRM", "REQUEST_CHANGES"]),
   body: z.string().trim().max(2000).default(""),
   evidenceUrl: z.string().trim().max(2048).optional(),
   creativeId: id.optional(),
