@@ -7,6 +7,7 @@ import { eventOf } from "@/domain-events/define";
 import { personDeletionRequested } from "@/domain-events/people";
 import { getMedia } from "@/modules/content";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
 import { OWN_DATA_QUERY_LIMIT, ownDataCollections } from "@/shared/lib/own-data";
 import {
@@ -38,7 +39,6 @@ export const ownContactSchema = z.object({
 export type OwnContactInput = z.infer<typeof ownContactSchema>;
 
 const E164 = /^\+\d{8,15}$/;
-const emailSchema = z.email();
 const CONTACT_FIELDS = ["phone", "personalEmail", "cardUid"] as const;
 
 const leaveConditionSchema = z
