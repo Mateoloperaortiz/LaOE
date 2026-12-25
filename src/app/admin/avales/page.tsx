@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { type AdminAreaRoles, requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { listCreativeApprovals } from "@/modules/comms";
 import { findPublishedCrisisProtocol } from "@/modules/content";
 import {
@@ -79,8 +79,10 @@ async function loadAvales(roles: AdminAreaRoles) {
   };
 }
 
+type Avales = Awaited<ReturnType<typeof loadAvales>>;
+
 /** Lo abierto (los eventos, del riesgo más alto al más bajo) y lo decidido hace poco. */
-function splitRows(avales: Awaited<ReturnType<typeof loadAvales>>) {
+function splitRows(avales: Avales) {
   const openEvents = avales.events
     .filter((row) => row.status === "PENDING" || row.status === "RETURNED")
     .sort(byRisk);
@@ -109,16 +111,8 @@ function splitRows(avales: Awaited<ReturnType<typeof loadAvales>>) {
   };
 }
 
-export default async function Page({ searchParams }: PageProps<"/admin/avales">) {
-  const roles = await requireAdminAreaRoles("/admin/avales");
-  if (!roles.isAdmin && roles.boardSeats.length === 0) redirect("/admin");
-  const query = await searchParams;
-  const decidesEvents = decidesAs(roles, "PRESIDENT");
-  const decidesGh = decidesAs(roles, "VP_GH");
-  const decidesFinance = decidesAs(roles, "VP_FINANCE");
-  const signsContracts = decidesFinance || decidesEvents;
-  const avales = await loadAvales(roles);
-
+/** El aval que pide la dirección, con lo que su ficha muestra además de la fila. */
+async function loadSelection(avales: Avales, query: SearchParams, roles: AdminAreaRoles) {
   const selected = <T extends { id: string }>(rows: T[], param: ReturnType<typeof avalParam>) =>
     rows.find((row) => row.id === single(query[param]));
   const eventId = selected(avales.events, "aval")?.id;
@@ -131,7 +125,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
   const contract = selected(avales.contracts, "contrato");
   const creative = selected(avales.creatives, "pieza");
   const rubric =
-    decidesGh && (candidacy || sanction)
+    decidesAs(roles, "VP_GH") && (candidacy || sanction)
       ? await getGhReviewRubric(roles.actor.personId, candidacy ? "CANDIDACY" : "SANCTION")
       : null;
   const people = await getPeopleByIds([
@@ -144,7 +138,31 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
     ),
   ]);
   const names = new Map([...people].map(([id, item]) => [id, item.fullName]));
+  return {
+    event,
+    protocol,
+    sanction,
+    candidacy,
+    financial,
+    contract,
+    creative,
+    rubric,
+    names,
+  };
+}
 
+export default async function Page({ searchParams }: PageProps<"/admin/avales">) {
+  const roles = await requireAdminAreaRoles("/admin/avales");
+  if (!roles.isAdmin && roles.boardSeats.length === 0) redirect("/admin");
+  const query = await searchParams;
+  const decidesEvents = decidesAs(roles, "PRESIDENT");
+  const decidesGh = decidesAs(roles, "VP_GH");
+  const decidesFinance = decidesAs(roles, "VP_FINANCE");
+  const signsContracts = decidesFinance || decidesEvents;
+  const avales = await loadAvales(roles);
+
+  const { event, protocol, sanction, candidacy, financial, contract, creative, rubric, names } =
+    await loadSelection(avales, query, roles);
   const { open, openEvents, recent } = splitRows(avales);
   const isSelected = (row: AvalRow) => single(query[avalParam(row.kind)]) === row.id;
   const notice = <SavedBanner error={single(query.error)} saved={query.guardado === "1"} />;
