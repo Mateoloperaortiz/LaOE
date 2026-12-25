@@ -159,10 +159,7 @@ interface CommitteeEditionRow {
 }
 
 /** Las ediciones donde el comité es organizador, de la más reciente a la más vieja (ADR-058). */
-export async function listEditionsByCommittee(
-  committeeId: string,
-  limit = 12,
-): Promise<CommitteeEditionRow[]> {
+export async function listEditionsByCommittee(committeeId: string): Promise<CommitteeEditionRow[]> {
   return getDb()
     .select({
       id: eventEdition.id,
@@ -176,7 +173,7 @@ export async function listEditionsByCommittee(
     .innerJoin(event, eq(event.id, eventEdition.eventId))
     .where(eq(editionCommittee.committeeId, committeeId))
     .orderBy(desc(eventEdition.startsAt))
-    .limit(limit);
+    .limit(12);
 }
 
 interface EditionOption {
@@ -190,8 +187,8 @@ export const editionLabel = (edition: { eventName: string; name: string }) =>
   `${edition.eventName} · ${edition.name}`;
 
 /** Ediciones como opciones de un select, de la más reciente a la más vieja. */
-export async function listEditionOptions(limit = 200): Promise<EditionOption[]> {
-  const rows = await selectEditions(refColumns).orderBy(desc(eventEdition.startsAt)).limit(limit);
+export async function listEditionOptions(): Promise<EditionOption[]> {
+  const rows = await selectEditions(refColumns).orderBy(desc(eventEdition.startsAt)).limit(200);
   return rows.map((row) => ({
     id: row.id,
     label: editionLabel(row),

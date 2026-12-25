@@ -406,7 +406,7 @@ interface ArticleHit {
 export const HIGHLIGHT = { start: "[[", end: "]]" } as const;
 
 /** Búsqueda en español sobre los artículos publicados (`websearch_to_tsquery` + `ts_headline`). */
-export async function searchArticles(q: string, limit = 20): Promise<ArticleHit[]> {
+export async function searchArticles(q: string): Promise<ArticleHit[]> {
   const query = q.trim();
   if (!query) {
     return [];
@@ -431,7 +431,7 @@ export async function searchArticles(q: string, limit = 20): Promise<ArticleHit[
       sql`ts_rank(${documentArticle.search}, ${tsquery}) desc`,
       asc(documentArticle.sortOrder),
     )
-    .limit(limit);
+    .limit(20);
   return rows.map(({ rank: _rank, ...hit }) => hit);
 }
 

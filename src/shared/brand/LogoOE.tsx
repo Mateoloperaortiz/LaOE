@@ -3,17 +3,16 @@ import { t } from "@/shared/copy/client";
 type Props = {
   /** Alto en píxeles CSS; el ancho sale de la proporción del logo vertical (565 × 770). */
   height?: number;
-  className?: string;
 };
 
 // Conjunto vertical completo del logotipo como máscara monocroma; se pinta con currentColor,
 // así la variante navy o blanca depende del fondo (07-marca.md §2).
-export function LogoOE({ height = 72, className = "" }: Props) {
+export function LogoOE({ height = 72 }: Props) {
   return (
     <span
       role="img"
       aria-label={t("T-036")}
-      className={`logo-mascara ${className}`}
+      className="logo-mascara"
       style={{
         height,
         width: Math.round((height * 565) / 770),

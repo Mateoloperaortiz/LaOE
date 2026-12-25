@@ -105,13 +105,13 @@ export async function listCampaignOptions(): Promise<Array<{ id: string; name: s
 }
 
 /** Programadas o en curso, para el tablero del admin. */
-export async function listActiveCampaigns(limit = 6): Promise<CampaignListRow[]> {
+export async function listActiveCampaigns(): Promise<CampaignListRow[]> {
   const rows = await getDb()
     .select()
     .from(campaign)
     .where(inArray(campaign.status, ["SCHEDULED", "SENDING"]))
     .orderBy(asc(campaign.scheduledAt))
-    .limit(limit);
+    .limit(6);
   return withNames(rows);
 }
 

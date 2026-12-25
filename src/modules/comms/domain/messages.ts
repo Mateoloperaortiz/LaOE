@@ -38,13 +38,13 @@ export const messageViewColumns = {
   createdAt: message.createdAt,
 };
 
-export async function listMessagesFor(personId: string, limit = 100): Promise<MessageView[]> {
+export async function listMessagesFor(personId: string): Promise<MessageView[]> {
   return getDb()
     .select(messageViewColumns)
     .from(message)
     .where(eq(message.personId, personId))
     .orderBy(desc(message.createdAt))
-    .limit(limit);
+    .limit(100);
 }
 
 export interface MessageInsert {

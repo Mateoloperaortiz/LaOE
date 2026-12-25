@@ -139,7 +139,6 @@ export async function listLiveCommitteeIds(): Promise<Set<string>> {
 /** Búsqueda por similitud (pg_trgm) para la paleta ⌘K. */
 export async function searchCommittees(
   q: string,
-  limit = 6,
 ): Promise<Array<{ id: string; slug: string; name: string }>> {
   return getDb()
     .select({ id: committee.id, slug: committee.slug, name: committee.name })
@@ -148,7 +147,7 @@ export async function searchCommittees(
     .orderBy(
       sql`greatest(similarity(${committee.name}, ${q}), similarity(${committee.slug}, ${q})) desc`,
     )
-    .limit(limit);
+    .limit(6);
 }
 
 /** Ficha editorial pública: logo, presentación y contacto; el roster nunca sale (ADR-014). */

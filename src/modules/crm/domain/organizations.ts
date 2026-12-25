@@ -211,13 +211,13 @@ interface OrganizationRef {
 }
 
 /** Búsqueda por similitud (pg_trgm) para la paleta ⌘K y los buscadores de sujeto. */
-export async function searchOrganizations(q: string, limit = 8): Promise<OrganizationRef[]> {
+export async function searchOrganizations(q: string): Promise<OrganizationRef[]> {
   return getDb()
     .select({ id: organization.id, name: organization.name, kind: organization.kind, contactCount })
     .from(organization)
     .where(resembles(organization.name, q))
     .orderBy(sql`similarity(${organization.name}, ${q}) desc`, asc(organization.name))
-    .limit(limit);
+    .limit(8);
 }
 
 /** Opciones para selectores (nueva tarjeta, filtros). */

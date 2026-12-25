@@ -58,8 +58,8 @@ export async function getImportJob(id: string): Promise<ImportJobRow | null> {
   return row ?? null;
 }
 
-export async function listImportJobs(limit = 50): Promise<ImportJobRow[]> {
-  return getDb().select().from(importJob).orderBy(desc(importJob.createdAt)).limit(limit);
+export async function listImportJobs(): Promise<ImportJobRow[]> {
+  return getDb().select().from(importJob).orderBy(desc(importJob.createdAt)).limit(50);
 }
 
 /**

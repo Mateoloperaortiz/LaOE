@@ -16,7 +16,6 @@ export async function resolveTerm(
 
 export function TermFilter({
   action,
-  label = tList("T-570")[0],
   name = "termId",
   term,
   terms,
@@ -24,7 +23,6 @@ export function TermFilter({
   children,
 }: {
   action: string;
-  label?: string;
   /** El parámetro de la URL, que también es el id del selector. */
   name?: string;
   term: Pick<TermRow, "id">;
@@ -42,7 +40,7 @@ export function TermFilter({
     >
       {children}
       <label htmlFor={name} className="eyebrow text-xs">
-        {label}
+        {tList("T-570")[0]}
       </label>
       <select
         id={name}

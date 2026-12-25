@@ -26,7 +26,6 @@ export async function searchEligibleMembers(
   committeeId: string,
   termId: string,
   q: string,
-  limit = 8,
 ): Promise<EligibleMember[]> {
   const rows = await getDb()
     .select({
@@ -52,7 +51,7 @@ export async function searchEligibleMembers(
       ),
     )
     .orderBy(...byNameSimilarity(q))
-    .limit(limit);
+    .limit(8);
   return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
 }
 
@@ -70,7 +69,6 @@ export async function searchCommitteeMembers(
   q: string,
   committeeIds: string[],
   termId: string,
-  limit = 8,
 ): Promise<CommitteeMemberMatch[]> {
   if (committeeIds.length === 0) {
     return [];
@@ -92,6 +90,6 @@ export async function searchCommitteeMembers(
       ),
     )
     .orderBy(...byNameSimilarity(q))
-    .limit(limit);
+    .limit(8);
   return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
 }

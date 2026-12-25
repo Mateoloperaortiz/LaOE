@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type Executor, runCommand } from "@/db/tx";
+import { type Actor, runCommand } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -19,11 +19,8 @@ import { isNewForLeadership } from "./inhabilities";
 import { getMembershipRef, getPeopleByIds } from "./people-reads";
 import { lockMembershipCycle } from "./wallet-member";
 
-async function candidacies(
-  filter: { personId: string } | { pendingTermId: string },
-  exec: Executor = getDb(),
-) {
-  return exec
+async function candidacies(filter: { personId: string } | { pendingTermId: string }) {
+  return getDb()
     .select({
       ...getTableColumns(candidacyApproval),
       personName: sql<string>`coalesce(${person.fullName}, '')`,

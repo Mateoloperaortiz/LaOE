@@ -1,6 +1,5 @@
 import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Executor } from "@/db/tx";
 import { inboxItem } from "../schema";
 import { unlessAnonymized } from "./unless-anonymized";
 
@@ -139,8 +138,8 @@ export async function markInboxRead(personId: string, now = new Date()): Promise
 }
 
 /** La limpieza diaria: borra lo que llegó hace más de 90 días, leído o no. */
-export async function pruneInbox(now = new Date(), exec: Executor = getDb()): Promise<number> {
-  const rows = await exec
+export async function pruneInbox(now = new Date()): Promise<number> {
+  const rows = await getDb()
     .delete(inboxItem)
     .where(lt(inboxItem.createdAt, new Date(now.getTime() - INBOX_RETENTION_DAYS * DAY_MS)))
     .returning({ id: inboxItem.id });
