@@ -10,9 +10,8 @@ export interface JobContext {
   attempt: number;
   log: pino.Logger;
   /**
-   * El instante de esta entrega según el reloj del poller, leído cuando arranca el handler
-   * (ADR-118). El handler que decide por la hora usa este y no `new Date()`: así una prueba lo
-   * adelanta con `drainOutbox({ now })` sin esperar.
+   * El instante de esta entrega según el reloj del poller (ADR-118). El handler que decide por la
+   * hora usa este y no `new Date()`: así una prueba lo adelanta con `drainOutbox({ now })`.
    */
   now: Date;
 }
@@ -31,8 +30,8 @@ export function registerHandler(eventType: string, handler: JobHandler): void {
 }
 
 /**
- * Handler de un evento del catálogo (ADR-084): recibe el payload ya validado contra su contrato. Un payload
- * que no lo cumple hace fallar el intento, igual que antes lo hacía el `parse` escrito en cada handler.
+ * Handler de un evento del catálogo (ADR-084): recibe el payload ya validado. Uno que no cumple su
+ * contrato hace fallar el intento.
  */
 export function onEvent<Definition extends DomainEventDefinition>(
   definition: Definition,

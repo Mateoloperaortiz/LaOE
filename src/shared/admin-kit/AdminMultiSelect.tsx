@@ -6,7 +6,7 @@ import { stripAccents } from "@/shared/lib/accents";
 import { adminInputClass } from "@/shared/ui/field-class";
 import { type FieldDefinition, MULTI_SEPARATOR } from "./types";
 
-type FieldProps = {
+export type FieldProps = {
   field: FieldDefinition;
   value: string;
   error: string | undefined;
@@ -14,23 +14,33 @@ type FieldProps = {
   onChange(value: string): void;
 };
 
+const normalize = (text: string) => stripAccents(text).toLocaleLowerCase("es");
+
+/** Los ids de la ayuda y del error que tenga el campo, para su `aria-describedby`. */
+export function describedBy(id: string, help: string | undefined, error: string | undefined) {
+  return [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+}
+
 export function ResourceMultiSelect({ field, value, error, editing, onChange }: FieldProps) {
   const id = useId();
   const [query, setQuery] = useState("");
   const selected = value ? value.split(MULTI_SEPARATOR) : [];
   const locked = editing && (field.lockedOnEdit ?? false);
   const options = field.options ?? [];
-  const normalize = (text: string) => stripAccents(text).toLocaleLowerCase("es");
-  const matches = (label: string) => normalize(label).includes(normalize(query.trim()));
+  const wanted = normalize(query.trim());
+  const matches = (label: string) => normalize(label).includes(wanted);
+  const toggle = (item: string, checked: boolean) =>
+    onChange(
+      (checked ? [...selected, item] : selected.filter((other) => other !== item)).join(
+        MULTI_SEPARATOR,
+      ),
+    );
   return (
     <fieldset
       id={id}
       tabIndex={-1}
       aria-invalid={error ? true : undefined}
-      aria-describedby={
-        [field.help ? `${id}-help` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") ||
-        undefined
-      }
+      aria-describedby={describedBy(id, field.help, error)}
       className="admin-field flex min-w-0 flex-col gap-2 rounded-xl border border-borde p-3"
     >
       <legend className="px-1 text-sm font-semibold">
@@ -70,14 +80,7 @@ export function ResourceMultiSelect({ field, value, error, editing, onChange }: 
               value={option.value}
               checked={selected.includes(option.value)}
               disabled={locked}
-              onChange={(event) =>
-                onChange(
-                  (event.target.checked
-                    ? [...selected, option.value]
-                    : selected.filter((item) => item !== option.value)
-                  ).join(MULTI_SEPARATOR),
-                )
-              }
+              onChange={(event) => toggle(option.value, event.target.checked)}
               className="size-5 shrink-0 accent-oe-navy"
             />
             <span>{option.label}</span>

@@ -4,10 +4,9 @@ import { t } from "@/shared/copy/client";
 import { Button } from "@/shared/ui/Button";
 import { ErrorState } from "@/shared/ui/States";
 
-// Lo que dice la pantalla de error (T-033): qué pasó y qué hacer; nunca "¡OE OE OE!" en errores. La
-// pintan la raíz y cada área (ADR-122), así que el texto está en un solo sitio. Qué dice y a quién
-// avisa es la decisión abierta 42. Es un estado de la capa funcional (`ErrorState`, tramo R6-C): la
-// primera oración es el título y el resto, la explicación.
+// Lo que dice la pantalla de error (T-033), en la raíz y en cada área (ADR-122); nunca "¡OE OE
+// OE!". Qué dice y a quién avisa es la decisión abierta 42. La primera oración es el título; el
+// resto, la explicación.
 export function ErrorScreen({
   reset,
   area = "mi-oe",
@@ -32,9 +31,8 @@ export function ErrorScreen({
 }
 
 /**
- * La pantalla de error de un área (/admin, /app; ADR-123): la de la raíz dentro de su contenedor.
- * Next la pinta dentro del layout del área, así que su navegación sigue en su sitio y no lleva
- * contenedor principal propio: ya lo abre el shell del área.
+ * La pantalla de error de un área (/admin, /app). Next la pinta dentro del layout del área, así que
+ * no lleva contenedor principal propio.
  */
 export function AreaErrorScreen({
   reset,

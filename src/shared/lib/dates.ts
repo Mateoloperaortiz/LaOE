@@ -20,37 +20,30 @@ export {
 
 // Presentación en America/Bogota; la base y el proceso viven en UTC (ADR-020).
 
+function format(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("es-CO", {
+    timeZone: getEnv().APP_TIMEZONE,
+    ...options,
+  }).format(date);
+}
+
 export function formatDateTime(date: Date): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: getEnv().APP_TIMEZONE,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return format(date, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** Solo la fecha, larga ("3 de septiembre de 2026"), en la zona de la app. */
+/** Solo la fecha, larga ("3 de septiembre de 2026"). */
 export function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: getEnv().APP_TIMEZONE,
-    dateStyle: "long",
-  }).format(date);
+  return format(date, { dateStyle: "long" });
 }
 
-/** El día y el mes, sin año ("3 de septiembre"), en la zona de la app: para un afiche. */
+/** El día y el mes, sin año ("3 de septiembre"): para un afiche. */
 export function formatDayMonth(date: Date): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: getEnv().APP_TIMEZONE,
-    day: "numeric",
-    month: "long",
-  }).format(date);
+  return format(date, { day: "numeric", month: "long" });
 }
 
-/** Solo la hora ("6:00 p. m."), en la zona de la app. */
+/** Solo la hora ("6:00 p. m."). */
 export function formatTime(date: Date): string {
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: getEnv().APP_TIMEZONE,
-    timeStyle: "short",
-  }).format(date);
+  return format(date, { timeStyle: "short" });
 }
 
 /** Rango legible: "3 de septiembre de 2026, 6:00 p. m. a 9:00 p. m." o dos fechas completas si cambia el día. */
@@ -58,8 +51,7 @@ export function formatDateRange(start: Date, end: Date | null): string {
   if (!end) {
     return `${formatDate(start)}, ${formatTime(start)}`;
   }
-  const sameDay = dateKeyIn(getEnv().APP_TIMEZONE, start) === dateKeyIn(getEnv().APP_TIMEZONE, end);
-  if (sameDay) {
+  if (todayKey(start) === todayKey(end)) {
     return `${formatDate(start)}, ${formatTime(start)} a ${formatTime(end)}`;
   }
   return `${formatDateTime(start)} a ${formatDateTime(end)}`;

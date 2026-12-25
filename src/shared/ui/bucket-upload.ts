@@ -1,9 +1,8 @@
 import { UploadError } from "./upload-error";
 
-// Subida directa al bucket (ADR-022; un solo protocolo, ADR-121): la casa firma, el navegador le
-// manda el archivo al bucket con los campos firmados y, si el subidor lo pide, la casa confirma.
-// Los bytes no pasan por la app. Qué archivo se admite, qué se muestra y qué pasa después son de
-// cada subidor: acá solo vive lo que los cuatro hacían igual.
+// Subida directa al bucket (ADR-022, ADR-121): la casa firma, el navegador le manda el archivo al
+// bucket y, si el subidor lo pide, la casa confirma. Qué se admite, qué se muestra y qué pasa
+// después es de cada subidor.
 
 /** Lo que la casa firma para una subida: adónde va el archivo y con qué campos. */
 interface PreparedUpload {
@@ -46,8 +45,8 @@ async function houseMessage(response: Response): Promise<string | null> {
 }
 
 /**
- * El error de un paso rechazado. Si la casa dijo por qué, es un `UploadError` con su mensaje; si no,
- * un error sin texto para mostrar, que solo nombra el paso y el estado para quien depura.
+ * El error de un paso rechazado: con el mensaje de la casa es un `UploadError`; sin él, uno que
+ * solo nombra el paso y el estado para quien depura.
  */
 function stepError(
   step: "presign" | "bucket" | "confirm",
@@ -70,13 +69,9 @@ function uploadForm(fields: Record<string, string>, file: File): FormData {
 }
 
 /**
- * Sube un archivo al bucket y devuelve su `key`; con `confirm`, también la respuesta de la casa, sin
- * leer, para quien necesite el `id`.
- *
- * Un rechazo de la casa que dice por qué sale como `UploadError` con su mensaje. Todo lo demás sale
- * como un error sin texto para mostrar: un rechazo de la casa sin mensaje, uno del bucket (lo que
- * responda no se lee), una falla de red o una respuesta que no es JSON. El texto de siempre lo pone
- * el subidor, en un solo sitio, con `uploadErrorMessage` (ADR-123).
+ * Sube un archivo al bucket y devuelve su `key`; con `confirm`, también la respuesta de la casa,
+ * sin leer. Solo un rechazo de la casa que dice por qué sale como `UploadError`; para lo demás, el
+ * subidor pone el texto con `uploadErrorMessage` (ADR-123).
  */
 export async function uploadToBucket(
   file: File,

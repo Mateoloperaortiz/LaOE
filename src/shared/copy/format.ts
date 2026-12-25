@@ -22,17 +22,15 @@ export type SplitCopyList<Text extends string> = Text extends `${string}·${infe
   : [string];
 
 /**
- * Las etiquetas de un enum, por valor (ADR-126). El objeto no hereda de `Object.prototype`: un
- * valor que el enum no trae, `constructor` o `__proto__` incluidos, da `undefined` y entra el
- * respaldo del sitio que lo lee.
+ * Las etiquetas de un enum, por valor (ADR-126). No hereda de `Object.prototype`: un valor ajeno,
+ * `constructor` incluido, da `undefined` y entra el respaldo de quien lo lee.
  */
 export type CopyLabels<Value extends string> = { readonly [Key in Value]: string };
 
 /**
- * Lo que `tLabels` le pide a su enum: ser una tupla con tantos valores como piezas trae la lista. Si
- * lo es no agrega nada; si no, el argumento no compila y el error trae el motivo. Los largos se
- * comparan en las dos direcciones y sin repartir una unión: con un código en unión el largo de la
- * lista es `3 | 4`, y un enum de tres valores no es el par de las dos listas.
+ * Lo que `tLabels` le pide a su enum: ser una tupla con tantos valores como piezas trae la lista.
+ * Los largos se comparan en las dos direcciones y sin repartir la unión: con un código en unión el
+ * largo es `3 | 4`, y un enum de tres valores no es el par de las dos listas.
  */
 export type PairedWithList<
   List extends readonly string[],
@@ -66,9 +64,8 @@ export function pairCopyLabels(
 }
 
 /**
- * Las etiquetas que un componente de cliente recibió por props. React solo deja pasar objetos llanos
- * del servidor al navegador, así que llegan heredando de `Object.prototype`: esta copia vuelve a no
- * heredar, y un valor ajeno (`constructor`) da `undefined` como en el `Record` de `tLabels`.
+ * Las etiquetas que un componente de cliente recibió por props. React las entrega heredando de
+ * `Object.prototype`; esta copia vuelve a no heredar.
  */
 export function labelsFromProps(
   labels: Readonly<Record<string, string>>,

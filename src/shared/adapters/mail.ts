@@ -22,10 +22,8 @@ export interface MailMessage {
   /** Cabeceras extra (ADR-038): `List-Unsubscribe` y `List-Unsubscribe-Post` en las campañas. */
   headers?: Record<string, string>;
   /**
-   * Clave de idempotencia del proveedor (ADR-116), de hasta 256 caracteres. Resend la recibe en el
-   * encabezado `Idempotency-Key` y durante 24 horas no entrega dos veces un correo con la misma
-   * clave y el mismo contenido. SES no tiene nada parecido: ese transporte y el de consola la
-   * ignoran.
+   * Clave de idempotencia (ADR-116), de hasta 256 caracteres: durante 24 horas Resend no entrega
+   * dos veces un correo con la misma clave y el mismo contenido. SES y consola la ignoran.
    */
   idempotencyKey?: string;
 }
@@ -44,9 +42,8 @@ export interface MailTransport {
 export type QuotaReason = "BURST" | "DAILY" | "MONTHLY";
 
 /**
- * Resend agotó su cuota o los reintentos de ráfaga; comms decide si existe desbordamiento. Lleva su
- * causa y, si fue una ráfaga, lo que el proveedor pidió esperar en su último rechazo. Quien lo arma
- * sin decir la causa obtiene la del cupo del día, que es como se trataba todo rechazo.
+ * Resend agotó su cuota o los reintentos de ráfaga; comms decide si hay desbordamiento. Lleva su
+ * causa (por defecto, el cupo del día) y, si fue una ráfaga, lo que el proveedor pidió esperar.
  */
 export class QuotaExceededError extends Error {
   readonly reason: QuotaReason;

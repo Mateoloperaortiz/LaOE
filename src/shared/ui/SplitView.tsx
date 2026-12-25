@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
 
-// Vista dividida (ADR-159): la lista y, cuando hay un registro abierto, su detalle.
-// Desde 1280 px van lado a lado; por debajo, la lista ocupa todo y el detalle (`DetailPanel`) se abre
-// como diálogo. `narrow` dice cuál de los dos va angosto:
-// - `detail`: una tabla ancha con una vista rápida al lado, como Personas;
-// - `list`: una bandeja con el detalle grande al lado, como la Mesa.
+// Vista dividida (ADR-159): la lista y el detalle abierto, lado a lado desde 1280 px. `narrow` dice
+// cuál va angosto: `detail`, una tabla ancha con una vista rápida, como Personas; `list`, una
+// bandeja con el detalle grande, como la Mesa.
 
 const COLUMNS = {
   detail: "xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]",

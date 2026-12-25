@@ -76,11 +76,9 @@ export async function findTermContaining(
 }
 
 /**
- * El término que contiene un día, leído por el pool y compartido dentro de un render de servidor
- * (ADR-121): el layout, la página y el título de un mismo request preguntan por el término de hoy
- * cada uno por su lado. La clave es el día, un texto, así que dos llamadas del mismo render
- * coinciden aunque cada una arme su propia fecha. Fuera de un render (un trabajo, un script, una
- * action antes de volver a pintar, una prueba) `cache` no guarda nada y cada llamada consulta.
+ * El término que contiene un día, compartido dentro de un render de servidor (ADR-121). La clave es
+ * un texto para que dos llamadas coincidan aunque cada una arme su fecha. Fuera de un render
+ * `cache` no guarda nada.
  */
 const termContainingForRender = cache((date: string) => findTermContaining(date));
 
@@ -125,17 +123,16 @@ function toValues(input: TermInput) {
 
 /**
  * El candado del calendario de términos (ADR-118): crear y editar comprueban el solape y escriben
- * con él tomado, así que dos altas a la vez no dejan un mismo día en dos términos. Va antes que la
- * fila de cualquier término y dura hasta que termina la transacción.
+ * con él tomado. Va antes que la fila de cualquier término.
  */
 async function lockTermCalendar(tx: Tx): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('term-calendar', 0))`);
 }
 
 /**
- * Rechaza las fechas que comparten algún día con otro término; los dos extremos cuentan. Se llama con
- * el candado del calendario tomado. El término con el mismo código no entra: ese choque lo dice el
- * índice único con su propio texto (T-293).
+ * Rechaza las fechas que comparten algún día con otro término, extremos incluidos. Se llama con el
+ * candado del calendario tomado. El término con el mismo código no entra: ese choque lo dice el
+ * índice único (T-293).
  */
 async function assertNoOverlap(tx: Tx, input: TermInput, ownId: string | null): Promise<void> {
   const [other] = await tx
@@ -292,13 +289,7 @@ export async function closeTermPoints(
   id: string,
   at = new Date(),
 ): Promise<TermRow> {
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  if (before.pointsClosedAt) {
-    throw new DomainError(t("T-629"));
-  }
+  const before = await lockOpenTermForClosing(ctx.tx, id);
   await ctx.tx.update(term).set({ pointsClosedAt: at }).where(eq(term.id, id));
   await ctx.audit({
     action: "term.points-closed",
@@ -311,18 +302,15 @@ export async function closeTermPoints(
 }
 
 /**
- * Estampa el cierre de permanencia: exige los puntos cerrados; sin reapertura. Toma la fila del
- * término antes de leerla, como el cierre de puntos: un segundo cierre espera y recibe T-808.
+ * Estampa el cierre de permanencia: exige los puntos cerrados y no se reabre. Toma la fila del
+ * término antes de leerla: un segundo cierre espera y recibe T-808.
  */
 export async function closeTermPermanence(
   ctx: CommandContext,
   id: string,
   at = new Date(),
 ): Promise<TermRow> {
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await lockTermPoints(ctx.tx, id, "exclusive");
   if (!before.pointsClosedAt) {
     throw new DomainError(t("T-799", { término: before.code }));
   }

@@ -4,6 +4,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type CodeLoginState, codeLoginAction } from "../actions";
+import { CodeField, EmailField } from "./SignInFields";
 
 interface CodeLoginLabels {
   emailIntro: string;
@@ -21,10 +22,6 @@ type Props = {
   initialState: CodeLoginState;
   labels: CodeLoginLabels;
 };
-
-const campo =
-  "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-lg text-tinta focus:border-titulo focus:outline-none";
-const errorClase = "rounded-lg bg-oe-orange px-3 py-2 text-sm font-semibold text-oe-navy";
 
 // Método alterno en dos pasos (ADR-051): correo → código. Los textos llegan del servidor.
 export function CodeLoginForm({ initialState, labels }: Props) {
@@ -44,28 +41,12 @@ export function CodeLoginForm({ initialState, labels }: Props) {
         <p className="sign-in-notice">{labels.deliveryNotice}</p>
         <input type="hidden" name="intent" value="request" />
         <input type="hidden" name="next" value={state.next} />
-        <div className="flex flex-col gap-2">
-          <label htmlFor="email" className="eyebrow">
-            {labels.emailLabel}
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            required
-            defaultValue={state.email}
-            aria-invalid={state.fieldError ? true : undefined}
-            aria-describedby={state.fieldError ? "email-error" : undefined}
-            className={campo}
-          />
-          {state.fieldError ? (
-            <p id="email-error" role="alert" className={errorClase}>
-              {state.fieldError}
-            </p>
-          ) : null}
-        </div>
+        <EmailField
+          label={labels.emailLabel}
+          error={state.fieldError}
+          defaultValue={state.email}
+          autoComplete="email"
+        />
         <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
           {labels.requestButton}
         </button>
@@ -85,29 +66,7 @@ export function CodeLoginForm({ initialState, labels }: Props) {
         <input type="hidden" name="next" value={state.next} />
         <input type="hidden" name="email" value={state.email} />
         <h2 className="text-titulo-lg">{labels.codeTitle}</h2>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="code" className="eyebrow">
-            {labels.codeLabel}
-          </label>
-          <input
-            id="code"
-            name="code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            required
-            aria-invalid={state.error ? true : undefined}
-            aria-describedby={state.error ? "code-error" : undefined}
-            className={`${campo} font-display text-3xl tracking-[0.3em]`}
-          />
-          {state.error ? (
-            <p id="code-error" role="alert" className={errorClase}>
-              {state.error}
-            </p>
-          ) : null}
-        </div>
+        <CodeField id="code" errorId="code-error" label={labels.codeLabel} error={state.error} />
         <label className="flex items-center gap-3">
           <input type="checkbox" name="remember" className="size-5 accent-oe-navy" />
           <span>{labels.rememberLabel}</span>

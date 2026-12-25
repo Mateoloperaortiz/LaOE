@@ -13,12 +13,9 @@ import { DomainError } from "@/shared/lib/errors";
 import { userAgent } from "@/shared/lib/request";
 import { logger } from "@/shared/log";
 
-// Suscripción push del actor (ADR-038, ADR-113): registra el dispositivo o actualiza el propio, y
-// lo borra al quitar. Un endpoint que ya es de otra persona responde 409: el navegador suelta esa
-// suscripción y pide una nueva. Registrar marca el paso "Activá las notificaciones" del onboarding,
-// compuesto aquí como la normativa hace con NORMATIVA_READ. Esa evidencia corre después de
-// responder y se audita con la misma IP que el dispositivo: la ruta la lee una vez, antes de
-// `after()` (ADR-123).
+// Suscripción push del actor (ADR-038). Un endpoint que ya es de otra persona responde 409, y el
+// navegador pide uno nuevo. Registrar marca el paso «Activá las notificaciones» del onboarding
+// después de responder; por eso la IP se lee antes de `after()`.
 
 export const dynamic = "force-dynamic";
 

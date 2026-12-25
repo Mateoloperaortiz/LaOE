@@ -4,13 +4,11 @@ import { ArrowDownIcon } from "@/shared/ui/icons/ArrowDownIcon";
 import { ArrowUpIcon } from "@/shared/ui/icons/ArrowUpIcon";
 import { TableSelectAll } from "@/shared/ui/TableSelectAll";
 
-// Tabla de trabajo de la Operación (ADR-159, con el aspecto de ADR-163; tramo R6-B).
-// - Cabecera fija dentro de su caja, que se desplaza en horizontal cuando la tabla no cabe.
-// - Densidad cómoda, con filas de 40 px, o compacta, de 32 px.
-// - Orden por enlaces: la URL lleva el estado (ADR-043), y `aria-sort` lo anuncia.
-// - Selección múltiple con casillas de formulario: cada casilla pertenece al formulario `selection.form`,
-//   así que la barra de lote envía los ids sin JavaScript propio. «Seleccionar todas» sí lo usa.
-// La tabla no trae textos: todo lo que se lee llega por props.
+// Tabla de trabajo de la Operación (ADR-159, ADR-163), con la cabecera fija dentro de su caja.
+// - Orden por enlaces: la URL lleva el estado, y `aria-sort` lo anuncia.
+// - Cada casilla pertenece al formulario `selection.form`: la barra de lote envía los ids sin
+// JavaScript propio. «Seleccionar todas» sí lo usa.
+// La tabla no trae textos: todo llega por props.
 
 export type WorkTableDensity = "comoda" | "compacta";
 
@@ -40,22 +38,30 @@ const ROW: Record<WorkTableDensity, string> = {
   compacta: "[&>td]:h-8 [&>td]:py-0.5",
 };
 
-function SortLink({
-  column,
-}: {
-  column: WorkTableColumn & { sort: NonNullable<WorkTableColumn["sort"]> };
-}) {
-  const { href, direction } = column.sort;
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
+function HeaderCell({ column }: { column: WorkTableColumn }) {
+  const { label, numeric, width, sort } = column;
   return (
-    <AppLink
-      href={href}
-      scroll={false}
-      className="inline-flex items-center gap-1 text-inherit no-underline hover:text-titulo hover:underline"
+    <th
+      scope="col"
+      aria-sort={sort && (sort.direction ? ARIA_SORT[sort.direction] : "none")}
+      className={`${numeric ? "text-right" : ""} ${width ?? ""}`.trim() || undefined}
     >
-      {column.label}
-      {direction === "asc" ? <ArrowUpIcon size={13} /> : null}
-      {direction === "desc" ? <ArrowDownIcon size={13} /> : null}
-    </AppLink>
+      {sort ? (
+        <AppLink
+          href={sort.href}
+          scroll={false}
+          className="inline-flex items-center gap-1 text-inherit no-underline hover:text-titulo hover:underline"
+        >
+          {label}
+          {sort.direction === "asc" ? <ArrowUpIcon size={13} /> : null}
+          {sort.direction === "desc" ? <ArrowDownIcon size={13} /> : null}
+        </AppLink>
+      ) : (
+        label
+      )}
+    </th>
   );
 }
 
@@ -104,28 +110,7 @@ export function WorkTable({
               </th>
             ) : null}
             {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                aria-sort={
-                  column.sort
-                    ? column.sort.direction === "asc"
-                      ? "ascending"
-                      : column.sort.direction === "desc"
-                        ? "descending"
-                        : "none"
-                    : undefined
-                }
-                className={
-                  `${column.numeric ? "text-right" : ""} ${column.width ?? ""}`.trim() || undefined
-                }
-              >
-                {column.sort ? (
-                  <SortLink column={{ ...column, sort: column.sort }} />
-                ) : (
-                  column.label
-                )}
-              </th>
+              <HeaderCell key={column.key} column={column} />
             ))}
           </tr>
         </thead>

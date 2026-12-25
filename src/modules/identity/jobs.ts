@@ -36,10 +36,9 @@ function purgeUpTo(state: WalletMemberState | null): Date | undefined {
 
 /**
  * Cierra las sesiones de la persona salvo que hoy esté en un estado con ingreso (ADR-118). El
- * evento dice cómo quedó cuando se emitió, y el poller lo puede entregar o reintentar después de
- * que volvió y entró de nuevo: se decide con el estado de ahora, leído bajo el candado del ciclo de
- * membresía, y se borra en esa misma transacción. Sin membresía se cierran: ante la duda, falla
- * cerrado. Devuelve `null` si las conservó.
+ * evento puede llegar después de que volvió: se decide con el estado de ahora, leído bajo el
+ * candado del ciclo de membresía en la misma transacción. Sin membresía se cierran. Devuelve `null`
+ * si las conservó.
  */
 function closeSessionsUnlessSignedIn(personId: string): Promise<number | null> {
   return runCommand(SYSTEM_ACTOR, async ({ tx }) => {

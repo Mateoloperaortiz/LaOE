@@ -1,7 +1,6 @@
-// Tiempo real con Server-Sent Events (ADR-179): una respuesta `text/event-stream` que manda el estado
-// cuando cambia, un latido para que nada intermedio la corte y un cierre a los pocos minutos para que el
-// navegador reconecte con la sesión al día. Sin cola ni `LISTEN/NOTIFY` hasta medir (ADR-183): el flujo
-// vuelve a leer en el servidor cada `intervalMs`.
+// Tiempo real con Server-Sent Events (ADR-179): manda el estado cuando cambia, un latido para que
+// nada intermedio corte y un cierre a los pocos minutos para que el navegador reconecte con la
+// sesión al día. Sin cola ni `LISTEN/NOTIFY` hasta medir (ADR-183): relee cada `intervalMs`.
 
 const SSE_HEARTBEAT_MS = 15_000;
 const SSE_MAX_MS = 5 * 60_000;
@@ -30,9 +29,8 @@ interface SseOptions {
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * El flujo de un estado que cambia: lo lee con `load`, lo manda si es distinto del último enviado, late
- * mientras no cambia y se cierra a los `maxMs` o cuando el pedido se corta. Si `load` falla, cierra el
- * flujo: el navegador reconecta y la ruta vuelve a exigir el permiso.
+ * El flujo de un estado que cambia. Si `load` falla se cierra: el navegador reconecta y la ruta
+ * vuelve a exigir el permiso.
  */
 export function sseStream(
   signal: AbortSignal,

@@ -6,10 +6,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { savedView } from "../schema";
 
-// Vistas guardadas de las tablas de la Operación (ADR-170): una tabla del kit con su búsqueda, sus
-// filtros y sus columnas, guardada con un nombre. Es de quien la guarda o se comparte con todos los
-// que pueden abrir esa tabla, que vuelve a exigir su permiso. Solo guarda la dirección: nunca
-// filas.
+// Vistas guardadas de las tablas de la Operación (ADR-170): propias o compartidas con quienes
+// pueden abrir esa tabla, que vuelve a exigir su permiso. Solo guardan la dirección, nunca filas.
 
 const SAVED_VIEW_NAME_MAX = 60;
 const SAVED_VIEWS_PER_TABLE = 20;

@@ -6,7 +6,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { adminInputClass } from "@/shared/ui/field-class";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { ResourceMultiSelect } from "./AdminMultiSelect";
+import { describedBy, type FieldProps, ResourceMultiSelect } from "./AdminMultiSelect";
 import type { FieldDefinition, FormState } from "./types";
 
 type SaveAction = (previous: FormState, formData: FormData) => Promise<FormState>;
@@ -22,94 +22,106 @@ type Props = {
   labels: { save: string; cancel: string };
 };
 
-type FieldProps = {
-  field: FieldDefinition;
-  value: string;
-  error: string | undefined;
-  editing: boolean;
-  onChange(value: string): void;
+type ControlProps = Pick<FieldProps, "field" | "value" | "onChange"> & {
+  locked: boolean;
+  /** Lo que lleva todo control: id, nombre, obligatorio y su relación con la ayuda y el error. */
+  attributes: {
+    id: string;
+    name: string;
+    required: boolean;
+    "aria-invalid": boolean | undefined;
+    "aria-describedby": string | undefined;
+  };
 };
+
+const INPUT_TYPE: Partial<Record<FieldDefinition["type"], string>> = {
+  datetime: "datetime-local",
+  color: "text",
+};
+
+function FieldControl({ field, value, locked, onChange, attributes }: ControlProps) {
+  // Un control `disabled` no viaja en el formulario: su valor va en un campo oculto.
+  const lockedValue = locked ? <input type="hidden" name={field.name} value={value} /> : null;
+  switch (field.type) {
+    case "textarea":
+      return (
+        <textarea
+          {...attributes}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          readOnly={locked}
+          rows={field.rows ?? 5}
+          className={`${adminInputClass} ${field.textVariant === "code" ? "font-mono text-sm" : "font-sans"}`}
+        />
+      );
+    case "select":
+      return (
+        <>
+          <select
+            {...attributes}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            disabled={locked}
+            className={adminInputClass}
+          >
+            <option value="">{field.emptyOption ?? "—"}</option>
+            {(field.options ?? []).map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {lockedValue}
+        </>
+      );
+    case "checkbox":
+      return (
+        <>
+          <label
+            htmlFor={attributes.id}
+            className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"
+          >
+            <input
+              {...attributes}
+              type="checkbox"
+              checked={value === "true" || value === "on"}
+              onChange={(event) => onChange(String(event.target.checked))}
+              disabled={locked}
+              className="size-5 shrink-0 accent-oe-navy"
+            />
+            <span>{field.label}</span>
+          </label>
+          {lockedValue}
+        </>
+      );
+    default:
+      return (
+        <input
+          {...attributes}
+          type={INPUT_TYPE[field.type] ?? field.type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          readOnly={locked}
+          placeholder={field.type === "color" ? "#94B6F0" : field.placeholder}
+          pattern={field.type === "color" ? "#[0-9a-fA-F]{6}" : undefined}
+          className={adminInputClass}
+        />
+      );
+  }
+}
 
 function Field(props: FieldProps) {
   const { field, value, error, editing, onChange } = props;
   const id = useId();
+  if (field.type === "multiselect") return <ResourceMultiSelect {...props} />;
   const locked = editing && (field.lockedOnEdit ?? false);
-  const common = {
+  const attributes = {
     id,
     name: field.name,
     required: field.required ?? false,
     "aria-invalid": error ? true : undefined,
-    "aria-describedby":
-      [field.help ? `${id}-help` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") ||
-      undefined,
+    "aria-describedby": describedBy(id, field.help, error),
   };
-  if (field.type === "multiselect") return <ResourceMultiSelect {...props} />;
-
-  let control: React.ReactNode;
-  if (field.type === "textarea") {
-    control = (
-      <textarea
-        {...common}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        readOnly={locked}
-        rows={field.rows ?? 5}
-        className={`${adminInputClass} ${field.textVariant === "code" ? "font-mono text-sm" : "font-sans"}`}
-      />
-    );
-  } else if (field.type === "select") {
-    control = (
-      <>
-        <select
-          {...common}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          disabled={locked}
-          className={adminInputClass}
-        >
-          <option value="">{field.emptyOption ?? "—"}</option>
-          {(field.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        {locked ? <input type="hidden" name={field.name} value={value} /> : null}
-      </>
-    );
-  } else if (field.type === "checkbox") {
-    control = (
-      <>
-        <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-          <input
-            {...common}
-            type="checkbox"
-            checked={value === "true" || value === "on"}
-            onChange={(event) => onChange(String(event.target.checked))}
-            disabled={locked}
-            className="size-5 shrink-0 accent-oe-navy"
-          />
-          <span>{field.label}</span>
-        </label>
-        {locked ? <input type="hidden" name={field.name} value={value} /> : null}
-      </>
-    );
-  } else {
-    const type =
-      field.type === "datetime" ? "datetime-local" : field.type === "color" ? "text" : field.type;
-    control = (
-      <input
-        {...common}
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        readOnly={locked}
-        placeholder={field.type === "color" ? "#94B6F0" : field.placeholder}
-        pattern={field.type === "color" ? "#[0-9a-fA-F]{6}" : undefined}
-        className={adminInputClass}
-      />
-    );
-  }
   return (
     <div className="admin-field flex min-w-0 flex-col gap-2">
       {field.type !== "checkbox" ? (
@@ -122,7 +134,13 @@ function Field(props: FieldProps) {
           ) : null}
         </div>
       ) : null}
-      {control}
+      <FieldControl
+        field={field}
+        value={value}
+        locked={locked}
+        onChange={onChange}
+        attributes={attributes}
+      />
       {field.help ? (
         <p id={`${id}-help`} className="text-xs text-tinta-suave">
           {field.help}
