@@ -64,7 +64,7 @@ export function ImportDay({ competitionId, day, action }: Props) {
             max={240}
             required
             defaultValue={state.minutes}
-            className={`${inputClass} w-28`}
+            className={inputClass}
           />
         </label>
         <SheetErrors errors={state.errors} />

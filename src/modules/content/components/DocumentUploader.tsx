@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { labelsFromProps } from "@/shared/copy/client";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { FilePicker } from "@/shared/ui/FilePicker";
-import { controlClass } from "@/shared/ui/field-class";
+import { controlClass, inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { UploadForm, type UploadLabels, useUpload } from "./UploadForm";
 
@@ -83,7 +83,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           minLength={2}
           maxLength={200}
           onChange={(event) => setTitle(event.target.value)}
-          className={`${controlClass} w-full min-w-0`}
+          className={inputClass}
         />
       </LabeledControl>
       <LabeledControl id={`${base}-kind`} label={kindLabel}>
@@ -107,7 +107,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           required
           maxLength={60}
           onChange={(event) => setVersion(event.target.value)}
-          className={`${controlClass} w-full min-w-0`}
+          className={inputClass}
         />
       </LabeledControl>
       <LabeledControl id={`${base}-audience`} label={audienceLabel}>

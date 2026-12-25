@@ -250,7 +250,7 @@ function DirectPoints({
                 id={`extra-${extra.id}-${team.id}`}
                 name="total"
                 type="number"
-                className={`${inputClass} w-32`}
+                className={inputClass}
                 defaultValue={extra.totals.get(team.id) ?? 0}
               />
             </AdminField>
@@ -262,9 +262,9 @@ function DirectPoints({
   );
 }
 
-function DaySelect({ id, className }: { id: string; className: string }) {
+function DaySelect({ id }: { id: string }) {
   return (
-    <select id={id} name="day" className={className}>
+    <select id={id} name="day" className={inputClass}>
       {DAYS.map((day) => (
         <option key={day} value={day}>
           {day}
@@ -312,7 +312,7 @@ export function Extras({
       >
         <TextField id="extra-name" label={extraNameLabel} name="name" required maxLength={80} />
         <AdminField id="extra-day" label={extraDayLabel}>
-          <DaySelect id="extra-day" className={`${inputClass} w-28`} />
+          <DaySelect id="extra-day" />
         </AdminField>
         <SelectField
           id="extra-kind"
@@ -337,7 +337,7 @@ export function Extras({
           options={teamOptions(active)}
         />
         <AdminField id="adj-day" label={dayLabel}>
-          <DaySelect id="adj-day" className={inputClass} />
+          <DaySelect id="adj-day" />
         </AdminField>
         <TextField id="adj-points" label={pointsLabel} name="points" type="number" required />
         <TextField id="adj-reason" label={reasonLabel} name="reason" required maxLength={200} />
