@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireOperator } from "@/app/_authz/occasion";
 import { attempt } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
-import { approvePendingAs } from "@/app/_lib/approve-pending";
+import { approvePendingCheckInsAs } from "@/app/_lib/approve-pending-check-ins";
 import { formChecked, formLines, formText, idSchema } from "@/app/_lib/form";
 import { recordHostScan } from "@/app/_lib/host-scan";
 import { attendanceChoiceSchema, manualAttendance } from "@/app/_lib/manual-check-in";
@@ -129,7 +129,7 @@ export async function approveAllAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const screen = screenOf(id);
   const { context } = await adminOperator(id, screen);
-  await run(screen, () => approvePendingAs(context, id));
+  await run(screen, () => approvePendingCheckInsAs(context, id));
 }
 
 export async function registerAction(formData: FormData): Promise<void> {
