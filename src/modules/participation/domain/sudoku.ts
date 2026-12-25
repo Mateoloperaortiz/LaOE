@@ -19,13 +19,13 @@ import type {
 } from "../sudoku-types";
 import {
   type DailyGameRules,
+  gameRequestId,
   hasCreditedRun,
   lockDailyGame,
   lockDailyGamePerson,
   type MemberActor,
   readToday,
   refusalToContinue,
-  gameRequestId as requestId,
   startDailyGame,
   visibleStatus,
 } from "./daily-game-guard";
@@ -44,14 +44,14 @@ const SEEDS_PER_REQUEST = 3;
 
 const runId = z.string().min(1).max(80);
 const startSchema = z.object({
-  requestId,
+  requestId: gameRequestId,
   difficulty: z.enum(SUDOKU_DIFFICULTIES),
   assisted: z.boolean(),
 });
 const finishSchema = z.object({
   runId,
   grid: z.string().regex(/^[1-9]{81}$/),
-  requestId,
+  requestId: gameRequestId,
 });
 const abandonSchema = z.object({ runId });
 

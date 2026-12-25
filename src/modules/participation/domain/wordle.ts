@@ -157,7 +157,6 @@ export async function startWordleAs(actor: MemberActor): Promise<WordleResult> {
 }
 
 async function expireGame(ctx: CommandContext, row: GameRow, now: Date): Promise<GameRow> {
-  if (row.status !== "IN_PROGRESS") return row;
   await ctx.tx
     .update(wordleGame)
     .set({ status: "EXPIRED", completedAt: now })
