@@ -48,12 +48,14 @@ function accepted(status: number): void {
   }
 }
 
-const remotePath = (collection: "genericClass" | "genericObject", id: string) =>
+type RemoteCollection = "genericClass" | "genericObject";
+
+const remotePath = (collection: RemoteCollection, id: string) =>
   `/${collection}/${encodeURIComponent(id)}`;
 
 /** Crea el recurso remoto o lo actualiza; una carrera al crearlo responde 409 y termina actualizando. */
 async function upsertRemote(
-  collection: "genericClass" | "genericObject",
+  collection: RemoteCollection,
   id: string,
   body: unknown,
   update: "PATCH" | "PUT",
@@ -69,7 +71,7 @@ async function upsertRemote(
   accepted((await googleWalletRequest(update, path, body)).status);
 }
 
-/** Solo se memoiza una clase asegurada con éxito; las carreras POST admiten 409. */
+/** Solo se memoiza una clase asegurada con éxito. */
 async function ensureGoogleClass(classId: string): Promise<void> {
   if (classMemo?.id === classId) {
     return classMemo.ready;

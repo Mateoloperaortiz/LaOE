@@ -191,7 +191,7 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   return null;
 }
 
-/** Token opaco del enlace de acceso: en base solo vive su `hashToken`. */
+/** Token opaco del enlace de acceso. */
 export function generateAccessToken(): string {
   return randomBytes(32).toString("base64url");
 }
@@ -200,6 +200,7 @@ export function generateSessionToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
+/** De un token de sesión o de acceso la base guarda esto, nunca el token. */
 export { sha256Hex as hashToken } from "@/shared/lib/sha256";
 
 /**
