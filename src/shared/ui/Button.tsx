@@ -7,6 +7,14 @@ type Variant = "principal" | "secundaria" | "enlace";
 type Area = "mi-oe" | "operacion";
 type Size = "normal" | "compacto";
 
+type ButtonStyle = {
+  variant?: Variant | undefined;
+  area?: Area | undefined;
+  size?: Size | undefined;
+  onFloating?: boolean | undefined;
+  className?: string | undefined;
+};
+
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -24,24 +32,24 @@ const SIZE: Record<Area, Record<Size, string>> = {
   },
 };
 
-const PRINCIPAL =
-  "bg-accion text-accion-tinta no-underline hover:bg-[color-mix(in_oklab,var(--accion)_88%,var(--accion-tinta))]";
-
-const SECUNDARIA =
-  "bg-relleno text-titulo no-underline hover:bg-[color-mix(in_oklab,var(--relleno)_90%,var(--titulo))]";
-
-const ENLACE = "text-enlace underline underline-offset-4 hover:decoration-2";
+const LOOK: Record<Variant, string> = {
+  principal:
+    "bg-accion text-accion-tinta no-underline hover:bg-[color-mix(in_oklab,var(--accion)_88%,var(--accion-tinta))]",
+  secundaria:
+    "bg-relleno text-titulo no-underline hover:bg-[color-mix(in_oklab,var(--relleno)_90%,var(--titulo))]",
+  enlace: "text-enlace underline underline-offset-4 hover:decoration-2",
+};
 
 // Sobre una superficie que flota (la barra de acciones en lote, un aviso), el fondo es navy en claro y
 // azul oscuro en oscuro, con texto paper: la principal va en paper con texto navy y la secundaria es un
 // velo claro sobre la barra (R6-B).
-const PRINCIPAL_FLOTANTE =
-  "bg-oe-paper text-oe-navy no-underline hover:bg-[color-mix(in_oklab,var(--color-oe-paper)_88%,var(--color-oe-navy))]";
-
-const SECUNDARIA_FLOTANTE =
-  "bg-[rgb(246_246_246/0.14)] text-[var(--flota-tinta)] no-underline hover:bg-[rgb(246_246_246/0.22)]";
-
-const ENLACE_FLOTANTE = "text-[var(--flota-tinta)] underline underline-offset-4 hover:decoration-2";
+const FLOATING_LOOK: Record<Variant, string> = {
+  principal:
+    "bg-oe-paper text-oe-navy no-underline hover:bg-[color-mix(in_oklab,var(--color-oe-paper)_88%,var(--color-oe-navy))]",
+  secundaria:
+    "bg-[rgb(246_246_246/0.14)] text-[var(--flota-tinta)] no-underline hover:bg-[rgb(246_246_246/0.22)]",
+  enlace: "text-[var(--flota-tinta)] underline underline-offset-4 hover:decoration-2",
+};
 
 export function buttonClass({
   variant = "principal",
@@ -49,24 +57,8 @@ export function buttonClass({
   size = "normal",
   onFloating = false,
   className = "",
-}: {
-  variant?: Variant;
-  area?: Area;
-  size?: Size;
-  onFloating?: boolean;
-  className?: string;
-} = {}): string {
-  const look = onFloating
-    ? variant === "principal"
-      ? PRINCIPAL_FLOTANTE
-      : variant === "secundaria"
-        ? SECUNDARIA_FLOTANTE
-        : ENLACE_FLOTANTE
-    : variant === "principal"
-      ? PRINCIPAL
-      : variant === "secundaria"
-        ? SECUNDARIA
-        : ENLACE;
+}: ButtonStyle = {}): string {
+  const look = (onFloating ? FLOATING_LOOK : LOOK)[variant];
   const sized = variant === "enlace" ? "min-h-11 px-0" : SIZE[area][size];
   return `${BASE} ${sized} ${look} ${className}`.trim();
 }
@@ -79,22 +71,11 @@ export function Button({
   className,
   type = "button",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: Variant;
-  area?: Area;
-  size?: Size;
-  onFloating?: boolean;
-}) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & ButtonStyle) {
   return (
     <button
       type={type}
-      className={buttonClass({
-        ...(variant ? { variant } : {}),
-        ...(area ? { area } : {}),
-        ...(size ? { size } : {}),
-        ...(onFloating ? { onFloating } : {}),
-        ...(className ? { className } : {}),
-      })}
+      className={buttonClass({ variant, area, size, onFloating, className })}
       {...props}
     />
   );
