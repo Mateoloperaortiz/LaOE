@@ -15,17 +15,10 @@ export function NewBudget({ id, edition }: { id: string; edition: string }) {
       <HiddenFields values={{ edition, operation: "propose", id }} />
       {rows.map((index, i) => (
         <fieldset key={index} className="grid min-w-0 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <LabeledInput
-            label={
-              <>
-                {name} {i + 1}
-              </>
-            }
-            name="name"
-            required
-            minLength={2}
-            maxLength={100}
-          />
+          <label className="grid gap-1">
+            {name} {i + 1}
+            <input name="name" className="campo w-full" required minLength={2} maxLength={100} />
+          </label>
           <LabeledInput label={amount} name="amount" inputMode="decimal" required />
           {rows.length > 1 && (
             <button
