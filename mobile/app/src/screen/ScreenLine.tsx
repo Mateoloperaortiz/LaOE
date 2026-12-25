@@ -1,6 +1,6 @@
 import { Pressable, View } from "react-native";
 import type { Screen, Section } from "../api";
-import { GameCard } from "../GameCatalogue";
+import { GameHero, GameRow } from "../GameCatalogue";
 import { NativePush } from "../Push";
 import { Scanner } from "../Scanner";
 import { TabletCatalogueSection } from "../TabletCatalogue";
@@ -76,15 +76,10 @@ export function ScreenLine({
       return <SectionHeading section={section} open={open} focused={focused} />;
     case "row": {
       const { row } = line;
-      if (layout.games && row.href && ["color", "catalogue"].includes(section.id))
-        return (
-          <GameCard
-            hero={section.id === "color"}
-            title={section.title ?? row.title}
-            row={row}
-            open={open}
-          />
-        );
+      if (layout.games && row.href && section.id === "color")
+        return <GameHero title={section.title ?? row.title} row={row} open={open} />;
+      if (layout.games && row.href && section.id === "catalogue")
+        return <GameRow row={row} open={open} />;
       return <ScreenRow line={line} reader={layout.reader} focused={focused} actions={actions} />;
     }
   }

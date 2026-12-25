@@ -29,37 +29,6 @@ export function TabletPageHeading({
   pressRow,
 }: PageHeadingProps) {
   const c = useColors();
-  function control(
-    key: string,
-    title: string,
-    onPress: () => void,
-    active = false,
-    disabled = false,
-  ) {
-    return (
-      <Pressable
-        key={key}
-        accessibilityRole="button"
-        accessibilityState={{ selected: active, disabled }}
-        disabled={disabled}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          alignSelf: "flex-start",
-          maxWidth: "100%",
-          minHeight: 44,
-          justifyContent: "center",
-          paddingHorizontal: 12,
-          paddingVertical: 6,
-          borderRadius: 10,
-          backgroundColor: active || pressed ? c.selected : c.surface,
-        })}
-      >
-        <Label kind={active ? "card" : "secondary"} color={c.ink}>
-          {title}
-        </Label>
-      </Pressable>
-    );
-  }
   return (
     <View testID="tablet-page-heading" style={{ gap: 20 }}>
       <View style={{ gap: 8 }}>
@@ -75,60 +44,125 @@ export function TabletPageHeading({
       </View>
       {!!screen.links?.length && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {screen.links.map((link) =>
-            control(link.id, link.title, () => open(link.href), link.href === path),
-          )}
-        </View>
-      )}
-      {tools.map((section) => (
-        <View key={section.id} style={{ gap: 8 }}>
-          {section.title && <Label kind="card">{section.title}</Label>}
-          {section.description && <Label kind="secondary">{section.description}</Label>}
-          {section.link &&
-            control(
-              section.link.href,
-              section.link.title,
-              () => section.link && open(section.link.href),
-            )}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {section.rows.map((row) =>
-              control(
-                row.id,
-                row.action && row.title !== row.action.label
-                  ? [row.title, row.action.label].filter(Boolean).join(" · ")
-                  : row.title,
-                () => pressRow(row),
-                row.href === path,
-                busy,
-              ),
-            )}
-          </View>
-        </View>
-      ))}
-      {sidebar && sections.length > 1 && (
-        <View style={{ gap: 2, paddingTop: 12, borderTopWidth: 1, borderColor: c.line }}>
-          {sections.map((section) => (
-            <Pressable
-              key={section.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: selected === section.id }}
-              onPress={() => jump(section.id)}
-              style={({ pressed }) => ({
-                minHeight: 44,
-                justifyContent: "center",
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderLeftWidth: 3,
-                borderLeftColor: selected === section.id ? c.action : "transparent",
-                borderRadius: 8,
-                backgroundColor: selected === section.id || pressed ? c.selected : "transparent",
-              })}
-            >
-              <Label kind="card">{section.title}</Label>
-            </Pressable>
+          {screen.links.map((link) => (
+            <Chip
+              key={link.id}
+              title={link.title}
+              selected={link.href === path}
+              onPress={() => open(link.href)}
+            />
           ))}
         </View>
       )}
+      {tools.map((section) => (
+        <ToolSection
+          key={section.id}
+          section={section}
+          path={path}
+          busy={busy}
+          open={open}
+          pressRow={pressRow}
+        />
+      ))}
+      {sidebar && sections.length > 1 && (
+        <SectionIndex sections={sections} selected={selected} jump={jump} />
+      )}
+    </View>
+  );
+}
+
+function Chip({
+  title,
+  onPress,
+  selected = false,
+  disabled = false,
+}: {
+  title: string;
+  onPress: () => void;
+  selected?: boolean;
+  disabled?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignSelf: "flex-start",
+        maxWidth: "100%",
+        minHeight: 44,
+        justifyContent: "center",
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 10,
+        backgroundColor: selected || pressed ? c.selected : c.surface,
+      })}
+    >
+      <Label kind={selected ? "card" : "secondary"} color={c.ink}>
+        {title}
+      </Label>
+    </Pressable>
+  );
+}
+
+function ToolSection({
+  section: { title, description, link, rows },
+  path,
+  busy,
+  open,
+  pressRow,
+}: { section: Section } & Pick<PageHeadingProps, "path" | "busy" | "open" | "pressRow">) {
+  return (
+    <View style={{ gap: 8 }}>
+      {title && <Label kind="card">{title}</Label>}
+      {description && <Label kind="secondary">{description}</Label>}
+      {link && <Chip title={link.title} onPress={() => open(link.href)} />}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {rows.map((row) => (
+          <Chip
+            key={row.id}
+            title={[...new Set([row.title, row.action?.label])].filter(Boolean).join(" · ")}
+            selected={row.href === path}
+            disabled={busy}
+            onPress={() => pressRow(row)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** El índice lateral de las secciones de la página. */
+function SectionIndex({
+  sections,
+  selected,
+  jump,
+}: Pick<PageHeadingProps, "sections" | "selected" | "jump">) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 2, paddingTop: 12, borderTopWidth: 1, borderColor: c.line }}>
+      {sections.map((section) => (
+        <Pressable
+          key={section.id}
+          accessibilityRole="button"
+          accessibilityState={{ selected: selected === section.id }}
+          onPress={() => jump(section.id)}
+          style={({ pressed }) => ({
+            minHeight: 44,
+            justifyContent: "center",
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderLeftWidth: 3,
+            borderLeftColor: selected === section.id ? c.action : "transparent",
+            borderRadius: 8,
+            backgroundColor: selected === section.id || pressed ? c.selected : "transparent",
+          })}
+        >
+          <Label kind="card">{section.title}</Label>
+        </Pressable>
+      ))}
     </View>
   );
 }

@@ -4,8 +4,8 @@ import { supportsAppleWallet } from "../appleWallet";
 import { isTabletCatalogueSection } from "../TabletCatalogue";
 import { usesTabletDirectory } from "../TabletDirectory";
 import { usesTabletMemberCard } from "../TabletMemberCards";
-import { tabletPhotoRows } from "../TabletPhotos";
 import { isTabletLinkCollection, tabletLinkRows } from "../tabletPageLayout";
+import { type PhotoGroup, tabletPhotoRows } from "../tabletPhotoLayout";
 import type { Layout } from "./layout";
 
 export type RowLine = {
@@ -22,12 +22,7 @@ export type Line =
   | { kind: "catalogue"; key: string; section: Section; catalogue: "games" | "profile" }
   | { kind: "attendance"; key: string; section: Section; card: Section }
   | { kind: "tablet-links"; key: string; section: Section; rows: Row[] }
-  | {
-      kind: "photo-strip";
-      key: string;
-      section: Section;
-      group: ReturnType<typeof tabletPhotoRows>[number];
-    };
+  | { kind: "photo-strip"; key: string; section: Section; group: PhotoGroup };
 
 /** Las líneas de la lista; lo que ya pinta la cabecera o la barra lateral no se repite. */
 export function screenLines(layout: Layout, screen: Screen | null): Line[] {
