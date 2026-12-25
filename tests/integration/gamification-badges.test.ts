@@ -33,7 +33,6 @@ import {
   checkIn,
 } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { setConfig } from "@/modules/system";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -100,7 +99,7 @@ async function seedImportedCheckIn(occasionId: string, personId: string, at: Dat
 describe("insignias: hechos", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -171,7 +170,7 @@ describe("insignias: hechos", () => {
 describe("insignias: desbloqueo y revocación", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -342,7 +341,7 @@ describe("insignias: desbloqueo y revocación", () => {
 describe("insignias: destacadas, vistas y colección", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -418,7 +417,7 @@ describe("insignias: destacadas, vistas y colección", () => {
 describe("ediciones especiales", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -533,7 +532,7 @@ describe("flujo en vivo por el outbox", () => {
   });
 
   it("un Wordle ganado desbloquea Palabra a palabra 1 al drenar sin entregar boosters GH", async () => {
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
     const termId = await seedTerm();
     const personId = await seedMember("flujo2@test.dev");
     const gameId = await seedWordleGame(personId, termId, "2024-06-01", {

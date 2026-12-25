@@ -20,6 +20,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { enableGamification } from "../helpers/gamification";
 import { holdTransaction, queuedWhile } from "../helpers/locks";
 import { truncateAll } from "./db";
 
@@ -128,7 +129,7 @@ describe("activación única del aviso presencial de 24 horas", () => {
     });
     vi.setSystemTime(NOW);
     const activated = await activatePresenceNotice24hAs(SYSTEM_ACTOR);
-    await setConfigAs(actor, "gamification.enabled", true);
+    await enableGamification(actor.personId);
     await setConfigAs(actor, "gamification.enabled", false);
     // Incluso una fila ajena con el mismo nombre no es la configuración propia de participation.
     await seedConfig("presenceStreak.notice24h", { effectiveAt: "2099-01-01T00:00:00Z" });

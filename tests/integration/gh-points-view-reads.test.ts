@@ -2,10 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveRewardsScreen } from "@/app/api/mobile/_lib/rewards";
 import { HREFS } from "@/app/app/gh-points/point-routes";
 import { closeDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { adjustPointsAs, collectionFor, unseenBadgesFor } from "@/modules/participation";
 import type { achievement } from "@/modules/participation/schema";
-import { setConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import {
   seedBooster,
@@ -18,6 +16,7 @@ import {
   seedVeteran,
 } from "../factories";
 import { memberActor } from "../factories/actor";
+import { enableGamification } from "../helpers/gamification";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { type AnyElement, elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
@@ -181,9 +180,6 @@ async function seedUnseen(personId: string, otherId: string, termId: string) {
     },
   ];
 }
-
-const enableGamification = () =>
-  runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
 
 describe("GH Points: lo que la vista muestra", () => {
   beforeEach(truncateAll);

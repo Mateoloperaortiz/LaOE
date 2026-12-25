@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
 import { getGamerProfile } from "@/modules/participation";
@@ -24,7 +23,6 @@ import { WORDLE_RULES_VERSION } from "@/modules/participation/domain/wordle-pure
 import { pointEntry, wordleAttempt, wordleGame } from "@/modules/participation/schema";
 import type { WordleGameView } from "@/modules/participation/wordle-types";
 import { membership } from "@/modules/people/schema";
-import { setConfig } from "@/modules/system";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
@@ -37,6 +35,7 @@ import {
   seedWordleGames,
 } from "../factories";
 import { itemPattern } from "../helpers/copy";
+import { enableGamification } from "../helpers/gamification";
 import { drainOutbox, redeliver } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
@@ -187,7 +186,7 @@ describe("Wordle diario persistido", () => {
   });
 
   it("la victoria produce una sola interacción CRM al reentregar el evento y no manda push", async () => {
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
     const personId = await seedMember("wordle.crm@eafit.edu.co");
     const game = await started(personId);
     const answer = await answerFor(game.id);

@@ -27,11 +27,11 @@ import { decideCheckIn } from "@/modules/participation/domain/check-ins";
 import { challenge, checkIn } from "@/modules/participation/schema";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { setConfigAs } from "@/modules/system";
 import { outbox } from "@/modules/system/schema";
 import { t, tLabels } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
 import {
   firstThenSecond,
   heldThenSettled,
@@ -152,7 +152,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
 
   it("aprobar mientras se acepta la excusa: gana la excusa y la aprobación recibe el error de transición", async () => {
     const f = await setup();
-    await setConfigAs(f.admin, "gamification.enabled", true);
+    await enableGamification(f.admin.personId);
     const occasion = await manualOccasion(f);
     await seedChallenge(f.termId, {
       kind: "PRESENTIAL",

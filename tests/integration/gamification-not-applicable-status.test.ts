@@ -19,10 +19,10 @@ import {
   reconciliationStatus,
   rewardStatus,
 } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedChallenge, seedMember, seedParticipation, seedTerm } from "../factories";
+import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -74,7 +74,7 @@ async function reviewers() {
   const termId = await seedTerm();
   const reviewer = { personId: await seedMember("estados.revisora@eafit.edu.co"), ip: null };
   const personId = await seedMember("estados.entrega@eafit.edu.co");
-  await setConfigAs(reviewer, "gamification.enabled", true);
+  await enableGamification(reviewer.personId);
   return { termId, reviewer, personId };
 }
 

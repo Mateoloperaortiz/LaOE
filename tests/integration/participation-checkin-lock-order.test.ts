@@ -11,9 +11,9 @@ import {
   setBoosterTargetAs,
 } from "@/modules/participation";
 import { boosterItem } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { seedMember, seedOccasion, seedTerm } from "../factories";
+import { enableGamification } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
@@ -33,7 +33,7 @@ describe("el registro propio con booster y el del organizador a la vez", () => {
     const termId = await seedTerm();
     const admin = { personId: await seedMember("gh.orden.candados@eafit.edu.co"), ip: null };
     const personId = await seedMember("miembro.orden.candados@eafit.edu.co");
-    await setConfigAs(admin, "gamification.enabled", true);
+    await enableGamification(admin.personId);
     const occasion = await seedOccasion(termId, { points: POINTS, approval: "AUTO" });
     const booster = await grantBoosterAs(admin, {
       personId,

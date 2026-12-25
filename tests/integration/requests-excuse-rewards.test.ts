@@ -14,12 +14,12 @@ import {
   listParticipationsForPerson,
   setBoosterTargetAs,
 } from "@/modules/participation";
-import { setConfigAs } from "@/modules/system";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -34,7 +34,7 @@ async function setup() {
   const termId = await seedTerm();
   const gh = await seedMember("gh.excusa.premio@eafit.edu.co");
   const personId = await seedMember("miembro.excusa.premio@eafit.edu.co");
-  await setConfigAs({ personId: gh, ip: null }, "gamification.enabled", true);
+  await enableGamification(gh);
   return { termId, personId, admin: { personId: gh, ip: null }, member: { personId, ip: null } };
 }
 

@@ -1,7 +1,7 @@
 import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { interaction, onboardingProgress } from "@/modules/crm/schema";
 import { findCheckIn } from "@/modules/participation/domain/check-ins";
 import {
@@ -16,7 +16,6 @@ import { rotatingCodeAt } from "@/modules/participation/domain/rotating-code-pur
 import { listOccasionScores } from "@/modules/participation/domain/scores";
 import { checkIn, committeeParticipation, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { setConfig } from "@/modules/system";
 import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
@@ -35,6 +34,7 @@ import {
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { itemPattern } from "../helpers/copy";
+import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { outboxRows } from "../helpers/records";
@@ -336,7 +336,7 @@ describe("check-in propio", () => {
   });
 
   it("el outbox escribe la línea de tiempo una sola vez y marca la primera integración solo a quien es nuevo", async () => {
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
     const termId = await seedTerm(currentTermCode());
     const previousTermId = await seedTerm("2019-1");
     const newbie = await seedMember("nueva@eafit.edu.co");
