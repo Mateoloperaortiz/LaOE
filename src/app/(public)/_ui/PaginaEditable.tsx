@@ -8,11 +8,11 @@ import { Notice } from "./Aviso";
 type Props = {
   page: PublicPage;
   /** La convocatoria o la presentación de la OE tienen contenido propio incluso sin texto publicado. */
-  afiche?: ReactNode;
+  poster?: ReactNode;
   children?: ReactNode;
 };
 
-export function EditablePage({ page, afiche, children }: Props) {
+export function EditablePage({ page, poster: afiche, children }: Props) {
   const hasPublishedBody = page.status === "PUBLISHED" && page.body.trim().length > 0;
   if (afiche && !hasPublishedBody && !children) return afiche;
   return (

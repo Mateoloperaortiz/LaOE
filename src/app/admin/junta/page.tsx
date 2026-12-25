@@ -37,9 +37,9 @@ function Cards({ cards }: { cards: Indicators["cards"] }) {
       <StatCard label={active} value={cards.active} />
       <StatCard label={newcomers} value={cards.newcomers} />
       <StatCard label={retention} value={formatPercent(cards.retention)} />
-      <StatCard label={onTrack} value={cards.enCamino} />
-      <StatCard label={atRisk} value={cards.enRiesgo} />
-      <StatCard label={outOfReach} value={cards.noAlcanza} />
+      <StatCard label={onTrack} value={cards.onTrack} />
+      <StatCard label={atRisk} value={cards.atRisk} />
+      <StatCard label={outOfReach} value={cards.outOfReach} />
       <StatCard label={attendance} value={formatPercent(cards.meetingAttendance)} />
       <StatCard label={integrations} value={cards.integrations} />
       <StatCard label={assemblies} value={cards.assemblies} />
@@ -87,9 +87,9 @@ function CommitteeTable({ rows, title }: { rows: Indicators["committees"]; title
         <tr key={item.committeeId} className="border-borde border-t">
           <td className="py-2 pr-3 font-semibold">{item.committeeName}</td>
           <td className={cellClass}>{item.members}</td>
-          <td className={cellClass}>{item.enCamino}</td>
-          <td className={cellClass}>{item.enRiesgo}</td>
-          <td className={cellClass}>{item.noAlcanza}</td>
+          <td className={cellClass}>{item.onTrack}</td>
+          <td className={cellClass}>{item.atRisk}</td>
+          <td className={cellClass}>{item.outOfReach}</td>
           <td className={cellClass}>{item.meetings}</td>
           <td className={cellClass}>{formatPercent(item.attendance)}</td>
         </tr>

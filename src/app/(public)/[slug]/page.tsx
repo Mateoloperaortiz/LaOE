@@ -97,13 +97,13 @@ export default async function PortalPage({ params }: PageProps<"/[slug]">) {
     notFound();
   }
   if (slug === "unirse") {
-    return <EditablePage page={page} afiche={<JoinHero title={page.title} />} />;
+    return <EditablePage page={page} poster={<JoinHero title={page.title} />} />;
   }
   if (slug === "la-oe") {
     return (
       <EditablePage
         page={page}
-        afiche={<Afiche variant="navy" title={page.title} lead={t("T-5556")} />}
+        poster={<Afiche variant="navy" title={page.title} lead={t("T-5556")} />}
       >
         <OeContact />
       </EditablePage>

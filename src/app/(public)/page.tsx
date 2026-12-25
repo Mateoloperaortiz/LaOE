@@ -113,7 +113,7 @@ export default async function HomePage() {
       <div className="portal-home mx-auto flex max-w-6xl flex-col px-4 sm:px-6">
         <KeyFigures />
 
-        {nextEdition && moment.tipo !== "evento" ? (
+        {nextEdition && moment.kind !== "evento" ? (
           <NextEdition edition={nextEdition} cover={nextEditionCover} />
         ) : null}
 
@@ -136,8 +136,8 @@ export default async function HomePage() {
       </div>
       <PortalClosing
         admission={admission}
-        showMotto={moment.tipo === "convocatoria"}
-        {...(moment.tipo === "evento" && nextEdition
+        showMotto={moment.kind === "convocatoria"}
+        {...(moment.kind === "evento" && nextEdition
           ? { eventPath: editionPath(nextEdition) }
           : {})}
       />

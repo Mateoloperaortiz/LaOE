@@ -204,9 +204,9 @@ describe("reglas de permanencia", () => {
     expect(preview).toEqual({
       committeeId,
       people: 2,
-      enCamino: 1,
-      enRiesgo: 0,
-      noAlcanza: 1,
+      onTrack: 1,
+      atRisk: 0,
+      outOfReach: 1,
       average: 50,
     });
     expect(await previewImpact(termId, null)).toMatchObject({ people: 2 });

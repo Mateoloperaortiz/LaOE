@@ -81,9 +81,9 @@ vi.mock("@/modules/permanence", () => ({
       active: 0,
       newcomers: 0,
       retention: null,
-      enCamino: 0,
-      enRiesgo: 0,
-      noAlcanza: 0,
+      onTrack: 0,
+      atRisk: 0,
+      outOfReach: 0,
       meetingAttendance: null,
       integrations: 0,
       assemblies: 0,
@@ -172,7 +172,7 @@ vi.mock("@/modules/content", () => {
     getMedia: async () => null,
     getDocumentWithArticles: async () => detail,
     getPublishedDocumentWithArticles: async () => detail,
-    Imagen: () => null,
+    MediaImage: () => null,
   };
 });
 vi.mock("@/modules/people", () => ({

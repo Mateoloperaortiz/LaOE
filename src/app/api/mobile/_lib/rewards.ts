@@ -231,7 +231,7 @@ function balanceSection({ term, balance, position, level }: Points): MobileSecti
   };
 }
 
-async function points(actor: Actor, url: URL): Promise<MobileScreen> {
+async function pointsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const board = url.searchParams.get("tablero");
   const loaded = await loadPoints(actor.personId, url.searchParams.get("semestre"), board);
   if (!loaded)
@@ -409,7 +409,7 @@ export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<Mobi
   if (!HREFS.some((path) => path === url.pathname) && !detail) return null;
   const { enabled } = await loadGamificationSettings();
   let screen: MobileScreen | null = null;
-  if (url.pathname === base || !enabled) screen = await points(actor, url);
+  if (url.pathname === base || !enabled) screen = await pointsScreen(actor, url);
   else if (url.pathname === challengesPath) screen = await challengeList(actor, url);
   else if (url.pathname === boostersPath) screen = await boosterScreen(actor);
   else if (url.pathname === collection) screen = await badgesScreen(actor, url);

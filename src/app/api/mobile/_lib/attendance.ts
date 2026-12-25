@@ -109,11 +109,11 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
 type Occasion = NonNullable<Awaited<ReturnType<typeof resolveOccasion>>>;
 type CheckIn = Awaited<ReturnType<typeof checkInView>>;
 
-function detailRows(row: Occasion, pointsText: string): MobileRow[] {
+function detailRows(occasion: Occasion, pointsText: string): MobileRow[] {
   const [when, where, points] = tList("T-528");
   return [
-    textRow("when", when, formatDateRange(row.startsAt, row.endsAt)),
-    ...(row.location ? [textRow("where", where, row.location)] : []),
+    textRow("when", when, formatDateRange(occasion.startsAt, occasion.endsAt)),
+    ...(occasion.location ? [textRow("where", where, occasion.location)] : []),
     textRow("points", points, pointsText),
   ];
 }

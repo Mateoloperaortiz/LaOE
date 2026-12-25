@@ -14,21 +14,21 @@ describe("portadaMomento", () => {
         now,
         timeZone,
       }),
-    ).toEqual({ tipo: "convocatoria" });
+    ).toEqual({ kind: "convocatoria" });
   });
 
   it("es semana de evento desde siete días antes hasta el mismo día", () => {
     const caseOf = (start: string) =>
       homeMoment({ admissionOpen: false, nextStart: new Date(start), now, timeZone });
-    expect(caseOf("2026-03-10T23:00:00Z")).toEqual({ tipo: "evento", dias: 0 });
-    expect(caseOf("2026-03-11T13:00:00Z")).toEqual({ tipo: "evento", dias: 1 });
-    expect(caseOf("2026-03-17T23:00:00Z")).toEqual({ tipo: "evento", dias: 7 });
-    expect(caseOf("2026-03-18T13:00:00Z")).toEqual({ tipo: "semestre" });
+    expect(caseOf("2026-03-10T23:00:00Z")).toEqual({ kind: "evento", days: 0 });
+    expect(caseOf("2026-03-11T13:00:00Z")).toEqual({ kind: "evento", days: 1 });
+    expect(caseOf("2026-03-17T23:00:00Z")).toEqual({ kind: "evento", days: 7 });
+    expect(caseOf("2026-03-18T13:00:00Z")).toEqual({ kind: "semestre" });
   });
 
   it("sin convocatoria ni edición cercana, es el resto del semestre", () => {
     expect(homeMoment({ admissionOpen: false, nextStart: null, now, timeZone })).toEqual({
-      tipo: "semestre",
+      kind: "semestre",
     });
   });
 });

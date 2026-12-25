@@ -2,9 +2,9 @@ import { dateKeyIn } from "@/shared/lib/dates-pure";
 
 /** El momento del titular de la portada (ADR-189). */
 export type HomeMoment =
-  | { tipo: "convocatoria" }
-  | { tipo: "evento"; dias: number }
-  | { tipo: "semestre" };
+  | { kind: "convocatoria" }
+  | { kind: "evento"; days: number }
+  | { kind: "semestre" };
 
 /** Hasta cuántos días antes de una edición el titular de la portada es la edición. */
 const EVENT_WEEK_DAYS = 7;
@@ -23,13 +23,13 @@ export function homeMoment(input: {
   timeZone: string;
 }): HomeMoment {
   if (input.admissionOpen) {
-    return { tipo: "convocatoria" };
+    return { kind: "convocatoria" };
   }
   if (input.nextStart) {
     const dias = daysUntil(input.nextStart, input.now, input.timeZone);
     if (dias >= 0 && dias <= EVENT_WEEK_DAYS) {
-      return { tipo: "evento", dias };
+      return { kind: "evento", days: dias };
     }
   }
-  return { tipo: "semestre" };
+  return { kind: "semestre" };
 }

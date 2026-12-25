@@ -35,8 +35,8 @@ function text(node: ReactNode): string {
     return node.map(text).join("");
   }
   if (isValidElement<Record<string, unknown>>(node)) {
-    return "valor" in node.props
-      ? String(node.props.valor)
+    return "value" in node.props
+      ? String(node.props.value)
       : text(node.props.children as ReactNode);
   }
   return String(node);

@@ -20,21 +20,21 @@ export default async function ConsentPage() {
   if (await hasLiveConsent(actor.personId, "MEMBERSHIP")) {
     redirect("/app");
   }
-  const { version, page: pagina } = await loadPublishedPolicy();
+  const { version, page: policyPage } = await loadPublishedPolicy();
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12">
       <LogoOE height={72} />
       <div className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-2085")}</h1>
-        <p className="max-w-prose text-lg">{pagina ? t("T-2086") : t("T-2088")}</p>
+        <p className="max-w-prose text-lg">{policyPage ? t("T-2086") : t("T-2088")}</p>
       </div>
-      {pagina ? (
+      {policyPage ? (
         <>
           <section aria-labelledby="politica-titulo" className="flex flex-col gap-4">
             <h2 id="politica-titulo" className="text-display-md">
-              {pagina.title}
+              {policyPage.title}
             </h2>
-            <Markdown source={pagina.body} />
+            <Markdown source={policyPage.body} />
           </section>
           <div className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
             <p className="max-w-prose text-sm">{consentText("MEMBERSHIP", version)}</p>

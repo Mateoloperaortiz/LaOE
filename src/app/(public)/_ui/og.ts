@@ -7,8 +7,8 @@ export function pageImage(variant: CartelVariant, title: CopyCode, subtitle: Cop
   return ogResponse({
     variant,
     eyebrow: t("T-036"),
-    titulo: t(title),
-    subtitulo: t(subtitle),
+    title: t(title),
+    subtitle: t(subtitle),
     footer: t("T-031"),
   });
 }
@@ -21,8 +21,8 @@ export function recordImage(
   return ogResponse({
     variant: variantFor(record.key),
     eyebrow: record.eyebrow,
-    titulo: record.title,
-    ...(record.subtitle ? { subtitulo: record.subtitle } : {}),
+    title: record.title,
+    ...(record.subtitle ? { subtitle: record.subtitle } : {}),
     footer: t("T-031"),
   });
 }

@@ -161,13 +161,18 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
   if ((selectedId || taskId) && !selected) return null;
   const filters = { estado: status, tipo: kind, pagina: page === 1 ? "" : String(page) };
   const pages = Math.max(1, Math.ceil(requests.total / size));
-  const rows = requests.rows.map((r) => ({
+  const rows = requests.rows.map((request) => ({
     ...link(
-      href({ ...filters, solicitud: r.id }),
-      r.personName,
-      dots(r.kindLabel, r.detail, formatDateTime(r.createdAt), r.decidedByName),
+      href({ ...filters, solicitud: request.id }),
+      request.personName,
+      dots(
+        request.kindLabel,
+        request.detail,
+        formatDateTime(request.createdAt),
+        request.decidedByName,
+      ),
     ),
-    meta: r.statusLabel,
+    meta: request.statusLabel,
   }));
   return {
     title: t("T-997"),

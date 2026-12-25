@@ -48,7 +48,7 @@ function shown(tree: Awaited<ReturnType<typeof render>>) {
     board: rows.map((row) => {
       const [numeral, name, total] = elements(row.props.children as AnyElement);
       return [
-        numeral?.props.valor,
+        numeral?.props.value,
         name?.props.children,
         total?.props.children,
         row.props["aria-current"] === "true",

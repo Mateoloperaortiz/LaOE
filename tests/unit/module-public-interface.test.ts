@@ -71,7 +71,6 @@ const EXCEPTIONS: Exceptions = {
   },
   competition: {
     competition: `
-      BASE_KINDS
       BaseKind
       CompetitionStatus
       Day

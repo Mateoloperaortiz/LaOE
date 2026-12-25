@@ -1777,12 +1777,12 @@ describe("ventana, avisos y distribución", () => {
         { state: "NO_ALCANZA", total: 20 },
         { state: "CUMPLE", total: 75 },
       ]),
-    ).toEqual({ people: 4, enCamino: 2, enRiesgo: 1, noAlcanza: 1, average: 55 });
+    ).toEqual({ people: 4, onTrack: 2, atRisk: 1, outOfReach: 1, average: 55 });
     expect(distribution([])).toEqual({
       people: 0,
-      enCamino: 0,
-      enRiesgo: 0,
-      noAlcanza: 0,
+      onTrack: 0,
+      atRisk: 0,
+      outOfReach: 0,
       average: 0,
     });
   });

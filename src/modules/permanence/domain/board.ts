@@ -28,9 +28,9 @@ interface CommitteeIndicators {
   committeeName: string;
   members: number;
   newcomers: number;
-  enCamino: number;
-  enRiesgo: number;
-  noAlcanza: number;
+  onTrack: number;
+  atRisk: number;
+  outOfReach: number;
   /** Reuniones del comité ya celebradas en el término. */
   meetings: number;
   /** Check-ins aprobados sobre elegibles × reuniones, en porcentaje; null sin reuniones. */
@@ -51,9 +51,9 @@ interface BoardIndicators {
     active: number;
     newcomers: number;
     retention: number | null;
-    enCamino: number;
-    enRiesgo: number;
-    noAlcanza: number;
+    onTrack: number;
+    atRisk: number;
+    outOfReach: number;
     meetingAttendance: number | null;
     integrations: number;
     assemblies: number;
@@ -172,20 +172,18 @@ export async function boardIndicators(
       const meetings = held.filter(
         (item) => item.category === "COMMITTEE_MEETING" && item.committeeId === committeeId,
       );
-      const {
-        onTrack: enCamino,
-        atRisk: enRiesgo,
-        outOfReach: noAlcanza,
-      } = distribution(committeeResults.filter((item) => item.committeeId === committeeId));
+      const { onTrack, atRisk, outOfReach } = distribution(
+        committeeResults.filter((item) => item.committeeId === committeeId),
+      );
       return {
         committeeId,
         committeeName: committeeName(committeeId),
         members: distinct(rows.filter((row) => row.leftAt === null && row.status === "ACTIVE"))
           .size,
         newcomers: distinct(rows.filter((row) => row.firstTermId === termId)).size,
-        enCamino,
-        enRiesgo,
-        noAlcanza,
+        onTrack,
+        atRisk,
+        outOfReach,
         meetings: meetings.length,
         attendance: meetingAttendance(rows, meetings, checkInsOf),
       };
@@ -208,9 +206,9 @@ export async function boardIndicators(
       active: distinct(roster.filter((row) => row.status === "ACTIVE" && row.leftAt === null)).size,
       newcomers: distinct(roster.filter((row) => row.firstTermId === termId)).size,
       retention: previous?.retention ?? null,
-      enCamino: states.onTrack,
-      enRiesgo: states.atRisk,
-      noAlcanza: states.outOfReach,
+      onTrack: states.onTrack,
+      atRisk: states.atRisk,
+      outOfReach: states.outOfReach,
       meetingAttendance: overallAttendance(committees),
       integrations: integrations.held,
       assemblies: assemblies.held,
@@ -257,9 +255,9 @@ export function boardExportRows(data: BoardIndicators): BoardExportRow[] {
     row(cards[0], "", termCode, data.cards.active),
     row(cards[1], "", termCode, data.cards.newcomers),
     row(cards[2], "", termCode, data.cards.retention),
-    row(cards[3], "", termCode, data.cards.enCamino),
-    row(cards[4], "", termCode, data.cards.enRiesgo),
-    row(cards[5], "", termCode, data.cards.noAlcanza),
+    row(cards[3], "", termCode, data.cards.onTrack),
+    row(cards[4], "", termCode, data.cards.atRisk),
+    row(cards[5], "", termCode, data.cards.outOfReach),
     row(cards[6], "", termCode, data.cards.meetingAttendance),
     row(cards[7], "", termCode, data.cards.integrations),
     row(cards[8], "", termCode, data.cards.assemblies),
@@ -271,9 +269,9 @@ export function boardExportRows(data: BoardIndicators): BoardExportRow[] {
     ]),
     ...data.committees.flatMap((item) => [
       row(committees[1], item.committeeName, termCode, item.members),
-      row(committees[2], item.committeeName, termCode, item.enCamino),
-      row(committees[3], item.committeeName, termCode, item.enRiesgo),
-      row(committees[4], item.committeeName, termCode, item.noAlcanza),
+      row(committees[2], item.committeeName, termCode, item.onTrack),
+      row(committees[3], item.committeeName, termCode, item.atRisk),
+      row(committees[4], item.committeeName, termCode, item.outOfReach),
       row(committees[5], item.committeeName, termCode, item.meetings),
       row(committees[6], item.committeeName, termCode, item.attendance),
     ]),

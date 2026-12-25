@@ -37,7 +37,7 @@ import { cancelStepPath, consolePath } from "./occasion-actions";
 import { occasionLive } from "./occasion-live";
 
 type Console = Awaited<ReturnType<typeof loadOccasionConsole>>;
-type Check = Console["entries"][number]["checkIn"];
+type CheckIn = Console["entries"][number]["checkIn"];
 type Survey = NonNullable<Awaited<ReturnType<typeof surveySummary>>>;
 type Polls = Awaited<ReturnType<typeof occasionLive>>["polls"];
 
@@ -58,14 +58,14 @@ function commandRow(
 }
 
 function decisionRow(
-  check: Check,
+  checkIn: CheckIn,
   decision: "APPROVE" | "REJECT" | "CANCEL",
   label: string,
   name: string | undefined,
   fields?: MobileField[],
 ): MobileRow {
-  const values = { checkInId: check.id, seen: check.status, decision };
-  return commandRow(check.occasionId, "decide", label, values, fields, name);
+  const values = { checkInId: checkIn.id, seen: checkIn.status, decision };
+  return commandRow(checkIn.occasionId, "decide", label, values, fields, name);
 }
 
 function summary(occasion: OccasionListRow): string {
@@ -303,7 +303,7 @@ function surveyRows(survey: Survey | null): MobileRow[] {
   ];
 }
 
-type Registration = { check: Check; name: string; cells: string[] };
+type Registration = { check: CheckIn; name: string; cells: string[] };
 
 /** Cada registro con las celdas que van en la lista y en la hoja impresa. */
 function registrations(entries: Console["entries"]): Registration[] {

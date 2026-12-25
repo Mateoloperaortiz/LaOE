@@ -113,11 +113,11 @@ function WeekEventHero({
 // El titular de la portada (ADR-189): la convocatoria abierta, la edición de la semana o el lema.
 // El momento lo decide `portadaMomento`; aquí solo se dibuja.
 export function HomeHero({ moment, admission, nextEdition, nextCover }: Props) {
-  if (moment.tipo === "convocatoria" && admission) {
+  if (moment.kind === "convocatoria" && admission) {
     return <AdmissionHero admission={admission} />;
   }
-  if (moment.tipo === "evento" && nextEdition) {
-    return <WeekEventHero nextEdition={nextEdition} cover={nextCover} days={moment.dias} />;
+  if (moment.kind === "evento" && nextEdition) {
+    return <WeekEventHero nextEdition={nextEdition} cover={nextCover} days={moment.days} />;
   }
   return (
     <Afiche

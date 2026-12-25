@@ -42,12 +42,12 @@ function titleSize(title: string): number {
 interface CartelOGProps {
   variant: CartelVariant;
   eyebrow: string;
-  titulo: string;
-  subtitulo?: string;
+  title: string;
+  subtitle?: string;
   footer: string;
 }
 
-function CartelOG({ variant, eyebrow, titulo, subtitulo, footer }: CartelOGProps) {
+function CartelOG({ variant, eyebrow, title: titulo, subtitle: subtitulo, footer }: CartelOGProps) {
   const palette = PALETTE[variant];
   return (
     <div

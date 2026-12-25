@@ -238,7 +238,7 @@ export async function permanenceScreen(actor: Actor, url: URL): Promise<MobileSc
     eyebrow: closed ? t("T-698", { término: term.code }) : term.code,
     subtitle: closed
       ? undefined
-      : t("T-111", { umbral: Math.max(60, ...results.map((r) => r.threshold)) }),
+      : t("T-111", { umbral: Math.max(60, ...results.map((result) => result.threshold)) }),
     sections,
   };
 }

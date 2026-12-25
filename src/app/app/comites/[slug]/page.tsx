@@ -79,7 +79,7 @@ export default async function CommitteePage({ params }: PageProps<"/app/comites/
                   status={member.status}
                   committees={[roleInCommittee(member, committee.name)]}
                   appointments={[]}
-                  insignias={badgesOf(member.personId)}
+                  recognitions={badgesOf(member.personId)}
                 />
               </li>
             ))}

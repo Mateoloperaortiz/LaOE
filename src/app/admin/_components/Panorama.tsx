@@ -71,7 +71,7 @@ function Figure({ label, value, href }: { label: string; value: number | string;
 }
 
 /** Las personas en riesgo de un comité o de toda la OE, contando a las que ya no alcanzan. */
-const atRisk = (row: { enRiesgo: number; noAlcanza: number }) => row.enRiesgo + row.noAlcanza;
+const belowPace = (row: { atRisk: number; outOfReach: number }) => row.atRisk + row.outOfReach;
 
 function OccasionList({ occasions }: { occasions: Occasion[] }) {
   return (
@@ -115,7 +115,7 @@ function CommitteeHealth({
               <td className="py-2 pr-3 font-semibold">{row.committeeName}</td>
               <td className="py-2 pr-3 tabular-nums">{row.members}</td>
               <td className="py-2 pr-3 tabular-nums">{formatPercent(row.attendance)}</td>
-              <td className="py-2 pr-3 tabular-nums">{atRisk(row)}</td>
+              <td className="py-2 pr-3 tabular-nums">{belowPace(row)}</td>
               <td className="py-2 pr-3 tabular-nums">{missingBy.get(row.committeeId) ?? 0}</td>
             </tr>
           ))}
@@ -141,7 +141,7 @@ function BoardBlock({
       <ul className="panorama-cifras">
         <Figure label={active} value={board.cards.active} href="/admin/junta" />
         <Figure label={newcomers} value={board.cards.newcomers} />
-        <Figure label={risk} value={atRisk(board.cards)} />
+        <Figure label={risk} value={belowPace(board.cards)} />
         <Figure label={attendance} value={formatPercent(board.cards.meetingAttendance)} />
       </ul>
       {board.committees.length > 0 ? (
@@ -168,15 +168,15 @@ function PeopleBlock({
 }) {
   const [risk, evaluationsLabel, evidence] = tList("T-4924");
   const mostAtRisk = (board?.committees ?? [])
-    .filter((row) => atRisk(row) > 0)
-    .sort((a, b) => atRisk(b) - atRisk(a))
+    .filter((row) => belowPace(row) > 0)
+    .sort((a, b) => belowPace(b) - belowPace(a))
     .slice(0, 5);
   return (
     <Block id="panorama-gh" title={tList("T-4922")[1]}>
       <ul className="panorama-cifras">
         <Figure
           label={risk}
-          value={board ? atRisk(board.cards) : 0}
+          value={board ? belowPace(board.cards) : 0}
           href="/admin/permanencia/cumplimiento"
         />
         <Figure
@@ -191,7 +191,7 @@ function PeopleBlock({
           {mostAtRisk.map((row) => (
             <li key={row.committeeId} className="flex justify-between gap-3">
               <span className="font-semibold">{row.committeeName}</span>
-              <span className="tabular-nums">{atRisk(row)}</span>
+              <span className="tabular-nums">{belowPace(row)}</span>
             </li>
           ))}
         </ul>
@@ -220,7 +220,7 @@ function CommitteeBlock({
       <ul className="panorama-cifras">
         <Figure label={members} value={row?.members ?? 0} href={href} />
         <Figure label={attendance} value={formatPercent(row?.attendance ?? null)} />
-        <Figure label={risk} value={row ? atRisk(row) : 0} href={`${href}/permanencia`} />
+        <Figure label={risk} value={row ? belowPace(row) : 0} href={`${href}/permanencia`} />
       </ul>
       <div className="flex flex-col gap-2">
         <h3 className="etiqueta-corta text-tinta-secundaria">{next}</h3>

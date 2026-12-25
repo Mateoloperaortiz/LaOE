@@ -468,7 +468,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
     },
   ],
   list: async (params) => {
-    const [result, termCode] = await Promise.all([
+    const [result, termCodeById] = await Promise.all([
       listLedger({
         ...params,
         personId: params.filters.personId,
@@ -483,7 +483,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
       rows: result.rows.map((row) => ({
         ...row,
         ...personContactOf(people, row.personId),
-        termCode: termCode.get(row.termId) ?? "",
+        termCode: termCodeById.get(row.termId) ?? "",
       })),
     };
   },

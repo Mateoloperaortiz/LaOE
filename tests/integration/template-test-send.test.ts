@@ -20,6 +20,7 @@ const session = vi.hoisted(() => ({ personId: "" }));
 
 vi.mock("@/app/_lib/actor", () => ({
   actorContext: async () => ({ personId: session.personId, ip: null }),
+  requireAdminContext: async () => ({ personId: session.personId, ip: null }),
 }));
 vi.mock("@/modules/identity", async (importOriginal) => {
   const admin = async () => ({

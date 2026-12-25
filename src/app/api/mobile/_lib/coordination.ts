@@ -179,16 +179,21 @@ function bookingRow(booking: Booking): MobileRow {
   };
 }
 
-function bookingActionRows(b: Booking, day: string, actor: Actor, manager: boolean): MobileRow[] {
-  const can = bookingActions(b, actor.personId, manager);
+function bookingActionRows(
+  booking: Booking,
+  day: string,
+  actor: Actor,
+  manager: boolean,
+): MobileRow[] {
+  const can = bookingActions(booking, actor.personId, manager);
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207"),
     [, , , , , , , , , note, approve, reject] = tList("T-5197"),
-    values = { id: b.id, fecha: day };
+    values = { id: booking.id, fecha: day };
   const decide = (decision: "APPROVED" | "REJECTED", label: string) => ({
     ...action("space.decide", label, { ...values, decision }, [
       field("note", note, "multiline", false),
     ]),
-    id: b.id + decision,
+    id: booking.id + decision,
   });
   return [
     ...(can.withdraw ? [action("space.withdraw", withdraw, values)] : []),
@@ -212,14 +217,17 @@ function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection
     ...filledSection(
       "occupied",
       tList("T-5202")[0],
-      booked.map((s) => textRow(s.id, s.name, period(s))),
+      booked.map((space) => textRow(space.id, space.name, period(space))),
     ),
     ...requestSection(day, loaded),
     {
       id: "bookings",
       title,
       rows: rowsOr(
-        bookings.flatMap((b) => [bookingRow(b), ...bookingActionRows(b, day, actor, manager)]),
+        bookings.flatMap((booking) => [
+          bookingRow(booking),
+          ...bookingActionRows(booking, day, actor, manager),
+        ]),
         none,
       ),
     },

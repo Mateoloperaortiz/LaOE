@@ -57,11 +57,11 @@ type Props = {
   /** Líneas ya formateadas, por ejemplo "General de A3". */
   committees: string[];
   appointments: string[];
-  equipos?: string[];
+  teams?: string[];
   /** Reconocimientos publicados ("Destacado de agosto"), solo con consentimiento de directorio. */
-  insignias?: string[];
+  recognitions?: string[];
   /** Insignias destacadas de la colección ("En parche · Nivel 1"), máximo tres (ADR-067). */
-  destacadas?: string[];
+  featuredBadges?: string[];
 };
 
 export function PersonCard({
@@ -70,9 +70,9 @@ export function PersonCard({
   status,
   committees,
   appointments,
-  equipos: teams = [],
-  insignias: recognitions = [],
-  destacadas: featuredBadges = [],
+  teams = [],
+  recognitions = [],
+  featuredBadges = [],
 }: Props) {
   return (
     <article className="member-directory-card flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
