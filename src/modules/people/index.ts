@@ -138,6 +138,7 @@ export {
 } from "./domain/committees";
 export {
   CONSENT_PURPOSES,
+  consentText,
   hasLiveConsent,
   listConsents,
   listLiveConsentHolders,

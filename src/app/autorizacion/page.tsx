@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { findPublicPage } from "@/modules/content";
 import { requireSignedIn } from "@/modules/identity";
 import { SignOutForm } from "@/modules/identity/components/SignOutForm";
-import { hasLiveConsent } from "@/modules/people";
+import { consentText, hasLiveConsent } from "@/modules/people";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { LogoOE } from "@/shared/brand";
 import { t } from "@/shared/copy";
@@ -42,7 +42,7 @@ export default async function AutorizacionPage() {
             <Markdown source={pagina.body} />
           </section>
           <div className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
-            <p className="max-w-prose text-sm">{t("T-150", { v: policy.version ?? "—" })}</p>
+            <p className="max-w-prose text-sm">{consentText("MEMBERSHIP", policy.version)}</p>
             <ActionForm action={autorizarAction}>
               <button type="submit" className="boton-primario">
                 {t("T-2087")}

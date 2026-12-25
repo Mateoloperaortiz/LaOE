@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import { RiesgoBadge } from "@/app/admin/_kit/aval";
+import { EventApprovalBadge, RiesgoBadge } from "@/app/admin/_kit/aval";
 import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
 import { listEditionsByCommittee } from "@/modules/events";
 import {
-  approvalStatusLabel,
   type EventApprovalListRow,
   getEventApprovalDetail,
   RISK_LEVELS,
@@ -13,7 +12,6 @@ import {
 } from "@/modules/finance";
 import type { InternalCommittee } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -75,18 +73,11 @@ export async function EventApprovals({
   );
 }
 
-const STATUS_COLOR: Partial<Record<EventApprovalListRow["status"], "azul" | "naranja">> = {
-  APPROVED: "azul",
-  REJECTED: "naranja",
-};
-
 function Approval({ slug, item }: { slug: string; item: EventApprovalListRow }) {
   return (
     <li className="flex flex-wrap items-center gap-2">
       <span className="font-semibold">{item.title}</span> · {formatDay(item.eventOn)}
-      <Insignia fondo={STATUS_COLOR[item.status] ?? "paper"}>
-        {approvalStatusLabel(item.status)}
-      </Insignia>
+      <EventApprovalBadge status={item.status} />
       <RiesgoBadge level={item.riskLevel} />
       {item.decisionNote ? <span className="text-tinta-suave">· {item.decisionNote}</span> : null}
       <Link href={`/admin/avales/${item.id}/imprimir`} className="text-sm">

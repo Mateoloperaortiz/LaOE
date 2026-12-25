@@ -5,6 +5,7 @@ import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { consentChanged } from "@/domain-events/people";
 import { requirePrivacyPolicyVersion } from "@/modules/system";
+import { t } from "@/shared/copy";
 import { consent, person } from "../schema";
 
 // Consentimiento versionado por propósito (ADR-014, ADR-034): una fila por aceptación; revocar estampa
@@ -21,6 +22,19 @@ export const CONSENT_PURPOSES = [
   "MEMORIAL",
   "DATA_PROCESSING",
 ] as const satisfies readonly ConsentPurpose[];
+
+const CONSENT_TEXTS = {
+  MEMBERSHIP: "T-150",
+  COMMUNICATIONS: "T-151",
+  DIRECTORY_PHOTO: "T-152",
+  MEMORIAL: "T-153",
+  DATA_PROCESSING: "T-154",
+} as const satisfies Record<ConsentPurpose, string>;
+
+/** Lo que se autoriza, con la versión de la política. */
+export function consentText(purpose: ConsentPurpose, version: string | null | undefined): string {
+  return t(CONSENT_TEXTS[purpose], { v: version ?? "—" });
+}
 
 /** Los que la persona gestiona desde Ajustes; el tratamiento de datos de un formulario público no se revoca desde ahí (ADR-037). */
 export const SELF_MANAGED_PURPOSES: readonly ConsentPurpose[] = [

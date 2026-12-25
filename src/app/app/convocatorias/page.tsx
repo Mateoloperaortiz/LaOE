@@ -1,23 +1,17 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { BarSection } from "@/app/_ui/BarSection";
-import { CALL_ENTRY_STATUSES, getCall, listMyEntries, listOpenCalls } from "@/modules/crm";
+import { CallEntryBadge } from "@/app/_ui/status-badges";
+import { getCall, listMyEntries, listOpenCalls } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
-import { Insignia, SelloOE } from "@/shared/brand";
-import { t, tLabels } from "@/shared/copy";
+import { SelloOE } from "@/shared/brand";
+import { t } from "@/shared/copy";
 import { Vacio } from "../_ui/Vacio";
 import { OpenCall } from "./_ui/OpenCall";
 
 export const metadata: Metadata = { title: t("T-144") };
-
-const STATUS_BACKGROUND = {
-  APPLIED: "sky",
-  ACCEPTED: "amarillo",
-  WAITLISTED: "paper",
-  REJECTED: "naranja",
-} as const satisfies Record<(typeof CALL_ENTRY_STATUSES)[number], string>;
 
 function appliedMessage(status: string, group: string): string | null {
   switch (status) {
@@ -35,14 +29,11 @@ function appliedMessage(status: string, group: string): string | null {
 type Entry = Awaited<ReturnType<typeof listMyEntries>>[number];
 
 function EntryRow({ entry, group }: { entry: Entry; group: string }) {
-  const entryLabels = tLabels("T-899", CALL_ENTRY_STATUSES);
   return (
     <li className="flex flex-wrap items-center gap-3 text-sm">
       <span className="font-semibold">{entry.callTitle}</span>
       <span className="text-tinta-suave">{group}</span>
-      <Insignia fondo={STATUS_BACKGROUND[entry.status]}>
-        {entryLabels[entry.status] ?? entry.status}
-      </Insignia>
+      <CallEntryBadge status={entry.status} />
       {entry.status === "REJECTED" ? (
         <span className="text-tinta-suave">{t("T-906", { grupo: group })}</span>
       ) : null}

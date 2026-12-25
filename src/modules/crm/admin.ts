@@ -390,6 +390,10 @@ const [cAbrir, cCerrar] = tList("T-1020");
 
 const CALL_STATUS_BADGES = { DRAFT: "sky", OPEN: "amarillo", CLOSED: "paper" } as const;
 
+export function callStatusCell(status: CallListRow["status"]) {
+  return { text: callStatusLabels[status] ?? status, badge: CALL_STATUS_BADGES[status] };
+}
+
 async function callFields(): Promise<FieldDefinition[]> {
   const [terms, forms] = await Promise.all([listAllTerms(), listFormOptions()]);
   return [
@@ -467,10 +471,7 @@ export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
     {
       key: "status",
       label: cEstado,
-      render: (row) => ({
-        text: callStatusLabels[row.status] ?? row.status,
-        badge: CALL_STATUS_BADGES[row.status],
-      }),
+      render: (row) => callStatusCell(row.status),
     },
     { key: "entries", label: cInscritos, render: (row) => row.entries },
   ],

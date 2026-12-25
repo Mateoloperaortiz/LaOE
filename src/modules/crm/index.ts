@@ -20,7 +20,6 @@ export {
 export {
   CALL_ENTRY_STATUSES,
   CALL_SELECTIONS,
-  CALL_STATUSES,
 } from "./domain/calls-pure";
 export {
   addCardNoteAs,

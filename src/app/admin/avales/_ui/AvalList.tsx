@@ -5,15 +5,13 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { RiesgoBadge } from "../../_kit/aval";
+import { APPROVAL_TONE, RiesgoBadge } from "../../_kit/aval";
 import { AVAL_KINDS, avalParam } from "./kinds";
 import type { AvalRow } from "./rows";
 
-const TONE = { PENDING: "aviso", APPROVED: "exito", REJECTED: "error", RETURNED: "info" } as const;
-
 export function StatusBadge({ status, label }: { status: AvalRow["status"]; label: string }) {
   return (
-    <Badge tone={TONE[status]} className="whitespace-nowrap">
+    <Badge tone={APPROVAL_TONE[status]} className="whitespace-nowrap">
       {label}
     </Badge>
   );

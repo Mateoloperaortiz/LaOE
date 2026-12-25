@@ -1,16 +1,9 @@
+import { RequestBadge } from "@/app/_ui/status-badges";
 import type { RequestView } from "@/modules/crm";
-import { Insignia } from "@/shared/brand";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HeadCells } from "../../_kit/table";
-
-export const REQUEST_TONE = {
-  PENDING: "sky",
-  APPROVED: "amarillo",
-  REJECTED: "naranja",
-  WITHDRAWN: "paper",
-} as const satisfies Record<RequestView["status"], string>;
 
 export function RequestsTable({
   rows,
@@ -47,7 +40,7 @@ export function RequestsTable({
                 {formatDateTime(row.createdAt)}
               </td>
               <td data-label={columns[4]} className="py-2 pr-4">
-                <Insignia fondo={REQUEST_TONE[row.status]}>{row.statusLabel}</Insignia>
+                <RequestBadge request={row} />
               </td>
               <td data-label={columns[5]} className="py-2 pr-4">
                 {row.decidedByName ?? "—"}

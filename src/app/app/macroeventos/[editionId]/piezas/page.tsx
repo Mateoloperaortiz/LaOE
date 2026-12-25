@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { APPROVAL_TONE } from "@/app/admin/_kit/aval";
 import { CreativeDetails } from "@/app/admin/_kit/CreativeDetails";
 import { CreativeForm } from "@/app/admin/comites/[slug]/_ui/CreativeForm";
 import { listCreativeApprovals } from "@/modules/comms";
@@ -17,7 +18,6 @@ import { Banner } from "@/shared/ui/Banner";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
 import { EditionHeader } from "../_ui/EditionHeader";
-import { STATUS_TONE } from "../_ui/status-tone";
 import { publishEditionPieceAction, submitEditionPieceAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-5900") };
@@ -30,7 +30,7 @@ function PieceCard({ piece, editionId }: { piece: Piece; editionId: string }) {
     <article id={piece.id} className="grid min-w-0 gap-3 rounded-tarjeta bg-superficie p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3>{piece.title}</h3>
-        <Badge tone={STATUS_TONE[piece.status]}>
+        <Badge tone={APPROVAL_TONE[piece.status]}>
           {piece.publishedAt ? recorded : boardApprovalLabel(piece.status)}
         </Badge>
       </div>

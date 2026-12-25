@@ -1,7 +1,6 @@
-import { REQUEST_TONE } from "@/app/admin/solicitudes/_ui/RequestsTable";
+import { RequestBadge } from "@/app/_ui/status-badges";
 import { listRequestsByPerson } from "@/modules/crm";
 import { Bloque } from "@/shared/admin-kit/AdminFields";
-import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -22,7 +21,7 @@ export async function TabSolicitudes({ personId }: { personId: string }) {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{row.kindLabel}</span>
-                <Insignia fondo={REQUEST_TONE[row.status]}>{row.statusLabel}</Insignia>
+                <RequestBadge request={row} />
                 <span className="text-sm text-tinta-suave">{formatDateTime(row.createdAt)}</span>
               </div>
               <p className="text-sm">{row.detail}</p>
