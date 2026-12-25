@@ -7,8 +7,10 @@ import { submitEvidenceAction, submitTriviaAction } from "@/app/app/gh-points/re
 import type { Actor } from "@/modules/identity";
 import {
   BOOSTER_STATES,
+  type BoosterView,
   boosterName,
   CHALLENGE_KINDS,
+  type ChallengeSubmitReply,
   challengePrize,
   discardEvidenceUploadAs,
   EVIDENCE_KEY_PATTERN,
@@ -25,6 +27,7 @@ import {
   setBoosterTargetAs,
   TRIVIA_MAX_QUESTIONS,
 } from "@/modules/participation";
+import { SUBMIT_DENIAL_COPY } from "@/modules/participation/components/submit-denial-copy";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
@@ -285,9 +288,10 @@ export async function challengeDetail(actor: Actor, id: string): Promise<MobileS
   return { title: challenge.title, subtitle: challengeRow(challenge).meta, sections };
 }
 
-type Booster = Awaited<ReturnType<typeof listBoostersFor>>[number];
-
-function boosterRows(booster: Booster, options: NonNullable<MobileField["options"]>): MobileRow[] {
+function boosterRows(
+  booster: BoosterView,
+  options: NonNullable<MobileField["options"]>,
+): MobileRow[] {
   const states = tLabels("T-2455", BOOSTER_STATES);
   const rows: MobileRow[] = [
     {
@@ -371,22 +375,14 @@ function parseList(value: string | undefined): string[] {
   } catch {}
   throw new DomainError(t("T-2426"));
 }
-const errors = {
-  DISABLED: "T-2442",
-  NOT_FOUND: "T-2441",
-  NOT_OPEN: "T-2438",
-  NOT_ELIGIBLE: "T-2440",
-  ALREADY: "T-2439",
-  TERM_CLOSED: "T-2443",
+/** En la app, la trivia y la evidencia comparten el texto de lo que falta. */
+const DENIAL_COPY = {
+  ...SUBMIT_DENIAL_COPY,
   INVALID_INPUT: "T-2426",
-  REQUEST_CONFLICT: "T-2444",
   INCOMPLETE: "T-2426",
 } as const;
-function pathAfterSubmit(
-  result: Awaited<ReturnType<typeof submitTriviaAction | typeof submitEvidenceAction>>,
-  challengeId: string | undefined,
-) {
-  if (!result.ok) throw new DomainError(t(errors[result.reason]));
+function pathAfterSubmit(result: ChallengeSubmitReply, challengeId: string | undefined) {
+  if (!result.ok) throw new DomainError(t(DENIAL_COPY[result.reason]));
   return `${challengesPath}/${challengeId}`;
 }
 export const challengeActions: Record<string, MobileCommand> = {

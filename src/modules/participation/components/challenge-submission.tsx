@@ -3,25 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
-import type { ChallengeSubmitReply, SubmitDenial } from "../gamification-types";
+import type { ChallengeSubmitReply } from "../gamification-types";
+import { type ContentDenial, SUBMIT_DENIAL_COPY } from "./submit-denial-copy";
 
 /** Lo que recibe cada formulario de un reto: a cuál responde y la acción que lo entrega. */
 export type SubmissionProps = {
   challengeId: string;
   onSubmit: (input: unknown) => Promise<ChallengeSubmitReply>;
-};
-
-/** Las negativas por lo que se escribió: cada formulario trae su texto. */
-type ContentDenial = "INVALID_INPUT" | "INCOMPLETE";
-
-const ERROR_COPY: Record<Exclude<SubmitDenial, ContentDenial>, ClientCopyCode> = {
-  DISABLED: "T-2442",
-  NOT_FOUND: "T-2441",
-  NOT_OPEN: "T-2438",
-  NOT_ELIGIBLE: "T-2440",
-  ALREADY: "T-2439",
-  TERM_CLOSED: "T-2443",
-  REQUEST_CONFLICT: "T-2444",
 };
 
 /**
@@ -52,7 +40,7 @@ export function useChallengeSubmission(
         const result = await onSubmit({ challengeId, requestId, ...content });
         setReply(result);
         if (result.ok) router.refresh();
-        else setMessage(t({ ...ERROR_COPY, ...contentCopy }[result.reason]));
+        else setMessage(t({ ...SUBMIT_DENIAL_COPY, ...contentCopy }[result.reason]));
       } catch {
         // La acción no respondió (ADR-118): no es que falten respuestas.
         setMessage(t("T-3253"));
