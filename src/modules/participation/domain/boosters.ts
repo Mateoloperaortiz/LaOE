@@ -11,6 +11,7 @@ import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import {
+  type BadgeFamily,
   BOOSTER_KINDS,
   BOOSTER_STATES,
   type BoosterKind,
@@ -28,6 +29,7 @@ import {
 import { completeAttendanceCondition } from "./attendance-query";
 import {
   audienceIncludes,
+  badgeBoosterKind,
   boosterExpiresAt,
   boosterState,
   challengeState,
@@ -444,12 +446,18 @@ export async function grantBoosterManually(
   return row;
 }
 
-/** Booster que nace de una insignia (G-T5): idempotente por `sourceAchievementId`. */
+/** Booster que nace de una insignia, si da: idempotente por `sourceAchievementId`. */
 export async function grantBoosterForAchievement(
   ctx: CommandContext,
-  input: { personId: string; termId: string; achievementId: string; level: number },
+  input: {
+    personId: string;
+    termId: string;
+    achievementId: string;
+    badge: { family: BadgeFamily; level: number };
+  },
 ): Promise<BoosterRow | null> {
-  const kind: BoosterKind = input.level >= 3 ? "PLUS_100" : "PLUS_50";
+  const kind = badgeBoosterKind(input.badge);
+  if (!kind) return null;
   const term = requireFound(await getTerm(input.termId, ctx.tx));
   const [row] = await ctx.tx
     .insert(boosterItem)

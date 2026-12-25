@@ -803,7 +803,12 @@ describe("boosters: administración", () => {
     const achievementId = await seedAchievement(personId, badge.id, termId);
     const grant = () =>
       runCommand({ personId, ip: null }, (ctx) =>
-        grantBoosterForAchievement(ctx, { personId, termId, achievementId, level: 2 }),
+        grantBoosterForAchievement(ctx, {
+          personId,
+          termId,
+          achievementId,
+          badge: { family: "EN_PARCHE", level: 2 },
+        }),
       );
 
     const first = await grant();

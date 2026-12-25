@@ -8,6 +8,7 @@ import {
   zonedInputToUtc,
 } from "@/shared/lib/dates-pure";
 import type {
+  BadgeFamily,
   BoosterKind,
   BoosterState,
   BoosterStoredStatus,
@@ -68,6 +69,15 @@ export function computeReward(input: {
 
 export function boosterPercent(kind: BoosterKind): 50 | 100 {
   return kind === "PLUS_100" ? 100 : 50;
+}
+
+/** El booster que da una insignia; las del Wordle no dan. */
+export function badgeBoosterKind(badge: {
+  family: BadgeFamily;
+  level: number;
+}): BoosterKind | null {
+  if (badge.family === "PALABRA_A_PALABRA") return null;
+  return badge.level >= 3 ? "PLUS_100" : "PLUS_50";
 }
 
 /**

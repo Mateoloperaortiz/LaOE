@@ -167,7 +167,7 @@ async function awardSpecialBadge(
           personId,
           termId,
           achievementId: inserted.id,
-          level: badge.level,
+          badge,
         })
       : null;
     const boosterKind = booster?.kind ?? null;
