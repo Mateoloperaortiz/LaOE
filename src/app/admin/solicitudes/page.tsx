@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { decidedWord } from "@/app/_lib/request-decision";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { pageOf } from "@/app/admin/_kit/list-view";
-import {
-  findRequest,
-  listRequests,
-  REQUEST_KINDS,
-  REQUEST_STATUSES_AND_ALL,
-  requestStatusLabel,
-} from "@/modules/crm";
+import { findRequest, listRequests, REQUEST_KINDS, REQUEST_STATUSES_AND_ALL } from "@/modules/crm";
 import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
@@ -65,11 +60,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
     );
   }
   const listParams = { estado: status, tipo: kind, pagina: pageParam(page) };
-  const decidedLabel = decision
-    ? t("T-1008", {
-        estado: requestStatusLabel(decision === "APPROVED" ? "APPROVED" : "REJECTED").toLowerCase(),
-      })
-    : null;
+  const decidedLabel = decision ? t("T-1008", { estado: decidedWord(decision) }) : null;
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { decidedWord } from "@/app/_lib/request-decision";
 import { single } from "@/app/_lib/search";
 import { getFieldDay } from "@/app/_reads/field-day";
-import { requestStatusLabel } from "@/modules/crm";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
@@ -37,11 +37,7 @@ export default async function FieldDayPage({ searchParams }: PageProps<"/admin/c
 
       {decision ? (
         <output className="admin-feedback block rounded-xl bg-oe-yellow-soft px-4 py-3 text-sm font-semibold text-oe-navy">
-          {t("T-1008", {
-            estado: requestStatusLabel(
-              decision === "APPROVED" ? "APPROVED" : "REJECTED",
-            ).toLowerCase(),
-          })}
+          {t("T-1008", { estado: decidedWord(decision) })}
         </output>
       ) : null}
       <ErrorNotice>{single(search.error)}</ErrorNotice>
