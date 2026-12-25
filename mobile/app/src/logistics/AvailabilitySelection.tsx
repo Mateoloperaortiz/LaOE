@@ -60,7 +60,7 @@ function GroupSelection({
 }
 
 function RangeEditor({ data, state }: AvailabilityProps) {
-  const { start, setStart, end, setEnd, markRange } = state.own;
+  const { start, setStart, end, setEnd, changeRange } = state.own;
   return (
     <>
       {state.showAll && <DayChoice data={data} state={state} />}
@@ -72,8 +72,8 @@ function RangeEditor({ data, state }: AvailabilityProps) {
         max={end - 30}
       />
       <Step label={t("T-4633")} value={end} set={setEnd} min={start + 30} max={data.endMinute} />
-      <Button secondary label={t("T-4657")} onPress={() => markRange(true)} />
-      <Button secondary label={t("T-4658")} onPress={() => markRange(false)} />
+      <Button secondary label={t("T-4657")} onPress={() => changeRange("add")} />
+      <Button secondary label={t("T-4658")} onPress={() => changeRange("delete")} />
     </>
   );
 }

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Linking } from "react-native";
 import { type Command, errorMessage, openFile, origin, type Row, runCommand } from "../api";
 import { t } from "../copy";
-import { localRoute } from "../routes";
+import { isLocalRoute } from "../routes";
 import type { LineScroll } from "./useLineScroll";
 
 /** Convierte un enlace de la casa en su ruta; los anclajes de Ajustes tienen pantalla propia. */
@@ -18,12 +18,12 @@ function localTarget(href: string) {
     );
   if (settings) return `/app/ajustes/${settings[1]}`;
   const [route] = target.split("#");
-  return localRoute(route) ? route : target;
+  return isLocalRoute(route) ? route : target;
 }
 
 async function follow(href: string, open: (path: string) => void) {
   const target = localTarget(href);
-  if (!localRoute(target)) {
+  if (!isLocalRoute(target)) {
     if (!/^(?:https:\/\/|mailto:|tel:)/i.test(target)) throw new Error(t("T-032"));
     await Linking.openURL(target);
   } else if (target.startsWith("/api/")) await openFile(target);
@@ -90,7 +90,7 @@ export function useScreenActions(options: Options) {
     });
   }
   function pressRow({ action, browser, href }: Row) {
-    if (browser && href && localRoute(href))
+    if (browser && href && isLocalRoute(href))
       void Linking.openURL(origin + href).catch((e) => setError(errorMessage(e)));
     else if (action?.fields?.length) {
       setError(null);

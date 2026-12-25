@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyDraft, movement, readDraft, review } from "../src/operations/delivery.ts";
+import { buildMovement, emptyDraft, readDraft, review } from "../src/operations/delivery.ts";
 
 const reservation = {
   scope: "actor",
@@ -43,7 +43,7 @@ test("una devolución parcial conserva unidades, cantidades, daños y la clave d
     damagedQuantities: { cantidad: 2 },
     note: "  Daño  ",
   };
-  const payload = movement(draft, reservation);
+  const payload = buildMovement(draft, reservation);
   assert.deepEqual(payload, {
     kind: "return",
     reservationId: "reserva",
@@ -64,7 +64,7 @@ test("una devolución parcial conserva unidades, cantidades, daños y la clave d
     readDraft(JSON.parse(JSON.stringify({ ...draft, pending: payload })))?.pending,
     payload,
   );
-  assert.deepEqual(movement(draft, { ...reservation, status: "CONFIRMED" }), {
+  assert.deepEqual(buildMovement(draft, { ...reservation, status: "CONFIRMED" }), {
     kind: "checkout",
     reservationId: "reserva",
     requestId: "peticion",
@@ -78,7 +78,7 @@ test("la salida exige todas las etiquetas distintas, incluso si se repite la úl
   const draft = { ...emptyDraft("salida"), scans: ["OE-U-1", "OE-U-2", "OE-U-1"] };
   const partial = review(draft, checkout);
   assert.equal(partial.count, 2);
-  assert.deepEqual(movement(draft, checkout).barcodes, ["OE-U-1", "OE-U-2"]);
+  assert.deepEqual(buildMovement(draft, checkout).barcodes, ["OE-U-1", "OE-U-2"]);
   assert.equal(partial.ready, false);
   assert.equal(review({ ...draft, scans: [...draft.scans, "OE-I-3"] }, checkout).ready, true);
 });

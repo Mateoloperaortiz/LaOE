@@ -5,7 +5,7 @@ import {
   SUDOKU_RULES_VERSION,
   sudokuReward,
 } from "@domain/participation/sudoku-engine";
-import { sudokuEmptyCells } from "@domain/participation/sudoku-play";
+import { countSudokuEmptyCells } from "@domain/participation/sudoku-play";
 import type { TodaySudoku } from "@domain/participation/sudoku-types";
 import { Switch, View } from "react-native";
 import { t, tList } from "../copy";
@@ -94,7 +94,7 @@ function OpenBoard({ game, board }: { game: SudokuGame; board: SudokuBoard }) {
         {tList("T-2681")[SUDOKU_DIFFICULTIES.indexOf(difficulty)]} ·{" "}
         {tList("T-2683")[assisted ? 1 : 0]}
       </Label>
-      <Label>{t("T-2702", { n: sudokuEmptyCells(board.play.values) })}</Label>
+      <Label>{t("T-2702", { n: countSudokuEmptyCells(board.play.values) })}</Label>
       <SudokuGrid board={board} select={game.setSelected} />
     </>
   );

@@ -120,7 +120,7 @@ export function sudokuMistakes(values: string, solution: string): Set<number> {
   return mistakes;
 }
 
-export function sudokuEmptyCells(values: string): number {
+export function countSudokuEmptyCells(values: string): number {
   return values.split("0").length - 1;
 }
 

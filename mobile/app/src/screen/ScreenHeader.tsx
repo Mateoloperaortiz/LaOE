@@ -29,10 +29,10 @@ export function ScreenHeader({
   actions: ScreenActions;
   children: ReactNode;
 }) {
-  const { desktop } = layout;
+  const { tabletMain } = layout;
   const { screen, error, refresh } = loaded;
   return (
-    <View style={{ gap: 8, marginBottom: screen ? (desktop ? 24 : 20) : 0 }}>
+    <View style={{ gap: 8, marginBottom: screen ? (tabletMain ? 24 : 20) : 0 }}>
       {children}
       {screen && <Heading layout={layout} screen={screen} actions={actions} />}
       {screen?.delivery && focused && (
@@ -52,9 +52,9 @@ export function ScreenHeader({
             reload={refresh}
           />
         )}
-      {!screen && <FirstLoad desktop={desktop} loaded={loaded} />}
+      {!screen && <FirstLoad tabletMain={tabletMain} loaded={loaded} />}
       {!actions.form && <ErrorText text={actions.error} />}
-      {(!desktop || screen) && error && <LoadError error={error} retry={refresh} />}
+      {(!tabletMain || screen) && error && <LoadError error={error} retry={refresh} />}
     </View>
   );
 }
@@ -68,17 +68,17 @@ function Heading({
   screen: Screen;
   actions: ScreenActions;
 }) {
-  const { desktop, innerWidth } = layout;
+  const { tabletMain, innerWidth } = layout;
   const { open, activate } = actions;
   if (layout.gallery) return <TabletGallery screen={screen} width={innerWidth} open={activate} />;
   if (layout.album) return <TabletAlbumHeading screen={screen} open={activate} />;
   if (layout.home) return <TabletHome screen={screen} width={innerWidth} actions={actions} />;
-  if (desktop && layout.games) return <TabletGamesHeader screen={screen} open={activate} />;
+  if (tabletMain && layout.games) return <TabletGamesHeader screen={screen} open={activate} />;
   // En estas pantallas el título lo pone `TabletPageHeading`.
   if (layout.workspace) return null;
   return (
     <>
-      <Title screen={screen} alumni={desktop && layout.page === "/app/egresados"} open={open} />
+      <Title screen={screen} alumni={tabletMain && layout.page === "/app/egresados"} open={open} />
       {screen.links && (
         <View style={{ gap: 8, flexDirection: "row", flexWrap: "wrap" }}>
           {screen.links.map((link) => (
@@ -124,10 +124,10 @@ function Title({
 }
 
 function FirstLoad({
-  desktop,
+  tabletMain,
   loaded: { loading, error, refresh },
 }: {
-  desktop: boolean;
+  tabletMain: boolean;
   loaded: LoadedScreen;
 }) {
   const c = useColors();
@@ -136,10 +136,10 @@ function FirstLoad({
       accessibilityLabel={t("T-3020")}
       size="large"
       color={c.action}
-      style={desktop ? undefined : { marginTop: 48 }}
+      style={tabletMain ? undefined : { marginTop: 48 }}
     />
   );
-  if (!desktop) return spinner;
+  if (!tabletMain) return spinner;
   if (!loading && !error) return null;
   return (
     <Card style={{ alignSelf: "center", width: "100%", maxWidth: 520, marginTop: 32 }}>

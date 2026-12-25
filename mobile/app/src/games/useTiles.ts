@@ -96,7 +96,7 @@ export function useTiles(onSessionExpired: () => void) {
     if (game2048Finished(live.state)) finish(live);
   }
   return {
-    controller: controller,
+    controller,
     locked,
     run,
     live,

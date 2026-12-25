@@ -114,7 +114,7 @@ export function useColorGame(onSessionExpired: () => void) {
     });
   }
   return {
-    controller: controller,
+    controller,
     locked: controller.locked || controller.day?.availability !== "AVAILABLE",
     phase: phaseOf(run, watched ? null : target),
     seconds,

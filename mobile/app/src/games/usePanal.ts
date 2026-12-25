@@ -65,7 +65,7 @@ export function usePanal(onSessionExpired: () => void) {
     setOuter(next);
   }
   return {
-    controller: controller,
+    controller,
     locked: controller.locked,
     active,
     draft,

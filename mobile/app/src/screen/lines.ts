@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import type { Row, Screen, Section } from "../api";
 import { supportsAppleWallet } from "../appleWallet";
-import { isTabletCatalogueSection } from "../TabletCatalogue";
+import { type CatalogueKind, isTabletCatalogueSection } from "../TabletCatalogue";
 import { usesTabletDirectory } from "../TabletDirectory";
 import { usesTabletMemberCard } from "../TabletMemberCards";
 import { isTabletLinkCollection, tabletLinkRows } from "../tabletPageLayout";
@@ -20,7 +20,7 @@ export type Line =
   | RowLine
   | { kind: "section" | "directory" | "member-card"; key: string; section: Section }
   | { kind: "game-hero" | "game-row"; key: string; section: Section; row: Row }
-  | { kind: "catalogue"; key: string; section: Section; catalogue: "games" | "profile" }
+  | { kind: "catalogue"; key: string; section: Section; catalogue: CatalogueKind }
   | { kind: "attendance"; key: string; section: Section; card: Section }
   | { kind: "tablet-links"; key: string; section: Section; rows: Row[] }
   | { kind: "photo-strip"; key: string; section: Section; group: PhotoGroup };
@@ -37,8 +37,8 @@ export function screenLines(layout: Layout, screen: Screen | null): Line[] {
 }
 
 /** En una tableta ancha, el escáner y el carnet van en una misma fila. */
-function attendanceLine({ page, desktop, metrics }: Layout, sections: Section[]) {
-  if (!desktop || page !== "/app/asistencia" || !metrics.columns) return undefined;
+function attendanceLine({ page, tabletMain, metrics }: Layout, sections: Section[]) {
+  if (!tabletMain || page !== "/app/asistencia" || !metrics.columns) return undefined;
   const cards = sections.filter((section) => usesTabletMemberCard(page, section));
   const section = cards.find(({ id }) => id === "scanner");
   const card = cards.find(({ id }) => id === "card");
@@ -57,7 +57,7 @@ function paintedByHeader(layout: Layout, section: Section) {
 }
 
 function sectionLines(layout: Layout, section: Section): Line[] {
-  const { page, desktop, games, innerWidth } = layout;
+  const { page, tabletMain, games, innerWidth } = layout;
   const { id } = section;
   if (layout.album && id === "photos")
     return tabletPhotoRows(section.rows, innerWidth).map((group) => ({
@@ -68,10 +68,10 @@ function sectionLines(layout: Layout, section: Section): Line[] {
     }));
   if (layout.memberCards && usesTabletMemberCard(page, section))
     return [{ kind: "member-card", key: id, section }];
-  if (desktop && usesTabletDirectory(page, section))
+  if (tabletMain && usesTabletDirectory(page, section))
     return [{ kind: "directory", key: id, section }];
   const catalogue = games ? "games" : page === "/app/yo" ? "profile" : null;
-  if (desktop && catalogue && isTabletCatalogueSection(catalogue, section))
+  if (tabletMain && catalogue && isTabletCatalogueSection(catalogue, section))
     return [{ kind: "catalogue", key: id, section, catalogue }];
 
   const heading: Line[] =
@@ -79,7 +79,7 @@ function sectionLines(layout: Layout, section: Section): Line[] {
       ? [{ kind: "section", key: `${id}-header`, section }]
       : [];
   const rows = id === "wallet" ? section.rows.filter(worksOnThisPhone) : section.rows;
-  if (desktop && isTabletLinkCollection(section))
+  if (tabletMain && isTabletLinkCollection(section))
     return [
       ...heading,
       ...tabletLinkRows(rows, innerWidth, layout.fontScale).map(

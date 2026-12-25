@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import type { ScreenField } from "./api";
-import { DateField as LogisticsDateField } from "./logistics/controls";
+import { DateTimeField } from "./logistics/controls";
 import { isTabletDevice } from "./tabletDevice";
 import { Label, useColors, useInputStyle } from "./theme";
 
@@ -44,7 +44,7 @@ export function NativeField(props: FieldProps) {
   const { field, value, disabled, onChange } = props;
   const { type, label } = field;
   if (type === "datetime")
-    return <LogisticsDateField time label={label} value={value} change={onChange} />;
+    return <DateTimeField time label={label} value={value} change={onChange} />;
   if (type === "date")
     return (
       <Suspense fallback={<ActivityIndicator color={c.action} />}>

@@ -5,7 +5,7 @@ import { ApiError, errorMessage, origin, request } from "../api";
 import { everyWhileActive } from "../appState";
 import { t } from "../copy";
 import { privateStorage } from "../logistics/privateStorage";
-import { type Draft, emptyDraft, movement, readDraft, review } from "./delivery";
+import { buildMovement, type Draft, emptyDraft, readDraft, review } from "./delivery";
 
 export type DeliveryTask = ReturnType<typeof useDelivery>;
 
@@ -98,7 +98,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
     lock.current = true;
     setBusy(true);
     setError("");
-    const pending = currentDraft.pending ?? movement(currentDraft, delivery);
+    const pending = currentDraft.pending ?? buildMovement(currentDraft, delivery);
     const frozen = { ...currentDraft, pending };
     let saved = false;
     try {

@@ -7,7 +7,7 @@ import { Icon, LineIcon } from "./Icon";
 import { brand, Label, Pill, useColors } from "./theme";
 
 const { navy, blue, sky, yellow, paper, yellowSoft, orangeSoft, blueSoft } = brand;
-type Kind = "games" | "profile";
+export type CatalogueKind = "games" | "profile";
 type Open = (href: string) => void;
 
 function Arrow({ color }: { color: string }) {
@@ -359,7 +359,7 @@ function LinkCard({ rows, open }: { rows: Row[]; open: Open }) {
   );
 }
 
-export function isTabletCatalogueSection(kind: Kind, section: Section) {
+export function isTabletCatalogueSection(kind: CatalogueKind, section: Section) {
   // Los formularios y los destinos del navegador se quedan como filas, que saben ejecutarlos.
   if (section.link || section.description || section.rows.some((row) => row.action || row.browser))
     return false;
@@ -374,7 +374,7 @@ export function TabletCatalogueSection({
   open,
   width,
 }: {
-  kind: Kind;
+  kind: CatalogueKind;
   section: Section;
   open: Open;
   width: number;

@@ -6,7 +6,7 @@ import { t, tLabels, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { SUDOKU_DENIAL_COPY } from "../denial-copy";
 import { looksSolved, SUDOKU_DIFFICULTIES, SUDOKU_REWARDS, sudokuReward } from "../sudoku-engine";
-import { newSudokuPlay, restoreSudokuPlay, sudokuEmptyCells } from "../sudoku-play";
+import { countSudokuEmptyCells, newSudokuPlay, restoreSudokuPlay } from "../sudoku-play";
 import type {
   AbandonSudokuInput,
   FinishSudokuInput,
@@ -140,7 +140,7 @@ function Summary({ live: { run, play } }: { live: Live }) {
       <p>
         {difficultyName(run.difficulty)} · {modeName(run.assisted)}
       </p>
-      <p className="text-tinta-suave">{t("T-2702", { n: sudokuEmptyCells(play.values) })}</p>
+      <p className="text-tinta-suave">{t("T-2702", { n: countSudokuEmptyCells(play.values) })}</p>
     </div>
   );
 }

@@ -45,7 +45,7 @@ export function ScreenLine({
       );
     case "member-card":
       return (
-        <View style={{ marginBottom: layout.desktop ? 32 : 16 }}>
+        <View style={{ marginBottom: layout.tabletMain ? 32 : 16 }}>
           <TabletMemberCard {...memberCard} section={section} />
         </View>
       );

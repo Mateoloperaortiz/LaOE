@@ -29,7 +29,7 @@ export function useWordle(onSessionExpired: () => void) {
     if (!result.ok) controller.setMessage(t(WORDLE_DENIAL_COPY[result.reason]));
   }
   return {
-    controller: controller,
+    controller,
     locked: controller.locked,
     attempts,
     active,

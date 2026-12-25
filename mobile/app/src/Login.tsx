@@ -2,20 +2,21 @@ import { type ComponentRef, useRef, useState } from "react";
 import { Switch, type TextInput, View } from "react-native";
 import { AccessInput } from "./AccessInput";
 import { AccessLayout } from "./AccessLayout";
-import { errorMessage, login } from "./api";
+import { errorMessage, type LoginMethod, login } from "./api";
 import { t } from "./copy";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label, useColors } from "./theme";
 
-type Mode = "password" | "requestCode" | "code";
-const texts: Record<Mode, { title: string; description: string; context: string; submit: string }> =
-  {
-    password: { title: "T-040", description: "T-2093", context: "T-2098", submit: "T-046" },
-    requestCode: { title: "T-040", description: "T-041", context: "T-2100", submit: "T-043" },
-    code: { title: "T-045", description: "T-041", context: "T-2100", submit: "T-046" },
-  };
+const texts: Record<
+  LoginMethod,
+  { title: string; description: string; context: string; submit: string }
+> = {
+  password: { title: "T-040", description: "T-2093", context: "T-2098", submit: "T-046" },
+  requestCode: { title: "T-040", description: "T-041", context: "T-2100", submit: "T-043" },
+  code: { title: "T-045", description: "T-041", context: "T-2100", submit: "T-046" },
+};
 
-function canSubmit(mode: Mode, email: string, secret: string) {
+function canSubmit(mode: LoginMethod, email: string, secret: string) {
   if (!email.trim()) return false;
   return mode === "requestCode" || (mode === "code" ? /^\d{6}$/.test(secret) : !!secret);
 }
@@ -29,14 +30,14 @@ export function Login({
 }) {
   const c = useColors();
   const nextField = useRef<ComponentRef<typeof TextInput>>(null);
-  const [mode, setMode] = useState<Mode>("password");
+  const [mode, setMode] = useState<LoginMethod>("password");
   const [email, setEmail] = useState("");
   const [secret, setSecret] = useState("");
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = texts[mode];
-  function changeMode(next: Mode) {
+  function changeMode(next: LoginMethod) {
     setMode(next);
     setSecret("");
     setError(null);

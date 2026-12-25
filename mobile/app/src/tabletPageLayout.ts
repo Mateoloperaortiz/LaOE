@@ -31,7 +31,7 @@ function usesOnlyFields(row: MobileRow, fields: Set<string>) {
   return Object.entries(row).every(([key, value]) => value == null || fields.has(key));
 }
 
-/** Only move controls that the server actually sent, retaining more complex rows in the list. */
+/** Solo mueve los controles que mandó el servidor; las filas más complejas se quedan en la lista. */
 export function tabletTools(screen: MobileScreen, page: string): MobileSection[] {
   const sections = screen.sections.filter(
     (section) =>

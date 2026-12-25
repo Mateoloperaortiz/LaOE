@@ -1,6 +1,6 @@
 import type { Screen } from "../api";
 import { isTabletDevice } from "../tabletDevice";
-import { desktopPageWidth } from "../tabletLayout";
+import { tabletPageWidth } from "../tabletLayout";
 import { isTabletReadingPage, tabletPageMetrics, tabletTools } from "../tabletPageLayout";
 
 type Viewport = {
@@ -17,25 +17,26 @@ export function screenFrame(
   { sidePane, viewportWidth, width, height, fontScale }: Viewport,
 ) {
   const page = path.split("?")[0];
-  const desktop = !sidePane && isTabletDevice;
-  const metrics = tabletPageMetrics(Math.min(viewportWidth, desktopPageWidth), fontScale);
+  const tabletMain = !sidePane && isTabletDevice;
+  const metrics = tabletPageMetrics(Math.min(viewportWidth, tabletPageWidth), fontScale);
   const roomForSidebar = metrics.columns && height >= 500;
   const reading = isTabletReadingPage(path);
-  const agendaPage = desktop && page === "/app/agenda";
-  const articleSidebar = desktop && roomForSidebar && reading && page.startsWith("/app/normativa/");
+  const agendaPage = tabletMain && page === "/app/agenda";
+  const articleSidebar =
+    tabletMain && roomForSidebar && reading && page.startsWith("/app/normativa/");
   return {
     page,
-    desktop,
+    tabletMain,
     metrics,
     roomForSidebar,
     reading,
     agendaPage,
     fontScale,
     viewportWidth,
-    pad: desktop ? metrics.inset : width >= 900 && !sidePane ? 28 : 18,
-    gallery: desktop && page === "/app/fotos",
-    album: desktop && page.startsWith("/app/fotos/"),
-    memberCards: desktop || (sidePane && page === "/app/asistencia"),
+    pad: tabletMain ? metrics.inset : width >= 900 && !sidePane ? 28 : 18,
+    gallery: tabletMain && page === "/app/fotos",
+    album: tabletMain && page.startsWith("/app/fotos/"),
+    memberCards: tabletMain || (sidePane && page === "/app/asistencia"),
     requestPath: agendaPage ? page : articleSidebar ? `${path}&indice=lateral` : path,
   };
 }
@@ -52,14 +53,14 @@ const dedicatedPages = [
 
 /** Cómo se reparte la pantalla recibida entre la barra lateral, la cabecera y la lista. */
 export function screenLayout(frame: Frame, screen: Screen | null) {
-  const { page, desktop, metrics, pad } = frame;
+  const { page, tabletMain, metrics, pad } = frame;
   const sections = screen?.sections ?? [];
   const home = isTabletDevice && page === "/app" && !!screen?.home;
   const agenda = frame.agendaPage && sections.some((section) => section.id === "agenda");
   const photos = frame.gallery || frame.album;
   const games = page === "/app/juegos";
   const workspace =
-    desktop &&
+    tabletMain &&
     !home &&
     !agenda &&
     !photos &&
@@ -72,7 +73,7 @@ export function screenLayout(frame: Frame, screen: Screen | null) {
     workspace &&
     frame.roomForSidebar &&
     body.some((section) => section.rows.length || section.title || section.id === "native-push");
-  const maxWidth = desktop ? desktopPageWidth : 880;
+  const maxWidth = tabletMain ? tabletPageWidth : 880;
   return {
     ...frame,
     home,
@@ -88,26 +89,26 @@ export function screenLayout(frame: Frame, screen: Screen | null) {
       : Math.max(0, Math.min(maxWidth, frame.viewportWidth) - 2 * pad),
     anchors: workspace ? body.filter((section) => section.title) : [],
     polls:
-      desktop && screen?.logistics?.kind === "availability"
+      tabletMain && screen?.logistics?.kind === "availability"
         ? sections.find((section) => section.id === "polls")
         : undefined,
     reservation:
-      desktop && screen?.delivery
+      tabletMain && screen?.delivery
         ? sections.find((section) => section.id === "reservation" && section.rows.length === 1)
         : undefined,
   };
 }
 export type Layout = ReturnType<typeof screenLayout>;
 
-export function listStyle({ desktop, sidebar, reader, pad, maxWidth, viewportWidth }: Layout) {
+export function listStyle({ tabletMain, sidebar, reader, pad, maxWidth, viewportWidth }: Layout) {
   const centeredReader = reader && !sidebar;
   return {
     paddingLeft: sidebar ? 16 : pad,
     paddingRight: pad,
-    paddingTop: desktop ? (viewportWidth >= 720 ? 32 : 20) : 16,
+    paddingTop: tabletMain ? (viewportWidth >= 720 ? 32 : 20) : 16,
     paddingBottom: 40,
     width: "100%",
     maxWidth: centeredReader ? 760 : maxWidth,
-    alignSelf: desktop && !centeredReader ? "flex-start" : "center",
+    alignSelf: tabletMain && !centeredReader ? "flex-start" : "center",
   } as const;
 }

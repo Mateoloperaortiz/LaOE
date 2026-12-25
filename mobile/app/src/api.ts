@@ -2,7 +2,7 @@ import { fetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import type { MobileScreen } from "../../../src/shared/mobile-screen";
 import { t } from "./copy";
-import { casaOrigin, localRoute, signedStorageUrl } from "./routes";
+import { casaOrigin, isLocalRoute, signedStorageUrl } from "./routes";
 
 export const origin = casaOrigin(process.env.EXPO_PUBLIC_CASA_ORIGIN);
 const sessionKey = `oe.session.${origin.replace(/[^A-Za-z0-9.-]/g, "_")}`;
@@ -77,7 +77,7 @@ export async function request<T>(
   path: string,
   { method = "GET", body, signal, remember }: Options = {},
 ): Promise<T> {
-  if (!localRoute(path) || !(path.startsWith("/api/mobile/") || jsonRoutes.includes(path)))
+  if (!isLocalRoute(path) || !(path.startsWith("/api/mobile/") || jsonRoutes.includes(path)))
     throw new Error(t("T-032"));
   await restore();
   const controller = new AbortController();
@@ -156,12 +156,8 @@ export async function watchAssembly(
     reader.releaseLock();
   }
 }
-export function login(
-  method: "password" | "requestCode" | "code",
-  email: string,
-  secret: string,
-  remember: boolean,
-) {
+export type LoginMethod = "password" | "requestCode" | "code";
+export function login(method: LoginMethod, email: string, secret: string, remember: boolean) {
   return request("/api/mobile/session", {
     method: "POST",
     body: {
@@ -224,7 +220,7 @@ const extensions: Record<string, string> = {
 
 /** Pide la descarga a la casa con la sesión; si responde con una URL firmada, la abre sin credenciales. */
 export async function openFile(path: string) {
-  if (!localRoute(path) || !downloads.test(path)) throw new Error(t("T-032"));
+  if (!isLocalRoute(path) || !downloads.test(path)) throw new Error(t("T-032"));
   await restore();
   const res = await fetch(origin + path, {
     credentials: "omit",
@@ -279,7 +275,7 @@ export async function imageSource(
   path: string,
   signal: AbortSignal,
 ): Promise<import("expo-image").ImageSource> {
-  if (!localRoute(path)) throw new Error(t("T-032"));
+  if (!isLocalRoute(path)) throw new Error(t("T-032"));
   if (/^\/logos\/committees\/[a-z0-9-]+\.svg$/.test(path)) return { uri: origin + path };
   const match = /^\/api\/(fotos|media)\/[a-z0-9]{10,40}(?:\?w=[1-9]\d{0,3})?$/.exec(path);
   if (!match) throw new Error(t("T-032"));

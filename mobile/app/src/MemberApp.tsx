@@ -28,8 +28,8 @@ import type { IconName } from "./Icon";
 import { MemberHeader, type Tab, TabBar } from "./MemberNavigation";
 import { ScreenView } from "./ScreenView";
 import { isTabletDevice } from "./tabletDevice";
-import { desktopPageWidth, isTabletWindow, showsContextPane } from "./tabletLayout";
-import { Background, useColors } from "./theme";
+import { isTabletWindow, showsContextPane, tabletPageWidth } from "./tabletLayout";
+import { Background, type Colors, useColors } from "./theme";
 import { type StackParams, useMemberNavigation } from "./useMemberNavigation";
 
 const GameScreen = lazy(() =>
@@ -176,7 +176,7 @@ export function MemberApp({
                 style={{
                   flex: 1,
                   width: "100%",
-                  maxWidth: tablet ? desktopPageWidth : undefined,
+                  maxWidth: tablet ? tabletPageWidth : undefined,
                   alignSelf: "center",
                   flexDirection: "row",
                 }}
@@ -217,7 +217,7 @@ function SidePane({ path, refreshRef }: { path: string; refreshRef: Ref<() => vo
   );
 }
 
-function navigationTheme(c: ReturnType<typeof useColors>, tablet: boolean) {
+function navigationTheme(c: Colors, tablet: boolean) {
   const base = c.dark ? DarkTheme : DefaultTheme;
   return {
     ...base,

@@ -62,6 +62,7 @@ const dark = {
 export function useColors() {
   return useContext(ThemeOverride) === "dark" ? dark : light;
 }
+export type Colors = ReturnType<typeof useColors>;
 export function Background({
   children,
   enabled = true,

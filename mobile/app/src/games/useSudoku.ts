@@ -116,7 +116,7 @@ export function useSudoku(onSessionExpired: () => void) {
     );
   }
   return {
-    controller: controller,
+    controller,
     locked,
     run,
     board,

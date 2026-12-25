@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { SportMatch } from "../../../../src/shared/sport-match";
-import { t, tList } from "../copy";
+import { t, tItem, tList } from "../copy";
 import { brand, Label, useColors } from "../theme";
 import { matchTeams, setsOf, sides } from "./match";
 import type { SportsFeed } from "./useSportsFeed";
@@ -40,7 +40,7 @@ function PointButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={tList("T-5229")[6].replace("{equipo}", team)}
+      accessibilityLabel={tItem("T-5229", 6, { equipo: team })}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

@@ -1,7 +1,7 @@
 import { t } from "../copy";
 import { Button, Card, Label } from "../theme";
 import { type AvailabilityProps, confirmAction, Step } from "./availabilityControls";
-import { DateField, Field } from "./controls";
+import { DateTimeField, Field } from "./controls";
 
 function PollForm({ data, state: { poll, busy } }: AvailabilityProps) {
   const { title, date, dates, from, until } = poll;
@@ -14,7 +14,7 @@ function PollForm({ data, state: { poll, busy } }: AvailabilityProps) {
     <>
       <Field label={t("T-4627")} value={title} change={poll.setTitle} limit={120} />
       <Label>{t("T-4629")}</Label>
-      <DateField
+      <DateTimeField
         label={t("T-4628")}
         value={date}
         min={data.today}

@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 
-/** Two related tasks stay together; narrow panes and larger text retain their reading order. */
+/** Dos tareas relacionadas van juntas; en un panel angosto o con texto grande conservan su orden. */
 export function TabletWorkArea({
   first,
   second,

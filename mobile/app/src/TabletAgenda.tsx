@@ -14,7 +14,7 @@ import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 import type { LoadedScreen } from "./screen/useScreen";
 import type { ScreenActions } from "./screen/useScreenActions";
-import { desktopPageWidth } from "./tabletLayout";
+import { tabletPageWidth } from "./tabletLayout";
 import { rowsOf } from "./tabletPageLayout";
 import { Button, brand, Card, ErrorText, Label, Pill, useColors } from "./theme";
 
@@ -358,7 +358,7 @@ export function TabletAgenda({
       style={{
         flex: 1,
         width: "100%",
-        maxWidth: desktopPageWidth,
+        maxWidth: tabletPageWidth,
         alignSelf: "center",
         paddingHorizontal: pad,
         paddingTop: wide ? 28 : 0,

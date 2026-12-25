@@ -45,7 +45,7 @@ export function signedStorageUrl(raw: string, origin: string): string | null {
   }
 }
 
-export function localRoute(path: unknown): path is string {
+export function isLocalRoute(path: unknown): path is string {
   if (
     typeof path !== "string" ||
     !/^\/(?!\/)/.test(path) ||
@@ -91,7 +91,7 @@ export function verifiedDestination(raw: string, origin: string): VerifiedDestin
     const attendance = attendanceRoute(raw, origin);
     if (attendance) return { kind: "screen", value: attendance };
     const path = url.pathname + url.search;
-    return /^\/app(?:\/|$)/.test(url.pathname) && localRoute(path)
+    return /^\/app(?:\/|$)/.test(url.pathname) && isLocalRoute(path)
       ? { kind: "screen", value: path }
       : null;
   } catch {
@@ -103,7 +103,7 @@ export function verifiedDestination(raw: string, origin: string): VerifiedDestin
 export function notificationRoute(raw: unknown, origin: string): string | null {
   if (typeof raw !== "string") return null;
   let path = raw;
-  if (!localRoute(path)) {
+  if (!isLocalRoute(path)) {
     try {
       const url = new URL(path);
       if (!isCasaUrl(url, origin) || url.hash) return null;
@@ -113,5 +113,5 @@ export function notificationRoute(raw: unknown, origin: string): string | null {
     }
   }
   if (path.startsWith("/a/")) return attendanceRoute(path, origin);
-  return localRoute(path) && /^\/(?:app|admin)(?:\/|\?|$)/.test(path) ? path : null;
+  return isLocalRoute(path) && /^\/(?:app|admin)(?:\/|\?|$)/.test(path) ? path : null;
 }

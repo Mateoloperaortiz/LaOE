@@ -43,7 +43,7 @@ private struct Schedule: TimelineProvider {
       defaults?.set(bytes, forKey: SportsStore.fixturesKey)
     }
   }
-  /// The next fixture advances even when Mi OE has been suspended for days.
+  /// El próximo partido avanza aunque Mi OE lleve días suspendida.
   private func entries() -> [MatchEntry] {
     let now = Date()
     let data = SportsStore.defaults?.data(forKey: SportsStore.fixturesKey) ?? Data()

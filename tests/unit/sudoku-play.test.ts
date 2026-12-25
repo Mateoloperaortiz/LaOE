@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   applySudokuAction,
+  countSudokuEmptyCells,
   isSudokuCellLocked,
   newSudokuPlay,
   restoreSudokuPlay,
-  sudokuEmptyCells,
   sudokuMistakes,
   sudokuNoteDigits,
 } from "@/modules/participation/sudoku-play";
@@ -30,7 +30,7 @@ describe("escribir en el tablero", () => {
     expect(play.notes).toHaveLength(81);
     expect(play.notes.every((mask) => mask === 0)).toBe(true);
     expect(play.hinted).toEqual([]);
-    expect(sudokuEmptyCells(play.values)).toBe(45);
+    expect(countSudokuEmptyCells(play.values)).toBe(45);
   });
 
   it("pone un dígito en una casilla vacía y lo reemplaza por otro", () => {
@@ -38,7 +38,7 @@ describe("escribir en el tablero", () => {
       applySudokuAction(newSudokuPlay(GIVENS), GIVENS, { type: "digit", cell: 0, digit: 9 }),
     );
     expect(one.values[0]).toBe("9");
-    expect(sudokuEmptyCells(one.values)).toBe(44);
+    expect(countSudokuEmptyCells(one.values)).toBe(44);
     const two = must(applySudokuAction(one, GIVENS, { type: "digit", cell: 0, digit: 4 }));
     expect(two.values[0]).toBe("4");
   });

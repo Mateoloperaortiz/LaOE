@@ -22,14 +22,10 @@ function useOwnSlots(data: AvailabilityPanelData, day: number, send: Send, reloa
       return next;
     });
   }
-  function markRange(on: boolean) {
+  function changeRange(operation: "add" | "delete") {
     setSlots((before) => {
       const next = new Set(before);
-      for (const minute of halfHours(start, end)) {
-        const slot = day * 48 + minute / 30;
-        if (on) next.add(slot);
-        else next.delete(slot);
-      }
+      for (const minute of halfHours(start, end)) next[operation](day * 48 + minute / 30);
       return next;
     });
   }
@@ -43,7 +39,7 @@ function useOwnSlots(data: AvailabilityPanelData, day: number, send: Send, reloa
     end,
     setEnd,
     toggle,
-    markRange,
+    changeRange,
     save: (id: "availability.save" | "availability.withdraw") =>
       void send(
         id,

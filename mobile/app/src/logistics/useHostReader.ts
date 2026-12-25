@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { ApiError, origin, request } from "../api";
 import { onForeground } from "../appState";
-import { t, tList } from "../copy";
+import { t, tItem } from "../copy";
 import {
   changeQueue,
   flushQueue,
@@ -19,15 +19,12 @@ type Outcome = Awaited<ReturnType<typeof submitHostScan>>;
 const refused = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status < 500;
 
-export const countText = (code: string, index: number, count: number) =>
-  tList(code)[index].replace("{n}", String(count));
-
 function rejectionText(message: string, at: number) {
   const hour = new Intl.DateTimeFormat("es-CO", {
     timeZone: "America/Bogota",
     timeStyle: "short",
   }).format(at);
-  return `${tList("T-5222")[2].replace("{hora}", hour)} · ${message}`;
+  return `${tItem("T-5222", 2, { hora: hour })} · ${message}`;
 }
 
 function scanReply(outcome: Outcome): ScanResult | null {
@@ -36,7 +33,7 @@ function scanReply(outcome: Outcome): ScanResult | null {
   if (outcome.kind === "flushed") return null;
   return refused(outcome.error)
     ? { ok: false, message: outcome.error.message }
-    : { ok: true, message: countText("T-5007", 0, outcome.count) };
+    : { ok: true, message: tItem("T-5007", 0, { n: outcome.count }) };
 }
 
 function retryTimer(run: () => void) {
@@ -115,7 +112,7 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
         },
       );
       if (!successful || !active()) return;
-      if (successful > 1) setFeedback({ ok: true, message: countText("T-5221", 2, successful) });
+      if (successful > 1) setFeedback({ ok: true, message: tItem("T-5221", 2, { n: successful }) });
       refresh.current();
     }
     async function flush() {
