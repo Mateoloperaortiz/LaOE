@@ -21,6 +21,7 @@ import {
   generateDayScheduleAs,
   getRotation,
   grantStartingCreditsAs,
+  OUTCOMES,
   POWER_TYPES,
   placeBetAs,
   recordResultAs,
@@ -54,22 +55,19 @@ import { DomainError } from "@/shared/lib/errors";
 // el comando que la atiende. `competitionAction` comprueba el rol antes de llegar acá.
 
 export const cuid = z.string().regex(/^[a-z0-9]{10,40}$/);
-export const outcomeSchema = z.enum(["A_WIN", "B_WIN", "DRAW"]);
+export const outcomeSchema = z.enum(OUTCOMES);
 
 /** El parámetro con el que se vuelve a la pantalla. Sin él, la operación solo quedó guardada. */
-type Outcome = [param: "aviso" | "error", text: string];
+type ReturnNotice = [param: "aviso" | "error", text: string];
 type Operation = (
   actor: CompetitionActor,
   id: string,
   form: FormData,
-) => Promise<Outcome> | Promise<Outcome | undefined> | Promise<void>;
+) => Promise<ReturnNotice> | Promise<ReturnNotice | undefined> | Promise<void>;
 
 const checked = (form: FormData, name: string) => form.get(name) === "on";
 const nullable = (form: FormData, name: string) => formOptional(form, name) ?? null;
 const numeric = (form: FormData, name: string) => Number(formText(form, name));
-/** Los campos de texto que el comando recibe con el mismo nombre del formulario. */
-const texts = <Name extends string>(form: FormData, ...names: Name[]) =>
-  Object.fromEntries(names.map((name) => [name, formText(form, name)])) as Record<Name, string>;
 const idOf = (form: FormData, name: string) => cuid.parse(formText(form, name));
 
 /** Un resumen legible de los problemas del validador, para la vuelta con `?error=`. */
@@ -87,7 +85,7 @@ async function editMatchups(
   id: string,
   form: FormData,
   edit: (chosen: MatchupDraft, rows: MatchupDraft[]) => void,
-): Promise<Outcome | undefined> {
+): Promise<ReturnNotice | undefined> {
   const rotationId = idOf(form, "rotationId");
   const rotation = await getRotation(id, rotationId);
   if (!rotation) throw new DomainError(t("T-2764"));
@@ -223,17 +221,22 @@ export const OPERATIONS = {
     });
   },
   "remove-jury": async (actor, id, form) => {
-    await removeJuryScoresAs(actor, id, texts(form, "extraId", "judge"));
+    await removeJuryScoresAs(actor, id, {
+      extraId: formText(form, "extraId"),
+      judge: formText(form, "judge"),
+    });
   },
   "rubric-scores": async (actor, id, form) => {
     await setRubricScoresAs(actor, id, {
-      ...texts(form, "extraId", "teamId"),
+      extraId: formText(form, "extraId"),
+      teamId: formText(form, "teamId"),
       scores: form.getAll("scores").map((value) => Number(String(value).trim())),
     });
   },
   "extra-points": async (actor, id, form) => {
     await setExtraPointsAs(actor, id, {
-      ...texts(form, "extraId", "teamId"),
+      extraId: formText(form, "extraId"),
+      teamId: formText(form, "teamId"),
       total: numeric(form, "total"),
     });
   },
@@ -280,8 +283,11 @@ export const OPERATIONS = {
   },
   "place-bet": async (actor, id, form) => {
     const result = await placeBetAs(actor, id, {
-      ...texts(form, "marketId", "teamId", "pickTeamId", "code"),
+      marketId: formText(form, "marketId"),
+      teamId: formText(form, "teamId"),
+      pickTeamId: formText(form, "pickTeamId"),
       stake: numeric(form, "stake"),
+      code: formText(form, "code"),
     });
     return result.ok
       ? ["aviso", t("T-2874", { saldo: result.balance })]
@@ -304,10 +310,16 @@ export const OPERATIONS = {
     });
   },
   "void-power": async (actor, id, form) => {
-    await voidPowerGrantAs(actor, id, texts(form, "grantId", "reason"));
+    await voidPowerGrantAs(actor, id, {
+      grantId: formText(form, "grantId"),
+      reason: formText(form, "reason"),
+    });
   },
   "revert-power-use": async (actor, id, form) => {
-    await revertPowerUseAs(actor, id, texts(form, "useId", "reason"));
+    await revertPowerUseAs(actor, id, {
+      useId: formText(form, "useId"),
+      reason: formText(form, "reason"),
+    });
   },
 } satisfies Record<string, Operation>;
 

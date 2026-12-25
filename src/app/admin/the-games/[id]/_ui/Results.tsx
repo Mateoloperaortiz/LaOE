@@ -2,7 +2,7 @@ import type { MatchupView, RotationView } from "@/modules/competition";
 import { t, tList } from "@/shared/copy";
 import {
   OperationForm,
-  OUTCOMES,
+  OUTCOME_BUTTON_ORDER,
   outcomeInline,
   outcomeLabel,
   type PanelContext,
@@ -17,7 +17,7 @@ import {
 function ResultButtons({ context, matchup }: { context: PanelContext; matchup: MatchupView }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {OUTCOMES.map((outcome) => (
+      {OUTCOME_BUTTON_ORDER.map((outcome) => (
         <OperationForm
           key={outcome}
           context={context}

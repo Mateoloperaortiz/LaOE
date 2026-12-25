@@ -16,7 +16,7 @@ import { t, tLabels } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { judgePowerAction, judgeResultAction } from "../actions";
-import { OUTCOMES, outcomeInline, outcomeLabel } from "./shared";
+import { OUTCOME_BUTTON_ORDER, outcomeInline, outcomeLabel } from "./shared";
 
 // Un enfrentamiento en la pantalla del líder de base (ADR-089, ADR-098, ADR-106). La base empieza
 // con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que recibe y
@@ -265,7 +265,7 @@ function ResultChoices({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      {OUTCOMES.map((outcome) => {
+      {OUTCOME_BUTTON_ORDER.map((outcome) => {
         const label = outcomeLabel(matchup, outcome);
         const choice = preview?.[outcome];
         return (
