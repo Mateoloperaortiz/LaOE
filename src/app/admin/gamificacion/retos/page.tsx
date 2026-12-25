@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
+import type { ReactNode } from "react";
+import { single, withQuery } from "@/app/_lib/search";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { CHALLENGE_KINDS, type ChallengeState, listChallengesAdmin } from "@/modules/participation";
@@ -12,6 +13,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { controlClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { HeaderCells } from "../_ui/HeaderCells";
 
 // Lista de retos del admin (ADR-067): filtros por semestre, estado y formato.
 
@@ -26,14 +28,32 @@ const STATES = [
   "CANCELLED",
 ] as const satisfies readonly ChallengeState[];
 
+function FilterSelect({
+  name,
+  label,
+  value,
+  children,
+}: {
+  name: string;
+  label: string;
+  value: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="eyebrow text-xs">{label}</span>
+      <select name={name} defaultValue={value} className={controlClass}>
+        {children}
+      </select>
+    </label>
+  );
+}
+
 export default async function RetosPage({ searchParams }: PageProps<"/admin/gamificacion/retos">) {
   await requireAdminActor("/admin/gamificacion/retos");
   const search = await searchParams;
-  const termId = single(search.termId);
-  const state = single(search.estado);
-  const kind = single(search.formato);
-  const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
+  const estado = single(search.estado);
+  const formato = single(search.formato);
   const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
   const { terms, term } = await resolveTerm(search.termId);
   const columns = tList("T-2582");
@@ -45,33 +65,27 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
   const result = term
     ? await listChallengesAdmin({
         termId: term.id,
-        state: (STATES.includes(state as ChallengeState) ? state : undefined) as
-          | ChallengeState
-          | undefined,
-        kind: CHALLENGE_KINDS.includes(kind as never) ? (kind as never) : undefined,
+        state: STATES.find((value) => value === estado),
+        kind: CHALLENGE_KINDS.find((value) => value === formato),
         page,
         pageSize: PAGE_SIZE,
       })
     : { rows: [], total: 0 };
-  const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
-  const current_ = new URLSearchParams();
-  if (term) current_.set("termId", term.id);
-  if (state) current_.set("estado", state);
-  if (kind) current_.set("formato", kind);
-  const hrefFor = (extra: Record<string, string>) => {
-    const params = new URLSearchParams(current_);
-    for (const [key, value] of Object.entries(extra)) params.set(key, value);
-    const query = params.toString();
-    return `/admin/gamificacion/retos${query ? `?${query}` : ""}`;
-  };
+  const hrefFor = (n: number) =>
+    withQuery("/admin/gamificacion/retos", {
+      ...(term && { termId: term.id }),
+      ...(estado && { estado }),
+      ...(formato && { formato }),
+      pagina: String(n),
+    });
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{title}</h1>
-          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
-          <ErrorNotice>{error}</ErrorNotice>
+          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         <Link href="/admin/gamificacion/retos/nuevo" className="boton-calido">
           {t("T-2503")}
@@ -79,43 +93,34 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       </header>
 
       <ActionForm
-        key={JSON.stringify([term?.id ?? "", state, kind])}
+        key={JSON.stringify([term?.id ?? "", estado, formato])}
         action="/admin/gamificacion/retos"
         method="get"
         className="flex flex-wrap items-end gap-3"
       >
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{filters[0]}</span>
-          <select name="termId" defaultValue={term?.id ?? ""} className={controlClass}>
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{filters[1]}</span>
-          <select name="estado" defaultValue={state} className={controlClass}>
-            <option value="">—</option>
-            {STATES.map((value) => (
-              <option key={value} value={value}>
-                {stateLabels[value] ?? value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{filters[2]}</span>
-          <select name="formato" defaultValue={kind} className={controlClass}>
-            <option value="">—</option>
-            {CHALLENGE_KINDS.map((value) => (
-              <option key={value} value={value}>
-                {kindLabels[value] ?? value}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FilterSelect name="termId" label={filters[0]} value={term?.id ?? ""}>
+          {terms.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.code}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect name="estado" label={filters[1]} value={estado}>
+          <option value="">—</option>
+          {STATES.map((value) => (
+            <option key={value} value={value}>
+              {stateLabels[value] ?? value}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect name="formato" label={filters[2]} value={formato}>
+          <option value="">—</option>
+          {CHALLENGE_KINDS.map((value) => (
+            <option key={value} value={value}>
+              {kindLabels[value] ?? value}
+            </option>
+          ))}
+        </FilterSelect>
         <AdminSubmitButton type="submit" className="boton-secundario">
           {t("T-250")}
         </AdminSubmitButton>
@@ -128,11 +133,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
           <table className="admin-data-table w-full text-sm">
             <thead>
               <tr className="text-left">
-                {columns.map((label) => (
-                  <th scope="col" key={label} className="eyebrow py-2 pr-4 text-xs">
-                    {label}
-                  </th>
-                ))}
+                <HeaderCells columns={columns} />
               </tr>
             </thead>
             <tbody>
@@ -170,8 +171,8 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       )}
       <Pagination
         page={page}
-        totalPages={totalPages}
-        hrefFor={(n) => hrefFor({ pagina: String(n) })}
+        totalPages={Math.max(1, Math.ceil(result.total / PAGE_SIZE))}
+        hrefFor={hrefFor}
       />
     </div>
   );

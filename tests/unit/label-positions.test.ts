@@ -140,7 +140,7 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${NOT_LABELS} \`CONSENT_TEXTS\` es una lista de códigos de texto, uno por finalidad (ADR-126 regla 1).`,
   },
   {
-    path: "src/app/admin/gamificacion/campanas/page.tsx",
+    path: "src/app/admin/gamificacion/campanas/_ui/CampaignForm.tsx",
     form: "traversal",
     read: "percents[index]",
     reason: `${NOT_LABELS} T-2534 se recorre con las cantidades \`[25, 50, 100]\` (ADR-126 regla 1).`,

@@ -37,9 +37,12 @@ const specialSchema = z.object({
   challengeId: z.string().trim().max(80).default(""),
 });
 
+function termBack(formData: FormData): string {
+  return `${BACK}?termId=${encodeURIComponent(formText(formData, "termId"))}`;
+}
+
 export async function createSpecialBadgeAction(formData: FormData): Promise<void> {
-  const back = BACK;
-  const actor = await requireAdminActor(back);
+  const actor = await requireAdminActor(BACK);
   const parsed = specialSchema.safeParse({
     name: formData.get("name"),
     description: formData.get("description") ?? "",
@@ -48,7 +51,7 @@ export async function createSpecialBadgeAction(formData: FormData): Promise<void
     challengeId: formData.get("challengeId") ?? "",
   });
   if (!parsed.success) {
-    redirect(withQuery(back, { error: "T-260" }));
+    redirect(withQuery(BACK, { error: "T-260" }));
   }
   const { vinculo, occasionId, challengeId, ...rest } = parsed.data;
   const input = {
@@ -57,19 +60,19 @@ export async function createSpecialBadgeAction(formData: FormData): Promise<void
     specialChallengeId: vinculo === "reto" ? challengeId || null : null,
   };
   if (!input.specialOccasionId && !input.specialChallengeId) {
-    redirect(withQuery(back, { error: "T-260" }));
+    redirect(withQuery(BACK, { error: "T-260" }));
   }
   try {
     await createSpecialBadgeAs(await actorContext(actor), input);
   } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
+    redirect(withQuery(BACK, { error: rejectionMessage(error) }));
   }
   revalidatePath(BACK);
-  redirect(withQuery(back, { guardado: "1" }));
+  redirect(withQuery(BACK, { guardado: "1" }));
 }
 
 export async function grantBoosterAction(formData: FormData): Promise<void> {
-  const back = `${BACK}?termId=${encodeURIComponent(formText(formData, "termId"))}`;
+  const back = termBack(formData);
   const actor = await requireAdminActor(back);
   const parsed = grantSchema.safeParse({
     personId: formData.get("personId"),
@@ -90,7 +93,7 @@ export async function grantBoosterAction(formData: FormData): Promise<void> {
 }
 
 export async function revokeBoosterAction(formData: FormData): Promise<void> {
-  const back = `${BACK}?termId=${encodeURIComponent(formText(formData, "termId"))}`;
+  const back = termBack(formData);
   const actor = await requireAdminActor(back);
   const parsed = revokeSchema.safeParse({
     boosterId: formData.get("boosterId"),

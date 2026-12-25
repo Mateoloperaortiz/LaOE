@@ -8,10 +8,10 @@ import { listCommitteesForSelection } from "@/modules/people";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { defaultWindow } from "../../_ui/default-window";
 import { saveChallengeAction } from "../actions";
 
 // Nuevo reto (ADR-067): nace como borrador; la ocasión vinculada se elige entre las del semestre de
@@ -24,7 +24,6 @@ export default async function NuevoRetoPage({
 }: PageProps<"/admin/gamificacion/retos/nuevo">) {
   await requireAdminActor("/admin/gamificacion/retos/nuevo");
   const search = await searchParams;
-  const error = single(search.error);
   const [settings, committees, { term }] = await Promise.all([
     loadGamificationSettings(),
     listCommitteesForSelection(),
@@ -36,14 +35,12 @@ export default async function NuevoRetoPage({
   const back = `/admin/gamificacion/retos${term ? `?termId=${term.id}` : ""}`;
   // Un error del servidor vuelve a este formulario, que recupera lo escrito (AdminFormBody).
   const retry = `/admin/gamificacion/retos/nuevo${term ? `?termId=${term.id}` : ""}`;
-  const now = new Date();
-  const opensAt = new Date(Math.ceil(now.getTime() / 3_600_000) * 3_600_000);
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-display-lg">{t("T-2503")}</h1>
-        <ErrorNotice>{error}</ErrorNotice>
+        <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
       <ActionForm action={saveChallengeAction} className="flex flex-col gap-6">
         <AdminFormBody>
@@ -55,17 +52,13 @@ export default async function NuevoRetoPage({
               description: "",
               audience: "ALL",
               audienceCommitteeIds: [],
-              opensAt: utcToBogotaInput(opensAt),
-              closesAt: utcToBogotaInput(new Date(opensAt.getTime() + 7 * 24 * 3_600_000)),
+              ...defaultWindow(),
               basePoints: settings.defaults.trivia,
               passPercent: settings.defaults.passPercent,
               occasionId: null,
               questions: [{ prompt: "", options: ["", ""], correctIndex: 0 }],
             }}
-            occasions={occasions.map((item) => ({
-              id: item.id,
-              label: item.title,
-            }))}
+            occasions={occasions.map((item) => ({ id: item.id, label: item.title }))}
             committees={committees.map((item) => ({ id: item.id, name: item.name }))}
             locked={false}
             defaults={settings.defaults}

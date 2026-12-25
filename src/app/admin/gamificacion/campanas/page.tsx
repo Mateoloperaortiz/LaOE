@@ -8,14 +8,13 @@ import {
   listChallengesAdmin,
   listOccasionsForTerm,
 } from "@/modules/participation";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
+import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { cancelCampaignAction, createCampaignAction } from "./actions";
+import { CampaignForm } from "./_ui/CampaignForm";
+import { cancelCampaignAction } from "./actions";
 
 // Campañas de puntos (ADR-067): GH crea una campaña por objetivo elegido sobre una ventana en hora
 // de Bogotá; la lista muestra el estado derivado de la ventana y permite cancelar.
@@ -29,33 +28,24 @@ export default async function CampanasPage({
 }: PageProps<"/admin/gamificacion/campanas">) {
   await requireAdminActor("/admin/gamificacion/campanas");
   const search = await searchParams;
-  const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
   const { terms, term } = await resolveTerm(search.termId);
   if (!term) return <NoTerms title={t("T-2532")} />;
-  const [campaigns, challengesResult, occasions] = await Promise.all([
+  const [campaigns, challenges, occasions] = await Promise.all([
     listCampaignsAdmin(term.id),
     listChallengesAdmin({ termId: term.id, page: 1, pageSize: 200 }),
     listOccasionsForTerm(term.id, ["DRAFT", "OPEN", "CLOSED"]),
   ]);
-  const challengeTargets = challengesResult.rows.filter((row) => row.status !== "CANCELLED");
-  const occasionTargets = occasions.filter((row) => isVoluntaryOccasion(row) && row.points > 0);
-  const fields = tList("T-2533");
-  const percents = tList("T-2534");
-  const targetTypes = tList("T-2535");
-  const actions = tList("T-2537");
+  const columns = tList("T-2533");
+  const [, cancel] = tList("T-2537");
   const stateLabels = tList("T-2511");
-  const now = new Date();
-  const defaultStart = new Date(Math.ceil(now.getTime() / 3_600_000) * 3_600_000);
-  const defaultEnd = new Date(defaultStart.getTime() + 7 * 24 * 3_600_000);
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-2532")}</h1>
-          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
-          <ErrorNotice>{error}</ErrorNotice>
+          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         <TermFilter
           action="/admin/gamificacion/campanas"
@@ -77,13 +67,13 @@ export default async function CampanasPage({
           <table className="w-full min-w-[42rem] border-collapse text-sm">
             <thead>
               <tr className="border-b border-borde text-left">
-                <th className="py-2 pr-4">{fields[0]}</th>
-                <th className="py-2 pr-4">{fields[1]}</th>
-                <th className="py-2 pr-4">{fields[2]}</th>
-                <th className="py-2 pr-4">{fields[3]}</th>
-                <th className="py-2 pr-4">{fields[4]}</th>
+                {columns.map((column) => (
+                  <th key={column} className="py-2 pr-4">
+                    {column}
+                  </th>
+                ))}
                 <th className="py-2 pr-4">{tList("T-2518")[1]}</th>
-                <th className="py-2" aria-label={actions[1]} />
+                <th className="py-2" aria-label={cancel} />
               </tr>
             </thead>
             <tbody>
@@ -104,7 +94,7 @@ export default async function CampanasPage({
                           type="submit"
                           className="boton-secundario min-h-8 px-3 py-1 text-sm"
                         >
-                          {actions[1]}
+                          {cancel}
                         </AdminSubmitButton>
                       </ActionForm>
                     ) : null}
@@ -116,96 +106,11 @@ export default async function CampanasPage({
         </section>
       )}
 
-      <section className="flex max-w-2xl flex-col gap-4" aria-labelledby="campana-nueva">
-        <h2 id="campana-nueva" className="text-display-md">
-          {actions[0]}
-        </h2>
-        <p className="text-sm text-tinta-suave">{t("T-2536")}</p>
-        <ActionForm action={createCampaignAction} className="flex flex-col gap-5">
-          <AdminFormBody>
-            <input type="hidden" name="termId" value={term.id} />
-            <label className="flex flex-col gap-1">
-              <span className="eyebrow text-xs">{fields[0]}</span>
-              <input name="name" required maxLength={120} className={inputClass} />
-            </label>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="eyebrow text-xs">{fields[1]}</legend>
-              <div className="flex flex-wrap gap-3">
-                {[25, 50, 100].map((value, index) => (
-                  <label key={value} className="flex items-center gap-2 text-sm font-semibold">
-                    <input
-                      type="radio"
-                      name="percent"
-                      value={value}
-                      required
-                      defaultChecked={value === 50}
-                    />
-                    {percents[index] ?? `+${value} %`}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="eyebrow text-xs">{targetTypes[0]}</legend>
-              {challengeTargets.length === 0 ? (
-                <p className="text-sm text-tinta-suave">—</p>
-              ) : (
-                challengeTargets.map((row) => (
-                  <label key={row.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="challengeIds" value={row.id} />
-                    <span>
-                      {row.title} · {t("T-2413", { n: row.basePoints })}
-                    </span>
-                  </label>
-                ))
-              )}
-            </fieldset>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="eyebrow text-xs">{targetTypes[1]}</legend>
-              {occasionTargets.length === 0 ? (
-                <p className="text-sm text-tinta-suave">—</p>
-              ) : (
-                occasionTargets.map((row) => (
-                  <label key={row.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="occasionIds" value={row.id} />
-                    <span>
-                      {row.title} · {formatDateTime(row.startsAt)} ·{" "}
-                      {t("T-2413", { n: row.points })}
-                    </span>
-                  </label>
-                ))
-              )}
-            </fieldset>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="flex flex-col gap-1">
-                <span className="eyebrow text-xs">{fields[3]}</span>
-                <input
-                  name="startsAt"
-                  type="datetime-local"
-                  required
-                  defaultValue={utcToBogotaInput(defaultStart)}
-                  className={inputClass}
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="eyebrow text-xs">{fields[4]}</span>
-                <input
-                  name="endsAt"
-                  type="datetime-local"
-                  required
-                  defaultValue={utcToBogotaInput(defaultEnd)}
-                  className={inputClass}
-                />
-              </label>
-            </div>
-            <div className="flex items-center gap-3">
-              <AdminSubmitButton type="submit" className="boton-primario">
-                {actions[0]}
-              </AdminSubmitButton>
-            </div>
-          </AdminFormBody>
-        </ActionForm>
-      </section>
+      <CampaignForm
+        termId={term.id}
+        challenges={challenges.rows.filter((row) => row.status !== "CANCELLED")}
+        occasions={occasions.filter((row) => isVoluntaryOccasion(row) && row.points > 0)}
+      />
     </div>
   );
 }

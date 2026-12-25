@@ -16,13 +16,16 @@ import { bogotaInputToUtc } from "@/shared/lib/dates";
 
 const BACK = "/admin/gamificacion/campanas";
 
-function safeTermId(value: string): string {
-  return /^[a-z0-9-]+$/i.test(value) ? value : "";
+const ID = /^[a-z0-9-]+$/i;
+
+/** La lista de campañas, en el semestre del formulario si trae uno. */
+function termBack(formData: FormData): string {
+  const termId = formText(formData, "termId");
+  return ID.test(termId) ? `${BACK}?termId=${termId}` : BACK;
 }
 
 export async function createCampaignAction(formData: FormData): Promise<void> {
-  const termId = safeTermId(formText(formData, "termId"));
-  const back = termId ? `${BACK}?termId=${termId}` : BACK;
+  const back = termBack(formData);
   const actor = await requireAdminActor(back);
   const startsRaw = formText(formData, "startsAt");
   const endsRaw = formText(formData, "endsAt");
@@ -47,12 +50,8 @@ export async function createCampaignAction(formData: FormData): Promise<void> {
 }
 
 export async function cancelCampaignAction(formData: FormData): Promise<void> {
-  const id = z
-    .string()
-    .regex(/^[a-z0-9-]+$/i)
-    .parse(formData.get("id"));
-  const termId = safeTermId(formText(formData, "termId"));
-  const back = termId ? `${BACK}?termId=${termId}` : BACK;
+  const id = z.string().regex(ID).parse(formData.get("id"));
+  const back = termBack(formData);
   const actor = await requireAdminActor(back);
   try {
     await cancelCampaignAs(await actorContext(actor), id);

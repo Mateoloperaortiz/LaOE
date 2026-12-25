@@ -17,6 +17,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { evidenceState } from "../../_ui/evidence-state";
+import { HeaderCells } from "../../_ui/HeaderCells";
 import { AnnulPanel, ReasonPanel } from "../../_ui/ReasonPanel";
 import { reviewAction } from "../../revision/actions";
 import { cancelChallengeAction } from "../actions";
@@ -46,8 +47,6 @@ export default async function RetoPage({
   const search = await searchParams;
   const accion = single(search.accion);
   const participationId = single(search.participationId);
-  const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
   const back = `/admin/gamificacion/retos/${id}`;
 
   const [detail, settings] = await Promise.all([getChallengeAdmin(id), loadGamificationSettings()]);
@@ -56,12 +55,11 @@ export default async function RetoPage({
   }
   // Un comité desactivado después de publicar el reto sigue visible en su audiencia.
   const committees = await listCommitteesForSelection(detail.challenge.audienceCommitteeIds);
-  const { challenge, questions, occasion, participants } = detail;
-  const participantColumns = tList("T-2518");
-  const participationStates: Readonly<Record<string, string>> = tLabels("T-2410", MEMBER_STATES);
+  const { challenge, participants } = detail;
+  const columns = tList("T-2518");
+  const states: Readonly<Record<string, string>> = tLabels("T-2410", MEMBER_STATES);
   const granted = challenge.status !== "CANCELLED" ? await hasGrantedRewards(id) : false;
-  const needsStepUp = accion === "cancelar" && granted && !hasRecentStepUp(actor);
-  if (needsStepUp) {
+  if (accion === "cancelar" && granted && !hasRecentStepUp(actor)) {
     redirect(`/ingresar/paso?next=${encodeURIComponent(`${back}?accion=cancelar`)}`);
   }
   // Anular un premio entregado también exige step-up: se reautentica antes de abrir el panel.
@@ -87,8 +85,8 @@ export default async function RetoPage({
             </Link>
           </p>
           <h1 className="text-display-lg">{challenge.title}</h1>
-          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
-          <ErrorNotice>{error}</ErrorNotice>
+          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
       </header>
 
@@ -101,8 +99,8 @@ export default async function RetoPage({
         back={back}
       />
       <ChallengeActions challenge={challenge} back={back} />
-      <ChallengePreview challenge={challenge} occasion={occasion} />
-      {challenge.kind === "TRIVIA" ? <TriviaQuestions questions={questions} /> : null}
+      <ChallengePreview challenge={challenge} occasion={detail.occasion} />
+      {challenge.kind === "TRIVIA" ? <TriviaQuestions questions={detail.questions} /> : null}
 
       <section aria-label={t("T-2517")} className="flex flex-col gap-3">
         <h2 className="text-display-md">{t("T-2517")}</h2>
@@ -113,36 +111,30 @@ export default async function RetoPage({
             <table className="admin-data-table w-full text-sm">
               <thead>
                 <tr className="text-left">
-                  {participantColumns.map((label) => (
-                    <th scope="col" key={label} className="eyebrow py-2 pr-4 text-xs">
-                      {label}
-                    </th>
-                  ))}
+                  <HeaderCells columns={columns} />
                   <th scope="col" className="py-2" />
                 </tr>
               </thead>
               <tbody>
                 {participants.map((row) => (
                   <tr key={row.participation.id} className="border-borde border-t align-top">
-                    <td data-label={participantColumns[0]} className="py-2 pr-4 font-semibold">
+                    <td data-label={columns[0]} className="py-2 pr-4 font-semibold">
                       {row.personName}
                     </td>
-                    <td data-label={participantColumns[1]} className="py-2 pr-4">
-                      {participationStates[row.participation.status] ?? row.participation.status}
+                    <td data-label={columns[1]} className="py-2 pr-4">
+                      {states[row.participation.status] ?? row.participation.status}
                     </td>
-                    <td data-label={participantColumns[2]} className="py-2 pr-4 whitespace-nowrap">
+                    <td data-label={columns[2]} className="py-2 pr-4 whitespace-nowrap">
                       {formatDateTime(row.participation.submittedAt)}
                     </td>
-                    <td data-label={participantColumns[3]} className="py-2 pr-4 tabular-nums">
+                    <td data-label={columns[3]} className="py-2 pr-4 tabular-nums">
                       {row.reward ? `${row.reward.baseGranted} + ${row.reward.extraPoints}` : "—"}
                     </td>
-                    <td data-label={participantColumns[4]} className="py-2 pr-4">
+                    <td data-label={columns[4]} className="py-2 pr-4">
                       {row.boosterKind ?? "—"}
                     </td>
-                    <td data-label={participantColumns[5]} className="py-2 pr-4">
-                      {row.participation.decidedById
-                        ? (deciders.get(row.participation.decidedById)?.fullName?.trim() ?? "—")
-                        : "—"}
+                    <td data-label={columns[5]} className="py-2 pr-4">
+                      {deciders.get(row.participation.decidedById ?? "")?.fullName?.trim() ?? "—"}
                     </td>
                     <td className="py-2">
                       <ParticipantActions
