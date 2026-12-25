@@ -52,7 +52,7 @@ function ResultCells({ result }: { result: CommitteeResult | undefined }) {
       </>
     );
   }
-  const stateLabels: Readonly<Record<string, string>> = tLabels("T-791", COMPLIANCE_STATES);
+  const stateLabels = tLabels("T-791", COMPLIANCE_STATES);
   const meetings = result.criteria
     .map((criterion) => criterion.detail)
     .find((detail) => detail.type === "CHECKIN_RATE");

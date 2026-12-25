@@ -3,7 +3,7 @@ import type { ClosingPersonRow } from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { applyAction, confirmAction, confirmAllAction } from "../actions";
-import { decisionLabel } from "./decisions";
+import { type Decision, decisionLabel } from "./decisions";
 import type { ClosingSummary } from "./Summary";
 
 const COMMITTEE_DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE"] as const;
@@ -22,8 +22,8 @@ function DecisionSelect({
   name: string;
   /** Sobre quién se decide: un comité o la persona. */
   subject: string;
-  decisions: readonly string[];
-  value: string;
+  decisions: readonly Decision[];
+  value: Decision;
 }) {
   return (
     <LabeledControl
