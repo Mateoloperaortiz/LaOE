@@ -12,8 +12,6 @@ vi.mock("@/env", () => ({
     DATABASE_URL: "postgres://sintetico:sintetico@127.0.0.1:1/sintetico",
   }),
 }));
-// El barrel de marca carga next/font, que no existe fuera de Next.
-vi.mock("@/shared/brand", () => ({}));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: async () => null,

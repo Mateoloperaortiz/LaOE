@@ -195,7 +195,6 @@ vi.mock("@/modules/system", () => ({
 vi.mock("@/modules/crm", () => ({ recordOnboardingEvidence: async () => {} }));
 vi.mock("@/modules/competition", () => ({}));
 vi.mock("@/modules/wallet", () => ({}));
-vi.mock("@/shared/brand", () => fake.stubs("BarraTitulo", "Cartel", "Insignia"));
 vi.mock("@/shared/admin-kit", () => fake.stubs("ResourcePanel"));
 vi.mock("@/modules/comms/components/DeviceMark", () => fake.stubs("DeviceMark"));
 vi.mock("@/modules/comms/components/NotificationsPanel", () => fake.stubs("NotificationsPanel"));

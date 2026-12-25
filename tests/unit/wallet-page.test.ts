@@ -39,11 +39,6 @@ vi.mock("@/modules/wallet", async () => {
 });
 vi.mock("@/app/app/carnet/actions", () => ({ revokeCarnetAction: async () => {} }));
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
-// Se conserva el elemento de marca real; se evita cargar next/font desde el barrel de marca.
-vi.mock("@/shared/brand", async () => {
-  const { Elemento } = await import("@/shared/brand/Elemento");
-  return { Elemento };
-});
 vi.mock("next/image", async () => {
   const { createElement } = await import("react");
   return {

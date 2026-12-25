@@ -7,12 +7,6 @@ import { t, tList } from "@/shared/copy";
 // ADR-189: el titular de la portada se dibuja distinto en cada momento. Aquí se dibuja cada uno con
 // datos sintéticos y se lee lo que ve el visitante: el título, la acción y el sello.
 
-// Se conservan las piezas reales; se evita cargar next/font desde el barrel de marca.
-vi.mock("@/shared/brand", async () => {
-  const { Elemento } = await import("@/shared/brand/Elemento");
-  const { AccentedTitle } = await import("@/shared/brand/AccentedTitle");
-  return { Elemento, AccentedTitle };
-});
 // Las fechas se escriben en la zona de la app.
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
 vi.mock("@/modules/content", () => ({
