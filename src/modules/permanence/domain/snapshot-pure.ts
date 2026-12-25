@@ -5,7 +5,7 @@ import type {
   CriterionResult,
   MandatoryView,
   SnapshotResults,
-} from "./permanence-pure";
+} from "./permanence-types";
 
 // Esquemas de los JSON del snapshot (03-modelo): se validan al leer con `.catch` para que una fila
 // vieja o dañada degrade a vacío en vez de romper la pantalla.

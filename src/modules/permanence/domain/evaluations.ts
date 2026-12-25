@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { evaluationRecorded, permanenceRecompute } from "@/domain-events/permanence";
+import { evaluationRecorded } from "@/domain-events/permanence";
 import { getPeopleByIds } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -11,6 +11,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
 import { evaluationWindow } from "./permanence-pure";
+import { recomputePerson } from "./recompute";
 
 // Evaluaciones de desempeño (ADR-028, ADR-036): el evaluador del grupo dentro de la ventana, ADMIN
 // en cualquier momento; insuficiente exige observación; cada evaluación va a la línea de tiempo.
@@ -104,13 +105,7 @@ export async function evaluate(
       evaluatorName: context.evaluatorName,
     }),
   );
-  await ctx.emit(
-    eventOf(
-      permanenceRecompute,
-      { termId: group.termId, personId: input.personId },
-      { dedupeKey: `permanence:${group.termId}:${input.personId}` },
-    ),
-  );
+  await recomputePerson(ctx, group.termId, input.personId);
 }
 
 export async function loadEvaluationContext(
@@ -132,15 +127,16 @@ export async function loadEvaluationContext(
     .select({ personId: workGroupEvaluator.personId })
     .from(workGroupEvaluator)
     .where(eq(workGroupEvaluator.groupId, group.id));
-  const people = actor.personId ? await getPeopleByIds([actor.personId]) : new Map();
-  const context: EvaluationContext = {
+  const evaluator = actor.personId
+    ? (await getPeopleByIds([actor.personId])).get(actor.personId)
+    : null;
+  return {
     isAdmin: editor.isAdmin,
     evaluatorIds: evaluators.map((row) => row.personId),
-    evaluatorName: actor.personId ? (people.get(actor.personId)?.fullName ?? "") : "",
+    evaluatorName: evaluator?.fullName ?? "",
     windowOpen: evaluationWindow(term, config, new Date()).open,
     closed: term.permanenceClosedAt !== null,
   };
-  return context;
 }
 
 export async function evaluateAs(

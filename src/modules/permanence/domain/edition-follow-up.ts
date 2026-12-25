@@ -1,35 +1,29 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { listEditionRefs, listEditionsBetween, previousEditionOf } from "@/modules/events";
-import {
-  currentSeatAuthority,
-  isMacroeventDirector,
-  listMacroeventBoard,
-  listMyMacroeventSeats,
-} from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
-import { t, tList } from "@/shared/copy";
+import { isMacroeventDirector, listMacroeventBoard, listMyMacroeventSeats } from "@/modules/people";
+import { tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { editionFollowUp, followUpEntry } from "../schema";
-import { type FollowUpEntryRow, templateQuestions } from "./follow-up";
+import {
+  answersTo,
+  assertPresidency,
+  currentTermId,
+  type FollowUpEntryRow,
+  insertEntry,
+  reviseEntry,
+  savePlan,
+  templateQuestions,
+} from "./follow-up";
 
-// El seguimiento de un macroevento (ADR-197): la Presidencia guarda el plan del mes con las
-// direcciones generales y las reuniones con Desarrollo Estudiantil, atados a la edición. Cada cargo
-// de la mesa entrega su empalme, con las preguntas generales y las propias del cargo. El
-// seguimiento de la edición no se cierra sin todos los empalmes, y la mesa de la edición siguiente
-// los encuentra (Regl. art. 66).
+// El seguimiento de un macroevento (ADR-197): el plan del mes y las reuniones que guarda la
+// Presidencia, y el empalme de cada cargo de la mesa. No se cierra sin todos los empalmes, y la mesa
+// de la edición siguiente los encuentra (Regl. art. 66).
 
 const guard = (index: number) => tList("T-5136")[index] ?? "";
-
-async function assertPresidency(ctx: CommandContext) {
-  const ok =
-    ctx.actor.personId !== null &&
-    (await currentSeatAuthority(ctx.actor.personId, "PRESIDENT", ctx.tx)) === "HOLDER";
-  if (!ok) throw new DomainError(tList("T-5129")[0]);
-}
 
 async function assertOpen(ctx: CommandContext, editionId: string) {
   const [closed] = await ctx.tx
@@ -37,22 +31,6 @@ async function assertOpen(ctx: CommandContext, editionId: string) {
     .from(editionFollowUp)
     .where(eq(editionFollowUp.editionId, editionId));
   if (closed) throw new DomainError(guard(0));
-}
-
-async function termIdNow(): Promise<string> {
-  const term = await getCurrentTerm();
-  if (!term) throw new DomainError(t("T-032"));
-  return term.id;
-}
-
-function withQuestions(questions: string[], answers: string[]) {
-  if (!answers.some((answer) => answer.trim().length > 0)) {
-    throw new DomainError(tList("T-5129")[3]);
-  }
-  return questions.map((question, index) => ({
-    question,
-    answer: (answers[index] ?? "").trim(),
-  }));
 }
 
 const editionEntryInputSchema = z.object({
@@ -74,69 +52,15 @@ async function saveEditionEntry(
   raw: EditionEntryInput,
   now = new Date(),
 ): Promise<{ id: string }> {
-  const input = editionEntryInputSchema.parse(raw);
+  const { kind, editionId, ...input } = editionEntryInputSchema.parse(raw);
   await assertPresidency(ctx);
-  await assertOpen(ctx, input.editionId);
-  const answers = withQuestions(await templateQuestions(input.kind, null, ctx.tx), input.answers);
-  const termId = await termIdNow();
+  await assertOpen(ctx, editionId);
+  const answers = answersTo(await templateQuestions(kind, null, ctx.tx), input.answers);
   const today = todayKey(now);
-  if (input.kind === "EDITION_PLAN") {
-    const month = input.month ?? today.slice(0, 7);
-    const [before] = await ctx.tx
-      .select()
-      .from(followUpEntry)
-      .where(
-        and(
-          eq(followUpEntry.kind, "EDITION_PLAN"),
-          eq(followUpEntry.editionId, input.editionId),
-          eq(followUpEntry.month, month),
-        ),
-      );
-    if (before) {
-      await ctx.tx
-        .update(followUpEntry)
-        .set({ answers, authorId: ctx.actor.personId })
-        .where(eq(followUpEntry.id, before.id));
-      await ctx.audit({
-        action: "follow-up.entry-updated",
-        entityType: "follow_up_entry",
-        entityId: before.id,
-        before: { answers: before.answers },
-        after: { answers },
-      });
-      return { id: before.id };
-    }
-    return insert(ctx, {
-      kind: "EDITION_PLAN",
-      termId,
-      editionId: input.editionId,
-      month,
-      occurredOn: `${month}-01`,
-      answers,
-    });
-  }
-  return insert(ctx, {
-    kind: "EDITION_MEETING",
-    termId,
-    editionId: input.editionId,
-    occurredOn: input.occurredOn ?? today,
-    answers,
-  });
-}
-
-async function insert(ctx: CommandContext, values: typeof followUpEntry.$inferInsert) {
-  const [row] = await ctx.tx
-    .insert(followUpEntry)
-    .values({ ...values, authorId: ctx.actor.personId })
-    .returning({ id: followUpEntry.id });
-  if (!row) throw new Error("No se pudo guardar el seguimiento");
-  await ctx.audit({
-    action: "follow-up.entry-created",
-    entityType: "follow_up_entry",
-    entityId: row.id,
-    after: values,
-  });
-  return row;
+  const values = { kind, termId: await currentTermId(), editionId, answers };
+  return kind === "EDITION_PLAN"
+    ? savePlan(ctx, values, input.month ?? today.slice(0, 7))
+    : insertEntry(ctx, { ...values, occurredOn: input.occurredOn ?? today });
 }
 
 const handoverInputSchema = z.object({
@@ -158,39 +82,21 @@ async function saveEditionHandover(
     (await isMacroeventDirector(ctx.actor.personId, input.editionId, input.roleCode, ctx.tx));
   if (!mine) throw new DomainError(guard(1));
   await assertOpen(ctx, input.editionId);
-  const answers = withQuestions(
-    await templateQuestions("EDITION_HANDOVER", input.roleCode, ctx.tx),
+  const { editionId, roleCode } = input;
+  const answers = answersTo(
+    await templateQuestions("EDITION_HANDOVER", roleCode, ctx.tx),
     input.answers,
   );
-  const [before] = await ctx.tx
-    .select()
-    .from(followUpEntry)
-    .where(
-      and(
-        eq(followUpEntry.kind, "EDITION_HANDOVER"),
-        eq(followUpEntry.editionId, input.editionId),
-        eq(followUpEntry.roleCode, input.roleCode),
-      ),
-    );
+  const before = await handoverOf(editionId, roleCode, ctx.tx);
   if (before) {
-    await ctx.tx
-      .update(followUpEntry)
-      .set({ answers, authorId: ctx.actor.personId, occurredOn: todayKey() })
-      .where(eq(followUpEntry.id, before.id));
-    await ctx.audit({
-      action: "follow-up.handover-updated",
-      entityType: "follow_up_entry",
-      entityId: before.id,
-      before: { answers: before.answers },
-      after: { answers },
-    });
-    return { id: before.id };
+    const changes = { answers, occurredOn: todayKey() };
+    return reviseEntry(ctx, before, changes, "follow-up.handover-updated");
   }
-  return insert(ctx, {
+  return insertEntry(ctx, {
     kind: "EDITION_HANDOVER",
-    termId: await termIdNow(),
-    editionId: input.editionId,
-    roleCode: input.roleCode,
+    termId: await currentTermId(),
+    editionId,
+    roleCode,
     occurredOn: todayKey(),
     answers,
   });
@@ -235,7 +141,7 @@ async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Pro
   const missing = (await editionHandovers(editionId)).filter((item) => !item.entry);
   if (missing.length > 0) {
     throw new DomainError(
-      (guard(2) ?? "").replace("{cargos}", missing.map((item) => item.roleLabel).join(", ")),
+      guard(2).replace("{cargos}", missing.map((item) => item.roleLabel).join(", ")),
     );
   }
   await ctx.tx
@@ -358,8 +264,12 @@ export async function myEditionHandovers(personId: string): Promise<MyEditionHan
   );
 }
 
-async function handoverOf(editionId: string, roleCode: string): Promise<FollowUpEntryRow | null> {
-  const [row] = await getDb()
+async function handoverOf(
+  editionId: string,
+  roleCode: string,
+  exec: Executor = getDb(),
+): Promise<FollowUpEntryRow | null> {
+  const [row] = await exec
     .select()
     .from(followUpEntry)
     .where(

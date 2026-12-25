@@ -1,10 +1,7 @@
 import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import type { Actor, CommandContext } from "@/db/tx";
-import { runCommand } from "@/db/tx";
-import { eventOf } from "@/domain-events/define";
-import { permanenceRecompute } from "@/domain-events/permanence";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { requireConfig } from "@/modules/system";
 import { findTermByCode, getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -18,13 +15,8 @@ import {
 } from "../schema";
 import { loadPeopleFacts, loadRules, loadTermFacts } from "./facts";
 import { type Rule, type RuleInput, ruleInputSchema, type Scope, toRule } from "./params";
-import {
-  type CommitteeResult,
-  computePerson,
-  type Distribution,
-  distribution,
-  tableSums,
-} from "./permanence-pure";
+import { computePerson, type Distribution, distribution, tableSums } from "./permanence-pure";
+import { recomputeTerm } from "./recompute";
 import { referenceCommitteeRules, referenceGeneralRules } from "./templates";
 
 // Reglas por término y tabla (ADR-036): GH edita la general y cada líder la de su comité mientras
@@ -52,6 +44,11 @@ function scopeOf(committeeId: string | null): Scope {
   return committeeId ? "COMMITTEE" : "GENERAL";
 }
 
+/** Cómo se nombra una tabla en la auditoría. */
+function tableKey(ref: TableRef): string {
+  return `${ref.termId}:${ref.committeeId ?? "general"}`;
+}
+
 function tableWhere(ref: TableRef) {
   return and(
     eq(permanenceTable.termId, ref.termId),
@@ -75,60 +72,45 @@ async function listTables(termId: string): Promise<PermanenceTableRow[]> {
   return getDb().select().from(permanenceTable).where(eq(permanenceTable.termId, termId));
 }
 
-/** Las tablas del término con sus reglas, sumas y bloqueo: la general primero, luego cada comité con reglas o bloqueo. */
-export async function listTableViews(termId: string): Promise<TableView[]> {
-  const [rules, tables] = [await loadRules(termId), await listTables(termId)];
-  const keys = new Map<string, TableView>();
-  const ensure = (committeeId: string | null): TableView => {
-    const key = committeeId ?? "";
-    let view = keys.get(key);
-    if (!view) {
-      view = {
-        termId,
-        scope: scopeOf(committeeId),
-        committeeId,
-        rules: [],
-        sums: { veterans: 0, newcomers: 0 },
-        lockedAt: null,
-        lockedById: null,
-        comment: null,
-        commentedAt: null,
-      };
-      keys.set(key, view);
-    }
-    return view;
+function tableView(
+  termId: string,
+  committeeId: string | null,
+  rules: Rule[],
+  table: PermanenceTableRow | undefined,
+): TableView {
+  return {
+    termId,
+    scope: scopeOf(committeeId),
+    committeeId,
+    rules: rules.sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key)),
+    sums: tableSums(rules),
+    lockedAt: table?.lockedAt ?? null,
+    lockedById: table?.lockedById ?? null,
+    comment: table?.comment ?? null,
+    commentedAt: table?.commentedAt ?? null,
   };
-  ensure(null);
-  for (const rule of rules) {
-    ensure(rule.committeeId).rules.push(rule);
-  }
-  for (const table of tables) {
-    const view = ensure(table.committeeId);
-    view.lockedAt = table.lockedAt;
-    view.lockedById = table.lockedById;
-    view.comment = table.comment;
-    view.commentedAt = table.commentedAt;
-  }
-  for (const view of keys.values()) {
-    view.rules.sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key));
-    view.sums = tableSums(view.rules);
-  }
-  return [...keys.values()];
 }
 
-export async function getTableView(ref: TableRef): Promise<TableView> {
-  const views = await listTableViews(ref.termId);
+/** Las tablas del término con sus reglas, sumas y bloqueo: la general primero, luego cada comité con reglas o bloqueo. */
+export async function listTableViews(termId: string): Promise<TableView[]> {
+  const rules = await loadRules(termId);
+  const tables = await listTables(termId);
+  const committeeIds = new Set([null, ...[...rules, ...tables].map((item) => item.committeeId)]);
+  return [...committeeIds].map((committeeId) =>
+    tableView(
+      termId,
+      committeeId,
+      rules.filter((rule) => rule.committeeId === committeeId),
+      tables.find((table) => table.committeeId === committeeId),
+    ),
+  );
+}
+
+export async function getTableView({ termId, committeeId }: TableRef): Promise<TableView> {
+  const views = await listTableViews(termId);
   return (
-    views.find((item) => item.committeeId === ref.committeeId) ?? {
-      ...ref,
-      scope: scopeOf(ref.committeeId),
-      rules: [],
-      sums: { veterans: 0, newcomers: 0 },
-      lockedAt: null,
-      lockedById: null,
-      comment: null,
-      commentedAt: null,
-    }
+    views.find((item) => item.committeeId === committeeId) ??
+    tableView(termId, committeeId, [], undefined)
   );
 }
 
@@ -159,12 +141,6 @@ async function assertEditable(ctx: CommandContext, ref: TableRef, context: RuleC
   if (table?.lockedAt) {
     throw new DomainError(t("T-731", { comité: ref.committeeId ?? "" }));
   }
-}
-
-function recompute(ctx: CommandContext, termId: string) {
-  return ctx.emit(
-    eventOf(permanenceRecompute, { termId }, { dedupeKey: `permanence:${termId}:*` }),
-  );
 }
 
 function toValues(ref: TableRef, input: RuleInput) {
@@ -204,13 +180,10 @@ export async function createRule(
       entityId: row.id,
       after: toValues(ref, input),
     });
-    await recompute(ctx, ref.termId);
+    await recomputeTerm(ctx, ref.termId);
     return row;
   } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new DomainError(t("T-729"), "key");
-    }
-    throw error;
+    throw isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
   }
 }
 
@@ -239,10 +212,7 @@ async function updateRule(
   try {
     await ctx.tx.update(permanenceRule).set(toValues(ref, input)).where(eq(permanenceRule.id, id));
   } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new DomainError(t("T-729"), "key");
-    }
-    throw error;
+    throw isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
   }
   await ctx.audit({
     action: "permanence-rule.updated",
@@ -251,21 +221,18 @@ async function updateRule(
     before: { key: before.key, weight: before.weight, params: before.params },
     after: toValues(ref, input),
   });
-  await recompute(ctx, ref.termId);
+  await recomputeTerm(ctx, ref.termId);
 }
 
 async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, context: RuleContext) {
   const before = await ruleOfTable(ctx, ref, id);
   await assertEditable(ctx, ref, context);
-  const [[scores], [credits], [bonuses]] = [
-    await ctx.tx.select({ n: count() }).from(leaderScore).where(eq(leaderScore.ruleId, id)),
-    await ctx.tx.select({ n: count() }).from(manualCredit).where(eq(manualCredit.ruleId, id)),
-    await ctx.tx
-      .select({ n: count() })
-      .from(permanenceBonusAllocation)
-      .where(eq(permanenceBonusAllocation.ruleId, id)),
-  ];
-  if ((scores?.n ?? 0) > 0 || (credits?.n ?? 0) > 0 || (bonuses?.n ?? 0) > 0) {
+  let uses = 0;
+  for (const table of [leaderScore, manualCredit, permanenceBonusAllocation]) {
+    const [row] = await ctx.tx.select({ n: count() }).from(table).where(eq(table.ruleId, id));
+    uses += row?.n ?? 0;
+  }
+  if (uses > 0) {
     throw new DomainError(t("T-732"));
   }
   await ctx.tx.delete(permanenceRule).where(eq(permanenceRule.id, id));
@@ -281,7 +248,7 @@ async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, contex
       weight: before.weight,
     },
   });
-  await recompute(ctx, ref.termId);
+  await recomputeTerm(ctx, ref.termId);
 }
 
 async function insertMany(
@@ -293,7 +260,7 @@ async function insertMany(
     return 0;
   }
   await ctx.tx.insert(permanenceRule).values(inputs.map((input) => toValues(ref, input)));
-  await recompute(ctx, ref.termId);
+  await recomputeTerm(ctx, ref.termId);
   return inputs.length;
 }
 
@@ -321,23 +288,12 @@ async function copyRules(
   if (source.length === 0) {
     throw new DomainError(t("T-734"));
   }
-  const inputs = source.map((row) =>
-    ruleInputSchema.parse({
-      key: row.key,
-      label: row.label,
-      description: row.description,
-      weight: row.weight,
-      appliesTo: row.appliesTo,
-      computation: row.computation,
-      params: row.params,
-      sortOrder: row.sortOrder,
-    }),
-  );
+  const inputs = source.map((row) => ruleInputSchema.parse(row));
   const n = await insertMany(ctx, ref, inputs);
   await ctx.audit({
     action: "permanence-rules.copied",
     entityType: "permanence_table",
-    entityId: `${ref.termId}:${ref.committeeId ?? "general"}`,
+    entityId: tableKey(ref),
     after: { fromTermId, rules: n },
   });
   return n;
@@ -358,7 +314,7 @@ async function applyTemplate(
   await ctx.audit({
     action: "permanence-rules.template",
     entityType: "permanence_table",
-    entityId: `${ref.termId}:${ref.committeeId ?? "general"}`,
+    entityId: tableKey(ref),
     after: { rules: n },
   });
   return n;
@@ -402,7 +358,7 @@ async function setTableLock(ctx: CommandContext, ref: TableRef, locked: boolean)
   await ctx.audit({
     action: locked ? "permanence-table.locked" : "permanence-table.unlocked",
     entityType: "permanence_table",
-    entityId: `${ref.termId}:${ref.committeeId ?? "general"}`,
+    entityId: tableKey(ref),
     after: { locked },
   });
 }
@@ -417,7 +373,7 @@ async function commentTable(ctx: CommandContext, ref: TableRef, comment: string)
   await ctx.audit({
     action: "permanence-table.commented",
     entityType: "permanence_table",
-    entityId: `${ref.termId}:${ref.committeeId ?? "general"}`,
+    entityId: tableKey(ref),
     after: { comment: trimmed },
   });
 }
@@ -449,15 +405,9 @@ export async function previewImpact(
     return null;
   }
   const people = await loadPeopleFacts(facts);
-  const rows: CommitteeResult[] = [];
-  for (const person of people) {
-    const result = computePerson(facts, person, now);
-    for (const item of result.results) {
-      if (committeeId === null || item.committeeId === committeeId) {
-        rows.push(item);
-      }
-    }
-  }
+  const rows = people
+    .flatMap((person) => computePerson(facts, person, now).results)
+    .filter((item) => committeeId === null || item.committeeId === committeeId);
   return { committeeId, ...distribution(rows) };
 }
 

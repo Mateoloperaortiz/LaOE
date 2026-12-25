@@ -4,10 +4,8 @@ import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { permanenceRecompute, workGroupMembershipChanged } from "@/domain-events/permanence";
+import { workGroupMembershipChanged } from "@/domain-events/permanence";
 import {
-  findMembersByEmails,
-  getMembershipRef,
   getPeopleByIds,
   listAppointmentsForTerm,
   listCommitteesByIds,
@@ -15,14 +13,15 @@ import {
   listTermRoster,
   lockMembershipCycles,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { resolveGroupEvent } from "./group-links";
-import { parseGroupCsv } from "./groups-pure";
 import { GROUP_CODE, groupParamsSchema, WORK_GROUP_KINDS } from "./params";
+import { recomputePerson } from "./recompute";
+
+export { hasCurrentCmlMembership } from "./work-committees";
 
 // Grupos de trabajo (ADR-036): comandos, siembra de los comités de trabajo, lecturas del admin,
 // importación desde CSV y los roles derivados de los datos.
@@ -34,6 +33,13 @@ export interface GroupRef {
   code: string | null;
 }
 
+const REF_COLUMNS = {
+  id: workGroup.id,
+  name: workGroup.name,
+  kind: workGroup.kind,
+  code: workGroup.code,
+};
+
 export interface MyGroupRoles {
   /** Grupos que la persona lidera en el término. */
   leads: GroupRef[];
@@ -44,14 +50,8 @@ export interface MyGroupRoles {
 /** Roles derivados de los datos (no permisos técnicos): líder o evaluador de grupos del término. */
 export async function listMyGroupRoles(personId: string, termId: string): Promise<MyGroupRoles> {
   const db = getDb();
-  const columns = {
-    id: workGroup.id,
-    name: workGroup.name,
-    kind: workGroup.kind,
-    code: workGroup.code,
-  };
   const leads = await db
-    .select(columns)
+    .select(REF_COLUMNS)
     .from(workGroup)
     .where(and(eq(workGroup.termId, termId), eq(workGroup.leaderPersonId, personId)))
     .orderBy(asc(workGroup.name));
@@ -63,7 +63,7 @@ export async function listMyGroupRoles(personId: string, termId: string): Promis
     evaluatorRows.length === 0
       ? []
       : await db
-          .select(columns)
+          .select(REF_COLUMNS)
           .from(workGroup)
           .where(
             and(
@@ -129,16 +129,6 @@ export interface GroupDetail {
   members: GroupMemberView[];
 }
 
-function recompute(ctx: CommandContext, termId: string, personId: string) {
-  return ctx.emit(
-    eventOf(
-      permanenceRecompute,
-      { termId, personId },
-      { dedupeKey: `permanence:${termId}:${personId}` },
-    ),
-  );
-}
-
 function toValues(input: GroupInput) {
   return {
     termId: input.termId,
@@ -149,6 +139,19 @@ function toValues(input: GroupInput) {
     eventId: input.eventId ?? null,
     leaderPersonId: input.leaderPersonId ?? null,
   };
+}
+
+/** El rechazo que se le muestra a GH si el grupo choca con otro; si no choca, el mismo error. */
+function groupConflict(error: unknown): unknown {
+  if (
+    isUniqueViolation(error, "work_group_macroevent_term_unique") ||
+    isUniqueViolation(error, "work_group_gap_macroevent_term_unique")
+  ) {
+    return new DomainError(t("T-2352"));
+  }
+  return isUniqueViolation(error, "work_group_code_unique")
+    ? new DomainError(t("T-758"), "code")
+    : error;
 }
 
 export async function createGroup(ctx: CommandContext, input: GroupInput): Promise<{ id: string }> {
@@ -169,16 +172,7 @@ export async function createGroup(ctx: CommandContext, input: GroupInput): Promi
     });
     return row;
   } catch (error) {
-    if (
-      isUniqueViolation(error, "work_group_macroevent_term_unique") ||
-      isUniqueViolation(error, "work_group_gap_macroevent_term_unique")
-    ) {
-      throw new DomainError(t("T-2352"));
-    }
-    if (isUniqueViolation(error, "work_group_code_unique")) {
-      throw new DomainError(t("T-758"), "code");
-    }
-    throw error;
+    throw groupConflict(error);
   }
 }
 
@@ -204,16 +198,7 @@ export async function updateGroup(
       .set({ ...toValues(input), termId: before.termId })
       .where(eq(workGroup.id, id));
   } catch (error) {
-    if (
-      isUniqueViolation(error, "work_group_macroevent_term_unique") ||
-      isUniqueViolation(error, "work_group_gap_macroevent_term_unique")
-    ) {
-      throw new DomainError(t("T-2352"));
-    }
-    if (isUniqueViolation(error, "work_group_code_unique")) {
-      throw new DomainError(t("T-758"), "code");
-    }
-    throw error;
+    throw groupConflict(error);
   }
   await ctx.audit({
     action: "work-group.updated",
@@ -260,9 +245,8 @@ export interface AddMembersContext {
 }
 
 /**
- * Por qué una persona no puede entrar al grupo, o `null` si puede: solo activos (T-752) y, en un
- * comité de trabajo, el tope por persona y término (T-2284). Es la misma comprobación para quien
- * agrega y para quien pregunta antes de aceptar una inscripción (ADR-116).
+ * Por qué una persona no puede entrar al grupo, o `null` si puede. Es la misma comprobación para
+ * quien agrega y para quien pregunta antes de aceptar una inscripción (ADR-116).
  */
 async function joinBlocker(
   exec: Executor,
@@ -273,7 +257,6 @@ async function joinBlocker(
   if (!person || person.status !== "ACTIVE") {
     return t("T-752", { nombre: person?.name ?? personId });
   }
-  // Nadie pertenece a más de dos comités de trabajo en un término (Est. art. 4 par. 3; ADR-060).
   if (group.kind === "WORK_COMMITTEE") {
     const [others] = await exec
       .select({ n: count() })
@@ -296,22 +279,16 @@ async function joinBlocker(
 }
 
 /**
- * Lo que responde permanence cuando crm pregunta, antes de aceptar una inscripción, si el grupo de
- * la convocatoria admite a la persona (ADR-037): el motivo, o `null` si entra. Es una lectura:
- * quien de verdad decide es `addMembers`, cuando corre el trabajo que la agrega.
+ * Lo que responde permanence cuando crm pregunta, antes de aceptar una inscripción, si el grupo
+ * admite a la persona (ADR-037). Quien de verdad decide es `addMembers`.
  */
 export async function groupJoinBlocker(groupId: string, personId: string): Promise<string | null> {
   const group = await getGroup(groupId);
   if (!group) {
     return t("T-032");
   }
-  const ref = (await listMembershipStatuses([personId])).get(personId);
-  return joinBlocker(
-    getDb(),
-    group,
-    personId,
-    ref ? { name: ref.fullName, status: ref.status } : undefined,
-  );
+  const { statuses } = await loadAddMembersContext([personId]);
+  return joinBlocker(getDb(), group, personId, statuses.get(personId));
 }
 
 export interface AddMembersResult {
@@ -323,10 +300,70 @@ export interface AddMembersResult {
   already: string[];
 }
 
+/** Avisa que la persona entró o salió del grupo y encola su recálculo. */
+async function membershipChanged(
+  ctx: CommandContext,
+  group: WorkGroupRow,
+  personId: string,
+  change: "JOINED" | "LEFT",
+): Promise<void> {
+  await ctx.emit(
+    eventOf(workGroupMembershipChanged, {
+      actorId: ctx.actor.personId,
+      personId,
+      termId: group.termId,
+      groupId: group.id,
+      groupName: group.name,
+      kind: group.kind,
+      change,
+    }),
+  );
+  await recomputePerson(ctx, group.termId, personId);
+}
+
 /**
- * Agrega personas al grupo (idempotente: quien ya está, se queda). Quien había salido vuelve a su
- * misma pertenencia, con la fecha de ingreso que tenía y pendiente de una evaluación nueva; la
- * anterior queda en la auditoría. Dice cuántas entraron, quiénes volvieron y quiénes ya estaban.
+ * Devuelve al grupo a quien había salido, con una evaluación nueva pendiente. La fila se toma porque
+ * una segunda alta a la vez tiene que esperar acá y encontrarla viva. `false` si ya estaba.
+ */
+async function returnMember(
+  ctx: CommandContext,
+  groupId: string,
+  personId: string,
+): Promise<boolean> {
+  const [existing] = await ctx.tx
+    .select()
+    .from(workGroupMembership)
+    .where(
+      and(eq(workGroupMembership.groupId, groupId), eq(workGroupMembership.personId, personId)),
+    )
+    .for("update");
+  if (!existing || existing.leftAt === null) {
+    return false;
+  }
+  await ctx.tx
+    .update(workGroupMembership)
+    .set({
+      leftAt: null,
+      evaluation: "PENDING",
+      evaluatedAt: null,
+      evaluatedById: null,
+      note: null,
+    })
+    .where(eq(workGroupMembership.id, existing.id));
+  const { leftAt, evaluation, evaluatedById, evaluatedAt, note } = existing;
+  await ctx.audit({
+    action: "work-group.member-returned",
+    entityType: "work_group_membership",
+    entityId: existing.id,
+    before: { leftAt, evaluation, evaluatedById, evaluatedAt, note },
+    after: { groupId, personId, evaluation: "PENDING" },
+  });
+  return true;
+}
+
+/**
+ * Agrega personas al grupo. Es idempotente: quien ya está, se queda, y quien había salido vuelve a su
+ * misma pertenencia, con la fecha de ingreso que tenía; su evaluación anterior queda en la auditoría.
  */
 export async function addMembers(
   ctx: CommandContext,
@@ -339,21 +376,6 @@ export async function addMembers(
     throw new DomainError(t("T-032"));
   }
   const result: AddMembersResult = { added: 0, returned: [], already: [] };
-  const joined = async (personId: string) => {
-    result.added += 1;
-    await ctx.emit(
-      eventOf(workGroupMembershipChanged, {
-        actorId: ctx.actor.personId,
-        personId,
-        termId: group.termId,
-        groupId,
-        groupName: group.name,
-        kind: group.kind,
-        change: "JOINED",
-      }),
-    );
-    await recompute(ctx, group.termId, personId);
-  };
   // En orden de id: dos altas con las mismas personas toman sus candados en el mismo orden.
   for (const personId of [...new Set(personIds)].sort()) {
     // Contar y escribir bajo el mismo candado: dos altas a la vez de la misma persona se esperan.
@@ -378,47 +400,14 @@ export async function addMembers(
         entityId: row.id,
         after: { groupId, personId },
       });
-      await joined(personId);
-      continue;
-    }
-    // Ya tiene fila en el grupo (el índice único es por grupo y persona): se toma, y si había salido
-    // vuelve a esa misma pertenencia. Una segunda alta a la vez espera acá y la encuentra viva.
-    const [existing] = await ctx.tx
-      .select()
-      .from(workGroupMembership)
-      .where(
-        and(eq(workGroupMembership.groupId, groupId), eq(workGroupMembership.personId, personId)),
-      )
-      .for("update");
-    if (!existing || existing.leftAt === null) {
+    } else if (await returnMember(ctx, groupId, personId)) {
+      result.returned.push(personId);
+    } else {
       result.already.push(personId);
       continue;
     }
-    await ctx.tx
-      .update(workGroupMembership)
-      .set({
-        leftAt: null,
-        evaluation: "PENDING",
-        evaluatedAt: null,
-        evaluatedById: null,
-        note: null,
-      })
-      .where(eq(workGroupMembership.id, existing.id));
-    result.returned.push(personId);
-    await ctx.audit({
-      action: "work-group.member-returned",
-      entityType: "work_group_membership",
-      entityId: existing.id,
-      before: {
-        leftAt: existing.leftAt,
-        evaluation: existing.evaluation,
-        evaluatedById: existing.evaluatedById,
-        evaluatedAt: existing.evaluatedAt,
-        note: existing.note,
-      },
-      after: { groupId, personId, evaluation: "PENDING" },
-    });
-    await joined(personId);
+    result.added += 1;
+    await membershipChanged(ctx, group, personId, "JOINED");
   }
   return result;
 }
@@ -458,18 +447,7 @@ export async function removeMember(
     entityId: row.id,
     after: { groupId, personId },
   });
-  await ctx.emit(
-    eventOf(workGroupMembershipChanged, {
-      actorId: ctx.actor.personId,
-      personId,
-      termId: group.termId,
-      groupId,
-      groupName: group.name,
-      kind: group.kind,
-      change: "LEFT",
-    }),
-  );
-  await recompute(ctx, group.termId, personId);
+  await membershipChanged(ctx, group, personId, "LEFT");
   return true;
 }
 
@@ -497,32 +475,21 @@ export async function seedWorkCommittees(
   termId: string,
   appointments: ReadonlyArray<{ personId: string; kind: string }>,
 ): Promise<number> {
-  const existing = new Set(
-    (
-      await ctx.tx
-        .select({ code: workGroup.code })
-        .from(workGroup)
-        .where(and(eq(workGroup.termId, termId), eq(workGroup.kind, "WORK_COMMITTEE")))
-    ).map((row) => row.code),
-  );
-  let created = 0;
-  for (const item of WORK_COMMITTEES) {
-    if (existing.has(item.code)) {
-      continue;
-    }
-    const leader = item.leaderKind
-      ? (appointments.find((a) => a.kind === item.leaderKind)?.personId ?? null)
-      : null;
+  const existing = await ctx.tx
+    .select({ code: workGroup.code })
+    .from(workGroup)
+    .where(and(eq(workGroup.termId, termId), eq(workGroup.kind, "WORK_COMMITTEE")));
+  const missing = WORK_COMMITTEES.filter(({ code }) => !existing.some((row) => row.code === code));
+  for (const { code, name, leaderKind } of missing) {
     await createGroup(ctx, {
       termId,
       kind: "WORK_COMMITTEE",
-      name: item.name,
-      code: item.code,
-      leaderPersonId: leader ?? undefined,
+      name,
+      code,
+      leaderPersonId: appointments.find((item) => item.kind === leaderKind)?.personId,
     });
-    created += 1;
   }
-  return created;
+  return missing.length;
 }
 
 // ── Lecturas para el admin (F4-T4) ────────────────────────────────────────────────────────────
@@ -539,25 +506,23 @@ export async function listGroups(
   params: GroupListParams,
 ): Promise<{ rows: GroupListRow[]; total: number }> {
   const db = getDb();
+  const kind = WORK_GROUP_KINDS.find((item) => item === params.kind);
   const where = and(
     params.termId ? eq(workGroup.termId, params.termId) : undefined,
-    params.kind && (WORK_GROUP_KINDS as readonly string[]).includes(params.kind)
-      ? eq(workGroup.kind, params.kind as (typeof WORK_GROUP_KINDS)[number])
-      : undefined,
+    kind ? eq(workGroup.kind, kind) : undefined,
     params.q ? ilike(workGroup.name, `%${params.q}%`) : undefined,
   );
-  const [rows, [total]] = [
-    await db
-      .select()
-      .from(workGroup)
-      .where(where)
-      .orderBy(asc(workGroup.kind), asc(workGroup.name))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    await db.select({ n: count() }).from(workGroup).where(where),
-  ];
+  const rows = await db
+    .select()
+    .from(workGroup)
+    .where(where)
+    .orderBy(asc(workGroup.kind), asc(workGroup.name))
+    .limit(params.pageSize)
+    .offset((params.page - 1) * params.pageSize);
+  const [counted] = await db.select({ n: count() }).from(workGroup).where(where);
+  const total = counted?.n ?? 0;
   if (rows.length === 0) {
-    return { rows: [], total: total?.n ?? 0 };
+    return { rows: [], total };
   }
   const ids = rows.map((row) => row.id);
   const members = await db
@@ -575,7 +540,7 @@ export async function listGroups(
     .where(inArray(workGroupEvaluator.groupId, ids))
     .groupBy(workGroupEvaluator.groupId);
   const leaders = await getPeopleByIds(
-    rows.map((row) => row.leaderPersonId).filter((id): id is string => id !== null),
+    rows.flatMap((row) => (row.leaderPersonId ? [row.leaderPersonId] : [])),
   );
   const memberCounts = new Map(members.map((row) => [row.groupId, row]));
   const evaluatorCounts = new Map(evaluators.map((row) => [row.groupId, row.total]));
@@ -587,7 +552,7 @@ export async function listGroups(
       pending: Number(memberCounts.get(row.id)?.pending ?? 0),
       evaluators: evaluatorCounts.get(row.id) ?? 0,
     })),
-    total: total?.n ?? 0,
+    total,
   };
 }
 
@@ -641,14 +606,14 @@ export async function getGroupDetail(id: string): Promise<GroupDetail | null> {
     .from(workGroupMembership)
     .where(eq(workGroupMembership.groupId, id))
     .orderBy(asc(workGroupMembership.joinedAt));
-  const ids = new Set<string>();
-  for (const row of evaluatorRows) ids.add(row.personId);
-  for (const row of memberRows) {
-    ids.add(row.personId);
-    if (row.evaluatedById) ids.add(row.evaluatedById);
-  }
-  if (group.leaderPersonId) ids.add(group.leaderPersonId);
-  const people = await getPeopleByIds([...ids]);
+  const mentioned = [
+    ...evaluatorRows.map((row) => row.personId),
+    ...memberRows.flatMap((row) => [row.personId, row.evaluatedById]),
+    group.leaderPersonId,
+  ];
+  const people = await getPeopleByIds([
+    ...new Set(mentioned.filter((personId) => personId !== null)),
+  ]);
   const name = (personId: string | null) =>
     personId ? (people.get(personId)?.fullName ?? "") : "";
   const memberIds = memberRows.map((row) => row.personId);
@@ -685,62 +650,6 @@ export async function getGroupDetail(id: string): Promise<GroupDetail | null> {
   };
 }
 
-// ── Importación de miembros desde un CSV de correos ──────────────────────────────────────────
-
-export interface ImportPreviewRow {
-  email: string;
-  personId: string | null;
-  name: string;
-  outcome: "ADD" | "ALREADY" | "INACTIVE" | "UNKNOWN";
-}
-
-export interface ImportPreview {
-  rows: ImportPreviewRow[];
-  add: number;
-  already: number;
-  inactive: number;
-  unknown: number;
-}
-
-/** Lee el CSV (columna CORREO), cruza con el roster y clasifica cada fila; no escribe nada. */
-export async function previewMemberImport(
-  groupId: string,
-  csvText: string,
-): Promise<ImportPreview> {
-  const emails = parseGroupCsv(csvText);
-  if (emails.length === 0) {
-    throw new DomainError(t("T-755"));
-  }
-  const detail = await getGroupDetail(groupId);
-  if (!detail) {
-    throw new DomainError(t("T-032"));
-  }
-  const current = new Set(
-    detail.members.filter((member) => member.leftAt === null).map((member) => member.personId),
-  );
-  const found = await findMembersByEmails(emails);
-  const rows: ImportPreviewRow[] = emails.map((email) => {
-    const person = found.get(email);
-    if (!person) {
-      return { email, personId: null, name: "", outcome: "UNKNOWN" };
-    }
-    if (current.has(person.id)) {
-      return { email, personId: person.id, name: person.fullName, outcome: "ALREADY" };
-    }
-    if (person.status !== "ACTIVE") {
-      return { email, personId: person.id, name: person.fullName, outcome: "INACTIVE" };
-    }
-    return { email, personId: person.id, name: person.fullName, outcome: "ADD" };
-  });
-  return {
-    rows,
-    add: rows.filter((row) => row.outcome === "ADD").length,
-    already: rows.filter((row) => row.outcome === "ALREADY").length,
-    inactive: rows.filter((row) => row.outcome === "INACTIVE").length,
-    unknown: rows.filter((row) => row.outcome === "UNKNOWN").length,
-  };
-}
-
 // ── Wrappers ─────────────────────────────────────────────────────────────────────────────────
 
 export function createGroupAs(actor: Actor, input: GroupInput) {
@@ -755,43 +664,22 @@ export function setEvaluatorsAs(actor: Actor, groupId: string, personIds: string
   return runCommand(actor, (ctx) => setEvaluators(ctx, groupId, personIds));
 }
 
-export async function addMembersAs(actor: Actor, groupId: string, personIds: string[]) {
+export async function loadAddMembersContext(personIds: string[]): Promise<AddMembersContext> {
   const refs = await listMembershipStatuses(personIds);
-  const statuses = new Map(
-    [...refs].map(([id, ref]) => [id, { name: ref.fullName, status: ref.status }]),
-  );
-  return runCommand(actor, (ctx) => addMembers(ctx, groupId, personIds, { statuses }));
+  return {
+    statuses: new Map(
+      [...refs].map(([id, ref]) => [id, { name: ref.fullName, status: ref.status }]),
+    ),
+  };
+}
+
+export async function addMembersAs(actor: Actor, groupId: string, personIds: string[]) {
+  const context = await loadAddMembersContext(personIds);
+  return runCommand(actor, (ctx) => addMembers(ctx, groupId, personIds, context));
 }
 
 export function removeMemberAs(actor: Actor, groupId: string, personId: string) {
   return runCommand(actor, (ctx) => removeMember(ctx, groupId, personId));
-}
-
-/** Aplica la vista previa: solo las filas ADD. Devuelve la vista con lo que de verdad entró. */
-export async function applyMemberImportAs(actor: Actor, groupId: string, csvText: string) {
-  const preview = await previewMemberImport(groupId, csvText);
-  const ids = preview.rows
-    .filter((row) => row.outcome === "ADD")
-    .map((row) => row.personId)
-    .filter((id): id is string => id !== null);
-  if (ids.length === 0) {
-    return { ...preview, added: 0 };
-  }
-  const result = await addMembersAs(actor, groupId, ids);
-  // Quien entró por otro lado entre la vista previa y el clic ya estaba: la pantalla lo dice así.
-  const already = new Set(result.already);
-  const rows = preview.rows.map((row) =>
-    row.personId !== null && already.has(row.personId)
-      ? { ...row, outcome: "ALREADY" as const }
-      : row,
-  );
-  return {
-    ...preview,
-    rows,
-    add: rows.filter((row) => row.outcome === "ADD").length,
-    already: rows.filter((row) => row.outcome === "ALREADY").length,
-    added: result.added,
-  };
 }
 
 export async function seedWorkCommitteesAs(actor: Actor, termId: string): Promise<number> {
@@ -803,18 +691,11 @@ export async function seedWorkCommitteesAs(actor: Actor, termId: string): Promis
 // compone con estas referencias.
 
 export async function listGroupRefs(ids: string[]): Promise<Map<string, GroupRef>> {
-  const map = new Map<string, GroupRef>();
   if (ids.length === 0) {
-    return map;
+    return new Map();
   }
-  const rows = await getDb()
-    .select({ id: workGroup.id, name: workGroup.name, kind: workGroup.kind, code: workGroup.code })
-    .from(workGroup)
-    .where(inArray(workGroup.id, ids));
-  for (const row of rows) {
-    map.set(row.id, row);
-  }
-  return map;
+  const rows = await getDb().select(REF_COLUMNS).from(workGroup).where(inArray(workGroup.id, ids));
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 /** Grupos de un término (o de todos) como opciones "código o nombre" para el kit de convocatorias. */
@@ -822,13 +703,7 @@ export async function listGroupOptions(
   termId?: string,
 ): Promise<Array<GroupRef & { termId: string }>> {
   return getDb()
-    .select({
-      id: workGroup.id,
-      name: workGroup.name,
-      kind: workGroup.kind,
-      code: workGroup.code,
-      termId: workGroup.termId,
-    })
+    .select({ ...REF_COLUMNS, termId: workGroup.termId })
     .from(workGroup)
     .where(termId ? eq(workGroup.termId, termId) : undefined)
     .orderBy(asc(workGroup.name));
@@ -841,120 +716,4 @@ export async function listGroupIdsOf(personId: string): Promise<string[]> {
     .from(workGroupMembership)
     .where(and(eq(workGroupMembership.personId, personId), isNull(workGroupMembership.leftAt)));
   return rows.map((row) => row.groupId);
-}
-
-/** Términos en los que la persona perteneció a un comité de trabajo (Regl. art. 23.5; ADR-060). */
-export async function listWorkCommitteeTermIds(personId: string): Promise<string[]> {
-  const rows = await getDb()
-    .selectDistinct({ termId: workGroup.termId })
-    .from(workGroupMembership)
-    .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-    .where(and(eq(workGroupMembership.personId, personId), eq(workGroup.kind, "WORK_COMMITTEE")));
-  return rows.map((row) => row.termId);
-}
-
-/** Pertenencia operativa al CML del término, sin conceder permisos del resto de permanencia. */
-export async function hasCurrentCmlMembership(
-  personId: string,
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  const current = await getCurrentTerm(new Date(), exec);
-  if (current?.id !== termId) return false;
-  return hasCmlMembershipInTerm(personId, termId, exec);
-}
-
-/** La composición ya resolvió el término: conserva la pertenencia viva y el estado operativo. */
-export async function hasCmlMembershipInTerm(
-  personId: string,
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  return hasWorkCommitteeMembership(personId, termId, "CML", exec);
-}
-
-/** Acompañamiento Financiero vigente en el semestre, con membresía operativa (ADR-220). */
-export function isCafMember(personId: string, termId: string, exec: Executor = getDb()) {
-  return hasWorkCommitteeMembership(personId, termId, "CAF", exec);
-}
-
-export async function hasWorkCommitteeMembership(
-  personId: string,
-  termId: string,
-  code: "CCM" | "CML" | "CAF",
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  const member = await getMembershipRef(personId, exec);
-  if (!member || !["ACTIVE", "HONORARY"].includes(member.status)) return false;
-  const [row] = await exec
-    .select({ id: workGroupMembership.id })
-    .from(workGroupMembership)
-    .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-    .where(
-      and(
-        eq(workGroupMembership.personId, personId),
-        eq(workGroup.termId, termId),
-        eq(workGroup.kind, "WORK_COMMITTEE"),
-        eq(workGroup.code, code),
-        isNull(workGroupMembership.leftAt),
-      ),
-    )
-    .limit(1);
-  return row !== undefined;
-}
-
-/**
- * Quiénes están en el término en el comité de trabajo de ese código, con la misma regla que
- * `hasWorkCommitteeMembership`: pertenencia viva y membresía activa u honoraria. Los avisos del
- * acompañamiento de Mercadeo van al CCM (ADR-203).
- */
-export async function listWorkCommitteeMemberIds(
-  termId: string,
-  code: "CCM" | "CML" | "CAF",
-  exec: Executor = getDb(),
-): Promise<string[]> {
-  const rows = await exec
-    .selectDistinct({ personId: workGroupMembership.personId })
-    .from(workGroupMembership)
-    .innerJoin(workGroup, eq(workGroup.id, workGroupMembership.groupId))
-    .where(
-      and(
-        eq(workGroup.termId, termId),
-        eq(workGroup.kind, "WORK_COMMITTEE"),
-        eq(workGroup.code, code),
-        isNull(workGroupMembership.leftAt),
-      ),
-    )
-    .orderBy(asc(workGroupMembership.personId));
-  const members: string[] = [];
-  for (const { personId } of rows) {
-    const member = await getMembershipRef(personId, exec);
-    if (member && ["ACTIVE", "HONORARY"].includes(member.status)) members.push(personId);
-  }
-  return members;
-}
-
-/**
- * Si la persona lidera en el término el comité de trabajo de ese código. Quien lidera el Athletic
- * maneja sus pronósticos (ADR-197).
- */
-export async function leadsWorkCommittee(
-  personId: string,
-  termId: string,
-  code: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  const [row] = await exec
-    .select({ id: workGroup.id })
-    .from(workGroup)
-    .where(
-      and(
-        eq(workGroup.termId, termId),
-        eq(workGroup.kind, "WORK_COMMITTEE"),
-        eq(workGroup.code, code),
-        eq(workGroup.leaderPersonId, personId),
-      ),
-    )
-    .limit(1);
-  return Boolean(row);
 }

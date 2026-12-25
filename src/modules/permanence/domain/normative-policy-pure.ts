@@ -1,4 +1,4 @@
-import type { PermanenceConfig } from "./permanence-pure";
+import type { PermanenceConfig } from "./permanence-types";
 
 /** Estatutos art. 7.5, ADR-157. La vigencia sigue el código, no fechas editables. */
 export function probationMarginsForTerm(

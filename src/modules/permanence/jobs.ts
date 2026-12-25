@@ -61,8 +61,7 @@ onEvent(committeeMembershipChanged, async ({ personId, termId }) => {
   await enqueueRecompute(termId, personId);
 });
 
-// Condición de prueba fijada por el cierre o por ADMIN desde la Persona 360 (ADR-056): la persona en
-// ese término, para que el umbral nuevo se vea sin esperar al programado diario.
+// Condición de prueba (ADR-056): sin esperar al programado diario.
 onEvent(membershipTermChanged, async ({ personId, termId }) => {
   await enqueueRecompute(termId, personId);
 });
@@ -117,12 +116,9 @@ onEvent(permanenceClosed, async ({ termId, nextTermId }, ctx) => {
   ctx.log.info({ termId, nextTermId, applied }, "decisiones de permanencia aplicadas");
 });
 
-// Una inscripción aceptada a una convocatoria interna entra al grupo (ADR-037): idempotente ("quien
-// ya está, se queda") y solo activos; `addMembers` encola el recompute de la persona. Aceptar ya
-// comprobó que el grupo admitía a la persona (ADR-116). Si acá el dominio dice que no, la condición
-// cambió entre aceptar y este trabajo: reintentar no la arregla y el evento moriría en dead letter.
-// El trabajo avisa con `work-group-admission.failed`, del que crm abre la tarea para GH, y termina.
-// Un error que no es de dominio sí se relanza: ese se reintenta.
+// Una inscripción aceptada a una convocatoria interna entra al grupo (ADR-037). Si acá el dominio dice
+// que no, la condición cambió después de aceptar y reintentar no la arregla: se avisa, crm abre la
+// tarea para GH y el trabajo termina. Un error que no es de dominio sí se reintenta.
 onEvent(
   callEntryChanged,
   async ({ groupId, personId, status, actorId, callId, callTitle }, ctx) => {

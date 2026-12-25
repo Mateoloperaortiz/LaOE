@@ -3,16 +3,13 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import {
-  leaderScoreRecorded,
-  manualCreditGranted,
-  permanenceRecompute,
-} from "@/domain-events/permanence";
+import { leaderScoreRecorded, manualCreditGranted } from "@/domain-events/permanence";
 import { isInInternalRoster } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { leaderScore, manualCredit, permanenceRule } from "../schema";
+import { recomputePerson } from "./recompute";
 import { getRule, rulesWhere, type TableRef } from "./rules";
 
 // Puntajes del líder (ADR-026) y créditos manuales de GH (ADR-025): siempre acotados al peso del
@@ -37,16 +34,6 @@ interface LeaderScoreContext {
   closed: boolean;
 }
 
-function recompute(ctx: CommandContext, termId: string, personId: string) {
-  return ctx.emit(
-    eventOf(
-      permanenceRecompute,
-      { termId, personId },
-      { dedupeKey: `permanence:${termId}:${personId}` },
-    ),
-  );
-}
-
 export async function scoreCriterion(
   ctx: CommandContext,
   ref: TableRef,
@@ -65,9 +52,7 @@ export async function scoreCriterion(
   if (!rule || rule.computation !== "LEADER_SCORE") {
     throw new DomainError(t("T-777"));
   }
-  // ADR-122: que la persona esté en el roster del comité se lee aquí, con el comité y el término de
-  // la regla, que ya salió filtrada por la tabla de la página. La tabla general no tiene comité y
-  // por eso no tiene a quién puntuar.
+  // La tabla general no tiene comité y por eso no tiene a quién puntuar.
   const inCommittee =
     rule.committeeId !== null &&
     (await isInInternalRoster(ctx.tx, input.personId, {
@@ -117,7 +102,7 @@ export async function scoreCriterion(
       note: input.note,
     }),
   );
-  await recompute(ctx, rule.termId, input.personId);
+  await recomputePerson(ctx, rule.termId, input.personId);
 }
 
 export const manualCreditInputSchema = z.object({
@@ -179,7 +164,7 @@ export async function grantManualCredit(
       reason: input.reason,
     }),
   );
-  await recompute(ctx, rule.termId, input.personId);
+  await recomputePerson(ctx, rule.termId, input.personId);
 }
 
 interface LeaderScoreView {
@@ -248,23 +233,17 @@ export async function listManualCredits(
 
 // Wrappers: leen el término y, en los créditos de GH, la regla antes de la transacción.
 
-/**
- * `ref` es la tabla del comité que autorizó la página. `names` trae solo los nombres para el texto
- * del error: que la persona sea del comité lo lee el comando.
- */
+/** `ref` es la tabla del comité que autorizó la página. */
 export async function scoreCriterionAs(
   actor: Actor,
   ref: TableRef,
   input: LeaderScoreInput,
-  names: { personName: string; committeeName: string },
+  names: Omit<LeaderScoreContext, "closed">,
 ): Promise<void> {
   const term = await getTerm(ref.termId);
-  const context: LeaderScoreContext = {
-    personName: names.personName,
-    committeeName: names.committeeName,
-    closed: term?.permanenceClosedAt !== null,
-  };
-  return runCommand(actor, (ctx) => scoreCriterion(ctx, ref, input, context));
+  return runCommand(actor, (ctx) =>
+    scoreCriterion(ctx, ref, input, { ...names, closed: term?.permanenceClosedAt !== null }),
+  );
 }
 
 export async function grantManualCreditAs(actor: Actor, input: ManualCreditInput): Promise<void> {
