@@ -1,6 +1,6 @@
 import "server-only";
 import { parseDayKey } from "@/app/_lib/calendar-grid";
-import { type SpaceBookingView, spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
+import { spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
 import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
 import { todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn, mondayOf } from "@/shared/lib/dates-pure";
@@ -37,18 +37,5 @@ export async function loadSpaces(personId: string, day: string) {
     offered: catalog.spaces.filter((space) => space.active),
     /** Sin espacios que manejar, pedir ni consultar. */
     empty: !catalog.manager && !catalog.sources.length && !bookings.length,
-  };
-}
-
-/** Qué se puede hacer con una reserva: quien la pidió y quien maneja los espacios. */
-export function bookingActions(booking: SpaceBookingView, personId: string, manager: boolean) {
-  const pending = !booking.release && booking.status === "PENDING";
-  const approved = !booking.release && booking.status === "APPROVED";
-  const own = booking.requesterId === personId;
-  return {
-    withdraw: own && pending,
-    cancel: own && approved && booking.endsAt > new Date(),
-    revoke: manager && approved,
-    decide: manager && pending,
   };
 }

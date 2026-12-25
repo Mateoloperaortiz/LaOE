@@ -1,4 +1,3 @@
-import { bookingActions } from "@/app/_reads/coordination";
 import { SPACE_BOOKING_RELEASES, type SpaceBookingView } from "@/modules/inventory";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
@@ -11,15 +10,7 @@ import {
 } from "../actions";
 import { LabeledText } from "./LabeledText";
 
-export function SpaceBooking({
-  booking,
-  personId,
-  manager,
-}: {
-  booking: SpaceBookingView;
-  personId: string;
-  manager: boolean;
-}) {
+export function SpaceBooking({ booking }: { booking: SpaceBookingView }) {
   const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES);
   return (
     <article id={booking.id} className="grid gap-2 rounded-tarjeta bg-superficie p-4">
@@ -49,18 +40,13 @@ export function SpaceBooking({
           {formatDateTime(booking.releasedAt)} {booking.releaseNote}
         </p>
       )}
-      <BookingActions booking={booking} can={bookingActions(booking, personId, manager)} />
+      <BookingActions booking={booking} />
     </article>
   );
 }
 
-function BookingActions({
-  booking,
-  can,
-}: {
-  booking: SpaceBookingView;
-  can: ReturnType<typeof bookingActions>;
-}) {
+function BookingActions({ booking }: { booking: SpaceBookingView }) {
+  const { can } = booking;
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
   const [, , , , , , , , , decisionNote, approve, reject] = tList("T-5197");
   return (

@@ -299,6 +299,22 @@ export function revokeSpaceAs(actor: Actor, id: string, rawNote: string, now = n
   });
 }
 
+/**
+ * Qué se puede hacer con una reserva: quien la pidió y quien maneja los espacios. El comando lo
+ * vuelve a comprobar, y a quien la pidió le exige además su cargo de Logística vigente.
+ */
+function bookingActions(booking: Booking, personId: string, manages: boolean, now: Date) {
+  const pending = !booking.release && booking.status === "PENDING";
+  const approved = !booking.release && booking.status === "APPROVED";
+  const own = booking.requesterId === personId;
+  return {
+    withdraw: own && pending,
+    cancel: own && approved && booking.endsAt > now,
+    revoke: manages && approved,
+    decide: manages && pending,
+  };
+}
+
 export async function spaceBookingsFor(personId: string, { pendingOnly = false } = {}) {
   const manager = await currentInventoryManagerRole(personId);
   const rows = await getDb()
@@ -315,8 +331,10 @@ export async function spaceBookingsFor(personId: string, { pendingOnly = false }
   const people = await getPeopleByIds(
     rows.flatMap(({ booking: r }) => [r.requesterId, r.decidedById, r.releasedById]),
   );
+  const now = new Date();
   return rows.map(({ booking: r, name }) => ({
     ...r,
+    can: bookingActions(r, personId, manager !== null, now),
     name,
     requesterName: people.get(r.requesterId)?.fullName,
     decidedByName: people.get(r.decidedById ?? "")?.fullName,

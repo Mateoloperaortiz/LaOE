@@ -5,12 +5,7 @@ import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { parseDayKey } from "@/app/_lib/calendar-grid";
 import { sourceParam } from "@/app/_lib/source-param";
 import { spaceRequest } from "@/app/_lib/space-request";
-import {
-  bookingActions,
-  loadConflicts,
-  loadSpaces,
-  requestedWeek,
-} from "@/app/_reads/coordination";
+import { loadConflicts, loadSpaces, requestedWeek } from "@/app/_reads/coordination";
 import type { Actor } from "@/modules/identity";
 import {
   addSpaceAs,
@@ -145,13 +140,8 @@ function bookingRow(booking: SpaceBookingView): MobileRow {
   };
 }
 
-function bookingActionRows(
-  booking: SpaceBookingView,
-  day: string,
-  actor: Actor,
-  manager: boolean,
-): MobileRow[] {
-  const can = bookingActions(booking, actor.personId, manager);
+function bookingActionRows(booking: SpaceBookingView, day: string): MobileRow[] {
+  const { can } = booking;
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
   const [, , , , , , , , , note, approve, reject] = tList("T-5197");
   const values = { id: booking.id, fecha: day };
@@ -171,7 +161,7 @@ function bookingActionRows(
   ];
 }
 
-function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection[] {
+function spaceSections(day: string, loaded: Spaces): MobileSection[] {
   const { spaces, booked, bookings, manager, empty } = loaded;
   if (empty) return [];
   const [, , , , , , , title, none] = tList("T-5197");
@@ -190,10 +180,7 @@ function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection
       id: "bookings",
       title,
       rows: rowsOr(
-        bookings.flatMap((booking) => [
-          bookingRow(booking),
-          ...bookingActionRows(booking, day, actor, manager),
-        ]),
+        bookings.flatMap((booking) => [bookingRow(booking), ...bookingActionRows(booking, day)]),
         none,
       ),
     },
@@ -271,7 +258,7 @@ export async function coordinationScreen(actor: Actor, url: URL): Promise<Mobile
           noReports,
         ),
       },
-      ...spaceSections(actor, day, spaces),
+      ...spaceSections(day, spaces),
     ],
   };
 }
