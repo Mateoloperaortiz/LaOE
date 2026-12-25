@@ -7,7 +7,7 @@ import { z } from "zod";
 import { attempt } from "@/app/_lib/action";
 import type { CommandActor } from "@/app/_lib/actor";
 import { requireAreaContext } from "@/app/_lib/area-actor";
-import { formRecordId, formText } from "@/app/_lib/form";
+import { formDecision, formRecordId, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { decideCreativeAs } from "@/modules/comms";
 import {
@@ -61,10 +61,7 @@ export async function decideApprovalAction(formData: FormData): Promise<void> {
     redirect(PAGE);
   }
   await run(formData, approvalParam(kind), (actor, id) =>
-    DECIDE[kind](actor, id, {
-      decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(formData, "decision")),
-      note: formText(formData, "note"),
-    }),
+    DECIDE[kind](actor, id, formDecision(formData)),
   );
 }
 

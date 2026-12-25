@@ -11,7 +11,7 @@ import { CardGroup, CompetitionCard, ExcuseCard, LoanCard, OccasionCard } from "
 // cosa con el paso a su pantalla de siempre.
 
 const [title, intro] = tList("T-4909");
-export const metadata: Metadata = { title: title };
+export const metadata: Metadata = { title };
 
 export default async function FieldDayPage({ searchParams }: PageProps<"/admin/campo">) {
   const roles = await requireAdminAreaRoles("/admin/campo");

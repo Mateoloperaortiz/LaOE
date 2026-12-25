@@ -19,7 +19,7 @@ import { DecisionFacts } from "../../_ui/DecisionFacts";
 // que lo pidió.
 
 const [, title] = tList("T-5114");
-export const metadata: Metadata = { title: title };
+export const metadata: Metadata = { title };
 
 export default async function Page({ params }: PageProps<"/admin/avales/[id]/imprimir">) {
   const { id } = await params;

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { type CommandActor, requireActorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formDecision, formText } from "@/app/_lib/form";
 import { inventoryRange } from "@/app/_lib/inventory-range";
 import {
   addSpaceAs,
@@ -69,12 +69,7 @@ export async function requestSpaceAction(form: FormData) {
   });
 }
 export async function decideSpaceAction(form: FormData) {
-  return submit(form, (actor) =>
-    decideSpaceAs(actor, formText(form, "id"), {
-      decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(form, "decision")),
-      note: formText(form, "note"),
-    }),
-  );
+  return submit(form, (actor) => decideSpaceAs(actor, formText(form, "id"), formDecision(form)));
 }
 export async function withdrawSpaceAction(form: FormData) {
   return submit(form, (actor) => withdrawSpaceAs(actor, formText(form, "id")));
