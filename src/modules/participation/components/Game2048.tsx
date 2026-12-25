@@ -198,7 +198,8 @@ type Props = {
   onFinish: (input: FinishGame2048Input) => Promise<Game2048Result>;
 };
 
-export function Game2048({ initial, onStart, onFinish }: Props) {
+/** La partida en curso y lo que se puede hacer con ella. */
+function useGame2048({ initial, onStart, onFinish }: Props) {
   const router = useRouter();
   const { message, setMessage, retry, setRetry, pending, ask } =
     useGameRequest<FinishGame2048Input>("T-2662");
@@ -207,7 +208,6 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
   const [announce, setAnnounce] = useState("");
   const [creditedToday, setCreditedToday] = useState(initial.credited !== null);
   const playing = live !== null && !resuming && !done;
-  const shown = live?.state ?? done;
 
   function fail(reason: Game2048Denial) {
     setMessage(t(ERROR_COPY[reason]));
@@ -266,6 +266,29 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
     }
   }
 
+  return {
+    live,
+    resuming,
+    playing,
+    done,
+    creditedToday,
+    status: message || announce,
+    pending,
+    retry,
+    send,
+    finish,
+    begin,
+    move,
+    keepGoing,
+  };
+}
+
+export function Game2048(props: Props) {
+  const { initial } = props;
+  const game = useGame2048(props);
+  const { live, done, pending, retry, move } = game;
+  const shown = live?.state ?? done;
+
   return (
     <section
       id="game2048"
@@ -285,17 +308,17 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
 
       <Board board={live?.state.board ?? EMPTY} onMove={move} />
 
-      {playing ? <ArrowPad onMove={move} /> : null}
+      {game.playing ? <ArrowPad onMove={move} /> : null}
 
       <output aria-live="polite" className="block min-h-6 text-sm font-semibold">
-        {message || announce}
+        {game.status}
       </output>
 
       {done ? (
         <p className="text-sm font-semibold">
           {done.points > 0
             ? t("T-2651", { premio: prizeLabel(done.points) })
-            : creditedToday
+            : game.creditedToday
               ? t("T-2653")
               : t("T-2652")}
         </p>
@@ -303,19 +326,19 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
 
       <div className="flex flex-wrap gap-2">
         {retry ? (
-          <button type="button" onClick={() => send(retry)} className="boton-primario">
+          <button type="button" onClick={() => game.send(retry)} className="boton-primario">
             {t("T-2663")}
           </button>
         ) : null}
-        {resuming && live ? (
+        {game.resuming && live ? (
           <GameQuestion
             text={t("T-2646")}
-            primary={{ label: t("T-2647"), onClick: keepGoing }}
-            secondary={{ label: t("T-2648"), onClick: () => finish(live) }}
+            primary={{ label: t("T-2647"), onClick: game.keepGoing }}
+            secondary={{ label: t("T-2648"), onClick: () => game.finish(live) }}
           />
         ) : null}
         {!live && initial.availability === "AVAILABLE" && !retry ? (
-          <button type="button" onClick={begin} disabled={pending} className="boton-primario">
+          <button type="button" onClick={game.begin} disabled={pending} className="boton-primario">
             {pending ? t("T-2634") : t("T-2633")}
           </button>
         ) : null}

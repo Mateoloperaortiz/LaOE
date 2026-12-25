@@ -121,8 +121,8 @@ type Props = {
   onSubmit: (input: SubmitColorRoundInput) => Promise<ColorResult>;
 };
 
-/** La casa decide secuencia, precisión y premio. La UI sólo observa y envía mezclas HSL. */
-export function ColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
+/** La partida del día y los pedidos a la casa. */
+function useColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
   const router = useRouter();
   const { message, setMessage, retry, setRetry, sending, pending, ask } =
     useGameRequest<Request>("T-3519");
@@ -134,10 +134,6 @@ export function ColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
   const [creditedToday, setCreditedToday] = useState(Boolean(initial.credited));
   const [watched, setWatched] = useState<string | null>(null);
   const phase = phaseOf(run, watched);
-  const last = run?.results.at(-1);
-  const available = initial.availability === "AVAILABLE" && !blocked;
-  const waiting = pending || retry !== null;
-  const status = PHASE_COPY[phase];
 
   // Un refresh explícito adopta el estado guardado, también después de jugar en otra pestaña.
   useEffect(() => {
@@ -178,7 +174,34 @@ export function ColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
     }, action);
   }
 
-  const startAction = available ? (
+  function refresh() {
+    requestedRefresh.current = true;
+    router.refresh();
+  }
+
+  return {
+    heading,
+    run,
+    phase,
+    setWatched,
+    creditedToday,
+    blocked,
+    message,
+    retry,
+    sending,
+    pending,
+    /** Hoy se puede jugar y la casa no negó el último pedido. */
+    available: initial.availability === "AVAILABLE" && !blocked,
+    act,
+    refresh,
+  };
+}
+
+/** La pantalla de la fase en la que va la partida. */
+function Stage({ game }: { game: ReturnType<typeof useColorGame> }) {
+  const { heading, run, phase, setWatched, retry, sending, pending, available, act } = game;
+  const waiting = pending || retry !== null;
+  const start = available ? (
     <div className={styles.actions}>
       <PrimaryButton
         disabled={waiting}
@@ -189,57 +212,69 @@ export function ColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
     </div>
   ) : null;
 
+  if (!run || phase === "READY") return <Ready heading={heading}>{start}</Ready>;
+  if (phase === "WATCH" && run.target) {
+    return (
+      <Watch
+        key={roundKeyOf(run)}
+        heading={heading}
+        target={run.target}
+        roundKey={roundKeyOf(run)}
+        onWatched={setWatched}
+      />
+    );
+  }
+  if (phase === "MATCH") {
+    return (
+      <Mixer
+        key={roundKeyOf(run)}
+        heading={heading}
+        disabled={waiting || !available}
+        sending={sending?.kind === "SUBMIT"}
+        onSubmit={(answer) =>
+          act({
+            kind: "SUBMIT",
+            input: { runId: run.id, round: run.round, answer, requestId: crypto.randomUUID() },
+          })
+        }
+      />
+    );
+  }
+  const last = run.results.at(-1);
+  if (phase === "RESULT" && last) {
+    return (
+      <RoundResult heading={heading} result={last}>
+        <PrimaryButton
+          disabled={waiting || !available}
+          onClick={() =>
+            act({ kind: "NEXT", input: { runId: run.id, requestId: crypto.randomUUID() } })
+          }
+        >
+          {t(sending?.kind === "NEXT" ? "T-3532" : "T-3513")}
+        </PrimaryButton>
+      </RoundResult>
+    );
+  }
+  if (run.average === null) return null;
+  return (
+    <Final heading={heading} run={run} average={run.average}>
+      {start}
+    </Final>
+  );
+}
+
+/** La casa decide secuencia, precisión y premio. La UI sólo observa y envía mezclas HSL. */
+export function ColorGame(props: Props) {
+  const game = useColorGame(props);
+  const { message, retry, pending } = game;
+  const status = PHASE_COPY[game.phase];
   return (
     <section id="color" data-capa="juego" aria-label={t("T-3487")} className={styles.game}>
-      <RoundsBar run={run} />
+      <RoundsBar run={game.run} />
 
-      <p className={styles.notice}>{t(creditedToday ? "T-3524" : "T-3522")}</p>
+      <p className={styles.notice}>{t(game.creditedToday ? "T-3524" : "T-3522")}</p>
 
-      {phase === "READY" ? <Ready heading={heading}>{startAction}</Ready> : null}
-
-      {phase === "WATCH" && run?.target ? (
-        <Watch
-          key={roundKeyOf(run)}
-          heading={heading}
-          target={run.target}
-          roundKey={roundKeyOf(run)}
-          onWatched={setWatched}
-        />
-      ) : null}
-
-      {phase === "MATCH" && run ? (
-        <Mixer
-          key={roundKeyOf(run)}
-          heading={heading}
-          disabled={waiting || !available}
-          sending={sending?.kind === "SUBMIT"}
-          onSubmit={(answer) =>
-            act({
-              kind: "SUBMIT",
-              input: { runId: run.id, round: run.round, answer, requestId: crypto.randomUUID() },
-            })
-          }
-        />
-      ) : null}
-
-      {phase === "RESULT" && run && last ? (
-        <RoundResult heading={heading} result={last}>
-          <PrimaryButton
-            disabled={waiting || !available}
-            onClick={() =>
-              act({ kind: "NEXT", input: { runId: run.id, requestId: crypto.randomUUID() } })
-            }
-          >
-            {t(sending?.kind === "NEXT" ? "T-3532" : "T-3513")}
-          </PrimaryButton>
-        </RoundResult>
-      ) : null}
-
-      {phase === "FINISHED" && run && run.average !== null ? (
-        <Final heading={heading} run={run} average={run.average}>
-          {startAction}
-        </Final>
-      ) : null}
+      <Stage game={game} />
 
       <output aria-live="polite" className={styles.message}>
         {message || (status ? t(status) : "")}
@@ -249,19 +284,16 @@ export function ColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
           type="button"
           className="boton-secundario self-start"
           disabled={pending}
-          onClick={() => act(retry)}
+          onClick={() => game.act(retry)}
         >
           {t("T-2663")}
         </button>
       ) : null}
       <Unavailable
-        availability={initial.availability}
-        blocked={blocked}
+        availability={props.initial.availability}
+        blocked={game.blocked}
         pending={pending}
-        onRefresh={() => {
-          requestedRefresh.current = true;
-          router.refresh();
-        }}
+        onRefresh={game.refresh}
       />
 
       <Rules />

@@ -297,23 +297,19 @@ type Props = {
   onWord: (input: SubmitPanalInput) => Promise<PanalResult>;
 };
 
-export function Panal({ initial, onStart, onWord }: Props) {
-  const inputId = useId();
+/** La partida del día y lo que se puede hacer con ella. */
+function usePanalGame({ initial, onStart, onWord }: Props) {
   const { busy, message, setMessage, retry, setRetry, pending, ask } =
     useGameRequest<SubmitPanalInput>("T-2751");
   const newDay = useNewDay(initial.nextAvailableAt, busy, { byClock: true });
   const [game, setGame] = useState(initial.game);
   const [draft, setDraft] = useState("");
   const [blocked, setBlocked] = useState(false);
-  const { puzzle, checkpointsEnabled } = initial;
-  const [outer, setOuter] = useState(() =>
-    [...(puzzle?.letters ?? "")].filter((letter) => letter !== puzzle?.center),
-  );
+  const { puzzle } = initial;
   const current = latestGame(game, initial.game);
   const words = current?.words ?? [];
   const canPlay = initial.availability === "AVAILABLE" && !blocked && !newDay;
   const active = canPlay && current !== null && !current.complete;
-  const editable = active && !pending && !retry;
 
   function act(request?: SubmitPanalInput) {
     ask(async () => {
@@ -343,6 +339,35 @@ export function Panal({ initial, onStart, onWord }: Props) {
     act({ gameId: current.id, word });
   }
 
+  return {
+    busy,
+    message,
+    retry,
+    pending,
+    newDay,
+    blocked,
+    current,
+    words,
+    canPlay,
+    active,
+    draft,
+    setDraft,
+    act,
+    submit,
+  };
+}
+
+export function Panal(props: Props) {
+  const { initial } = props;
+  const { puzzle, checkpointsEnabled } = initial;
+  const inputId = useId();
+  const play = usePanalGame(props);
+  const { message, retry, pending, newDay, current, canPlay, active, setDraft } = play;
+  const [outer, setOuter] = useState(() =>
+    [...(puzzle?.letters ?? "")].filter((letter) => letter !== puzzle?.center),
+  );
+  const editable = active && !pending && !retry;
+
   return (
     <section id="panal" data-capa="juego" aria-label={t("T-2722")} className={styles.game}>
       <DayBar day={initial.day} puzzle={puzzle} score={current?.score ?? 0} />
@@ -354,7 +379,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
               <ActionForm
                 onSubmit={(event) => {
                   event.preventDefault();
-                  submit();
+                  play.submit();
                 }}
                 className="flex flex-col gap-2 sm:gap-4"
               >
@@ -370,7 +395,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
                 </output>
                 <input
                   id={inputId}
-                  value={draft}
+                  value={play.draft}
                   disabled={!editable}
                   onChange={(event) =>
                     setDraft(normalizePanalWord(event.target.value).slice(0, MAX_DRAFT))
@@ -402,7 +427,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
                     type="button"
                     className="boton-primario self-center"
                     disabled={pending}
-                    onClick={() => act()}
+                    onClick={() => play.act()}
                   >
                     {t("T-2725")}
                   </button>
@@ -414,7 +439,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
                   className="self-center text-sm font-semibold underline underline-offset-4"
                   aria-disabled={pending}
                   onClick={(event) => {
-                    if (busy.current) event.preventDefault();
+                    if (play.busy.current) event.preventDefault();
                   }}
                 >
                   {t("T-3007")}
@@ -423,7 +448,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
               <Notices
                 availability={initial.availability}
                 newDay={newDay}
-                canRefresh={newDay || blocked || message !== ""}
+                canRefresh={newDay || play.blocked || message !== ""}
                 pending={pending}
               />
             </div>
@@ -434,9 +459,9 @@ export function Panal({ initial, onStart, onWord }: Props) {
                 checkpointsEnabled={checkpointsEnabled}
                 canClaim={canPlay}
                 pending={pending}
-                onClaim={() => act()}
+                onClaim={() => play.act()}
               />
-              <FoundWords words={words} />
+              <FoundWords words={play.words} />
               <Rules checkpointsEnabled={checkpointsEnabled} />
             </aside>
           </div>
