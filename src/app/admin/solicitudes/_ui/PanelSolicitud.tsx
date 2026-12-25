@@ -11,33 +11,10 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../actions";
+import { approvalEffect } from "./approval-effect";
 
 // Panel de una solicitud: detalle, texto de lo que pasa al aprobar y los dos botones; rechazar pide
 // el motivo que la persona va a leer.
-
-/** Qué va a pasar si se aprueba. */
-function approvalEffect(request: RequestView, nextTermCode: string | null): string {
-  const { personName, detail } = request;
-  switch (request.kind) {
-    case "LEAVE":
-      return t("T-1004", { nombre: personName });
-    case "RESIGNATION":
-      return t("T-1005", { nombre: personName });
-    case "EXCUSE":
-      return t("T-2217", { nombre: personName, detalle: detail });
-    case "TRANSFER": {
-      const [leaves = "", joins = ""] = detail
-        .split(" · ")
-        .map((part) => part.replace(/^[^:]*:\s*/, ""));
-      return t("T-1006", {
-        nombre: personName,
-        término: nextTermCode ?? "",
-        deja: leaves,
-        entra: joins,
-      });
-    }
-  }
-}
 
 function RequestFacts({ request }: { request: RequestView }) {
   const [person, , detail, requestedAt, status, decidedBy] = tList("T-998");
