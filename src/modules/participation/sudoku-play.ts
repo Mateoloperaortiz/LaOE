@@ -18,8 +18,8 @@ export function newSudokuPlay(givens: string): SudokuPlay {
   return { values: givens, notes: new Array<number>(CELLS).fill(0), hinted: [] };
 }
 
-function isCell(cell: number): boolean {
-  return Number.isInteger(cell) && cell >= 0 && cell < CELLS;
+function isCell(cell: unknown): cell is number {
+  return typeof cell === "number" && Number.isInteger(cell) && cell >= 0 && cell < CELLS;
 }
 
 function isDigit(digit: number): boolean {
@@ -148,10 +148,10 @@ export function restoreSudokuPlay(raw: unknown, givens: string): SudokuPlay | nu
   if (typeof values !== "string" || !isSudokuGivens(values) || !respectsGivens(values, givens)) {
     return null;
   }
-  const isHint = (cell: unknown) =>
-    isCell(cell as number) && givens[cell as number] === "0" && values[cell as number] !== "0";
+  const isHint = (cell: unknown): cell is number =>
+    isCell(cell) && givens[cell] === "0" && values[cell] !== "0";
   if (!isNotes(notes) || !isUniqueList(hinted) || !hinted.every(isHint)) {
     return null;
   }
-  return { values, notes, hinted: hinted as number[] };
+  return { values, notes, hinted };
 }

@@ -1,4 +1,4 @@
-import { BOOSTER_STATES, type listBoostersForTerm } from "@/modules/participation";
+import { BOOSTER_KINDS, BOOSTER_STATES, type listBoostersForTerm } from "@/modules/participation";
 import type { getPeopleByIds, searchPeople } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -10,6 +10,8 @@ import { grantBoosterAction, revokeBoosterAction } from "../actions";
 
 type TermBooster = Awaited<ReturnType<typeof listBoostersForTerm>>[number];
 type People = Awaited<ReturnType<typeof getPeopleByIds>>;
+
+const fieldClass = "rounded-xl border-2 border-borde bg-fondo px-3 py-2";
 
 export function PersonSearch({
   termId,
@@ -33,12 +35,7 @@ export function PersonSearch({
         <input type="hidden" name="termId" value={termId} />
         <label className="flex flex-col gap-1 text-sm">
           <span className="eyebrow text-xs">{tList("T-2546")[0]}</span>
-          <input
-            name="q"
-            defaultValue={query}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
-            placeholder={t("T-264")}
-          />
+          <input name="q" defaultValue={query} className={fieldClass} placeholder={t("T-264")} />
         </label>
         <AdminSubmitButton type="submit" className="boton-secundario">
           {t("T-250")}
@@ -74,7 +71,7 @@ export function GrantBoosterForm({
   name: string | undefined;
 }) {
   const [person, kind, reason] = tList("T-2546");
-  const [plus50, plus100] = tList("T-2451");
+  const kinds = tLabels("T-2451", BOOSTER_KINDS);
   return (
     <ActionForm action={grantBoosterAction} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="personId" value={personId} />
@@ -84,19 +81,17 @@ export function GrantBoosterForm({
       </p>
       <label className="flex flex-col gap-1 text-sm">
         <span className="eyebrow text-xs">{kind}</span>
-        <select name="kind" className="rounded-xl border-2 border-borde bg-fondo px-3 py-2">
-          <option value="PLUS_50">{plus50}</option>
-          <option value="PLUS_100">{plus100}</option>
+        <select name="kind" className={fieldClass}>
+          {BOOSTER_KINDS.map((value) => (
+            <option key={value} value={value}>
+              {kinds[value] ?? value}
+            </option>
+          ))}
         </select>
       </label>
       <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
         <span className="eyebrow text-xs">{reason}</span>
-        <input
-          name="reason"
-          required
-          maxLength={300}
-          className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
-        />
+        <input name="reason" required maxLength={300} className={fieldClass} />
       </label>
       <AdminSubmitButton type="submit" className="boton-primario">
         {t("T-2545")}
@@ -122,7 +117,7 @@ export function BoosterTable({
 }) {
   const states = tLabels("T-2455", BOOSTER_STATES);
   const [person, kind, reason] = tList("T-2546");
-  const [plus50, plus100] = tList("T-2451");
+  const kinds = tLabels("T-2451", BOOSTER_KINDS);
   const [revoke, revokeReason] = tList("T-2547");
   return (
     <ScrollRegion>
@@ -143,7 +138,7 @@ export function BoosterTable({
               <td className="py-2 pr-4 font-semibold">
                 {people.get(item.personId)?.fullName?.trim() ?? item.personId}
               </td>
-              <td className="py-2 pr-4">{item.kind === "PLUS_100" ? plus100 : plus50}</td>
+              <td className="py-2 pr-4">{kinds[item.kind] ?? item.kind}</td>
               <td className="py-2 pr-4">{states[item.state] ?? item.state}</td>
               <td className="py-2 pr-4">{formatDate(item.expiresAt)}</td>
               <td className="py-2 pr-4">{originText(item.origin)}</td>
