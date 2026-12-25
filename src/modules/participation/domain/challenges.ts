@@ -8,7 +8,12 @@ import { challengePublished, challengeRejected } from "@/domain-events/participa
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { CHALLENGE_AUDIENCES, CHALLENGE_KINDS } from "../gamification-types";
+import {
+  CHALLENGE_AUDIENCES,
+  CHALLENGE_KINDS,
+  TRIVIA_MAX_OPTIONS,
+  TRIVIA_MAX_QUESTIONS,
+} from "../gamification-types";
 import { challenge, challengeParticipation, challengeQuestion, occasion } from "../schema";
 import { releaseReward } from "./rewards";
 
@@ -27,7 +32,7 @@ const questionSchema = z.object({
   options: z
     .array(z.string().trim().min(1, editorErrors[8]).max(120))
     .min(2, editorErrors[3])
-    .max(6, editorErrors[3]),
+    .max(TRIVIA_MAX_OPTIONS, editorErrors[3]),
   correctIndex: z.coerce.number().int().min(0),
 });
 
@@ -63,7 +68,7 @@ export const challengeInputSchema = z.preprocess(
       basePoints: z.coerce.number().int().min(0, editorErrors[5]).max(20, editorErrors[5]),
       passPercent: optionalPercent,
       occasionId: optionalId,
-      questions: z.array(questionSchema).max(5).default([]),
+      questions: z.array(questionSchema).max(TRIVIA_MAX_QUESTIONS).default([]),
     })
     .superRefine((input, ctx) => {
       if (input.closesAt <= input.opensAt) {
@@ -249,7 +254,7 @@ async function assertPublishable(ctx: CommandContext, row: ChallengeRow, now: Da
   }
   if (row.kind === "TRIVIA") {
     const questions = await questionsOf(ctx.tx, row.id);
-    if (questions.length < 1 || questions.length > 5) {
+    if (questions.length < 1 || questions.length > TRIVIA_MAX_QUESTIONS) {
       throw new DomainError(editorErrors[2], "questions");
     }
   }

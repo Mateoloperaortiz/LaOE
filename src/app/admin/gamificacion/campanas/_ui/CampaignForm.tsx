@@ -1,4 +1,5 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { CAMPAIGN_PERCENTS } from "@/modules/participation";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -37,7 +38,7 @@ export function CampaignForm({
         <fieldset className="flex flex-col gap-2">
           <legend className="eyebrow text-xs">{percent}</legend>
           <div className="flex flex-wrap gap-3">
-            {[25, 50, 100].map((value, index) => (
+            {CAMPAIGN_PERCENTS.map((value, index) => (
               <label key={value} className="flex items-center gap-2 text-sm font-semibold">
                 <input
                   type="radio"

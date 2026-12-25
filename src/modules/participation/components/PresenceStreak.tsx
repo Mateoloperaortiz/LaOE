@@ -1,5 +1,5 @@
 import { type CopyCode, t } from "@/shared/copy";
-import type { PresencePauseReason } from "../presence-types";
+import type { PresencePauseReason, PresenceStreak as StreakFacts } from "../presence-types";
 
 const pauseReasonTexts = {
   LATE_PUBLICATION: "T-3470",
@@ -17,16 +17,7 @@ const weekTexts = {
   MISSED: "T-3446",
 } as const;
 
-interface Streak {
-  recognitionAvailable: boolean;
-  launched: boolean;
-  currentStreak: number;
-  longestStreak: number;
-  weekStatus: "COMPLETED" | "PENDING" | "PAUSED" | "MISSED";
-  weekPauseReasons?: PresencePauseReason[];
-  bonus: number;
-  nextBonus: number;
-}
+type Streak = Omit<StreakFacts, "weekKey" | "weeks">;
 
 /** Lo que se dice de la racha; `unavailable`, mientras no haya racha que mostrar. */
 export function presenceTexts(streak: Streak) {

@@ -298,10 +298,13 @@ export {
   BADGE_FAMILIES,
   BOOSTER_KINDS,
   BOOSTER_STATES,
+  CAMPAIGN_PERCENTS,
   CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
   CHALLENGE_STATES,
   challengePrize,
   MEMBER_CHALLENGE_STATES,
+  TRIVIA_MAX_OPTIONS,
+  TRIVIA_MAX_QUESTIONS,
 } from "./gamification-types";
 export type { SudokuResult, SudokuStartResult } from "./sudoku-types";

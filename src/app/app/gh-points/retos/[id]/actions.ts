@@ -13,16 +13,20 @@ import {
   type SubmitResult,
   submitEvidenceAs,
   submitTriviaAs,
+  TRIVIA_MAX_OPTIONS,
+  TRIVIA_MAX_QUESTIONS,
 } from "@/modules/participation";
 import { DomainError } from "@/shared/lib/errors";
 import { generatedIdSchema } from "@/shared/lib/record-id";
 
 // El `requestId` hace idempotente repetir una entrega (ADR-067).
 
+const answerSchema = z.number().int().min(0).lt(TRIVIA_MAX_OPTIONS);
+
 const triviaSchema = z.object({
   challengeId: generatedIdSchema,
   requestId: z.string().uuid(),
-  answers: z.array(z.number().int().min(0).max(5)).min(1).max(5),
+  answers: z.array(answerSchema).min(1).max(TRIVIA_MAX_QUESTIONS),
 });
 
 const evidenceSchema = z.object({

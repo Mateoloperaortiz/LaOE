@@ -6,7 +6,7 @@ import type { CommandContext } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
-import type { CampaignPercent } from "../gamification-types";
+import { CAMPAIGN_PERCENTS, type CampaignPercent } from "../gamification-types";
 import { boostCampaign, challenge, occasion } from "../schema";
 import { type BoosterTargetView, challengeTarget, occasionTarget } from "./boosters";
 import { campaignIsLive } from "./challenge-boosts";
@@ -17,7 +17,7 @@ type BoostCampaignRow = typeof boostCampaign.$inferSelect;
 
 export const campaignInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  percent: z.coerce.number().pipe(z.union([z.literal(25), z.literal(50), z.literal(100)])),
+  percent: z.coerce.number().pipe(z.literal(CAMPAIGN_PERCENTS)),
   challengeIds: z
     .array(z.string().trim().min(1).max(80))
     .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
@@ -193,6 +193,6 @@ export async function listActiveCampaignsForMember(
     } else {
       return [];
     }
-    return [{ id: row.id, percent: row.percent as CampaignPercent, endsAt: row.endsAt, target }];
+    return [{ id: row.id, percent: row.percent, endsAt: row.endsAt, target }];
   });
 }

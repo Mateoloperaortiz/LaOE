@@ -8,6 +8,7 @@ import { getTerm, lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import {
   PRESENCE_PAUSE_REASONS,
+  PRESENCE_WEEK_STATUSES,
   type PresenceRecognitionSnapshot,
   type PresenceStreak,
   type PresenceWeek,
@@ -25,7 +26,7 @@ const presenceRecognition = z.object({
   launched: z.boolean(),
   currentStreak: z.number().int().nonnegative(),
   longestStreak: z.number().int().nonnegative(),
-  weekStatus: z.enum(["COMPLETED", "PENDING", "PAUSED", "MISSED"]),
+  weekStatus: z.enum(PRESENCE_WEEK_STATUSES),
   weekKey: z.string(),
   bonus: z.number().int().nonnegative(),
   nextBonus: z.number().int().nonnegative(),
@@ -33,7 +34,7 @@ const presenceRecognition = z.object({
   weeks: z.array(
     z.object({
       weekKey: z.string(),
-      status: z.enum(["COMPLETED", "PENDING", "PAUSED", "MISSED"]),
+      status: z.enum(PRESENCE_WEEK_STATUSES),
       streak: z.number().int().nonnegative(),
       bonus: z.number().int().nonnegative(),
       pauseReasons: z.array(z.enum(PRESENCE_PAUSE_REASONS)).default([]),

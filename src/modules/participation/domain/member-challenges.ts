@@ -111,8 +111,8 @@ export function breakdownOf(row: RewardRow): RewardBreakdown {
   const extraRequested = Math.floor((row.basePoints * extraPercent(row)) / 100);
   return {
     base: row.basePoints,
-    personalPercent: row.personalPercent as RewardBreakdown["personalPercent"],
-    campaignPercent: row.campaignPercent as RewardBreakdown["campaignPercent"],
+    personalPercent: row.personalPercent,
+    campaignPercent: row.campaignPercent,
     extraRequested,
     baseGranted: row.baseGranted,
     extraGranted: row.extraPoints,
@@ -205,7 +205,7 @@ async function activeCampaignsByChallenge(
       const current = byChallenge.get(targetId);
       if (!current || campaign.percent > current.percent) {
         byChallenge.set(targetId, {
-          percent: campaign.percent as CampaignPercent,
+          percent: campaign.percent,
           endsAt: campaign.endsAt,
         });
       }

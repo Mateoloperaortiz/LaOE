@@ -2,6 +2,9 @@
 
 export const CHALLENGE_KINDS = ["PRESENTIAL", "TRIVIA", "EVIDENCE"] as const;
 export type ChallengeKind = (typeof CHALLENGE_KINDS)[number];
+export const TRIVIA_MAX_QUESTIONS = 5;
+/** Las de cada pregunta. */
+export const TRIVIA_MAX_OPTIONS = 6;
 /** Orden de la lista T-2411. */
 export const CHALLENGE_AUDIENCES = ["ALL", "NEW", "VETERAN", "COMMITTEES"] as const;
 export type ChallengeAudience = (typeof CHALLENGE_AUDIENCES)[number];
@@ -59,7 +62,9 @@ export const BOOSTER_STATES = [
 export type BoosterState = (typeof BOOSTER_STATES)[number];
 export type RewardStatus = "RESERVED" | "GRANTED" | "RELEASED" | "REVERSED";
 export type RewardSource = "CHALLENGE" | "CHECKIN";
-export type CampaignPercent = 25 | 50 | 100;
+/** Orden de la lista T-2534. */
+export const CAMPAIGN_PERCENTS = [25, 50, 100] as const;
+export type CampaignPercent = (typeof CAMPAIGN_PERCENTS)[number];
 export type PersonalPercent = 0 | 50 | 100;
 /** Orden de la lista T-2473. */
 export const BADGE_FAMILIES = [

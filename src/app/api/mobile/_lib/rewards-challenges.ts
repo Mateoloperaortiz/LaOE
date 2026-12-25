@@ -22,6 +22,7 @@ import {
   type MemberChallengeCard,
   type MemberChallengeDetail,
   setBoosterTargetAs,
+  TRIVIA_MAX_QUESTIONS,
 } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -402,7 +403,7 @@ export const challengeActions: Record<string, MobileCommand> = {
       const result = await submitTriviaAction({
         challengeId: values.challengeId,
         requestId: values.requestId,
-        answers: Array.from({ length: 5 }, (_, i) => values[`q${i}`])
+        answers: Array.from({ length: TRIVIA_MAX_QUESTIONS }, (_, i) => values[`q${i}`])
           .filter((a) => a !== undefined)
           .map(Number),
       });

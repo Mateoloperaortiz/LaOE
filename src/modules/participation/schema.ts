@@ -21,6 +21,7 @@ import { committee, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import type { SportScore } from "@/shared/sport-match";
 import type { HslColor } from "./color-types";
+import type { CampaignPercent, PersonalPercent } from "./gamification-types";
 import type { WordleLetterState } from "./wordle-types";
 
 // Participación (ADR-006, ADR-007, ADR-009, ADR-024, ADR-035): una sola mecánica de asistencia
@@ -1064,7 +1065,7 @@ export const boostCampaign = pgTable(
       .notNull()
       .references(() => term.id),
     name: text().notNull(),
-    percent: integer().notNull(),
+    percent: integer().$type<CampaignPercent>().notNull(),
     challengeId: text().references(() => challenge.id, { onDelete: "cascade" }),
     occasionId: text().references(() => occasion.id, { onDelete: "cascade" }),
     startsAt: timestampTz().notNull(),
@@ -1156,9 +1157,9 @@ export const reward = pgTable(
     }),
     checkInId: text().references(() => checkIn.id, { onDelete: "set null" }),
     basePoints: integer().notNull(),
-    personalPercent: integer().notNull().default(0),
-    requestedPersonalPercent: integer().notNull().default(0),
-    campaignPercent: integer().notNull().default(0),
+    personalPercent: integer().$type<PersonalPercent>().notNull().default(0),
+    requestedPersonalPercent: integer().$type<PersonalPercent>().notNull().default(0),
+    campaignPercent: integer().$type<0 | CampaignPercent>().notNull().default(0),
     campaignId: text().references(() => boostCampaign.id, { onDelete: "set null" }),
     boosterItemId: text().references(() => boosterItem.id, { onDelete: "set null" }),
     baseGranted: integer().notNull(),
