@@ -10,8 +10,8 @@ const config: KnipConfig = {
     // Medición de base de la escala (ADR-183): se corre a mano, contra local y contra staging.
     "scripts/measure-scale.ts",
     // De los `index.ts` de los módulos solo es entrada el de `competition`, que está quieto hasta la
-    // decisión abierta 8: knip no analiza los exports de una entrada, y los otros trece salieron de acá
-    // al cerrar la poda (ADR-125 reglas 3 y 5). `tests/unit/module-public-interface.test.ts` importa
+    // decisión abierta 8: knip no analiza los exports de una entrada, y los de los demás módulos sí
+    // (ADR-125 reglas 3 y 5). `tests/unit/module-public-interface.test.ts` importa
     // este archivo y no deja que vuelva ninguno por un patrón de `entry`: lee cada patrón como knip
     // (sin el `!` del final, la ruta absoluta como relativa) y lo expande. Tampoco por otra opción:
     // este archivo trae solo las de la lista `KNIP_OPTIONS` de esa prueba, y una nueva (`ignore`,

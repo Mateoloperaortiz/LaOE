@@ -24,6 +24,7 @@ import { competitionTeam } from "@/modules/competition/schema";
 import { t } from "@/shared/copy";
 import { seedMember, seedTerm } from "../factories";
 import { gamesAdmin, seedTheGames } from "../factories/competition";
+import { DIAS } from "../helpers/hub";
 import { truncateAll } from "./db";
 
 // El contrato del hub de capitanes en la API pública v1 (ADR-096, ADR-099), tal como lo recibe DÍAS:
@@ -31,11 +32,9 @@ import { truncateAll } from "./db";
 // verdad contra Postgres. Es una prueba de caracterización: fija lo que la casa responde hoy para que
 // un cambio de adentro no le mueva nada a DÍAS, que rechaza una forma de JSON que no conoce.
 
-const DIAS = "https://dias.oeeafit.com";
-
 // El origen de DÍAS se fija antes del primer `getEnv()`: el `.env` local no decide quién escribe.
-vi.hoisted(() => {
-  process.env.PUBLIC_API_ORIGINS = "https://dias.oeeafit.com";
+await vi.hoisted(async () => {
+  process.env.PUBLIC_API_ORIGINS = (await import("../helpers/hub")).DIAS;
 });
 
 interface CallInit {
