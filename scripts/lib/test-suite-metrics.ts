@@ -22,6 +22,12 @@ export function parse(file: TextFile): ts.SourceFile {
   return ts.createSourceFile(file.path, file.text, ts.ScriptTarget.ES2022, true);
 }
 
+/** El renglón de un nodo, contando desde uno. */
+export function lineOf(node: ts.Node): number {
+  const source = node.getSourceFile();
+  return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+}
+
 /** El texto de cada cadena del código, con los tramos fijos de las plantillas; los imports no cuentan. */
 function stringsOf(file: TextFile): string[] {
   const found: string[] = [];
