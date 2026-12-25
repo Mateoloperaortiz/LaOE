@@ -32,6 +32,7 @@ export {
 } from "./domain/hub-pure";
 export { type JudgeStage, judgeStage } from "./domain/judge-pure";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
+export { dayName } from "./domain/labels";
 export type { PlaceBetResult } from "./domain/markets";
 export type { RotationMatchupsResult } from "./domain/play";
 export { type ImportPowersResult, powerName } from "./domain/powers";
@@ -118,7 +119,7 @@ export {
 } from "./domain/setup";
 export { clearShowcaseMemo, getShowcase } from "./domain/showcase";
 export { SHOWCASE_VERSION, type Showcase, showcaseSchema } from "./domain/showcase-pure";
-export { dayName, type ImportStaffResult, type StaffPreviewBase } from "./domain/staff-import";
+export type { ImportStaffResult, StaffPreviewBase } from "./domain/staff-import";
 export type { StandingRow } from "./domain/standings-pure";
 export { getRecordingTracker, type RecordingTracker, type TrackerBase } from "./domain/tracking";
 export type { BaseState, DelayRow, JudgeNudge, RecordedBy } from "./domain/tracking-pure";

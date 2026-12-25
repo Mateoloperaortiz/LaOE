@@ -11,11 +11,8 @@ export interface RubricCriterion {
   weight: number;
 }
 
-/**
- * La rúbrica de The Challenge (competencia de talentos del jueves en la mañana) que entregó la OE el
- * 2026-09-24. Los pesos son los de la hoja Instrucciones y suman 85: Mateo decidió llevar el total a
- * 100 y convertirlo en puntos multiplicando por 10.
- */
+/** La rúbrica de The Challenge que entregó la OE. Los pesos suman 85: el total se lleva a 100 y se
+ *  multiplica por 10. */
 export const THE_CHALLENGE_RUBRIC: { criteria: readonly RubricCriterion[]; scale: number } = {
   criteria: [
     { name: "Impacto y originalidad", weight: 20 },

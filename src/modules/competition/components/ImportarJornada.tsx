@@ -3,10 +3,10 @@
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { Issues, SheetErrors, SheetField, SheetSubmit } from "./SheetFields";
 
-// Importar una jornada pegando la hoja de rotaciones de la OE (ADR-094). Si la casa encuentra
-// errores o advertencias, la hoja pegada se conserva para corregirla o confirmarla sin volver a
-// copiarla. Si la importación sale bien, la acción vuelve a Rotaciones con el aviso.
+// Importar una jornada pegando la hoja de rotaciones de la OE (ADR-094). Con errores o advertencias, lo
+// pegado se conserva para corregirlo o confirmarlo.
 
 export interface ImportDayState {
   errors: string[];
@@ -43,22 +43,6 @@ type Props = {
   };
 };
 
-const SHOWN = 20;
-
-/** La lista de problemas de una hoja pegada, con las primeras 20 y cuántas más hay. */
-export function Issues({ items, more }: { items: string[]; more: string }) {
-  return (
-    <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
-      {items.slice(0, SHOWN).map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-      {items.length > SHOWN ? (
-        <li className="list-none">{more.replace("{n}", String(items.length - SHOWN))}</li>
-      ) : null}
-    </ul>
-  );
-}
-
 export function ImportarJornada({ competitionId, day, action, labels }: Props) {
   const [state, submit, pending] = useGuardedActionState(
     action,
@@ -82,19 +66,7 @@ export function ImportarJornada({ competitionId, day, action, labels }: Props) {
         <p id={`${id}-ayuda`} className="max-w-prose text-sm text-tinta-suave">
           {labels.help}
         </p>
-        <label htmlFor={`${id}-hoja`} className="flex flex-col gap-1">
-          <span className="font-semibold">{labels.sheet}</span>
-          <textarea
-            id={`${id}-hoja`}
-            name="text"
-            required
-            rows={8}
-            spellCheck={false}
-            aria-describedby={`${id}-ayuda`}
-            defaultValue={state.text}
-            className={`${inputClass} font-mono text-sm`}
-          />
-        </label>
+        <SheetField id={id} label={labels.sheet} defaultValue={state.text} />
         <label htmlFor={`${id}-minutos`} className="flex flex-col gap-1 self-start">
           <span className="font-semibold">{labels.minutes}</span>
           <input
@@ -108,12 +80,7 @@ export function ImportarJornada({ competitionId, day, action, labels }: Props) {
             className={`${inputClass} w-28`}
           />
         </label>
-        {state.errors.length > 0 ? (
-          <div role="alert" className="flex flex-col gap-2 text-oe-orange">
-            <p className="font-semibold">{labels.blocked}</p>
-            <Issues items={state.errors} more={labels.more} />
-          </div>
-        ) : null}
+        <SheetErrors errors={state.errors} labels={labels} />
         {state.warnings.length > 0 ? (
           <div role="alert" className="flex flex-col gap-2">
             <p className="font-semibold">{labels.warned}</p>
@@ -124,9 +91,7 @@ export function ImportarJornada({ competitionId, day, action, labels }: Props) {
             </label>
           </div>
         ) : null}
-        <button type="submit" className="boton-primario min-h-11 self-start" disabled={pending}>
-          {pending ? labels.pending : labels.submit}
-        </button>
+        <SheetSubmit pending={pending} labels={labels} />
       </ActionForm>
     </details>
   );

@@ -25,10 +25,7 @@ export function isOutcome(value: unknown): value is Outcome {
   return typeof value === "string" && (OUTCOMES as readonly string[]).includes(value);
 }
 
-/**
- * Lo que hay que insertar para que el total de un equipo en una competencia extra quede en
- *  `target`: repetir la orden no suma dos veces.
- */
+/** Lo que hay que insertar para que el total de un equipo en una extra quede en `target`. */
 export function extraDelta(current: number, target: number): number {
   return target - current;
 }

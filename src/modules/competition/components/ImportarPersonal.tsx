@@ -4,13 +4,10 @@ import { useState } from "react";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { Issues } from "./ImportarJornada";
+import { SheetErrors, SheetField } from "./SheetFields";
 
-// Cargar el personal de una jornada desde la hoja del GAP (ADR-101): se elige la jornada, se pegan
-// las columnas Persona, Base y Función y se revisa. La revisión muestra cada base con su gente, los
-// nombres que la hoja trae incompletos, quiénes salen y los avisos; «Guardar» manda la huella de esa
-// revisión. Si se cambia lo pegado o la jornada, hay que revisar otra vez. Todos los textos llegan
-// del servidor.
+// Cargar el personal de una jornada desde la hoja del GAP (ADR-101): se pega, se revisa y se guarda.
+// «Guardar» manda la huella de esa revisión.
 
 export interface StaffPreviewState {
   summary: string;
@@ -68,6 +65,20 @@ type Props = {
   };
 };
 
+function PreviewList({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="font-semibold">{title}</p>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Preview({ preview, labels }: { preview: StaffPreviewState; labels: Props["labels"] }) {
   return (
     <div className="flex flex-col gap-4">
@@ -80,26 +91,8 @@ function Preview({ preview, labels }: { preview: StaffPreviewState; labels: Prop
           ))}
         </ul>
       ) : null}
-      {preview.partial.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold">{labels.partial}</p>
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
-            {preview.partial.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {preview.removals.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold">{labels.removals}</p>
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
-            {preview.removals.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <PreviewList title={labels.partial} items={preview.partial} />
+      <PreviewList title={labels.removals} items={preview.removals} />
       <ol className="m-0 flex list-none flex-col divide-y divide-borde p-0 text-sm">
         {preview.bases.map((base) => (
           <li key={base.name} className="flex flex-col gap-1 py-2">
@@ -163,27 +156,15 @@ function StaffForm({
           ))}
         </select>
       </label>
-      <label htmlFor="personal-hoja" className="flex flex-col gap-1">
-        <span className="font-semibold">{labels.sheet}</span>
-        <textarea
-          id="personal-hoja"
-          name="text"
-          required
-          rows={10}
-          spellCheck={false}
-          autoComplete="off"
-          aria-describedby="personal-ayuda"
-          defaultValue={state.text}
-          onChange={() => setDirty(true)}
-          className={`${inputClass} font-mono text-sm`}
-        />
-      </label>
-      {state.errors.length > 0 ? (
-        <div role="alert" className="flex flex-col gap-2 text-oe-orange">
-          <p className="font-semibold">{labels.blocked}</p>
-          <Issues items={state.errors} more={labels.more} />
-        </div>
-      ) : null}
+      <SheetField
+        id="personal"
+        label={labels.sheet}
+        rows={10}
+        autoComplete="off"
+        defaultValue={state.text}
+        onChange={() => setDirty(true)}
+      />
+      <SheetErrors errors={state.errors} labels={labels} />
       {state.notice && !dirty ? (
         <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
           {state.notice}

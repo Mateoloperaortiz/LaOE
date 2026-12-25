@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { CommandContext } from "@/db/tx";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   competitionBase,
@@ -15,34 +15,32 @@ import {
   competitionTeam,
 } from "../schema";
 import { assertCanRecordAt, type CompetitionActor } from "./access";
-import { POWER_TYPES, type PowerUseInput, resolvePowers } from "./powers-pure";
+import { powerName } from "./labels";
+import { type PowerUseInput, resolvePowers } from "./powers-pure";
 import {
   type Day,
   dayOneRounds,
   dayTwoRounds,
+  newIssues,
   nextPendingRotation,
   type ScheduleIssue,
   type ScheduleReport,
-  type ScheduleRotation,
+  type SeedPairing,
+  toSchedule,
   validateSchedule,
 } from "./schedule-pure";
 import { type Outcome, pointsFor } from "./scoring-pure";
-import { openCompetition, writableCompetition } from "./setup";
+import { dayField, idField, openCompetition, writableCompetition } from "./setup";
 
 // El juego en vivo de The Games (ADR-089): el calendario de cada jornada, las rotaciones con su
 // reloj y los resultados. Los puntos los calcula el servidor desde el desenlace y quedan en el
 // libro; corregir un resultado lo reemplaza y revierte sus filas. Con poderes (ADR-098), cada base
 // tiene su inicio y el resultado guarda también el oficial.
 
-const day = z.coerce
-  .number()
-  .int()
-  .pipe(z.union([z.literal(1), z.literal(2)]));
-
 // --- Calendario ----------------------------------------------------------------------------------
 
 const generateDayInputSchema = z.object({
-  day,
+  day: dayField,
   rotations: z.coerce.number().int().min(1).max(99),
   plannedMinutes: z.coerce.number().int().min(1).max(240),
 });
@@ -62,10 +60,25 @@ export async function dayRotations(ctx: CommandContext, competitionId: string, d
     .orderBy(asc(competitionRotation.number));
 }
 
-/**
- * Genera las rotaciones de una jornada con la construcción de ADR-089. La siembra k es el
- *  k-ésimo equipo activo por número; hacen falta el doble de equipos que de bases.
- */
+/** Los cruces por siembra de una jornada. Cada una se construye sola: la 2 existe para menos tamaños que
+ *  la 1 (con 9 bases no hay construcción) y eso no debe impedir generar la 1. */
+async function buildRounds(
+  ctx: CommandContext,
+  competitionId: string,
+  { day, rotations }: { day: Day; rotations: number },
+  n: number,
+): Promise<SeedPairing[][]> {
+  try {
+    if (day === 1) return dayOneRounds(n, rotations);
+    const dayOne = (await dayRotations(ctx, competitionId, 1)).length;
+    return dayTwoRounds(n, Math.min(Math.max(dayOne, 1), n), rotations);
+  } catch {
+    throw new DomainError(t("T-2893", { bases: n, dia: day }));
+  }
+}
+
+/** Genera las rotaciones de una jornada (ADR-089). La siembra k es el k-ésimo equipo activo por número;
+ *  hacen falta el doble de equipos que de bases. */
 export async function generateDaySchedule(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -105,19 +118,7 @@ export async function generateDaySchedule(
       }),
     );
   }
-  // Cada jornada se construye sola: la 2 existe para menos tamaños que la 1 (con 9 bases, por
-  // ejemplo, no hay construcción) y eso no debe impedir generar la 1.
-  let seeds: ReturnType<typeof dayOneRounds>;
-  try {
-    if (input.day === 1) {
-      seeds = dayOneRounds(n, input.rotations);
-    } else {
-      const dayOne = (await dayRotations(ctx, competitionId, 1)).length;
-      seeds = dayTwoRounds(n, Math.min(Math.max(dayOne, 1), n), input.rotations);
-    }
-  } catch {
-    throw new DomainError(t("T-2893", { bases: n, dia: input.day }));
-  }
+  const seeds = await buildRounds(ctx, competitionId, input, n);
   let matchups = 0;
   for (const [index, round] of seeds.entries()) {
     const [rotation] = await ctx.tx
@@ -157,7 +158,7 @@ export async function deleteDaySchedule(
   rawDay: number,
 ): Promise<void> {
   await openCompetition(ctx, actor, competitionId);
-  const dayNumber = day.parse(rawDay);
+  const dayNumber = dayField.parse(rawDay);
   const rotations = await dayRotations(ctx, competitionId, dayNumber);
   if (rotations.length === 0) return;
   const ids = rotations.map((rotation) => rotation.id);
@@ -208,36 +209,16 @@ export async function scheduleOf(ctx: CommandContext, competitionId: string) {
     .select({ id: competitionBase.id, day: competitionBase.day })
     .from(competitionBase)
     .where(eq(competitionBase.competitionId, competitionId));
-  return {
-    rotations,
-    schedule: rotations.map(
-      (rotation): ScheduleRotation => ({
-        id: rotation.id,
-        day: rotation.day as Day,
-        number: rotation.number,
-        matchups: matchups.filter((matchup) => matchup.rotationId === rotation.id),
-      }),
-    ),
-    teams: teams.map((team) => ({
-      id: team.id,
-      number: team.number,
-      active: team.status === "ACTIVE",
-    })),
-    bases: bases.map((base) => ({ id: base.id, day: base.day as Day })),
-  };
-}
-
-export function issueKey(issue: ScheduleIssue): string {
-  return JSON.stringify(issue);
+  return { rotations, ...toSchedule(rotations, matchups, teams, bases) };
 }
 
 const rotationMatchupsSchema = z.object({
   matchups: z
     .array(
       z.object({
-        baseId: z.string().trim().min(1),
-        teamAId: z.string().trim().min(1),
-        teamBId: z.string().trim().min(1),
+        baseId: idField,
+        teamAId: idField,
+        teamBId: idField,
       }),
     )
     .min(1)
@@ -253,10 +234,36 @@ export interface RotationMatchupsResult {
   newWarnings: ScheduleIssue[];
 }
 
-/**
- * Reemplaza los enfrentamientos de una rotación sin resultados. Los errores del validador bloquean;
- *  las advertencias nuevas piden confirmar.
- */
+/** Los cruces de una rotación no se cambian con resultados, con poderes o con una base empezada: los
+ *  poderes van por rotación y equipo, así que cambiaría la base de uno ya registrado. */
+async function assertUnplayed(ctx: CommandContext, rotationId: string, matchupIds: string[]) {
+  const [withResult] = await ctx.tx
+    .select({ id: competitionResult.id })
+    .from(competitionResult)
+    .where(
+      and(inArray(competitionResult.matchupId, matchupIds), isNull(competitionResult.supersededAt)),
+    )
+    .limit(1);
+  if (withResult) throw new DomainError(t("T-2791"));
+  const [withPower] = await ctx.tx
+    .select({ id: competitionPowerUse.id })
+    .from(competitionPowerUse)
+    .where(
+      and(eq(competitionPowerUse.rotationId, rotationId), eq(competitionPowerUse.status, "ACTIVE")),
+    )
+    .limit(1);
+  const [started] = await ctx.tx
+    .select({ id: competitionMatchup.id })
+    .from(competitionMatchup)
+    .where(
+      and(eq(competitionMatchup.rotationId, rotationId), isNotNull(competitionMatchup.startedAt)),
+    )
+    .limit(1);
+  if (withPower || started) throw new DomainError(t("T-3058"));
+}
+
+/** Reemplaza los enfrentamientos de una rotación. Los errores del validador bloquean; las advertencias
+ *  nuevas piden confirmar. */
 export async function saveRotationMatchups(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -271,53 +278,17 @@ export async function saveRotationMatchups(
   if (!rotation) throw new DomainError(t("T-2764"));
   if (rotation.status === "CLOSED") throw new DomainError(t("T-2774"));
   const existing = current.schedule.find((item) => item.id === rotationId)?.matchups ?? [];
-  if (existing.length > 0) {
-    const [withResult] = await ctx.tx
-      .select({ id: competitionResult.id })
-      .from(competitionResult)
-      .where(
-        and(
-          inArray(
-            competitionResult.matchupId,
-            existing.flatMap((matchup) => (matchup.id ? [matchup.id] : [])),
-          ),
-          isNull(competitionResult.supersededAt),
-        ),
-      )
-      .limit(1);
-    if (withResult) throw new DomainError(t("T-2791"));
-    // Los poderes van por rotación y equipo: cambiar los cruces cambiaría la base de un poder ya
-    // registrado.
-    const [withPower] = await ctx.tx
-      .select({ id: competitionPowerUse.id })
-      .from(competitionPowerUse)
-      .where(
-        and(
-          eq(competitionPowerUse.rotationId, rotationId),
-          eq(competitionPowerUse.status, "ACTIVE"),
-        ),
-      )
-      .limit(1);
-    const [started] = await ctx.tx
-      .select({ id: competitionMatchup.id })
-      .from(competitionMatchup)
-      .where(
-        and(eq(competitionMatchup.rotationId, rotationId), isNotNull(competitionMatchup.startedAt)),
-      )
-      .limit(1);
-    if (withPower || started) throw new DomainError(t("T-3058"));
-  }
+  const existingIds = existing.flatMap((matchup) => (matchup.id ? [matchup.id] : []));
+  if (existingIds.length > 0) await assertUnplayed(ctx, rotationId, existingIds);
   const before = validateSchedule(current.schedule, current.teams, current.bases);
   const proposed = current.schedule.map((item) =>
     item.id === rotationId ? { ...item, matchups: input.matchups } : item,
   );
   const report = validateSchedule(proposed, current.teams, current.bases);
-  const known = new Set(before.warnings.map(issueKey));
-  const newWarnings = report.warnings.filter((issue) => !known.has(issueKey(issue)));
+  const { warnings: newWarnings } = newIssues(before, report);
   if (report.errors.length > 0 || (newWarnings.length > 0 && !input.confirmWarnings)) {
     return { saved: false, report, newWarnings };
   }
-  const existingIds = existing.flatMap((matchup) => (matchup.id ? [matchup.id] : []));
   if (existingIds.length > 0) {
     await ctx.tx
       .update(competitionMarket)
@@ -461,10 +432,7 @@ export async function closeRotation(
   });
 }
 
-/**
- * Cierra la rotación en curso, si hay, e inicia la que sigue: la primera pendiente de la jornada en
- *  curso o de una posterior (ADR-118). Sin ninguna, solo cierra.
- */
+/** Cierra la rotación en curso, si hay, e inicia la que sigue (ADR-118). Sin ninguna, solo cierra. */
 export async function advanceRotation(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -493,7 +461,7 @@ export async function advanceRotation(
 // --- Resultados ----------------------------------------------------------------------------------
 
 const resultInputSchema = z.object({
-  matchupId: z.string().trim().min(1),
+  matchupId: idField,
   outcome: z.enum(["A_WIN", "B_WIN", "DRAW"]),
   notes: z.string().trim().max(500).default(""),
 });
@@ -564,10 +532,8 @@ async function supersede(
   return current;
 }
 
-/**
- * Los poderes activos de los dos equipos de un enfrentamiento, con su lado, en el orden en
- *  que se recibieron las tarjetas.
- */
+/** Los poderes activos de un enfrentamiento, con su lado, en el orden en que se recibieron las
+ *  tarjetas. */
 async function matchupPowerUses(
   ctx: CommandContext,
   matchup: { rotationId: string; teamAId: string; teamBId: string },
@@ -620,11 +586,8 @@ async function writeResult(
     })
     .returning({ id: competitionResult.id });
   if (!result) throw new Error("result insert");
-  const names = tLabels("T-3040", POWER_TYPES);
   const reason = resolution
-    ? t("T-3061", {
-        poderes: uses.map((use) => names[use.power] ?? use.power).join(", "),
-      })
+    ? t("T-3061", { poderes: uses.map((use) => powerName(use.power)).join(", ") })
     : "";
   const entries = [
     { teamId: matchup.teamAId, points: points.a },
@@ -647,11 +610,8 @@ async function writeResult(
   return { resultId: result.id, points, resolution };
 }
 
-/**
- * Registra el desenlace de la cancha. El mismo desenlace otra vez no cambia nada; uno distinto
- *  corrige, pero solo la operación: el juez registra una sola vez, en su base y en la rotación en curso
- *  (ADR-106). Registrar también cierra la declaración de poderes.
- */
+/** Registra el desenlace de la cancha y cierra la declaración de poderes. El juez registra una sola vez,
+ *  en su base y en la rotación en curso; corregir es de la operación (ADR-106). */
 export async function recordResult(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -676,8 +636,7 @@ export async function recordResult(
     .from(competitionResult)
     .where(and(eq(competitionResult.matchupId, matchup.id), isNull(competitionResult.supersededAt)))
     .limit(1);
-  // Registrado, el resultado queda bloqueado para el juez: repetirlo no hace nada (un doble toque)
-  // y cambiarlo es de la operación. Tampoco toca las notas que haya puesto la operación.
+  // Para el juez, repetirlo no hace nada (un doble toque), ni siquiera sobre las notas.
   if (current && !operator) {
     if (current.outcome === input.outcome) return { changed: false, resultId: current.id };
     throw new DomainError(t("T-3200"));
@@ -711,11 +670,8 @@ export async function recordResult(
   return { changed: true, resultId: written.resultId };
 }
 
-/**
- * El líder confirma los poderes de su base: la base ya empezó con la
- *  rotación, y desde aquí no se registran poderes. La cuenta de «El adversario empieza 1 min tarde» sale
- *  de esta hora. Confirmar dos veces conserva la primera.
- */
+/** El líder cierra los poderes de su base: desde aquí no se registran más, y la cuenta de «El adversario
+ *  empieza 1 min tarde» sale de esta hora. Confirmar dos veces conserva la primera. */
 export async function startMatchup(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -741,11 +697,8 @@ export async function startMatchup(
   return { changed: true };
 }
 
-/**
- * Vuelve a calcular el resultado vigente con los poderes de ahora: lo reemplaza por el mismo
- *  desenlace y revierte sus filas del libro. Sin resultado no hace nada. Quien lo llama ya comprobó el
- *  permiso.
- */
+/** Vuelve a calcular el resultado vigente con los poderes de ahora. Sin resultado no hace nada. Quien lo
+ *  llama ya comprobó el permiso. */
 export async function rescoreMatchup(
   ctx: CommandContext,
   actor: CompetitionActor,

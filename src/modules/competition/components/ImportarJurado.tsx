@@ -3,11 +3,10 @@
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { Issues } from "./ImportarJornada";
+import { SheetErrors, SheetField, SheetSubmit } from "./SheetFields";
 
-// Cargar las notas de un jurado de The Challenge pegando su tabla (ADR-103). Si la casa encuentra
-// problemas, lo pegado y el nombre se conservan para corregirlos; si sale bien, la acción vuelve a
-// Extras con el aviso. Todos los textos llegan del servidor.
+// Cargar las notas de un jurado de The Challenge pegando su tabla (ADR-103). Con problemas, lo pegado y
+// el nombre se conservan.
 
 export interface ImportJuryState {
   errors: string[];
@@ -66,29 +65,9 @@ export function ImportarJurado({ competitionId, extraId, action, labels }: Props
           className={inputClass}
         />
       </label>
-      <label htmlFor={`${id}-hoja`} className="flex flex-col gap-1">
-        <span className="font-semibold">{labels.sheet}</span>
-        <textarea
-          id={`${id}-hoja`}
-          name="text"
-          required
-          rows={8}
-          spellCheck={false}
-          autoComplete="off"
-          aria-describedby={`${id}-ayuda`}
-          defaultValue={state.text}
-          className={`${inputClass} font-mono text-sm`}
-        />
-      </label>
-      {state.errors.length > 0 ? (
-        <div role="alert" className="flex flex-col gap-2 text-oe-orange">
-          <p className="font-semibold">{labels.blocked}</p>
-          <Issues items={state.errors} more={labels.more} />
-        </div>
-      ) : null}
-      <button type="submit" className="boton-primario min-h-11 self-start" disabled={pending}>
-        {pending ? labels.pending : labels.submit}
-      </button>
+      <SheetField id={id} label={labels.sheet} autoComplete="off" defaultValue={state.text} />
+      <SheetErrors errors={state.errors} labels={labels} />
+      <SheetSubmit pending={pending} labels={labels} />
     </ActionForm>
   );
 }

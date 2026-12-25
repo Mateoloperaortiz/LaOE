@@ -26,16 +26,9 @@ const DOMAIN_NUMBER =
 
 export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
   {
-    path: "src/modules/competition/domain/staff-import.ts",
+    path: "src/modules/competition/domain/labels.ts",
     read: 'tList("T-3048")[day-1]',
     reason: `${DOMAIN_NUMBER} la jornada de The Games.`,
-    lists: ["T-3048"],
-  },
-  {
-    path: "src/modules/competition/domain/powers.ts",
-    read: "dayName(problem.day)",
-    times: 2,
-    reason: `${DOMAIN_NUMBER} la jornada de The Games, por el ayudante que lee T-3048.`,
     lists: ["T-3048"],
   },
   {

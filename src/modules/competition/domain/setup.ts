@@ -38,11 +38,11 @@ import { extraDelta } from "./scoring-pure";
 // anuncios, competencias extra y ajustes. Cada comando recibe el alcance `competitionId` y relee
 // quién opera dentro de la transacción (ADR-072).
 
-const day = z.coerce
+export const dayField = z.coerce
   .number()
   .int()
   .pipe(z.union([z.literal(1), z.literal(2)]));
-const idField = z.string().trim().min(1);
+export const idField = z.string().trim().min(1);
 
 /** Bloquea la competencia sin mirar su estado. */
 export async function lockedCompetition(ctx: CommandContext, competitionId: string) {
@@ -89,7 +89,27 @@ export async function openCompetition(
   return row;
 }
 
-/** Un objeto de la competencia; uno ajeno se responde como inexistente. */
+/** Lanza si no es ADMIN ni dirige el macroevento de la edición. */
+export async function assertDirector(
+  ctx: CommandContext,
+  actor: CompetitionActor,
+  editionId: string,
+): Promise<void> {
+  if (actor.isAdmin) return;
+  if (!(await isMacroeventDirector(actor.personId, editionId, THE_GAMES_ROLE_CODE, ctx.tx))) {
+    throw new DomainError(t("T-2765"));
+  }
+}
+
+/** Los equipos con lo que hace falta para reconocerlos en una hoja pegada. */
+export async function sheetTeams(ctx: CommandContext, competitionId: string) {
+  return ctx.tx
+    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
+    .from(competitionTeam)
+    .where(eq(competitionTeam.competitionId, competitionId));
+}
+
+/** Un equipo de la competencia; uno ajeno se responde como inexistente. */
 async function ownedTeam(exec: Executor, competitionId: string, teamId: string) {
   const [row] = await exec
     .select()
@@ -144,7 +164,7 @@ const competitionSettingsSchema = z.object({
   name: z.string().trim().min(2).max(80),
   firstDayOn: z.iso.date().nullable().default(null),
   secondDayOn: z.iso.date().nullable().default(null),
-  registrationFormId: z.string().trim().min(1).nullable().default(null),
+  registrationFormId: idField.nullable().default(null),
   bettingEnabled: z.coerce.boolean().default(false),
   startingCredits: z.coerce.number().int().min(0).max(1_000_000).nullable().default(null),
   allowSelfBet: z.coerce.boolean().default(false),
@@ -248,7 +268,7 @@ const teamInputSchema = z.object({
     .regex(/^#[0-9a-f]{6}$/)
     .nullable()
     .default(null),
-  submissionId: z.string().trim().min(1).nullable().default(null),
+  submissionId: idField.nullable().default(null),
 });
 export type TeamInput = z.input<typeof teamInputSchema>;
 
@@ -400,13 +420,40 @@ export async function issueTeamCodes(
 // --- Bases ---------------------------------------------------------------------------------------
 
 const baseInputSchema = z.object({
-  day,
+  day: dayField,
   orderIndex: z.coerce.number().int().min(0).max(99),
   name: z.string().trim().min(1).max(60),
   kind: z.enum(["NORMAL", "MACRO"]).default("NORMAL"),
   location: z.string().trim().max(120).nullable().default(null),
 });
 export type BaseInput = z.input<typeof baseInputSchema>;
+
+/** Una base con enfrentamientos no cambia de jornada, y una con poderes registrados no pasa a inflable
+ *  (ADR-098): cambiaría el efecto de lo que ya se declaró. */
+async function assertBaseChange(
+  ctx: CommandContext,
+  before: typeof competitionBase.$inferSelect,
+  input: z.output<typeof baseInputSchema>,
+): Promise<void> {
+  if (before.day !== input.day) {
+    const [used] = await ctx.tx
+      .select({ id: competitionMatchup.id })
+      .from(competitionMatchup)
+      .where(eq(competitionMatchup.baseId, before.id))
+      .limit(1);
+    if (used) throw new DomainError(t("T-2791"), "day");
+  }
+  if (before.kind === "NORMAL" && input.kind === "MACRO") {
+    const [withPower] = await ctx.tx
+      .select({ id: competitionPowerUse.id })
+      .from(competitionPowerUse)
+      .where(
+        and(eq(competitionPowerUse.baseId, before.id), eq(competitionPowerUse.status, "ACTIVE")),
+      )
+      .limit(1);
+    if (withPower) throw new DomainError(t("T-3059"), "kind");
+  }
+}
 
 export async function saveBase(
   ctx: CommandContext,
@@ -427,26 +474,7 @@ export async function saveBase(
         )
         .limit(1);
       if (!before) throw new DomainError(t("T-2764"));
-      if (before.day !== input.day) {
-        const [used] = await ctx.tx
-          .select({ id: competitionMatchup.id })
-          .from(competitionMatchup)
-          .where(eq(competitionMatchup.baseId, baseId))
-          .limit(1);
-        if (used) throw new DomainError(t("T-2791"), "day");
-      }
-      // En una inflable no se usan poderes (ADR-098): una base con poderes registrados no pasa a
-      // serlo, porque cambiaría el efecto de lo que ya se declaró.
-      if (before.kind === "NORMAL" && input.kind === "MACRO") {
-        const [withPower] = await ctx.tx
-          .select({ id: competitionPowerUse.id })
-          .from(competitionPowerUse)
-          .where(
-            and(eq(competitionPowerUse.baseId, baseId), eq(competitionPowerUse.status, "ACTIVE")),
-          )
-          .limit(1);
-        if (withPower) throw new DomainError(t("T-3059"), "kind");
-      }
+      await assertBaseChange(ctx, before, input);
       await ctx.tx.update(competitionBase).set(input).where(eq(competitionBase.id, baseId));
       await ctx.audit({
         action: "competition.base.update",
@@ -485,7 +513,7 @@ export async function saveBase(
 const staffInputSchema = z.object({
   personId: idField,
   role: z.enum(["OPERATOR", "JUDGE"]),
-  baseId: z.string().trim().min(1).nullable().default(null),
+  baseId: idField.nullable().default(null),
 });
 export type StaffInput = z.input<typeof staffInputSchema>;
 
@@ -498,15 +526,7 @@ export async function assignStaff(
 ): Promise<{ id: string }> {
   const row = await openCompetition(ctx, actor, competitionId);
   const input = staffInputSchema.parse(raw);
-  if (input.role === "OPERATOR") {
-    const director = await isMacroeventDirector(
-      actor.personId,
-      row.editionId,
-      THE_GAMES_ROLE_CODE,
-      ctx.tx,
-    );
-    if (!actor.isAdmin && !director) throw new DomainError(t("T-2765"));
-  }
+  if (input.role === "OPERATOR") await assertDirector(ctx, actor, row.editionId);
   const baseId = input.role === "JUDGE" ? input.baseId : null;
   if (input.role === "JUDGE") {
     const [base] = baseId
@@ -567,11 +587,7 @@ export async function removeStaff(
     .where(and(eq(competitionStaff.id, staffId), eq(competitionStaff.competitionId, competitionId)))
     .limit(1);
   if (!before) throw new DomainError(t("T-2764"));
-  if (before.role === "OPERATOR" && !actor.isAdmin) {
-    if (!(await isMacroeventDirector(actor.personId, row.editionId, THE_GAMES_ROLE_CODE, ctx.tx))) {
-      throw new DomainError(t("T-2765"));
-    }
-  }
+  if (before.role === "OPERATOR") await assertDirector(ctx, actor, row.editionId);
   await ctx.tx.delete(competitionStaff).where(eq(competitionStaff.id, staffId));
   await ctx.audit({
     action: "competition.staff.remove",
@@ -673,7 +689,7 @@ export const EXTRA_KINDS = ["DIRECT", "THE_CHALLENGE_RUBRIC"] as const;
 
 const extraInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  day,
+  day: dayField,
   /** Puntos directos, o la rúbrica de The Challenge: 5 criterios y total × 10. */
   kind: z.enum(EXTRA_KINDS).default("DIRECT"),
 });
@@ -771,10 +787,7 @@ const extraPointsSchema = z.object({
 });
 export type ExtraPointsInput = z.input<typeof extraPointsSchema>;
 
-/**
- * Deja el total del equipo en una extra de puntos directos en `total`: inserta solo la diferencia,
- *  así que repetir la orden no suma dos veces.
- */
+/** Los puntos de un equipo en una extra de puntos directos. Repetir la orden no suma dos veces. */
 export async function setExtraPoints(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -806,10 +819,8 @@ const rubricScoresSchema = z.object({
 });
 export type RubricScoresInput = z.input<typeof rubricScoresSchema>;
 
-/**
- * Guarda las notas consolidadas de un equipo y deja sus puntos en el total por la escala. Hacen
- *  falta todas las notas; volver a guardar las mismas no suma dos veces.
- */
+/** Las notas consolidadas de un equipo; sus puntos son el total por la escala. Hacen falta todas, y
+ *  volver a guardar las mismas no suma dos veces. */
 export async function setRubricScores(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -862,7 +873,7 @@ export async function setRubricScores(
 
 const adjustmentInputSchema = z.object({
   teamId: idField,
-  day,
+  day: dayField,
   points: z.coerce
     .number()
     .int()

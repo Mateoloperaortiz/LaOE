@@ -1,5 +1,5 @@
 import { type CaptainsTeam, resolveTeam } from "./captains-pure";
-import { cleanTeamName, splitLine, teamKey } from "./schedule-import-pure";
+import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 
 // Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
@@ -24,10 +24,7 @@ export const POWER_SLUGS: Record<Power, string> = {
   ONE_PLAYER_DOWN: "un-jugador-menos",
 };
 
-/**
- * Las reglas de ADR-098, confirmadas el 2026-09-28. Cambiar una sube la versión, y cada
- *  resultado con poderes guarda la versión con la que se resolvió.
- */
+/** Las reglas de ADR-098. Cambiar una sube la versión, que cada resultado con poderes guarda. */
 export const POWER_RULES = { version: 1, confirmedOn: "2026-09-28" } as const;
 
 /** Cinco tarjetas por equipo, como mucho tres por jornada: el reparto completo es 2/3 o 3/2. */
@@ -67,22 +64,6 @@ interface PowerResolution {
 
 const rivalOf = (side: PowerSide): PowerSide => (side === "A" ? "B" : "A");
 
-/** Solo cuenta un poder por equipo en cada base; en una inflable no cuenta ninguno. */
-function countedUses(baseKind: BaseKind, uses: readonly PowerUseInput[]) {
-  const effects = new Map<string, PowerEffect>();
-  const counted: PowerUseInput[] = [];
-  const seen = new Set<PowerSide>();
-  for (const use of uses) {
-    if (baseKind === "MACRO" || seen.has(use.side)) {
-      effects.set(use.id, "NO_EFFECT");
-      continue;
-    }
-    seen.add(use.side);
-    counted.push(use);
-  }
-  return { effects, counted };
-}
-
 /** Cancelar poder, antes que todo: anula el poder del rival y queda usado; sin poder del rival se gasta
  *  sin efecto, y dos Cancelar se anulan entre sí. Devuelve el efecto de los usos que resuelve. */
 function cancelStage(uses: readonly PowerUseInput[]): Map<string, PowerEffect> {
@@ -103,6 +84,18 @@ function cancelStage(uses: readonly PowerUseInput[]): Map<string, PowerEffect> {
   return effects;
 }
 
+/** Los usos que cuentan y los efectos que ya se saben antes del resultado. Cuenta un poder por equipo en
+ *  cada base; en una inflable, ninguno. */
+function countedUses(baseKind: BaseKind, uses: readonly PowerUseInput[]) {
+  const counted =
+    baseKind === "MACRO"
+      ? []
+      : uses.filter((use, index) => uses.findIndex((other) => other.side === use.side) === index);
+  const effects = cancelStage(counted);
+  for (const use of uses) if (!counted.includes(use)) effects.set(use.id, "NO_EFFECT");
+  return { effects, counted };
+}
+
 /** Cambio de resultados invierte todo el enfrentamiento; un empate lo gana quien lo usó. */
 function swapOutcome(outcome: Outcome, user: PowerSide): Outcome {
   if (outcome === "A_WIN") return "B_WIN";
@@ -118,7 +111,6 @@ export function resolvePowers(input: {
   uses: readonly PowerUseInput[];
 }): PowerResolution {
   const { effects, counted } = countedUses(input.baseKind, input.uses);
-  for (const [id, effect] of cancelStage(counted)) effects.set(id, effect);
   const alive = counted.filter((use) => !effects.has(use.id));
   const swaps = alive.filter((use) => use.power === "RESULT_SWAP");
   let official = input.outcome;
@@ -176,8 +168,7 @@ export function powerNotices(
   baseKind: BaseKind,
   uses: readonly PowerUseInput[],
 ): Array<PowerUseInput & { state: PowerNoticeState }> {
-  const { effects, counted } = countedUses(baseKind, uses);
-  for (const [id, effect] of cancelStage(counted)) effects.set(id, effect);
+  const { effects } = countedUses(baseKind, uses);
   return uses.map((use) => {
     const effect = effects.get(use.id);
     return { ...use, state: effect === undefined || effect === "APPLIED" ? "ACTIVE" : effect };
@@ -224,9 +215,8 @@ export function isCompleteSplit(dayOne: number, dayTwo: number): boolean {
   return dayOne + dayTwo === POWERS_PER_TEAM && dayOne >= 2 && dayTwo >= 2;
 }
 
-/** Las jornadas que ya terminaron. Con la competencia cerrada, las dos. Si no, la jornada 1 termina
- *  cuando empieza la 2 o cuando cerraron todas sus rotaciones, y la 2 cuando cerraron todas las suyas.
- *  Sale de las rotaciones, no del reloj: las fechas no se deducen de hoy. */
+/** Las jornadas que ya terminaron: por el cierre de todas sus rotaciones o, la 1, también porque empezó
+ *  la 2. Sale de las rotaciones, no del reloj. */
 export function finishedDays(
   competitionStatus: string,
   rotations: ReadonlyArray<{ day: number; status: "PENDING" | "ACTIVE" | "CLOSED" }>,
@@ -280,13 +270,6 @@ interface ParsedGrant {
   day: 1 | 2;
 }
 
-/** La clave de un poder o una jornada: sin mayúsculas, tildes ni signos. */
-function powerKey(value: string): string {
-  return teamKey(value)
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
 const POWER_ALIASES: Record<string, Power> = Object.fromEntries(
   (
     [
@@ -312,15 +295,34 @@ const POWER_ALIASES: Record<string, Power> = Object.fromEntries(
 
 /** El poder de una celda, por su nombre en la tarjeta o un nombre corto («x2», «cambio»). */
 export function parsePower(cell: string): Power | undefined {
-  return POWER_ALIASES[powerKey(cell)];
+  return POWER_ALIASES[cellWords(cell)];
 }
 
 /** La jornada de una celda: «jueves» o «1», «viernes» o «2» (también «Jornada 1» o «Día 2»). */
 export function parseDay(cell: string): 1 | 2 | undefined {
-  const key = powerKey(cell).replace(/^(jornada|dia)\s+/, "");
+  const key = cellWords(cell).replace(/^(jornada|dia)\s+/, "");
   if (key === "jueves" || key === "1") return 1;
   if (key === "viernes" || key === "2") return 2;
   return undefined;
+}
+
+function readGrant(
+  line: number,
+  cells: readonly string[],
+  teams: readonly CaptainsTeam[],
+): ParsedGrant | PowerSheetProblem {
+  const [teamCell = "", powerCell = "", dayCell = ""] = cells;
+  if (cells.length > 3) return { kind: "EXTRA_COLUMNS", line };
+  if (cleanTeamName(teamCell) === "" || cellWords(powerCell) === "" || cellWords(dayCell) === "") {
+    return { kind: "COLUMNS", line };
+  }
+  const team = resolveTeam(teamCell, teams);
+  if (!team) return { kind: "TEAM", line, team: cleanTeamName(teamCell) };
+  const power = parsePower(powerCell);
+  if (!power) return { kind: "POWER", line, power: cleanTeamName(powerCell) };
+  const day = parseDay(dayCell);
+  if (!day) return { kind: "DAY", line, day: cleanTeamName(dayCell) };
+  return { teamId: team.id, power, day };
 }
 
 /** Lee el reparto pegado: tres columnas, Equipo, Poder y Jornada. Devuelve las tarjetas o, si algo no
@@ -333,41 +335,13 @@ export function parsePowerSheet(
 ): { grants: ParsedGrant[] | null; problems: PowerSheetProblem[] } {
   const problems: PowerSheetProblem[] = [];
   const grants: ParsedGrant[] = [];
-  let firstLine = true;
-  for (const [index, raw] of text.split(/\r?\n/).entries()) {
-    if (raw.trim() === "") continue;
-    const line = index + 1;
-    const cells = splitLine(raw);
-    while (cells.length > 0 && cells[cells.length - 1] === "") cells.pop();
-    const [teamCell = "", powerCell = "", dayCell = ""] = cells;
-    const isFirst = firstLine;
-    firstLine = false;
+  for (const [index, { line, cells }] of sheetRows(text).entries()) {
     // La primera fila puede ser el encabezado: «Equipo», «Poder», «Jornada».
-    if (isFirst && teamKey(teamCell) === "equipo" && powerKey(powerCell) === "poder") continue;
-    if (cells.length > 3) {
-      problems.push({ kind: "EXTRA_COLUMNS", line });
-      continue;
-    }
-    if (cleanTeamName(teamCell) === "" || powerKey(powerCell) === "" || powerKey(dayCell) === "") {
-      problems.push({ kind: "COLUMNS", line });
-      continue;
-    }
-    const team = resolveTeam(teamCell, teams);
-    if (!team) {
-      problems.push({ kind: "TEAM", line, team: cleanTeamName(teamCell) });
-      continue;
-    }
-    const power = parsePower(powerCell);
-    if (!power) {
-      problems.push({ kind: "POWER", line, power: cleanTeamName(powerCell) });
-      continue;
-    }
-    const day = parseDay(dayCell);
-    if (!day) {
-      problems.push({ kind: "DAY", line, day: cleanTeamName(dayCell) });
-      continue;
-    }
-    grants.push({ teamId: team.id, power, day });
+    const [teamCell = "", powerCell = ""] = cells;
+    if (index === 0 && teamKey(teamCell) === "equipo" && cellWords(powerCell) === "poder") continue;
+    const row = readGrant(line, cells, teams);
+    if ("kind" in row) problems.push(row);
+    else grants.push(row);
   }
   const label = (teamId: string) => {
     const team = teams.find((item) => item.id === teamId);

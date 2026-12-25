@@ -28,7 +28,7 @@ import {
 } from "@/modules/comms/domain/campaigns";
 import { INBOX_FILTER_KEYS } from "@/modules/comms/domain/inbox";
 import { MARKET_STATUSES } from "@/modules/competition/domain/betting-pure";
-import { powerName } from "@/modules/competition/domain/powers";
+import { powerName } from "@/modules/competition/domain/labels";
 import { POWER_EFFECTS, POWER_TYPES } from "@/modules/competition/domain/powers-pure";
 import { SCHEDULE_ISSUE_KINDS } from "@/modules/competition/domain/schedule-pure";
 import { COMPETITION_STATUSES } from "@/modules/competition/domain/setup";
