@@ -30,14 +30,14 @@ type Chip = { key: string; text: string; href: string };
 
 /** Una ficha por la búsqueda y otra por cada filtro activo; su enlace quita solo esa. */
 function activeChips(
+  basePath: string,
   filters: FilterDefinition[],
   query: Record<string, string>,
-  hrefOf: (query: Record<string, string>) => string,
 ): Chip[] {
   const chip = (key: string, text: string) => ({
     key,
     text,
-    href: hrefOf({ ...query, [key]: "" }),
+    href: buildHref(basePath, { ...query, [key]: "" }),
   });
   return [
     ...(query.q ? [chip("q", t("T-4907", { q: query.q }))] : []),
@@ -153,10 +153,8 @@ export function ResourceToolbar({
   const disclosure = useFilterDisclosure(activeFilters);
   const tools = useDismissibleMenus();
   const columnsParam = visibleColumns ? visibleColumns.join(",") : "";
-  const keep = columnsParam ? { [COLUMNS_PARAM]: columnsParam } : {};
-  const chips = activeChips(visibleFilters, { q, ...filterValues }, (query) =>
-    buildHref(basePath, { ...query, ...keep }),
-  );
+  const keep = { [COLUMNS_PARAM]: columnsParam };
+  const chips = activeChips(basePath, visibleFilters, { q, ...filterValues, ...keep });
   return (
     <div className="admin-resource-toolbar">
       <ActionForm
