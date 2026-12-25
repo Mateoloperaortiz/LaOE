@@ -18,6 +18,8 @@ export function isLate(payload: unknown): boolean {
   );
 }
 
+export type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
+
 export async function getFieldDay(roles: AdminAreaRoles) {
   const actor = roles.actor;
   const term = await getCurrentTerm();
@@ -69,8 +71,8 @@ export async function getFieldDay(roles: AdminAreaRoles) {
     operable,
     counts,
     excuses,
-    porEntregar: toHandOver,
-    porRecibir: toReceive,
+    toHandOver,
+    toReceive,
     onlyOpen,
     nothing,
   };

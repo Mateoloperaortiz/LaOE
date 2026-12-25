@@ -531,7 +531,6 @@ export const textosCliente = {
   "T-4379": "De esas, con daño",
   "T-4380": "Observación o novedad",
   "T-4383": "Escanear agrega materiales a la lista. El movimiento se guarda cuando lo confirmas.",
-  "T-4393": "No pudimos guardar el movimiento. Revisa la conexión y vuelve a confirmarlo.",
   "T-4400": "Guardando…",
   "T-4605": "Hora de Colombia · bloques de 30 minutos",
   "T-4606": "Guardar disponibilidad",

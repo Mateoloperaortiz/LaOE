@@ -17,15 +17,8 @@ export default async function FieldDayPage({ searchParams }: PageProps<"/admin/c
   const roles = await requireAdminAreaRoles("/admin/campo");
   const search = await searchParams;
   const decision = single(search.decidida);
-  const {
-    operable,
-    counts,
-    excuses,
-    porEntregar: toHandOver,
-    porRecibir: toReceive,
-    onlyOpen,
-    nothing,
-  } = await getFieldDay(roles);
+  const { operable, counts, excuses, toHandOver, toReceive, onlyOpen, nothing } =
+    await getFieldDay(roles);
 
   return (
     <div className="admin-campo mx-auto flex w-full max-w-lg flex-col gap-6">
