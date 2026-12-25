@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { requireStepUp } from "@/app/_lib/actor";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { TableHead } from "@/app/admin/_kit/table";
 import { type Actor, requireAdminActor } from "@/modules/identity";
 import {
   assignedRoleLabel,
@@ -24,7 +25,6 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { TableHead } from "../../_kit/table";
 import { applyAction, discardAction, remapAction } from "./actions";
 import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PlainTable } from "@/app/admin/_kit/table";
 import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { APPOINTMENT_KINDS } from "@/modules/people";
@@ -8,7 +9,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
-import { PlainTable } from "../../_kit/table";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): solo ADMIN, porque lleva nombres; el
 // panel de la junta (`/admin/junta`) sigue siendo de agregados para BOARD (ADR-036).

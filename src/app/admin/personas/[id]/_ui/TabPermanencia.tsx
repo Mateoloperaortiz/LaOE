@@ -1,3 +1,4 @@
+import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { PanelForm } from "@/app/admin/_kit/PanelForm";
 import { personNames } from "@/app/admin/_kit/person-names";
 import { TermFilter } from "@/app/admin/_kit/terms";
@@ -17,7 +18,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
-import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import { grantCreditAction } from "../actions";
 import { personHref } from "./person";
 

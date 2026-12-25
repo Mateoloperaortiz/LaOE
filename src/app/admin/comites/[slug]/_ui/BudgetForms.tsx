@@ -1,12 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { ReactNode } from "react";
+import { namedOptions, SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
-import { namedOptions, SelectField, TextField } from "../../../_kit/fields";
 import { requestPurchaseAction, requestTransferAction, submitPrerequestAction } from "../actions";
 
 // Lo que el comité pide sobre un presupuesto abierto: la presolicitud del mes, una compra y un traslado.

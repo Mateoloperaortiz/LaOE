@@ -1,5 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
+import { ContractDetails } from "@/app/admin/_kit/ContractDetails";
+import { FinancialApprovals } from "@/app/admin/_kit/FinancialApprovals";
 import {
   type BudgetSummary,
   budgetKindLabel,
@@ -17,8 +19,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { ContractDetails } from "../../../_kit/ContractDetails";
-import { FinancialApprovals } from "../../../_kit/FinancialApprovals";
 import {
   desistPurchaseAction,
   recordPurchasePaymentAction,

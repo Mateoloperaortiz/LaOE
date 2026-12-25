@@ -1,4 +1,5 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { TableHead } from "@/app/admin/_kit/table";
 import {
   getPreferences,
   listMessagesFor,
@@ -14,7 +15,6 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { TableHead } from "../../../_kit/table";
 import { IssueGrantPanel } from "../../IssueGrantPanel";
 import { revokeCarnetAction } from "../actions";
 import { personHref } from "./person";

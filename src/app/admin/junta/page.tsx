@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
+import { pct } from "@/app/admin/_kit/figures";
+import { Section } from "@/app/admin/_kit/Section";
+import { StatCard } from "@/app/admin/_kit/StatCard";
+import { PlainTable } from "@/app/admin/_kit/table";
 import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireBoardActor } from "@/modules/identity";
 import { boardExportRows, boardIndicators } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { pct } from "../_kit/figures";
-import { Section } from "../_kit/Section";
-import { StatCard } from "../_kit/StatCard";
-import { PlainTable } from "../_kit/table";
 
 // Panel de la junta (ADR-036): ADMIN o BOARD ven agregados del término sin nombres ni correos; el
 // CSV sale por `/api/export/junta` sin step-up porque no lleva datos personales.
