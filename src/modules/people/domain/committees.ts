@@ -49,6 +49,9 @@ export const committeeInputSchema = z.object({
   publicationStatus: z.enum(PUBLICATION_STATUSES).default("DRAFT"),
 });
 
+/** Descarta antes de ir a la base lo que no puede ser el slug de un comité. */
+export const isCommitteeSlug = (value: string) => /^[a-z0-9-]{2,40}$/.test(value);
+
 /** Lo que reciben los comandos: los valores por defecto (estado, publicación, fechas) los aplica `toValues`. */
 export type CommitteeInput = z.input<typeof committeeInputSchema>;
 

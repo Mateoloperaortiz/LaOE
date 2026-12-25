@@ -6,6 +6,9 @@ import { logUnavailable } from "../unavailable";
 // un equipo: el CORS de solo lectura (ADR-090) y la caché de cada respuesta. Son contrato de la API
 // pública v1: las fija `tests/unit/the-games-public-headers.test.ts`.
 
+const SLUG = /^[a-z0-9-]{2,40}$/;
+export const isCompetitionSlug = (value: string) => SLUG.test(value);
+
 /** La caché de cada respuesta: lo que existe se guarda 5 segundos, un 404 se guarda 30, un error no
  *  se guarda y la verificación previa vale un día. */
 const CACHE = {

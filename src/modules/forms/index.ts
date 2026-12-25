@@ -21,6 +21,7 @@ export { collectOwnFormsData } from "./domain/own-data";
 export {
   answersFromFormData,
   FIELD_TYPES,
+  FORM_SLUG,
   type FormField,
   HONEYPOT_FIELD,
   parseFields,

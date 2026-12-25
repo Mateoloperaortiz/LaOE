@@ -1,9 +1,8 @@
 import { excerpt } from "@/modules/content";
-import { getPublishedCommittee } from "@/modules/people";
+import { getPublishedCommittee, isCommitteeSlug } from "@/modules/people";
 import { OG_CONTENT_TYPE, OG_SIZE } from "@/shared/brand/og";
 import { t } from "@/shared/copy";
 import { recordImage } from "../../_ui/og";
-import { isCommitteeSlug } from "../../_ui/slug";
 
 // Lee la base: nunca se prerrenderiza (ADR-033).
 export const dynamic = "force-dynamic";

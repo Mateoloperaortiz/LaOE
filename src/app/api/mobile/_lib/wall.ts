@@ -9,7 +9,7 @@ import {
   listActiveGoals,
   listCommitteeApplause,
 } from "@/modules/participation";
-import { listCommitteeMates, listInternalRoster } from "@/modules/people";
+import { isCommitteeSlug, listCommitteeMates, listInternalRoster } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { denied } from "./commands";
@@ -25,7 +25,6 @@ import {
 } from "./model";
 
 const path = "/app/comites";
-const slugPattern = /^[a-z0-9-]{1,80}$/;
 export function goalDetail(goal: Awaited<ReturnType<typeof listActiveGoals>>[number]): string {
   return dots(
     t("T-4976", { n: goal.progress, meta: goal.target }),
@@ -34,7 +33,7 @@ export function goalDetail(goal: Awaited<ReturnType<typeof listActiveGoals>>[num
   );
 }
 async function committeeFor(actor: Actor, slug: string) {
-  if (!slugPattern.test(slug)) return null;
+  if (!isCommitteeSlug(slug)) return null;
   const roster = await listInternalRoster(slug);
   if (!roster?.term || !roster.members.some((member) => member.personId === actor.personId))
     return null;

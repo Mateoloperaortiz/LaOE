@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import type { SearchParams } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
 import { getEdition } from "@/modules/events";
-import { getPublicForm, HONEYPOT_FIELD } from "@/modules/forms";
+import { FORM_SLUG, getPublicForm, HONEYPOT_FIELD } from "@/modules/forms";
 import { type Actor, getActor, loginUrl } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
@@ -14,7 +14,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
 import { Aviso } from "../../_ui/Aviso";
-import { isSlug } from "../../_ui/slug";
 import { FormularioPublico } from "./FormularioPublico";
 
 // Formulario propio (ADR-013, ADR-037): público sin sesión o de miembros con sesión; cerrado, agotado
@@ -23,7 +22,7 @@ import { FormularioPublico } from "./FormularioPublico";
 export const dynamic = "force-dynamic";
 
 async function cargar(slug: string) {
-  return isSlug(slug) ? getPublicForm(slug) : null;
+  return FORM_SLUG.test(slug) ? getPublicForm(slug) : null;
 }
 
 export async function generateMetadata({ params }: PageProps<"/f/[slug]">): Promise<Metadata> {
