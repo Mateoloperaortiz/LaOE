@@ -9,8 +9,8 @@ import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 
-// Avisos de permanencia en Mi OE (ADR-036 regla 11): una asamblea obligatoria `e2e-` en las próximas
-// 24 horas produce el aviso T-183 en el inicio y en /app/permanencia sin ningún job de por medio.
+// Avisos de permanencia en Mi OE (ADR-036): una asamblea obligatoria `e2e-` en las próximas 24
+// horas produce el aviso T-183 en el inicio y en /app/permanencia sin ningún job de por medio.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

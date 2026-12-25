@@ -28,14 +28,14 @@ import { event, eventEdition } from "@/modules/events/schema";
 import { membership, person } from "@/modules/people/schema";
 import { logger } from "@/shared/log";
 
-// Ensayo sintético de The Games (ADR-089 y ADR-091) para desarrollo y staging, sobre la edición
-// «prueba» de Días EAFIT que siembra el seed. Tiene 30 equipos con dos capitanes sintéticos cada uno,
-// publicados en la vitrina (ADR-095), 15 bases por jornada (la 5 y la 10 son inflables), las dos
-// jornadas generadas, la rúbrica de The Challenge, apuestas con 1000 puntos, un anuncio, el reparto de
-// poderes (ADR-098), un operador y dos jueces demo. El ensayo de producción usa el mismo armado sin
-// capitanes. Queda en vivo para verse en la vitrina con
-// `?c=ensayo-the-games`. Se crea con los comandos del dominio, así que todo queda auditado.
-// Idempotente por slug; nunca corre en producción.
+// Ensayo sintético de The Games (ADR-089, ADR-091) para desarrollo y staging, sobre la edición
+// «prueba» de Días EAFIT que siembra el seed. Tiene 30 equipos con dos capitanes sintéticos cada
+// uno, publicados en la vitrina (ADR-095), 15 bases por jornada (la 5 y la 10 son inflables), las
+// dos jornadas generadas, la rúbrica de The Challenge, apuestas con 1000 puntos, un anuncio, el
+// reparto de poderes (ADR-098), un operador y dos jueces demo. El ensayo de producción usa el mismo
+// armado sin capitanes. Queda en vivo para verse en la vitrina con `?c=ensayo-the-games`. Se crea
+// con los comandos del dominio, así que todo queda auditado. Idempotente por slug; nunca corre en
+// producción.
 
 type Db = ReturnType<typeof getDb>;
 
@@ -64,8 +64,10 @@ interface RehearsalInput {
   operatorId?: string | null;
   /** El juez i va a la base 1 de la jornada i+1. */
   judgeIds?: ReadonlyArray<string | undefined>;
-  /** Dos capitanes sintéticos por equipo, publicados (ADR-095). Solo en desarrollo y staging: el
-   *  ensayo de producción no lleva personas inventadas. */
+  /**
+   * Dos capitanes sintéticos por equipo, publicados. Solo en desarrollo y staging: el
+   *  ensayo de producción no lleva personas inventadas.
+   */
   captains?: boolean;
 }
 
@@ -140,8 +142,8 @@ export async function buildTheGamesRehearsal(
   const rotations = input.rotationsPerDay ?? 15;
   await generateDayScheduleAs(actor, id, { day: 1, rotations, plannedMinutes: 20 });
   await generateDayScheduleAs(actor, id, { day: 2, rotations, plannedMinutes: 45 });
-  // El reparto de poderes (ADR-098), pegado como la hoja de los líderes: 5 tarjetas por equipo, 3/2 en
-  // los impares y 2/3 en los pares, con los tipos rotando. Las del jueves quedan entregadas.
+  // El reparto de poderes, pegado como la hoja de los líderes: 5 tarjetas por equipo, 3/2 en los
+  // impares y 2/3 en los pares, con los tipos rotando. Las del jueves quedan entregadas.
   const reparto: string[] = [];
   for (let number = 1; number <= 30; number++) {
     const dayOne = number % 2 === 1 ? 3 : 2;

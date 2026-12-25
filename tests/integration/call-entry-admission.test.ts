@@ -23,9 +23,10 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Una inscripción aceptada entra al grupo o quien acepta recibe el motivo (ADR-116 regla 7): aceptar
+// Una inscripción aceptada entra al grupo o quien acepta recibe el motivo (ADR-116): aceptar
 // comprueba antes lo que el grupo exige (solo activos, tope de dos comités de trabajo), y si la
-// condición cambia entre aceptar y el trabajo que agrega, el evento no muere: queda una tarea para GH.
+// condición cambia entre aceptar y el trabajo que agrega, el evento no muere: queda una tarea para
+// GH.
 
 const admin = { personId: null, ip: null };
 /** Lo que compone la capa de la app: crm pregunta y permanence responde. */
@@ -194,7 +195,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     await drainOutbox({ expectFailures: [callEntryChanged] });
     expect(await openTasks()).toHaveLength(1);
 
-    // El reintento avisa otra vez: la tarea es una por persona y convocatoria (ADR-116 regla 7).
+    // El reintento avisa otra vez: la tarea es una por persona y convocatoria.
     await drainOutbox({ now: new Date(Date.now() + 60 * 60_000) });
 
     expect(await openTasks()).toHaveLength(1);

@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 
-// «El adversario empieza 1 min tarde» (ADR-098 regla 2): cuánto le falta al rival para arrancar. Cuenta
-// hacia `startsAt` con la hora del servidor, que sale del inicio guardado de la base, así que recargar
-// la página no la reinicia. Solo el estado es región viva: se anuncia al cambiar, no cada segundo.
+// «El adversario empieza 1 min tarde» (ADR-098): cuánto le falta al rival para arrancar. Cuenta
+// hacia `startsAt` con la hora del servidor, que sale del inicio guardado de la base, así que
+// recargar la página no la reinicia. Solo el estado es región viva: se anuncia al cambiar, no cada
+// segundo.
 
 type Props = {
   startsAt: string;

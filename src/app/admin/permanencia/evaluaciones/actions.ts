@@ -9,7 +9,7 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { formText } from "@/app/_lib/form";
 import { evaluateAs, evaluationInputSchema, getGroup } from "@/modules/permanence";
 
-// Evaluar a un miembro de un grupo (ADR-028, ADR-036 regla 6): evaluador dentro de la ventana o ADMIN.
+// Evaluar a un miembro de un grupo (ADR-028, ADR-036): evaluador dentro de la ventana o ADMIN.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

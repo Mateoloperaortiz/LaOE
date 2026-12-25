@@ -4,7 +4,7 @@ import { getEdition } from "@/modules/events";
 import { registrationsResource } from "@/modules/forms/admin";
 import { ResourcePage } from "../../../../../_kit/ResourcePage";
 
-// Inscritos de una edición (ADR-037 regla 5): recurso de solo lectura con export de datos personales.
+// Inscritos de una edición (ADR-037): recurso de solo lectura con export de datos personales.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

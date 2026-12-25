@@ -8,7 +8,7 @@ import {
   reward,
 } from "../schema";
 
-// Panel de la gamificación (ADR-067 regla 13/16): participación, premios y errores del término.
+// Panel de la gamificación (ADR-067): participación, premios y errores del término.
 
 interface GamificationOverview {
   uniqueParticipants: number;

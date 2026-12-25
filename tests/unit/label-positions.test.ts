@@ -26,17 +26,17 @@ import { COMPUTED_INDEX_READS } from "./computed-index-lists.table";
 import { PAIRS, UNSEEN_PAIRS } from "./enum-label-pairs.table";
 import { FALLBACKS_BY_FILE } from "./label-fallbacks.table";
 
-// DT-011: la etiqueta de un valor de un enum se lee por valor, con `tLabels(código, ENUM)[valor]`, y
-// no por la posición del valor en una lista del catálogo de textos. La migración de la spec #242 dejó
-// `src` así, y una lectura nueva por posición funcionaría igual sin que nada lo notara: por eso esta
-// prueba lee el código (ADR-126 regla 11). La cuenta es la de `scripts/lib/label-position-metrics.ts`,
-// la misma que suma `npm run audit:metrics`.
+// DT-011: la etiqueta de un valor de un enum se lee por valor, con `tLabels(código, ENUM)[valor]`,
+// y no por la posición del valor en una lista del catálogo de textos. La migración de la spec #242
+// dejó `src` así, y una lectura nueva por posición funcionaría igual sin que nada lo notara: por
+// eso esta prueba lee el código (ADR-126). La cuenta es la de
+// `scripts/lib/label-position-metrics.ts`, la misma que suma `npm run audit:metrics`.
 //
-// Es un trinquete. Lee archivo por archivo y sin tipos: no sabe si una lista que llega por parámetro
-// o por props salió de un `tList`. Sobre una de esas caen las tres formas que caen sobre cualquier
-// lista (un `indexOf` o un `findIndex` en el subíndice, la búsqueda guardada y la constante de
-// posiciones) y, en un `.tsx`, el recorrido de otra secuencia que la lee con su índice (ADR-128
-// regla 10). Qué etiqueta le toca a cada valor lo sigue fijando la tabla de
+// Es un trinquete. Lee archivo por archivo y sin tipos: no sabe si una lista que llega por
+// parámetro o por props salió de un `tList`. Sobre una de esas caen las tres formas que caen sobre
+// cualquier lista (un `indexOf` o un `findIndex` en el subíndice, la búsqueda guardada y la
+// constante de posiciones) y, en un `.tsx`, el recorrido de otra secuencia que la lee con su índice
+// (ADR-128). Qué etiqueta le toca a cada valor lo sigue fijando la tabla de
 // `tests/unit/enum-label-pairs.test.ts`.
 
 const ROOT = process.cwd();
@@ -60,10 +60,11 @@ const NOT_TEXTS =
   "Lo que llega por props no es una lista de textos, y sin tipos la regla no lo distingue (ADR-128 regla 10):";
 
 // Las únicas lecturas por posición que quedan en `src`. Antes de sumar una acá, leela por valor: si
-// es la etiqueta de un valor de un enum, `tLabels(código, ENUM)[valor]` con el respaldo que el sitio
-// ya tenga. La lista es por expresión y por archivo: otra lectura en uno de estos archivos también cae.
-// Las de subíndice calculado no van acá: viven en `computed-index-lists.table.ts`, donde cada una
-// nombra la lista que lee, y esa lista tiene su fila en `computed-index-lists.test.ts` (ADR-128 regla 8).
+// es la etiqueta de un valor de un enum, `tLabels(código, ENUM)[valor]` con el respaldo que el
+// sitio ya tenga. La lista es por expresión y por archivo: otra lectura en uno de estos archivos
+// también cae. Las de subíndice calculado no van acá: viven en `computed-index-lists.table.ts`,
+// donde cada una nombra la lista que lee, y esa lista tiene su fila en
+// `computed-index-lists.test.ts`.
 const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex"> })[] = [
   {
     path: "src/modules/availability/components/SlotGrid.tsx",
@@ -359,7 +360,7 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
     text: `${HEAD}const list = tList("T-444");\nfunction label(index: number) {\n  return list[index] ?? "";\n}\nexport const kind = (value: string) => label(KINDS.indexOf(value as "A"));\n`,
   },
   // Las cuatro formas que la revisión del ticket sembró sin que la regla cayera, y una quinta que
-  // salió al cerrarlas (DT-375, ADR-126 regla 11).
+  // salió al cerrarlas.
   {
     title: "un indexOf dentro de at(), que lee la lista igual que un subíndice",
     form: "indexOf",
@@ -396,8 +397,8 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
     path: "src/app/sembrado/page.ts",
     text: `const ORDER = ["A", "B"];\nexport const label = (labels: string[], kind: string) =>\n  labels[Math.max(0, ORDER.indexOf(kind))] ?? kind;\n`,
   },
-  // Las formas que la revisión de la rama encontró sin nombrar (ADR-126 regla 11): la lista pasa
-  // por otra expresión antes de leerse, o `tList` llega con otro nombre, y la regla dejaba de seguirla.
+  // Las formas que la revisión de la rama encontró sin nombrar: la lista pasa por otra expresión
+  // antes de leerse, o `tList` llega con otro nombre, y la regla dejaba de seguirla.
   {
     title: "un recorrido sobre una copia de la lista hecha con spread",
     form: "traversal",
@@ -464,9 +465,9 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
     path: "src/app/sembrado/page.ts",
     text: `${HEAD}import { util } from "@/shared/lib/util";\nexport const labels = util.zip(KINDS, tList("T-444"));\n`,
   },
-  // DT-375 (ADR-128 regla 10): en un componente, la lista y su orden llegan por props y un recorrido
-  // del orden lee la lista con su índice. Es la forma que tuvo `DocumentUploader.tsx` (DT-368) y la
-  // que tuvieron los contadores de `ConsolaEnVivo.tsx`: ni la regla ni la tabla de pares la veían.
+  // DT-375: en un componente, la lista y su orden llegan por props y un recorrido del orden lee la
+  // lista con su índice. Es la forma que tuvo `DocumentUploader.tsx` y la que tuvieron los
+  // contadores de `ConsolaEnVivo.tsx`: ni la regla ni la tabla de pares la veían.
   {
     title: "un recorrido del orden que lee con su índice una lista, las dos por props",
     form: "paramTraversal",
@@ -491,8 +492,8 @@ const SEEDED: { title: string; form: PositionalForm; path: string; text: string 
     path: "src/app/sembrado/Selector.tsx",
     text: `export const options = (codes: readonly string[], names: readonly string[]) =>\n  codes.map((code, index) => <option key={code}>{names[index] ?? code}</option>);\n`,
   },
-  // DT-371 (ADR-126 regla 10): anotado con claves abiertas, `tsc` deja pasar el número y la lectura
-  // da `undefined`; sin anotar ya lo rechaza el tipo de `tLabels`.
+  // DT-371: anotado con claves abiertas, `tsc` deja pasar el número y la lectura da `undefined`;
+  // sin anotar ya lo rechaza el tipo de `tLabels`.
   {
     title: "un número escrito de subíndice de un Record de tLabels anotado con claves abiertas",
     form: "recordByNumber",
@@ -549,7 +550,7 @@ const ALLOWED: { title: string; text: string; path?: string }[] = [
     title: "un recorrido de dos arreglos paralelos que no son del catálogo",
     text: `export const pairs = (keys: string[], values: number[]) => keys.map((item, index) => [item, values[index]]);\n`,
   },
-  // Lo que la forma `paramTraversal` deja pasar en un componente (ADR-128 regla 10).
+  // Lo que la forma `paramTraversal` deja pasar en un componente.
   {
     title: "las etiquetas que llegan por props leídas por valor, mientras se recorre el orden",
     path: "src/app/sembrado/Selector.tsx",
@@ -668,8 +669,8 @@ describe("lo que la regla deja pasar", () => {
 // `tLabels` compara largos, no pares: `tLabels("T-381", CONDITIONS)` compila porque las dos listas
 // traen cuatro piezas, y mostraría el estado de una membresía con la etiqueta de una condición. La
 // tabla de pares dice qué lista lee cada orden; acá se comprueba que cada llamada de `src` arma uno
-// de esos pares (ADR-126 regla 12). Donde el orden está escrito en el archivo se comparan sus
-// valores con las posiciones de la tabla; donde se importa, su nombre con el del par.
+// de esos pares. Donde el orden está escrito en el archivo se comparan sus valores con las
+// posiciones de la tabla; donde se importa, su nombre con el del par.
 const TABLE = [...PAIRS, ...UNSEEN_PAIRS];
 
 // Los órdenes que el código nombra distinto que la tabla y que no están escritos en el archivo que
@@ -770,12 +771,12 @@ describe("cada llamada a tLabels de src arma un par de la tabla", () => {
   });
 });
 
-// Qué muestra un sitio cuando un valor no tiene etiqueta espera la decisión abierta 75 (DT-372). La
-// migración conservó el respaldo de cada lectura, pero nada lo cuidaba: el tipo de `tLabels` ya no lo
-// pide donde el valor es del enum, y quitar el `?? ""` del motivo guardado de un crédito o cambiarlo
-// por el valor crudo dejaba `tsc` y todas las pruebas en verde. Acá queda, por archivo, cuántas
-// lecturas caen a qué (ADR-126 regla 3). Ve el `Record` leído en la llamada o en la variable del
-// archivo que lo guarda; el que llega por parámetro o por props lo cuidan las pruebas de su sitio.
+// Qué muestra un sitio cuando un valor no tiene etiqueta espera la decisión abierta 75. La
+// migración conservó el respaldo de cada lectura, pero nada lo cuidaba: el tipo de `tLabels` ya no
+// lo pide donde el valor es del enum, y quitar el `?? ""` del motivo guardado de un crédito o
+// cambiarlo por el valor crudo dejaba `tsc` y todas las pruebas en verde. Acá queda, por archivo,
+// cuántas lecturas caen a qué. Ve el `Record` leído en la llamada o en la variable del archivo que
+// lo guarda; el que llega por parámetro o por props lo cuidan las pruebas de su sitio.
 describe("cada lectura por valor conserva el respaldo que tenía", () => {
   /** Por archivo, cuántas lecturas tienen cada forma de respaldo, en el orden de `FALLBACK_SHAPES`. */
   const byFile = (found: LabelFallback[]) =>

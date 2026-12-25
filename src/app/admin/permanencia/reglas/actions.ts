@@ -23,8 +23,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { ruleInputFromForm } from "../_ui/reglas";
 
-// Editor de reglas de GH (ADR-036 regla 3): ADMIN edita cualquier tabla, salta el bloqueo, comenta y bloquea.
-// Editar y borrar declaran la tabla que muestra la página; un criterio de otra responde T-032 (ADR-072).
+// Editor de reglas de GH (ADR-036): ADMIN edita cualquier tabla, salta el bloqueo, comenta y
+// bloquea. Editar y borrar declaran la tabla que muestra la página; un criterio de otra responde
+// T-032 (ADR-072).
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

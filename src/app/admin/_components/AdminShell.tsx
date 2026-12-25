@@ -46,7 +46,7 @@ import { CreateMenu } from "./CreateMenu";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
 import { FavoriteToggle, PinnedLists, RecentTracker } from "./PinnedPages";
 
-// El marco de la Operación (ADR-159 regla 2, con el aspecto de ADR-163 regla 9; rama feat/rediseno).
+// El marco de la Operación (ADR-159, con el aspecto de ADR-163; rama feat/rediseno).
 // - Desde 1280 px la barra lateral mide 240 px y se recoge a 64 a pedido de la persona; entre 1024 y
 //   1279 px es un riel de iconos; por debajo no hay barra y el menú vive en el cajón.
 // - En el riel, cada espacio abre el cajón con el menú completo, abierto en ese espacio.
@@ -105,7 +105,7 @@ function Navigation({
 }: {
   groups: AdminNavGroup[];
   showHome: boolean;
-  /** En el menú del celular, el modo de campo va debajo de la Mesa (ADR-168 regla 5). */
+  /** En el menú del celular, el modo de campo va debajo de la Mesa (ADR-168). */
   fieldMode?: boolean;
   /** En el riel, un espacio no se despliega: abre el cajón en ese espacio. */
   rail?: boolean;
@@ -240,7 +240,7 @@ export function AdminShell({
   groups: AdminNavGroup[];
   showHome: boolean;
   children: ReactNode;
-  /** Lo que el actor puede crear, dentro de su alcance (ADR-167 regla 2). */
+  /** Lo que el actor puede crear, dentro de su alcance (ADR-167). */
   createItems: CreateItem[];
   /** El contador de la Mesa, que llega en streaming desde el servidor. */
   desk: ReactNode;

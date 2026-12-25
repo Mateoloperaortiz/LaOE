@@ -16,9 +16,9 @@ import {
   seedTerm,
 } from "../factories";
 
-// El mundo del cierre de permanencia que comparten las pruebas del motivo de una decisión (DT-392) y las
-// de la causal de la baja (DT-398): un término vencido, un comité con su tabla y una asamblea celebrada,
-// y los comandos de verdad con que GH cambia los hechos de una persona después de confirmar.
+// El mundo del cierre de permanencia que comparten las pruebas del motivo de una decisión y las de
+// la causal de la baja: un término vencido, un comité con su tabla y una asamblea celebrada, y los
+// comandos de verdad con que GH cambia los hechos de una persona después de confirmar.
 
 /** ADMIN desde la Persona 360: declara su alcance, sin restricción de tipo ni de comité. */
 /** GH sanciona por su cargo de la VP de Gestión Humana en el término vigente (ADR-196). */

@@ -31,7 +31,7 @@ export async function getMemberInventory(
   const grants = context.sources.filter((source) => source.granted && source.personId === personId);
   const committees = grants.some((source) => source.committeeId) ? await listAllCommittees() : [];
   // En un comité recoge quien reservó o alguien activo de su comité; en un macroevento, solo quien
-  // reservó (ADR-150 regla 6).
+  // reservó (ADR-150).
   const sources = await Promise.all(
     grants.map(async (source) => {
       const committee = committees.find((entry) => entry.id === source.committeeId);

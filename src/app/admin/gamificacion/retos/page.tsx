@@ -13,7 +13,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { controlClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 
-// Lista de retos del admin (ADR-067 regla 16): filtros por semestre, estado y formato.
+// Lista de retos del admin (ADR-067): filtros por semestre, estado y formato.
 
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 

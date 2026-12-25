@@ -1,7 +1,7 @@
 // La tabla de tests/unit/enum-label-pairs.test.ts: cada par de un orden de valores (un enum, o la
 // tupla que hace sus veces) y una lista del catálogo de textos que el código empareja por posición
-// (DT-011, ADR-126 regla 1). `positions` dice qué posición LITERAL de la lista lee hoy cada valor.
-// No se compara ninguna redacción: un texto de docs/14-copy-y-textos.md cambia sin tocar esta tabla.
+// (ADR-126). `positions` dice qué posición LITERAL de la lista lee hoy cada valor. No se compara
+// ninguna redacción: un texto de docs/14-copy-y-textos.md cambia sin tocar esta tabla.
 import { CALENDAR_LAYERS } from "@/app/admin/_kit/calendar-grid";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { AVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
@@ -1213,9 +1213,9 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     positions: { NEW: 0, CHANGED: 1, UNCHANGED: 2, ERROR: 3 },
     copies: ["src/app/admin/sistema/importaciones/page.tsx"],
   },
-  // El área de un comité (DT-370): `areaLabel` buscaba la clave en `COMMITTEE_AREAS`, un arreglo de
-  // objetos, con `findIndex`, y ninguna expresión de la spec lo veía. Ahora lee por valor con la
-  // tupla de las claves, que `people` declara junto a ese arreglo y en su mismo orden.
+  // El área de un comité: `areaLabel` buscaba la clave en `COMMITTEE_AREAS`, un arreglo de objetos,
+  // con `findIndex`, y ninguna expresión de la spec lo veía. Ahora lee por valor con la tupla de
+  // las claves, que `people` declara junto a ese arreglo y en su mismo orden.
   {
     code: "T-2174",
     order: "COMMITTEE_AREA_KEYS",
@@ -1399,15 +1399,17 @@ export type UnevenPair = {
 // La consola ya nombra los cinco estados conocidos de CHECK_IN_STATUSES (ADR-137).
 export const UNEVEN_PAIRS: readonly UnevenPair[] = [];
 
-/** El par de largo distinto que armaba la pestaña de permanencia de la Persona 360: los seis motivos
+/**
+ * El par de largo distinto que armaba la pestaña de permanencia de la Persona 360: los seis motivos
  * automáticos del cierre (T-801) con las cuatro decisiones. Tres decisiones leían su posición y
  * `EXIT_OE` la 3 o la 4 según la asamblea obligatoria. No era la etiqueta de un valor: era una copia
- * de la regla con la que el cierre propone, y a la sexta pieza no llegaba (DT-388). La pestaña ya no
+ * de la regla con la que el cierre propone, y a la sexta pieza no llegaba. La pestaña ya no
  * arma el subíndice: lee el número que el dominio le da con cada decisión, como la página del cierre
- * (ADR-128 regla 1), y esa lectura es de las de «un número que calcula el dominio» (ADR-126 regla
+ * (ADR-128), y esa lectura es de las de «un número que calcula el dominio» (ADR-126 regla
  * 13). Acá queda la posición que leía cada propuesta que se leía por su posición, que es el motivo
  * que hoy le da el dominio (lo fija tests/unit/permanence-pure.test.ts), y lo que la pestaña ya no
- * escribe. */
+ * escribe.
+ */
 export const DOMAIN_REASONS: {
   code: ListCode;
   order: string;
@@ -1432,14 +1434,15 @@ export const DOMAIN_REASONS: {
   seen: true,
 };
 
-/** Los pares de largo distinto que la migración deshizo (ADR-126 reglas 2 y 9): sus valores son
- * parte de los de un par uno a uno de la misma lista y leen en él la misma pieza. La página del
- * cierre leía los tres estados finales con `3 + FINAL_STATES.indexOf` de subíndice: las tres
- * últimas piezas de los seis estados de cumplimiento. Ahora lee T-791 por valor con la tupla de los
- * seis (ticket #319). El formulario de reglas recorría por índice las siete categorías que admite
- * una regla, las ocho de una ocasión menos `INDUCTION`: ahora lee T-566 por valor con la tupla de
- * las ocho (revisión de la rama). Acá queda la posición literal que leía cada valor, para que siga
- * leyendo esa. */
+/**
+ * Los pares de largo distinto que la migración deshizo: sus valores son parte de los de un par uno
+ * a uno de la misma lista y leen en él la misma pieza. La página del cierre leía los tres estados
+ * finales con `3 + FINAL_STATES.indexOf` de subíndice: las tres últimas piezas de los seis estados
+ * de cumplimiento. Ahora lee T-791 por valor con la tupla de los seis (ticket #319). El formulario
+ * de reglas recorría por índice las siete categorías que admite una regla, las ocho de una ocasión
+ * menos `INDUCTION`: ahora lee T-566 por valor con la tupla de las ocho (revisión de la rama). Acá
+ * queda la posición literal que leía cada valor, para que siga leyendo esa.
+ */
 export const UNDONE_UNEVEN_PAIRS: readonly {
   code: ListCode;
   order: string;
@@ -1487,11 +1490,13 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
   },
 ];
 
-/** El par de largo distinto que armaba el `zip` de crm/jobs.ts (T-427 con `FIELD_KEYS`, ADR-126
- * reglas 2 y 6). T-427 trae once piezas, porque también da las columnas de Personas, y los campos de
- * un evento de persona son ocho: no hay par uno a uno con el que leerlo por valor. Desde la revisión
- * de la rama cada campo lee su posición escrita, que la tupla de `tList` cuida, y el `zip` ya no
- * existe. Acá queda la posición literal que leía cada campo, para que siga leyendo esa. */
+/**
+ * El par de largo distinto que armaba el `zip` de crm/jobs.ts (T-427 con `FIELD_KEYS`, ADR-126).
+ * T-427 trae once piezas, porque también da las columnas de Personas, y los campos de un evento de
+ * persona son ocho: no hay par uno a uno con el que leerlo por valor. Desde la revisión de la rama
+ * cada campo lee su posición escrita, que la tupla de `tList` cuida, y el `zip` ya no existe. Acá
+ * queda la posición literal que leía cada campo, para que siga leyendo esa.
+ */
 export const UNZIPPED_FIELDS = {
   code: "T-427",
   order: "FIELD_KEYS",
@@ -1741,9 +1746,11 @@ export type IndexPair = {
 
 const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
 
-/** Las constantes que guardan la posición de cada valor (`lista[KIND_INDEX[valor]] ?? valor`). No
+/**
+ * Las constantes que guardan la posición de cada valor (`lista[KIND_INDEX[valor]] ?? valor`). No
  * llevan `indexOf`, así que no las ve ninguna expresión de la spec #242 ni las cuenta entre sus
- * sitios: ningún ticket de la migración las toca (ADR-126 regla 1, DT-366). */
+ * sitios: ningún ticket de la migración las toca.
+ */
 export const INDEX_PAIRS: readonly IndexPair[] = [
   {
     code: "T-2409",

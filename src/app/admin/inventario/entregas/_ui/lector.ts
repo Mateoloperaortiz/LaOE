@@ -1,6 +1,6 @@
-// Un solo lector para la casa (ADR-191 regla 7): el QR del carnet y el Code 128 de las etiquetas.
-// Usa el lector nativo del navegador cuando existe y entiende el formato; si no, como en Safari de
-// iPhone, la librería ZXing, que se carga solo cuando se abre la cámara.
+// Un solo lector para la casa (ADR-191): el QR del carnet y el Code 128 de las etiquetas. Usa el
+// lector nativo del navegador cuando existe y entiende el formato; si no, como en Safari de iPhone,
+// la librería ZXing, que se carga solo cuando se abre la cámara.
 
 type Lectura = (texto: string) => void;
 

@@ -17,8 +17,8 @@ import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { cancelCampaignAction, createCampaignAction } from "./actions";
 
-// Campañas de puntos (ADR-067 regla 9): GH crea una campaña por objetivo elegido sobre una ventana
-// en hora de Bogotá; la lista muestra el estado derivado de la ventana y permite cancelar.
+// Campañas de puntos (ADR-067): GH crea una campaña por objetivo elegido sobre una ventana en hora
+// de Bogotá; la lista muestra el estado derivado de la ventana y permite cancelar.
 
 export const metadata: Metadata = { title: t("T-2532") };
 

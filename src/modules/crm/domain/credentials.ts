@@ -135,7 +135,7 @@ async function publishCredential(
   return { publicId };
 }
 
-/** Publicar un elemento propio de la trayectoria (ADR-171 regla 2). */
+/** Publicar un elemento propio de la trayectoria. */
 export function publishCredentialAs(
   actor: Actor,
   input: { kind: CredentialKind; sourceId: string },
@@ -185,7 +185,7 @@ export async function getPublicCredential(publicId: string): Promise<PublicCrede
   };
 }
 
-/** Al anonimizar a la persona se borran sus credenciales (ADR-171 regla 5). */
+/** Al anonimizar a la persona se borran sus credenciales. */
 export async function deleteCredentialsFor(personId: string): Promise<number> {
   const rows = await getDb()
     .delete(credential)

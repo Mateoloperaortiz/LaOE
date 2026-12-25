@@ -12,9 +12,9 @@ import {
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// Ediciones especiales en la colección (ADR-067 regla 9): cada una sale con el título de la ocasión
-// o del reto que la sostiene. Lo que la colección devuelve de ellas se fija primero, y después
-// cuántas consultas le cuesta (DT-294).
+// Ediciones especiales en la colección (ADR-067): cada una sale con el título de la ocasión o del
+// reto que la sostiene. Lo que la colección devuelve de ellas se fija primero, y después cuántas
+// consultas le cuesta.
 
 let badgeCounter = 0;
 

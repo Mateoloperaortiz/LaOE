@@ -48,10 +48,11 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Faltas y sanciones (Regl. cap. 9; ADR-060 regla 6; ADR-196): registro con fechas derivadas y línea
-// de tiempo, suspensión que bloquea reconocimientos, revocación, y la falta grave más otra sanción que el
-// cierre convierte en expulsión. Registra, avala y anula quien decide por la VP de Gestión Humana; la
-// falta que anota un comité queda por avalar y sin efecto hasta su aval. ADMIN ya no sanciona.
+// Faltas y sanciones (Regl. cap. 9; ADR-060; ADR-196): registro con fechas derivadas y línea de
+// tiempo, suspensión que bloquea reconocimientos, revocación, y la falta grave más otra sanción que
+// el cierre convierte en expulsión. Registra, avala y anula quien decide por la VP de Gestión
+// Humana; la falta que anota un comité queda por avalar y sin efecto hasta su aval. ADMIN ya no
+// sanciona.
 
 const db = () => getDb();
 /** Quien decide por la VP de Gestión Humana, desde «Faltas»: sin restricción de tipo ni de comité. */
@@ -378,8 +379,8 @@ describe("faltas y sanciones", () => {
     expect(await listSanctionsForPerson(personId)).toEqual([]);
   });
 
-  // El alcance de un comité (ADR-060 regla 6 y ADR-072 regla 1): la dirección registra llamados,
-  // leves y graves, y solo a miembros de su comité; Gestión Humana no tiene esa restricción.
+  // El alcance de un comité (ADR-072): la dirección registra llamados, leves y graves, y solo a
+  // miembros de su comité; Gestión Humana no tiene esa restricción.
 
   it("desde el alcance de un comité no se registra una suspensión ni una inhabilidad", async () => {
     const termId = await seedTerm();
@@ -520,8 +521,8 @@ describe("faltas y sanciones", () => {
     }
   });
 
-  // Revocar comprueba la persona (ADR-114 regla 3): la ficha desde la que se revoca manda, y una
-  // sanción que no es de esa persona se trata como inexistente.
+  // Revocar comprueba la persona (ADR-114): la ficha desde la que se revoca manda, y una sanción
+  // que no es de esa persona se trata como inexistente.
 
   /** Lo que deja una revocación: la entrada de auditoría y el evento que escribe la línea de tiempo. */
   async function revocationTraces(sanctionId: string) {
@@ -666,9 +667,9 @@ describe("faltas y sanciones", () => {
     expect(await revocationTraces(id)).toEqual({ audits: 1, events: 1 });
   });
 
-  // Revocar declara desde dónde se revoca (ADR-116 regla 11, enmienda a ADR-112): el alcance es
-  // obligatorio y solo anula Gestión Humana (ADR-196 regla 5). El de un comité y uno que no se
-  // reconoce responden como si la sanción no existiera, sin escribir.
+  // Revocar declara desde dónde se revoca (ADR-116, ADR-112): el alcance es obligatorio y solo
+  // anula Gestión Humana. El de un comité y uno que no se reconoce responden como si la sanción no
+  // existiera, sin escribir.
 
   /** Un llamado de atención que la dirección de un comité le anotó a un miembro suyo, ya avalado. */
   async function sanctionFromCommittee() {
@@ -748,8 +749,8 @@ describe("faltas y sanciones", () => {
     expect((await sanctionStateFor(personId)).suspendedUntil).not.toBeNull();
     expect(await revocationTraces(id)).toEqual({ audits: 0, events: 0 });
 
-    // El alcance no autoriza: lo arma quien autorizó (ADR-112 regla 6). La misma sanción, desde
-    // Gestión Humana, sí se revoca.
+    // El alcance no autoriza: lo arma quien autorizó. La misma sanción, desde Gestión Humana, sí se
+    // revoca.
     await revokeSanctionAs(gh, personId, id, "La junta aceptó la revisión de los descargos", asGh);
     expect(await listSanctionsForPerson(personId)).toMatchObject([
       { id, state: "REVOKED", revokeReason: "La junta aceptó la revisión de los descargos" },
@@ -789,9 +790,9 @@ describe("faltas y sanciones", () => {
   });
 });
 
-// El aval de la VP de Gestión Humana (ADR-196 reglas 3 y 4): la falta que anota un comité queda por
-// avalar y sin efecto; al avalarla, la suspensión y el año de vigencia empiezan ese día; rechazarla exige
-// el motivo. Lo decide quien decide por la VP de GH, y si no hay VP, la Presidencia. ADMIN no sanciona.
+// El aval de la VP de Gestión Humana: la falta que anota un comité queda por avalar y sin efecto;
+// al avalarla, la suspensión y el año de vigencia empiezan ese día; rechazarla exige el motivo. Lo
+// decide quien decide por la VP de GH, y si no hay VP, la Presidencia. ADMIN no sanciona.
 describe("las faltas por avalar", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);

@@ -105,8 +105,7 @@ describe("emisión Apple Wallet", () => {
   });
 
   it("a quien está en licencia no se le emite, y la ruta no lo cuenta como fallo", async () => {
-    // Lo que llega a la ruta es el `ForbiddenError` de la reserva de la credencial (DT-228, ADR-120
-    // regla 13).
+    // Lo que llega a la ruta es el `ForbiddenError` de la reserva de la credencial (ADR-120).
     const personId = await seedPerson("apple-en-licencia@eafit.edu.co");
     await seedMembership(personId, await seedTerm(), "ON_LEAVE");
     const rejection: unknown = await buildApplePass(personId).catch((e) => e);

@@ -419,7 +419,7 @@ export async function setTagsAction(formData: FormData): Promise<void> {
   );
 }
 
-// Crédito manual de permanencia (ADR-036 regla 8): ADMIN, solo criterios manuales, con motivo.
+// Crédito manual de permanencia (ADR-036): ADMIN, solo criterios manuales, con motivo.
 export async function grantCreditAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("personId"));
   const actor = await requireAdminActor(await personUrl(id, "permanencia", { accion: "credito" }));
@@ -463,11 +463,11 @@ export async function revokeCarnetAction(formData: FormData): Promise<void> {
   redirect(await personUrl(id, "comunicaciones", { guardado: "carnet" }));
 }
 
-// Faltas y sanciones (ADR-060 regla 6): ADMIN registra sobre una membresía viva y revoca con motivo.
-// Declara su alcance como cualquier llamador del comando (ADR-072 regla 1; ADR-112), al registrar y
-// al revocar (ADR-116 regla 11).
+// Faltas y sanciones (ADR-060): ADMIN registra sobre una membresía viva y revoca con motivo.
+// Declara su alcance como cualquier llamador del comando (ADR-072, ADR-112), al registrar y al
+// revocar (ADR-116).
 
-// Premios OE (Regl. art. 71; ADR-060 regla 13): ADMIN registra la categoría del año como reconocimiento.
+// Premios OE (Regl. art. 71; ADR-060): ADMIN registra la categoría del año como reconocimiento.
 export async function grantAwardAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("personId"));
   const actor = await requireAdminActor(await personUrl(id, "membresia"));

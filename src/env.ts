@@ -66,8 +66,8 @@ const envSchema = z
       .regex(/^\d{6}$/, "OTP_FIXED_CODE debe tener 6 dígitos")
       .optional(),
 
-    // Sin valor por defecto acá: fuera de producción cae a `console` (abajo, en el `transform`) y en
-    // producción tiene que venir escrito (ADR-121 regla 9).
+    // Sin valor por defecto acá: fuera de producción cae a `console` (abajo, en el `transform`) y
+    // en producción tiene que venir escrito (ADR-121).
     MAILER: z.enum(["console", "resend"]).optional(),
     EMAIL_FROM: z.string().min(3),
     RESEND_API_KEY: z.string().optional(),
@@ -84,16 +84,16 @@ const envSchema = z
     S3_SECRET_ACCESS_KEY: z.string().min(1),
     S3_FORCE_PATH_STYLE: booleanString.default(true),
     MEDIA_CORS_ORIGINS: commaSeparatedList.default([]),
-    // Orígenes que leen la API pública v1 (ADR-090). En producción, uno solo y fijo.
+    // Orígenes que leen la API pública v1. En producción, uno solo y fijo.
     PUBLIC_API_ORIGINS: commaSeparatedList.pipe(z.array(webOrigin)).default([]),
 
-    // Solo producción indexa (ADR-023, ADR-033): staging y local llevan noindex y robots cerrado.
+    // Solo producción indexa (ADR-033): staging y local llevan noindex y robots cerrado.
     PUBLIC_INDEXING: booleanString.default(false),
 
     JOBS_ENABLED: booleanString.default(false),
     JOBS_POLL_INTERVAL_MS: z.coerce.number().int().min(250).default(3000),
     JOBS_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
-    // Último recurso del poller (ADR-079): un handler que no vuelve deja de frenar la cola.
+    // Último recurso del poller: un handler que no vuelve deja de frenar la cola.
     JOBS_HANDLER_TIMEOUT_MS: z.coerce.number().int().min(0).default(600_000),
 
     VAPID_PUBLIC_KEY: z.string().optional(),
@@ -147,8 +147,8 @@ const envSchema = z
       .string()
       .regex(/^[A-Za-z0-9._-]+$/)
       .optional(),
-    // El Google Calendar de la junta (ADR-197 regla 6): se escribe y se lee con la cuenta de servicio
-    // de Google Wallet, que debe tener el calendario compartido con permiso para editar eventos.
+    // El Google Calendar de la junta (ADR-197): se escribe y se lee con la cuenta de servicio de
+    // Google Wallet, que debe tener el calendario compartido con permiso para editar eventos.
     GOOGLE_CALENDAR_JUNTA_ID: z
       .string()
       .regex(/^[A-Za-z0-9._@-]+$/)
@@ -286,7 +286,7 @@ const envSchema = z
 
 export type Env = z.infer<typeof envSchema>;
 
-/** Limpia valores vacíos: en Railway y en .env una variable vacía equivale a no definida. */
+/** Limpia valores vacíos: en Railway y en.env una variable vacía equivale a no definida. */
 function withoutEmptyValues(source: Record<string, string | undefined>): Record<string, string> {
   const cleaned: Record<string, string> = {};
   for (const [key, value] of Object.entries(source)) {

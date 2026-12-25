@@ -63,7 +63,7 @@ export async function ResourcePage({
     const value = single(searchParams[filter.key]);
     if (value && !Object.hasOwn(fixedFilters, filter.key)) filters[filter.key] = value;
   }
-  // Columnas a elección (ADR-167 regla 4): viajan en la dirección y se conservan al paginar y editar.
+  // Columnas a elección (ADR-167): viajan en la dirección y se conservan al paginar y editar.
   const visible = visibleColumnKeys(
     searchParams[COLUMNS_PARAM],
     resource.columns.map((column) => column.key),
@@ -110,7 +110,7 @@ export async function ResourcePage({
   const createHref = buildHref(basePath, { ...listParams, nuevo: "1" });
   const filtered = Boolean(q || Object.keys(filters).length);
 
-  // Edición en línea (ADR-167 regla 5): solo ADMIN, que es quien guarda por el kit.
+  // Edición en línea: solo ADMIN, que es quien guarda por el kit.
   const inlineFields =
     actor.isAdmin && resource.update && resource.inlineEdit
       ? (typeof resource.fields === "function" ? await resource.fields() : resource.fields).filter(
@@ -118,11 +118,11 @@ export async function ResourcePage({
         )
       : [];
 
-  // Vistas guardadas (ADR-170 regla 1): las propias y las compartidas de esta tabla.
+  // Vistas guardadas (ADR-170): las propias y las compartidas de esta tabla.
   const viewQuery = savedViewQuery(new URLSearchParams(listParams).toString());
   const savedViews = await listSavedViews(actor.personId, basePath);
   const viewSaved = single(searchParams.vista) === "guardada";
-  // Lote con vista previa (ADR-170 regla 3): solo ADMIN, que es quien corre acciones de fila.
+  // Lote con vista previa: solo ADMIN, que es quien corre acciones de fila.
   const batchActions = (resource.rowActions ?? []).filter(
     (action) => resource.batchActions?.includes(action.key) && resource.runRowAction,
   );
@@ -300,7 +300,7 @@ export async function ResourcePage({
             q,
             ...filters,
             ...fixedFilters,
-            // El exporte vuelve a esta pantalla si pide sesión o paso de seguridad (ADR-113, regla 10).
+            // El exporte vuelve a esta pantalla si pide sesión o paso de seguridad (ADR-113).
             [DOWNLOAD_SCREEN_PARAM]: listHref,
           })}
           canCreate={false}

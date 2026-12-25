@@ -29,8 +29,8 @@ import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Recordatorios (ADR-038 regla 9) y avisos de permanencia (regla 10): audiencia por comité o solo
-// nuevos, una vez por ocasión y slot, y el correo T-202 solo a quien cumple.
+// Recordatorios (ADR-038) y avisos de permanencia: audiencia por comité o solo nuevos, una vez por
+// ocasión y slot, y el correo T-202 solo a quien cumple.
 
 const db = () => getDb();
 
@@ -53,9 +53,9 @@ function todayBogota(hour: number, minute = 0): Date {
 describe("recordatorios de participación", () => {
   const delivered: string[] = [];
   beforeEach(async () => {
-    // La fecha del proceso queda quieta en las 07:00 de hoy: un recordatorio vence cuando su ocasión
-    // empieza (ADR-122 regla 9) y `drainOutbox` entrega con la hora que haya. Con el reloj real, estas
-    // pruebas pasarían o fallarían según la hora a la que corrieran.
+    // La fecha del proceso queda quieta en las 07:00 de hoy: un recordatorio vence cuando su
+    // ocasión empieza (ADR-122) y `drainOutbox` entrega con la hora que haya. Con el reloj real,
+    // estas pruebas pasarían o fallarían según la hora a la que corrieran.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(todayBogota(7));
     await truncateAll();

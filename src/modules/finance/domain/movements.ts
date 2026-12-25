@@ -18,10 +18,10 @@ import {
 import { lockCommitteeBudget } from "./budget-lock";
 import { availableOf, committedOf, monthKey } from "./budget-pure";
 
-// Movimientos del Financiero (ADR-059 regla 3; ADR-060 regla 12): presolicitud mensual, gasto y
-// traslado sobre un presupuesto abierto, sin superar el disponible, ligados al aval del evento cuando
-// lo hay. Nada se edita ni se borra: un error se corrige con un movimiento contrario, con motivo. El
-// disponible descuenta lo que apartan las compras aprobadas sin pago (ADR-207).
+// Movimientos del Financiero (ADR-059, ADR-060): presolicitud mensual, gasto y traslado sobre un
+// presupuesto abierto, sin superar el disponible, ligados al aval del evento cuando lo hay. Nada se
+// edita ni se borra: un error se corrige con un movimiento contrario, con motivo. El disponible
+// descuenta lo que apartan las compras aprobadas sin pago (ADR-207).
 
 const money = z.coerce.number().positive().max(1_000_000_000_000);
 
@@ -56,15 +56,14 @@ export const transferInputSchema = z.object({
 
 export type TransferInput = z.input<typeof transferInputSchema>;
 
-/** Desde dónde se registra un movimiento: la página de finanzas de un comité (ADR-122 regla 1). */
+/** Desde dónde se registra un movimiento: la página de finanzas de un comité (ADR-122). */
 export interface MovementScope {
   committeeId: string;
 }
 
 /**
- * El presupuesto abierto del comité de la página, tomado. El alcance es obligatorio (ADR-122
- * regla 1) y va en la consulta: el presupuesto de otro comité responde como uno que no existe, y no
- * se toma.
+ * El presupuesto abierto del comité de la página, tomado. El alcance es obligatorio y va en la
+ * consulta: el presupuesto de otro comité responde como uno que no existe, y no se toma.
  */
 async function openBudgetOf(ctx: CommandContext, budgetId: string, scope: MovementScope) {
   const budget = await lockCommitteeBudget(ctx, budgetId, scope);
@@ -100,8 +99,8 @@ async function approvedApproval(
 }
 
 /**
- * Rubros, gastos, traslados y lo comprometido por las compras aprobadas sin pago (ADR-207). `paying` es
- * la compra cuyo pago se registra: lo que ella apartó no cuenta contra su propio pago.
+ * Rubros, gastos, traslados y lo comprometido por las compras aprobadas sin pago. `paying` es la
+ * compra cuyo pago se registra: lo que ella apartó no cuenta contra su propio pago.
  */
 async function movementsOf(ctx: CommandContext, budgetId: string, paying?: string) {
   const lines = await ctx.tx.select().from(budgetLine).where(eq(budgetLine.budgetId, budgetId));
@@ -173,9 +172,9 @@ export async function submitPrerequest(
 }
 
 /**
- * El presupuesto está tomado. La fecha corresponde a la solicitud o al pago efectivo. El disponible ya
- * descuenta lo comprometido (ADR-207); al registrar el pago, `paying` es la compra que se paga y lo
- * que ella apartó no cuenta contra ella.
+ * El presupuesto está tomado. La fecha corresponde a la solicitud o al pago efectivo. El disponible
+ * ya descuenta lo comprometido; al registrar el pago, `paying` es la compra que se paga y lo que
+ * ella apartó no cuenta contra ella.
  */
 export async function validatePurchase(
   ctx: CommandContext,

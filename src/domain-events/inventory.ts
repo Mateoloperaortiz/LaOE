@@ -14,7 +14,7 @@ export const inventoryIncidentReferred = defineEvent(
   }),
 );
 
-/** La pasada horaria de los avisos de devolución (ADR-191 regla 8). */
+/** La pasada horaria de los avisos de devolución (ADR-191). */
 export const inventoryReturnReminder = defineEvent(
   "inventory.return-reminder",
   z.object({ at: z.string().optional() }),

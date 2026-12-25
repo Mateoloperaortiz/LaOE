@@ -14,9 +14,9 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// Los pronósticos del Athletic (ADR-197 regla 7): Gestión Humana fija el tope, quien lidera el
-// Athletic crea y abre el pronóstico de un partido, y quien registró su asistencia pronostica desde
-// Mi OE con sus GH Points. El miembro de pruebas tiene los tres papeles solo durante la prueba.
+// Los pronósticos del Athletic (ADR-197): Gestión Humana fija el tope, quien lidera el Athletic
+// crea y abre el pronóstico de un partido, y quien registró su asistencia pronostica desde Mi OE
+// con sus GH Points. El miembro de pruebas tiene los tres papeles solo durante la prueba.
 
 const marca = randomBytes(3).toString("hex");
 const partido = `e2e-Partido ${marca}`;

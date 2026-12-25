@@ -7,7 +7,7 @@ import { isoWeek, noticePush } from "@/modules/permanence/domain/notices-push-pu
 import { t } from "@/shared/copy";
 import { hourIn } from "@/shared/lib/dates";
 
-// Recordatorios (ADR-038 regla 9) con relojes fijos de Bogotá (UTC-5) y avisos de permanencia (regla 10).
+// Recordatorios (ADR-038) con relojes fijos de Bogotá (UTC-5) y avisos de permanencia.
 
 const TZ = "America/Bogota";
 const HOURS = { today: 7, eve: 18 };

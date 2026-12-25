@@ -66,7 +66,7 @@ export const occasionInputSchema = z
     requireRotatingCode: z.boolean().default(false),
     committeeId: z.string().trim().min(1).optional(),
     editionId: z.string().trim().min(1).optional(),
-    /** Encuesta al cerrar (ADR-038 regla 13): un formulario de miembros que no crea personas. */
+    /** Encuesta al cerrar (ADR-038): un formulario de miembros que no crea personas. */
     surveyFormId: z.preprocess(
       (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
       z.string().trim().min(1).optional(),
@@ -142,7 +142,7 @@ function toValues(input: OccasionInput, context: OccasionContext) {
 
 type Values = ReturnType<typeof toValues>;
 
-/** Campos que se congelan al abrir (ADR-035 regla 4). */
+/** Campos que se congelan al abrir. */
 const FROZEN_FIELDS = [
   "termId",
   "kind",
@@ -315,7 +315,7 @@ export async function updateOccasion(
     )
       await touchSportMatch(ctx, id);
   }
-  // Cambiar la hora vuelve a mirar sus cruces pendientes (ADR-206 regla 3).
+  // Cambiar la hora vuelve a mirar sus cruces pendientes (ADR-206).
   if (
     before.status === "DRAFT" &&
     (+before.startsAt !== +values.startsAt || +(before.endsAt ?? 0) !== +(values.endsAt ?? 0))
@@ -353,14 +353,14 @@ async function transition(
   return before;
 }
 
-/** Quién abre una ocasión: ADMIN, o un líder que la opera (ADR-035). */
+/** Quién abre una ocasión: ADMIN, o un líder que la opera. */
 export interface OccasionOpener {
   isAdmin: boolean;
 }
 
 /**
- * Un líder abre por sí mismo solo la ocasión sin puntos (T-653). Lo decide el comando, con la fila ya
- * tomada, y no la pantalla con la ocasión que leyó antes (ADR-122 regla 2): unos puntos que cambian
+ * Un líder abre por sí mismo solo la ocasión sin puntos (T-653). Lo decide el comando, con la fila
+ * ya tomada, y no la pantalla con la ocasión que leyó antes (ADR-122): unos puntos que cambian
  * entre esa lectura y el comando ya no pasan. Falla cerrado: quien no llega como ADMIN es líder.
  */
 export async function openOccasion(
@@ -389,7 +389,7 @@ export async function openOccasion(
   });
 }
 
-/** Cierra el registro; el score congela su denominador en el recompute que sigue (ADR-035 regla 11). */
+/** Cierra el registro; el score congela su denominador en el recompute que sigue. */
 export async function closeOccasion(
   ctx: CommandContext,
   id: string,
@@ -694,8 +694,8 @@ export async function getOccasionsByIds(ids: string[]): Promise<Map<string, Occa
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-// Serie semanal de reuniones de comité (ADR-035 regla 15): una ocasión independiente por semana,
-// COMMITTEE_MEETING sin puntos, hasta el fin del término; idempotente por comité y fecha.
+// Serie semanal de reuniones de comité: una ocasión independiente por semana, COMMITTEE_MEETING sin
+// puntos, hasta el fin del término; idempotente por comité y fecha.
 
 export interface SeriesInput {
   committeeId: string;
@@ -790,7 +790,7 @@ interface AthleticMatch {
   status: OccasionStatus;
 }
 
-/** Los partidos del Athletic que empiezan en un rango, sin los cancelados (ADR-197 regla 7). */
+/** Los partidos del Athletic que empiezan en un rango, sin los cancelados (ADR-197). */
 export async function listAthleticMatches(from: Date, to: Date): Promise<AthleticMatch[]> {
   return getDb()
     .select({

@@ -8,8 +8,8 @@ import * as instrumentation from "@/instrumentation";
 import { requestOtp, signInWithPassword } from "@/modules/identity";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 
-// Un error de consulta que nadie captura durante el ingreso (DT-102, ADR-120 regla 12). Las actions
-// del ingreso llaman a `signInWithPassword` y a `requestOtp` sin `try/catch`
+// Un error de consulta que nadie captura durante el ingreso (ADR-120). Las actions del ingreso
+// llaman a `signInWithPassword` y a `requestOtp` sin `try/catch`
 // (`src/modules/identity/actions.ts`), así que lo que el comando lanza es lo que escapa, y de un
 // error que escapa se ocupa Next. Acá corre el código de Next 16.3.4 que lo hace, sin levantar la
 // app: el `onRequestError` de su módulo de rutas, que primero imprime el error con `console.error`

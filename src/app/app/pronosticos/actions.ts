@@ -11,7 +11,7 @@ import { getMemberActor } from "@/modules/identity";
 import { placePredictionAs } from "@/modules/predictions";
 import { t } from "@/shared/copy";
 
-// Pronosticar desde Mi OE (ADR-197 regla 7): un pronóstico sencillo llega como «pronóstico:opción»; un
+// Pronosticar desde Mi OE (ADR-197): un pronóstico sencillo llega como «pronóstico:opción»; un
 // parley, como una elección por pronóstico. El dominio comprueba asistencia, hora, tope y saldo.
 
 const PAGE = "/app/pronosticos";

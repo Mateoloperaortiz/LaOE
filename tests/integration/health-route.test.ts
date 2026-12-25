@@ -6,8 +6,8 @@ import { getEnv } from "@/env";
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 
 // Lo que `/api/health` le responde a cualquiera con la base sin abrir, y lo que deja en el registro
-// (DT-159 inciso c, ADR-121 regla 7). Los fallos son los de verdad: el pool de la casa contra un
-// puerto cerrado y contra el PostgreSQL de las pruebas con una base y un usuario que no existen.
+// (DT-159 inciso c, ADR-121). Los fallos son los de verdad: el pool de la casa contra un puerto
+// cerrado y contra el PostgreSQL de las pruebas con una base y un usuario que no existen.
 
 const USER = "usuario_sintetico_c9";
 const DATABASE = "base_sintetica_c9";

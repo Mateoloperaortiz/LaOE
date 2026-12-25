@@ -285,8 +285,10 @@ export async function getRecordingTracker(
   };
 }
 
-/** Las rotaciones cerradas que quedaron sin el resultado de unas bases, para el aviso del líder
- *  (ADR-105, regla 5). Las bases salen de las filas de juez de quien mira. */
+/**
+ * Las rotaciones cerradas que quedaron sin el resultado de unas bases, para el aviso del líder
+ * . Las bases salen de las filas de juez de quien mira.
+ */
 export async function listJudgeDebts(
   baseIds: string[],
 ): Promise<Array<{ matchupId: string; day: Day; number: number; baseName: string }>> {

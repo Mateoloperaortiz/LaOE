@@ -19,8 +19,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { applaudAction, deleteApplauseAction } from "./actions";
 
-// El muro del comité (ADR-176 regla 2): lo ven sus miembros del semestre. Trae los aplausos entre
-// personas con la actividad prendida (ADR-175), los reconocimientos formales del comité y sus metas.
+// El muro del comité (ADR-176): lo ven sus miembros del semestre. Trae los aplausos entre personas
+// con la actividad prendida (ADR-175), los reconocimientos formales del comité y sus metas.
 
 export const metadata: Metadata = { title: tList("T-4972")[3] };
 

@@ -115,7 +115,7 @@ describe("importación del roster", () => {
     const adminId = await seedMember("gh.regreso@eafit.edu.co");
     const back = await seedMember("vuelve.regreso@eafit.edu.co", { entryTermCode: previous });
     // Salió a licencia en su primer semestre: la condición guardada lo hace volver como nuevo
-    // (ADR-060 regla 10), y como nuevo su cargo de mesa pide el aval de la VP de GH (ADR-198).
+    // (ADR-060), y como nuevo su cargo de mesa pide el aval de la VP de GH (ADR-198).
     await db()
       .update(membership)
       .set({
@@ -367,8 +367,8 @@ describe("importación del roster", () => {
     expect(data?.committeesByTerm[0]?.items[0]?.leftAt).toBeInstanceOf(Date);
   });
 
-  // ADR-118 regla 11 por el roster: los comités se cambian solo a quien queda con membresía vigente.
-  // La fila de alguien de baja conserva su estado y el resto del archivo se aplica.
+  // ADR-118 por el roster: los comités se cambian solo a quien queda con membresía vigente. La fila
+  // de alguien de baja conserva su estado y el resto del archivo se aplica.
   async function rosterConBaja(endReason: "EXPULSION" | "RESIGNATION", code = currentTermCode()) {
     const termId = await seedTerm();
     await seedTerm(code);
@@ -451,7 +451,7 @@ describe("importación del roster", () => {
     );
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
 
-    // Solo cambió una persona: la fila de quien sigue de baja no cuenta como actualizada (DT-249).
+    // Solo cambió una persona: la fila de quien sigue de baja no cuenta como actualizada.
     expect(applied).toMatchObject({ updated: 1, unchanged: 1, skipped: 0 });
     expect(await estadoYComites(juan)).toEqual({
       status: "INACTIVE",
@@ -466,16 +466,16 @@ describe("importación del roster", () => {
       expect.stringMatching(copyPattern("T-2208", { nombre: "Juan Gómez" })),
     ]);
     expect(fila).toMatchObject({ group: "UNCHANGED", changes: [] });
-    // Y como no le cambió nada, esa importación no le deja auditoría ni evento (ADR-120 regla 2).
+    // Y como no le cambió nada, esa importación no le deja auditoría ni evento (ADR-120).
     expect(await importacionesDe(juan, otra.jobId)).toEqual({ audits: [], events: [] });
     expect((await importacionesDe(ana, otra.jobId)).audits).toEqual([
       expect.objectContaining({ outcome: "updated", changes: ["committees"] }),
     ]);
   });
 
-  // De la revisión del ciclo 15 (ADR-127 regla 1): la propuesta de líder sale de la fila que se aplica.
-  // A quien sigue de baja el roster no le cambia los comités (ADR-118 regla 11), y su fila proponía
-  // igual el permiso: la acción se lo concedía después del commit a quien no quedó en el comité.
+  // De la revisión del ciclo 15 (ADR-127): la propuesta de líder sale de la fila que se aplica. A
+  // quien sigue de baja el roster no le cambia los comités (ADR-118), y su fila proponía igual el
+  // permiso: la acción se lo concedía después del commit a quien no quedó en el comité.
   it.each([
     ["fue expulsado", "Activo", "EXPULSION", []],
     ["fue expulsado", "Honorario", "EXPULSION", []],
@@ -500,11 +500,11 @@ describe("importación del roster", () => {
   });
 
   // A quién le deja escritos los comités una fila, por cómo está hoy la persona y cómo figura en el
-  // archivo (ADR-118 regla 11): solo a quien la fila deja con membresía vigente. Es la caracterización
-  // de lo que la aplicación escribe y de lo que el diff anuncia, fijada antes de que los dos lean la
-  // misma función (`committeesToWrite`, ADR-127 regla 1), y de esa misma lista sale la propuesta de
-  // líder. La persona figura siempre en A3 y de General de A3; quien hoy tiene membresía vigente ya
-  // está en A3, sin cargo.
+  // archivo: solo a quien la fila deja con membresía vigente. Es la caracterización de lo que la
+  // aplicación escribe y de lo que el diff anuncia, fijada antes de que los dos lean la misma
+  // función (`committeesToWrite`, ADR-127), y de esa misma lista sale la propuesta de líder. La
+  // persona figura siempre en A3 y de General de A3; quien hoy tiene membresía vigente ya está en
+  // A3, sin cargo.
   type Left = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE" | "ROW_IN_ERROR";
   type Today =
     | "NOBODY"
@@ -541,7 +541,7 @@ describe("importación del roster", () => {
     "como Retirado": retired,
   });
   // El estado que el archivo trae es el que queda, salvo para quien está de baja: sin ESTADO o como
-  // retirado sigue de baja, y a quien fue expulsado no lo reactiva ningún estado (ADR-060 regla 3).
+  // retirado sigue de baja, y a quien fue expulsado no lo reactiva ningún estado.
   const fileDecides = (noColumn: Left) =>
     leaves(noColumn, "ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE");
   const LEFT_BY_ROW: Array<[who: string, today: Today, left: Record<Listed, Left>]> = [
@@ -656,8 +656,8 @@ describe("importación del roster", () => {
     expect(row).toMatchObject({ group: changes.length > 0 ? "CHANGED" : "UNCHANGED", changes });
   });
 
-  // ADR-120 regla 2: la auditoría y el evento `person.imported` dicen que la importación le cambió
-  // algo a la persona. Una fila que queda igual no los deja (DT-288).
+  // ADR-120: la auditoría y el evento `person.imported` dicen que la importación le cambió algo a
+  // la persona. Una fila que queda igual no los deja.
   it("una fila que no cambia nada no audita ni emite la importación, y la que sí cambia las sigue dejando", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();
@@ -693,9 +693,9 @@ describe("importación del roster", () => {
     });
   });
 
-  // ADR-120 regla 2, la precisión: «sin cambios» es no haber escrito nada. A quien ya existe sin
-  // membresía el roster se la crea aunque el archivo no traiga ESTADO: esa fila cambia a la persona,
-  // así que la vista previa la cuenta y la importación la audita y la emite.
+  // ADR-120, la precisión: «sin cambios» es no haber escrito nada. A quien ya existe sin membresía
+  // el roster se la crea aunque el archivo no traiga ESTADO: esa fila cambia a la persona, así que
+  // la vista previa la cuenta y la importación la audita y la emite.
   it("a quien existe sin membresía una fila sin ESTADO le crea la membresía, y eso cuenta como cambio, audita y emite", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("admin@eafit.edu.co", { program: "Derecho" });
@@ -746,8 +746,8 @@ describe("importación del roster", () => {
     return { audits: audits?.n ?? 0, events: events?.n ?? 0 };
   }
 
-  // ADR-120 regla 2: «sin cambios» es no haber escrito nada, y vale también para los comités. La fila
-  // que repite las pertenencias que la persona ya tiene no deja `committee-membership.set` ni
+  // ADR-120: «sin cambios» es no haber escrito nada, y vale también para los comités. La fila que
+  // repite las pertenencias que la persona ya tiene no deja `committee-membership.set` ni
   // `committee-membership.changed`, que es lo que alimenta su línea de tiempo y el recálculo.
   it("reimportar un archivo ya aplicado no le deja a nadie auditoría ni evento, tampoco los de sus comités", async () => {
     const termId = await seedTerm();
@@ -777,8 +777,8 @@ describe("importación del roster", () => {
   });
 
   // DT-297 sigue abierta: a quien tiene membresía el roster le reescribe el motivo de la fila del
-  // término aunque la prueba no cambie (qué se le escribe a quien vuelve es la decisión abierta 29).
-  // Lo que ADR-120 regla 2 cierra es el rastro: la fila que escribe se cuenta, audita y emite.
+  // término aunque la prueba no cambie (qué se le escribe a quien vuelve es la decisión abierta
+  // 29). Lo que ADR-120 cierra es el rastro: la fila que escribe se cuenta, audita y emite.
   it("la fila que le reescribe a alguien el motivo de su prueba cuenta como actualizada, audita y emite", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();
@@ -817,8 +817,8 @@ describe("importación del roster", () => {
     expect(await importacionesDe(ana, tercera.jobId)).toEqual({ audits: [], events: [] });
   });
 
-  // ADR-120 regla 2, por lo escrito: el diff se calcula antes de tomar a cada persona. Si alguien la
-  // edita en ese rato, el roster le escribe lo que dice el archivo, como siempre, y esa escritura no
+  // ADR-120, por lo escrito: el diff se calcula antes de tomar a cada persona. Si alguien la edita
+  // en ese rato, el roster le escribe lo que dice el archivo, como siempre, y esa escritura no
   // tiene otra auditoría que la de la importación.
   it("si alguien edita a la persona entre el diff y su fila, el roster escribe lo del archivo y la cuenta como actualizada", async () => {
     const termId = await seedTerm();
@@ -872,8 +872,8 @@ describe("importación del roster", () => {
       );
   }
 
-  // ADR-120 regla 1: a quien sigue de baja el roster no le toca la fila del término, igual que no le
-  // toca el estado ni los comités (DT-286). Antes le escribía la prueba que decía el archivo.
+  // ADR-120: a quien sigue de baja el roster no le toca la fila del término, igual que no le toca
+  // el estado ni los comités. Antes le escribía la prueba que decía el archivo.
   it("a quien fue expulsado y figura en periodo de prueba no le escribe la prueba del término ni lo cuenta como actualizado", async () => {
     const { termId, code, adminId, juan } = await rosterConBaja("EXPULSION");
     const antes = await filaDelTermino(juan, termId);
@@ -966,9 +966,9 @@ describe("importación del roster", () => {
     expect((await estadoYComites(juan)).status).toBe("ACTIVE");
   });
 
-  // ADR-123 regla 5: el paso a honorario de quien está en prueba o con los derechos suspendidos lo
-  // rechaza el comando (T-2331; ADR-061 regla 2 y ADR-120 regla 4). El roster lo dice en la vista
-  // previa como error de esa fila, con el nombre, y el resto del archivo se aplica (DT-300).
+  // ADR-123: el paso a honorario de quien está en prueba o con los derechos suspendidos lo rechaza
+  // el comando (T-2331; ADR-061 y ADR-120). El roster lo dice en la vista previa como error de esa
+  // fila, con el nombre, y el resto del archivo se aplica.
   describe("la fila que pasa a honorario a quien no puede serlo", () => {
     /** Ana y Juan activos en A3 y PIXEL; después, un archivo que le suma PIXEL a Ana y trae a Juan como honorario. */
     async function rosterWithHonorary(block: (juan: string, adminId: string) => Promise<void>) {
@@ -1033,7 +1033,7 @@ describe("importación del roster", () => {
     it("en licencia con la prueba guardada de un semestre anterior: es un error de esa fila y el resto del archivo se aplica", async () => {
       const result = await rosterWithHonorary(async (juan) => {
         // Sale a licencia en 2026-1 con la prueba de ese semestre: en el vigente no tiene fila y la
-        // prueba vive solo en la condición guardada (ADR-120 regla 4). El reloj se le pasa al comando.
+        // prueba vive solo en la condición guardada. El reloj se le pasa al comando.
         const previous = await seedTerm("2026-1");
         await seedMembershipTerm(juan, previous, true);
         await runCommand(SYSTEM_ACTOR, (ctx) =>

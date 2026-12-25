@@ -72,8 +72,9 @@ export function boosterPercent(kind: BoosterKind): 50 | 100 {
 }
 
 /**
- * "AAAA-MM-DD" del día civil de `at` en la zona dada. Es el único cálculo del día de la gamificación:
- * la clave de los topes diarios y el `day` de las partidas de los cuatro juegos (ADR-119 regla 6).
+ * "AAAA-MM-DD" del día civil de `at` en la zona dada. Es el único cálculo del día de la
+ * gamificación: la clave de los topes diarios y el `day` de las partidas de los cuatro juegos
+ * (ADR-119).
  */
 export function dayKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
   return dateKeyIn(timeZone, at);
@@ -83,9 +84,9 @@ export function dayKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
 export const GAMES_FIRST_DAY = "2026-09-18";
 
 /**
- * El número de edición de los juegos de un día ("AAAA-MM-DD"), contado desde que abrió la biblioteca,
- * como el número del Wordle del NYT (plan maestro §4.2). Un día anterior a la biblioteca no tiene
- * edición: devuelve 0.
+ * El número de edición de los juegos de un día ("AAAA-MM-DD"), contado desde que abrió la
+ * biblioteca, como el número del Wordle del NYT. Un día anterior a la biblioteca no tiene edición:
+ * devuelve 0.
  */
 export function gameEditionFor(day: string): number {
   const ms = Date.parse(`${day}T00:00:00Z`) - Date.parse(`${GAMES_FIRST_DAY}T00:00:00Z`);

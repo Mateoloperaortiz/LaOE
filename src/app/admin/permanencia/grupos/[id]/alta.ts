@@ -1,6 +1,6 @@
 import { t } from "@/shared/copy";
 
-// Qué pasó con el alta a mano (ADR-116 regla 5): la action lo manda en `?alta=` y la pantalla lo dice.
+// Qué pasó con el alta a mano (ADR-116): la action lo manda en `?alta=` y la pantalla lo dice.
 const ALTA_CODES = { entro: "T-3214", volvio: "T-3215", "ya-estaba": "T-3216" } as const;
 
 export type AltaOutcome = keyof typeof ALTA_CODES;

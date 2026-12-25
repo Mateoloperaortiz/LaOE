@@ -8,10 +8,10 @@ import { t } from "@/shared/copy";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122 regla 1: un cargo se quita desde la ficha de su persona o desde la mesa
-// de su edición. El comando recibe ese dueño y lo comprueba: el cargo de otra persona, o uno que no
-// es de esa mesa, responde como uno que no existe (T-032) y sigue en su sitio.
-// El camino que sí quita está en consents.test.ts (la persona) y macroevent-board.test.ts (la mesa).
+// DT-146 inciso (b), ADR-122: un cargo se quita desde la ficha de su persona o desde la mesa de su
+// edición. El comando recibe ese dueño y lo comprueba: el cargo de otra persona, o uno que no es de
+// esa mesa, responde como uno que no existe (T-032) y sigue en su sitio. El camino que sí quita
+// está en consents.test.ts (la persona) y macroevent-board.test.ts (la mesa).
 
 const admin = { personId: null, ip: null };
 

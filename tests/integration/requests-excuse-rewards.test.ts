@@ -23,9 +23,9 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Una excusa aceptada (ADR-060 regla 5) cierra una asistencia pendiente sin aprobarla. Con el premio
-// que esa asistencia tenía reservado hace lo mismo que un rechazo (ADR-067 regla 3): lo libera, y el
-// semestre se puede cerrar después (ADR-067 regla 13).
+// Una excusa aceptada (ADR-060) cierra una asistencia pendiente sin aprobarla. Con el premio que
+// esa asistencia tenía reservado hace lo mismo que un rechazo (ADR-067): lo libera, y el semestre
+// se puede cerrar después.
 
 const OCCASION = "Integración de prueba";
 const EXCUSE_REASON = "Turno que no se puede mover";
@@ -188,7 +188,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, occasion.id);
 
     // El motivo dice que la asistencia quedó excusada, no que «no fue aprobada» (T-2579), y es el
-    // que viaja en el evento del que sale el aviso a la persona (ADR-111 regla 3).
+    // que viaja en el evento del que sale el aviso a la persona (ADR-111).
     const excused = t("T-3205", { actividad: OCCASION });
     expect(await listParticipationsForPerson(f.personId)).toEqual([
       expect.objectContaining({ status: "REJECTED", reason: excused }),

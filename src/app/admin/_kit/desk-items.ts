@@ -1,7 +1,7 @@
 import type { RiskLevel } from "@/modules/finance";
 
-// Las piezas puras de la Mesa (ADR-159 regla 3, tramo O2): los grupos en su orden, a dónde lleva cada
-// elemento y cuántos pendientes suma. Lo que se lee de la base vive en `desk.ts`.
+// Las piezas puras de la Mesa (ADR-159): los grupos en su orden, a dónde lleva cada elemento y
+// cuántos pendientes suma. Lo que se lee de la base vive en `desk.ts`.
 
 /** Los grupos de la Mesa en el orden de T-5046. */
 export const DESK_SECTIONS = [

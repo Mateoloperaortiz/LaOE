@@ -1,7 +1,7 @@
 import type { ErrorText } from "../helpers/api-error-texts";
 
 // El inventario de los textos con que las rutas de `src/app/api` responden un error, clasificado
-// (DT-345, ADR-129 regla 13). Lo compara `tests/unit/api-error-texts.test.ts` con lo que lee del
+// (ADR-129). Lo compara `tests/unit/api-error-texts.test.ts` con lo que lee del
 // código: un texto que no está acá la pone en rojo, y una fila que ya no corresponde a ninguno,
 // también. Ninguna ruta cambió lo que responde para entrar a esta tabla: dice lo que hay.
 //

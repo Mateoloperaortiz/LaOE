@@ -12,7 +12,7 @@ import { DomainError } from "@/shared/lib/errors";
 
 const COLLECTION = "/app/gh-points/coleccion";
 
-// Destacar o soltar una insignia del directorio y marcar vistas las del diálogo (ADR-067 regla 9).
+// Destacar o soltar una insignia del directorio y marcar vistas las del diálogo (ADR-067).
 
 const featuredSchema = z.object({
   achievementId: z.string().trim().min(1).max(80),

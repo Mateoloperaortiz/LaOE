@@ -151,7 +151,7 @@ describe("adaptador Apple Wallet", () => {
     delete env.APPLE_PASS_KEY_BASE64;
     expect(isApplePassConfigured()).toBe(false);
     await expect(signPass({ files: {}, props: {} })).rejects.toThrow("sin configurar");
-    // El motivo va aparte del mensaje: es lo que la ruta registra (DT-228, ADR-120 regla 13).
+    // El motivo va aparte del mensaje: es lo que la ruta registra (ADR-120).
     await expect(signPass({ files: {}, props: {} })).rejects.toMatchObject({
       reason: "NOT_CONFIGURED",
     });

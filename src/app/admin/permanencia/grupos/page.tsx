@@ -11,7 +11,7 @@ import { DoneNotice } from "@/shared/ui/Notice";
 import { ResourcePage } from "../../_kit/ResourcePage";
 import { seedWorkCommitteesAction } from "./actions";
 
-// Grupos de trabajo por el kit (ADR-036 regla 6) más la siembra de los comités de trabajo del término.
+// Grupos de trabajo por el kit (ADR-036) más la siembra de los comités de trabajo del término.
 
 export const metadata: Metadata = { title: workGroupsResource.names.plural };
 

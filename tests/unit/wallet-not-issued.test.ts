@@ -7,12 +7,12 @@ import { WalletError } from "@/shared/adapters/wallet-error";
 import { DomainError } from "@/shared/lib/errors";
 import { captureLogs, type LoggedLine } from "../helpers/logs";
 
-// Lo que deja en el registro una ruta de billetera que no entregó el carnet (ADR-120 regla 13), por
-// la función que las dos comparten. Esta matriz estaba copiada en las pruebas de las dos rutas
+// Lo que deja en el registro una ruta de billetera que no entregó el carnet (ADR-120), por la
+// función que las dos comparten. Esta matriz estaba copiada en las pruebas de las dos rutas
 // (DT-312, inciso 5); cada ruta conserva un caso, que dice que la llama con su plataforma.
 //
 // El registro es el de verdad: lo que se afirma es la línea que sale, ya serializada. Y lo que es
-// seguro escribir lo decide el módulo, no la prueba (DT-228).
+// seguro escribir lo decide el módulo, no la prueba.
 vi.mock("@/modules/identity", async () => {
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");
   return { ForbiddenError };

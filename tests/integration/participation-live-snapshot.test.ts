@@ -9,9 +9,9 @@ import { currentTermCode, seedCheckIn, seedMember, seedOccasion, seedTerm } from
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// La consola en vivo de una ocasión (ADR-035 regla 16): cinco conteos por estado y los diez últimos
-// registros con nombre, hora, origen, estado y presencia. La consola lo pide cada 4 segundos (DT-225): lo que
-// devuelve se fija primero, y después cuánto lee para armarlo.
+// La consola en vivo de una ocasión (ADR-035): cinco conteos por estado y los diez últimos
+// registros con nombre, hora, origen, estado y presencia. La consola lo pide cada 4 segundos: lo
+// que devuelve se fija primero, y después cuánto lee para armarlo.
 
 const db = () => getDb();
 
@@ -179,7 +179,7 @@ describe("consola en vivo: cuánto lee para armar el snapshot (DT-225)", () => {
     expect(Object.values(result.counts).reduce((sum, n) => sum + n, 0)).toBe(seeded.length);
     expect(Math.max(...queries.map((query) => query.rows))).toBeLessThanOrEqual(10);
     // Un conteo por cada uno de los cinco estados, diez registros y sus diez personas. La ocasión
-    // llega leída (DT-308): ya no es una consulta de las del snapshot.
+    // llega leída: ya no es una consulta de las del snapshot.
     expect(queries.reduce((sum, query) => sum + query.rows, 0)).toBeLessThanOrEqual(5 + 10 + 10);
     expect(queries.length).toBeLessThanOrEqual(3);
   });

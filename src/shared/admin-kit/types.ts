@@ -32,7 +32,7 @@ export type CellValue =
   | number
   | null
   | { text: string; badge: Badge }
-  // `note` va debajo del enlace: lo que hay que saber antes de seguirlo (ADR-121 regla 12).
+  // `note` va debajo del enlace: lo que hay que saber antes de seguirlo (ADR-121).
   | { text: string; href: string; note?: string };
 
 export interface Column<Row> {
@@ -91,10 +91,10 @@ export interface KitViewer {
 }
 
 /**
- * Quién escribe por el kit: el actor del comando tal como lo arma `actorContext` (ADR-082 regla 2;
- * ADR-116 regla 10), con la IP del request y nada más de la sesión. El recurso lo entrega entero a
- * `runCommand` o a su comando «As»: es lo que lleva la IP a la auditoría. `ip` no es opcional; `null`
- * dice que el request no la trajo.
+ * Quién escribe por el kit: el actor del comando tal como lo arma `actorContext` (ADR-082,
+ * ADR-116), con la IP del request y nada más de la sesión. El recurso lo entrega entero a
+ * `runCommand` o a su comando «As»: es lo que lleva la IP a la auditoría. `ip` no es opcional;
+ * `null` dice que el request no la trajo.
  */
 export interface KitActor {
   personId: string;
@@ -134,13 +134,13 @@ export interface ResourceDefinition<Row extends { id: string }, Input> {
   rowLinks?: RowLink<Row>[];
   runRowAction?(actor: KitActor, actionKey: string, id: string): Promise<void>;
   /**
-   * Columnas que se editan en la celda, con el campo del formulario que cambian (ADR-167 regla 5).
-   * Solo campos simples (`INLINE_FIELD_TYPES`) y que no estén bloqueados al editar; guardar pasa por
-   * el mismo `update`.
+   * Columnas que se editan en la celda, con el campo del formulario que cambian (ADR-167). Solo
+   * campos simples (`INLINE_FIELD_TYPES`) y que no estén bloqueados al editar; guardar pasa por el
+   * mismo `update`.
    */
   inlineEdit?: Readonly<Record<string, string>>;
   /**
-   * Acciones de fila que también se hacen en lote, con vista previa (ADR-170 regla 3): cada una corre
+   * Acciones de fila que también se hacen en lote, con vista previa (ADR-170): cada una corre
    * `runRowAction` fila por fila, con su propio comando y su auditoría.
    */
   batchActions?: readonly string[];
@@ -148,10 +148,10 @@ export interface ResourceDefinition<Row extends { id: string }, Input> {
   stepUp?: boolean;
   /**
    * El export tiene datos personales: paso de seguridad reciente y fila de auditoría `export.csv`.
-   * Obligatoria: un recurso que no la declara no compila (ADR-119 regla 9).
+   * Obligatoria: un recurso que no la declara no compila (ADR-119).
    */
   personalData: boolean;
-  /** Quién puede listar y exportar: solo ADMIN (por defecto) o también la junta (ADR-036 regla 12). */
+  /** Quién puede listar y exportar: solo ADMIN (por defecto) o también la junta (ADR-036). */
   access?: "ADMIN" | "ADMIN_OR_BOARD";
   exportRow(row: Row): Record<string, string | number | null>;
 }
@@ -184,8 +184,8 @@ export interface FormState {
 
 /** Separador de los valores de un multiselect dentro de `FormState.values`. */
 /**
- * Tope de filas de un exporte CSV (ADR-118 regla 13). Lo que pasa de ahí no viaja: el archivo, la
- * pantalla y la auditoría lo dicen.
+ * Tope de filas de un exporte CSV (ADR-118). Lo que pasa de ahí no viaja: el archivo, la pantalla y
+ * la auditoría lo dicen.
  */
 export const EXPORT_ROW_LIMIT = 10_000;
 
@@ -258,7 +258,7 @@ export function withLockedFormValues(
   return result;
 }
 
-/** Los tipos de campo que se editan en una celda de la tabla (ADR-167 regla 5). */
+/** Los tipos de campo que se editan en una celda de la tabla. */
 export const INLINE_FIELD_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
   "text",
   "number",
@@ -276,7 +276,7 @@ export function isInlineField(field: FieldDefinition): boolean {
 
 /**
  * El formulario del panel armado con los valores guardados de un registro (`toFormValues`), para
- * cambiarle un campo y validarlo entero, como si se hubiera enviado el panel (ADR-167 regla 5).
+ * cambiarle un campo y validarlo entero, como si se hubiera enviado el panel.
  */
 export function storedFormData(
   fields: FieldDefinition[],

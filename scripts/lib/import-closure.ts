@@ -2,10 +2,10 @@ import { posix } from "node:path";
 import ts from "typescript";
 import { parse, type TextFile } from "./test-suite-metrics";
 
-// La lectura de lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (DT-396,
-// ADR-129 regla 9). No es una medida de `npm run audit:metrics`: la usa solo
-// `tests/unit/module-index-loads-without-next.test.ts`, para saber qué archivos de `src` carga la E2E
-// por fuera del `index.ts` de un módulo, y por eso vive acá y no con las medidas de
+// La lectura de lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (ADR-129).
+// No es una medida de `npm run audit:metrics`: la usa solo
+// `tests/unit/module-index-loads-without-next.test.ts`, para saber qué archivos de `src` carga la
+// E2E por fuera del `index.ts` de un módulo, y por eso vive acá y no con las medidas de
 // `scripts/lib/test-suite-metrics.ts`, de donde toma cómo se lee un archivo. Solo lee texto: quien
 // llama decide qué archivos le pasa.
 //

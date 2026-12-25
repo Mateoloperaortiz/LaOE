@@ -27,7 +27,7 @@ import { ghPointCondition } from "./ledger-classification";
 import { rankCurrentCommittees, rankPeopleFromMembers } from "./rankings";
 import { countPendingGamification } from "./rewards";
 
-// Cierre de puntos del término (ADR-004, ADR-035 regla 13): snapshot de los tableros con ids y nombres
+// Cierre de puntos del término (ADR-004, ADR-035): snapshot de los tableros con ids y nombres
 // congelados; el término se estampa en `terms` dentro de la misma transacción.
 
 const standingPerson = z.object({

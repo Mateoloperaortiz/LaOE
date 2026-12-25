@@ -21,7 +21,7 @@ import {
 import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { truncateAll } from "./db";
 
-// Los avisos de devolución (ADR-191 regla 8): uno cuando faltan 24 horas y otro al vencerse, a quien
+// Los avisos de devolución (ADR-191): uno cuando faltan 24 horas y otro al vencerse, a quien
 // reservó y a quien recoge, una sola vez cada uno aunque la pasada horaria vuelva a mirar.
 
 const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });

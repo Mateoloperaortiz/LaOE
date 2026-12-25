@@ -17,9 +17,9 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// ADR-197 reglas 1 y 2: el comité declara el semáforo de riesgo y lo justifica; la Presidencia puede
-// devolver el aval con comentarios sin decidirlo, y el comité envía una versión nueva; la Presidencia
-// también cambia el semáforo, con su motivo. Todo queda en la historia del aval y en la auditoría.
+// ADR-197: el comité declara el semáforo de riesgo y lo justifica; la Presidencia puede devolver el
+// aval con comentarios sin decidirlo, y el comité envía una versión nueva; la Presidencia también
+// cambia el semáforo, con su motivo. Todo queda en la historia del aval y en la auditoría.
 
 const presidencia = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
 const guard = (index: number) => tList("T-5113")[index] ?? "";

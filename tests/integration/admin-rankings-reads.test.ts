@@ -14,7 +14,7 @@ import { truncateAll } from "./db";
 
 // Los rankings del término para GH (ADR-008, ADR-024): la pantalla del admin con los tableros de
 // nuevos, veteranos y comités, y el exporte de los tableros de personas. Lo que muestran y lo que
-// traen se fija primero, y después cuánto leen para armarlo (DT-309).
+// traen se fija primero, y después cuánto leen para armarlo.
 
 let adminId = "";
 

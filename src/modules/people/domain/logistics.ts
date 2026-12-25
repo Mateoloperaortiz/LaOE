@@ -60,7 +60,7 @@ export async function currentInventoryManagerRole(
 
 /**
  * Resuelve el rol en el término que la composición ya resolvió; no vuelve a buscar el actual. Es la
- * regla de quién decide por la VP Administrativa (ADR-195 regla 2).
+ * regla de quién decide por la VP Administrativa (ADR-195).
  */
 export async function inventoryManagerRoleInTerm(
   personId: string,

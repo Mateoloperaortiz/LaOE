@@ -6,8 +6,8 @@ import { t } from "@/shared/copy";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { InventarioMarco } from "../_ui/Marco";
 
-// Las etiquetas para imprimir (ADR-150 regla 5): un Code 128 por unidad identificada, o uno por
-// material cuando se lleva por cantidades. Al imprimir solo quedan las etiquetas.
+// Las etiquetas para imprimir (ADR-150): un Code 128 por unidad identificada, o uno por material
+// cuando se lleva por cantidades. Al imprimir solo quedan las etiquetas.
 
 export default async function InventarioEtiquetasPage({
   searchParams,

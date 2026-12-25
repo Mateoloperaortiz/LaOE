@@ -71,7 +71,7 @@ export interface ParsedStaffRow {
 
 /** Quién puede ser líder: tiene que poder entrar a registrar (ADR-051). */
 const LEADER_STATUSES = new Set(["ACTIVE", "HONORARY"]);
-/** Quién puede ser apoyo: el apoyo no da acceso, así que la licencia no estorba (ADR-102). */
+/** Quién puede ser apoyo: el apoyo no da acceso, así que la licencia no estorba. */
 export const SUPPORT_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 const SUPPORT = new Set<string>(SUPPORT_STATUSES);
 

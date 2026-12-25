@@ -27,9 +27,8 @@ import { currentTermCode, seedCommittee, seedMember, seedTerm } from "../factori
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Una importación del roster sale de la vista previa una sola vez (ADR-113 regla 7) y los permisos de
-// líder se registran sobre la importación ya aplicada (ADR-114 regla 7), por la interfaz pública de
-// `people`.
+// Una importación del roster sale de la vista previa una sola vez (ADR-113) y los permisos de líder
+// se registran sobre la importación ya aplicada (ADR-114), por la interfaz pública de `people`.
 
 const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
 const ANA = "prueba.ana@eafit.edu.co";
@@ -539,8 +538,8 @@ describe("los permisos de líder se registran sobre la importación ya aplicada"
   });
 });
 
-// Una importación se toma por su tipo (ADR-116 regla 12, enmienda a ADR-113 y ADR-114 regla 7): para
-// el roster, un trabajo que no es del roster no existe, esté en el estado que esté.
+// Una importación se toma por su tipo (ADR-116): para el roster, un trabajo que no es del roster no
+// existe, esté en el estado que esté.
 
 describe("una importación que no es del roster no existe para el roster", () => {
   beforeEach(truncateAll);

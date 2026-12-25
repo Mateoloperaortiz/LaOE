@@ -56,10 +56,10 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// La fábrica escribe filas y no llama comandos: «siempre por comandos» quedó descartado (DT-013).
-// Donde hay un comando equivalente, acá se compara lo que deja cada uno (ADR-124 reglas 5 y 6). Si el
-// comando empieza a escribir otra cosa en la fila y la fábrica no lo sigue, la siembra arma un estado
-// que la casa no produce y esta prueba cae.
+// La fábrica escribe filas y no llama comandos: «siempre por comandos» quedó descartado. Donde hay
+// un comando equivalente, acá se compara lo que deja cada uno (ADR-124). Si el comando empieza a
+// escribir otra cosa en la fila y la fábrica no lo sigue, la siembra arma un estado que la casa no
+// produce y esta prueba cae.
 
 const db = () => getDb();
 
@@ -484,7 +484,7 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
       principal: "GENERAL",
     },
     {
-      // Con dos cargos directivos, uno tiene que ser codirección (Regl. art. 27; ADR-060 regla 11).
+      // Con dos cargos directivos, uno tiene que ser codirección (Regl. art. 27; ADR-060).
       caso: "un segundo cargo de mayor orden, que no pasa a ser el principal",
       roles: [
         { roleCode: "FINANCIERO", coDirector: false },

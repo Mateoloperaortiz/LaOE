@@ -2,10 +2,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Ninguna ruta queda fuera de una capa (ADR-188 reglas 4 y 6). Cada `page.tsx` de `src/app` vive dentro
-// de un layout que monta un marco de la capa funcional (la Operación, Mi OE o acceso) o que declara la
-// capa de marca (el portal y las pantallas de presentación). Una ruta nueva en una carpeta sin marco
-// pone esto en rojo: fue así como las pantallas de acceso se quedaron sin el rediseño.
+// Ninguna ruta queda fuera de una capa (ADR-188). Cada `page.tsx` de `src/app` vive dentro de un
+// layout que monta un marco de la capa funcional (la Operación, Mi OE o acceso) o que declara la
+// capa de marca (el portal y las pantallas de presentación). Una ruta nueva en una carpeta sin
+// marco pone esto en rojo: fue así como las pantallas de acceso se quedaron sin el rediseño.
 
 const APP = join(process.cwd(), "src/app");
 

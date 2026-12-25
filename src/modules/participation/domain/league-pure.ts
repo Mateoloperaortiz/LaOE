@@ -46,7 +46,7 @@ export function nextTiers(rows: readonly LeagueRow[]): Map<string, LeagueTier> {
   return next;
 }
 
-/** Si la liga nueva es más alta que la anterior: el momento del ascenso (ADR-178 regla 4). */
+/** Si la liga nueva es más alta que la anterior: el momento del ascenso. */
 export function promoted(previous: LeagueTier | null, current: LeagueTier): boolean {
   return previous !== null && LEAGUE_TIERS.indexOf(current) > LEAGUE_TIERS.indexOf(previous);
 }

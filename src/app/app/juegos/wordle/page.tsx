@@ -6,8 +6,8 @@ import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { startWordleAction, submitWordleAction } from "./actions";
 
-// Wordle diario (ADR-041), mudado aquí desde el resumen de GH Points por ADR-075 regla 1. Ninguna
-// regla del juego cambia: es el mismo tablero, el mismo día civil y los mismos premios.
+// Wordle diario (ADR-041), mudado aquí desde el resumen de GH Points por ADR-075. Ninguna regla del
+// juego cambia: es el mismo tablero, el mismo día civil y los mismos premios.
 
 export const metadata: Metadata = { title: t("T-1230") };
 

@@ -12,8 +12,8 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// El directorio institucional (ADR-197 regla 3): la Presidencia crea una dependencia, suma a una
-// persona con su cargo y la publica; en Mi OE se ve con sus funciones y sin su correo. El miembro de
+// El directorio institucional (ADR-197): la Presidencia crea una dependencia, suma a una persona
+// con su cargo y la publica; en Mi OE se ve con sus funciones y sin su correo. El miembro de
 // pruebas es Presidencia solo durante la prueba.
 
 const marca = randomBytes(3).toString("hex");

@@ -51,7 +51,7 @@ export async function verifyHandoverAction(formData: FormData): Promise<void> {
   await run(formData, (actor) => verifyHandoverAs(actor, input));
 }
 
-/** El empalme de un cargo en la mesa de un macroevento (ADR-197 regla 5). */
+/** El empalme de un cargo en la mesa de un macroevento (ADR-197). */
 export async function saveEditionHandoverAction(formData: FormData): Promise<void> {
   const actor = await getMemberActor();
   if (!actor) redirect(`/ingresar?next=${encodeURIComponent(BACK)}`);

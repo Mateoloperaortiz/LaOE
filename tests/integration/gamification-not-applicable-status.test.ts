@@ -26,9 +26,9 @@ import { seedChallenge, seedMember, seedParticipation, seedTerm } from "../facto
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// DT-315 (ADR-123 regla 8): el error de una decisión que ya no aplica nombra el estado con la
-// palabra del catálogo, no con el valor del enum. Son siete sitios: revisar y anular una entrega,
-// los cuatro pasos de un premio y reanudar una conciliación.
+// DT-315 (ADR-123): el error de una decisión que ya no aplica nombra el estado con la palabra del
+// catálogo, no con el valor del enum. Son siete sitios: revisar y anular una entrega, los cuatro
+// pasos de un premio y reanudar una conciliación.
 
 // El orden de cada enum, escrito acá: la primera prueba lo compara con el del esquema, así que un
 // estado nuevo o movido deja en rojo esta lista y recuerda la del catálogo.

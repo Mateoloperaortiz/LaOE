@@ -49,9 +49,9 @@ import {
   updateCardAction,
 } from "./actions";
 
-// Kanban de un pipeline (ADR-037 reglas 7 y 8): columnas por etapa con tarjetas que se mueven con
-// "Mover a…" o arrastrando; paneles por URL: ?tarjeta=<id> (datos, respuesta, notas, tareas y "dar de
-// alta" en admisión), ?nueva=1 (tarjeta nueva con buscador) y ?etapas=1 (renombrar, ordenar, marcar).
+// Kanban de un pipeline (ADR-037): columnas por etapa con tarjetas que se mueven con "Mover a…" o
+// arrastrando; paneles por URL: ?tarjeta=<id> (datos, respuesta, notas, tareas y "dar de alta" en
+// admisión), ?nueva=1 (tarjeta nueva con buscador) y ?etapas=1 (renombrar, ordenar, marcar).
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

@@ -13,9 +13,9 @@ vi.mock("@/shared/brand", async () => {
   return { Insignia };
 });
 
-// El bloque de faltas y sanciones de la Persona 360 (ADR-116 regla 13): dice hasta cuándo fue la
-// suspensión de cada sanción con un texto propio, que no afirma que siga. El de Mi OE (T-2237) le
-// habla a la persona suspendida y no sale en la ficha.
+// El bloque de faltas y sanciones de la Persona 360 (ADR-116): dice hasta cuándo fue la suspensión
+// de cada sanción con un texto propio, que no afirma que siga. El de Mi OE (T-2237) le habla a la
+// persona suspendida y no sale en la ficha.
 
 const [live, expired, revoked] = tList("T-2243");
 const SUSPENDED_UNTIL = "2026-09-20";

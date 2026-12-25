@@ -15,10 +15,10 @@ import { seedMember, seedTerm } from "../factories";
 import { holdCommand, holdTransaction, outcome, waitingForLock, waitingOn } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-120 regla 3: el roster toma a cada persona en el orden del ciclo de membresía, primero el
-// consultivo `wallet-member:<persona>` y después su fila. Antes tomaba la fila y recién después, al dar
-// de baja o cambiar el estado, el consultivo: cruzado con anonimizar, que siempre fue consultivo y
-// después fila, las dos se quedaban esperándose (DT-290).
+// ADR-120: el roster toma a cada persona en el orden del ciclo de membresía, primero el consultivo
+// `wallet-member:<persona>` y después su fila. Antes tomaba la fila y recién después, al dar de
+// baja o cambiar el estado, el consultivo: cruzado con anonimizar, que siempre fue consultivo y
+// después fila, las dos se quedaban esperándose.
 
 const db = () => getDb();
 
@@ -108,8 +108,8 @@ describe("importar el roster y anonimizar a la misma persona", () => {
     }
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    // A quien sigue activa el roster le escribe por primera vez la fila del término: esa fila también
-    // se cuenta por lo que escribió (ADR-120 regla 2).
+    // A quien sigue activa el roster le escribe por primera vez la fila del término: esa fila
+    // también se cuenta por lo que escribió (ADR-120).
     expect(results[0]).toMatchObject({ value: { updated: 2, unchanged: 0 } });
     expect(await comoQuedo(sale)).toEqual({ anonimizada: true, estado: "INACTIVE" });
     expect(await comoQuedo(sigue)).toEqual({ anonimizada: false, estado: "ACTIVE" });
@@ -130,8 +130,8 @@ describe("importar el roster y anonimizar a la misma persona", () => {
     }
 
     expect(outcome(result)).toBe("ok");
-    // La importación vuelve a validar con el consultivo tomado (ADR-127 regla 1): ya no hay nadie con
-    // ese correo y el archivo no trae las columnas de una persona nueva, así que la fila se salta.
+    // La importación vuelve a validar con el consultivo tomado (ADR-127): ya no hay nadie con ese
+    // correo y el archivo no trae las columnas de una persona nueva, así que la fila se salta.
     expect(result).toMatchObject({
       value: { created: 0, updated: 0, unchanged: 0, skipped: 1 },
     });
@@ -140,11 +140,11 @@ describe("importar el roster y anonimizar a la misma persona", () => {
   });
 });
 
-// ADR-120 regla 3, la fila de quien actúa: GH figura en el roster. Quien da de baja o anonimiza a
-// alguien deja su `id` como actor en lo que escribe (`membership_event`, `audit_log`), y esa clave
-// foránea pide la fila de quien actúa. Si esa persona figura antes en el archivo, el roster ya la
-// tiene tomada y espera el consultivo de la siguiente: con la fila en `for update` los dos se
-// quedaban esperándose, bastaba con que la persona figurara en el archivo.
+// ADR-120, la fila de quien actúa: GH figura en el roster. Quien da de baja o anonimiza a alguien
+// deja su `id` como actor en lo que escribe (`membership_event`, `audit_log`), y esa clave foránea
+// pide la fila de quien actúa. Si esa persona figura antes en el archivo, el roster ya la tiene
+// tomada y espera el consultivo de la siguiente: con la fila en `for update` los dos se quedaban
+// esperándose, bastaba con que la persona figurara en el archivo.
 describe("importar el roster mientras actúa alguien que figura antes en el archivo", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -223,9 +223,9 @@ describe("importar el roster mientras actúa alguien que figura antes en el arch
     const results = await cruzadas(sale, () => anonymizePersonAs(actua, sale), jobId, importa);
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    // Entró primero la anonimización: el roster ya no encuentra a nadie con ese correo y, al validar
-    // de nuevo con los consultivos tomados, salta esa fila (ADR-127 regla 1). A las otras dos, que
-    // figuran activas, les escribe por primera vez la fila del término (ADR-120 regla 2).
+    // Entró primero la anonimización: el roster ya no encuentra a nadie con ese correo y, al
+    // validar de nuevo con los consultivos tomados, salta esa fila. A las otras dos, que figuran
+    // activas, les escribe por primera vez la fila del término.
     expect(results[1]).toMatchObject({
       value: { created: 0, updated: 2, unchanged: 0, skipped: 1 },
     });

@@ -23,9 +23,9 @@ import { XIcon } from "@/shared/ui/icons/XIcon";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { createSpecialBadgeAction, grantBoosterAction, revokeBoosterAction } from "./actions";
 
-// Insignias (ADR-067 reglas 9, 15 y 16): catálogo con desbloqueos, alta de ediciones especiales
-// vinculadas a una ocasión o a un reto, el bloque de boosters manuales (movido del panel) y la
-// lista de logros revocados cuyo booster ya se usó.
+// Insignias (ADR-067): catálogo con desbloqueos, alta de ediciones especiales vinculadas a una
+// ocasión o a un reto, el bloque de boosters manuales (movido del panel) y la lista de logros
+// revocados cuyo booster ya se usó.
 
 export const metadata: Metadata = { title: tList("T-2405")[4] };
 

@@ -10,11 +10,11 @@ import { seedMember, seedSentEmails } from "../factories";
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// La pantalla del cupo de correo (`/admin/campanas/cupo`) dice a qué hora vuelve a empezar la cuenta
-// de hoy, que es la del proveedor y no la de Colombia (ADR-121 regla 5, T-3259). La E2E del cupo corre
-// con el transporte de consola, que no lleva cuenta del día, así que ahí esa rama nunca se dibuja:
-// acá la pantalla se monta entera contra Postgres, con Resend de pruebas y el reloj fijo. Solo se
-// reemplaza quién tiene la sesión.
+// La pantalla del cupo de correo (`/admin/campanas/cupo`) dice a qué hora vuelve a empezar la
+// cuenta de hoy, que es la del proveedor y no la de Colombia (ADR-121, T-3259). La E2E del cupo
+// corre con el transporte de consola, que no lleva cuenta del día, así que ahí esa rama nunca se
+// dibuja: acá la pantalla se monta entera contra Postgres, con Resend de pruebas y el reloj fijo.
+// Solo se reemplaza quién tiene la sesión.
 
 /** Las 7:00 p. m. del 9 de marzo de 2031 en Colombia: empieza el día 10 del proveedor. */
 const PROVIDER_DAY = new Date("2031-03-10T00:00:00.000Z");

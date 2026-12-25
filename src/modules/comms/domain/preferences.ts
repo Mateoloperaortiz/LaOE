@@ -6,8 +6,8 @@ import { type Actor, type CommandContext, type Executor, runCommand } from "@/db
 import { notificationPreference } from "../schema";
 import { DEFAULT_PREFERENCES, type PreferenceFlags } from "./pure";
 
-// Preferencias de notificación (ADR-038 regla 5 y ADR-131): la fila se crea perezosa con un token de
-// baja propio; el aviso gamer permanece apagado hasta que la propia persona lo active desde Ajustes.
+// Preferencias de notificación (ADR-038, ADR-131): la fila se crea perezosa con un token de baja
+// propio; el aviso gamer permanece apagado hasta que la propia persona lo active desde Ajustes.
 
 const preferencesInputSchema = z.object({
   emailCampaigns: z.boolean(),
@@ -187,9 +187,9 @@ export async function unsubscribeTokenExists(token: string): Promise<boolean> {
 }
 
 /**
- * Baja de campañas por el token del pie del correo (sin sesión); devuelve false si no existe. `ip` es
- * la del request que la pulsó y la pasa la puerta, como texto o nula (ADR-123 regla 2): dice desde
- * dónde llegó la baja, no quién la pulsó, que en el clic único puede ser el proveedor del correo.
+ * Baja de campañas por el token del pie del correo (sin sesión); devuelve false si no existe. `ip`
+ * es la del request que la pulsó y la pasa la puerta, como texto o nula (ADR-123): dice desde dónde
+ * llegó la baja, no quién la pulsó, que en el clic único puede ser el proveedor del correo.
  */
 export async function unsubscribeByToken(token: string, ip: string | null): Promise<boolean> {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {

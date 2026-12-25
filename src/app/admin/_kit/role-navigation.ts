@@ -36,11 +36,11 @@ export function operationNavigation(roles: AdminAreaRoles) {
               { href: "/admin/personas/activacion", label: t("T-2128") },
             ]
           : []),
-        // Los avales que decide por su cargo en la junta (ADR-195 regla 3).
+        // Los avales que decide por su cargo en la junta (ADR-195).
         ...(roles.boardSeats.length > 0
           ? [
               { href: "/admin/avales", label: tList("T-5092")[0] },
-              // El calendario de la junta (ADR-197 regla 6).
+              // El calendario de la junta (ADR-197).
               { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
             ]
           : []),
@@ -49,21 +49,21 @@ export function operationNavigation(roles: AdminAreaRoles) {
         roles.committees.some((item) => item.capabilities.includes("FINANCE"))
           ? [{ href: "/admin/cotizaciones", label: t("T-5660") }]
           : []),
-        // Las sanciones de Gestión Humana (ADR-196 regla 5): quien decide por la VP de GH.
+        // Las sanciones de Gestión Humana (ADR-196): quien decide por la VP de GH.
         ...(roles.boardSeats.some((item) => item.seat === "VP_GH")
           ? [{ href: "/admin/faltas", label: tList("T-5099")[0] }]
           : []),
-        // El directorio institucional lo edita la Presidencia (ADR-197 regla 3).
+        // El directorio institucional lo edita la Presidencia.
         ...(roles.boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER")
           ? [{ href: "/admin/directorio-institucional", label: tList("T-5142")[0] }]
           : []),
-        // Los pronósticos del Athletic (ADR-197 regla 7): quien lidera el Athletic y quien fija el tope.
+        // Los pronósticos del Athletic: quien lidera el Athletic y quien fija el tope.
         ...(roles.leadsAthletic || roles.boardSeats.some((item) => item.seat === "VP_GH")
           ? [{ href: "/admin/pronosticos", label: tList("T-5146")[0] }]
           : []),
-        // La bitácora del CAP (ADR-197 regla 4): la Presidencia y el CAP.
+        // La bitácora del CAP: la Presidencia y el CAP.
         ...(roles.readsCapLog ? [{ href: "/admin/cap", label: tList("T-5130")[0] }] : []),
-        // El inventario (ADR-150 regla 2): solo la VP administrativa vigente.
+        // El inventario (ADR-150): solo la VP administrativa vigente.
         ...(roles.managesInventory ? [{ href: "/admin/inventario", label: t("T-4300") }] : []),
         ...(roles.operatesInventory
           ? [{ href: "/admin/inventario/entregas", label: t("T-4301") }]
@@ -86,7 +86,7 @@ export function operationNavigation(roles: AdminAreaRoles) {
       icon: group.icon,
       items: actor.isAdmin
         ? group.items.filter(
-            // ADMIN no administra el inventario: es de la VP (ADR-150 regla 2).
+            // ADMIN no administra el inventario: es de la VP.
             (item) => item.href !== "/admin/inventario" || roles.managesInventory,
           )
         : ownLinks.filter((link) =>

@@ -173,7 +173,7 @@ async function isPresent(personId: string, occasionId: string): Promise<boolean>
   return canParticipate((await getMembershipRef(personId))?.status);
 }
 
-/** Votar en una consulta abierta (ADR-180 reglas 2 y 3). */
+/** Votar en una consulta abierta. */
 export function votePollAs(actor: Actor, pollId: string, optionIndex: number): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const personId = ctx.actor.personId;
@@ -201,7 +201,7 @@ export function votePollAs(actor: Actor, pollId: string, optionIndex: number): P
         target: [assemblyTally.pollId, assemblyTally.optionIndex],
         set: { votes: sql`${assemblyTally.votes} + 1` },
       });
-    // La auditoría dice que la persona votó, nunca qué (ADR-180).
+    // La auditoría dice que la persona votó, nunca qué.
     await ctx.audit({
       action: "assembly-poll.voted",
       entityType: "assembly_poll",
@@ -270,7 +270,7 @@ export async function listPendingVotes(
     .map((row) => ({ occasionId: row.occasionId, occasionTitle: row.occasionTitle }));
 }
 
-/** Crear, abrir y cerrar desde la Operación, con el actor del request (ADR-082 regla 2). */
+/** Crear, abrir y cerrar desde la Operación, con el actor del request (ADR-082). */
 export function createPollAs(
   actor: Actor,
   input: { occasionId: string; question: string; options: string[]; secret: boolean },

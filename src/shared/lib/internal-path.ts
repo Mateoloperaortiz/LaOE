@@ -1,6 +1,6 @@
-// La única regla para decidir a dónde se vuelve dentro de este origen (ADR-114, regla 1). La usan
-// el destino del ingreso (`safeNextPath`), la vuelta de una action (`safeBack`) y la pantalla que
-// nombra una descarga (`namedScreen`).
+// La única regla para decidir a dónde se vuelve dentro de este origen (ADR-114). La usan el destino
+// del ingreso (`safeNextPath`), la vuelta de una action (`safeBack`) y la pantalla que nombra una
+// descarga (`namedScreen`).
 
 /** Dónde puede quedar un destino. Los dos lados se declaran siempre: no hay área por omisión. */
 interface InternalPathArea {

@@ -6,9 +6,9 @@ import { markConnectionFailure, withoutQueryValues } from "@/shared/lib/error-sa
 import { logger } from "@/shared/log";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
-// Lo que quedaba de a dónde iba una conexión (DT-307, ADR-123 regla 16): el host que Node deja como
-// campo en un error de socket sin `syscall`, el host configurado en un fallo que quien abre la
-// conexión marcó, y los renglones `at …` de la traza, que no se tocan.
+// Lo que quedaba de a dónde iba una conexión (ADR-123): el host que Node deja como campo en un
+// error de socket sin `syscall`, el host configurado en un fallo que quien abre la conexión marcó,
+// y los renglones `at …` de la traza, que no se tocan.
 
 /** `error` como se registra suelto y como causa de una consulta. */
 async function logged(error: Error): Promise<LoggedLine[]> {

@@ -1,6 +1,6 @@
-// Plantillas y correos de campaña sin I/O (ADR-038 regla 8): variables por persona, un conversor
-// propio del subconjunto Markdown que admiten los correos (títulos, párrafos, negrita, cursiva,
-// enlaces y listas; el HTML crudo se escapa, como en el portal) y el envoltorio de T-207.
+// Plantillas y correos de campaña sin I/O (ADR-038): variables por persona, un conversor propio del
+// subconjunto Markdown que admiten los correos (títulos, párrafos, negrita, cursiva, enlaces y
+// listas; el HTML crudo se escapa, como en el portal) y el envoltorio de T-207.
 
 const TEMPLATE_VARIABLES = ["nombre", "apellido", "correo", "comités", "semestre", "url"] as const;
 
@@ -174,7 +174,7 @@ ${preview}</body></html>`;
   return { html, text, preview };
 }
 
-// Elegibilidad de una campaña (decisión 2 de la fase 6): roster por defecto, resto con consentimiento.
+// Elegibilidad de una campaña: roster por defecto, resto con consentimiento.
 
 export type SkipReason = "NO_EMAIL" | "OPTED_OUT" | "NO_CONSENT";
 
@@ -209,7 +209,7 @@ export function campaignEligibility(input: EligibilityInput): Eligibility {
   return { ok: true, address };
 }
 
-/** Por qué el lote omite a alguien justo antes de su correo (ADR-115 regla 7). */
+/** Por qué el lote omite a alguien justo antes de su correo (ADR-115). */
 export type SendSkipReason = SkipReason | "ANONYMIZED";
 
 interface SendEligibilityInput {
@@ -223,9 +223,9 @@ interface SendEligibilityInput {
 type SendEligibility = { ok: true; address: string } | { ok: false; reason: SendSkipReason };
 
 /**
- * Elegibilidad al enviar (ADR-115 regla 7): la regla con la que se congeló la audiencia, aplicada a la
- * persona como está ahora. Lo único que no se vuelve a mirar es la preferencia de campañas, que quedó
- * congelada con la audiencia (ADR-038). Quien se anonimizó no recibe nada, tenga los datos que tenga.
+ * Elegibilidad al enviar: la regla con la que se congeló la audiencia, aplicada a la persona como
+ * está ahora. Lo único que no se vuelve a mirar es la preferencia de campañas, que quedó congelada
+ * con la audiencia. Quien se anonimizó no recibe nada, tenga los datos que tenga.
  */
 export function sendEligibility(input: SendEligibilityInput): SendEligibility {
   if (input.anonymized) {

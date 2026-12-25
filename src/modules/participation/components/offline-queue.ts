@@ -102,9 +102,9 @@ export function dequeue(queue: QueuedScan[], token: string): QueuedScan[] {
 }
 
 /**
- * Envía una lectura del carnet y, cuando el modo anfitrión tiene cola local (ADR-182), guarda lo
- * que no llegó a la casa como pendiente (nunca como registrado) y pide programar su reintento.
- * Si el navegador no pudo persistir la cola, devuelve el error real para no mentirle al anfitrión.
+ * Envía una lectura del carnet y, cuando el modo anfitrión tiene cola local, guarda lo que no llegó
+ * a la casa como pendiente (nunca como registrado) y pide programar su reintento. Si el navegador
+ * no pudo persistir la cola, devuelve el error real para no mentirle al anfitrión.
  */
 export async function submitScan(options: SubmitScanOptions): Promise<SubmitScanOutcome> {
   const { token, now, isOnline, storage, send, rethrow, messages } = options;
@@ -167,8 +167,8 @@ export function formatQueuedScanTime(at: number): string {
 /**
  * Sube la cola pendiente uno a uno y programa reintentos con espera creciente cuando hay mala señal
  * aunque el navegador siga reportando conexión (`navigator.onLine === true`). Un solo envío corre a
- * la vez y `stop()` cancela los temporizadores pendientes al desmontar el lector. Lo que el servidor
- * rechaza sale de la cola (ADR-182 regla 2) pero llega en `rejected` con su motivo y su hora.
+ * la vez y `stop()` cancela los temporizadores pendientes al desmontar el lector. Lo que el
+ * servidor rechaza sale de la cola pero llega en `rejected` con su motivo y su hora.
  */
 export function createOfflineQueueRunner(options: OfflineQueueRunnerOptions): OfflineQueueRunner {
   const delays = options.retryDelaysMs?.length ? options.retryDelaysMs : OFFLINE_RETRY_DELAYS_MS;

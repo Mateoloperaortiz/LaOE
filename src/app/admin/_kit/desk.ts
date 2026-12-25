@@ -42,7 +42,7 @@ import {
   taskHref,
 } from "./desk-items";
 
-// La Mesa (ADR-159 regla 3, tramo O2): lo que le toca al actor, venga del módulo que venga. Lee solo
+// La Mesa (ADR-159): lo que le toca al actor, venga del módulo que venga. Lee solo
 // de la API pública de cada módulo y no escribe nada: cada elemento lleva a su pantalla de origen, que
 // lo resuelve con su orden y su auditoría de siempre. El alcance es el de las pantallas de origen:
 // - ADMIN: sus tareas, las solicitudes, las evidencias por revisar, las alertas de todos los comités y
@@ -50,8 +50,8 @@ import {
 // - La dirección de un comité: las excusas de su comité si tiene PERMANENCE, y las alertas de su comité.
 // - Quien evalúa un grupo del término: cuántas evaluaciones le faltan.
 // - La VP administrativa: los préstamos vencidos y las novedades del inventario que siguen abiertas
-//   (ADR-191 reglas 3 y 8).
-// - Un cargo de la junta: los avales que le toca decidir (ADR-195 regla 3): la Presidencia, los avales
+//   (ADR-191).
+// - Un cargo de la junta: los avales que le toca decidir (ADR-195): la Presidencia, los avales
 //   de evento; quien decide por la VP de Gestión Humana, las faltas por avalar (ADR-196).
 // La pintan la página de la Mesa y el contador de la barra superior en el mismo pedido; `cache` hace que
 // se lea una sola vez.
@@ -139,7 +139,7 @@ export const loadDesk = cache(async (): Promise<Desk> => {
     roles.boardSeats.some(({ seat }) => seat === "VP_GH" || seat === "VP_ADMIN")
       ? reportedConflictsFor(personId, true)
       : [],
-    // Los seguimientos de macroeventos que ya terminaron y no se cierran (ADR-197 regla 5).
+    // Los seguimientos de macroeventos que ya terminaron y no se cierran (ADR-197).
     roles.boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER")
       ? editionsPendingClosure(now)
       : [],

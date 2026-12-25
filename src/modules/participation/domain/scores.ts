@@ -4,8 +4,8 @@ import { checkIn, committeeParticipation, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { meanRate, rawRate, round4, smoothedRate } from "./ledger-pure";
 
-// Score de comité por ocasión (ADR-009, ADR-024, ADR-035 regla 11). Corre por outbox con clave por
-// ocasión y advisory lock, en su propia transacción; los elegibles llegan de `people` ya leídos.
+// Score de comité por ocasión (ADR-009, ADR-024, ADR-035). Corre por outbox con clave por ocasión y
+// advisory lock, en su propia transacción; los elegibles llegan de `people` ya leídos.
 
 interface TermCommitteeMember {
   personId: string;

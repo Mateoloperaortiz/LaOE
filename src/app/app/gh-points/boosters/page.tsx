@@ -22,8 +22,8 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Vacio } from "../../_ui/Vacio";
 import { setBoosterTargetAction } from "./actions";
 
-// Inventario de boosters del miembro (ADR-067 reglas 6 a 9): cada uno se apunta a un reto abierto
-// o a una actividad voluntaria con puntos, y las campañas vigentes del término se listan abajo.
+// Inventario de boosters del miembro (ADR-067): cada uno se apunta a un reto abierto o a una
+// actividad voluntaria con puntos, y las campañas vigentes del término se listan abajo.
 
 export const metadata: Metadata = { title: t("T-2452") };
 

@@ -20,7 +20,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 // armado de `params` desde el formulario según el cálculo.
 
 // Las siete categorías que admite una regla (`src/modules/permanence/domain/params.ts`): las de una
-// ocasión menos `INDUCTION`. Su etiqueta se lee por valor con el par de las ocho (ADR-126 regla 9).
+// ocasión menos `INDUCTION`. Su etiqueta se lee por valor con el par de las ocho (ADR-126).
 const CATEGORIES = [
   "INTEGRATION",
   "ATHLETIC_MATCH",
@@ -32,7 +32,7 @@ const CATEGORIES = [
 ] as const;
 const KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
 
-/** Las opciones de un select, con la etiqueta de cada valor leída por valor (ADR-126 regla 3). */
+/** Las opciones de un select, con la etiqueta de cada valor leída por valor. */
 function labeled<Value extends string>(
   values: readonly Value[],
   labels: Readonly<Record<Value, string>>,

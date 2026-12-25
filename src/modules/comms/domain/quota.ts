@@ -27,8 +27,8 @@ import {
   storedQuotaCut,
 } from "./send";
 
-// El cupo de correo de las campañas visto desde quien lo opera (ADR-116 reglas 19 y 20): lo que
-// muestran la pantalla del cupo y la de una campaña en curso, y los dos comandos de un ADMIN.
+// El cupo de correo de las campañas visto desde quien lo opera (ADR-116): lo que muestran la
+// pantalla del cupo y la de una campaña en curso, y los dos comandos de un ADMIN.
 
 const RESERVE_KEY = "campaigns.transactionalReserve";
 
@@ -50,7 +50,7 @@ function assertQuotaScope(actor: Actor, scope: QuotaScope): void {
   }
 }
 
-/** La cuenta del cupo del día de las campañas, como la hace el lote (ADR-115 regla 5). */
+/** La cuenta del cupo del día de las campañas, como la hace el lote (ADR-115). */
 interface DailyQuotaStatus {
   /** El cupo del día del proveedor. */
   limit: number;
@@ -64,7 +64,7 @@ interface DailyQuotaStatus {
   claimed: number;
   /** Cuántos correos de campaña caben todavía hoy. */
   room: number;
-  /** Cuándo vuelve a empezar la cuenta: cuando el proveedor empieza su día siguiente (ADR-121 regla 5). */
+  /** Cuándo vuelve a empezar la cuenta: cuando el proveedor empieza su día siguiente (ADR-121). */
   resetsAt: Date;
 }
 
@@ -136,10 +136,10 @@ export async function getCampaignQuotaStatus(now = new Date()): Promise<Campaign
 }
 
 /**
- * Lo que detiene a los pendientes de una campaña en curso: un corte del proveedor, con su causa y su
- * final; el margen, cuando cubre todo el cupo del día; el cupo de hoy, que ya no tiene lugar y vuelve
- * a contar cuando el proveedor empieza su día siguiente; o el cupo de hoy cuando solo le queda lugar
- * para una parte (ADR-120 regla 16): `fits` salen hoy y `waiting` siguen cuando vuelva a contar.
+ * Lo que detiene a los pendientes de una campaña en curso: un corte del proveedor, con su causa y
+ * su final; el margen, cuando cubre todo el cupo del día; el cupo de hoy, que ya no tiene lugar y
+ * vuelve a contar cuando el proveedor empieza su día siguiente; o el cupo de hoy cuando solo le
+ * queda lugar para una parte (ADR-120): `fits` salen hoy y `waiting` siguen cuando vuelva a contar.
  */
 export type CampaignHold =
   | { by: "CUT"; provider: string; reason: QuotaReason; until: Date }
@@ -200,9 +200,9 @@ export async function getCampaignBacklog(
 }
 
 /**
- * Fija el margen del cupo del día que una campaña no toca (ADR-115 regla 5): un entero de cero en
- * adelante. Un margen igual o mayor que el cupo es válido y no deja salir ninguna campaña. Queda en la
- * auditoría como toda la configuración, y el lote siguiente de este proceso ya cuenta con él.
+ * Fija el margen del cupo del día que una campaña no toca: un entero de cero en adelante. Un margen
+ * igual o mayor que el cupo es válido y no deja salir ninguna campaña. Queda en la auditoría como
+ * toda la configuración, y el lote siguiente de este proceso ya cuenta con él.
  */
 export async function setTransactionalReserveAs(
   actor: Actor & { personId: string },
@@ -217,9 +217,9 @@ export async function setTransactionalReserveAs(
 }
 
 /**
- * Quita el margen fijado y responde si había uno: vuelve a regir el de por defecto, un tercio del cupo
- * del día, que sigue al cupo si cambia (ADR-116 regla 20). Con el mismo alcance y la misma auditoría que
- * fijarlo: es la única manera de volver al valor por defecto sin escribir en la base a mano.
+ * Quita el margen fijado y responde si había uno: vuelve a regir el de por defecto, un tercio del
+ * cupo del día, que sigue al cupo si cambia. Con el mismo alcance y la misma auditoría que fijarlo:
+ * es la única manera de volver al valor por defecto sin escribir en la base a mano.
  */
 export async function resetTransactionalReserveAs(
   actor: Actor & { personId: string },

@@ -3,16 +3,17 @@ import { getEnv } from "@/env";
 import { SESSION_COOKIE } from "./cookie";
 import { signOut } from "./domain/session";
 
-// Único sitio que escribe y borra la cookie de sesión (ADR-127 regla 6). Este archivo no es
-// `"use server"` a propósito: ahí toda función exportada queda como server action, y escribir la
-// cookie no es algo que el navegador pueda pedir. El nombre vive en `cookie.ts`, sin dependencias
-// de Node, porque también lo lee el proxy.
+// Único sitio que escribe y borra la cookie de sesión (ADR-127). Este archivo no es `"use server"`
+// a propósito: ahí toda función exportada queda como server action, y escribir la cookie no es algo
+// que el navegador pueda pedir. El nombre vive en `cookie.ts`, sin dependencias de Node, porque
+// también lo lee el proxy.
 
 /**
- * La tienda de cookies del request. `next/headers` se importa acá adentro y no arriba: el `index.ts`
- * del módulo reexporta este archivo y también lo carga Node sin Next. Con la resolución de paquetes
- * de Node, que es la del cargador de Playwright en la E2E, ese import no resuelve arriba del archivo
- * (ADR-128 regla 6). Next se carga recién al atender un request, igual que en `current.ts`.
+ * La tienda de cookies del request. `next/headers` se importa acá adentro y no arriba: el
+ * `index.ts` del módulo reexporta este archivo y también lo carga Node sin Next. Con la resolución
+ * de paquetes de Node, que es la del cargador de Playwright en la E2E, ese import no resuelve
+ * arriba del archivo (ADR-128). Next se carga recién al atender un request, igual que en
+ * `current.ts`.
  */
 async function cookieStore() {
   const { cookies } = await import("next/headers");
@@ -33,8 +34,8 @@ interface SessionCookieInput {
 
 /**
  * Escribe la cookie de la sesión recién abierta. Va sin `domain`: es solo del host que la escribe
- * (ADR-085 regla 6). `secure` sale del esquema de `APP_URL`, porque en local la casa se sirve por
- * http y un navegador descarta ahí una cookie `Secure`.
+ * (ADR-085). `secure` sale del esquema de `APP_URL`, porque en local la casa se sirve por http y un
+ * navegador descarta ahí una cookie `Secure`.
  */
 export async function writeSessionCookie(input: SessionCookieInput): Promise<void> {
   const store = await cookieStore();

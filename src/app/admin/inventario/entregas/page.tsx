@@ -12,8 +12,8 @@ import { reservationTone, statusLabel } from "../_ui/estado";
 import { ConsolaEntrega } from "./_ui/ConsolaEntrega";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 
-// Entregas y devoluciones (ADR-150 reglas 5 y 6, ADR-191 regla 6): la pantalla de campo del CML y de
-// la VP. Sin una reserva abierta, lista lo que hay por entregar o recibir; con una, abre la consola.
+// Entregas y devoluciones (ADR-150, ADR-191): la pantalla de campo del CML y de la VP. Sin una
+// reserva abierta, lista lo que hay por entregar o recibir; con una, abre la consola.
 
 export default async function EntregasPage({
   searchParams,

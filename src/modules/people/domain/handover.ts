@@ -133,7 +133,7 @@ async function saveHandover(
     })
     .onConflictDoUpdate({
       target: [handoverDoc.committeeId, handoverDoc.roleCode],
-      // Editar deja el documento sin verificar (ADR-172 regla 3).
+      // Editar deja el documento sin verificar.
       set: {
         body,
         updatedById: personId,
@@ -195,7 +195,7 @@ interface CommitteeHandoverStatus {
   verifiedAt: Date | null;
 }
 
-/** El estado de los documentos de un comité, para su pantalla en la Operación (ADR-172 regla 4). */
+/** El estado de los documentos de un comité, para su pantalla en la Operación. */
 export async function listCommitteeHandover(
   committeeId: string,
 ): Promise<CommitteeHandoverStatus[]> {

@@ -14,8 +14,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { decideAction, registerAction, scanAction } from "../actions";
 
-// Modo anfitrión (ADR-035 regla 8): móvil primero, buscar por nombre o escanear el carnet; el token
-// oe1 u oe2 lo valida el servidor con readCarnet. No hace falta abrir una sesión en el celular.
+// Modo anfitrión (ADR-035): móvil primero, buscar por nombre o escanear el carnet; el token oe1 u
+// oe2 lo valida el servidor con readCarnet. No hace falta abrir una sesión en el celular.
 
 export async function generateMetadata({
   params,
@@ -41,7 +41,7 @@ export default async function AnfitrionPage({
   }
   const { actor, occasion } = found;
   const canRegister = occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
-  // Los pendientes, para quien los decide (ADR-168 regla 3): ADMIN, como en la consola completa.
+  // Los pendientes, para quien los decide (ADR-168): ADMIN, como en la consola completa.
   const [results, recent, pending] = await Promise.all([
     q && canRegister ? searchMembersByName(q) : Promise.resolve([]),
     listCheckIns(id, ["APPROVED"]),

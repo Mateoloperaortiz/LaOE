@@ -36,7 +36,7 @@ import {
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// La capa social (ADR-175 a ADR-178): aplausos con su tope y su comité, el muro que respeta la
+// La capa social (ADR-175, ADR-178): aplausos con su tope y su comité, el muro que respeta la
 // actividad apagada, las metas colectivas, las recompensas por umbral y las ligas semanales.
 
 const actor = (personId: string) => ({ personId, ip: null });
@@ -73,7 +73,7 @@ describe("aplausos y muro (ADR-176)", () => {
     await setSocialVisibleAs(actor(beto), true);
     expect(await listCommitteeApplause(committeeId, termId)).toHaveLength(1);
 
-    // Apagarla lo esconde desde ya, también lo que ya había salido (ADR-175 regla 4).
+    // Apagarla lo esconde desde ya, también lo que ya había salido.
     await setSocialVisibleAs(actor(ana), false);
     expect(await listCommitteeApplause(committeeId, termId)).toEqual([]);
   });

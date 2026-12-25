@@ -24,7 +24,7 @@ export const committeeInputSchema = z.object({
     .regex(/^[a-z0-9-]+$/),
   name: z.string().trim().min(2).max(80),
   status: z.enum(["ACTIVE", "INACTIVE", "ON_TRIAL"]).default("ACTIVE"),
-  /** Periodo de prueba de un comité creado o reactivado (Regl. art. 25; ADR-060 regla 8). */
+  /** Periodo de prueba de un comité creado o reactivado (Regl. art. 25; ADR-060). */
   trialStartsOn: z.union([z.literal(""), z.iso.date()]).default(""),
   trialEndsOn: z.union([z.literal(""), z.iso.date()]).default(""),
   /** Cuándo la junta lo desactivó (Regl. art. 26). */
@@ -112,14 +112,14 @@ export async function listAllCommittees(exec: Executor = getDb()): Promise<
     .orderBy(asc(committee.name));
 }
 
-/** Los estados que siguen recibiendo gente (ADR-073 regla 1); `INACTIVE` queda afuera. */
+/** Los estados que siguen recibiendo gente (ADR-073); `INACTIVE` queda afuera. */
 const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
 
 type CommitteeOption = Awaited<ReturnType<typeof listAllCommittees>>[number];
 
 /**
- * Comités que se pueden elegir (ADR-073 regla 2): los vivos más los ids que el registro que se está
- * editando ya tiene, para que un valor guardado en un comité desactivado no se pierda al guardar.
+ * Comités que se pueden elegir: los vivos más los ids que el registro que se está editando ya
+ * tiene, para que un valor guardado en un comité desactivado no se pierda al guardar.
  */
 export async function listCommitteesForSelection(
   includeIds: ReadonlyArray<string> = [],
@@ -208,7 +208,7 @@ export interface CommitteeRef {
   name: string;
   logoKey: string | null;
   isPublished: boolean;
-  /** Sigue recibiendo gente (ADR-073 regla 1); un desactivado se nombra, pero no se elige. */
+  /** Sigue recibiendo gente; un desactivado se nombra, pero no se elige. */
   live: boolean;
 }
 

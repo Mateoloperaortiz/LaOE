@@ -1,6 +1,6 @@
-// CORS de la API pública v1 (ADR-090 regla 4): solo lectura (GET y OPTIONS), sin credenciales.
-// Con un solo origen permitido, el encabezado es fijo: Cloudflare cachea sin respetar `Vary: Origin`.
-// Con varios (staging y local), se devuelve el que coincida y se agrega `Vary: Origin`.
+// CORS de la API pública v1 (ADR-090): solo lectura (GET y OPTIONS), sin credenciales. Con un solo
+// origen permitido, el encabezado es fijo: Cloudflare cachea sin respetar `Vary: Origin`. Con
+// varios (staging y local), se devuelve el que coincida y se agrega `Vary: Origin`.
 
 export function corsHeaders(
   allowed: readonly string[],

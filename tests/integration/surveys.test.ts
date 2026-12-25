@@ -32,8 +32,8 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Encuesta anónima tras la ocasión (ADR-038 regla 13): una invitación por asistente aprobado al cerrar,
-// push con URL propia, una respuesta por invitación sin persona, ventana y agregados.
+// Encuesta anónima tras la ocasión (ADR-038): una invitación por asistente aprobado al cerrar, push
+// con URL propia, una respuesta por invitación sin persona, ventana y agregados.
 
 const db = () => getDb();
 const fields = [

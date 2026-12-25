@@ -5,8 +5,8 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-// Pestaña Solicitudes de la Persona 360 (02-crm.md, ADR-037 regla 9): las solicitudes de la persona
-// con la decisión de GH; decidir abre el panel de la bandeja.
+// Pestaña Solicitudes de la Persona 360 (02-crm.md, ADR-037): las solicitudes de la persona con la
+// decisión de GH; decidir abre el panel de la bandeja.
 
 export function TabSolicitudes({ requests }: { requests: RequestView[] }) {
   const columns = tList("T-998");

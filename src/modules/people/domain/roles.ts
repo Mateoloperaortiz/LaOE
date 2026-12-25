@@ -30,7 +30,7 @@ export const committeeRoleInputSchema = z.object({
     .default([])
     .transform((values) => parseCapabilities(values)),
   sortOrder: z.coerce.number().int().min(0).max(999).default(50),
-  /** Retirado del catálogo de comités (ADR-060 regla 4): no se ofrece al nombrar y el roster lo traduce. */
+  /** Retirado del catálogo de comités (ADR-060): no se ofrece al nombrar y el roster lo traduce. */
   retired: z.boolean().default(false),
   replacedByCode: z
     .string()

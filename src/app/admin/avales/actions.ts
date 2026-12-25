@@ -22,8 +22,8 @@ import {
 import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
 import { t } from "@/shared/copy";
 
-// Decidir un aval (ADR-195 reglas 1 y 2). El dominio comprueba que quien decide tenga el cargo; la
-// acción solo lee el formulario y vuelve a la pantalla con el aval abierto y lo que pasó.
+// Decidir un aval (ADR-195). El dominio comprueba que quien decide tenga el cargo; la acción solo
+// lee el formulario y vuelve a la pantalla con el aval abierto y lo que pasó.
 
 import { AVAL_KINDS, avalParam } from "./_ui/kinds";
 
@@ -68,7 +68,7 @@ export async function decideAvalAction(formData: FormData): Promise<void> {
   redirect(withQuery(volver, { ...open, guardado: "1" }));
 }
 
-/** Devolver con comentarios o cambiar el semáforo de un aval de evento (ADR-197 reglas 1 y 2). */
+/** Devolver con comentarios o cambiar el semáforo de un aval de evento (ADR-197). */
 async function runEventApproval(
   formData: FormData,
   work: (actor: Awaited<ReturnType<typeof actorContext>>, id: string) => Promise<void>,

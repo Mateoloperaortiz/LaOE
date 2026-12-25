@@ -9,7 +9,7 @@ import { actorContext } from "@/app/_lib/actor";
 import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
 import { adjustRequirementAs, recomputeCommitteeAssembly } from "@/modules/participation";
 
-// Ajuste individual del requisito de asambleas (ADR-024, ADR-035 regla 12): ADMIN con motivo.
+// Ajuste individual del requisito de asambleas (ADR-024, ADR-035): ADMIN con motivo.
 
 const schema = z.object({
   termId: z.string().regex(/^[a-z0-9-]+$/),
@@ -62,7 +62,7 @@ export async function adjustRequirementAction(formData: FormData): Promise<void>
   redirect(`${back}&guardado=${encodeURIComponent(parsed.data.personId)}`);
 }
 
-// Representación por comité (ADR-060 regla 7): dato derivado; ADMIN puede recalcularlo a pedido.
+// Representación por comité (ADR-060): dato derivado; ADMIN puede recalcularlo a pedido.
 const recomputeSchema = z.object({
   occasionId: z.string().regex(/^[a-z0-9-]+$/),
   termId: z.string().regex(/^[a-z0-9-]+$/),

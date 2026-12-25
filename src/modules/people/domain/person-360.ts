@@ -33,7 +33,7 @@ export interface Person360 {
   probation: Array<{
     termId: string;
     termCode: string;
-    /** Comité al que aplica; nulo cuando aplica a todos (ADR-060 regla 2). */
+    /** Comité al que aplica; nulo cuando aplica a todos (ADR-060). */
     committeeId: string | null;
     committeeName: string | null;
     probation: boolean;
@@ -132,7 +132,7 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
 }
 
 /**
- * La Persona 360 de un request: el título de la pantalla y la pantalla la piden cada uno por su lado
- * y dentro de un render comparten la lectura (ADR-121 regla 11). Fuera de un render, cada llamada lee.
+ * La Persona 360 de un request: el título de la pantalla y la pantalla la piden cada uno por su
+ * lado y dentro de un render comparten la lectura (ADR-121). Fuera de un render, cada llamada lee.
  */
 export const getPerson360 = cache(loadPerson360);

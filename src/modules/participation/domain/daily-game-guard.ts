@@ -5,10 +5,10 @@ import { findTermContaining, getTerm, lockOpenTermPoints } from "@/modules/terms
 import { DomainError } from "@/shared/lib/errors";
 import { dayKeyFor } from "./gamification-pure";
 
-// La guardia de la partida diaria (ADR-119 regla 7): el día, el término, su candado, el candado
-// propio del juego, la elegibilidad y el vencimiento, en un solo lugar para el Wordle, el 2048, el
-// Sudoku y el Panal. Cada juego conserva su tabla, sus reglas y su vista. Es un módulo interno: no
-// sale por `index.ts`.
+// La guardia de la partida diaria (ADR-119): el día, el término, su candado, el candado propio del
+// juego, la elegibilidad y el vencimiento, en un solo lugar para el Wordle, el 2048, el Sudoku y el
+// Panal. Cada juego conserva su tabla, sus reglas y su vista. Es un módulo interno: no sale por
+// `index.ts`.
 
 type TermRow = NonNullable<Awaited<ReturnType<typeof findTermContaining>>>;
 
@@ -32,9 +32,9 @@ export interface DailyGameRules {
     | { key: "wordle-day"; per: "DAY" }
     | { key: "game2048" | "sudoku" | "panal" | "color"; per: "PERSON" };
   /**
-   * Empezar con el semestre cerrado (decisión abierta 49). `REFUSE` responde TERM_CLOSED sin mirar
-   * la partida guardada. `SAVED_FIRST` sigue con `open` en falso: el juego devuelve la partida
-   * guardada si la hay y responde TERM_CLOSED él mismo si no.
+   * Empezar con el semestre cerrado. `REFUSE` responde TERM_CLOSED sin mirar la partida guardada.
+   * `SAVED_FIRST` sigue con `open` en falso: el juego devuelve la partida guardada si la hay y
+   * responde TERM_CLOSED él mismo si no.
    */
   startWhenClosed: "REFUSE" | "SAVED_FIRST";
   /** Seguir con el día vencido y el semestre cerrado a la vez: la razón que gana (decisión 50). */
@@ -47,15 +47,15 @@ type DailyGameStart =
   | { ok: false; reason: DailyGameRefusal }
   | { ok: true; day: string; term: TermRow; open: boolean; now: Date };
 
-/** Activos y honorarios (ADR-075 regla 12). Se relee en cada comando: no se confía en el actor. */
+/** Activos y honorarios (ADR-075). Se relee en cada comando: no se confía en el actor. */
 export async function isEligibleToPlay(personId: string, exec: Executor): Promise<boolean> {
   const membership = await getMembershipRef(personId, exec);
   return membership?.status === "ACTIVE" || membership?.status === "HONORARY";
 }
 
 /**
- * Toma el término compartido (ADR-041 regla 7) y dice si sus puntos siguen abiertos. Mantiene el
- * `FOR SHARE` aun cuando el semestre ya cerró, para poder reconocer reintentos.
+ * Toma el término compartido (ADR-041) y dice si sus puntos siguen abiertos. Mantiene el `FOR
+ * SHARE` aun cuando el semestre ya cerró, para poder reconocer reintentos.
  */
 async function lockTerm(ctx: CommandContext, termId: string): Promise<boolean> {
   try {
@@ -140,7 +140,7 @@ export async function lockDailyGamePerson(
 /**
  * Con la partida ya tomada: por qué no puede seguir, o `null` si puede. Mira que su día sea hoy,
  * que los puntos sigan abiertos, que hoy caiga en su término y que la persona siga elegible. El
- * instante lo trae el juego: cuándo lo lee es conducta suya (decisión abierta 50).
+ * instante lo trae el juego: cuándo lo lee es conducta suya.
  */
 export async function refusalToContinue(
   ctx: CommandContext,

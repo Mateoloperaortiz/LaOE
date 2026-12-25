@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
 import { captureLogs, errOf } from "../helpers/logs";
 
-// Lo que el registro oculta y lo que deja leer (ADR-118 regla 23). La regla `*.code` se puso para el
-// código de ingreso y tapaba también el código de un error registrado como `err`: `57P01`,
-// `ECONNRESET`. Las líneas se leen ya serializadas, como llegan a los registros del despliegue.
+// Lo que el registro oculta y lo que deja leer (ADR-118). La regla `*.code` se puso para el código
+// de ingreso y tapaba también el código de un error registrado como `err`: `57P01`, `ECONNRESET`.
+// Las líneas se leen ya serializadas, como llegan a los registros del despliegue.
 
 const withCode = (message: string, code: string) => Object.assign(new Error(message), { code });
 
@@ -80,7 +80,7 @@ describe("el código de un error en el registro", () => {
 
   it("un código, una clave, un token o un secreto de primer nivel también salen ocultos, y el código de un error sigue legible", async () => {
     // Las rutas `*.code` y sus vecinas piden una clave encima: la misma clave suelta, en la línea o
-    // en lo que fija un logger hijo, salía tal cual (DT-259).
+    // en lo que fija un logger hijo, salía tal cual.
     const { lines } = await captureLogs(async () => {
       logger.info(
         {
@@ -129,8 +129,8 @@ describe("el código de un error en el registro", () => {
   });
 
   it("los valores de una consulta que falló no salen: queda el SQL con sus marcadores", async () => {
-    // Drizzle trae los parámetros en `params` y los repite en su mensaje, que pino copia en `message`
-    // y en `stack`. Pueden ser un correo o la IP que va a la auditoría (DT-260).
+    // Drizzle trae los parámetros en `params` y los repite en su mensaje, que pino copia en
+    // `message` y en `stack`. Pueden ser un correo o la IP que va a la auditoría.
     const cause = withCode("terminating connection due to administrator command", "57P01");
     const query = 'select "id" from "person" where "email" = $1 and "ip" = $2';
     const values = ["valor.privado@eafit.edu.co", "203.0.113.7"];
@@ -157,7 +157,7 @@ describe("el código de un error en el registro", () => {
   });
 
   // Un error de conversión de Postgres (SQLSTATE de la clase 22) cita en su mensaje el valor que
-  // rechazó, y pino dobla ese mensaje dentro de `message` y de `stack` (DT-265, ADR-119 regla 15).
+  // rechazó, y pino dobla ese mensaje dentro de `message` y de `stack` (ADR-119).
   it.each<[string, string, string]>([
     [
       "22P02",

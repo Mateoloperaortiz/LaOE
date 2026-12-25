@@ -3,8 +3,8 @@ import { preferentialScheduleResource } from "@/modules/people/admin";
 import { t } from "@/shared/copy";
 import { ResourcePage } from "../_kit/ResourcePage";
 
-// Horario preferencial (Regl. art. 72; ADR-060 regla 13): junta, mesas directivas (máximo seis por
-// comité) y directores de macroevento del término; el CSV lleva el correo y exige step-up.
+// Horario preferencial (Regl. art. 72; ADR-060): junta, mesas directivas (máximo seis por comité) y
+// directores de macroevento del término; el CSV lleva el correo y exige step-up.
 
 export const metadata: Metadata = { title: preferentialScheduleResource.names.plural };
 

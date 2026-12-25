@@ -3,7 +3,7 @@ import { getResource } from "@/app/admin/_kit/registry";
 import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 
 // Con el registro real de recursos: a qué pantalla vuelve un enlace de exporte que la interfaz arma
-// a mano (ADR-113, regla 10). El resto de la regla está en `download-redirects.test.ts`.
+// a mano (ADR-113). El resto de la regla está en `download-redirects.test.ts`.
 
 vi.mock("@/env", () => ({
   getEnv: () => ({

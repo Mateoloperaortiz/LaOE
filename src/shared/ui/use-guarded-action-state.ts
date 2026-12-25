@@ -4,12 +4,12 @@ import { unstable_rethrow } from "next/navigation";
 import { useActionState } from "react";
 import { t } from "@/shared/copy/client";
 
-// Los formularios aguantan el rechazo de su acción (ADR-118 regla 20). Una acción de servidor rechaza
-// cuando el pedido no llega (se cayó la red) o cuando el servidor lanza algo que no atrapó; con
-// `useActionState` a secas React relanza ese rechazo al renderizar, la pantalla entera cae al error raíz
-// y lo escrito se pierde. Acá el rechazo vuelve como un estado más del formulario, que sigue montado.
-// Es la única puerta: `tests/unit/guarded-action.test.ts` falla si un componente llama `useActionState`
-// sin manejar el rechazo.
+// Los formularios aguantan el rechazo de su acción (ADR-118). Una acción de servidor rechaza cuando
+// el pedido no llega (se cayó la red) o cuando el servidor lanza algo que no atrapó; con
+// `useActionState` a secas React relanza ese rechazo al renderizar, la pantalla entera cae al error
+// raíz y lo escrito se pierde. Acá el rechazo vuelve como un estado más del formulario, que sigue
+// montado. Es la única puerta: `tests/unit/guarded-action.test.ts` falla si un componente llama
+// `useActionState` sin manejar el rechazo.
 
 type Action<State, Payload> = (previous: State, payload: Payload) => State | Promise<State>;
 

@@ -75,7 +75,7 @@ export async function hasLiveConsent(personId: string, purpose: ConsentPurpose):
   return row !== undefined;
 }
 
-/** Quiénes, de una lista, tienen vivo el consentimiento del propósito (campañas, ADR-038 regla 8). */
+/** Quiénes, de una lista, tienen vivo el consentimiento del propósito (campañas, ADR-038). */
 export async function listLiveConsentHolders(
   personIds: string[],
   purpose: ConsentPurpose,

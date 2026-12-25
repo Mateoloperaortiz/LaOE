@@ -14,7 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const INBOX_BODY_MAX = 4000;
 const INBOX_PAGE_SIZE = 50;
 
-/** Los tipos de un aviso: los de `message_kind` (ADR-166 regla 1). */
+/** Los tipos de un aviso: los de `message_kind`. */
 type InboxKind =
   | "ANNOUNCEMENT"
   | "REMINDER"
@@ -25,7 +25,7 @@ type InboxKind =
   | "TRANSACTIONAL"
   | "CAMPAIGN";
 
-/** Los filtros de `/app/avisos` en el orden de T-4886 (ADR-166 regla 5). */
+/** Los filtros de `/app/avisos` en el orden de T-4886. */
 export const INBOX_FILTER_KEYS = [
   "cartelera",
   "recordatorios",
@@ -76,9 +76,9 @@ function inboxHref(url: string | null | undefined): string | null {
 }
 
 /**
- * Guarda el aviso de una persona, una sola vez por clave, si no fue anonimizada (ADR-166 regla 1): con
- * el mismo candado que retiene a la persona mientras sale un push (ADR-116 regla 9), para que una
- * anonimización que llegue a la vez lo encuentre y se lo lleve.
+ * Guarda el aviso de una persona, una sola vez por clave, si no fue anonimizada: con el mismo
+ * candado que retiene a la persona mientras sale un push (ADR-116), para que una anonimización que
+ * llegue a la vez lo encuentre y se lo lleve.
  */
 export async function recordInbox(personId: string, entry: InboxEntry): Promise<boolean> {
   const written = await unlessAnonymized(personId, async (tx) => {
@@ -137,8 +137,8 @@ export async function countUnreadInbox(personId: string): Promise<number> {
 }
 
 /**
- * Marca leído un aviso de la persona y devuelve su enlace. Solo toca un aviso suyo: el de otra persona
- * no se encuentra (ADR-072 regla 1).
+ * Marca leído un aviso de la persona y devuelve su enlace. Solo toca un aviso suyo: el de otra
+ * persona no se encuentra (ADR-072).
  */
 export async function openInboxItem(
   personId: string,
@@ -172,7 +172,7 @@ export async function markInboxRead(personId: string, now = new Date()): Promise
   return rows.length;
 }
 
-/** La limpieza diaria (ADR-166 regla 3): borra lo que llegó hace más de 90 días, leído o no. */
+/** La limpieza diaria: borra lo que llegó hace más de 90 días, leído o no. */
 export async function pruneInbox(now = new Date(), exec: Executor = getDb()): Promise<number> {
   const rows = await exec
     .delete(inboxItem)
@@ -181,7 +181,7 @@ export async function pruneInbox(now = new Date(), exec: Executor = getDb()): Pr
   return rows.length;
 }
 
-/** Al anonimizar a la persona se van todos sus avisos (ADR-166 regla 7). */
+/** Al anonimizar a la persona se van todos sus avisos. */
 export async function deleteInboxFor(personId: string): Promise<number> {
   const rows = await getDb()
     .delete(inboxItem)

@@ -17,8 +17,8 @@ import { DomainError } from "@/shared/lib/errors";
 import { holdCommand, waitingOn } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// Dos términos no comparten un día (ADR-118 regla 26): el término vigente se deriva de la fecha
-// (ADR-004), así que un solape deja a `findTermContaining` eligiendo uno sin que nadie lo decida.
+// Dos términos no comparten un día (ADR-118): el término vigente se deriva de la fecha (ADR-004),
+// así que un solape deja a `findTermContaining` eligiendo uno sin que nadie lo decida.
 
 const input = (code: string, startsOn: string, endsOn: string) => ({
   code,

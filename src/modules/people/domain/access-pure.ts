@@ -14,9 +14,9 @@ export type SignInAccess = "MEMBER" | "ALUMNI";
 const MEMBER_SIGN_IN: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
 /**
- * Quién entra (ADR-184 regla 1): un miembro activo, en licencia u honorario; o un egresado, que salió
- * por grado y no fue anonimizado. Las demás salidas (renuncia, permanencia, expulsión, pérdida de la
- * calidad de estudiante) no vuelven a entrar.
+ * Quién entra: un miembro activo, en licencia u honorario; o un egresado, que salió por grado y no
+ * fue anonimizado. Las demás salidas (renuncia, permanencia, expulsión, pérdida de la calidad de
+ * estudiante) no vuelven a entrar.
  */
 export function signInAccess(state: {
   status: MembershipStatus;

@@ -33,7 +33,7 @@ test("un ADMIN crea una edición con portada y organizadores y el visitante la v
   const panel = page.getByRole("dialog");
   // El evento viene fijado por la ruta.
   await expect(panel.getByLabel(t("T-347"))).toHaveValue(/.+/);
-  // En el panel: la tabla también tiene una casilla de columna con ese nombre (ADR-167 regla 4).
+  // En el panel: la tabla también tiene una casilla de columna con ese nombre (ADR-167).
   await panel.getByLabel(t("T-348")).fill(nombre);
   await panel.getByLabel(t("T-349")).fill(slug);
   const year = new Date().getFullYear() + 1;

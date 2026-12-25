@@ -74,7 +74,7 @@ export function FinancialApprovals({
   const [withdraw, desist] = tList("T-5212");
   const seats = tLabels("T-444", APPOINTMENT_KINDS);
   const cancellations = tLabels("T-5211", BUDGET_APPROVAL_CANCELLATIONS);
-  // El aval de la VP para el borrador, ordinario (ADR-208) o extraordinario (ADR-199 regla 2).
+  // El aval de la VP para el borrador, ordinario (ADR-208) o extraordinario (ADR-199).
   const canRequest =
     budget.status === "DRAFT" &&
     !budget.vpFinanceApprovedOn &&

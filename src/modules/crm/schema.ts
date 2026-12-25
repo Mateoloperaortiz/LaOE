@@ -36,7 +36,7 @@ export const organizationKind = pgEnum("organization_kind", [
   "OTHER",
 ]);
 export const pipelineKind = pgEnum("pipeline_kind", ["ADMISSION", "SPONSORSHIP", "CUSTOM"]);
-// EXCUSE: excusa válida sobre una ocasión (ADR-060 regla 5).
+// EXCUSE: excusa válida sobre una ocasión (ADR-060).
 export const requestKind = pgEnum("request_kind", ["LEAVE", "RESIGNATION", "TRANSFER", "EXCUSE"]);
 export const requestStatus = pgEnum("request_status", [
   "PENDING",
@@ -53,7 +53,7 @@ export const callEntryStatus = pgEnum("call_entry_status", [
   "REJECTED",
 ]);
 
-/** Tipos de interacción: fase 2, PARTICIPATION (fase 3), PERMANENCE (fase 4) y FORM, PIPELINE, REQUEST y CALL (fase 5). */
+/** Tipos de interacción: fase 2, PARTICIPATION, PERMANENCE y FORM, PIPELINE, REQUEST y CALL. */
 export type InteractionKind =
   | "NOTE"
   | "IMPORTED"
@@ -71,7 +71,8 @@ export type InteractionKind =
   | "CALL"
   | "OTHER";
 
-// Organización (ADR-037): empresa, unidad de EAFIT, grupo estudiantil u otra; sus contactos son personas EXTERNAL.
+// Organización: empresa, unidad de EAFIT, grupo estudiantil u otra; sus contactos son personas
+// EXTERNAL.
 export const organization = pgTable(
   "organization",
   {
@@ -237,9 +238,9 @@ export const task = pgTable(
     organizationId: text().references(() => organization.id, { onDelete: "cascade" }),
     cardId: text().references(() => card.id, { onDelete: "set null" }),
     /**
-     * El motivo y el sujeto de una tarea que abrió el sistema (ADR-115 regla 9), por ejemplo
+     * El motivo y el sujeto de una tarea que abrió el sistema (ADR-115), por ejemplo
      * `LEAVE_EXPIRED:person:<id>`: hay una sola abierta por clave. Nula en las creadas a mano y en
-     * las anteriores a la regla. Todavía sin índice único (DT-123).
+     * las anteriores a la regla. Todavía sin índice único.
      */
     reasonKey: text(),
     createdById: text().references(() => person.id, { onDelete: "set null" }),
@@ -256,8 +257,8 @@ export const task = pgTable(
   ],
 );
 
-// Solicitud del miembro (ADR-031, ADR-037): nada cambia hasta que GH la aprueba; aprobar ejecuta el
-// comando de `people` en la misma transacción; una pendiente por persona y tipo.
+// Solicitud del miembro (ADR-031): nada cambia hasta que GH la aprueba; aprobar ejecuta el comando
+// de `people` en la misma transacción; una pendiente por persona y tipo.
 export const request = pgTable(
   "request",
   {
@@ -269,7 +270,7 @@ export const request = pgTable(
     termId: text()
       .notNull()
       .references(() => term.id),
-    /** La ocasión de una excusa (ADR-060 regla 5); nula en los demás tipos. */
+    /** La ocasión de una excusa; nula en los demás tipos. */
     occasionId: text().references(() => occasion.id, { onDelete: "cascade" }),
     payload: jsonb().$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
     status: requestStatus().notNull().default("PENDING"),
@@ -305,7 +306,7 @@ export const request = pgTable(
   ],
 );
 
-// Convocatoria interna a un grupo de trabajo (ADR-031, ADR-037): formulario opcional, cupo, ventana y selección.
+// Convocatoria interna a un grupo de trabajo: formulario opcional, cupo, ventana y selección.
 export const internalCall = pgTable(
   "internal_call",
   {
@@ -360,7 +361,7 @@ export const internalCallEntry = pgTable(
   ],
 );
 
-// Pasos de la primera semana (ADR-031): los pasos viven en AppConfig (onboarding.steps).
+// Pasos de la primera semana: los pasos viven en AppConfig (onboarding.steps).
 export const onboardingProgress = pgTable(
   "onboarding_progress",
   {
@@ -381,7 +382,7 @@ export const onboardingProgress = pgTable(
 
 export const recognitionKind = pgEnum("recognition_kind", ["MEMBER_OF_MONTH", "OTHER", "OE_AWARD"]);
 
-// Reconocimiento (ADR-031, ADR-036): el destacado del mes que nombra el líder desde su tabla de permanencia
+// Reconocimiento (ADR-036): el destacado del mes que nombra el líder desde su tabla de permanencia
 // u otro mérito de ADMIN; con consentimiento de directorio se publica como anuncio del comité.
 export const recognition = pgTable(
   "recognition",
@@ -397,7 +398,7 @@ export const recognition = pgTable(
       .references(() => term.id),
     month: integer(),
     title: text().notNull(),
-    /** Categoría de Premios OE (Regl. art. 72; ADR-060 regla 13); solo en `OE_AWARD`. */
+    /** Categoría de Premios OE (Regl. art. 72; ADR-060); solo en `OE_AWARD`. */
     award: text(),
     announcementId: text().references(() => announcement.id, { onDelete: "set null" }),
     grantedById: text().references(() => person.id, { onDelete: "set null" }),
@@ -484,8 +485,8 @@ export const opportunity = pgTable(
   ],
 );
 
-// El directorio institucional (ADR-197 regla 3): lo que se publica de cada contacto de una «Unidad
-// EAFIT». Solo datos de trabajo; la foto, de la mediateca y con la autorización de la persona.
+// El directorio institucional (ADR-197): lo que se publica de cada contacto de una «Unidad EAFIT».
+// Solo datos de trabajo; la foto, de la mediateca y con la autorización de la persona.
 export const institutionalDirectoryEntry = pgTable(
   "institutional_directory_entry",
   {

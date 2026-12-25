@@ -1,4 +1,4 @@
-// Los formatos de seguimiento de la Presidencia (ADR-197 reglas 4 y 5), en el orden del modelo.
+// Los formatos de seguimiento de la Presidencia (ADR-197), en el orden del modelo.
 export const FOLLOW_UP_KINDS = [
   "CAP_PLAN",
   "CAP_MEETING",

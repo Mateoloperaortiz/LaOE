@@ -11,7 +11,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { checkInAction } from "./actions";
 import { checkInView, resolveOccasion } from "./view";
 
-// Check-in por QR (ADR-006, ADR-035 regla 5): con sesión (el proxy redirige sin cookie), un solo botón
+// Check-in por QR (ADR-006, ADR-035): con sesión (el proxy redirige sin cookie), un solo botón
 // cálido, el código rotativo si la ocasión lo exige y los estados de T-092 a T-100 y T-523 a T-534.
 
 export const metadata: Metadata = { title: t("T-558"), robots: { index: false } };

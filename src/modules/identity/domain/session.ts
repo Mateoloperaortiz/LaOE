@@ -96,8 +96,8 @@ export async function markStepUp(sessionId: string, at = new Date()): Promise<vo
 
 /**
  * Cierra la sesión de este navegador y, en la misma transacción, retira el dispositivo push que el
- * navegador dijo tener (ADR-118 regla 17). La persona sale de la sesión que se cierra, no del pedido:
- * un token que no abre ninguna sesión no retira nada, y el endpoint de otra persona tampoco.
+ * navegador dijo tener (ADR-118). La persona sale de la sesión que se cierra, no del pedido: un
+ * token que no abre ninguna sesión no retira nada, y el endpoint de otra persona tampoco.
  */
 export async function signOut(
   token: string,
@@ -125,8 +125,8 @@ export async function signOut(
 
 /**
  * Destruye todas las sesiones de una persona (cambio de estado o de correo), salvo la indicada. Con
- * `upTo`, solo las abiertas hasta ese instante: la baja de un egresado no le cierra la sesión que abrió
- * después con el enlace de la junta (ADR-184 regla 3).
+ * `upTo`, solo las abiertas hasta ese instante: la baja de un egresado no le cierra la sesión que
+ * abrió después con el enlace de la junta (ADR-184).
  */
 export async function destroySessionsFor(
   exec: Executor,

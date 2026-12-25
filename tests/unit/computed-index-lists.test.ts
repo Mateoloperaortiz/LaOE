@@ -11,10 +11,10 @@ import { type CopyCode, tList } from "@/shared/copy";
 import { COMPUTED_INDEX_READS, type ComputedIndexRead } from "./computed-index-lists.table";
 
 // DT-369: dieciocho lecturas de `src` llevan de subíndice de una lista del catálogo de textos un
-// número que calcula el dominio. No son la etiqueta de un valor de un enum, y nada comparaba el largo
-// de la lista con el rango de ese número: si The Games gana una jornada y T-3048 no, la pantalla
-// muestra el número en vez del nombre del día sin que nada falle. Acá va una fila por lista, con
-// cuántas piezas pide y de dónde sale ese número (ADR-128 regla 8). Las lecturas viven en
+// número que calcula el dominio. No son la etiqueta de un valor de un enum, y nada comparaba el
+// largo de la lista con el rango de ese número: si The Games gana una jornada y T-3048 no, la
+// pantalla muestra el número en vez del nombre del día sin que nada falle. Acá va una fila por
+// lista, con cuántas piezas pide y de dónde sale ese número (ADR-128). Las lecturas viven en
 // `computed-index-lists.table.ts`, que comparte la regla de `tests/unit/label-positions.test.ts`.
 //
 // Ninguna fila lee la lista: la prueba se la pasa, entera y sin su última pieza, y con esa segunda

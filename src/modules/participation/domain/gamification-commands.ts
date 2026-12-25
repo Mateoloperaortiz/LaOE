@@ -154,9 +154,9 @@ export async function submitEvidenceAs(
   const row = await findChallenge(input.challengeId);
   const member = row ? await resolveMemberContext(actor.personId, row.termId) : null;
   return runCommand(actor, async (ctx) => {
-    // El candado de lo subido va antes del HEAD y dura hasta el commit (ADR-122 regla 20): la imagen
-    // que la persona quita a la vez se borra antes, y el HEAD ya no la encuentra, o después, y ya es
-    // de la entrega. Los objetos inválidos se rechazan (y los propios se borran), como antes.
+    // El candado de lo subido va antes del HEAD y dura hasta el commit (ADR-122): la imagen que la
+    // persona quita a la vez se borra antes, y el HEAD ya no la encuentra, o después, y ya es de la
+    // entrega. Los objetos inválidos se rechazan (y los propios se borran), como antes.
     await lockEvidenceUploads(ctx.tx, actor.personId);
     let files: Awaited<ReturnType<typeof verifyEvidenceObjects>>;
     try {
@@ -180,7 +180,7 @@ export async function submitEvidenceAs(
   });
 }
 
-/** La imagen que la persona subió y quitó de la lista antes de entregar (ADR-122 regla 20). */
+/** La imagen que la persona subió y quitó de la lista antes de entregar. */
 export function discardEvidenceUploadAs(
   actor: Actor & { personId: string },
   input: { key: string },
@@ -213,8 +213,8 @@ export function annulParticipationAs(
   return runCommand(actor, (ctx) => annulParticipation(ctx, participationId, reason));
 }
 
-// Boosters y campañas (ADR-067 reglas 6 a 9): la membresía se resuelve en el término del objetivo
-// porque el público del reto compara `firstTermId` y los comités vigentes son por término.
+// Boosters y campañas (ADR-067): la membresía se resuelve en el término del objetivo porque el
+// público del reto compara `firstTermId` y los comités vigentes son por término.
 
 export async function setBoosterTargetAs(
   actor: Actor & { personId: string },
@@ -266,8 +266,8 @@ export function cancelCampaignAs(actor: Actor & { personId: string }, id: string
   return runCommand(actor, (ctx) => cancelCampaign(ctx, id));
 }
 
-// Insignias (ADR-067 reglas 9, 10 y 15): la edición especial toma el término de su objetivo;
-// destacar y marcar vistas son comandos del propio miembro; el recompute manual es de GH.
+// Insignias: la edición especial toma el término de su objetivo; destacar y marcar vistas son
+// comandos del propio miembro; el recompute manual es de GH.
 
 /** Edición especial vinculada a una ocasión o a un reto: el término es el del objetivo. */
 export async function createSpecialBadgeAs(
@@ -300,8 +300,8 @@ export function markSeenAs(
   return runCommand(actor, (ctx) => markSeen(ctx, actor.personId, achievementIds));
 }
 
-// Conciliación histórica (ADR-067 regla 13): solo GH; Simular (DRY_RUN) no escribe y Aplicar
-// (APPLY) exige step-up en la acción del panel. Los lotes corren por el outbox.
+// Conciliación histórica: solo GH; Simular (DRY_RUN) no escribe y Aplicar (APPLY) exige step-up en
+// la acción del panel. Los lotes corren por el outbox.
 
 export function startReconciliationAs(
   actor: Actor & { personId: string },

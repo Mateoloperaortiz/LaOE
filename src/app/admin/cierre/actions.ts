@@ -9,7 +9,7 @@ import { actorContext } from "@/app/_lib/actor";
 import { assertAdmin, ForbiddenError, getActor, hasRecentStepUp } from "@/modules/identity";
 import { closeTermPointsAs } from "@/modules/participation";
 
-// Cierre de puntos del término (ADR-004, ADR-035 regla 13): ADMIN con step-up; sin reapertura.
+// Cierre de puntos del término (ADR-004, ADR-035): ADMIN con step-up; sin reapertura.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

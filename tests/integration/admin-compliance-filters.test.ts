@@ -9,7 +9,7 @@ import { truncateAll } from "./db";
 // exporte), cada uno con la etiqueta de su posición en T-789. Ninguna prueba leía esas opciones, y
 // ninguna expresión de la spec #242 ve el recorrido que las arma: lo que lleva el índice es una
 // llamada (`tList("T-789")[index]`) y no una variable. Se fijan antes de pasar a leerlas por valor
-// (DT-011, ADR-126): como la tabla de enum-label-pairs, compara con posiciones literales de la lista.
+// (ADR-126): como la tabla de enum-label-pairs, compara con posiciones literales de la lista.
 
 describe("los filtros del recurso de cumplimiento", () => {
   beforeEach(truncateAll);

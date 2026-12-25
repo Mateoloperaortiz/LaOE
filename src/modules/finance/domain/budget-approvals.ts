@@ -34,7 +34,7 @@ import {
 type Budget = typeof committeeBudget.$inferSelect;
 /**
  * Una solicitud de aval financiero, con el nombre de quien la decidió y, si se anuló una compra, de
- * quien la anuló, para el expediente (ADR-195 regla 1; ADR-207).
+ * quien la anuló, para el expediente (ADR-195, ADR-207).
  */
 export type FinancialApproval = typeof budgetApproval.$inferSelect & {
   decidedByName: string | undefined;
@@ -43,7 +43,7 @@ export type FinancialApproval = typeof budgetApproval.$inferSelect & {
 
 type BudgetDraftProposal = Extract<BudgetProposal, { kind: "EXTRAORDINARY" | "ORDINARY" }>;
 
-/** El aval de un presupuesto en borrador, ordinario (ADR-208) o extraordinario (ADR-199 regla 2). */
+/** El aval de un presupuesto en borrador, ordinario (ADR-208) o extraordinario (ADR-199). */
 function isBudgetDraftProposal(p: BudgetProposal): p is BudgetDraftProposal {
   return p.kind === "EXTRAORDINARY" || p.kind === "ORDINARY";
 }
@@ -62,7 +62,7 @@ async function withCommitteeNames(rows: (typeof budgetApproval.$inferSelect)[]) 
   return rows.map((r) => ({ ...r, committeeName: names.get(r.committeeId) ?? "" }));
 }
 
-/** Lo que espera la decisión de la VP. Una compra retirada por el comité ya no (ADR-207). */
+/** Lo que espera la decisión de la VP. Una compra retirada por el comité ya no. */
 export async function pendingFinancialApprovals() {
   const rows = await getDb()
     .select()
@@ -72,7 +72,7 @@ export async function pendingFinancialApprovals() {
   return withCommitteeNames(rows);
 }
 
-/** Las compras aprobadas que siguen apartando saldo: sin pago y sin anular (ADR-207). */
+/** Las compras aprobadas que siguen apartando saldo: sin pago y sin anular. */
 export async function unpaidPurchases() {
   const rows = await getDb()
     .select()
@@ -189,9 +189,9 @@ export function requestTransferAs(
 }
 
 /**
- * Pide el aval de la VP Financiera para un presupuesto en borrador, ordinario (ADR-208) o extraordinario
- * (ADR-199 regla 2): la misma acción desde el detalle del presupuesto y desde el área del comité. El
- * borrador necesita fecha de presentación y rubros, y la solicitud guarda lo que se presentó.
+ * Pide el aval de la VP Financiera para un presupuesto en borrador, ordinario o extraordinario: la
+ * misma acción desde el detalle del presupuesto y desde el área del comité. El borrador necesita
+ * fecha de presentación y rubros, y la solicitud guarda lo que se presentó.
  */
 export function requestBudgetApprovalAs(
   actor: Actor,
@@ -289,7 +289,7 @@ export function decideFinancialApprovalAs(
           after: { ...values, transferId, approvalRequestId: id },
         });
       } else {
-        // El aval de un borrador, ordinario o extraordinario: registra la fecha de la VP (ADR-208).
+        // El aval de un borrador, ordinario o extraordinario: registra la fecha de la VP.
         if (
           budget.status !== "DRAFT" ||
           budget.kind !== p.kind ||

@@ -12,7 +12,7 @@ import { BootstrapAccessError, bootstrapAccess } from "../../scripts/lib/bootstr
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// Arranque del acceso (ADR-051, regla 16): el único camino de vuelta cuando nadie puede entrar.
+// Arranque del acceso (ADR-051): el único camino de vuelta cuando nadie puede entrar.
 
 const db = () => getDb();
 
@@ -21,7 +21,7 @@ async function seedMember(
   status: "ACTIVE" | "INACTIVE" = "ACTIVE",
 ): Promise<string> {
   const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  // Quien salió queda exalumno, como lo deja la baja (DT-351).
+  // Quien salió queda exalumno, como lo deja la baja.
   const personId = await seedPerson(email, {
     firstName: "Junta",
     ...(status === "INACTIVE" ? { stage: "ALUMNI" as const } : {}),

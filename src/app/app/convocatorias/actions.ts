@@ -11,8 +11,9 @@ import { answersFromFormData, getFormView } from "@/modules/forms";
 import { getMemberActor } from "@/modules/identity";
 import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 
-// "Me apunto" (ADR-037 regla 10): valida las respuestas del formulario de la convocatoria si lo tiene y
-// entra por orden de llegada o queda pendiente del líder. Si la persona ya está en el grupo, no aplica.
+// "Me apunto" (ADR-037): valida las respuestas del formulario de la convocatoria si lo tiene y
+// entra por orden de llegada o queda pendiente del líder. Si la persona ya está en el grupo, no
+// aplica.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

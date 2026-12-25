@@ -35,7 +35,7 @@ export function Cabecera({ data, my, permissions, committeeNames, tags }: Props)
   const [admin, lider, junta] = tList("T-289");
   const anonymized = person.anonymizedAt !== null;
   const active = membership !== null && membership.status !== "INACTIVE";
-  // Estudiante sin membresía: "dar de alta" es su siguiente paso (ADR-037 regla 8, ADR-056).
+  // Estudiante sin membresía: "dar de alta" es su siguiente paso (ADR-037, ADR-056).
   const admissible = !anonymized && membership === null && person.kind === "STUDENT";
   const base = `/admin/personas/${person.id}`;
   const enlaces: Array<{ key: string; label: string; href: string; calido?: boolean }> = [];

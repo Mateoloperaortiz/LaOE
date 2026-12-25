@@ -4,9 +4,9 @@ import { sinViolaciones } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
 
-// Calendario personal (ADR-038 regla 12): ADMIN abre una actividad general e2e-; el miembro toma la
-// URL de su calendario desde Ajustes, la descarga sin sesión y ve la actividad; regenerar invalida la
-// URL anterior.
+// Calendario personal (ADR-038): ADMIN abre una actividad general e2e-; el miembro toma la URL de
+// su calendario desde Ajustes, la descarga sin sesión y ve la actividad; regenerar invalida la URL
+// anterior.
 
 const TITULO = `e2e-agenda-${Date.now().toString(36)}`;
 

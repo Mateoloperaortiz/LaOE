@@ -14,8 +14,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { saveChallengeAction } from "../actions";
 
-// Nuevo reto (ADR-067 regla 2): nace como borrador; la ocasión vinculada se elige entre las del
-// semestre de la apertura con puntos.
+// Nuevo reto (ADR-067): nace como borrador; la ocasión vinculada se elige entre las del semestre de
+// la apertura con puntos.
 
 export const metadata: Metadata = { title: t("T-2503") };
 

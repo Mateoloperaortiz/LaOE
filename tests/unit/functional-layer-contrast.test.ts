@@ -58,7 +58,7 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Los tonos del degradado del fondo: los dos extremos y los del medio, en las dos áreas (ADR-163 regla 2).
+// Los tonos del degradado del fondo: los dos extremos y los del medio, en las dos áreas (ADR-163).
 const GRADIENT = [
   "sobrio-desde",
   "sobrio-medio-1",
@@ -81,7 +81,7 @@ const PAIRS: Array<[texto: string, fondo: string]> = [
   ["exito", "exito-fondo"],
   ["estado-tinta", "aviso-fondo"],
   ["estado-tinta", "info-fondo"],
-  // Aspecto sobrio (ADR-163): relleno de control, fondo de panel, acción, lo elegido y lo que flota.
+  // Aspecto sobrio: relleno de control, fondo de panel, acción, lo elegido y lo que flota.
   ["tinta", "relleno"],
   ["titulo", "relleno"],
   ["tinta-secundaria", "relleno"],
@@ -93,7 +93,7 @@ const PAIRS: Array<[texto: string, fondo: string]> = [
   ["activo-tinta", "activo"],
   ["flota-tinta", "flota-desde"],
   ["flota-tinta", "flota-hasta"],
-  // El texto sobre el degradado cumple AA en cada uno de sus tonos (regla 8).
+  // El texto sobre el degradado cumple AA en cada uno de sus tonos.
   ...GRADIENT.flatMap(
     (stop): Array<[string, string]> => [
       ["tinta-sobre-fondo", stop],

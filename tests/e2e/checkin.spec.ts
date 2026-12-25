@@ -85,8 +85,8 @@ test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una so
   await expect(page.getByText(t("T-527"))).toBeVisible();
 });
 
-// DT-289, ADR-120 regla 6: el `r` de la dirección elige el texto de una asistencia que existe y
-// que dice lo mismo. Escrito a mano no inventa un registro ni le cambia el estado al que hay.
+// DT-289, ADR-120: el `r` de la dirección elige el texto de una asistencia que existe y que dice lo
+// mismo. Escrito a mano no inventa un registro ni le cambia el estado al que hay.
 test.describe("la dirección de un resultado, abierta a mano", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 

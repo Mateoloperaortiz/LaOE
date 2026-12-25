@@ -14,7 +14,7 @@ type WalletIssueFailureReason =
 
 /**
  * Por qué no se pudo emitir o sincronizar un pase: los motivos del adaptador y los de la emisión
- * (ADR-123 regla 24).
+ * (ADR-123).
  */
 export type WalletFailureReason = WalletAdapterFailureReason | WalletIssueFailureReason;
 
@@ -61,7 +61,7 @@ function className(error: Error): string {
  * De un error de billetera sale su motivo y, si el proveedor respondió, su estado. De cualquier otro,
  * la clase del error y su código o el de su causa (`57P01` de la base, `ECONNREFUSED` de la red).
  * Nunca el mensaje ni la traza: los de un error que no escribió la casa pueden traer el token del QR
- * o el enlace firmado (ADR-120 regla 13).
+ * o el enlace firmado (ADR-120).
  */
 export function walletFailure(error: unknown): WalletFailure | WalletRefusal {
   if (error instanceof ForbiddenError) {

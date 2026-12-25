@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { budgetsResource } from "@/modules/finance/admin";
 import { ResourcePage } from "../_kit/ResourcePage";
 
-// Presupuestos de los comités (ADR-059, ADR-060 regla 12): recurso del kit; el detalle vive en [id].
+// Presupuestos de los comités (ADR-059, ADR-060): recurso del kit; el detalle vive en [id].
 
 export const metadata: Metadata = { title: budgetsResource.names.plural };
 

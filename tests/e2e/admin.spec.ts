@@ -9,9 +9,9 @@ import { pasarStepUp } from "./stepup";
 // Sesión de ADMIN guardada por auth.setup.ts: una sola entrada para toda la suite del admin.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-// Sin conexión (ADR-118 regla 20): el formulario del kit sigue ahí con lo escrito y con lo elegido en sus
-// listas, que React reinicia cuando la acción termina. Sin red no guarda nada; el reintento manda lo que
-// se ve, y el comité queda con sus dos listas (DT-258).
+// Sin conexión (ADR-118): el formulario del kit sigue ahí con lo escrito y con lo elegido en sus
+// listas, que React reinicia cuando la acción termina. Sin red no guarda nada; el reintento manda
+// lo que se ve, y el comité queda con sus dos listas.
 test("el formulario del kit sin conexión conserva lo escrito y lo elegido en sus listas", async ({
   page,
 }) => {
@@ -46,9 +46,9 @@ test("el formulario del kit sin conexión conserva lo escrito y lo elegido en su
   await expect(saved.getByLabel(t("T-279"))).toHaveValue("DRAFT");
 });
 
-// El multiselect del kit y una lista, con los dos rechazos (ADR-118 regla 20, DT-258): primero la acción
-// responde un error de validación y después no responde. Lo marcado y lo elegido siguen a la vista las
-// dos veces, y el reintento los guarda.
+// El multiselect del kit y una lista, con los dos rechazos: primero la acción responde un error de
+// validación y después no responde. Lo marcado y lo elegido siguen a la vista las dos veces, y el
+// reintento los guarda.
 test("el formulario del kit conserva sus casillas y su lista cuando la acción rechaza o no responde, y el reintento las guarda", async ({
   page,
 }) => {
@@ -109,7 +109,7 @@ test("el formulario del kit conserva sus casillas y su lista cuando la acción r
   await expect(saved.getByLabel(fields[3] ?? "", { exact: true })).toHaveValue("VETERAN");
 });
 
-// Los otros dos campos del kit que no son texto ni lista (DT-258): una casilla suelta, que React también
+// Los otros dos campos del kit que no son texto ni lista: una casilla suelta, que React también
 // desmarca al reiniciar el formulario, y un número. Mismos dos rechazos y el mismo reintento.
 test("el formulario del kit conserva una casilla suelta y un número cuando la acción rechaza o no responde, y el reintento los guarda", async ({
   page,

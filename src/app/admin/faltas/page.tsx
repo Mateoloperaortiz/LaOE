@@ -23,8 +23,8 @@ import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { recordGhSanctionAction, revokeGhSanctionAction } from "./actions";
 
-// Faltas y sanciones de Gestión Humana (ADR-196 regla 5): quien decide por la VP de GH registra
-// cualquier sanción, que vale de una vez, y anula una avalada con su motivo. Las faltas que anotan los
+// Faltas y sanciones de Gestión Humana (ADR-196): quien decide por la VP de GH registra cualquier
+// sanción, que vale de una vez, y anula una avalada con su motivo. Las faltas que anotan los
 // comités le llegan a «Avales». ADMIN ve la lista sin botones: no sanciona.
 
 const [titulo] = tList("T-5097");

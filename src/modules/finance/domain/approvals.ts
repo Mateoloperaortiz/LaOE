@@ -18,14 +18,14 @@ import { DomainError } from "@/shared/lib/errors";
 import { committeeBudget, eventApproval, eventApprovalEntry } from "../schema";
 import { APPROVAL_STATUSES, RISK_LEVELS, type RiskLevel } from "./budget-pure";
 
-// Aval de evento (Regl. art. 36 par. 1; Est. art. 23.11 y 36.3; ADR-060 regla 12): el comité lo pide
-// con la fecha del evento y la Presidencia lo aprueba o lo rechaza antes de ejecutar, difundir o
-// comprar. Los gastos y traslados del evento se ligan al aval aprobado. Desde ADR-195 lo decide la
+// Aval de evento (Regl. art. 36 par. 1; Est. art. 23.11 y 36.3; ADR-060): el comité lo pide con la
+// fecha del evento y la Presidencia lo aprueba o lo rechaza antes de ejecutar, difundir o comprar.
+// Los gastos y traslados del evento se ligan al aval aprobado. Desde ADR-195 lo decide la
 // Presidencia por su cargo, no quien tenga ADMIN, y a ella le llega el aviso.
 //
-// Ida y vuelta (ADR-197 reglas 1 y 2): el comité declara el semáforo de riesgo y lo justifica; la
-// Presidencia puede devolverlo con comentarios, sin decidir, y el comité lo corrige y envía una versión
-// nueva; la Presidencia también puede cambiar el semáforo. Cada paso queda en la historia del aval.
+// Ida y vuelta (ADR-197): el comité declara el semáforo de riesgo y lo justifica; la Presidencia
+// puede devolverlo con comentarios, sin decidir, y el comité lo corrige y envía una versión nueva;
+// la Presidencia también puede cambiar el semáforo. Cada paso queda en la historia del aval.
 
 type EventApprovalRow = typeof eventApproval.$inferSelect;
 type EventApprovalEntryRow = typeof eventApprovalEntry.$inferSelect;
@@ -72,7 +72,7 @@ const approvalRiskSchema = z.object({
 
 export type ApprovalRiskInput = z.input<typeof approvalRiskSchema>;
 
-/** El comité de la página desde la que se reenvía (ADR-122 regla 1). */
+/** El comité de la página desde la que se reenvía (ADR-122). */
 export interface ApprovalScope {
   committeeId: string;
 }
@@ -94,7 +94,7 @@ export function riskLevelLabel(level: RiskLevel): string {
   return tLabels("T-5102", RISK_LEVELS)[level] ?? level;
 }
 
-/** El comité declara por qué ese nivel (ADR-197 regla 2). */
+/** El comité declara por qué ese nivel. */
 function assertJustified(input: { riskJustification: string }) {
   if (input.riskJustification.length < 2) {
     throw new DomainError(guard(6), "riskJustification");
@@ -120,7 +120,7 @@ async function assertBudgetFits(
   }
 }
 
-/** Solo la Presidencia titular decide, devuelve y cambia el semáforo (ADR-195 regla 2). */
+/** Solo la Presidencia titular decide, devuelve y cambia el semáforo (ADR-195). */
 async function assertPresidency(ctx: CommandContext, now: Date) {
   const authority = ctx.actor.personId
     ? await currentSeatAuthority(ctx.actor.personId, "PRESIDENT", ctx.tx, now)
@@ -164,7 +164,7 @@ async function committeeUrl(committeeId: string) {
   };
 }
 
-/** El aviso a la Presidencia de que hay algo que revisar (ADR-195 regla 3). */
+/** El aviso a la Presidencia de que hay algo que revisar. */
 async function notifyPresidency(
   ctx: CommandContext,
   row: { id: string; committeeId: string; title: string; eventOn: string; version: number },
@@ -199,7 +199,7 @@ export async function requestEventApproval(
 ): Promise<{ id: string }> {
   const input = approvalRequestSchema.parse(raw);
   assertJustified(input);
-  // La prueba no impide pedirlo; una suspensión vigente sí (ADR-195 regla 5).
+  // La prueba no impide pedirlo; una suspensión vigente sí.
   if (ctx.actor.personId) {
     await assertNotSuspended(ctx.tx, ctx.actor.personId);
   }
@@ -244,8 +244,8 @@ export async function requestEventApproval(
 }
 
 /**
- * La Presidencia devuelve un aval pendiente con comentarios (ADR-197 regla 1). Devolver no decide: el
- * aval queda abierto hasta que el comité envíe la versión nueva.
+ * La Presidencia devuelve un aval pendiente con comentarios. Devolver no decide: el aval queda
+ * abierto hasta que el comité envíe la versión nueva.
  */
 export async function returnEventApproval(
   ctx: CommandContext,
@@ -298,7 +298,7 @@ export async function returnEventApproval(
   }
 }
 
-/** El comité corrige un aval devuelto y lo envía otra vez como una versión nueva (ADR-197 regla 1). */
+/** El comité corrige un aval devuelto y lo envía otra vez como una versión nueva. */
 export async function resubmitEventApproval(
   ctx: CommandContext,
   id: string,
@@ -358,8 +358,8 @@ export async function resubmitEventApproval(
 }
 
 /**
- * La Presidencia cambia el semáforo y dice por qué (ADR-197 regla 2). Vale mientras el aval está abierto
- * y también aprobado, porque acompaña la ejecución; un aval rechazado ya no cambia.
+ * La Presidencia cambia el semáforo y dice por qué. Vale mientras el aval está abierto y también
+ * aprobado, porque acompaña la ejecución; un aval rechazado ya no cambia.
  */
 export async function changeEventApprovalRisk(
   ctx: CommandContext,
@@ -420,10 +420,10 @@ export async function changeEventApprovalRisk(
 }
 
 /**
- * La Presidencia decide, por su cargo y una sola vez; una decisión distinta exige un aval nuevo
- * (ADR-195 reglas 1 y 2). Decide los avales de todos los comités, así que no hay alcance de página: el
- * alcance es el cargo, que se comprueba aquí dentro (ADR-072). Rechazar exige el motivo, que el comité
- * lee en el aviso y en su sección de finanzas. Un aval devuelto espera la versión nueva (ADR-197).
+ * La Presidencia decide, por su cargo y una sola vez; una decisión distinta exige un aval nuevo.
+ * Decide los avales de todos los comités, así que no hay alcance de página: el alcance es el cargo,
+ * que se comprueba aquí dentro (ADR-072). Rechazar exige el motivo, que el comité lee en el aviso y
+ * en su sección de finanzas. Un aval devuelto espera la versión nueva.
  */
 export async function decideEventApproval(
   ctx: CommandContext,
@@ -462,7 +462,7 @@ export async function decideEventApproval(
     before: { status: row.status },
     after: { status: input.decision, note: input.note },
   });
-  // El aviso a quien lo pidió, con el motivo si se rechazó (ADR-195 regla 3).
+  // El aviso a quien lo pidió, con el motivo si se rechazó.
   const recipients = await committeeRecipients(ctx, row);
   if (recipients.length > 0) {
     const { url } = await committeeUrl(row.committeeId);

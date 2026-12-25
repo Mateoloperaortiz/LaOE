@@ -44,7 +44,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const actor = await getActor();
   if (!actor) {
-    // La descarga sale de la sección de privacidad de Ajustes (ADR-113, regla 10).
+    // La descarga sale de la sección de privacidad de Ajustes (ADR-113).
     return redirectFromDownload("SIGN_IN", "/app/ajustes");
   }
   if (!hasRecentStepUp(actor)) {
@@ -374,7 +374,7 @@ export async function GET() {
       lastRefreshedAt: pass.lastRefreshedAt,
       revokedAt: pass.revokedAt,
     })),
-    // Comunicaciones (ADR-038 regla 11): preferencias y dispositivos, sin las claves del navegador.
+    // Comunicaciones (ADR-038): preferencias y dispositivos, sin las claves del navegador.
     notificationPreferences: {
       emailCampaigns: preferences.emailCampaigns,
       pushAnnouncements: preferences.pushAnnouncements,

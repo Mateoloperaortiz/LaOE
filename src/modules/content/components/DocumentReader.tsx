@@ -20,7 +20,7 @@ type Props = {
   };
   backHref: string;
   backLabel: string;
-  /** Enlace al PDF original; nombra la pantalla donde está montado el lector (ADR-113, regla 10). */
+  /** Enlace al PDF original; nombra la pantalla donde está montado el lector (ADR-113). */
   pdfHref: string;
   /** Se volvió a esta pantalla porque el PDF pidió sesión: el lector avisa junto al enlace. */
   downloadPending: boolean;

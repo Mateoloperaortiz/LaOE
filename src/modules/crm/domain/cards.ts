@@ -22,9 +22,9 @@ import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import { closedAtForStage } from "./pipelines-pure";
 import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
-// Tarjetas (02-crm.md, ADR-037 reglas 7 y 8): una persona o una organización avanzando por un pipeline.
-// Mover es un comando con interacción en el sujeto; llegar a una etapa ganada o perdida cierra la
-// tarjeta; en admisión, "dar de alta" crea la membresía y mueve la tarjeta en la misma transacción.
+// Tarjetas (02-crm.md, ADR-037): una persona o una organización avanzando por un pipeline. Mover es
+// un comando con interacción en el sujeto; llegar a una etapa ganada o perdida cierra la tarjeta;
+// en admisión, "dar de alta" crea la membresía y mueve la tarjeta en la misma transacción.
 
 type CardRecord = typeof card.$inferSelect;
 
@@ -227,10 +227,10 @@ const isOpenStage = (stage: { isWon: boolean; isLost: boolean }) => !stage.isWon
 
 /**
  * La primera etapa abierta del pipeline, o la primera si todas cierran, ya tomada con candado
- * compartido, el mismo de `moveCard` sobre su destino (ADR-118 regla 16; ADR-122 regla 3): guardar su
- * marca espera a que esta tarjeta confirme, y esta espera a una marca sin confirmar. Se toma solo la
- * elegida, y compartida: dos tarjetas nuevas no se esperan entre sí. Si mientras esperaba la etapa
- * cambió de marca o se borró, se elige de nuevo sobre lo ya confirmado.
+ * compartido, el mismo de `moveCard` sobre su destino (ADR-118, ADR-122): guardar su marca espera a
+ * que esta tarjeta confirme, y esta espera a una marca sin confirmar. Se toma solo la elegida, y
+ * compartida: dos tarjetas nuevas no se esperan entre sí. Si mientras esperaba la etapa cambió de
+ * marca o se borró, se elige de nuevo sobre lo ya confirmado.
  */
 async function firstStage(
   ctx: CommandContext,
@@ -409,8 +409,8 @@ export async function moveCard(
 ): Promise<void> {
   const row = await requireCard(ctx, cardId);
   const [own] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, row.pipelineId));
-  // La etapa de destino se lee con candado compartido: guardar su marca de ganada o perdida espera a
-  // este movimiento, y este espera a una marca sin confirmar (ADR-118 regla 16).
+  // La etapa de destino se lee con candado compartido: guardar su marca de ganada o perdida espera
+  // a este movimiento, y este espera a una marca sin confirmar.
   const [target] = await ctx.tx
     .select()
     .from(pipelineStage)
@@ -470,7 +470,7 @@ export async function moveCard(
   );
 }
 
-/** Se edita desde la página de su pipeline, que es obligatorio (ADR-122 regla 1). */
+/** Se edita desde la página de su pipeline, que es obligatorio. */
 async function updateCard(
   ctx: CommandContext,
   cardId: string,
@@ -509,8 +509,8 @@ async function updateCard(
 }
 
 /**
- * "Dar de alta" desde la tarjeta (ADR-037 regla 8): `people.admitPerson` y la tarjeta a la etapa ganada
- * en la misma transacción.
+ * "Dar de alta" desde la tarjeta: `people.admitPerson` y la tarjeta a la etapa ganada en la misma
+ * transacción.
  */
 async function admitFromCard(
   ctx: CommandContext,
@@ -519,7 +519,7 @@ async function admitFromCard(
   scope: PipelineScope,
 ): Promise<{ membershipId: string }> {
   const row = await requireCard(ctx, cardId);
-  // ADR-122 regla 1: la tarjeta de otro pipeline responde como una que no existe, antes de admitir.
+  // ADR-122: la tarjeta de otro pipeline responde como una que no existe, antes de admitir.
   assertInPipeline(row, scope);
   const [own] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, row.pipelineId));
   if (!own || own.kind !== "ADMISSION" || !row.personId) {
@@ -540,8 +540,8 @@ async function admitFromCard(
 
 /**
  * La tarjeta de la página, leída sin tomarla: quien escribe sobre su sujeto no la cambia, y de qué
- * pipeline es y cuál es su sujeto no cambian. El pipeline de la página es obligatorio (ADR-122
- * regla 1): la tarjeta de otro responde como una que no existe.
+ * pipeline es y cuál es su sujeto no cambian. El pipeline de la página es obligatorio: la tarjeta
+ * de otro responde como una que no existe.
  */
 async function cardOfPage(
   ctx: CommandContext,
@@ -616,7 +616,7 @@ export function moveCardAs(actor: Actor, cardId: string, stageId: string): Promi
   return runCommand(actor, (ctx) => moveCard(ctx, cardId, stageId));
 }
 
-/** `scope` es el pipeline de la página desde la que se edita la tarjeta (ADR-122 regla 1). */
+/** `scope` es el pipeline de la página desde la que se edita la tarjeta. */
 export function updateCardAs(
   actor: Actor,
   cardId: string,
@@ -626,7 +626,7 @@ export function updateCardAs(
   return runCommand(actor, (ctx) => updateCard(ctx, cardId, input, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se da de alta (ADR-122 regla 1). */
+/** `scope` es el pipeline de la página desde la que se da de alta. */
 export function admitFromCardAs(
   actor: Actor,
   cardId: string,
@@ -636,7 +636,7 @@ export function admitFromCardAs(
   return runCommand(actor, (ctx) => admitFromCard(ctx, cardId, input, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se deja la nota (ADR-122 regla 1). */
+/** `scope` es el pipeline de la página desde la que se deja la nota. */
 export function addCardNoteAs(
   actor: Actor,
   cardId: string,
@@ -646,7 +646,7 @@ export function addCardNoteAs(
   return runCommand(actor, (ctx) => addCardNote(ctx, cardId, body, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se abre la tarea (ADR-122 regla 1). */
+/** `scope` es el pipeline de la página desde la que se abre la tarea. */
 export function createCardTaskAs(
   actor: Actor,
   cardId: string,

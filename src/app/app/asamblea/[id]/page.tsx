@@ -8,7 +8,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { voteAction } from "./actions";
 
-// Las votaciones de una asamblea desde el celular (ADR-180 regla 4): vota quien tiene su asistencia
+// Las votaciones de una asamblea desde el celular (ADR-180): vota quien tiene su asistencia
 // aprobada, una vez por consulta. Las consultas cambian en vivo (ADR-179).
 
 export const metadata: Metadata = { title: tList("T-5002")[0] };

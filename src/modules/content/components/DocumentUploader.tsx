@@ -9,14 +9,14 @@ import { FilePicker, type FilePickerLabels } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
 import { uploadErrorMessage } from "@/shared/ui/upload-error";
 
-// Subida de un PDF de normativa (ADR-034 regla 9): título, tipo, versión y audiencia, luego la
-// subida directa al bucket por `uploadToBucket` (ADR-121 regla 14): presign → POST al bucket →
-// confirm. Los bytes no pasan por la app (ADR-022).
+// Subida de un PDF de normativa (ADR-034): título, tipo, versión y audiencia, luego la subida
+// directa al bucket por `uploadToBucket` (ADR-121): presign → POST al bucket → confirm. Los bytes
+// no pasan por la app (ADR-022).
 
 type Labels = FilePickerLabels & {
   /** Título · Tipo · Versión · Audiencia · Archivo PDF (T-494). */
   fields: string[];
-  /** La etiqueta de cada tipo por su código, como objeto llano (ADR-126 regla 5). */
+  /** La etiqueta de cada tipo por su código, como objeto llano (ADR-126). */
   kinds: Readonly<Record<string, string>>;
   audiences: [string, string];
   help: string;

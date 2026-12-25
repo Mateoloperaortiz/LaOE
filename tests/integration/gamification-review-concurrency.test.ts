@@ -27,7 +27,7 @@ const db = () => getDb();
 /** Los estados de una entrega en el orden de su enum, que es el de la lista T-3266. */
 const STATUSES = ["PENDING", "COMPLETED", "REJECTED", "ANNULLED"] as const;
 
-/** El estado como lo nombra el error: T-676 con la palabra de T-3266 (ADR-123 regla 8). */
+/** El estado como lo nombra el error: T-676 con la palabra de T-3266 (ADR-123). */
 function notApplicable(status: "COMPLETED" | "ANNULLED"): string {
   return t("T-676", { estado: (tLabels("T-3266", STATUSES)[status] ?? "").toLowerCase() });
 }

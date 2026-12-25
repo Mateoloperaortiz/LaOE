@@ -7,7 +7,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 
 // Piezas del aval de evento que comparten «Avales», la página de finanzas del comité y la hoja para
-// imprimir (ADR-197 reglas 1 y 2): el semáforo, el aviso del rojo y la historia de versiones.
+// imprimir (ADR-197): el semáforo, el aviso del rojo y la historia de versiones.
 
 const RISK_TONE = { GREEN: "exito", YELLOW: "aviso", RED: "error" } as const;
 
@@ -23,7 +23,7 @@ export function RiesgoBadge({ level }: { level: RiskLevel | null }) {
   );
 }
 
-/** El rojo enlaza el protocolo de crisis publicado en la Normativa (ADR-197 regla 2). */
+/** El rojo enlaza el protocolo de crisis publicado en la Normativa. */
 export function RiesgoRojo({ protocol }: { protocol: { id: string } | null }) {
   const [titulo, texto, enlace, sinProtocolo] = tList("T-5105");
   return (

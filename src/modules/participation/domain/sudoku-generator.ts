@@ -1,9 +1,9 @@
 import { SUDOKU_PEERS, SUDOKU_UNITS } from "../sudoku-engine";
 import type { SudokuDifficulty } from "../sudoku-types";
 
-// Generador y solver lógico del Sudoku (ADR-078 reglas 3 a 6). Solo corre en el servidor: el
-// navegador recibe las dadas y nunca genera ni resuelve. Todo es aritmética entera, y el orden de
-// los sorteos es parte de las reglas: cambiarlo es una versión de reglas nueva.
+// Generador y solver lógico del Sudoku (ADR-078). Solo corre en el servidor: el navegador recibe
+// las dadas y nunca genera ni resuelve. Todo es aritmética entera, y el orden de los sorteos es
+// parte de las reglas: cambiarlo es una versión de reglas nueva.
 //
 // La dificultad es la técnica más cara que el tablero exige. Como las tres técnicas son deducciones
 // correctas, que `logicSolve` llegue al final implica que la solución es única: en producción no

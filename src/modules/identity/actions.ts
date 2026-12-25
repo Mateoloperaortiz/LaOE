@@ -84,7 +84,7 @@ const codeSchema = z
   .trim()
   .regex(/^\d{6}$/);
 
-/** Método alterno (ADR-051): un solo formulario en dos pasos, pedir el código y verificarlo. */
+/** Método alterno: un solo formulario en dos pasos, pedir el código y verificarlo. */
 export async function codeLoginAction(
   previous: CodeLoginState,
   formData: FormData,
@@ -142,9 +142,9 @@ export async function codeLoginAction(
 const signOutEndpointSchema = z.url().max(2000);
 
 /**
- * Cierra la sesión de este navegador. `pushEndpoint` es la suscripción que el navegador dijo tener, o
- * `null` si no tenía: la casa retira ese dispositivo solo si es de quien sale (ADR-118 regla 17). Un
- * valor que no es una URL no retira nada y la salida sigue.
+ * Cierra la sesión de este navegador. `pushEndpoint` es la suscripción que el navegador dijo tener,
+ * o `null` si no tenía: la casa retira ese dispositivo solo si es de quien sale (ADR-118). Un valor
+ * que no es una URL no retira nada y la salida sigue.
  */
 export async function signOutAction(pushEndpoint: string | null): Promise<void> {
   const endpoint = signOutEndpointSchema.safeParse(pushEndpoint);
@@ -183,7 +183,7 @@ export async function initialStepUpState(next: string): Promise<StepUpState> {
   return { mode: "password", sent: false, next: safeNextPath(next, "/admin"), error: null };
 }
 
-/** Step-up (ADR-051, regla 7): la contraseña del actor, o un código al correo si llega. */
+/** Step-up: la contraseña del actor, o un código al correo si llega. */
 export async function stepUpAction(
   previous: StepUpState,
   formData: FormData,

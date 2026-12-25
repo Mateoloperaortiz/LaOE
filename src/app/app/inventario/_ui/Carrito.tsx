@@ -30,9 +30,9 @@ function Reservar({ count }: { count: number }) {
   );
 }
 
-// La reserva como un carrito (ADR-191 regla 5): se suma y se resta con botones grandes, y abajo queda
+// La reserva como un carrito (ADR-191): se suma y se resta con botones grandes, y abajo queda
 // siempre cuánto llevas y el botón de reservar. La disponibilidad se vuelve a comprobar en el
-// servidor al confirmar (ADR-150 regla 4).
+// servidor al confirmar (ADR-150).
 export function Carrito({
   items,
   requestKey,

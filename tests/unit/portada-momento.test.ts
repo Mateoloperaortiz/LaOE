@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { diasHasta, portadaMomento } from "@/app/(public)/_ui/momento";
 
-// ADR-189 regla 3: el titular de la portada cambia solo. Los días son civiles, en la zona de la app.
+// ADR-189: el titular de la portada cambia solo. Los días son civiles, en la zona de la app.
 const timeZone = "America/Bogota";
 const now = new Date("2026-03-10T15:00:00Z"); // martes 10 de marzo, 10:00 a. m. en Bogotá
 

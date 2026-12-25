@@ -5,8 +5,8 @@ import { listInstitutionalDirectory } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { tList } from "@/shared/copy";
 
-// El directorio institucional (ADR-197 regla 3): las personas de la Universidad con las que trabaja la
-// OE, para saber a quién le corresponde cada asunto. Lo ve toda la OE; solo trae datos de trabajo, y la
+// El directorio institucional (ADR-197): las personas de la Universidad con las que trabaja la OE,
+// para saber a quién le corresponde cada asunto. Lo ve toda la OE; solo trae datos de trabajo, y la
 // foto solo de quien autorizó publicarla.
 
 const [titulo] = tList("T-5141");

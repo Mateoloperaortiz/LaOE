@@ -10,8 +10,8 @@ import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Vacio } from "../_ui/Vacio";
 
-// Convocatorias en Mi OE (06-mapa-del-sitio.md, ADR-037 regla 10): las abiertas del semestre con cupo
-// y cierre, "Me apunto" y mis inscripciones con su estado.
+// Convocatorias en Mi OE (06-mapa-del-sitio.md, ADR-037): las abiertas del semestre con cupo y
+// cierre, "Me apunto" y mis inscripciones con su estado.
 
 export const metadata: Metadata = { title: t("T-144") };
 

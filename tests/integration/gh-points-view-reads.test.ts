@@ -22,9 +22,9 @@ import { type CountedQuery, countQueries } from "../helpers/queries";
 import { type AnyElement, elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// La pestaña GH Points de Mi OE (ADR-035 reglas 9 y 10, ADR-067 regla 9): el puesto propio, el top
-// 10 del tablero elegido y el diálogo de las insignias sin ver. Lo que la vista muestra se fija
-// primero, y después cuánto lee para armarlo (DT-224).
+// La pestaña GH Points de Mi OE (ADR-035, ADR-067): el puesto propio, el top 10 del tablero elegido
+// y el diálogo de las insignias sin ver. Lo que la vista muestra se fija primero, y después cuánto
+// lee para armarlo.
 
 let currentPerson = "";
 

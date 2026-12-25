@@ -10,7 +10,7 @@ import {
 } from "@/app/admin/_kit/desk-items";
 import { tList } from "@/shared/copy";
 
-// La Mesa (ADR-159 regla 3, tramo O2): las piezas puras. Qué lee cada rol lo prueba la E2E de la Mesa.
+// La Mesa (ADR-159): las piezas puras. Qué lee cada rol lo prueba la E2E de la Mesa.
 
 const item = (id: string): DeskItem => ({
   id,

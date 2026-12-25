@@ -126,8 +126,8 @@ export function requestSpaceAs(actor: Actor, raw: z.input<typeof bookingInput>, 
       entityId: input.id,
       after: { spaceId: space.id, sourceId: source.id },
     });
-    // Avisa a quien ejerce el cargo en el término vigente al pedir, el mismo que decide (ADR-195
-    // regla 2): una edición de otro semestre no manda el aviso a la junta de ese término.
+    // Avisa a quien ejerce el cargo en el término vigente al pedir, el mismo que decide (ADR-195):
+    // una edición de otro semestre no manda el aviso a la junta de ese término.
     const term = await getCurrentTerm(now, ctx.tx);
     if (term)
       await notifyApproval(ctx, await seatDeciders("VP_ADMIN", term.id, ctx.tx), {
@@ -272,9 +272,9 @@ async function release(
 }
 
 /**
- * Quien pidió el espacio, con su designación de Logística vigente en ese ámbito, retira la solicitud
- * pendiente o cancela la aprobada mientras la franja no haya terminado (ADR-206 regla 1). Repetirlo
- * no cambia nada.
+ * Quien pidió el espacio, con su designación de Logística vigente en ese ámbito, retira la
+ * solicitud pendiente o cancela la aprobada mientras la franja no haya terminado (ADR-206).
+ * Repetirlo no cambia nada.
  */
 function releaseAsRequester(actor: Actor, id: string, kind: "WITHDRAWN" | "CANCELLED", now: Date) {
   return runCommand(actor, async (ctx) => {
@@ -308,9 +308,9 @@ export function cancelSpaceAs(actor: Actor, id: string, now = new Date()) {
 }
 
 /**
- * Quien decide por la VP Administrativa (la titular o la Presidencia supliendo, ADR-195 regla 2)
- * revoca una solicitud aprobada con su motivo. ADMIN no decide por la junta. Repetirla con el mismo
- * motivo no cambia nada.
+ * Quien decide por la VP Administrativa (la titular o la Presidencia supliendo, ADR-195) revoca una
+ * solicitud aprobada con su motivo. ADMIN no decide por la junta. Repetirla con el mismo motivo no
+ * cambia nada.
  */
 export function revokeSpaceAs(actor: Actor, id: string, rawNote: string, now = new Date()) {
   const [stale, , , noteRequired] = tList("T-5209");

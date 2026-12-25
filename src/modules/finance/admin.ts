@@ -14,7 +14,7 @@ import {
 } from "./domain/budgets";
 import { createBudgetAs, updateBudgetAs } from "./domain/commands";
 
-// Recurso Presupuestos del kit (ADR-059 regla 2): ADMIN crea el ordinario del año y los extraordinarios;
+// Recurso Presupuestos del kit (ADR-059): ADMIN crea el ordinario del año y los extraordinarios;
 // los rubros, aprobaciones, apertura, cierre y sanción viven en /admin/presupuestos/[id].
 
 const [plural, singular] = tList("T-2200");

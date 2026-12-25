@@ -13,8 +13,9 @@ import { storedCommitteeRanking } from "./committee-snapshot";
 import { ghPointCondition, strictGhPointCondition } from "./ledger-classification";
 import { competitionRanks, type Ranked, termCommitteeScore } from "./ledger-pure";
 
-// Tableros (ADR-008, ADR-024, ADR-035 regla 10): nuevos y veteranos por `firstTermId`, solo activos,
-// puestos de competición; comités por el promedio de la tasa suavizada de las ocasiones cerradas con puntos.
+// Tableros (ADR-008, ADR-024, ADR-035): nuevos y veteranos por `firstTermId`, solo activos, puestos
+// de competición; comités por el promedio de la tasa suavizada de las ocasiones cerradas con
+// puntos.
 
 export type Board = "NEW" | "VETERAN";
 

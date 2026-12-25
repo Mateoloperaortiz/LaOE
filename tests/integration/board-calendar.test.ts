@@ -21,8 +21,8 @@ import { tList } from "@/shared/copy";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// El calendario de la junta (ADR-197 regla 6): agenda quien tiene un cargo de la junta, por su área o
-// por la junta en pleno; lo edita quien lo agregó o quien decide por su área; lo de la casa se escribe
+// El calendario de la junta (ADR-197): agenda quien tiene un cargo de la junta, por su área o por
+// la junta en pleno; lo edita quien lo agregó o quien decide por su área; lo de la casa se escribe
 // en Google y lo de Google llega a la casa; cada evento gana donde nació.
 
 const guard = (index: number) => tList("T-5120")[index] ?? "";

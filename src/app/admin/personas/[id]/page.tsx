@@ -156,7 +156,7 @@ export default async function PersonaPage({
     tab === "comunicaciones" ? listPassesFor(id) : Promise.resolve([]),
     tab === "comunicaciones" ? getCarnetMetadata(id) : Promise.resolve(null),
   ]);
-  // La ficha (ADR-169 regla 3) abre con la actividad reciente: las últimas entradas de la línea.
+  // La ficha (ADR-169) abre con la actividad reciente: las últimas entradas de la línea.
   const interactions =
     tab === "linea"
       ? await listInteractions(id, filter === "OTHER" ? { except: MAIN_KINDS } : filter)
@@ -190,7 +190,7 @@ export default async function PersonaPage({
         null)
       : null;
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
-  // Para elegir, solo los vivos más los que la persona ya tiene (ADR-073 regla 2).
+  // Para elegir, solo los vivos más los que la persona ya tiene (ADR-073).
   const committeeOptions = accion
     ? await listCommitteesForSelection(my.committees.map((item) => item.committeeId))
     : committees;
@@ -326,7 +326,7 @@ export default async function PersonaPage({
             carnet !== null &&
             (data.membership?.status === "ACTIVE" || data.membership?.status === "HONORARY")
           }
-          // Emiten ADMIN y BOARD, y nunca para sí mismos (ADR-051, regla 4).
+          // Emiten ADMIN y BOARD, y nunca para sí mismos (ADR-051).
           canIssueGrant={
             (actor.isAdmin || actor.permissions.some((item) => item.code === "BOARD")) &&
             actor.personId !== id

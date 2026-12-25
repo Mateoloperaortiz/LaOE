@@ -5,9 +5,9 @@ import { QUERY, queryError, VALUE } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
 // Cada forma en que una de las cuatro claves ocultas llega al registro, y qué se perdona en cada
-// lugar (ADR-118 regla 23, ADR-119 regla 14, ADR-120 regla 9). Es la caracterización de la redacción:
-// quedó fijada en el ciclo 11 antes de quitarle a pino las rutas con comodín (DT-305) y de dejar un
-// solo recorrido de claves (DT-312). Las líneas se leen ya serializadas, como salen del proceso.
+// lugar (ADR-118, ADR-119, ADR-120). Es la caracterización de la redacción: quedó fijada en el
+// ciclo 11 antes de quitarle a pino las rutas con comodín y de dejar un solo recorrido de claves.
+// Las líneas se leen ya serializadas, como salen del proceso.
 
 const KEYS = ["password", "token", "code", "secret"] as const;
 const SECRET = "valor-sintetico-481516";
@@ -184,8 +184,8 @@ describe("cada forma en que una clave oculta llega al registro", () => {
   });
 });
 
-// DT-305, ADR-123 regla 15: pino ya no lleva rutas con comodín. Con ellas copiaba el valor de cada
-// clave de primer nivel, y la copia de un `Buffer` no se deja serializar.
+// DT-305, ADR-123: pino ya no lleva rutas con comodín. Con ellas copiaba el valor de cada clave de
+// primer nivel, y la copia de un `Buffer` no se deja serializar.
 describe("un valor de primer nivel que no es una clave oculta sale como es", () => {
   const AB = { type: "Buffer", data: [97, 98] };
 
@@ -218,8 +218,8 @@ describe("un valor de primer nivel que no es una clave oculta sale como es", () 
   });
 });
 
-// Sin las rutas con comodín, lo que se interpola en el mensaje lo revisa el registro antes de que pino
-// lo escriba (ADR-123 regla 15): a cualquier profundidad, y ya no solo en los dos primeros niveles.
+// Sin las rutas con comodín, lo que se interpola en el mensaje lo revisa el registro antes de que
+// pino lo escriba (ADR-123): a cualquier profundidad, y ya no solo en los dos primeros niveles.
 describe("lo que se interpola en el mensaje, a cualquier profundidad", () => {
   it.each([
     "%o",
@@ -267,9 +267,9 @@ describe("lo que se interpola en el mensaje, a cualquier profundidad", () => {
 });
 
 // DT-347: las dos cabeceras de sesión llegan al registro por tres caminos, y solo el de la línea
-// tenía prueba (arriba, «las cabeceras de sesión de un request»). Los otros dos quedaron fijados en el
-// ciclo 15 sobre las rutas `req.headers.cookie` y `req.headers.authorization` de pino, antes de
-// pasarle esa parte al paso propio (ADR-127 regla 9).
+// tenía prueba (arriba, «las cabeceras de sesión de un request»). Los otros dos quedaron fijados en
+// el ciclo 15 sobre las rutas `req.headers.cookie` y `req.headers.authorization` de pino, antes de
+// pasarle esa parte al paso propio (ADR-127).
 describe("las dos cabeceras de sesión, por cada camino por donde llegan al registro", () => {
   const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });
   const HIDDEN_HEADERS = { cookie: "[oculto]", authorization: "[oculto]", accept: "text/html" };
@@ -360,9 +360,9 @@ describe("las dos cabeceras de sesión, por cada camino por donde llegan al regi
   });
 });
 
-// DT-347: lo que sale de un `Error` que se interpola en el mensaje, con cada marcador. Quedó fijado en
-// el ciclo 15 antes de cambiar el error por lo que dice de sí mismo (ADR-127 regla 8): como texto, su
-// nombre y su mensaje; como objeto, nada, porque un error no trae campos propios que se enumeren.
+// DT-347: lo que sale de un `Error` que se interpola en el mensaje, con cada marcador. Quedó fijado
+// en el ciclo 15 antes de cambiar el error por lo que dice de sí mismo: como texto, su nombre y su
+// mensaje; como objeto, nada, porque un error no trae campos propios que se enumeren.
 describe("un `Error` que se interpola en el mensaje", () => {
   it.each([
     ["%s", "Error: mensaje", "TypeError: mensaje", "Error: fuera"],
@@ -388,9 +388,9 @@ describe("un `Error` que se interpola en el mensaje", () => {
   });
 });
 
-// DT-347, inciso (b), ADR-127 regla 8: lo interpolado que es un `Error` se cambia por lo que el error
-// dice de sí mismo, su nombre y su mensaje ya recortado. Antes, si su JSON nombraba una clave oculta,
-// se cambiaba por una copia plana, que con `%s` sale «[object Object]»; y si no, pasaba como llegó,
+// DT-347, inciso (b), ADR-127: lo interpolado que es un `Error` se cambia por lo que el error dice
+// de sí mismo, su nombre y su mensaje ya recortado. Antes, si su JSON nombraba una clave oculta, se
+// cambiaba por una copia plana, que con `%s` sale «[object Object]»; y si no, pasaba como llegó,
 // con los valores de su consulta en el mensaje y en `params`.
 const conversionError = () =>
   Object.assign(new Error(`invalid input syntax for type date: "${VALUE}"`), { code: "22007" });
@@ -460,10 +460,10 @@ describe("un `Error` interpolado no escribe nada de lo que trae colgado", () => 
   });
 });
 
-// DT-381, de la revisión del ciclo 15 (ADR-127 regla 8): los valores de un error llegaban todavía al
-// mensaje por dos caminos que la revisión de lo interpolado no miraba. El error que cuelga de un objeto
-// interpolado se escribía por sus campos propios, `params` incluido. Y a la línea que llega sin mensaje
-// pino le copia en `msg` el del error tal cual, con el tramo `params: …` y con el valor que cita.
+// DT-381, de la revisión del ciclo 15: los valores de un error llegaban todavía al mensaje por dos
+// caminos que la revisión de lo interpolado no miraba. El error que cuelga de un objeto interpolado
+// se escribía por sus campos propios, `params` incluido. Y a la línea que llega sin mensaje pino le
+// copia en `msg` el del error tal cual, con el tramo `params: …` y con el valor que cita.
 describe("los valores de un error no llegan al mensaje por ningún otro camino", () => {
   /** `logger.error` sin los tipos de pino, que no admiten un mensaje indefinido. */
   const error = logger.error.bind(logger) as (...args: unknown[]) => void;
@@ -547,9 +547,9 @@ describe("los valores de un error no llegan al mensaje por ningún otro camino",
   });
 });
 
-// DT-347, inciso (a), ADR-127 regla 9: pino copia entero el valor de una clave de primer nivel que
-// tenga una ruta anidada, y la copia de un `Buffer` no se deja serializar. Le quedaban tres, bajo
-// `err` y `req`. Salieron: el código de `err` y las dos cabeceras de sesión los decide el paso propio.
+// DT-347, inciso (a), ADR-127: pino copia entero el valor de una clave de primer nivel que tenga
+// una ruta anidada, y la copia de un `Buffer` no se deja serializar. Le quedaban tres, bajo `err` y
+// `req`. Salieron: el código de `err` y las dos cabeceras de sesión los decide el paso propio.
 describe("pino se queda con las cuatro claves sueltas, y `err` y `req` salen como cualquier otra clave", () => {
   const AB = { type: "Buffer", data: [97, 98] };
   const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });

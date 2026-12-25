@@ -43,8 +43,10 @@ export function hubPreflight(request: NextRequest, methods: string): Response {
   });
 }
 
-/** Las escrituras solo llegan desde DÍAS, en JSON: así la verificación previa de CORS es obligatoria
- *  y un formulario de otro sitio no puede apostar (ADR-096 regla 3). */
+/**
+ * Las escrituras solo llegan desde DÍAS, en JSON: así la verificación previa de CORS es obligatoria
+ *  y un formulario de otro sitio no puede apostar.
+ */
 export function writeAllowed(request: NextRequest): boolean {
   const origin = request.headers.get("origin")?.toLowerCase();
   const json = (request.headers.get("content-type") ?? "").toLowerCase();

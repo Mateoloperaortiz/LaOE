@@ -16,9 +16,9 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (c), ADR-122 regla 2: un reconocimiento que llega con comité es de alguien que está
-// vivo en ese comité en ese término. Antes lo comprobaba solo la pantalla del líder; un llamador nuevo
-// con el comité A y una persona del comité B publicaba un anuncio con su nombre en la cartelera de A.
+// DT-146 inciso (c), ADR-122: un reconocimiento que llega con comité es de alguien que está vivo en
+// ese comité en ese término. Antes lo comprobaba solo la pantalla del líder; un llamador nuevo con
+// el comité A y una persona del comité B publicaba un anuncio con su nombre en la cartelera de A.
 
 const leader = { personId: null, ip: null };
 
@@ -141,8 +141,8 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     expect(await listCommitteeAnnouncements(f.a3)).toHaveLength(1);
   });
 
-  // Falla cerrado: el destacado del mes es de un comité (ADR-036 regla 7). Sin él no hay roster contra
-  // el que comprobar a la persona, así que no se registra.
+  // Falla cerrado: el destacado del mes es de un comité (ADR-036). Sin él no hay roster contra el
+  // que comprobar a la persona, así que no se registra.
   it("un destacado del mes que llega sin comité no se registra: su alcance no es opcional", async () => {
     const f = await setup();
     const member = await memberWithConsent("sin.comite@eafit.edu.co");

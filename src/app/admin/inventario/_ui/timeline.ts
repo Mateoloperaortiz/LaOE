@@ -1,8 +1,8 @@
 import { addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 
-// La línea de tiempo del inventario (ADR-191 regla 4): una fila por material y una columna por día,
-// con cada reserva como una barra. Las reservas que se cruzan en el mismo material bajan a otro
-// carril, para que ninguna tape a otra. Solo cuentan las vivas: confirmadas y en préstamo.
+// La línea de tiempo del inventario (ADR-191): una fila por material y una columna por día, con
+// cada reserva como una barra. Las reservas que se cruzan en el mismo material bajan a otro carril,
+// para que ninguna tape a otra. Solo cuentan las vivas: confirmadas y en préstamo.
 
 export const TIMELINE_DAYS = 14;
 
@@ -68,7 +68,7 @@ export function buildTimeline(
         .reduce((sum, line) => sum + line.quantity, 0);
       if (quantity === 0) continue;
       const startDay = dateKeyIn(timeZone, reservation.startsAt);
-      // Un préstamo vencido sigue ocupando el material hasta hoy (ADR-150 regla 4).
+      // Un préstamo vencido sigue ocupando el material hasta hoy (ADR-150).
       const endsAt =
         reservation.status === "OUT" && reservation.endsAt < now ? now : reservation.endsAt;
       const endDay = lastDay(endsAt, timeZone);

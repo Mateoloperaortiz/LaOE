@@ -25,10 +25,10 @@ import {
 } from "./subscriptions";
 import { unlessAnonymized } from "./unless-anonymized";
 
-// Entrega del bus de notificaciones (ADR-038 regla 2): descarta a quienes ya recibieron esa clave,
-// aplica la preferencia del tipo, empuja a cada dispositivo de un servicio de push conocido (ADR-113
-// regla 6), borra los que ya no existen y registra un `message` por persona, con esa persona retenida
-// mientras tanto (ADR-119 regla 11). Sin VAPID el proveedor es `console`, como el mailer de consola.
+// Entrega del bus de notificaciones (ADR-038): descarta a quienes ya recibieron esa clave, aplica
+// la preferencia del tipo, empuja a cada dispositivo de un servicio de push conocido (ADR-113),
+// borra los que ya no existen y registra un `message` por persona, con esa persona retenida
+// mientras tanto (ADR-119). Sin VAPID el proveedor es `console`, como el mailer de consola.
 
 type PushSender = (subscription: SubscriptionRecord, payload: PushPayload) => Promise<PushOutcome>;
 
@@ -67,7 +67,7 @@ function resolveProvider(): PushProvider {
   return {
     name: "console",
     send: async (subscription, payload) => {
-      // El servicio, no el endpoint: completo es la credencial del dispositivo (ADR-118 regla 25).
+      // El servicio, no el endpoint: completo es la credencial del dispositivo (ADR-118).
       logger.info(
         { push: { host: hostOf(subscription.endpoint), ...buildPushPayload(payload) } },
         "push (consola)",
@@ -95,7 +95,7 @@ export interface DeliveryStats {
   /** Dispositivos con rechazo transitorio: el handler deja el evento para el backoff del poller. */
   retryableDevices: number;
   /**
-   * Destinatarios de un aviso que ya había vencido cuando tocó entregarlo (ADR-122 regla 9): no se les
+   * Destinatarios de un aviso que ya había vencido cuando tocó entregarlo (ADR-122): no se les
    * envía ni se les registra un `message`.
    */
   expired: number;
@@ -124,9 +124,9 @@ export function emptyDeliveryStats(): DeliveryStats {
 export async function deliverNotification(raw: unknown, now = new Date()): Promise<DeliveryStats> {
   const request: NotificationRequested = notificationRequestedSchema.parse(raw);
   const stats = emptyDeliveryStats();
-  // Un aviso con vencimiento no sale desde ese instante (ADR-122 regla 9): la cola pudo atrasarse o el
-  // evento reintentarse, y avisar de lo que ya empezó confunde. No lee a nadie ni deja `message`: no
-  // hubo envío que registrar, y el rastro lo deja quien llama. Se mira una vez, acá: un pedido que
+  // Un aviso con vencimiento no sale desde ese instante: la cola pudo atrasarse o el evento
+  // reintentarse, y avisar de lo que ya empezó confunde. No lee a nadie ni deja `message`: no hubo
+  // envío que registrar, y el rastro lo deja quien llama. Se mira una vez, acá: un pedido que
   // arranca a tiempo termina de enviarse aunque el instante llegue a mitad del recorrido.
   if (notificationExpired(request.expiresAt, now)) {
     stats.expired = request.recipients.length;
@@ -153,7 +153,7 @@ export async function deliverNotification(raw: unknown, now = new Date()): Promi
       continue;
     }
     already.add(personId);
-    // El centro de avisos lo guarda aunque el push no salga (ADR-166 regla 2): la preferencia y los
+    // El centro de avisos lo guarda aunque el push no salga (ADR-166): la preferencia y los
     // dispositivos deciden solo el envío. Lleva el enlace general del pedido, nunca el propio de la
     // persona: el de una encuesta trae su token, que la casa solo guarda cifrado.
     if (request.inbox !== false) {

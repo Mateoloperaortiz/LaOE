@@ -12,7 +12,7 @@ import { truncateAll } from "./db";
 // Un Premio OE sin título propio queda guardado en `recognition.title` con la etiqueta de su
 // categoría (T-2320). Las pruebas que entregan un premio no leían ese título: esta fija, categoría
 // por categoría, la pieza literal que queda guardada, con las posiciones de la tabla de
-// tests/unit/enum-label-pairs.table.ts (DT-011, ADR-126 regla 1).
+// tests/unit/enum-label-pairs.table.ts (ADR-126).
 
 describe("el título de un Premio OE", () => {
   beforeEach(truncateAll);

@@ -10,17 +10,17 @@ import { getPersonRecord } from "@/modules/people";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
 import { sortTodo, type TodoItem } from "./today-items";
 
-// «Te toca» de «Hoy» (ADR-160 regla 2, tramo M2): lo pendiente de varios módulos en una sola lista,
+// «Te toca» de «Hoy» (ADR-160): lo pendiente de varios módulos en una sola lista,
 // leído de su API pública. Solo lee: cada elemento lleva a su pantalla de siempre.
 // - Evidencias: los retos de evidencia abiertos que la persona todavía no entregó.
 // - Disponibilidad: la de la semana, mientras no la haya marcado en el término.
 // - Convocatorias: las abiertas de grupos donde no está ni se postuló.
 // - Solicitudes: las suyas que siguen en revisión.
 // - Encuestas: las que todavía puede responder, abiertas por su id con la sesión (ADR-174).
-// - Carnet: el UID del carnet universitario, mientras no lo haya registrado (ADR-150 regla 7): sin él
+// - Carnet: el UID del carnet universitario, mientras no lo haya registrado (ADR-150): sin él
 //   no puede retirar materiales del inventario.
 // - Inventario: lo que reservó o le toca recoger desde las próximas 24 horas, y lo que debe devolver
-//   en las próximas 24 horas o ya se venció (ADR-191 regla 5).
+//   en las próximas 24 horas o ya se venció (ADR-191).
 // Los pasos de bienvenida los pinta la página con su botón.
 
 export async function loadTodo(
@@ -104,7 +104,7 @@ export async function loadTodo(
       href: `/app/encuestas/${survey.inviteId}`,
       due: survey.due,
     })),
-    // Una votación abierta en una asamblea donde está presente (ADR-180 regla 4): va de primera.
+    // Una votación abierta en una asamblea donde está presente (ADR-180): va de primera.
     ...votes.map((vote) => ({
       id: `votacion-${vote.occasionId}`,
       kind: "vote" as const,

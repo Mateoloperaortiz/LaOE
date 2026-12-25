@@ -9,9 +9,9 @@ import {
 } from "@/modules/participation/components/scan-loop";
 import { t } from "@/shared/copy";
 
-// El lector del carnet (ADR-118 regla 19): el sondeo con temporizadores falsos y el envío de una lectura.
-// Y lo que decide con una foto y con un segundo toque a «Escanear» (ADR-120 regla 15). Abajo, la cámara:
-// la secuencia de arranque que vivía en el componente (ADR-127 regla 5).
+// El lector del carnet (ADR-118): el sondeo con temporizadores falsos y el envío de una lectura. Y
+// lo que decide con una foto y con un segundo toque a «Escanear» (ADR-120). Abajo, la cámara: la
+// secuencia de arranque que vivía en el componente (ADR-127).
 
 const FAILED = t("T-3251");
 const NO_CODE = t("T-617");
@@ -370,8 +370,8 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("si el lector se detuvo mientras el navegador pedía el permiso, el flujo que llega se apaga y no arranca el sondeo: al salir de la pantalla y con una foto", async () => {
-    // Lo que detiene el lector durante la espera: la limpieza del componente y la foto, que apaga la cámara
-    // antes de responder (ADR-120 regla 15).
+    // Lo que detiene el lector durante la espera: la limpieza del componente y la foto, que apaga
+    // la cámara antes de responder.
     const interruptions = [
       async (stop: () => void) => stop(),
       async (stop: () => void) => void (await readPhoto(broken, PHOTO, stop)),
@@ -402,9 +402,9 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("después de una foto que detuvo el lector, otro toque a «Escanear» con el permiso todavía pendiente no arranca nada, y cuando el permiso llega la cámara no enciende: arranca con el toque siguiente", async () => {
-    // Lo que ve el anfitrión desde el arreglo (ADR-127 regla 5): tiene que tocar «Escanear» otra vez.
-    // Antes la cámara arrancaba sola al llegar el permiso, encima de lo que la foto había dejado, que
-    // era el defecto (DT-254, inciso e).
+    // Lo que ve el anfitrión desde el arreglo: tiene que tocar «Escanear» otra vez. Antes la cámara
+    // arrancaba sola al llegar el permiso, encima de lo que la foto había dejado, que era el
+    // defecto (DT-254, inciso e).
     const permission = held<FakeStream>();
     const first = fakeStream();
     const second = fakeStream();

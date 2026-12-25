@@ -4,10 +4,10 @@ import {
   isNewMemberInTerm,
 } from "@/modules/people/domain/new-member-pure";
 
-// Quién es nuevo en un término. Para la permanencia (ADR-060 regla 8; ADR-121 regla 4), «reportar
-// como activo» lo saca de nuevo; para un cargo de mesa ya no (ADR-209): la definición dejó de ser una
-// sola. La otra definición, la de la agenda, el check-in «solo nuevos» y el onboarding, mira solo el
-// término de ingreso y no pasa por acá (decisión abierta 56).
+// Quién es nuevo en un término. Para la permanencia (ADR-060, ADR-121), «reportar como activo» lo
+// saca de nuevo; para un cargo de mesa ya no (ADR-209): la definición dejó de ser una sola. La otra
+// definición, la de la agenda, el check-in «solo nuevos» y el onboarding, mira solo el término de
+// ingreso y no pasa por acá.
 
 const TERM_ID = "termino-actual";
 const facts = (overrides: Partial<Parameters<typeof isNewMemberInTerm>[0]> = {}) => ({

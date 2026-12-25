@@ -38,11 +38,12 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Las tareas de GH (DT-007, ADR-115 regla 9). Ocho sitios abren una: cuatro handlers de `crm/jobs.ts`
-// (pedido de borrado, pedido de retiro de un comité, término siguiente sin crear, licencia vencida),
-// la solicitud del miembro, el patrocinio ganado y las dos entradas de la creación a mano (las fichas y
-// el recurso del kit). Acá queda qué tarea abre cada uno y qué quiere decir «una sola por motivo»: los
-// seis primeros pasan por `openTaskForReason`, que la identifica por su motivo y su sujeto.
+// Las tareas de GH (ADR-115). Ocho sitios abren una: cuatro handlers de `crm/jobs.ts` (pedido de
+// borrado, pedido de retiro de un comité, término siguiente sin crear, licencia vencida), la
+// solicitud del miembro, el patrocinio ganado y las dos entradas de la creación a mano (las fichas
+// y el recurso del kit). Acá queda qué tarea abre cada uno y qué quiere decir «una sola por
+// motivo»: los seis primeros pasan por `openTaskForReason`, que la identifica por su motivo y su
+// sujeto.
 
 const db = () => getDb();
 const director = { isAdmin: false, allCapabilities: false };

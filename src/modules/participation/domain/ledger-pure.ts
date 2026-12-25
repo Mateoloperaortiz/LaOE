@@ -32,7 +32,7 @@ export const POINT_ENTRY_KINDS = [
   "PANAL",
   "PRESENCE_STREAK",
   "COLOR",
-  // ADR-197 regla 7: pronósticos del Athletic, que sí son GH Points.
+  // ADR-197: pronósticos del Athletic, que sí son GH Points.
   "PREDICTION_STAKE",
   "PREDICTION_PAYOUT",
   "PREDICTION_REFUND",
@@ -116,7 +116,7 @@ export function meanRate(rates: ReadonlyArray<number>): number {
   return rates.length === 0 ? 0 : rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
 }
 
-/** `(presentes + k·μ) / (elegibles + k)`: los chicos se acercan a la media hasta acumular evidencia (ADR-024). */
+/** `(presentes + k·μ) / (elegibles + k)`: los chicos se acercan a la media hasta acumular evidencia. */
 export function smoothedRate(present: number, eligible: number, mu: number, k: number): number {
   return eligible + k > 0 ? (present + k * mu) / (eligible + k) : 0;
 }

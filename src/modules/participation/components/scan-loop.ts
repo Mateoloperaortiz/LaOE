@@ -1,4 +1,4 @@
-// Lo que el lector del carnet hace sin tocar el DOM (ADR-035 regla 8): el sondeo, el envío de una lectura,
+// Lo que el lector del carnet hace sin tocar el DOM (ADR-035): el sondeo, el envío de una lectura,
 // la lectura de una foto y el arranque de la cámara.
 
 export type ScanResult = { ok: boolean; message: string };
@@ -19,10 +19,10 @@ type ScanLoopOptions = {
 };
 
 /**
- * Sondeo del lector (ADR-118 regla 19). Una lectura a la vez: un tick no arranca mientras el anterior
- * sigue esperando al detector. Al primer token el sondeo se detiene solo y lo entrega una vez; lo que
- * termine de leerse después de detenerlo se descarta. Un cuadro que falla cuenta como cuadro sin código.
- * Devuelve cómo detenerlo.
+ * Sondeo del lector (ADR-118). Una lectura a la vez: un tick no arranca mientras el anterior sigue
+ * esperando al detector. Al primer token el sondeo se detiene solo y lo entrega una vez; lo que
+ * termine de leerse después de detenerlo se descarta. Un cuadro que falla cuenta como cuadro sin
+ * código. Devuelve cómo detenerlo.
  */
 export function startScanLoop({ read, onToken, intervalMs }: ScanLoopOptions): () => void {
   let stopped = false;
@@ -54,10 +54,10 @@ export function startScanLoop({ read, onToken, intervalMs }: ScanLoopOptions): (
 }
 
 /**
- * Manda una lectura (ADR-118 regla 19). Si la acción rechaza (se cayó la red, o el servidor lanzó algo
- * que no atrapó), el lector no se queda ocupado: responde un error con el texto del inventario, que no
- * deshabilita el botón de escanear. `rethrow` deja pasar las señales del framework, como la redirección
- * al ingreso de una sesión vencida.
+ * Manda una lectura. Si la acción rechaza (se cayó la red, o el servidor lanzó algo que no atrapó),
+ * el lector no se queda ocupado: responde un error con el texto del inventario, que no deshabilita
+ * el botón de escanear. `rethrow` deja pasar las señales del framework, como la redirección al
+ * ingreso de una sesión vencida.
  */
 export async function sendScan(
   onScan: (token: string) => Promise<ScanResult>,
@@ -77,7 +77,7 @@ export async function sendScan(
 type PhotoScan = { kind: "token"; token: string } | { kind: "error"; message: string };
 
 /**
- * Lee el carnet de una foto (ADR-120 regla 15). `decode` abre la imagen y busca el QR: responde el token,
+ * Lee el carnet de una foto (ADR-120). `decode` abre la imagen y busca el QR: responde el token,
  * o `null` si la foto no trae ninguno. Si el navegador no puede abrirla (un HEIC en Chrome, un archivo
  * dañado), `decode` rechaza y el lector responde un error con su texto en vez de quedarse callado. Nunca
  * rechaza: quien llama siempre tiene un estado que pintar.
@@ -103,7 +103,7 @@ export async function readPhoto(
 }
 
 /**
- * Un arranque de la cámara a la vez (ADR-120 regla 15). Mientras `task` no termine, porque el navegador
+ * Un arranque de la cámara a la vez. Mientras `task` no termine, porque el navegador
  * sigue pidiendo el permiso, otro toque no arranca nada y responde `false`: no se pide un segundo flujo
  * de video, que pisaría la referencia del primero y lo dejaría encendido. Al terminar, también si falló,
  * vuelve a dejar pasar.
@@ -152,12 +152,12 @@ type CameraSteps<Stream> = {
 };
 
 /**
- * La cámara del lector (ADR-127 regla 5): el flujo de video encendido y su sondeo. `start` pide el flujo,
+ * La cámara del lector (ADR-127): el flujo de video encendido y su sondeo. `start` pide el flujo,
  * lo engancha al video, pinta «Detener» y arranca el sondeo; `stop` apaga el sondeo y el flujo.
  *
  * `stop` cancela también el arranque que siga en vuelo. Pedir el flujo espera a que la persona conteste
  * el permiso, y mientras tanto el lector se puede detener: la pantalla se desmonta, o llega una foto, que
- * apaga la cámara antes de responder (ADR-120 regla 15). En ese momento todavía no hay flujo que apagar,
+ * apaga la cámara antes de responder. En ese momento todavía no hay flujo que apagar,
  * así que el arranque lo mira al volver de cada espera: el flujo que llega a un lector detenido se apaga
  * ahí mismo, sin engancharlo, sin pintar «Detener» y sin arrancar el sondeo. Si nadie lo apagara, quedaría
  * encendido sin un botón que lo detenga.

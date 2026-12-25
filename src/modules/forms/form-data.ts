@@ -1,6 +1,6 @@
-// Sin dependencias: lo usan las actions y también el navegador, que con esto devuelve a los campos lo que
-// la persona escribió cuando la acción no respondió (ADR-118 regla 20). Vive en la raíz del módulo porque
-// un componente client no importa `domain/`.
+// Sin dependencias: lo usan las actions y también el navegador, que con esto devuelve a los campos
+// lo que la persona escribió cuando la acción no respondió (ADR-118). Vive en la raíz del módulo
+// porque un componente client no importa `domain/`.
 
 /** Lo que hace falta saber de un campo para leerlo; un `FormField` lo cumple. */
 type AnswerField = { key: string; type: string };

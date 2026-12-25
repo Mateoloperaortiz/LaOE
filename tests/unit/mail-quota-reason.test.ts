@@ -2,8 +2,8 @@ import type { CreateEmailResponse, ErrorResponse } from "resend";
 import { describe, expect, it, vi } from "vitest";
 import { QuotaExceededError, ResendTransport } from "@/shared/adapters/mail";
 
-// DT-117 (ADR-116 regla 19): el error de cuota dice su causa desde el adaptador, y la ráfaga que no
-// cedió lleva lo que el proveedor pidió esperar en su último rechazo.
+// DT-117 (ADR-116): el error de cuota dice su causa desde el adaptador, y la ráfaga que no cedió
+// lleva lo que el proveedor pidió esperar en su último rechazo.
 
 const message = { to: "persona@example.test", subject: "Prueba", text: "Mensaje de prueba" };
 

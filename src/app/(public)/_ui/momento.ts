@@ -1,6 +1,6 @@
 import { dateKeyIn } from "@/shared/lib/dates-pure";
 
-/** El momento del titular de la portada (ADR-189 regla 3). */
+/** El momento del titular de la portada (ADR-189). */
 export type PortadaMomento =
   | { tipo: "convocatoria" }
   | { tipo: "evento"; dias: number }

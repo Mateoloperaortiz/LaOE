@@ -31,8 +31,8 @@ import {
   setLinesAction,
 } from "./actions";
 
-// Detalle de un presupuesto (ADR-059, ADR-060 regla 12): rubros, aprobaciones, apertura y cierre,
-// sanción, presolicitudes, avales (la Presidencia decide) y movimientos. ADMIN anota la aprobación de
+// Detalle de un presupuesto (ADR-059, ADR-060): rubros, aprobaciones, apertura y cierre, sanción,
+// presolicitudes, avales (la Presidencia decide) y movimientos. ADMIN anota la aprobación de
 // Desarrollo Estudiantil y pide el aval de la VP Financiera, que lo decide en su Mesa (ADR-208).
 
 const ID = /^[a-z0-9-]{10,40}$/;

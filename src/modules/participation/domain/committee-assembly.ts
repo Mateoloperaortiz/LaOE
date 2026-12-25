@@ -11,9 +11,9 @@ import {
 import { checkIn, committeeAssemblyAttendance, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 
-// Asistencia de los comités a la Asamblea Directiva (Est. art. 16.2, 33.3 y 34.3; Regl. art. 14, 17 y
-// 64; ADR-060 regla 7): dato derivado por asamblea cerrada y la escalera de consecuencias del término.
-// La app informa; el voto y la desactivación siguen siendo decisiones de la asamblea y de la junta.
+// Asistencia de los comités a la Asamblea Directiva (Est. art. 16.2, 33.3 y 34.3; Regl. art. 14, 17
+// y 64; ADR-060): dato derivado por asamblea cerrada y la escalera de consecuencias del término. La
+// app informa; el voto y la desactivación siguen siendo decisiones de la asamblea y de la junta.
 
 type RepresentationLadder = 0 | 1 | 2 | 3;
 
@@ -65,7 +65,7 @@ export async function recomputeCommitteeAssembly(occasionId: string): Promise<nu
     listLiveCommitteeIds(),
   ]);
   const statusOf = new Map(checkIns.map((item) => [item.personId, item.status]));
-  // Un comité desactivado no acumula faltas aunque le quede alguien activo (ADR-073 regla 4).
+  // Un comité desactivado no acumula faltas aunque le quede alguien activo (ADR-073).
   const committees = new Set(
     members
       .filter(

@@ -9,7 +9,7 @@ import { actorContext } from "@/app/_lib/actor";
 import { getMemberActor } from "@/modules/identity";
 import { claimRewardAs } from "@/modules/participation";
 
-// Reclamar una recompensa por umbral (ADR-177 regla 2): no gasta puntos; deja la entrega pendiente.
+// Reclamar una recompensa por umbral (ADR-177): no gasta puntos; deja la entrega pendiente.
 
 const BACK = "/app/gh-points";
 

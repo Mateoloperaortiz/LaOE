@@ -18,17 +18,17 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Un exporte tiene un tope de filas (ADR-118 regla 13; DT-222). Lo que pasa del tope no viaja, y el
-// archivo y la auditoría lo dicen: la última fila avisa cuántas van de cuántas, y `export.csv` guarda
-// las filas exportadas y el total real. El exporte completo, por lotes, es otro trabajo.
+// Un exporte tiene un tope de filas (ADR-118). Lo que pasa del tope no viaja, y el archivo y la
+// auditoría lo dicen: la última fila avisa cuántas van de cuántas, y `export.csv` guarda las filas
+// exportadas y el total real. El exporte completo, por lotes, es otro trabajo.
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 
-// La ruta arma el actor del comando con la IP del request (ADR-082 regla 2): fuera de Next, las
-// cabeceras son estas.
+// La ruta arma el actor del comando con la IP del request (ADR-082): fuera de Next, las cabeceras
+// son estas.
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la ruta
-// y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV (DT-384).
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
+// ruta y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV.
 vi.mock("@/shared/admin-kit", async () => {
   const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
     "@/shared/admin-kit/types"

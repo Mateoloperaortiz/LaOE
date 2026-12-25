@@ -28,9 +28,9 @@ import { test } from "./fixtures";
 import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
 import { drenarOutbox } from "./outbox";
 
-// Retos en Mi OE (ADR-067 reglas 3 a 6 y 15): la bandera se prende desde /admin/gamificacion/limites,
-// el admin crea y publica, el miembro participa y su historia queda en el ledger.
-// La bandera vuelve a apagarse sola: el baseline se restaura antes de cada prueba.
+// Retos en Mi OE (ADR-067): la bandera se prende desde /admin/gamificacion/limites, el admin crea y
+// publica, el miembro participa y su historia queda en el ledger. La bandera vuelve a apagarse
+// sola: el baseline se restaura antes de cada prueba.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const ADMIN_STATE = "tests/e2e/.auth/admin.json";
@@ -380,7 +380,7 @@ test("evidencia: quitar de la lista una imagen ya subida la borra del bucket", a
 
   await page.getByRole("button", { name: t("T-1489"), exact: true }).click();
   await expect(preview).toHaveCount(0);
-  // La casa lo borra sin que la pantalla espere la respuesta (ADR-122 regla 20).
+  // La casa lo borra sin que la pantalla espere la respuesta (ADR-122).
   await expect.poll(() => headObject(key)).toBeNull();
 });
 
@@ -395,7 +395,7 @@ test("evidencia: un texto que queda corto sin los espacios de los bordes avisa c
     basePoints: 10,
   });
   await page.goto(`/app/gh-points/retos/${id}`);
-  // El navegador cuenta los espacios y deja enviar; el formulario no (ADR-122 regla 16).
+  // El navegador cuenta los espacios y deja enviar; el formulario no.
   await page.getByLabel(t("T-2428")).fill(`e2e-corto${" ".repeat(EVIDENCE_TEXT_MIN)}`);
   await page.getByRole("button", { name: tList("T-2420")[2] }).click();
   await expect(
@@ -739,8 +739,8 @@ test("conciliación: el admin simula y aplica, y la insignia histórica aparece 
   page,
   browser,
 }) => {
-  // Un hecho viejo del miembro: un Wordle ganado en el término. La conciliación lo recoge
-  // como Palabra a palabra 1 histórica (sin booster ni aviso, ADR-067 regla 11).
+  // Un hecho viejo del miembro: un Wordle ganado en el término. La conciliación lo recoge como
+  // Palabra a palabra 1 histórica (sin booster ni aviso, ADR-067).
   const miembro = await personId(E2E_MEMBER_EMAIL);
   const termId = await currentTermId();
   await seedWordleGame(miembro, termId, "2024-11-05", {

@@ -18,11 +18,11 @@ type Props = {
   createHref: string;
   exportHref: string;
   canCreate: boolean;
-  /** Las columnas de la tabla, para elegir cuáles se ven (ADR-167 regla 4). */
+  /** Las columnas de la tabla, para elegir cuáles se ven (ADR-167). */
   columns?: { key: string; label: string }[];
   /** Las visibles; `null` cuando se ven todas. */
   visibleColumns?: string[] | null;
-  /** Vistas guardadas de esta tabla (ADR-170 regla 1) y cómo guardar la actual. */
+  /** Vistas guardadas de esta tabla (ADR-170) y cómo guardar la actual. */
   views?: {
     items: {
       id: string;
@@ -40,7 +40,7 @@ type Props = {
 };
 
 // GET conserva una URL compartible. Cambiar búsqueda o filtros reinicia la paginación; las columnas
-// elegidas se conservan. Cada filtro activo es una ficha que se quita sola (ADR-167 regla 4).
+// elegidas se conservan. Cada filtro activo es una ficha que se quita sola.
 export function ResourceToolbar({
   basePath,
   q,

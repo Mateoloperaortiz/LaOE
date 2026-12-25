@@ -4,7 +4,7 @@ import { currentSeatAuthority, seatDeciders, seatsDecidedBy } from "@/modules/pe
 import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// Quién decide por un cargo de la junta (ADR-195 regla 2, que generaliza la ADR-193): la titular con
+// Quién decide por un cargo de la junta (ADR-195, que generaliza la ADR-193): la titular con
 // membresía activa; si una VP falta, la Presidencia; si falta la Presidencia, nadie.
 
 beforeEach(truncateAll);

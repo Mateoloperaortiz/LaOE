@@ -22,17 +22,17 @@ import { copyPattern } from "../helpers/copy";
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// Cuántas asambleas obligatorias lleva firmadas una persona y de cuántas, como lo muestra `permanence`
-// en sus cuatro superficies: el Desglose en `/app/permanencia` y en la pestaña Permanencia de la
-// Persona 360 (T-124), la celda «n / total» de la mesa de cumplimiento y la columna «n de total» de
-// su CSV. El Desglose y la mesa hacían esa cuenta cada uno a mano sobre `MandatoryView`, con la
-// fórmula de `requiredTotal` y `attendedRequired` de `participation` (DT-395). Acá queda fijado por
-// valor lo que muestran, antes de que pasen a llamarlas. Las pantallas se montan enteras contra
-// Postgres; solo se reemplaza quién tiene la sesión.
+// Cuántas asambleas obligatorias lleva firmadas una persona y de cuántas, como lo muestra
+// `permanence` en sus cuatro superficies: el Desglose en `/app/permanencia` y en la pestaña
+// Permanencia de la Persona 360 (T-124), la celda «n / total» de la mesa de cumplimiento y la
+// columna «n de total» de su CSV. El Desglose y la mesa hacían esa cuenta cada uno a mano sobre
+// `MandatoryView`, con la fórmula de `requiredTotal` y `attendedRequired` de `participation`. Acá
+// queda fijado por valor lo que muestran, antes de que pasen a llamarlas. Las pantallas se montan
+// enteras contra Postgres; solo se reemplaza quién tiene la sesión.
 //
-// La fuente no es la misma en las cuatro, y eso también queda fijado (ADR-036 regla 5): con el
-// término abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado;
-// con el término cerrado las cuatro leen el snapshot congelado.
+// La fuente no es la misma en las cuatro, y eso también queda fijado (ADR-036): con el término
+// abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado; con el
+// término cerrado las cuatro leen el snapshot congelado.
 
 const session = vi.hoisted(() => ({ member: "", admin: "" }));
 

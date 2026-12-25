@@ -1,5 +1,5 @@
-// Rúbrica de una competencia extra de The Games, sin I/O (ADR-089 regla 7). Cada criterio se califica
-// del 1 al 10 y pesa un porcentaje; el total ponderado se lleva a 100 aunque los pesos no sumen 100, y
+// Rúbrica de una competencia extra de The Games, sin I/O (ADR-089). Cada criterio se califica del 1
+// al 10 y pesa un porcentaje; el total ponderado se lleva a 100 aunque los pesos no sumen 100, y
 // los puntos de la competencia son el total por la escala (× 10 en The Challenge: hasta 1000).
 
 export const RUBRIC_MIN_SCORE = 1;

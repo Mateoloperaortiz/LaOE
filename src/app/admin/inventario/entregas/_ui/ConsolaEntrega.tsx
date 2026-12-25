@@ -91,11 +91,11 @@ function guardarBorrador(key: string, draft: Draft | null) {
   }
 }
 
-// La consola de entregas y devoluciones del CML (ADR-150 reglas 5 y 6, ADR-191 regla 6). Leer un
-// código no mueve nada: lo agrega a la lista con su ubicación y su caja, y el movimiento se guarda al
-// confirmar, con una clave que el servidor no repite. Lo que va en la lista vive también en el
-// teléfono: si se recarga la página o se cae la señal, sigue ahí, y la confirmación pendiente se
-// vuelve a enviar sola cuando vuelve la conexión.
+// La consola de entregas y devoluciones del CML (ADR-150, ADR-191). Leer un código no mueve nada:
+// lo agrega a la lista con su ubicación y su caja, y el movimiento se guarda al confirmar, con una
+// clave que el servidor no repite. Lo que va en la lista vive también en el teléfono: si se recarga
+// la página o se cae la señal, sigue ahí, y la confirmación pendiente se vuelve a enviar sola
+// cuando vuelve la conexión.
 export function ConsolaEntrega({
   reservation,
   places,

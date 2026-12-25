@@ -178,7 +178,7 @@ const CONSOLE_STATUSES = CHECK_IN_STATUSES;
 /**
  * Las etiquetas de fuente (T-596) y de estado (T-597) que la consola en vivo recibe por props, por
  * valor. Son objetos llanos: React no deja pasar a un componente de cliente el `Record` sin
- * prototipo de `tLabels`, y la consola los lee con `labelsFromProps` (ADR-126 regla 5).
+ * prototipo de `tLabels`, y la consola los lee con `labelsFromProps` (ADR-126).
  */
 export function liveConsoleLabels(): {
   sources: Record<string, string>;
@@ -410,8 +410,8 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
   }),
 };
 
-// Recursos de solo lectura para los exportes CSV (ADR-035 regla 17): check-ins, ledger, rankings y
-// asambleas llevan datos personales (step-up y auditoría); las ocasiones no.
+// Recursos de solo lectura para los exportes CSV: check-ins, ledger, rankings y asambleas llevan
+// datos personales (step-up y auditoría); las ocasiones no.
 
 const emptySchema = z.object({});
 type Empty = z.infer<typeof emptySchema>;
@@ -575,7 +575,7 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
         ? [params.filters.board]
         : ["NEW", "VETERAN"];
     const rows: RankingExportRow[] = [];
-    // Los activos se leen una vez para los tableros que se pidan (ADR-123 regla 12).
+    // Los activos se leen una vez para los tableros que se pidan (ADR-123).
     const people = peopleBoards(term.id);
     for (const board of boards) {
       for (const item of await people.rank(board)) {
@@ -702,8 +702,8 @@ export const assembliesResource: ResourceDefinition<AssemblyExportRow, Empty> = 
   }),
 };
 
-// Export de participaciones en retos (ADR-067 regla 16, cabeceras T-2570): lleva datos
-// personales, así que pide step-up y audita como los demás exportes.
+// Export de participaciones en retos (ADR-067, cabeceras T-2570): lleva datos personales, así que
+// pide step-up y audita como los demás exportes.
 
 export const challengeParticipationsResource: ResourceDefinition<
   ChallengeParticipationExportRow,
@@ -746,7 +746,7 @@ export const challengeParticipationsResource: ResourceDefinition<
   }),
 };
 
-// Export de insignias (ADR-067 regla 16): una fila por logro; datos personales → step-up.
+// Export de insignias: una fila por logro; datos personales → step-up.
 
 const achievementColumns = tList("T-2571");
 
@@ -787,7 +787,7 @@ export const achievementsResource: ResourceDefinition<AchievementExportRow, Empt
   }),
 };
 
-// Alias legados (ADR-018, ADR-035 regla 3): vive aquí porque el destino es una ocasión.
+// Alias legados (ADR-018): vive aquí porque el destino es una ocasión.
 
 const [aliasesPlural, aliasesSingular] = tList("T-658");
 const aliasColumns = tList("T-659");

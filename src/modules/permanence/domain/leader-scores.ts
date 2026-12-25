@@ -16,8 +16,8 @@ import { leaderScore, manualCredit, permanenceRule } from "../schema";
 import { getRule, rulesWhere, type TableRef } from "./rules";
 
 // Puntajes del líder (ADR-026) y créditos manuales de GH (ADR-025): siempre acotados al peso del
-// criterio, con observación o motivo, y con recompute de la persona. El líder solo puntúa criterios de
-// la tabla que autorizó la página (ADR-036 regla 7, ADR-072).
+// criterio, con observación o motivo, y con recompute de la persona. El líder solo puntúa criterios
+// de la tabla que autorizó la página (ADR-036, ADR-072).
 
 export const leaderScoreInputSchema = z.object({
   ruleId: z.string().min(1),
@@ -28,8 +28,8 @@ export const leaderScoreInputSchema = z.object({
 type LeaderScoreInput = z.infer<typeof leaderScoreInputSchema>;
 
 /**
- * Los nombres son solo para el texto del error. Que la persona esté en el comité no llega de afuera:
- * lo lee el comando en su transacción (ADR-122 regla 2).
+ * Los nombres son solo para el texto del error. Que la persona esté en el comité no llega de
+ * afuera: lo lee el comando en su transacción (ADR-122).
  */
 interface LeaderScoreContext {
   personName: string;
@@ -57,7 +57,7 @@ export async function scoreCriterion(
   if (context.closed) {
     throw new DomainError(t("T-834"));
   }
-  // Un criterio de otra tabla o de otro término responde igual que uno inexistente (ADR-072).
+  // Un criterio de otra tabla o de otro término responde igual que uno inexistente.
   const [rule] = await ctx.tx
     .select()
     .from(permanenceRule)
@@ -65,9 +65,9 @@ export async function scoreCriterion(
   if (!rule || rule.computation !== "LEADER_SCORE") {
     throw new DomainError(t("T-777"));
   }
-  // ADR-122 regla 2: que la persona esté en el roster del comité se lee aquí, con el comité y el
-  // término de la regla, que ya salió filtrada por la tabla de la página. La tabla general no tiene
-  // comité y por eso no tiene a quién puntuar.
+  // ADR-122: que la persona esté en el roster del comité se lee aquí, con el comité y el término de
+  // la regla, que ya salió filtrada por la tabla de la página. La tabla general no tiene comité y
+  // por eso no tiene a quién puntuar.
   const inCommittee =
     rule.committeeId !== null &&
     (await isInInternalRoster(ctx.tx, input.personId, {
@@ -249,8 +249,8 @@ export async function listManualCredits(
 // Wrappers: leen el término y, en los créditos de GH, la regla antes de la transacción.
 
 /**
- * `ref` es la tabla del comité que autorizó la página (ADR-072). `names` trae solo los nombres para
- * el texto del error: que la persona sea del comité lo lee el comando (ADR-122 regla 2).
+ * `ref` es la tabla del comité que autorizó la página. `names` trae solo los nombres para el texto
+ * del error: que la persona sea del comité lo lee el comando.
  */
 export async function scoreCriterionAs(
   actor: Actor,

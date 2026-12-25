@@ -35,10 +35,11 @@ import {
   type TermFacts,
 } from "./permanence-pure";
 
-// Cargadores de hechos (ADR-036 regla 5): todo lo que el cálculo necesita, leído en serie (pool de
-// diez) desde los módulos por su API pública y desde las tablas propias. Acá se lee y se arma; lo
-// que se decide con lo leído vive en `permanence-pure.ts`: con qué estado, condición de nuevo y prueba
-// llega la persona lo dice `personStanding`. Quién es nuevo ya viene decidido en el roster de `people`.
+// Cargadores de hechos (ADR-036): todo lo que el cálculo necesita, leído en serie (pool de diez)
+// desde los módulos por su API pública y desde las tablas propias. Acá se lee y se arma; lo que se
+// decide con lo leído vive en `permanence-pure.ts`: con qué estado, condición de nuevo y prueba
+// llega la persona lo dice `personStanding`. Quién es nuevo ya viene decidido en el roster de
+// `people`.
 
 export async function loadPermanenceConfig(
   termCode?: string,
@@ -108,7 +109,7 @@ export async function loadRules(termId: string, exec: Executor = getDb()) {
 
 /**
  * Los hechos del término: reglas, ocasiones, grupos y configuración; null si el término no existe.
- * Quien ya leyó el término lo pasa entero y no se vuelve a leer (ADR-121 regla 11).
+ * Quien ya leyó el término lo pasa entero y no se vuelve a leer (ADR-121).
  */
 export function loadTermFacts(term: TermRow, exec?: Executor): Promise<TermFacts>;
 export function loadTermFacts(
@@ -217,7 +218,7 @@ export async function loadPeopleFacts(
     listApprovedCheckInsForPersonInTerm,
     listApprovedCheckInsForTerm,
   );
-  // Ocasiones con excusa aceptada (ADR-060 regla 5): no cuentan como falta.
+  // Ocasiones con excusa aceptada (ADR-060): no cuentan como falta.
   const excused = await occasionsByPerson(
     termId,
     personIds,
@@ -225,7 +226,7 @@ export async function loadPeopleFacts(
     listExcusedCheckInsForPersonInTerm,
     listExcusedCheckInsForTerm,
   );
-  // Sanciones vivas al cerrar el término (ADR-060 regla 6).
+  // Sanciones vivas al cerrar el término.
   const warned = await listExpulsionWarnings(facts.term.endsOn, ids, db);
   const memberships = await db
     .select({
@@ -277,11 +278,11 @@ export async function loadPeopleFacts(
     list.push(bonus);
     bonuses.set(personId, list);
   }
-  // El requisito «del término» sale de las ocasiones que ya se leyeron, con la misma función que usa
-  // `participation` para su mesa de asambleas (ADR-123 regla 13).
+  // El requisito «del término» sale de las ocasiones que ya se leyeron, con la misma función que
+  // usa `participation` para su mesa de asambleas (ADR-123).
   const fallback: AssemblyRequirementFact = termAssemblyRequirement(facts.term, facts.occasions);
-  // Solo los ajustes de las personas pedidas: antes se leía el cumplimiento de todos los activos de la
-  // OE para quedarse con el requisito de cada una (ADR-121 regla 3).
+  // Solo los ajustes de las personas pedidas: antes se leía el cumplimiento de todos los activos de
+  // la OE para quedarse con el requisito de cada una.
   const adjustments = await assemblyAdjustmentsFor(termId, ids, db);
   return ids.map((personId) => {
     const rows = roster.get(personId) ?? [];

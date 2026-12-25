@@ -10,10 +10,10 @@ import { t, tLabels } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// ADR-195 (que reemplaza la ADR-122 regla 1 para el aval de evento): el aval lo decide la Presidencia
-// por su cargo, de cualquier comité y sin pasar por la página de un presupuesto. Ni ADMIN ni otra VP lo
-// deciden. Rechazar exige el motivo. A la Presidencia le llega un aviso cuando se pide, y a quien lo
-// pidió, otro cuando se decide.
+// ADR-195 (que reemplaza la ADR-122 para el aval de evento): el aval lo decide la Presidencia por
+// su cargo, de cualquier comité y sin pasar por la página de un presupuesto. Ni ADMIN ni otra VP lo
+// deciden. Rechazar exige el motivo. A la Presidencia le llega un aviso cuando se pide, y a quien
+// lo pidió, otro cuando se decide.
 
 const admin = { personId: null, ip: null };
 const presidencia = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;

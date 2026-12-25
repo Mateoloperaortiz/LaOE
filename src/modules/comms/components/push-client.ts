@@ -1,4 +1,4 @@
-// Helpers del navegador para el push (ADR-038 reglas 4 y 5): solo corren en componentes cliente.
+// Helpers del navegador para el push (ADR-038): solo corren en componentes cliente.
 
 const SW_PATH = "/sw.js";
 
@@ -64,10 +64,11 @@ async function postSubscription(
 }
 
 /**
- * Registra la suscripción de este navegador para quien tiene la sesión. Si el servidor responde que el
- * endpoint ya es de otra persona (otra cuenta activó las notificaciones acá), la casa no lo reasigna
- * (ADR-113 regla 6): el navegador suelta esa suscripción, pide una nueva, que trae su propio endpoint,
- * y registra esa. La anterior deja de existir en el servicio de push y se borra sola en el próximo envío.
+ * Registra la suscripción de este navegador para quien tiene la sesión. Si el servidor responde que
+ * el endpoint ya es de otra persona (otra cuenta activó las notificaciones acá), la casa no lo
+ * reasigna (ADR-113): el navegador suelta esa suscripción, pide una nueva, que trae su propio
+ * endpoint, y registra esa. La anterior deja de existir en el servicio de push y se borra sola en
+ * el próximo envío.
  */
 export async function saveSubscription(
   registration: ServiceWorkerRegistration,

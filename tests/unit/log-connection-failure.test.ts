@@ -5,9 +5,9 @@ import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
-// A dónde iba una conexión que no abrió no sale en el registro (DT-295 inciso k, ADR-120 regla 10).
-// Los errores tienen la forma que les da Node: el destino en el mensaje y, aparte, en `address`,
-// `port` y `hostname`. Con el PostgreSQL de verdad: `tests/integration/log-connection-failure.test.ts`.
+// A dónde iba una conexión que no abrió no sale en el registro (DT-295 inciso k, ADR-120). Los
+// errores tienen la forma que les da Node: el destino en el mensaje y, aparte, en `address`, `port`
+// y `hostname`. Con el PostgreSQL de verdad: `tests/integration/log-connection-failure.test.ts`.
 
 const refused = (address: string) =>
   Object.assign(new Error(`connect ECONNREFUSED ${address}:5432`), {

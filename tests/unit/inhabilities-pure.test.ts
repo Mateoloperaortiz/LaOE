@@ -7,7 +7,7 @@ import {
 } from "@/modules/people/domain/inhabilities-pure";
 import { tLabels, tList } from "@/shared/copy";
 
-// Inhabilidades y topes (Regl. art. 11 y 27 par. 3 y 4; ADR-060 regla 11).
+// Inhabilidades y topes (Regl. art. 11 y 27 par. 3 y 4; ADR-060).
 
 const base = { hasBoardAppointment: false, isNew: false, officeBan: false };
 const general = (scopeId: string, coDirector = false): HeldRole => ({

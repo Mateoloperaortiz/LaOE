@@ -12,8 +12,8 @@ type Props = {
   className?: string | undefined;
 };
 
-// Barra de progreso de la marca (fase 4): sobre la tinta suave, relleno azul o amarillo según se
-// alcance el umbral, y una marca vertical navy en el umbral. Solo tokens; funciona en claro y oscuro.
+// Barra de progreso de la marca: sobre la tinta suave, relleno azul o amarillo según se alcance el
+// umbral, y una marca vertical navy en el umbral. Solo tokens; funciona en claro y oscuro.
 export function Progreso({ valor, maximo, umbral, nombre, etiqueta, className = "" }: Props) {
   const max = maximo > 0 ? maximo : 1;
   const ancho = Math.max(0, Math.min(100, (valor / max) * 100));

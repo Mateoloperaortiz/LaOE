@@ -6,8 +6,8 @@ import { getMembershipRef } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 
-// Calendario personal (ADR-038 regla 12): sin sesión, con el token de Ajustes; solo activos y
-// honorarios. Compone las ediciones de miembros y las ocasiones del término que le tocan a la persona.
+// Calendario personal (ADR-038): sin sesión, con el token de Ajustes; solo activos y honorarios.
+// Compone las ediciones de miembros y las ocasiones del término que le tocan a la persona.
 
 export const dynamic = "force-dynamic";
 

@@ -15,9 +15,9 @@ import {
   requireEditionTerm,
 } from "@/modules/people";
 
-// Mesa directiva de una edición (ADR-060 regla 9): ADMIN registra el resultado de la elección de la
+// Mesa directiva de una edición (ADR-060): ADMIN registra el resultado de la elección de la
 // Asamblea; el cargo queda en el término que contiene la fecha de la edición, y si ese término
-// todavía no existe no se nombra (ADR-118 regla 9).
+// todavía no existe no se nombra (ADR-118).
 
 const ID = /^[a-z0-9-]{10,40}$/;
 const idSchema = z.string().regex(ID);

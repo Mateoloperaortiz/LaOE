@@ -19,7 +19,7 @@ import { type GhSnapshot, ghManifestSchema, planGhImport } from "../../scripts/l
 //     no del bloque U+0300 a U+036F;
 //   - un acento suelto (´, U+00B4), el que deja una tecla muerta: es un diacrítico, pero no una marca;
 //   - un unidor de grafemas (U+034F): es del bloque y es marca, pero no es un diacrítico.
-// Desde DT-332 (ADR-123 regla 18) los ocho quitan lo mismo, toda marca: los dos primeros y el tercero
+// Desde DT-332 (ADR-123) los ocho quitan lo mismo, toda marca: los dos primeros y el tercero
 // salen en todos, y el acento suelto no sale en ninguno. Las celdas que cambiaron son las de la
 // contraseña, el roster (dos veces) y los grupos, que quitaban solo el bloque, y las del selector
 // múltiple del admin, que quitaba los diacríticos. Qué texto cambia y cuál no, por la función que
@@ -153,8 +153,8 @@ describe("quitar acentos, sitio por sitio", () => {
   });
 
   it("el nombre se lee igual que la contraseña: uno partido por una marca de fuera del bloque ya no cuenta como dos trozos, y la clave que lleva solo uno pasa", () => {
-    // El caso al revés de ADR-123 regla 18: con solo el bloque, la marca quedaba y partía el nombre
-    // en «rosa» y «linda»; sin ella es un solo trozo, «rosalinda». Ningún nombre real la trae.
+    // El caso al revés de ADR-123: con solo el bloque, la marca quedaba y partía el nombre en
+    // «rosa» y «linda»; sin ella es un solo trozo, «rosalinda». Ningún nombre real la trae.
     const context = { email: "otra@eafit.edu.co", names: [`Rosa${ARROW}linda`] };
     expect(checkPassword("una-rosa-azul-2026", context)).toBeNull();
     expect(checkPassword("una-linda-clave-2026", context)).toBeNull();

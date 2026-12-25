@@ -1,5 +1,5 @@
-// Las casillas de selección de una tabla de trabajo pertenecen a un formulario por su atributo `form`, no
-// por estar adentro de él. `form.elements` las trae a todas, estén donde estén (tramo R6-B).
+// Las casillas de selección de una tabla de trabajo pertenecen a un formulario por su atributo
+// `form`, no por estar adentro de él. `form.elements` las trae a todas, estén donde estén.
 
 export function rowCheckboxes(formId: string, name: string): HTMLInputElement[] {
   const form = document.getElementById(formId);

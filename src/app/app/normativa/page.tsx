@@ -13,7 +13,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { Vacio } from "../_ui/Vacio";
 
-// Normativa (ADR-034 regla 9): los documentos publicados y un buscador sobre sus artículos.
+// Normativa (ADR-034): los documentos publicados y un buscador sobre sus artículos.
 
 export const metadata: Metadata = { title: t("T-389") };
 

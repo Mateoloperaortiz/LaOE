@@ -3,10 +3,9 @@ import { insertTargets, looseInserts } from "../../scripts/lib/test-suite-metric
 import { countByKey, expectReasonedOnce, sourceFiles } from "../helpers/ratchet";
 
 // La siembra de las pruebas pasa por la fábrica de `tests/factories`, que comparten integración y
-// E2E (DT-013, ADR-124 reglas 5 y 6). Una fila escrita a mano en una prueba puede armar un estado que
-// ningún comando deja, y la prueba queda en verde sobre algo imposible. Por eso esta prueba lee el
-// código: fuera de la fábrica no admite un `.insert(` ni un `insert into` que no esté en su lista de
-// excepciones.
+// E2E (ADR-124). Una fila escrita a mano en una prueba puede armar un estado que ningún comando
+// deja, y la prueba queda en verde sobre algo imposible. Por eso esta prueba lee el código: fuera
+// de la fábrica no admite un `.insert(` ni un `insert into` que no esté en su lista de excepciones.
 //
 // `EXCEPTIONS` es para el estado que ningún comando produce y que la prueba arma a propósito, y para
 // la escritura que no es siembra. Cada una lleva su razón. No hay otra lista ni un techo: la de

@@ -13,8 +13,8 @@ import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Vacio } from "../../_ui/Vacio";
 
-// Retos del miembro (ADR-067 regla 3): los del semestre actual filtrados por su público y por
-// su entrega. Con la bandera apagada la ruta vuelve al resumen.
+// Retos del miembro (ADR-067): los del semestre actual filtrados por su público y por su entrega.
+// Con la bandera apagada la ruta vuelve al resumen.
 
 export const metadata: Metadata = { title: t("T-2406") };
 

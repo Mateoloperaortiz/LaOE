@@ -59,9 +59,9 @@ export async function saveMacroeventMemberAs(
       eq(workGroupMembership.personId, input.personId),
     );
     const [before] = await ctx.tx.select().from(workGroupMembership).where(match);
-    // Entrar y volver van por el mismo camino que en las demás pantallas (ADR-116 regla 5; ADR-119
-    // regla 21): quien había salido vuelve a su pertenencia con la fecha de ingreso que tenía y
-    // pendiente de una evaluación nueva, y la anterior queda en la auditoría de su regreso.
+    // Entrar y volver van por el mismo camino que en las demás pantallas (ADR-116, ADR-119): quien
+    // había salido vuelve a su pertenencia con la fecha de ingreso que tenía y pendiente de una
+    // evaluación nueva, y la anterior queda en la auditoría de su regreso.
     if (!before || before.leftAt) {
       await addMembers(ctx, groupId, [input.personId], { statuses });
     }

@@ -22,7 +22,7 @@ import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factori
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Step-up con la contraseña propia y contraseña desde Ajustes (ADR-051, reglas 7 y 8).
+// Step-up con la contraseña propia y contraseña desde Ajustes (ADR-051).
 
 const db = () => getDb();
 const CLAVE = "trapecio verde 41";
@@ -237,7 +237,7 @@ describe("setOwnPassword", () => {
   });
 });
 
-// El contador de quien tiene sesión es de la persona y no del correo (ADR-114, regla 2).
+// El contador de quien tiene sesión es de la persona y no del correo (ADR-114).
 describe("fallos de contraseña de quien tiene sesión", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);

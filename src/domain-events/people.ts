@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `people`. Los estados, clases y propósitos viajan como texto (ADR-084 regla 5): un
+// Eventos que emite `people`. Los estados, clases y propósitos viajan como texto (ADR-084): un
 // valor nuevo en un enum de la base no debe dejar eventos en dead letter.
 
 const id = z.string().min(1);
@@ -133,19 +133,19 @@ export const sanctionRevoked = defineEvent(
   person.extend({ sanctionId: id, termId: id, kind: z.string(), reason: z.string() }),
 );
 
-/** Escribir en el Google Calendar de la junta una fecha que nació en la casa (ADR-197 regla 6). */
+/** Escribir en el Google Calendar de la junta una fecha que nació en la casa (ADR-197). */
 export const boardCalendarPush = defineEvent("board-calendar.push", z.object({ eventId: id }));
 
 /**
- * Una reunión de la junta cambió de hora o se quitó, desde la casa o desde Google. Los cruces que la
- * incluyen se vuelven a mirar (ADR-206 regla 3).
+ * Una reunión de la junta cambió de hora o se quitó, desde la casa o desde Google. Los cruces que
+ * la incluyen se vuelven a mirar (ADR-206).
  */
 export const boardCalendarChanged = defineEvent(
   "board-calendar.changed",
   z.object({ eventId: id }),
 );
 
-/** El programado que lee de Google lo que cambió en el calendario de la junta (ADR-197 regla 6). */
+/** El programado que lee de Google lo que cambió en el calendario de la junta. */
 export const boardCalendarPull = defineEvent(
   "board-calendar.pull",
   z.object({ at: z.string().optional() }),

@@ -12,10 +12,10 @@ import { logger } from "@/shared/log";
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 
 // Un fallo al conectar con la base, como lo registran el poller y el programador (DT-295 inciso k,
-// ADR-120 regla 10). Los errores son los de verdad: un pool contra un puerto cerrado y contra el
-// PostgreSQL de las pruebas con una base y un usuario que no existen. Por una consulta suelta llegan
-// envueltos por Drizzle; por una transacción, crudos, con lo que Node les cuelga. Lo que PostgreSQL
-// le responde a una conexión que ya se autenticó (un tope, una base cerrada, un rol sin permiso) pide
+// ADR-120). Los errores son los de verdad: un pool contra un puerto cerrado y contra el PostgreSQL
+// de las pruebas con una base y un usuario que no existen. Por una consulta suelta llegan envueltos
+// por Drizzle; por una transacción, crudos, con lo que Node les cuelga. Lo que PostgreSQL le
+// responde a una conexión que ya se autenticó (un tope, una base cerrada, un rol sin permiso) pide
 // roles y bases propios: `log-connection-refusals.test.ts`.
 
 const USER = "usuario_sintetico_c8";
@@ -108,7 +108,7 @@ describe("un fallo al conectar con la base en el registro", () => {
         }
       }
       expect(error instanceof DrizzleQueryError).toBe(how === "consulta");
-      // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119 regla 16).
+      // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119).
       const stored = withoutQueryValues(error, error.message);
       for (const written of [USER, DATABASE, "127.0.0.1", VALUE]) {
         expect(stored).not.toContain(written);

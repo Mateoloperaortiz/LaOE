@@ -15,7 +15,7 @@ import { truncateAll } from "./db";
 
 const db = () => getDb();
 
-/** Un reloj quieto en el instante dado: el poller recibe su reloj como función (ADR-118 regla 2). */
+/** Un reloj quieto en el instante dado: el poller recibe su reloj como función (ADR-118). */
 const at = (instant: Date) => () => instant;
 
 describe("poller del outbox", () => {
@@ -109,7 +109,7 @@ describe("poller del outbox", () => {
 
   // Drizzle repite los parámetros en el mensaje de su error («Failed query: … params: …»), y ese
   // mensaje es el que se guarda en `last_error`: queda en la base, entra a los respaldos y se ve en
-  // /admin/sistema/jobs (ADR-119 regla 16).
+  // /admin/sistema/jobs (ADR-119).
   it("el último error de un evento no guarda los valores de la consulta que falló: queda el SQL con sus marcadores, y el código sigue en el registro", async () => {
     const email = "valor.privado@eafit.edu.co";
     registerHandler("test.query", async () => {
@@ -470,8 +470,8 @@ describe("poller del outbox", () => {
   describe("el proceso muere con el evento tomado", () => {
     const DAY = 24 * 60 * 60_000;
 
-    // La conexión que estas pruebas cierran está prestada: su `error` lo oye el oyente por conexión de
-    // `db/client.ts` (ADR-119 regla 13). Sin él, cada una dejaba una excepción sin atrapar (DT-238).
+    // La conexión que estas pruebas cierran está prestada: su `error` lo oye el oyente por conexión
+    // de `db/client.ts`. Sin él, cada una dejaba una excepción sin atrapar.
 
     /**
      * Lo que le pasa a la fila cuando el proceso muere a mitad de un handler: PostgreSQL cierra la
@@ -581,8 +581,8 @@ describe("poller del outbox", () => {
       expect(await processOne(at(start))).toBe("idle");
       expect(runs).toBe(1);
 
-      // Sigue su cuenta y, gastados los cinco, va a dead letter con su clave, que es lo que mira quien
-      // la reintenta (ADR-113 regla 8).
+      // Sigue su cuenta y, gastados los cinco, va a dead letter con su clave, que es lo que mira
+      // quien la reintenta (ADR-113).
       for (let i = 1; i < 5; i += 1) {
         await expect(processOne(at(new Date(start.getTime() + DAY * i)))).rejects.toThrow();
       }
@@ -851,7 +851,7 @@ describe("poller del outbox", () => {
           .filter((type) => getHandlers(type).length === 0)
           .map((type) => `${entry.name}: ${type}`),
       );
-    // La lista sale del calendario (DT-018): un programado nuevo entra solo a esta prueba.
+    // La lista sale del calendario: un programado nuevo entra solo a esta prueba.
     expect(SCHEDULE.flatMap((entry) => entry.events).length).toBeGreaterThan(0);
     expect(withoutHandler(SCHEDULE)).toEqual([]);
     // Y muerde: el programado que nadie atiende queda señalado, y solo ese.

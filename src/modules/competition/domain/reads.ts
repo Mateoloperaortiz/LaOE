@@ -99,8 +99,10 @@ export interface CaptainRow {
   phone: string | null;
 }
 
-/** Los capitanes con su celular (ADR-095), por número de equipo y puesto. Solo para la operación de
- *  la competencia: nunca para la vitrina. */
+/**
+ * Los capitanes con su celular, por número de equipo y puesto. Solo para la operación de
+ *  la competencia: nunca para la vitrina.
+ */
 export async function listCaptains(competitionId: string): Promise<CaptainRow[]> {
   return getDb()
     .select({
@@ -273,7 +275,7 @@ export interface MatchupView {
   official: Outcome | null;
   /** Con poderes, el desglose del resultado vigente. */
   powerDetail: PowerDetail | null;
-  /** Cuándo se cerraron los poderes (ADR-098 regla 4, ADR-106). */
+  /** Cuándo se cerraron los poderes (ADR-106). */
   startedAt: Date | null;
   notes: string;
 }
@@ -471,7 +473,7 @@ export async function getRotation(
   return { ...rotation, matchups: await matchupsOf([rotation.id]) };
 }
 
-/** La rotación en curso y la que sigue (ADR-118 regla 28), con sus enfrentamientos. */
+/** La rotación en curso y la que sigue (ADR-118), con sus enfrentamientos. */
 export async function getLiveRotations(
   competitionId: string,
 ): Promise<{ current: RotationView | null; next: RotationView | null }> {
@@ -573,7 +575,7 @@ export async function listStandings(competitionId: string): Promise<Standings> {
       day: competitionRotation.day,
       teamAId: competitionMatchup.teamAId,
       teamBId: competitionMatchup.teamBId,
-      // Ganados, empatados y perdidos cuentan con el resultado oficial (ADR-098 regla 5).
+      // Ganados, empatados y perdidos cuentan con el resultado oficial.
       outcome: sql<Outcome>`coalesce(${competitionResult.officialOutcome}, ${competitionResult.outcome})`,
     })
     .from(competitionResult)
@@ -781,9 +783,11 @@ export async function listAnnouncements(
 
 // --- Juez ----------------------------------------------------------------------------------------
 
-/** Lo que ve un juez: sus bases, los enfrentamientos de la rotación en curso en ellas y, en cada uno,
- *  los poderes registrados y las tarjetas disponibles (ADR-098). También el aviso cuando le falta
- *  registrar y las rotaciones cerradas que quedaron sin su resultado (ADR-105). */
+/**
+ * Lo que ve un juez: sus bases, los enfrentamientos de la rotación en curso en ellas y, en cada uno,
+ *  los poderes registrados y las tarjetas disponibles. También el aviso cuando le falta
+ *  registrar y las rotaciones cerradas que quedaron sin su resultado (ADR-105).
+ */
 export async function judgeView(competitionId: string, personId: string) {
   const db = getDb();
   const own = await db
@@ -845,8 +849,10 @@ interface BaseCrew {
   VAR: string[];
 }
 
-/** El apoyo de unas bases, solo con nombres, para la pantalla del líder (ADR-101). Las bases salen
- *  de las filas de juez de quien mira: el apoyo nunca decide qué se ve. */
+/**
+ * El apoyo de unas bases, solo con nombres, para la pantalla del líder. Las bases salen
+ *  de las filas de juez de quien mira: el apoyo nunca decide qué se ve.
+ */
 async function baseCrew(baseIds: string[]): Promise<Map<string, BaseCrew>> {
   if (baseIds.length === 0) return new Map();
   const rows = await getDb()
@@ -959,9 +965,11 @@ export async function creditBalances(competitionId: string): Promise<Map<string,
   return new Map(rows.map((row) => [row.teamId, row.total]));
 }
 
-/** Los puntos de apuestas que cada equipo suma a la general (ADR-104): el saldo, sin descontar lo
+/**
+ * Los puntos de apuestas que cada equipo suma a la general: el saldo, sin descontar lo
  *  apostado en apuestas que todavía no se resuelven ni se cancelan. Va en una sola consulta para que
- *  una apuesta que entra durante la lectura no se cuente a medias. */
+ *  una apuesta que entra durante la lectura no se cuente a medias.
+ */
 async function standingCredits(competitionId: string): Promise<Map<string, number>> {
   const rows = await getDb()
     .select({

@@ -4,8 +4,8 @@ import { competitionTeam } from "../schema";
 import { getCompetitionBySlug, listRouteStops } from "./reads";
 import { ROUTE_VERSION, type TeamRoute, teamRouteSchema } from "./route-pure";
 
-// El recorrido público de un equipo (ADR-097). Como la vitrina (ADR-090 regla 3), el proceso guarda
-// el último resultado 3 segundos por equipo y comparte la consulta en curso.
+// El recorrido público de un equipo (ADR-097). Como la vitrina (ADR-090), el proceso guarda el
+// último resultado 3 segundos por equipo y comparte la consulta en curso.
 
 const MEMO_MS = 3000;
 
@@ -16,8 +16,10 @@ interface Entry {
 
 const memo = new Map<string, Entry>();
 
-/** Al guardar se suelta lo vencido (ADR-122 regla 10). El slug lo escribe quien pide: sin esto, cada
- *  uno que no existe dejaba una entrada hasta el reinicio. Lo vencido ya no le ahorra nada a nadie. */
+/**
+ * Al guardar se suelta lo vencido (ADR-122). El slug lo escribe quien pide: sin esto, cada
+ *  uno que no existe dejaba una entrada hasta el reinicio. Lo vencido ya no le ahorra nada a nadie.
+ */
 function dropExpired(now: Date): void {
   for (const [key, entry] of memo) {
     if (now.getTime() - entry.at >= MEMO_MS) memo.delete(key);

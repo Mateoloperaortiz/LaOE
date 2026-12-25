@@ -33,8 +33,9 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Recompute por outbox (ADR-036 regla 5): clave por persona o por término, snapshot igual a la función
-// pura, sin recalcular términos cerrados ni filas congeladas; la vista en vivo coincide con el snapshot.
+// Recompute por outbox (ADR-036): clave por persona o por término, snapshot igual a la función
+// pura, sin recalcular términos cerrados ni filas congeladas; la vista en vivo coincide con el
+// snapshot.
 
 async function pending(eventType: string, dedupeKey?: string): Promise<number> {
   const [row] = await getDb()

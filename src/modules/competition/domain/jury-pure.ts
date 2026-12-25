@@ -14,7 +14,7 @@ import { cleanTeamName, splitLine, teamKey } from "./schedule-import-pure";
 
 export const MAX_JURY_TEXT = 20_000;
 export const MAX_JUDGE_NAME = 60;
-/** Los puntos del podio de The Challenge, del primero al tercero (ADR-100). */
+/** Los puntos del podio de The Challenge, del primero al tercero. */
 export const PODIUM_POINTS = [2000, 1000, 500] as const;
 
 export type JuryProblem =
@@ -158,7 +158,7 @@ export function juryRanking(
   return [...graded, ...ungraded];
 }
 
-/** Si un empate toca el podio: lo decide la organización (ADR-100). */
+/** Si un empate toca el podio: lo decide la organización. */
 export function podiumTie(ranking: readonly JuryTeamResult[]): boolean {
   return ranking.some(
     (result) => result.tied && result.rank !== null && result.rank <= PODIUM_POINTS.length,

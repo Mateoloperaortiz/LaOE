@@ -5,10 +5,10 @@ import { countByKey, expectReasonedOnce, sourceFiles, type TextFile } from "../h
 // deja una baja y lanza si la persona no es egresada) o del comando de la baja (`endMembershipAs`).
 // Un `update(membership)` suelto que le escribe `status: "INACTIVE"` arma lo que ninguna baja deja:
 // sin último semestre, con la época del carné sin subir y la persona todavía de miembro, y la prueba
-// queda en verde sobre eso (DT-382, ADR-128 regla 7). Por eso esta prueba lee el código: fuera de la
+// queda en verde sobre eso (ADR-128). Por eso esta prueba lee el código: fuera de la
 // fábrica no admite esa escritura si no está en su lista de excepciones.
 //
-// Lo mismo vale para la fecha de salida (DT-397, ADR-129 regla 10): la escribe la baja, y la fábrica
+// Lo mismo vale para la fecha de salida (ADR-129): la escribe la baja, y la fábrica
 // la recibe en `exit.endedAt`. Un `update` suelto que la reescribe puede dejar a alguien saliendo
 // antes de su término de ingreso, como pasaba en `tests/integration/alumni.test.ts`.
 //

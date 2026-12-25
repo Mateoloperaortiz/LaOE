@@ -22,9 +22,9 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// El seguimiento de un macroevento (ADR-197 regla 5): la Presidencia guarda el plan del mes y las
-// reuniones con Desarrollo Estudiantil; cada cargo de la mesa entrega su empalme, con las preguntas
-// generales y las propias del cargo; sin todos los empalmes el seguimiento no se cierra, y la mesa de la
+// El seguimiento de un macroevento (ADR-197): la Presidencia guarda el plan del mes y las reuniones
+// con Desarrollo Estudiantil; cada cargo de la mesa entrega su empalme, con las preguntas generales
+// y las propias del cargo; sin todos los empalmes el seguimiento no se cierra, y la mesa de la
 // edición siguiente recibe el empalme de su cargo.
 
 const guard = (index: number) => tList("T-5136")[index] ?? "";

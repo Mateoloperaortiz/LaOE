@@ -17,9 +17,9 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { StarFilledIcon } from "@/shared/ui/icons/StarFilledIcon";
 import { StarIcon } from "@/shared/ui/icons/StarIcon";
 
-// Favoritos y Recientes de la Operación (ADR-167 regla 3): la estrella de la barra superior fija la
-// pantalla que se mira, con sus filtros, y la barra lateral muestra lo fijado y las últimas visitas.
-// Viven en el navegador: si no hay almacenamiento, no aparecen y nada más cambia.
+// Favoritos y Recientes de la Operación (ADR-167): la estrella de la barra superior fija la
+// pantalla que se mira, con sus filtros, y la barra lateral muestra lo fijado y las últimas
+// visitas. Viven en el navegador: si no hay almacenamiento, no aparecen y nada más cambia.
 
 const CHANGE = "oe-operacion-fijadas";
 const ALWAYS_THERE = new Set(["/admin", "/admin/mesa"]);

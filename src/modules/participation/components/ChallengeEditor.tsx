@@ -7,9 +7,9 @@ import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { CHALLENGE_KINDS, type ChallengeAudience, type ChallengeKind } from "../gamification-types";
 
-// Editor del admin para retos (ADR-067 reglas 2 y 3): serializa las preguntas como JSON en un
-// input oculto y deja solo título y descripción editables cuando el reto ya está publicado.
-// Un control deshabilitado no viaja en el formulario: los congelados van también como ocultos.
+// Editor del admin para retos (ADR-067): serializa las preguntas como JSON en un input oculto y
+// deja solo título y descripción editables cuando el reto ya está publicado. Un control
+// deshabilitado no viaja en el formulario: los congelados van también como ocultos.
 
 export interface ChallengeQuestionDraft {
   prompt: string;

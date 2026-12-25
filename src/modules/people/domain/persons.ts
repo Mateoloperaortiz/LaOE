@@ -421,11 +421,12 @@ export async function getPersonRecord(
 }
 
 /**
- * Para quien va a escribir texto que la persona aportó (ADR-114 regla 4): dice si ya fue anonimizada
- * y la toma con candado compartido de fila hasta el fin de la transacción. `anonymizePerson` la toma
+ * Para quien va a escribir texto que la persona aportó (ADR-114): dice si ya fue anonimizada y la
+ * toma con candado compartido de fila hasta el fin de la transacción. `anonymizePerson` la toma
  * `for update`, así que se serializan: o la anonimización ya pasó y se ve aquí, o espera a que esta
- * transacción termine y su aviso encuentra el texto ya escrito. Compartido y no `for update`: no hace
- * cola con quien solo referencia a la persona por clave foránea. `null` si la persona no existe.
+ * transacción termine y su aviso encuentra el texto ya escrito. Compartido y no `for update`: no
+ * hace cola con quien solo referencia a la persona por clave foránea. `null` si la persona no
+ * existe.
  */
 export async function lockPersonAnonymization(
   tx: Tx,

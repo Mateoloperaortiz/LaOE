@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
-// Pastilla para filtros (ADR-163 regla 6). La elegida va con el color de la acción y las demás con
-// relleno de control. Se anuncia con `aria-pressed`, así que el color no es la única señal.
+// Pastilla para filtros (ADR-163). La elegida va con el color de la acción y las demás con relleno
+// de control. Se anuncia con `aria-pressed`, así que el color no es la única señal.
 
 type Area = "mi-oe" | "operacion";
 

@@ -14,8 +14,8 @@ import { test } from "./fixtures";
 import { E2E_CLOSING_TERM, E2E_MEMBER_EMAIL } from "./global-setup";
 import { drenarOutbox } from "./outbox";
 
-// Tablas de permanencia (ADR-036 regla 3): GH carga la referencia sobre el término de pruebas, crea
-// un criterio de comité y bloquea la tabla; el líder edita la suya, no abre un criterio de otra tabla
+// Tablas de permanencia (ADR-036): GH carga la referencia sobre el término de pruebas, crea un
+// criterio de comité y bloquea la tabla; el líder edita la suya, no abre un criterio de otra tabla
 // (ADR-072) y respeta el bloqueo.
 
 async function firstCommittee() {
@@ -191,7 +191,7 @@ test.describe("líder", () => {
     await expect(page.getByText(t("T-259"))).toBeVisible();
     await expect(page.getByRole("cell", { name: "e2e-Evento del comité" })).toBeVisible();
 
-    // Su criterio abre el editor; uno de la tabla general pedido por la URL no se abre (ADR-072).
+    // Su criterio abre el editor; uno de la tabla general pedido por la URL no se abre.
     await page
       .getByRole("row", { name: /e2e-Evento del comité/ })
       .getByRole("link", { name: t("T-252") })

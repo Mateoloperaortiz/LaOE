@@ -54,8 +54,8 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Retos (ADR-067 reglas 2, 3, 5, 12 y 17): ciclo de vida, entregas de trivia y evidencia,
-// revisión, anulación y el gancho presencial sobre los check-ins.
+// Retos (ADR-067): ciclo de vida, entregas de trivia y evidencia, revisión, anulación y el gancho
+// presencial sobre los check-ins.
 
 const db = () => getDb();
 
@@ -895,7 +895,7 @@ describe("retos: presencial con check-in", () => {
       checkIn: "APPROVED",
     });
 
-    // Ya decidida, la revisión responde por el estado antes que por el formato (ADR-122 regla 7).
+    // Ya decidida, la revisión responde por el estado antes que por el formato (ADR-122).
     for (const decision of ["APPROVE", "REJECT"] as const) {
       await expect(
         reviewParticipationAs(

@@ -5,10 +5,11 @@ import { occasion } from "@/modules/participation/schema";
 import { person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 
-// Los pronósticos del Athletic (ADR-197 regla 7 y su precisión): quien lidera el Athletic crea los
-// pronósticos de un partido, cada uno con sus opciones; quien registró su asistencia apuesta GH Points
-// hasta que el partido empieza, sola o en parley (varias del mismo partido), con un tope por partido
-// que fija Gestión Humana. Se paga por bolsa. Lo apostado y lo ganado van al libro de GH Points.
+// Los pronósticos del Athletic (ADR-197 y su precisión): quien lidera el Athletic crea los
+// pronósticos de un partido, cada uno con sus opciones; quien registró su asistencia apuesta GH
+// Points hasta que el partido empieza, sola o en parley (varias del mismo partido), con un tope por
+// partido que fija Gestión Humana. Se paga por bolsa. Lo apostado y lo ganado van al libro de GH
+// Points.
 
 export const predictionMarketStatus = pgEnum("prediction_market_status", [
   "DRAFT",

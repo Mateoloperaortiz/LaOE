@@ -1,11 +1,11 @@
 import sharp from "sharp";
 import { tList } from "@/shared/copy";
 
-// El único decodificador de las imágenes que llegan de afuera (ADR-113 regla 4): medios del admin y
+// El único decodificador de las imágenes que llegan de afuera (ADR-113): medios del admin y
 // evidencias de retos. Lee la cabecera antes de tocar un píxel, admite solo JPEG, PNG y WebP por el
-// contenido (el tipo declarado lo escribe quien sube), rechaza lo que pase del tope de píxeles o del
-// presupuesto de memoria, solo codifica reduciendo y nunca entrega más píxeles que el tope de salida
-// (ADR-119 regla 10). El dominio no abre con sharp una imagen ajena por su cuenta.
+// contenido (el tipo declarado lo escribe quien sube), rechaza lo que pase del tope de píxeles o
+// del presupuesto de memoria, solo codifica reduciendo y nunca entrega más píxeles que el tope de
+// salida (ADR-119). El dominio no abre con sharp una imagen ajena por su cuenta.
 
 sharp.concurrency(1);
 
@@ -21,8 +21,8 @@ export const IMAGE_MAX_PIXELS = 40_000_000;
  */
 export const IMAGE_MAX_DECODED_BYTES = IMAGE_MAX_PIXELS * 3;
 /**
- * Tope de píxeles de una imagen codificada (ADR-119 regla 10): los de un cuadrado de 2560 de lado, que
- * es lo más que pedían una evidencia y la variante completa. Ninguna codificación sale con más.
+ * Tope de píxeles de una imagen codificada: los de un cuadrado de 2560 de lado, que es lo más que
+ * pedían una evidencia y la variante completa. Ninguna codificación sale con más.
  */
 export const IMAGE_MAX_OUTPUT_PIXELS = 2560 * 2560;
 /** Bytes por muestra de las profundidades que traen JPEG, PNG y WebP. Otra no se reconoce. */
@@ -91,7 +91,7 @@ function fitToOutputPixels(source: ImageSize): ImageSize {
 /**
  * La caja en la que se codifica una imagen de tamaño `source` (ya derecha) reducida a `bound`. La
  * imagen se encaja adentro sin agrandarse, así que el ancho por el alto de la caja es lo más que mide
- * el resultado: nunca pasa de `IMAGE_MAX_OUTPUT_PIXELS` (ADR-119 regla 10).
+ * el resultado: nunca pasa de `IMAGE_MAX_OUTPUT_PIXELS`.
  *  - A un lado: el cuadrado de ese lado.
  *  - A un ancho: ese ancho, o el de la imagen si es más angosta, y lo más alto que el tope deja a ese
  *    ancho. La imagen que cabe sale como salía sin tope.

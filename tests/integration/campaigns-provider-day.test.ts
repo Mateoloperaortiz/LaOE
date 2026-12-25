@@ -20,9 +20,9 @@ import { seedMember, seedSegment, seedSentEmails } from "../factories";
 import { setPerMinute } from "../helpers/campaigns";
 import { truncateAll } from "./db";
 
-// DT-125 (ADR-121 regla 5): el cupo del día del correo se cuenta por el día del proveedor. Resend lo
-// cuenta por día calendario UTC y lo reinicia a la medianoche UTC, que en Colombia son las 7:00 p. m.
-// La casa lo contaba desde la medianoche de Colombia: una campaña que mandaba su cupo después de las
+// DT-125 (ADR-121): el cupo del día del correo se cuenta por el día del proveedor. Resend lo cuenta
+// por día calendario UTC y lo reinicia a la medianoche UTC, que en Colombia son las 7:00 p. m. La
+// casa lo contaba desde la medianoche de Colombia: una campaña que mandaba su cupo después de las
 // 7:00 p. m. volvía a mandarlo cinco horas después, en el mismo día del proveedor. Todo por lo que
 // exporta `comms`, con el reloj inyectado y transportes de pruebas.
 
@@ -120,7 +120,7 @@ async function acceptedInProviderDay(from: Date, to: Date): Promise<number> {
 }
 
 // El lote por minuto no se repone a mano al terminar: el vaciado de la prueba siguiente devuelve la
-// configuración a la foto de la migración (ADR-124 regla 3).
+// configuración a la foto de la migración (ADR-124).
 beforeEach(async () => {
   await truncateAll();
   await setPerMinute(10);

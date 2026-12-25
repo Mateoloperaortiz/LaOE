@@ -50,7 +50,7 @@ export async function collectOwnCommsData(personId: string) {
       .where(eq(message.personId, personId))
       .orderBy(desc(pushDelivery.createdAt), desc(pushDelivery.id))
       .limit(OWN_DATA_QUERY_LIMIT),
-    // El centro de avisos de Mi OE (ADR-166 regla 7).
+    // El centro de avisos de Mi OE (ADR-166).
     db
       .select({
         id: inboxItem.id,

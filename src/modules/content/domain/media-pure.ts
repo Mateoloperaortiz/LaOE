@@ -11,7 +11,7 @@ export const MEDIA_TYPES: Record<string, string> = {
 
 export const MEDIA_MIN_BYTES = 5 * 1024;
 export const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
-/** La foto propia de Mi OE (ADR-034 regla 8). */
+/** La foto propia de Mi OE (ADR-034). */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_KEY_PREFIX = "photos/";
 const UPLOAD_KEY_PREFIX = "uploads/";
@@ -30,12 +30,12 @@ export const VARIANT_WIDTHS = [480, 960, 1600] as const;
 export const UPLOAD_KEY_PATTERN =
   /^(uploads\/\d{4}\/\d{2}\/[a-z0-9]{10,40}|photos\/[a-z0-9]{10,40}\/[a-z0-9]{10,40})\.(jpg|png|webp)$/;
 
-/** "media" es la subida del admin; "photo" la foto propia de un miembro (ADR-034 regla 8). */
+/** "media" es la subida del admin; "photo" la foto propia de un miembro. */
 type UploadPurpose = "media" | "photo";
 
 /**
- * Quién autorizó la confirmación (ADR-113 regla 5). Lo declara quien llama, que es quien conoce la
- * sesión: `ADMIN` confirma medios y su propia foto; `SELF`, cualquier otra persona, solo su foto.
+ * Quién autorizó la confirmación (ADR-113). Lo declara quien llama, que es quien conoce la sesión:
+ * `ADMIN` confirma medios y su propia foto; `SELF`, cualquier otra persona, solo su foto.
  */
 export type UploadScope = { by: "ADMIN" } | { by: "SELF" };
 
@@ -56,10 +56,10 @@ function scopeBy(scope: unknown): UploadScope["by"] | null {
 }
 
 /**
- * Qué se puede confirmar con esa clave (ADR-113 regla 5): el propósito, o null si no se confirma.
- * Decide la clave y no lo que se declara. El propósito declarado tiene que coincidir con el prefijo;
- * una foto solo la confirma su dueña, sea quien sea; lo demás es un medio y pide el alcance de ADMIN.
- * Un alcance o un propósito que falta o no se reconoce no confirma nada.
+ * Qué se puede confirmar con esa clave: el propósito, o null si no se confirma. Decide la clave y
+ * no lo que se declara. El propósito declarado tiene que coincidir con el prefijo; una foto solo la
+ * confirma su dueña, sea quien sea; lo demás es un medio y pide el alcance de ADMIN. Un alcance o
+ * un propósito que falta o no se reconoce no confirma nada.
  */
 export function confirmablePurpose(input: {
   key: string;
@@ -122,8 +122,8 @@ export function variantName(width: number): string {
 }
 
 /**
- * Clave de deduplicación de `media.process` (ADR-114 regla 8): un medio no tiene dos procesos
- * pendientes. La usan la confirmación y el relleno; si no fuera la misma, el relleno duplicaría trabajo.
+ * Clave de deduplicación de `media.process` (ADR-114): un medio no tiene dos procesos pendientes.
+ * La usan la confirmación y el relleno; si no fuera la misma, el relleno duplicaría trabajo.
  */
 export function mediaProcessDedupeKey(assetId: string): string {
   return `media.process:${assetId}`;
@@ -135,10 +135,10 @@ export function variantWidthsFor(originalWidth: number): number[] {
 }
 
 /**
- * Lado más largo de la variante completa, en píxeles (ADR-114 regla 8). Es el de una evidencia de reto,
- * a propósito: codificar la completa no pide más memoria que la que ya pedía una evidencia. Codificar
- * entera una imagen de las que el decodificador admite pide varias veces ese techo (DT-106). La imagen
- * que no pasa de este lado sale entera, porque nunca se agranda.
+ * Lado más largo de la variante completa, en píxeles. Es el de una evidencia de reto, a propósito:
+ * codificar la completa no pide más memoria que la que ya pedía una evidencia. Codificar entera una
+ * imagen de las que el decodificador admite pide varias veces ese techo. La imagen que no pasa de
+ * este lado sale entera, porque nunca se agranda.
  */
 export const FULL_VARIANT_MAX_SIDE = 2560;
 
@@ -156,10 +156,10 @@ export function variantKeysFor(assetId: string): string[] {
 }
 
 /**
- * Todo lo que un medio puede tener en el bucket, sin repetir: el original, las variantes que su fila
- * registra y las de clave determinista (cada ancho de la escalera y la completa). Estas últimas pueden
- * existir sin estar en la fila, si el proceso se cayó después de escribirlas; quien borra un medio las
- * borra todas (ADR-116 regla 8).
+ * Todo lo que un medio puede tener en el bucket, sin repetir: el original, las variantes que su
+ * fila registra y las de clave determinista (cada ancho de la escalera y la completa). Estas
+ * últimas pueden existir sin estar en la fila, si el proceso se cayó después de escribirlas; quien
+ * borra un medio las borra todas (ADR-116).
  */
 export function mediaObjectKeys(asset: {
   id: string;
@@ -190,10 +190,10 @@ export function hasFullVariant(variants: MediaVariants): boolean {
 }
 
 /**
- * Qué variante se entrega (ADR-114 regla 8). De las de ancho, la más grande que no supere el ancho
- * pedido y, si todas lo superan, la más chica. Sin ancho pedido o sin variantes de ancho, la completa.
- * Devuelve null solo para un medio que todavía no tiene la completa: es el único que se sirve desde su
- * original, mientras el relleno no lo alcance.
+ * Qué variante se entrega. De las de ancho, la más grande que no supere el ancho pedido y, si todas
+ * lo superan, la más chica. Sin ancho pedido o sin variantes de ancho, la completa. Devuelve null
+ * solo para un medio que todavía no tiene la completa: es el único que se sirve desde su original,
+ * mientras el relleno no lo alcance.
  */
 export function pickVariant(
   variants: MediaVariants,
@@ -208,7 +208,7 @@ export function pickVariant(
   return fitting.at(-1) ?? ladder[0] ?? full;
 }
 
-/** Vigencia de la firma y caché del 302, siempre menor que la firma (ADR-033). */
+/** Vigencia de la firma y caché del 302, siempre menor que la firma. */
 export const DELIVERY = {
   PUBLIC: { expiresInSeconds: 7 * 24 * 60 * 60, cacheControl: "public, max-age=518400" },
   PRIVATE: { expiresInSeconds: 10 * 60, cacheControl: "private, max-age=300" },

@@ -27,9 +27,9 @@ import {
   updateTemplate,
 } from "./domain/templates";
 
-// Recursos del admin de Comunicaciones (ADR-017, ADR-038 reglas 8 y 11): plantillas y campañas por el
-// kit (la campaña solo se edita en borrador; su detalle es UI a medida) y el registro de mensajes de
-// solo lectura, cuyo export lleva nombre y correo y por eso exige step-up.
+// Recursos del admin de Comunicaciones (ADR-017, ADR-038): plantillas y campañas por el kit (la
+// campaña solo se edita en borrador; su detalle es UI a medida) y el registro de mensajes de solo
+// lectura, cuyo export lleva nombre y correo y por eso exige step-up.
 
 type Empty = Record<string, never>;
 const emptySchema = z.object({}) as z.ZodType<Empty, unknown>;
@@ -164,8 +164,8 @@ export const messagesResource: ResourceDefinition<MessageAdminRow, Empty> = {
   }),
 };
 
-// Plantillas de correo (regla 8): identificador, nombre, asunto y cuerpo Markdown; el nombre enlaza a
-// la vista previa con "Enviarme una prueba".
+// Plantillas de correo: identificador, nombre, asunto y cuerpo Markdown; el nombre enlaza a la
+// vista previa con "Enviarme una prueba".
 
 const [plantillasPlural] = tList("T-1115");
 const [tColIdentificador, tColNombre, tColAsunto, tColActualizada] = tList("T-1116");
@@ -224,7 +224,7 @@ export const templatesResource: ResourceDefinition<TemplateRow, TemplateInput> =
   }),
 };
 
-// Campañas (regla 8): nombre, plantilla y segmento; el nombre enlaza al detalle a medida.
+// Campañas: nombre, plantilla y segmento; el nombre enlaza al detalle a medida.
 
 const [campañasPlural] = tList("T-1123");
 const [cNombre, cPlantilla, cSegmento, cEstado, cProgramada, cEnviados] = tList("T-1125");

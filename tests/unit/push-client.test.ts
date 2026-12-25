@@ -9,7 +9,7 @@ import {
 import { readPushEndpoint } from "@/shared/ui/push-endpoint";
 
 // El navegador se simula con lo mínimo de PushSubscription y ServiceWorkerRegistration: lo que se
-// prueba es qué hace el cliente con cada respuesta de la casa (ADR-113 regla 6).
+// prueba es qué hace el cliente con cada respuesta de la casa (ADR-113).
 
 const KEY = new Uint8Array([4, 1, 2, 3]).buffer;
 
@@ -209,8 +209,8 @@ describe("activar con el gesto de la persona", () => {
   });
 });
 
-// Cerrar sesión retira el dispositivo (ADR-118 regla 17): lo que hace el navegador antes de salir. Solo
-// dice cuál es su suscripción; no la suelta.
+// Cerrar sesión retira el dispositivo (ADR-118): lo que hace el navegador antes de salir. Solo dice
+// cuál es su suscripción; no la suelta.
 
 const NEVER = new Promise<never>(() => {});
 

@@ -21,8 +21,8 @@ import {
 } from "../actions";
 import { CreativeForm } from "./CreativeForm";
 
-// Área Comunicación de la vista del comité (ADR-058, decisión 5): la cartelera interna del comité
-// (BOARD) y la presentación y el contacto de la ficha (PROFILE); publicar la ficha y el logo siguen con ADMIN.
+// Área Comunicación de la vista del comité (ADR-058): la cartelera interna del comité (BOARD) y la
+// presentación y el contacto de la ficha (PROFILE); publicar la ficha y el logo siguen con ADMIN.
 
 export function Comunicacion({
   slug,

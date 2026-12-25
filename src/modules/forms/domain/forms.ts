@@ -139,7 +139,7 @@ export async function getFormView(
 }
 
 /** Opciones para selectores (convocatorias, ediciones): título e identificador. */
-/** Formularios que sirven de encuesta tras una ocasión (ADR-038 regla 13): de miembros y sin crear personas. */
+/** Formularios que sirven de encuesta tras una ocasión (ADR-038): de miembros y sin crear personas. */
 export async function listSurveyFormOptions(): Promise<Array<{ id: string; label: string }>> {
   const rows = await getDb()
     .select({ id: form.id, title: form.title, slug: form.slug, actions: form.actions })

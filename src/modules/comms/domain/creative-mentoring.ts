@@ -106,8 +106,8 @@ async function notifyMentoring(
 }
 
 /**
- * Registrar la publicación de una pieza del feed avisa al CCM y a la dirección de Mercadeo cuando es
- * una de sus tres primeras del semestre (ADR-203 regla 2). Corre en la transacción del registro.
+ * Registrar la publicación de una pieza del feed avisa al CCM y a la dirección de Mercadeo cuando
+ * es una de sus tres primeras del semestre (ADR-203). Corre en la transacción del registro.
  */
 export async function notifyPublishedForMentoring(ctx: CommandContext, pieceId: string) {
   const [piece] = await ctx.tx

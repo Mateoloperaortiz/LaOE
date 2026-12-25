@@ -53,7 +53,7 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
   ]);
   const now = new Date();
   const pasada = edicionPasada(edicion, now);
-  // Inscripción propia (ADR-037 regla 5): el formulario abierto con la acción de esta edición.
+  // Inscripción propia (ADR-037): el formulario abierto con la acción de esta edición.
   const formularioInscripcion = pasada ? null : await findOpenRegistrationForm(edicion.id, now);
   const actor = formularioInscripcion ? await getActor() : null;
   const yaInscrito = actor ? await isRegistered(edicion.id, actor.personId) : false;

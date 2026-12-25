@@ -10,8 +10,8 @@ import { tList } from "@/shared/copy";
 import { seedAppointment, seedMediaAsset, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// El directorio institucional (ADR-197 regla 3): lo edita la Presidencia sobre las dependencias
-// («Unidad EAFIT») del CRM; Mi OE ve solo lo publicado y nunca el correo; la foto exige autorización.
+// El directorio institucional (ADR-197): lo edita la Presidencia sobre las dependencias («Unidad
+// EAFIT») del CRM; Mi OE ve solo lo publicado y nunca el correo; la foto exige autorización.
 
 const guard = (index: number) => tList("T-5143")[index] ?? "";
 

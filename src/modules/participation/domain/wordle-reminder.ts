@@ -26,7 +26,7 @@ export async function runWordleReminder(now = new Date()): Promise<WordleReminde
   const day = dayKeyFor(now);
   const db = getDb();
   const term = await findTermContaining(day, db);
-  // La misma condición de `AVAILABLE` (ADR-041 regla 1): sin esto el push abre un tablero apagado.
+  // La misma condición de `AVAILABLE` (ADR-041): sin esto el push abre un tablero apagado.
   if (!term || term.pointsClosedAt) {
     return { day, audience: 0, enqueued: 0 };
   }

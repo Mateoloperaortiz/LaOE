@@ -12,9 +12,9 @@ import {
 import { seedPerson } from "../factories";
 import { truncateAll } from "./db";
 
-// La caché de `getConfig` por la interfaz pública de `system`: un comando cambia una clave y otra lectura
-// cae cuando el cambio ya está escrito y su transacción todavía no confirma (DT-076, ADR-113 regla 9).
-// Esa ventana se abre deteniendo el commit: un trigger diferido de la prueba, que corre al confirmar,
+// La caché de `getConfig` por la interfaz pública de `system`: un comando cambia una clave y otra
+// lectura cae cuando el cambio ya está escrito y su transacción todavía no confirma (ADR-113). Esa
+// ventana se abre deteniendo el commit: un trigger diferido de la prueba, que corre al confirmar,
 // pide un candado consultivo que la prueba tiene tomado en otra sesión.
 
 const HOUR = 60 * 60_000;

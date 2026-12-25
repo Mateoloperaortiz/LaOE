@@ -50,13 +50,13 @@ import {
   reverseReward,
 } from "./rewards";
 
-// Participaciones en retos (ADR-067 reglas 3, 12 y 15): la trivia se califica y premia en el
-// momento; la evidencia queda pendiente con el premio reservado hasta la revisión de GH; el reto
-// presencial sigue el ciclo del check-in de su ocasión. `requestId` absorbe los reintentos.
+// Participaciones en retos (ADR-067): la trivia se califica y premia en el momento; la evidencia
+// queda pendiente con el premio reservado hasta la revisión de GH; el reto presencial sigue el
+// ciclo del check-in de su ocasión. `requestId` absorbe los reintentos.
 
 export type { ParticipationRow } from "./challenges";
 
-// Tipo local (no importar de ./check-ins: sería un ciclo, check-ins llama a applyPresentialCheckIn).
+// Tipo local (no importar de./check-ins: sería un ciclo, check-ins llama a applyPresentialCheckIn).
 type CheckInRow = typeof checkIn.$inferSelect;
 
 export type { SubmitDenial };
@@ -79,8 +79,8 @@ interface SubmitContext {
 }
 
 /**
- * Señal para el wrapper: el unique (reto, persona) decidió el duplicado. El de (reto, requestId) ya no
- * cruza personas, porque el `requestId` se guarda con la suya (ADR-118 regla 18).
+ * Señal para el wrapper: el unique (reto, persona) decidió el duplicado. El de (reto, requestId) ya
+ * no cruza personas, porque el `requestId` se guarda con la suya (ADR-118).
  */
 export class ChallengeAlreadySubmitted extends Error {
   constructor() {
@@ -273,9 +273,9 @@ async function replayResult(
 }
 
 /**
- * El identificador de una entrega lleva a la persona (ADR-118 regla 18). El `requestId` lo elige el
- * navegador y lo guarda por pestaña, no por sesión, y el índice único es (reto, requestId): guardado
- * tal como llega, el de una persona le cerraba el reto a la siguiente en la misma pestaña.
+ * El identificador de una entrega lleva a la persona. El `requestId` lo elige el navegador y lo
+ * guarda por pestaña, no por sesión, y el índice único es (reto, requestId): guardado tal como
+ * llega, el de una persona le cerraba el reto a la siguiente en la misma pestaña.
  */
 function submissionRequestId(personId: string, requestId: string): string {
   return `${personId}:${requestId}`;
@@ -314,8 +314,8 @@ export async function replaySubmission(
       JSON.stringify(files.map((file) => file.key)) ===
         JSON.stringify([...new Set(input.keys ?? [])]);
   }
-  // Con otro contenido se rechaza (ADR-067 regla 6) diciendo que es eso, no que el envío vino mal
-  // armado: la pantalla pide recargar, no volver a responder (ADR-122 regla 16).
+  // Con otro contenido se rechaza diciendo que es eso, no que el envío vino mal armado: la pantalla
+  // pide recargar, no volver a responder (ADR-122).
   return matches ? replayResult(ctx, existing) : { ok: false, reason: "REQUEST_CONFLICT" };
 }
 
@@ -546,9 +546,9 @@ export async function submitEvidence(
 }
 
 /**
- * Gancho del check-in (ADR-067 regla 12): la ocasión vinculada a un reto presencial abierto al
- * momento del registro completa, reserva o anula la participación según el desenlace del check-in.
- * Las reservas previas se deciden aunque cambien la bandera, el reto o la membresía.
+ * Gancho del check-in: la ocasión vinculada a un reto presencial abierto al momento del registro
+ * completa, reserva o anula la participación según el desenlace del check-in. Las reservas previas
+ * se deciden aunque cambien la bandera, el reto o la membresía.
  */
 export async function applyPresentialCheckIn(
   ctx: CommandContext,
@@ -559,7 +559,7 @@ export async function applyPresentialCheckIn(
     reason?: string | null;
     /**
      * Motivo con el que se cierra la entrega pendiente en un rechazo. Sin él vale el automático de
-     * una asistencia no aprobada (T-2579); la excusa trae el suyo (T-3205, ADR-111 regla 3).
+     * una asistencia no aprobada (T-2579); la excusa trae el suyo (T-3205, ADR-111).
      */
     rejectionReason?: string | undefined;
     now?: Date | undefined;
@@ -788,7 +788,7 @@ async function auditParticipation(
 /**
  * El estado de una entrega con la palabra del catálogo (T-3266, en el orden del enum), como
  * `checkInStatusLabel` con las asistencias: es lo que nombra el error de una decisión que ya no
- * aplica (ADR-123 regla 8).
+ * aplica (ADR-123).
  */
 function participationStatusLabel(status: ParticipationStatus): string {
   return tLabels("T-3266", challengeParticipationStatus.enumValues)[status] ?? status;
@@ -829,8 +829,8 @@ export async function reviewParticipation(
   if (!row) {
     throw new DomainError(t("T-032"));
   }
-  // La revisión decide entregas de evidencia, las de su bandeja (ADR-122 regla 7): la guarda del
-  // envío. La presencial pendiente la decide su asistencia; acá se trata como inexistente.
+  // La revisión decide entregas de evidencia, las de su bandeja: la guarda del envío. La presencial
+  // pendiente la decide su asistencia; acá se trata como inexistente.
   if (row.kind !== "EVIDENCE") {
     throw new DomainError(t("T-032"));
   }

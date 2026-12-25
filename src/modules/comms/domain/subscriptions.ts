@@ -7,10 +7,10 @@ import { DomainError } from "@/shared/lib/errors";
 import { nativePushValidity, pushSubscription } from "../schema";
 import { isKnownPushEndpoint, MAX_DEVICES_PER_PERSON } from "./push-endpoint-pure";
 
-// Suscripciones push (ADR-038 regla 5, ADR-113 regla 6): un dispositivo por endpoint, solo de un
-// servicio de push conocido y hasta diez por persona. Registrar el propio lo actualiza; el de otra
-// persona no se reasigna. Se borra al quitar, al cerrar sesión en ese navegador (ADR-118 regla 17), al
-// responder 404/410 o al salir de la OE.
+// Suscripciones push (ADR-038, ADR-113): un dispositivo por endpoint, solo de un servicio de push
+// conocido y hasta diez por persona. Registrar el propio lo actualiza; el de otra persona no se
+// reasigna. Se borra al quitar, al cerrar sesión en ese navegador (ADR-118), al responder 404/410 o
+// al salir de la OE.
 
 export const subscriptionInputSchema = z.object({
   endpoint: z.url().max(2000).refine(isKnownPushEndpoint),
@@ -37,7 +37,7 @@ export function canAddressDevice(device: SubscriptionRef): boolean {
   return device.nativePlatform !== null || isKnownPushEndpoint(device.endpoint);
 }
 
-/** El endpoint ya es de otra persona y no se reasigna (ADR-113 regla 6); la ruta responde 409. */
+/** El endpoint ya es de otra persona y no se reasigna; la ruta responde 409. */
 export class SubscriptionTakenError extends DomainError {
   constructor() {
     super(t("T-3208"), "endpoint");
@@ -156,8 +156,8 @@ export async function removeSubscriptionAs(
 }
 
 /**
- * Cerrar sesión retira el dispositivo de ese navegador (ADR-118 regla 17). Corre dentro del comando que
- * cierra la sesión, con la persona de la sesión cerrada: el endpoint de otra persona no se toca.
+ * Cerrar sesión retira el dispositivo de ese navegador. Corre dentro del comando que cierra la
+ * sesión, con la persona de la sesión cerrada: el endpoint de otra persona no se toca.
  */
 export async function releaseSubscriptionOnSignOut(
   ctx: CommandContext,

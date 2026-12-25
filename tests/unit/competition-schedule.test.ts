@@ -14,8 +14,8 @@ import {
   validateSchedule,
 } from "@/modules/competition/domain/schedule-pure";
 
-// Calendario de The Games (ADR-089 regla 8): 30 equipos, 15 bases y hasta 15 rotaciones por
-// jornada; cada equipo pasa una vez por cada base y se repite a lo sumo un rival.
+// Calendario de The Games (ADR-089): 30 equipos, 15 bases y hasta 15 rotaciones por jornada; cada
+// equipo pasa una vez por cada base y se repite a lo sumo un rival.
 
 function assertDay(rounds: SeedPairing[][], n: number): void {
   const visited = new Map<number, Set<number>>();
@@ -210,7 +210,7 @@ describe("validador", () => {
   });
 });
 
-// «Siguiente» (ADR-118 regla 28): la primera pendiente de la jornada en curso o de una posterior.
+// «Siguiente» (ADR-118): la primera pendiente de la jornada en curso o de una posterior.
 describe("la rotación que sigue", () => {
   type Status = "PENDING" | "ACTIVE" | "CLOSED";
   const grid = (states: Record<string, Status>) =>

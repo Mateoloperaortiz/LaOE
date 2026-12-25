@@ -13,8 +13,8 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
 
-// La Mesa (ADR-159 regla 3, tramo O2): junta lo que le toca a cada actor, lleva cada elemento a su
-// pantalla de origen y suma sus pendientes en el contador de la barra superior.
+// La Mesa (ADR-159): junta lo que le toca a cada actor, lleva cada elemento a su pantalla de origen
+// y suma sus pendientes en el contador de la barra superior.
 
 // Por valor y no por posición (ADR-126): la Mesa suma grupos, como «Avales por decidir» (ADR-195).
 const secciones = tLabels("T-5046", DESK_SECTIONS);

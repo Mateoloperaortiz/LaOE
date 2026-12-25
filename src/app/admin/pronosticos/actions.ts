@@ -17,8 +17,8 @@ import {
 } from "@/modules/predictions";
 import { t } from "@/shared/copy";
 
-// Los pronósticos del Athletic, del lado de quien los maneja (ADR-197 regla 7). El dominio comprueba
-// quién lidera el Athletic y quién decide por Gestión Humana; la acción lee el formulario.
+// Los pronósticos del Athletic, del lado de quien los maneja (ADR-197). El dominio comprueba quién
+// lidera el Athletic y quién decide por Gestión Humana; la acción lee el formulario.
 
 const PAGE = "/admin/pronosticos";
 const ID = /^[a-z0-9-]{10,40}$/;

@@ -22,7 +22,7 @@ import { seedMember, seedSegment, seedSentEmails } from "../factories";
 import { setPerMinute } from "../helpers/campaigns";
 import { truncateAll } from "./db";
 
-// DT-115 (ADR-116 regla 20): lo que la pantalla de una campaña y la del cupo de correo le muestran a un
+// DT-115 (ADR-116): lo que la pantalla de una campaña y la del cupo de correo le muestran a un
 // ADMIN, y el comando con el que cambia el margen. Todo por lo que exporta `comms`, con el reloj
 // inyectado y un transporte de pruebas.
 
@@ -36,7 +36,7 @@ const DEFAULT_CEILING = DAILY_LIMIT - DEFAULT_RESERVE;
 // Las 22:00 del 9 de marzo de 2031 en Colombia: en UTC ya es 10.
 const NIGHT = new Date("2031-03-10T03:00:00.000Z");
 const after = (minutes: number): Date => new Date(NIGHT.getTime() + minutes * 60_000);
-/** Más temprano en ese mismo día del proveedor, que va en UTC (ADR-121 regla 5): las 19:30 del 9 en Colombia. */
+/** Más temprano en ese mismo día del proveedor, que va en UTC (ADR-121): las 19:30 del 9 en Colombia. */
 const EARLIER = new Date("2031-03-10T00:30:00.000Z");
 /** La medianoche del proveedor que le sigue a `NIGHT`: las 19:00 del 10 en Colombia. */
 const MIDNIGHT = new Date("2031-03-11T00:00:00.000Z");
@@ -108,7 +108,7 @@ function reserveAudits() {
 }
 
 // El lote por minuto no se repone a mano al terminar: el vaciado de la prueba siguiente devuelve la
-// configuración a la foto de la migración (ADR-124 regla 3).
+// configuración a la foto de la migración (ADR-124).
 beforeEach(async () => {
   await truncateAll();
   await setPerMinute(10);

@@ -58,11 +58,11 @@ export async function issueAccessGrant(
     throw new DomainError(t("T-2126"));
   }
   // La concesión de un permiso toma el mismo candado: la comparación de abajo no lee los permisos
-  // de antes de una concesión que ya está escribiendo (ADR-119 regla 17).
+  // de antes de una concesión que ya está escribiendo (ADR-119).
   await lockAccessGrantsOf(ctx.tx, input.personId);
-  // Sin emisor es el arranque del sistema (ADR-051 regla 16): el camino de vuelta de un ADMIN. Y con
-  // ese candado nadie le concede nada al destinatario: si no tiene permisos, la regla de privilegio
-  // no aplica y a quien emite no se lo espera, como antes.
+  // Sin emisor es el arranque del sistema: el camino de vuelta de un ADMIN. Y con ese candado nadie
+  // le concede nada al destinatario: si no tiene permisos, la regla de privilegio no aplica y a
+  // quien emite no se lo espera, como antes.
   const issuerId = ctx.actor.personId;
   const privilegeRuleApplies = issuerId !== null && (await hasPermissions(ctx.tx, input.personId));
   // De menor a mayor `id` (`lockMembershipCycles`): dos emisiones cruzadas, cada uno para el otro, y la
@@ -132,14 +132,14 @@ export function issueAccessGrantAs(
 /**
  * Quien emite ve el enlace y puede entrar como su destinatario (amenaza aceptada de ADR-051), así
  * que el enlace no le puede dar permisos que no tiene: si el destinatario tiene alguno de más, solo
- * ADMIN emite (ADR-113 regla 1). Los permisos se leen acá, en la transacción, y no de la sesión de
+ * ADMIN emite (ADR-113). Los permisos se leen acá, en la transacción, y no de la sesión de
  * quien llama. De quien emite cuentan los que hoy operan (en licencia, ninguno, como en
  * `resolveActor`); del destinatario, todos los guardados, porque vuelven a operar con él.
  *
  * El estado de quien emite llega leído con el candado de su ciclo de membresía tomado (ADR-120 regla
  * 5): la emisión que llega mientras sale a licencia o lo dan de baja espera y decide con lo que quedó
  * confirmado. Sus permisos se leen acá, después de ese candado, que es el que toma revocarle uno
- * (ADR-122 regla 5): una revocación que va en vuelo termina primero. Va después del candado del
+ * (ADR-122): una revocación que va en vuelo termina primero. Va después del candado del
  * destinatario (`lockAccessGrantsOf`), y ningún camino toma los dos en el otro orden.
  */
 async function assertNoPrivilegeGain(
@@ -185,7 +185,7 @@ async function hasPermissions(tx: Tx, personId: string): Promise<boolean> {
 
 /**
  * Candado de los enlaces de una persona: emitirle uno y concederle un permiso van de a uno, así que
- * ningún enlace nace con los permisos de antes de una concesión simultánea (ADR-119 regla 17).
+ * ningún enlace nace con los permisos de antes de una concesión simultánea.
  */
 export async function lockAccessGrantsOf(tx: Tx, personId: string): Promise<void> {
   await tx.execute(
@@ -194,8 +194,8 @@ export async function lockAccessGrantsOf(tx: Tx, personId: string): Promise<void
 }
 
 /**
- * Borra los enlaces de una persona: los llaman el retiro y la anonimización, como a la credencial, y
- * la concesión de un permiso (ADR-119 regla 17).
+ * Borra los enlaces de una persona: los llaman el retiro y la anonimización, como a la credencial,
+ * y la concesión de un permiso.
  */
 /** Con `upTo`, solo los emitidos hasta ese instante (la baja de un egresado; ADR-184). */
 export async function deleteAccessGrantsFor(

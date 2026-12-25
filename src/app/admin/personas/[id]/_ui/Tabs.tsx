@@ -42,7 +42,7 @@ export function TabResumen({
   assemblies,
   vertical = false,
 }: {
-  /** En la columna de propiedades de la ficha (ADR-169 regla 3), un dato debajo del otro. */
+  /** En la columna de propiedades de la ficha (ADR-169), un dato debajo del otro. */
   vertical?: boolean;
   data: Person360;
   permissions: ActorPermission[];
@@ -363,7 +363,7 @@ export function TabComunicaciones({
     [prefLabels[0], preferences.pushAnnouncements],
     [prefLabels[1], preferences.pushPoints],
     [prefLabels[2], preferences.pushReminders],
-    // El Wordle es el quinto del catálogo pero se muestra con los demás push (ADR-074 regla 4).
+    // El Wordle es el quinto del catálogo pero se muestra con los demás push (ADR-074).
     [prefLabels[4], preferences.pushWordle],
     [t("T-3451"), preferences.pushGamerStreak],
     [prefLabels[3], preferences.emailCampaigns],

@@ -12,18 +12,18 @@ import { tList } from "@/shared/copy";
 import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
 import { truncateAll } from "./db";
 
-// El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con su
-// etiqueta (T-2286 y T-2202). Ninguna prueba lo nombraba (spec #242, «Testing Decisions»): esta fija,
-// pasando por la ruta, qué pieza literal de cada lista lleva cada fila, para que leer la etiqueta por
-// valor no le cambie una letra al archivo (DT-011, ADR-126).
+// El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con
+// su etiqueta (T-2286 y T-2202). Ninguna prueba lo nombraba (spec #242, «Testing Decisions»): esta
+// fija, pasando por la ruta, qué pieza literal de cada lista lleva cada fila, para que leer la
+// etiqueta por valor no le cambie una letra al archivo (ADR-126).
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 
-// La ruta arma el actor del comando con la IP del request (ADR-082 regla 2): fuera de Next, las
-// cabeceras son estas.
+// La ruta arma el actor del comando con la IP del request (ADR-082): fuera de Next, las cabeceras
+// son estas.
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la ruta
-// y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV (DT-384).
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
+// ruta y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV.
 vi.mock("@/shared/admin-kit", async () => {
   const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
     "@/shared/admin-kit/types"

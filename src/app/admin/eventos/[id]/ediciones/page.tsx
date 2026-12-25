@@ -4,7 +4,7 @@ import { getEvent } from "@/modules/events";
 import { ResourcePage } from "../../../_kit/ResourcePage";
 import { edicionesResource as editionsResource } from "../../../_kit/registry";
 
-// Ediciones de un evento: el recurso plano "ediciones" montado bajo su evento (ADR-033, punto 12).
+// Ediciones de un evento: el recurso plano "ediciones" montado bajo su evento (ADR-033).
 
 // cuid2 de la app o uuid de la migración 0003 (los cuatro macroeventos).
 const ID = /^[a-z0-9-]{10,40}$/;

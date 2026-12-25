@@ -15,8 +15,8 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Panel de la junta (ADR-036 regla 12): agregados por término y comité sobre datos sembrados, sin
-// ids ni correos de personas en la respuesta.
+// Panel de la junta (ADR-036): agregados por término y comité sobre datos sembrados, sin ids ni
+// correos de personas en la respuesta.
 
 describe("indicadores de la junta", () => {
   beforeEach(truncateAll);

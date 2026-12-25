@@ -9,8 +9,8 @@ export const APP_TIME_ZONE = "America/Bogota";
 
 /**
  * Suma días hábiles a partir de un instante y conserva la hora: el plazo de una excusa, el de la
- * eliminación y el vencimiento de las tareas de GH. Hábil es de lunes a viernes en el día civil de la
- * zona dada, sin festivos (ADR-118 regla 12; los festivos y la hora de corte son la decisión abierta 33).
+ * eliminación y el vencimiento de las tareas de GH. Hábil es de lunes a viernes en el día civil de
+ * la zona dada, sin festivos (ADR-118; los festivos y la hora de corte son la decisión abierta 33).
  * Avanza de a 24 horas, que es un día civil en una zona sin horario de verano como la de Colombia.
  */
 export function addBusinessDaysIn(timeZone: string, from: Date, days: number): Date {
@@ -97,8 +97,8 @@ export function atHourIn(timeZone: string, dayKey: string, hour: number): Date {
 }
 
 /**
- * Un día ("AAAA-MM-DD") más `days` días, o menos si es negativo: aritmética de calendario, sin zona ni
- * horas. Es la única suma de días de la casa (ADR-121 regla 6).
+ * Un día ("AAAA-MM-DD") más `days` días, o menos si es negativo: aritmética de calendario, sin zona
+ * ni horas. Es la única suma de días de la casa (ADR-121).
  */
 export function addDays(dayKey: string, days: number): string {
   const date = new Date(`${dayKey}T00:00:00Z`);
@@ -107,9 +107,9 @@ export function addDays(dayKey: string, days: number): string {
 }
 
 /**
- * Los días de calendario que van de un día ("AAAA-MM-DD") a otro: positivo si el segundo es posterior
- * y negativo si es anterior. Sin zona ni horas, como `addDays`, de la que es la inversa. Es la única
- * resta de días de la casa (ADR-123 regla 20).
+ * Los días de calendario que van de un día ("AAAA-MM-DD") a otro: positivo si el segundo es
+ * posterior y negativo si es anterior. Sin zona ni horas, como `addDays`, de la que es la inversa.
+ * Es la única resta de días de la casa (ADR-123).
  */
 export function daysBetween(fromKey: string, toKey: string): number {
   return Math.round(
@@ -119,10 +119,10 @@ export function daysBetween(fromKey: string, toKey: string): number {
 }
 
 /**
- * El día de la mitad entre dos días ("AAAA-MM-DD"): el primero más la mitad, hacia abajo, de los días
- * que los separan, así que el medio día que sobra no cuenta. Aritmética de calendario, sin zona: quien
- * la compara con «hoy» trae el día civil de Colombia. Es la única escritura de «la mitad del término»
- * (ADR-122 regla 12).
+ * El día de la mitad entre dos días ("AAAA-MM-DD"): el primero más la mitad, hacia abajo, de los
+ * días que los separan, así que el medio día que sobra no cuenta. Aritmética de calendario, sin
+ * zona: quien la compara con «hoy» trae el día civil de Colombia. Es la única escritura de «la
+ * mitad del término» (ADR-122).
  */
 export function midpointDay(startKey: string, endKey: string): string {
   return addDays(startKey, Math.floor(daysBetween(startKey, endKey) / 2));

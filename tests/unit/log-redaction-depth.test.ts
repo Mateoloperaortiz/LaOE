@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
-// Lo que el registro oculta se oculta a cualquier profundidad (DT-283, ADR-120 regla 9). Las rutas de
-// pino llegan al segundo nivel: un `code`, `token`, `password` o `secret` a tres niveles salía tal
-// cual. Las líneas se leen ya serializadas, como llegan a los registros del despliegue.
+// Lo que el registro oculta se oculta a cualquier profundidad (ADR-120). Las rutas de pino llegan
+// al segundo nivel: un `code`, `token`, `password` o `secret` a tres niveles salía tal cual. Las
+// líneas se leen ya serializadas, como llegan a los registros del despliegue.
 
 const SECRETS = {
   code: "481516",

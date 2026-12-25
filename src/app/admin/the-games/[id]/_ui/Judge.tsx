@@ -18,9 +18,9 @@ import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { judgePowerAction, judgeResultAction } from "../actions";
 
-// Un enfrentamiento en la pantalla del líder de base (ADR-089 regla 10, ADR-098 y ADR-106). La base
-// empieza con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que
-// recibe y los confirma con un aviso. Cada resultado pide confirmar, con el oficial que dejaría, y queda
+// Un enfrentamiento en la pantalla del líder de base (ADR-089, ADR-098, ADR-106). La base empieza
+// con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que recibe y
+// los confirma con un aviso. Cada resultado pide confirmar, con el oficial que dejaría, y queda
 // bloqueado para el líder. Si alguien registró un poder, se confirma antes del resultado.
 
 const points = (value: number) => value.toLocaleString("es-CO");

@@ -10,8 +10,8 @@ export interface IssueGrantState {
   expiresAt: string | null;
   error: string | null;
   /**
-   * El tipo de enlace que queda elegido en el formulario. Solo viene cuando la emisión no tuvo respuesta
-   * (ADR-118 regla 20); con una respuesta de la casa el campo vuelve a activación, como antes.
+   * El tipo de enlace que queda elegido en el formulario. Solo viene cuando la emisión no tuvo
+   * respuesta (ADR-118); con una respuesta de la casa el campo vuelve a activación, como antes.
    */
   kind?: AccessGrantKind;
 }

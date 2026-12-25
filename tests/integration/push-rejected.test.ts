@@ -16,10 +16,10 @@ import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Lo que queda de un push que el servicio rechaza (ADR-118 regla 25). Antes, un 401 por una clave
-// VAPID mala y un 500 del servicio dejaban la misma frase en el registro del mensaje, y el handler
-// escribía una línea de información «… entregado» con `sent: 0`. El envío va simulado con lo que
-// devuelve el adaptador; el bus, el outbox, el handler y el logger son los de verdad.
+// Lo que queda de un push que el servicio rechaza (ADR-118). Antes, un 401 por una clave VAPID mala
+// y un 500 del servicio dejaban la misma frase en el registro del mensaje, y el handler escribía
+// una línea de información «… entregado» con `sent: 0`. El envío va simulado con lo que devuelve el
+// adaptador; el bus, el outbox, el handler y el logger son los de verdad.
 
 type PushSender = NonNullable<Parameters<typeof setPushSenderForTests>[0]>;
 

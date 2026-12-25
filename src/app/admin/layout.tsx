@@ -14,13 +14,13 @@ import { operationNavigation } from "./_kit/role-navigation";
 
 // Administración: ADMIN completo; un líder de comité, la dirección de un comité por sus cargos
 // (ADR-058), un líder o evaluador de grupo y la junta entran con la navegación recortada a lo suyo
-// (ADR-035 regla 15, ADR-036 regla 10) y cada página que no es de su rol vuelve a exigir ADMIN.
+// (ADR-035, ADR-036) y cada página que no es de su rol vuelve a exigir ADMIN.
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const roles = await requireAdminAreaRoles("/admin");
   const [temaOscuro, temaClaro] = tList("T-034");
   const [persona, comite, ocasion, organizacion] = tList("T-290");
   const groups = operationNavigation(roles);
-  // La paleta busca los destinos del actor en el navegador, la Mesa incluida (ADR-190 regla 2).
+  // La paleta busca los destinos del actor en el navegador, la Mesa incluida (ADR-190).
   const destinations = [
     ...(hasPanorama(roles) ? [{ href: "/admin", label: t("T-4929"), space: null }] : []),
     { href: "/admin/mesa", label: t("T-5044"), space: null },

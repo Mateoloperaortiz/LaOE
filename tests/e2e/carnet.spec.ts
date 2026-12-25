@@ -6,7 +6,7 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { downloadOwnData } from "./own-data";
 
-// Carnet (ADR-034 regla 10): el QR lleva un token firmado que `verifyCarnet` acepta.
+// Carnet (ADR-034): el QR lleva un token firmado que `verifyCarnet` acepta.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 test("el carnet muestra un QR con un token firmado de 24 horas", async ({ page }) => {
@@ -160,7 +160,7 @@ test("las rutas Wallet vuelven al carnet tras el ingreso y no guardan respuestas
   try {
     const apple = await anonymous.request.get("/api/wallet/apple", { maxRedirects: 0 });
     expect(apple.status()).toBe(302);
-    // El ingreso no vuelve a una ruta de API: el pase nombra el carnet (ADR-113, regla 10).
+    // El ingreso no vuelve a una ruta de API: el pase nombra el carnet (ADR-113).
     const gate = new URL(apple.headers().location ?? "");
     const gatePath = `${gate.pathname}${gate.search}`;
     expect(gatePath).toBe("/ingresar?next=%2Fapp%2Fcarnet%3Fdescarga%3D1");

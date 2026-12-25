@@ -13,8 +13,8 @@ import { recordSanctionAs, revokeSanctionAs, sanctionInputSchema } from "@/modul
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 
-// Lo que registra y anula quien decide por la VP de Gestión Humana (ADR-196 regla 5). El dominio
-// comprueba el cargo; la acción lee el formulario y vuelve a «Faltas» con lo que pasó.
+// Lo que registra y anula quien decide por la VP de Gestión Humana (ADR-196). El dominio comprueba
+// el cargo; la acción lee el formulario y vuelve a «Faltas» con lo que pasó.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 const BASE = "/admin/faltas";

@@ -340,7 +340,7 @@ async function seedSurvey(db: Db, admin: string, termId: string, members: Member
   for (const [index, invite] of created.slice(0, answers.length).entries()) {
     const raw = answers[index];
     if (!raw) break;
-    // Sin IP: la semilla no tiene request y la encuesta es anónima por diseño (ADR-082 regla 7).
+    // Sin IP: la semilla no tiene request y la encuesta es anónima por diseño (ADR-082).
     const result = await answerSurveyAs({ personId: invite.personId, ip: null }, invite.token, raw);
     if (!result.ok) {
       logger.warn({ result }, "respuesta de encuesta sintética rechazada");

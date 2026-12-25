@@ -6,9 +6,9 @@ import { PencilIcon } from "@/shared/ui/icons/PencilIcon";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import type { FieldDefinition } from "./types";
 
-// Edición en línea de una celda del kit (ADR-167 regla 5): el lápiz abre un campo simple en la misma
-// celda; Enter guarda con el mismo `update` del recurso y Esc cancela. Lo que se ve fuera de edición
-// es la celda de siempre, que llega ya renderizada del servidor.
+// Edición en línea de una celda del kit (ADR-167): el lápiz abre un campo simple en la misma celda;
+// Enter guarda con el mismo `update` del recurso y Esc cancela. Lo que se ve fuera de edición es la
+// celda de siempre, que llega ya renderizada del servidor.
 
 export type InlineState = { ok: boolean; message: string | null; at: number };
 
@@ -42,7 +42,7 @@ export function InlineEditCell({
 }: Props) {
   const inputId = useId();
   const [editing, setEditing] = useState(false);
-  // El campo es controlado: si el pedido no llega (ADR-118 regla 20), lo escrito sigue ahí.
+  // El campo es controlado: si el pedido no llega (ADR-118), lo escrito sigue ahí.
   const [draft, setDraft] = useState(value);
   const [state, formAction, pending] = useGuardedActionState(
     action,

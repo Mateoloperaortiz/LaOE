@@ -11,8 +11,8 @@ import { withQuery } from "@/app/_lib/search";
 import { decideRequestAs } from "@/modules/crm";
 import { requireAdminActor, safeNextPath } from "@/modules/identity";
 
-// Bandeja de solicitudes (ADR-037 regla 9): aprobar ejecuta el comando en la misma transacción;
-// rechazar exige motivo. Vuelve a donde estaba (la bandeja o la Persona 360).
+// Bandeja de solicitudes (ADR-037): aprobar ejecuta el comando en la misma transacción; rechazar
+// exige motivo. Vuelve a donde estaba (la bandeja o la Persona 360).
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

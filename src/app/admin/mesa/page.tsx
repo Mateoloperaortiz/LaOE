@@ -15,8 +15,8 @@ import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
 import { formatCount } from "@/shared/ui/list-navigation";
 import { EmptyState } from "@/shared/ui/States";
 
-// La Mesa (ADR-159 regla 3, tramo O2): lo que le toca al actor, agrupado y con lo más urgente arriba
-// en cada grupo. Solo lee; cada fila lleva al registro en su pantalla de origen, que lo resuelve.
+// La Mesa (ADR-159): lo que le toca al actor, agrupado y con lo más urgente arriba en cada grupo.
+// Solo lee; cada fila lleva al registro en su pantalla de origen, que lo resuelve.
 
 export const metadata: Metadata = { title: t("T-5044") };
 
@@ -108,7 +108,7 @@ export default async function DeskPage() {
             </p>
           ) : null}
         </div>
-        {/* En el celular, la Mesa ofrece el modo de campo (ADR-168 regla 5); el CSS lo esconde desde 1024 px. */}
+        {/* En el celular, la Mesa ofrece el modo de campo (ADR-168); el CSS lo esconde desde 1024 px. */}
         <Link href="/admin/campo" className="admin-campo-aviso boton-secundario">
           {t("T-4916")}
         </Link>

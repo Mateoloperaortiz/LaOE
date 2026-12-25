@@ -9,8 +9,8 @@ import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
 
-// La dirección de un comité registra una falta desde su página de permanencia (Regl. art. 69 par. 2;
-// ADR-060 regla 6 y ADR-112). El miembro de pruebas recibe por SQL el cargo de Gestión Humana de su
+// La dirección de un comité registra una falta desde su página de permanencia (Regl. art. 69 par.
+// 2; ADR-060 y ADR-112). El miembro de pruebas recibe por SQL el cargo de Gestión Humana de su
 // comité base, que trae la capacidad PERMANENCE sin ser ADMIN ni líder técnico (ADR-058), y le
 // registra la falta a otro miembro del mismo comité.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -107,7 +107,7 @@ test("la dirección registra una falta leve a un miembro de su comité y queda a
   await form.getByRole("button", { name: recordLabel, exact: true }).click();
 
   await expect(page).toHaveURL(/[?&]sancion=1/);
-  // La falta queda por avalar: la VP de Gestión Humana la revisa (ADR-196 regla 3).
+  // La falta queda por avalar: la VP de Gestión Humana la revisa (ADR-196).
   await expect(page.getByText(t("T-5095"), { exact: true })).toBeVisible();
 
   // Lo que quedó escrito: una sola falta, de esa persona, a nombre del comité y del término de la

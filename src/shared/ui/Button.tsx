@@ -1,9 +1,9 @@
 import type { ButtonHTMLAttributes } from "react";
 
-// Botón de la capa funcional (ADR-163 reglas 4 y 6). La acción principal es navy en las dos áreas, y
-// cada pantalla tiene un solo botón principal. El secundario lleva relleno de control y no lleva borde.
+// Botón de la capa funcional (ADR-163). La acción principal es navy en las dos áreas, y cada
+// pantalla tiene un solo botón principal. El secundario lleva relleno de control y no lleva borde.
 // `buttonClass` viste igual un enlace (`AppLink`) que lleva a otra pantalla. En la Operación hay un
-// tamaño compacto para barras de herramientas, filtros y filas (ADR-161 regla 3).
+// tamaño compacto para barras de herramientas, filtros y filas (ADR-161).
 
 type Variant = "principal" | "secundaria" | "enlace";
 type Area = "mi-oe" | "operacion";
@@ -12,9 +12,9 @@ type Size = "normal" | "compacto";
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
-// En Mi OE la zona táctil mide al menos 44 px (ADR-158 regla 8). En la Operación, 40 px con letra de 14
-// y 32 px con letra de 13 el compacto (ADR-161 regla 3). Las esquinas salen de `--radius-control`: 14 px
-// en Mi OE y 10 px dentro del marco de escritorio.
+// En Mi OE la zona táctil mide al menos 44 px (ADR-158). En la Operación, 40 px con letra de 14 y
+// 32 px con letra de 13 el compacto. Las esquinas salen de `--radius-control`: 14 px en Mi OE y 10
+// px dentro del marco de escritorio.
 const SIZE: Record<Area, Record<Size, string>> = {
   "mi-oe": {
     normal: "min-h-11 px-5 text-cuerpo",

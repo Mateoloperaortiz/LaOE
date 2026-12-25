@@ -9,9 +9,9 @@ import { recordOnboardingEvidence } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 
-// Lector de un documento (ADR-034 regla 9): índice por capítulo, artículos con ancla y el PDF
-// original por enlace prefirmado. Abrirlo cuenta como evidencia del onboarding, que se audita con la IP
-// de este request: se lee antes de `after()`, que corre cuando la página ya respondió (ADR-123 regla 3).
+// Lector de un documento (ADR-034): índice por capítulo, artículos con ancla y el PDF original por
+// enlace prefirmado. Abrirlo cuenta como evidencia del onboarding, que se audita con la IP de este
+// request: se lee antes de `after()`, que corre cuando la página ya respondió (ADR-123).
 
 const ID = /^[a-z0-9]{10,40}$/;
 

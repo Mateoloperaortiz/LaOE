@@ -6,8 +6,8 @@ import { Cartel, Elemento, feedVariant, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 
-// Galería de egresados (ADR-030): un cartel por año de salida con los nombres y una tarjeta por persona.
-// Para un egresado con acceso es su casa en Mi OE (ADR-184 regla 5), con su bienvenida arriba.
+// Galería de egresados (ADR-030): un cartel por año de salida con los nombres y una tarjeta por
+// persona. Para un egresado con acceso es su casa en Mi OE (ADR-184), con su bienvenida arriba.
 
 export const metadata: Metadata = { title: t("T-074") };
 

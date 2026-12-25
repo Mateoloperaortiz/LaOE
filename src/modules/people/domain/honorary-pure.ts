@@ -1,5 +1,5 @@
-// Elegibilidad a miembro honorario (Regl. art. 23; ADR-060 regla 13), sin I/O: cuatro de cinco
-// requisitos derivados del historial. La app informa; la junta decide y la asamblea resuelve apelaciones.
+// Elegibilidad a miembro honorario (Regl. art. 23; ADR-060), sin I/O: cuatro de cinco requisitos
+// derivados del historial. La app informa; la junta decide y la asamblea resuelve apelaciones.
 
 export const HONORARY_REQUIREMENTS = [
   "COMMITTEE_ROLE_COMPLETE",

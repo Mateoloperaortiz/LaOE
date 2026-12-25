@@ -1,8 +1,8 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
-// Código de equipo sin I/O (ADR-089 regla 3, ADR-091 regla 3): ocho caracteres Crockford base32,
-// que se muestran en claro una sola vez para la tarjeta del capitán. La casa guarda solo el hash con
-// secreto, y un operador lo pide para actuar en nombre del equipo.
+// Código de equipo sin I/O (ADR-089, ADR-091): ocho caracteres Crockford base32, que se muestran en
+// claro una sola vez para la tarjeta del capitán. La casa guarda solo el hash con secreto, y un
+// operador lo pide para actuar en nombre del equipo.
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const TEAM_CODE_LENGTH = 8;

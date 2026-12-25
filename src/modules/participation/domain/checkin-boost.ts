@@ -15,9 +15,9 @@ import {
   reverseReward,
 } from "./rewards";
 
-// Asistencia impulsada (ADR-067 reglas 4 y 8): el booster apuntado a la ocasión —o la campaña
-// vigente— suma un extra sobre los puntos de la actividad. La base la acredita `creditCheckIn`
-// fuera del cupo; aquí solo se reserva/confirma el extra (source CHECKIN, baseGranted 0).
+// Asistencia impulsada (ADR-067): el booster apuntado a la ocasión —o la campaña vigente— suma un
+// extra sobre los puntos de la actividad. La base la acredita `creditCheckIn` fuera del cupo; aquí
+// solo se reserva/confirma el extra (source CHECKIN, baseGranted 0).
 
 export type CheckInBoostOutcome = "APPROVED" | "PENDING" | "REJECTED" | "CANCELLED";
 

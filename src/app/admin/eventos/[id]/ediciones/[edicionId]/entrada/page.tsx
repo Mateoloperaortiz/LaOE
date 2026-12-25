@@ -7,9 +7,9 @@ import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
 import { t, tList } from "@/shared/copy";
 import { scanTicketAction } from "./actions";
 
-// La puerta de una edición (ADR-187, regla 8 de ADR-085): quien opera escanea la entrada propia de
-// cada inscrito, también de quien no es de la OE. La primera lectura marca la llegada; la segunda dice
-// a qué hora entró.
+// La puerta de una edición (ADR-187, ADR-085): quien opera escanea la entrada propia de cada
+// inscrito, también de quien no es de la OE. La primera lectura marca la llegada; la segunda dice a
+// qué hora entró.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

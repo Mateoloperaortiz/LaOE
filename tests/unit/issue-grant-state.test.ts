@@ -7,7 +7,7 @@ import {
 import { t } from "@/shared/copy";
 import { guardAction } from "@/shared/ui/use-guarded-action-state";
 
-// El panel que emite el enlace de acceso cuando la emisión no tuvo respuesta (ADR-118 regla 20).
+// El panel que emite el enlace de acceso cuando la emisión no tuvo respuesta (ADR-118).
 
 const offline = async (): Promise<IssueGrantState> => {
   throw new TypeError("Failed to fetch");

@@ -3,8 +3,8 @@ import { getEdition } from "@/modules/events";
 import { findOpenRegistrationForm } from "@/modules/forms";
 import { corsHeaders } from "@/shared/lib/cors";
 
-// La edición para un frontend delgado (ADR-187, P2 de ADR-085): lo público de una edición publicada y,
-// si tiene un formulario público abierto, los campos para inscribirse por la API. Sin datos personales
+// La edición para un frontend delgado (ADR-187, ADR-085): lo público de una edición publicada y, si
+// tiene un formulario público abierto, los campos para inscribirse por la API. Sin datos personales
 // ni sesión.
 
 const ID = /^[a-z0-9-]{10,40}$/;

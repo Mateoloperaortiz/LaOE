@@ -10,7 +10,7 @@ import {
 import { AlertCircleIcon } from "@/shared/ui/icons/AlertCircleIcon";
 import { ChevronDownIcon } from "@/shared/ui/icons/ChevronDownIcon";
 
-// Campos de formulario de la capa funcional (ADR-163 regla 6, tramo R6-B).
+// Campos de formulario de la capa funcional (ADR-163).
 // - `Field` pone la etiqueta, la ayuda y el error, y conecta el control con `aria-describedby` y
 //   `aria-invalid`: el error va junto al campo, dice qué pasó y lleva icono además del color.
 // - El control mide 44 px en Mi OE y 40 px en la Operación (`--alto-control`). En Mi OE es una

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { leaveExpired, leaveUntilError, leaveWindow } from "@/modules/people/domain/leave-pure";
 
-// Licencia con vencimiento (Est. art. 5.4 y 11.3; ADR-060 regla 10).
+// Licencia con vencimiento (Est. art. 5.4 y 11.3; ADR-060).
 
 describe("licencia con vencimiento", () => {
   it("el regreso va desde mañana y hasta un año", () => {

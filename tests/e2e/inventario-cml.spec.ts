@@ -29,9 +29,9 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// El CML en el modo de campo (ADR-150 reglas 5 a 8, ADR-191 regla 6): el miembro de pruebas es del CML
-// solo durante la prueba. Entra a la Operación derecho al modo de campo, entrega una reserva leyendo la
-// etiqueta (con la señal caída a mitad de camino) y recibe una devolución parcial con daño.
+// El CML en el modo de campo (ADR-150, ADR-191): el miembro de pruebas es del CML solo durante la
+// prueba. Entra a la Operación derecho al modo de campo, entrega una reserva leyendo la etiqueta
+// (con la señal caída a mitad de camino) y recibe una devolución parcial con daño.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

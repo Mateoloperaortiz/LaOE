@@ -37,15 +37,15 @@ import {
 } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-123 regla 6: los tres comandos que le cambian los comités a una persona por su propia puerta
-// toman el consultivo del ciclo de membresía, `wallet-member:<persona>`, antes que la fila de su
-// membresía. Tomaban solo la fila y después escribían una pertenencia, que referencia la fila de
-// `person`; `anonymizePerson` toma `person` y después la membresía, y las dos se quedaban esperándose
-// (DT-328). `reactivateMembership` con correo nuevo va al revés que la anonimización, membresía y
-// después `person`: por eso el remedio es el consultivo y no tomar antes la fila de `person`.
+// ADR-123: los tres comandos que le cambian los comités a una persona por su propia puerta toman el
+// consultivo del ciclo de membresía, `wallet-member:<persona>`, antes que la fila de su membresía.
+// Tomaban solo la fila y después escribían una pertenencia, que referencia la fila de `person`;
+// `anonymizePerson` toma `person` y después la membresía, y las dos se quedaban esperándose.
+// `reactivateMembership` con correo nuevo va al revés que la anonimización, membresía y después
+// `person`: por eso el remedio es el consultivo y no tomar antes la fila de `person`.
 //
-// El cuarto es nombrar a la persona representante de su comité (DT-341): tomaba la membresía con
-// `for share` y después escribía la representación, que también referencia la fila de `person`.
+// El cuarto es nombrar a la persona representante de su comité: tomaba la membresía con `for share`
+// y después escribía la representación, que también referencia la fila de `person`.
 
 const db = () => getDb();
 
@@ -241,10 +241,10 @@ describe.each(CASES)("$name y el ciclo de membresía de la misma persona", ({
   it("si reactivan a la persona con correo nuevo y la reactivación ya tomó su membresía, el comando hace cola y los dos terminan, sin interbloqueo", async () => {
     const s = await scenario();
     await endMembershipAs(s.gh, s.member, RESIGNED);
-    // La reactivación ya tomó la fila de la membresía y se detiene al escribir el correo: cambiar una
-    // columna única pide la fila de `person` entera, y alguien la retiene compartida. Un comando que
-    // tomara `person` con `for key share` antes que la membresía la conseguiría acá, y los dos se
-    // quedarían esperándose (ADR-122 regla 4).
+    // La reactivación ya tomó la fila de la membresía y se detiene al escribir el correo: cambiar
+    // una columna única pide la fila de `person` entera, y alguien la retiene compartida. Un
+    // comando que tomara `person` con `for key share` antes que la membresía la conseguiría acá, y
+    // los dos se quedarían esperándose (ADR-122).
     const held = await holdTransaction((tx) =>
       tx.select({ id: person.id }).from(person).where(eq(person.id, s.member)).for("key share"),
     );

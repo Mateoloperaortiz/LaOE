@@ -9,7 +9,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { clientIp } from "@/shared/lib/request";
 
-// Crear una competencia es de ADMIN (ADR-089 regla 2); el dominio lo vuelve a exigir.
+// Crear una competencia es de ADMIN (ADR-089); el dominio lo vuelve a exigir.
 export async function createCompetitionAction(form: FormData): Promise<void> {
   const actor = await requireAdminActor("/admin/the-games");
   let target = "/admin/the-games";
@@ -26,7 +26,7 @@ export async function createCompetitionAction(form: FormData): Promise<void> {
     target = `/admin/the-games/${id}`;
   } catch (error) {
     // Solo lo que rechazan el dominio o la validación vuelve como aviso. Un fallo interno no es un
-    // error de validación: sigue su camino, como en las demás actions (ADR-118 regla 24).
+    // error de validación: sigue su camino, como en las demás actions (ADR-118).
     if (!(error instanceof DomainError) && !(error instanceof ZodError)) {
       throw error;
     }

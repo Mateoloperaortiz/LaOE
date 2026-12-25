@@ -40,8 +40,8 @@ import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Evidencias (ADR-067 regla 6): validación de subida, verificación de objetos, re-encode a WebP
-// sin metadatos y entrega prefirmada solo al autor o a un ADMIN.
+// Evidencias (ADR-067): validación de subida, verificación de objetos, re-encode a WebP sin
+// metadatos y entrega prefirmada solo al autor o a un ADMIN.
 
 const db = () => getDb();
 const errors = tList("T-2430");

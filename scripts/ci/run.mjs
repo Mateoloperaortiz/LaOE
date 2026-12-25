@@ -371,7 +371,7 @@ try {
     );
   } else if (process.argv[2] === "vitest") {
     // Lo que corren `npm test` y `npm run test:integration`: Vitest y, si aprobó, la misma
-    // comprobación del informe que hace `gate` (ADR-120 regla 14).
+    // comprobación del informe que hace `gate` (ADR-120).
     const project = process.argv[3];
     const directory = mkdtempSync(join(tmpdir(), "ci-vitest-"));
     try {
@@ -382,8 +382,8 @@ try {
         (args) => {
           const run = spawnSync(process.execPath, [VITEST, ...args], {
             stdio: "inherit",
-            // El .env usado para la BD puede traer development. Solo Vitest fuerza test; el
-            // proceso que lo lanzó conserva su entorno para el build que corre después.
+            // El.env usado para la BD puede traer development. Solo Vitest fuerza test; el proceso
+            // que lo lanzó conserva su entorno para el build que corre después.
             env: { ...process.env, NODE_ENV: "test" },
           });
           if (run.error) throw run.error;

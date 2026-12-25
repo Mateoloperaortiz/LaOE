@@ -55,9 +55,9 @@ export type PushOutcome =
       ok: false;
       gone: boolean;
       /**
-       * El código con que respondió el servicio de push, o `null` si no respondió (red caída, límite
-       * de espera). La librería rechaza toda respuesta que no sea 2xx con el mismo mensaje: el código
-       * es lo único que distingue una clave VAPID mala de un servicio caído (ADR-118 regla 25).
+       * El código con que respondió el servicio de push, o `null` si no respondió (red caída,
+       * límite de espera). La librería rechaza toda respuesta que no sea 2xx con el mismo mensaje:
+       * el código es lo único que distingue una clave VAPID mala de un servicio caído (ADR-118).
        */
       statusCode: number | null;
       error: string;

@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { PublicEdition } from "@/modules/events";
 import { t, tList } from "@/shared/copy";
 
-// ADR-189 regla 3: el titular de la portada se dibuja distinto en cada momento. Aquí se dibuja cada
-// uno con datos sintéticos y se lee lo que ve el visitante: el título, la acción y el sello.
+// ADR-189: el titular de la portada se dibuja distinto en cada momento. Aquí se dibuja cada uno con
+// datos sintéticos y se lee lo que ve el visitante: el título, la acción y el sello.
 
 // Se conservan las piezas reales; se evita cargar next/font desde el barrel de marca.
 vi.mock("@/shared/brand", async () => {

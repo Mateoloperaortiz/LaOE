@@ -13,9 +13,9 @@ import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from 
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { type SurveySummary, summarizeAnswers } from "./surveys-pure";
 
-// Encuesta anónima tras la ocasión (ADR-038 regla 13): al cerrar, una invitación con token por
-// asistente aprobado; la respuesta se guarda sin persona y la invitación queda marcada como
-// respondida. Los agregados salen por ocasión y por comité.
+// Encuesta anónima tras la ocasión (ADR-038): al cerrar, una invitación con token por asistente
+// aprobado; la respuesta se guarda sin persona y la invitación queda marcada como respondida. Los
+// agregados salen por ocasión y por comité.
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -31,7 +31,7 @@ interface CreatedInvite {
  * manda el push T-191 con la URL propia de cada persona. Idempotente por (ocasión, persona).
  *
  * El enlace de una invitación solo existe acá, en memoria: la base guarda su huella. Por eso cada
- * tanda confirma sus invitaciones y el aviso que las lleva en una sola transacción (ADR-118 regla 4):
+ * tanda confirma sus invitaciones y el aviso que las lleva en una sola transacción (ADR-118):
  * si algo falla no queda ninguna de las dos cosas y repetir la función las vuelve a hacer; si quedó
  * hecha, sus personas ya no faltan y la repetición no las toca.
  */
@@ -214,7 +214,7 @@ async function answerSurvey(
     .update(occasionSurveyInvite)
     .set({ answeredAt: now })
     .where(eq(occasionSurveyInvite.id, invite.inviteId));
-  // La auditoría registra que la persona respondió, nunca qué (ADR-038 regla 13).
+  // La auditoría registra que la persona respondió, nunca qué.
   await ctx.audit({
     action: "survey.answered",
     entityType: "occasion_survey_invite",
@@ -387,7 +387,7 @@ interface PendingSurvey {
   due: Date;
 }
 
-/** Las encuestas que la persona todavía puede responder, para «Te toca» (ADR-174 regla 2). */
+/** Las encuestas que la persona todavía puede responder, para «Te toca». */
 export async function listPendingSurveys(
   personId: string,
   now = new Date(),

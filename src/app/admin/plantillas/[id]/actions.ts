@@ -7,8 +7,8 @@ import { actorContext } from "@/app/_lib/actor";
 import { sendTemplateTestAs } from "@/modules/comms";
 import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
 
-// Vista previa de una plantilla (ADR-038 regla 8): "Enviarme una prueba" manda la plantilla al correo
-// del actor por el mailer transaccional y vuelve con lo que contestó el proveedor.
+// Vista previa de una plantilla (ADR-038): "Enviarme una prueba" manda la plantilla al correo del
+// actor por el mailer transaccional y vuelve con lo que contestó el proveedor.
 
 const idSchema = z.string().regex(/^[a-z0-9]+$/);
 
@@ -31,7 +31,7 @@ export async function sendTestAction(formData: FormData): Promise<void> {
   if (!result) {
     redirect(back);
   }
-  // La pantalla dice lo que contestó el proveedor (ADR-118 regla 14).
+  // La pantalla dice lo que contestó el proveedor (ADR-118).
   const outcome = result.sent ? "prueba" : "pruebaRechazada";
   redirect(`${back}?${outcome}=${encodeURIComponent(result.to)}`);
 }

@@ -99,8 +99,10 @@ export const criterionSchema: z.ZodType<CriterionResult> = z.object({
     .optional(),
 });
 
-/** Los seis estados de cumplimiento en el orden de T-791: la tupla que comparten el esquema del
- * snapshot y quien lee sus etiquetas (ADR-126 regla 7). */
+/**
+ * Los seis estados de cumplimiento en el orden de T-791: la tupla que comparten el esquema del
+ * snapshot y quien lee sus etiquetas (ADR-126).
+ */
 export const COMPLIANCE_STATES = [
   "EN_CAMINO",
   "EN_RIESGO",

@@ -20,9 +20,9 @@ import { Vacio } from "../../_ui/Vacio";
 import { badgeCondition } from "../point-labels";
 import { markSeenAction, setFeaturedAction } from "./actions";
 
-// La colección del miembro (ADR-067 reglas 9 y 10): cada familia con sus tres niveles, el
-// progreso sobre toda la historia, las ediciones especiales y el diálogo de desbloqueo de lo que
-// todavía no vio. El filtro por semestre limita los logros mostrados, no la cuenta.
+// La colección del miembro (ADR-067): cada familia con sus tres niveles, el progreso sobre toda la
+// historia, las ediciones especiales y el diálogo de desbloqueo de lo que todavía no vio. El filtro
+// por semestre limita los logros mostrados, no la cuenta.
 
 export const metadata: Metadata = { title: t("T-2471") };
 

@@ -108,11 +108,11 @@ export const competition = pgTable(
     secondDayOn: date({ mode: "string" }),
     registrationFormId: text().references(() => form.id, { onDelete: "set null" }),
     bettingEnabled: boolean().notNull().default(false),
-    /** Puntos de apuestas iniciales por equipo (ADR-091 regla 1): 1000 en 2026. */
+    /** Puntos de apuestas iniciales por equipo: 1000 en 2026. */
     startingCredits: integer(),
     /** Si un equipo puede apostar por sí mismo; apagado hasta que la OE lo confirme. */
     allowSelfBet: boolean().notNull().default(false),
-    /** Si la vitrina muestra los nombres de los capitanes (ADR-095); lo prende solo ADMIN. */
+    /** Si la vitrina muestra los nombres de los capitanes; lo prende solo ADMIN. */
     showCaptains: boolean().notNull().default(false),
     /** Si la vitrina publica la tabla de posiciones (ADR-107); la Dirección la oculta mientras se juega. */
     showStandings: boolean().notNull().default(true),
@@ -170,7 +170,7 @@ export const competitionTeam = pgTable(
   ],
 );
 
-/** Un capitán de un equipo (ADR-095): solo nombre y celular, pegados de la hoja de la OE. */
+/** Un capitán de un equipo: solo nombre y celular, pegados de la hoja de la OE. */
 export const competitionTeamCaptain = pgTable(
   "competition_team_captain",
   {
@@ -196,7 +196,7 @@ export const competitionTeamCaptain = pgTable(
   ],
 );
 
-/** Una base de una jornada; las de inflables son `MACRO` (ADR-089 regla 5). */
+/** Una base de una jornada; las de inflables son `MACRO`. */
 export const competitionBase = pgTable(
   "competition_base",
   {
@@ -220,7 +220,7 @@ export const competitionBase = pgTable(
   ],
 );
 
-/** Operadores y jueces asignados (ADR-089 regla 10); el juez va ligado a una base. */
+/** Operadores y jueces asignados; el juez va ligado a una base. */
 export const competitionStaff = pgTable(
   "competition_staff",
   {
@@ -251,8 +251,10 @@ export const competitionStaff = pgTable(
   ],
 );
 
-/** El apoyo de una base: calificador, veedores y VAR, desde la hoja del GAP (ADR-101). No da ningún
- *  acceso: el acceso a la competencia sale solo de `competition_staff`. */
+/**
+ * El apoyo de una base: calificador, veedores y VAR, desde la hoja del GAP. No da ningún
+ *  acceso: el acceso a la competencia sale solo de `competition_staff`.
+ */
 export const competitionSupport = pgTable(
   "competition_support",
   {
@@ -276,7 +278,7 @@ export const competitionSupport = pgTable(
   ],
 );
 
-/** Una rotación de una jornada; una sola `ACTIVE` por competencia (ADR-089 regla 9). */
+/** Una rotación de una jornada; una sola `ACTIVE` por competencia. */
 export const competitionRotation = pgTable(
   "competition_rotation",
   {
@@ -329,9 +331,11 @@ export const competitionMatchup = pgTable(
       .notNull()
       .references(() => competitionTeam.id),
     source: competitionMatchupSource().notNull().default("GENERATED"),
-    /** Cuándo se cerraron los poderes de la base (ADR-098 regla 4, ADR-106): lo marca el líder al
+    /**
+     * Cuándo se cerraron los poderes de la base (ADR-106): lo marca el líder al
      *  confirmarlos o el registro del resultado, y desde ahí no se declaran poderes. La base en sí
-     *  empieza con la rotación. */
+     *  empieza con la rotación.
+     */
     startedAt: timestampTz(),
     startedById: text().references(() => person.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -347,7 +351,7 @@ export const competitionMatchup = pgTable(
   ],
 );
 
-/** El desenlace de un enfrentamiento; uno vigente, y corregirlo lo reemplaza (ADR-089 regla 6). */
+/** El desenlace de un enfrentamiento; uno vigente, y corregirlo lo reemplaza. */
 export const competitionResult = pgTable(
   "competition_result",
   {
@@ -360,8 +364,10 @@ export const competitionResult = pgTable(
     recordedById: text().references(() => person.id, { onDelete: "set null" }),
     supersededAt: timestampTz(),
     supersedeReason: text(),
-    /** Con poderes (ADR-098 regla 5): el resultado oficial y su desglose. `outcome` sigue siendo el de
-     *  la cancha; sin poderes, los dos van nulos y el oficial es el de la cancha. */
+    /**
+     * Con poderes: el resultado oficial y su desglose. `outcome` sigue siendo el de
+     *  la cancha; sin poderes, los dos van nulos y el oficial es el de la cancha.
+     */
     officialOutcome: competitionOutcome(),
     powerDetail: jsonb().$type<PowerDetail>(),
     createdAt: createdAt(),
@@ -378,7 +384,7 @@ export const competitionResult = pgTable(
   ],
 );
 
-/** Una competencia extra, como la de talentos; cuenta en su jornada (ADR-089 regla 7). */
+/** Una competencia extra, como la de talentos; cuenta en su jornada. */
 export const competitionExtra = pgTable(
   "competition_extra",
   {
@@ -403,7 +409,7 @@ export const competitionExtra = pgTable(
   ],
 );
 
-/** Un criterio de la rúbrica de una competencia extra, con su peso en porcentaje (ADR-089 regla 7). */
+/** Un criterio de la rúbrica de una competencia extra, con su peso en porcentaje. */
 export const competitionExtraCriterion = pgTable(
   "competition_extra_criterion",
   {
@@ -527,7 +533,7 @@ export const competitionPointEntry = pgTable(
   ],
 );
 
-/** Un anuncio para la vitrina (ADR-089 regla 11). */
+/** Un anuncio para la vitrina. */
 export const competitionAnnouncement = pgTable(
   "competition_announcement",
   {
@@ -548,7 +554,7 @@ export const competitionAnnouncement = pgTable(
   ],
 );
 
-/** Una apuesta que abre el operador, con dos o más equipos como opciones (ADR-091 regla 2). */
+/** Una apuesta que abre el operador, con dos o más equipos como opciones. */
 export const competitionMarket = pgTable(
   "competition_market",
   {
@@ -590,7 +596,7 @@ export const competitionMarketOption = pgTable(
   (t) => [uniqueIndex("competition_market_option_unique").on(t.marketId, t.teamId)],
 );
 
-/** La apuesta de un equipo en una apuesta abierta: una por equipo (ADR-091 regla 3). */
+/** La apuesta de un equipo en una apuesta abierta: una por equipo. */
 export const competitionBet = pgTable(
   "competition_bet",
   {
@@ -614,7 +620,7 @@ export const competitionBet = pgTable(
   ],
 );
 
-/** El libro de puntos de apuestas: append-only; el saldo es la suma (ADR-091 regla 1). */
+/** El libro de puntos de apuestas: append-only; el saldo es la suma. */
 export const competitionCreditEntry = pgTable(
   "competition_credit_entry",
   {
@@ -659,8 +665,10 @@ export const competitionCreditEntry = pgTable(
   ],
 );
 
-/** Una tarjeta física de poder de un equipo para una jornada (ADR-098 regla 3). Se asigna, se entrega
- *  y se usa una vez; anularla exige motivo. */
+/**
+ * Una tarjeta física de poder de un equipo para una jornada. Se asigna, se entrega
+ *  y se usa una vez; anularla exige motivo.
+ */
 export const competitionPowerGrant = pgTable(
   "competition_power_grant",
   {
@@ -701,9 +709,11 @@ export const competitionPowerGrant = pgTable(
   ],
 );
 
-/** La declaración de una tarjeta en una rotación (ADR-098 regla 3): va por rotación y equipo, porque
+/**
+ * La declaración de una tarjeta en una rotación: va por rotación y equipo, porque
  *  editar una rotación reescribe sus enfrentamientos. Un uso activo por tarjeta y uno por equipo en
- *  cada rotación; revertirlo exige motivo. */
+ *  cada rotación; revertirlo exige motivo.
+ */
 export const competitionPowerUse = pgTable(
   "competition_power_use",
   {

@@ -11,10 +11,10 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// El calendario de la junta (ADR-197 regla 6): quien tiene un cargo de la junta agenda por su área o por
-// la junta en pleno; las fechas salen en la capa «Junta» del Calendario y lo que cae a la misma hora se
-// marca como cruce. Sin Google configurado, la pantalla lo dice y todo queda en la casa. ADMIN lo ve
-// sin agendar. El miembro de pruebas es Presidencia solo durante la prueba.
+// El calendario de la junta (ADR-197): quien tiene un cargo de la junta agenda por su área o por la
+// junta en pleno; las fechas salen en la capa «Junta» del Calendario y lo que cae a la misma hora
+// se marca como cruce. Sin Google configurado, la pantalla lo dice y todo queda en la casa. ADMIN
+// lo ve sin agendar. El miembro de pruebas es Presidencia solo durante la prueba.
 
 const marca = randomBytes(3).toString("hex");
 // Un día dentro de cinco semanas: la pantalla muestra lo de los próximos meses.

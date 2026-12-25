@@ -38,7 +38,7 @@ export type { UploadScope };
 export type MediaRow = typeof mediaAsset.$inferSelect;
 
 const visibilitySchema = z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC");
-// "media" es la subida del admin; "photo" la foto propia de un miembro (ADR-034 regla 8).
+// "media" es la subida del admin; "photo" la foto propia de un miembro (ADR-034).
 const purposeSchema = z.enum(["media", "photo"]).default("media");
 
 export const prepareUploadSchema = z.object({
@@ -115,10 +115,10 @@ interface UploadOwnerCheck {
 }
 
 /**
- * La foto propia de una persona anonimizada no se confirma (ADR-116 regla 8): `deletePhotosFor` ya
- * pasó o está por pasar, y una fila que nazca después quedaría viva y entregable. La persona queda
- * tomada hasta el fin de la transacción, así que una anonimización que llegue ahora espera y después
- * se lleva esta foto. El objeto se borra: es de esa persona y nadie más lo puede confirmar.
+ * La foto propia de una persona anonimizada no se confirma (ADR-116): `deletePhotosFor` ya pasó o
+ * está por pasar, y una fila que nazca después quedaría viva y entregable. La persona queda tomada
+ * hasta el fin de la transacción, así que una anonimización que llegue ahora espera y después se
+ * lleva esta foto. El objeto se borra: es de esa persona y nadie más lo puede confirmar.
  */
 async function requireLivingOwner(
   ctx: CommandContext,
@@ -140,10 +140,10 @@ async function requireLivingOwner(
 }
 
 /**
- * Comprueba el objeto con HEAD, registra el medio en PENDING y encola media.process. Antes decide si
- * esa clave se puede confirmar con el alcance declarado (ADR-113 regla 5): si no, responde como a una
+ * Comprueba el objeto con HEAD, registra el medio en PENDING y encola media.process. Antes decide
+ * si esa clave se puede confirmar con el alcance declarado (ADR-113): si no, responde como a una
  * subida que no existe, sin tocar el objeto. Una foto propia exige además que su dueño siga sin
- * anonimizar, leído con la persona tomada (ADR-116 regla 8); sin esa comprobación no se confirma nada.
+ * anonimizar, leído con la persona tomada; sin esa comprobación no se confirma nada.
  */
 export async function confirmUpload(
   ctx: CommandContext,
@@ -222,8 +222,8 @@ export async function confirmUpload(
 
 /**
  * Para la ruta de confirmación (src/app no abre transacciones). El alcance es obligatorio: lo arma
- * quien autorizó con la sesión, y sin él no se confirma nada (ADR-113 regla 5). La comprobación del
- * dueño también: la compone quien llama con `people` (ADR-116 regla 8).
+ * quien autorizó con la sesión, y sin él no se confirma nada. La comprobación del dueño también: la
+ * compone quien llama con `people`.
  */
 export function confirmUploadAs(
   actor: Actor,
@@ -325,13 +325,12 @@ export async function listReadyPublicMedia(): Promise<Array<{ id: string; label:
 }
 
 /**
- * Retiro de datos personales (ADR-030 regla 4, ADR-116 regla 8): borra del bucket y de la base las fotos
- * propias de una persona, la vigente y las que había reemplazado. Se reconocen por su clave
- * `photos/<personId>/`, que es lo que hace de un medio una foto propia (ADR-034 regla 8): un medio que
- * esa persona subió como ADMIN no es suyo y se queda. Primero los objetos y al final las filas, en una
- * transacción que las retiene: si el bucket falla nada se confirma, cada fila sigue diciendo qué claves
- * tiene y el reintento empieza de nuevo. Borrar una clave que ya no está no es un error. Devuelve
- * cuántas fotos borró.
+ * Retiro de datos personales (ADR-030): borra del bucket y de la base las fotos propias de una
+ * persona, la vigente y las que había reemplazado. Se reconocen por su clave `photos/<personId>/`,
+ * que es lo que hace de un medio una foto propia: un medio que esa persona subió como ADMIN no es
+ * suyo y se queda. Primero los objetos y al final las filas, en una transacción que las retiene: si
+ * el bucket falla nada se confirma, cada fila sigue diciendo qué claves tiene y el reintento
+ * empieza de nuevo. Borrar una clave que ya no está no es un error. Devuelve cuántas fotos borró.
  */
 export async function deletePhotosFor(personId: string): Promise<number> {
   return getDb().transaction(async (db) => {
@@ -381,9 +380,10 @@ type MediaRedirect =
   | { status: 302; url: string; cacheControl: string };
 
 /**
- * Decide el 302 de GET /api/media/[id]: variante por ancho, visibilidad y estado (ADR-022). Lo que se
- * firma es siempre una variante recodificada (ADR-114 regla 8). El original solo se firma para un medio
- * que todavía no tiene la completa: los procesados antes de esa regla, hasta que el relleno los alcanza.
+ * Decide el 302 de GET /api/media/[id]: variante por ancho, visibilidad y estado. Lo que se firma
+ * es siempre una variante recodificada (ADR-114). El original solo se firma para un medio que
+ * todavía no tiene la completa: los procesados antes de esa regla, hasta que el relleno los
+ * alcanza.
  */
 export async function resolveMediaRedirect(
   id: string,

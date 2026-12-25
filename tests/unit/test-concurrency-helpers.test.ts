@@ -8,11 +8,11 @@ import {
 } from "../../scripts/lib/test-suite-metrics";
 import { driftByKey, expectReasonedOnce, presence, sourceFiles } from "../helpers/ratchet";
 
-// Una prueba de solicitudes simultáneas puede pasar sin el candado que nombra (DT-166): con una sola
+// Una prueba de solicitudes simultáneas puede pasar sin el candado que nombra: con una sola
 // conexión abierta en el pool, la segunda solicitud gasta su arranque abriendo la suya, la primera
 // confirma antes y la carrera no llega a darse. Los ciclos 10 y 11 dejaron a cada una forzando su
 // cruce, con `warmPool` o con los ayudantes de `tests/helpers/locks.ts`. Una prueba nueva que no lo
-// haga funcionaría igual y nada lo notaría: por eso esta prueba lee el código (ADR-124 regla 4).
+// haga funcionaría igual y nada lo notaría: por eso esta prueba lee el código (ADR-124).
 //
 // Es un trinquete, no una demostración. Mira el archivo entero y, de cada prueba, solo el título: ni
 // condena ni absuelve. Un archivo que llama a `warmPool` puede traer una prueba que no lo hace, y una

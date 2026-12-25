@@ -31,10 +31,12 @@ interface Settlement {
   amount: number;
 }
 
-/** Reparto por bolsa (ADR-091 regla 4). Cada acertante recibe su apuesta más
+/**
+ * Reparto por bolsa. Cada acertante recibe su apuesta más
  *  ⌊apuesta × perdedora / ganadora⌋, y el sobrante del redondeo va por mayor resto, después por
  *  orden de llegada y después por id: la suma de los pagos es la bolsa entera. Si nadie acertó o
- *  la apuesta se cancela (`winnerTeamId` nulo), se devuelve todo. Los perdedores no reciben filas. */
+ *  la apuesta se cancela (`winnerTeamId` nulo), se devuelve todo. Los perdedores no reciben filas.
+ */
 export function settleParimutuel(
   bets: readonly BetLike[],
   winnerTeamId: string | null,

@@ -46,8 +46,8 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// Boosters y campañas (ADR-067 reglas 4, 6, 7, 8 y 17): apuntado, economía del impulso en
-// retos y asistencias, concurrencia, administración manual y ciclo de vida de campañas.
+// Boosters y campañas (ADR-067): apuntado, economía del impulso en retos y asistencias,
+// concurrencia, administración manual y ciclo de vida de campañas.
 
 const db = () => getDb();
 
@@ -346,12 +346,12 @@ describe("boosters: economía del impulso en retos", () => {
       { boosterId, target: { challengeId: challengeA } },
     );
 
-    // La prueba retiene la fila del booster y fija el orden: el envío de A llega primero y el re-apunte a
-    // B hace cola detrás. Al soltarla, A se lo lleva; el re-apunte vuelve a leer el booster con la fila
-    // ya suya, lo encuentra usado y se rechaza. De los dos `for update` ve uno: sin el del re-apunte
-    // (`setBoosterTarget`) cae, porque entra con lo que leyó antes y mueve un booster ya consumido. Sin
-    // el de la reserva (`lockConsumableBooster`) sigue en verde: A espera igual la fila en su escritura
-    // condicionada al estado, que es la que cubre esta carrera (DT-335).
+    // La prueba retiene la fila del booster y fija el orden: el envío de A llega primero y el
+    // re-apunte a B hace cola detrás. Al soltarla, A se lo lleva; el re-apunte vuelve a leer el
+    // booster con la fila ya suya, lo encuentra usado y se rechaza. De los dos `for update` ve uno:
+    // sin el del re-apunte (`setBoosterTarget`) cae, porque entra con lo que leyó antes y mueve un
+    // booster ya consumido. Sin el de la reserva (`lockConsumableBooster`) sigue en verde: A espera
+    // igual la fila en su escritura condicionada al estado, que es la que cubre esta carrera.
     const held = await holdTransaction((tx) =>
       tx
         .select({ id: boosterItem.id })
@@ -401,11 +401,11 @@ describe("boosters: economía del impulso en retos", () => {
       { boosterId, target: { challengeId: challengeA } },
     );
 
-    // El orden inverso al de la prueba de arriba: el re-apunte a B llega primero y la entrega de A hace
-    // cola detrás. Acá la escritura condicionada al estado no alcanza, porque el re-apunte deja el
-    // booster disponible: lo único que le muestra a la entrega que ya no apunta a su reto es el
-    // `for update` de la reserva (`lockConsumableBooster`). Sin él entra con lo que leyó antes y
-    // gasta en A un booster apuntado a B (DT-335).
+    // El orden inverso al de la prueba de arriba: el re-apunte a B llega primero y la entrega de A
+    // hace cola detrás. Acá la escritura condicionada al estado no alcanza, porque el re-apunte
+    // deja el booster disponible: lo único que le muestra a la entrega que ya no apunta a su reto
+    // es el `for update` de la reserva (`lockConsumableBooster`). Sin él entra con lo que leyó
+    // antes y gasta en A un booster apuntado a B.
     const held = await holdTransaction((tx) =>
       tx
         .select({ id: boosterItem.id })
@@ -974,7 +974,7 @@ describe("boosters: administración", () => {
   });
 
   // El error nombra el estado con la palabra de T-2455, por su posición literal en la lista (el
-  // orden lo fija tests/unit/enum-label-pairs.test.ts). Fijado antes de leerla por valor (DT-011).
+  // orden lo fija tests/unit/enum-label-pairs.test.ts). Fijado antes de leerla por valor.
   it("revocar un booster consumido responde con su estado como lo nombra T-2455", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("boost.revoca.estado@eafit.edu.co");

@@ -22,8 +22,8 @@ import { XIcon } from "@/shared/ui/icons/XIcon";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { resumeReconciliationAction, startReconciliationAction } from "./actions";
 
-// Panel de la gamificación (ADR-067 reglas 13 y 16): indicadores del término y enlaces rápidos.
-// El alta y el retiro manual de boosters viven en Insignias desde G-T5.
+// Panel de la gamificación (ADR-067): indicadores del término y enlaces rápidos. El alta y el
+// retiro manual de boosters viven en Insignias desde G-T5.
 
 export const metadata: Metadata = { title: tList("T-2405")[0] };
 

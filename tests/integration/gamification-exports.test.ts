@@ -15,8 +15,8 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Exportes personales de la gamificación (ADR-067 regla 16): "retos" lista entregas con premio e
-// "insignias" los logros de la colección; ambos piden step-up (personalData) en la interfaz.
+// Exportes personales de la gamificación (ADR-067): "retos" lista entregas con premio e "insignias"
+// los logros de la colección; ambos piden step-up (personalData) en la interfaz.
 
 const db = () => getDb();
 

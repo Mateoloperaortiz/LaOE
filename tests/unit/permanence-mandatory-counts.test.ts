@@ -8,15 +8,16 @@ import { parseMandatory } from "@/modules/permanence/domain/snapshot-pure";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 
-// Las asambleas obligatorias de un resultado de permanencia, a fuerza bruta (DT-395): cuántas exige
-// el requisito y cuántas lleva firmadas la persona. `permanence` hacía esa cuenta a mano en dos
+// Las asambleas obligatorias de un resultado de permanencia, a fuerza bruta: cuántas exige el
+// requisito y cuántas lleva firmadas la persona. `permanence` hacía esa cuenta a mano en dos
 // sitios, sobre `MandatoryView`: `Obligatorias`, del Desglose, y `mandatoryCounts`, de la mesa de
-// cumplimiento. Acá `requiredTotal` y `attendedRequired`, de `participation`, se comparan con las dos
-// en todas las combinaciones de lo exigido y lo firmado, y con lo que el Desglose dibuja de verdad.
+// cumplimiento. Acá `requiredTotal` y `attendedRequired`, de `participation`, se comparan con las
+// dos en todas las combinaciones de lo exigido y lo firmado, y con lo que el Desglose dibuja de
+// verdad.
 //
 // Las dos copias van escritas como estaban en `refactor/ciclo-16`: desde que el código llama a las
-// funciones por `mandatoryCounts` (ADR-129 regla 4), son lo único que queda para decir que no cambió
-// ningún número.
+// funciones por `mandatoryCounts` (ADR-129), son lo único que queda para decir que no cambió ningún
+// número.
 
 // El Desglose trae la marca, y la marca carga sus fuentes con Next.
 vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));

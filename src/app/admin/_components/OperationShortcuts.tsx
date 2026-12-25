@@ -6,7 +6,7 @@ import { type FocusPlace, operationCommand } from "@/shared/admin-kit/operation-
 import { t, tList } from "@/shared/copy/client";
 import { isTextEntry } from "@/shared/ui/list-navigation";
 
-// Los atajos de la Operación y su mapa (ADR-167 regla 1, plan maestro anexo A). Escucha la página y
+// Los atajos de la Operación y su mapa (ADR-167, plan maestro anexo A). Escucha la página y
 // ejecuta lo que dice `operationCommand`; cada atajo hace lo mismo que un clic que ya existe:
 // - `?` abre este mapa; G y una letra van al espacio; C crea (el «Nuevo» de la pantalla o el menú
 //   «Crear»); `/` busca en la tabla (o abre ⌘K si no hay tabla); E edita el registro con foco o el

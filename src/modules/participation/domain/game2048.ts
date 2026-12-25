@@ -51,7 +51,7 @@ const finishSchema = z.object({
   requestId,
 });
 
-/** Lo que el 2048 le declara a la guardia de la partida diaria (ADR-119 regla 7). */
+/** Lo que el 2048 le declara a la guardia de la partida diaria (ADR-119). */
 const DAILY_RULES = {
   // Serializa por persona: el crédito del día y la partida abierta se deciden de a uno.
   lock: { key: "game2048", per: "PERSON" },
@@ -236,7 +236,7 @@ export async function finishGame2048As(
   }
 
   return runCommand(actor, async (ctx) => {
-    // El reloj se lee al llegar, antes de los candados (decisión abierta 50).
+    // El reloj se lee al llegar, antes de los candados.
     const now = new Date();
     const day = dayKeyFor(now);
     const open = await lockDailyGame(ctx, DAILY_RULES, {

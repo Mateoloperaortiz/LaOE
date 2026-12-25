@@ -173,7 +173,7 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
   await page.reload();
   const history = page.getByRole("region", { name: tList("T-5159")[0] });
   await expect(history).toContainText("Aprobado");
-  // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195 regla 1).
+  // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195).
   await expect(history).toContainText(
     `${vp.fullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE}`,
   );
@@ -294,7 +294,7 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   await expect(page.getByRole("status")).toContainText(tList("T-5215")[0]);
   await expect(pending).toContainText(tList("T-5211")[0]);
 
-  // Una compra con centavos muestra sus dos decimales ("$ 25,50") en el historial (ADR-210).
+  // Una compra con centavos muestra sus dos decimales ("$ 25,50") en el historial.
   await form.getByLabel(amount, { exact: true }).fill("25.5");
   await form.getByLabel(description, { exact: true }).fill("Tornillos de la obra");
   await form.getByRole("button", { name: t("T-2192"), exact: true }).click();

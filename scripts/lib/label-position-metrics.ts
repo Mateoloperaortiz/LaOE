@@ -1,9 +1,9 @@
 import ts from "typescript";
 import type { TextFile } from "./test-suite-metrics";
 
-// Las lecturas por posición de una lista del catálogo de textos (spec #242, ADR-126 regla 11): la
-// etiqueta de un valor de un enum se lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las
-// formas viejas, que emparejan dos secuencias por su posición. Lo comparten la prueba
+// Las lecturas por posición de una lista del catálogo de textos (spec #242, ADR-126): la etiqueta
+// de un valor de un enum se lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las formas
+// viejas, que emparejan dos secuencias por su posición. Lo comparten la prueba
 // `tests/unit/label-positions.test.ts`, que las compara con su lista de excepciones, y la fila de
 // `npm run audit:metrics`. Solo lee texto, archivo por archivo y sin tipos: quien llama decide qué
 // archivos le pasa.
@@ -25,7 +25,7 @@ import type { TextFile } from "./test-suite-metrics";
  * - `computedIndex`: cualquier otro subíndice que no sea un número escrito, sobre una lista del catálogo.
  * - `recordByNumber`: un número escrito de subíndice de un `Record` de `tLabels`, que da `undefined`.
  * - `paramTraversal`: en un `.tsx`, el índice de un recorrido lee una lista que llega por parámetro o
- *   por props mientras recorre otra secuencia (ADR-128 regla 10). Sin tipos no se sabe si es una lista
+ *   por props mientras recorre otra secuencia (ADR-128). Sin tipos no se sabe si es una lista
  *   de textos: por eso no suma a `traversal`, que es solo de listas del catálogo.
  */
 export const POSITIONAL_FORMS = [
@@ -780,8 +780,8 @@ function readsIn(file: TextFile): PositionalRead[] {
       // El recorrido inverso: recorre las etiquetas y lee con su índice el orden, que no es del catálogo.
       report(node, form);
     } else if (form === "traversal" && file.path.endsWith(".tsx") && arrivesByParameter(target)) {
-      // DT-375: en un componente, una lista que llega por parámetro o por props se lee con el índice
-      // con que se recorre otra secuencia. Así emparejaba sus tipos `DocumentUploader.tsx` (DT-368).
+      // DT-375: en un componente, una lista que llega por parámetro o por props se lee con el
+      // índice con que se recorre otra secuencia. Así emparejaba sus tipos `DocumentUploader.tsx`.
       // Recorrer la lista y leerla con su propio índice no empareja nada, y de un contador de `for`
       // no se sabe qué recorre: ninguno de los dos cuenta.
       const list = compact(listBase(target).getText(source));
@@ -946,9 +946,9 @@ export interface LabelFallback {
 
 /**
  * El respaldo de cada lectura por valor de un `Record` de `tLabels` o de `labelsFromProps`: lo que
- * el sitio muestra cuando el valor no tiene etiqueta. La migración de la spec #242 no cambió ninguno
- * y qué se muestra ahí espera una decisión (ADR-126 regla 3): quien llama los compara con su cuenta
- * por archivo. Como lo demás, lee sin tipos: ve el `Record` leído en la llamada o en la variable del
+ * el sitio muestra cuando el valor no tiene etiqueta. La migración de la spec #242 no cambió
+ * ninguno y qué se muestra ahí espera una decisión: quien llama los compara con su cuenta por
+ * archivo. Como lo demás, lee sin tipos: ve el `Record` leído en la llamada o en la variable del
  * archivo que lo guarda, no el que llega por parámetro, por props o en la propiedad de un objeto.
  */
 export function labelFallbacks(files: TextFile[]): LabelFallback[] {

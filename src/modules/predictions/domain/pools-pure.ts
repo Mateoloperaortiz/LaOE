@@ -1,8 +1,8 @@
-// El reparto por bolsa de los pronósticos del Athletic (ADR-197, precisión de la regla 7), el mismo de
-// The Games (ADR-091 regla 4): cada acertante recibe lo que apostó más ⌊apuesta × bolsa perdedora /
-// bolsa ganadora⌋, y el sobrante del redondeo se reparte de a uno por mayor resto, después por orden de
-// llegada y después por id. La suma de los pagos es exactamente la bolsa. Si nadie acertó, se devuelve
-// todo.
+// El reparto por bolsa de los pronósticos del Athletic (ADR-197, precisión de la regla 7), el mismo
+// de The Games (ADR-091): cada acertante recibe lo que apostó más ⌊apuesta × bolsa perdedora /
+// bolsa ganadora⌋, y el sobrante del redondeo se reparte de a uno por mayor resto, después por
+// orden de llegada y después por id. La suma de los pagos es exactamente la bolsa. Si nadie acertó,
+// se devuelve todo.
 
 interface PoolEntry {
   id: string;

@@ -11,9 +11,9 @@ import { auditLog } from "@/modules/system/schema";
 import { seedMember } from "../factories";
 import { truncateAll } from "./db";
 
-// «Enviarme una prueba» de una plantilla y de una campaña (ADR-038 regla 8) responde con lo que el
-// proveedor contestó (ADR-118 regla 14; DT-227): una prueba rechazada no dice «te la mandamos» ni
-// queda auditada como enviada. Acá van el comando y las dos actions enteras, contra la base.
+// «Enviarme una prueba» de una plantilla y de una campaña (ADR-038) responde con lo que el
+// proveedor contestó (ADR-118): una prueba rechazada no dice «te la mandamos» ni queda auditada
+// como enviada. Acá van el comando y las dos actions enteras, contra la base.
 
 const session = vi.hoisted(() => ({ personId: "" }));
 

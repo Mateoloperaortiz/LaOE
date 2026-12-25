@@ -40,8 +40,8 @@ import { committeeEntries } from "./committee-entries";
 import { pointLevelLabel } from "./point-labels";
 import { BOARDS } from "./point-routes";
 
-// GH Points en Mi OE (06-mapa-del-sitio.md, ADR-035 reglas 9 y 10): saldo, nivel, movimientos y los
-// tableros del semestre (top 10 con nombres más el puesto propio). Las asambleas llegan en F3-T6.
+// GH Points en Mi OE (06-mapa-del-sitio.md, ADR-035): saldo, nivel, movimientos y los tableros del
+// semestre (top 10 con nombres más el puesto propio). Las asambleas llegan en F3-T6.
 
 export const metadata: Metadata = { title: t("T-080") };
 
@@ -284,7 +284,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         </section>
       ) : null}
 
-      {/* Los juegos viven en su propia sección (ADR-075 regla 1); aquí queda el camino de vuelta. */}
+      {/* Los juegos viven en su propia sección (ADR-075); aquí queda el camino de vuelta. */}
       <section aria-labelledby="juegos" className="flex flex-col items-start gap-3">
         <h2 id="juegos" className="text-display-md">
           {t("T-2621")}

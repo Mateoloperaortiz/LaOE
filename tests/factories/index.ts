@@ -136,7 +136,7 @@ type PersonOverrides = Partial<{
   personalEmail: string | null;
   /** De dónde viene la fila: `TEST` si no se dice; la E2E marca las suyas con `E2E`. */
   source: string;
-  /** Término de ingreso de `seedMember`; uno anterior al actual lo hace veterano (sin la guarda de nuevo, ADR-060 regla 11). */
+  /** Término de ingreso de `seedMember`; uno anterior al actual lo hace veterano (sin la guarda de nuevo, ADR-060). */
   entryTermCode: string;
 }>;
 
@@ -455,8 +455,8 @@ export async function seedCommitteeMembership(
 }
 
 /**
- * Cargo asignado a una pertenencia que ya existe (ADR-058), para la prueba que le da un cargo a quien
- * ya está en el comité. Deja las filas que deja nombrar a alguien
+ * Cargo asignado a una pertenencia que ya existe, para la prueba que le da un cargo a quien ya está
+ * en el comité. Deja las filas que deja nombrar a alguien
  * (`tests/integration/factory-parity.test.ts`): el cargo asignado, titular o en codirección, y de
  * cargo principal de la pertenencia el cargo vivo de menor orden, como `syncPrincipalRole`. No
  * comprueba inhabilidades ni que el cargo admita codirección.
@@ -1029,7 +1029,7 @@ export async function seedRequest(
     payload: Record<string, unknown>;
     status: "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
     reason: string | null;
-    /** La ocasión de una excusa (ADR-060 regla 5). */
+    /** La ocasión de una excusa. */
     occasionId: string;
   }> = {},
 ): Promise<string> {
@@ -1094,7 +1094,7 @@ export async function seedCallEntry(
   return row.id;
 }
 
-/** Regreso previsto de una licencia dentro de la ventana de un año (ADR-060 regla 10): en `days` días. */
+/** Regreso previsto de una licencia dentro de la ventana de un año: en `days` días. */
 export function leaveUntilSoon(days = 90): string {
   return new Date(Date.now() + days * 24 * 60 * 60_000).toISOString().slice(0, 10);
 }

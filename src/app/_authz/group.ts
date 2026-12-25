@@ -4,8 +4,8 @@ import { actorContext } from "@/app/_lib/actor";
 import { canOperate, getActor } from "@/modules/identity";
 import { getGroup, listMyGroupRoles, type WorkGroupRow } from "@/modules/permanence";
 
-// Guards de las páginas de permanencia (ADR-036 regla 10): el líder de un grupo lo opera y el
-// evaluador de un grupo entra a la bandeja; ambos derivados de los datos, sin permiso técnico.
+// Guards de las páginas de permanencia (ADR-036): el líder de un grupo lo opera y el evaluador de
+// un grupo entra a la bandeja; ambos derivados de los datos, sin permiso técnico.
 
 interface OperatorContext {
   actor: { personId: string; ip: string | null };

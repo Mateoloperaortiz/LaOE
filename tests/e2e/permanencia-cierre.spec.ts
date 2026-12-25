@@ -11,9 +11,9 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { E2E_CLOSING_EMAIL, E2E_PERMANENCE_TERM } from "./global-setup";
 
-// Cierre de permanencia como ADMIN (ADR-036 regla 9) sobre el término 2019-1 que el global-setup
-// deja con los puntos cerrados y una persona desechable sin tabla: la propuesta es salir de la OE.
-// El job no corre en el e2e (JOBS_ENABLED=false): la prueba llama `applyDecisions` como en medios.spec.
+// Cierre de permanencia como ADMIN (ADR-036) sobre el término 2019-1 que el global-setup deja con
+// los puntos cerrados y una persona desechable sin tabla: la propuesta es salir de la OE. El job no
+// corre en el e2e (JOBS_ENABLED=false): la prueba llama `applyDecisions` como en medios.spec.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 let termId = "";

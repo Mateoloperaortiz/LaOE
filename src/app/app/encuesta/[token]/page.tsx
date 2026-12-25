@@ -5,7 +5,7 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { FormularioEncuesta } from "./FormularioEncuesta";
 
-// Encuesta anónima de una ocasión cerrada (ADR-038 regla 13): la URL del push T-191. Solo el asistente
+// Encuesta anónima de una ocasión cerrada (ADR-038): la URL del push T-191. Solo el asistente
 // invitado, una vez y dentro de la ventana; las respuestas se guardan sin persona.
 
 export const metadata: Metadata = { title: t("T-1161"), robots: { index: false } };

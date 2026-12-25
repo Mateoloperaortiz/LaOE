@@ -36,8 +36,8 @@ import { copyPattern } from "../helpers/copy";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Presupuesto del comité (ADR-059; ADR-060 regla 12): ordinario y extraordinario, aprobaciones antes
-// de abrir, rubros, presolicitud mensual, gastos y traslados con disponible, aval de evento y sanción.
+// Presupuesto del comité (ADR-059, ADR-060): ordinario y extraordinario, aprobaciones antes de
+// abrir, rubros, presolicitud mensual, gastos y traslados con disponible, aval de evento y sanción.
 
 const admin = { personId: null, ip: null };
 
@@ -109,7 +109,7 @@ describe("presupuesto del comité", () => {
     await recordVpFinanceApprovalDate(id, "2026-01-10");
     await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2291"));
     await setBudgetLinesAs(admin, id, { lines: [{ name: "Logística", assigned: 1000 }] });
-    // Cambiar los rubros del borrador aprobado lo deja sin el aval de la VP (ADR-208).
+    // Cambiar los rubros del borrador aprobado lo deja sin el aval de la VP.
     await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2290"));
     await recordVpFinanceApprovalDate(id, "2026-01-10");
     await openBudgetAs(admin, id);
@@ -342,7 +342,7 @@ describe("presupuesto del comité", () => {
     await runCommand(presi, (ctx) =>
       decideEventApproval(ctx, pasado, { decision: "APPROVED" }, new Date("2026-01-10T12:00:00Z")),
     );
-    // La Presidencia decide los avales de todos los comités, tengan o no presupuesto (ADR-195).
+    // La Presidencia decide los avales de todos los comités, tengan o no presupuesto.
     for (const approvalId of [aval, ajeno]) {
       await decideEventApprovalAs(presi, approvalId, { decision: "APPROVED", note: "Adelante" });
     }

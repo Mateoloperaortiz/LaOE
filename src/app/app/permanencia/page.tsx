@@ -21,9 +21,9 @@ import { noticeText } from "../_ui/avisos";
 import { Vacio } from "../_ui/Vacio";
 import { Ruta } from "./_ui/Ruta";
 
-// Permanencia del miembro (12-permanencia, ADR-036 regla 5): resultado por comité frente a su
-// umbral, calculado en vivo mientras el semestre está abierto y congelado al cerrar; criterio por
-// criterio con lo logrado y lo que aún es posible; obligatorias; avisos; onboarding si es nuevo.
+// Permanencia del miembro (12-permanencia, ADR-036): resultado por comité frente a su umbral,
+// calculado en vivo mientras el semestre está abierto y congelado al cerrar; criterio por criterio
+// con lo logrado y lo que aún es posible; obligatorias; avisos; onboarding si es nuevo.
 
 export const metadata: Metadata = { title: t("T-110") };
 
@@ -44,8 +44,8 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
   const notices = actor.membershipStatus === "ON_LEAVE" || !view ? [] : visibleNotices(view);
   const result = view?.result;
   const committeeIds = result?.results.map((item) => item.committeeId) ?? [];
-  // La suspensión de derechos se lee de people, que es quien la decide (ADR-060 regla 6): la página
-  // no la recalcula a partir de la lista de sanciones.
+  // La suspensión de derechos se lee de people, que es quien la decide (ADR-060): la página no la
+  // recalcula a partir de la lista de sanciones.
   const [committees, people, onboarding, history, sanctions, { suspendedUntil }] =
     await Promise.all([
       listCommitteesByIds(committeeIds),

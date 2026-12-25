@@ -1,4 +1,4 @@
-// API pública del módulo competition (ADR-089 a ADR-091, ADR-095, ADR-098, ADR-101 y ADR-105): The
+// API pública del módulo competition (ADR-089, ADR-091, ADR-095, ADR-098, ADR-101, ADR-105): The
 // Games, la competencia por equipos de Días EAFIT, sus apuestas, sus capitanes, sus poderes, el
 // personal de cada base y el seguimiento del registro. Lo usan src/app y nadie más.
 export {

@@ -127,10 +127,10 @@ async function ultimaPartida() {
 }
 
 /**
- * Comprueba el cierre de una partida sin suponer su premio (DT-095): lee el puntaje que quedó en
- * pantalla y exige lo que le toca a ese puntaje, en la página y en la base. `yaAcreditado` son los
- * GH Points que el 2048 ya sumó hoy; devuelve los que sumó esta partida. Deja anotado qué caso vio
- * la corrida, porque no es el mismo cada vez.
+ * Comprueba el cierre de una partida sin suponer su premio: lee el puntaje que quedó en pantalla y
+ * exige lo que le toca a ese puntaje, en la página y en la base. `yaAcreditado` son los GH Points
+ * que el 2048 ya sumó hoy; devuelve los que sumó esta partida. Deja anotado qué caso vio la
+ * corrida, porque no es el mismo cada vez.
  */
 async function cierreSegunPuntaje(page: Page, yaAcreditado: number): Promise<number> {
   const puntaje = await puntajeVisible(page);
@@ -296,7 +296,7 @@ test("un cierre que la casa responde «ya terminó» suelta el tablero y deja em
   expect((await ultimaPartida()).status).toBe("FINISHED");
 
   // «Seguir» en la primera pestaña manda el cierre de su tablero terminado y la casa responde que
-  // esa partida ya terminó. Qué responde la casa no cambia (decisión abierta 50).
+  // esa partida ya terminó. Qué responde la casa no cambia.
   await game.getByRole("button", { name: t("T-2647") }).click();
   await expect(game.getByText(t("T-2656"))).toBeVisible();
   // La salida: el tablero suelta la partida, deja de estar en juego y se puede empezar otra.

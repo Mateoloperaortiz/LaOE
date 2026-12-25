@@ -10,9 +10,9 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../../../_kit/aval";
 
-// El aval de evento en una hoja para imprimir o guardar en PDF (ADR-197 regla 1), con la versión
-// vigente, el semáforo y la historia. Lo ven la Presidencia, ADMIN y quien maneja las finanzas del
-// comité que lo pidió.
+// El aval de evento en una hoja para imprimir o guardar en PDF (ADR-197), con la versión vigente,
+// el semáforo y la historia. Lo ven la Presidencia, ADMIN y quien maneja las finanzas del comité
+// que lo pidió.
 
 const [, encabezado] = tList("T-5114");
 export const metadata: Metadata = { title: encabezado };

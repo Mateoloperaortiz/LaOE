@@ -345,7 +345,7 @@ describe("The Games", () => {
       expect(after.current).toBeNull();
     });
 
-    // ADR-118 regla 28: «siguiente» es la primera pendiente de la jornada en curso o de una posterior.
+    // ADR-118: «siguiente» es la primera pendiente de la jornada en curso o de una posterior.
     it("con una rotación de la jornada 1 sin jugar, «Avanzar» y la siguiente de la vitrina siguen con la jornada 2", async () => {
       const { id, adminId } = await seedCompetition();
       await seedField(id, adminId);
@@ -680,7 +680,7 @@ describe("The Games", () => {
       expect(total).toBe(3000);
     });
 
-    // ADR-118 regla 29. Cómo se corrige una apuesta mal resuelta es la decisión abierta 41: hoy no hay
+    // ADR-118. Cómo se corrige una apuesta mal resuelta es la decisión abierta 41: hoy no hay
     // comando. Esta prueba fija lo que no cambia: nada se mueve y cancelar una resuelta se rechaza.
     it("resolver otra vez con otro ganador responde que ya está resuelta; con el mismo no hace nada (decisión abierta 41)", async () => {
       const { id, actor, teamIds, code, marketId } = await seedBetting();
@@ -728,7 +728,7 @@ describe("The Games", () => {
 
       const again = await Promise.allSettled([resolveMarketAs(actor, id, marketId, t2)]);
       expect(again.map(outcome)).toEqual([t("T-3255")]);
-      // Con el mismo ganador sigue siendo idempotente (ADR-091 regla 4).
+      // Con el mismo ganador sigue siendo idempotente.
       expect(await resolveMarketAs(actor, id, marketId, t1)).toEqual({ paid: 0 });
       await expect(cancelMarketAs(actor, id, marketId)).rejects.toThrow(t("T-2792"));
       expect(await state()).toEqual(resolved);
@@ -771,9 +771,9 @@ describe("The Games", () => {
       const { id, actor, teamIds, code, marketId } = await seedBetting();
       const t1 = teamIds[0] ?? "";
       const t3 = teamIds[2] ?? "";
-      // El otro escritor es sintético: cierra la apuesta sin tomar la fila de la competencia, que hoy
-      // toman todos los comandos del módulo y por eso cubre a la prueba de arriba. Así lo único que
-      // hace esperar a quien apuesta es el `for update` del mercado en `lockedMarket` (DT-335).
+      // El otro escritor es sintético: cierra la apuesta sin tomar la fila de la competencia, que
+      // hoy toman todos los comandos del módulo y por eso cubre a la prueba de arriba. Así lo único
+      // que hace esperar a quien apuesta es el `for update` del mercado en `lockedMarket`.
       const held = await holdTransaction((tx) =>
         tx
           .update(competitionMarket)
@@ -854,8 +854,8 @@ describe("The Games", () => {
       const t1 = teamIds[0] ?? "";
       const t3 = teamIds[2] ?? "";
       // El otro escritor es sintético: retira al equipo sin tomar la fila de la competencia ni el
-      // consultivo de su saldo, que hoy cubren a la prueba de arriba. Así lo único que hace esperar a
-      // quien apuesta es el `for update` del equipo en `placeBet` (DT-335).
+      // consultivo de su saldo, que hoy cubren a la prueba de arriba. Así lo único que hace esperar
+      // a quien apuesta es el `for update` del equipo en `placeBet`.
       const held = await holdTransaction((tx) =>
         tx.update(competitionTeam).set({ status: "WITHDRAWN" }).where(eq(competitionTeam.id, t3)),
       );

@@ -80,9 +80,9 @@ export function lastAppliedMark(applied: AppliedMigration[]): number | null {
 }
 
 /**
- * Los `tag` de las entradas sin registro que el migrador no va a aplicar: las de una marca menor o igual
- * a la de la última aplicada. Las otras sin registro son las pendientes, que sí aplica. Con esto
- * `db:release` decide antes de migrar (ADR-117); en una base sin registros no hay ninguna.
+ * Los `tag` de las entradas sin registro que el migrador no va a aplicar: las de una marca menor o
+ * igual a la de la última aplicada. Las otras sin registro son las pendientes, que sí aplica. Con
+ * esto `db:release` decide antes de migrar; en una base sin registros no hay ninguna.
  */
 export function findSkippedByMigrator(
   journal: JournalMigration[],

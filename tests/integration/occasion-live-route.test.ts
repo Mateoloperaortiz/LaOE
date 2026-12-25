@@ -18,10 +18,9 @@ import {
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// El sondeo de la consola en vivo (ADR-035 regla 16): la ruta que la consola pide cada 4 segundos, con
-// el dominio de verdad contra Postgres. Solo se simula quién tiene sesión, que la ruta lee de las
-// cookies de la solicitud. Lo que responde se fija primero, y después cuánto lee para responderlo
-// (DT-308).
+// El sondeo de la consola en vivo (ADR-035): la ruta que la consola pide cada 4 segundos, con el
+// dominio de verdad contra Postgres. Solo se simula quién tiene sesión, que la ruta lee de las
+// cookies de la solicitud. Lo que responde se fija primero, y después cuánto lee para responderlo.
 
 let signedIn: { personId: string; isAdmin: boolean } | null = null;
 

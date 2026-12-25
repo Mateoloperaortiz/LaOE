@@ -6,8 +6,8 @@ import { createCommittee } from "@/modules/people";
 import { seedCommitteeMembership, seedMembership, seedPerson, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// Viabilidad del comité (ADR-060 regla 8): los días que le quedan a la prueba se cuentan desde el
-// día civil de Colombia (ADR-020), que de 7 p. m. a medianoche va un día atrás del de UTC.
+// Viabilidad del comité (ADR-060): los días que le quedan a la prueba se cuentan desde el día civil
+// de Colombia (ADR-020), que de 7 p. m. a medianoche va un día atrás del de UTC.
 
 describe("viabilidad del comité", () => {
   beforeEach(truncateAll);

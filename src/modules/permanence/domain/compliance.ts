@@ -62,7 +62,7 @@ function matches(row: ComplianceRow, filter: ComplianceFilter): boolean {
 
 /**
  * Los snapshots del término para una pantalla: Cumplimiento pide las filas y el resumen a la vez, y
- * dentro de un render comparten la lectura (ADR-121 regla 11). Fuera de un render, cada llamada lee.
+ * dentro de un render comparten la lectura (ADR-121). Fuera de un render, cada llamada lee.
  */
 const snapshotsForRender = cache((termId: string) => listSnapshots(termId));
 

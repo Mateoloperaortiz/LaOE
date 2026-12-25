@@ -444,8 +444,10 @@ export async function competitionAction(form: FormData): Promise<void> {
   redirect(`${base}?${query}`);
 }
 
-/** El juez registra un desenlace desde su pantalla; el dominio limita a su base y a la rotación en
- *  curso (ADR-089 regla 10). */
+/**
+ * El juez registra un desenlace desde su pantalla; el dominio limita a su base y a la rotación en
+ *  curso.
+ */
 export async function judgeResultAction(form: FormData): Promise<void> {
   const competitionId = cuid.safeParse(formText(form, "competitionId"));
   if (!competitionId.success) redirect("/admin");
@@ -508,8 +510,10 @@ export async function judgePowerAction(form: FormData): Promise<void> {
   redirect(`${base}?${query}${anchor}`);
 }
 
-/** Emite los códigos de equipo y los devuelve una sola vez al navegador, que arma las tarjetas: nunca
- *  viajan en una URL ni quedan en la auditoría (ADR-089 regla 3). */
+/**
+ * Emite los códigos de equipo y los devuelve una sola vez al navegador, que arma las tarjetas: nunca
+ *  viajan en una URL ni quedan en la auditoría.
+ */
 export async function issueCodesAction(
   _previous: { codes: IssuedCode[]; error: string | null },
   form: FormData,
@@ -604,8 +608,10 @@ export async function importCaptainsAction(
   redirect(`${base}?${query}`);
 }
 
-/** Carga el reparto de poderes pegando tres columnas (ADR-098). Si no se guarda, devuelve los problemas
- *  y lo pegado para corregirlo; si se guarda, vuelve a Poderes con el resumen. */
+/**
+ * Carga el reparto de poderes pegando tres columnas. Si no se guarda, devuelve los problemas
+ *  y lo pegado para corregirlo; si se guarda, vuelve a Poderes con el resumen.
+ */
 export async function importPowersAction(
   previous: ImportPowersState,
   form: FormData,

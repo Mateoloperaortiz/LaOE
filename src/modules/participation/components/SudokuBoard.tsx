@@ -12,8 +12,8 @@ import { SUDOKU_PEERS } from "../sudoku-engine";
 import { isSudokuCellLocked, sudokuNoteDigits } from "../sudoku-play";
 import type { SudokuPlay } from "../sudoku-types";
 
-// Grilla y teclado del Sudoku (ADR-078 regla 16). Solo presenta: el estado vive en `Sudoku.tsx`.
-// La grilla es una sola parada de tabulador con foco itinerante; ningún estado va solo en color.
+// Grilla y teclado del Sudoku (ADR-078). Solo presenta: el estado vive en `Sudoku.tsx`. La grilla
+// es una sola parada de tabulador con foco itinerante; ningún estado va solo en color.
 
 const ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -121,9 +121,9 @@ export function SudokuBoard({
     <div className="mx-auto flex w-full max-w-md flex-col gap-3">
       {/* Grilla ARIA con el foco en las casillas (patrón de grilla de datos de la guía de autoría
           ARIA). El rol no es cosmético: hace que el lector de pantalla entre en modo foco y los
-          dígitos lleguen a la página en vez de saltar entre encabezados (ADR-078 regla 16). HTML no
-          tiene un elemento para una grilla interactiva, y una tabla con estos roles también la
-          objeta Biome, así que las supresiones de abajo son una sola decisión. */}
+          dígitos lleguen a la página en vez de saltar entre encabezados. HTML no tiene un elemento
+          para una grilla interactiva, y una tabla con estos roles también la objeta Biome, así que
+          las supresiones de abajo son una sola decisión. */}
       {/* biome-ignore lint/a11y/useSemanticElements: una grilla interactiva no tiene elemento HTML propio. */}
       <div
         role="grid"

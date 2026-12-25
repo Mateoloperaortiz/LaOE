@@ -25,11 +25,11 @@ import {
 } from "./pure";
 import { createSession, markStepUp } from "./session";
 
-// Identidad por correo del roster con OTP (ADR-010, 05-acceso.md). La respuesta a "pedir código"
-// es siempre la misma y verificarlo responde igual para un correo de afuera: nunca se enumera el
-// roster (ADR-113, regla 2). Los códigos equivocados de un correo tienen tope acumulado (regla 3).
-// Guardar un reto y probar un código corren bajo un mismo candado por correo, cada uno en su
-// transacción: ningún fallo cae entre contar los fallos y escribir.
+// Identidad por correo del roster con OTP (ADR-010, 05-acceso.md). La respuesta a "pedir código" es
+// siempre la misma y verificarlo responde igual para un correo de afuera: nunca se enumera el
+// roster (ADR-113). Los códigos equivocados de un correo tienen tope acumulado. Guardar un reto y
+// probar un código corren bajo un mismo candado por correo, cada uno en su transacción: ningún
+// fallo cae entre contar los fallos y escribir.
 
 export type OtpPurpose = "LOGIN" | "STEP_UP";
 
@@ -55,9 +55,9 @@ async function lockEmail(tx: Tx, email: string): Promise<void> {
 }
 
 /**
- * Intentos que le quedan al correo bajo el tope acumulado (ADR-113, regla 3): suma los códigos
- * equivocados de sus retos del último día. Se llama con el candado del correo tomado. El paso de
- * seguridad queda afuera: lo pide una sesión viva y sus fallos no suman.
+ * Intentos que le quedan al correo bajo el tope acumulado: suma los códigos equivocados de sus
+ * retos del último día. Se llama con el candado del correo tomado. El paso de seguridad queda
+ * afuera: lo pide una sesión viva y sus fallos no suman.
  */
 async function remainingAttemptsForEmail(
   tx: Tx,
@@ -94,7 +94,7 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
   const env = getEnv();
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
-  // A los registros va el resumen del correo, nunca el correo que alguien tecleó (ADR-114, regla 5).
+  // A los registros va el resumen del correo, nunca el correo que alguien tecleó (ADR-114).
   const emailDigest = emailLogDigest(env.SESSION_SECRET, email);
   const purpose = input.purpose ?? "LOGIN";
   const since = new Date(now.getTime() - OTP_WINDOW_MS);
@@ -108,17 +108,16 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
     return;
   }
 
-  // Reto señuelo (ADR-113, regla 2): el de un correo de afuera gasta los mismos límites y cuenta
-  // los mismos intentos que uno real, así que verificar no distingue. Ningún código lo cumple y no
-  // se envía nada.
+  // Reto señuelo: el de un correo de afuera gasta los mismos límites y cuenta los mismos intentos
+  // que uno real, así que verificar no distingue. Ningún código lo cumple y no se envía nada.
   const member = await findEligibleMemberByEmail(email);
   const code = member ? generateCode(env.OTP_FIXED_CODE) : null;
   const codeHash = code === null ? decoyCodeHash() : hashCode(env.SESSION_SECRET, email, code);
 
-  // Tope acumulado (ADR-113, regla 3): con quince códigos equivocados en un día el correo no
-  // recibe más, y el que llega cerca del tope trae solo los intentos que quedan. La cuenta no mira
-  // la membresía, así que el señuelo cumple el mismo tope. Contar y guardar van juntos bajo el
-  // candado del correo: un código equivocado que llega a la vez espera, y no se cuela en el medio.
+  // Tope acumulado: con quince códigos equivocados en un día el correo no recibe más, y el que
+  // llega cerca del tope trae solo los intentos que quedan. La cuenta no mira la membresía, así que
+  // el señuelo cumple el mismo tope. Contar y guardar van juntos bajo el candado del correo: un
+  // código equivocado que llega a la vez espera, y no se cuela en el medio.
   const issued = await getDb().transaction(async (tx) => {
     await lockEmail(tx, email);
     const maxAttempts = await remainingAttemptsForEmail(tx, email, purpose, now);
@@ -159,7 +158,7 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
   const receipt = await sendTransactionalEmail({
     personId: member.personId,
     to: email,
-    // El asunto nunca lleva el código: se guarda en `message` y se ve en la administración (ADR-050).
+    // El asunto nunca lleva el código: se guarda en `message` y se ve en la administración.
     subject: t("T-053"),
     text,
     html,
@@ -197,8 +196,8 @@ type CheckResult =
 
 /**
  * Comprueba el código contra el reto vivo más reciente, contando el intento. Corre dentro de una
- * transacción y bajo el candado del correo. El tope acumulado se cumple también acá (ADR-113,
- * regla 3): sin intentos en el reto o en el correo responde `LOCKED` sin comparar el código.
+ * transacción y bajo el candado del correo. El tope acumulado se cumple también acá: sin intentos
+ * en el reto o en el correo responde `LOCKED` sin comparar el código.
  */
 async function checkChallenge(
   tx: Tx,

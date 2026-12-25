@@ -162,8 +162,10 @@ export async function listReservations(
   }));
 }
 
-/** Lo que una persona tiene vivo en el inventario, como quien reservó o quien recoge: lo lee «Hoy» sin
- * calcular permisos ni leer el semestre (ADR-191 regla 5). */
+/**
+ * Lo que una persona tiene vivo en el inventario, como quien reservó o quien recoge: lo lee «Hoy»
+ * sin calcular permisos ni leer el semestre (ADR-191).
+ */
 export async function listMyLiveReservations(personId: string, exec: Executor = getDb()) {
   return exec
     .select({

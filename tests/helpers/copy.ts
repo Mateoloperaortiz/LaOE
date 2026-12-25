@@ -3,7 +3,7 @@ import type { CopyValues } from "@/shared/copy/format";
 import { renderPlain } from "@/shared/copy/render";
 
 // Las pruebas buscan los textos de la interfaz por su código del inventario, no por la redacción
-// (ADR-086 regla 9): así un cambio de copy no rompe la suite.
+// (ADR-086): así un cambio de copy no rompe la suite.
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

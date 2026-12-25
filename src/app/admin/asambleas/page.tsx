@@ -24,8 +24,8 @@ import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { adjustRequirementAction, recomputeRepresentationAction } from "./actions";
 
-// Asambleas del término para GH (ADR-024, ADR-028, ADR-035 regla 12): las asambleas, el cumplimiento
-// por persona y el ajuste individual del requisito con motivo.
+// Asambleas del término para GH (ADR-024, ADR-028, ADR-035): las asambleas, el cumplimiento por
+// persona y el ajuste individual del requisito con motivo.
 
 export const metadata: Metadata = { title: tList("T-665")[0] };
 

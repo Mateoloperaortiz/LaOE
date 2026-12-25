@@ -6,8 +6,8 @@ import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { Afiche } from "../../_ui/Afiche";
 
-// La página pública de una credencial (ADR-171 regla 3): solo lo que la persona publicó, sin enlaces a
-// nada más de la casa, y fuera de los buscadores. Una credencial revocada lo dice y no muestra nada más.
+// La página pública de una credencial (ADR-171): solo lo que la persona publicó, sin enlaces a nada
+// más de la casa, y fuera de los buscadores. Una credencial revocada lo dice y no muestra nada más.
 
 export const metadata: Metadata = {
   title: tList("T-4951")[0],

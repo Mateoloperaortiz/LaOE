@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { AlertCircleIcon } from "@/shared/ui/icons/AlertCircleIcon";
 
-// Resumen de errores de un formulario (tramo R6-B). Va arriba del formulario cuando el envío falla: se
-// anuncia como alerta y cada error lleva al campo que hay que corregir. Cada campo repite su error al
-// lado (`Field`), así que el resumen solo orienta.
+// Resumen de errores de un formulario. Va arriba del formulario cuando el envío falla: se anuncia
+// como alerta y cada error lleva al campo que hay que corregir. Cada campo repite su error al lado
+// (`Field`), así que el resumen solo orienta.
 
 export function ErrorSummary({
   id,

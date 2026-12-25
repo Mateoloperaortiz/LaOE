@@ -1,4 +1,4 @@
-/** El icono de cada espacio de la Operación (ADR-159 regla 2); el cliente lo traduce a su glifo. */
+/** El icono de cada espacio de la Operación (ADR-159); el cliente lo traduce a su glifo. */
 export type AdminSpaceIcon =
   | "personas"
   | "comites"

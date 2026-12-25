@@ -17,9 +17,9 @@ import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventarioMarco } from "./_ui/Marco";
 import { adjustStockAction, createItemAction, updateItemAction } from "./actions";
 
-// Los materiales de la OE (ADR-150 regla 1, ADR-191 regla 3): la tabla de trabajo a la izquierda y el
-// material abierto, o el alta de uno nuevo, a la derecha. Solo la VP administrativa vigente entra.
-// ADMIN llega aquí únicamente con una novedad remitida (ADR-150 regla 8), que se lee aparte.
+// Los materiales de la OE (ADR-150, ADR-191): la tabla de trabajo a la izquierda y el material
+// abierto, o el alta de uno nuevo, a la derecha. Solo la VP administrativa vigente entra. ADMIN
+// llega aquí únicamente con una novedad remitida, que se lee aparte.
 
 export default async function InventarioMaterialesPage({
   searchParams,

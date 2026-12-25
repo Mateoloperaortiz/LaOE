@@ -4,8 +4,8 @@ import { adjustPointsAs, balanceFor, collectionFor } from "@/modules/participati
 import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedVeteran } from "../factories";
 import { truncateAll } from "./db";
 
-// Lo que describían las pruebas de `balance`, `unlockedLevel` y `badgeProgress`, tres funciones puras
-// que producción nunca llamó (DT-358): el saldo y el progreso de una familia de insignias los calcula
+// Lo que describían las pruebas de `balance`, `unlockedLevel` y `badgeProgress`, tres funciones
+// puras que producción nunca llamó: el saldo y el progreso de una familia de insignias los calcula
 // la casa por otro camino, `balanceFor` en SQL y `collectionFor` en línea. Acá queda fijado por ese
 // camino, con los mismos valores que traían las pruebas unitarias, antes de borrarlas.
 

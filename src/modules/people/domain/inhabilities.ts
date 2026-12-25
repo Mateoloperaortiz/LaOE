@@ -22,9 +22,10 @@ import { savedCondition } from "./leave-condition";
 import { isNewForLeadershipInTerm } from "./new-member-pure";
 import { sanctionStateFor } from "./sanctions";
 
-// Inhabilidades y topes al nombrar cargos (ADR-060 regla 11): las guardas releen los datos en la
-// transacción; ADMIN puede forzarlas con motivo y queda auditado. `people` no conoce `Permission`: el
-// motivo de excepción solo llega desde caminos de ADMIN (Persona 360, mesa de macroevento, roster).
+// Inhabilidades y topes al nombrar cargos (ADR-060): las guardas releen los datos en la
+// transacción; ADMIN puede forzarlas con motivo y queda auditado. `people` no conoce `Permission`:
+// el motivo de excepción solo llega desde caminos de ADMIN (Persona 360, mesa de macroevento,
+// roster).
 
 /** Los seis cargos de la Junta Directiva (Est. art. 21); GH no es junta. */
 export const BOARD_KINDS = [
@@ -55,7 +56,7 @@ export async function leadershipContext(
   now = new Date(),
 ): Promise<LeadershipContext> {
   // En serie: `exec` puede ser una transacción, que es una sola conexión, y pg no admite consultas
-  // simultáneas sobre ella (ADR-079 regla 10).
+  // simultáneas sobre ella (ADR-079).
   const committeeRoles = await exec
     .select({
       committeeId: committeeRoleAssignment.committeeId,
@@ -142,11 +143,11 @@ export async function isNewForLeadership(exec: Executor, personId: string, termI
 
 /**
  * La condición de nuevo para un cargo de mesa con la que queda la persona si vuelve a activo en el
- * término, sin mirar «reportar como activo» (ADR-209). Quien vuelve de licencia, directo o pasando por
- * honorario, retoma la condición guardada al salir (ADR-060 regla 10):
- * si salió en su primer semestre, vuelve como nuevo. El regreso la escribe en el término vigente, salvo
- * que el término ya tenga su propia decisión general. La vista previa del roster lo lee aquí para ver
- * lo mismo que después comprueba la aplicación.
+ * término, sin mirar «reportar como activo». Quien vuelve de licencia, directo o pasando por
+ * honorario, retoma la condición guardada al salir: si salió en su primer semestre, vuelve como
+ * nuevo. El regreso la escribe en el término vigente, salvo que el término ya tenga su propia
+ * decisión general. La vista previa del roster lo lee aquí para ver lo mismo que después comprueba
+ * la aplicación.
  */
 export async function isNewAfterReturn(
   exec: Executor,

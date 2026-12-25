@@ -18,8 +18,8 @@ import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
 // Las sanciones las registra y las anula quien decide por la VP de Gestión Humana, desde «Faltas»
-// (ADR-196 regla 5); la Persona 360 solo las muestra (regla 6). El miembro de pruebas es VP de GH solo
-// durante la prueba.
+// (ADR-196); la Persona 360 solo las muestra. El miembro de pruebas es VP de GH solo durante la
+// prueba.
 
 const marca = randomBytes(3).toString("hex");
 const CAUSE = "e2e-Incumplió un compromiso con un aliado y presentó descargos por escrito";

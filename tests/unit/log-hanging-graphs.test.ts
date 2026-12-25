@@ -3,8 +3,8 @@ import { serializeError } from "@/shared/lib/error-sanitizer";
 import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
 import { captureLogs } from "../helpers/logs";
 
-// DT-399, ADR-129 regla 5: lo que sale de recortar un objeto que cuelga de un error no depende del
-// camino por el que se llega a él. Las formas escritas a mano viven en `log-error-shapes.test.ts`, y
+// DT-399, ADR-129: lo que sale de recortar un objeto que cuelga de un error no depende del camino
+// por el que se llega a él. Las formas escritas a mano viven en `log-error-shapes.test.ts`, y
 // ninguna vio la regresión de `f4c099f4`: el objeto que solo nombra a uno de más arriba se guardaba
 // como llegó, y por otro camino salía con el valor de una consulta. Acá los grafos los arma un
 // generador con semilla fija, la misma serie en cada corrida: objetos, listas, errores y errores de

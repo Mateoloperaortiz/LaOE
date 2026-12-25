@@ -29,8 +29,8 @@ import { getResource } from "./registry";
 
 // Acción genérica del admin kit: valida con Zod, resuelve el actor, exige ADMIN (y step-up si el
 // recurso lo pide) y llama a los comandos del módulo. Nunca toca la base directamente. El actor que
-// recibe el recurso lo arma `actorContext`, con la IP del request (ADR-082 regla 2; ADR-116 regla 10):
-// así la auditoría de lo que se escribe por el kit dice desde dónde se hizo.
+// recibe el recurso lo arma `actorContext`, con la IP del request (ADR-082, ADR-116): así la
+// auditoría de lo que se escribe por el kit dice desde dónde se hizo.
 
 async function requireAdminForAction(returnTo: string) {
   const actor = await getActor();
@@ -152,10 +152,10 @@ export async function rowActionAction(formData: FormData): Promise<void> {
 }
 
 /**
- * Edición en línea de una celda (ADR-167 regla 5): arma el formulario del panel con lo guardado y el
- * campo nuevo, lo valida con el mismo esquema y llama al mismo `update`, con el actor de siempre. Solo
- * vale para un campo que el recurso declaró en `inlineEdit` y que es simple; lo demás se edita en el
- * panel.
+ * Edición en línea de una celda (ADR-167): arma el formulario del panel con lo guardado y el campo
+ * nuevo, lo valida con el mismo esquema y llama al mismo `update`, con el actor de siempre. Solo
+ * vale para un campo que el recurso declaró en `inlineEdit` y que es simple; lo demás se edita en
+ * el panel.
  */
 export async function inlineEditAction(
   _previous: InlineState,
@@ -206,7 +206,7 @@ export async function inlineEditAction(
 /** Las rutas de tabla que se guardan como vista: las del admin. */
 const tablePath = z.string().regex(/^\/admin(\/[a-z0-9-]+)+$/);
 
-/** Guardar la vista actual de una tabla (ADR-170 regla 1): vuelve a la tabla con la vista abierta. */
+/** Guardar la vista actual de una tabla (ADR-170): vuelve a la tabla con la vista abierta. */
 export async function saveViewAction(formData: FormData): Promise<void> {
   const basePath = tablePath.parse(formData.get("__basePath"));
   const query = savedViewQuery(
@@ -245,13 +245,13 @@ export async function deleteViewAction(formData: FormData): Promise<void> {
   redirect(returnTo);
 }
 
-/** Tope de filas de un lote (ADR-170 regla 3). */
+/** Tope de filas de un lote. */
 const BATCH_LIMIT = 100;
 
 /**
- * Lote con vista previa ya confirmada (ADR-170 regla 3): corre la misma acción de fila, una por una,
- * cada una con su comando y su auditoría. Una fila a la que no aplica se salta y una que falla no frena
- * a las demás; al final vuelve a la tabla con la cuenta.
+ * Lote con vista previa ya confirmada: corre la misma acción de fila, una por una, cada una con su
+ * comando y su auditoría. Una fila a la que no aplica se salta y una que falla no frena a las
+ * demás; al final vuelve a la tabla con la cuenta.
  */
 export async function batchRowAction(formData: FormData): Promise<void> {
   const key = z.string().parse(formData.get("__resource"));

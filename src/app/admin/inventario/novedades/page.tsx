@@ -14,8 +14,8 @@ import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventarioMarco } from "../_ui/Marco";
 import { manageIncidentAction, referIncidentAction } from "../actions";
 
-// Las novedades de los préstamos (ADR-150 regla 8): quién sacó qué, la nota y la gestión de la VP. La
-// VP gestiona antes de remitir; remitir abre una tarea de ADMIN y no registra un llamado de atención.
+// Las novedades de los préstamos (ADR-150): quién sacó qué, la nota y la gestión de la VP. La VP
+// gestiona antes de remitir; remitir abre una tarea de ADMIN y no registra un llamado de atención.
 
 export default async function InventarioNovedadesPage({
   searchParams,

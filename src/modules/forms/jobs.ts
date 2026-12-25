@@ -4,9 +4,9 @@ import { onEvent } from "@/jobs/registry";
 import { purgeIfMembershipEnded } from "@/modules/people";
 import { deleteSubmissionsFor } from "./domain/submissions";
 
-// Al salir de la OE o anonimizarse se borran las respuestas de formularios (ADR-030, ADR-037 regla 4).
-// En la baja, solo si sigue vigente cuando corre el evento (ADR-118 regla 5): uno atrasado no se lleva
-// las respuestas de quien ya volvió.
+// Al salir de la OE o anonimizarse se borran las respuestas de formularios (ADR-030, ADR-037). En
+// la baja, solo si sigue vigente cuando corre el evento (ADR-118): uno atrasado no se lleva las
+// respuestas de quien ya volvió.
 
 onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   if (to !== "INACTIVE") {

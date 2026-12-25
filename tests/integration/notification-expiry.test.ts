@@ -19,9 +19,10 @@ import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Un aviso puede traer su vencimiento y, vencido, no se entrega (ADR-122 regla 9; DT-216, inciso c).
-// El reloj es el del poller: `drainOutbox` lo adelanta con `now` y nada espera de verdad. La fecha del
-// proceso queda quieta en el tick para que lo encolado nazca ahí y no a la hora en que corre la prueba.
+// Un aviso puede traer su vencimiento y, vencido, no se entrega (ADR-122; DT-216, inciso c). El
+// reloj es el del poller: `drainOutbox` lo adelanta con `now` y nada espera de verdad. La fecha del
+// proceso queda quieta en el tick para que lo encolado nazca ahí y no a la hora en que corre la
+// prueba.
 
 const db = () => getDb();
 

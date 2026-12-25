@@ -5,8 +5,8 @@ import { assertOwnedDatabase, createE2eEnvironment } from "../tests/e2e/environm
 import { e2eBuildEnvironment, planE2eServer } from "../tests/e2e/server-mode";
 import { allowCorsOrigin, bucketClient } from "./lib/bucket-cors";
 
-// Se decide antes de armar el entorno y queda escrito para Playwright (ADR-123 regla 1): sin
-// filtro la corrida va contra el build, como el CI; con filtro, contra dev.
+// Se decide antes de armar el entorno y queda escrito para Playwright (ADR-123): sin filtro la
+// corrida va contra el build, como el CI; con filtro, contra dev.
 const plan = planE2eServer(process.env, process.argv.slice(2));
 Object.assign(process.env, createE2eEnvironment(process.env), { E2E_SERVER: plan.server });
 const url = assertOwnedDatabase(process.env.DATABASE_URL ?? "");

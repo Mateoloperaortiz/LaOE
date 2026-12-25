@@ -35,7 +35,7 @@ export async function loadMemberHome(actor: Actor) {
       mine.term ? listMemberAgenda(mine.term.id) : Promise.resolve([]),
       mine.term ? getPersonPermanence(actor.personId, mine.term) : Promise.resolve(null),
       loadTodo(actor.personId, mine.term?.id ?? null, participationAllowed),
-      // La meta colectiva más cercana a cumplirse (ADR-177 regla 1): una suma sin nombres.
+      // La meta colectiva más cercana a cumplirse (ADR-177): una suma sin nombres.
       listActiveGoals(
         mine.committees.map((item) => item.committeeId),
         dayKeyFor(new Date()),

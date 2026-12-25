@@ -9,7 +9,7 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// Ledger, rankings y Persona 360 (Participación) como ADMIN (ADR-035 regla 9).
+// Ledger, rankings y Persona 360 (Participación) como ADMIN (ADR-035).
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 let memberId = "";

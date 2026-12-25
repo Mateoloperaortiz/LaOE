@@ -38,10 +38,10 @@ import {
   snapshotToResult,
 } from "./snapshots";
 
-// Cierre de permanencia (ADR-027, ADR-028, ADR-036 regla 9): las propuestas se derivan del snapshot
-// y solo se guardan las decisiones confirmadas; GH confirma por persona o en bloque; "aplicar"
-// congela, estampa el término, asegura el siguiente y encola el job que ejecuta cada decisión con
-// comandos de `people`, reanudable por `appliedAt`.
+// Cierre de permanencia (ADR-027, ADR-028, ADR-036): las propuestas se derivan del snapshot y solo
+// se guardan las decisiones confirmadas; GH confirma por persona o en bloque; "aplicar" congela,
+// estampa el término, asegura el siguiente y encola el job que ejecuta cada decisión con comandos
+// de `people`, reanudable por `appliedAt`.
 
 type DecisionRow = typeof permanenceDecision.$inferSelect;
 
@@ -127,7 +127,7 @@ interface PersonDecisionView {
   committeeId: string | null;
   committeeName: string;
   proposed: DecisionKind;
-  /** El motivo automático con que el cierre propuso, en el orden de T-801 (ADR-128 regla 1). */
+  /** El motivo automático con que el cierre propuso, en el orden de T-801 (ADR-128). */
   proposalReason: ProposalReason;
   decision: DecisionKind;
   /** El motivo que GH escribió; vacío si confirmó la propuesta tal cual. */
@@ -139,11 +139,11 @@ interface PersonDecisionView {
 
 /**
  * Las decisiones confirmadas de una persona en un término, para la Persona 360 (T-831). El motivo
- * automático de cada una es el que se guardó con ella al confirmar (ADR-128 regla 1). `view` es lo que
- * la pantalla muestra de esa persona en ese término (`getPersonPermanence`), con su resultado vivo o
- * congelado: solo lo lee una decisión confirmada antes de que el motivo se guardara, que lo saca de ahí
- * con su respaldo (`proposalReason`). Con el resultado de otra persona o el de otro término saldría el
- * motivo de otro, así que lanza antes de leer nada (ADR-129 regla 2).
+ * automático de cada una es el que se guardó con ella al confirmar. `view` es lo que la pantalla
+ * muestra de esa persona en ese término (`getPersonPermanence`), con su resultado vivo o congelado:
+ * solo lo lee una decisión confirmada antes de que el motivo se guardara, que lo saca de ahí con su
+ * respaldo (`proposalReason`). Con el resultado de otra persona o el de otro término saldría el
+ * motivo de otro, así que lanza antes de leer nada (ADR-129).
  */
 export async function listPersonDecisions(
   personId: string,
@@ -203,9 +203,9 @@ export function filterClosingRows(
 }
 
 /**
- * Las filas del cierre: snapshot (vivo o congelado), propuesta derivada y decisión confirmada si existe.
- * Los snapshots y las decisiones se leen por `exec`: el cierre pasa su transacción (ADR-121 regla 2).
- * Los nombres de personas y comités, que no deciden nada, van siempre por el pool.
+ * Las filas del cierre: snapshot (vivo o congelado), propuesta derivada y decisión confirmada si
+ * existe. Los snapshots y las decisiones se leen por `exec`: el cierre pasa su transacción
+ * (ADR-121). Los nombres de personas y comités, que no deciden nada, van siempre por el pool.
  */
 export async function listClosingRows(
   termId: string,
@@ -358,10 +358,10 @@ async function upsertDecision(
 }
 
 /**
- * Confirma las decisiones de una persona: la propuesta tal cual, o un cambio con motivo (T-805). Con
- * cada decisión guarda el motivo automático con que el cierre la propuso, el de `row`, también cuando
- * GH decide otra cosa: después de confirmar los hechos pueden cambiar, y ese motivo ya no se puede
- * volver a sacar de ellos (ADR-128 regla 1).
+ * Confirma las decisiones de una persona: la propuesta tal cual, o un cambio con motivo (T-805).
+ * Con cada decisión guarda el motivo automático con que el cierre la propuso, el de `row`, también
+ * cuando GH decide otra cosa: después de confirmar los hechos pueden cambiar, y ese motivo ya no se
+ * puede volver a sacar de ellos.
  */
 export async function confirmDecisions(
   ctx: CommandContext,
@@ -480,9 +480,9 @@ async function requireAllDecided(tx: Tx, term: { id: string; code: string }): Pr
 
 /**
  * Aplicar el cierre (ADMIN, step-up en la acción): recalcula afuera, y en una transacción toma el
- * candado de los recálculos del término, comprueba bajo ese candado que nadie quedó sin decidir
- * (ADR-121 regla 2), lo estampa, congela los snapshots con su estado final (ADR-116 regla 6), asegura
- * el término siguiente y encola el job de decisiones.
+ * candado de los recálculos del término, comprueba bajo ese candado que nadie quedó sin decidir, lo
+ * estampa, congela los snapshots con su estado final (ADR-116), asegura el término siguiente y
+ * encola el job de decisiones.
  */
 export async function closeTermPermanenceAs(
   actor: Actor,
@@ -491,9 +491,9 @@ export async function closeTermPermanenceAs(
   const term = await requireClosable(termId);
   await recomputeSnapshots(termId);
   return runCommand(actor, async (ctx) => {
-    // El mismo candado de los recálculos, antes de tocar nada (ADR-116 regla 6): uno en vuelo termina
-    // primero y uno que llega espera y encuentra los snapshots congelados. Sin él, el recálculo escribe
-    // en el orden de las personas, el cierre toma las filas en el de `id` y PostgreSQL corta a uno.
+    // El mismo candado de los recálculos, antes de tocar nada: uno en vuelo termina primero y uno
+    // que llega espera y encuentra los snapshots congelados. Sin él, el recálculo escribe en el
+    // orden de las personas, el cierre toma las filas en el de `id` y PostgreSQL corta a uno.
     await lockTermSnapshots(ctx.tx, termId);
     // Recién con el candado se leen las filas a cerrar: validarlas antes dejaba entrar un recálculo
     // con hechos distintos entre la validación y el candado, y el término cerraba con alguien sin
@@ -537,10 +537,10 @@ export async function applyDecisions(termId: string, nextTermId: string): Promis
     };
     const reason = personRow?.reason ?? "";
     if (personRow?.decision === "EXIT_OE") {
-      // Lo que obliga a salir expulsa y quedarse sin comité es permanencia (ADR-060 regla 3, como la
-      // enmienda ADR-129). La causal sale de la regla del dominio que da el motivo de la salida, sobre
-      // el snapshot que el cierre congeló y no sobre el motivo guardado al confirmar (ADR-129 regla 1;
-      // decisión abierta 80). Sin snapshot no hay de dónde decir que es una expulsión.
+      // Lo que obliga a salir expulsa y quedarse sin comité es permanencia (ADR-060, como la
+      // enmienda ADR-129). La causal sale de la regla del dominio que da el motivo de la salida,
+      // sobre el snapshot que el cierre congeló y no sobre el motivo guardado al confirmar. Sin
+      // snapshot no hay de dónde decir que es una expulsión.
       const snapshot = await getSnapshot(personId, termId);
       await endMembershipAs(actor, personId, {
         endReason: snapshot === null ? "PERMANENCE" : exitEndReason(snapshot),
@@ -557,7 +557,7 @@ export async function applyDecisions(termId: string, nextTermId: string): Promis
         if (row.decision === "EXIT_COMMITTEE") {
           await leaveCommitteeAs(actor, personId, row.committeeId, termId, row.reason ?? "");
         }
-        // La prueba se fija solo en el comité donde quedó en la banda (ADR-060 regla 2).
+        // La prueba se fija solo en el comité donde quedó en la banda.
         if (row.decision === "PROBATION") {
           await setProbationAs(actor, personId, nextTermId, {
             probation: true,

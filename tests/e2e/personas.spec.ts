@@ -7,7 +7,7 @@ import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { drenarOutbox } from "./outbox";
 
-// Personas (fase 2): alta manual desde el kit, Persona 360 con edición, cambio de estado, nota y tarea;
+// Personas: alta manual desde el kit, Persona 360 con edición, cambio de estado, nota y tarea;
 // desde ADR-056, "dar de alta" desde la cabecera y la condición del semestre desde Membresía.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

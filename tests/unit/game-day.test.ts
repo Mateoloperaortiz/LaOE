@@ -11,7 +11,7 @@ import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
 // propiedad los compara sobre un año de instantes y en cada medianoche de Colombia: es la que permitió
 // dejar uno solo, y la que avisa si la zona de la app deja de ser UTC−5 todo el año.
 //
-// Desde el ciclo 7 (ADR-119 regla 6) el código solo tiene el cálculo por zona. La resta fija que traían
+// Desde el ciclo 7 (ADR-119) el código solo tiene el cálculo por zona. La resta fija que traían
 // Wordle y Panal quedó acá, copiada tal cual de `wordleDay` y `nextWordleAt`, como referencia.
 
 /** El día por la resta fija de cinco horas (la referencia) y el día por la zona (el del código). */

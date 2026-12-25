@@ -14,8 +14,8 @@ import {
 import type { AttendanceExtent, AttendanceList } from "./check-in-pure";
 import type { OccasionRow } from "./occasions";
 
-// Asambleas (ADR-024, ADR-028, ADR-035 regla 12): el requisito se deriva del término y solo los
-// ajustes se guardan; el cumplimiento se calcula con los check-ins aprobados en asambleas.
+// Asambleas (ADR-024, ADR-028, ADR-035): el requisito se deriva del término y solo los ajustes se
+// guardan; el cumplimiento se calcula con los check-ins aprobados en asambleas.
 
 type AssemblyRequirementRow = typeof assemblyRequirement.$inferSelect;
 
@@ -122,10 +122,9 @@ export async function assemblyStatusFor(
 
 /**
  * El ajuste del requisito de asambleas de cada persona pedida que tenga uno en el término. Lee esos
- * ajustes y nada más: lo que trae no depende de cuánta gente tenga la OE. Quien no aparece va con el
- * requisito del término (`termAssemblyRequirement`), que arma quien llama con las ocasiones que ya
- * leyó (ADR-123 regla 13). No mira si la persona es miembro activo; eso también lo decide quien
- * llama.
+ * ajustes y nada más: lo que trae no depende de cuánta gente tenga la OE. Quien no aparece va con
+ * el requisito del término (`termAssemblyRequirement`), que arma quien llama con las ocasiones que
+ * ya leyó (ADR-123). No mira si la persona es miembro activo; eso también lo decide quien llama.
  */
 export async function assemblyAdjustmentsFor(
   termId: string,

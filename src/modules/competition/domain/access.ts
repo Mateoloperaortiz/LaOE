@@ -6,7 +6,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competition, competitionStaff } from "../schema";
 
-// Quién opera The Games (ADR-089 regla 10). No es un permiso técnico: sale de los datos.
+// Quién opera The Games (ADR-089). No es un permiso técnico: sale de los datos.
 // - Operador: ADMIN; la titular o codirección del cargo THE_GAMES de la mesa de la edición; o alguien
 //   asignado como OPERATOR en competition_staff.
 // - Juez: una fila JUDGE en competition_staff, ligada a una base.

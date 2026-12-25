@@ -10,10 +10,10 @@ import { DomainError } from "@/shared/lib/errors";
 import { organization, task } from "../schema";
 import { type PersonScope, scopedPersonId } from "./person-scope";
 
-// Tareas (02-crm.md): pendiente con responsable y vencimiento sobre una persona; sin responsable la ven
-// todos los ADMIN. Hay dos entradas (ADR-115 regla 9): `createTask`, la que una persona crea a mano
-// desde una ficha, y `openTaskForReason`, la que abre el sistema por un motivo, una sola por motivo y
-// sujeto mientras siga abierta. Fuera de esas dos, la aplicación no inserta en `task`; el seed de
+// Tareas (02-crm.md): pendiente con responsable y vencimiento sobre una persona; sin responsable la
+// ven todos los ADMIN. Hay dos entradas (ADR-115): `createTask`, la que una persona crea a mano
+// desde una ficha, y `openTaskForReason`, la que abre el sistema por un motivo, una sola por motivo
+// y sujeto mientras siga abierta. Fuera de esas dos, la aplicación no inserta en `task`; el seed de
 // demostración (`scripts/lib/seed-fase5.ts`) sí escribe las suyas, directo y sin clave.
 
 const TASK_KINDS = [
@@ -174,8 +174,8 @@ export async function createTask(ctx: CommandContext, input: TaskInput): Promise
 }
 
 /**
- * Por qué abre el sistema una tarea, y sobre quién o qué: un conjunto cerrado (ADR-115 regla 9). El
- * motivo y su sujeto son la identidad de la tarea mientras siga abierta; el título es solo lo que se lee.
+ * Por qué abre el sistema una tarea, y sobre quién o qué: un conjunto cerrado. El motivo y su
+ * sujeto son la identidad de la tarea mientras siga abierta; el título es solo lo que se lee.
  */
 type TaskReason =
   | { type: "DELETION_REQUEST"; personId: string }
@@ -228,7 +228,7 @@ interface ReasonSpec {
   cardId: string | null;
   /**
    * Cómo reconocía ese sitio su tarea abierta antes de que existiera la clave. Solo se aplica a las
-   * tareas sin clave, que son las anteriores a la regla, para no duplicarles la suya (DT-123).
+   * tareas sin clave, que son las anteriores a la regla, para no duplicarles la suya.
    */
   legacy: SQL | undefined;
 }
@@ -305,7 +305,7 @@ function reasonSpec(reason: TaskReason, title: string): ReasonSpec {
         organizationId: requireId(reason.type, reason.organizationId),
         cardId: reason.cardId,
       };
-    // Una inscripción aceptada que no entró a su grupo (ADR-116 regla 7): una por persona y convocatoria.
+    // Una inscripción aceptada que no entró a su grupo (ADR-116): una por persona y convocatoria.
     case "INVENTORY_INCIDENT":
       return {
         ...none,
@@ -361,10 +361,10 @@ async function dueInstant(
 }
 
 /**
- * Abre la tarea de un motivo, o devuelve la que ya está abierta por ese motivo y ese sujeto (ADR-115
- * regla 9). Busca y escribe bajo un candado consultivo por clave, que dura lo que la transacción: dos
- * aperturas a la vez de la misma tarea dejan una. Siempre audita la que crea, con lo que la identifica
- * y sin su título.
+ * Abre la tarea de un motivo, o devuelve la que ya está abierta por ese motivo y ese sujeto. Busca
+ * y escribe bajo un candado consultivo por clave, que dura lo que la transacción: dos aperturas a
+ * la vez de la misma tarea dejan una. Siempre audita la que crea, con lo que la identifica y sin su
+ * título.
  */
 export async function openTaskForReason(
   ctx: CommandContext,
@@ -392,7 +392,7 @@ export async function openTaskForReason(
       .limit(1);
   let [existing] = await findOpen(eq(task.reasonKey, spec.key));
   if (!existing && spec.legacy) {
-    // Las tareas anteriores a la clave se reconocen con la regla vieja de su motivo (DT-123).
+    // Las tareas anteriores a la clave se reconocen con la regla vieja de su motivo.
     [existing] = await findOpen(and(isNull(task.reasonKey), spec.legacy));
   }
   if (existing) {
@@ -443,9 +443,9 @@ export async function completeTask(ctx: CommandContext, id: string): Promise<voi
 }
 
 /**
- * Completa una tarea desde la ficha de su persona, que es obligatoria (ADR-122 regla 1): la tarea
- * sobre otra persona responde como una que no existe. `completeTask` queda para quien trae el id de
- * su propia fila (la solicitud que cierra su tarea) y para la bandeja de tareas, que no tiene ficha.
+ * Completa una tarea desde la ficha de su persona, que es obligatoria (ADR-122): la tarea sobre
+ * otra persona responde como una que no existe. `completeTask` queda para quien trae el id de su
+ * propia fila (la solicitud que cierra su tarea) y para la bandeja de tareas, que no tiene ficha.
  */
 export async function completePersonTask(
   ctx: CommandContext,
@@ -468,7 +468,7 @@ export async function countOpenTasksFor(personId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
-/** Salida o anonimización (ADR-030): las tareas sobre la persona no son historia y se borran. */
+/** Salida o anonimización: las tareas sobre la persona no son historia y se borran. */
 export async function deleteTasksFor(exec: Executor, personId: string): Promise<number> {
   const deleted = await exec
     .delete(task)

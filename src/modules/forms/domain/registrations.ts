@@ -4,7 +4,7 @@ import { getEdition, listEditions } from "@/modules/events";
 import { getPeopleByIds } from "@/modules/people";
 import { editionRegistration } from "../schema";
 
-// Inscripciones a ediciones (ADR-013, ADR-037 regla 5): nacen de la acción `editionId` de un formulario.
+// Inscripciones a ediciones (ADR-013, ADR-037): nacen de la acción `editionId` de un formulario.
 
 type RegistrationRecord = typeof editionRegistration.$inferSelect;
 

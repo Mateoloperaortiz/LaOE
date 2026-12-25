@@ -15,8 +15,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { closeTermAction } from "./actions";
 
-// Cierre del término para GH (ADR-004, ADR-035 regla 13): resumen, bloqueo por ocasiones abiertas,
-// cierre con step-up y el standing congelado.
+// Cierre del término para GH (ADR-004, ADR-035): resumen, bloqueo por ocasiones abiertas, cierre
+// con step-up y el standing congelado.
 
 export const metadata: Metadata = { title: tList("T-561")[4] };
 
@@ -45,7 +45,7 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
     [resumenPendientes, summary.pendingCheckIns],
     [resumenMiembros, summary.membersWithPoints],
     [resumenPuntos, summary.pointsAwarded],
-    // Gamificación (ADR-067 regla 13): lo que bloquea el cierre y las cifras del standing.
+    // Gamificación (ADR-067): lo que bloquea el cierre y las cifras del standing.
     [resumenRetos, summary.pendingParticipations],
     [resumenPremios, summary.reservedRewards],
   ];

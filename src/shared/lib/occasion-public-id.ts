@@ -1,7 +1,7 @@
-// La forma del identificador público de una ocasión (ADR-035 regla 3), sin nada de servidor: la usan
-// el dominio de participación y el lector de «Asistencia» en el navegador (ADR-160 regla 4), que como
-// componente no puede importar del dominio. La validación acepta cualquier
-// [0-9a-z] de diez para que los publicId heredados de GHPOINTS sigan resolviendo tal cual.
+// La forma del identificador público de una ocasión (ADR-035), sin nada de servidor: la usan el
+// dominio de participación y el lector de «Asistencia» en el navegador (ADR-160), que como
+// componente no puede importar del dominio. La validación acepta cualquier [0-9a-z] de diez para
+// que los publicId heredados de GHPOINTS sigan resolviendo tal cual.
 
 const PUBLIC_ID = /^[0-9a-z]{10}$/;
 

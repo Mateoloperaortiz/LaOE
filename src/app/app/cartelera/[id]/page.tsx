@@ -11,7 +11,7 @@ import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 
-// Un anuncio de miembros o de comité dentro de Mi OE (ADR-038 regla 6): la URL que abre su push.
+// Un anuncio de miembros o de comité dentro de Mi OE (ADR-038): la URL que abre su push.
 
 const ID = /^[a-z0-9]{10,40}$/;
 

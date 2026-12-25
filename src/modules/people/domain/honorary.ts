@@ -13,8 +13,8 @@ import type { HonoraryFacts } from "./honorary-pure";
 import { BOARD_KINDS } from "./inhabilities";
 import { leftOnProbationOf } from "./membership";
 
-// Los hechos de `people` para la elegibilidad a honorario (ADR-060 regla 13); los términos en comités
-// de trabajo los agrega la app desde `permanence`, que no puede importarse desde aquí.
+// Los hechos de `people` para la elegibilidad a honorario (ADR-060); los términos en comités de
+// trabajo los agrega la app desde `permanence`, que no puede importarse desde aquí.
 
 export async function honoraryFacts(
   personId: string,
@@ -51,9 +51,9 @@ export async function honoraryFacts(
   );
   const editions = await listEditionRefs(editionIds);
   const current = await getCurrentTerm();
-  // La prueba guardada al salir a licencia también bloquea, como en el comando (ADR-120 regla 4). Con
-  // semestre vigente ya la cuenta `blockedBenefits` (ADR-123 regla 7) y no se vuelve a leer; sin él
-  // no se le pregunta y se mira aparte (ADR-127 regla 3).
+  // La prueba guardada al salir a licencia también bloquea, como en el comando (ADR-120). Con
+  // semestre vigente ya la cuenta `blockedBenefits` (ADR-123) y no se vuelve a leer; sin él no se
+  // le pregunta y se mira aparte (ADR-127).
   const benefitsBlocked = current
     ? (await blockedBenefits([personId], current.id)).has(personId)
     : await leftOnProbationOf(personId);

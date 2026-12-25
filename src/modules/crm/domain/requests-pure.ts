@@ -15,7 +15,7 @@ const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().ma
 
 export const leavePayloadSchema = z.object({
   reason,
-  /** Regreso previsto, obligatorio: desde mañana y hasta un año (Est. art. 5.4; ADR-060 regla 10). */
+  /** Regreso previsto, obligatorio: desde mañana y hasta un año (Est. art. 5.4; ADR-060). */
   until: z.iso.date(),
 });
 
@@ -26,7 +26,7 @@ export const resignationPayloadSchema = z.object({
   personalEmail: email.optional(),
 });
 
-/** Causales de excusa válida del Anexo 1 del Reglamento, en el orden de T-2215 (ADR-060 regla 5). */
+/** Causales de excusa válida del Anexo 1 del Reglamento, en el orden de T-2215. */
 export const EXCUSE_CAUSES = [
   "ACADEMIC",
   "MEDICAL_APPOINTMENT",
@@ -102,7 +102,7 @@ interface CommitteeChange {
   error: "T-886" | "T-887" | null;
 }
 
-/** Conjunto de comités del término siguiente tras un cambio aprobado (ADR-037 regla 9; ADR-118 regla 7). */
+/** Conjunto de comités del término siguiente tras un cambio aprobado (ADR-118). */
 export function resultingCommittees(
   current: Array<{ committeeId: string; roles: HeldCommitteeRole[] }>,
   payload: Pick<TransferPayload, "leaveCommitteeIds" | "joinCommitteeIds">,

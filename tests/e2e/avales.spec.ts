@@ -21,11 +21,11 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// Los avales de la junta (ADR-195, tramos A0 y A1): el aval de evento lo decide la Presidencia por su
-// cargo. El miembro de pruebas es Presidencia solo durante la prueba: ve el aval en su Mesa, lo abre y
-// lo decide; rechazar exige el motivo. ADMIN ve la lista sin poder decidir. Con la ida y vuelta
-// (ADR-197), la Presidencia devuelve con comentarios y cambia el semáforo, el comité envía la versión
-// nueva, y el aval se imprime o se guarda en PDF.
+// Los avales de la junta (ADR-195): el aval de evento lo decide la Presidencia por su cargo. El
+// miembro de pruebas es Presidencia solo durante la prueba: ve el aval en su Mesa, lo abre y lo
+// decide; rechazar exige el motivo. ADMIN ve la lista sin poder decidir. Con la ida y vuelta
+// (ADR-197), la Presidencia devuelve con comentarios y cambia el semáforo, el comité envía la
+// versión nueva, y el aval se imprime o se guarda en PDF.
 
 const marca = randomBytes(3).toString("hex");
 const enUnMes = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

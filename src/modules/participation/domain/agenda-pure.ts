@@ -1,4 +1,4 @@
-// Entradas del ICS personal sin I/O (ADR-038 regla 12): cada ocasión y cada edición con un UID propio.
+// Entradas del ICS personal sin I/O (ADR-038): cada ocasión y cada edición con un UID propio.
 
 interface AgendaOccasion {
   id: string;

@@ -11,8 +11,8 @@ import { cameraRequests, cameraTracks, grantCamera, holdCamera } from "./camera"
 import { test } from "./fixtures";
 
 // Consola de la ocasión y modo anfitrión como ADMIN (ADR-035): QR, contador, alta manual y el
-// anfitrión que registra a una persona sin sesión por nombre. Y el lector del carnet montado, por el
-// camino de la cámara, con un permiso que la prueba contesta cuando quiere (ADR-127 regla 5).
+// anfitrión que registra a una persona sin sesión por nombre. Y el lector del carnet montado, por
+// el camino de la cámara, con un permiso que la prueba contesta cuando quiere (ADR-127).
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 let occasionId = "";
@@ -200,7 +200,7 @@ test("una foto que llega mientras el navegador pide el permiso deja la cámara s
   const scan = page.getByRole("button", { name: tList("T-616")[0], exact: true });
   const stop = page.getByRole("button", { name: tList("T-616")[1], exact: true });
 
-  // Una foto apaga la cámara antes de responder (ADR-120 regla 15), traiga lo que traiga. Esta no abre.
+  // Una foto apaga la cámara antes de responder (ADR-120), traiga lo que traiga. Esta no abre.
   await page.getByLabel(tList("T-616")[2] ?? "").setInputFiles({
     name: "e2e-foto-que-no-abre.png",
     mimeType: "image/png",

@@ -191,8 +191,8 @@ describe("ocasiones", () => {
     );
   });
 
-  // DT-146 inciso (c), ADR-122 regla 2: la regla vivía solo en la action de la consola, sobre una
-  // ocasión leída antes de la transacción. El comando la decide con la fila ya tomada.
+  // DT-146 inciso (c), ADR-122: la regla vivía solo en la action de la consola, sobre una ocasión
+  // leída antes de la transacción. El comando la decide con la fila ya tomada.
   it("un líder abre por sí mismo solo la ocasión sin puntos; la que da GH Points la abre ADMIN, y lo decide el comando", async () => {
     await seedTerm(currentTermCode());
     const withPoints = await createOccasionAs(SYSTEM_ACTOR, parse());

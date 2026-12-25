@@ -50,7 +50,7 @@ async function seedMember(
   status: "ACTIVE" | "HONORARY" | "ON_LEAVE" | "INACTIVE" = "ACTIVE",
 ) {
   const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  // Quien salió queda exalumno, como lo deja la baja (DT-351).
+  // Quien salió queda exalumno, como lo deja la baja.
   const personId = await seedPerson(email, status === "INACTIVE" ? { stage: "ALUMNI" } : {});
   await seedMembership(personId, termId, status);
   return personId;
@@ -337,8 +337,8 @@ describe("verifyOtp y sesiones", () => {
   });
 });
 
-// ADR-113, regla 2: pedir y probar un código responde igual para un correo del roster y para uno
-// de afuera. El de afuera deja un reto señuelo, que nadie puede cumplir y no envía nada.
+// ADR-113: pedir y probar un código responde igual para un correo del roster y para uno de afuera.
+// El de afuera deja un reto señuelo, que nadie puede cumplir y no envía nada.
 describe("reto señuelo del ingreso por código (ADR-113)", () => {
   beforeEach(async () => {
     await truncateAll();
@@ -405,8 +405,8 @@ describe("reto señuelo del ingreso por código (ADR-113)", () => {
   });
 });
 
-// ADR-113, regla 3: quince códigos equivocados en veinticuatro horas dejan al correo sin códigos
-// nuevos hasta que la ventana corra. Pedir responde lo de siempre.
+// ADR-113: quince códigos equivocados en veinticuatro horas dejan al correo sin códigos nuevos
+// hasta que la ventana corra. Pedir responde lo de siempre.
 describe("tope acumulado del ingreso por código (ADR-113)", () => {
   beforeEach(async () => {
     await truncateAll();
@@ -592,8 +592,8 @@ describe("tope acumulado del ingreso por código (ADR-113)", () => {
   });
 });
 
-// Lo que alguien teclea sin sesión no queda en los registros (ADR-114, regla 5): se miran las líneas
-// tal como salen del proceso.
+// Lo que alguien teclea sin sesión no queda en los registros (ADR-114): se miran las líneas tal
+// como salen del proceso.
 describe("registros del ingreso por código", () => {
   beforeEach(async () => {
     await truncateAll();

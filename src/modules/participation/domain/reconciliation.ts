@@ -10,16 +10,16 @@ import { DomainError } from "@/shared/lib/errors";
 import { badgeReconciliationRun, reconciliationStatus } from "../schema";
 import { recomputeBadgesFor } from "./badges";
 
-// Conciliación histórica (ADR-067 reglas 11 y 13): reconoce insignias por hechos de cualquier
-// semestre — incluidos los importados de GHPOINTS y la historia de egresados (ADR-030) — sin
-// puntos, boosters ni avisos. Corre por lotes encadenados por el outbox con cursor por personId:
-// cada lote es idempotente y una corrida FAILED reanuda desde donde quedó.
+// Conciliación histórica (ADR-067): reconoce insignias por hechos de cualquier semestre — incluidos
+// los importados de GHPOINTS y la historia de egresados (ADR-030) — sin puntos, boosters ni avisos.
+// Corre por lotes encadenados por el outbox con cursor por personId: cada lote es idempotente y una
+// corrida FAILED reanuda desde donde quedó.
 
 type ReconciliationRunRow = typeof badgeReconciliationRun.$inferSelect;
 
 /**
  * El estado de una corrida con la palabra del catálogo (T-2559, en el orden del enum): es lo que
- * nombra el error de reanudar una que no quedó con error (ADR-123 regla 8).
+ * nombra el error de reanudar una que no quedó con error (ADR-123).
  */
 function reconciliationStatusLabel(status: ReconciliationRunRow["status"]): string {
   return tLabels("T-2559", reconciliationStatus.enumValues)[status] ?? status;
@@ -160,9 +160,9 @@ export async function processReconciliationBatch(
       }
     }
   } catch (error) {
-    // Lo que se guarda pasa por el recorte del registro: sin los valores de la consulta que falló ni
-    // los datos de una conexión que no abrió, que quedarían en la corrida, a la vista en el admin, y
-    // en su auditoría (ADR-120 regla 11).
+    // Lo que se guarda pasa por el recorte del registro: sin los valores de la consulta que falló
+    // ni los datos de una conexión que no abrió, que quedarían en la corrida, a la vista en el
+    // admin, y en su auditoría (ADR-120).
     const message = (
       error instanceof Error ? withoutQueryValues(error, error.message) : String(error)
     ).slice(0, 500);

@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { t } from "@/shared/copy";
 
-// Manifest de la PWA (ADR-038 regla 4): Mi OE instalable, con los iconos generados por
-// scripts/pwa-icons.ts y los colores de la marca (paper y navy, 07-marca §3).
+// Manifest de la PWA (ADR-038): Mi OE instalable, con los iconos generados por scripts/pwa-icons.ts
+// y los colores de la marca (paper y navy, 07-marca §3).
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

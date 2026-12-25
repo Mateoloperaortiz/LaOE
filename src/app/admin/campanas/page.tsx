@@ -4,8 +4,8 @@ import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ResourcePage } from "../_kit/ResourcePage";
 
-// Campañas (ADR-038 regla 8): una plantilla a un segmento; el detalle programa, envía y sigue el avance.
-// Al pie, el enlace al cupo de correo que comparten con lo transaccional (ADR-116 regla 20).
+// Campañas (ADR-038): una plantilla a un segmento; el detalle programa, envía y sigue el avance. Al
+// pie, el enlace al cupo de correo que comparten con lo transaccional (ADR-116).
 export const metadata: Metadata = { title: campaignsResource.names.plural };
 
 export default async function Page({ searchParams }: PageProps<"/admin/campanas">) {

@@ -13,7 +13,7 @@ import { ErrorNotice } from "@/shared/ui/Notice";
 import { decideRequestAction } from "../solicitudes/actions";
 import { getFieldDay, isLate } from "./data";
 
-// El modo de campo (ADR-168, que desarrolla ADR-159 regla 6): en el celular, la Operación solo tiene
+// El modo de campo (ADR-168, que desarrolla ADR-159): en el celular, la Operación solo tiene
 // pantalla propia para lo que se hace de pie. Reúne lo de hoy que el actor puede operar, cada cosa en
 // su pantalla de siempre:
 // - Sus ocasiones de hoy (abiertas, o en borrador y con inicio hoy), con lo registrado y lo pendiente, y el

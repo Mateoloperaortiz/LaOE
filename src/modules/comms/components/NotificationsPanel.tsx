@@ -52,8 +52,8 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
-// Activar y desactivar las notificaciones en este dispositivo e instalar Mi OE (ADR-038 regla 5).
-// El servidor no sabe cuál es "este" dispositivo: lo resuelve el navegador con su suscripción.
+// Activar y desactivar las notificaciones en este dispositivo e instalar Mi OE (ADR-038). El
+// servidor no sabe cuál es "este" dispositivo: lo resuelve el navegador con su suscripción.
 export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>("checking");

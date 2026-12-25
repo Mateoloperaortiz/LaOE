@@ -12,7 +12,7 @@ const LABELS = {
   CANCELLED: "T-4330",
 } as const;
 
-/** El estado de una reserva en palabras; un préstamo vencido lo dice antes que nada (ADR-150 regla 4). */
+/** El estado de una reserva en palabras; un préstamo vencido lo dice antes que nada (ADR-150). */
 export function statusLabel(row: Reservation): string {
   return t(row.status === "OUT" && row.overdue ? "T-4331" : LABELS[row.status]);
 }

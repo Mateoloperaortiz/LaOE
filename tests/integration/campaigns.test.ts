@@ -25,8 +25,8 @@ import { seedMember, seedMemberships, seedPerson, seedSegment, seedTerm } from "
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Campañas (ADR-038 regla 8): audiencia congelada con elegibilidad por motivo, lotes por minuto por
-// el transporte de desbordamiento, baja por token y cancelación en curso.
+// Campañas (ADR-038): audiencia congelada con elegibilidad por motivo, lotes por minuto por el
+// transporte de desbordamiento, baja por token y cancelación en curso.
 
 const db = () => getDb();
 

@@ -55,7 +55,7 @@ const finishSchema = z.object({
 });
 const abandonSchema = z.object({ runId });
 
-/** Lo que el Sudoku le declara a la guardia de la partida diaria (ADR-119 regla 7). */
+/** Lo que el Sudoku le declara a la guardia de la partida diaria (ADR-119). */
 const DAILY_RULES = {
   // Serializa por persona: el crédito del día y la partida abierta se deciden de a uno.
   lock: { key: "sudoku", per: "PERSON" },
@@ -92,7 +92,7 @@ function startedView(row: RunRow, now: Date): SudokuStartedView {
   };
 }
 
-/** Hasta tres semillas por pedido. Medido (ADR-078): ninguna de 60.000 agotó sus 200 intentos. */
+/** Hasta tres semillas por pedido. Medido: ninguna de 60.000 agotó sus 200 intentos. */
 function newBoard(difficulty: SudokuDifficulty) {
   for (let round = 0; round < SEEDS_PER_REQUEST; round += 1) {
     const seed = randomBytes(8).toString("hex");
@@ -301,7 +301,7 @@ export async function finishSudokuAs(actor: MemberActor, input: unknown): Promis
   }
 
   return runCommand(actor, async (ctx) => {
-    // El reloj se lee al llegar, antes de los candados (decisión abierta 50).
+    // El reloj se lee al llegar, antes de los candados.
     const now = new Date();
     const day = dayKeyFor(now);
     const open = await lockDailyGame(ctx, DAILY_RULES, {

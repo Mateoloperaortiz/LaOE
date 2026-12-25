@@ -3,15 +3,15 @@ import { onEvent, registerHandler } from "@/jobs/registry";
 import { pullBoardCalendar, pushBoardEvent } from "./domain/board-calendar";
 import { prunePhotosOfAnonymized } from "./domain/maintenance";
 
-// Depuración diaria (ADR-012, prune): las fotos propias de quien ya fue anonimizado (ADR-116 regla 8).
-// Si el bucket falla, el evento queda en espera y el poller lo reintenta.
+// Depuración diaria (ADR-012, prune): las fotos propias de quien ya fue anonimizado (ADR-116). Si
+// el bucket falla, el evento queda en espera y el poller lo reintenta.
 registerHandler("people.prune", async (_payload, ctx) => {
   const photos = await prunePhotosOfAnonymized();
   ctx.log.info({ photos }, "depuración de personas");
 });
 
-// El calendario de la junta (ADR-197 regla 6): lo que nace en la casa se escribe en Google al instante;
-// si Google falla, el outbox lo reintenta. Cada pocos minutos se lee lo que cambió allá.
+// El calendario de la junta (ADR-197): lo que nace en la casa se escribe en Google al instante; si
+// Google falla, el outbox lo reintenta. Cada pocos minutos se lee lo que cambió allá.
 onEvent(boardCalendarPush, async ({ eventId }) => {
   await pushBoardEvent(eventId);
 });

@@ -41,8 +41,8 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Push por evento (ADR-038 reglas 6 y 7): anuncio con audiencia por comité, puntos solo con puntos,
-// convocatoria abierta y reconocimiento publicado. El envío real se reemplaza por un contador.
+// Push por evento (ADR-038): anuncio con audiencia por comité, puntos solo con puntos, convocatoria
+// abierta y reconocimiento publicado. El envío real se reemplaza por un contador.
 
 const db = () => getDb();
 const keys = () => ({ p256dh: "p".repeat(32), auth: "a".repeat(16) });
@@ -171,7 +171,7 @@ describe("push por evento", () => {
   });
 
   it("abrir una convocatoria desde el formulario de edición manda el mismo aviso que el botón, una sola vez", async () => {
-    // ADR-037, enmienda a la regla 10, y ADR-118 regla 15: crear abierta, abrir con el botón o abrir
+    // ADR-037, enmienda a la regla 10, y ADR-118: crear abierta, abrir con el botón o abrir
     // cambiando el Estado en el formulario emiten `call.opened`.
     const termId = await seedTerm();
     const gh = await seedMember("gh.convocatorias@eafit.edu.co");
@@ -272,11 +272,11 @@ describe("push por evento", () => {
     expect(recog[0]?.subject).toBe(tList("T-192")[0]);
   });
 
-  // La respuesta a una solicitud (T-189, ADR-038 regla 7) tal como le llega al dispositivo: el título y
-  // el cuerpo completos, con la decisión escrita donde iba su marcador (DT-122).
+  // La respuesta a una solicitud (T-189, ADR-038) tal como le llega al dispositivo: el título y el
+  // cuerpo completos, con la decisión escrita donde iba su marcador.
   describe("la respuesta a una solicitud", () => {
     const DEVICE = "https://fcm.googleapis.com/fcm/send/solicitud";
-    // Regreso previsto dentro de la ventana de una licencia (ADR-060 regla 10): en dos meses.
+    // Regreso previsto dentro de la ventana de una licencia (ADR-060): en dos meses.
     const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
     const tipoLicencia = tList("T-894")[0];
     const pushed: Array<{ endpoint: string; title: string; body: string }> = [];
@@ -372,8 +372,9 @@ describe("push por evento", () => {
       await expectAnswer(personId, tList("T-195")[1]);
     });
 
-    // El título tiene 40 caracteres (`buildPushPayload`): con el tipo adentro, el de un cambio de comité
-    // llegaba como «Tu solicitud de cambio de comité fue ap…» y «… fue re…», sin la decisión (DT-122).
+    // El título tiene 40 caracteres (`buildPushPayload`): con el tipo adentro, el de un cambio de
+    // comité llegaba como «Tu solicitud de cambio de comité fue ap…» y «… fue re…», sin la
+    // decisión.
     it("un cambio de comité aprobado avisa con la decisión entera en el título, sin recortar", async () => {
       const { personId, requestId } = await memberWithTransferRequest();
       const gh = await seedMember("gh@eafit.edu.co");

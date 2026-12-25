@@ -14,9 +14,9 @@ import {
 import { requireAdminActor } from "@/modules/identity";
 import { DomainError } from "@/shared/lib/errors";
 
-// El cupo de correo (ADR-116 reglas 19 y 20): cambiar el margen, volver al de por defecto y levantar el
-// corte, solo ADMIN. El
-// guard de la action no es el único: cada comando exige además el alcance de ADMIN declarado.
+// El cupo de correo (ADR-116): cambiar el margen, volver al de por defecto y levantar el corte,
+// solo ADMIN. El guard de la action no es el único: cada comando exige además el alcance de ADMIN
+// declarado.
 
 const BASE = "/admin/campanas/cupo";
 

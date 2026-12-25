@@ -57,7 +57,7 @@ type Props = {
   equipos?: string[];
   /** Reconocimientos publicados ("Destacado de agosto"), solo con consentimiento de directorio. */
   insignias?: string[] | undefined;
-  /** Insignias destacadas de la colección ("En parche · Nivel 1"), máximo tres (ADR-067 regla 9). */
+  /** Insignias destacadas de la colección ("En parche · Nivel 1"), máximo tres (ADR-067). */
   destacadas?: string[] | undefined;
 };
 

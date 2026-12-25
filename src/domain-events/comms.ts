@@ -12,10 +12,10 @@ export const creativeUploadExpires = defineEvent(
   }),
 );
 
-// Pedidos que atiende `comms`. No son hechos de un productor sino encargos: cualquier módulo pide una
-// notificación y comms la entrega (ADR-038 regla 2). Por eso el contrato vive con quien lo atiende y no
-// con quien lo emite, y por eso `kind` sí es un enumerado: el vocabulario lo fija comms, y un tipo que
-// comms no conoce es un error de quien pide, no un valor nuevo que haya que dejar pasar.
+// Pedidos que atiende `comms`. No son hechos de un productor sino encargos: cualquier módulo pide
+// una notificación y comms la entrega (ADR-038). Por eso el contrato vive con quien lo atiende y no
+// con quien lo emite, y por eso `kind` sí es un enumerado: el vocabulario lo fija comms, y un tipo
+// que comms no conoce es un error de quien pide, no un valor nuevo que haya que dejar pasar.
 
 export const NOTIFICATION_KINDS = [
   "ANNOUNCEMENT",
@@ -34,7 +34,7 @@ export const NOTIFICATION_MAX_RECIPIENTS = 1000;
 
 export const notificationRequestedSchema = z.object({
   kind: z.enum(NOTIFICATION_KINDS),
-  /** Si el aviso entra al centro de avisos de Mi OE (ADR-166 regla 2). Solo un enlace de acceso dice que no. */
+  /** Si el aviso entra al centro de avisos de Mi OE (ADR-166). Solo un enlace de acceso dice que no. */
   inbox: z.boolean().optional(),
   recipients: z
     .array(
@@ -53,8 +53,8 @@ export const notificationRequestedSchema = z.object({
   dedupeKey: z.string().min(1).max(200),
   /**
    * Desde cuándo el aviso ya no sirve: un instante ISO en UTC, como lo da `toISOString()`. Quien lo
-   * entrega lo descarta a partir de ahí (ADR-122 regla 9). Es opcional y así se queda: un pedido sin él
-   * se entrega siempre, que es lo que hace con todos el poller de la versión anterior mientras dura un
+   * entrega lo descarta a partir de ahí (ADR-122). Es opcional y así se queda: un pedido sin él se
+   * entrega siempre, que es lo que hace con todos el poller de la versión anterior mientras dura un
    * despliegue. Lo que no se lee como instante no pasa el contrato.
    */
   expiresAt: z.iso.datetime().optional(),

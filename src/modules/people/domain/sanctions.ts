@@ -26,13 +26,13 @@ import {
   suspendedUntil,
 } from "./sanction-pure";
 
-// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060 regla 6; ADR-196): la dirección de un comité
-// con PERMANENCE anota la falta, que queda por avalar hasta que la VP de Gestión Humana la avale o la
-// rechace (Regl. art. 70 par. 2); la VP registra por su cargo cualquier sanción, que vale de una vez, y
-// anula. ADMIN no registra sanciones. Cada camino declara su alcance y el comando lo comprueba (ADR-072
-// regla 1; ADR-112). `sanction.recorded` sale cuando la sanción toma efecto, y deja en la línea de
-// tiempo la causal con los descargos. Los efectos (beneficios, cargos, cierre) los leen crm, people y
-// permanence por estas lecturas, que solo cuentan lo avalado.
+// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060; ADR-196): la dirección de un comité con
+// PERMANENCE anota la falta, que queda por avalar hasta que la VP de Gestión Humana la avale o la
+// rechace (Regl. art. 70 par. 2); la VP registra por su cargo cualquier sanción, que vale de una
+// vez, y anula. ADMIN no registra sanciones. Cada camino declara su alcance y el comando lo
+// comprueba (ADR-072, ADR-112). `sanction.recorded` sale cuando la sanción toma efecto, y deja en
+// la línea de tiempo la causal con los descargos. Los efectos (beneficios, cargos, cierre) los leen
+// crm, people y permanence por estas lecturas, que solo cuentan lo avalado.
 
 type SanctionRecord = typeof sanction.$inferSelect;
 
@@ -120,8 +120,8 @@ function toView(row: SanctionRecord, committeeName: string | null, onKey: string
 type CommitteeSanctionScope = Extract<SanctionScope, { by: "COMMITTEE" }>;
 
 /**
- * Lo que la dirección de un comité puede sancionar (ADR-112): a un miembro vivo de su comité en ese
- * término, que si es ajeno se trata como inexistente, y con un tipo de los suyos.
+ * Lo que la dirección de un comité puede sancionar: a un miembro vivo de su comité en ese término,
+ * que si es ajeno se trata como inexistente, y con un tipo de los suyos.
  */
 async function assertCommitteeScope(
   exec: Executor,
@@ -150,10 +150,10 @@ async function assertCommitteeScope(
 
 /**
  * Registra una sanción sobre una membresía viva y deriva sus fechas; devuelve el id. El alcance es
- * obligatorio (ADR-112). Desde un comité pasa por `assertCommitteeScope`, queda a nombre de ese comité
- * y de ese término, traiga lo que traiga la entrada, y queda por avalar: le llega el aviso a quien
- * decide por la VP de GH (ADR-196 regla 3). Desde Gestión Humana se comprueba el cargo y queda avalada
- * al registrarse, de cualquier tipo y comité (regla 5).
+ * obligatorio. Desde un comité pasa por `assertCommitteeScope`, queda a nombre de ese comité y de
+ * ese término, traiga lo que traiga la entrada, y queda por avalar: le llega el aviso a quien
+ * decide por la VP de GH. Desde Gestión Humana se comprueba el cargo y queda avalada al
+ * registrarse, de cualquier tipo y comité.
  */
 export async function recordSanction(
   ctx: CommandContext,
@@ -241,7 +241,7 @@ export async function recordSanction(
     );
     return { id: created.id };
   }
-  // Por avalar: el aviso a quien decide por la VP de GH (ADR-195 regla 3).
+  // Por avalar: el aviso a quien decide por la VP de GH.
   const term = await getCurrentTerm(now, ctx.tx);
   const deciders = term ? await seatDeciders("VP_GH", term.id, ctx.tx) : [];
   if (deciders.length > 0) {
@@ -278,9 +278,9 @@ const sanctionDecisionSchema = z.object({
 export type SanctionDecisionInput = z.input<typeof sanctionDecisionSchema>;
 
 /**
- * El aval de la VP de Gestión Humana a una falta por avalar (ADR-196 regla 4): una sola vez. Al
- * avalarla, la suspensión y el año de vigencia empiezan ese día, y la sanción toma efecto; rechazarla
- * exige el motivo. Quien la anotó recibe un aviso en los dos casos.
+ * El aval de la VP de Gestión Humana a una falta por avalar: una sola vez. Al avalarla, la
+ * suspensión y el año de vigencia empiezan ese día, y la sanción toma efecto; rechazarla exige el
+ * motivo. Quien la anotó recibe un aviso en los dos casos.
  */
 export async function decideSanction(
   ctx: CommandContext,
@@ -363,11 +363,11 @@ export async function decideSanction(
 }
 
 /**
- * Anula una sanción avalada de una persona (descargos o revisión de la junta, Regl. art. 57 par. 1);
- * idempotente. La persona es obligatoria (ADR-114 regla 3), y una sanción que no es suya se trata como
- * inexistente, también si ya estaba revocada. El alcance también es obligatorio (ADR-116 regla 11):
- * anula quien decide por la VP de Gestión Humana, desde «Faltas» (ADR-196 regla 5). Una falta por
- * avalar no se anula: se rechaza.
+ * Anula una sanción avalada de una persona (descargos o revisión de la junta, Regl. art. 57 par.
+ * 1); idempotente. La persona es obligatoria (ADR-114), y una sanción que no es suya se trata como
+ * inexistente, también si ya estaba revocada. El alcance también es obligatorio (ADR-116): anula
+ * quien decide por la VP de Gestión Humana, desde «Faltas». Una falta por avalar no se anula: se
+ * rechaza.
  */
 export async function revokeSanction(
   ctx: CommandContext,
@@ -539,7 +539,7 @@ async function withNames(
   }));
 }
 
-/** Las faltas por avalar, de la más vieja a la más nueva: lo que le toca a la VP de GH (ADR-196). */
+/** Las faltas por avalar, de la más vieja a la más nueva: lo que le toca a la VP de GH. */
 export async function listPendingSanctions(now = new Date()): Promise<SanctionListRow[]> {
   const rows = await getDb()
     .select({ row: sanction, committeeName: committee.name })

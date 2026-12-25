@@ -26,11 +26,11 @@ import {
 import { distributePool, parlayWon } from "./pools-pure";
 import { PREDICTION_MARKET_STATUSES, PREDICTION_TICKET_STATUSES } from "./predictions-pure";
 
-// Los pronósticos del Athletic (ADR-197 regla 7 y su precisión). Quien lidera el Athletic en el
-// semestre crea, abre, resuelve y cancela los pronósticos de cada partido; quien decide por la VP de
-// Gestión Humana fija el tope por persona y por partido. Pronostica quien registró su asistencia al
-// partido, hasta que empieza, con los GH Points que tiene. Cada pronóstico sencillo entra a la bolsa
-// de su pronóstico; cada parley, a la bolsa de parleys de su partido.
+// Los pronósticos del Athletic (ADR-197 y su precisión). Quien lidera el Athletic en el semestre
+// crea, abre, resuelve y cancela los pronósticos de cada partido; quien decide por la VP de Gestión
+// Humana fija el tope por persona y por partido. Pronostica quien registró su asistencia al
+// partido, hasta que empieza, con los GH Points que tiene. Cada pronóstico sencillo entra a la
+// bolsa de su pronóstico; cada parley, a la bolsa de parleys de su partido.
 
 type MarketRow = typeof predictionMarket.$inferSelect;
 type TicketRow = typeof predictionTicket.$inferSelect;

@@ -30,7 +30,7 @@ export function icsDate(date: Date): string {
  * Lo que no llega a una línea de contenido. U+0000 a U+001F y U+007F, que RFC 5545 (sección 3.1) no
  * admite, y además los controles C1 (U+0080 a U+009F) y los separadores de línea y de párrafo de
  * Unicode (U+2028 y U+2029): el RFC los deja pasar, pero un cliente que parta las líneas por ellos
- * leería lo que sigue como una propiedad nueva (ADR-116 regla 14).
+ * leería lo que sigue como una propiedad nueva (ADR-116).
  */
 function isControl(char: string): boolean {
   const code = char.codePointAt(0) ?? 0;
@@ -43,7 +43,7 @@ const LINE_BREAK = /\r\n|[\r\n\u0085\u2028\u2029]/g;
 /**
  * Escapa lo que RFC 5545 (sección 3.3.11) exige en un valor de texto. Todo salto sale como `\n`
  * escapado y los demás caracteres de control se quitan, salvo el tabulador, que el RFC sí admite:
- * un valor nunca abre una línea nueva (ADR-116 regla 14).
+ * un valor nunca abre una línea nueva.
  */
 export function icsText(value: string): string {
   const escaped = value

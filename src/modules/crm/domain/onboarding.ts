@@ -87,8 +87,8 @@ type OnboardingEvidence =
 
 /**
  * Evidencia automática (leer la normativa, la primera integración, activar push): marca como hechos
- * los pasos con ese `auto` para quien entró este término. Devuelve cuántos pasos cambiaron. `ip` es la
- * del request que la originó, o nula si la marca un trabajo, que no tiene request (ADR-123 regla 3).
+ * los pasos con ese `auto` para quien entró este término. Devuelve cuántos pasos cambiaron. `ip` es
+ * la del request que la originó, o nula si la marca un trabajo, que no tiene request (ADR-123).
  */
 export async function recordOnboardingEvidence(
   personId: string,

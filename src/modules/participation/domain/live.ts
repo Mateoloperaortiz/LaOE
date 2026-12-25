@@ -12,8 +12,8 @@ import type { OccasionStatus } from "./occasion-pure";
 import type { OccasionRow } from "./occasions";
 import { rotatingCodeAt, secondsUntilRotation } from "./rotating-code-pure";
 
-// Contador en vivo de la consola (ADR-035 regla 16): un JSON que el cliente pide cada pocos segundos,
-// con el QR regenerado en servidor para que embeba el código rotativo vigente.
+// Contador en vivo de la consola (ADR-035): un JSON que el cliente pide cada pocos segundos, con el
+// QR regenerado en servidor para que embeba el código rotativo vigente.
 
 /** Cuántos registros recientes lista la consola. */
 const RECENT_SHOWN = 10;
@@ -53,8 +53,8 @@ type LiveOccasion = Pick<
 >;
 
 /**
- * El snapshot de la consola de una ocasión que su llamador ya leyó para decidir quién la opera: no la
- * vuelve a leer (ADR-123 regla 11). Si existe y quién la ve lo responde quien llama.
+ * El snapshot de la consola de una ocasión que su llamador ya leyó para decidir quién la opera: no
+ * la vuelve a leer (ADR-123). Si existe y quién la ve lo responde quien llama.
  */
 export async function buildLiveData(
   row: LiveOccasion,

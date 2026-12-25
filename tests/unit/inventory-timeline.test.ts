@@ -5,7 +5,7 @@ import {
   timelineDays,
 } from "@/app/admin/inventario/_ui/timeline";
 
-// La línea de tiempo del inventario (ADR-191 regla 4): una barra por reserva viva, en su carril.
+// La línea de tiempo del inventario (ADR-191): una barra por reserva viva, en su carril.
 const timeZone = "America/Bogota";
 const days = timelineDays("2026-03-09", 7); // lunes 9 a domingo 15 de marzo
 const items = [

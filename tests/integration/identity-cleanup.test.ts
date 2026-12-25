@@ -45,7 +45,7 @@ describe("retiro y anonimización retiran la credencial", () => {
     });
 
     // Una baja de verdad: el handler vuelve a leer la membresía y un evento suelto, con la persona
-    // todavía activa, ya no borra nada (ADR-118 regla 5).
+    // todavía activa, ya no borra nada (ADR-118).
     await endMembershipAs({ personId: emisor, ip: null }, personId, {
       endReason: "RESIGNATION",
       memorialConsent: false,
@@ -100,8 +100,8 @@ describe("retiro y anonimización retiran la credencial", () => {
   });
 
   it("un cambio a un estado sin ingreso le cierra la sesión a quien no tiene membresía: sin estado que releer, se cierra", async () => {
-    // Alguien con sesión y sin fila de membresía: el handler no tiene con qué comprobar que hoy puede
-    // entrar, y ante la duda no conserva la sesión (ADR-118 regla 5).
+    // Alguien con sesión y sin fila de membresía: el handler no tiene con qué comprobar que hoy
+    // puede entrar, y ante la duda no conserva la sesión.
     const personId = await seedPerson("sin-membresia@eafit.edu.co", {
       firstName: "Sesión",
       stage: "PROSPECT",

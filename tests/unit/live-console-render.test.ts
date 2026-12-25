@@ -5,12 +5,11 @@ import { liveConsoleLabels } from "@/modules/participation/admin";
 import { ConsolaEnVivo, type LiveData } from "@/modules/participation/components/ConsolaEnVivo";
 import { tList } from "@/shared/copy";
 
-// Lo que la consola en vivo de una ocasión dibuja con las etiquetas que le llegan por props (ADR-126
-// regla 5). `live-console-labels.test.ts` fija lo que `liveConsoleLabels` entrega; acá se dibuja el
-// componente, que es quien las lee: qué pieza de T-585 lleva cada contador, qué etiqueta lleva la
-// fuente y el estado de un registro y que un valor sin etiqueta se muestra tal cual, que es el
-// respaldo de hoy (decisión abierta 75). Como la tabla de enum-label-pairs, compara con posiciones
-// literales de la lista.
+// Lo que la consola en vivo de una ocasión dibuja con las etiquetas que le llegan por props
+// (ADR-126). `live-console-labels.test.ts` fija lo que `liveConsoleLabels` entrega; acá se dibuja
+// el componente, que es quien las lee: qué pieza de T-585 lleva cada contador, qué etiqueta lleva
+// la fuente y el estado de un registro y que un valor sin etiqueta se muestra tal cual, que es el
+// respaldo de hoy. Como la tabla de enum-label-pairs, compara con posiciones literales de la lista.
 
 const STRANGERS = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
 

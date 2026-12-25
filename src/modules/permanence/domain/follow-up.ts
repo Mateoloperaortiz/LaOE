@@ -16,10 +16,10 @@ import {
 } from "../schema";
 import { FOLLOW_UP_KINDS, type FollowUpKind } from "./follow-up-pure";
 
-// La bitácora de la Presidencia (ADR-197 reglas 4 y 5). En el CAP, cada comité del semestre tiene un
-// acompañante, que guarda el plan del mes y una nota por reunión; las leen la Presidencia y el CAP. Las
-// preguntas salen de plantillas que la Presidencia edita sin código; sin plantilla guardada, valen las
-// del catálogo de textos. Cada entrada guarda las preguntas como estaban al escribirla.
+// La bitácora de la Presidencia (ADR-197). En el CAP, cada comité del semestre tiene un
+// acompañante, que guarda el plan del mes y una nota por reunión; las leen la Presidencia y el CAP.
+// Las preguntas salen de plantillas que la Presidencia edita sin código; sin plantilla guardada,
+// valen las del catálogo de textos. Cada entrada guarda las preguntas como estaban al escribirla.
 
 export type FollowUpEntryRow = typeof followUpEntry.$inferSelect;
 
@@ -112,7 +112,7 @@ const templateInputSchema = z.object({
 
 type TemplateInput = z.input<typeof templateInputSchema>;
 
-/** La Presidencia cambia las preguntas de un formato (ADR-197 regla 4). */
+/** La Presidencia cambia las preguntas de un formato. */
 async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<void> {
   const input = templateInputSchema.parse(raw);
   if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
@@ -148,7 +148,7 @@ async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<vo
 
 // --- Acompañantes del CAP ---
 
-/** La Presidencia asigna o quita el acompañante de un comité en el semestre (ADR-197 regla 4). */
+/** La Presidencia asigna o quita el acompañante de un comité en el semestre. */
 async function assignCompanion(
   ctx: CommandContext,
   committeeId: string,

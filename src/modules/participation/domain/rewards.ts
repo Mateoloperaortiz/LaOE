@@ -17,16 +17,16 @@ import { boosterItem, challenge, challengeParticipation, reward, rewardStatus } 
 import { computeReward, dayKeyFor, weekKeyFor } from "./gamification-pure";
 import { creditReward, reverseRewardCredits } from "./ledger";
 
-// Premios de la gamificación (ADR-067 reglas 4 a 6): el cálculo se reserva al enviar dentro de la
-// transacción del comando, con la barrera del término y un advisory por persona; confirmar escribe
-// las entradas CHALLENGE/BOOST del ledger, liberar devuelve el booster reservado y revertir anula
-// los créditos con REVERSAL sin reabrir cupo.
+// Premios de la gamificación (ADR-067): el cálculo se reserva al enviar dentro de la transacción
+// del comando, con la barrera del término y un advisory por persona; confirmar escribe las entradas
+// CHALLENGE/BOOST del ledger, liberar devuelve el booster reservado y revertir anula los créditos
+// con REVERSAL sin reabrir cupo.
 
 export type RewardRow = typeof reward.$inferSelect;
 
 /**
  * El estado de un premio con la palabra del catálogo (T-3267, en el orden del enum): es lo que
- * nombra el error de un paso que ya no aplica (ADR-123 regla 8).
+ * nombra el error de un paso que ya no aplica (ADR-123).
  */
 function rewardStatusLabel(status: RewardRow["status"]): string {
   return tLabels("T-3267", rewardStatus.enumValues)[status] ?? status;
@@ -99,8 +99,8 @@ export async function reserveReward(
     usedDaily: used.daily,
     usedWeekly: used.weekly,
     caps,
-    // ADR-067 regla 4: el cupo cubre la base del reto y los extras; la asistencia (CHECKIN)
-    // ya acredita su base como entrada CHECKIN fuera del cupo y aquí solo pesa el extra.
+    // ADR-067: el cupo cubre la base del reto y los extras; la asistencia (CHECKIN) ya acredita su
+    // base como entrada CHECKIN fuera del cupo y aquí solo pesa el extra.
     baseCountsTowardCap: input.source === "CHALLENGE",
   });
   let boosterId = breakdown.personalConsumed ? (input.boosterItemId ?? null) : null;
@@ -193,9 +193,9 @@ export async function rereserveReward(
     previous.personId !== input.personId ||
     previous.termId !== input.termId
   ) {
-    // Salta también con el premio liberado si la persona o el semestre no coinciden. Ningún llamador
-    // llega así: los dos leen el premio de la misma entrega o asistencia que reservan. El texto
-    // nombra el estado igual (ADR-123 regla 8).
+    // Salta también con el premio liberado si la persona o el semestre no coinciden. Ningún
+    // llamador llega así: los dos leen el premio de la misma entrega o asistencia que reservan. El
+    // texto nombra el estado igual.
     throw new DomainError(t("T-676", { estado: rewardStatusLabel(previous.status).toLowerCase() }));
   }
   const dayKey = dayKeyFor(now);
@@ -470,7 +470,7 @@ export async function reverseReward(
   return { reversed };
 }
 
-/** Lo que bloquea el cierre de puntos del término (ADR-067 regla 13): entregas y reservas vivas. */
+/** Lo que bloquea el cierre de puntos del término: entregas y reservas vivas. */
 export async function countPendingGamification(
   termId: string,
   exec: Executor,
@@ -495,7 +495,7 @@ export async function countPendingGamification(
   return { pendingParticipations: pending?.n ?? 0, reservedRewards: reserved?.n ?? 0 };
 }
 
-/** Premios de la persona para "Mis datos" (ADR-034 regla 12), del más reciente al más viejo. */
+/** Premios de la persona para "Mis datos" (ADR-034), del más reciente al más viejo. */
 export async function listRewardsForPerson(personId: string): Promise<
   Array<{
     source: RewardRow["source"];

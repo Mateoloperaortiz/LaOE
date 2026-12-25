@@ -8,8 +8,8 @@ import { t } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { editionRegistration } from "../schema";
 
-// La entrada propia de un inscrito (ADR-187, regla 8 de ADR-085): cada inscripción a una edición
-// lleva un código de un solo dueño. La base guarda solo su hash; el código vive en el enlace
+// La entrada propia de un inscrito (ADR-187, ADR-085): cada inscripción a una edición lleva un
+// código de un solo dueño. La base guarda solo su hash; el código vive en el enlace
 // `/entrada/<código>` que recibe quien se inscribe, y lo lee quien opera la puerta con su sesión.
 
 /** Un código nuevo y su hash: el código sale una sola vez, en la respuesta de la inscripción. */

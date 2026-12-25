@@ -46,8 +46,8 @@ export async function requireSignedIn(nextPath: string): Promise<Actor> {
 }
 
 /**
- * Para páginas: sin sesión válida, a /ingresar y vuelve. Un egresado (ADR-184 regla 4) entra solo a
- * las rutas de su red; cualquier otra lo lleva a la de egresados.
+ * Para páginas: sin sesión válida, a /ingresar y vuelve. Un egresado (ADR-184) entra solo a las
+ * rutas de su red; cualquier otra lo lleva a la de egresados.
  */
 export async function requireActor(nextPath: string): Promise<Actor> {
   const actor = await requireSignedIn(nextPath);
@@ -78,7 +78,7 @@ export async function requireAdminActor(nextPath = "/admin"): Promise<Actor> {
   return actor;
 }
 
-/** Para el panel de la junta (ADR-036 regla 12): ADMIN o BOARD. */
+/** Para el panel de la junta (ADR-036): ADMIN o BOARD. */
 export async function requireBoardActor(nextPath = "/admin/junta"): Promise<Actor> {
   const actor = await requireActor(nextPath);
   if (!actor.isAdmin && !actor.permissions.some((item) => item.code === "BOARD")) {

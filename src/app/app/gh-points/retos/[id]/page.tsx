@@ -31,9 +31,9 @@ import { Vacio } from "../../../_ui/Vacio";
 import { setBoosterTargetAction } from "../../boosters/actions";
 import { discardEvidenceUploadAction, submitEvidenceAction, submitTriviaAction } from "./actions";
 
-// Detalle de un reto en Mi OE (ADR-067 reglas 3 a 6): la consigna en Markdown, la actividad
-// vinculada de los presenciales y el bloque de acción según formato y estado de la entrega.
-// correctIndex solo se muestra cuando el reto ya cerró.
+// Detalle de un reto en Mi OE (ADR-067): la consigna en Markdown, la actividad vinculada de los
+// presenciales y el bloque de acción según formato y estado de la entrega. correctIndex solo se
+// muestra cuando el reto ya cerró.
 
 export const metadata: Metadata = { title: t("T-2406") };
 
@@ -244,7 +244,7 @@ export default async function RetoDetallePage({
   }
   const kindLabel = tList("T-2409")[KIND_INDEX[challenge.kind]];
   const points = challenge.rewardPoints ?? challenge.basePoints;
-  // Selector de booster (ADR-067 regla 8): reto abierto con premio y sin participación.
+  // Selector de booster: reto abierto con premio y sin participación.
   const canBoost =
     (challenge.state === "OPEN" || challenge.state === "SCHEDULED") &&
     challenge.basePoints > 0 &&

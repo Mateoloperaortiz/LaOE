@@ -186,8 +186,8 @@ function pushPayloadFor(row: AnnouncementRow) {
 }
 
 /**
- * Pide el push de un anuncio ya publicado (ADR-038 regla 6): una sola vez por anuncio. `comms` lo
- * entrega por outbox y marca el envío con `markAnnouncementPushSent`.
+ * Pide el push de un anuncio ya publicado: una sola vez por anuncio. `comms` lo entrega por outbox
+ * y marca el envío con `markAnnouncementPushSent`.
  */
 export async function requestAnnouncementPush(
   ctx: CommandContext,
@@ -360,7 +360,7 @@ export const listMemberAnnouncements = cache(
         and(
           inArray(announcement.audience, ["PUBLIC", "MEMBERS"]),
           lte(announcement.publishedAt, new Date()),
-          // Los anuncios de un comité viven solo en su cartelera interna (ADR-036).
+          // Los anuncios de un comité viven solo en su cartelera interna.
           isNull(announcement.committeeId),
         ),
       )
@@ -374,7 +374,7 @@ export const listMemberAnnouncements = cache(
   },
 );
 
-/** Un anuncio de miembros o de comité ya publicado, para su página en Mi OE (ADR-038 regla 6). */
+/** Un anuncio de miembros o de comité ya publicado, para su página en Mi OE. */
 export const getMemberAnnouncement = cache(
   async (
     id: string,

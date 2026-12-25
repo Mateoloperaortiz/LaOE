@@ -12,7 +12,7 @@ import {
 } from "@/app/admin/_kit/calendar-grid";
 import { addDays } from "@/shared/lib/dates-pure";
 
-// La cuadrícula del Calendario de la Operación (ADR-169 regla 1).
+// La cuadrícula del Calendario de la Operación (ADR-169).
 
 describe("semanas de lunes a domingo", () => {
   it("el lunes de la semana, también desde un domingo", () => {

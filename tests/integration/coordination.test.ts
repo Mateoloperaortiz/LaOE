@@ -237,7 +237,7 @@ it("el espacio de una edición del semestre siguiente lo avisa y lo decide la VP
     endsAt: new Date(+startsAt + 7200000),
     purpose: "Montaje sintético",
   });
-  // ADR-195 regla 2: avisa y decide quien ejerce el cargo en el término vigente, no el de la edición.
+  // ADR-195: avisa y decide quien ejerce el cargo en el término vigente, no el de la edición.
   expect(await recipientsOf(`espacio-pedido:${id}`)).toEqual([vp]);
   await expect(decideSpaceAs(actor(nextVp), id, { decision: "APPROVED" })).rejects.toThrow(
     t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN }),

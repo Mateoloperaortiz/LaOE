@@ -117,7 +117,7 @@ describe("avales de la VP Financiera", () => {
       { id: paid.id, amount: 0.01, supplier: input.supplier },
     ]);
     expect(summary?.totals.available).toBe(49.99);
-    // El expediente enseña quién decidió, en nombre de qué cargo y cuándo (ADR-195 regla 1).
+    // El expediente enseña quién decidió, en nombre de qué cargo y cuándo (ADR-195).
     const [decider] = await getDb()
       .select({ fullName: person.fullName })
       .from(person)

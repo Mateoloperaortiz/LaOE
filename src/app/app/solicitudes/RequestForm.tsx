@@ -128,7 +128,7 @@ export function RequestForm({
   explanation: string;
   currentCommittees: CommitteeOption[];
   otherCommittees: CommitteeOption[];
-  /** Ocasiones que se pueden excusar y causales del Anexo 1 (solo EXCUSE, ADR-060 regla 5). */
+  /** Ocasiones que se pueden excusar y causales del Anexo 1 (solo EXCUSE, ADR-060). */
   occasions?: OccasionOption[];
   initialOccasionId?: string;
   causes?: CauseOption[];

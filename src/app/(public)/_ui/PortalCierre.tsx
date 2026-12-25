@@ -3,7 +3,7 @@ import { findOpenPublicFormForPipelines } from "@/modules/forms";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-/** El formulario público de admisión abierto, si lo hay (ADR-037 regla 5). */
+/** El formulario público de admisión abierto, si lo hay (ADR-037). */
 export function findOpenAdmission() {
   return listAdmissionPipelineIds().then(findOpenPublicFormForPipelines);
 }

@@ -14,11 +14,11 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { liftCutAction, resetReserveAction, saveReserveAction } from "./actions";
 
-// El cupo de correo de las campañas (ADR-115 regla 5, ADR-116 reglas 19 y 20), solo ADMIN: por dónde
-// salen, el cupo del día, lo enviado hoy, el margen para lo transaccional y el corte vigente con su
-// causa. «Hoy» es el día del proveedor, que no es el de Colombia, y la pantalla dice a qué hora vuelve
-// a empezar (ADR-121 regla 5). Tres acciones con auditoría: cambiar el margen, volver al de por
-// defecto y levantar el corte.
+// El cupo de correo de las campañas (ADR-115, ADR-116), solo ADMIN: por dónde salen, el cupo del
+// día, lo enviado hoy, el margen para lo transaccional y el corte vigente con su causa. «Hoy» es el
+// día del proveedor, que no es el de Colombia, y la pantalla dice a qué hora vuelve a empezar
+// (ADR-121). Tres acciones con auditoría: cambiar el margen, volver al de por defecto y levantar el
+// corte.
 
 const BASE = "/admin/campanas/cupo";
 

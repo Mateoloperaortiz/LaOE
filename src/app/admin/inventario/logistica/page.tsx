@@ -13,8 +13,8 @@ import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventarioMarco } from "../_ui/Marco";
 import { directorAction, grantAction } from "../actions";
 
-// Las direcciones logísticas y los permisos para reservar (ADR-150 reglas 2 y 3): la VP nombra y retira
-// solo cargos de Logística, y habilita o quita el permiso de reservar ligado a cada cargo concreto.
+// Las direcciones logísticas y los permisos para reservar (ADR-150): la VP nombra y retira solo
+// cargos de Logística, y habilita o quita el permiso de reservar ligado a cada cargo concreto.
 
 export default async function InventarioLogisticaPage({
   searchParams,
@@ -30,7 +30,7 @@ export default async function InventarioLogisticaPage({
     getPeopleByIds(context.sources.map((source) => source.personId)),
   ]);
   const macroIds = new Set(macroevents.map((event) => event.id));
-  // Una edición de macroevento cuenta si cae en un semestre actual o futuro (ADR-150 regla 3).
+  // Una edición de macroevento cuenta si cae en un semestre actual o futuro.
   const eligibleEditions = editions.rows.filter(
     (edition) =>
       macroIds.has(edition.eventId) &&

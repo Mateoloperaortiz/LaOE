@@ -10,9 +10,9 @@ import {
 import { type Actor, canOperate, requireActor } from "@/modules/identity";
 import { clientIp } from "@/shared/lib/request";
 
-// Quién entra a The Games en el admin (ADR-089 regla 10): ADMIN, la Dirección de The Games de la
-// edición, los operadores y los jueces asignados. El dominio de `competition` lo vuelve a leer dentro
-// de cada transacción; esto solo decide qué página se muestra.
+// Quién entra a The Games en el admin (ADR-089): ADMIN, la Dirección de The Games de la edición,
+// los operadores y los jueces asignados. El dominio de `competition` lo vuelve a leer dentro de
+// cada transacción; esto solo decide qué página se muestra.
 
 interface CompetitionAccess {
   actor: Actor;

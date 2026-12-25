@@ -14,7 +14,7 @@ type AficheProps = {
   children?: ReactNode;
 };
 
-// El afiche del portal (ADR-189 regla 2): una banda de borde a borde con los colores y el grano de un
+// El afiche del portal (ADR-189): una banda de borde a borde con los colores y el grano de un
 // cartel. Como el cartel, no cambia con el tema. Abre cada página con su título a tamaño de afiche.
 export function Afiche({
   variante,

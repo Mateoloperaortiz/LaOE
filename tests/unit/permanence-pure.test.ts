@@ -1349,8 +1349,8 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
       expect(proposeDecisions(stays).person).toEqual({ proposed: "CONTINUES", reason: 0 });
       expect(stays.mandatory.met).toBe(true);
       expect(proposalReason(null, stays, "EXIT_OE")).toBe(3);
-      // Lo mismo con lo obligatorio sin cumplir y nada perdido, como el nuevo con la inducción pendiente
-      // al que le ajustaron el requisito después de confirmar su salida por una asamblea (DT-392).
+      // Lo mismo con lo obligatorio sin cumplir y nada perdido, como el nuevo con la inducción
+      // pendiente al que le ajustaron el requisito después de confirmar su salida por una asamblea.
       const pendingInduction = { ...stays, mandatory: { ...stays.mandatory, met: false } };
       expect(proposeDecisions(pendingInduction).person).toEqual({
         proposed: "CONTINUES",
@@ -1466,10 +1466,10 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
         }
       }
       expect(compared).toBe(144);
-      // Sin el motivo guardado no hay de dónde sacar por qué se propuso cuando los hechos cambian: de
-      // las 144 combinaciones, en 78 la fila vieja no muestra el motivo de su propuesta, y en 80 no lo
-      // mostraba la pestaña de antes. Con el motivo guardado no hay ninguna. Es lo que deja el respaldo
-      // (DT-401): los dos números lo fijan, para que nadie lo lea como una regla que acierta.
+      // Sin el motivo guardado no hay de dónde sacar por qué se propuso cuando los hechos cambian:
+      // de las 144 combinaciones, en 78 la fila vieja no muestra el motivo de su propuesta, y en 80
+      // no lo mostraba la pestaña de antes. Con el motivo guardado no hay ninguna. Es lo que deja
+      // el respaldo: los dos números lo fijan, para que nadie lo lea como una regla que acierta.
       expect(unsavedAwayFromProposal).toHaveLength(78);
       expect(beforeAwayFromProposal).toHaveLength(80);
     });
@@ -1993,8 +1993,8 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
   });
 
   // Decisión abierta 23, primera pregunta: ¿una ocasión en borrador con fecha pasada cuenta como
-  // celebrada? Hoy sí (ADR-036 regla 4 dice «no canceladas con fecha pasada»). Esta prueba fija la
-  // conducta de hoy, no la decide: una segunda vuelta en borrador propone la salida de quien la debía.
+  // celebrada? Hoy sí (ADR-036 dice «no canceladas con fecha pasada»). Esta prueba fija la conducta
+  // de hoy, no la decide: una segunda vuelta en borrador propone la salida de quien la debía.
   it("una segunda vuelta en borrador con fecha pasada cuenta como celebrada (decisión abierta 23)", () => {
     const draft = { ...runoff, status: "DRAFT" as const };
     const result = mandatoryOf([ordinary, election, draft], voter());
@@ -2060,9 +2060,9 @@ describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23
 });
 
 describe("tasa de reuniones en la tabla general", () => {
-  // Caracterización (DT-156): la tasa se mide contra la pertenencia al comité de la regla. Una regla de
-  // la tabla general no tiene comité, así que no encuentra pertenencia ni reuniones exigibles: hoy vale
-  // 0 para todos y, con el término abierto, deja su peso entero como posible.
+  // Caracterización: la tasa se mide contra la pertenencia al comité de la regla. Una regla de la
+  // tabla general no tiene comité, así que no encuentra pertenencia ni reuniones exigibles: hoy
+  // vale 0 para todos y, con el término abierto, deja su peso entero como posible.
   it("no encuentra pertenencia contra la que medirse y vale 0", () => {
     const general = rule({
       key: "reuniones-general",

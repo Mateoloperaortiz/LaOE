@@ -11,8 +11,8 @@ import { withQuery } from "@/app/_lib/search";
 import { addUnitContactAs, createUnitAs, saveDirectoryEntryAs } from "@/modules/crm";
 import { t } from "@/shared/copy";
 
-// El directorio institucional (ADR-197 regla 3): el dominio comprueba que quien edita sea la
-// Presidencia; la acción lee el formulario y vuelve con lo que pasó.
+// El directorio institucional (ADR-197): el dominio comprueba que quien edita sea la Presidencia;
+// la acción lee el formulario y vuelve con lo que pasó.
 
 const PAGE = "/admin/directorio-institucional";
 const ID = /^[a-z0-9-]{10,40}$/;

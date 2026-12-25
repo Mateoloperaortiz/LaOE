@@ -2,7 +2,7 @@ import { type WalletPlatform, walletFailure } from "@/modules/wallet";
 import { logger } from "@/shared/log";
 
 /**
- * Deja en el registro por qué una ruta de billetera no entregó el carnet (ADR-120 regla 13). La
+ * Deja en el registro por qué una ruta de billetera no entregó el carnet (ADR-120). La
  * respuesta sale bien formada, una redirección de vuelta al carnet, así que Next no registra nada:
  * sin esta línea no se distingue Google caído de una credencial vencida o de un fallo de la base.
  *

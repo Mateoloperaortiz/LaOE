@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: "Petición inválida" }, { status: 400 });
   }
-  // La foto propia la sube cualquier persona con sesión (ADR-034 regla 8); el resto, ADMIN.
+  // La foto propia la sube cualquier persona con sesión (ADR-034); el resto, ADMIN.
   if (!actor.isAdmin && parsed.data.purpose !== "photo") {
     return Response.json({ error: "Solo ADMIN" }, { status: 403 });
   }

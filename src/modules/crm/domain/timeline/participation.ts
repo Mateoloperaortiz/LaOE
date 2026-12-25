@@ -21,8 +21,8 @@ import { fill, rule, type TimelineRule } from "./kit";
 
 // Participación: check-ins, retos, insignias, boosters, juegos y movimientos del libro de puntos.
 
-// Un booster de un tipo sin nombre lleva el del primer tipo y, solo si la lista no llegó, su código:
-// es el respaldo que tenía cuando leía la lista por posición (decisión abierta 75).
+// Un booster de un tipo sin nombre lleva el del primer tipo y, solo si la lista no llegó, su
+// código: es el respaldo que tenía cuando leía la lista por posición.
 const [FIRST_BOOSTER_KIND] = BOOSTER_KINDS;
 
 export const PARTICIPATION_RULES: readonly TimelineRule[] = [

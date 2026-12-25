@@ -1,5 +1,5 @@
-// Puntos de The Games sin I/O (ADR-089 regla 6): el navegador manda el desenlace y el servidor
-// calcula los puntos según el tipo de base. No son GH Points ni tocan `point_entry`.
+// Puntos de The Games sin I/O (ADR-089): el navegador manda el desenlace y el servidor calcula los
+// puntos según el tipo de base. No son GH Points ni tocan `point_entry`.
 
 export const BASE_KINDS = ["NORMAL", "MACRO"] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
@@ -25,8 +25,10 @@ export function isOutcome(value: unknown): value is Outcome {
   return typeof value === "string" && (OUTCOMES as readonly string[]).includes(value);
 }
 
-/** Lo que hay que insertar para que el total de un equipo en una competencia extra quede en
- *  `target`: repetir la orden no suma dos veces (ADR-089 regla 7). */
+/**
+ * Lo que hay que insertar para que el total de un equipo en una competencia extra quede en
+ *  `target`: repetir la orden no suma dos veces.
+ */
 export function extraDelta(current: number, target: number): number {
   return target - current;
 }

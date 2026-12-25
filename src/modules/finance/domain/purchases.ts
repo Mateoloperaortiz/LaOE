@@ -16,10 +16,10 @@ import { proposalTitle, submitFinancialApproval } from "./budget-approvals";
 import { lockBudget, lockCommitteeBudget } from "./budget-lock";
 import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./movements";
 
-// Compras (ADR-200, enmendada por ADR-207): el comité pide el aval de cada compra, la VP Financiera lo
-// decide y el comité registra el pago. La compra aprobada aparta su saldo hasta el pago, y se puede
-// anular: el comité retira la pendiente o desiste de la aprobada sin pago, y quien decide por la VP
-// la anula. Una compra pagada no se anula.
+// Compras (ADR-200, ADR-207): el comité pide el aval de cada compra, la VP Financiera lo decide y
+// el comité registra el pago. La compra aprobada aparta su saldo hasta el pago, y se puede anular:
+// el comité retira la pendiente o desiste de la aprobada sin pago, y quien decide por la VP la
+// anula. Una compra pagada no se anula.
 
 export function requestPurchaseAs(
   actor: Actor,
@@ -97,7 +97,7 @@ export function recordPurchasePaymentAs(
     if (input.paidOn < todayKey(row.decidedAt) || input.paidOn > todayKey(now))
       throw new DomainError(t("T-5168"), "paidOn");
     const p = row.proposal;
-    // Lo que apartó esta compra no cuenta contra su propio pago (ADR-207).
+    // Lo que apartó esta compra no cuenta contra su propio pago.
     await validatePurchase(ctx, budget, p, input.paidOn, row.id);
     const values = {
       budgetId: budget.id,
@@ -238,8 +238,8 @@ function cancelAsCommittee(
 }
 
 /**
- * El comité, con su capacidad de Finanzas, retira la solicitud de compra pendiente, con motivo: sale de
- * la Mesa y ya no se decide (ADR-207). Repetirlo no cambia nada.
+ * El comité, con su capacidad de Finanzas, retira la solicitud de compra pendiente, con motivo:
+ * sale de la Mesa y ya no se decide. Repetirlo no cambia nada.
  */
 export function withdrawPurchaseAs(
   actor: Actor,
@@ -251,8 +251,8 @@ export function withdrawPurchaseAs(
 }
 
 /**
- * El comité desiste de una compra aprobada sin pago, con motivo: lo que apartaba vuelve al rubro y la
- * decisión de la VP se conserva (ADR-207). Repetirlo no cambia nada.
+ * El comité desiste de una compra aprobada sin pago, con motivo: lo que apartaba vuelve al rubro y
+ * la decisión de la VP se conserva. Repetirlo no cambia nada.
  */
 export function desistPurchaseAs(
   actor: Actor,
@@ -264,9 +264,9 @@ export function desistPurchaseAs(
 }
 
 /**
- * Quien decide por la VP Financiera (la titular o la Presidencia supliendo, ADR-195 regla 2) anula una
- * compra aprobada sin pago, con motivo. ADMIN no decide por la junta. Repetirla con el mismo motivo no
- * cambia nada (ADR-207).
+ * Quien decide por la VP Financiera (la titular o la Presidencia supliendo, ADR-195) anula una
+ * compra aprobada sin pago, con motivo. ADMIN no decide por la junta. Repetirla con el mismo motivo
+ * no cambia nada.
  */
 export function revokePurchaseAs(
   actor: Actor,

@@ -373,7 +373,7 @@ export function Paneles({
     );
   }
 
-  // "Dar de alta" (ADR-037 regla 8): solo estudiantes sin membresía; de 1 a 3 comités como Miembro.
+  // "Dar de alta" (ADR-037): solo estudiantes sin membresía; de 1 a 3 comités como Miembro.
   if (accion === "alta" && !membership && person.kind === "STUDENT") {
     const term = my.term;
     return (
@@ -521,7 +521,7 @@ export function Paneles({
             item.academicVerifiedOn !== null,
         )
       : false;
-    // Los comités en que la persona estuvo o está, para fijar la prueba solo en uno (ADR-060 regla 2).
+    // Los comités en que la persona estuvo o está, para fijar la prueba solo en uno (ADR-060).
     const [, comitéLabel] = tList("T-449");
     const personCommittees = [
       ...new Map(
@@ -675,7 +675,7 @@ export function Paneles({
     );
   }
 
-  // Premios OE (Regl. art. 71; ADR-060 regla 13): ADMIN registra la categoría del año.
+  // Premios OE (Regl. art. 71; ADR-060): ADMIN registra la categoría del año.
   if (accion === "premio" && membership && membership.status !== "INACTIVE") {
     const [titulo, categoria, otorgar] = tList("T-2321");
     const categorias = tLabels("T-2320", OE_AWARDS);

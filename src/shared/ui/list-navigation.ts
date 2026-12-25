@@ -1,5 +1,5 @@
-// Lógica pura de la selección y los atajos de una lista (ADR-159 regla 5, tramo R6-B). Vive aparte de
-// los componentes para probarla sin navegador.
+// Lógica pura de la selección y los atajos de una lista (ADR-159). Vive aparte de los componentes
+// para probarla sin navegador.
 
 export type SelectionState = "none" | "some" | "all";
 
@@ -47,7 +47,7 @@ export function isTextEntry(target: {
 
 /**
  * La orden de una tecla en una lista: J baja, K sube y X marca la fila. Ninguna actúa con una tecla
- * modificadora ni mientras se escribe (ADR-159 regla 5).
+ * modificadora ni mientras se escribe.
  */
 export function listCommand(
   event: { key: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean },

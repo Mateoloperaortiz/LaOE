@@ -65,7 +65,7 @@ const actionsBase = z.object({
   tagIds: z.array(z.string().trim().min(1)).max(20).default([]),
 });
 
-/** Entrar a un pipeline o inscribirse a una edición exige crear la persona (ADR-037 regla 3). */
+/** Entrar a un pipeline o inscribirse a una edición exige crear la persona. */
 export const actionsSchema = actionsBase.transform((actions) => ({
   ...actions,
   createPerson: actions.createPerson || Boolean(actions.pipelineId) || Boolean(actions.editionId),
@@ -92,7 +92,7 @@ interface FormWindow {
   maxSubmissions: number | null;
 }
 
-/** Abierto cuando está OPEN, dentro de su ventana y por debajo del tope (ADR-037 regla 3). */
+/** Abierto cuando está OPEN, dentro de su ventana y por debajo del tope. */
 export function formOpenState(
   form: FormWindow,
   submissions: number,
@@ -238,7 +238,7 @@ export function validateAnswers(fields: FormField[], raw: Record<string, unknown
         }
         break;
       }
-      // Calificación de 1 a 5 (ADR-038 regla 13): un entero, para promediar en la encuesta.
+      // Calificación de 1 a 5 (ADR-038): un entero, para promediar en la encuesta.
       case "RATING": {
         const text = readText(value);
         if (!text) {

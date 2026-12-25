@@ -39,7 +39,7 @@ export async function listPresenceHistoryFor(personId: string) {
   return { seasons, bonuses };
 }
 
-// Lecturas planas para los exportes CSV (ADR-035 regla 17): con nombre y correo, solo para ADMIN.
+// Lecturas planas para los exportes CSV (ADR-035): con nombre y correo, solo para ADMIN.
 
 export interface CheckInExportRow {
   id: string;
@@ -79,8 +79,8 @@ export async function listCheckInsForExport(params: {
   }
   const db = getDb();
   if (params.q) {
-    // El nombre vive en `people`: la búsqueda se resuelve primero a las personas con asistencia en ese
-    // alcance y después se pagina sobre ellas, para que el tope no la deje a medias (ADR-118 regla 13).
+    // El nombre vive en `people`: la búsqueda se resuelve primero a las personas con asistencia en
+    // ese alcance y después se pagina sobre ellas, para que el tope no la deje a medias (ADR-118).
     const scope = conditions.length > 0 ? and(...conditions) : undefined;
     const candidates = await db
       .selectDistinct({ personId: checkIn.personId })
@@ -125,7 +125,7 @@ export async function listCheckInsForExport(params: {
   return { rows: mapped, total: total?.n ?? 0 };
 }
 
-// Export de participaciones en retos (ADR-067 regla 16): cabeceras T-2570, con datos personales.
+// Export de participaciones en retos (ADR-067): cabeceras T-2570, con datos personales.
 
 export interface ChallengeParticipationExportRow {
   id: string;
@@ -209,7 +209,7 @@ export async function listParticipationsForExport(params: {
   return { rows: mapped, total: total?.n ?? 0 };
 }
 
-// Export de insignias (ADR-067 regla 16): cabeceras T-2571, una fila por logro con su persona.
+// Export de insignias: cabeceras T-2571, una fila por logro con su persona.
 
 export interface AchievementExportRow {
   id: string;

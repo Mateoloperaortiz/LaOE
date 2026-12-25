@@ -23,16 +23,16 @@ import {
 // entera: `scripts/test-e2e.ts` lanza Playwright con `node --conditions=react-server` y sin tsx, y
 // las pruebas llegan a los módulos por la fábrica. El cargador de Playwright resuelve los paquetes
 // con la regla de Node para ESM, y `next` no trae mapa `exports`: un `import` estático de
-// `next/headers` no resuelve, la E2E se queda sin pruebas que correr, y ni el lint, ni los tipos, ni
-// las unitarias lo ven, porque Vitest sí lo resuelve (DT-379, ADR-128 regla 6). Lo que necesita Next
-// se importa dentro de la función que lo usa, como `writeSessionCookie` (ADR-127 regla 6).
+// `next/headers` no resuelve, la E2E se queda sin pruebas que correr, y ni el lint, ni los tipos,
+// ni las unitarias lo ven, porque Vitest sí lo resuelve (ADR-128). Lo que necesita Next se importa
+// dentro de la función que lo usa, como `writeSessionCookie` (ADR-127).
 //
-// La E2E no llega a `src` solo por los `index.ts`: sus archivos, la fábrica y los ayudantes que usan
-// importan además los `schema.ts`, `@/db/client`, `@/shared/copy` y archivos de dominio (DT-396,
-// ADR-129 regla 9). Esos se cargan también, y la lista sale del código: `importClosure` sigue los
-// `import` de `playwright.config.ts` y de cada archivo de `tests/e2e`, pasa por lo que importan de
-// `tests/` y anota cada archivo de `src` al que llegan. Medido el 2026-10-13: 41 archivos, cuatro de
-// ellos un `index.ts`. De los otros 37, a 35 los carga también algún `index.ts` y a dos no
+// La E2E no llega a `src` solo por los `index.ts`: sus archivos, la fábrica y los ayudantes que
+// usan importan además los `schema.ts`, `@/db/client`, `@/shared/copy` y archivos de dominio
+// (ADR-129). Esos se cargan también, y la lista sale del código: `importClosure` sigue los `import`
+// de `playwright.config.ts` y de cada archivo de `tests/e2e`, pasa por lo que importan de `tests/`
+// y anota cada archivo de `src` al que llegan. Medido el 2026-10-13: 41 archivos, cuatro de ellos
+// un `index.ts`. De los otros 37, a 35 los carga también algún `index.ts` y a dos no
 // (`src/jobs/backoff.ts` y `src/jobs/testing.ts`). Se cargan los 37: que hoy a uno lo alcance un
 // `index.ts` no dice que mañana también.
 //

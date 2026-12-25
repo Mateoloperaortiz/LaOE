@@ -17,9 +17,9 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { holdTransaction, waitingForLock, waitingOn } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-119 regla 1 (DT-161): una asistencia no nace ni se reaprueba en una ocasión cancelada. Crear y
-// decidir leen el estado de la ocasión con su fila tomada, después del término: la cancelación que va
-// en curso se espera y se encuentra ya hecha.
+// ADR-119: una asistencia no nace ni se reaprueba en una ocasión cancelada. Crear y decidir leen el
+// estado de la ocasión con su fila tomada, después del término: la cancelación que va en curso se
+// espera y se encuentra ya hecha.
 
 const POINTS = 10;
 const NAME = "Persona Sintética";

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-// Reloj de la rotación en curso (ADR-089 regla 9). Cuenta hacia `endsAt` corrigiendo el reloj del
-// navegador con la hora del servidor, así un celular con la hora mal no cambia el tiempo. No se anuncia
+// Reloj de la rotación en curso (ADR-089). Cuenta hacia `endsAt` corrigiendo el reloj del navegador
+// con la hora del servidor, así un celular con la hora mal no cambia el tiempo. No se anuncia
 // segundo a segundo a los lectores de pantalla.
 
 type Props = {

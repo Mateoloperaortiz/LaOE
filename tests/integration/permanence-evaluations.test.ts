@@ -46,7 +46,7 @@ import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Evaluaciones, puntajes, créditos y reconocimientos (ADR-026, ADR-028, ADR-036 reglas 6 a 8).
+// Evaluaciones, puntajes, créditos y reconocimientos (ADR-026, ADR-028, ADR-036).
 
 /** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
 
@@ -144,8 +144,8 @@ describe("evaluaciones", () => {
         ),
       );
     expect(row?.n).toBe(1);
-    // La marcó un trabajo del poller, que no tiene request: a nombre de la persona y sin IP (ADR-123
-    // regla 3).
+    // La marcó un trabajo del poller, que no tiene request: a nombre de la persona y sin IP
+    // (ADR-123).
     expect(
       await getDb()
         .select({ actorId: auditLog.actorId, ip: auditLog.ip })
@@ -277,7 +277,7 @@ describe("puntajes del líder y créditos manuales", () => {
     await expect(
       scoreCriterionAs(leader, ref, { ruleId, personId: member, value: 3, note: "" }, names),
     ).rejects.toThrow(t("T-775"));
-    // Quien no está en el comité: el comando lo lee él, nadie se lo declara (ADR-122 regla 2).
+    // Quien no está en el comité: el comando lo lee él, nadie se lo declara (ADR-122).
     const outsider = await seedMember("fuera@eafit.edu.co");
     await expect(
       scoreCriterionAs(leader, ref, { ruleId, personId: outsider, value: 3, note: "Tarde" }, names),
@@ -379,7 +379,7 @@ describe("reconocimientos", () => {
     const committeeId = await seedCommittee("a3");
     const withConsent = await seedMember("c@eafit.edu.co");
     const without = await seedMember("s@eafit.edu.co");
-    // El destacado de un comité es de alguien de su roster (ADR-122 regla 2).
+    // El destacado de un comité es de alguien de su roster.
     await seedCommitteeMembership(withConsent, committeeId, termId);
     await seedCommitteeMembership(without, committeeId, termId);
     await seedConsent(withConsent, "DIRECTORY_PHOTO");

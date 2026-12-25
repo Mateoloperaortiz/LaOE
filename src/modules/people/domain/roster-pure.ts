@@ -209,14 +209,14 @@ export interface RosterCommittee {
   id: string;
   slug: string;
   name: string;
-  /** Un comité desactivado se reconoce por su sigla, pero no recibe gente (ADR-073 regla 3). */
+  /** Un comité desactivado se reconoce por su sigla, pero no recibe gente (ADR-073). */
   status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
 }
 
 export interface RosterRole {
   code: string;
   label: string;
-  /** Retirado del catálogo de comités (ADR-060 regla 4); el roster lo traduce a `replacedByCode`. */
+  /** Retirado del catálogo de comités (ADR-060); el roster lo traduce a `replacedByCode`. */
   retired?: boolean;
   replacedByCode?: string | null;
 }
@@ -229,9 +229,10 @@ export interface RosterCatalog {
   /** Personas que ya existen, por correo: para el modo actualización y para conservar cargos y transferencias. */
   existing: Map<string, ExistingPerson>;
   /**
-   * Los errores con los que una validación anterior de este mismo archivo ya dejó una fila, por número
-   * de fila. La importación valida dos veces, antes y después de tomar los candados de las personas
-   * (ADR-127 regla 1): la segunda pasada puede sacar una fila, nunca sumar una que la primera rechazó.
+   * Los errores con los que una validación anterior de este mismo archivo ya dejó una fila, por
+   * número de fila. La importación valida dos veces, antes y después de tomar los candados de las
+   * personas (ADR-127): la segunda pasada puede sacar una fila, nunca sumar una que la primera
+   * rechazó.
    */
   rejected?: ReadonlyMap<number, readonly string[]>;
 }
@@ -326,7 +327,7 @@ function findCommittee(sigla: string, committees: RosterCommittee[]): RosterComm
 
 /**
  * `General de A3; Logística de A3; Codirección de Financiero de PIXEL` o `General` (un solo comité)
- * → cargos por sigla, varios por comité y con codirección (ADR-058). Devuelve los cargos por sigla
+ * → cargos por sigla, varios por comité y con codirección. Devuelve los cargos por sigla
  * normalizada y los errores de forma (índices de T-165).
  */
 export function parseRoleAssignments(
@@ -396,7 +397,7 @@ export function validateRoster(
   }
   const titulars = new Map<string, number>();
   const unknownRoles = new Set<string>();
-  // Una sigla mal escrita se sugiere solo contra comités vivos (ADR-073 regla 1).
+  // Una sigla mal escrita se sugiere solo contra comités vivos.
   const siglas = catalog.committees
     .filter((item) => item.status !== "INACTIVE")
     .map((item) => item.slug);
@@ -537,7 +538,7 @@ export function validateRoster(
           errors.push(text(9));
         }
         // Sin columna ESTADO el roster no reactiva a nadie, y a quien está de baja no se le cambian
-        // los comités (ADR-118 regla 11). Con la columna, el caso que no vuelve es el de T-2208.
+        // los comités (ADR-118). Con la columna, el caso que no vuelve es el de T-2208.
         if (parsed.length > 0 && !present.has("status") && staysInactive(current, undefined)) {
           warnings.push(
             t("T-3247", {
@@ -632,7 +633,7 @@ export function validateRoster(
     return result;
   });
 
-  // Un solo titular por cargo, comité y término (ADR-058): la codirección no cuenta.
+  // Un solo titular por cargo, comité y término: la codirección no cuenta.
   for (const row of rows) {
     for (const item of row.committees ?? []) {
       for (const role of item.roles.filter((role) => !role.coDirector)) {
@@ -645,9 +646,9 @@ export function validateRoster(
       }
     }
   }
-  // La fila que una pasada anterior ya rechazó sigue en error, con lo que se le dijo entonces (ADR-127
-  // regla 1): para ella no se tomó el candado de la persona ni se creó su término de ingreso. Va al
-  // final para no repetirle un error que esta pasada también le encuentra.
+  // La fila que una pasada anterior ya rechazó sigue en error, con lo que se le dijo entonces: para
+  // ella no se tomó el candado de la persona ni se creó su término de ingreso. Va al final para no
+  // repetirle un error que esta pasada también le encuentra.
   for (const row of rows) {
     if (row.errors.length === 0) {
       row.errors.push(...(catalog.rejected?.get(row.row) ?? []));
@@ -685,20 +686,20 @@ export interface ExistingPerson {
   epikId?: string | null;
   birthDate?: string | null;
   entryTerm?: string | null;
-  /** Motivo de la salida cuando está retirada; una expulsión no se reactiva por el roster (ADR-060 regla 3). */
+  /** Motivo de la salida cuando está retirada; una expulsión no se reactiva por el roster. */
   endReason?: string | null;
   status: RosterStatus | null;
   probation: boolean;
   /**
    * El comando le rechazaría hoy el paso a honorario: en prueba, con los derechos suspendidos o con
-   * la prueba guardada al salir a licencia (ADR-061 regla 2; ADR-120 regla 4). No es `probation`, que
-   * es la prueba general del término del roster.
+   * la prueba guardada al salir a licencia (ADR-061, ADR-120). No es `probation`, que es la prueba
+   * general del término del roster.
    */
   honoraryBlocked: boolean;
   committees: Array<{
     slug: string;
     roleCode: string;
-    /** Todos los cargos vivos (ADR-058); si falta, se deriva del cargo principal. */
+    /** Todos los cargos vivos; si falta, se deriva del cargo principal. */
     roles?: Array<{ roleCode: string; coDirector: boolean }>;
     transferredIn: boolean;
   }>;
@@ -717,8 +718,8 @@ export function existingRoles(item: {
 
 /**
  * Quien está de baja y sigue de baja después de esta fila: sin columna ESTADO el roster no toca el
- * estado, y a quien fue expulsado no lo reactiva ni con ella (ADR-060 regla 3). A esa persona el
- * roster no le cambia los comités (ADR-118 regla 11) ni la fila del término (ADR-120 regla 1).
+ * estado, y a quien fue expulsado no lo reactiva ni con ella. A esa persona el roster no le cambia
+ * los comités ni la fila del término.
  */
 export function staysInactive(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
@@ -732,19 +733,19 @@ export function staysInactive(
 
 /**
  * Los comités que esta fila le deja escritos a la persona, o `null` si no le escribe ninguno. Los
- * comités se le cambian solo a quien queda con membresía vigente (ADR-118 regla 11): no a quien la
+ * comités se le cambian solo a quien queda con membresía vigente: no a quien la
  * fila da de baja, ni a quien ya estaba de baja y sigue así (`staysInactive`). `current` es la
  * membresía que la fila encuentra; quien no tiene (la persona nueva, o la que existía sin ella) la
  * recibe en el estado de la fila.
  *
  * La leen el diff, para anunciar el cambio; la aplicación, para escribirlo, con la membresía que lee
  * en su transacción; y la propuesta de líder de la vista previa, con la lectura sin candados de la
- * validación (ADR-127 regla 1). La propuesta del resumen de una importación aplicada no sale de una
+ * validación. La propuesta del resumen de una importación aplicada no sale de una
  * tercera evaluación: sale de la lista que la aplicación le pasó al comando de los comités.
  *
  * No es el único sitio que decide sobre lo que una fila escribe. La validación de «un solo titular»
  * de `validateRoster` cuenta el cargo de una fila sin preguntarle a esta función, también el de la
- * fila que no deja comités (DT-391).
+ * fila que no deja comités.
  */
 export function committeesToWrite<Listed>(
   current: Pick<ExistingPerson, "status" | "endReason"> | undefined,
@@ -765,10 +766,10 @@ function rowDisplayName(result: ValidatedRow, current: ExistingPerson | undefine
 }
 
 /**
- * La fila que trae como honorario a alguien a quien el comando se lo rechaza (T-2331): es un error de
- * esa fila y no de la importación entera (ADR-123 regla 5). Solo cuenta la fila que de verdad pasaría
- * por el cambio de estado: quien ya es honorario no cambia, a quien no tiene membresía el roster se la
- * crea ya en ese estado y a quien fue expulsado no lo reactiva (T-2208).
+ * La fila que trae como honorario a alguien a quien el comando se lo rechaza (T-2331): es un error
+ * de esa fila y no de la importación entera (ADR-123). Solo cuenta la fila que de verdad pasaría
+ * por el cambio de estado: quien ya es honorario no cambia, a quien no tiene membresía el roster se
+ * la crea ya en ese estado y a quien fue expulsado no lo reactiva (T-2208).
  */
 function honoraryRejected(current: ExistingPerson | undefined): boolean {
   if (!current?.honoraryBlocked) {
@@ -811,14 +812,14 @@ export function diffRoster(rows: ValidatedRow[], existing: Map<string, ExistingP
       if (row[field] !== undefined && row[field] !== (current[field] ?? "")) changes.push(field);
     }
     // Lo que el roster no va a escribir no es un cambio: quien sigue de baja conserva su estado
-    // (ADR-060 regla 3, con el aviso T-2208 si fue expulsado) y su fila del término, con la prueba
-    // que tuviera (ADR-120 regla 1).
+    // (ADR-060, con el aviso T-2208 si fue expulsado) y su fila del término, con la prueba que
+    // tuviera.
     const keepsOut = staysInactive(current, row.status);
     if (row.status !== undefined && row.status !== current.status && !keepsOut) {
       changes.push("status");
     }
     // A quien ya existe sin membresía el roster se la crea, traiga o no ESTADO el archivo: pasa a
-    // tener estado, y eso es un cambio aunque ninguna columna lo diga (ADR-120 regla 2).
+    // tener estado, y eso es un cambio aunque ninguna columna lo diga.
     if (current.status === null) {
       changes.push("status");
     }

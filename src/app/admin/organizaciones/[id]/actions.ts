@@ -21,7 +21,7 @@ import {
 import { requireAdminActor } from "@/modules/identity";
 import { DomainError } from "@/shared/lib/errors";
 
-// Detalle de una organización (ADR-037 regla 6): contactos externos, notas, tareas y etiquetas.
+// Detalle de una organización (ADR-037): contactos externos, notas, tareas y etiquetas.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

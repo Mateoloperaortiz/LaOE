@@ -5,8 +5,8 @@ import { loadGamificationSettings, prepareEvidenceUpload } from "@/modules/parti
 import { getMembershipRef } from "@/modules/people";
 import { t } from "@/shared/copy";
 
-// Subida de evidencia de una misión (ADR-067 regla 6): sesión, gamificación activa y membresía
-// elegible; el POST prefirmado apunta a `evidence/<personId>/` con tipo y tamaño acotados.
+// Subida de evidencia de una misión (ADR-067): sesión, gamificación activa y membresía elegible; el
+// POST prefirmado apunta a `evidence/<personId>/` con tipo y tamaño acotados.
 
 export const dynamic = "force-dynamic";
 

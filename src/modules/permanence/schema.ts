@@ -19,9 +19,9 @@ import { committee, membershipStatus, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import type { ProposalReason } from "./domain/permanence-pure";
 
-// Permanencia (ADR-025 a ADR-028, ADR-036): las tablas de GH y de cada comité como datos por término,
-// grupos de trabajo con evaluadores, puntajes del líder, créditos manuales, snapshot por persona y
-// decisiones confirmadas del cierre. Los pesos y valores son puntos con dos decimales.
+// Permanencia (ADR-025, ADR-028, ADR-036): las tablas de GH y de cada comité como datos por
+// término, grupos de trabajo con evaluadores, puntajes del líder, créditos manuales, snapshot por
+// persona y decisiones confirmadas del cierre. Los pesos y valores son puntos con dos decimales.
 
 export const permanenceScope = pgEnum("permanence_scope", ["GENERAL", "COMMITTEE"]);
 export const permanenceAppliesTo = pgEnum("permanence_applies_to", ["ALL", "NEW", "VETERAN"]);
@@ -95,7 +95,7 @@ export const permanenceRule = pgTable(
   ],
 );
 
-// Bloqueo y comentario de GH por tabla (ADR-026 enmendada): existe solo cuando GH lo escribe.
+// Bloqueo y comentario de GH por tabla (ADR-026): existe solo cuando GH lo escribe.
 export const permanenceTable = pgTable(
   "permanence_table",
   {
@@ -126,7 +126,7 @@ export const permanenceTable = pgTable(
 );
 
 // Grupo de trabajo por término: comité de trabajo, GT de macroevento, GAP, GAP OE, barra brava o
-// tarea de nuevos. El líder lo opera; los evaluadores evalúan (ADR-028).
+// tarea de nuevos. El líder lo opera; los evaluadores evalúan.
 export const workGroup = pgTable(
   "work_group",
   {
@@ -207,7 +207,7 @@ export const workGroupMembership = pgTable(
   ],
 );
 
-// Puntaje del líder en un criterio LEADER_SCORE de su tabla (ADR-026): de 0 al peso, con observación si baja.
+// Puntaje del líder en un criterio LEADER_SCORE de su tabla: de 0 al peso, con observación si baja.
 export const leaderScore = pgTable(
   "leader_score",
   {
@@ -235,7 +235,7 @@ export const leaderScore = pgTable(
   ],
 );
 
-// Crédito manual de GH en un criterio MANUAL, con motivo (ADR-025).
+// Crédito manual de GH en un criterio MANUAL, con motivo.
 export const manualCredit = pgTable(
   "manual_credit",
   {
@@ -304,7 +304,7 @@ export const permanenceBonusAllocation = pgTable(
   ],
 );
 
-// Snapshot por persona y término (ADR-025, ADR-036 regla 5): los JSON se validan con Zod al leer.
+// Snapshot por persona y término: los JSON se validan con Zod al leer.
 export const permanenceSnapshot = pgTable(
   "permanence_snapshot",
   {
@@ -318,7 +318,7 @@ export const permanenceSnapshot = pgTable(
     status: membershipStatus().notNull(),
     isNew: boolean().notNull().default(false),
     probation: boolean().notNull().default(false),
-    /** Falta grave vigente más otra sanción viva al cerrar: el cierre propone la expulsión (ADR-060 regla 6). */
+    /** Falta grave vigente más otra sanción viva al cerrar: el cierre propone la expulsión (ADR-060). */
     expulsionWarning: boolean().notNull().default(false),
     generalTotal: points().notNull().default(0),
     generalMax: points().notNull().default(0),
@@ -334,12 +334,12 @@ export const permanenceSnapshot = pgTable(
   ],
 );
 
-// Decisión confirmada por GH en el cierre (ADR-027, ADR-028): una por comité y una por persona con
+// Decisión confirmada por GH en el cierre (ADR-027): una por comité y una por persona con
 // `committeeId` nulo; las propuestas se derivan del snapshot y no se guardan hasta confirmarse.
-// `proposalReason` es el motivo automático con que el cierre propuso, en el orden de T-801: lo guarda
-// `confirmDecisions` con la decisión, porque no se puede volver a sacar cuando los hechos cambian
-// después (ADR-128 regla 1). Es nulo solo en las decisiones confirmadas antes de que existiera la
-// columna (migración 0051), que no se rellenaron: ese motivo no se calcula en SQL (DT-392).
+// `proposalReason` es el motivo automático con que el cierre propuso, en el orden de T-801: lo
+// guarda `confirmDecisions` con la decisión, porque no se puede volver a sacar cuando los hechos
+// cambian después (ADR-128). Es nulo solo en las decisiones confirmadas antes de que existiera la
+// columna (migración 0051), que no se rellenaron: ese motivo no se calcula en SQL.
 export const permanenceDecision = pgTable(
   "permanence_decision",
   {
@@ -388,9 +388,9 @@ export const permanenceDecision = pgTable(
   ],
 );
 
-// Los formatos de seguimiento de la Presidencia (ADR-197 reglas 4 y 5): el plan del mes y la nota de
-// reunión del CAP con cada comité, el plan del mes con las direcciones generales de un macroevento, la
-// reunión con Desarrollo Estudiantil y el empalme de cada dirección de la mesa.
+// Los formatos de seguimiento de la Presidencia (ADR-197): el plan del mes y la nota de reunión del
+// CAP con cada comité, el plan del mes con las direcciones generales de un macroevento, la reunión
+// con Desarrollo Estudiantil y el empalme de cada dirección de la mesa.
 export const followUpKind = pgEnum("follow_up_kind", [
   "CAP_PLAN",
   "CAP_MEETING",
@@ -420,8 +420,8 @@ export const followUpTemplate = pgTable(
   ],
 );
 
-// El acompañante del CAP de cada comité en el semestre (ADR-197 regla 4): lo asigna la Presidencia
-// entre quienes están en el CAP.
+// El acompañante del CAP de cada comité en el semestre: lo asigna la Presidencia entre quienes
+// están en el CAP.
 export const capCompanion = pgTable(
   "cap_companion",
   {
@@ -444,8 +444,8 @@ export const capCompanion = pgTable(
   ],
 );
 
-// La bitácora (ADR-197 reglas 4 y 5): cada entrada guarda las preguntas tal como estaban y sus
-// respuestas, para que cambiar la plantilla no cambie lo ya escrito. El plan es uno por mes.
+// La bitácora: cada entrada guarda las preguntas tal como estaban y sus respuestas, para que
+// cambiar la plantilla no cambie lo ya escrito. El plan es uno por mes.
 export const followUpEntry = pgTable(
   "follow_up_entry",
   {
@@ -501,8 +501,8 @@ export const followUpEntry = pgTable(
   ],
 );
 
-// El cierre del seguimiento de una edición de macroevento (ADR-197 regla 5): lo hace la Presidencia, y
-// solo con el empalme de cada cargo de la mesa entregado.
+// El cierre del seguimiento de una edición de macroevento: lo hace la Presidencia, y solo con el
+// empalme de cada cargo de la mesa entregado.
 export const editionFollowUp = pgTable("edition_follow_up", {
   editionId: text()
     .primaryKey()

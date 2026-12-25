@@ -54,7 +54,7 @@ const COLORES = [
   ["oe-ink", "bg-oe-ink"],
 ] as const;
 const COMITES = ["a3", "pixel", "cigma", "gemis", "eco", "vision"];
-// Capa funcional (ADR-158 y ADR-163): los neutros de las dos, cada uno con su nombre debajo.
+// Capa funcional (ADR-158, ADR-163): los neutros de las dos, cada uno con su nombre debajo.
 const NEUTROS = [
   ["superficie", "bg-superficie"],
   ["relleno", "bg-relleno"],

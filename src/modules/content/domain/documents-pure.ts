@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-// Reglas puras de la normativa (ADR-034 regla 9): el PDF firmado como objeto propio del bucket y los
+// Reglas puras de la normativa (ADR-034): el PDF firmado como objeto propio del bucket y los
 // artículos como JSON del extractor (`scripts/normativa-extract.py`, formato `oe-normativa/1`).
 
 export const DOCUMENT_CONTENT_TYPE = "application/pdf";
 export const DOCUMENT_MIN_BYTES = 1024;
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
 export const DOCUMENT_KEY_PATTERN = /^documents\/[a-z0-9]{10,40}\.pdf$/;
-// El protocolo de crisis es el documento que enlaza el semáforo rojo de un aval (ADR-197 regla 2).
+// El protocolo de crisis es el documento que enlaza el semáforo rojo de un aval (ADR-197).
 export const DOCUMENT_KINDS = [
   "ESTATUTOS",
   "REGLAMENTO",

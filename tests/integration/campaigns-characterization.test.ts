@@ -46,10 +46,10 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Caracterización del lote de una campaña (ADR-038 regla 8) antes de tocarlo (ADR-109, DT-077): lo que
-// hoy funciona queda fijado en verde, por el tick que exporta `comms` y con el transporte de pruebas; los
-// defectos quedan después, cada uno con su fila del ledger y su ticket, ya corregidos y como pruebas
-// corrientes (`fixedDefect`). Al final, lo que el lote hace desde ADR-115.
+// Caracterización del lote de una campaña (ADR-038) antes de tocarlo (ADR-109): lo que hoy funciona
+// queda fijado en verde, por el tick que exporta `comms` y con el transporte de pruebas; los
+// defectos quedan después, cada uno con su fila del ledger y su ticket, ya corregidos y como
+// pruebas corrientes (`fixedDefect`). Al final, lo que el lote hace desde ADR-115.
 
 const db = () => getDb();
 
@@ -172,8 +172,8 @@ function campaignsEntry() {
   return entry;
 }
 
-// El lote por minuto que estas pruebas cambian no se repone a mano: el vaciado de la prueba siguiente
-// devuelve la configuración a la foto de la migración (ADR-124 regla 3).
+// El lote por minuto que estas pruebas cambian no se repone a mano: el vaciado de la prueba
+// siguiente devuelve la configuración a la foto de la migración (ADR-124).
 beforeEach(async () => {
   await truncateAll();
   delivered.primary.length = 0;
@@ -419,7 +419,7 @@ describe("el lote de una campaña, tal como es hoy", () => {
   });
 
   // El aviso de un correo que no salió nombra a la persona por su id, como el transaccional: los
-  // registros no llevan correos (ADR-114 regla 5, DT-102).
+  // registros no llevan correos (ADR-114).
   it("el rechazo de un correo de campaña deja en el registro a la persona por su id y nunca su dirección", async () => {
     const email = "rechazada.q7m3@eafit.edu.co";
     const personId = await seedMember(email, { firstName: "Quimera" });
@@ -455,16 +455,16 @@ describe("el lote de una campaña, tal como es hoy", () => {
     expect((await getCampaign(id))?.totalCount).toBe(6);
     expect(await recipientStatuses(id)).toEqual({ SENT: 6 });
     expect(addresses(delivered.overflow)).toEqual(emails(roster));
-    // Los contadores y el cierre no se afirman acá: con dos lotes a la vez quedan a medias (DT-112).
+    // Los contadores y el cierre no se afirman acá: con dos lotes a la vez quedan a medias.
   });
 
   it("la cancelación que llega antes que el arranque gana: el tick espera la fila de la campaña, la vuelve a leer cancelada y no arranca ni le manda a nadie", async () => {
     await seedRoster(3);
     const id = await scheduleCampaign(3);
 
-    // La cancelación no toma el consultivo del arranque: lo único que pone al arranque detrás de ella es
-    // el `for update` de la fila en `startCampaign`. La prueba retiene la fila hasta que los dos la
-    // esperan, la cancelación primero (DT-335).
+    // La cancelación no toma el consultivo del arranque: lo único que pone al arranque detrás de
+    // ella es el `for update` de la fila en `startCampaign`. La prueba retiene la fila hasta que
+    // los dos la esperan, la cancelación primero.
     const row = await holdLock(sql`select id from campaign where id = ${id} for update`);
     const cancel = cancelCampaignAs(SYSTEM_ACTOR, id);
     await untilLockWaiters(1, cancel);
@@ -593,8 +593,8 @@ async function holdLock(lock: SQL): Promise<{ release: () => Promise<void> }> {
 }
 
 describe("los defectos que la caracterización le encontró al lote", () => {
-  // DT-067, corregido en #145 (ADR-115 reglas 1 y 2): el lote marcaba a los enviados en la misma
-  // transacción en la que enviaba, y al caerse la transacción los correos ya habían salido.
+  // DT-067, corregido en #145 (ADR-115): el lote marcaba a los enviados en la misma transacción en
+  // la que enviaba, y al caerse la transacción los correos ya habían salido.
   fixedDefect(
     "un lote que se cae después de enviar no les repite el correo a quienes ya lo recibieron",
     async () => {
@@ -618,8 +618,8 @@ describe("los defectos que la caracterización le encontró al lote", () => {
     },
   );
 
-  // DT-068, corregido en #145 (ADR-115 reglas 3 y 4): cancelar tomaba la campaña y esperaba al lote,
-  // que la necesitaba para registrar su mensaje.
+  // DT-068, corregido en #145: cancelar tomaba la campaña y esperaba al lote, que la necesitaba
+  // para registrar su mensaje.
   fixedDefect(
     "cancelar con un lote en curso no los deja esperándose: la campaña queda cancelada y los contadores dicen lo que salió",
     async () => {
@@ -687,8 +687,8 @@ describe("los defectos que la caracterización le encontró al lote", () => {
     },
   );
 
-  // DT-066, corregido en #146 (ADR-115 regla 6): una campaña trataba el rechazo por cuota como uno
-  // definitivo y dejaba fallido para siempre a quien le faltaba el correo.
+  // DT-066, corregido en #146: una campaña trataba el rechazo por cuota como uno definitivo y
+  // dejaba fallido para siempre a quien le faltaba el correo.
   fixedDefect(
     "con la cuota del proveedor agotada, a quien le faltaba el correo queda pendiente y lo recibe cuando vuelve el cupo",
     async () => {
@@ -729,7 +729,7 @@ describe("los defectos que la caracterización le encontró al lote", () => {
     },
   );
 
-  // DT-112, corregido en #145 (ADR-115 regla 3): cada lote recontaba sin ver al otro.
+  // DT-112, corregido en #145: cada lote recontaba sin ver al otro.
   fixedDefect(
     "dos lotes a la vez dejan la campaña cerrada y con los contadores de lo que salió",
     async () => {
@@ -769,8 +769,8 @@ describe("los defectos que la caracterización le encontró al lote", () => {
 const DAILY_LIMIT = Number(process.env.RESEND_DAILY_LIMIT ?? 95);
 const CAMPAIGN_CEILING = DAILY_LIMIT - Math.ceil(DAILY_LIMIT / 3);
 
-// Un día fijo y lejano para contar el cupo: son las 22:00 del 9 de marzo en Colombia y ya es 10 en UTC,
-// que es el día por el que cuenta el proveedor (ADR-121 regla 5).
+// Un día fijo y lejano para contar el cupo: son las 22:00 del 9 de marzo en Colombia y ya es 10 en
+// UTC, que es el día por el que cuenta el proveedor (ADR-121).
 const NIGHT = new Date("2031-03-10T03:00:00.000Z");
 /** La mañana del 9 en Colombia: para el proveedor es su día anterior. */
 const MORNING = new Date("2031-03-09T12:00:00.000Z");
@@ -1020,7 +1020,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
   });
 });
 
-/** Lo que dura el reclamo de un lote sobre sus destinatarios, en minutos (ADR-115 regla 1). */
+/** Lo que dura el reclamo de un lote sobre sus destinatarios, en minutos. */
 const CLAIM_MINUTES = 15;
 
 /** Una compuerta del transporte: `hold` avisa que un correo llegó y lo retiene hasta `release`. */
@@ -1388,7 +1388,7 @@ describe("el cupo cuando un lote se cae, sigue vivo o cruza la medianoche (ADR-1
       .where(and(eq(message.provider, "resend"), eq(message.status, "SENT")));
     expect(accepted).toHaveLength(4);
     // El relevo no le dio ese cupo a la primera: retomó a los de la segunda. Al lote viejo ya no le
-    // quedaba nada suyo, y lo único que se repite es el correo que tenía en vuelo (DT-113).
+    // quedaba nada suyo, y lo único que se repite es el correo que tenía en vuelo.
     expect([relief, late]).toEqual([
       { started: 0, sent: 4 },
       { started: 1, sent: 0 },
@@ -1662,10 +1662,10 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     expect(delivered.overflow.map((mail) => mail.to)).not.toContain(left.email);
   });
 
-  // Esta conducta NO está decidida (decisión abierta 14, DT-116): #146 y la historia 9 de su spec dicen
-  // que quien salió no recibe la campaña en curso, sin excepción. La prueba fija lo que el lote hace
-  // mientras tanto, que para esta persona es lo mismo que hacía antes de ADR-115.
-  // Si se decide que no reciba, esta es la prueba que se reescribe.
+  // Esta conducta NO está decidida: #146 y la historia 9 de su spec dicen que quien salió no recibe
+  // la campaña en curso, sin excepción. La prueba fija lo que el lote hace mientras tanto, que para
+  // esta persona es lo mismo que hacía antes de ADR-115. Si se decide que no reciba, esta es la
+  // prueba que se reescribe.
   it("mientras no se decida otra cosa, a quien salió pidiendo seguir en contacto le sigue llegando la campaña en curso, a su correo personal", async () => {
     const roster = await seedRoster(3);
     const id = await scheduleCampaign(2);
@@ -1705,7 +1705,7 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
       memorialConsent: false,
       contactConsent: false,
     });
-    // Los handlers de comms ya corrieron y les borraron las preferencias (ADR-030, ADR-038 regla 5).
+    // Los handlers de comms ya corrieron y les borraron las preferencias (ADR-030).
     await drainOutbox();
 
     expect(await runCampaignTick(minute(1))).toEqual({ started: 0, sent: 0 });
@@ -1718,10 +1718,10 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     expect(kept).toEqual([]);
   });
 
-  // Esta conducta NO está decidida (decisión abierta 17, DT-126): la historia 8 de la spec #143 habla
-  // de quien «pidió el borrado», y el criterio de #146 y la regla 7, de quien ya fue anonimizado. Entre
-  // el pedido y la anonimización, que hace GH en días hábiles, la persona sigue siendo miembro.
-  // Si se decide que no reciba, esta es la prueba que se reescribe.
+  // Esta conducta NO está decidida: la historia 8 de la spec #143 habla de quien «pidió el
+  // borrado», y el criterio de #146 y la regla 7, de quien ya fue anonimizado. Entre el pedido y la
+  // anonimización, que hace GH en días hábiles, la persona sigue siendo miembro. Si se decide que
+  // no reciba, esta es la prueba que se reescribe.
   it("mientras no se decida otra cosa, a quien pidió el borrado de sus datos y todavía no fue anonimizado le sigue llegando la campaña en curso", async () => {
     const roster = await seedRoster(3);
     const id = await scheduleCampaign(2);
@@ -1857,8 +1857,8 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
     const [record] = await db().select().from(message).where(eq(message.campaignId, id));
     if (!record) throw new Error("El primer correo tenía que quedar registrado");
 
-    // Como pasa de verdad: comms le borra los mensajes al anonimizarla (ADR-030), y eso llega mucho
-    // antes de que venza el reclamo del lote que se cayó.
+    // Como pasa de verdad: comms le borra los mensajes al anonimizarla, y eso llega mucho antes de
+    // que venza el reclamo del lote que se cayó.
     await anonymize(record.personId);
     await drainOutbox();
     expect(await db().select().from(message).where(eq(message.personId, record.personId))).toEqual(
@@ -1914,10 +1914,11 @@ describe("antes de cada envío el lote vuelve a mirar a la persona (ADR-115 regl
   });
 });
 
-// DT-114: una campaña `SENDING` sin ningún `PENDING` no la cerraba ningún tick, porque solo recuenta
-// quien marca a un destinatario. No hay comando que la deje así, y por eso las pruebas escriben el
-// estado a mano: es lo que dejaba la carrera de DT-112 antes de ADR-115 regla 3, y lo que deja un
-// destinatario que desaparece con su persona (`campaign_recipient.person_id` es `ON DELETE CASCADE`).
+// DT-114: una campaña `SENDING` sin ningún `PENDING` no la cerraba ningún tick, porque solo
+// recuenta quien marca a un destinatario. No hay comando que la deje así, y por eso las pruebas
+// escriben el estado a mano: es lo que dejaba la carrera de DT-112 antes de ADR-115, y lo que deja
+// un destinatario que desaparece con su persona (`campaign_recipient.person_id` es `ON DELETE
+// CASCADE`).
 describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)", () => {
   /** El pendiente desaparece sin que ningún lote lo marque, como si se borrara su persona. */
   function dropPending(campaignId: string) {
@@ -2048,8 +2049,8 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
     });
   });
 
-  // El cierre del reclamo corre con la fila de la campaña tomada (ADR-115 regla 3): varios ticks a la vez
-  // la visitan uno después del otro. Lo dejó la revisión de #170 como sonda; acá queda fijo.
+  // El cierre del reclamo corre con la fila de la campaña tomada: varios ticks a la vez la visitan
+  // uno después del otro. Lo dejó la revisión de #170 como sonda; acá queda fijo.
   it("seis ticks a la vez sobre la que se quedó sin pendientes la cierran sin mandar nada, y un tick posterior no la vuelve a cerrar", async () => {
     await seedRoster(2);
     const id = await scheduleCampaign(1);
@@ -2105,8 +2106,8 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
   });
 });
 
-// La clave de idempotencia del proveedor (ADR-116 regla 18). El lote sigue entregando «al menos una
-// vez» (decisión abierta 13): lo que cambia es que el correo repetido lleva la misma clave.
+// La clave de idempotencia del proveedor (ADR-116). El lote sigue entregando «al menos una vez»: lo
+// que cambia es que el correo repetido lleva la misma clave.
 describe("la clave con la que un correo de campaña llega al proveedor (ADR-116 regla 18)", () => {
   it("es por campaña y persona, y el correo que salió sin poderse registrar vuelve a salir con la misma", async () => {
     const roster = await seedRoster(3);

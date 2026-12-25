@@ -5,8 +5,8 @@ import { formText } from "@/app/_lib/form";
 import { markInboxRead, openInboxItem } from "@/modules/comms";
 import { requireActor } from "@/modules/identity";
 
-// Las acciones del centro de avisos (ADR-166 regla 4): abrir un aviso lo marca leído y lleva a su
-// enlace; «Marcar todo como leído» toca solo lo de la persona.
+// Las acciones del centro de avisos (ADR-166): abrir un aviso lo marca leído y lleva a su enlace;
+// «Marcar todo como leído» toca solo lo de la persona.
 
 export async function openInboxItemAction(formData: FormData): Promise<void> {
   const actor = await requireActor("/app/avisos");

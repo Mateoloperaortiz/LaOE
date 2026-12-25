@@ -51,7 +51,7 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Cierre de permanencia (ADR-036 regla 9): precondiciones, propuestas derivadas, motivo al cambiar,
+// Cierre de permanencia (ADR-036): precondiciones, propuestas derivadas, motivo al cambiar,
 // confirmación en bloque y aplicación reanudable por el job con comandos de `people`.
 
 const GH = { personId: null as string | null, ip: null };
@@ -435,7 +435,7 @@ describe("cierre de permanencia", () => {
       await expect.poll(() => waitingOn(held.pid)).toBe(1);
       recompute = recomputeSnapshots(termId);
       void recompute.catch(() => undefined);
-      // Hace cola por el candado del término, que el cierre tomó antes de tocar nada (ADR-116 regla 6).
+      // Hace cola por el candado del término, que el cierre tomó antes de tocar nada (ADR-116).
       await expect.poll(waitingForLock).toBe(2);
       held.release();
       await held.done;
@@ -578,9 +578,9 @@ describe("cierre de permanencia", () => {
     expect(summary).toMatchObject({ undecided: 1, applied: 0 });
   });
 
-  // Decisión abierta 22: los términos que cerraron antes de ADR-116 regla 6 tienen sus snapshots
-  // congelados con el estado abierto. Qué se hace con ellos no está decidido: ni el cierre ni los
-  // lectores los tocan, y esta prueba fija que se leen tal como quedaron guardados.
+  // Decisión abierta 22: los términos que cerraron antes de ADR-116 tienen sus snapshots congelados
+  // con el estado abierto. Qué se hace con ellos no está decidido: ni el cierre ni los lectores los
+  // tocan, y esta prueba fija que se leen tal como quedaron guardados.
   it("un snapshot congelado con el estado abierto se lee como quedó guardado (decisión abierta 22)", async () => {
     const { termId, people } = await setup();
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
@@ -665,7 +665,7 @@ describe("cierre de permanencia", () => {
     return rows.length;
   }
 
-  // ADR-118 regla 27: el cierre toma la fila del término antes de leerla, como el cierre de puntos.
+  // ADR-118: el cierre toma la fila del término antes de leerla, como el cierre de puntos.
   it("dos cierres de permanencia a la vez sobre el término: el segundo espera la fila y recibe que ya cerró", async () => {
     const { termId } = await setup();
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));

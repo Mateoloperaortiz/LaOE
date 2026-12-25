@@ -8,9 +8,9 @@ import { seedForm, seedMember } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Lo que la auditoría guarda de una respuesta a un formulario (DT-138). La entrada es de la entidad
-// `form`, así que la anonimización, que solo limpia la auditoría de la entidad `person` (ADR-030), no
-// la toca: lo que guarde junto al id de la persona se queda.
+// Lo que la auditoría guarda de una respuesta a un formulario. La entrada es de la entidad `form`,
+// así que la anonimización, que solo limpia la auditoría de la entidad `person` (ADR-030), no la
+// toca: lo que guarde junto al id de la persona se queda.
 
 const admin = { personId: null, ip: null };
 

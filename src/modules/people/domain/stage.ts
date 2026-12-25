@@ -4,8 +4,8 @@ import { eventOf } from "@/domain-events/define";
 import { stageChanged } from "@/domain-events/people";
 import { person } from "../schema";
 
-// Etapas por comando (ADR-003, ADR-037 regla 7): un prospecto pasa a postulante cuando entra a un
-// pipeline de admisión; a miembro solo con "dar de alta" (admission.ts).
+// Etapas por comando (ADR-003, ADR-037): un prospecto pasa a postulante cuando entra a un pipeline
+// de admisión; a miembro solo con "dar de alta" (admission.ts).
 
 /** Marca a un prospecto como postulante; idempotente para quien ya avanzó. */
 export async function markApplicant(ctx: CommandContext, personId: string): Promise<boolean> {

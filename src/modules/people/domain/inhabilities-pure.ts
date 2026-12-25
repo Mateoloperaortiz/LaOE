@@ -1,5 +1,5 @@
-// Inhabilidades y topes de cargos (Regl. art. 11 y 27; ADR-060 regla 11), sin I/O: qué impide nombrar
-// a alguien en un cargo directivo de comité o de macroevento en un término.
+// Inhabilidades y topes de cargos (Regl. art. 11 y 27; ADR-060), sin I/O: qué impide nombrar a
+// alguien en un cargo directivo de comité o de macroevento en un término.
 
 type HeldRoleKind = "COMMITTEE" | "MACROEVENT";
 

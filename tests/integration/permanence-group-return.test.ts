@@ -35,8 +35,8 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Volver a un grupo de trabajo (ADR-116 regla 5): quien fue retirado vuelve a su misma pertenencia por
-// los tres caminos (a mano, por archivo y por una convocatoria aceptada), queda pendiente de una
+// Volver a un grupo de trabajo (ADR-116): quien fue retirado vuelve a su misma pertenencia por los
+// tres caminos (a mano, por archivo y por una convocatoria aceptada), queda pendiente de una
 // evaluación nueva, y mientras está afuera no se le puede evaluar.
 
 const admin = { personId: null, ip: null };
@@ -130,9 +130,9 @@ describe("volver a un grupo de trabajo", () => {
     expect(audit?.before).toMatchObject({ evaluation: "GOOD" });
   });
 
-  // Decisión abierta 32: quien vuelve queda pendiente (ADR-116 regla 5), y el cómputo le sigue contando
-  // la evaluación a quien salió ya evaluada. Así que retirar y volver a agregar a alguien con «Bien» le
-  // quita esos puntos hasta que la evalúen otra vez. Si al volver debe conservar su evaluación no está
+  // Decisión abierta 32: quien vuelve queda pendiente, y el cómputo le sigue contando la evaluación
+  // a quien salió ya evaluada. Así que retirar y volver a agregar a alguien con «Bien» le quita
+  // esos puntos hasta que la evalúen otra vez. Si al volver debe conservar su evaluación no está
   // decidido: esta prueba fija la conducta de hoy con el criterio calculado.
   it("quien vuelve ya evaluada deja de sumar en su criterio hasta que la evalúan otra vez (decisión abierta 32)", async () => {
     const termId = await seedTerm();

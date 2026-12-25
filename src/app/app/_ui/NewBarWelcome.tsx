@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 
-// La bienvenida a la barra nueva (ADR-160 regla 6): un recordatorio al final de «Hoy», la primera vez que la
-// persona ve la barra en este navegador, que dice dónde quedó cada cosa. No es modal: no tapa la barra
-// que explica. Recordarla es una comodidad, no un dato: vive en `localStorage` y, sin almacenamiento,
-// no se muestra (mejor nada que cada vez).
+// La bienvenida a la barra nueva (ADR-160): un recordatorio al final de «Hoy», la primera vez que
+// la persona ve la barra en este navegador, que dice dónde quedó cada cosa. No es modal: no tapa la
+// barra que explica. Recordarla es una comodidad, no un dato: vive en `localStorage` y, sin
+// almacenamiento, no se muestra (mejor nada que cada vez).
 
 const SEEN_KEY = "oe.mi-oe.barra-nueva";
 

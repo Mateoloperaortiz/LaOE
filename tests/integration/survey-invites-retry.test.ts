@@ -30,9 +30,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Las invitaciones a la encuesta toleran el reintento (DT-214, ADR-118 regla 4). El enlace de cada
-// persona solo existe en memoria mientras corre el handler del cierre: en la base queda su huella. Si
-// la invitación se confirmaba y su aviso no llegaba a encolarse, el reintento la encontraba hecha y la
+// Las invitaciones a la encuesta toleran el reintento (ADR-118). El enlace de cada persona solo
+// existe en memoria mientras corre el handler del cierre: en la base queda su huella. Si la
+// invitación se confirmaba y su aviso no llegaba a encolarse, el reintento la encontraba hecha y la
 // saltaba: la persona se quedaba sin encuesta, sin error y con el evento «procesado».
 
 const MINUTE = 60_000;

@@ -18,9 +18,9 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// La Operación de la VP administrativa (ADR-150 reglas 2 y 3, ADR-191 regla 3): el miembro de pruebas
-// es VP solo durante la prueba. Entra a la Operación derecho al inventario, sin Personas, crea un
-// material, imprime sus etiquetas y habilita el permiso de reservar de una dirección logística.
+// La Operación de la VP administrativa (ADR-150, ADR-191): el miembro de pruebas es VP solo durante
+// la prueba. Entra a la Operación derecho al inventario, sin Personas, crea un material, imprime
+// sus etiquetas y habilita el permiso de reservar de una dirección logística.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

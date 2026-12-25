@@ -47,7 +47,7 @@ const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.strin
 export const changeStatusSchema = z.object({
   to: z.enum(["ACTIVE", "ON_LEAVE", "HONORARY"]),
   reason: z.string().trim().min(2).max(500),
-  /** Regreso previsto; obligatorio al pasar a licencia (ADR-060 regla 10). */
+  /** Regreso previsto; obligatorio al pasar a licencia (ADR-060). */
   leaveUntil: z.iso.date().optional(),
 });
 
@@ -64,7 +64,7 @@ export const endMembershipSchema = z.object({
   memorialConsent: z.boolean().default(false),
   contactConsent: z.boolean().default(false),
   personalEmail: emailSchema.optional(),
-  /** El cierre de permanencia fija el término cerrado como último; si falta, el vigente (ADR-036 regla 9). */
+  /** El cierre de permanencia fija el término cerrado como último; si falta, el vigente (ADR-036). */
   lastTermId: z.string().optional(),
   /** Quién dio los consentimientos de galería y contacto: ADMIN desde la 360, SELF en un retiro pedido por la persona (ADR-037). */
   consentSource: z.enum(["ADMIN", "SELF"]).optional(),
@@ -91,7 +91,7 @@ async function lockMembership(ctx: CommandContext, personId: string): Promise<Me
   return row;
 }
 
-/** Marca de revocación: ninguna sesión creada antes vuelve a resolver un actor (ADR-034, punto 3). */
+/** Marca de revocación: ninguna sesión creada antes vuelve a resolver un actor (ADR-034). */
 async function revokeAccess(ctx: CommandContext, personId: string): Promise<void> {
   await ctx.tx.update(person).set({ sessionsRevokedAt: sql`now()` }).where(eq(person.id, personId));
 }
@@ -124,12 +124,12 @@ export async function leftOnProbationOf(personId: string): Promise<boolean> {
 }
 
 /**
- * De estas membresías, las que no pueden pasar a honorario (ADR-061 regla 2): en prueba en el término
+ * De estas membresías, las que no pueden pasar a honorario (ADR-061): en prueba en el término
  * vigente o con los derechos suspendidos, o con la prueba guardada al salir a licencia (ADR-120 regla
  * 4). Es la regla de `changeMembershipStatus`, y la vista previa del roster marca la fila con esta
- * misma (ADR-123 regla 5): si acá cambia, cambia en los dos. Con término vigente responde
- * `blockedBenefits`, que ya cuenta la prueba guardada (ADR-123 regla 7), y acá no se vuelve a leer
- * (ADR-127 regla 3). Sin término no se le pregunta, y la prueba guardada se mira acá. Por cualquiera
+ * misma (ADR-123): si acá cambia, cambia en los dos. Con término vigente responde
+ * `blockedBenefits`, que ya cuenta la prueba guardada, y acá no se vuelve a leer
+ * (ADR-127). Sin término no se le pregunta, y la prueba guardada se mira acá. Por cualquiera
  * de los dos caminos la condición guardada se lee con `saved`: el comando pasa la suya, que la
  * recuerda para dejarla escrita, y una lectura pasa `savedCondition`.
  */
@@ -168,8 +168,8 @@ export async function honoraryBlockedAmong(
 }
 
 /**
- * La condición que queda guardada tras el cambio (ADR-118 regla 8): se toma al salir a licencia, el
- * paso por honorario la conserva y solo el regreso a activo la gasta. La de quien está en licencia se
+ * La condición que queda guardada tras el cambio (ADR-118): se toma al salir a licencia, el paso
+ * por honorario la conserva y solo el regreso a activo la gasta. La de quien está en licencia se
  * pide con `saved`, la lectura del comando: es la misma con la que se decidió el paso a honorario.
  */
 async function conditionToKeep(
@@ -210,7 +210,7 @@ async function carryOverCondition(
 /**
  * Activo ↔ licencia ↔ honorario; la licencia mantiene acceso de consulta. Pasar a licencia exige el
  * regreso previsto, desde mañana y hasta un año (Est. art. 5.4); al volver a activo se retoma la
- * condición que tenía (ADR-060 regla 10).
+ * condición que tenía.
  */
 export async function changeMembershipStatus(
   ctx: CommandContext,
@@ -221,20 +221,20 @@ export async function changeMembershipStatus(
   await lockMembershipCycle(ctx.tx, personId);
   const current = await lockMembership(ctx, personId);
   if (current.status === "INACTIVE") {
-    // Llega acá quien pidió el cambio mientras otro la daba de baja, como una importación del roster
-    // (ADR-120 regla 3): es una respuesta del dominio, no un error sin traducir.
+    // Llega acá quien pidió el cambio mientras otro la daba de baja, como una importación del
+    // roster (ADR-120): es una respuesta del dominio, no un error sin traducir.
     throw new DomainError(t("T-3258"), "to");
   }
-  // Un cambio que no cambia nada se dice (ADR-118 regla 10): antes respondía «guardado» sin escribir.
+  // Un cambio que no cambia nada se dice: antes respondía «guardado» sin escribir.
   if (current.status === input.to) {
     throw new DomainError(t("T-3245"), "to");
   }
   const today = todayKey(now);
   // La condición guardada de quien está en licencia se lee una vez en todo el comando: con la misma
-  // se decide el paso a honorario y se deja escrita (ADR-127 regla 3).
+  // se decide el paso a honorario y se deja escrita.
   const saved = savedConditionOnce();
-  // La prueba o la suspensión del término vigente y, para quien salió a licencia en prueba y no tiene
-  // fila en él, la prueba que quedó guardada (ADR-061 regla 2; ADR-120 regla 4).
+  // La prueba o la suspensión del término vigente y, para quien salió a licencia en prueba y no
+  // tiene fila en él, la prueba que quedó guardada.
   if (
     input.to === "HONORARY" &&
     (await honoraryBlocked(ctx.tx, [current], now, saved)).has(personId)
@@ -391,7 +391,7 @@ export async function endMembership(
   return true;
 }
 
-/** Reactivar (ADR-030): recupera el perfil con su historia; acepta un correo institucional nuevo. */
+/** Reactivar: recupera el perfil con su historia; acepta un correo institucional nuevo. */
 export async function reactivateMembership(
   ctx: CommandContext,
   personId: string,
@@ -402,7 +402,7 @@ export async function reactivateMembership(
   if (current.status !== "INACTIVE") {
     throw new Error("Solo se reactiva una membresía terminada");
   }
-  // Quien fue expulsado no vuelve a ingresar (Regl. art. 62.3; ADR-060 regla 3).
+  // Quien fue expulsado no vuelve a ingresar (Regl. art. 62.3; ADR-060).
   if (current.endReason === "EXPULSION") {
     throw new DomainError(t("T-2206"));
   }
@@ -462,8 +462,8 @@ export async function reactivateMembership(
 }
 
 /**
- * Anonimizar a pedido (ADR-030, ADR-034): solo con solicitud previa. El nombre pasa al texto de T-223,
- * el correo a una dirección inválida, sin contacto ni foto; las pertenencias se conservan anónimas.
+ * Anonimizar a pedido: solo con solicitud previa. El nombre pasa al texto de T-223, el correo a una
+ * dirección inválida, sin contacto ni foto; las pertenencias se conservan anónimas.
  */
 export async function anonymizePerson(
   ctx: CommandContext,

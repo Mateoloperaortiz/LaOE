@@ -139,7 +139,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
   it("a un dispositivo guardado con una dirección que no es de un servicio de push conocido no se le envía", async () => {
     const ana = await seedMember("ana.vieja@eafit.edu.co");
     const bruno = await seedMember("bruno.viejo@eafit.edu.co");
-    // Filas de antes de ADR-113 regla 6: hoy `saveSubscriptionAs` no las guardaría.
+    // Filas de antes de ADR-113: hoy `saveSubscriptionAs` no las guardaría.
     await db()
       .insert(pushSubscription)
       .values([
@@ -174,7 +174,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
   });
 
   // El endpoint completo es la credencial del dispositivo: el registro lleva solo el servicio, como
-  // la línea de `PUSH_SERVICES` (ADR-118 regla 25, DT-262).
+  // la línea de `PUSH_SERVICES` (ADR-118).
   it("sin VAPID el push de consola registra el servicio, no el endpoint ni las claves del dispositivo", async () => {
     const ana = await seedMember("ana.registro@eafit.edu.co");
     const endpoint = "https://fcm.googleapis.com/fcm/send/credencial-del-dispositivo";
@@ -217,7 +217,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
     const bruno = await seedMember("bruno.upsert@eafit.edu.co");
     const first = await subscribe(ana, "https://fcm.googleapis.com/fcm/send/compartido");
     expect(first.created).toBe(true);
-    // ADR-113 regla 6: el mismo endpoint desde otra persona se rechaza y sigue siendo de quien era.
+    // ADR-113: el mismo endpoint desde otra persona se rechaza y sigue siendo de quien era.
     await expect(
       subscribe(bruno, "https://fcm.googleapis.com/fcm/send/compartido"),
     ).rejects.toMatchObject({ message: t("T-3208") });

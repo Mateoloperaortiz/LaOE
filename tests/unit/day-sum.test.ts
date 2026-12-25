@@ -15,11 +15,11 @@ import {
   startOfTodayIn,
 } from "@/shared/lib/dates-pure";
 
-// DT-270 (ADR-121 regla 6): «un día más n días» estaba escrito cuatro veces (permanencia, sanciones y
-// dos veces en los juegos) y «empieza el día siguiente» dos (los juegos, por día; comunicaciones, por
+// DT-270 (ADR-121): «un día más n días» estaba escrito cuatro veces (permanencia, sanciones y dos
+// veces en los juegos) y «empieza el día siguiente» dos (los juegos, por día; comunicaciones, por
 // horas sumadas). Acá quedan esas fórmulas copiadas como estaban, y cada una se compara con la suma
-// única (`addDays`, `startOfNextDayIn`), con un calendario contado a mano y con lo que responde hoy la
-// función de cada módulo, en todos los días de dos años seguidos, uno de ellos bisiesto.
+// única (`addDays`, `startOfNextDayIn`), con un calendario contado a mano y con lo que responde hoy
+// la función de cada módulo, en todos los días de dos años seguidos, uno de ellos bisiesto.
 
 // Las fórmulas de antes, tal como estaban escritas.
 

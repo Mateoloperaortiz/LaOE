@@ -10,7 +10,7 @@ import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
 import { seedWorkCommitteesAs } from "@/modules/permanence";
 import { getTerm } from "@/modules/terms";
 
-// Sembrar los comités de trabajo del término (ADR-036 regla 6): ADMIN; idempotente por código.
+// Sembrar los comités de trabajo del término (ADR-036): ADMIN; idempotente por código.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

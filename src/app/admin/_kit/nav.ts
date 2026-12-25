@@ -1,11 +1,11 @@
 import type { AdminSpaceIcon } from "@/shared/admin-kit/navigation";
 import { t, tList } from "@/shared/copy";
 
-// Navegación de la Operación (ADR-083, con los espacios de ADR-159 regla 2): la única lista. Cada
-// destino aparece una vez, dentro de su espacio y con su etiqueta. El layout la pinta para ADMIN y la usa
-// para ubicar en su espacio los destinos propios de los demás roles; `tests/unit/admin-nav.test.ts` exige
-// una página por destino. Los espacios reordenan por trabajo los grupos de antes; la Mesa, el Panorama
-// y el Calendario llegan con sus tramos.
+// Navegación de la Operación (ADR-083, con los espacios de ADR-159): la única lista. Cada destino
+// aparece una vez, dentro de su espacio y con su etiqueta. El layout la pinta para ADMIN y la usa
+// para ubicar en su espacio los destinos propios de los demás roles; `tests/unit/admin-nav.test.ts`
+// exige una página por destino. Los espacios reordenan por trabajo los grupos de antes; la Mesa, el
+// Panorama y el Calendario llegan con sus tramos.
 
 interface AdminNavItem {
   href: string;
@@ -130,7 +130,7 @@ export function adminNavGroups(): AdminNavGroup[] {
       items: [
         { href: "/admin/cotizaciones", label: t("T-5660") },
         { href: "/admin/presupuestos", label: tList("T-2200")[0] },
-        // El inventario es de la VP administrativa (ADR-150 regla 2); el layout lo muestra solo a ella.
+        // El inventario es de la VP administrativa (ADR-150); el layout lo muestra solo a ella.
         { href: "/admin/inventario", label: t("T-4300") },
       ],
     },
@@ -154,7 +154,7 @@ export function adminNavGroups(): AdminNavGroup[] {
         { href: "/admin/avales", label: tList("T-5092")[0] },
         // Las faltas y sanciones que registra y anula la VP de Gestión Humana (ADR-196).
         { href: "/admin/faltas", label: tList("T-5099")[0] },
-        // El calendario de la junta, sincronizado con su Google Calendar (ADR-197 regla 6).
+        // El calendario de la junta, sincronizado con su Google Calendar (ADR-197).
         { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
         { href: "/admin/terminos", label: terminos },
         { href: "/admin/permisos", label: permisos },

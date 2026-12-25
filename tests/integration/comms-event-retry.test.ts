@@ -33,14 +33,14 @@ import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // La bienvenida (T-200) y la respuesta a una solicitud (T-205 y el push T-189) cuando el poller
-// reintenta el evento entero (ADR-115 regla 8). El poller es el real: corre en serie los handlers de
-// un evento y, si uno falla, lo reintenta completo, con comms incluido. Y el aviso del enlace de acceso
-// (T-2132), que lleva la misma clave del evento (ADR-116 regla 17).
+// reintenta el evento entero (ADR-115). El poller es el real: corre en serie los handlers de un
+// evento y, si uno falla, lo reintenta completo, con comms incluido. Y el aviso del enlace de
+// acceso (T-2132), que lleva la misma clave del evento (ADR-116).
 
 const MINUTE = 60_000;
 const admin = { personId: null, ip: null };
 const DEVICE = "https://fcm.googleapis.com/fcm/send/reintento";
-// Regreso previsto dentro de la ventana de una licencia (ADR-060 regla 10): en dos meses.
+// Regreso previsto dentro de la ventana de una licencia (ADR-060): en dos meses.
 const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
 const tipoLicencia = tList("T-894")[0];
 
@@ -186,7 +186,7 @@ describe("correos de un evento que el poller reintenta", () => {
       await drainOutbox();
     }
     expect(mailsTo("dos.veces@eafit.edu.co")).toHaveLength(2);
-    // Y cada correo le lleva al proveedor su propia clave de idempotencia (ADR-116 regla 18).
+    // Y cada correo le lleva al proveedor su propia clave de idempotencia.
     const keys = mailsTo("dos.veces@eafit.edu.co").map((mail) => mail.idempotencyKey);
     expect(keys.every((key) => key?.endsWith(`/${personId}`))).toBe(true);
     expect(new Set(keys).size).toBe(2);
@@ -276,7 +276,7 @@ describe("correos de un evento que el poller reintenta", () => {
     const { lines } = await captureLogs(() => drainOutbox({ expectFailures: [accessGrantIssued] }));
     expect(rejected).toBe(1);
     // El rechazo es una advertencia con el código del servicio, no una línea que dice «entregado»
-    // (ADR-118 regla 25): este aviso es como la titular se entera de un enlace que pidió otra persona.
+    // (ADR-118): este aviso es como la titular se entera de un enlace que pidió otra persona.
     expect(recordsOf(lines, "push del enlace de acceso entregado")).toEqual([]);
     expect(recordsOf(lines, "push sin entregar")).toEqual([
       expect.objectContaining({
@@ -348,8 +348,8 @@ describe("correos de un evento que el poller reintenta", () => {
     expect(emails[0]).toMatchObject({ status: "FAILED", provider: "resend" });
   });
 
-  // La clave de idempotencia del proveedor (ADR-116 regla 18). De este lado el envío sigue siendo «al
-  // menos una vez» (decisiones abiertas 13 y 15): lo que cambia es que el reenvío lleva la misma clave.
+  // La clave de idempotencia del proveedor. De este lado el envío sigue siendo «al menos una vez»
+  // (decisiones abiertas 13 y 15): lo que cambia es que el reenvío lleva la misma clave.
   describe("la clave con la que el correo llega al proveedor", () => {
     const host = () => new URL(getEnv().APP_URL).host;
 

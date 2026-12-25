@@ -14,8 +14,8 @@ import { seedMember, seedTerm } from "../factories";
 import { holdTransaction, outcome, waitingForLock, waitingOn } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-120 regla 3, los otros dos caminos del ciclo de membresía: cambiar el estado y reactivar hacen
-// cola detrás de una importación del roster que ya pasó por la persona, igual que anonimizar y dar de
+// ADR-120, los otros dos caminos del ciclo de membresía: cambiar el estado y reactivar hacen cola
+// detrás de una importación del roster que ya pasó por la persona, igual que anonimizar y dar de
 // baja (`roster-anonymize-locks.test.ts`). Deciden con lo que la importación confirmó, y ninguno
 // responde con un error sin traducir.
 

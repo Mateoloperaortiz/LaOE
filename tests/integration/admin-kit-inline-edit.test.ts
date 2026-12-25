@@ -10,8 +10,8 @@ import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
 import { truncateAll } from "./db";
 
-// Edición en línea de una celda del kit (ADR-167 regla 5): pasa por el mismo esquema y el mismo
-// `update` que el panel, con el actor y la IP de siempre en la auditoría, y no toca los demás campos.
+// Edición en línea de una celda del kit (ADR-167): pasa por el mismo esquema y el mismo `update`
+// que el panel, con el actor y la IP de siempre en la auditoría, y no toca los demás campos.
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 const IP = "203.0.113.7";

@@ -7,7 +7,7 @@ import { drenarOutbox } from "./outbox";
 
 /**
  * Una línea por restauración en `test-results/restore-baseline.jsonl`: con ella se ve si la
- * preparación de alguna prueba se quedó esperando a Postgres (DT-111).
+ * preparación de alguna prueba se quedó esperando a Postgres.
  */
 function logRestore(testInfo: TestInfo, startedAt: Date, ms: number): void {
   mkdirSync(testInfo.project.outputDir, { recursive: true });
@@ -24,10 +24,10 @@ function logRestore(testInfo: TestInfo, startedAt: Date, ms: number): void {
 /** Antes de los beforeEach del spec, también cuando se filtra un caso o se reintenta. */
 export const test = base.extend<{ isolatedData: undefined; newBarWelcomeSeen: boolean }>({
   /**
-   * La bienvenida a la barra nueva de Mi OE (ADR-160 regla 6) sale una vez por navegador arriba de
-   * «Hoy»: en las pruebas del contexto de siempre ya está vista, para que no corra lo que miden, salvo
-   * en la que la prueba (`test.use({ newBarWelcomeSeen: false })`). No es modal: un contexto propio
-   * la ve y nada le queda tapado.
+   * La bienvenida a la barra nueva de Mi OE (ADR-160) sale una vez por navegador arriba de «Hoy»:
+   * en las pruebas del contexto de siempre ya está vista, para que no corra lo que miden, salvo en
+   * la que la prueba (`test.use({ newBarWelcomeSeen: false })`). No es modal: un contexto propio la
+   * ve y nada le queda tapado.
    */
   newBarWelcomeSeen: [true, { option: true }],
   context: async ({ context, newBarWelcomeSeen }, use) => {

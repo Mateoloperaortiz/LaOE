@@ -1,8 +1,8 @@
 import { t } from "@/shared/copy";
 import type { Notice } from "./permanence-pure";
 
-// Avisos de permanencia por push (ADR-038 regla 10): cada aviso de `noticesFor` se traduce a su texto
-// del inventario (T-184 a T-188), su URL y una clave por término, persona y aviso (por comité cuando
+// Avisos de permanencia por push (ADR-038): cada aviso de `noticesFor` se traduce a su texto del
+// inventario (T-184 a T-188), su URL y una clave por término, persona y aviso (por comité cuando
 // aplica; por semana ISO en las evaluaciones). La asamblea obligatoria la recuerda participation.
 
 interface NoticePush {

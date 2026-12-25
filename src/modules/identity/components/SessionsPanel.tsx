@@ -12,7 +12,7 @@ type Props = {
   disabled: boolean;
 };
 
-/** `failed` lo arma el navegador cuando la acción no respondió (ADR-118 regla 20). */
+/** `failed` lo arma el navegador cuando la acción no respondió (ADR-118). */
 type PanelState = CloseOthersState & { failed?: string };
 
 export function SessionsPanel({ buttonLabel, doneMessage, disabled }: Props) {

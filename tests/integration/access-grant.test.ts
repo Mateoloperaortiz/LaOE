@@ -50,7 +50,7 @@ async function seedMember(
   status: "ACTIVE" | "INACTIVE" = "ACTIVE",
 ): Promise<string> {
   const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  // Quien salió queda exalumno, como lo deja la baja (DT-351).
+  // Quien salió queda exalumno, como lo deja la baja.
   const personId = await seedPerson(email, {
     firstName: "Camila",
     ...(status === "INACTIVE" ? { stage: "ALUMNI" as const } : {}),
@@ -311,7 +311,7 @@ describe("enlace de acceso", () => {
   });
 
   // Quien emite ve el enlace y puede entrar como su destinatario (amenaza aceptada de ADR-051): por
-  // eso el enlace no le puede dar permisos que no tiene (ADR-113 regla 1).
+  // eso el enlace no le puede dar permisos que no tiene (ADR-113).
   describe("emitirlo no deja subir de privilegio", () => {
     it("la junta sin ADMIN no emite un enlace para una persona con ADMIN", async () => {
       const junta = await seedMemberWith("junta@eafit.edu.co", "BOARD");
@@ -406,9 +406,9 @@ describe("enlace de acceso", () => {
       await expectNoPrivilegeGain(junta, adminEnLicencia);
     });
 
-    // DT-292, ADR-120 regla 5: el estado de quien emite se lee con el candado de su ciclo de
-    // membresía tomado. Leído por otra conexión, la licencia que todavía no confirma no se ve y el
-    // enlace nace con los permisos de alguien que ya no los opera.
+    // DT-292, ADR-120: el estado de quien emite se lee con el candado de su ciclo de membresía
+    // tomado. Leído por otra conexión, la licencia que todavía no confirma no se ve y el enlace
+    // nace con los permisos de alguien que ya no los opera.
     describe("mientras cambia el estado de quien emite", () => {
       const HOY = new Date("2026-08-03T15:00:00Z");
 
@@ -510,8 +510,8 @@ describe("enlace de acceso", () => {
     });
   });
 
-  // ADR-119 regla 17: la regla de privilegio mira los permisos al emitir, así que el enlace emitido
-  // antes de una concesión no puede seguir vivo después de ella.
+  // ADR-119: la regla de privilegio mira los permisos al emitir, así que el enlace emitido antes de
+  // una concesión no puede seguir vivo después de ella.
   describe("conceder un permiso deja sin enlace a quien lo recibe", () => {
     const DESTINO = "destino@eafit.edu.co";
 
@@ -622,9 +622,10 @@ describe("enlace de acceso", () => {
     });
   });
 
-  // DT-302: la emisión leía por otra conexión si el destinatario puede entrar, y los permisos de quien
-  // emite antes de esperar su candado; revocar un permiso no tomaba ninguno. Cada cruce se fuerza en
-  // los dos órdenes de llegada, con uno de los dos comandos escrito y sin confirmar (ADR-122 regla 5).
+  // DT-302: la emisión leía por otra conexión si el destinatario puede entrar, y los permisos de
+  // quien emite antes de esperar su candado; revocar un permiso no tomaba ninguno. Cada cruce se
+  // fuerza en los dos órdenes de llegada, con uno de los dos comandos escrito y sin confirmar
+  // (ADR-122).
   describe("mientras dan de baja al destinatario o le revocan un permiso a quien emite", () => {
     const DESTINO = "destino.carrera@eafit.edu.co";
     const BAJA = {
@@ -732,7 +733,7 @@ describe("enlace de acceso", () => {
         [],
       );
       // Es lo que queda si la revocación llega un instante después de emitir: no borra lo emitido.
-      // Si debe borrarlo es la decisión abierta 68 (DT-329); acá se conserva la conducta de hoy.
+      // Si debe borrarlo es la decisión abierta 68; acá se conserva la conducta de hoy.
       expect(await linksOf(colega)).toBe(1);
     });
 
@@ -794,8 +795,8 @@ describe("enlace de acceso", () => {
     });
   });
 
-  // ADR-122 regla 5, «Revocar un permiso»: la fila se vuelve a leer con el candado tomado, y el
-  // último ADMIN se cuenta con las revocaciones de ADMIN de a una (05-acceso.md, T-266).
+  // ADR-122, «Revocar un permiso»: la fila se vuelve a leer con el candado tomado, y el último
+  // ADMIN se cuenta con las revocaciones de ADMIN de a una (05-acceso.md, T-266).
   describe("revocar un permiso a la vez que otra revocación o que la baja", () => {
     const BAJA = {
       endReason: "RESIGNATION",

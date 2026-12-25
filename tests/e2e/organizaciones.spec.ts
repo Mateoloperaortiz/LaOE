@@ -3,7 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 
-// Organizaciones y contactos (ADR-037 regla 6): ADMIN crea una organización e2e-, le agrega un contacto
+// Organizaciones y contactos (ADR-037): ADMIN crea una organización e2e-, le agrega un contacto
 // externo y una nota, y la encuentra en la paleta ⌘K.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });

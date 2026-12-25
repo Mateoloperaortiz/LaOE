@@ -158,7 +158,7 @@ export async function replaceRoles(
   const before = current.map(({ roleCode, coDirector }) => ({ roleCode, coDirector }));
   const toEnd = current.filter((row) => !wanted.some((role) => sameRole(role, row)));
   const toAdd = wanted.filter((role) => !current.some((row) => sameRole(role, row)));
-  // Un cargo retirado no se abre nuevo; quien ya lo tiene lo conserva (ADR-060 regla 4).
+  // Un cargo retirado no se abre nuevo; quien ya lo tiene lo conserva (ADR-060).
   for (const role of toAdd) {
     const known = byCode.get(role.roleCode);
     if (known?.retired && !current.some((row) => row.roleCode === role.roleCode)) {

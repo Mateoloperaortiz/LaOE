@@ -7,12 +7,12 @@ import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { type AnyElement, elements } from "../helpers/react-tree";
 
-// Qué le muestran hoy las dos tablas del admin que listan entregas de retos, la bandeja de revisión y
-// el detalle de un reto, a cada uno de los cuatro estados de una entrega (DT-344). Las dos leen el
-// estado con la lista del miembro (T-2410), que no nombra el anulado: una entrega anulada sale con el
-// código del enum. Es una caracterización, no una regla: mostrar «Anulado» espera la decisión abierta
-// 75 (ADR-126, consecuencias). El día que se decida, primero se invierte esta prueba y después
-// cambia la página. Que la anulada llega a las dos lecturas lo muestra, contra Postgres,
+// Qué le muestran hoy las dos tablas del admin que listan entregas de retos, la bandeja de revisión
+// y el detalle de un reto, a cada uno de los cuatro estados de una entrega. Las dos leen el estado
+// con la lista del miembro (T-2410), que no nombra el anulado: una entrega anulada sale con el
+// código del enum. Es una caracterización, no una regla: mostrar «Anulado» espera la decisión
+// abierta 75 (ADR-126, consecuencias). El día que se decida, primero se invierte esta prueba y
+// después cambia la página. Que la anulada llega a las dos lecturas lo muestra, contra Postgres,
 // `tests/integration/gamification-challenges.test.ts`.
 
 type DeliveryStatus = (typeof challengeParticipationStatus.enumValues)[number];

@@ -31,9 +31,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { ruleInputFromForm } from "../../../permanencia/_ui/reglas";
 
-// Tabla de permanencia del comité (ADR-026, ADR-036 regla 3, ADR-058): quien tiene la capacidad
-// PERMANENCE (ADMIN, líder técnico o la dirección por su cargo), sobre el término actual; solo ADMIN
-// pasa por encima del bloqueo de GH. Cada comando recibe la tabla del comité y el dominio rechaza un
+// Tabla de permanencia del comité (ADR-026, ADR-036, ADR-058): quien tiene la capacidad PERMANENCE
+// (ADMIN, líder técnico o la dirección por su cargo), sobre el término actual; solo ADMIN pasa por
+// encima del bloqueo de GH. Cada comando recibe la tabla del comité y el dominio rechaza un
 // criterio de otra (ADR-072).
 
 const slugSchema = z.string().regex(/^[a-z0-9-]+$/);
@@ -193,8 +193,8 @@ export async function recognizeAction(formData: FormData): Promise<void> {
   );
 }
 
-// Excusas sobre las ocasiones del comité (ADR-060 regla 5): quien tiene PERMANENCE en el comité las
-// acepta o rechaza; el dominio vuelve a comprobar que la ocasión sea de este comité.
+// Excusas sobre las ocasiones del comité (ADR-060): quien tiene PERMANENCE en el comité las acepta
+// o rechaza; el dominio vuelve a comprobar que la ocasión sea de este comité.
 export async function decideExcuseAction(formData: FormData): Promise<void> {
   const slug = slugSchema.parse(formData.get("slug"));
   const requestId = idSchema.parse(formData.get("requestId"));
@@ -216,10 +216,10 @@ export async function decideExcuseAction(formData: FormData): Promise<void> {
   redirect(back(slug, { guardado: "1", excusa: decision }));
 }
 
-// Faltas del comité (Regl. art. 70 par. 2; ADR-060 regla 6; ADR-196): quien tiene PERMANENCE anota una
-// falta a un miembro de su comité, que queda por avalar hasta que la VP de Gestión Humana la avale; la
-// suspensión explícita, la inhabilidad y la anulación quedan para ella. La action exige la capacidad y
-// declara el alcance; a quién y con qué tipo lo decide el comando (ADR-072 regla 1 y ADR-112).
+// Faltas del comité (Regl. art. 70 par. 2; ADR-060; ADR-196): quien tiene PERMANENCE anota una
+// falta a un miembro de su comité, que queda por avalar hasta que la VP de Gestión Humana la avale;
+// la suspensión explícita, la inhabilidad y la anulación quedan para ella. La action exige la
+// capacidad y declara el alcance; a quién y con qué tipo lo decide el comando (ADR-112).
 export async function recordCommitteeSanctionAction(formData: FormData): Promise<void> {
   const slug = slugSchema.parse(formData.get("slug"));
   const personId = idSchema.parse(formData.get("personId"));

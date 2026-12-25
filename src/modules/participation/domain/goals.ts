@@ -172,7 +172,7 @@ async function claimReward(ctx: CommandContext, rewardId: string): Promise<void>
   });
 }
 
-/** Reclamar una recompensa alcanzada: deja la entrega pendiente, sin gastar puntos (ADR-177 regla 2). */
+/** Reclamar una recompensa alcanzada: deja la entrega pendiente, sin gastar puntos. */
 export function claimRewardAs(actor: Actor, rewardId: string): Promise<void> {
   return runCommand(actor, (ctx) => claimReward(ctx, rewardId));
 }

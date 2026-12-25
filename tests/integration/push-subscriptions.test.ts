@@ -15,7 +15,7 @@ import { seedMember } from "../factories";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Qué suscripción de push se guarda (ADR-113 regla 6), por la interfaz pública de `comms`.
+// Qué suscripción de push se guarda (ADR-113), por la interfaz pública de `comms`.
 
 const FCM = "https://fcm.googleapis.com/fcm/send/";
 const MAX_DEVICES = 10;
@@ -169,7 +169,7 @@ describe("suscripciones de push", () => {
     expect((await countSubscriptionsFor(ana)) + (await countSubscriptionsFor(bruno))).toBe(1);
   });
 
-  // Cerrar sesión retira el dispositivo (ADR-118 regla 17).
+  // Cerrar sesión retira el dispositivo (ADR-118).
 
   async function openSession(personId: string): Promise<string> {
     const { token } = await createSession(getDb(), {

@@ -16,8 +16,8 @@ import { currentTermCode, seedCommittee, seedMember, seedPerson, seedTerm } from
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Una licencia lleva su fecha de regreso (Est. art. 5.4; ADR-060 regla 10). El roster no la trae: la
-// que importa vence al fin del término del roster, dentro de la ventana de un año. Sin fecha, la
+// Una licencia lleva su fecha de regreso (Est. art. 5.4; ADR-060). El roster no la trae: la que
+// importa vence al fin del término del roster, dentro de la ventana de un año. Sin fecha, la
 // licencia nunca vence y el programado diario no le abre a GH la tarea de licencia vencida.
 
 const db = () => getDb();

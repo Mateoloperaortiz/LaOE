@@ -6,9 +6,10 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { savedView } from "../schema";
 
-// Vistas guardadas de las tablas de la Operación (ADR-170 regla 1): una tabla del kit con su búsqueda,
-// sus filtros y sus columnas, guardada con un nombre. Es de quien la guarda o se comparte con todos los
-// que pueden abrir esa tabla, que vuelve a exigir su permiso. Solo guarda la dirección: nunca filas.
+// Vistas guardadas de las tablas de la Operación (ADR-170): una tabla del kit con su búsqueda, sus
+// filtros y sus columnas, guardada con un nombre. Es de quien la guarda o se comparte con todos los
+// que pueden abrir esa tabla, que vuelve a exigir su permiso. Solo guarda la dirección: nunca
+// filas.
 
 const SAVED_VIEW_NAME_MAX = 60;
 const SAVED_VIEWS_PER_TABLE = 20;
@@ -129,7 +130,7 @@ async function deleteSavedView(ctx: CommandContext, id: string): Promise<void> {
   });
 }
 
-/** Al anonimizar a una persona se van sus vistas, también las que compartió (ADR-170 regla 1). */
+/** Al anonimizar a una persona se van sus vistas, también las que compartió. */
 export async function deleteSavedViewsOf(personId: string): Promise<number> {
   const rows = await getDb()
     .delete(savedView)
@@ -138,7 +139,7 @@ export async function deleteSavedViewsOf(personId: string): Promise<number> {
   return rows.length;
 }
 
-/** Guardar una vista desde la Operación, con el actor del request (ADR-082 regla 2). */
+/** Guardar una vista desde la Operación, con el actor del request (ADR-082). */
 export function saveViewAs(
   actor: Actor,
   input: { basePath: string; name: string; query: string; shared: boolean },

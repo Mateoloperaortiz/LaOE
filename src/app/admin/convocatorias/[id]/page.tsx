@@ -23,8 +23,8 @@ import { Markdown } from "@/shared/ui/Markdown";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { decideEntryAction, setStatusAction } from "./actions";
 
-// Detalle de una convocatoria interna (06-mapa-del-sitio.md, ADR-037 regla 10): inscritos por estado
-// con aceptar, rechazar y promover desde la lista de espera; abrir y cerrar. Lo opera el líder del
+// Detalle de una convocatoria interna (06-mapa-del-sitio.md, ADR-037): inscritos por estado con
+// aceptar, rechazar y promover desde la lista de espera; abrir y cerrar. Lo opera el líder del
 // grupo o ADMIN.
 
 const ID = /^[a-z0-9-]{10,40}$/;

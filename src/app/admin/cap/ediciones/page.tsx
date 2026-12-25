@@ -10,7 +10,7 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 
-// El seguimiento de los macroeventos (ADR-197 regla 5): cada edición del último año y del próximo, con
+// El seguimiento de los macroeventos (ADR-197): cada edición del último año y del próximo, con
 // cuántos empalmes de su mesa van y si su seguimiento se cerró. Lo leen la Presidencia y el CAP.
 
 const [titulo] = tList("T-5135");

@@ -73,7 +73,7 @@ import { lockMembershipCycleByEmail, lockMembershipCycles } from "./wallet-membe
 
 /**
  * El tipo de los trabajos del roster: con él se crean y con él se toman. Un trabajo de otro tipo no
- * existe para el roster, esté en el estado que esté (ADR-116 regla 12).
+ * existe para el roster, esté en el estado que esté (ADR-116).
  */
 const ROSTER_JOB: ImportJobType = "ROSTER";
 
@@ -225,7 +225,7 @@ async function existingByEmail(
       ),
     listAllTerms(),
     // A quién el comando le rechazaría el paso a honorario: la fila que lo pida es un error de la
-    // vista previa y no tumba la importación (ADR-123 regla 5).
+    // vista previa y no tumba la importación (ADR-123).
     honoraryBlockedAmong(ids),
   ]);
   const assignments = await db
@@ -286,9 +286,9 @@ interface BuiltPreview {
 }
 
 /**
- * Aviso por fila cuando los cargos del roster chocan con una inhabilidad (ADR-060 regla 11): la
- * fila entera es el conjunto final de cargos de comité de la persona; quien no existe aún es nuevo
- * si su ENTRADA es la del término, y si es de uno anterior la fila avisa sin bloquear (ADR-209).
+ * Aviso por fila cuando los cargos del roster chocan con una inhabilidad (ADR-060): la fila entera
+ * es el conjunto final de cargos de comité de la persona; quien no existe aún es nuevo si su
+ * ENTRADA es la del término, y si es de uno anterior la fila avisa sin bloquear (ADR-209).
  */
 async function warnInhabilities(
   rows: PreviewRow[],
@@ -353,8 +353,8 @@ async function warnInhabilities(
     if (codes.length > 0) {
       row.warnings.push(t("T-2285", { motivos: inhabilityLabels(codes, labels).join("; ") }));
     }
-    // La regla no cambia: quien la casa no conocía toma su condición de la ENTRADA de la fila. Si esa
-    // ENTRADA es de un semestre anterior, la fila se aplica sin aval, pero avisa (ADR-209).
+    // La regla no cambia: quien la casa no conocía toma su condición de la ENTRADA de la fila. Si
+    // esa ENTRADA es de un semestre anterior, la fila se aplica sin aval, pero avisa.
     if ((!who || !who.entryTerm) && row.entryTerm && row.entryTerm !== termCode) {
       row.warnings.push(t("T-5218", { entrada: row.entryTerm }));
     }
@@ -376,7 +376,7 @@ function proposalName(
 
 /**
  * Las propuestas de líder de una fila: una por cada cargo de General, titular o codirección, de los
- * comités de `written`, y de ningún otro lado (ADR-127 regla 1). Es la única función que arma una
+ * comités de `written`, y de ningún otro lado (ADR-127). Es la única función que arma una
  * propuesta, y la llaman dos, cada una con su lista:
  *
  * - La vista previa (`buildPreview`), con lo que `committeesToWrite` responde sobre su lectura sin
@@ -460,10 +460,10 @@ async function buildPreview(
     if (row.group === "ERROR" || !row.email) {
       continue;
     }
-    // Lo que esta lectura, sin candados, dice que la fila le dejaría escrito a la persona: no propone
-    // la fila de quien sigue de baja ni la que da de baja a alguien, que no le cambian los comités
-    // (ADR-118 regla 11). Es el anuncio de la vista previa. El resumen de una importación aplicada no
-    // sale de acá: lo arma `applyRosterImportAs` con lo que cada fila escribió (ADR-127 regla 1).
+    // Lo que esta lectura, sin candados, dice que la fila le dejaría escrito a la persona: no
+    // propone la fila de quien sigue de baja ni la que da de baja a alguien, que no le cambian los
+    // comités (ADR-118). Es el anuncio de la vista previa. El resumen de una importación aplicada
+    // no sale de acá: lo arma `applyRosterImportAs` con lo que cada fila escribió.
     const current = existing.get(row.email);
     proposals.push(
       ...leaderProposalsOf(row, proposalName(row, current), committeesToWrite(current, row)),
@@ -675,7 +675,7 @@ async function ensureRoles(ctx: CommandContext, rows: PreviewRow[]): Promise<str
 
 /**
  * El roster no trae regreso previsto: una licencia importada vence al fin del término importado,
- * dentro de la ventana de un año desde hoy (Est. art. 5.4; ADR-060 regla 10).
+ * dentro de la ventana de un año desde hoy (Est. art. 5.4; ADR-060).
  */
 async function rosterLeaveUntil(
   ctx: CommandContext,
@@ -693,9 +693,9 @@ async function rosterLeaveUntil(
 }
 
 /**
- * La membresía que crea el roster, para una persona nueva o para una que existía sin ella. Si nace en
- * licencia lleva su fecha de regreso, igual que la que pasa a licencia (ADR-060 regla 10): sin ella
- * nunca vence ni abre la tarea de licencia vencida.
+ * La membresía que crea el roster, para una persona nueva o para una que existía sin ella. Si nace
+ * en licencia lleva su fecha de regreso, igual que la que pasa a licencia: sin ella nunca vence ni
+ * abre la tarea de licencia vencida.
  */
 async function insertRosterMembership(
   ctx: CommandContext,
@@ -719,7 +719,7 @@ async function insertRosterMembership(
 }
 
 /**
- * La persona de un correo, tomada en el orden del ciclo de membresía (ADR-120 regla 3): primero el
+ * La persona de un correo, tomada en el orden del ciclo de membresía (ADR-120): primero el
  * candado consultivo `wallet-member:<persona>` y después su fila. Dar de baja, cambiar el estado,
  * reactivar y anonimizar toman ese consultivo antes que cualquier fila; con la fila tomada primero,
  * el roster y cualquiera de ellos se quedaban esperándose.
@@ -782,7 +782,7 @@ const LOCKED_COLUMNS = {
 
 /**
  * De lo que trae la fila, lo que de verdad le cambia a la persona, comparado con su fila ya tomada:
- * el diff se calculó antes de los candados y alguien pudo editarla en ese rato (ADR-120 regla 2).
+ * el diff se calculó antes de los candados y alguien pudo editarla en ese rato.
  */
 function onlyChanges(current: LockedPerson, patch: PersonPatch): PersonPatch {
   const changes: PersonPatch = {};
@@ -883,8 +883,8 @@ async function applyRow(
     for (const field of ["documentType", "documentNumber", "epikId", "birthDate"] as const) {
       if (row[field]) patch[field] = row[field];
     }
-    // Se escribe lo que cambia, y la fila se cuenta por eso y no por el diff (ADR-120 regla 2): esta
-    // escritura no deja otra auditoría que la de la importación.
+    // Se escribe lo que cambia, y la fila se cuenta por eso y no por el diff: esta escritura no
+    // deja otra auditoría que la de la importación.
     const changes = onlyChanges(existing, patch);
     if (Object.keys(changes).length > 0) {
       await ctx.tx.update(person).set(changes).where(eq(person.id, personId));
@@ -904,7 +904,7 @@ async function applyRow(
         .set({ stage: status === "INACTIVE" ? "ALUMNI" : "MEMBER" })
         .where(eq(person.id, personId));
       // Le nació la membresía: la fila cambió a la persona, y eso se cuenta por lo que se escribió
-      // acá y no por lo que haya anotado el diff (ADR-120 regla 2).
+      // acá y no por lo que haya anotado el diff.
       outcome = "updated";
     } else if (row.status !== undefined && current.status !== status) {
       if (status === "INACTIVE") {
@@ -915,8 +915,8 @@ async function applyRow(
           contactConsent: false,
         });
       } else if (current.status === "INACTIVE") {
-        // Quien fue expulsado no vuelve por el roster (Regl. art. 62.3; ADR-060 regla 3): la fila
-        // conserva sus datos y su estado; la vista previa ya lo avisó.
+        // Quien fue expulsado no vuelve por el roster (Regl. art. 62.3; ADR-060): la fila conserva
+        // sus datos y su estado; la vista previa ya lo avisó.
         if (current.endReason !== "EXPULSION") {
           await reactivateMembership(ctx, personId, { reason });
           if (status !== "ACTIVE") {
@@ -937,7 +937,7 @@ async function applyRow(
     }
   }
   // La fila del término se le escribe a quien queda adentro o a quien esta fila da de baja; a quien
-  // sigue de baja no (ADR-120 regla 1): conserva la prueba y el motivo que tuviera.
+  // sigue de baja no: conserva la prueba y el motivo que tuviera.
   if (row.probation !== undefined && !keepsOut) {
     const [held] = await ctx.tx
       .select({ probation: membershipTerm.probation, reason: membershipTerm.reason })
@@ -949,9 +949,9 @@ async function applyRow(
           isNull(membershipTerm.committeeId),
         ),
       );
-    // Se escribe lo de siempre: la prueba y el motivo del roster, aunque la prueba no cambie (DT-297).
-    // Pero solo si algo de eso es distinto, y la fila que lo escribe se cuenta: «sin cambios» es no
-    // haber escrito nada (ADR-120 regla 2).
+    // Se escribe lo de siempre: la prueba y el motivo del roster, aunque la prueba no cambie. Pero
+    // solo si algo de eso es distinto, y la fila que lo escribe se cuenta: «sin cambios» es no
+    // haber escrito nada.
     if (!held || held.probation !== row.probation || held.reason !== reason) {
       await ctx.tx
         .insert(membershipTerm)
@@ -970,18 +970,18 @@ async function applyRow(
       if (outcome === "unchanged") outcome = "updated";
     }
   }
-  // Los comités se cambian solo a quien queda con membresía vigente (ADR-118 regla 11), y lo decide
+  // Los comités se cambian solo a quien queda con membresía vigente, y lo decide
   // `committeesToWrite` con la membresía que la fila encontró y el estado que trae, no solo con el
   // que pide: quien sigue de baja (el archivo no trae ESTADO, o fue expulsado y el roster no lo
   // reactiva) conserva su fila tal cual. La vista previa ya lo avisó (T-2208, T-3247). El comando
   // vuelve a leer la membresía con su candado y responde T-3246 si no está vigente: la importación
   // cae entera antes que dejar a alguien de baja en un comité. A quien ya tiene esas mismas
   // pertenencias no se le escribe nada: se valida igual, y no queda auditoría ni evento de sus
-  // comités (ADR-120 regla 2).
+  // comités.
   //
   // La lista que el comando aceptó es la que la fila devuelve, y de ella sale la propuesta de líder
-  // del resumen (ADR-127 regla 1). La vista previa pudo anunciar otra cosa con su lectura sin
-  // candados; la que vale para conceder es esta.
+  // del resumen. La vista previa pudo anunciar otra cosa con su lectura sin candados; la que vale
+  // para conceder es esta.
   if (toWrite) {
     await setCommitteeMembershipsIfChanged(
       ctx,
@@ -994,13 +994,13 @@ async function applyRow(
         transferredIn: row.transferSlug === item.slug,
       })),
       new Date(),
-      // Inhabilidades (ADR-060 regla 11): el roster de ADMIN las fuerza y quedan auditadas con su motivo.
+      // Inhabilidades: el roster de ADMIN las fuerza y quedan auditadas con su motivo.
       { reason },
     );
     committeesWritten = toWrite;
   }
   // La auditoría y el evento dicen que la importación le cambió algo a la persona: una fila que
-  // quedó igual no los deja (ADR-120 regla 2). El trabajo conserva la fila en su vista previa.
+  // quedó igual no los deja. El trabajo conserva la fila en su vista previa.
   if (outcome === "unchanged") {
     return { outcome, personName, committeesWritten };
   }
@@ -1026,11 +1026,11 @@ async function applyRow(
 
 /**
  * Toma, antes de aplicar la primera fila, el consultivo del ciclo de membresía de cada persona del
- * archivo que ya existe, de menor a mayor `id` (ADR-122 regla 5). La importación los retiene todos
- * hasta el final: tomados en el orden de las filas se cruzaba con la emisión de un enlace entre dos
- * personas del archivo, que toma los suyos por `id`. Cada fila vuelve a pedir el suyo al aplicarse
- * (`lockPersonByEmail`), que ya es de esta transacción, y ahí se toma el de quien recibió ese correo
- * después de esta lectura.
+ * archivo que ya existe, de menor a mayor `id` (ADR-122). La importación los retiene todos hasta el
+ * final: tomados en el orden de las filas se cruzaba con la emisión de un enlace entre dos personas
+ * del archivo, que toma los suyos por `id`. Cada fila vuelve a pedir el suyo al aplicarse
+ * (`lockPersonByEmail`), que ya es de esta transacción, y ahí se toma el de quien recibió ese
+ * correo después de esta lectura.
  */
 async function lockRosterMembers(ctx: CommandContext, rows: readonly PreviewRow[]): Promise<void> {
   const emails = rows.flatMap((row) => (row.group !== "ERROR" && row.email ? [row.email] : []));
@@ -1059,7 +1059,7 @@ function rejectedIn(rows: readonly PreviewRow[]): Map<number, string[]> {
  * Que el trabajo siga en vista previa lo decide la transacción, que lo toma antes de escribir; de la
  * fila tomada salen las columnas que se aplican.
  *
- * Valida dos veces por el camino de la vista previa (ADR-127 regla 1). La primera pasada, sin
+ * Valida dos veces por el camino de la vista previa. La primera pasada, sin
  * candados, prepara: dice de quién tomar el consultivo y qué términos y cargos crear. La segunda, con
  * los consultivos tomados, decide qué filas se aplican, y sus filas son las que el trabajo guarda.
  *
@@ -1094,8 +1094,8 @@ export async function applyRosterImportAs(actor: Actor, jobId: string): Promise<
       throw new DomainError(t("T-032"));
     }
     // Los términos y los cargos que falten se crean con la primera pasada, antes de tomar a ninguna
-    // persona: es el orden de una importación (ADR-120 regla 3), y el candado del calendario va antes
-    // que el consultivo de cualquiera (ADR-123 regla 6).
+    // persona: es el orden de una importación, y el candado del calendario va antes que el
+    // consultivo de cualquiera.
     const prepared = await buildPreview(cells, taken.data.mapping, termId);
     await requirePrivacyPolicyVersion(ctx, "admin");
     const termsByCode = await ensureTerms(ctx, prepared.validation.missingTerms);
@@ -1104,10 +1104,10 @@ export async function applyRosterImportAs(actor: Actor, jobId: string): Promise<
     }
     const rolesCreated = await ensureRoles(ctx, prepared.rows);
     await lockRosterMembers(ctx, prepared.rows);
-    // Con los consultivos tomados nadie le confirma a una de esas personas la prueba ni una suspensión
-    // (ADR-127 regla 2): la que llegó mientras tanto deja su fila en error acá, y no en
-    // `changeMembershipStatus` con la importación a medias. Esta pasada solo puede sacar filas: la que
-    // la primera rechazó sigue rechazada, que su consultivo no se tomó con los demás.
+    // Con los consultivos tomados nadie le confirma a una de esas personas la prueba ni una
+    // suspensión: la que llegó mientras tanto deja su fila en error acá, y no en
+    // `changeMembershipStatus` con la importación a medias. Esta pasada solo puede sacar filas: la
+    // que la primera rechazó sigue rechazada, que su consultivo no se tomó con los demás.
     const decided = await buildPreview(
       cells,
       taken.data.mapping,
@@ -1154,9 +1154,9 @@ export async function discardRosterImportAs(actor: Actor, jobId: string): Promis
 }
 
 /**
- * Los permisos de líder se otorgan después del commit, uno por uno; el resultado queda en el resumen.
- * El resumen que se completa es el del trabajo tomado en la transacción, que tiene que estar aplicado
- * (ADR-114 regla 7): no se lee antes ni se escribe sobre una importación en otro estado.
+ * Los permisos de líder se otorgan después del commit, uno por uno; el resultado queda en el
+ * resumen. El resumen que se completa es el del trabajo tomado en la transacción, que tiene que
+ * estar aplicado (ADR-114): no se lee antes ni se escribe sobre una importación en otro estado.
  */
 export async function recordLeaderGrantsAs(
   actor: Actor,

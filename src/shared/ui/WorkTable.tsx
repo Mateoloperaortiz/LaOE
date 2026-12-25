@@ -4,10 +4,10 @@ import { ArrowDownIcon } from "@/shared/ui/icons/ArrowDownIcon";
 import { ArrowUpIcon } from "@/shared/ui/icons/ArrowUpIcon";
 import { TableSelectAll } from "@/shared/ui/TableSelectAll";
 
-// Tabla de trabajo de la Operación (ADR-159 regla 5, con el aspecto de ADR-163; tramo R6-B).
+// Tabla de trabajo de la Operación (ADR-159, con el aspecto de ADR-163; tramo R6-B).
 // - Cabecera fija dentro de su caja, que se desplaza en horizontal cuando la tabla no cabe.
 // - Densidad cómoda, con filas de 40 px, o compacta, de 32 px.
-// - Orden por enlaces: la URL lleva el estado (ADR-043 regla 3), y `aria-sort` lo anuncia.
+// - Orden por enlaces: la URL lleva el estado (ADR-043), y `aria-sort` lo anuncia.
 // - Selección múltiple con casillas de formulario: cada casilla pertenece al formulario `selection.form`,
 //   así que la barra de lote envía los ids sin JavaScript propio. «Seleccionar todas» sí lo usa.
 // La tabla no trae textos: todo lo que se lee llega por props.

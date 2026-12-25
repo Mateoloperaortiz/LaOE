@@ -5,13 +5,13 @@ import { getCurrentTerm } from "@/modules/terms";
 import { seedMember } from "../factories";
 import { truncateAll } from "./db";
 
-// Lo que se comparte dentro de un render de servidor (DT-226 incisos b y e, ADR-121 regla 11).
-// `cache` de React solo guarda mientras el servidor de componentes pinta un request, y el `react` que
-// carga Vitest no es el de servidor: ahí `cache` llama siempre a la función. Por eso la cuenta se hace
-// en otro proceso, con la condición `react-server` que usa Next, que pinta componentes async con el
+// Lo que se comparte dentro de un render de servidor (DT-226 incisos b y e, ADR-121). `cache` de
+// React solo guarda mientras el servidor de componentes pinta un request, y el `react` que carga
+// Vitest no es el de servidor: ahí `cache` llama siempre a la función. Por eso la cuenta se hace en
+// otro proceso, con la condición `react-server` que usa Next, que pinta componentes async con el
 // servidor de componentes que Next trae adentro y cuenta lo que le llega a Postgres con el mismo
-// contador de las demás pruebas. Los componentes son de prueba; lo que llaman es el dominio de verdad,
-// por su `index.ts`, contra la base de la suite.
+// contador de las demás pruebas. Los componentes son de prueba; lo que llaman es el dominio de
+// verdad, por su `index.ts`, contra la base de la suite.
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const MARK = "@@lecturas ";

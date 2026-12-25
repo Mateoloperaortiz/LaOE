@@ -33,16 +33,16 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Matriz de caracterización de DT-008 (ADR-109 regla 3): qué deja cada camino de una asistencia
+// Matriz de caracterización de DT-008 (ADR-109): qué deja cada camino de una asistencia
 // (registro propio, organizador, decidir, cancelar la ocasión y excusa) en cada cambio de estado.
-// Las dos celdas que ADR-119 regla 5 cambió están dichas donde van: cancelar la ocasión audita cada
+// Las dos celdas que ADR-119 cambió están dichas donde van: cancelar la ocasión audita cada
 // asistencia que anula, y la excusa audita con el id de la asistencia.
 // Cada celda mira lo mismo: la fila (con quién la decidió y si quedó con fecha de decisión), el
 // ledger, la auditoría de la asistencia, sus eventos con nombre, clave y payload, el premio reservado
 // y el reto presencial. El lote de la consola tiene sus dos celdas: decide con el mismo `decide` que
 // la decisión suelta, y lo que le pasa (el motivo) llega por otro camino. Toda ocasión de la matriz
 // lleva un booster de la persona apuntado y un reto presencial, para que los dos ganchos del premio
-// (ADR-067 reglas 3 y 4) tengan algo que decidir en cada transición.
+// (ADR-067) tengan algo que decidir en cada transición.
 //
 // Lo que ya estaba cubierto y esta matriz no repite:
 // - participation-checkin.test.ts: el orden de las validaciones del registro propio, los errores de
@@ -306,7 +306,7 @@ const prize = (source: "CHALLENGE" | "CHECKIN", status: string, reason: string |
   reason,
 });
 
-/** Motivos automáticos con que el reto presencial cierra su entrega (ADR-067 regla 3, ADR-111). */
+/** Motivos automáticos con que el reto presencial cierra su entrega (ADR-111). */
 const notApproved = t("T-2579", { actividad: TITLE });
 const annulled = (motivo: string) => t("T-2580", { actividad: TITLE, motivo });
 const excusedDelivery = t("T-3205", { actividad: TITLE });
@@ -945,7 +945,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       payload: { ...facts(f, personId, source), reason: OCCASION_CANCEL_REASON },
     });
     expect(await effects(seen)).toEqual({
-      // ADR-119 regla 5: cada asistencia anulada queda auditada con su id, como una anulación suelta.
+      // ADR-119: cada asistencia anulada queda auditada con su id, como una anulación suelta.
       audit: [
         {
           action: "checkin.cancel",
@@ -972,10 +972,10 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
     });
   });
 
-  // ADR-119 regla 4: la transición valida el cambio ella misma, antes de escribir. Los cinco caminos
-  // validan antes con su propio error (T-676, T-601, T-2223), así que por los comandos públicos este
-  // rechazo no se alcanza: se prueba por el módulo interno, que es donde un llamador nuevo que olvide
-  // validar dejaría una excusada aprobada y con puntos.
+  // ADR-119: la transición valida el cambio ella misma, antes de escribir. Los cinco caminos
+  // validan antes con su propio error (T-676, T-601, T-2223), así que por los comandos públicos
+  // este rechazo no se alcanza: se prueba por el módulo interno, que es donde un llamador nuevo que
+  // olvide validar dejaría una excusada aprobada y con puntos.
   describe("la transición rechaza el cambio que la tabla no admite", () => {
     interface Refused {
       name: string;

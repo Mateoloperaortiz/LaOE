@@ -2,7 +2,7 @@ import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { t } from "@/shared/copy";
 import { listResources } from "./registry";
 
-// Lo que el actor puede crear (ADR-167 regla 2): el menú «Crear» de la barra superior y las acciones
+// Lo que el actor puede crear (ADR-167): el menú «Crear» de la barra superior y las acciones
 // de ⌘K salen de aquí. Cada entrada lleva a la pantalla que ya hace la tarea, con su formulario abierto,
 // y esa pantalla vuelve a exigir su permiso.
 // - ADMIN: cada recurso del kit con alta, una vez por pantalla (las ediciones se crean dentro de su

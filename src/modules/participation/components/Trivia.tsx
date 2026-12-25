@@ -6,8 +6,8 @@ import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import type { ChallengeSubmitReply, SubmitDenial } from "../gamification-types";
 
-// Trivia de un reto en Mi OE (ADR-067 regla 4): un envío, radios accesibles por pregunta y
-// requestId estable en sessionStorage para que un reintento sea replay y no doble entrega.
+// Trivia de un reto en Mi OE (ADR-067): un envío, radios accesibles por pregunta y requestId
+// estable en sessionStorage para que un reintento sea replay y no doble entrega.
 
 const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
   DISABLED: "T-2442",
@@ -82,7 +82,7 @@ export function Trivia({
           setMessage(t(ERROR_COPY[result.reason]));
         }
       } catch {
-        // La acción no respondió (ADR-118 regla 21): no es que falten respuestas.
+        // La acción no respondió (ADR-118): no es que falten respuestas.
         setMessage(t("T-3253"));
       }
     });

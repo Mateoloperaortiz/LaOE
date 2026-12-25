@@ -225,7 +225,7 @@ interface EditionRef {
   startsAt: Date;
 }
 
-/** Nombre y evento de varias ediciones por id (para etiquetar cargos de macroevento, ADR-060 regla 9). */
+/** Nombre y evento de varias ediciones por id (para etiquetar cargos de macroevento, ADR-060). */
 export async function listEditionRefs(
   ids: readonly string[],
   exec: Executor = getDb(),
@@ -507,7 +507,7 @@ const isForMembers = and(
   inArray(event.audience, ["PUBLIC", "MEMBERS"]),
 );
 
-/** El ICS personal (ADR-038 regla 12): ediciones publicadas públicas o de miembros. */
+/** El ICS personal (ADR-038): ediciones publicadas públicas o de miembros. */
 export const listMemberEditionsForIcs = cache(async (): Promise<PublicEdition[]> => {
   const rows = await getDb()
     .select(publicColumns)
@@ -537,7 +537,7 @@ export const findUpcomingEditionsForMembers = cache(
   },
 );
 
-/** La edición anterior del mismo macroevento, la que le pasa su empalme (ADR-197 regla 5). */
+/** La edición anterior del mismo macroevento, la que le pasa su empalme (ADR-197). */
 export async function previousEditionOf(editionId: string): Promise<EditionRef | null> {
   const db = getDb();
   const [current] = await db

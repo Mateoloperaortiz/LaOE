@@ -29,8 +29,8 @@ export const PASSWORD_MIN_LENGTH = 10;
 export const ACCESS_GRANT_TTL_MS = 60 * 60_000;
 export const LOGIN_MAX_PER_EMAIL = 10;
 export const LOGIN_MAX_PER_IP = 30;
-// Contraseñas equivocadas de quien ya tiene sesión (ADR-114, regla 2): los números del ingreso,
-// en una cuenta aparte.
+// Contraseñas equivocadas de quien ya tiene sesión (ADR-114): los números del ingreso, en una
+// cuenta aparte.
 export const PERSON_PASSWORD_MAX_FAILED = 10;
 export const PERSON_PASSWORD_WINDOW_MS = 15 * 60_000;
 
@@ -39,9 +39,9 @@ export function normalizeEmail(raw: string): string {
 }
 
 /**
- * Clave del contador de contraseñas equivocadas de quien tiene sesión (ADR-114, regla 2). Se guarda
- * donde el ingreso sin sesión guarda el correo y no puede ser uno: `normalizeEmail` nunca devuelve
- * una mayúscula, así que nadie sin sesión escribe ni cuenta esta clave.
+ * Clave del contador de contraseñas equivocadas de quien tiene sesión. Se guarda donde el ingreso
+ * sin sesión guarda el correo y no puede ser uno: `normalizeEmail` nunca devuelve una mayúscula,
+ * así que nadie sin sesión escribe ni cuenta esta clave.
  */
 export function personAttemptKey(personId: string): string {
   return `PERSON:${personId}`;
@@ -50,10 +50,10 @@ export function personAttemptKey(personId: string): string {
 const EMAIL_LOG_DIGEST_LENGTH = 16;
 
 /**
- * Resumen del correo para los registros (ADR-114, regla 5): lo que se escribe en lugar del correo que
- * alguien tecleó sin sesión. Es el mismo para el mismo correo, así que los intentos se siguen
- * correlacionando, y es un HMAC con la clave del servidor y un separador propio: sin la clave no se
- * recalcula, ni probando uno por uno los correos del roster. Sin clave no hay resumen.
+ * Resumen del correo para los registros: lo que se escribe en lugar del correo que alguien tecleó
+ * sin sesión. Es el mismo para el mismo correo, así que los intentos se siguen correlacionando, y
+ * es un HMAC con la clave del servidor y un separador propio: sin la clave no se recalcula, ni
+ * probando uno por uno los correos del roster. Sin clave no hay resumen.
  */
 export function emailLogDigest(secret: string, email: string): string {
   if (!secret) {
@@ -86,8 +86,8 @@ export function codeMatches(
 }
 
 /**
- * Intentos que trae un código nuevo sin pasar el tope acumulado del correo (ADR-113, regla 3): los
- * de siempre o, si son menos, los que le quedan al correo en la ventana. Cero es no emitir, y una
+ * Intentos que trae un código nuevo sin pasar el tope acumulado del correo (ADR-113): los de
+ * siempre o, si son menos, los que le quedan al correo en la ventana. Cero es no emitir, y una
  * cuenta que no es un número no da intentos: el tope falla cerrado.
  */
 export function otpAttemptBudget(failedInWindow: number): number {
@@ -96,16 +96,16 @@ export function otpAttemptBudget(failedInWindow: number): number {
 }
 
 /**
- * Hash de un reto señuelo (ADR-113, regla 2): tiene la forma de un SHA-256 y no sale de ningún
- * código, así que ninguno lo cumple.
+ * Hash de un reto señuelo: tiene la forma de un SHA-256 y no sale de ningún código, así que ninguno
+ * lo cumple.
  */
 export function decoyCodeHash(): string {
   return randomBytes(32).toString("hex");
 }
 
-// Contraseña propia (ADR-051, reglas 1 y 12). `N = 2^15` es un punto medio deliberado entre la
-// guía de OWASP y un contenedor de Railway que además atiende requests: `2^17` reserva más de
-// 128 MiB por hash y convierte el ingreso en un vector de agotamiento de memoria.
+// Contraseña propia. `N = 2^15` es un punto medio deliberado entre la guía de OWASP y un contenedor
+// de Railway que además atiende requests: `2^17` reserva más de 128 MiB por hash y convierte el
+// ingreso en un vector de agotamiento de memoria.
 const SCRYPT_N = 2 ** 15;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
@@ -158,8 +158,8 @@ export async function verifyPassword(stored: string, password: string): Promise<
 }
 
 /**
- * Gasta el mismo tiempo que una verificación real cuando no hay credencial, para que el ingreso
- * no distinga por tiempo a quien está en el roster de quien no (ADR-051, regla 10).
+ * Gasta el mismo tiempo que una verificación real cuando no hay credencial, para que el ingreso no
+ * distinga por tiempo a quien está en el roster de quien no.
  */
 export async function burnPasswordTime(): Promise<void> {
   const options = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM };
@@ -180,7 +180,7 @@ function fold(value: string): string {
 
 /**
  * Sin composición forzada ni rotación obligatoria (NIST 800-63B): solo longitud, lista corta de
- * comunes y nada que lleve el correo o el nombre de la persona (ADR-051, regla 11).
+ * comunes y nada que lleve el correo o el nombre de la persona.
  */
 export function checkPassword(password: string, context: PasswordContext): PasswordProblem | null {
   if (password.length < PASSWORD_MIN_LENGTH) {
@@ -200,7 +200,7 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   return null;
 }
 
-/** Token opaco del enlace de acceso: en base solo vive su `hashToken` (ADR-051, regla 3). */
+/** Token opaco del enlace de acceso: en base solo vive su `hashToken`. */
 export function generateAccessToken(): string {
   return randomBytes(32).toString("base64url");
 }
@@ -215,7 +215,7 @@ export function hashToken(token: string): string {
 
 /**
  * Destino después del ingreso o de un paso de seguridad: solo una pantalla de la aplicación, nunca
- * /ingresar ni /api (05-acceso.md). La ruta la decide `internalPath` (ADR-114, regla 1).
+ * /ingresar ni /api (05-acceso.md). La ruta la decide `internalPath`.
  */
 export function safeNextPath(input: unknown, fallback = "/app"): string {
   if (typeof input !== "string" || input.length > 2_000) {

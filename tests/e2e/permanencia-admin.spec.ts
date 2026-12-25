@@ -11,7 +11,7 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// Grupos de trabajo (ADR-036 regla 6): GH crea un grupo, importa miembros desde un CSV y siembra los
+// Grupos de trabajo (ADR-036): GH crea un grupo, importa miembros desde un CSV y siembra los
 // comités de trabajo; el líder del grupo entra al admin recortado y opera solo el suyo.
 
 test.describe("GH", () => {

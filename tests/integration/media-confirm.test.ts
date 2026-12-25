@@ -9,8 +9,9 @@ import { noisePng, uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Quién confirma qué clave (ADR-113 regla 5), por la interfaz pública de `content` y contra Garage en
-// local. El alcance lo declara quien llama; el comando decide con la clave, no con el propósito declarado.
+// Quién confirma qué clave (ADR-113), por la interfaz pública de `content` y contra Garage en
+// local. El alcance lo declara quien llama; el comando decide con la clave, no con el propósito
+// declarado.
 
 const keys: string[] = [];
 

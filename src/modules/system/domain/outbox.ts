@@ -23,7 +23,7 @@ export async function listOutbox(state: OutboxState, limit = 50): Promise<Outbox
     .limit(limit);
 }
 
-/** Trabajos que agotaron sus intentos (tablero del admin, ADR-037 regla 11). */
+/** Trabajos que agotaron sus intentos (tablero del admin, ADR-037). */
 export async function countDeadLetters(): Promise<number> {
   const [row] = await getDb()
     .select({ n: count() })
@@ -33,9 +33,9 @@ export async function countDeadLetters(): Promise<number> {
 }
 
 /**
- * Vuelve a poner en cola una fila en dead letter; auditado. Si su clave de deduplicación ya la ocupa otro
- * pendiente, no la reencola: la da por atendida, porque ese pendiente hace el mismo trabajo, y la
- * auditoría del reintento lo nombra (ADR-113 regla 8).
+ * Vuelve a poner en cola una fila en dead letter; auditado. Si su clave de deduplicación ya la
+ * ocupa otro pendiente, no la reencola: la da por atendida, porque ese pendiente hace el mismo
+ * trabajo, y la auditoría del reintento lo nombra (ADR-113).
  */
 export async function retryDeadLetter(
   ctx: CommandContext,

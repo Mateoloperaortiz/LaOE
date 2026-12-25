@@ -8,13 +8,13 @@ import {
   moduleInterfaces,
 } from "../../scripts/lib/module-interface-metrics";
 
-// El `index.ts` de un módulo es su interfaz pública (ADR-080 regla 1) y exporta lo que se usa afuera:
+// El `index.ts` de un módulo es su interfaz pública (ADR-080) y exporta lo que se usa afuera:
 // lo que importa por nombre un archivo de `src`, `scripts` o `.railway` de fuera del módulo, o un
 // componente del propio módulo, que no puede importar `domain/` (regla `componentes-sin-servidor`).
 // Los tipos siguen el mismo criterio. Esta prueba lee el código y lo vigila: por cada módulo de
 // `src/modules` saca los nombres que su `index.ts` exporta y que nadie de producción importa así, y
 // los compara con `EXCEPTIONS`. Un nombre nuevo sin consumidor la pone en rojo, y una excepción que
-// sobra también (ADR-125 reglas 1 y 5). Lo que importa una prueba no cuenta como uso: decide la clase.
+// sobra también (ADR-125). Lo que importa una prueba no cuenta como uso: decide la clase.
 //
 // La poda del ciclo 13 cerró (spec #238, DT-012): lo que no importaba nadie de afuera, ni las
 // pruebas, salió de los `index.ts`, y la lista dejó de admitirlo. Un nombre así no se exporta: se
@@ -225,7 +225,7 @@ function classOf(found: ModuleInterface, name: string): FoundClass {
 /**
  * Lo que separa a la lista del código, una frase por caso; vacío cuando coinciden. Falla cerrado:
  * una clase que no espera una decisión se rechaza, aunque sus nombres coincidan con el código, y un
- * nombre que no importa nadie de afuera no tiene clase donde entrar (ADR-125 regla 5).
+ * nombre que no importa nadie de afuera no tiene clase donde entrar.
  */
 function mismatches(modules: ModuleInterface[], exceptions: WrittenExceptions): string[] {
   const problems: string[] = [];
@@ -300,12 +300,12 @@ function knipObject(config: unknown): Record<string, unknown> {
 }
 
 /**
- * Las opciones que `knip.ts` puede traer, cada una con su razón: por qué está y por qué no le quita a
- * knip el `index.ts` de un módulo. Van las claves a cualquier profundidad, con la ruta de las que las
- * contienen. Una opción nueva pone la prueba en rojo hasta que entre acá con la suya, y una que
- * `knip.ts` ya no trae, también: así no pasa callada la que apaga el análisis sin nombrar un archivo
- * (`exclude`, `rules`) ni la que trae sus propios patrones (un plugin, `ignore`, `workspaces`). La
- * prueba no juzga la razón: la lee quien revisa el diff (ADR-125 regla 3).
+ * Las opciones que `knip.ts` puede traer, cada una con su razón: por qué está y por qué no le quita
+ * a knip el `index.ts` de un módulo. Van las claves a cualquier profundidad, con la ruta de las que
+ * las contienen. Una opción nueva pone la prueba en rojo hasta que entre acá con la suya, y una que
+ * `knip.ts` ya no trae, también: así no pasa callada la que apaga el análisis sin nombrar un
+ * archivo (`exclude`, `rules`) ni la que trae sus propios patrones (un plugin, `ignore`,
+ * `workspaces`). La prueba no juzga la razón: la lee quien revisa el diff.
  */
 const KNIP_OPTIONS: Record<string, string> = {
   entry:
@@ -326,8 +326,7 @@ const KNIP_OPTIONS: Record<string, string> = {
  * ahí sin que expandir el patrón lo muestre: negando su carpeta (`!src/modules/terms`), con una
  * sintaxis que el glob de knip expande y el de Node no (`!src/modules/(terms|zz)/**`), o dejando de
  * incluirlo (`src/modules/!(terms)/**`). Por eso `project` no se interpreta: se compara entero con
- * esta lista. Quien lo cambie cambia la lista en el mismo diff, y ahí lo lee quien revisa (ADR-125
- * regla 3).
+ * esta lista. Quien lo cambie cambia la lista en el mismo diff, y ahí lo lee quien revisa.
  */
 const KNIP_PROJECT = [
   "src/**/*.{ts,tsx,css}",
@@ -449,13 +448,13 @@ function staysOutOfSrc(pattern: string): boolean {
 }
 
 /**
- * Lo que separa a `knip.ts` de la lista, una frase por caso; vacío cuando coinciden. knip no analiza
- * los exports de una entrada, así que el `index.ts` de un módulo es entrada solo si tiene nombres en
- * la clase `competition`: los marcaría en cuanto saliera. Ninguna otra clase deja a un módulo de
- * entrada, tampoco una que la lista no admite. Y fuera de `entry` ningún texto de la configuración
- * alcanza el `index.ts` de un módulo, salvo el `project` que lo incluye: la entrada de un plugin o
- * de un workspace, `ignore`, `ignoreIssues` y un `project` que lo niega también lo sacan del
- * análisis (ADR-125 reglas 3 y 5).
+ * Lo que separa a `knip.ts` de la lista, una frase por caso; vacío cuando coinciden. knip no
+ * analiza los exports de una entrada, así que el `index.ts` de un módulo es entrada solo si tiene
+ * nombres en la clase `competition`: los marcaría en cuanto saliera. Ninguna otra clase deja a un
+ * módulo de entrada, tampoco una que la lista no admite. Y fuera de `entry` ningún texto de la
+ * configuración alcanza el `index.ts` de un módulo, salvo el `project` que lo incluye: la entrada
+ * de un plugin o de un workspace, `ignore`, `ignoreIssues` y un `project` que lo niega también lo
+ * sacan del análisis.
  */
 function entryMismatches(
   config: unknown,

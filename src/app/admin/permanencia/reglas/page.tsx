@@ -31,8 +31,8 @@ import {
   saveRuleAction,
 } from "./actions";
 
-// Tablas de permanencia (ADR-036 regla 3): la general de GH y las 27 de comité en una vista, con
-// sumas frente al nominal, copia, referencia, comentario, bloqueo y vista previa del impacto.
+// Tablas de permanencia (ADR-036): la general de GH y las 27 de comité en una vista, con sumas
+// frente al nominal, copia, referencia, comentario, bloqueo y vista previa del impacto.
 
 export const metadata: Metadata = { title: t("T-710") };
 

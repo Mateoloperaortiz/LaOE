@@ -77,14 +77,14 @@ export async function findTermContaining(
 
 /**
  * El término que contiene un día, leído por el pool y compartido dentro de un render de servidor
- * (ADR-121 regla 11): el layout, la página y el título de un mismo request preguntan por el término
- * de hoy cada uno por su lado. La clave es el día, un texto, así que dos llamadas del mismo render
+ * (ADR-121): el layout, la página y el título de un mismo request preguntan por el término de hoy
+ * cada uno por su lado. La clave es el día, un texto, así que dos llamadas del mismo render
  * coinciden aunque cada una arme su propia fecha. Fuera de un render (un trabajo, un script, una
  * action antes de volver a pintar, una prueba) `cache` no guarda nada y cada llamada consulta.
  */
 const termContainingForRender = cache((date: string) => findTermContaining(date));
 
-/** El término de hoy en Bogotá (ADR-004), o null si ninguno lo contiene. */
+/** El término de hoy en Bogotá, o null si ninguno lo contiene. */
 export async function getCurrentTerm(now = new Date(), exec?: Executor): Promise<TermRow | null> {
   const date = todayKey(now);
   // Una transacción lee por su conexión y ve lo que ella misma escribió: eso no se comparte.
@@ -124,9 +124,9 @@ function toValues(input: TermInput) {
 }
 
 /**
- * El candado del calendario de términos (ADR-118 regla 26): crear y editar comprueban el solape y
- * escriben con él tomado, así que dos altas a la vez no dejan un mismo día en dos términos. Va antes
- * que la fila de cualquier término y dura hasta que termina la transacción.
+ * El candado del calendario de términos (ADR-118): crear y editar comprueban el solape y escriben
+ * con él tomado, así que dos altas a la vez no dejan un mismo día en dos términos. Va antes que la
+ * fila de cualquier término y dura hasta que termina la transacción.
  */
 async function lockTermCalendar(tx: Tx): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('term-calendar', 0))`);
@@ -286,7 +286,7 @@ export async function lockOpenTermForClosing(tx: Tx, termId: string): Promise<Te
   return lockOpenTermPoints(tx, termId, "exclusive");
 }
 
-/** Estampa el cierre de puntos (ADR-004): desde ahí el ledger del término no acepta entradas. Sin reapertura. */
+/** Estampa el cierre de puntos: desde ahí el ledger del término no acepta entradas. Sin reapertura. */
 export async function closeTermPoints(
   ctx: CommandContext,
   id: string,
@@ -311,9 +311,8 @@ export async function closeTermPoints(
 }
 
 /**
- * Estampa el cierre de permanencia (ADR-036 regla 9): exige los puntos cerrados; sin reapertura. Toma
- * la fila del término antes de leerla, como el cierre de puntos: un segundo cierre espera y recibe
- * T-808 (ADR-118 regla 27).
+ * Estampa el cierre de permanencia: exige los puntos cerrados; sin reapertura. Toma la fila del
+ * término antes de leerla, como el cierre de puntos: un segundo cierre espera y recibe T-808.
  */
 export async function closeTermPermanence(
   ctx: CommandContext,

@@ -34,8 +34,8 @@ export function tList<const Code extends CopyCode>(code: Code): CopyList<Code> {
 }
 
 /**
- * Las etiquetas de un enum por valor: `tLabels("T-597", CHECK_IN_STATUSES)[status]` (ADR-126 regla 3).
- * No compila si la lista y el enum no tienen el mismo largo, ni si el enum no es una tupla. Verifica
+ * Las etiquetas de un enum por valor: `tLabels("T-597", CHECK_IN_STATUSES)[status]` (ADR-126). No
+ * compila si la lista y el enum no tienen el mismo largo, ni si el enum no es una tupla. Verifica
  * el largo, no el orden: la pieza de cada valor es la de su posición.
  */
 export function tLabels<const Code extends CopyCode, const Values extends readonly string[]>(

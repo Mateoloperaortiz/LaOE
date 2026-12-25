@@ -25,7 +25,7 @@ export function Imagen({
   className = "",
   priority = false,
 }: Props) {
-  // La variante completa no es un ancho del `srcset` (ADR-114 regla 8): se entrega cuando no hay otra.
+  // La variante completa no es un ancho del `srcset` (ADR-114): se entrega cuando no hay otra.
   const widths = widthVariants(asset.variants).map((variant) => variant.width);
   const largest = widths.length > 0 ? Math.max(...widths) : undefined;
   return (

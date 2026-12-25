@@ -126,7 +126,7 @@ describe("medios", () => {
     expect(await processMedia(id)).toBe("ready");
     [asset] = await getDb().select().from(mediaAsset).where(eq(mediaAsset.id, id));
     expect(asset).toMatchObject({ status: "READY", width: 1200, height: 800, error: null });
-    // 1600 agrandaría; `full` es la completa, que se entrega en lugar del original (ADR-114 regla 8).
+    // 1600 agrandaría; `full` es la completa, que se entrega en lugar del original (ADR-114).
     expect(Object.keys(asset?.variants ?? {}).sort()).toEqual(["full", "w480", "w960"]);
     for (const variant of Object.values(asset?.variants ?? {})) {
       keys.push(variant.key);
@@ -223,8 +223,8 @@ describe("medios", () => {
   });
 
   it("un medio alto y angosto queda listo con cada variante dentro del tope de píxeles de salida", async () => {
-    // 1600 × 16.000 con transparencia: 25,6 megapíxeles que pasan el tope de entrada y el presupuesto
-    // de memoria. Reducir a un ancho no le acotaba el alto (DT-107, ADR-119 regla 10).
+    // 1600 × 16.000 con transparencia: 25,6 megapíxeles que pasan el tope de entrada y el
+    // presupuesto de memoria. Reducir a un ancho no le acotaba el alto (ADR-119).
     const png = await sharp({
       create: {
         width: 1600,

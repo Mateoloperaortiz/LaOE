@@ -105,9 +105,9 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
     const personId = await seedMember("baja.espera@eafit.edu.co");
     const [before] = await membershipsOf(personId);
     if (!before) throw new Error("sin membresía");
-    // El otro escritor es sintético: cambia el estado sin tomar el consultivo de la persona, que hoy
-    // toman todos los comandos que escriben esta fila (ADR-120 regla 3). Así lo único que hace
-    // esperar a la baja es el `for update` de `lockMembership`.
+    // El otro escritor es sintético: cambia el estado sin tomar el consultivo de la persona, que
+    // hoy toman todos los comandos que escriben esta fila (ADR-120). Así lo único que hace esperar
+    // a la baja es el `for update` de `lockMembership`.
     const held = await holdTransaction((tx) =>
       tx.update(membership).set({ status: "INACTIVE" }).where(eq(membership.id, before.id)),
     );

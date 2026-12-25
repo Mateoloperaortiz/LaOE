@@ -60,8 +60,8 @@ import {
   rotatingAction,
 } from "./actions";
 
-// Consola de la ocasión (ADR-035 reglas 4, 6, 7, 15 y 16): QR con el código rotativo, contador en vivo,
-// pendientes, alta manual, ciclo de vida y score por comité. UI a medida sobre el mismo kit visual.
+// Consola de la ocasión (ADR-035): QR con el código rotativo, contador en vivo, pendientes, alta
+// manual, ciclo de vida y score por comité. UI a medida sobre el mismo kit visual.
 
 export async function generateMetadata({
   params,

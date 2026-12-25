@@ -17,7 +17,7 @@ registerHandler("system.backup-check", async (_payload, ctx) => {
   }
 });
 
-// Al anonimizar a una persona se van sus vistas guardadas, también las compartidas (ADR-170 regla 1).
+// Al anonimizar a una persona se van sus vistas guardadas, también las compartidas (ADR-170).
 onEvent(personAnonymized, async ({ personId }, ctx) => {
   const deleted = await deleteSavedViewsOf(personId);
   ctx.log.info({ deleted }, "vistas guardadas borradas");

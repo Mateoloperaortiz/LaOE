@@ -21,9 +21,10 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
 
-// Reservar desde Mi OE (ADR-191 regla 5) y verlo en la Operación (regla 4): el miembro de pruebas es
-// dirección logística de un comité sintético con el permiso de la VP; reserva con el carrito, «Hoy» le
-// recuerda recoger y, como VP por un momento, ve la reserva en la línea de tiempo y en el Calendario.
+// Reservar desde Mi OE (ADR-191) y verlo en la Operación: el miembro de pruebas es dirección
+// logística de un comité sintético con el permiso de la VP; reserva con el carrito, «Hoy» le
+// recuerda recoger y, como VP por un momento, ve la reserva en la línea de tiempo y en el
+// Calendario.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 

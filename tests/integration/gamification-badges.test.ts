@@ -53,9 +53,9 @@ import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Colección de insignias (ADR-067 reglas 9, 10, 15 y 17): los hechos que sostienen cada familia,
-// el desbloqueo idempotente con su booster, la revocación cuando el hecho desaparece, destacadas,
-// ediciones especiales y el flujo completo por el outbox (push + línea de tiempo).
+// Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
+// idempotente con su booster, la revocación cuando el hecho desaparece, destacadas, ediciones
+// especiales y el flujo completo por el outbox (push + línea de tiempo).
 
 const db = () => getDb();
 

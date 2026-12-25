@@ -33,9 +33,9 @@ import { resolveMemberContext } from "./member-context";
 import type { RewardRow } from "./rewards";
 import { releaseReward } from "./rewards";
 
-// Retos relámpago (ADR-067 reglas 1, 2, 3 y 15): el editor del admin escribe borradores; publicar
-// congela formato, público, premio, umbral, preguntas y ocasión. Las lecturas del miembro son
-// proyecciones explícitas: `correctIndex` nunca sale antes del cierre.
+// Retos relámpago (ADR-067): el editor del admin escribe borradores; publicar congela formato,
+// público, premio, umbral, preguntas y ocasión. Las lecturas del miembro son proyecciones
+// explícitas: `correctIndex` nunca sale antes del cierre.
 
 export type ChallengeRow = typeof challenge.$inferSelect;
 type ChallengeQuestionRow = typeof challengeQuestion.$inferSelect;
@@ -207,8 +207,8 @@ export async function createChallenge(
 }
 
 /**
- * Edición congelada (ADR-067 regla 3): en DRAFT se reemplaza todo; publicado o cerrado solo
- * cambian título y descripción. Un reto cancelado ya no se edita.
+ * Edición congelada: en DRAFT se reemplaza todo; publicado o cerrado solo cambian título y
+ * descripción. Un reto cancelado ya no se edita.
  */
 export async function updateChallenge(
   ctx: CommandContext,
@@ -325,8 +325,8 @@ export async function publishChallenge(
 }
 
 /**
- * Cancelación (ADR-067 regla 17): libera las reservas pendientes y marca sus entregas REJECTED
- * con el motivo automático T-2581; los premios ya entregados se conservan (se anulan uno a uno).
+ * Cancelación: libera las reservas pendientes y marca sus entregas REJECTED con el motivo
+ * automático T-2581; los premios ya entregados se conservan (se anulan uno a uno).
  */
 export async function cancelChallenge(
   ctx: CommandContext,
@@ -655,8 +655,8 @@ export async function getChallengeAdmin(
   };
 }
 
-// Boosters y campañas que aplican a un reto (ADR-067 reglas 8 y 9): el booster lo elige el miembro
-// sobre el reto o sobre la ocasión vinculada; la campaña la activa GH sobre cualquiera de los dos.
+// Boosters y campañas que aplican a un reto: el booster lo elige el miembro sobre el reto o sobre
+// la ocasión vinculada; la campaña la activa GH sobre cualquiera de los dos.
 
 /** Booster propio, vigente y apuntado al reto (o a su ocasión): prioriza el del reto. */
 export async function findTargetedBooster(
@@ -940,9 +940,9 @@ async function boosterKindsFor(
 }
 
 /**
- * Los retos del término que la persona puede ver: publicados (programados, abiertos o cerrados),
- * de su público. Los cerrados se conservan solo si participó o cerraron hace menos de 30 días.
- * El público se resuelve acá, con el término de los retos (ADR-122 regla 6): quien llama no lo arma.
+ * Los retos del término que la persona puede ver: publicados (programados, abiertos o cerrados), de
+ * su público. Los cerrados se conservan solo si participó o cerraron hace menos de 30 días. El
+ * público se resuelve acá, con el término de los retos (ADR-122): quien llama no lo arma.
  */
 export async function listChallengesForMember(
   personId: string,
@@ -984,8 +984,8 @@ export async function listChallengesForMember(
 
 /**
  * El detalle de un reto publicado, o null si no existe o la persona no es de su público. El público
- * se resuelve con el término del reto, como en los comandos, y no con el vigente (ADR-067 regla 2,
- * ADR-122 regla 6): un reto por comités de otro término es de quien era de esos comités entonces.
+ * se resuelve con el término del reto, como en los comandos, y no con el vigente: un reto por
+ * comités de otro término es de quien era de esos comités entonces.
  */
 export async function getChallengeForMember(
   id: string,

@@ -170,10 +170,10 @@ export function generatedTexts(source: string): Record<string, string> {
 }
 
 /**
- * Los códigos cuyo texto trae las mismas piezas que antes en otro orden (DT-365, ADR-128 regla 9).
- * El código lee cada pieza de una lista por su posición: `tLabels` y la tabla de pares comparan
- * largos y posiciones, no redacciones, así que una lista reordenada le cambia la etiqueta a cada
- * valor sin que nada falle. No ve el reorden que además cambia una redacción o suma una pieza.
+ * Los códigos cuyo texto trae las mismas piezas que antes en otro orden (ADR-128). El código lee
+ * cada pieza de una lista por su posición: `tLabels` y la tabla de pares comparan largos y
+ * posiciones, no redacciones, así que una lista reordenada le cambia la etiqueta a cada valor sin
+ * que nada falle. No ve el reorden que además cambia una redacción o suma una pieza.
  */
 export function reorderedLists(
   before: Readonly<Record<string, string>>,

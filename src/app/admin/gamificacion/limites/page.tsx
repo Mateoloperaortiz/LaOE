@@ -11,8 +11,8 @@ import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { saveLimitsAction } from "./actions";
 
-// Límites y activación (ADR-067 regla 15): topes diario/semanal, premios por defecto y la
-// bandera `gamification.enabled`, todo en app_config con auditoría.
+// Límites y activación (ADR-067): topes diario/semanal, premios por defecto y la bandera
+// `gamification.enabled`, todo en app_config con auditoría.
 
 export const metadata: Metadata = { title: tList("T-2405")[5] };
 

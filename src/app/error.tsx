@@ -6,7 +6,7 @@ import { AccessFrame } from "./_ui/AccessFrame";
 type Props = { reset: () => void };
 
 // Error del servidor fuera de las áreas: reemplaza todo lo que va debajo del layout raíz. /admin y
-// /app tienen el suyo, que conserva su navegación (ADR-122 regla 19).
+// /app tienen el suyo, que conserva su navegación (ADR-122).
 export default function ErrorPage({ reset }: Props) {
   return (
     <AccessFrame>

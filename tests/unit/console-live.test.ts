@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { afterPoll, showsAsCurrent } from "@/modules/participation/components/console-live";
 
-// Qué muestra como vigente la consola en vivo según cómo terminó su último sondeo (ADR-122 regla 14).
+// Qué muestra como vigente la consola en vivo según cómo terminó su último sondeo (ADR-122).
 
 describe("vigencia de lo que muestra la consola en vivo", () => {
   const code = { secondsLeft: 12 };

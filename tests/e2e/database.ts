@@ -63,7 +63,7 @@ export async function saveSnapshot(
 /**
  * Restaura en una transacción; las claves foráneas de la foto ya fueron verificadas al crearla.
  *
- * Borra y vuelve a llenar en vez de truncar (DT-111, ADR-116 regla 21). `TRUNCATE` le crea un
+ * Borra y vuelve a llenar en vez de truncar (ADR-116). `TRUNCATE` le crea un
  * archivo nuevo a cada tabla, a su TOAST y a cada índice: 759 por restauración y unos 168.000 por
  * corrida. Cuando Postgres cierra el checkpoint que los recoge, la restauración siguiente no avanza
  * y el escenario agota su tiempo en la preparación. `DELETE` no crea ninguno.

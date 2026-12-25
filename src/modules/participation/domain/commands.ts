@@ -65,7 +65,7 @@ export async function createOccasionAs(
   input: OccasionInput,
 ): Promise<{ id: string; publicId: string }> {
   const context = await resolveOccasionContext(input.startsAt);
-  // Sin encuesta explícita, una actividad toma la encuesta por defecto de GH (ADR-038 regla 13).
+  // Sin encuesta explícita, una actividad toma la encuesta por defecto de GH (ADR-038).
   const surveyFormId =
     input.surveyFormId ??
     (input.kind === "ACTIVITY" ? await getConfig("survey.defaultFormId") : null);
@@ -83,7 +83,7 @@ export async function updateOccasionAs(
   return runCommand(actor, (ctx) => updateOccasion(ctx, id, input, context));
 }
 
-/** `opener` dice si quien abre es ADMIN: un líder abre solo la ocasión sin puntos (ADR-122 regla 2). */
+/** `opener` dice si quien abre es ADMIN: un líder abre solo la ocasión sin puntos (ADR-122). */
 export function openOccasionAs(actor: Actor, id: string, opener: OccasionOpener): Promise<void> {
   return runCommand(actor, (ctx) => openOccasion(ctx, id, opener));
 }
@@ -181,7 +181,7 @@ export async function decideCheckInAs(
   return runCommand(actor, (ctx) => decideCheckIn(ctx, input, { settings }));
 }
 
-/** `occasionId` es la ocasión desde cuya consola se decide el lote (ADR-122 regla 1). */
+/** `occasionId` es la ocasión desde cuya consola se decide el lote. */
 export async function decideManyAs(
   actor: Actor & { personId: string },
   occasionId: string,
@@ -245,7 +245,7 @@ export async function closeTermPointsAs(
     if (openOccasions > 0) {
       throw new DomainError(t("T-646", { n: openOccasions }));
     }
-    // ADR-067 regla 13: entregas de retos pendientes y premios reservados bloquean el cierre.
+    // ADR-067: entregas de retos pendientes y premios reservados bloquean el cierre.
     const pending = await countPendingGamification(termId, ctx.tx);
     if (pending.pendingParticipations > 0 || pending.reservedRewards > 0) {
       throw new DomainError(

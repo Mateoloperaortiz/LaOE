@@ -1,5 +1,5 @@
-// Reglas puras de la ocasión (ADR-006, ADR-035 regla 4): ciclo de vida, ventana de check-in y qué
-// campos se congelan al abrir.
+// Reglas puras de la ocasión (ADR-006, ADR-035): ciclo de vida, ventana de check-in y qué campos se
+// congelan al abrir.
 
 export type OccasionStatus = "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
 export type OccasionKind = "ACTIVITY" | "ASSEMBLY" | "EDITION_SESSION";
@@ -35,7 +35,7 @@ export const OCCASION_CATEGORIES = [
   "INDUCTION",
 ] as const satisfies readonly OccasionCategory[];
 
-/** Una asamblea citada con menos de tres días hábiles (Regl. art. 15 par. 1; ADR-060 regla 13). */
+/** Una asamblea citada con menos de tres días hábiles (Regl. art. 15 par. 1; ADR-060). */
 export function isShortNotice(createdAt: Date, startsAt: Date, businessDays = 3): boolean {
   let cursor = new Date(createdAt);
   let counted = 0;

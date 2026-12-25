@@ -451,9 +451,9 @@ describe("Sudoku con la solución en el servidor", () => {
     const personId = await seedMember("sudoku.espera-cierre@eafit.edu.co");
     const run = await openRun(personId, { difficulty: "MEDIUM" });
     const { solution } = await rowOf(run.id);
-    // El otro escritor es sintético: da la partida por vencida sin tomar el consultivo de la persona,
-    // que hoy toman todos los comandos del Sudoku y por eso cubre a la prueba de arriba. Así lo único
-    // que hace esperar al cierre es el `for update` de la partida (DT-335).
+    // El otro escritor es sintético: da la partida por vencida sin tomar el consultivo de la
+    // persona, que hoy toman todos los comandos del Sudoku y por eso cubre a la prueba de arriba.
+    // Así lo único que hace esperar al cierre es el `for update` de la partida.
     const held = await holdTransaction((tx) =>
       tx
         .update(sudokuRun)

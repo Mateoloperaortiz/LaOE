@@ -1,6 +1,6 @@
-// Favoritos y Recientes de la barra lateral (ADR-167 regla 3): la lógica pura, para probarla sin
-// navegador. Son una comodidad de cada persona en su navegador (`localStorage`), como recoger la barra:
-// no viajan a la casa ni a otro equipo. Las vistas guardadas, que sí se comparten, van en la base.
+// Favoritos y Recientes de la barra lateral (ADR-167): la lógica pura, para probarla sin navegador.
+// Son una comodidad de cada persona en su navegador (`localStorage`), como recoger la barra: no
+// viajan a la casa ni a otro equipo. Las vistas guardadas, que sí se comparten, van en la base.
 
 export type PinnedPage = { href: string; label: string };
 

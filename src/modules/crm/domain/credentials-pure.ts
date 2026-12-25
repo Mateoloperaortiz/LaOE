@@ -1,5 +1,5 @@
-// El enlace de LinkedIn para agregar una credencial como licencia o certificación (ADR-171 regla 4).
-// La casa no se conecta con LinkedIn: arma el enlace y la persona lo abre.
+// El enlace de LinkedIn para agregar una credencial como licencia o certificación (ADR-171). La
+// casa no se conecta con LinkedIn: arma el enlace y la persona lo abre.
 
 export function linkedInAddUrl(input: {
   title: string;

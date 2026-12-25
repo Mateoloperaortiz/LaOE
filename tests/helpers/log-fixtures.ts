@@ -1,7 +1,7 @@
 import { logger } from "@/shared/log";
 
 // Lo que comparten las pruebas del registro que miran por dónde sale el valor de una consulta
-// (DT-400, ADR-129 regla 12). Lo que captura las líneas y lee su `err` vive en `./logs`.
+// (ADR-129). Lo que captura las líneas y lee su `err` vive en `./logs`.
 
 /** El valor de una consulta: lo que no debe llegar al registro. */
 export const VALUE = "miembro-481516@example.test";

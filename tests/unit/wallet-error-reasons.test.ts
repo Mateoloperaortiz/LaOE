@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { issueError } from "@/modules/wallet/domain/failure";
 import { WalletError } from "@/shared/adapters/wallet-error";
 
-// DT-312, inciso 4 (ADR-123 regla 24): el adaptador compartido declara solo sus motivos, y los que
-// solo conoce la emisión viven en el módulo `wallet`, que los lanza por su fábrica. Es una regla de
+// DT-312, inciso 4 (ADR-123): el adaptador compartido declara solo sus motivos, y los que solo
+// conoce la emisión viven en el módulo `wallet`, que los lanza por su fábrica. Es una regla de
 // tipos: la sostiene el compilador (`npm run typecheck` falla si una línea marcada deja de ser un
 // error), y acá queda además que el error que sale es el mismo de siempre.
 vi.mock("@/modules/identity", async () => {

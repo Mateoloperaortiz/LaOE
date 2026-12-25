@@ -10,8 +10,8 @@ import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 
-// La junta del semestre y sus comités de trabajo (ADR-194): solo ADMIN, porque lleva nombres; el panel
-// de la junta (`/admin/junta`) sigue siendo de agregados para BOARD (ADR-036 regla 12).
+// La junta del semestre y sus comités de trabajo (ADR-194): solo ADMIN, porque lleva nombres; el
+// panel de la junta (`/admin/junta`) sigue siendo de agregados para BOARD (ADR-036).
 
 const [title] = tList("T-5078");
 export const metadata: Metadata = { title };

@@ -25,8 +25,9 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Lo que se entrega de un medio (ADR-114 regla 8), por la interfaz pública de `content` y contra Garage
-// en local: se sube como sube el navegador, se procesa por el outbox y se descarga lo que firma el 302.
+// Lo que se entrega de un medio (ADR-114), por la interfaz pública de `content` y contra Garage en
+// local: se sube como sube el navegador, se procesa por el outbox y se descarga lo que firma el
+// 302.
 
 const keys: string[] = [];
 
@@ -118,8 +119,8 @@ const NONE = { exif: false, xmp: false, phone: false };
 const WIDTHS = [null, 1, 96, 479, 480, 700, 960, 1600, 9999, 0, -5, 0.5, Number.NaN, Infinity];
 
 /**
- * Deja un medio como quedaba procesado antes de ADR-114 regla 8: listo, con sus variantes de ancho y
- * sin la completa. No hay comando que produzca ese estado: es el de las filas que ya existen.
+ * Deja un medio como quedaba procesado antes de ADR-114: listo, con sus variantes de ancho y sin la
+ * completa. No hay comando que produzca ese estado: es el de las filas que ya existen.
  */
 async function asProcessedBefore(id: string): Promise<void> {
   const { full, ...ladder } = (await assetOf(id)).variants;

@@ -18,8 +18,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { deleteFieldAction, moveFieldAction, saveActionsAction, saveFieldAction } from "./actions";
 
-// Constructor de un formulario (ADR-037 regla 3): campos tipados con orden y panel por URL, acciones
-// de cada respuesta y enlace público. Los datos generales se editan en el listado del kit.
+// Constructor de un formulario (ADR-037): campos tipados con orden y panel por URL, acciones de
+// cada respuesta y enlace público. Los datos generales se editan en el listado del kit.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

@@ -3,10 +3,10 @@ import type { CommandContext } from "@/db/tx";
 import { committeeMembership, committeeRepresentative } from "../schema";
 import { endRoles } from "./committee-role-assignments";
 
-// Cierre de una pertenencia a un comité (ADR-118 regla 6): un solo sitio sella `leftAt`, cierra los
-// cargos vivos y retira la representación ante la Asamblea Directiva. Lo usan todos los caminos que
+// Cierre de una pertenencia a un comité (ADR-118): un solo sitio sella `leftAt`, cierra los cargos
+// vivos y retira la representación ante la Asamblea Directiva. Lo usan todos los caminos que
 // cierran una pertenencia: el cambio de comités, la salida por el cierre de permanencia, la baja y
-// la anonimización. No recalcula las asambleas ya cerradas (decisión abierta 39).
+// la anonimización. No recalcula las asambleas ya cerradas.
 
 interface ClosingMembership {
   id: string;

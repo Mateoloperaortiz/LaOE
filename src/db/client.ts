@@ -6,10 +6,10 @@ import { markConnectionFailure, printableError } from "@/shared/lib/error-saniti
 import { logger } from "@/shared/log";
 
 // Next imprime con `console.error` el error que una action o una ruta dejan escapar, y lo hace
-// antes de avisarle a `onRequestError` (ADR-120 regla 12). Un error de consulta impreso así trae sus
-// valores tres veces: en el mensaje, en `params` y en el `detail` de su causa. Con esto, quien lo
-// imprima, Next o cualquier `console.error`, escribe en su lugar la copia que se puede escribir. El
-// error no cambia: el serializador del registro sigue leyendo sus `params` para recortarlos.
+// antes de avisarle a `onRequestError` (ADR-120). Un error de consulta impreso así trae sus valores
+// tres veces: en el mensaje, en `params` y en el `detail` de su causa. Con esto, quien lo imprima,
+// Next o cualquier `console.error`, escribe en su lugar la copia que se puede escribir. El error no
+// cambia: el serializador del registro sigue leyendo sus `params` para recortarlos.
 Object.defineProperty(DrizzleQueryError.prototype, Symbol.for("nodejs.util.inspect.custom"), {
   configurable: true,
   writable: true,
@@ -41,10 +41,10 @@ type ConnectCallback = (
 
 /**
  * El pool de la casa. Todo fallo al abrir o prestar una conexión sale de él marcado con a dónde iba
- * (ADR-123 regla 16): solo acá se sabe que el error es de una conexión y contra qué host, y con esa
- * marca el registro le quita el host configurado, vaya o no entre comillas. `pool.query` y Drizzle
- * piden la conexión por `connect`, con callback o con promesa, así que basta redefinirlo. El error
- * es el mismo: quien lo recibe lo sigue leyendo igual.
+ * (ADR-123): solo acá se sabe que el error es de una conexión y contra qué host, y con esa marca el
+ * registro le quita el host configurado, vaya o no entre comillas. `pool.query` y Drizzle piden la
+ * conexión por `connect`, con callback o con promesa, así que basta redefinirlo. El error es el
+ * mismo: quien lo recibe lo sigue leyendo igual.
  */
 class MarkingPool extends Pool {
   private readonly connectionString: string;
@@ -90,10 +90,10 @@ function createDb() {
   pool.on("error", (error) => {
     logger.error({ err: connectionFailure(error) }, "un cliente inactivo del pool falló");
   });
-  // El de arriba solo cubre a las inactivas: pg-pool le pone su oyente a la conexión que guarda y se
-  // lo quita al prestarla. Si PostgreSQL cierra una prestada con la transacción abierta y sin consulta
-  // en curso (reinicio, failover, `pg_terminate_backend`, el límite de ADR-079 regla 1), su `error`
-  // no tenía quién lo oyera y era una excepción sin atrapar del proceso (ADR-119 regla 13). Este
+  // El de arriba solo cubre a las inactivas: pg-pool le pone su oyente a la conexión que guarda y
+  // se lo quita al prestarla. Si PostgreSQL cierra una prestada con la transacción abierta y sin
+  // consulta en curso (reinicio, failover, `pg_terminate_backend`, el límite de ADR-079), su
+  // `error` no tenía quién lo oyera y era una excepción sin atrapar del proceso (ADR-119). Este
   // oyente dura lo que la conexión y solo deja constancia: la operación que la usaba falla con su
   // propio error en su siguiente consulta, y el pool la retira al devolverla.
   pool.on("connect", (client) => {

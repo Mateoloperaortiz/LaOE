@@ -19,12 +19,13 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string;
-  /** Cabeceras extra (ADR-038 regla 8): `List-Unsubscribe` y `List-Unsubscribe-Post` en las campañas. */
+  /** Cabeceras extra (ADR-038): `List-Unsubscribe` y `List-Unsubscribe-Post` en las campañas. */
   headers?: Record<string, string>;
   /**
-   * Clave de idempotencia del proveedor (ADR-116 regla 18), de hasta 256 caracteres. Resend la recibe en
-   * el encabezado `Idempotency-Key` y durante 24 horas no entrega dos veces un correo con la misma clave
-   * y el mismo contenido. SES no tiene nada parecido: ese transporte y el de consola la ignoran.
+   * Clave de idempotencia del proveedor (ADR-116), de hasta 256 caracteres. Resend la recibe en el
+   * encabezado `Idempotency-Key` y durante 24 horas no entrega dos veces un correo con la misma
+   * clave y el mismo contenido. SES no tiene nada parecido: ese transporte y el de consola la
+   * ignoran.
    */
   idempotencyKey?: string;
 }
@@ -37,8 +38,8 @@ export interface MailTransport {
 }
 
 /**
- * Por qué el proveedor no aceptó un correo por cuota (ADR-116 regla 19): una ráfaga que no cedió con
- * los reintentos, el cupo del día o el del mes.
+ * Por qué el proveedor no aceptó un correo por cuota: una ráfaga que no cedió con los reintentos,
+ * el cupo del día o el del mes.
  */
 export type QuotaReason = "BURST" | "DAILY" | "MONTHLY";
 

@@ -7,7 +7,7 @@ import {
 } from "@/modules/people/domain/board-calendar-pure";
 import { BOARD_SEATS } from "@/modules/people/domain/board-seats";
 
-// Cómo se ve en Google una fecha del calendario de la junta y cómo vuelve (ADR-197 regla 6).
+// Cómo se ve en Google una fecha del calendario de la junta y cómo vuelve (ADR-197).
 
 const content = {
   title: "Reunión de junta",

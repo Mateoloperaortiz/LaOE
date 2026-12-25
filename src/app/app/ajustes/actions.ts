@@ -30,8 +30,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { clientIp } from "@/shared/lib/request";
 
-// Acciones de Ajustes (ADR-034 reglas 6, 8 y 12): la persona sobre sus propios datos. Cada una vuelve
-// a su sección con `guardado=<sección>` o con el error del dominio.
+// Acciones de Ajustes (ADR-034): la persona sobre sus propios datos. Cada una vuelve a su sección
+// con `guardado=<sección>` o con el error del dominio.
 
 const LOGIN = "/ingresar?next=%2Fapp%2Fajustes";
 
@@ -163,7 +163,7 @@ export async function requestDeletionAction(): Promise<void> {
   back("privacidad", { guardado: "privacidad" });
 }
 
-// Notificaciones (ADR-038 regla 5, ADR-074 y ADR-131): preferencias y quitar un dispositivo.
+// Notificaciones (ADR-038, ADR-074, ADR-131): preferencias y quitar un dispositivo.
 
 export type PreferencesState = { status: "idle" | "done" | "error"; message?: string };
 
@@ -198,7 +198,7 @@ export async function removeDeviceAction(formData: FormData): Promise<void> {
   back("notificaciones", { guardado: "dispositivo" });
 }
 
-// Calendario personal (ADR-038 regla 12): regenerar el token invalida el enlace anterior.
+// Calendario personal: regenerar el token invalida el enlace anterior.
 
 export async function rotateCalendarAction(): Promise<void> {
   const actor = await requireOwnActor();
@@ -214,8 +214,8 @@ export type PasswordState = {
 };
 
 /**
- * Crear o cambiar la contraseña propia (ADR-051, regla 8). Quien todavía no tiene una llega con
- * step-up en lugar de la contraseña actual: ese es el camino de arranque de quien entró por código.
+ * Crear o cambiar la contraseña propia (ADR-051). Quien todavía no tiene una llega con step-up en
+ * lugar de la contraseña actual: ese es el camino de arranque de quien entró por código.
  */
 export async function changePasswordAction(
   _previous: PasswordState,
@@ -258,7 +258,7 @@ export async function changePasswordAction(
   return { status: "done", message: t("T-2116"), closed: result.closed };
 }
 
-/** Prender o apagar la actividad en la comunidad (ADR-175 regla 1). */
+/** Prender o apagar la actividad en la comunidad (ADR-175). */
 export async function socialVisibilityAction(formData: FormData): Promise<void> {
   const actor = await requireOwnActor();
   const visible = formRaw(formData, "socialVisible") === "on";

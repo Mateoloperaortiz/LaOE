@@ -17,10 +17,10 @@ import { eventEdition } from "@/modules/events/schema";
 import { committee, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 
-// Presupuesto del comité (ADR-059 con las enmiendas de ADR-060 regla 12): presupuesto ordinario anual
-// o extraordinario, aprobado por Desarrollo Estudiantil y la Vicepresidencia Financiera antes de
-// abrirse (Regl. art. 51), rubros, presolicitud mensual (Est. art. 38.3), aval de evento (Regl. art.
-// 35 par. 1), gastos y traslados ligados al aval. Montos en pesos con dos decimales.
+// Presupuesto del comité (ADR-059, ADR-060): presupuesto ordinario anual o extraordinario, aprobado
+// por Desarrollo Estudiantil y la Vicepresidencia Financiera antes de abrirse (Regl. art. 51),
+// rubros, presolicitud mensual (Est. art. 38.3), aval de evento (Regl. art. 35 par. 1), gastos y
+// traslados ligados al aval. Montos en pesos con dos decimales.
 
 /** Lo que la VP recibió, incluso si después cambia el nombre o desaparece un rubro. */
 export type BudgetProposal =
@@ -81,7 +81,7 @@ export const eventApprovalStatus = pgEnum("event_approval_status", [
   "REJECTED",
   "RETURNED",
 ]);
-// Semáforo de riesgo reputacional del aval (ADR-197 regla 2): lo declara el comité y la Presidencia lo
+// Semáforo de riesgo reputacional del aval (ADR-197): lo declara el comité y la Presidencia lo
 // puede cambiar.
 export const eventRiskLevel = pgEnum("event_risk_level", ["GREEN", "YELLOW", "RED"]);
 export const eventApprovalEntryKind = pgEnum("event_approval_entry_kind", [
@@ -224,8 +224,8 @@ export const eventApproval = pgTable(
   ],
 );
 
-// La historia del aval (ADR-197 regla 1): cada versión enviada con lo que decía, cada devolución con sus
-// comentarios y cada cambio de semáforo con su motivo. Solo se agrega.
+// La historia del aval: cada versión enviada con lo que decía, cada devolución con sus comentarios
+// y cada cambio de semáforo con su motivo. Solo se agrega.
 export const eventApprovalEntry = pgTable(
   "event_approval_entry",
   {
@@ -353,7 +353,7 @@ export const budgetApproval = pgTable(
     decisionNote: text().notNull().default(""),
     transferId: text().references(() => budgetTransfer.id),
     expenseId: text().references(() => budgetExpense.id),
-    /** La anulación de una compra, aparte de la decisión (ADR-207). */
+    /** La anulación de una compra, aparte de la decisión. */
     cancellation: budgetApprovalCancellation(),
     cancelledById: text().references(() => person.id, { onDelete: "set null" }),
     /** Solo en la anulación de quien decide: la titular o la Presidencia supliendo. */

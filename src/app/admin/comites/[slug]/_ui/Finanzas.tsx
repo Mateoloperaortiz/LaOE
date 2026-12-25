@@ -37,10 +37,10 @@ import {
 } from "../actions";
 import { ContractForm } from "./ContractForm";
 
-// Área Finanzas del comité (ADR-059 regla 2; ADR-060 regla 12): con la capacidad FINANCE se ve el
-// resumen por rubro de cada presupuesto del año, se registra la presolicitud del mes, un gasto o un
-// traslado, y se pide el aval de un evento a la Presidencia. Rubros y montos los fija la junta. El aval
-// lleva el semáforo de riesgo y, si la Presidencia lo devuelve, aquí se corrige (ADR-197).
+// Área Finanzas del comité (ADR-059, ADR-060): con la capacidad FINANCE se ve el resumen por rubro
+// de cada presupuesto del año, se registra la presolicitud del mes, un gasto o un traslado, y se
+// pide el aval de un evento a la Presidencia. Rubros y montos los fija la junta. El aval lleva el
+// semáforo de riesgo y, si la Presidencia lo devuelve, aquí se corrige (ADR-197).
 
 interface Props {
   slug: string;
@@ -54,7 +54,7 @@ interface Props {
   guardado: string;
 }
 
-/** El semáforo que declara el comité, con su porqué (ADR-197 regla 2). */
+/** El semáforo que declara el comité, con su porqué. */
 function CamposRiesgo({
   prefix,
   level,

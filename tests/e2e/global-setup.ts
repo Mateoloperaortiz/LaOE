@@ -68,12 +68,12 @@ export const E2E_CLOSING_TERM = "2019-2";
 export const E2E_PERMANENCE_TERM = "2019-1";
 /** Persona desechable que sale de la OE en el cierre de permanencia; se recrea en cada corrida. */
 export const E2E_CLOSING_EMAIL = "e2e-cierre@eafit.edu.co";
-/** Miembro desechable que pide una licencia desde Mi OE (fase 5); activo en el término actual. */
+/** Miembro desechable que pide una licencia desde Mi OE; activo en el término actual. */
 export const E2E_LEAVE_EMAIL = "e2e-licencia@eafit.edu.co";
 
 /**
  * Deja la contraseña de una identidad sintética y borra lo que un bloqueo de otra corrida hubiera
- * dejado (ADR-051): la suite entra con contraseña, así que ya no depende del límite de OTP.
+ * dejado: la suite entra con contraseña, así que ya no depende del límite de OTP.
  */
 async function setE2ePassword(personId: string, email: string): Promise<void> {
   const db = getDb();
@@ -188,7 +188,7 @@ export default async function globalSetup(): Promise<void> {
   await db.delete(pointEntry).where(inArray(pointEntry.checkInId, closingCheckIns));
   await db.delete(pointEntry).where(eq(pointEntry.termId, closing.id));
   await db.delete(occasion).where(eq(occasion.termId, closing.id));
-  // Permanencia (fase 4): el término de pruebas arranca sin tablas ni bloqueos.
+  // Permanencia: el término de pruebas arranca sin tablas ni bloqueos.
   await db.update(term).set({ permanenceClosedAt: null }).where(eq(term.id, closing.id));
   await db.delete(permanenceTable).where(eq(permanenceTable.termId, closing.id));
   await db.delete(permanenceRule).where(eq(permanenceRule.termId, closing.id));
@@ -262,8 +262,9 @@ export default async function globalSetup(): Promise<void> {
   await db.delete(otpChallenge).where(eq(otpChallenge.email, E2E_MEMBER_EMAIL));
   await setE2ePassword(member.id, E2E_MEMBER_EMAIL);
   await db.delete(editionRegistration).where(eq(editionRegistration.personId, member.id));
-  // Fase 6: dispositivos ficticios y preferencias que deja la suite de la PWA. El host es uno admitido
-  // (ADR-113 regla 6) y el E2E corre sin VAPID: nunca se envía. El patrón viejo limpia bases de antes.
+  // Fase 6: dispositivos ficticios y preferencias que deja la suite de la PWA. El host es uno
+  // admitido (ADR-113) y el E2E corre sin VAPID: nunca se envía. El patrón viejo limpia bases de
+  // antes.
   await db
     .delete(pushSubscription)
     .where(

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { asScopeId, scopeId } from "@/shared/lib/scope-id";
 
-// DT-337, inciso a (ADR-123 regla 19): la lectura defensiva del id de un alcance, que estaba escrita
-// en siete sitios. Lo que cada comando responde con ella está en sus pruebas de alcance del ciclo 10
+// DT-337, inciso a (ADR-123): la lectura defensiva del id de un alcance, que estaba escrita en
+// siete sitios. Lo que cada comando responde con ella está en sus pruebas de alcance del ciclo 10
 // (`*-scope.test.ts`, `people-appointment-owner.test.ts`), que no cambian.
 
 describe("el id con el que llega un alcance", () => {

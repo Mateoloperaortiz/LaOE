@@ -17,7 +17,7 @@ import {
 import { t } from "@/shared/copy";
 import { parseBonusTotal } from "./bonus-input";
 
-// Recalcular ahora (ADR-036 regla 5): encola el recompute del término con su clave; el poller lo corre.
+// Recalcular ahora (ADR-036): encola el recompute del término con su clave; el poller lo corre.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

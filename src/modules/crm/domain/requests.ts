@@ -47,9 +47,9 @@ import {
 } from "./requests-pure";
 import { completeTask, openTaskForReason } from "./tasks";
 
-// Solicitudes del miembro (ADR-031, ADR-037 regla 9): nada cambia hasta que GH aprueba; aprobar
-// ejecuta en la misma transacción el comando de `people` que haría a mano; rechazar exige motivo;
-// la persona puede retirar una pendiente. Una pendiente por persona y tipo.
+// Solicitudes del miembro (ADR-031, ADR-037): nada cambia hasta que GH aprueba; aprobar ejecuta en
+// la misma transacción el comando de `people` que haría a mano; rechazar exige motivo; la persona
+// puede retirar una pendiente. Una pendiente por persona y tipo.
 
 type RequestRecord = typeof request.$inferSelect;
 
@@ -71,7 +71,7 @@ export function requestStatusLabel(status: RequestStatus): string {
   return tLabels("T-876", REQUEST_STATUSES)[status] ?? status;
 }
 
-/** Causal del Anexo 1 en el orden de T-2215 (ADR-060 regla 5). */
+/** Causal del Anexo 1 en el orden de T-2215 (ADR-060). */
 export function excuseCauseLabel(cause: string): string {
   const causes: Readonly<Record<string, string>> = tLabels("T-2215", EXCUSE_CAUSES);
   return causes[cause] ?? cause;
@@ -140,7 +140,7 @@ interface RequestListParams {
   status?: string | undefined;
   kind?: string | undefined;
   personId?: string | undefined;
-  /** La Mesa lee primero las más viejas (ADR-159 regla 3); la bandeja, las más recientes. */
+  /** La Mesa lee primero las más viejas (ADR-159); la bandeja, las más recientes. */
   order?: "newest" | "oldest" | undefined;
   page: number;
   pageSize: number;
@@ -230,7 +230,7 @@ export async function createRequestAs(
     throw new DomainError(t(code as "T-880"), String(issue?.path[0] ?? ""));
   }
   const payload = parsed.data;
-  // Licencia (ADR-060 regla 10): el regreso va desde mañana y hasta un año (Est. art. 5.4).
+  // Licencia: el regreso va desde mañana y hasta un año (Est. art. 5.4).
   if (kind === "LEAVE") {
     const today = todayKey();
     const error = leaveUntilError((payload as LeavePayload).until, today);
@@ -252,7 +252,7 @@ export async function createRequestAs(
       const limits = await committeeLimits();
       throw new DomainError(t(change.error, limits), "joinCommitteeIds");
     }
-    // El id llega del cliente (ADR-072 regla 1): un comité desactivado no recibe a nadie (ADR-073).
+    // El id llega del cliente (ADR-072): un comité desactivado no recibe a nadie (ADR-073).
     const joining = (payload as TransferPayload).joinCommitteeIds ?? [];
     if (joining.length > 0) {
       const inactive = (await listCommitteesByIds(joining)).find((item) => !item.live);
@@ -266,8 +266,8 @@ export async function createRequestAs(
     throw new DomainError(t("T-989"));
   }
   const kindLabel = requestKindLabel(kind);
-  // Excusa (ADR-060 regla 5): una ocasión del término, no cancelada, sin asistencia registrada y
-  // antes de la ocasión o hasta tres días hábiles después (Anexo 1, parágrafo 1).
+  // Excusa: una ocasión del término, no cancelada, sin asistencia registrada y antes de la ocasión
+  // o hasta tres días hábiles después (Anexo 1, parágrafo 1).
   let occasionId: string | null = null;
   if (kind === "EXCUSE") {
     const excuse = payload as ExcusePayload;
@@ -409,13 +409,13 @@ export async function decideRequestAs(
       throw new DomainError(t("T-2337"), "reason");
     }
   }
-  // Lecturas cruzadas antes de la transacción (people, terms y participation por getDb()). Los comités
-  // de quien pide un cambio de comité no van acá: se leen adentro, bajo candado (ADR-121 regla 15).
+  // Lecturas cruzadas antes de la transacción (people, terms y participation por getDb()). Los
+  // comités de quien pide un cambio de comité no van acá: se leen adentro, bajo candado (ADR-121).
   const [who, term, limits, gamification] = await Promise.all([
     getPersonRecord(current.personId),
     getCurrentTerm(),
     committeeLimits(),
-    // La excusa libera el premio reservado de una asistencia pendiente (ADR-067 regla 3).
+    // La excusa libera el premio reservado de una asistencia pendiente (ADR-067).
     input.decision === "APPROVED" && current.kind === "EXCUSE"
       ? loadGamificationSettings()
       : Promise.resolve(null),
@@ -528,13 +528,13 @@ async function apply(
   if (!context.term) {
     throw new DomainError(t("T-989"));
   }
-  // El término siguiente va primero: si hay que crearlo toma el candado del calendario, y ese se toma
-  // antes que la fila de una membresía, como hace el roster (ADR-121 regla 15).
+  // El término siguiente va primero: si hay que crearlo toma el candado del calendario, y ese se
+  // toma antes que la fila de una membresía, como hace el roster.
   const next = await ensureNextTerm(ctx, context.term);
-  // Los comités se leen con la fila de la membresía tomada. Leídos antes de la transacción, un cambio
-  // de comités que confirmara en el medio quedaba fuera del término siguiente (DT-316).
+  // Los comités se leen con la fila de la membresía tomada. Leídos antes de la transacción, un
+  // cambio de comités que confirmara en el medio quedaba fuera del término siguiente.
   const mine = await getMyMembershipForUpdate(ctx.tx, row.personId);
-  // Los cargos vivos de cada comité que sigue, no el principal derivado (ADR-118 regla 7).
+  // Los cargos vivos de cada comité que sigue, no el principal derivado (ADR-118).
   const change = resultingCommittees(mine.committees, payload, context.limits);
   if (change.error) {
     throw new DomainError(t(change.error, context.limits));
@@ -543,8 +543,8 @@ async function apply(
   return { ...context.term, id: next.id, code: next.code };
 }
 
-// Excusas por comité (ADR-060 regla 5): quien tiene PERMANENCE en el comité decide las excusas
-// sobre las ocasiones de ese comité; la comprobación de la capacidad la hace la acción.
+// Excusas por comité: quien tiene PERMANENCE en el comité decide las excusas sobre las ocasiones de
+// ese comité; la comprobación de la capacidad la hace la acción.
 
 /** Excusas pendientes sobre ocasiones de un comité en un término, de la más reciente a la más vieja. */
 export async function listPendingExcusesForCommittee(

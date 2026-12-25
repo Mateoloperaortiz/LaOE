@@ -302,7 +302,7 @@ export const boardResource: ResourceDefinition<BoardExportRow, Empty> = {
     const data = termId ? await boardIndicators(termId) : null;
     const all = data ? boardExportRows(data) : [];
     // La ruta del exporte pide una página del tamaño del tope: la lista la respeta y dice cuántas
-    // filas hay, para que el archivo avise del recorte igual que la pantalla (ADR-121 regla 12).
+    // filas hay, para que el archivo avise del recorte igual que la pantalla (ADR-121).
     const from = (params.page - 1) * params.pageSize;
     return { rows: all.slice(from, from + params.pageSize), total: all.length };
   },

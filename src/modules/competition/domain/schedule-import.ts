@@ -28,7 +28,7 @@ import { openCompetition } from "./setup";
 
 // Importar el calendario de una jornada desde la hoja de la OE (ADR-094). La hoja la lee
 // schedule-import-pure; aquí se resuelven los equipos y las bases de la competencia, se pasa por el
-// validador (ADR-089 regla 8, ADR-093) y se guarda todo en la misma transacción, o nada.
+// validador (ADR-089, ADR-093) y se guarda todo en la misma transacción, o nada.
 
 const MAX_TEAM_NUMBER = 99;
 

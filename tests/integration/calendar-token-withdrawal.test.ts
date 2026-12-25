@@ -22,12 +22,12 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// El token del calendario se retira con la persona (DT-130, ADR-116 regla 15): la baja y la
-// anonimización lo borran junto al carnet, la contraseña, los enlaces, las sesiones y los permisos.
-// Antes quedaba dormido, porque la ruta exige una membresía activa, y revivía si la persona volvía.
+// El token del calendario se retira con la persona (ADR-116): la baja y la anonimización lo borran
+// junto al carnet, la contraseña, los enlaces, las sesiones y los permisos. Antes quedaba dormido,
+// porque la ruta exige una membresía activa, y revivía si la persona volvía.
 
 const db = () => getDb();
-/** Un token que quedó en la base de quien salió antes de ADR-116 regla 15. */
+/** Un token que quedó en la base de quien salió antes de ADR-116. */
 const LEFTOVER = "anterior-a-la-regla-salida-0001";
 const SALIDA = { endReason: "RESIGNATION" as const, memorialConsent: false, contactConsent: false };
 

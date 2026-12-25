@@ -72,7 +72,7 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...baseEnv, OTP_FIXED_CODE: "123456" }).OTP_FIXED_CODE).toBe("123456");
   });
 
-  // DT-159 inciso b (ADR-121 regla 9): en producción el correo no cae a la consola por omisión.
+  // DT-159 inciso b (ADR-121): en producción el correo no cae a la consola por omisión.
   it("en producción exige MAILER explícito, y vacío vale como ausente", () => {
     const production = { ...baseEnv, NODE_ENV: "production" };
     expect(() => parseEnv(production)).toThrow(/MAILER/);

@@ -16,9 +16,9 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Anonimizar a una persona (ADR-030 regla 4; ADR-114 regla 4): su asistencia se conserva de forma
-// anónima, pero el texto de una excusa lo aportó ella y puede decir de su salud, así que se borra.
-// Lo que escribió GH al rechazar o anular una asistencia no es suyo y se queda.
+// Anonimizar a una persona (ADR-030, ADR-114): su asistencia se conserva de forma anónima, pero el
+// texto de una excusa lo aportó ella y puede decir de su salud, así que se borra. Lo que escribió
+// GH al rechazar o anular una asistencia no es suyo y se queda.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -38,7 +38,7 @@ function yesterday(termId: string, title: string) {
 
 /** El motivo que una excusa aceptada deja escrito fuera de la asistencia: en su auditoría y en su evento. */
 async function excuseTraces(occasionId: string, personId: string) {
-  // La auditoría de la excusa lleva el id de la asistencia (ADR-119 regla 5).
+  // La auditoría de la excusa lleva el id de la asistencia (ADR-119).
   const attendance = await findCheckIn(occasionId, personId);
   const audits = await getDb()
     .select({ after: auditLog.after })

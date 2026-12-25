@@ -17,13 +17,13 @@ import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { annulAction, reviewAction } from "./actions";
 
-// Bandeja de revisión de evidencias (ADR-067 regla 5): pendientes del término con texto, imágenes
-// y premio reservado; aprobar entrega, rechazar con motivo y anular con step-up.
+// Bandeja de revisión de evidencias (ADR-067): pendientes del término con texto, imágenes y premio
+// reservado; aprobar entrega, rechazar con motivo y anular con step-up.
 
 export const metadata: Metadata = { title: tList("T-2405")[2] };
 
 // Los estados que T-2410 nombra, en su orden. Uno que no está entre ellos (una entrega anulada)
-// muestra su código: es el respaldo de siempre (decisión abierta 75).
+// muestra su código: es el respaldo de siempre.
 const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 
 export default async function RevisionPage({

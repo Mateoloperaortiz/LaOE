@@ -82,7 +82,7 @@ export const showcaseSchema = z.object({
     ),
     balances: z.array(team.extend({ balance: z.number().int() })),
   }),
-  /** Vacío mientras el ADMIN no publique los capitanes (ADR-095). */
+  /** Vacío mientras el ADMIN no publique los capitanes. */
   captains: z.array(z.object({ number: z.number().int(), names: z.array(z.string()) })),
   /** ADR-107: la Dirección ocultó la tabla mientras se juega; las tres tablas van vacías. */
   standingsHidden: z.boolean(),

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FormField } from "@/modules/forms";
 
-// Agregados de la encuesta tras la ocasión sin I/O (ADR-038 regla 13): distribución y promedio de las
+// Agregados de la encuesta tras la ocasión sin I/O (ADR-038): distribución y promedio de las
 // calificaciones, conteos de las selecciones y casillas, y los textos libres solo con 3 o más
 // respuestas, ordenados por un hash del texto para que el orden no delate a nadie.
 

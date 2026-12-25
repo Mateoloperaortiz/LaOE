@@ -26,7 +26,7 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
       </div>
     );
   }
-  // Los dos tableros de personas salen de una sola lectura de los activos (ADR-123 regla 12).
+  // Los dos tableros de personas salen de una sola lectura de los activos (ADR-123).
   const people = peopleBoards(term.id);
   const [nuevos, veteranos, comites] = await Promise.all([
     people.rank("NEW"),

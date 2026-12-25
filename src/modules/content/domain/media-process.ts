@@ -17,9 +17,9 @@ import {
 } from "./media-pure";
 
 // Handler de media.process (ADR-033): descarga el original, lo abre por el decodificador compartido
-// (ADR-113 regla 4), escribe las variantes WebP con claves deterministas y marca READY. Además de las
-// de ancho escribe siempre la completa, que es lo que se entrega en lugar del original (ADR-114 regla 8).
-// Un original que el decodificador rechaza queda FAILED con su motivo y sin reintento; un fallo del
+// (ADR-113), escribe las variantes WebP con claves deterministas y marca READY. Además de las de
+// ancho escribe siempre la completa, que es lo que se entrega en lugar del original (ADR-114). Un
+// original que el decodificador rechaza queda FAILED con su motivo y sin reintento; un fallo del
 // bucket relanza para que el outbox reintente con backoff.
 
 /** `kept`: un medio ya publicado al que no se le pudo escribir la variante completa y sigue como estaba. */
@@ -43,8 +43,8 @@ async function storeVariant(
 }
 
 /**
- * La imagen derecha y sin metadatos, entera si no pasa de `FULL_VARIANT_MAX_SIDE` y reducida a ese lado
- * si lo pasa: el decodificador solo codifica reduciendo (ADR-113 regla 4).
+ * La imagen derecha y sin metadatos, entera si no pasa de `FULL_VARIANT_MAX_SIDE` y reducida a ese
+ * lado si lo pasa: el decodificador solo codifica reduciendo.
  */
 async function storeFullVariant(assetId: string, original: Decoded): Promise<MediaVariant> {
   return storeVariant(
@@ -64,8 +64,8 @@ async function discardVariants(assetId: string): Promise<void> {
 }
 
 /**
- * Para cuando el proceso no tiene fila donde anotar lo que escribió: si el medio se borró mientras se
- * procesaba (las fotos de una persona que se anonimiza, ADR-116 regla 8), esas variantes ya no tienen
+ * Para cuando el proceso no tiene fila donde anotar lo que escribió: si el medio se borró mientras
+ * se procesaba (las fotos de una persona que se anonimiza, ADR-116), esas variantes ya no tienen
  * fila que las nombre y se borran aquí. Si la fila sigue, no se toca nada. Dice si lo descartó.
  */
 async function discardIfRemoved(assetId: string): Promise<boolean> {
@@ -84,8 +84,8 @@ async function discardIfRemoved(assetId: string): Promise<boolean> {
 
 /**
  * El proceso falló con algo que el outbox va a reintentar. Si mientras tanto el medio se borró, lo
- * escrito se descarta ya (ADR-119 regla 12). Nunca tapa el fallo del proceso: si descartar también
- * falla, que es lo esperable con el bucket caído, queda en el log y lo repite el reintento, que al no
+ * escrito se descarta ya (ADR-119). Nunca tapa el fallo del proceso: si descartar también falla,
+ * que es lo esperable con el bucket caído, queda en el log y lo repite el reintento, que al no
  * encontrar el medio vuelve a descartar.
  */
 async function discardAfterFailure(assetId: string): Promise<void> {
@@ -110,10 +110,10 @@ async function openOriginal(asset: MediaAssetRow): Promise<Decoded> {
 }
 
 /**
- * Un medio que quedó READY antes de ADR-114 regla 8: le falta solo la variante completa. Se suma a las
- * que tiene con una sola escritura, sin releer el mapa, y no se le toca el estado. Si el original ya no
- * está en el bucket o el decodificador de hoy no lo abre, el medio sigue publicado como estaba, servido
- * desde su original: qué hacer con él lo decide quien quite ese respaldo (DT-105).
+ * Un medio que quedó READY antes de ADR-114: le falta solo la variante completa. Se suma a las que
+ * tiene con una sola escritura, sin releer el mapa, y no se le toca el estado. Si el original ya no
+ * está en el bucket o el decodificador de hoy no lo abre, el medio sigue publicado como estaba,
+ * servido desde su original: qué hacer con él lo decide quien quite ese respaldo.
  */
 async function addFullVariant(asset: MediaAssetRow, now: Date): Promise<ProcessOutcome> {
   if (!(await headObject(asset.objectKey))) {

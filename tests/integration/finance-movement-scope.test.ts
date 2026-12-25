@@ -30,10 +30,10 @@ import {
 import { holdTransaction, whileHeld } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (c), ADR-122 regla 1: quien tiene FINANCE lo tiene en un comité, y desde la página
-// de finanzas de ese comité registra la presolicitud, el gasto y el traslado. Los tres comandos
-// reciben el comité de la página y lo comprueban: el presupuesto de otro comité responde como uno que
-// no existe (T-032), no se toma y no deja movimiento ni auditoría.
+// DT-146 inciso (c), ADR-122: quien tiene FINANCE lo tiene en un comité, y desde la página de
+// finanzas de ese comité registra la presolicitud, el gasto y el traslado. Los tres comandos
+// reciben el comité de la página y lo comprueban: el presupuesto de otro comité responde como uno
+// que no existe (T-032), no se toma y no deja movimiento ni auditoría.
 
 const admin = { personId: null, ip: null };
 

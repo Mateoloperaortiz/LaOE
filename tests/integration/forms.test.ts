@@ -31,8 +31,8 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Formularios propios (ADR-013, ADR-037 reglas 3 a 5): envío público con vínculo por correo,
-// consentimiento, acciones, honeypot, rate limit, una por correo, tope y ventana; borrado al salir.
+// Formularios propios (ADR-013, ADR-037): envío público con vínculo por correo, consentimiento,
+// acciones, honeypot, rate limit, una por correo, tope y ventana; borrado al salir.
 
 const admin = { personId: null, ip: null };
 const identity = { firstName: "Lu", lastName: "Gómez", email: "lu.gomez@eafit.edu.co" };

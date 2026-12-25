@@ -16,7 +16,7 @@ import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { adjustAction, reverseAction } from "./actions";
 
-// Ledger de GH Points para GH (ADR-007, ADR-035 regla 9): filtros, ajustes con motivo y reversiones.
+// Ledger de GH Points para GH (ADR-007, ADR-035): filtros, ajustes con motivo y reversiones.
 
 export const metadata: Metadata = { title: t("T-622") };
 

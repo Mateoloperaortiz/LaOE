@@ -1,8 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-// Código rotativo (ADR-035 regla 7): como un TOTP de 6 dígitos que cambia cada minuto, derivado del
-// secreto de la ocasión con HMAC-SHA256 y truncamiento dinámico. Puro: la consola lo muestra y el
-// check-in lo verifica con la misma función; se aceptan la ventana actual y la anterior.
+// Código rotativo (ADR-035): como un TOTP de 6 dígitos que cambia cada minuto, derivado del secreto
+// de la ocasión con HMAC-SHA256 y truncamiento dinámico. Puro: la consola lo muestra y el check-in
+// lo verifica con la misma función; se aceptan la ventana actual y la anterior.
 
 const ROTATING_CODE_STEP_SECONDS = 60;
 const ROTATING_CODE_DIGITS = 6;

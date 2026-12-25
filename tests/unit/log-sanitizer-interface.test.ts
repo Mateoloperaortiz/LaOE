@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { sourceFiles } from "../helpers/ratchet";
 
-// El saneo de errores salió de `src/shared/log.ts` a su propio archivo (DT-312 inciso 2, ADR-129
-// regla 8). Esta prueba lee `src` y fija el corte por sus tres bordes: el registro exporta solo el
-// registro, el saneo no conoce al registro ni a la casa, y el saneo no exporta nada que no le pida
-// código de producción. Lo que hace cada función lo fijan las demás pruebas `log-*`.
+// El saneo de errores salió de `src/shared/log.ts` a su propio archivo (DT-312 inciso 2, ADR-129).
+// Esta prueba lee `src` y fija el corte por sus tres bordes: el registro exporta solo el registro,
+// el saneo no conoce al registro ni a la casa, y el saneo no exporta nada que no le pida código de
+// producción. Lo que hace cada función lo fijan las demás pruebas `log-*`.
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const LOG = "src/shared/log.ts";

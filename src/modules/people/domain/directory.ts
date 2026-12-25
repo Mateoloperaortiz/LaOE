@@ -246,7 +246,7 @@ export interface RosterMember {
   preferredName: string | null;
   photoAssetId: string | null;
   status: MembershipStatus;
-  /** Cargo principal derivado; `roles` trae todos los vivos con codirección (ADR-058). */
+  /** Cargo principal derivado; `roles` trae todos los vivos con codirección. */
   roleCode: string;
   roleLabel: string;
   isLeadership: boolean;
@@ -333,8 +333,8 @@ function inRosterOf(committeeId: string, termId: string) {
 /**
  * Si la persona está en el roster interno de ese comité en ese término, con la misma regla de
  * `listInternalRoster`. Es la pregunta de alcance de los comandos que operan sobre alguien desde su
- * comité (ADR-122 regla 2): se hace con el ejecutor del comando, dentro de su transacción, y no con
- * lo que declare quien llama.
+ * comité (ADR-122): se hace con el ejecutor del comando, dentro de su transacción, y no con lo que
+ * declare quien llama.
  */
 export async function isInInternalRoster(
   exec: Executor,

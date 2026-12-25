@@ -21,7 +21,7 @@ import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
 import { MemberShell } from "./_ui/MemberShell";
 import "./member.css";
 
-// Lo que «Yo» recoge (ADR-160 regla 1): en esas rutas, la pestaña activa es «Yo».
+// Lo que «Yo» recoge (ADR-160): en esas rutas, la pestaña activa es «Yo».
 const YO_ROUTES = [
   "/app/comites",
   "/app/personas",
@@ -47,10 +47,10 @@ const YO_ROUTES = [
   "/app/directorio-institucional",
 ];
 
-// Lado de los iconos de la barra: no acompañan a una línea de texto, van sobre ella (ADR-076 regla 3).
+// Lado de los iconos de la barra: no acompañan a una línea de texto, van sobre ella (ADR-076).
 const TAB_ICON = 22;
 
-/** La barra de un egresado (ADR-184 regla 5): su red, sus oportunidades, sus ahijados y lo suyo. */
+/** La barra de un egresado (ADR-184): su red, sus oportunidades, sus ahijados y lo suyo. */
 function alumniTabs() {
   const [red, oportunidades, padrinos, tu] = tList("T-5008");
   return [
@@ -83,8 +83,8 @@ function alumniTabs() {
 }
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
-  // El marco no conoce la ruta: cada página dice la suya con `requireActor`, que es la que lleva a un
-  // egresado a su red (ADR-184 regla 4).
+  // El marco no conoce la ruta: cada página dice la suya con `requireActor`, que es la que lleva a
+  // un egresado a su red.
   const actor = await requireSignedIn("/app");
   // ADR-048: sin autorización viva, la persona pasa primero por la pantalla de autorización.
   if (!(await hasLiveConsent(actor.personId, "MEMBERSHIP"))) {

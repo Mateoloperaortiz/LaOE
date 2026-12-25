@@ -6,7 +6,7 @@ import {
   THE_CHALLENGE_RUBRIC,
 } from "@/modules/competition/domain/rubric-pure";
 
-// Rúbrica de The Challenge (ADR-089 regla 7): pesos 20/20/20/15/10 llevados a 100 y puntos = total × 10.
+// Rúbrica de The Challenge (ADR-089): pesos 20/20/20/15/10 llevados a 100 y puntos = total × 10.
 
 const { criteria, scale } = THE_CHALLENGE_RUBRIC;
 

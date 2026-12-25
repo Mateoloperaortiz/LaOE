@@ -157,8 +157,8 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
 }
 
 /**
- * Cierra la semana anterior (ADR-178 regla 3): con los puntos de esa semana, decide la liga de cada
- * persona para la semana actual. Es idempotente: una liga ya puesta para esta semana no se toca.
+ * Cierra la semana anterior: con los puntos de esa semana, decide la liga de cada persona para la
+ * semana actual. Es idempotente: una liga ya puesta para esta semana no se toca.
  */
 export async function closeLeagueWeek(now = new Date()): Promise<{ moved: number }> {
   return closeWeek(leagueWeekOf(dayKeyFor(now)));
@@ -201,7 +201,7 @@ async function closeWeek(weekStart: string): Promise<{ moved: number }> {
   });
 }
 
-/** Al anonimizar a la persona se van sus ligas (ADR-175 regla 4). */
+/** Al anonimizar a la persona se van sus ligas. */
 export async function deleteLeagueStandingsFor(personId: string): Promise<number> {
   const rows = await getDb()
     .delete(leagueStanding)

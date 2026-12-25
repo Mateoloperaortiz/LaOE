@@ -10,9 +10,9 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// La junta del semestre y sus comités de trabajo (ADR-194): ADMIN ve los seis cargos de los Estatutos
-// con su comité de trabajo; quien solo tiene BOARD sigue viendo el panel de agregados y no entra acá,
-// porque esta vista lleva nombres (ADR-036 regla 12).
+// La junta del semestre y sus comités de trabajo (ADR-194): ADMIN ve los seis cargos de los
+// Estatutos con su comité de trabajo; quien solo tiene BOARD sigue viendo el panel de agregados y
+// no entra acá, porque esta vista lleva nombres (ADR-036).
 
 const [titulo] = tList("T-5078");
 const SEATS = [

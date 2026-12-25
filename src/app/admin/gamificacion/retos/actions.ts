@@ -20,8 +20,8 @@ import {
 } from "@/modules/participation";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 
-// Acciones del editor de retos (ADR-067 reglas 2, 3 y 17): solo ADMIN. Cancelar un reto con
-// premios entregados exige step-up (T-2515).
+// Acciones del editor de retos (ADR-067): solo ADMIN. Cancelar un reto con premios entregados exige
+// step-up (T-2515).
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 

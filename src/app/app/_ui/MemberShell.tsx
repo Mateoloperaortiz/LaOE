@@ -8,11 +8,11 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
 import { NewBarWelcome } from "./NewBarWelcome";
 
-// El marco de Mi OE (ADR-160 regla 1, con el aspecto de ADR-163; rama feat/rediseno): la barra es
-// Hoy · Agenda · Asistencia · Juegos · Yo. Asistencia es el botón central y el único naranja del área.
+// El marco de Mi OE (ADR-160, con el aspecto de ADR-163; rama feat/rediseno): la barra es Hoy ·
+// Agenda · Asistencia · Juegos · Yo. Asistencia es el botón central y el único naranja del área.
 // Desde 1024 px la barra va arriba; por debajo, abajo, al alcance del pulgar. «Más» se fue: lo suyo
-// vive en «Yo». El layout de servidor entrega cada pestaña con sus iconos ya renderizados (ADR-076
-// regla 5) y las rutas que la marcan activa.
+// vive en «Yo». El layout de servidor entrega cada pestaña con sus iconos ya renderizados (ADR-076)
+// y las rutas que la marcan activa.
 
 type Tab = {
   href: string;
@@ -63,9 +63,9 @@ export function MemberShell({
     tab.href === "/app"
       ? pathname === "/app" || tab.also?.some((href) => isUnder(pathname, href))
       : [tab.href, ...(tab.also ?? [])].some((href) => isUnder(pathname, href));
-  // Cada pestaña es un lugar: al cambiar de pestaña el contenido se funde (plan maestro §4.5). La
-  // clave es la pestaña y no la ruta, así que entrar más hondo en la misma pestaña, refrescar tras una
-  // acción o cambiar un filtro no anima nada.
+  // Cada pestaña es un lugar: al cambiar de pestaña el contenido se funde. La clave es la pestaña y
+  // no la ruta, así que entrar más hondo en la misma pestaña, refrescar tras una acción o cambiar
+  // un filtro no anima nada.
   const section = tabs.find(active)?.href ?? pathname;
   return (
     <div className="member-shell fondo-sobrio" data-capa="funcional">

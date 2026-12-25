@@ -32,11 +32,11 @@ import {
   totalsOf,
 } from "./budget-pure";
 
-// Presupuestos (ADR-059, ADR-060 regla 12): ADMIN crea el ordinario del año y los extraordinarios, fija
-// los rubros del borrador, anota la aprobación de Desarrollo Estudiantil, abre, cierra y anota la
-// sanción; nada se borra ni se edita una vez hay movimientos. La aprobación de la VP Financiera se pide
-// como aval y la decide quien ejerce el cargo, y un presupuesto abierto conserva los montos aprobados
-// (ADR-208). Cada comando audita `budget.*`; no emite eventos.
+// Presupuestos (ADR-059, ADR-060): ADMIN crea el ordinario del año y los extraordinarios, fija los
+// rubros del borrador, anota la aprobación de Desarrollo Estudiantil, abre, cierra y anota la
+// sanción; nada se borra ni se edita una vez hay movimientos. La aprobación de la VP Financiera se
+// pide como aval y la decide quien ejerce el cargo, y un presupuesto abierto conserva los montos
+// aprobados (ADR-208). Cada comando audita `budget.*`; no emite eventos.
 
 type BudgetRow = typeof committeeBudget.$inferSelect;
 type BudgetLineRow = typeof budgetLine.$inferSelect;
@@ -253,8 +253,8 @@ export async function updateBudget(
     current.title !== values.title ||
     current.notes !== values.notes ||
     current.submittedOn !== values.submittedOn;
-  // Un borrador que cambia lo que se le presentó a la VP, ordinario o extraordinario, pide el aval de
-  // nuevo; mientras la VP decide no cambia (ADR-199 regla 2, ADR-208).
+  // Un borrador que cambia lo que se le presentó a la VP, ordinario o extraordinario, pide el aval
+  // de nuevo; mientras la VP decide no cambia (ADR-199).
   const revisesDraft = current.status === "DRAFT" && materialChange;
   if (revisesDraft) await assertNoPendingBudgetApproval(ctx, id);
   const patch =
@@ -265,8 +265,8 @@ export async function updateBudget(
         }
       : {
           notes: values.notes,
-          // Fuera de borrador el tipo no se edita, así que la actividad la decide el guardado y no el
-          // que llega (ADR-123 regla 4): un extraordinario toma la que llega, o conserva la suya si
+          // Fuera de borrador el tipo no se edita, así que la actividad la decide el guardado y no
+          // el que llega (ADR-123): un extraordinario toma la que llega, o conserva la suya si
           // llega vacía, y un ordinario no lleva.
           title: current.kind === "EXTRAORDINARY" ? input.title || current.title : "",
           submittedOn: values.submittedOn,
@@ -283,8 +283,9 @@ export async function updateBudget(
     action: "budget.updated",
     entityType: "committee_budget",
     entityId: id,
-    // El antes lleva todo lo que una edición puede cambiar, también lo que este estado no deja tocar:
-    // con las dos puntas se reconstruye qué fecha de presentación, año o comité había (ADR-122 regla 8).
+    // El antes lleva todo lo que una edición puede cambiar, también lo que este estado no deja
+    // tocar: con las dos puntas se reconstruye qué fecha de presentación, año o comité había
+    // (ADR-122).
     before: {
       status: current.status,
       ...(revisesDraft && current.vpFinanceApprovedOn
@@ -302,8 +303,8 @@ export async function updateBudget(
 }
 
 /**
- * Un presupuesto abierto conserva los montos aprobados (ADR-208, la misma regla del extraordinario de
- * ADR-199 regla 2): no cambia el monto de un rubro, no borra uno ni crea uno con monto. Sí se renombra,
+ * Un presupuesto abierto conserva los montos aprobados (ADR-208, la misma regla del extraordinario
+ * de ADR-199): no cambia el monto de un rubro, no borra uno ni crea uno con monto. Sí se renombra,
  * se reordena y se crea un rubro en cero, que sirve de destino de una reasignación.
  */
 function keepsApprovedAmounts(
@@ -322,8 +323,8 @@ function keepsApprovedAmounts(
 }
 
 /**
- * Fija los rubros (ADMIN): actualiza los que siguen, crea los nuevos y borra solo los sin movimientos.
- * En borrador, cambiarlos con el aval de la VP ya dado lo deja sin aval (ADR-208).
+ * Fija los rubros (ADMIN): actualiza los que siguen, crea los nuevos y borra solo los sin
+ * movimientos. En borrador, cambiarlos con el aval de la VP ya dado lo deja sin aval.
  */
 export async function setBudgetLines(
   ctx: CommandContext,
@@ -397,9 +398,9 @@ export async function setBudgetLines(
 }
 
 /**
- * ADMIN anota la aprobación de Desarrollo Estudiantil, que es un hecho externo a la casa (Regl. art. 51
- * par. 1). La de la Vicepresidencia Financiera ya no la registra ADMIN en ningún presupuesto: se pide
- * como aval y la decide quien ejerce el cargo (ADR-195, ADR-208).
+ * ADMIN anota la aprobación de Desarrollo Estudiantil, que es un hecho externo a la casa (Regl.
+ * art. 51 par. 1). La de la Vicepresidencia Financiera ya no la registra ADMIN en ningún
+ * presupuesto: se pide como aval y la decide quien ejerce el cargo (ADR-195).
  */
 export async function approveBudget(
   ctx: CommandContext,

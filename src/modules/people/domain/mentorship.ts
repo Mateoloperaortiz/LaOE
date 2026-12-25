@@ -61,7 +61,7 @@ function isNewcomer(standing: Standing | null, termId: string): boolean {
   return standing?.status === "ACTIVE" && standing.firstTermId === termId && !standing.anonymizedAt;
 }
 
-/** Un veterano que participa o un egresado con acceso (ADR-184). */
+/** Un veterano que participa o un egresado con acceso. */
 function canMentor(standing: Standing | null, termId: string): boolean {
   if (!standing) return false;
   const access = signInAccess(standing);

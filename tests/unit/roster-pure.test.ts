@@ -241,7 +241,7 @@ describe("validación por fila", () => {
     expect(result.rows[0]?.errors[0]).toContain(t("T-2084"));
   });
 
-  // ADR-073 regla 3: la sigla de un comité desactivado se reconoce, pero la fila queda en error.
+  // ADR-073: la sigla de un comité desactivado se reconoce, pero la fila queda en error.
   it("rechaza la fila que manda a alguien a un comité desactivado y no lo sugiere", () => {
     const result = validate([
       "Ana;Arango;ana@eafit.edu.co;;Derecho;SOS;2026-2;Activo;",
@@ -373,8 +373,8 @@ describe("validación por fila", () => {
       changes: ["phone", "status", "committees"],
     });
   });
-  // ADR-123 regla 5: la fila que pasa a honorario a quien el comando se lo rechaza (T-2331) es un
-  // error de esa fila. Solo cuenta la que de verdad pasaría por el cambio de estado.
+  // ADR-123: la fila que pasa a honorario a quien el comando se lo rechaza (T-2331) es un error de
+  // esa fila. Solo cuenta la que de verdad pasaría por el cambio de estado.
   describe("la fila que trae como honoraria a quien no puede pasar a honorario", () => {
     type Held = Pick<ExistingPerson, "status" | "endReason" | "honoraryBlocked">;
     const errorsFor = (held: Held, estado = "Honorario") => {
@@ -421,7 +421,7 @@ describe("validación por fila", () => {
     });
   });
 
-  // ADR-127 regla 1: la importación valida dos veces, antes y después de tomar los candados de las
+  // ADR-127: la importación valida dos veces, antes y después de tomar los candados de las
   // personas. La segunda pasada puede sacar una fila, nunca sumar una que la primera ya rechazó.
   describe("la fila que una validación anterior del mismo archivo ya dejó en error", () => {
     const again = (lines: string[], rejected: ReadonlyMap<number, readonly string[]>) => {
@@ -463,10 +463,10 @@ describe("validación por fila", () => {
   });
 });
 
-// ADR-127 regla 1: la única respuesta a «¿esta fila le deja escritos los comités a la persona?». La
-// leen el diff, la aplicación y la propuesta de líder, que sale de esa lista. La tabla trae cada
-// estado de hoy contra cada estado del archivo; `tests/integration/roster.test.ts` afirma lo mismo
-// por lo que la importación deja en la base, anuncia y propone.
+// ADR-127: la única respuesta a «¿esta fila le deja escritos los comités a la persona?». La leen el
+// diff, la aplicación y la propuesta de líder, que sale de esa lista. La tabla trae cada estado de
+// hoy contra cada estado del archivo; `tests/integration/roster.test.ts` afirma lo mismo por lo que
+// la importación deja en la base, anuncia y propone.
 describe("los comités que una fila le deja escritos a la persona", () => {
   type Current = Parameters<typeof committeesToWrite>[0];
   const listed: ParsedCommittee[] = [
@@ -524,7 +524,7 @@ describe("los comités que una fila le deja escritos a la persona", () => {
     ),
     ...cases("salió por otro motivo", { status: "INACTIVE", endReason: "OTHER" }, ifReactivated),
     ...cases("está de baja sin motivo guardado", { status: "INACTIVE" }, ifReactivated),
-    // A quien fue expulsado el roster no lo reactiva con ningún estado (ADR-060 regla 3).
+    // A quien fue expulsado el roster no lo reactiva con ningún estado (ADR-060).
     ...cases("fue expulsado", { status: "INACTIVE", endReason: "EXPULSION" }, never),
   ];
 

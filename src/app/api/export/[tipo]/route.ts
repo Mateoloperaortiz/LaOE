@@ -16,8 +16,8 @@ export const dynamic = "force-dynamic";
 const ADMIN_SCREEN = /^\/admin(\/[A-Za-z0-9_-]+)*(\?[A-Za-z0-9\-._~*=&%+]*)?$/;
 
 /**
- * Pantalla que originó el exporte (ADR-113, regla 10): la que nombra el enlace, que es como se conoce
- * la de un recurso montado bajo otra ruta; si no nombra una del admin, el listado del recurso con la
+ * Pantalla que originó el exporte (ADR-113): la que nombra el enlace, que es como se conoce la de
+ * un recurso montado bajo otra ruta; si no nombra una del admin, el listado del recurso con la
  * misma búsqueda del exporte.
  */
 function exportScreen(basePath: string, params: URLSearchParams): string {
@@ -61,7 +61,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/expor
   });
   const exported = rows.map((row) => resource.exportRow(row));
   const headers = exported[0] ? Object.keys(exported[0]) : [];
-  // El listado dice cuántas filas hay; el exporte lleva como mucho las del tope (ADR-118 regla 13).
+  // El listado dice cuántas filas hay; el exporte lleva como mucho las del tope (ADR-118).
   const total = Math.max(listed, rows.length);
   if (resource.personalData) {
     await recordExport(await actorContext(actor), resource.key, { rows: rows.length, total });

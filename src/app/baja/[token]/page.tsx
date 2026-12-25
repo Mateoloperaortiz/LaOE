@@ -6,8 +6,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { unsubscribeAction } from "./actions";
 
-// Dejar de recibir campañas (ADR-038 regla 8): página pública que llega desde el pie del correo. El
-// token identifica a la persona; confirmar apaga solo las campañas por correo.
+// Dejar de recibir campañas (ADR-038): página pública que llega desde el pie del correo. El token
+// identifica a la persona; confirmar apaga solo las campañas por correo.
 
 export const metadata: Metadata = { title: t("T-1103"), robots: { index: false } };
 

@@ -9,11 +9,12 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { JudgeMatchup } from "../_ui/Judge";
 
-// Pantalla del juez (ADR-089 regla 10): primero celular. Su base, el enfrentamiento de la rotación en
-// curso y tres botones grandes. Antes de empezar, registra las tarjetas de poder que le entregan y
-// empieza la base (ADR-098). Arriba ve quién lo acompaña en la base (ADR-101). Si le falta registrar, el
-// aviso dice cuántas bases ya lo hicieron, y una rotación cerrada sin su resultado le pide pasárselo a
-// la operación (ADR-105). Se actualiza sola cada pocos segundos con la pestaña visible.
+// Pantalla del juez (ADR-089): primero celular. Su base, el enfrentamiento de la rotación en curso
+// y tres botones grandes. Antes de empezar, registra las tarjetas de poder que le entregan y
+// empieza la base (ADR-098). Arriba ve quién lo acompaña en la base (ADR-101). Si le falta
+// registrar, el aviso dice cuántas bases ya lo hicieron, y una rotación cerrada sin su resultado le
+// pide pasárselo a la operación (ADR-105). Se actualiza sola cada pocos segundos con la pestaña
+// visible.
 
 export async function generateMetadata() {
   return { title: t("T-2882") };

@@ -3,13 +3,13 @@ import remarkGfm from "remark-gfm";
 
 /**
  * Sintaxis única de Markdown compartida entre la cartelera (`Markdown`) y el validador de avisos de
- * comité (ADR-202 regla 3, ADR-210): ambos aplican los mismos plugins de remark y el mismo descarte
- * de HTML embebido (ADR-033), de modo que ninguna sintaxis que la cartelera pinta quede fuera del
- * análisis al guardar.
+ * comité (ADR-202, ADR-210): ambos aplican los mismos plugins de remark y el mismo descarte de HTML
+ * embebido (ADR-033), de modo que ninguna sintaxis que la cartelera pinta quede fuera del análisis
+ * al guardar.
  */
 export const MARKDOWN_REMARK_PLUGINS = [remarkGfm] as const;
 
-/** El HTML embebido se descarta al pintar (ADR-033). */
+/** El HTML embebido se descarta al pintar. */
 export const MARKDOWN_SKIP_HTML = true as const;
 
 interface ProcessorData {

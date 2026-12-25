@@ -7,7 +7,7 @@ import { appConfig } from "../schema";
 // Configuración del sistema (03-modelo-de-datos.md, AppConfig): claves conocidas con su esquema,
 // leídas con una caché corta y escritas por comando auditado.
 
-/** El corte por cuota de las campañas con su causa (ADR-116 regla 19). */
+/** El corte por cuota de las campañas con su causa (ADR-116). */
 const quotaCutSchema = z.object({
   provider: z.string().min(1),
   reason: z.enum(["BURST", "DAILY", "MONTHLY"]),
@@ -26,7 +26,7 @@ export const CONFIG = {
   "permanence.threshold.new": z.number().min(0).max(100),
   "permanence.threshold.probation": z.number().min(0).max(100),
   "permanence.threshold.transfer": z.number().min(0).max(100),
-  // ADR-060 regla 1: banda de prueba por condición (Est. art. 7.5, 8.3, 11.4 y 11.5).
+  // ADR-060: banda de prueba por condición (Est. art. 7.5, 8.3, 11.4 y 11.5).
   "permanence.probationMargins": z.object({
     active: z.number().min(0),
     new: z.number().min(0),
@@ -65,12 +65,12 @@ export const CONFIG = {
   "occasions.autoCloseHours": z.number().int().min(1),
   // Fase 6 (ADR-038): lotes de campañas, horas de los recordatorios y encuesta tras la ocasión.
   "campaigns.perMinute": z.number().int().min(1).max(200),
-  // ADR-115 reglas 5 y 6: correos del cupo diario del proveedor que una campaña no toca, y el corte que
-  // deja un rechazo por cuota. Ninguna se siembra: sin fila, el margen es un tercio del cupo y no hay
-  // corte. El corte guarda el proveedor, la causa, la hora del lote que lo recibió y hasta cuándo dura
-  // (ADR-116 regla 19), en `campaigns.quotaCut`. `campaigns.quotaExhaustedAt` es donde lo dejaban las
-  // versiones anteriores, como una fecha sola: ya no se escribe y se lee como un corte de Resend por el
-  // cupo del día. Admite también la forma con causa porque el ciclo 5 la escribió ahí antes de
+  // ADR-115: correos del cupo diario del proveedor que una campaña no toca, y el corte que deja un
+  // rechazo por cuota. Ninguna se siembra: sin fila, el margen es un tercio del cupo y no hay
+  // corte. El corte guarda el proveedor, la causa, la hora del lote que lo recibió y hasta cuándo
+  // dura, en `campaigns.quotaCut`. `campaigns.quotaExhaustedAt` es donde lo dejaban las versiones
+  // anteriores, como una fecha sola: ya no se escribe y se lee como un corte de Resend por el cupo
+  // del día. Admite también la forma con causa porque el ciclo 5 la escribió ahí antes de
   // publicarse, en bases de desarrollo.
   "campaigns.transactionalReserve": z.number().int().min(0),
   "campaigns.quotaCut": quotaCutSchema,
@@ -134,9 +134,9 @@ export async function getConfig<K extends ConfigKey>(key: K): Promise<ConfigValu
 }
 
 /**
- * El valor como está en la base en este momento, sin la caché (ADR-116 regla 20): para la pantalla
- * que opera una clave, que tiene que mostrar lo que otro proceso acaba de escribir. No guarda lo que
- * lee: quien decide con la clave sigue leyendo con `getConfig`.
+ * El valor como está en la base en este momento, sin la caché: para la pantalla que opera una
+ * clave, que tiene que mostrar lo que otro proceso acaba de escribir. No guarda lo que lee: quien
+ * decide con la clave sigue leyendo con `getConfig`.
  */
 export function readConfigNow<K extends ConfigKey>(key: K): Promise<ConfigValue<K> | null> {
   return readConfig(getDb(), key);
@@ -155,10 +155,11 @@ export async function requireConfig<K extends ConfigKey>(
 }
 
 /**
- * La lectura obligatoria desde un comando, por la conexión de su transacción (ADR-115 regla 9). Con la
- * transacción abierta no se le pide otra conexión al pool: una ráfaga con más comandos que conexiones
- * las tiene todas tomadas, cada comando espera una más y ninguno la suelta. No pasa por la caché, ni
- * para leer ni para guardar: lo que ve una transacción puede no estar confirmado (ADR-113 regla 9).
+ * La lectura obligatoria desde un comando, por la conexión de su transacción (ADR-115). Con la
+ * transacción abierta no se le pide otra conexión al pool: una ráfaga con más comandos que
+ * conexiones las tiene todas tomadas, cada comando espera una más y ninguno la suelta. No pasa por
+ * la caché, ni para leer ni para guardar: lo que ve una transacción puede no estar confirmado
+ * (ADR-113).
  */
 export async function requireConfigIn<K extends ConfigKey>(
   ctx: CommandContext,
@@ -197,9 +198,9 @@ export async function setConfig<K extends ConfigKey>(
 }
 
 /**
- * Cambia una clave en su propio comando y suelta su entrada de la caché cuando la transacción ya terminó
- * (ADR-113 regla 9): una lectura que cayó antes del commit no deja el valor anterior guardado. Suelta
- * la entrada también si el comando falla: de más solo cuesta una lectura.
+ * Cambia una clave en su propio comando y suelta su entrada de la caché cuando la transacción ya
+ * terminó: una lectura que cayó antes del commit no deja el valor anterior guardado. Suelta la
+ * entrada también si el comando falla: de más solo cuesta una lectura.
  */
 export async function writeConfig<K extends ConfigKey>(
   actor: Actor,
@@ -218,8 +219,8 @@ type ResettableConfigKey = "campaigns.transactionalReserve";
 
 /**
  * Quita la fila de una clave que no se siembra, en su propio comando: vuelve a regir su valor por
- * defecto (ADR-116 regla 20). Queda en la auditoría como un cambio más, con el valor que tenía y nada
- * después. Sin fila no escribe y responde `false`. Suelta la caché igual que `writeConfig`.
+ * defecto. Queda en la auditoría como un cambio más, con el valor que tenía y nada después. Sin
+ * fila no escribe y responde `false`. Suelta la caché igual que `writeConfig`.
  */
 export async function resetConfig(actor: Actor, key: ResettableConfigKey): Promise<boolean> {
   try {
@@ -246,9 +247,9 @@ export async function resetConfig(actor: Actor, key: ResettableConfigKey): Promi
 }
 
 /**
- * Cambia una clave según el valor que tiene, en su propio comando (ADR-115 regla 6). Lo lee por la
- * conexión del comando y bajo un candado por clave, que dura lo que la transacción: dos cambios a la vez
- * deciden uno después del otro, también cuando la clave todavía no tiene fila. `next` devuelve el valor
+ * Cambia una clave según el valor que tiene, en su propio comando. Lo lee por la conexión del
+ * comando y bajo un candado por clave, que dura lo que la transacción: dos cambios a la vez deciden
+ * uno después del otro, también cuando la clave todavía no tiene fila. `next` devuelve el valor
  * nuevo, o `undefined` para dejarla como está. Suelta la caché igual que `writeConfig`.
  */
 export async function reviseConfig<K extends ConfigKey>(

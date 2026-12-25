@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { type RefObject, useCallback, useEffect, useSyncExternalStore, useTransition } from "react";
 
-// Piezas comunes del panel de detalle y la hoja inferior (tramo R6-B). La URL es la fuente de verdad:
-// abrir es llegar a una dirección con el registro o la hoja, y cerrar es volver a `closeHref`.
+// Piezas comunes del panel de detalle y la hoja inferior. La URL es la fuente de verdad: abrir es
+// llegar a una dirección con el registro o la hoja, y cerrar es volver a `closeHref`.
 
 const WIDE = "(min-width: 80rem)";
 
@@ -14,7 +14,7 @@ function subscribeWide(onChange: () => void): () => void {
   return () => query.removeEventListener("change", onChange);
 }
 
-/** Desde 1280 px el detalle va junto a la lista (ADR-159 regla 5). El servidor supone escritorio. */
+/** Desde 1280 px el detalle va junto a la lista (ADR-159). El servidor supone escritorio. */
 export function useWideLayout(): boolean {
   return useSyncExternalStore(
     subscribeWide,

@@ -35,7 +35,7 @@ function hash(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** Solo las variables de la base/bucket de pruebas; el hijo nunca carga .env ni hereda NODE_OPTIONS. */
+/** Solo las variables de la base/bucket de pruebas; el hijo nunca carga.env ni hereda NODE_OPTIONS. */
 function childEnvironment(): NodeJS.ProcessEnv {
   const env = getEnv();
   if (!isTestDatabaseUrl(env.DATABASE_URL)) {

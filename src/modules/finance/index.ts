@@ -1,5 +1,5 @@
-// API pública del módulo finance (ADR-059, ADR-060 regla 12): presupuestos, rubros, presolicitudes,
-// avales de evento, gastos y traslados. Lo usan src/app y nadie más.
+// API pública del módulo finance (ADR-059, ADR-060): presupuestos, rubros, presolicitudes, avales
+// de evento, gastos y traslados. Lo usan src/app y nadie más.
 
 export {
   approvalRequestSchema,

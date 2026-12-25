@@ -5,9 +5,9 @@ import { tList } from "@/shared/copy";
 import { type Distribution, distribution, round2 } from "./permanence-pure";
 import { listSnapshots } from "./snapshots";
 
-// Panel de la junta (ADR-036 regla 12): indicadores agregados del término sin nombres ni ids de
-// personas. Se arma con las lecturas existentes de `people`, `participation` y los snapshots; los
-// comités se nombran, las personas nunca.
+// Panel de la junta (ADR-036): indicadores agregados del término sin nombres ni ids de personas. Se
+// arma con las lecturas existentes de `people`, `participation` y los snapshots; los comités se
+// nombran, las personas nunca.
 
 interface RetentionRow {
   termCode: string;
@@ -208,9 +208,9 @@ export interface BoardExportRow {
 }
 
 /**
- * Formato largo para el CSV de la junta (T-837): un indicador por fila, sin personas. Las etiquetas son
- * las de la pantalla (T-823, T-825 y T-828) y se toman acá: el exporte y el aviso del tope de la
- * pantalla cuentan las mismas filas porque las arma la misma llamada (ADR-121 regla 12).
+ * Formato largo para el CSV de la junta (T-837): un indicador por fila, sin personas. Las etiquetas
+ * son las de la pantalla (T-823, T-825 y T-828) y se toman acá: el exporte y el aviso del tope de
+ * la pantalla cuentan las mismas filas porque las arma la misma llamada (ADR-121).
  */
 export function boardExportRows(data: BoardIndicators): BoardExportRow[] {
   const labels = { cards: tList("T-823"), retention: tList("T-825"), committees: tList("T-828") };

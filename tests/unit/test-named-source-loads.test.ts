@@ -4,7 +4,7 @@ import { countByKey, driftByKey, expectReasonedOnce, sourceFiles } from "../help
 
 // Una prueba que carga un archivo de `src` con `import("…")` nombra lo que toma:
 // `const { nombre } = await import("…")`. Si no, knip da por usado el archivo entero y deja de avisar
-// de un export sin uso (DT-384, ADR-128 regla 5): así se quedó `NotAuthenticatedError` (ADR-127
+// de un export sin uso (ADR-128): así se quedó `NotAuthenticatedError` (ADR-127
 // regla 12). Por eso esta prueba lee el código de `tests/` y no admite, fuera de su lista de
 // excepciones:
 //

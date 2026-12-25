@@ -212,8 +212,8 @@ export const tasksResource: ResourceDefinition<TaskRow, TaskInput> = {
   }),
 };
 
-// Organizaciones (ADR-037 regla 6): el kit lista, crea y edita; el detalle a medida lleva contactos,
-// notas, tareas, etiquetas y tarjetas.
+// Organizaciones (ADR-037): el kit lista, crea y edita; el detalle a medida lleva contactos, notas,
+// tareas, etiquetas y tarjetas.
 
 const [orgSingular, orgPlural] = tList("T-947");
 const [orgNombre, orgTipo, orgSitio, orgNotas, orgContactos, orgEtiquetas] = tList("T-948");
@@ -288,7 +288,7 @@ export const organizationsResource: ResourceDefinition<OrganizationListRow, Orga
   }),
 };
 
-// Pipelines (ADR-037 regla 7): crear siembra la plantilla de su tipo; el kanban es a medida.
+// Pipelines: crear siembra la plantilla de su tipo; el kanban es a medida.
 
 const [pipeSingular, pipePlural] = tList("T-962");
 const [pipeNombre, pipeTipo, pipeArchivado, pipeAbiertas, pipeTablero] = tList("T-963");
@@ -383,8 +383,8 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
   }),
 };
 
-// Convocatorias internas (ADR-037 regla 10): el kit lista, crea, edita, abre y cierra; el selector de
-// grupos lo compone el registro de la app (crm no importa permanence); el detalle es a medida.
+// Convocatorias internas: el kit lista, crea, edita, abre y cierra; el selector de grupos lo
+// compone el registro de la app (crm no importa permanence); el detalle es a medida.
 
 const [callSingular, callPlural] = tList("T-1016");
 const [

@@ -20,9 +20,9 @@ import { seedMember, seedSegment } from "../factories";
 import { setPerMinute } from "../helpers/campaigns";
 import { truncateAll } from "./db";
 
-// DT-117 (ADR-116 regla 19, que enmienda ADR-115 regla 6): el corte de las campañas guarda la causa del
-// rechazo y dura según cuál. Todo por el tick que exporta `comms`, con el reloj de cada tick inyectado
-// y un Resend de pruebas, sin desbordamiento: es por donde salen hoy las campañas.
+// DT-117 (ADR-116, que enmienda ADR-115): el corte de las campañas guarda la causa del rechazo y
+// dura según cuál. Todo por el tick que exporta `comms`, con el reloj de cada tick inyectado y un
+// Resend de pruebas, sin desbordamiento: es por donde salen hoy las campañas.
 
 const KEY = "campaigns.quotaCut";
 /** Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Ya no se escribe. */
@@ -32,8 +32,8 @@ const LEGACY_KEY = "campaigns.quotaExhaustedAt";
 const NIGHT = new Date("2031-03-10T03:00:00.000Z");
 const after = (minutes: number): Date => new Date(NIGHT.getTime() + minutes * 60_000);
 /**
- * La medianoche del proveedor que le sigue a `NIGHT`, y el minuto anterior. Su día va en UTC (ADR-121
- * regla 5): termina a las 19:00 del 10 en Colombia, no a la medianoche de Colombia.
+ * La medianoche del proveedor que le sigue a `NIGHT`, y el minuto anterior. Su día va en UTC
+ * (ADR-121): termina a las 19:00 del 10 en Colombia, no a la medianoche de Colombia.
  */
 const MIDNIGHT = new Date("2031-03-11T00:00:00.000Z");
 const BEFORE_MIDNIGHT = new Date("2031-03-10T23:59:00.000Z");
@@ -133,7 +133,7 @@ function configAudits() {
 }
 
 // El lote por minuto no se repone a mano al terminar: el vaciado de la prueba siguiente devuelve la
-// configuración a la foto de la migración (ADR-124 regla 3).
+// configuración a la foto de la migración (ADR-124).
 beforeEach(async () => {
   await truncateAll();
   delivered.length = 0;

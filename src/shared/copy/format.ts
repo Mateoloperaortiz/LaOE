@@ -22,8 +22,8 @@ export type SplitCopyList<Text extends string> = Text extends `${string}·${infe
   : [string];
 
 /**
- * Las etiquetas de un enum, por valor (ADR-126 regla 3). El objeto no hereda de `Object.prototype`:
- * un valor que el enum no trae, `constructor` o `__proto__` incluidos, da `undefined` y entra el
+ * Las etiquetas de un enum, por valor (ADR-126). El objeto no hereda de `Object.prototype`: un
+ * valor que el enum no trae, `constructor` o `__proto__` incluidos, da `undefined` y entra el
  * respaldo del sitio que lo lee.
  */
 export type CopyLabels<Value extends string> = { readonly [Key in Value]: string };
@@ -48,8 +48,8 @@ export type PairedWithList<
       : "la lista y el enum no tienen el mismo largo";
 
 /**
- * Empareja cada valor con la pieza de su posición: el único sitio que lo hace (ADR-081 regla 5). Un
- * valor sin pieza queda sin etiqueta; los tipos de `tLabels` no dejan que pase.
+ * Empareja cada valor con la pieza de su posición: el único sitio que lo hace. Un valor sin pieza
+ * queda sin etiqueta; los tipos de `tLabels` no dejan que pase.
  */
 export function pairCopyLabels(
   list: readonly string[],

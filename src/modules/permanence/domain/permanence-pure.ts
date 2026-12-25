@@ -7,9 +7,9 @@ import {
 } from "@/shared/lib/dates-pure";
 import type { AppliesTo, Computation, OccasionFilter, Rule, WorkGroupKind } from "./params";
 
-// Cálculo de permanencia sin I/O (ADR-025 a ADR-028, ADR-036 regla 4): recibe reglas y hechos y
-// devuelve, por persona, el desglose general, un resultado por comité y las asambleas obligatorias.
-// Todo lo que se muestra o se decide sale de aquí; el snapshot solo persiste el resultado.
+// Cálculo de permanencia sin I/O (ADR-025, ADR-028, ADR-036): recibe reglas y hechos y devuelve,
+// por persona, el desglose general, un resultado por comité y las asambleas obligatorias. Todo lo
+// que se muestra o se decide sale de aquí; el snapshot solo persiste el resultado.
 
 type Condition = "ACTIVE" | "NEW" | "PROBATION" | "TRANSFER";
 type OpenState = "EN_CAMINO" | "EN_RIESGO" | "NO_ALCANZA";
@@ -22,7 +22,7 @@ export type DecisionKind = "CONTINUES" | "PROBATION" | "EXIT_COMMITTEE" | "EXIT_
 
 export interface PermanenceConfig {
   thresholds: { active: number; new: number; probation: number; transfer: number };
-  /** Puntos por debajo del umbral que aún dejan en prueba, por condición (ADR-060 regla 1). */
+  /** Puntos por debajo del umbral que aún dejan en prueba, por condición (ADR-060). */
   probationMargins: { active: number; new: number; probation: number; transfer: number };
   evaluationWindowDays: number;
   warningDays: number;
@@ -77,7 +77,7 @@ export interface CommitteeFact {
   committeeId: string;
   roleCode: string;
   transferredIn: boolean;
-  /** Prueba fijada solo para este comité (ADR-060 regla 2); la de toda la persona va en PersonFacts. */
+  /** Prueba fijada solo para este comité; la de toda la persona va en PersonFacts. */
   probation: boolean;
   reportAsVeteran?: boolean;
   joinedAt: Date | null;
@@ -109,9 +109,9 @@ export interface PersonFacts {
   committees: CommitteeFact[];
   /** Ids de las ocasiones con check-in aprobado. */
   attended: ReadonlySet<string>;
-  /** Ids de las ocasiones con excusa válida aceptada (ADR-060 regla 5): no cuentan como falta. */
+  /** Ids de las ocasiones con excusa válida aceptada: no cuentan como falta. */
   excused: ReadonlySet<string>;
-  /** Falta grave más otra sanción vivas al cerrar (ADR-060 regla 6): el cierre propone la expulsión. */
+  /** Falta grave más otra sanción vivas al cerrar: el cierre propone la expulsión. */
   expulsionWarning: boolean;
   groupMemberships: GroupMembershipFact[];
   leaderScores: Array<{ ruleId: string; value: number; note: string | null; scoredAt: Date }>;
@@ -250,10 +250,10 @@ export interface MandatoryView {
   missing: AssemblyKindName[];
   /** Obligatorias perdidas; cada vuelta exige su propia asistencia o excusa. */
   lost: AssemblyKindName[];
-  /** Tipos de obligatoria con una excusa aceptada (ADR-060 regla 5). */
+  /** Tipos de obligatoria con una excusa aceptada. */
   excused: AssemblyKindName[];
   upcoming: Array<UpcomingOccasion & { assemblyKind: AssemblyKindName }>;
-  /** Inducción de nuevos (Regl. art. 48; ADR-060 regla 13): informa, no expulsa. */
+  /** Inducción de nuevos (Regl. art. 48; ADR-060): informa, no expulsa. */
   induction: { required: boolean; attended: boolean; excused: boolean; pending: boolean };
 }
 
@@ -288,7 +288,7 @@ function dayKey(at: Date): string {
   return dateKeyIn(APP_TIME_ZONE, at);
 }
 
-/** Condición de la persona en un comité (ADR-027): nuevo, en prueba, transferencia o activo. */
+/** Condición de la persona en un comité: nuevo, en prueba, transferencia o activo. */
 export function conditionFor(person: {
   isNew: boolean;
   probation: boolean;
@@ -309,7 +309,7 @@ export function conditionFor(person: {
 /** Lo que el roster del término dice de la persona; viene igual en la fila de cada comité suyo. */
 interface RosterStandingRow {
   status: MembershipStatus;
-  /** Nuevo en el término: ya viene decidido en el roster de `people` (ADR-121 regla 4). */
+  /** Nuevo en el término: ya viene decidido en el roster de `people` (ADR-121). */
   isNew: boolean;
   /** Prueba en todos los comités; la de un solo comité va en su `CommitteeFact`. */
   probation: boolean;
@@ -331,10 +331,10 @@ export function personStanding(
   return { status: first.status, isNew: first.isNew, probation: first.probation };
 }
 
-/** Banda de riesgo de los estados abiertos (ADR-036 regla 4): aviso, no consecuencia. */
+/** Banda de riesgo de los estados abiertos: aviso, no consecuencia. */
 const RISK_BAND = 10;
 
-/** Puntos por debajo del umbral que dejan en prueba según la condición (ADR-060 regla 1). */
+/** Puntos por debajo del umbral que dejan en prueba según la condición. */
 export function marginFor(
   condition: Condition,
   margins: PermanenceConfig["probationMargins"],
@@ -520,7 +520,7 @@ function groupStanding(
       evaluatorIds: group.evaluatorIds,
     });
   }
-  // Un macroevento cuenta una vez, ya sea por su GT o por su GAP (ADR-071).
+  // Un macroevento cuenta una vez, ya sea por su GT o por su GAP.
   const identity = (groupId: string) => {
     const group = byId.get(groupId);
     return group && (group.kind === "GT_MACROEVENT" || group.kind === "GAP")
@@ -643,7 +643,7 @@ function computeCriterion(
         }
         return true;
       });
-      // Una reunión con excusa aceptada sale del denominador (ADR-060 regla 5).
+      // Una reunión con excusa aceptada sale del denominador.
       const held = eligible.filter((item) => item.startsAt <= now && !person.excused.has(item.id));
       const attended = held.filter((item) => person.attended.has(item.id)).length;
       const future = upcomingOf(eligible, now).length;
@@ -795,8 +795,8 @@ function withBonuses(criterion: CriterionResult, bonuses: PersonFacts["bonuses"]
 }
 
 /**
- * Estado abierto por la banda de riesgo (ADR-036 regla 4) o, cerrado, el final con el margen de
- * prueba de la condición (ADR-060 regla 1), como si cerrara hoy.
+ * Estado abierto por la banda de riesgo o, cerrado, el final con el margen de prueba de la
+ * condición, como si cerrara hoy.
  */
 export function stateFor(
   total: number,
@@ -833,9 +833,10 @@ export interface SnapshotResults {
 }
 
 /**
- * El resultado tal como queda al cerrar la permanencia (ADR-116 regla 6): el estado de cada comité es
- * el final y ya no queda nada posible. Es lo que da `computePerson` con el término cerrado en el mismo
- * instante, sin volver a leer los hechos: lo logrado, el umbral y el detalle de cada criterio no cambian.
+ * El resultado tal como queda al cerrar la permanencia (ADR-116): el estado de cada comité es el
+ * final y ya no queda nada posible. Es lo que da `computePerson` con el término cerrado en el mismo
+ * instante, sin volver a leer los hechos: lo logrado, el umbral y el detalle de cada criterio no
+ * cambian.
  */
 export function closedResults(open: SnapshotResults): SnapshotResults {
   const settle = (criterion: CriterionResult): CriterionResult => ({ ...criterion, remaining: 0 });
@@ -865,7 +866,7 @@ function mandatoryFor(facts: TermFacts, person: PersonFacts, now: Date): Mandato
     assemblies.filter((item) => item.assemblyKind === kind && person.excused.has(item.id)).length;
   const upcomingOf = (kind: AssemblyKindName) =>
     assemblies.filter((item) => item.assemblyKind === kind && item.startsAt > now).length;
-  // Una obligatoria con excusa aceptada no se celebró "sin registro": no se pierde (ADR-060 regla 5).
+  // Una obligatoria con excusa aceptada no se celebró "sin registro": no se pierde.
   const heldOf = (kind: AssemblyKindName) =>
     assemblies.filter(
       (item) => item.assemblyKind === kind && item.startsAt <= now && !person.excused.has(item.id),
@@ -1048,10 +1049,11 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
 export type CommitteeDecision = Exclude<DecisionKind, "EXIT_OE">;
 
 /**
- * Los motivos automáticos de una propuesta del cierre, cada uno con su número: la posición de su texto
- * en T-801 y lo que guarda `permanence_decision.proposal_reason`, con su `check` de 0 a 5. Los números no
- * se mueven: cambiar uno cambia qué texto muestra una decisión ya guardada (ADR-129 regla 3). Continuar,
- * la prueba y la salida de un comité llevan el nombre de su decisión, y por eso se leen con ella.
+ * Los motivos automáticos de una propuesta del cierre, cada uno con su número: la posición de su
+ * texto en T-801 y lo que guarda `permanence_decision.proposal_reason`, con su `check` de 0 a 5.
+ * Los números no se mueven: cambiar uno cambia qué texto muestra una decisión ya guardada
+ * (ADR-129). Continuar, la prueba y la salida de un comité llevan el nombre de su decisión, y por
+ * eso se leen con ella.
  */
 export const PROPOSAL_REASON = {
   CONTINUES: 0,
@@ -1077,11 +1079,11 @@ export interface Proposal {
 }
 
 /**
- * La causa que obliga a salir de la OE, de la que más pesa a la que menos; nulo si ninguna obliga. Faltar
- * es no tener registro en una obligatoria que sí se celebró y no tiene reemplazo programado; una
- * obligatoria que nunca se registró en el sistema no expulsa a nadie. Una falta grave viva más cualquier
- * otra sanción viva expulsa (Regl. art. 70.3; ADR-060 regla 6). Es la única regla de «por qué sale»
- * (ADR-129 regla 1): de ella saca el cierre el motivo de su propuesta y la baja su causal.
+ * La causa que obliga a salir de la OE, de la que más pesa a la que menos; nulo si ninguna obliga.
+ * Faltar es no tener registro en una obligatoria que sí se celebró y no tiene reemplazo programado;
+ * una obligatoria que nunca se registró en el sistema no expulsa a nadie. Una falta grave viva más
+ * cualquier otra sanción viva expulsa (Regl. art. 70.3; ADR-060). Es la única regla de «por qué
+ * sale»: de ella saca el cierre el motivo de su propuesta y la baja su causal.
  */
 function forcedExitReason(
   result: Pick<PersonPermanence, "mandatory" | "expulsionWarning">,
@@ -1093,10 +1095,10 @@ function forcedExitReason(
 }
 
 /**
- * La causal con que queda guardada la baja de quien el cierre saca de la OE (ADR-060 regla 3, como la
- * enmienda ADR-129 regla 1): una expulsión si algo lo obliga a salir, y si no, la salida por
- * permanencia de quien se queda sin comité o de quien GH decide sacar. Lee lo mismo de un resultado
- * que de su snapshot.
+ * La causal con que queda guardada la baja de quien el cierre saca de la OE (ADR-060, como la
+ * enmienda ADR-129): una expulsión si algo lo obliga a salir, y si no, la salida por permanencia de
+ * quien se queda sin comité o de quien GH decide sacar. Lee lo mismo de un resultado que de su
+ * snapshot.
  */
 export function exitEndReason(
   result: Pick<PersonPermanence, "mandatory" | "expulsionWarning">,
@@ -1104,7 +1106,7 @@ export function exitEndReason(
   return forcedExitReason(result) === null ? "PERMANENCE" : "EXPULSION";
 }
 
-/** Propuesta del cierre (ADR-028): por comité según el estado final; por persona si no queda comité, faltó a una obligatoria o la expulsan sus sanciones. */
+/** Propuesta del cierre: por comité según el estado final; por persona si no queda comité, faltó a una obligatoria o la expulsan sus sanciones. */
 export function proposeDecisions(result: PersonPermanence): Proposal {
   const committees = result.results.map((item) => {
     let proposed: CommitteeDecision = "EXIT_COMMITTEE";
@@ -1148,10 +1150,10 @@ function unsavedProposalReason(result: PersonPermanence, proposed: DecisionKind)
 }
 
 /**
- * El motivo automático que se muestra junto a una decisión ya confirmada (ADR-128 regla 1). `saved` es
- * el motivo con que el cierre la propuso, que `confirmDecisions` guarda con la decisión: si está, es
- * ese, cambien como cambien los hechos después de confirmar. Solo le falta a una decisión confirmada
- * antes de que se guardara, y esa lo saca de `result` con su respaldo.
+ * El motivo automático que se muestra junto a una decisión ya confirmada (ADR-128). `saved` es el
+ * motivo con que el cierre la propuso, que `confirmDecisions` guarda con la decisión: si está, es
+ * ese, cambien como cambien los hechos después de confirmar. Solo le falta a una decisión
+ * confirmada antes de que se guardara, y esa lo saca de `result` con su respaldo.
  */
 export function proposalReason(
   saved: ProposalReason | null,
@@ -1172,7 +1174,7 @@ export function tableSums(rules: ReadonlyArray<Pick<Rule, "weight" | "appliesTo"
   };
 }
 
-/** Puntos de diferencia con el nominal a partir de los cuales el editor avisa (ADR-036 regla 3). */
+/** Puntos de diferencia con el nominal a partir de los cuales el editor avisa. */
 const NOMINAL_TOLERANCE = 5;
 
 export function deviatesFromNominal(sumValue: number, nominal: number): boolean {
@@ -1230,7 +1232,7 @@ interface NoticeContext {
   isEvaluator: boolean;
 }
 
-/** Avisos que Mi OE muestra (ADR-036 regla 11); la fase 6 los manda por push y correo. */
+/** Avisos que Mi OE muestra; la fase 6 los manda por push y correo. */
 export function noticesFor(
   term: TermLike,
   result: PersonPermanence,

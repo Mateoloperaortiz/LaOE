@@ -20,9 +20,9 @@ import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWordleGame } from 
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Conciliación histórica (ADR-067 reglas 11 y 13): el barrido por lotes reconoce insignias por
-// hechos de cualquier semestre — importados incluidos, reuniones de comité no — sin puntos,
-// boosters ni avisos; es idempotente, reanudable por cursor y con una sola corrida a la vez.
+// Conciliación histórica (ADR-067): el barrido por lotes reconoce insignias por hechos de cualquier
+// semestre — importados incluidos, reuniones de comité no — sin puntos, boosters ni avisos; es
+// idempotente, reanudable por cursor y con una sola corrida a la vez.
 
 const db = () => getDb();
 
@@ -96,7 +96,7 @@ describe("conciliación histórica", () => {
     expect(porWordle?.unlockedAt).toEqual(wordleAt);
     expect(porWordle?.sourceKind).toBe("WORDLE");
 
-    // Histórico: ni booster_item, ni message de comms, ni interaction de crm (ADR-067 regla 13).
+    // Histórico: ni booster_item, ni message de comms, ni interaction de crm.
     expect(await db().select().from(boosterItem)).toEqual([]);
     expect(await db().select().from(message)).toEqual([]);
     expect(await db().select().from(interaction)).toEqual([]);
@@ -175,8 +175,8 @@ describe("conciliación histórica", () => {
 
   it("el error de una corrida FAILED se guarda sin los valores de la consulta que falló, en la corrida y en su auditoría", async () => {
     // Lo que tumba un lote suele ser una consulta, y Drizzle escribe sus valores en el mensaje del
-    // error: quedaban en `badge_reconciliation_run.error`, a la vista en el admin, y en la auditoría
-    // (DT-295 inciso i, ADR-120 regla 11).
+    // error: quedaban en `badge_reconciliation_run.error`, a la vista en el admin, y en la
+    // auditoría (DT-295 inciso i, ADR-120).
     await seedUniverse();
     const runId = await startRun("APPLY");
     const query = 'select "id" from "achievement" where "person_id" = $1 and "detail" = $2';

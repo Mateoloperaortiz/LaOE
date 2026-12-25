@@ -20,17 +20,17 @@ import {
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// DT-343 inciso (d), ADR-127 regla 3: quién no puede pasar a honorario lo responden el comando, la
-// ficha y la vista previa del roster con la misma regla (ADR-061 regla 2; ADR-120 regla 4; ADR-123
-// reglas 5 y 7). Con semestre vigente la prueba guardada al salir a licencia se leía dos veces, una
-// dentro de `blockedBenefits` y otra por cuenta de quien pregunta; ahora responde `blockedBenefits`
-// sola, y sin semestre, cuando a ella no se le pregunta, la sigue mirando quien pregunta. Para una
-// licencia anterior a la migración de la condición guardada cada lectura es reconstruirla desde la
-// salida registrada: acá se fija qué responde cada camino, con y sin semestre vigente, y cuántas
-// veces la reconstruye. Antes eran 17 consultas y dos reconstrucciones en el paso rechazado, 25 y
-// tres en el que procede, 17 y dos en la ficha y 21 y cuatro en la vista previa de dos personas.
-// El paso que procede la pedía además para dejarla escrita (`conditionToKeep`): el comando la lee
-// una vez y con esa misma decide y escribe, haya o no semestre vigente.
+// DT-343 inciso (d), ADR-127: quién no puede pasar a honorario lo responden el comando, la ficha y
+// la vista previa del roster con la misma regla (ADR-061, ADR-120, ADR-123). Con semestre vigente
+// la prueba guardada al salir a licencia se leía dos veces, una dentro de `blockedBenefits` y otra
+// por cuenta de quien pregunta; ahora responde `blockedBenefits` sola, y sin semestre, cuando a
+// ella no se le pregunta, la sigue mirando quien pregunta. Para una licencia anterior a la
+// migración de la condición guardada cada lectura es reconstruirla desde la salida registrada: acá
+// se fija qué responde cada camino, con y sin semestre vigente, y cuántas veces la reconstruye.
+// Antes eran 17 consultas y dos reconstrucciones en el paso rechazado, 25 y tres en el que procede,
+// 17 y dos en la ficha y 21 y cuatro en la vista previa de dos personas. El paso que procede la
+// pedía además para dejarla escrita (`conditionToKeep`): el comando la lee una vez y con esa misma
+// decide y escribe, haya o no semestre vigente.
 
 const db = () => getDb();
 
@@ -105,7 +105,7 @@ async function expectNoCurrentTerm(): Promise<void> {
 
 /**
  * La condición con la que sale `onLeave` sin prueba, entera: es lo que el paso a honorario deja
- * escrito en la membresía, lo traiga guardado o lo reconstruya (ADR-118 regla 8).
+ * escrito en la membresía, lo traiga guardado o lo reconstruya (ADR-118).
  */
 const LEFT_WITHOUT_PROBATION = [
   {
@@ -155,8 +155,8 @@ describe("la prueba con la que alguien salió a licencia y el paso a honorario",
       });
     });
 
-    // Sin semestre vigente a `blockedBenefits` no se le pregunta, y la prueba guardada se mira aparte
-    // (ADR-120 regla 4). Que haya días así depende de los huecos entre términos: decisión abierta 27.
+    // Sin semestre vigente a `blockedBenefits` no se le pregunta, y la prueba guardada se mira
+    // aparte. Que haya días así depende de los huecos entre términos: decisión abierta 27.
     it("sin semestre vigente y en prueba al salir: responden lo mismo los tres (decisión abierta 27)", async () => {
       const onProbation = await onLeave("en.prueba@eafit.edu.co", { probation: true, stored });
       const clean = await onLeave("sin.prueba@eafit.edu.co", { probation: false, stored });
@@ -195,9 +195,9 @@ describe("la prueba con la que alguien salió a licencia y el paso a honorario",
     });
 
     // Conducta de hoy, sin elegir (DT-343 inciso c): sin semestre vigente no se le pregunta a
-    // `blockedBenefits`, que es quien mira la suspensión, aunque ADR-061 regla 2 no la ata a un
-    // término. Corregirlo cambia lo que se ve en el aval, en el paso a honorario con su fila del
-    // roster y en la ficha, y espera las decisiones abiertas 27 (si hay días sin semestre) y 72.
+    // `blockedBenefits`, que es quien mira la suspensión, aunque ADR-061 no la ata a un término.
+    // Corregirlo cambia lo que se ve en el aval, en el paso a honorario con su fila del roster y en
+    // la ficha, y espera las decisiones abiertas 27 (si hay días sin semestre) y 72.
     it("sin semestre vigente no lo impide, ni la ficha la da por bloqueada (decisiones abiertas 27 y 72)", async () => {
       const personId = await suspended("suspendida@eafit.edu.co");
       await expectNoCurrentTerm();
@@ -277,9 +277,9 @@ describe("la prueba con la que alguien salió a licencia y el paso a honorario",
     });
   });
 
-  // Un día sin semestre decide quien pregunta y no `blockedBenefits` (ADR-120 regla 4), así que la
-  // cuenta es otra; la repetición era la misma del día con semestre, 18 consultas y dos
-  // reconstrucciones, y se va igual. Que haya días así es la decisión abierta 27.
+  // Un día sin semestre decide quien pregunta y no `blockedBenefits`, así que la cuenta es otra; la
+  // repetición era la misma del día con semestre, 18 consultas y dos reconstrucciones, y se va
+  // igual. Que haya días así es la decisión abierta 27.
   describe("lo que le manda a PostgreSQL una licencia anterior a la migración, sin semestre vigente (decisión abierta 27)", () => {
     it("el paso a honorario que procede la reconstruye una sola vez y deja escrita la de su salida", async () => {
       const clean = await onLeave("sin.prueba@eafit.edu.co", {

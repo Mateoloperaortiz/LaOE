@@ -6,9 +6,9 @@ import {
 } from "../src/modules/participation/domain/sudoku-generator";
 import { SUDOKU_DIFFICULTIES } from "../src/modules/participation/sudoku-engine";
 
-// Medición del generador del Sudoku (ADR-078 regla 6): las constantes salen de medir, no de estimar.
-// Uso: node --import tsx scripts/sudoku-bench.ts [semillas por dificultad] [muestras de unicidad]
-// Las semillas salen de un contador, así dos corridas miden lo mismo.
+// Medición del generador del Sudoku (ADR-078): las constantes salen de medir, no de estimar. Uso:
+// node --import tsx scripts/sudoku-bench.ts [semillas por dificultad] [muestras de unicidad] Las
+// semillas salen de un contador, así dos corridas miden lo mismo.
 
 const seeds = Number(process.argv[2] ?? 2000);
 const uniquenessSamples = Number(process.argv[3] ?? 300);

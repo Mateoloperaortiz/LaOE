@@ -107,7 +107,7 @@ describe("capacidades por cargo", () => {
     expect(await listMyCommitteeCapabilities(f.member, f.termId)).toEqual([]);
 
     // En licencia se conservan las capacidades del cargo de mesa sobre su comité (Regl. art. 27
-    // par. 6; ADR-060 regla 10); una membresía terminada no opera.
+    // par. 6; ADR-060); una membresía terminada no opera.
     const onLeave = await seedPerson("licencia@eafit.edu.co");
     await seedMembership(onLeave, f.termId, "ON_LEAVE");
     await seedCommitteeMembership(onLeave, f.pixel, f.termId, "GENERAL");
@@ -206,7 +206,7 @@ describe("agregar, cargos y pedido de retiro", () => {
     });
     const mine = await getMyMembership(co);
     expect(mine.committees.map((item) => item.roleCode)).toEqual(["GENERAL"]);
-    // Publicidad quedó retirado del catálogo de comités (ADR-060 regla 4): no se nombra nuevo.
+    // Publicidad quedó retirado del catálogo de comités: no se nombra nuevo.
     await expect(
       setMemberRolesAs(actor(f.general), scope, director, {
         personId: co,
@@ -229,8 +229,8 @@ describe("agregar, cargos y pedido de retiro", () => {
     expect(events.length).toBeGreaterThanOrEqual(2);
   });
 
-  // ADR-118 regla 11 por «Agregar»: el estado y el cupo se leen con la fila de la membresía tomada,
-  // la misma que toman la baja y el cambio de comités.
+  // ADR-118 por «Agregar»: el estado y el cupo se leen con la fila de la membresía tomada, la misma
+  // que toman la baja y el cambio de comités.
   const BAJA = { endReason: "RESIGNATION", memorialConsent: false, contactConsent: false } as const;
 
   async function vivasDe(personId: string): Promise<string[]> {

@@ -11,8 +11,8 @@ import {
   outputBox,
 } from "@/shared/lib/image-decoder";
 
-// El decodificador compartido de medios y evidencias (ADR-113 regla 4). Las imágenes se generan acá:
-// un solo color pesa poco y ocupa todos sus píxeles al decodificarse.
+// El decodificador compartido de medios y evidencias (ADR-113). Las imágenes se generan acá: un
+// solo color pesa poco y ocupa todos sus píxeles al decodificarse.
 
 const motives = tList("T-3207");
 
@@ -212,8 +212,8 @@ describe("decodificador de imágenes", () => {
   });
 });
 
-// El tope de píxeles de salida (ADR-119 regla 10). Reducir a un ancho no acota el alto: una imagen
-// alta y angosta salía casi entera (DT-107). Se prueba por dimensiones, no por memoria medida.
+// El tope de píxeles de salida (ADR-119). Reducir a un ancho no acota el alto: una imagen alta y
+// angosta salía casi entera. Se prueba por dimensiones, no por memoria medida.
 describe("tope de píxeles de salida", () => {
   /** Toda codificación que la casa pide: la escalera de anchos, y el lado de la completa y de una evidencia. */
   const BOUNDS = [
@@ -299,7 +299,7 @@ describe("tope de píxeles de salida", () => {
   });
 
   it("una imagen que cabe sale byte a byte como salía antes del tope", async () => {
-    // La referencia es la codificación de antes de ADR-119 regla 10, escrita acá tal cual.
+    // La referencia es la codificación de antes de ADR-119, escrita acá tal cual.
     const before = (bytes: Buffer, resize: ResizeOptions) =>
       sharp(bytes)
         .rotate()

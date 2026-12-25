@@ -12,8 +12,8 @@ import { leaveUntilSoon, seedMember } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Licencia vencida sin regreso (Est. art. 11.3; ADR-060 regla 10): el programado abre una tarea a GH
-// por persona, una sola vez mientras siga abierta.
+// Licencia vencida sin regreso (Est. art. 11.3; ADR-060): el programado abre una tarea a GH por
+// persona, una sola vez mientras siga abierta.
 
 describe("licencias vencidas", () => {
   beforeEach(truncateAll);
@@ -55,7 +55,7 @@ describe("licencias vencidas", () => {
     expect(await abiertas()).toHaveLength(1);
   });
 
-  // ADR-118 regla 10 (DT-204). La prórroga no existe: si debe existir es la decisión abierta 35.
+  // ADR-118. La prórroga no existe: si debe existir es la decisión abierta 35.
   it("pedir licencia a quien ya está en licencia responde un error y no mueve su regreso (decisión abierta 35)", async () => {
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
     const personId = await seedMember("sigue@eafit.edu.co");

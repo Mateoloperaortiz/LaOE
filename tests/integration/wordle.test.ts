@@ -273,7 +273,7 @@ describe("Wordle diario persistido", () => {
   it("relee elegibilidad en cada envío y admite honorarios sin confiar en el actor", async () => {
     const termId = await seedTerm();
     for (const status of ["ON_LEAVE", "INACTIVE", "HONORARY"] as const) {
-      // Quien salió queda exalumno, como lo deja la baja (DT-351).
+      // Quien salió queda exalumno, como lo deja la baja.
       const personId = await seedPerson(
         `wordle.${status.toLowerCase()}@eafit.edu.co`,
         status === "INACTIVE" ? { stage: "ALUMNI" } : {},

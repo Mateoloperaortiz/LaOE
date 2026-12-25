@@ -19,8 +19,8 @@ export interface PaletteResult {
 type Props = {
   endpoint: string;
   /**
-   * Los destinos de la barra lateral del actor (ADR-190 regla 2): se buscan aquí, por su etiqueta,
-   * sin preguntarle a la casa, y salen antes que lo que responde el servidor.
+   * Los destinos de la barra lateral del actor (ADR-190): se buscan aquí, por su etiqueta, sin
+   * preguntarle a la casa, y salen antes que lo que responde el servidor.
    */
   destinations?: PaletteResult[];
   labels: {

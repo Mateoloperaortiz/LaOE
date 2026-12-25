@@ -1,8 +1,8 @@
-// Contraseñas que se rechazan aunque cumplan el mínimo de diez caracteres (ADR-051, regla 11).
-// Lista corta y versionada acá, sin servicio externo: la componen las combinaciones largas que
-// aparecen arriba en las filtraciones públicas más las variantes locales previsibles (Colombia,
-// Medellín, EAFIT, la propia OE). Las clásicas cortas —"123456", "password"— ya las corta el
-// mínimo de longitud, así que no vale la pena listarlas.
+// Contraseñas que se rechazan aunque cumplan el mínimo de diez caracteres (ADR-051). Lista corta y
+// versionada acá, sin servicio externo: la componen las combinaciones largas que aparecen arriba en
+// las filtraciones públicas más las variantes locales previsibles (Colombia, Medellín, EAFIT, la
+// propia OE). Las clásicas cortas —"123456", "password"— ya las corta el mínimo de longitud, así
+// que no vale la pena listarlas.
 export const COMMON_PASSWORDS: ReadonlySet<string> = new Set([
   "0123456789",
   "1234567890",

@@ -25,8 +25,8 @@ import { type NotificationKind, splitPush } from "./pure";
 import { type SendReceipt, sendTransactionalEmail } from "./send";
 import { unlessAnonymized } from "./unless-anonymized";
 
-// Push por evento (ADR-038 reglas 6 y 7): cada evento de dominio se traduce a una notificación del bus
-// con su texto del inventario (14-copy §6), su URL, su tipo y su clave de deduplicación.
+// Push por evento (ADR-038): cada evento de dominio se traduce a una notificación del bus con su
+// texto del inventario (14-copy §6), su URL, su tipo y su clave de deduplicación.
 
 async function notify(
   kind: NotificationKind,
@@ -53,7 +53,7 @@ async function notify(
   });
 }
 
-/** Anuncio con push (regla 6): a los miembros del comité si lo tiene, si no a activos y honorarios. */
+/** Anuncio con push: a los miembros del comité si lo tiene, si no a activos y honorarios. */
 export async function pushAnnouncement(
   payload: EventPayload<typeof announcementPushRequested>,
 ): Promise<DeliveryStats> {
@@ -110,11 +110,11 @@ export async function pushRequestDecided(
 }
 
 /**
- * Se emitió un enlace de acceso para esta persona (T-2132, ADR-051). Transaccional: llega aunque
- * la persona haya apagado las notificaciones, porque es la única forma de que se entere si el
- * enlace lo pidió alguien más. La clave es la de su evento (ADR-116 regla 17): cada emisión es un evento
- * y avisa, y un reintento de ese evento, que trae el mismo id, no avisa otra vez. Sin id falla: la clave
- * sería la misma para todos los enlaces de esa persona y el primer aviso taparía los siguientes.
+ * Se emitió un enlace de acceso para esta persona (T-2132, ADR-051). Transaccional: llega aunque la
+ * persona haya apagado las notificaciones, porque es la única forma de que se entere si el enlace
+ * lo pidió alguien más. La clave es la de su evento (ADR-116): cada emisión es un evento y avisa, y
+ * un reintento de ese evento, que trae el mismo id, no avisa otra vez. Sin id falla: la clave sería
+ * la misma para todos los enlaces de esa persona y el primer aviso taparía los siguientes.
  */
 export async function pushAccessGrantIssued(
   payload: EventPayload<typeof accessGrantIssued>,
@@ -130,7 +130,7 @@ export async function pushAccessGrantIssued(
     "/app/ajustes",
     `access-grant:${payload.personId}:${eventId}`,
     undefined,
-    // Un aviso sobre el acceso a la cuenta no se guarda en el centro (ADR-166 regla 2).
+    // Un aviso sobre el acceso a la cuenta no se guarda en el centro (ADR-166).
     false,
   );
 }
@@ -167,9 +167,9 @@ export async function pushRecognition(
 }
 
 /**
- * Resultado de permanencia por correo (ADR-038 regla 10): solo la fila por persona y solo cuando
- * cumple (T-202). Prueba (T-203) y salida (T-204) esperan el texto de GH. Idempotente por clave. La
- * persona se lee retenida y así sigue mientras sale el correo y queda su registro (ADR-119 regla 11).
+ * Resultado de permanencia por correo: solo la fila por persona y solo cuando cumple (T-202).
+ * Prueba (T-203) y salida (T-204) esperan el texto de GH. Idempotente por clave. La persona se lee
+ * retenida y así sigue mientras sale el correo y queda su registro (ADR-119).
  */
 export async function emailPermanenceOutcome(
   payload: EventPayload<typeof permanenceDecided>,

@@ -39,7 +39,7 @@ type AreaKeys<Areas> = {
 
 /**
  * Las claves de las áreas en el orden de las pestañas: la tupla con la que se lee T-2174 por valor
- * (ADR-126 regla 13). `satisfies` no compila si se aparta del orden de `COMMITTEE_AREAS`.
+ * (ADR-126). `satisfies` no compila si se aparta del orden de `COMMITTEE_AREAS`.
  */
 export const COMMITTEE_AREA_KEYS = [
   "personas",

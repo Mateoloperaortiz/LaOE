@@ -32,23 +32,22 @@ import type { GamificationSettings, MemberContext } from "./member-context";
 import { type OccasionRow, occasionStateError } from "./occasions";
 import { verifyRotatingCode } from "./rotating-code-pure";
 
-// Check-ins (ADR-006, ADR-035 reglas 5 y 6): un lock compartido del término coordina el cierre; el
-// unique (ocasión, persona) decide los duplicados; el crédito nace en la misma transacción; los efectos
+// Check-ins (ADR-006, ADR-035): un lock compartido del término coordina el cierre; el unique
+// (ocasión, persona) decide los duplicados; el crédito nace en la misma transacción; los efectos
 // (score, línea de tiempo, onboarding) viajan por outbox con payloads autosuficientes.
 //
 // Cada camino de este archivo valida sus condiciones de entrada, toma sus candados y hace una sola
-// llamada a `transitionCheckIn` (check-in-transition.ts, ADR-119 regla 4), que escribe la fila, el
-// crédito, la auditoría y los eventos y corre los ganchos del premio. Ninguno lo hace por su cuenta.
+// llamada a `transitionCheckIn` (check-in-transition.ts, ADR-119), que escribe la fila, el crédito,
+// la auditoría y los eventos y corre los ganchos del premio. Ninguno lo hace por su cuenta.
 //
-// Orden de candados (ADR-116 regla 2 y ADR-119 regla 1), el mismo en todos los caminos: término
-// (compartido) → ocasión (compartido; abrir, cerrar y cancelar la toman exclusiva) → persona
-// (compartido, solo la excusa) → asistencias (fila, por id; la que nace se inserta en este lugar,
-// ADR-119 regla 3) → recálculo del puntaje (`score:<ocasión>`
-// en el outbox: un solo pendiente, el segundo que lo encola espera al primero) → premio
-// (`reward:<persona>`, su fila, el booster) → reto presencial y su entrega. Quien toma varias
-// asistencias las toma todas antes de encolar nada: nadie espera una fila con el recálculo encolado.
-// Los lotes toman el término exclusivo desde el inicio. La excusa comparte la barrera sin exigir
-// puntos abiertos: espera al cierre, pero sigue admitida después (enmienda ADR-131 a ADR-116).
+// Orden de candados (ADR-116), el mismo en todos los caminos: término (compartido) → ocasión
+// (compartido; abrir, cerrar y cancelar la toman exclusiva) → persona (compartido, solo la excusa)
+// → asistencias (fila, por id; la que nace se inserta en este lugar, ADR-119) → recálculo del
+// puntaje (`score:<ocasión>` en el outbox: un solo pendiente, el segundo que lo encola espera al
+// primero) → premio (`reward:<persona>`, su fila, el booster) → reto presencial y su entrega. Quien
+// toma varias asistencias las toma todas antes de encolar nada: nadie espera una fila con el
+// recálculo encolado. Los lotes toman el término exclusivo desde el inicio. La excusa comparte la
+// barrera sin exigir puntos abiertos: espera al cierre, pero sigue admitida después (ADR-131).
 
 export type CheckInRow = typeof checkIn.$inferSelect;
 
@@ -58,11 +57,11 @@ async function readOccasion(ctx: CommandContext, id: string): Promise<OccasionRo
 }
 
 /**
- * La ocasión, tomada para leer su estado (ADR-119 regla 1). Quien crea o decide una asistencia la toma
- * después del término y valida contra lo que devuelve esto, nunca contra la lectura anterior. Abrir,
- * cerrar y cancelar la toman `for update` (`transition`, en occasions.ts): la cancelación que va en
- * curso se espera aquí y se encuentra hecha, y la que llega después espera a que la asistencia
- * confirme y la anula. `observed` es la lectura sin candado, que solo dijo de qué término era.
+ * La ocasión, tomada para leer su estado. Quien crea o decide una asistencia la toma después del
+ * término y valida contra lo que devuelve esto, nunca contra la lectura anterior. Abrir, cerrar y
+ * cancelar la toman `for update` (`transition`, en occasions.ts): la cancelación que va en curso se
+ * espera aquí y se encuentra hecha, y la que llega después espera a que la asistencia confirme y la
+ * anula. `observed` es la lectura sin candado, que solo dijo de qué término era.
  */
 async function lockOccasion(ctx: CommandContext, observed: OccasionRow): Promise<OccasionRow> {
   const [row] = await ctx.tx
@@ -101,12 +100,12 @@ async function readCheckIn(
 }
 
 /**
- * Asistencias que ya existen, tomadas para cambiarlas (ADR-116 regla 1): con candado de fila y en
- * orden de id. Toda transición valida contra lo que devuelve esto y nunca contra una lectura
- * anterior: otra decisión sobre la misma asistencia espera aquí y encuentra lo que dejó la primera.
- * La condición es obligatoria: sin ella tomaría la tabla entera. `for no key update` es el candado
- * que toma el `update` que sigue: excluye a los otros caminos igual que `for update` y no frena a
- * quien solo referencia la asistencia por clave foránea.
+ * Asistencias que ya existen, tomadas para cambiarlas: con candado de fila y en orden de id. Toda
+ * transición valida contra lo que devuelve esto y nunca contra una lectura anterior: otra decisión
+ * sobre la misma asistencia espera aquí y encuentra lo que dejó la primera. La condición es
+ * obligatoria: sin ella tomaría la tabla entera. `for no key update` es el candado que toma el
+ * `update` que sigue: excluye a los otros caminos igual que `for update` y no frena a quien solo
+ * referencia la asistencia por clave foránea.
  */
 async function lockCheckIns(ctx: CommandContext, where: SQL): Promise<CheckInRow[]> {
   return ctx.tx.select().from(checkIn).where(where).orderBy(asc(checkIn.id)).for("no key update");
@@ -122,14 +121,14 @@ interface SelfCheckInInput {
   occasionId: string;
   personId: string;
   code?: string | null | undefined;
-  /** Booster a apuntar a la ocasión dentro de la misma transacción (ADR-067 regla 8). */
+  /** Booster a apuntar a la ocasión dentro de la misma transacción (ADR-067). */
   boosterId?: string | null | undefined;
   now?: Date | undefined;
 }
 
 interface SelfCheckInContext {
   membership: MembershipRef | null;
-  /** Obligatoria (ADR-119 regla 4): los ganchos del premio corren en toda transición. */
+  /** Obligatoria: los ganchos del premio corren en toda transición. */
   settings: GamificationSettings;
   /** Contexto del miembro para validar el objetivo del booster. */
   member?: MemberContext | null | undefined;
@@ -155,10 +154,10 @@ export type SelfCheckInResult =
 
 /**
  * Valida en orden: ocasión → estado → término → ventana → membresía → solo nuevos → código. De
- * estado a solo nuevos el motivo lo decide `selfCheckInEligibilityDenial` (ADR-120 regla 17), con el término y
- * la ocasión ya tomados. Si otro registro ganó el índice único lanza `AlreadyCheckedIn`, y si el
- * booster elegido no vale, `BoosterDenied`: las dos señales deshacen la transacción y el wrapper las
- * responde afuera.
+ * estado a solo nuevos el motivo lo decide `selfCheckInEligibilityDenial` (ADR-120), con el término
+ * y la ocasión ya tomados. Si otro registro ganó el índice único lanza `AlreadyCheckedIn`, y si el
+ * booster elegido no vale, `BoosterDenied`: las dos señales deshacen la transacción y el wrapper
+ * las responde afuera.
  */
 export async function checkInSelf(
   ctx: CommandContext,
@@ -190,8 +189,8 @@ export async function checkInSelf(
     }
     termClosed = true;
   }
-  // ADR-119 regla 1: el estado se vuelve a leer con la ocasión tomada. La que se canceló o se cerró
-  // entre la primera lectura y el candado responde lo mismo que si ya lo estuviera al llegar. Con el
+  // ADR-119: el estado se vuelve a leer con la ocasión tomada. La que se canceló o se cerró entre
+  // la primera lectura y el candado responde lo mismo que si ya lo estuviera al llegar. Con el
   // término cerrado no se toma: nada se va a escribir.
   const row = termClosed ? observed : await lockOccasion(ctx, observed);
   const denial = selfCheckInEligibilityDenial({
@@ -281,7 +280,7 @@ export async function hostCheckIn(
     throw new DomainError(t("T-674", { nombre: input.personName }));
   }
   await lockOpenTermPoints(ctx.tx, observed.termId);
-  // ADR-119 regla 1: el estado que vale es el de la ocasión tomada.
+  // ADR-119: el estado que vale es el de la ocasión tomada.
   const row = await lockOccasion(ctx, observed);
   assertOpenForOrganizer(row, input.scan === "QUEUED" ? "HOST" : input.source);
   const extent = input.attendanceExtent ?? "FULL";
@@ -356,8 +355,8 @@ async function decide(
   if (decision === "CANCEL" && !cleanReason) {
     throw new DomainError(t("T-609"), "reason");
   }
-  // ADR-119 regla 1: en una ocasión cancelada ninguna asistencia vuelve a quedar aprobada. Rechazar
-  // y anular siguen valiendo: solo cierran.
+  // ADR-119: en una ocasión cancelada ninguna asistencia vuelve a quedar aprobada. Rechazar y
+  // anular siguen valiendo: solo cierran.
   if (target === "APPROVED" && row.status === "CANCELLED") {
     throw occasionStateError(row.status);
   }
@@ -378,27 +377,27 @@ async function decide(
 export interface DecideInput {
   checkInId: string;
   /**
-   * La ocasión desde cuya consola se decide (ADR-122 regla 1). Es obligatoria y el comando la
-   * compara con la de la asistencia: la de otra ocasión responde igual que una que no existe.
+   * La ocasión desde cuya consola se decide (ADR-122). Es obligatoria y el comando la compara con
+   * la de la asistencia: la de otra ocasión responde igual que una que no existe.
    */
   occasionId: string;
   decision: CheckInDecision;
   reason?: string | null | undefined;
   /**
-   * El estado que mostraba la fila a quien decide. Cuando viene, la fila tomada debe seguir en él
-   * (ADR-116 regla 1): quien aprueba una pendiente que otro acaba de rechazar recibe el error de
-   * transición en vez de reaprobarla sin enterarse. La consola lo manda siempre.
+   * El estado que mostraba la fila a quien decide. Cuando viene, la fila tomada debe seguir en él:
+   * quien aprueba una pendiente que otro acaba de rechazar recibe el error de transición en vez de
+   * reaprobarla sin enterarse. La consola lo manda siempre.
    */
   seenStatus?: CheckInStatus | undefined;
   now?: Date | undefined;
 }
 
 /**
- * Decide una asistencia por su id, desde la consola de su ocasión (ADR-122 regla 1). La primera
- * lectura va sin candado y solo dice de qué ocasión es, que no cambia: si no es la de la consola, la
- * decisión termina ahí, sin tomar nada de la otra ocasión. El estado de la ocasión y el de la
- * asistencia se leen con sus filas tomadas, después del término, y la ocasión se compara otra vez
- * con la fila tomada.
+ * Decide una asistencia por su id, desde la consola de su ocasión. La primera lectura va sin
+ * candado y solo dice de qué ocasión es, que no cambia: si no es la de la consola, la decisión
+ * termina ahí, sin tomar nada de la otra ocasión. El estado de la ocasión y el de la asistencia se
+ * leen con sus filas tomadas, después del término, y la ocasión se compara otra vez con la fila
+ * tomada.
  */
 export async function decideCheckIn(
   ctx: CommandContext,
@@ -442,15 +441,14 @@ export async function decideCheckIn(
 export type BatchDecision = Exclude<CheckInDecision, "CANCEL">;
 
 /**
- * Lote de la consola («Aprobar todos») de una ocasión, que es obligatoria (ADR-122 regla 1): la
- * primera lectura va sin candado y solo dice de qué ocasión es cada asistencia, que no cambia. Si
- * alguna no es de la ocasión de la consola, el lote entero responde como si no existiera y termina
- * ahí, sin tomar nada de la otra ocasión; se compara otra vez con las filas tomadas.
- * La lista llega leída antes de la transacción, así que el lote decide con las filas tomadas cuáles
- * siguen pendientes (ADR-116 regla 4): la que otra persona decidió en el medio se deja como quedó,
- * sin reaprobarla en silencio y sin tumbar a las demás.
- * Toma todas las filas de una vez, en el orden de id de `lockCheckIns`, antes de decidir ninguna
- * (regla 2): aprobar la primera encola el recálculo del puntaje de la ocasión, y quien decide otra
+ * Lote de la consola («Aprobar todos») de una ocasión, que es obligatoria: la primera lectura va
+ * sin candado y solo dice de qué ocasión es cada asistencia, que no cambia. Si alguna no es de la
+ * ocasión de la consola, el lote entero responde como si no existiera y termina ahí, sin tomar nada
+ * de la otra ocasión; se compara otra vez con las filas tomadas. La lista llega leída antes de la
+ * transacción, así que el lote decide con las filas tomadas cuáles siguen pendientes: la que otra
+ * persona decidió en el medio se deja como quedó, sin reaprobarla en silencio y sin tumbar a las
+ * demás. Toma todas las filas de una vez, en el orden de id de `lockCheckIns`, antes de decidir
+ * ninguna: aprobar la primera encola el recálculo del puntaje de la ocasión, y quien decide otra
  * del lote desde su fila la tendría tomada y esperaría ese recálculo. Devuelve cuántas decidió.
  */
 export async function decideMany(
@@ -486,7 +484,7 @@ export async function decideMany(
   await lockOpenTermPoints(ctx.tx, observed.termId, "exclusive");
   // El lote puede tomar rewards en otro orden que las asistencias; se excluye desde el término,
   // antes de ocasión y filas, para no cruzarse con otro lote ni con la conciliación del semestre.
-  // La ocasión antes que sus asistencias (ADR-119 regla 1).
+  // La ocasión antes que sus asistencias.
   const row = await lockOccasion(ctx, observed);
   const rows = await lockCheckIns(ctx, inArray(checkIn.id, ids));
   if (rows.length !== ids.length || rows.some((item) => item.occasionId !== consoleOccasionId)) {
@@ -538,7 +536,7 @@ export async function cancelOccasionCheckIns(
   return rows.length;
 }
 
-// Excusa válida aceptada (ADR-060 regla 5): la escribe crm al aprobar la solicitud, en la misma
+// Excusa válida aceptada (ADR-060): la escribe crm al aprobar la solicitud, en la misma
 // transacción. Sin puntos ni score; el efecto sobre permanencia viaja por `checkin.excused`.
 
 interface ExcuseInput {
@@ -562,8 +560,8 @@ export async function excuseCheckIn(
   // La foto de constancia ahora sí depende de las excusas. Compartir la barrera sin exigir abierto
   // conserva la excusa tardía y hace que el cierre vea la excusa completa o conserve su foto previa.
   await lockTermPoints(ctx.tx, row.termId);
-  // ADR-114 regla 4: el motivo es texto de la persona y no se escribe si ya fue anonimizada, ni en
-  // la asistencia, ni en la auditoría, ni en el evento. Se mira con candado dentro de la transacción:
+  // ADR-114: el motivo es texto de la persona y no se escribe si ya fue anonimizada, ni en la
+  // asistencia, ni en la auditoría, ni en el evento. Se mira con candado dentro de la transacción:
   // una anonimización que llegue ahora espera, y su aviso borra lo que aquí quede escrito.
   const who = await lockPersonAnonymization(ctx.tx, input.personId);
   if (!who) {
@@ -594,8 +592,8 @@ export async function excuseCheckIn(
       context,
     );
   } catch (error) {
-    // ADR-119 regla 2: un registro confirmó mientras la excusa creaba la asistencia. Responde lo
-    // mismo que si la hubiera encontrado; la transacción quedó abortada y no se reintenta aquí.
+    // ADR-119: un registro confirmó mientras la excusa creaba la asistencia. Responde lo mismo que
+    // si la hubiera encontrado; la transacción quedó abortada y no se reintenta aquí.
     if (error instanceof AlreadyCheckedIn) {
       throw new DomainError(t("T-2223"));
     }
@@ -604,9 +602,9 @@ export async function excuseCheckIn(
 }
 
 /**
- * Retiro de datos personales (ADR-114 regla 4): vacía el motivo de las asistencias excusadas de la
- * persona, que es su causal y su texto. La asistencia sigue excusada, con quién y cuándo la decidió;
- * el motivo de un rechazo o de una anulación lo escribió GH y no se toca. Devuelve cuántas tocó.
+ * Retiro de datos personales (ADR-114): vacía el motivo de las asistencias excusadas de la persona,
+ * que es su causal y su texto. La asistencia sigue excusada, con quién y cuándo la decidió; el
+ * motivo de un rechazo o de una anulación lo escribió GH y no se toca. Devuelve cuántas tocó.
  */
 export async function clearExcuseReasonsFor(personId: string): Promise<number> {
   const rows = await getDb()
@@ -717,7 +715,7 @@ export async function listApprovedCheckInsForTerm(
     .where(and(eq(occasion.termId, termId), approvedCompleteAttendanceCondition()));
 }
 
-/** Ocasiones del término con excusa aceptada, por persona (ADR-060 regla 5). */
+/** Ocasiones del término con excusa aceptada, por persona. */
 export async function listExcusedCheckInsForTerm(
   termId: string,
   exec: Executor = getDb(),

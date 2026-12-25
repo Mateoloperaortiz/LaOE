@@ -174,9 +174,9 @@ test("un fallo de red conserva los datos y permite reintentar", async ({ page })
   await expect(form.getByLabel(t("T-881"))).toHaveValue(E2E_TERM.endsOn);
 });
 
-// Las dos listas de la excusa (DT-258): son controladas y React reinicia el formulario cuando su acción
-// termina. Con los dos rechazos, el envío que no responde y el que responde un error, lo elegido sigue a
-// la vista, y el reintento lo manda: la solicitud queda con esa ocasión y esa causal.
+// Las dos listas de la excusa: son controladas y React reinicia el formulario cuando su acción
+// termina. Con los dos rechazos, el envío que no responde y el que responde un error, lo elegido
+// sigue a la vista, y el reintento lo manda: la solicitud queda con esa ocasión y esa causal.
 test("la excusa conserva la ocasión y la causal cuando el envío falla o se rechaza, y el reintento las manda", async ({
   page,
 }) => {
@@ -351,8 +351,8 @@ test("Ajustes con sesión vencida vuelve al ingreso sin cambiar datos", async ({
 });
 
 // El enlace de Mis datos navega (no lleva `download`): con la sesión vencida, el navegador sigue la
-// redirección de la ruta hasta el ingreso en vez de guardar esa página como archivo, y el destino que
-// el ingreso recibe es la sección de Ajustes que origina la descarga, con su aviso (ADR-113 regla 10).
+// redirección de la ruta hasta el ingreso en vez de guardar esa página como archivo, y el destino
+// que el ingreso recibe es la sección de Ajustes que origina la descarga, con su aviso (ADR-113).
 // La vuelta se abre con la sesión repuesta, sin pasar otra vez por el formulario de ingreso.
 test("Mis datos con sesión vencida lleva al ingreso sin descargar nada, y de vuelta en Ajustes sí descarga", async ({
   page,

@@ -219,8 +219,8 @@ async function intervalOf(ref: string, exec: Executor) {
 
 /**
  * Avisa a quien reportó el cruce y a las direcciones de las dos actividades, salvo a quien hizo el
- * cambio (ADR-206 regla 3). Una reunión de la Junta no tiene dirección de comité: el aviso va a quien
- * la reportó.
+ * cambio (ADR-206). Una reunión de la Junta no tiene dirección de comité: el aviso va a quien la
+ * reportó.
  */
 async function notifyInvolved(
   ctx: CommandContext,
@@ -238,9 +238,9 @@ async function notifyInvolved(
 }
 
 /**
- * Vuelve a mirar los cruces pendientes de una actividad que cambió de hora o se canceló (ADR-206
- * regla 3). Si las dos actividades ya no se cruzan, con la misma regla del Calendario, el cruce se
- * cierra solo: sale de la Mesa y avisa. Corre en la transacción del cambio.
+ * Vuelve a mirar los cruces pendientes de una actividad que cambió de hora o se canceló. Si las dos
+ * actividades ya no se cruzan, con la misma regla del Calendario, el cruce se cierra solo: sale de
+ * la Mesa y avisa. Corre en la transacción del cambio.
  */
 export async function settleScheduleConflicts(ctx: CommandContext, ref: string, now = new Date()) {
   const pending = await ctx.tx
@@ -306,7 +306,7 @@ export function reportConflictAs(
       .from(scheduleConflict)
       .where(eq(scheduleConflict.pairKey, pair.pairKey));
     if (same) return same.id;
-    // El mismo par con otros intervalos reemplaza el pendiente: no nace un duplicado (ADR-206 regla 3).
+    // El mismo par con otros intervalos reemplaza el pendiente: no nace un duplicado.
     const [pending] = await ctx.tx
       .select()
       .from(scheduleConflict)

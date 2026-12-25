@@ -27,8 +27,8 @@ import {
   isCallOpen,
 } from "./calls-pure";
 
-// Convocatorias internas (ADR-031, ADR-037 regla 10): formulario opcional, cupo, ventana y selección
-// por orden de llegada (con lista de espera) o manual. La aceptación entra al grupo por outbox.
+// Convocatorias internas (ADR-031, ADR-037): formulario opcional, cupo, ventana y selección por
+// orden de llegada (con lista de espera) o manual. La aceptación entra al grupo por outbox.
 
 type CallRecord = typeof internalCall.$inferSelect;
 type CallEntryRecord = typeof internalCallEntry.$inferSelect;
@@ -229,7 +229,7 @@ export async function createCall(ctx: CommandContext, input: CallInput): Promise
   return row;
 }
 
-/** Convocatoria abierta (ADR-038 regla 7): comms manda T-190 a los activos. */
+/** Convocatoria abierta (ADR-038): comms manda T-190 a los activos. */
 async function emitCallOpened(
   ctx: CommandContext,
   id: string,
@@ -272,8 +272,8 @@ export async function updateCall(ctx: CommandContext, id: string, input: CallInp
     before,
     after: values,
   });
-  // Abrir desde el formulario de edición es abrir (ADR-118 regla 15): sale el mismo evento que con el
-  // botón «Abrir». Guardar una convocatoria que ya estaba abierta no lo repite.
+  // Abrir desde el formulario de edición es abrir (ADR-118): sale el mismo evento que con el botón
+  // «Abrir». Guardar una convocatoria que ya estaba abierta no lo repite.
   if (before.status !== "OPEN" && input.status === "OPEN") {
     await emitCallOpened(ctx, id, input);
   }
@@ -317,9 +317,9 @@ export async function setCallStatus(
 }
 
 /**
- * Por qué el grupo de la convocatoria no admite a una persona, o `null` si la admite (solo activos, el
- * tope de comités de trabajo). Lo sabe permanence y crm no lo importa, así que la capa de la app pasa su
- * `groupJoinBlocker`, igual que compone `inGroup` (ADR-037 regla 10; ADR-116 regla 7).
+ * Por qué el grupo de la convocatoria no admite a una persona, o `null` si la admite (solo activos,
+ * el tope de comités de trabajo). Lo sabe permanence y crm no lo importa, así que la capa de la app
+ * pasa su `groupJoinBlocker`, igual que compone `inGroup` (ADR-116).
  */
 type JoinBlocker = (groupId: string, personId: string) => Promise<string | null>;
 
@@ -403,9 +403,9 @@ export async function applyToCallAs(
   if (!who) {
     throw new DomainError(t("T-032"));
   }
-  // Se pregunta antes de abrir la transacción, como el resto de lo que valida la inscripción, y solo
-  // frena a quien quedaría aceptado de una vez: la lista de espera y la selección manual se comprueban
-  // al aceptar (ADR-116 regla 7).
+  // Se pregunta antes de abrir la transacción, como el resto de lo que valida la inscripción, y
+  // solo frena a quien quedaría aceptado de una vez: la lista de espera y la selección manual se
+  // comprueban al aceptar.
   const blocker = await askGroup(context, call.groupId, actor.personId);
   return runCommand(actor, async (ctx) => {
     const [locked] = await ctx.tx
@@ -478,9 +478,9 @@ export async function applyToCallAs(
 }
 
 /**
- * El líder del grupo o ADMIN acepta, rechaza o promueve desde la lista de espera; aceptar exige cupo y
- * que el grupo admita a la persona: si no, quien acepta recibe el motivo (ADR-116 regla 7).
- * `callId` es la convocatoria que autorizó la página: una inscripción de otra responde T-032 (ADR-072).
+ * El líder del grupo o ADMIN acepta, rechaza o promueve desde la lista de espera; aceptar exige
+ * cupo y que el grupo admita a la persona: si no, quien acepta recibe el motivo. `callId` es la
+ * convocatoria que autorizó la página: una inscripción de otra responde T-032 (ADR-072).
  */
 export async function decideEntryAs(
   actor: Actor,

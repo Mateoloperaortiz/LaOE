@@ -238,7 +238,7 @@ describe("emisión y reconciliación Google Wallet", () => {
 
   it("lo que la ruta registra distingue a Google caído, una credencial que Google no acepta y un fallo local", async () => {
     // Los errores son los que lanza la emisión de verdad; `walletFailure` es lo que la ruta escribe
-    // de cada uno (DT-228, ADR-120 regla 13).
+    // de cada uno (ADR-120).
     const personId = await seedMember("google-causa-del-fallo@eafit.edu.co");
     const failureOf = async () => walletFailure(await issueGoogleSaveUrl(personId).catch((e) => e));
 

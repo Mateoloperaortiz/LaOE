@@ -10,8 +10,8 @@ import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 import { drenarOutbox } from "./outbox";
 
-// Panel de la junta (ADR-036 regla 12): el miembro de pruebas recibe BOARD por SQL solo durante este
-// spec, entra derecho al panel sin ver nombres ni correos, descarga el CSV sin step-up y el resto del
+// Panel de la junta (ADR-036): el miembro de pruebas recibe BOARD por SQL solo durante este spec,
+// entra derecho al panel sin ver nombres ni correos, descarga el CSV sin step-up y el resto del
 // admin lo devuelve a Mi OE.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -42,7 +42,7 @@ test.afterEach(async () => {
 test("la junta ve agregados sin nombres, exporta el CSV y no entra al resto del admin", async ({
   page,
 }) => {
-  // La junta entra al Panorama, con su bloque, y de ahí a su panel (ADR-169 regla 2).
+  // La junta entra al Panorama, con su bloque, y de ahí a su panel (ADR-169).
   await page.goto("/admin");
   await expect(page.getByRole("region", { name: tList("T-4922")[0], exact: true })).toBeVisible();
   await page.locator('.panorama a[href="/admin/junta"]').first().click();
@@ -52,8 +52,8 @@ test("la junta ve agregados sin nombres, exporta el CSV y no entra al resto del 
   await expect(page.locator("main")).not.toContainText("@eafit.edu.co");
   await expect(page.locator("main")).not.toContainText("Miembro E2E");
   await expect(page.getByRole("link", { name: tList("T-509")[0], exact: true })).toHaveCount(0);
-  // La junta sí emite enlaces de acceso, y su superficie es la jornada (ADR-051, regla 4):
-  // la ficha de la persona exige ADMIN. Los grupos de la navegación nacen plegados.
+  // La junta sí emite enlaces de acceso, y su superficie es la jornada (ADR-051): la ficha de la
+  // persona exige ADMIN. Los grupos de la navegación nacen plegados.
   const navegacion = page.locator(".admin-sidebar nav");
   while (await navegacion.getByRole("button", { expanded: false }).count()) {
     await navegacion.getByRole("button", { expanded: false }).first().click();

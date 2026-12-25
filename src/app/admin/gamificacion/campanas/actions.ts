@@ -12,7 +12,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { campaignInputSchema, cancelCampaignAs, createCampaignsAs } from "@/modules/participation";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 
-// Campañas de puntos (ADR-067 regla 9): una fila por objetivo, ventana en hora de Bogotá.
+// Campañas de puntos (ADR-067): una fila por objetivo, ventana en hora de Bogotá.
 
 const BACK = "/admin/gamificacion/campanas";
 

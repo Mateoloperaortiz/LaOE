@@ -7,8 +7,8 @@ type Props = {
   labels: { field: string; copy: string; copied: string; open: string };
 };
 
-// El enlace del calendario personal (ADR-038 regla 12): copiar la URL y abrirla con `webcal://`,
-// que los calendarios del celular entienden como suscripción.
+// El enlace del calendario personal (ADR-038): copiar la URL y abrirla con `webcal://`, que los
+// calendarios del celular entienden como suscripción.
 export function CalendarLink({ url, labels }: Props) {
   const id = useId();
   const [copied, setCopied] = useState(false);

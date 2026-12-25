@@ -14,8 +14,8 @@ import {
 } from "@/modules/participation/sudoku-engine";
 import type { SudokuDifficulty } from "@/modules/participation/sudoku-types";
 
-// Generador y solver lógico del Sudoku (ADR-078 reglas 4 a 6). Sin azar: los tableros literales
-// fijan el orden de sorteos y las propiedades corren sobre semillas que salen de un contador.
+// Generador y solver lógico del Sudoku (ADR-078). Sin azar: los tableros literales fijan el orden
+// de sorteos y las propiedades corren sobre semillas que salen de un contador.
 
 const SAMPLES = 120;
 const FLOOR: Record<SudokuDifficulty, number> = { EASY: 36, MEDIUM: 28, HARD: 24 };

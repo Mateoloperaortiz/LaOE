@@ -1,7 +1,7 @@
 import { addDays } from "@/shared/lib/dates-pure";
 
-// Faltas y sanciones sin I/O (Regl. cap. 9 y Anexo 1; ADR-060 regla 6): duraciones, vigencia,
-// suspensión de derechos y la advertencia de expulsión que el cierre convierte en propuesta.
+// Faltas y sanciones sin I/O (Regl. cap. 9 y Anexo 1; ADR-060): duraciones, vigencia, suspensión de
+// derechos y la advertencia de expulsión que el cierre convierte en propuesta.
 
 export type SanctionKind = "WARNING" | "MINOR" | "MAJOR" | "SUSPENSION" | "OFFICE_BAN";
 
@@ -14,20 +14,20 @@ export const SANCTION_KINDS = [
 ] as const satisfies readonly SanctionKind[];
 
 /**
- * Lo que registra la dirección de un comité (Regl. art. 70 par. 2; ADR-060 regla 6): la suspensión y
- * la inhabilidad las decide GH (Regl. art. 59, 63 y 64).
+ * Lo que registra la dirección de un comité (Regl. art. 70 par. 2; ADR-060): la suspensión y la
+ * inhabilidad las decide GH (Regl. art. 59, 63 y 64).
  */
 export const COMMITTEE_SANCTION_KINDS: readonly SanctionKind[] = ["WARNING", "MINOR", "MAJOR"];
 
 /**
- * Desde dónde se registra una sanción: el alcance que autorizó `src/app` y que todo llamador declara
- * (ADR-072 regla 1; ADR-112). Quien decide por la VP de Gestión Humana, desde «Faltas», sin
- * restricción de tipo ni de comité; o la dirección de un comité en un término, que deja la falta por
- * avalar (ADR-196). ADMIN ya no registra sanciones.
+ * Desde dónde se registra una sanción: el alcance que autorizó `src/app` y que todo llamador
+ * declara (ADR-072, ADR-112). Quien decide por la VP de Gestión Humana, desde «Faltas», sin
+ * restricción de tipo ni de comité; o la dirección de un comité en un término, que deja la falta
+ * por avalar (ADR-196). ADMIN ya no registra sanciones.
  */
 export type SanctionScope = { by: "GH" } | { by: "COMMITTEE"; committeeId: string; termId: string };
 
-/** Estados de una sanción (ADR-196 regla 1): solo la avalada tiene efecto. */
+/** Estados de una sanción: solo la avalada tiene efecto. */
 type SanctionStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 /** Días calendario de suspensión de derechos y beneficios (Regl. art. 70.1 y 70.2). */
@@ -105,7 +105,7 @@ export function deriveDates(
   return { suspendedFrom: occurredOn, suspendedUntil: addDays(occurredOn, days), expiresOn };
 }
 
-/** Viva: avalada, no revocada y sin vencer al día dado (ADR-196 regla 2). */
+/** Viva: avalada, no revocada y sin vencer al día dado. */
 export function isLive(item: SanctionLike, onKey: string): boolean {
   return (
     (item.status ?? "APPROVED") === "APPROVED" &&

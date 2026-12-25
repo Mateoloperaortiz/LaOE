@@ -4,9 +4,9 @@ import { getEnv } from "@/env";
 import { issueAccessGrantAs } from "@/modules/identity";
 import { findEligibleMemberByEmail } from "@/modules/people";
 
-// Arranque del acceso (ADR-051, regla 16), hermano del bootstrap de ADR-039: emite un enlace de
-// activación sin sesión, para la primera contraseña de la junta y como único camino de vuelta si
-// todos los ADMIN pierden el acceso con el correo caído. El enlace se imprime una sola vez.
+// Arranque del acceso (ADR-051), hermano del bootstrap de ADR-039: emite un enlace de activación
+// sin sesión, para la primera contraseña de la junta y como único camino de vuelta si todos los
+// ADMIN pierden el acceso con el correo caído. El enlace se imprime una sola vez.
 
 const inputSchema = z
   .object({

@@ -70,7 +70,7 @@ export default async function PermanenciaComitePage({
   const accion = single(search.accion);
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
-  // La falta que anota el comité queda por avalar (ADR-196 regla 3): la confirmación lo dice.
+  // La falta que anota el comité queda por avalar (ADR-196): la confirmación lo dice.
   const faltaAnotada = single(search.sancion) === "1";
   const referencia = single(search.referencia);
   const [nuevoCriterio, copiar, referenciaBtn] = tList("T-715");
@@ -248,7 +248,7 @@ export default async function PermanenciaComitePage({
               <label className="flex flex-col gap-1 text-sm" htmlFor="falta-tipo">
                 {campoTipo}
                 <select id="falta-tipo" name="kind" required className={inputClass}>
-                  {/* Lo que el comando admite desde el comité: la misma lista (ADR-060 regla 6). */}
+                  {/* Lo que el comando admite desde el comité: la misma lista (ADR-060). */}
                   {COMMITTEE_SANCTION_KINDS.map((kind) => (
                     <option key={kind} value={kind}>
                       {kindLabels[kind] ?? kind}

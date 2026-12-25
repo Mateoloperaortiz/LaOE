@@ -16,10 +16,10 @@ import { decodeImage, ImageRejectedError } from "@/shared/lib/image-decoder";
 import { logger } from "@/shared/log";
 import { challengeEvidenceFile, challengeParticipation } from "../schema";
 
-// Evidencias de las misiones (ADR-067 regla 6): subida directa al bucket bajo
-// `evidence/<personId>/`, fuera de `media_asset`; el job re-encodea a WebP sin metadatos y solo
-// entonces `/api/retos/evidencia/[id]` redirige al autor o a un ADMIN. La imagen se abre por el
-// decodificador compartido (ADR-113 regla 4), que decide por el contenido y no por el tipo declarado.
+// Evidencias de las misiones (ADR-067): subida directa al bucket bajo `evidence/<personId>/`, fuera
+// de `media_asset`; el job re-encodea a WebP sin metadatos y solo entonces
+// `/api/retos/evidencia/[id]` redirige al autor o a un ADMIN. La imagen se abre por el
+// decodificador compartido (ADR-113), que decide por el contenido y no por el tipo declarado.
 
 export const EVIDENCE_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -53,10 +53,10 @@ interface PreparedEvidenceUpload {
 }
 
 /**
- * Por qué ese tamaño no entra, o `null` si entra. Cada borde dice el suyo (ADR-122 regla 18): la
- * imagen diminuta no «pesa más de 5 MB». `tooLargeText` es el texto del borde de arriba, que sale de la
+ * Por qué ese tamaño no entra, o `null` si entra. Cada borde dice el suyo (ADR-122): la imagen
+ * diminuta no «pesa más de 5 MB». `tooLargeText` es el texto del borde de arriba, que sale de la
  * lista de errores de la evidencia. Lo usan la firma de la subida y la comprobación del objeto ya
- * subido; el subidor del navegador decide con sus propios límites y textos (ADR-123 regla 22).
+ * subido; el subidor del navegador decide con sus propios límites y textos (ADR-123).
  */
 function sizeRejection(byteSize: number, tooLargeText: string): string | null {
   if (byteSize < EVIDENCE_MIN_BYTES) return t("T-3264");
@@ -127,9 +127,9 @@ export async function verifyEvidenceObjects(
 }
 
 /**
- * Candado de lo que una persona subió y todavía no entregó (ADR-122 regla 20). Lo toman quitar una
- * imagen y entregar la evidencia; la entrega, antes de mirar el bucket y hasta su commit. Sin él, una
- * imagen quitada entre el HEAD y el commit dejaría una entrega apuntando a un objeto borrado.
+ * Candado de lo que una persona subió y todavía no entregó. Lo toman quitar una imagen y entregar
+ * la evidencia; la entrega, antes de mirar el bucket y hasta su commit. Sin él, una imagen quitada
+ * entre el HEAD y el commit dejaría una entrega apuntando a un objeto borrado.
  */
 export async function lockEvidenceUploads(tx: Tx, personId: string): Promise<void> {
   await tx.execute(
@@ -266,7 +266,7 @@ export async function resolveEvidenceRedirect(
   return { status: 302, url, cacheControl: "private, no-store" };
 }
 
-/** Retiro de datos personales (ADR-067): borra objetos y filas y vacía el texto de evidencia. */
+/** Retiro de datos personales: borra objetos y filas y vacía el texto de evidencia. */
 export async function deleteEvidenceFor(personId: string): Promise<number> {
   return getDb().transaction(async (db) => {
     const participations = await db
@@ -300,8 +300,8 @@ export async function deleteEvidenceFor(personId: string): Promise<number> {
 }
 
 /**
- * Metadatos de las evidencias de la persona para "Mis datos" (ADR-034 regla 12): nunca
- * `objectKey`, que es la dirección interna del objeto en el bucket.
+ * Metadatos de las evidencias de la persona para "Mis datos" (ADR-034): nunca `objectKey`, que es
+ * la dirección interna del objeto en el bucket.
  */
 export async function listEvidenceFilesFor(personId: string): Promise<
   Array<{

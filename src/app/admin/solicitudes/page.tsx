@@ -18,8 +18,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PanelSolicitud } from "./_ui/PanelSolicitud";
 
-// Bandeja de solicitudes (06-mapa-del-sitio.md, ADR-037 regla 9): filtros por estado y tipo y el panel
-// de decisión por URL (?solicitud=<id>, o ?tarea=<id> desde la tarea).
+// Bandeja de solicitudes (06-mapa-del-sitio.md, ADR-037): filtros por estado y tipo y el panel de
+// decisión por URL (?solicitud=<id>, o ?tarea=<id> desde la tarea).
 
 export const metadata: Metadata = { title: t("T-997") };
 

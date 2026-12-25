@@ -15,9 +15,9 @@ import {
 import { lockMembershipCycle } from "./wallet-member";
 
 // Representación de los comités ante la Asamblea Directiva (Est. art. 16.2 y 33.3; Regl. art. 14;
-// ADR-060 regla 7): un titular y un suplente por comité y término, miembros activos del comité. Quien
-// tiene ROSTER en el comité (o ADMIN) los nombra; participation los lee para saber qué comités
-// estuvieron representados en cada asamblea.
+// ADR-060): un titular y un suplente por comité y término, miembros activos del comité. Quien tiene
+// ROSTER en el comité (o ADMIN) los nombra; participation los lee para saber qué comités estuvieron
+// representados en cada asamblea.
 
 const REPRESENTATIVE_ROLES = ["TITULAR", "SUPLENTE"] as const;
 type RepresentativeRole = (typeof REPRESENTATIVE_ROLES)[number];
@@ -65,15 +65,16 @@ export async function setRepresentative(
     return;
   }
   if (input.personId) {
-    // La elegibilidad se lee bajo candado y se escribe en la misma transacción (ADR-118 regla 6):
-    // primero la membresía, que la baja y el cambio de comités toman antes de cerrar nada, y después
-    // la pertenencia, que todo cierre actualiza. Es el orden de ellos. Quien llega segundo espera: el
-    // nombramiento ve la salida confirmada y responde T-2255, o el cierre ve el nombramiento y lo retira.
+    // La elegibilidad se lee bajo candado y se escribe en la misma transacción (ADR-118): primero
+    // la membresía, que la baja y el cambio de comités toman antes de cerrar nada, y después la
+    // pertenencia, que todo cierre actualiza. Es el orden de ellos. Quien llega segundo espera: el
+    // nombramiento ve la salida confirmada y responde T-2255, o el cierre ve el nombramiento y lo
+    // retira.
     //
-    // Antes que la membresía, el consultivo del ciclo de membresía (ADR-123 regla 6): la representación
-    // que se escribe abajo referencia la fila de `person`, que una anonimización toma antes que la
+    // Antes que la membresía, el consultivo del ciclo de membresía (ADR-123): la representación que
+    // se escribe abajo referencia la fila de `person`, que una anonimización toma antes que la
     // membresía. Sin él, el nombramiento y la anonimización de la misma persona se quedaban
-    // esperándose (DT-341).
+    // esperándose.
     await lockMembershipCycle(ctx.tx, input.personId);
     const [member] = await ctx.tx
       .select({ status: membership.status })

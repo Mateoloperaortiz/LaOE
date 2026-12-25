@@ -104,7 +104,7 @@ export async function saveAvailabilityAs(actor: Actor, input: unknown) {
 
 /**
  * Si la persona ya marcó su disponibilidad de la semana en el término: «Hoy» la pide en «Te toca»
- * mientras falte (ADR-160 regla 2).
+ * mientras falte (ADR-160).
  */
 export async function hasWeeklyAvailability(personId: string, termId: string): Promise<boolean> {
   const [row] = await getDb()

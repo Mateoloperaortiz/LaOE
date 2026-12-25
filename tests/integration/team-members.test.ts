@@ -157,9 +157,9 @@ describe("áreas y acreditación de GT/GAP", () => {
     });
   });
 
-  // Volver por la pantalla del macroevento es volver a la misma pertenencia, por el mismo camino que
-  // las demás (ADR-116 regla 5; ADR-119 regla 21). Que vuelva pendiente y no con la evaluación que
-  // tenía es la decisión abierta 32: se conserva como estaba.
+  // Volver por la pantalla del macroevento es volver a la misma pertenencia, por el mismo camino
+  // que las demás (ADR-116, ADR-119). Que vuelva pendiente y no con la evaluación que tenía es la
+  // decisión abierta 32: se conserva como estaba.
   it("quien vuelve por la pantalla del macroevento conserva su fecha de ingreso, vuelve pendiente (decisión abierta 32) y deja la auditoría de su regreso", async () => {
     const s = await setup();
     await saveMacroeventMemberAs(

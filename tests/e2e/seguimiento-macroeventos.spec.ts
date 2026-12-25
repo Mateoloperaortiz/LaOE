@@ -12,9 +12,10 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// El seguimiento de los macroeventos (ADR-197 regla 5): sin el empalme de cada cargo de la mesa, la
-// Presidencia no cierra el seguimiento de la edición; la dirección entrega el suyo desde «Tu empalme» y
-// entonces sí se cierra. El miembro de pruebas es Presidencia y Dirección General solo en la prueba.
+// El seguimiento de los macroeventos (ADR-197): sin el empalme de cada cargo de la mesa, la
+// Presidencia no cierra el seguimiento de la edición; la dirección entrega el suyo desde «Tu
+// empalme» y entonces sí se cierra. El miembro de pruebas es Presidencia y Dirección General solo
+// en la prueba.
 
 const marca = randomBytes(3).toString("hex");
 const cargos: string[] = [];

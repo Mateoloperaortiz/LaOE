@@ -3,7 +3,7 @@ import { t } from "@/shared/copy";
 
 type Props = { searchParams: Record<string, string | string[] | undefined> };
 
-/** Aviso de la pantalla del admin a la que se volvió por una descarga que no salió (ADR-113, regla 10). */
+/** Aviso de la pantalla del admin a la que se volvió por una descarga que no salió (ADR-113). */
 export function DownloadNotice({ searchParams }: Props) {
   if (!isDownloadPending(searchParams)) {
     return null;

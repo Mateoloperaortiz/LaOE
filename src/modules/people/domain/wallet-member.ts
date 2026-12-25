@@ -38,12 +38,12 @@ export async function getWalletMemberState(
 const LOCK_PREFIX = "wallet-member:";
 
 /**
- * El candado del ciclo de membresía de una persona (ADR-120 regla 3): serializa todo lo que cambia su
+ * El candado del ciclo de membresía de una persona (ADR-120): serializa todo lo que cambia su
  * membresía, sus comités, sus cargos, sus permisos y sus enlaces con la emisión y rotación de
  * credenciales. Se adquiere antes de cualquier lock de filas y solo dentro de transacciones cortas:
  * nunca cubre llamadas a Google.
  *
- * La clave conserva `wallet-member:` de cuando solo cuidaba la billetera (ADR-123 regla 23): con otra
+ * La clave conserva `wallet-member:` de cuando solo cuidaba la billetera (ADR-123): con otra
  * clave, la versión vieja y la nueva de la casa tomarían candados distintos mientras conviven en un
  * despliegue.
  */
@@ -66,9 +66,9 @@ export async function lockMembershipCycle(
 
 /**
  * El consultivo de varias personas, de menor a mayor `id`, y el estado de cada una leído con su
- * candado ya tomado (ADR-122 regla 5). Es el orden de todo el que retiene más de uno a la vez: la
- * emisión de un enlace (el destinatario y quien emite) y la importación del roster (las personas de
- * su archivo). Tomados cada uno a su manera, dos de ellos tienen el que el otro espera y PostgreSQL
+ * candado ya tomado (ADR-122). Es el orden de todo el que retiene más de uno a la vez: la emisión
+ * de un enlace (el destinatario y quien emite) y la importación del roster (las personas de su
+ * archivo). Tomados cada uno a su manera, dos de ellos tienen el que el otro espera y PostgreSQL
  * corta a uno por interbloqueo.
  */
 export async function lockMembershipCycles(
@@ -83,10 +83,10 @@ export async function lockMembershipCycles(
 }
 
 /**
- * El mismo candado para quien llega con el correo y no con el `id` (el roster; ADR-120 regla 3):
- * resuelve a la persona y toma su consultivo en una sola sentencia, sin tocar todavía su fila.
- * Responde el `id` cuyo candado quedó tomado, o `null` si nadie tiene ese correo. El correo pudo
- * cambiar de dueño mientras se esperaba: quien llama vuelve a leer la fila con el candado tomado.
+ * El mismo candado para quien llega con el correo y no con el `id` (el roster; ADR-120): resuelve a
+ * la persona y toma su consultivo en una sola sentencia, sin tocar todavía su fila. Responde el
+ * `id` cuyo candado quedó tomado, o `null` si nadie tiene ese correo. El correo pudo cambiar de
+ * dueño mientras se esperaba: quien llama vuelve a leer la fila con el candado tomado.
  */
 export async function lockMembershipCycleByEmail(tx: Tx, email: string): Promise<string | null> {
   const [row] = await tx
@@ -100,7 +100,7 @@ export async function lockMembershipCycleByEmail(tx: Tx, email: string): Promise
 }
 
 /**
- * Corre `purge` solo si la baja de la persona sigue vigente (ADR-118 regla 5). El evento de una baja
+ * Corre `purge` solo si la baja de la persona sigue vigente (ADR-118). El evento de una baja
  * dice cómo quedó la persona cuando se emitió, y el poller lo puede entregar o reintentar después de
  * que volvió: acá se toma el candado del ciclo de membresía, se lee el estado de ahora y `purge` borra
  * en esa misma transacción, a nombre del sistema. Un alta que llegue mientras tanto espera a que el

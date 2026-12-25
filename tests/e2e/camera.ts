@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 
-// La cámara del lector del carnet en la E2E (ADR-127 regla 5): un `getUserMedia` reemplazado en la
-// página, que deja el permiso pendiente hasta que la prueba lo concede. Sin banderas de cámara falsa:
-// el flujo sale de un canvas, y sus pistas dicen si la cámara quedó encendida (`live`) o apagada (`ended`).
+// La cámara del lector del carnet en la E2E (ADR-127): un `getUserMedia` reemplazado en la página,
+// que deja el permiso pendiente hasta que la prueba lo concede. Sin banderas de cámara falsa: el
+// flujo sale de un canvas, y sus pistas dicen si la cámara quedó encendida (`live`) o apagada
+// (`ended`).
 
 type HeldCamera = {
   /** Cuántas veces pidió la página un flujo de video. */

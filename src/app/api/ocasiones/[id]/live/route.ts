@@ -2,7 +2,7 @@ import { canOperateOccasion } from "@/app/_authz/occasion";
 import { getActor } from "@/modules/identity";
 import { buildLiveSnapshot, getOccasion } from "@/modules/participation";
 
-// Contador en vivo de la consola (ADR-035 regla 16): JSON sin caché para quien opera la ocasión.
+// Contador en vivo de la consola (ADR-035): JSON sin caché para quien opera la ocasión.
 
 export const dynamic = "force-dynamic";
 

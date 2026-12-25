@@ -3,7 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 
-// «Hoy» por urgencia (ADR-160 regla 2): lo que sigue va primero, después lo que le toca a la persona, y
+// «Hoy» por urgencia (ADR-160): lo que sigue va primero, después lo que le toca a la persona, y
 // cada pendiente lleva a su pantalla de siempre.
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });

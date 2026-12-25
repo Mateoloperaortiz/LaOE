@@ -9,8 +9,8 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { drenarOutbox } from "./outbox";
 
-// Encuesta tras la ocasión (ADR-038 regla 13, "listo cuando" de la fase 6): ADMIN arma un formulario
-// e2e- con calificación y texto y una ocasión con encuesta; el miembro registra asistencia; ADMIN
+// Encuesta tras la ocasión (ADR-038, "listo cuando" de la fase 6): ADMIN arma un formulario e2e-
+// con calificación y texto y una ocasión con encuesta; el miembro registra asistencia; ADMIN
 // cierra; la prueba crea la invitación con el token en claro y drena el outbox; el miembro responde
 // y la consola muestra el agregado. El miembro usa su sesión guardada en un contexto aparte para no
 // gastar códigos de ingreso que otras pruebas necesitan.

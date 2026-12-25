@@ -8,7 +8,7 @@ import { getCurrentTerm } from "@/modules/terms";
 
 const QUICK_REQUESTS = 5;
 
-/** Una excusa tardía pide motivo para aprobarse (ADR-060 regla 5): esa se abre en la bandeja. */
+/** Una excusa tardía pide motivo para aprobarse (ADR-060): esa se abre en la bandeja. */
 export function isLate(payload: unknown): boolean {
   return typeof payload === "object" && payload !== null && "lateSubmission" in payload
     ? (payload as { lateSubmission?: unknown }).lateSubmission === true
@@ -46,8 +46,8 @@ export async function getFieldDay(roles: AdminAreaRoles) {
         pageSize: QUICK_REQUESTS,
       })
     : { rows: [], total: 0 };
-  // Entregar y recibir inventario (ADR-168 regla 6 enmendada por ADR-191): lo que empieza hoy o ya
-  // empezó sin entregarse, y lo que vence hoy o ya se venció sin volver.
+  // Entregar y recibir inventario (ADR-168, ADR-191): lo que empieza hoy o ya empezó sin
+  // entregarse, y lo que vence hoy o ya se venció sin volver.
   const finDeHoy = new Date(`${today}T23:59:59-05:00`);
   const inventario = roles.operatesInventory ? await listReservations(actor.personId) : [];
   const porEntregar = inventario.filter(

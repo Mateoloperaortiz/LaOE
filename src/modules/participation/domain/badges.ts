@@ -26,10 +26,10 @@ import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { grantBoosterForAchievement } from "./boosters";
 import { isVoluntaryOccasion } from "./gamification-pure";
 
-// Colección de insignias (ADR-067 reglas 9, 10 y 15): cada familia se sostiene sobre hechos
-// concretos del historial — asistencias aprobadas, retos completados y Wordles ganados —, así la
-// conciliación histórica y el desbloqueo en vivo cuentan exactamente la misma historia. El nivel N
-// se desbloquea con el hecho número `threshold` y guarda su fecha y su término.
+// Colección de insignias (ADR-067): cada familia se sostiene sobre hechos concretos del historial —
+// asistencias aprobadas, retos completados y Wordles ganados —, así la conciliación histórica y el
+// desbloqueo en vivo cuentan exactamente la misma historia. El nivel N se desbloquea con el hecho
+// número `threshold` y guarda su fecha y su término.
 //
 // `recomputeBadgesFor` es el único escritor de logros de las cuatro familias: corre dentro de un
 // advisory lock por persona, es idempotente (no duplica ni vuelve a otorgar el booster) y revoca
@@ -220,11 +220,11 @@ async function liveAchievementsFor(
 }
 
 /**
- * Recalcula las cuatro familias con hechos (ADR-067 regla 10): desbloquea lo que el historial
- * sostiene, otorga el booster del nivel y emite `badge.unlocked`, y revoca lo que dejó de
- * sostenerse retirando su booster si sigue disponible (si ya se usó queda registrado en el delta
- * y en la auditoría para que GH decida el ajuste). Con `historical` no hay booster ni evento: la
- * insignia queda marcada como reconocimiento de la historia (T-2487). Con `dryRun` solo informa.
+ * Recalcula las cuatro familias con hechos: desbloquea lo que el historial sostiene, otorga el
+ * booster del nivel y emite `badge.unlocked`, y revoca lo que dejó de sostenerse retirando su
+ * booster si sigue disponible (si ya se usó queda registrado en el delta y en la auditoría para que
+ * GH decida el ajuste). Con `historical` no hay booster ni evento: la insignia queda marcada como
+ * reconocimiento de la historia (T-2487). Con `dryRun` solo informa.
  */
 export async function recomputeBadgesFor(
   personId: string,
@@ -397,9 +397,9 @@ const specialInput = z.object({
 export type SpecialBadgeInput = z.infer<typeof specialInput>;
 
 /**
- * Una edición especial (ADR-067 regla 15): se vincula a una ocasión o a un reto, no se recalcula
- * y se otorga a los asistentes aprobados o a quienes lo completen. Si el objetivo ya produjo sus
- * hechos (ocasión cerrada o reto con completados), otorga de inmediato.
+ * Una edición especial: se vincula a una ocasión o a un reto, no se recalcula y se otorga a los
+ * asistentes aprobados o a quienes lo completen. Si el objetivo ya produjo sus hechos (ocasión
+ * cerrada o reto con completados), otorga de inmediato.
  */
 export async function createSpecialBadge(
   ctx: CommandContext,
@@ -655,8 +655,8 @@ export async function awardSpecialBadgesForChallenge(
 const FEATURED_LIMIT = 3;
 
 /**
- * Destacar un logro propio en el directorio (ADR-067 regla 9): ocupa la menor posición libre de
- * 1 a 3; con las tres ocupadas el dominio responde T-2493 y la UI lo muestra.
+ * Destacar un logro propio en el directorio: ocupa la menor posición libre de 1 a 3; con las tres
+ * ocupadas el dominio responde T-2493 y la UI lo muestra.
  */
 export async function setFeatured(
   ctx: CommandContext,
@@ -772,9 +772,9 @@ export interface BadgeCollection {
 }
 
 /**
- * La colección del miembro (ADR-067 regla 9): cada familia con sus tres niveles, el progreso sobre
- * el historial completo (el filtro por semestre solo limita los logros mostrados, no la cuenta),
- * las ediciones especiales con su origen, las destacadas y las no vistas para el diálogo.
+ * La colección del miembro: cada familia con sus tres niveles, el progreso sobre el historial
+ * completo (el filtro por semestre solo limita los logros mostrados, no la cuenta), las ediciones
+ * especiales con su origen, las destacadas y las no vistas para el diálogo.
  */
 export async function collectionFor(
   personId: string,

@@ -5,11 +5,11 @@ import { logger } from "@/shared/log";
 import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
-// DT-381, incisos (c) y (d), ADR-128 regla 3: dos formas de error por las que los valores de una
-// consulta todavía llegaban al registro. El error que escribe su propio `toJSON` y cuelga de un objeto
+// DT-381, incisos (c) y (d), ADR-128: dos formas de error por las que los valores de una consulta
+// todavía llegaban al registro. El error que escribe su propio `toJSON` y cuelga de un objeto
 // interpolado salía por él. Y lo que tiene forma de error sin serlo (un objeto con un texto por
-// `message`, que es lo que pino serializa como un error) no se recortaba: ni en `err`, ni en el `msg`
-// de la línea sin mensaje, ni doblado como causa dentro de un `Error`.
+// `message`, que es lo que pino serializa como un error) no se recortaba: ni en `err`, ni en el
+// `msg` de la línea sin mensaje, ni doblado como causa dentro de un `Error`.
 
 const FAILED_QUERY = `Failed query: ${QUERY}`;
 
@@ -188,8 +188,8 @@ describe("lo que tiene forma de error sin serlo, bajo `err`", () => {
   });
 });
 
-// DT-399, ADR-129 regla 5: el recorte miraba la raíz de `err` y sus causas con forma de error, hasta
-// cinco niveles, y el valor de una consulta salía si el error que lo trae colgaba de otro campo del
+// DT-399, ADR-129: el recorte miraba la raíz de `err` y sus causas con forma de error, hasta cinco
+// niveles, y el valor de una consulta salía si el error que lo trae colgaba de otro campo del
 // error, de su lista `errors` o de un objeto del error, o si era una causa más honda o una función.
 // Estos casos fijaban por dónde salía; ahora dicen que no sale, y abajo queda lo que todavía sale.
 describe("lo que cuelga de un error registrado se recorta como un error (DT-399)", () => {
@@ -758,9 +758,9 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     expect(placesOf(entry?.record)).toEqual(places);
   });
 
-  // Otro borde que queda (ADR-129 regla 5): pino lista cada elemento de `errors` sin mirar si ya lo
-  // está escribiendo, y con un agregado que se lista a sí mismo desborda la pila antes de que el
-  // recorte corra. No filtra ni lanza, pero de ese error no queda nada en la línea.
+  // Otro borde que queda (ADR-129): pino lista cada elemento de `errors` sin mirar si ya lo está
+  // escribiendo, y con un agregado que se lista a sí mismo desborda la pila antes de que el recorte
+  // corra. No filtra ni lanza, pero de ese error no queda nada en la línea.
   it("todavía sale oculto entero el `err` de un agregado que se lista a sí mismo, o de dos que se listan entre sí", async () => {
     const itself = Object.assign(queryError(), { errors: [] as unknown[] });
     itself.errors.push(itself);
@@ -787,10 +787,10 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
   });
 });
 
-// DT-399, ADR-129 regla 5: el recorte camina las causas que pino dobla, hasta cien errores. Sin tope,
-// una cadena que no se acaba (una causa que es una función y arma un error nuevo cada vez que la leen)
-// dejaba dando vueltas al registro, al poller y a la conciliación: lo que ya recorrió corta un ciclo,
-// no una cadena de objetos siempre nuevos. De la cadena que pasa del tope el texto no sale.
+// DT-399, ADR-129: el recorte camina las causas que pino dobla, hasta cien errores. Sin tope, una
+// cadena que no se acaba (una causa que es una función y arma un error nuevo cada vez que la leen)
+// dejaba dando vueltas al registro, al poller y a la conciliación: lo que ya recorrió corta un
+// ciclo, no una cadena de objetos siempre nuevos. De la cadena que pasa del tope el texto no sale.
 describe("el recorte camina hasta cien causas, y de la cadena que sigue no escribe el texto", () => {
   const HIDDEN = "[oculto]";
 
@@ -914,8 +914,8 @@ describe("el recorte camina hasta cien causas, y de la cadena que sigue no escri
   });
 });
 
-// DT-393, ADR-129 regla 7: a la línea sin mensaje que trae su propia clave `msg` el paso propio le
-// pasaba además el mensaje de su error. Salían dos claves `msg`, y quien lee el JSON se queda con la
+// DT-393, ADR-129: a la línea sin mensaje que trae su propia clave `msg` el paso propio le pasaba
+// además el mensaje de su error. Salían dos claves `msg`, y quien lee el JSON se queda con la
 // última, la del error. Gana la que escribió quien llamó, que es lo que hace pino solo.
 describe("la línea sin mensaje que trae su propia clave `msg`", () => {
   /** Cuántas veces escribe la línea la clave `msg`. */

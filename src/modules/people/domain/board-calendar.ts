@@ -35,12 +35,12 @@ import {
 } from "./board-calendar-pure";
 import { type BoardSeat, currentSeatAuthority, seatsDecidedBy } from "./board-seats";
 
-// El calendario de la junta (ADR-197 regla 6): las reuniones de la junta y las fechas clave que
-// registra cada cargo. Quien tiene un cargo de la junta agenda por su área o por la junta en pleno; lo
-// edita quien lo agregó o quien decide por esa área. Se sincroniza en los dos sentidos con el Google
-// Calendar de la junta: lo de la casa se escribe allá al instante (un trabajo del outbox) y lo de allá
-// se lee cada pocos minutos (un programado). Cada evento se edita donde nació, y en la siguiente
-// lectura gana ese lado.
+// El calendario de la junta (ADR-197): las reuniones de la junta y las fechas clave que registra
+// cada cargo. Quien tiene un cargo de la junta agenda por su área o por la junta en pleno; lo edita
+// quien lo agregó o quien decide por esa área. Se sincroniza en los dos sentidos con el Google
+// Calendar de la junta: lo de la casa se escribe allá al instante (un trabajo del outbox) y lo de
+// allá se lee cada pocos minutos (un programado). Cada evento se edita donde nació, y en la
+// siguiente lectura gana ese lado.
 
 type BoardEventRow = typeof boardCalendarEvent.$inferSelect;
 
@@ -83,7 +83,7 @@ async function queuePush(ctx: CommandContext, id: string) {
   await ctx.emit(eventOf(boardCalendarPush, { eventId: id }));
 }
 
-/** Avisa que la reunión cambió de hora o se quitó: sus cruces se vuelven a mirar (ADR-206 regla 3). */
+/** Avisa que la reunión cambió de hora o se quitó: sus cruces se vuelven a mirar (ADR-206). */
 async function announceChange(ctx: CommandContext, id: string) {
   await ctx.emit(eventOf(boardCalendarChanged, { eventId: id }));
 }

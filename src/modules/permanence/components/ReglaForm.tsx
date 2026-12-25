@@ -8,8 +8,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { ErrorNotice } from "@/shared/ui/Notice";
 
-// Formulario de un criterio (ADR-036 regla 3): los campos de parámetros cambian con el cálculo.
-// Recibe todos los textos por props para no cargar el diccionario en el cliente.
+// Formulario de un criterio (ADR-036): los campos de parámetros cambian con el cálculo. Recibe
+// todos los textos por props para no cargar el diccionario en el cliente.
 
 type Computation =
   | "CHECKIN_COUNT"

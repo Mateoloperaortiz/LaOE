@@ -25,8 +25,8 @@ import {
 import { listConsents } from "./consents";
 import { cardUidSchema, normalizePhone } from "./person-pure";
 
-// Lo que una persona hace sobre sus propios datos desde Ajustes (ADR-034 reglas 8 y 12): contacto,
-// foto, solicitud de eliminación y el paquete de "mis datos". Nunca toca el correo institucional.
+// Lo que una persona hace sobre sus propios datos desde Ajustes (ADR-034): contacto, foto,
+// solicitud de eliminación y el paquete de "mis datos". Nunca toca el correo institucional.
 
 export const ownContactSchema = z.object({
   cardUid: cardUidSchema,

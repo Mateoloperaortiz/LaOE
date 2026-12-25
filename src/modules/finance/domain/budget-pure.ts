@@ -1,5 +1,5 @@
-// Presupuesto del comité sin I/O (ADR-059, ADR-060 regla 12): disponible por rubro, totales, sanción
-// por presentación tardía y la clave del mes de un gasto. Lo comprometido por las compras aprobadas sin
+// Presupuesto del comité sin I/O (ADR-059, ADR-060): disponible por rubro, totales, sanción por
+// presentación tardía y la clave del mes de un gasto. Lo comprometido por las compras aprobadas sin
 // pago descuenta el disponible (ADR-207).
 
 export const BUDGET_KINDS = ["ORDINARY", "EXTRAORDINARY"] as const;
@@ -8,13 +8,13 @@ export const BUDGET_STATUSES = ["DRAFT", "OPEN", "CLOSED"] as const;
 
 export const APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED", "RETURNED"] as const;
 
-/** Semáforo de riesgo reputacional del aval (ADR-197 regla 2), de menos a más riesgo. */
+/** Semáforo de riesgo reputacional del aval (ADR-197), de menos a más riesgo. */
 export const RISK_LEVELS = ["GREEN", "YELLOW", "RED"] as const;
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 
 /**
- * El orden de la lista de avales (ADR-197 regla 2): primero el rojo, después el amarillo, el verde y los
- * pedidos antes del semáforo; dentro de cada nivel, el evento más cercano.
+ * El orden de la lista de avales: primero el rojo, después el amarillo, el verde y los pedidos
+ * antes del semáforo; dentro de cada nivel, el evento más cercano.
  */
 export function byRisk<T extends { riskLevel: RiskLevel | null; eventOn: string }>(
   a: T,
@@ -47,7 +47,7 @@ interface TransferLike {
   amount: number;
 }
 
-/** Lo que aparta una compra aprobada, sin pago y sin anular (ADR-207). */
+/** Lo que aparta una compra aprobada, sin pago y sin anular. */
 interface CommittedLike {
   lineId: string;
   amount: number;
@@ -61,7 +61,7 @@ export interface LineSummary {
   spent: number;
   transferredIn: number;
   transferredOut: number;
-  /** Lo apartado por las compras aprobadas que todavía no se pagan (ADR-207). */
+  /** Lo apartado por las compras aprobadas que todavía no se pagan. */
   committed: number;
   available: number;
 }
@@ -74,8 +74,8 @@ export interface BudgetTotals {
 }
 
 /**
- * Lo que apartan las compras: las aprobadas, sin pago y sin anular (ADR-207). La pendiente no aparta,
- * igual que la reasignación pendiente (ADR-199 regla 1).
+ * Lo que apartan las compras: las aprobadas, sin pago y sin anular. La pendiente no aparta, igual
+ * que la reasignación pendiente (ADR-199).
  */
 export function committedOf(
   rows: readonly {
@@ -107,8 +107,8 @@ export function sanctioned(assigned: number, percent: number): number {
 }
 
 /**
- * Disponible = asignado + traslados recibidos − traslados salientes − gastos − comprometido (ADR-059
- * regla 3, con lo comprometido de ADR-207). Una solicitud pendiente no aparta nada.
+ * Disponible = asignado + traslados recibidos − traslados salientes − gastos − comprometido
+ * (ADR-059, con lo comprometido de ADR-207). Una solicitud pendiente no aparta nada.
  */
 export function summarizeLines(
   lines: readonly LineLike[],

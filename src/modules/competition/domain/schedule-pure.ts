@@ -1,4 +1,4 @@
-// Calendario de The Games sin I/O (ADR-089 regla 8): quién juega contra quién, en qué base y en qué
+// Calendario de The Games sin I/O (ADR-089): quién juega contra quién, en qué base y en qué
 // rotación, más el validador de un calendario ya cargado y los mapas de calor.
 //
 // Con 2n equipos y n bases por jornada, cada rotación ocupa las n bases y hace jugar a todos. Los
@@ -28,7 +28,7 @@ interface StarterAdders {
   addersB: readonly number[];
 }
 
-/** La construcción de 15 bases y 30 equipos, verificada el 2026-09-23 (ADR-089 regla 8). */
+/** La construcción de 15 bases y 30 equipos, verificada el 2026-09-23. */
 export const STARTER_ADDERS_15: StarterAdders = {
   starter: [
     [1, 2],
@@ -237,8 +237,10 @@ export interface ScheduleRotation {
   matchups: readonly ScheduleMatchup[];
 }
 
-/** Los errores bloquean guardar; las advertencias piden confirmar (ADR-089 regla 8). Un equipo que
- *  repite base en la jornada es error: cada equipo juega todas las bases (ADR-093). */
+/**
+ * Los errores bloquean guardar; las advertencias piden confirmar. Un equipo que
+ *  repite base en la jornada es error: cada equipo juega todas las bases (ADR-093).
+ */
 export type ScheduleIssue =
   | { kind: "SELF_MATCH"; rotation: number; day: Day; teamId: string }
   | { kind: "TEAM_TWICE_IN_ROTATION"; rotation: number; day: Day; teamId: string }
@@ -371,10 +373,10 @@ export function pairCounts(rotations: readonly ScheduleRotation[]): Map<string, 
 export const pairCountKey = pairKey;
 
 /**
- * La rotación que sigue (ADR-118 regla 28): la primera pendiente, por jornada y número, de la jornada
- * en curso o de una posterior. La jornada en curso es la más alta que ya tiene una rotación iniciada,
- * en curso o cerrada: la jornada 1 termina cuando empieza la 2, como en `finishedDays`. Una pendiente
- * que quedó de una jornada anterior no es «la siguiente»; se inicia a mano.
+ * La rotación que sigue (ADR-118): la primera pendiente, por jornada y número, de la jornada en
+ * curso o de una posterior. La jornada en curso es la más alta que ya tiene una rotación iniciada,
+ * en curso o cerrada: la jornada 1 termina cuando empieza la 2, como en `finishedDays`. Una
+ * pendiente que quedó de una jornada anterior no es «la siguiente»; se inicia a mano.
  */
 export function nextPendingRotation<
   T extends { day: number; number: number; status: "PENDING" | "ACTIVE" | "CLOSED" },

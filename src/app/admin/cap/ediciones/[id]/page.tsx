@@ -21,7 +21,7 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { closeEditionAction, saveEditionEntryAction } from "../../actions";
 
-// El seguimiento de una edición de macroevento (ADR-197 regla 5): el plan del mes con las direcciones
+// El seguimiento de una edición de macroevento (ADR-197): el plan del mes con las direcciones
 // generales y las reuniones con Desarrollo Estudiantil, que escribe la Presidencia, y el estado del
 // empalme de cada cargo de la mesa. Sin todos los empalmes, el seguimiento no se cierra.
 

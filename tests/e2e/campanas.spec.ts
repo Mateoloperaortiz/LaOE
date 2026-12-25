@@ -11,9 +11,9 @@ import { E2E_MEMBER_EMAIL } from "./global-setup";
 import { drenarOutbox } from "./outbox";
 import { pasarStepUpSiHaceFalta } from "./stepup";
 
-// Campañas (ADR-038 regla 8, 10-verificacion): plantilla y campaña e2e- a un segmento que solo
-// contiene al miembro (por su programa e2e-campana), envío con step-up al mailer de consola, el
-// miembro se da de baja por su enlace y una segunda campaña lo omite.
+// Campañas (ADR-038-verificacion): plantilla y campaña e2e- a un segmento que solo contiene al
+// miembro (por su programa e2e-campana), envío con step-up al mailer de consola, el miembro se da
+// de baja por su enlace y una segunda campaña lo omite.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

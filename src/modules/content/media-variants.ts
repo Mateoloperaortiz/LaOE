@@ -1,5 +1,5 @@
 // Vocabulario de las variantes de un medio que comparten el dominio y los componentes del módulo
-// (ADR-114 regla 8). Vive en la raíz, sin base ni entorno, para que `Imagen` lo pueda importar.
+// (ADR-114). Vive en la raíz, sin base ni entorno, para que `Imagen` lo pueda importar.
 
 /**
  * Nombre en `variants` de la variante completa: el original recodificado a WebP, sin metadatos y entero

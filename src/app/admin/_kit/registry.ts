@@ -122,8 +122,8 @@ export const edicionesResource = {
   },
 };
 
-// Las convocatorias ganan el selector y la columna del grupo (ADR-037): `crm` no importa `permanence`,
-// así que se componen aquí. La opción lleva el código del semestre para distinguir grupos homónimos.
+// Las convocatorias ganan el selector y la columna del grupo: `crm` no importa `permanence`, así
+// que se componen aquí. La opción lleva el código del semestre para distinguir grupos homónimos.
 type CallRowWithGroup = Parameters<typeof callsResource.exportRow>[0] & { groupName: string };
 export const convocatoriasResource = {
   ...callsResource,

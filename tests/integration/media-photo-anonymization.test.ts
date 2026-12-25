@@ -30,9 +30,10 @@ import { noisePng, uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// La foto propia cuando la persona pide la eliminación de sus datos (ADR-030 regla 4, ADR-116 regla 8):
-// con el dominio de verdad, contra Postgres y Garage en local, y por la ruta que entrega un medio. Del
-// bucket solo se simula que falle: rechaza el borrado de una clave o la lectura mientras la prueba lo pida.
+// La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116): con el
+// dominio de verdad, contra Postgres y Garage en local, y por la ruta que entrega un medio. Del
+// bucket solo se simula que falle: rechaza el borrado de una clave o la lectura mientras la prueba
+// lo pida.
 
 const admin = { personId: null, ip: null };
 /** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
@@ -320,7 +321,7 @@ describe("la foto propia al anonimizar", () => {
     const stays = await seedMember("sigue.foto@eafit.edu.co");
     const old = await upload(gone, "photo");
     const kept = await upload(stays, "photo");
-    // Anonimizada antes de ADR-116 regla 8: su aviso se procesó cuando nadie borraba la foto.
+    // Anonimizada antes de ADR-116: su aviso se procesó cuando nadie borraba la foto.
     await getDb()
       .update(person)
       .set({ anonymizedAt: new Date("2026-09-01T12:00:00Z") })
@@ -432,10 +433,10 @@ describe("la foto propia al anonimizar", () => {
     expect(await stillStored([...photo.objects, ...written])).toEqual([]);
   });
 
-  // DT-173 (ADR-119 regla 12). El proceso descartaba lo escrito solo si llegaba al final y no
-  // encontraba fila. Si la foto se borraba entre dos escrituras y después algo fallaba, lo que
-  // alcanzó a escribir tras el borrado quedaba sin fila, y el reintento, que ya no encuentra el
-  // medio, no hacía nada. La foto de 1000 de ancho da tres escrituras: 480, 960 y la completa.
+  // DT-173 (ADR-119). El proceso descartaba lo escrito solo si llegaba al final y no encontraba
+  // fila. Si la foto se borraba entre dos escrituras y después algo fallaba, lo que alcanzó a
+  // escribir tras el borrado quedaba sin fila, y el reintento, que ya no encuentra el medio, no
+  // hacía nada. La foto de 1000 de ancho da tres escrituras: 480, 960 y la completa.
 
   /** Una foto en proceso que se borra, por la anonimización de otro worker, justo después de su primera escritura. */
   async function photoRemovedAfterFirstWrite(email: string, then?: (photoId: string) => void) {
@@ -522,7 +523,7 @@ describe("la foto propia al anonimizar", () => {
     expect(await stillStored([...photo.objects, ...variants])).toEqual([]);
   });
 
-  // Esto sí está decidido: ADR-030 regla 2 conserva la foto en el perfil de egresado si hay consentimiento
+  // Esto sí está decidido: ADR-030 conserva la foto en el perfil de egresado si hay consentimiento
   // (el de galería para aparecer y el de directorio para la foto). Anonimizar la borra; la baja no.
   it("a la baja con consentimiento el perfil de egresado conserva la foto: la galería la muestra y la ruta la entrega", async () => {
     const leaving = await seedMember("egresa.foto@eafit.edu.co");
@@ -545,9 +546,9 @@ describe("la foto propia al anonimizar", () => {
     expect(await statusFor(other, photo.id)).toBe(302);
   });
 
-  // Lo que el código hace mientras la decisión abierta 20 no diga otra cosa. ADR-030 regla 2 conserva la
-  // foto del egresado si hay consentimiento; qué pasa con ella cuando no lo hay es la misma pregunta que
-  // revocar el consentimiento, y esa no se elige aquí.
+  // Lo que el código hace mientras la decisión abierta 20 no diga otra cosa. ADR-030 conserva la
+  // foto del egresado si hay consentimiento; qué pasa con ella cuando no lo hay es la misma
+  // pregunta que revocar el consentimiento, y esa no se elige aquí.
   it("mientras la decisión 20 siga abierta, a la baja sin consentimiento la foto se queda como estaba: su fila, sus objetos y la entrega con sesión", async () => {
     const leaving = await seedMember("baja.foto@eafit.edu.co");
     const other = await seedMember("mira.foto@eafit.edu.co");

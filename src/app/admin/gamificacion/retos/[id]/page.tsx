@@ -31,13 +31,13 @@ import {
   saveChallengeAction,
 } from "../actions";
 
-// Detalle de un reto (ADR-067 reglas 3 y 17): editor con campos congelados tras publicar, vista
-// previa de miembro, acciones de ciclo de vida y la tabla de participantes con revisión.
+// Detalle de un reto (ADR-067): editor con campos congelados tras publicar, vista previa de
+// miembro, acciones de ciclo de vida y la tabla de participantes con revisión.
 
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 
 // Los estados que T-2410 nombra, en su orden. Uno que no está entre ellos (una entrega anulada)
-// muestra su código: es el respaldo de siempre (decisión abierta 75).
+// muestra su código: es el respaldo de siempre.
 const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 
 export default async function RetoPage({

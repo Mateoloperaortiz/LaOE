@@ -14,8 +14,8 @@ import type {
   Game2048State,
 } from "@/modules/participation/game2048-types";
 
-// A qué tablero ya no le queda jugada (ADR-122 regla 15): el que la pantalla cierra en vez de dejarlo
-// «en juego».
+// A qué tablero ya no le queda jugada (ADR-122): el que la pantalla cierra en vez de dejarlo «en
+// juego».
 
 describe("tablero del 2048 sin jugada", () => {
   it("un tablero a medias sigue en juego", () => {
@@ -31,9 +31,9 @@ describe("tablero del 2048 sin jugada", () => {
     expect(game2048Finished({ over: false, moves: GAME2048_MAX_MOVES })).toBe(true);
   });
 
-  // La condición está escrita también en el motor, que no se toca (ADR-109 regla 10). Los casos de
-  // arriba la fijan con literales; este la compara con lo que el motor hace, así que si el motor
-  // cambia cuándo deja de aplicar jugadas, la copia de la pantalla queda en rojo.
+  // La condición está escrita también en el motor, que no se toca (ADR-109). Los casos de arriba la
+  // fijan con literales; este la compara con lo que el motor hace, así que si el motor cambia
+  // cuándo deja de aplicar jugadas, la copia de la pantalla queda en rojo.
   it("dice lo mismo que el motor en cada tablero de una partida: terminó cuando ninguna jugada se aplica", () => {
     const moves: Game2048Move[] = ["U", "L", "D", "R"];
     const next = (state: Game2048State) =>
@@ -56,9 +56,9 @@ describe("tablero del 2048 sin jugada", () => {
   });
 });
 
-// Qué hace el tablero con su partida cuando la casa niega empezar o cerrar (ADR-123 regla 10). Una
-// partida que se queda en el tablero después de una negativa no tiene salida: ninguna jugada la
-// cierra y no hay botón que la suelte.
+// Qué hace el tablero con su partida cuando la casa niega empezar o cerrar (ADR-123). Una partida
+// que se queda en el tablero después de una negativa no tiene salida: ninguna jugada la cierra y no
+// hay botón que la suelte.
 
 describe("partida del 2048 que la casa niega", () => {
   // Escrita como `Record` para que una negativa nueva no compile sin pasar por acá.

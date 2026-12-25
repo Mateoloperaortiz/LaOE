@@ -31,9 +31,10 @@ import {
 } from "./pure";
 import { newTicket } from "./tickets";
 
-// Respuestas (ADR-013, ADR-037 reglas 3 y 4): vinculan o crean la persona por correo, registran el
-// consentimiento de tratamiento de datos y ejecutan solo las acciones declaradas; nunca crean miembros,
-// puntos ni check-ins. La tarjeta del pipeline la crea `crm` al drenar `submission.received`.
+// Respuestas (ADR-013, ADR-037): vinculan o crean la persona por correo, registran el
+// consentimiento de tratamiento de datos y ejecutan solo las acciones declaradas; nunca crean
+// miembros, puntos ni check-ins. La tarjeta del pipeline la crea `crm` al drenar
+// `submission.received`.
 
 type SubmissionRecord = typeof formSubmission.$inferSelect;
 
@@ -178,7 +179,7 @@ type SubmitResult =
       submissionId: string | null;
       registered: boolean;
       honeypot: boolean;
-      /** El código de la entrada, si inscribió a una edición (ADR-187): sale solo aquí. */
+      /** El código de la entrada, si inscribió a una edición: sale solo aquí. */
       ticket: string | null;
     }
   | {

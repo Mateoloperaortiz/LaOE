@@ -28,7 +28,7 @@ function buildCsp(nonce: string, dev: boolean): string {
     `img-src 'self' data: blob: ${bucket}`,
     "font-src 'self'",
     `connect-src 'self' ${bucket}${dev ? " ws: wss:" : ""}`,
-    // El service worker de la PWA (ADR-038 regla 4) vive en /sw.js.
+    // El service worker de la PWA (ADR-038) vive en /sw.js.
     "worker-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -79,7 +79,7 @@ export function proxy(request: NextRequest) {
   response.headers.set("x-content-type-options", "nosniff");
   response.headers.set("x-frame-options", "DENY");
   response.headers.set("referrer-policy", "strict-origin-when-cross-origin");
-  // La cámara solo en el modo anfitrión (ADR-035 regla 8): lee el QR del carnet.
+  // La cámara solo en el modo anfitrión (ADR-035): lee el QR del carnet.
   const camera = HOST_MODE.test(pathname) ? "camera=(self)" : "camera=()";
   response.headers.set(
     "permissions-policy",
@@ -88,7 +88,7 @@ export function proxy(request: NextRequest) {
   if (!dev) {
     response.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   }
-  // Staging y local no se indexan (ADR-023, ADR-033); las páginas además llevan la meta robots.
+  // Staging y local no se indexan (ADR-023); las páginas además llevan la meta robots.
   if (!getEnv().PUBLIC_INDEXING) {
     response.headers.set("x-robots-tag", "noindex, nofollow");
   }

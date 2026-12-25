@@ -2,9 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { schemaTables, tableNamesWritten } from "../../scripts/lib/test-suite-metrics";
 
-// El vaciado de la base de pruebas saca su lista de tablas de PostgreSQL (ADR-124 regla 1). Una tabla
+// El vaciado de la base de pruebas saca su lista de tablas de PostgreSQL (ADR-124). Una tabla
 // escrita a mano en su archivo funcionaría igual y ninguna prueba de conducta lo notaría, hasta que
-// la lista se desfasara como la de antes (DT-030): por eso esta prueba lee el código.
+// la lista se desfasara como la de antes: por eso esta prueba lee el código.
 
 const EMPTYING = "tests/integration/db.ts";
 

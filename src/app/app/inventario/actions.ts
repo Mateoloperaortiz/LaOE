@@ -11,8 +11,8 @@ import { cancelReservationAs, requestLoanApprovalAs, reserveAs } from "@/modules
 import { t } from "@/shared/copy";
 import { inventoryRange } from "./range";
 
-// Reservar y cancelar desde Mi OE (ADR-150 reglas 3 y 4, ADR-191 regla 5). La disponibilidad y el
-// permiso se vuelven a comprobar en el dominio, bajo bloqueo; esta capa solo arma la entrada.
+// Reservar y cancelar desde Mi OE (ADR-150, ADR-191). La disponibilidad y el permiso se vuelven a
+// comprobar en el dominio, bajo bloqueo; esta capa solo arma la entrada.
 
 const sourceSchema = z.object({
   sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]),

@@ -18,7 +18,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
   const contacto = tList("T-013").filter((item) => item !== "redes"); // redes: por confirmar (T-013)
   const enlaces = tList("T-038").filter((nombre) => nombre in RUTAS);
   return (
-    // El portal es capa de marca (ADR-158 regla 1): conserva la línea gráfica del manual y lo declara.
+    // El portal es capa de marca (ADR-158): conserva la línea gráfica del manual y lo declara.
     <div className="portal-shell" data-capa="marca">
       <a
         href="#contenido"

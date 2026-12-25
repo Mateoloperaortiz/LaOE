@@ -12,8 +12,8 @@ import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
 import { evaluationWindow } from "./permanence-pure";
 
-// Evaluaciones de desempeño (ADR-028, ADR-036 regla 6): el evaluador del grupo dentro de la ventana,
-// ADMIN en cualquier momento; insuficiente exige observación; cada evaluación va a la línea de tiempo.
+// Evaluaciones de desempeño (ADR-028, ADR-036): el evaluador del grupo dentro de la ventana, ADMIN
+// en cualquier momento; insuficiente exige observación; cada evaluación va a la línea de tiempo.
 
 export const evaluationInputSchema = z.object({
   groupId: z.string().min(1),
@@ -70,8 +70,8 @@ export async function evaluate(
   if (!before) {
     throw new DomainError(t("T-032"));
   }
-  // Quien ya salió del grupo no se evalúa (ADR-116 regla 5): la fila se toma para que un retiro a la
-  // vez espere, y para volver a evaluarla primero tiene que volver al grupo.
+  // Quien ya salió del grupo no se evalúa (ADR-116): la fila se toma para que un retiro a la vez
+  // espere, y para volver a evaluarla primero tiene que volver al grupo.
   if (before.leftAt) {
     throw new DomainError(t("T-3213"));
   }

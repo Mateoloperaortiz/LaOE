@@ -10,7 +10,7 @@ const noStore = { "cache-control": "no-store" };
 export async function GET() {
   if (!walletAvailability().google) return new Response(null, { status: 404, headers: noStore });
   const actor = await getActor();
-  // El pase se pide desde el carnet (ADR-113, regla 10).
+  // El pase se pide desde el carnet (ADR-113).
   if (!actor) return redirectFromDownload("SIGN_IN", "/app/carnet");
   if (actor.access !== "MEMBER") return new Response(null, { status: 403, headers: noStore });
   try {

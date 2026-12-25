@@ -4,15 +4,15 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 
-// Tablero del inicio del admin (ADR-037 regla 11): las secciones de T-160 enlazan a sus rutas y cada
-// bloque del tablero enlaza a su sección. Los datos varían con el resto de la suite, así que se
-// verifica la estructura y no las cifras.
+// Tablero del inicio del admin (ADR-037): las secciones de T-160 enlazan a sus rutas y cada bloque
+// del tablero enlaza a su sección. Los datos varían con el resto de la suite, así que se verifica
+// la estructura y no las cifras.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 test("el inicio del admin muestra el tablero con sus bloques y enlaces", async ({ page }) => {
   await page.goto("/admin");
-  // El inicio es el Panorama (ADR-169 regla 2); los bloques de la operación general siguen debajo.
+  // El inicio es el Panorama (ADR-169); los bloques de la operación general siguen debajo.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
 
   const navigation = page.locator(".admin-sidebar").getByRole("navigation");

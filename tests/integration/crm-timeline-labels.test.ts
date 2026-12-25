@@ -25,13 +25,13 @@ import { PAIRS, UNZIPPED_FIELDS, ZIP_PAIRS } from "../unit/enum-label-pairs.tabl
 import { truncateAll } from "./db";
 
 // El resumen de una interacción automática queda guardado en `interaction.summary` con la etiqueta
-// de un valor del evento: el estado, la etapa, la decisión, el cargo, el permiso. Esas etiquetas las
-// arma `labels()` de src/modules/crm/jobs.ts, que no se exporta. Las unitarias de la línea de tiempo
-// (tests/unit/crm-pure.test.ts) le pasan a la regla un `Record` escrito a mano, así que ninguna veía
-// qué etiqueta le toca de verdad a cada valor (spec #242, «Testing Decisions»). Acá cada evento entra
-// por el outbox, lo cuenta el handler de producción y se lee lo que quedó guardado. La posición de
-// cada valor es la de la tabla de tests/unit/enum-label-pairs.table.ts, que no compara redacciones
-// (DT-011, ADR-126 regla 1).
+// de un valor del evento: el estado, la etapa, la decisión, el cargo, el permiso. Esas etiquetas
+// las arma `labels()` de src/modules/crm/jobs.ts, que no se exporta. Las unitarias de la línea de
+// tiempo (tests/unit/crm-pure.test.ts) le pasan a la regla un `Record` escrito a mano, así que
+// ninguna veía qué etiqueta le toca de verdad a cada valor (spec #242, «Testing Decisions»). Acá
+// cada evento entra por el outbox, lo cuenta el handler de producción y se lee lo que quedó
+// guardado. La posición de cada valor es la de la tabla de tests/unit/enum-label-pairs.table.ts,
+// que no compara redacciones (ADR-126).
 
 type Event = ReturnType<typeof eventOf>;
 
@@ -166,8 +166,8 @@ const CASES: Record<string, Case> = {
     read: (payload) => String(payload.kind),
     summary: (label) => fill(tList("T-2234")[0], { tipo: label, causal: "Causal de prueba" }),
   },
-  // El booster que GH entrega a mano. Un tipo sin nombre no cae al valor: cae al primer nombre de la
-  // lista, y solo si la lista no lo trae, al valor (decisión abierta 75).
+  // El booster que GH entrega a mano. Un tipo sin nombre no cae al valor: cae al primer nombre de
+  // la lista, y solo si la lista no lo trae, al valor.
   boosterNames: {
     event: (personId, value) =>
       eventOf(boosterGranted, {
@@ -269,10 +269,10 @@ describe("las etiquetas que labels() de crm/jobs.ts le da a la línea de tiempo"
     const label = item?.fallback ? item.fallback(tList(code), stranger) : stranger;
     expect(stored).toEqual({ [stranger]: item?.summary(label, stranger) });
   });
-  // El `zip` armaba un objeto literal, que hereda de `Object.prototype`: un valor llamado como una de
-  // sus propiedades no caía al respaldo, leía una función, y el resumen guardaba su código fuente o
-  // el handler fallaba al pasarla a minúsculas (ADR-126 regla 6). Leído por valor cae al respaldo
-  // como cualquier otro valor sin etiqueta.
+  // El `zip` armaba un objeto literal, que hereda de `Object.prototype`: un valor llamado como una
+  // de sus propiedades no caía al respaldo, leía una función, y el resumen guardaba su código
+  // fuente o el handler fallaba al pasarla a minúsculas. Leído por valor cae al respaldo como
+  // cualquier otro valor sin etiqueta.
   it.each(
     KEYS,
   )("un valor que se llama como una propiedad de Object queda en $key como cualquier otro sin etiqueta", async ({

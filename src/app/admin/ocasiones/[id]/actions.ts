@@ -76,8 +76,8 @@ export async function lifecycleAction(formData: FormData): Promise<void> {
   const who = await actorContext(actor);
   await run(id, "consola", async () => {
     if (op === "open") {
-      // La comprobación previa conserva el orden de las respuestas de la pantalla; la que protege la
-      // regla es la del comando, con la fila tomada (ADR-122 regla 2).
+      // La comprobación previa conserva el orden de las respuestas de la pantalla; la que protege
+      // la regla es la del comando, con la fila tomada (ADR-122).
       if (!canOpenOccasion(actor, occasion)) {
         throw new DomainError(t("T-653"));
       }
@@ -112,7 +112,7 @@ export async function cancelAction(formData: FormData): Promise<void> {
 }
 
 const decisionSchema = z.enum(["APPROVE", "REJECT", "CANCEL"]);
-// El estado que mostraba la fila: el comando rechaza la decisión si ya no es ese (ADR-116 regla 1).
+// El estado que mostraba la fila: el comando rechaza la decisión si ya no es ese (ADR-116).
 const seenStatusSchema = z.enum(CHECK_IN_STATUSES);
 
 export async function decideAction(formData: FormData): Promise<void> {
@@ -120,7 +120,7 @@ export async function decideAction(formData: FormData): Promise<void> {
   const checkInId = idSchema.parse(formData.get("checkInId"));
   const decision = decisionSchema.parse(formData.get("decision"));
   const seenStatus = seenStatusSchema.parse(formData.get("seen"));
-  // Desde el modo anfitrión (ADR-168 regla 3) la decisión vuelve allá; por defecto, a la consola.
+  // Desde el modo anfitrión (ADR-168) la decisión vuelve allá; por defecto, a la consola.
   const back = backSchema.parse(formText(formData, "back"));
   const { actor } = await operator(id, back);
   if (!actor.isAdmin) {

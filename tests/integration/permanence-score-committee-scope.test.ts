@@ -17,9 +17,9 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (c), ADR-122 regla 2: el líder puntúa a quien está vivo en su comité en el término
-// de la tabla. Antes el comando lo creía porque quien lo llamaba se lo declaraba (`inCommittee`);
-// ahora lo lee él, en su transacción, y lo que declare quien llama no cuenta.
+// DT-146 inciso (c), ADR-122: el líder puntúa a quien está vivo en su comité en el término de la
+// tabla. Antes el comando lo creía porque quien lo llamaba se lo declaraba (`inCommittee`); ahora
+// lo lee él, en su transacción, y lo que declare quien llama no cuenta.
 
 const names = { personName: "Persona Sintética", committeeName: "A3" };
 const notInCommittee = t("T-776", { nombre: names.personName, comité: names.committeeName });
@@ -123,8 +123,8 @@ describe("el puntaje del líder comprueba que la persona sea de su comité", () 
 
   it("a quien tiene la membresía fuera del directorio, con la pertenencia todavía abierta, tampoco", async () => {
     const f = await setup();
-    // La tercera condición del roster (ADR-122 regla 2): el estado de la membresía es del directorio.
-    // La membresía es la que deja una baja; la pertenencia abierta, que la baja cierra, es lo que la
+    // La tercera condición del roster (ADR-122): el estado de la membresía es del directorio. La
+    // membresía es la que deja una baja; la pertenencia abierta, que la baja cierra, es lo que la
     // prueba deja a propósito.
     const inactive = await seedPerson("inactivo.comite@eafit.edu.co", { stage: "ALUMNI" });
     await seedMembership(inactive, f.termId, "INACTIVE");

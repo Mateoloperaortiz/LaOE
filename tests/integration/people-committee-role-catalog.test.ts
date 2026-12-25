@@ -15,15 +15,16 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Caracterización de `createCommitteeRole` y `updateCommitteeRole` (DT-147) por su única puerta, el
-// recurso Cargos del kit (`rolesResource.create` y `.update`). Una conducta queda fijada como está hoy
-// porque espera la decisión abierta 58 (DT-149 inciso a): marcar «es de dirección» en un cargo que ya
-// tiene gente la pone a dirigir sin pasar las inhabilidades, sin auditoría por persona y sin evento.
+// Caracterización de `createCommitteeRole` y `updateCommitteeRole` por su única puerta, el recurso
+// Cargos del kit (`rolesResource.create` y `.update`). Una conducta queda fijada como está hoy
+// porque espera la decisión abierta 58 (DT-149 inciso a): marcar «es de dirección» en un cargo que
+// ya tiene gente la pone a dirigir sin pasar las inhabilidades, sin auditoría por persona y sin
+// evento.
 
 type RoleInput = Parameters<NonNullable<typeof rolesResource.update>>[2];
 
-// Los cargos que estas pruebas crean no se borran a mano: el vaciado devuelve el catálogo a la foto de
-// la migración (ADR-124 regla 3), así que no le quedan a la prueba siguiente ni a otro archivo.
+// Los cargos que estas pruebas crean no se borran a mano: el vaciado devuelve el catálogo a la foto
+// de la migración (ADR-124), así que no le quedan a la prueba siguiente ni a otro archivo.
 
 const db = () => getDb();
 const actor = (personId: string) => ({ personId, ip: null });
@@ -221,7 +222,8 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
     const admin = await seedMember("admin@eafit.edu.co");
     const a3 = await seedCommittee("c9-a3", "A3");
     const pixel = await seedCommittee("c9-pixel", "Pixel");
-    // Al asignar un cargo de dirección corre la guarda de nuevo (ADR-060 regla 11); acá llega por el catálogo.
+    // Al asignar un cargo de dirección corre la guarda de nuevo (ADR-060); acá llega por el
+    // catálogo.
     const nuevo = await seedMember("nuevo@eafit.edu.co");
     const veterana = await seedVeteran("veterana@eafit.edu.co");
     await create(admin, voceria);

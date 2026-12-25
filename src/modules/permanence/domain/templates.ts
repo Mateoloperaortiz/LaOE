@@ -1,9 +1,9 @@
 import { tList } from "@/shared/copy";
 import type { RuleInput } from "./params";
 
-// Tablas de referencia (12-permanencia, transcritas de las hojas de GH y del comité A3, ADR-036 regla 3):
-// GH las carga en un término con un botón y las ajusta. Los eventos 1 y 2 de A3 no se cargan
-// porque todavía no tienen peso. Las esperadas (10 integraciones, 3 partidos) las dijo GH.
+// Tablas de referencia (12-permanencia, transcritas de las hojas de GH y del comité A3, ADR-036):
+// GH las carga en un término con un botón y las ajusta. Los eventos 1 y 2 de A3 no se cargan porque
+// todavía no tienen peso. Las esperadas (10 integraciones, 3 partidos) las dijo GH.
 
 function labels(code: "T-125" | "T-841"): string[] {
   return tList(code);

@@ -27,7 +27,7 @@ registerHandler("identity.prune", async (_payload, ctx) => {
 });
 
 /**
- * Hasta cuándo depura la baja (ADR-184 regla 3): de un egresado, solo lo que existía cuando salió. El
+ * Hasta cuándo depura la baja (ADR-184): de un egresado, solo lo que existía cuando salió. El
  * evento puede llegar después de que la junta le emitió su enlace, y eso no es de la baja.
  */
 function purgeUpTo(state: WalletMemberState | null): Date | undefined {
@@ -35,9 +35,9 @@ function purgeUpTo(state: WalletMemberState | null): Date | undefined {
 }
 
 /**
- * Cierra las sesiones de la persona salvo que hoy esté en un estado con ingreso (ADR-118 regla 5). El
- * evento dice cómo quedó cuando se emitió, y el poller lo puede entregar o reintentar después de que
- * volvió y entró de nuevo: se decide con el estado de ahora, leído bajo el candado del ciclo de
+ * Cierra las sesiones de la persona salvo que hoy esté en un estado con ingreso (ADR-118). El
+ * evento dice cómo quedó cuando se emitió, y el poller lo puede entregar o reintentar después de
+ * que volvió y entró de nuevo: se decide con el estado de ahora, leído bajo el candado del ciclo de
  * membresía, y se borra en esa misma transacción. Sin membresía se cierran: ante la duda, falla
  * cerrado. Devuelve `null` si las conservó.
  */
@@ -69,15 +69,15 @@ onEvent(membershipChanged, async ({ personId, to }, ctx) => {
     // atrasado no toca el de quien volvió. Toma por su cuenta el candado del ciclo de membresía y por
     // eso va aparte, antes de lo demás.
     await deleteCarnetTokenFor(personId);
-    // Lo demás no lleva época. Se borra solo si la baja sigue vigente, y se comprueba con el candado
-    // tomado y en la misma transacción que borra (ADR-118 regla 5).
+    // Lo demás no lleva época. Se borra solo si la baja sigue vigente, y se comprueba con el
+    // candado tomado y en la misma transacción que borra.
     const purged = await purgeIfMembershipEnded(personId, async (command) => {
       // El enlace del calendario es una capacidad en claro: no queda dormida esperando un reingreso
-      // (ADR-116 regla 15).
+      // (ADR-116).
       const calendarTokens = await deleteCalendarTokenFor(command.tx, personId);
-      // Quien sale no vuelve a entrar con lo de antes: su contraseña y sus enlaces dejan de tener para
-      // qué existir y no son historia institucional (ADR-030, ADR-051). Un egresado vuelve con un
-      // enlace nuevo de la junta (ADR-184), y lo nuevo no se toca.
+      // Quien sale no vuelve a entrar con lo de antes: su contraseña y sus enlaces dejan de tener
+      // para qué existir y no son historia institucional (ADR-030, ADR-051). Un egresado vuelve con
+      // un enlace nuevo de la junta, y lo nuevo no se toca.
       const upTo = purgeUpTo(await getWalletMemberState(command.tx, personId));
       const credentials = await deleteCredentialFor(command.tx, personId, upTo);
       const grants = await deleteAccessGrantsFor(command.tx, personId, upTo);

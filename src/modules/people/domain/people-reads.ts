@@ -251,7 +251,7 @@ export interface ActiveMemberRef {
 
 /**
  * Miembros activos con su primer término: nuevos y veteranos de los tableros (ADR-008). Con
- * `includeHonorary`, también los honorarios: la audiencia de los push (ADR-038 regla 6).
+ * `includeHonorary`, también los honorarios: la audiencia de los push (ADR-038).
  */
 export async function listActiveMemberRefs(includeHonorary = false): Promise<ActiveMemberRef[]> {
   const rows = await getDb()
@@ -319,9 +319,9 @@ export interface TermRosterRow {
   firstTermId: string;
   /** Prueba en todos los comités (fila de `membership_term` sin comité). */
   probation: boolean;
-  /** Prueba fijada solo para este comité (ADR-060 regla 2). */
+  /** Prueba fijada solo para este comité (ADR-060). */
   committeeProbation: boolean;
-  /** Se reporta como activo aunque sea su primer término (Est. art. 5 par. 1; ADR-060 regla 8). */
+  /** Se reporta como activo aunque sea su primer término (Est. art. 5 par. 1; ADR-060). */
   reportAsVeteran: boolean;
   resumedNew: boolean;
   /**
@@ -519,7 +519,7 @@ export async function listMembershipStatuses(
   return new Map(rows.map((row) => [row.id, { fullName: row.fullName ?? "", status: row.status }]));
 }
 
-// Lecturas para comunicaciones (ADR-038 regla 8): a quién y a qué correo escribirle.
+// Lecturas para comunicaciones: a quién y a qué correo escribirle.
 
 interface MailingRef {
   id: string;

@@ -17,9 +17,9 @@ import { calcularAvance } from "./progreso";
 
 export const metadata: Metadata = { title: t("T-2128") };
 
-// Jornada de activación (ADR-051, regla 6): un QR vivo a la vez. Se elige comité, se elige persona
-// y solo esa persona muestra su panel; no hay hoja con varios enlaces, que serían una pila de
-// secretos con una hora de vida cada uno.
+// Jornada de activación (ADR-051): un QR vivo a la vez. Se elige comité, se elige persona y solo
+// esa persona muestra su panel; no hay hoja con varios enlaces, que serían una pila de secretos con
+// una hora de vida cada uno.
 export default async function ActivacionPage({
   searchParams,
 }: PageProps<"/admin/personas/activacion">) {

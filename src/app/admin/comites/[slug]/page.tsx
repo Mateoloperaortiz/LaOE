@@ -100,7 +100,7 @@ export default async function ComitePage({
         (row) => row.committee.id === roster.committee.id,
       )?.missing ?? [])
     : [];
-  // Viabilidad (Regl. art. 25 y 26; ADR-060 regla 8): los avisos que no sean el de cargos obligatorios.
+  // Viabilidad (Regl. art. 25 y 26; ADR-060): los avisos que no sean el de cargos obligatorios.
   const viability = term
     ? ((await listCommitteeViability(term.id)).find(
         (row) => row.committeeId === roster.committee.id,
@@ -654,7 +654,7 @@ async function Actividades({
   );
 }
 
-/** Finanzas (ADR-059, ADR-060 regla 12): los presupuestos del año calendario en curso y los avales. */
+/** Finanzas (ADR-059): los presupuestos del año calendario en curso y los avales. */
 async function FinanzasArea({
   slug,
   committeeId,
@@ -679,7 +679,7 @@ async function FinanzasArea({
         .map((item) => getEventApprovalDetail(item.id)),
     ),
   ]);
-  // Los comentarios de la última devolución de cada aval devuelto (ADR-197 regla 1).
+  // Los comentarios de la última devolución de cada aval devuelto (ADR-197).
   const returned: Record<string, string> = {};
   for (const detail of returnedDetails) {
     const last = detail?.entries.filter((entry) => entry.kind === "RETURNED").at(-1);
@@ -702,7 +702,7 @@ async function FinanzasArea({
   );
 }
 
-/** El estado del empalme del comité (ADR-172 regla 4): qué cargos tienen documento y si está verificado. */
+/** El estado del empalme del comité (ADR-172): qué cargos tienen documento y si está verificado. */
 async function EmpalmeEstado({ committeeId }: { committeeId: string }) {
   const docs = await listCommitteeHandover(committeeId);
   if (docs.length === 0) return null;

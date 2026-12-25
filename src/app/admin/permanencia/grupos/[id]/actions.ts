@@ -21,8 +21,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type { AltaOutcome } from "./alta";
 
-// Operar un grupo (ADR-036 regla 6): el líder del grupo o ADMIN agrega y quita miembros e importa
-// desde CSV; los evaluadores los fija ADMIN.
+// Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
+// CSV; los evaluadores los fija ADMIN.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 const MAX_CSV_BYTES = 1024 * 1024;
@@ -42,7 +42,7 @@ export async function addMemberAction(formData: FormData): Promise<void> {
   const groupId = idSchema.parse(formData.get("groupId"));
   const personId = idSchema.parse(formData.get("personId"));
   const { actor } = await requireGroupOperator(groupId, back(groupId));
-  // La pantalla dice qué pasó con la persona: entró, volvió o ya estaba (ADR-116 regla 5).
+  // La pantalla dice qué pasó con la persona: entró, volvió o ya estaba (ADR-116).
   let outcome: AltaOutcome;
   try {
     const result = await addMembersAs(actor, groupId, [personId]);

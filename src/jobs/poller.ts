@@ -26,7 +26,7 @@ import { getHandlers } from "./registry";
 // Dos pollers nunca procesan la misma fila: mientras corre la protege el bloqueo, como antes, y entre la
 // toma y el bloqueo ya no está vencida.
 //
-// El reloj entra como función (ADR-118 regla 2): cada instante que se escribe (la toma, el fallo, el
+// El reloj entra como función: cada instante que se escribe (la toma, el fallo, el
 // cierre) se lee cuando pasa, no al arrancar el lote.
 
 type Clock = () => Date;
@@ -58,9 +58,9 @@ interface Taken {
 }
 
 /**
- * Toma la fila vencida más vieja y confirma: el intento queda contado antes de correr nada (ADR-118
- * regla 1). Una fila que llega acá con todos sus intentos gastados no terminó ninguno, porque un fallo
- * anotado la habría dejado en dead letter: va a dead letter sin volver a correr.
+ * Toma la fila vencida más vieja y confirma: el intento queda contado antes de correr nada. Una
+ * fila que llega acá con todos sus intentos gastados no terminó ninguno, porque un fallo anotado la
+ * habría dejado en dead letter: va a dead letter sin volver a correr.
  */
 async function take(dueBy: Date, clock: Clock): Promise<Taken | null> {
   return getDb().transaction(async (tx) => {
@@ -105,8 +105,8 @@ async function take(dueBy: Date, clock: Clock): Promise<Taken | null> {
       .set({
         attempts: attempt,
         nextAttemptAt: new Date(takenAt.getTime() + backoffFor(attempt)),
-        // La clave deduplica lo que está en cola, y esta fila ya no lo está: el handler puede haber leído
-        // antes del cambio que trae el emit siguiente (ADR-118 regla 3). Queda guardada en la fila para
+        // La clave deduplica lo que está en cola, y esta fila ya no lo está: el handler puede haber
+        // leído antes del cambio que trae el emit siguiente. Queda guardada en la fila para
         // devolverla al terminar, al fallar o, si el proceso muere antes, al arrancar.
         dedupeKey: null,
         takenDedupeKey: key,
@@ -123,7 +123,7 @@ async function take(dueBy: Date, clock: Clock): Promise<Taken | null> {
  *
  * `dueBy` es hasta qué instante una fila cuenta como vencida: un lote pasa el de su arranque, para que
  * lo que encolen sus handlers espere al lote siguiente. La espera de un fallo no sale de ahí: se cuenta
- * desde el reloj del fallo (ADR-118 regla 2).
+ * desde el reloj del fallo.
  */
 export async function processOne(
   clock: Clock = systemClock,
@@ -188,8 +188,8 @@ export async function processOne(
       return "processed";
     } catch (error) {
       abandoned = true;
-      // Lo que se guarda pasa por el recorte del registro: sin los valores de la consulta que falló,
-      // que quedarían en la base y a la vista en /admin/sistema/jobs (ADR-119 regla 16).
+      // Lo que se guarda pasa por el recorte del registro: sin los valores de la consulta que
+      // falló, que quedarían en la base y a la vista en /admin/sistema/jobs (ADR-119).
       const message =
         error instanceof Error ? withoutQueryValues(error, error.message) : String(error);
       const dead = isDeadAfter(attempt);
@@ -239,7 +239,7 @@ async function recordFailure(
 }
 
 /**
- * Atiende las filas que quedaron tomadas sin nadie que las corra (ADR-118 regla 3): el proceso murió con
+ * Atiende las filas que quedaron tomadas sin nadie que las corra: el proceso murió con
  * el evento tomado, o el evento falló con su clave ocupada, y la fila espera su reintento sin clave.
  * Corre al arrancar el poller.
  *
@@ -342,7 +342,7 @@ async function giveKeyBack(tx: Tx, id: string, key: string): Promise<boolean> {
  * sus intentos y su espera, el mayor de los dos intentos y la más tardía de las dos esperas, y la fila
  * se da por atendida con su clave, como el dead letter que se reintenta con la clave ocupada (ADR-113
  * regla 8). Con la cuenta heredada, un evento con clave que tumba el proceso gasta sus cinco intentos
- * aunque en cada corrida llegue un emit (ADR-118 regla 1).
+ * aunque en cada corrida llegue un emit.
  *
  * Bloquea al pendiente antes de escribirle y devuelve su id. Responde `null` si ya no está en cola
  * (otro poller lo tomó, y con eso la clave quedó libre) o si es de otro tipo de evento: ahí la fila

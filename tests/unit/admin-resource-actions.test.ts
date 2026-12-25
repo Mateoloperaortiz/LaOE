@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 // Lo que la action toma de `identity` va nombrado, con el código de verdad: un archivo esparcido
-// entero le tapaba a knip los exports sin uso de `guards.ts`, `errors.ts` y `pure.ts` (DT-356).
+// entero le tapaba a knip los exports sin uso de `guards.ts`, `errors.ts` y `pure.ts`.
 vi.mock("@/modules/identity", async () => {
   const { assertAdmin, hasRecentStepUp } = await import("@/modules/identity/domain/guards");
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");
@@ -31,7 +31,7 @@ vi.mock("@/modules/identity", async () => {
   return { assertAdmin, ForbiddenError, getActor: state.actor, hasRecentStepUp, safeNextPath };
 });
 // Del barrel del admin kit van nombradas las tres funciones que la action toma, con el código de
-// verdad: devuelto entero, `types` le tapaba a knip sus exports sin uso (DT-384).
+// verdad: devuelto entero, `types` le tapaba a knip sus exports sin uso.
 vi.mock("@/shared/admin-kit", async () => {
   const { formDataToInput, formDataToValues, isInlineField, storedFormData, withLockedFormValues } =
     await import("@/shared/admin-kit/types");
@@ -71,8 +71,8 @@ beforeEach(() => {
   });
 });
 
-// El actor que el kit le entrega a un recurso: quién y desde dónde, armado con `actorContext`, y nada
-// más de la sesión (ADR-082 regla 2; ADR-116 regla 10).
+// El actor que el kit le entrega a un recurso: quién y desde dónde, armado con `actorContext`, y
+// nada más de la sesión (ADR-082, ADR-116).
 const kitActor = { personId: "admin-sintetico", ip: "203.0.113.7" };
 
 describe("edición de recursos y valores inmutables", () => {

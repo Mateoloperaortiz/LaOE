@@ -28,8 +28,8 @@ import {
 } from "./documents-pure";
 import { DELIVERY, UPLOAD_EXPIRY_SECONDS } from "./media-pure";
 
-// Normativa (ADR-034 regla 9): el PDF firmado sube directo al bucket privado con un POST prefirmado
-// propio, se confirma con HEAD + cabecera %PDF- + sha256, y sus artículos se cargan desde el JSON del
+// Normativa (ADR-034): el PDF firmado sube directo al bucket privado con un POST prefirmado propio,
+// se confirma con HEAD + cabecera %PDF- + sha256, y sus artículos se cargan desde el JSON del
 // extractor. El lector abre el PDF por una URL prefirmada de 10 minutos.
 
 export type DocumentRow = typeof document.$inferSelect;

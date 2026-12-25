@@ -9,8 +9,8 @@ import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
 import { setGamificationEnabledAs } from "@/modules/participation";
 import { setConfigAs } from "@/modules/system";
 
-// Guardado de límites y activación (ADR-067 regla 15): solo ADMIN; cada clave es un comando
-// auditado por separado.
+// Guardado de límites y activación (ADR-067): solo ADMIN; cada clave es un comando auditado por
+// separado.
 
 const capsSchema = z.object({
   daily: z.coerce.number().int().min(0).max(1000),

@@ -21,7 +21,7 @@ import { IdIcon } from "@/shared/ui/icons/IdIcon";
 import { StarIcon } from "@/shared/ui/icons/StarIcon";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
 
-// «Yo» (ADR-160 regla 1): recoge lo que estaba en «Más», más GH Points con su saldo y el enlace a la
+// «Yo» (ADR-160): recoge lo que estaba en «Más», más GH Points con su saldo y el enlace a la
 // Operación para quien tiene un rol (ADR-049). Solo enlaces: cada destino conserva su pantalla.
 
 export const metadata: Metadata = { title: tList("T-5052")[4] };
@@ -175,7 +175,7 @@ export default async function YoPage() {
               href: `/app/comites/${item.committeeSlug}/muro`,
               label: t("T-4967", { comité: item.committeeName }),
             })),
-            // El directorio institucional (ADR-197 regla 3): lo ve toda la OE.
+            // El directorio institucional (ADR-197): lo ve toda la OE.
             { href: "/app/directorio-institucional", label: tList("T-5141")[0] },
             { href: "/app/fotos", label: fotos },
           ]}

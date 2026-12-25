@@ -16,15 +16,15 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// "Mis datos" (ADR-034 regla 12, ADR-067 regla 16): el export incluye la actividad de la
-// gamificación — entregas, evidencias, boosters, logros y premios — sin los campos internos
-// (`requestId`, `objectKey`) ni la posición correcta de la trivia (`correctIndex`).
+// "Mis datos" (ADR-034, ADR-067): el export incluye la actividad de la gamificación — entregas,
+// evidencias, boosters, logros y premios — sin los campos internos (`requestId`, `objectKey`) ni la
+// posición correcta de la trivia (`correctIndex`).
 
 const db = () => getDb();
 let currentPerson = "";
 
-// La ruta arma el actor del comando con la IP del request (ADR-082 regla 2): fuera de Next, las
-// cabeceras son estas.
+// La ruta arma el actor del comando con la IP del request (ADR-082): fuera de Next, las cabeceras
+// son estas.
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/modules/identity", async (importOriginal) => {
   const mod = await importOriginal<typeof import("@/modules/identity")>();

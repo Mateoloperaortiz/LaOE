@@ -5,12 +5,12 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { logger } from "@/shared/log";
 import { backendPid } from "../helpers/locks";
 
-// Una conexión prestada del pool no tenía quién oyera su `error` (DT-238, ADR-119 regla 13): el
-// oyente del pool es de las inactivas y pg-pool se lo quita a la conexión al prestarla. Si PostgreSQL
-// la cerraba con una transacción abierta y sin consulta en curso (un reinicio, un failover, un
-// `pg_terminate_backend` o el límite de «idle in transaction» de ADR-079 regla 1), ese `error` sin
-// oyente era una excepción sin atrapar del proceso. Vitest la reporta y falla la corrida: ese fue el
-// rojo, aquí y en las pruebas del poller que cierran su conexión (`outbox.test.ts`).
+// Una conexión prestada del pool no tenía quién oyera su `error` (ADR-119): el oyente del pool es
+// de las inactivas y pg-pool se lo quita a la conexión al prestarla. Si PostgreSQL la cerraba con
+// una transacción abierta y sin consulta en curso (un reinicio, un failover, un
+// `pg_terminate_backend` o el límite de «idle in transaction» de ADR-079), ese `error` sin oyente
+// era una excepción sin atrapar del proceso. Vitest la reporta y falla la corrida: ese fue el rojo,
+// aquí y en las pruebas del poller que cierran su conexión (`outbox.test.ts`).
 
 /** Los mensajes de un error y de sus causas, de afuera hacia adentro. */
 function messagesOf(error: unknown): string[] {
@@ -81,8 +81,8 @@ describe("una conexión prestada que PostgreSQL cierra", () => {
     expect(logged.mock.calls.map(([, message]) => message)).toEqual([
       "un cliente inactivo del pool falló",
     ]);
-    // pg-pool le cuelga la conexión al error (`err.client`), con el host, el puerto, el usuario y la
-    // base: al registro no va el error entero (DT-277).
+    // pg-pool le cuelga la conexión al error (`err.client`), con el host, el puerto, el usuario y
+    // la base: al registro no va el error entero.
     const [facts] = logged.mock.calls[0] ?? [];
     const err = (facts as { err: Record<string, unknown> }).err;
     expect(Object.keys(err).sort()).toEqual(["code", "message", "name"]);

@@ -19,9 +19,9 @@ import { InventarioMarco } from "../_ui/Marco";
 import { buildTimeline, timelineDays } from "../_ui/timeline";
 import { cancelReservationAction, decideLoanAction, writeOffAction } from "../actions";
 
-// Las reservas y los préstamos de toda la OE (ADR-150 reglas 4 y 6): quién reservó, quién recoge, el
-// estado y lo que falta por devolver. La VP cancela una reserva con su motivo y declara una pérdida con
-// su resolución; ninguna de las dos devuelve existencias por sí sola.
+// Las reservas y los préstamos de toda la OE (ADR-150): quién reservó, quién recoge, el estado y lo
+// que falta por devolver. La VP cancela una reserva con su motivo y declara una pérdida con su
+// resolución; ninguna de las dos devuelve existencias por sí sola.
 
 export default async function InventarioPrestamosPage({
   searchParams,

@@ -549,7 +549,7 @@ export function Personal({
   support: SupportRow[];
   bases: BaseRow[];
   members: Array<{ personId: string; fullName: string }>;
-  /** ADMIN o la Dirección cargan la hoja del GAP (ADR-101). */
+  /** ADMIN o la Dirección cargan la hoja del GAP. */
   canImport: boolean;
   isAdmin: boolean;
   /** Los líderes que ya eligieron contraseña. */

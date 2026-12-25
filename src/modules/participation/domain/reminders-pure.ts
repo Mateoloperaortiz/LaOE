@@ -1,8 +1,8 @@
 import { dateKeyIn, hourIn } from "@/shared/lib/dates-pure";
 import type { OccasionCategory, OccasionKind, OccasionStatus } from "./occasion-pure";
 
-// Recordatorios de participación sin I/O (ADR-038 regla 9): qué ocasiones abiertas merecen aviso en
-// este tick horario, en la hora de Bogotá. `today` y `eve` salen de `reminders.hours`.
+// Recordatorios de participación sin I/O (ADR-038): qué ocasiones abiertas merecen aviso en este
+// tick horario, en la hora de Bogotá. `today` y `eve` salen de `reminders.hours`.
 
 type ReminderSlot = "TODAY" | "MEETING_EVE" | "ASSEMBLY_EVE" | "ASSEMBLY_SOON";
 

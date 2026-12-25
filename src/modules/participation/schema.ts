@@ -43,12 +43,12 @@ export const occasionCategory = pgEnum("occasion_category", [
   "WORKSHOP",
   "SOCIAL",
   "OTHER",
-  // Inducción de nuevos (Regl. art. 48; ADR-060 regla 13): obligatoria para nuevos como las asambleas.
+  // Inducción de nuevos (Regl. art. 48; ADR-060): obligatoria para nuevos como las asambleas.
   "INDUCTION",
 ]);
 export const occasionApproval = pgEnum("occasion_approval", ["AUTO", "MANUAL"]);
 export const occasionStatus = pgEnum("occasion_status", ["DRAFT", "OPEN", "CLOSED", "CANCELLED"]);
-// EXCUSED: falta con excusa válida aceptada (ADR-060 regla 5); no da puntos ni cuenta como falta.
+// EXCUSED: falta con excusa válida aceptada; no da puntos ni cuenta como falta.
 export const checkInStatus = pgEnum("check_in_status", [
   "PENDING",
   "APPROVED",
@@ -75,7 +75,7 @@ export const pointEntryKind = pgEnum("point_entry_kind", [
   "PANAL",
   "PRESENCE_STREAK",
   "COLOR",
-  // ADR-197 regla 7: lo que se apuesta, se gana o se devuelve en los pronósticos del Athletic.
+  // ADR-197: lo que se apuesta, se gana o se devuelve en los pronósticos del Athletic.
   "PREDICTION_STAKE",
   "PREDICTION_PAYOUT",
   "PREDICTION_REFUND",
@@ -491,7 +491,8 @@ export const occasion = pgTable(
     rotatingSecret: text(),
     committeeId: text().references(() => committee.id),
     editionId: text().references(() => eventEdition.id, { onDelete: "set null" }),
-    // Encuesta al cerrar (ADR-038 regla 13): un formulario de miembros cuyas preguntas responden los asistentes.
+    // Encuesta al cerrar (ADR-038): un formulario de miembros cuyas preguntas responden los
+    // asistentes.
     surveyFormId: text().references(() => form.id, { onDelete: "set null" }),
     status: occasionStatus().notNull().default("DRAFT"),
     openedAt: timestampTz(),
@@ -595,8 +596,8 @@ export const checkIn = pgTable(
   ],
 );
 
-// Ledger append-only (ADR-007): un check-in aprobado tiene exactamente una entrada CHECKIN viva;
-// cualquier otro estado equivale a neto cero mediante una REVERSAL con reversalOfId único.
+// Ledger append-only: un check-in aprobado tiene exactamente una entrada CHECKIN viva; cualquier
+// otro estado equivale a neto cero mediante una REVERSAL con reversalOfId único.
 export const pointEntry = pgTable(
   "point_entry",
   {
@@ -762,8 +763,8 @@ export const presenceBonus = pgTable(
   ],
 );
 
-// Score de un comité en una ocasión (ADR-009, ADR-024): solo comités con elegibles; el denominador
-// se congela al cerrar la ocasión.
+// Score de un comité en una ocasión: solo comités con elegibles; el denominador se congela al
+// cerrar la ocasión.
 export const committeeParticipation = pgTable(
   "committee_participation",
   {
@@ -808,7 +809,7 @@ export const termStanding = pgTable(
   (t) => [uniqueIndex("term_standing_term_unique").on(t.termId)],
 );
 
-// Ajuste individual al requisito de asambleas (ADR-024, ADR-028): el valor por defecto se deriva del
+// Ajuste individual al requisito de asambleas (ADR-028): el valor por defecto se deriva del
 // término; aquí solo viven los ajustes de ADMIN con motivo.
 export const assemblyRequirement = pgTable(
   "assembly_requirement",
@@ -831,8 +832,8 @@ export const assemblyRequirement = pgTable(
   (t) => [uniqueIndex("assembly_requirement_unique").on(t.termId, t.personId)],
 );
 
-// Encuesta anónima tras la ocasión (ADR-038 regla 13): la invitación sabe quién puede responder y si
-// respondió; la respuesta no referencia a nadie.
+// Encuesta anónima tras la ocasión: la invitación sabe quién puede responder y si respondió; la
+// respuesta no referencia a nadie.
 export const occasionSurveyInvite = pgTable(
   "occasion_survey_invite",
   {
@@ -868,9 +869,10 @@ export const occasionSurveyResponse = pgTable(
   (t) => [index("occasion_survey_response_occasion_idx").on(t.occasionId)],
 );
 
-// Asistencia de cada comité a una asamblea cerrada (Regl. art. 14 y 65; ADR-060 regla 7): representado
-// si su titular, su suplente o cualquier cargo de dirección registró asistencia; con excusa si alguno
-// de ellos tiene la excusa aceptada. Derivada por outbox al cerrar la asamblea y al cambiar un check-in.
+// Asistencia de cada comité a una asamblea cerrada (Regl. art. 14 y 65; ADR-060): representado si
+// su titular, su suplente o cualquier cargo de dirección registró asistencia; con excusa si alguno
+// de ellos tiene la excusa aceptada. Derivada por outbox al cerrar la asamblea y al cambiar un
+// check-in.
 export const committeeAssemblyAttendance = pgTable(
   "committee_assembly_attendance",
   {
@@ -895,8 +897,8 @@ export const committeeAssemblyAttendance = pgTable(
   ],
 );
 
-// Retos relámpago (ADR-067): `status` persiste DRAFT/PUBLISHED/CANCELLED; programado, abierto y
-// vencido se derivan de `opensAt`/`closesAt`. Publicar congela formato, público, premio y umbral.
+// Retos relámpago: `status` persiste DRAFT/PUBLISHED/CANCELLED; programado, abierto y vencido se
+// derivan de `opensAt`/`closesAt`. Publicar congela formato, público, premio y umbral.
 export const challenge = pgTable(
   "challenge",
   {
@@ -955,8 +957,8 @@ export const challenge = pgTable(
   ],
 );
 
-// Preguntas de una trivia (ADR-067): `correctIndex` es privado y solo sale en la proyección
-// cuando el reto está cerrado o cancelado.
+// Preguntas de una trivia: `correctIndex` es privado y solo sale en la proyección cuando el reto
+// está cerrado o cancelado.
 export const challengeQuestion = pgTable(
   "challenge_question",
   {
@@ -984,8 +986,9 @@ export const challengeQuestion = pgTable(
   ],
 );
 
-// Una entrega por reto y persona; `requestId` absorbe reintentos de red (patrón del Wordle) y se guarda
-// con su persona (`<persona>:<requestId>`, ADR-118 regla 18); las filas anteriores lo tienen sin ella.
+// Una entrega por reto y persona; `requestId` absorbe reintentos de red (patrón del Wordle) y se
+// guarda con su persona (`<persona>:<requestId>`, ADR-118); las filas anteriores lo tienen sin
+// ella.
 export const challengeParticipation = pgTable(
   "challenge_participation",
   {
@@ -1022,7 +1025,7 @@ export const challengeParticipation = pgTable(
   ],
 );
 
-// Imágenes de una misión con evidencia (ADR-067): fuera de `media_asset`; las sirve solo
+// Imágenes de una misión con evidencia: fuera de `media_asset`; las sirve solo
 // `/api/retos/evidencia/[id]` al autor o a un ADMIN, y solo en READY.
 export const challengeEvidenceFile = pgTable(
   "challenge_evidence_file",
@@ -1051,8 +1054,8 @@ export const challengeEvidenceFile = pgTable(
   ],
 );
 
-// Campaña de puntos extra de GH (ADR-067): una fila por objetivo; al reservar aplica la activa
-// de mayor porcentaje vigente sobre ese objetivo.
+// Campaña de puntos extra de GH: una fila por objetivo; al reservar aplica la activa de mayor
+// porcentaje vigente sobre ese objetivo.
 export const boostCampaign = pgTable(
   "boost_campaign",
   {
@@ -1084,8 +1087,8 @@ export const boostCampaign = pgTable(
   ],
 );
 
-// Booster personal de un uso (ADR-067): Impulso (+50 %) o Superimpulso (+100 %); vence al
-// terminar el término de emisión (EXPIRED es derivado) y nace de un nivel de insignia o de GH.
+// Booster personal de un uso: Impulso (+50 %) o Superimpulso (+100 %); vence al terminar el término
+// de emisión (EXPIRED es derivado) y nace de un nivel de insignia o de GH.
 export const boosterItem = pgTable(
   "booster_item",
   {
@@ -1135,8 +1138,8 @@ export const boosterItem = pgTable(
   ],
 );
 
-// Premio calculado en servidor (ADR-067): día y semana de Colombia (la semana empieza el lunes)
-// y el snapshot de los topes se fijan al reservar. El cupo cuenta RESERVED, GRANTED y REVERSED.
+// Premio calculado en servidor: día y semana de Colombia (la semana empieza el lunes) y el snapshot
+// de los topes se fijan al reservar. El cupo cuenta RESERVED, GRANTED y REVERSED.
 export const reward = pgTable(
   "reward",
   {
@@ -1199,8 +1202,8 @@ export const reward = pgTable(
   ],
 );
 
-// Catálogo de insignias en datos (ADR-067): la migración siembra las cuatro familias; GH crea
-// ediciones especiales vinculadas a una ocasión o a un reto.
+// Catálogo de insignias en datos: la migración siembra las cuatro familias; GH crea ediciones
+// especiales vinculadas a una ocasión o a un reto.
 export const badgeDefinition = pgTable(
   "badge_definition",
   {
@@ -1237,8 +1240,8 @@ export const badgeDefinition = pgTable(
   ],
 );
 
-// Insignia desbloqueada por una persona (ADR-067): `historical` viene de la conciliación y no da
-// booster ni push; `featuredPosition` (1 a 3) destaca hasta tres en el directorio.
+// Insignia desbloqueada por una persona: `historical` viene de la conciliación y no da booster ni
+// push; `featuredPosition` (1 a 3) destaca hasta tres en el directorio.
 export const achievement = pgTable(
   "achievement",
   {
@@ -1276,8 +1279,8 @@ export const achievement = pgTable(
   ],
 );
 
-// Corrida de la conciliación histórica (ADR-067): reanudable por `cursor` (personId) en lotes
-// de cien; DRY_RUN informa sin escribir.
+// Corrida de la conciliación histórica: reanudable por `cursor` (personId) en lotes de cien;
+// DRY_RUN informa sin escribir.
 export const badgeReconciliationRun = pgTable("badge_reconciliation_run", {
   id: id(),
   mode: reconciliationMode().notNull(),
@@ -1295,7 +1298,7 @@ export const badgeReconciliationRun = pgTable("badge_reconciliation_run", {
   updatedAt: updatedAt(),
 });
 
-// La capa social (ADR-175 a ADR-178). Lo que ve otra persona depende de `person.socialVisible`.
+// La capa social (ADR-175, ADR-178). Lo que ve otra persona depende de `person.socialVisible`.
 
 // Aplausos entre miembros de un mismo comité (ADR-176).
 export const applause = pgTable(
@@ -1325,7 +1328,7 @@ export const applause = pgTable(
   ],
 );
 
-// Metas colectivas (ADR-177 regla 1): un número que se alcanza entre todos en un rango de fechas.
+// Metas colectivas (ADR-177): un número que se alcanza entre todos en un rango de fechas.
 export const collectiveGoalMetric = pgEnum("collective_goal_metric", [
   "CHECKINS",
   "CHALLENGES",
@@ -1352,7 +1355,7 @@ export const collectiveGoal = pgTable(
   ],
 );
 
-// Recompensas por umbral (ADR-177 regla 2): reclamar no toca el libro de puntos.
+// Recompensas por umbral: reclamar no toca el libro de puntos.
 export const thresholdReward = pgTable(
   "threshold_reward",
   {
@@ -1388,7 +1391,7 @@ export const thresholdRewardClaim = pgTable(
   (t) => [uniqueIndex("threshold_reward_claim_unique").on(t.rewardId, t.personId)],
 );
 
-// Ligas semanales (ADR-178): la liga de cada persona en cada semana (lunes, hora de la OE).
+// Ligas semanales: la liga de cada persona en cada semana (lunes, hora de la OE).
 export const leagueTier = pgEnum("league_tier", ["BRONCE", "PLATA", "ORO", "DIAMANTE"]);
 
 export const leagueStanding = pgTable(

@@ -30,9 +30,9 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Reglas por término y tabla (ADR-036 regla 3): claves únicas, bloqueo que el líder no salta,
-// copia solo sobre tabla vacía, referencia, borrado restringido, recompute encolado una vez y
-// edición acotada a la tabla autorizada (ADR-072).
+// Reglas por término y tabla (ADR-036): claves únicas, bloqueo que el líder no salta, copia solo
+// sobre tabla vacía, referencia, borrado restringido, recompute encolado una vez y edición acotada
+// a la tabla autorizada (ADR-072).
 
 const admin = { personId: null, ip: null } as typeof SYSTEM_ACTOR;
 

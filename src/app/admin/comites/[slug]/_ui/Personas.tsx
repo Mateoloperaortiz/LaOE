@@ -26,9 +26,9 @@ import {
   setRolesAction,
 } from "../actions";
 
-// Área Personas de la vista del comité (ADR-058, decisión 4): roster con cargos, agregar miembros
-// activos con cupo, cambiar cargos (los de dirección solo con DIRECTION) y pedir a GH un retiro.
-// Nunca correos ni celulares.
+// Área Personas de la vista del comité (ADR-058): roster con cargos, agregar miembros activos con
+// cupo, cambiar cargos (los de dirección solo con DIRECTION) y pedir a GH un retiro. Nunca correos
+// ni celulares.
 
 /** Una casilla por cargo del catálogo (sin Miembro) y, en los de dirección, otra para la codirección. */
 function CargosCasillas({
@@ -105,7 +105,7 @@ export function Personas({
   hasTerm: boolean;
   isAdmin: boolean;
   canDirect: boolean;
-  /** Nombra al titular y al suplente ante la Asamblea (ADR-060 regla 7). */
+  /** Nombra al titular y al suplente ante la Asamblea (ADR-060). */
   canRoster: boolean;
   representatives: RepresentativeView[];
   representation: CommitteeRepresentationSummary | null;

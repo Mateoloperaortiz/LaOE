@@ -78,8 +78,8 @@ export const credential = pgTable(
   (t) => [uniqueIndex("credential_person_unique").on(t.personId)],
 );
 
-// Enlace de un solo uso que emite la junta fuera del correo (ADR-051): en base va solo el
-// SHA-256 del token, que en claro existe únicamente en la URL y en la pantalla de quien lo emite.
+// Enlace de un solo uso que emite la junta fuera del correo: en base va solo el SHA-256 del token,
+// que en claro existe únicamente en la URL y en la pantalla de quien lo emite.
 export const accessGrant = pgTable(
   "access_grant",
   {
@@ -102,10 +102,10 @@ export const accessGrant = pgTable(
   ],
 );
 
-// Límite de intentos del ingreso y del step-up (ADR-051). Tabla propia y no una columna de
-// `credential` porque el límite tiene que funcionar también para correos que no existen. Quien ya
-// tiene sesión cuenta aparte (ADR-114, regla 2): en sus filas `email` no lleva un correo sino la
-// clave de la persona (`personAttemptKey`), que ningún correo normalizado puede igualar.
+// Límite de intentos del ingreso y del step-up. Tabla propia y no una columna de `credential`
+// porque el límite tiene que funcionar también para correos que no existen. Quien ya tiene sesión
+// cuenta aparte (ADR-114): en sus filas `email` no lleva un correo sino la clave de la persona
+// (`personAttemptKey`), que ningún correo normalizado puede igualar.
 export const loginAttempt = pgTable(
   "login_attempt",
   {
@@ -148,8 +148,8 @@ export const permission = pgTable(
   ],
 );
 
-// Token del calendario personal (ADR-038 regla 12): capacidad de solo lectura sobre la agenda propia,
-// en claro para que Ajustes muestre siempre la URL; regenerarlo invalida el anterior.
+// Token del calendario personal (ADR-038): capacidad de solo lectura sobre la agenda propia, en
+// claro para que Ajustes muestre siempre la URL; regenerarlo invalida el anterior.
 export const calendarToken = pgTable(
   "calendar_token",
   {

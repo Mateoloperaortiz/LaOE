@@ -22,8 +22,8 @@ import {
 } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-127 regla 2 (DT-339): registrar una sanción y fijar el periodo de prueba toman el consultivo del
-// ciclo de membresía (`wallet-member:<persona>`) al empezar, antes de cualquier fila. Sin él, los dos
+// ADR-127: registrar una sanción y fijar el periodo de prueba toman el consultivo del ciclo de
+// membresía (`wallet-member:<persona>`) al empezar, antes de cualquier fila. Sin él, los dos
 // confirmaban al instante sobre alguien que una importación del roster ya había validado y tenía
 // tomada, y la importación entera caía con T-2331 al llegar a su fila. Cada prueba cae al quitar el
 // candado de su comando.

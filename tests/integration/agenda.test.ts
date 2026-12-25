@@ -22,8 +22,8 @@ import { truncateAll } from "./db";
 
 vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
 
-// Calendario personal (ADR-038 regla 12): el token se crea al primer uso, resuelve a la persona,
-// regenerarlo invalida el anterior; la agenda trae lo general, las asambleas y sus comités.
+// Calendario personal (ADR-038): el token se crea al primer uso, resuelve a la persona, regenerarlo
+// invalida el anterior; la agenda trae lo general, las asambleas y sus comités.
 
 const db = () => getDb();
 

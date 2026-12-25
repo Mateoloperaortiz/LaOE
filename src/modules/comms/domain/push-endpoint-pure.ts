@@ -1,4 +1,4 @@
-// Servicios de push conocidos (ADR-113 regla 6). Es la única lista de a qué hosts se les guarda una
+// Servicios de push conocidos (ADR-113). Es la única lista de a qué hosts se les guarda una
 // suscripción: la casa le hace un POST al endpoint guardado en cada envío, así que no puede ser un
 // destino cualquiera. Para sumar un servicio se agrega su fila.
 

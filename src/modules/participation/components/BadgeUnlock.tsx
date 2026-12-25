@@ -7,9 +7,9 @@ import { t, tLabels } from "@/shared/copy/client";
 import { BOOSTER_KINDS, type BoosterKind } from "../gamification-types";
 import { BadgeArt } from "./BadgeArt";
 
-// Diálogo de desbloqueo (ADR-067 regla 10): se muestra una sola vez por logro — al cerrar o al
-// desmontar se marca `seenAt` — con una entrada animada breve solo cuando la persona no pidió
-// movimiento reducido; con movimiento reducido aparece la alternativa estática T-2499.
+// Diálogo de desbloqueo (ADR-067): se muestra una sola vez por logro — al cerrar o al desmontar se
+// marca `seenAt` — con una entrada animada breve solo cuando la persona no pidió movimiento
+// reducido; con movimiento reducido aparece la alternativa estática T-2499.
 
 interface UnseenBadge {
   achievementId: string;
@@ -67,8 +67,8 @@ export function BadgeUnlock({ unseen, onSeen }: Props) {
         try {
           await onSeen(unseen.map((item) => item.achievementId));
         } catch (error) {
-          // El pedido no llegó (ADR-122 regla 17): el aviso ya se cerró y la insignia queda sin
-          // marcar, así que vuelve a salir en la próxima visita. Una redirección sigue su camino.
+          // El pedido no llegó (ADR-122): el aviso ya se cerró y la insignia queda sin marcar, así
+          // que vuelve a salir en la próxima visita. Una redirección sigue su camino.
           unstable_rethrow(error);
         }
       });

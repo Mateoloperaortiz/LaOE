@@ -15,7 +15,7 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { saveCapEntryAction } from "../actions";
 
-// La bitácora de un comité (ADR-197 regla 4): el plan del mes y una nota por reunión, que escribe su
+// La bitácora de un comité (ADR-197): el plan del mes y una nota por reunión, que escribe su
 // acompañante del CAP (o la Presidencia), y la historia. La leen la Presidencia y el CAP.
 
 const [titulo] = tList("T-5130");

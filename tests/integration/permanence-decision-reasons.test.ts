@@ -15,10 +15,10 @@ import { seedTerm } from "../factories";
 import { type ClosingWorld, closingWorld, type Profile } from "../helpers/closing-world";
 import { truncateAll } from "./db";
 
-// El motivo automático con que el cierre de permanencia propuso una decisión se guarda con la decisión
-// (ADR-128 regla 1; DT-392). Va por el camino de verdad, contra Postgres: el cierre propone sobre los
-// snapshots, GH confirma con los comandos del módulo, y lo que quedó guardado se lee por las filas del
-// cierre, que traen la decisión confirmada de cada comité y la de la persona.
+// El motivo automático con que el cierre de permanencia propuso una decisión se guarda con la
+// decisión (ADR-128). Va por el camino de verdad, contra Postgres: el cierre propone sobre los
+// snapshots, GH confirma con los comandos del módulo, y lo que quedó guardado se lee por las filas
+// del cierre, que traen la decisión confirmada de cada comité y la de la persona.
 
 describe("el motivo con que el cierre propuso se guarda con la decisión confirmada", () => {
   beforeEach(truncateAll);
@@ -338,12 +338,12 @@ async function observe(saved: boolean) {
 type Row = readonly [string, string, string, string, Kind];
 
 /**
- * Los casos donde una decisión SIN motivo guardado no muestra el motivo con que se propuso o no muestra
- * lo que mostraba la pestaña de antes. Cada fila: el caso, el motivo de la propuesta (a), lo que
- * mostraba la pestaña antes del ciclo 16 (b), lo que la lectura muestra, y lo que el cierre propone hoy.
- * Los 30 casos que no están acá muestran el motivo de su propuesta, igual que antes. Sin el motivo
- * guardado no hay de dónde sacar por qué se propuso cuando los hechos cambian: los tres últimos grupos
- * son lo que deja el respaldo de las filas viejas (DT-401).
+ * Los casos donde una decisión SIN motivo guardado no muestra el motivo con que se propuso o no
+ * muestra lo que mostraba la pestaña de antes. Cada fila: el caso, el motivo de la propuesta (a),
+ * lo que mostraba la pestaña antes del ciclo 16 (b), lo que la lectura muestra, y lo que el cierre
+ * propone hoy. Los 30 casos que no están acá muestran el motivo de su propuesta, igual que antes.
+ * Sin el motivo guardado no hay de dónde sacar por qué se propuso cuando los hechos cambian: los
+ * tres últimos grupos son lo que deja el respaldo de las filas viejas.
  */
 const WITHOUT_SAVED_REASON: Record<
   "proposalReasonNow" | "sameAsBefore" | "todaysCause" | "todaysCauseLosesProposalReason",

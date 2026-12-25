@@ -155,7 +155,7 @@ describe("etiquetas y segmentos", () => {
       firstName: "Camila",
       lastName: "Cadavid",
     });
-    // Los tres son nuevos: el cargo de mesa de Ana entra con el aval registrado (ADR-060 regla 11).
+    // Los tres son nuevos: el cargo de mesa de Ana entra con el aval registrado (ADR-060).
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       setCommitteeMemberships(ctx, ana, termId, [
         { committeeId: a3, roleCode: "GENERAL", transferredIn: false },

@@ -15,8 +15,8 @@ import { DoneNotice } from "@/shared/ui/Notice";
 import { cargoEnComite } from "../_ui/PersonaTarjeta";
 import { revokeCarnetAction } from "./actions";
 
-// Carnet (ADR-034 regla 10): un QR con el token firmado de 24 horas dentro de un cartel con el
-// nombre, los comités con cargo y el semestre (T-220). La consola anfitrión de la fase 3 lo lee.
+// Carnet (ADR-034): un QR con el token firmado de 24 horas dentro de un cartel con el nombre, los
+// comités con cargo y el semestre (T-220). La consola anfitrión de la fase 3 lo lee.
 
 export const metadata: Metadata = { title: t("T-131") };
 

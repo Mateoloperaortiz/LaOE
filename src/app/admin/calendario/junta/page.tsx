@@ -21,8 +21,8 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { cancelBoardEventAction, saveBoardEventAction } from "./actions";
 
-// El calendario de la junta (ADR-197 regla 6): quien tiene un cargo de la junta agenda las reuniones
-// de la junta y las fechas clave de su área. Lo que nació en la casa se edita aquí; lo que viene de
+// El calendario de la junta (ADR-197): quien tiene un cargo de la junta agenda las reuniones de la
+// junta y las fechas clave de su área. Lo que nació en la casa se edita aquí; lo que viene de
 // Google Calendar, allá. ADMIN lo ve sin agendar: no decide por la junta.
 
 const [titulo] = tList("T-5115");

@@ -5,11 +5,11 @@ import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 
 /**
- * Faltas y sanciones de la pestaña Membresía (ADR-060 regla 6): cada sanción con su estado. Desde
- * ADR-196 la ficha solo las muestra: las registra, las avala y las anula quien decide por la VP de
- * Gestión Humana, desde «Faltas» y «Avales». La suspensión se dice con el texto de la ficha (T-3218),
- * que no afirma que siga: el estado lo dice la insignia, y el texto de Mi OE (T-2237) le habla a la
- * persona suspendida (ADR-116 regla 13).
+ * Faltas y sanciones de la pestaña Membresía (ADR-060): cada sanción con su estado. Desde ADR-196
+ * la ficha solo las muestra: las registra, las avala y las anula quien decide por la VP de Gestión
+ * Humana, desde «Faltas» y «Avales». La suspensión se dice con el texto de la ficha (T-3218), que
+ * no afirma que siga: el estado lo dice la insignia, y el texto de Mi OE (T-2237) le habla a la
+ * persona suspendida (ADR-116).
  */
 export function Sanciones({ sanctions }: { sanctions: SanctionView[] }) {
   const [sancionesTitulo, sinSanciones] = tList("T-2239");

@@ -14,7 +14,7 @@ import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { assignCompanionAction } from "./actions";
 
-// La bitácora del CAP (ADR-197 regla 4): cada comité del semestre con su acompañante, que asigna la
+// La bitácora del CAP (ADR-197): cada comité del semestre con su acompañante, que asigna la
 // Presidencia entre quienes están en el CAP. La leen la Presidencia y el CAP.
 
 const [titulo] = tList("T-5130");

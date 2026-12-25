@@ -4,8 +4,8 @@ import { listTermRoster } from "@/modules/people";
 import { occasion } from "../schema";
 import type { OccasionRow } from "./occasions";
 
-// La agenda de una persona (ADR-038 regla 12): las ocasiones del término que le tocan, para el ICS
-// personal. No incluye borradores ni canceladas.
+// La agenda de una persona (ADR-038): las ocasiones del término que le tocan, para el ICS personal.
+// No incluye borradores ni canceladas.
 
 interface PersonAgendaContext {
   personId: string;

@@ -4,8 +4,8 @@ import type {
 } from "@/shared/adapters/google-calendar";
 import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
 
-// Reglas puras del calendario de la junta (ADR-197 regla 6): las áreas que dan color, de dónde nació
-// cada fecha y cómo se ve un evento en Google Calendar. Sin base, para probarlas solas.
+// Reglas puras del calendario de la junta (ADR-197): las áreas que dan color, de dónde nació cada
+// fecha y cómo se ve un evento en Google Calendar. Sin base, para probarlas solas.
 
 /** La junta en pleno y cada uno de sus seis cargos, en el orden de los Estatutos (art. 21). */
 export const BOARD_CALENDAR_AREAS = [

@@ -22,8 +22,8 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Menores de la normativa (ADR-060 regla 13): verificación académica, hechos de la elegibilidad a
-// honorario, Premios OE y horario preferencial.
+// Menores de la normativa (ADR-060): verificación académica, hechos de la elegibilidad a honorario,
+// Premios OE y horario preferencial.
 
 const admin = { personId: null, ip: null };
 

@@ -341,7 +341,7 @@ describe("normativa", () => {
     const first = completeArticles("Primera revisión");
     const second = completeArticles("Segunda revisión");
     // Las conexiones abiertas antes de lanzar: con una sola, el segundo reemplazo gasta su arranque
-    // abriendo la suya, el primero confirma antes y la prueba pasa aunque falte el candado (DT-166).
+    // abriendo la suya, el primero confirma antes y la prueba pasa aunque falte el candado.
     await warmPool();
     await Promise.all([
       runCommand(SYSTEM_ACTOR, (ctx) => replaceArticles(ctx, id, first)),

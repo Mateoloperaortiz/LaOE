@@ -31,8 +31,8 @@ import { addMembersAs } from "./domain/groups";
 import { runNotices } from "./domain/notices";
 import { recomputeSnapshots } from "./domain/snapshots";
 
-// Handlers del outbox de permanencia (ADR-012, ADR-036 regla 5): el recompute corre fuera del
-// request con clave por término o por persona; los eventos de otros módulos solo lo encolan.
+// Handlers del outbox de permanencia (ADR-012, ADR-036): el recompute corre fuera del request con
+// clave por término o por persona; los eventos de otros módulos solo lo encolan.
 
 async function enqueueRecompute(termId: string, personId: string | null = null) {
   await enqueueEvent(
@@ -67,7 +67,7 @@ onEvent(membershipTermChanged, async ({ personId, termId }) => {
   await enqueueRecompute(termId, personId);
 });
 
-// Sanciones registradas o revocadas (ADR-060 regla 6): la persona en el término de la sanción.
+// Sanciones registradas o revocadas (ADR-060): la persona en el término de la sanción.
 onEvents([sanctionRecorded, sanctionRevoked], async ({ personId, termId }) => {
   await enqueueRecompute(termId, personId);
 });
@@ -103,26 +103,26 @@ registerHandler("permanence.daily", async (_payload, ctx) => {
   ctx.log.info({ termId: term.id, rows }, "permanencia diaria recalculada");
 });
 
-// Avisos por push (ADR-038 regla 10): programado `notices` a las 09:00, una vez por persona y aviso.
+// Avisos por push (ADR-038): programado `notices` a las 09:00, una vez por persona y aviso.
 registerHandler("permanence.notices", async (payload, ctx) => {
   const at = typeof payload.at === "string" ? new Date(payload.at) : new Date();
   const result = await runNotices(Number.isNaN(at.getTime()) ? new Date() : at);
   ctx.log.info(result, "avisos de permanencia encolados");
 });
 
-// Cierre aplicado (ADR-036 regla 9): el job ejecuta las decisiones confirmadas que falten, con el
-// actor que confirmó cada una; si falla a mitad, el reintento retoma por `appliedAt`.
+// Cierre aplicado: el job ejecuta las decisiones confirmadas que falten, con el actor que confirmó
+// cada una; si falla a mitad, el reintento retoma por `appliedAt`.
 onEvent(permanenceClosed, async ({ termId, nextTermId }, ctx) => {
   const applied = await applyDecisions(termId, nextTermId);
   ctx.log.info({ termId, nextTermId, applied }, "decisiones de permanencia aplicadas");
 });
 
-// Una inscripción aceptada a una convocatoria interna entra al grupo (ADR-037 regla 10): idempotente
-// ("quien ya está, se queda") y solo activos; `addMembers` encola el recompute de la persona.
-// Aceptar ya comprobó que el grupo admitía a la persona (ADR-116 regla 7). Si acá el dominio dice que
-// no, la condición cambió entre aceptar y este trabajo: reintentar no la arregla y el evento moriría en
-// dead letter. El trabajo avisa con `work-group-admission.failed`, del que crm abre la tarea para GH, y
-// termina. Un error que no es de dominio sí se relanza: ese se reintenta.
+// Una inscripción aceptada a una convocatoria interna entra al grupo (ADR-037): idempotente ("quien
+// ya está, se queda") y solo activos; `addMembers` encola el recompute de la persona. Aceptar ya
+// comprobó que el grupo admitía a la persona (ADR-116). Si acá el dominio dice que no, la condición
+// cambió entre aceptar y este trabajo: reintentar no la arregla y el evento moriría en dead letter.
+// El trabajo avisa con `work-group-admission.failed`, del que crm abre la tarea para GH, y termina.
+// Un error que no es de dominio sí se relanza: ese se reintenta.
 onEvent(
   callEntryChanged,
   async ({ groupId, personId, status, actorId, callId, callTitle }, ctx) => {

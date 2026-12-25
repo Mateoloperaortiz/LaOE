@@ -6,8 +6,8 @@ import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 // Cambiar una clave según el valor que tiene (`reviseConfig`): es lo que sostiene que el corte por
-// cuota de las campañas no se acorte (ADR-115 regla 6, ADR-116 regla 19). La clave de la prueba no se
-// siembra, y acá lleva su valor más simple, una fecha sola.
+// cuota de las campañas no se acorte (ADR-115, ADR-116). La clave de la prueba no se siembra, y acá
+// lleva su valor más simple, una fecha sola.
 
 const KEY = "campaigns.quotaExhaustedAt";
 const at = (minute: number): string => new Date(Date.UTC(2031, 2, 10, 5, minute)).toISOString();

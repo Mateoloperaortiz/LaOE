@@ -26,12 +26,11 @@ import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 // El correo de una campaña y el del código de ingreso cuando la persona se anonimiza mientras salen
-// (ADR-120 regla 8, DT-276). La limpieza de `comms` corre una sola vez, al procesar
-// `person.anonymized`: el registro que se escriba después queda para siempre a nombre de alguien
-// anonimizado. Los dos correos viajan sin transacción abierta (ADR-115 regla 1; el código sale dentro
-// del request), así que a la persona se la retiene solo para escribir el registro. El proveedor de
-// correo es el de pruebas y se deja retener; el lote, el pedido del código, la anonimización y el
-// poller son los reales.
+// (ADR-120). La limpieza de `comms` corre una sola vez, al procesar `person.anonymized`: el
+// registro que se escriba después queda para siempre a nombre de alguien anonimizado. Los dos
+// correos viajan sin transacción abierta (ADR-115; el código sale dentro del request), así que a la
+// persona se la retiene solo para escribir el registro. El proveedor de correo es el de pruebas y
+// se deja retener; el lote, el pedido del código, la anonimización y el poller son los reales.
 
 const admin = { personId: null, ip: null };
 // La hora programada queda en el futuro del reloj real: así programar no encola el arranque inmediato
@@ -81,9 +80,9 @@ async function scheduleCampaign(): Promise<string> {
 }
 
 /**
- * Lo que hace GH desde otra llamada con el correo ya en vuelo: el pedido de borrado, la anonimización
- * y el poller que procesa `person.anonymized`. El pedido llega recién acá para que la prueba no dependa
- * de si a quien pidió el borrado le sigue saliendo el correo (decisión abierta 17).
+ * Lo que hace GH desde otra llamada con el correo ya en vuelo: el pedido de borrado, la
+ * anonimización y el poller que procesa `person.anonymized`. El pedido llega recién acá para que la
+ * prueba no dependa de si a quien pidió el borrado le sigue saliendo el correo.
  */
 async function anonymizeAndClean(personId: string): Promise<void> {
   await requestDeletionAs({ personId, ip: null });
@@ -124,7 +123,7 @@ async function anonymizeWhileInFlight(personId: string, sending: Promise<unknown
 
 describe("el correo de una campaña y el del código de ingreso mientras la persona se anonimiza", () => {
   // El lote por minuto que `scheduleCampaign` cambia no se repone a mano: el vaciado de la prueba
-  // siguiente devuelve la configuración a la foto de la migración (ADR-124 regla 3).
+  // siguiente devuelve la configuración a la foto de la migración (ADR-124).
   beforeEach(async () => {
     await truncateAll();
     mails.length = 0;
@@ -166,7 +165,7 @@ describe("el correo de una campaña y el del código de ingreso mientras la pers
     // El correo que ya estaba saliendo salió: la persona todavía no estaba anonimizada.
     expect(sentTo()).toEqual([nora.email]);
     expect(await listMessagesFor(nora.id)).toEqual([]);
-    // El lote marcó lo que respondió el proveedor y cerró la campaña, como siempre (ADR-115 regla 3).
+    // El lote marcó lo que respondió el proveedor y cerró la campaña, como siempre.
     expect((await listRecipients(campaignId)).rows).toMatchObject([
       { personId: nora.id, status: "SENT", messageId: null },
     ]);
@@ -212,7 +211,7 @@ describe("el correo de una campaña y el del código de ingreso mientras la pers
 
   it("mientras el correo de una campaña viaja, el lote no retiene a ninguna persona", async () => {
     // A la persona se la retiene de a una y solo para escribir su registro, con el proveedor ya de
-    // vuelta: el lote sigue enviando sin transacción abierta (ADR-115 regla 1).
+    // vuelta: el lote sigue enviando sin transacción abierta.
     const members = [
       await seedRosterMember("primera"),
       await seedRosterMember("segunda"),
@@ -261,9 +260,9 @@ describe("el correo de una campaña y el del código de ingreso mientras la pers
   });
 
   it("los códigos que están saliendo no retienen conexiones: con tantos en vuelo como tiene el pool, la base sigue respondiendo", async () => {
-    // Pedir el código es una ruta sin sesión y su correo sale dentro del request (decisión abierta 30):
-    // si cada correo en vuelo retuviera a su persona, y con ella una conexión, tantos pedidos como
-    // conexiones dejarían a toda la casa esperando al proveedor. Por eso se retiene solo el registro.
+    // Pedir el código es una ruta sin sesión y su correo sale dentro del request: si cada correo en
+    // vuelo retuviera a su persona, y con ella una conexión, tantos pedidos como conexiones
+    // dejarían a toda la casa esperando al proveedor. Por eso se retiene solo el registro.
     const size = getDb().$client.options.max ?? 10;
     const members: Member[] = [];
     for (let index = 0; index < size; index += 1) {

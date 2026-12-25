@@ -131,7 +131,7 @@ test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH"
 
 test("Logística ve Personas y Actividades, sin las otras áreas", async ({ page }) => {
   await direct("LOGISTICA");
-  // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité (ADR-169).
+  // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité.
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
   await page.locator(`.panorama a[href="/admin/comites/${slug}"]`).first().click();
@@ -155,7 +155,7 @@ test("la codirección del General ve las cinco áreas y no deja un cargo obligat
   page,
 }) => {
   await direct("GENERAL", true);
-  // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité (ADR-169).
+  // La dirección entra al Panorama, con el bloque de su comité, y de ahí a su comité.
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4929"));
   await page.locator(`.panorama a[href="/admin/comites/${slug}"]`).first().click();

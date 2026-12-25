@@ -37,8 +37,8 @@ function selloCuenta(dias: number) {
   );
 }
 
-// El titular de la portada (ADR-189 regla 3): la convocatoria abierta, la edición de la semana o el
-// lema. El momento lo decide `portadaMomento`; aquí solo se dibuja.
+// El titular de la portada (ADR-189): la convocatoria abierta, la edición de la semana o el lema.
+// El momento lo decide `portadaMomento`; aquí solo se dibuja.
 export function PortadaTitular({ momento, admision, proximo, portadaProximo }: Props) {
   if (momento.tipo === "convocatoria" && admision) {
     const [abierta, cierra] = t("T-5034", {

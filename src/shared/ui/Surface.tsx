@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// Superficie de la capa funcional (ADR-163 regla 7, sobre ADR-158 regla 3): fondo de superficie y sin
+// Superficie de la capa funcional (ADR-163, sobre ADR-158): fondo de superficie y sin
 // grano, que va solo en las superficies de marca. Agrupa un formulario, una lista o una ficha.
 // - `flota` va sobre el fondo: sin borde y con sombra suave en claro; con una línea y sin sombra en oscuro.
 // - `plana` va dentro de otra superficie: se separa con la línea tenue y nunca lleva sombra.

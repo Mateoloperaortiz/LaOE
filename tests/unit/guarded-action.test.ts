@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/copy";
 import { guardAction, submittedText } from "@/shared/ui/use-guarded-action-state";
 
-// Los formularios aguantan el rechazo de su acción (ADR-118 regla 20).
+// Los formularios aguantan el rechazo de su acción (ADR-118).
 
 type State = { message: string | null; text: string };
 

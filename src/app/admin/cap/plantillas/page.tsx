@@ -12,7 +12,7 @@ import { Field, TextArea } from "@/shared/ui/Field";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { saveTemplateAction } from "../actions";
 
-// Las preguntas de los formatos de la bitácora (ADR-197 regla 4): la Presidencia las cambia sin tocar
+// Las preguntas de los formatos de la bitácora (ADR-197): la Presidencia las cambia sin tocar
 // código. Lo ya escrito guarda las preguntas como estaban.
 
 const [titulo] = tList("T-5134");

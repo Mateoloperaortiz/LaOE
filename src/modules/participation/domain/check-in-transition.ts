@@ -31,14 +31,15 @@ import type { GamificationSettings, MemberContext } from "./member-context";
 import type { OccasionRow } from "./occasions";
 import { reconcilePresenceBonuses } from "./presence-streak";
 
-// Una asistencia cambia de estado por aquí y solo por aquí (ADR-119 regla 4). Los cinco caminos de
+// Una asistencia cambia de estado por aquí y solo por aquí (ADR-119). Los cinco caminos de
 // check-ins.ts (registro propio, organizador, decidir, cancelar la ocasión y excusa) validan sus
-// condiciones de entrada, toman sus candados y llaman a `transitionCheckIn`, que vuelve a validar el
-// cambio contra la tabla de estados y aplica todo lo demás en un orden fijo: la fila, el libro de puntos, la auditoría, los eventos, el booster elegido
-// y los dos ganchos del premio. Qué efecto tiene cada estado de destino lo dice una sola tabla.
+// condiciones de entrada, toman sus candados y llaman a `transitionCheckIn`, que vuelve a validar
+// el cambio contra la tabla de estados y aplica todo lo demás en un orden fijo: la fila, el libro
+// de puntos, la auditoría, los eventos, el booster elegido y los dos ganchos del premio. Qué efecto
+// tiene cada estado de destino lo dice una sola tabla.
 //
-// Es un módulo interno con una sola implementación (ADR-109 regla 11), no una costura: quien llama
-// no sabe de créditos ni de ganchos, y nadie más que check-ins.ts lo usa.
+// Es un módulo interno con una sola implementación (ADR-109), no una costura: quien llama no sabe
+// de créditos ni de ganchos, y nadie más que check-ins.ts lo usa.
 
 // El tipo sale del schema y no de check-ins.ts: ese módulo importa este.
 type CheckInRow = typeof checkIn.$inferSelect;
@@ -56,8 +57,8 @@ export class AlreadyCheckedIn extends Error {
 }
 
 /**
- * Señal para el wrapper: el booster elegido en el registro no vale. La asistencia ya estaba escrita
- * (ADR-119 regla 3), así que la transacción se deshace entera y el wrapper responde `BOOSTER`.
+ * Señal para el wrapper: el booster elegido en el registro no vale. La asistencia ya estaba
+ * escrita, así que la transacción se deshace entera y el wrapper responde `BOOSTER`.
  */
 export class BoosterDenied extends Error {
   constructor(message: string) {
@@ -94,11 +95,11 @@ interface Effects {
   event: ((payload: CheckInEventPayload, reason: string | null) => Emitted) | null;
   /** Si pide el recálculo del puntaje de la ocasión. Solo sale cuando la ocasión da puntos. */
   recompute: boolean;
-  /** El desenlace que reciben los dos ganchos del premio (ADR-067 reglas 3 y 4). */
+  /** El desenlace que reciben los dos ganchos del premio (ADR-067). */
   hook: CheckInBoostOutcome;
   /**
-   * Motivos propios con que los ganchos cierran el premio y la entrega del reto. Sin ellos reciben el
-   * motivo del cambio. Los trae la excusa (ADR-111 regla 3): su motivo es texto de la persona y no se
+   * Motivos propios con que los ganchos cierran el premio y la entrega del reto. Sin ellos reciben
+   * el motivo del cambio. Los trae la excusa (ADR-111): su motivo es texto de la persona y no se
    * copia a otra tabla.
    */
   hookReasons: ((occasion: OccasionRow) => { reason: string; rejectionReason: string }) | null;
@@ -145,8 +146,8 @@ const EFFECTS: Record<CheckInStatus, Effects> = {
     action: "checkin.cancel",
     auditsReversal: true,
   },
-  // ADR-067 regla 3 y ADR-111: la excusa cierra la asistencia sin aprobarla, así que con el premio
-  // hace lo mismo que un rechazo. El motivo del premio es el estado y el de la entrega dice que la
+  // ADR-067 y ADR-111: la excusa cierra la asistencia sin aprobarla, así que con el premio hace lo
+  // mismo que un rechazo. El motivo del premio es el estado y el de la entrega dice que la
   // asistencia quedó excusada.
   EXCUSED: {
     ledger: "NONE",
@@ -177,12 +178,12 @@ interface CheckInChange {
   attendanceList?: AttendanceList | null | undefined;
   /** El motivo ya limpio, como queda en la fila, la auditoría y el evento. */
   reason?: string | null | undefined;
-  /** Booster que la persona elige en su propio registro (ADR-067 regla 7). */
+  /** Booster que la persona elige en su propio registro. */
   booster?: { id: string; member: MemberContext | null } | undefined;
   /**
-   * Solo lo manda la cancelación de la ocasión, que es la única que anula una pendiente
-   * (`PENDING → CANCELLED`): a una decisión, la tabla de ADR-035 regla 6 no se lo admite. Con la
-   * marca el único destino es `CANCELLED`; sin ella vale la tabla, que es lo estricto.
+   * Solo lo manda la cancelación de la ocasión, que es la única que anula una pendiente (`PENDING →
+   * CANCELLED`): a una decisión, la tabla de ADR-035 no se lo admite. Con la marca el único destino
+   * es `CANCELLED`; sin ella vale la tabla, que es lo estricto.
    */
   occasionCancelled?: true | undefined;
   now: Date;
@@ -202,7 +203,7 @@ function admits(from: CheckInStatus, change: CheckInChange): boolean {
  * deja una excusada aprobada y con puntos. La configuración es obligatoria: sin ella los ganchos no
  * sabrían si liberar o confirmar lo reservado. Devuelve la asistencia como quedó.
  *
- * El orden es el de los candados (ADR-116 regla 2, ADR-119 regla 3): la fila, el recálculo encolado
+ * El orden es el de los candados (ADR-116): la fila, el recálculo encolado
  * y recién después el premio de la persona y el reto presencial.
  */
 export async function transitionCheckIn(
@@ -247,9 +248,9 @@ export async function transitionCheckIn(
     reversed = await reverseCheckInCredit(ctx, row.id, reason ?? "");
   }
 
-  // Toda transición se audita con el id de la asistencia (ADR-119 regla 5). La que nace viva
-  // (aprobada o pendiente) se audita como creada, con de dónde vino; todo lo demás es una decisión
-  // sobre la asistencia, también la excusa que la crea ya excusada.
+  // Toda transición se audita con el id de la asistencia. La que nace viva (aprobada o pendiente)
+  // se audita como creada, con de dónde vino; todo lo demás es una decisión sobre la asistencia,
+  // también la excusa que la crea ya excusada.
   const born = !current && to !== "EXCUSED";
   if (born) {
     await ctx.audit({
@@ -296,8 +297,8 @@ export async function transitionCheckIn(
     );
   }
 
-  // ADR-119 regla 3: el premio de la persona y el booster que eligió se toman aquí, con la asistencia
-  // ya escrita y el recálculo encolado. Si el booster no vale, la señal deshace la transacción.
+  // ADR-119: el premio de la persona y el booster que eligió se toman aquí, con la asistencia ya
+  // escrita y el recálculo encolado. Si el booster no vale, la señal deshace la transacción.
   let selectedBooster: BoosterRow | undefined;
   if (change.booster) {
     // Mismo orden que reserveReward: persona antes que booster, también en carreras con trivia.
@@ -325,8 +326,8 @@ export async function transitionCheckIn(
     }
   }
 
-  // ADR-119 regla 4: el booster de la ocasión se resuelve antes que el reto presencial. La que
-  // nace excusada no tenía nada reservado y no pasa por los ganchos.
+  // ADR-119: el booster de la ocasión se resuelve antes que el reto presencial. La que nace
+  // excusada no tenía nada reservado y no pasa por los ganchos.
   if (!approvedPartial && (current || to !== "EXCUSED")) {
     const own = effects.hookReasons?.(occasion);
     const hookReason = own ? own.reason : reason;
@@ -348,8 +349,8 @@ export async function transitionCheckIn(
       context,
     );
   }
-  // Una excusa sigue siendo admisible después del cierre (ADR-116). Su evento concilia en una
-  // transacción posterior solo si los puntos siguen abiertos, sin invertir asistencia→término.
+  // Una excusa sigue siendo admisible después del cierre. Su evento concilia en una transacción
+  // posterior solo si los puntos siguen abiertos, sin invertir asistencia→término.
   if ((!approvedPartial && to === "APPROVED") || to === "CANCELLED") {
     await reconcilePresenceBonuses(ctx, personId, occasion.termId, now);
   }

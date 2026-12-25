@@ -123,7 +123,7 @@ export async function getOrCreateCarnetToken(personId: string): Promise<string> 
 
 /**
  * Rota el QR propio o, solo para ADMIN, el de otra persona; no cambia los tokens oe1 de la app.
- * Recibe la sesión con la IP del request (`sessionActorContext`, ADR-082 regla 3).
+ * Recibe la sesión con la IP del request (`sessionActorContext`, ADR-082).
  */
 export async function rotateCarnetTokenAs(
   actor: Actor & { ip: string | null },

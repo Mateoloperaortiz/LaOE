@@ -2,9 +2,9 @@ import { Client } from "pg";
 import { integrationWorkers, testDatabaseUrls } from "./test-database";
 
 // Crea las bases de pruebas si faltan, las vacía, las deja migradas desde cero y guarda la foto de
-// los catálogos que llenan las migraciones (ADR-124 regla 2). Corre una vez antes de la suite de
+// los catálogos que llenan las migraciones (ADR-124). Corre una vez antes de la suite de
 // integración. Hay una base por ranura concurrente de Vitest: la primera se migra y las demás se
-// clonan de ella con `CREATE DATABASE ... TEMPLATE`, que copia también la foto de catálogos.
+// clonan de ella con `CREATE DATABASE... TEMPLATE`, que copia también la foto de catálogos.
 export default async function globalSetup(): Promise<void> {
   try {
     process.loadEnvFile(".env");

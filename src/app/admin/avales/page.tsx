@@ -51,10 +51,11 @@ import {
 } from "./actions";
 import { GhReview } from "./gh/GhReview";
 
-// Los avales de la junta (ADR-195): cada cargo ve lo que le toca decidir. El aval de evento lo decide la
-// Presidencia (A1) y las faltas por avalar, quien decide por la VP de Gestión Humana (A2, ADR-196).
-// ADMIN ve la lista sin decidir: no decide por la junta. La Presidencia también devuelve el aval con
-// comentarios y cambia su semáforo, y la lista va del riesgo más alto al más bajo (ADR-197).
+// Los avales de la junta (ADR-195): cada cargo ve lo que le toca decidir. El aval de evento lo
+// decide la Presidencia (A1) y las faltas por avalar, quien decide por la VP de Gestión Humana
+// (ADR-196). ADMIN ve la lista sin decidir: no decide por la junta. La Presidencia también devuelve
+// el aval con comentarios y cambia su semáforo, y la lista va del riesgo más alto al más bajo
+// (ADR-197).
 
 const [titulo] = tList("T-5083");
 export const metadata: Metadata = { title: titulo };
@@ -83,7 +84,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/avales">)
     signsContracts || roles.isAdmin ? listContracts({ pendingOnly: false }) : [],
     decidesCreatives || roles.isAdmin ? listCreativeApprovals({ pendingOnly: false }) : [],
   ]);
-  // Abiertos: por decidir y devueltos al comité, del riesgo más alto al más bajo (ADR-197 regla 2).
+  // Abiertos: por decidir y devueltos al comité, del riesgo más alto al más bajo.
   const openEvents = events
     .filter((row) => row.status === "PENDING" || row.status === "RETURNED")
     .sort(byRisk);

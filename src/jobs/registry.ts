@@ -10,9 +10,9 @@ export interface JobContext {
   attempt: number;
   log: pino.Logger;
   /**
-   * El instante de esta entrega según el reloj del poller, leído cuando arranca el handler (ADR-118
-   * regla 2). El handler que decide por la hora usa este y no `new Date()`: así una prueba lo adelanta
-   * con `drainOutbox({ now })` sin esperar.
+   * El instante de esta entrega según el reloj del poller, leído cuando arranca el handler
+   * (ADR-118). El handler que decide por la hora usa este y no `new Date()`: así una prueba lo
+   * adelanta con `drainOutbox({ now })` sin esperar.
    */
   now: Date;
 }

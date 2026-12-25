@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween } from "@/shared/lib/dates-pure";
 
-// DT-337, inciso b (ADR-123 regla 20): la resta de días entre dos claves, que estaba escrita en la
-// mitad del término, en la viabilidad de un comité y en los avisos de permanencia. Lo que cada uno
-// hace con ella está en `day-sum.test.ts`, `committee-trial-days.test.ts` y `permanence-pure.test.ts`.
+// DT-337, inciso b (ADR-123): la resta de días entre dos claves, que estaba escrita en la mitad del
+// término, en la viabilidad de un comité y en los avisos de permanencia. Lo que cada uno hace con
+// ella está en `day-sum.test.ts`, `committee-trial-days.test.ts` y `permanence-pure.test.ts`.
 
 describe("los días entre dos días", () => {
   it("cuenta días de calendario y lleva signo: positivo hacia adelante, negativo hacia atrás", () => {

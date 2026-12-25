@@ -91,9 +91,9 @@ describe("Panal diario persistido", () => {
     const id = await seedMember("panal.espera@eafit.edu.co");
     const game = await start(id);
     const [word = ""] = panalPuzzleForDay(game.day).words;
-    // El otro escritor es sintético: guarda la misma palabra con la fila de la partida tomada y sin el
-    // consultivo de la persona, que hoy toman todos los comandos del Panal y por eso cubre a la prueba
-    // de arriba. Así lo único que hace esperar al envío es el `for update` de la partida (DT-335).
+    // El otro escritor es sintético: guarda la misma palabra con la fila de la partida tomada y sin
+    // el consultivo de la persona, que hoy toman todos los comandos del Panal y por eso cubre a la
+    // prueba de arriba. Así lo único que hace esperar al envío es el `for update` de la partida.
     const held = await holdTransaction(async (tx) => {
       await tx
         .select({ id: panalGame.id })

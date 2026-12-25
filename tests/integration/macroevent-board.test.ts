@@ -20,8 +20,8 @@ import { DomainError } from "@/shared/lib/errors";
 import { seedMember, seedPerson, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// Mesa directiva de un macroevento (ADR-060 regla 9): un titular y una codirección por cargo, una
-// persona por edición, solo miembros activos; se etiqueta con la edición.
+// Mesa directiva de un macroevento (ADR-060): un titular y una codirección por cargo, una persona
+// por edición, solo miembros activos; se etiqueta con la edición.
 
 async function seedEdition(slug = "inventiva"): Promise<string> {
   const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -86,8 +86,8 @@ describe("mesa directiva de macroevento", () => {
   });
 
   it("desde la mesa de una edición, el cargo de dirección de otra edición responde como si no existiera y sigue en su mesa; desde la suya se quita", async () => {
-    // ADR-122 regla 1: el dueño que manda la página es la edición de su mesa, y el cargo es de otra
-    // edición de verdad, no un cargo de junta sin edición (ese caso está en
+    // ADR-122: el dueño que manda la página es la edición de su mesa, y el cargo es de otra edición
+    // de verdad, no un cargo de junta sin edición (ese caso está en
     // people-appointment-owner.test.ts).
     const termId = await seedTerm();
     const inventiva = await seedEdition();

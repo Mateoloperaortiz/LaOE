@@ -29,8 +29,8 @@ import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Los pronósticos del Athletic (ADR-197 regla 7 y su precisión): los maneja quien lidera el Athletic;
-// el tope lo fija Gestión Humana; pronostica quien registró su asistencia, hasta que el partido
+// Los pronósticos del Athletic (ADR-197 y su precisión): los maneja quien lidera el Athletic; el
+// tope lo fija Gestión Humana; pronostica quien registró su asistencia, hasta que el partido
 // empieza, con sus GH Points; se paga por bolsa, y el parley tiene su propia bolsa.
 
 const guard = (index: number) => tList("T-5149")[index] ?? "";

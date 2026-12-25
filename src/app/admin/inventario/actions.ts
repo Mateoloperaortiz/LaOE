@@ -24,8 +24,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { INVENTORY_PATHS, type InventoryTab } from "./_ui/tabs";
 
-// Las acciones de la VP administrativa (ADR-150 reglas 2, 3, 6 y 8). Cada una vuelve a su pestaña con
-// lo que acaba de pasar en la dirección, y con el registro abierto cuando lo hay.
+// Las acciones de la VP administrativa (ADR-150). Cada una vuelve a su pestaña con lo que acaba de
+// pasar en la dirección, y con el registro abierto cuando lo hay.
 
 type Volver = { tab: InventoryTab; keep?: Record<string, string> };
 

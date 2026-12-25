@@ -12,8 +12,8 @@ import {
 } from "@/modules/identity/actions";
 import { t } from "@/shared/copy";
 
-// La cookie de sesión (DT-034). Se reemplaza la tienda de cookies de Next y el comando del dominio
-// de cada camino; lo que se afirma es lo que la casa le manda a escribir al navegador. El nombre va
+// La cookie de sesión. Se reemplaza la tienda de cookies de Next y el comando del dominio de cada
+// camino; lo que se afirma es lo que la casa le manda a escribir al navegador. El nombre va
 // literal: es lo que tienen guardado los navegadores con sesión abierta, y cambiarlo las cierra.
 
 const state = vi.hoisted(() => ({
@@ -109,7 +109,7 @@ function written(): unknown {
 }
 
 // Sin `expires` ni `maxAge` la cookie dura lo que el navegador abierto; sin `domain` es solo del
-// host que la escribe (ADR-085 regla 6). `toStrictEqual` falla también si aparece una clave de más.
+// host que la escribe (ADR-085). `toStrictEqual` falla también si aparece una clave de más.
 const browserSession = {
   name: SESSION_NAME,
   value: token,

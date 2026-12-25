@@ -20,13 +20,13 @@ import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// La IP del actor de un comando, puerta por puerta (ADR-121 regla 1): una action y una ruta la leen del
+// La IP del actor de un comando, puerta por puerta (ADR-121): una action y una ruta la leen del
 // request y la entregan con el actor; un trabajo del poller no tiene request, así que su auditoría
-// conserva a quien originó el evento y va sin IP. Casi todo lo que acá se afirma es lo que ya quedaba
-// escrito en `audit_log` antes de que el tipo `Actor` exigiera la IP: el cambio de tipo no movió ninguna
-// fila. Lo que sí cambió después: la baja de campañas por el token del correo y la evidencia automática
-// del onboarding que agenda una puerta, que tienen request y salían sin IP, ahora la reciben de sus
-// puertas (ADR-123 reglas 2 y 3).
+// conserva a quien originó el evento y va sin IP. Casi todo lo que acá se afirma es lo que ya
+// quedaba escrito en `audit_log` antes de que el tipo `Actor` exigiera la IP: el cambio de tipo no
+// movió ninguna fila. Lo que sí cambió después: la baja de campañas por el token del correo y la
+// evidencia automática del onboarding que agenda una puerta, que tienen request y salían sin IP,
+// ahora la reciben de sus puertas (ADR-123).
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 const IP = "203.0.113.7";
@@ -166,8 +166,8 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     expect(scheduled.tasks).toHaveLength(1);
     await Promise.all(scheduled.tasks.map((task) => task()));
 
-    // El mismo request deja dos filas, la del dispositivo y la del paso del onboarding, con la misma IP:
-    // la ruta la lee antes de responder y se la entrega a lo que agenda (ADR-123 regla 3).
+    // El mismo request deja dos filas, la del dispositivo y la del paso del onboarding, con la
+    // misma IP: la ruta la lee antes de responder y se la entrega a lo que agenda.
     expect(await audits("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
     expect(await audits("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
   });
@@ -195,7 +195,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     );
 
     expect(response.status).toBe(200);
-    // Sin sesión: actúa el dueño del token, y la IP es la de quien pulsó la baja (ADR-123 regla 2).
+    // Sin sesión: actúa el dueño del token, y la IP es la de quien pulsó la baja.
     expect(await audits("notification-preference.unsubscribed")).toEqual([
       { actorId: personId, ip: IP },
     ]);

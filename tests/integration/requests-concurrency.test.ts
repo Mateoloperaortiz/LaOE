@@ -233,8 +233,9 @@ describe("aprobar un cambio de comité mientras otro comando cambia los comités
 });
 
 // DT-325: la dirección de un comité cambiaba los cargos de un miembro sin tomar la fila de su
-// membresía, que es lo que toma la aprobación antes de leer los cargos que copia al término siguiente
-// (ADR-121 regla 15). Un cambio de cargos ya escrito y sin confirmar no pasaba al término siguiente.
+// membresía, que es lo que toma la aprobación antes de leer los cargos que copia al término
+// siguiente (ADR-121). Un cambio de cargos ya escrito y sin confirmar no pasaba al término
+// siguiente.
 describe("aprobar un cambio de comité mientras la dirección cambia los cargos de la persona", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);

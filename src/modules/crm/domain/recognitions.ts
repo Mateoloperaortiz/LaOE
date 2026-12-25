@@ -17,11 +17,11 @@ import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { interaction, recognition } from "../schema";
 
-// Reconocimientos (ADR-031, ADR-036 regla 7): el destacado del mes que nombra el líder desde su tabla.
-// Con consentimiento de directorio se publica en la cartelera del comité en la misma transacción;
-// sin consentimiento queda registrado sin publicarse. La interacción se escribe aquí mismo.
+// Reconocimientos (ADR-031, ADR-036): el destacado del mes que nombra el líder desde su tabla. Con
+// consentimiento de directorio se publica en la cartelera del comité en la misma transacción; sin
+// consentimiento queda registrado sin publicarse. La interacción se escribe aquí mismo.
 
-/** Categorías de Premios OE en el orden del Reglamento (art. 71; ADR-060 regla 13); etiquetas en T-2320. */
+/** Categorías de Premios OE en el orden del Reglamento (art. 71; ADR-060); etiquetas en T-2320. */
 export const OE_AWARDS = [
   "BEST_GENERAL",
   "BEST_FINANCE",
@@ -99,11 +99,11 @@ async function grantRecognition(
   input: RecognitionInput,
   context: RecognitionContext,
 ): Promise<RecognitionResult> {
-  // ADR-122 regla 2: un reconocimiento que llega con comité es de alguien que está en el roster de
-  // ese comité en ese término. Lo lee el comando; quien no está responde como uno que no existe. Va
+  // ADR-122: un reconocimiento que llega con comité es de alguien que está en el roster de ese
+  // comité en ese término. Lo lee el comando; quien no está responde como uno que no existe. Va
   // antes que el bloqueo de beneficios: T-2331 de una persona ajena le diría a quien llama que está
-  // en periodo de prueba o con los derechos suspendidos. Falla cerrado: el destacado del mes es de un
-  // comité (ADR-036 regla 7), así que sin comité no hay roster contra el que comprobarlo y no procede.
+  // en periodo de prueba o con los derechos suspendidos. Falla cerrado: el destacado del mes es de
+  // un comité, así que sin comité no hay roster contra el que comprobarlo y no procede.
   if (input.kind === "MEMBER_OF_MONTH" && !input.committeeId) {
     throw new DomainError(t("T-032"));
   }
@@ -189,7 +189,7 @@ async function grantRecognition(
       input.kind === "MEMBER_OF_MONTH" ? t("T-833", { mes, comité: context.committeeName }) : title,
     metadata: { event: recognitionGranted.type, recognitionId: row.id, announcementId },
   });
-  // Publicado: comms manda T-192 a los miembros del comité (ADR-038 regla 7).
+  // Publicado: comms manda T-192 a los miembros del comité (ADR-038).
   if (announcementId && input.committeeId) {
     await ctx.emit(
       eventOf(

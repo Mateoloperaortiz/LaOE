@@ -57,7 +57,7 @@ describe("aviso diario del Wordle", () => {
     ] as const) {
       await subscribe(personId, `https://fcm.googleapis.com/fcm/send/${endpoint}`);
     }
-    // El interruptor propio apaga solo esto (regla 4).
+    // El interruptor propio apaga solo esto.
     await updatePreferencesAs(
       { personId: sinGanas, ip: null },
       { ...DEFAULT_PREFERENCES, pushWordle: false },

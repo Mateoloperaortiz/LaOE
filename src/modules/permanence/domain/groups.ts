@@ -24,8 +24,8 @@ import { resolveGroupEvent } from "./group-links";
 import { parseGroupCsv } from "./groups-pure";
 import { GROUP_CODE, groupParamsSchema, WORK_GROUP_KINDS } from "./params";
 
-// Grupos de trabajo (ADR-036 regla 6): comandos, siembra de los comités de trabajo, lecturas del
-// admin, importación desde CSV y los roles derivados de los datos.
+// Grupos de trabajo (ADR-036): comandos, siembra de los comités de trabajo, lecturas del admin,
+// importación desde CSV y los roles derivados de los datos.
 
 export interface GroupRef {
   id: string;
@@ -260,9 +260,9 @@ export interface AddMembersContext {
 }
 
 /**
- * Por qué una persona no puede entrar al grupo, o `null` si puede: solo activos (T-752) y, en un comité
- * de trabajo, el tope por persona y término (T-2284). Es la misma comprobación para quien agrega y para
- * quien pregunta antes de aceptar una inscripción (ADR-116 regla 7).
+ * Por qué una persona no puede entrar al grupo, o `null` si puede: solo activos (T-752) y, en un
+ * comité de trabajo, el tope por persona y término (T-2284). Es la misma comprobación para quien
+ * agrega y para quien pregunta antes de aceptar una inscripción (ADR-116).
  */
 async function joinBlocker(
   exec: Executor,
@@ -273,7 +273,7 @@ async function joinBlocker(
   if (!person || person.status !== "ACTIVE") {
     return t("T-752", { nombre: person?.name ?? personId });
   }
-  // Nadie pertenece a más de dos comités de trabajo en un término (Est. art. 4 par. 3; ADR-060 regla 11).
+  // Nadie pertenece a más de dos comités de trabajo en un término (Est. art. 4 par. 3; ADR-060).
   if (group.kind === "WORK_COMMITTEE") {
     const [others] = await exec
       .select({ n: count() })
@@ -296,9 +296,9 @@ async function joinBlocker(
 }
 
 /**
- * Lo que responde permanence cuando crm pregunta, antes de aceptar una inscripción, si el grupo de la
- * convocatoria admite a la persona (ADR-037 regla 10; ADR-116 regla 7): el motivo, o `null` si entra.
- * Es una lectura: quien de verdad decide es `addMembers`, cuando corre el trabajo que la agrega.
+ * Lo que responde permanence cuando crm pregunta, antes de aceptar una inscripción, si el grupo de
+ * la convocatoria admite a la persona (ADR-037): el motivo, o `null` si entra. Es una lectura:
+ * quien de verdad decide es `addMembers`, cuando corre el trabajo que la agrega.
  */
 export async function groupJoinBlocker(groupId: string, personId: string): Promise<string | null> {
   const group = await getGroup(groupId);
@@ -317,16 +317,16 @@ export async function groupJoinBlocker(groupId: string, personId: string): Promi
 export interface AddMembersResult {
   /** Cuántas personas entraron: las nuevas y las que volvieron. */
   added: number;
-  /** Quienes volvieron después de haber salido: su evaluación quedó pendiente otra vez (ADR-116 regla 5). */
+  /** Quienes volvieron después de haber salido: su evaluación quedó pendiente otra vez. */
   returned: string[];
   /** Quienes ya estaban en el grupo: no cambió nada. */
   already: string[];
 }
 
 /**
- * Agrega personas al grupo (idempotente: quien ya está, se queda). Quien había salido vuelve a su misma
- * pertenencia, con la fecha de ingreso que tenía y pendiente de una evaluación nueva; la anterior queda
- * en la auditoría (ADR-116 regla 5). Dice cuántas entraron, quiénes volvieron y quiénes ya estaban.
+ * Agrega personas al grupo (idempotente: quien ya está, se queda). Quien había salido vuelve a su
+ * misma pertenencia, con la fecha de ingreso que tenía y pendiente de una evaluación nueva; la
+ * anterior queda en la auditoría. Dice cuántas entraron, quiénes volvieron y quiénes ya estaban.
  */
 export async function addMembers(
   ctx: CommandContext,
@@ -799,8 +799,8 @@ export async function seedWorkCommitteesAs(actor: Actor, termId: string): Promis
   return runCommand(actor, (ctx) => seedWorkCommittees(ctx, termId, appointments));
 }
 
-// Lecturas para las convocatorias internas (ADR-037 regla 10): crm no importa permanence, así que la
-// capa de la app compone con estas referencias.
+// Lecturas para las convocatorias internas: crm no importa permanence, así que la capa de la app
+// compone con estas referencias.
 
 export async function listGroupRefs(ids: string[]): Promise<Map<string, GroupRef>> {
   const map = new Map<string, GroupRef>();
@@ -843,7 +843,7 @@ export async function listGroupIdsOf(personId: string): Promise<string[]> {
   return rows.map((row) => row.groupId);
 }
 
-/** Términos en los que la persona perteneció a un comité de trabajo (Regl. art. 23.5; ADR-060 regla 13). */
+/** Términos en los que la persona perteneció a un comité de trabajo (Regl. art. 23.5; ADR-060). */
 export async function listWorkCommitteeTermIds(personId: string): Promise<string[]> {
   const rows = await getDb()
     .selectDistinct({ termId: workGroup.termId })
@@ -936,7 +936,7 @@ export async function listWorkCommitteeMemberIds(
 
 /**
  * Si la persona lidera en el término el comité de trabajo de ese código. Quien lidera el Athletic
- * maneja sus pronósticos (ADR-197 regla 7).
+ * maneja sus pronósticos (ADR-197).
  */
 export async function leadsWorkCommittee(
   personId: string,

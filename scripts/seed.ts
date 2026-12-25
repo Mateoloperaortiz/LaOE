@@ -129,8 +129,8 @@ async function seedTerms(): Promise<Map<string, string>> {
   return ids;
 }
 
-// Catálogo real de la OE (ADR-073 regla 6): dieciocho comités activos y tres que la junta desactivó.
-// El nombre provisional sigue siendo la sigla en mayúsculas (11-contenido-pendiente).
+// Catálogo real de la OE: dieciocho comités activos y tres que la junta desactivó. El nombre
+// provisional sigue siendo la sigla en mayúsculas (11-contenido-pendiente).
 const COMMITTEES: Array<{ slug: string; deactivatedOn?: string }> = [
   { slug: "a3" },
   { slug: "agro" },
@@ -464,9 +464,9 @@ async function seedAdmin(
 }
 
 // Contenido sintético para ver el portal en local y staging: anuncios "de prueba" y una edición "de
-// prueba" por macroevento con fechas relativas a hoy. No son fechas ni textos de la OE (11-contenido-pendiente.md).
-// Tablas de permanencia de referencia (ADR-036 regla 3): la general de 2026-2 y la de A3 en el
-// primer comité, idempotentes por clave; GH las ajusta desde /admin/permanencia/reglas.
+// prueba" por macroevento con fechas relativas a hoy. No son fechas ni textos de la OE
+// (11-contenido-pendiente.md). Tablas de permanencia de referencia: la general de 2026-2 y la de A3
+// en el primer comité, idempotentes por clave; GH las ajusta desde /admin/permanencia/reglas.
 async function seedPermanenceRules(
   terms: Map<string, string>,
   committees: Array<{ id: string; slug: string }>,
@@ -536,8 +536,8 @@ async function seedPermanenceConditions(terms: Map<string, string>): Promise<voi
   );
 }
 
-// Grupos de trabajo sintéticos (ADR-036 regla 6): los siete comités de trabajo con el líder de su
-// cargo, un GT, un GAP, un GAP OE, la barra brava y la tarea de nuevos, con miembros y evaluaciones.
+// Grupos de trabajo sintéticos: los siete comités de trabajo con el líder de su cargo, un GT, un
+// GAP, un GAP OE, la barra brava y la tarea de nuevos, con miembros y evaluaciones.
 async function seedWorkGroups(terms: Map<string, string>): Promise<void> {
   const current = terms.get("2026-2");
   if (!current) throw new Error("falta término");
@@ -727,7 +727,7 @@ async function seedWorkGroups(terms: Map<string, string>): Promise<void> {
   }
 }
 
-// Un destacado del mes sintético en A3 (ADR-036 regla 7) con su anuncio en la cartelera del comité.
+// Un destacado del mes sintético en A3 con su anuncio en la cartelera del comité.
 async function seedRecognition(
   terms: Map<string, string>,
   committees: Array<{ id: string; slug: string }>,

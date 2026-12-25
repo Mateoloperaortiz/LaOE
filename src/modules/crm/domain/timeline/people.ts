@@ -142,7 +142,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
   })),
 
   rule(membershipTermChanged, ({ termId, committeeId, probation, reason }, { labels, lookup }) => {
-    // Con comité usa los textos décimo y undécimo de T-832 (ADR-060 regla 2).
+    // Con comité usa los textos décimo y undécimo de T-832 (ADR-060).
     const index = committeeId ? (probation ? 9 : 10) : probation ? 7 : 8;
     return {
       kind: "PERMANENCE",

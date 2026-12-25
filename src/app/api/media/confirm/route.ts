@@ -4,11 +4,11 @@ import { confirmUploadAs, confirmUploadSchema, type UploadScope } from "@/module
 import { getActor } from "@/modules/identity";
 import { lockPersonAnonymization } from "@/modules/people";
 
-// Paso 2 de la subida directa (ADR-022): comprueba el objeto, registra el medio y encola las variantes.
-// La ruta declara el alcance con la sesión; qué clave se confirma con él lo decide el comando
-// (ADR-113 regla 5), no el propósito que mande el cliente. La ruta le pasa además la lectura de la
+// Paso 2 de la subida directa (ADR-022): comprueba el objeto, registra el medio y encola las
+// variantes. La ruta declara el alcance con la sesión; qué clave se confirma con él lo decide el
+// comando (ADR-113), no el propósito que mande el cliente. La ruta le pasa además la lectura de la
 // persona bajo candado, que `content` no puede pedirle a `people`: la foto propia de una persona
-// anonimizada no se confirma (ADR-116 regla 8).
+// anonimizada no se confirma (ADR-116).
 
 export const dynamic = "force-dynamic";
 

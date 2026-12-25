@@ -24,8 +24,8 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
 }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la ruta
-// y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV (DT-384).
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
+// ruta y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV.
 vi.mock("@/shared/admin-kit", async () => {
   const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
     "@/shared/admin-kit/types"
@@ -102,8 +102,8 @@ describe("exportes del admin con nombres de personas", () => {
   });
 });
 
-// La fila que dice quién se llevó datos personales dice también desde dónde (ADR-082 regla 2): el
-// CSV de un recurso del admin y el paquete de «Mis datos».
+// La fila que dice quién se llevó datos personales dice también desde dónde (ADR-082): el CSV de un
+// recurso del admin y el paquete de «Mis datos».
 describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -147,7 +147,7 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
 //  - `name` a secas, el nombre de lo que el recurso lista: es el de una persona (rankings, asambleas)
 //    salvo en los recursos de `LISTS_THINGS`, que listan cosas.
 //  - Las demás columnas de `person` que dicen algo de ella, por su nombre exacto: `PERSON_FIELDS`
-//    (ADR-120 regla 7). Documento, celular, fecha de nacimiento e identificador externo no se llaman
+//    (ADR-120). Documento, celular, fecha de nacimiento e identificador externo no se llaman
 //    nombre ni correo.
 // Las listas son explícitas y la regla falla cerrado: un `…Name` nuevo, o el `name` de un recurso
 // nuevo, cuenta como nombre de persona hasta que alguien lo clasifique acá, y una columna nueva de
@@ -244,11 +244,11 @@ function probe(path: string[], absent: ReadonlySet<string>, read: Set<string>): 
 }
 
 /**
- * Lo que la sonda alcanza a leer al correr el exporte, por cualquiera de sus ramas. Una sonda siempre
- * es verdadera, así que sola no llega al `row.name` de `row.anonymized ? … : row.name` ni al segundo de
- * `row.firstName ?? row.personName`: cada ruta que aparece se vuelve a correr ausente, junto con las
- * ausencias que la destaparon. A la rama que depende del valor de un campo no llega nunca
- * (`row.kind === "PERSON" ? row.name : …`): eso lo cubre el texto, en `pathsReadByExport`.
+ * Lo que la sonda alcanza a leer al correr el exporte, por cualquiera de sus ramas. Una sonda
+ * siempre es verdadera, así que sola no llega al `row.name` de `row.anonymized ? …: row.name` ni al
+ * segundo de `row.firstName ?? row.personName`: cada ruta que aparece se vuelve a correr ausente,
+ * junto con las ausencias que la destaparon. A la rama que depende del valor de un campo no llega
+ * nunca (`row.kind === "PERSON" ? row.name: …`): eso lo cubre el texto, en `pathsReadByExport`.
  */
 function pathsProbed(resource: Exportable): string[] {
   const seen = new Set<string>();
@@ -331,12 +331,12 @@ interface RowText {
 }
 
 /**
- * Lo que dice de su fila el texto de una función, lo corra o no la sonda (ADR-123 regla 14). Lee el
- * texto que Vitest ejecuta, sin los prefijos que les pone a los imports. Falla cerrado: si no reconoce
+ * Lo que dice de su fila el texto de una función, lo corra o no la sonda (ADR-123). Lee el texto
+ * que Vitest ejecuta, sin los prefijos que les pone a los imports. Falla cerrado: si no reconoce
  * cómo la función llama a su fila, lanza; y la fila nombrada sin un campo detrás (pasada a otra
- * función, copiada con `...`, desarmada, o leída con una clave calculada) cuenta como entregada entera.
- * De lo que pasa adentro de otra función este texto no dice nada: por eso anota cada función suelta
- * que llama, reciba un campo, una variable o nada.
+ * función, copiada con `...`, desarmada, o leída con una clave calculada) cuenta como entregada
+ * entera. De lo que pasa adentro de otra función este texto no dice nada: por eso anota cada
+ * función suelta que llama, reciba un campo, una variable o nada.
  */
 function rowText(reader: RowReader): RowText {
   const source = Function.prototype.toString
@@ -391,12 +391,12 @@ function handoversTo(text: RowText, reader: RowReader): number {
 }
 
 /**
- * Todo lo que el exporte lee de la fila: lo que la sonda alcanza y lo que nombra su texto, que es como
- * se ve la rama que depende del valor de un campo (DT-303, ADR-123 regla 14). Del texto salen las rutas
- * escritas desde la fila; como `*.campo`, lo que se lee de otra cosa y la sonda no vio leer con ese
- * nombre; y, como `función()`, cada función suelta que llama: lo que esa función lee de un campo que
- * recibe no está en este texto, así que la llamada pasa por lo revisado como una ruta más. Va también
- * el texto de las funciones de `handedTo`, que reciben la fila entera y no se cuentan como llamada.
+ * Todo lo que el exporte lee de la fila: lo que la sonda alcanza y lo que nombra su texto, que es
+ * como se ve la rama que depende del valor de un campo. Del texto salen las rutas escritas desde la
+ * fila; como `*.campo`, lo que se lee de otra cosa y la sonda no vio leer con ese nombre; y, como
+ * `función()`, cada función suelta que llama: lo que esa función lee de un campo que recibe no está
+ * en este texto, así que la llamada pasa por lo revisado como una ruta más. Va también el texto de
+ * las funciones de `handedTo`, que reciben la fila entera y no se cuentan como llamada.
  */
 function pathsReadByExport(resource: Exportable, handedTo: RowHandedTo = {}): string[] {
   const probed = pathsProbed(resource);
@@ -454,18 +454,19 @@ function unmarkedPersonColumns(
 }
 
 /**
- * Lo que lee el exporte de cada recurso que declara que no lleva datos personales, revisado ruta por
- * ruta (ADR-120 regla 7). `isPersonColumn` reconoce un dato de persona por cómo se llama: no ve el
- * nombre de alguien bajo `title` o `label`. Por eso la lista es exacta y falla cerrado: una ruta nueva,
- * o un recurso nuevo con `false`, no pasa hasta que alguien lea ese exporte, confirme que no entrega
+ * Lo que lee el exporte de cada recurso que declara que no lleva datos personales, revisado ruta
+ * por ruta. `isPersonColumn` reconoce un dato de persona por cómo se llama: no ve el nombre de
+ * alguien bajo `title` o `label`. Por eso la lista es exacta y falla cerrado: una ruta nueva, o un
+ * recurso nuevo con `false`, no pasa hasta que alguien lea ese exporte, confirme que no entrega
  * nada de una persona y lo sume acá. Va también lo que el exporte le hace al campo
- * (`createdAt.toISOString`), que es como la sonda lo anota, y con `*.` lo que el texto del exporte lee
- * de algo que no es la fila y la sonda no vio leer con ese nombre (`*.key`, de `field.key`; ADR-123
- * regla 14). Y con `()` cada función suelta que el exporte llama (`parseFields()`): lo que esa función
- * hace con el campo que recibe no está en el texto del exporte, así que sumarla acá es haberla leído.
- * Hoy son cinco y ninguna lee nada de una persona: cuatro cambian un código por su etiqueta y
- * `parseFields` valida la definición de los campos de un formulario. Si lo que se suma es de una
- * persona, lo que corresponde es marcar el recurso con `personalData: true`, no esta lista.
+ * (`createdAt.toISOString`), que es como la sonda lo anota, y con `*.` lo que el texto del exporte
+ * lee de algo que no es la fila y la sonda no vio leer con ese nombre (`*.key`, de `field.key`;
+ * ADR-123). Y con `()` cada función suelta que el exporte llama (`parseFields()`): lo que esa
+ * función hace con el campo que recibe no está en el texto del exporte, así que sumarla acá es
+ * haberla leído. Hoy son cinco y ninguna lee nada de una persona: cuatro cambian un código por su
+ * etiqueta y `parseFields` valida la definición de los campos de un formulario. Si lo que se suma
+ * es de una persona, lo que corresponde es marcar el recurso con `personalData: true`, no esta
+ * lista.
  */
 const REVIEWED_PATHS: Record<string, readonly string[]> = {
   alias: ["createdAt", "createdAt.toISOString", "occasionTitle", "path"],
@@ -621,8 +622,8 @@ const REVIEWED_PATHS: Record<string, readonly string[]> = {
 
 /**
  * Las funciones a las que el exporte de un recurso sin la marca le entrega la fila entera, leídas a
- * mano igual que sus rutas (ADR-123 regla 14). Lo que una de ellas lee de la fila se suma a lo que lee
- * el exporte, por su texto: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es una asamblea.
+ * mano igual que sus rutas. Lo que una de ellas lee de la fila se suma a lo que lee el exporte, por
+ * su texto: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es una asamblea.
  */
 const ROW_HANDED_TO: RowHandedTo = {
   convocatorias: [callsResource.exportRow as RowReader],
@@ -686,7 +687,7 @@ interface ProbedRow {
 
 /**
  * Un recurso de mentira que se declara sin datos personales: su clave y lo que su exporte lee de la
- * fila. La marca es obligatoria (ADR-119 regla 9), así que «sin marca» ya solo puede ser un `false`.
+ * fila. La marca es obligatoria (ADR-119), así que «sin marca» ya solo puede ser un `false`.
  */
 function unmarked(key: string, exportRow: (row: ProbedRow) => Record<string, string>): Exportable {
   return { key, personalData: false, exportRow: exportRow as unknown as Exportable["exportRow"] };
@@ -738,7 +739,7 @@ describe("marca de datos personales en el registro del admin", () => {
       "retos",
       "tareas",
     ]);
-    // La junta declara que no lleva datos personales (ADR-036 regla 12: agregados sin nombres).
+    // La junta declara que no lleva datos personales (ADR-036: agregados sin nombres).
     expect(listResources().find((resource) => resource.key === "junta")?.personalData).toBe(false);
   });
 
@@ -765,7 +766,7 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-275, ADR-120 regla 7: los datos de `person` que no se llaman nombre ni correo.
+  // DT-275, ADR-120: los datos de `person` que no se llaman nombre ni correo.
   it("el recorrido ve también el documento, el celular, la fecha de nacimiento y el identificador externo de una persona", () => {
     const found = unmarkedPersonColumns([
       unmarked("con-documento", (row) => ({
@@ -850,7 +851,7 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-303, ADR-123 regla 14: la sonda no sabe qué valores probar, así que sola no llega a la rama que
+  // DT-303, ADR-123: la sonda no sabe qué valores probar, así que sola no llega a la rama que
   // depende del valor de un campo. El texto del exporte sí nombra esa lectura.
   it("una lectura que depende del valor de un campo se ve: el texto del exporte la nombra aunque la sonda no llegue a esa rama", () => {
     const hidden = unmarked("con-valor", (row) => ({

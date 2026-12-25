@@ -24,8 +24,10 @@ export const POWER_SLUGS: Record<Power, string> = {
   ONE_PLAYER_DOWN: "un-jugador-menos",
 };
 
-/** Las reglas de ADR-098 regla 2, confirmadas el 2026-09-28. Cambiar una sube la versión, y cada
- *  resultado con poderes guarda la versión con la que se resolvió. */
+/**
+ * Las reglas de ADR-098, confirmadas el 2026-09-28. Cambiar una sube la versión, y cada
+ *  resultado con poderes guarda la versión con la que se resolvió.
+ */
 export const POWER_RULES = { version: 1, confirmedOn: "2026-09-28" } as const;
 
 /** Cinco tarjetas por equipo, como mucho tres por jornada: el reparto completo es 2/3 o 3/2. */

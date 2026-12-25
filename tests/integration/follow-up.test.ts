@@ -22,8 +22,8 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// La bitácora del CAP (ADR-197 regla 4): la Presidencia asigna un acompañante del CAP a cada comité;
-// el acompañante (o la Presidencia) guarda el plan del mes y una nota por reunión, con las preguntas
+// La bitácora del CAP (ADR-197): la Presidencia asigna un acompañante del CAP a cada comité; el
+// acompañante (o la Presidencia) guarda el plan del mes y una nota por reunión, con las preguntas
 // de plantillas que la Presidencia cambia sin código. Lo escrito guarda las preguntas como estaban.
 
 const guard = (index: number) => tList("T-5129")[index] ?? "";

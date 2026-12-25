@@ -27,7 +27,7 @@ export type TimelineFilter = "ALL" | InteractionKind | { except: readonly Intera
 
 /**
  * La condición de tipo de un filtro. Va en la consulta, antes del tope: descartar en memoria lo que
- * ya se cortó deja vacía una lista que sí tenía filas más atrás (ADR-121 regla 10).
+ * ya se cortó deja vacía una lista que sí tenía filas más atrás (ADR-121).
  */
 function kindMatches(filter: TimelineFilter): SQL | undefined {
   if (filter === "ALL") {
@@ -112,7 +112,7 @@ export async function addNote(
   return insertNote(ctx, { personId, organizationId: null }, body);
 }
 
-/** Nota sobre una organización (ADR-037 regla 6): mismo ciclo que la de una persona. */
+/** Nota sobre una organización: mismo ciclo que la de una persona. */
 export async function addOrganizationNote(
   ctx: CommandContext,
   organizationId: string,
@@ -150,8 +150,8 @@ async function insertNote(
 }
 
 /**
- * Solo su autor edita una nota; queda `editedAt` (02-crm.md, regla 3). Se edita desde la ficha de su
- * persona, que es obligatoria (ADR-122 regla 1): la nota de otra persona responde como una que no
+ * Solo su autor edita una nota; queda `editedAt` (02-crm.md, regla 3). Se edita desde la ficha de
+ * su persona, que es obligatoria (ADR-122): la nota de otra persona responde como una que no
  * existe.
  */
 export async function editNote(

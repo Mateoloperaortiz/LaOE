@@ -168,7 +168,7 @@ test("el hero y Unirse reflejan convocatoria cerrada, prospecto y admisión vige
     await expect(page.getByRole("link", { name: t("T-868") })).toHaveCount(0);
     await page.goto("/");
     await enlacesA(page, t("T-027"), `/f/${admission.slug}`);
-    // Con la convocatoria abierta, el titular es la invitación a postularse (ADR-189 regla 3).
+    // Con la convocatoria abierta, el titular es la invitación a postularse (ADR-189).
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       new RegExp(t("T-025").replace(/[?¿]/g, "\\$&").replace(/\s+/g, "\\s+"), "i"),
       { useInnerText: true },
@@ -204,8 +204,8 @@ for (const width of [360, 390, 768, 1440]) {
         true,
       );
       if (width < 640) {
-        // El titular es un afiche (ADR-189): su texto y su acción caben en la primera pantalla, y el
-        // lado gráfico queda debajo.
+        // El titular es un afiche: su texto y su acción caben en la primera pantalla, y el lado
+        // gráfico queda debajo.
         const acciones = page.locator(
           ".portal-afiche[data-tamano='portada'] .portal-afiche-acciones",
         );

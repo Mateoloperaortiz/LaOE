@@ -25,8 +25,8 @@ import { seedBooster, seedChallenge, seedMember, seedParticipation, seedTerm } f
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Economía de la gamificación (ADR-067 reglas 4 a 6): reserva con cupo, entrega en el ledger,
-// ciclo del booster, liberación, reversión e idempotencia, todo dentro de la transacción.
+// Economía de la gamificación (ADR-067): reserva con cupo, entrega en el ledger, ciclo del booster,
+// liberación, reversión e idempotencia, todo dentro de la transacción.
 
 const db = () => getDb();
 const CAPS = { daily: 20, weekly: 60 };

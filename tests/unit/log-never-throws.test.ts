@@ -10,10 +10,10 @@ import { logger } from "@/shared/log";
 import { QUERY, untyped, VALUE } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
-// DT-390, ADR-128 regla 2: el registro no lanza por lo que le piden anotar. Lanzaba con un `Error` cuyo
-// `message` no es un texto cuando `DATABASE_URL` está escrita, que en producción es siempre: el recorte
-// de los nombres de la conexión configurada le pedía `includes` a un número, a un objeto o a un nulo.
-// La suite unitaria corre sin esa variable, así que cada prueba la escribe.
+// DT-390, ADR-128: el registro no lanza por lo que le piden anotar. Lanzaba con un `Error` cuyo
+// `message` no es un texto cuando `DATABASE_URL` está escrita, que en producción es siempre: el
+// recorte de los nombres de la conexión configurada le pedía `includes` a un número, a un objeto o
+// a un nulo. La suite unitaria corre sin esa variable, así que cada prueba la escribe.
 
 const USER = "usuario_sintetico";
 const DATABASE = "base_sintetica";
@@ -386,8 +386,8 @@ function rawLines(run: () => void): string[] {
   return lines;
 }
 
-// DT-399, ADR-129 regla 5: un símbolo donde va el mensaje. Pino lo pasaba tal cual a la línea, que
-// salía con `"msg":undefined` y dejaba de ser JSON.
+// DT-399, ADR-129: un símbolo donde va el mensaje. Pino lo pasaba tal cual a la línea, que salía
+// con `"msg":undefined` y dejaba de ser JSON.
 describe("un símbolo donde va el mensaje de la línea", () => {
   it("se escribe como su texto, y la línea sigue siendo JSON", () => {
     const lines = rawLines(() => {
@@ -420,8 +420,8 @@ describe("un símbolo donde va el mensaje de la línea", () => {
   });
 });
 
-// DT-394, ADR-129 regla 6: lo que el registro todavía podía lanzar. `logger.child` lanzaba si lo que
-// le piden fijar no se deja leer: pino lo serializa al crear el hijo, y por ahí no pasa ningún paso
+// DT-394, ADR-129: lo que el registro todavía podía lanzar. `logger.child` lanzaba si lo que le
+// piden fijar no se deja leer: pino lo serializa al crear el hijo, y por ahí no pasa ningún paso
 // propio. Y `errorCode` y `carriesQueryError`, que no escriben nada, leían el error sin red.
 describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   /** `logger.child` sin los tipos de pino, que no admiten cualquier cosa por lo que se fija. */

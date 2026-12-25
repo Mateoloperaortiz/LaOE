@@ -15,16 +15,17 @@ import { type ClosingWorld, closingWorld, type Profile } from "../helpers/closin
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// La causal con que queda guardada la baja de quien el cierre de permanencia saca de la OE (DT-398;
-// ADR-060 regla 3). Es lo que queda en `membership.endReason`, y de ahí cuelga si la persona puede
-// volver: a quien sale con `EXPULSION` no lo reactiva la Persona 360 ni lo devuelve el roster. Va por
-// el camino de verdad, contra Postgres: el cierre propone, GH confirma, cambian los hechos, GH aplica el
-// cierre y el trabajo del outbox ejecuta las decisiones.
+// La causal con que queda guardada la baja de quien el cierre de permanencia saca de la OE
+// (ADR-060). Es lo que queda en `membership.endReason`, y de ahí cuelga si la persona puede volver:
+// a quien sale con `EXPULSION` no lo reactiva la Persona 360 ni lo devuelve el roster. Va por el
+// camino de verdad, contra Postgres: el cierre propone, GH confirma, cambian los hechos, GH aplica
+// el cierre y el trabajo del outbox ejecuta las decisiones.
 //
-// Hay dos fuentes de «por qué sale» y no dicen siempre lo mismo. El motivo de la propuesta se guarda con
-// la decisión al confirmar (ADR-128 regla 1) y no cambia después. La causal la decide `applyDecisions`
-// sobre el snapshot que el cierre congela al aplicar, que se recalcula con los hechos de ese momento.
-// Cuál de las dos manda es la decisión abierta 80: acá queda fijado lo que pasa hoy.
+// Hay dos fuentes de «por qué sale» y no dicen siempre lo mismo. El motivo de la propuesta se
+// guarda con la decisión al confirmar (ADR-128) y no cambia después. La causal la decide
+// `applyDecisions` sobre el snapshot que el cierre congela al aplicar, que se recalcula con los
+// hechos de ese momento. Cuál de las dos manda es la decisión abierta 80: acá queda fijado lo que
+// pasa hoy.
 
 /** Cómo queda la membresía cuando el trabajo del cierre termina: activa, o de baja con su causal. */
 type Outcome = "ACTIVE" | "PERMANENCE" | "EXPULSION";
@@ -287,8 +288,8 @@ describe("la causal con que queda la baja de quien el cierre de permanencia saca
     expect(await outcomeOf(adjusted)).toBe("PERMANENCE");
     expect(await outcomeOf(sanctionedLater)).toBe("EXPULSION");
 
-    // Quien quedó confirmado por sanciones y salió por permanencia puede volver; quien quedó confirmado
-    // por quedarse sin comité y salió expulsado, no (Regl. art. 61.3; ADR-060 regla 3).
+    // Quien quedó confirmado por sanciones y salió por permanencia puede volver; quien quedó
+    // confirmado por quedarse sin comité y salió expulsado, no (Regl. art. 61.3; ADR-060).
     await reactivateMembershipAs(w.actor, revoked, { reason: "Pidió volver" });
     expect(await outcomeOf(revoked)).toBe("ACTIVE");
     await expect(

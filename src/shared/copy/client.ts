@@ -27,7 +27,7 @@ export function tList<const Code extends ClientCopyCode>(code: Code): ClientCopy
   return splitCopyList(textosCliente[code]) as ClientCopyList<Code>;
 }
 
-/** Las etiquetas de un enum por valor, como `tLabels` de `@/shared/copy` (ADR-126 regla 3). */
+/** Las etiquetas de un enum por valor, como `tLabels` de `@/shared/copy` (ADR-126). */
 export function tLabels<const Code extends ClientCopyCode, const Values extends readonly string[]>(
   code: Code,
   values: Values & PairedWithList<ClientCopyList<Code>, Values>,

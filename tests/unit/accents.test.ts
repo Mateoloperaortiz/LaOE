@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { stripAccents } from "@/shared/lib/accents";
 
-// DT-074 y DT-332 (ADR-122 regla 11, ADR-123 regla 18): la función única de quitar acentos, que quita
-// un solo conjunto, toda marca. Acá queda qué texto sale distinto de como salía en los sitios que
-// quitaban solo el bloque U+0300 a U+036F o los diacríticos, y cuál sale igual que antes en los ocho.
-// Lo que hace con ella cada sitio está en `accent-stripping.test.ts`.
+// DT-074 y DT-332 (ADR-122, ADR-123): la función única de quitar acentos, que quita un solo
+// conjunto, toda marca. Acá queda qué texto sale distinto de como salía en los sitios que quitaban
+// solo el bloque U+0300 a U+036F o los diacríticos, y cuál sale igual que antes en los ocho. Lo que
+// hace con ella cada sitio está en `accent-stripping.test.ts`.
 
 const ARROW = "\u20d7";
 const VARIANT = "\ufe0f";

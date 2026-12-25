@@ -425,7 +425,7 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
         id: `${prefix}-asistencia`,
         reason: "NOTA_INTERNA_SECRETA",
       });
-      // El libro es el único escritor de los movimientos, también en pruebas (ADR-119 regla 8).
+      // El libro es el único escritor de los movimientos, también en pruebas (ADR-119).
       await runCommand({ personId: other, ip: null }, (ctx) =>
         adjustPoints(ctx, { personId: who, termId, points: 1, reason: "NOTA_INTERNA_SECRETA" }),
       );

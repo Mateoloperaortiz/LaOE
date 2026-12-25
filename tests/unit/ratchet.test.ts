@@ -11,9 +11,9 @@ import {
   sourcePaths,
 } from "../helpers/ratchet";
 
-// El andamio que comparten los trinquetes (DT-400, ADR-129 regla 12). Cada trinquete prueba lo suyo
-// en su archivo; acá queda lo que repetían, para que un cambio en el andamio caiga una vez y con su
-// nombre, y no en cinco pruebas que vigilan otra cosa.
+// El andamio que comparten los trinquetes (ADR-129). Cada trinquete prueba lo suyo en su archivo;
+// acá queda lo que repetían, para que un cambio en el andamio caiga una vez y con su nombre, y no
+// en cinco pruebas que vigilan otra cosa.
 
 const REASON = "Es una razón escrita en una frase, con más de cuarenta letras y su punto.";
 

@@ -8,10 +8,11 @@ import { DomainError } from "@/shared/lib/errors";
 import { institutionalDirectoryEntry, organization, organizationContact } from "../schema";
 import { createExternalContact, createOrganization, externalContactSchema } from "./organizations";
 
-// El directorio institucional (ADR-197 regla 3): las personas de la universidad con las que trabaja la
-// OE, sobre las organizaciones «Unidad EAFIT» del CRM y sus contactos. Lo edita la Presidencia y lo ve
+// El directorio institucional (ADR-197): las personas de la universidad con las que trabaja la OE,
+// sobre las organizaciones «Unidad EAFIT» del CRM y sus contactos. Lo edita la Presidencia y lo ve
 // toda la OE en Mi OE. Solo lleva datos de trabajo: nombre, cargo, dependencia, funciones y qué
-// solicitudes atiende; nunca el correo ni el teléfono. La foto, solo con la autorización de la persona.
+// solicitudes atiende; nunca el correo ni el teléfono. La foto, solo con la autorización de la
+// persona.
 
 const guard = (index: number) => tList("T-5143")[index] ?? "";
 
@@ -68,7 +69,7 @@ const directoryEntryInputSchema = z.object({
 });
 type DirectoryEntryInput = z.input<typeof directoryEntryInputSchema>;
 
-/** Lo que el directorio dice de una persona; la foto exige su autorización (ADR-197 regla 3). */
+/** Lo que el directorio dice de una persona; la foto exige su autorización. */
 async function saveDirectoryEntry(
   ctx: CommandContext,
   contactId: string,

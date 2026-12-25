@@ -201,7 +201,7 @@ describe("salida, reactivación y anonimización", () => {
 
   it("quien vuelve de licencia pasando por honorario retoma la condición que tenía (ADR-118 regla 8)", async () => {
     const actual = await seedTerm();
-    // Salió como nueva y sin prueba: con una prueba guardada no pasaría a honoraria (ADR-120 regla 4).
+    // Salió como nueva y sin prueba: con una prueba guardada no pasaría a honoraria (ADR-120).
     const { previo, personId, saved } = await onLeaveWithProbation("honoraria@eafit.edu.co", false);
     expect((await honoraryFacts(personId)).benefitsBlocked).toBe(false);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -233,8 +233,8 @@ describe("salida, reactivación y anonimización", () => {
     );
   });
 
-  // ADR-120 regla 4: la prueba con la que alguien salió a licencia sigue siendo prueba para el paso
-  // a honorario (ADR-061 regla 2), aunque en el semestre vigente no tenga ninguna fila (DT-247).
+  // ADR-120: la prueba con la que alguien salió a licencia sigue siendo prueba para el paso a
+  // honorario (ADR-061), aunque en el semestre vigente no tenga ninguna fila.
   it("quien salió a licencia en prueba en un semestre anterior no pasa a honorario", async () => {
     await seedTerm();
     const { personId, saved, conditions, previo } =
@@ -288,9 +288,9 @@ describe("salida, reactivación y anonimización", () => {
     expect(await elegible(personId)).toBe(false);
   });
 
-  // ADR-120 regla 4, lo que no cambia: quien ya es honorario con una prueba guardada, porque pasó
-  // antes de esa regla, la conserva y la retoma al volver a activo (ADR-118 regla 8). El estado se
-  // siembra directo: el comando ya no deja llegar a él.
+  // ADR-120, lo que no cambia: quien ya es honorario con una prueba guardada, porque pasó antes de
+  // esa regla, la conserva y la retoma al volver a activo (ADR-118). El estado se siembra directo:
+  // el comando ya no deja llegar a él.
   it("quien ya es honorario con una prueba guardada la retoma al volver a activo", async () => {
     const actual = await seedTerm();
     const { previo, personId, saved, conditions } =
@@ -318,10 +318,10 @@ describe("salida, reactivación y anonimización", () => {
     );
   });
 
-  // Conducta de hoy, sin elegir (decisión abierta 62): ni la baja ni la reactivación tocan la
-  // condición guardada, y la regla 4 de ADR-120 solo la mira en quien está en licencia. Quien salió
-  // en prueba, fue dado de baja y volvió queda activo con esa prueba todavía guardada y sin retomar,
-  // y así pasa a honorario.
+  // Conducta de hoy, sin elegir: ni la baja ni la reactivación tocan la condición guardada, y la
+  // regla 4 de ADR-120 solo la mira en quien está en licencia. Quien salió en prueba, fue dado de
+  // baja y volvió queda activo con esa prueba todavía guardada y sin retomar, y así pasa a
+  // honorario.
   it("quien salió a licencia en prueba, fue dado de baja y volvió pasa a honorario con la prueba sin retomar (decisión abierta 62)", async () => {
     await seedTerm();
     const { personId, saved } = await onLeaveWithProbation("rodeo@eafit.edu.co");
@@ -356,7 +356,7 @@ describe("salida, reactivación y anonimización", () => {
     expect(await saved()).toBeNull();
   });
 
-  // Conducta de hoy, sin elegir: depende de que haya huecos entre términos (decisión abierta 27).
+  // Conducta de hoy, sin elegir: depende de que haya huecos entre términos.
   it("volver de licencia un día sin semestre vigente pierde la condición guardada (decisión abierta 27)", async () => {
     const { previo, personId, saved, conditions } =
       await onLeaveWithProbation("hueco@eafit.edu.co");
@@ -531,7 +531,7 @@ describe("comités del término", () => {
 
   it("exige entre 1 y 3 comités para activos, un General por comité y cierra lo que ya no figura", async () => {
     const termId = await seedTerm();
-    // Veteranos: un nuevo no recibe cargo de mesa sin aval (ADR-060 regla 11).
+    // Veteranos: un nuevo no recibe cargo de mesa sin aval (ADR-060).
     const personId = await seedVeteran("uno@eafit.edu.co");
     const other = await seedVeteran("dos@eafit.edu.co");
     const ids = await Promise.all(["a3", "pixel", "ius", "eco"].map((slug) => seedCommittee(slug)));

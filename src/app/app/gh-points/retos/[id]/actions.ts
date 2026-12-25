@@ -17,8 +17,8 @@ import {
 } from "@/modules/participation";
 import { DomainError } from "@/shared/lib/errors";
 
-// Entregas del miembro (ADR-067 reglas 4 y 5): validación zod, sesión propia y respuesta
-// serializable sin filas de la base. El requestId hace el replay idempotente.
+// Entregas del miembro (ADR-067): validación zod, sesión propia y respuesta serializable sin filas
+// de la base. El requestId hace el replay idempotente.
 
 const idSchema = z.string().regex(/^[a-z0-9]{10,40}$/);
 

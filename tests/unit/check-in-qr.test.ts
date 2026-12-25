@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { checkInPathFrom } from "@/shared/lib/occasion-public-id";
 
-// El lector de «Asistencia» en Mi OE (ADR-160 regla 4): de un QR solo sale el camino de registro de
-// una ocasión, y siempre en la casa donde se leyó.
+// El lector de «Asistencia» en Mi OE (ADR-160): de un QR solo sale el camino de registro de una
+// ocasión, y siempre en la casa donde se leyó.
 
 const ORIGIN = "https://casa.example";
 

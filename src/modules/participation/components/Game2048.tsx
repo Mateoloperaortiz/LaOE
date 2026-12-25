@@ -153,7 +153,7 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
   }, [initial.open]);
 
   // Una negativa de la casa suelta la partida del tablero y deja «Empezar una partida». Cuál la
-  // suelta lo decide `game2048ReleasedBy`: hoy, todas (ADR-123 regla 10).
+  // suelta lo decide `game2048ReleasedBy`: hoy, todas (ADR-123).
   function fail(reason: Game2048Denial) {
     setMessage(t(ERROR_COPY[reason]));
     if (game2048ReleasedBy(reason)) {
@@ -239,7 +239,7 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
 
   // «Seguir» sobre un tablero retomado que ya terminó (su cierre no llegó a la casa y la persona
   // recargó): ninguna jugada lo cierra, así que se cierra acá, como lo habría cerrado su última
-  // jugada (ADR-122 regla 15). Qué responde la casa al cerrar no cambia.
+  // jugada (ADR-122). Qué responde la casa al cerrar no cambia.
   function keepGoing() {
     if (!live) return;
     setResuming(false);

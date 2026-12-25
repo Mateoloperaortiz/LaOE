@@ -51,8 +51,8 @@ function tooManyFailures(ip: string | null | undefined, now: Date): boolean {
 
 function countFailure(ip: string | null | undefined, now: Date): void {
   if (!ip) return;
-  // Al anotar un fallo se sueltan las IP cuyos fallos ya salieron de la ventana (ADR-122 regla 10):
-  // la que fallaba y no volvía dejaba su entrada hasta el reinicio.
+  // Al anotar un fallo se sueltan las IP cuyos fallos ya salieron de la ventana (ADR-122): la que
+  // fallaba y no volvía dejaba su entrada hasta el reinicio.
   for (const [other, times] of failuresByIp) {
     if (recentFailures(times, now).length === 0) failuresByIp.delete(other);
   }
@@ -66,9 +66,11 @@ export type EnterHubResult =
    *  como fallo. */
   | { ok: false; reason: "TERMS"; version: number; message: string };
 
-/** Busca el equipo del código entre las competencias en vivo con apuestas. El capitán no elige su
+/**
+ * Busca el equipo del código entre las competencias en vivo con apuestas. El capitán no elige su
  *  equipo: así nadie bloquea el código de otro a punta de intentos. La primera vez, el equipo tiene
- *  que aceptar las instrucciones del hub: `accept` trae la versión que leyó (ADR-099). */
+ *  que aceptar las instrucciones del hub: `accept` trae la versión que leyó.
+ */
 export async function enterHub(
   ctx: CommandContext,
   rawCode: string,
@@ -164,9 +166,11 @@ export interface HubTeam {
   color: string | null;
 }
 
-/** El equipo de la sesión, si todavía vale: equipo activo, mismo código, instrucciones vigentes
- *  aceptadas (ADR-099) y competencia en vivo con apuestas. Si no, `null` y el hub vuelve a pedir el
- *  código. */
+/**
+ * El equipo de la sesión, si todavía vale: equipo activo, mismo código, instrucciones vigentes
+ *  aceptadas y competencia en vivo con apuestas. Si no, `null` y el hub vuelve a pedir el
+ *  código.
+ */
 export async function getHubTeam(
   session: HubSession | null,
   exec: Executor = getDb(),

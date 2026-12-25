@@ -8,10 +8,10 @@ import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 
-// La pantalla de error de cada área (ADR-122 regla 19): un error en una página de /admin o de /app se
+// La pantalla de error de cada área (ADR-122): un error en una página de /admin o de /app se
 // muestra dentro del área, con su navegación. No hay una ruta de prueba que lance al renderizar: el
-// error se provoca con lo que hoy sí cae a la pantalla de error, un formulario directo cuya acción no
-// llega a la casa (DT-256, inciso a, que espera la decisión abierta 47). Cuando esos formularios
+// error se provoca con lo que hoy sí cae a la pantalla de error, un formulario directo cuya acción
+// no llega a la casa (DT-256, inciso a, que espera la decisión abierta 47). Cuando esos formularios
 // aguanten el rechazo, este spec necesita otro disparador.
 //
 // Cada área lleva dos casos de «Intentar de nuevo». Con la red de vuelta, la página vuelve. Con la red

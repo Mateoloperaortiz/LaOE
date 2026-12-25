@@ -23,8 +23,8 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// La bitácora del CAP (ADR-197 regla 4): la Presidencia asigna el acompañante de un comité, escribe el
-// plan del mes y cambia las preguntas de la nota de reunión. El miembro de pruebas es Presidencia y está
+// La bitácora del CAP (ADR-197): la Presidencia asigna el acompañante de un comité, escribe el plan
+// del mes y cambia las preguntas de la nota de reunión. El miembro de pruebas es Presidencia y está
 // en el CAP solo durante la prueba.
 
 const marca = randomBytes(3).toString("hex");

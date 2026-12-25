@@ -9,14 +9,14 @@ import { seedConsent, seedMember } from "../factories";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (DT-226 incisos b y e, ADR-121
-// regla 11). El layout y cada página se llaman como funciones contra Postgres y se cuenta lo que
-// mandan; solo se reemplaza quién tiene la sesión. Es la cuenta de esas funciones, no la de un request
-// entero: los componentes async que devuelven no corren acá. Tampoco hay render de servidor, así que
-// lo que React comparte dentro de un request (`cache`) no se ve en estas cuentas: eso lo cuenta
-// `render-shared-reads.test.ts`, en un proceso con el servidor de componentes. Acá queda lo que la
-// página se ahorra pasando el término que ya leyó, y que fuera de un render y dentro de una
-// transacción nada queda guardado.
+// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (DT-226 incisos b y e,
+// ADR-121). El layout y cada página se llaman como funciones contra Postgres y se cuenta lo que
+// mandan; solo se reemplaza quién tiene la sesión. Es la cuenta de esas funciones, no la de un
+// request entero: los componentes async que devuelven no corren acá. Tampoco hay render de
+// servidor, así que lo que React comparte dentro de un request (`cache`) no se ve en estas cuentas:
+// eso lo cuenta `render-shared-reads.test.ts`, en un proceso con el servidor de componentes. Acá
+// queda lo que la página se ahorra pasando el término que ya leyó, y que fuera de un render y
+// dentro de una transacción nada queda guardado.
 
 const session = vi.hoisted(() => ({ actor: null as unknown }));
 

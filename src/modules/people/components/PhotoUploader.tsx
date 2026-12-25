@@ -7,8 +7,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 
-// Foto propia (ADR-034 regla 8): selección local → confirmación explícita → subida directa al bucket
-// (`uploadToBucket`, ADR-121 regla 14). El servidor vuelve a comprobar su propiedad.
+// Foto propia (ADR-034): selección local → confirmación explícita → subida directa al bucket
+// (`uploadToBucket`, ADR-121). El servidor vuelve a comprobar su propiedad.
 
 type Labels = {
   field: string;

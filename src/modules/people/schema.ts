@@ -27,7 +27,7 @@ export const membershipStatus = pgEnum("membership_status", [
   "HONORARY",
   "INACTIVE",
 ]);
-// La expulsión y la pérdida de la calidad de estudiante son causales propias (ADR-060 regla 3).
+// La expulsión y la pérdida de la calidad de estudiante son causales propias (ADR-060).
 export const membershipEndReason = pgEnum("membership_end_reason", [
   "GRADUATION",
   "RESIGNATION",
@@ -36,7 +36,7 @@ export const membershipEndReason = pgEnum("membership_end_reason", [
   "STUDENT_STATUS_LOST",
   "OTHER",
 ]);
-// ON_TRIAL: comité creado o reactivado en su periodo de prueba (Regl. art. 25; ADR-060 regla 8).
+// ON_TRIAL: comité creado o reactivado en su periodo de prueba (Regl. art. 25; ADR-060).
 export const committeeStatus = pgEnum("committee_status", ["ACTIVE", "INACTIVE", "ON_TRIAL"]);
 export const consentPurpose = pgEnum("consent_purpose", [
   "MEMBERSHIP",
@@ -85,7 +85,7 @@ export const person = pgTable(
     sessionsRevokedAt: timestampTz(),
     deletionRequestedAt: timestampTz(),
     anonymizedAt: timestampTz(),
-    // La actividad en la capa social se ve solo si la persona la prende (ADR-175 regla 1).
+    // La actividad en la capa social se ve solo si la persona la prende (ADR-175).
     socialVisible: boolean().notNull().default(false),
     legacyId: text(), // id de Member en GHPOINTS
     createdAt: createdAt(),
@@ -127,16 +127,16 @@ export const consent = pgTable(
 );
 
 // Catálogo de cargos de la mesa directiva de un macroevento (Regl. art. 42 a 44; Est. art. 52 a 56;
-// ADR-060 regla 9), sembrado por la migración 0022.
+// ADR-060), sembrado por la migración 0022.
 export const macroeventRole = pgTable("macroevent_role", {
   code: text().primaryKey(),
   label: text().notNull(),
   sortOrder: integer().notNull().default(0),
 });
 
-// Cargo de junta o de GH, visible y con historia; el líder de comité es roleCode = GENERAL (ADR-034).
-// Un MACROEVENT_DIRECTOR lleva la edición y el cargo del catálogo, con titular y codirección
-// (ADR-060 regla 9); los índices no nombran el valor nuevo del enum: la edición ya lo implica.
+// Cargo de junta o de GH, visible y con historia; el líder de comité es roleCode = GENERAL. Un
+// MACROEVENT_DIRECTOR lleva la edición y el cargo del catálogo, con titular y codirección; los
+// índices no nombran el valor nuevo del enum: la edición ya lo implica.
 export const appointment = pgTable(
   "appointment",
   {
@@ -176,7 +176,7 @@ export const appointment = pgTable(
 
 // Condición de la persona en un término: periodo de prueba (umbral 80 %). Sin comité aplica a todos
 // sus comités (la carga el roster o ADMIN); con comité, solo a ese (la escribe el cierre para el
-// comité donde quedó en la banda, o ADMIN eligiéndolo): la categoría es por comité (ADR-060 regla 2).
+// comité donde quedó en la banda, o ADMIN eligiéndolo): la categoría es por comité.
 export const membershipTerm = pgTable(
   "membership_term",
   {
@@ -196,7 +196,7 @@ export const membershipTerm = pgTable(
     resumedTransfer: boolean().notNull().default(false),
     reason: text(),
     decidedById: text().references(() => person.id, { onDelete: "set null" }),
-    /** Constancia de que se verificaron los requisitos académicos del término, sin promedio ni materias (ADR-060 regla 13). */
+    /** Constancia de que se verificaron los requisitos académicos del término, sin promedio ni materias. */
     academicVerifiedOn: date({ mode: "string" }),
     academicVerifiedById: text().references(() => person.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -233,7 +233,7 @@ export const membership = pgTable(
       .notNull()
       .references(() => term.id),
     lastTermId: text().references(() => term.id),
-    // Regreso previsto de una licencia (Est. art. 5.4: máximo un año; ADR-060 regla 10); null fuera de ella.
+    // Regreso previsto de una licencia (Est. art. 5.4: máximo un año; ADR-060); null fuera de ella.
     leaveUntil: date({ mode: "string" }),
     leaveCondition: jsonb().$type<LeaveCondition[]>(),
     endedAt: timestampTz(),
@@ -301,9 +301,10 @@ export const committee = pgTable(
 );
 
 // Catálogo de cargos dentro del comité (ADR-029, ADR-058): cuáles son dirección, cuáles no pueden
-// faltar en un comité y qué capacidades habilita cada uno (vocabulario cerrado en domain/capabilities.ts).
-// Un cargo retirado (ADR-060 regla 4) no se ofrece al nombrar; los vivos que lo tengan siguen hasta
-// cerrarse y el roster lo traduce al que lo reemplaza (Publicidad → Mercadeo desde los Estatutos 2026).
+// faltar en un comité y qué capacidades habilita cada uno (vocabulario cerrado en
+// domain/capabilities.ts). Un cargo retirado no se ofrece al nombrar; los vivos que lo tengan
+// siguen hasta cerrarse y el roster lo traduce al que lo reemplaza (Publicidad → Mercadeo desde los
+// Estatutos 2026).
 export const committeeRole = pgTable("committee_role", {
   code: text().primaryKey(),
   label: text().notNull(),
@@ -328,8 +329,8 @@ export const committeeMembership = pgTable(
     termId: text()
       .notNull()
       .references(() => term.id),
-    // Cargo principal derivado de `committee_role_assignment` (ADR-058): el vivo de menor orden, o
-    // MIEMBRO si no hay ninguno. Lo recalcula cada escritura; los cargos completos viven abajo.
+    // Cargo principal derivado de `committee_role_assignment`: el vivo de menor orden, o MIEMBRO si
+    // no hay ninguno. Lo recalcula cada escritura; los cargos completos viven abajo.
     roleCode: text()
       .notNull()
       .default("MIEMBRO")
@@ -349,10 +350,10 @@ export const committeeMembership = pgTable(
   ],
 );
 
-// Cargos asignados a una pertenencia (ADR-058): titular o codirección por cargo, con inicio y fin.
-// `personId`, `committeeId` y `termId` se copian de la pertenencia para que los índices únicos vivan
-// en la base: un titular y una codirección por cargo, comité y término, y sin cargo repetido en la
-// misma pertenencia.
+// Cargos asignados a una pertenencia: titular o codirección por cargo, con inicio y fin.
+// `personId`, `committeeId` y `termId` se copian de la pertenencia para que los índices únicos
+// vivan en la base: un titular y una codirección por cargo, comité y término, y sin cargo repetido
+// en la misma pertenencia.
 export const committeeRoleAssignment = pgTable(
   "committee_role_assignment",
   {
@@ -393,7 +394,7 @@ export const committeeRoleAssignment = pgTable(
 );
 
 // Etiquetas y segmentos describen personas, no las deciden (02-crm.md). Viven aquí y no en `crm`
-// porque el listado y los exportes de personas los necesitan y `people` no depende de `crm` (ADR-034).
+// porque el listado y los exportes de personas los necesitan y `people` no depende de `crm`.
 export const tag = pgTable(
   "tag",
   {
@@ -430,7 +431,7 @@ export const segment = pgTable("segment", {
   updatedAt: updatedAt(),
 });
 
-// Aval personal de la VP de GH para postularse a una mesa (ADR-195, A3).
+// Aval personal de la VP de GH para postularse a una mesa (ADR-195).
 export const candidacyApproval = pgTable(
   "candidacy_approval",
   {
@@ -467,10 +468,10 @@ export const candidacyApproval = pgTable(
   ],
 );
 
-// Faltas y sanciones del Reglamento (cap. 9 y Anexo 1; ADR-060 regla 6): un llamado de atención
-// suspende derechos y beneficios 7 días y una falta leve 20; una suspensión explícita dura hasta un
-// mes; una falta grave no suspende pero advierte de expulsión; la inhabilidad para cargos dura un año;
-// toda falta vence al año. Las fechas derivadas se calculan en domain/sanction-pure.ts al registrar.
+// Faltas y sanciones del Reglamento (cap. 9 y Anexo 1; ADR-060): un llamado de atención suspende
+// derechos y beneficios 7 días y una falta leve 20; una suspensión explícita dura hasta un mes; una
+// falta grave no suspende pero advierte de expulsión; la inhabilidad para cargos dura un año; toda
+// falta vence al año. Las fechas derivadas se calculan en domain/sanction-pure.ts al registrar.
 export const sanctionKind = pgEnum("sanction_kind", [
   "WARNING",
   "MINOR",
@@ -526,11 +527,11 @@ export const sanction = pgTable(
     revokedAt: timestampTz(),
     revokedById: text().references(() => person.id, { onDelete: "set null" }),
     revokeReason: text(),
-    /** Las que ya existían quedan avaladas: nada cambia para ellas (ADR-196 regla 1). */
+    /** Las que ya existían quedan avaladas: nada cambia para ellas. */
     status: sanctionStatus().notNull().default("APPROVED"),
     decidedAt: timestampTz(),
     decidedById: text().references(() => person.id, { onDelete: "set null" }),
-    /** Si decidió la titular de la VP de GH o la Presidencia que la suple (ADR-195 regla 2). */
+    /** Si decidió la titular de la VP de GH o la Presidencia que la suple. */
     decidedAs: text(),
     decisionNote: text().notNull().default(""),
     createdAt: createdAt(),
@@ -564,7 +565,7 @@ export const sanction = pgTable(
 );
 
 // Representante y suplente de cada comité ante la Asamblea Directiva (Est. art. 16.2 y 33.3; Regl.
-// art. 14; ADR-060 regla 7): miembros activos del comité en el término, uno por rol.
+// art. 14; ADR-060): miembros activos del comité en el término, uno por rol.
 export const representativeRole = pgEnum("representative_role", ["TITULAR", "SUPLENTE"]);
 
 export const committeeRepresentative = pgTable(
@@ -721,8 +722,8 @@ export const mentorship = pgTable(
   ],
 );
 
-// El calendario de la junta (ADR-197 regla 6): las reuniones de la junta y las fechas clave de cada
-// cargo, sincronizadas con el Google Calendar de la junta. `origin` dice dónde nació cada fecha, que es
+// El calendario de la junta (ADR-197): las reuniones de la junta y las fechas clave de cada cargo,
+// sincronizadas con el Google Calendar de la junta. `origin` dice dónde nació cada fecha, que es
 // donde se edita; quitar una fecha la marca y no la borra, para poder quitarla también en Google.
 export const boardCalendarEvent = pgTable(
   "board_calendar_event",

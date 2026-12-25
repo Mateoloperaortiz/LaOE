@@ -5,9 +5,9 @@ import { DocumentUploader } from "@/modules/content/components/DocumentUploader"
 import { DOCUMENT_KINDS } from "@/modules/content/domain/documents-pure";
 import { tLabels, tList } from "@/shared/copy";
 
-// El selector de tipo de la subida de normativa (DT-368, ADR-126 regla 5). El componente es de
-// cliente y recibe las etiquetas por props: acá queda qué pieza de T-394 muestra cada tipo y que un
-// código sin etiqueta se muestra tal cual, que es el respaldo de hoy (decisión abierta 75).
+// El selector de tipo de la subida de normativa (ADR-126). El componente es de cliente y recibe las
+// etiquetas por props: acá queda qué pieza de T-394 muestra cada tipo y que un código sin etiqueta
+// se muestra tal cual, que es el respaldo de hoy.
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 

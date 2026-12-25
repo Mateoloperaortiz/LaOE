@@ -89,9 +89,9 @@ export const workGroupMembershipChanged = defineEvent(
 );
 
 /**
- * Una inscripción aceptada a una convocatoria interna no pudo entrar a su grupo: la condición cambió
- * entre aceptar y el trabajo que agrega (ADR-116 regla 7). `reason` es el motivo que dio el dominio, ya
- * redactado; crm abre con él la tarea para GH.
+ * Una inscripción aceptada a una convocatoria interna no pudo entrar a su grupo: la condición
+ * cambió entre aceptar y el trabajo que agrega (ADR-116). `reason` es el motivo que dio el dominio,
+ * ya redactado; crm abre con él la tarea para GH.
  */
 export const groupAdmissionFailed = defineEvent(
   "work-group-admission.failed",

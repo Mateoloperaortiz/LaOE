@@ -9,8 +9,8 @@ import { FilePicker, type FilePickerLabels } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
 import { uploadErrorMessage } from "@/shared/ui/upload-error";
 
-// Subida directa al bucket (ADR-022) por `uploadToBucket` (ADR-121 regla 14): presign → POST al
-// bucket → confirm. Los bytes no pasan por la app.
+// Subida directa al bucket (ADR-022) por `uploadToBucket` (ADR-121): presign → POST al bucket →
+// confirm. Los bytes no pasan por la app.
 
 type Labels = FilePickerLabels & {
   button: string;

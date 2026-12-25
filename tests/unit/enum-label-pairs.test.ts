@@ -18,15 +18,15 @@ import {
   ZIP_PAIRS,
 } from "./enum-label-pairs.table";
 
-// La red de la migración de las etiquetas por valor (DT-011, spec #242, ADR-126 regla 1). Hoy el
-// código lee la etiqueta de un valor por su posición en una lista del catálogo de textos: el
-// `indexOf` del valor en su enum va de subíndice de la lista. Esta prueba fija, par por par, qué
-// posición literal le toca a cada valor, para que pasar a leer por valor no cambie ninguna
-// etiqueta. Compara posiciones y no redacciones: lo que no puede ver es que alguien reordene las
-// piezas de una lista en docs/14-copy-y-textos.md, porque la prueba y el código leen la misma
-// lista (DT-365). La fila que una migración deja sin copia local pierde ese archivo de `copies`.
-// Las constantes que guardan a mano la posición de cada valor no llevan `indexOf` y van en su
-// propia tabla, `INDEX_PAIRS`: la migración de la spec no las toca (DT-366).
+// La red de la migración de las etiquetas por valor (DT-011, spec #242, ADR-126). Hoy el código lee
+// la etiqueta de un valor por su posición en una lista del catálogo de textos: el `indexOf` del
+// valor en su enum va de subíndice de la lista. Esta prueba fija, par por par, qué posición literal
+// le toca a cada valor, para que pasar a leer por valor no cambie ninguna etiqueta. Compara
+// posiciones y no redacciones: lo que no puede ver es que alguien reordene las piezas de una lista
+// en docs/14-copy-y-textos.md, porque la prueba y el código leen la misma lista. La fila que una
+// migración deja sin copia local pierde ese archivo de `copies`. Las constantes que guardan a mano
+// la posición de cada valor no llevan `indexOf` y van en su propia tabla, `INDEX_PAIRS`: la
+// migración de la spec no las toca.
 
 const ONE_TO_ONE = [...PAIRS, ...UNSEEN_PAIRS];
 const JOBS = "src/modules/crm/jobs.ts";
@@ -379,7 +379,7 @@ describe("las constantes que guardan la posición de cada valor", () => {
       "T-2473 × FAMILY_INDEX de src/app/app/gh-points/coleccion/page.tsx",
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
     ]);
-    // Eran cuatro con el de T-801, que dejó la pestaña de permanencia (ADR-128 regla 1).
+    // Eran cuatro con el de T-801, que dejó la pestaña de permanencia (ADR-128).
     expect(UNEVEN_PAIRS.length + uneven.length).toBe(2);
     expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
   });

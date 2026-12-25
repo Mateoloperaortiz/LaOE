@@ -20,9 +20,9 @@ import {
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 
-// La bitácora del CAP (ADR-197 regla 4): asignar acompañantes, escribir el plan del mes o una nota de
-// reunión, y cambiar las preguntas de los formatos. El dominio comprueba quién puede; la acción lee el
-// formulario y vuelve con lo que pasó.
+// La bitácora del CAP (ADR-197): asignar acompañantes, escribir el plan del mes o una nota de
+// reunión, y cambiar las preguntas de los formatos. El dominio comprueba quién puede; la acción lee
+// el formulario y vuelve con lo que pasó.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 const SLUG = /^[a-z0-9-]{1,60}$/;
@@ -77,7 +77,7 @@ export async function saveTemplateAction(formData: FormData): Promise<void> {
   );
 }
 
-/** El plan del mes o una reunión con Desarrollo Estudiantil de una edición (ADR-197 regla 5). */
+/** El plan del mes o una reunión con Desarrollo Estudiantil de una edición. */
 export async function saveEditionEntryAction(formData: FormData): Promise<void> {
   const editionId = formText(formData, "editionId");
   if (!ID.test(editionId)) redirect("/admin/cap/ediciones");

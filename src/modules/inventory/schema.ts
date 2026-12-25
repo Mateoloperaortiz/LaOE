@@ -31,8 +31,8 @@ export const inventoryReservationStatus = pgEnum("inventory_reservation_status",
   "CANCELLED",
 ]);
 /**
- * Cómo se liberó una solicitud de espacio (ADR-206 regla 1): quien pidió retira la pendiente o cancela
- * la aprobada; quien decide revoca la aprobada. La decisión que tuviera se conserva.
+ * Cómo se liberó una solicitud de espacio (ADR-206): quien pidió retira la pendiente o cancela la
+ * aprobada; quien decide revoca la aprobada. La decisión que tuviera se conserva.
  */
 export const spaceBookingRelease = pgEnum("space_booking_release", [
   "WITHDRAWN",

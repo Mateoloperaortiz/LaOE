@@ -50,12 +50,12 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Solicitudes (ADR-031, ADR-037 regla 9): una pendiente por tipo, retirar, rechazar con motivo,
-// aprobar ejecuta el comando de people en la misma transacción y la respuesta sale por correo.
+// Solicitudes (ADR-031, ADR-037): una pendiente por tipo, retirar, rechazar con motivo, aprobar
+// ejecuta el comando de people en la misma transacción y la respuesta sale por correo.
 
 const _admin = { personId: null, ip: null };
 
-// Regreso previsto dentro de la ventana (ADR-060 regla 10): en dos meses.
+// Regreso previsto dentro de la ventana (ADR-060): en dos meses.
 const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
 const tipoLicencia = tList("T-894")[0];
 
@@ -115,7 +115,7 @@ describe("solicitudes", () => {
       createRequestAs({ personId: prospect, ip: null }, "LEAVE", { reason: "Viaje" }),
     ).rejects.toThrow(t("T-892"));
     await expect(createRequestAs(actor, "LEAVE", { reason: "x", until })).rejects.toThrow();
-    // Sin regreso o fuera de la ventana de un año no hay solicitud (ADR-060 regla 10).
+    // Sin regreso o fuera de la ventana de un año no hay solicitud.
     await expect(createRequestAs(actor, "LEAVE", { reason: "Sin fecha" })).rejects.toThrow();
     await expect(
       createRequestAs(actor, "LEAVE", { reason: "Muy larga", until: "2099-01-01" }),
@@ -288,8 +288,9 @@ describe("solicitudes", () => {
     ).toEqual(["a3", "pixel"]);
   });
 
-  // ADR-121 regla 15: la aprobación valida el conjunto con los comités que la persona tiene al decidir,
-  // no con los que tenía al pedir. Un rechazo deshace también el término siguiente que alcanzó a crear.
+  // ADR-121: la aprobación valida el conjunto con los comités que la persona tiene al decidir, no
+  // con los que tenía al pedir. Un rechazo deshace también el término siguiente que alcanzó a
+  // crear.
   it("aprobar un cambio de comité que ya no cambia nada responde su error y la solicitud sigue pendiente", async () => {
     const { termId, personId, actor, a3 } = await activeMember("ya.cambio@eafit.edu.co");
     const pixel = await seedCommittee("pixel", "PIXEL");
@@ -335,8 +336,9 @@ describe("solicitudes", () => {
     ]);
   });
 
-  // El término siguiente se asegura antes de validar el conjunto, para tomar el candado del calendario
-  // antes que la fila de la membresía (ADR-121 regla 15): si fallan las dos cosas, gana la del término.
+  // El término siguiente se asegura antes de validar el conjunto, para tomar el candado del
+  // calendario antes que la fila de la membresía (ADR-121): si fallan las dos cosas, gana la del
+  // término.
   it("si el término siguiente se cruza con el vigente, aprobar un cambio de comité responde ese error antes que el del conjunto", async () => {
     const { termId, personId, actor, a3 } = await activeMember("termino.cruzado@eafit.edu.co");
     const pixel = await seedCommittee("pixel", "PIXEL");
@@ -358,8 +360,8 @@ describe("solicitudes", () => {
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
   });
 
-  // ADR-118 regla 10 (DT-204): antes la aprobación terminaba bien sin escribir nada y la solicitud
-  // quedaba «aprobada» con la fecha vieja. La prórroga sigue sin existir (decisión abierta 35).
+  // ADR-118: antes la aprobación terminaba bien sin escribir nada y la solicitud quedaba «aprobada»
+  // con la fecha vieja. La prórroga sigue sin existir.
   it("aprobar la licencia de quien ya quedó en licencia responde el error y la solicitud sigue pendiente", async () => {
     const { personId, actor } = await activeMember("ya.en.licencia@eafit.edu.co");
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
@@ -382,8 +384,8 @@ describe("solicitudes", () => {
     expect(fila?.leaveUntil).toBe(leaveUntilSoon(30));
   });
 
-  // ADR-118 regla 11 roza DT-196: la solicitud pendiente sigue sobreviviendo a la baja (qué pasa con
-  // ella es la primera pregunta de la decisión abierta 33), pero aprobarla ya no abre pertenencias.
+  // ADR-118 roza DT-196: la solicitud pendiente sigue sobreviviendo a la baja (qué pasa con ella es
+  // la primera pregunta de la decisión abierta 33), pero aprobarla ya no abre pertenencias.
   it("aprobar el cambio de comité de quien ya salió responde el error y la solicitud sigue pendiente (decisión abierta 33)", async () => {
     const { personId, actor } = await activeMember("ya.salio@eafit.edu.co");
     const cigma = await seedCommittee("cigma", "CIGMA");
@@ -435,7 +437,7 @@ describe("solicitudes", () => {
     await decideRequestAs({ personId: gh, ip: null }, created.id, { decision: "APPROVED" });
   }
 
-  // ADR-118 regla 7 (DT-205): al término siguiente llegan los cargos reales, no el principal derivado.
+  // ADR-118: al término siguiente llegan los cargos reales, no el principal derivado.
   it("aprobar un cambio de comité conserva la codirección y deja aprobar también a la titular", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");

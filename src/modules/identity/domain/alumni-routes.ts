@@ -1,5 +1,5 @@
-// Las rutas de un egresado (ADR-184 regla 4): su red, sus oportunidades, sus ahijados, su trayectoria,
-// sus avisos y sus ajustes. Lo demás de Mi OE es de quien participa y lo lleva a la de egresados.
+// Las rutas de un egresado (ADR-184): su red, sus oportunidades, sus ahijados, su trayectoria, sus
+// avisos y sus ajustes. Lo demás de Mi OE es de quien participa y lo lleva a la de egresados.
 
 export const ALUMNI_HOME = "/app/egresados";
 

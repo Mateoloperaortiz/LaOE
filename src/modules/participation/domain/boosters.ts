@@ -37,8 +37,8 @@ import {
 import type { GamificationSettings, MemberContext } from "./member-context";
 import { listMemberAgenda } from "./occasions";
 
-// Boosters personales y campañas de puntos (ADR-067 reglas 6 a 9): el booster nace de una insignia
-// o de un otorgamiento manual, vence al terminar el término y se apunta a un reto o a una ocasión
+// Boosters personales y campañas de puntos (ADR-067): el booster nace de una insignia o de un
+// otorgamiento manual, vence al terminar el término y se apunta a un reto o a una ocasión
 // voluntaria con puntos. La campaña la crea GH por objetivo; si varias coinciden gana la mayor.
 
 export type BoosterRow = typeof boosterItem.$inferSelect;
@@ -189,7 +189,7 @@ export async function listBoostersForTerm(
   }));
 }
 
-// Apuntar un booster (ADR-067 regla 8): un objetivo por booster y un booster por objetivo.
+// Apuntar un booster: un objetivo por booster y un booster por objetivo.
 
 export interface BoosterTarget {
   challengeId?: string;
@@ -206,8 +206,8 @@ export async function setBoosterTarget(
     /** El check-in válido continúa si otra entrega ya reservó o consumió el booster propio. */
     allowUnavailable?: boolean;
     /**
-     * La asistencia que se está registrando con este booster (ADR-119 regla 3): ya está insertada
-     * cuando se apunta y no cuenta como participación previa en su ocasión.
+     * La asistencia que se está registrando con este booster (ADR-119): ya está insertada cuando se
+     * apunta y no cuenta como participación previa en su ocasión.
      */
     forCheckInId?: string | undefined;
   },
@@ -558,7 +558,7 @@ export async function revokeBooster(
   });
 }
 
-// Campañas de puntos (ADR-067 regla 9): una fila por objetivo; vigencia por ventana en UTC.
+// Campañas de puntos: una fila por objetivo; vigencia por ventana en UTC.
 
 export const campaignInputSchema = z.object({
   name: z.string().trim().min(1).max(120),

@@ -524,9 +524,9 @@ describe("poderes de The Games (ADR-098)", () => {
     if (!grant) throw new Error("sin tarjeta");
 
     // El otro escritor es sintético: anula la tarjeta sin tomar la fila de la competencia ni la del
-    // enfrentamiento, que hoy toman todos los comandos que tocan un poder y por eso cubren a la prueba
-    // de arriba. Así lo único que hace esperar al pedido es el `for update` de la tarjeta en
-    // `declarePower` (DT-335).
+    // enfrentamiento, que hoy toman todos los comandos que tocan un poder y por eso cubren a la
+    // prueba de arriba. Así lo único que hace esperar al pedido es el `for update` de la tarjeta en
+    // `declarePower`.
     const held = await holdTransaction((tx) =>
       tx
         .update(competitionPowerGrant)

@@ -5,8 +5,8 @@ import { walletFailure } from "@/modules/wallet/domain/failure";
 import { WalletError } from "@/shared/adapters/wallet-error";
 import { DomainError } from "@/shared/lib/errors";
 
-// Lo que es seguro registrar de un carnet que no se pudo emitir (DT-228, ADR-120 regla 13). Que el
-// dominio lance de verdad estas clases lo fijan `tests/integration/wallet-google.test.ts` y
+// Lo que es seguro registrar de un carnet que no se pudo emitir (ADR-120). Que el dominio lance de
+// verdad estas clases lo fijan `tests/integration/wallet-google.test.ts` y
 // `tests/integration/wallet-apple.test.ts`; acá va solo la clasificación.
 vi.mock("@/modules/identity", async () => {
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");

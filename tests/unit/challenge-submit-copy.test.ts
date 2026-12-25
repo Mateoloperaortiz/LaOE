@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { t } from "@/shared/copy";
 
-// Qué texto pinta el envío de un reto cuando la acción no responde (ADR-118 regla 21). Las unitarias no
+// Qué texto pinta el envío de un reto cuando la acción no responde (ADR-118). Las unitarias no
 // montan componentes: se lee qué código de copy pone el `catch` del envío.
 
 const COMPONENTS = ["Trivia.tsx", "EvidenceUploader.tsx"].map(
@@ -24,8 +24,8 @@ describe("envío de un reto sin respuesta", () => {
   });
 });
 
-// Los textos propios de la evidencia (ADR-122 regla 16): su formulario no tiene preguntas, así que
-// ninguno de sus rechazos pinta el de la trivia.
+// Los textos propios de la evidencia (ADR-122): su formulario no tiene preguntas, así que ninguno
+// de sus rechazos pinta el de la trivia.
 
 const EVIDENCE = "src/modules/participation/components/EvidenceUploader.tsx";
 

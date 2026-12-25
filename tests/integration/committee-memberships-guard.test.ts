@@ -18,8 +18,8 @@ import {
 import { holdCommand, waitingOn } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// Solo quien tiene una membresía vigente cambia de comités (ADR-118 regla 11; DT-209 b): una baja
-// cierra pertenencias y cargos, y un editor de comités que quedó abierto no los vuelve a abrir.
+// Solo quien tiene una membresía vigente cambia de comités (ADR-118; DT-209 b): una baja cierra
+// pertenencias y cargos, y un editor de comités que quedó abierto no los vuelve a abrir.
 
 const LEAVING = {
   endReason: "RESIGNATION",

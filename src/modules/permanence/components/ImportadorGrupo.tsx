@@ -6,8 +6,8 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
-// Importación de miembros a un grupo desde un CSV de correos (ADR-036 regla 6): dos pasos en el
-// cliente (vista previa y confirmación) sin guardar nada hasta confirmar; el CSV viaja como texto.
+// Importación de miembros a un grupo desde un CSV de correos (ADR-036): dos pasos en el cliente
+// (vista previa y confirmación) sin guardar nada hasta confirmar; el CSV viaja como texto.
 
 export interface ImportState {
   csv: string;

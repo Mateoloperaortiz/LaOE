@@ -12,8 +12,8 @@ import { requireAdminActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
-// Constructor de formularios (ADR-037 regla 3): campos y acciones se guardan completos en cada
-// escritura; el dominio valida claves únicas, opciones y las acciones que exigen crear la persona.
+// Constructor de formularios (ADR-037): campos y acciones se guardan completos en cada escritura;
+// el dominio valida claves únicas, opciones y las acciones que exigen crear la persona.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 const keySchema = z.string().regex(/^[a-z0-9_]{1,40}$/);

@@ -266,7 +266,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
           expect(err.query).toBe(SQL);
         }
       }
-      // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119 regla 16).
+      // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119).
       const stored = withoutQueryValues(error, error.message);
       for (const written of [role, database, VALUE]) {
         expect(stored).not.toContain(written);

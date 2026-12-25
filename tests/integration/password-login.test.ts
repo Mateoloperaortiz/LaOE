@@ -25,7 +25,7 @@ async function seedMember(
   status: "ACTIVE" | "HONORARY" | "ON_LEAVE" | "INACTIVE" = "ACTIVE",
 ): Promise<string> {
   const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  // Quien salió queda exalumno, como lo deja la baja (DT-351).
+  // Quien salió queda exalumno, como lo deja la baja.
   const personId = await seedPerson(email, status === "INACTIVE" ? { stage: "ALUMNI" } : {});
   await seedMembership(personId, termId, status);
   return personId;
@@ -130,8 +130,8 @@ describe("signInWithPassword", () => {
   });
 });
 
-// Lo que alguien teclea sin sesión no queda en los registros (ADR-114, regla 5): se miran las líneas
-// tal como salen del proceso.
+// Lo que alguien teclea sin sesión no queda en los registros (ADR-114): se miran las líneas tal
+// como salen del proceso.
 describe("registros del ingreso por contraseña", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);

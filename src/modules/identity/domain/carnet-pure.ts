@@ -1,7 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-// Token del carnet (ADR-034 regla 10): `oe1.<personId>.<vence en minutos unix>.<HMAC-SHA256 base64url>`
-// firmado con SESSION_SECRET y vigente 24 horas. Puro: la consola anfitrión de la fase 3 lo verifica igual.
+// Token del carnet (ADR-034): `oe1.<personId>.<vence en minutos unix>.<HMAC-SHA256 base64url>`
+// firmado con SESSION_SECRET y vigente 24 horas. Puro: la consola anfitrión de la fase 3 lo
+// verifica igual.
 
 const CARNET_PREFIX = "oe1";
 const CARNET_TTL_MINUTES = 24 * 60;

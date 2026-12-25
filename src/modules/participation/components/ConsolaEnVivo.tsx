@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { labelsFromProps, tLabels } from "@/shared/copy/client";
 import { afterPoll, type LiveStatus, showsAsCurrent } from "./console-live";
 
-// Contador en vivo (ADR-035 regla 16): pide el JSON de la ocasión cada pocos segundos, se pausa con
-// la pestaña oculta y redibuja el QR con el código rotativo vigente. Sin websockets. Si un sondeo
-// responde con error, avisa y deja de mostrar el QR, el código y el enlace que lo lleva hasta que la
-// casa vuelva a responder (ADR-122 regla 14, `console-live.ts`).
+// Contador en vivo (ADR-035): pide el JSON de la ocasión cada pocos segundos, se pausa con la
+// pestaña oculta y redibuja el QR con el código rotativo vigente. Sin websockets. Si un sondeo
+// responde con error, avisa y deja de mostrar el QR, el código y el enlace que lo lleva hasta que
+// la casa vuelva a responder (ADR-122, `console-live.ts`).
 
 export interface LiveData {
   status: string;
@@ -48,9 +48,9 @@ type Props = {
   timeZone: string;
 };
 
-// Los contadores, en el orden de la pantalla, y el título de cada uno por valor (T-585: Registrados ·
-// Pendientes · Rechazados · Anulados). El componente conoce ese orden, así que arma su par acá y no
-// lo recibe por props (ADR-126 regla 5). Las etiquetas de estado y de fuente sí llegan por props.
+// Los contadores, en el orden de la pantalla, y el título de cada uno por valor (T-585: Registrados
+// · Pendientes · Rechazados · Anulados). El componente conoce ese orden, así que arma su par acá y
+// no lo recibe por props (ADR-126). Las etiquetas de estado y de fuente sí llegan por props.
 const COUNTER_ORDER = ["APPROVED", "PENDING", "REJECTED", "CANCELLED"] as const;
 const COUNTER_LABELS = tLabels("T-585", COUNTER_ORDER);
 const ATTENDANCE_LABELS = tLabels("T-3578", ["FULL", "PARTIAL"] as const);
@@ -78,9 +78,9 @@ export function ConsolaEnVivo({
   const sources = labelsFromProps(labels.sources);
   const statuses = labelsFromProps(labels.statuses);
 
-  // Tiempo real por SSE (ADR-179). Mientras el flujo está abierto, el sondeo baja a cada 10 segundos:
-  // sigue siendo el que comprueba la sesión y el permiso. Si el sondeo es rechazado, el flujo se cierra
-  // y la consola vuelve a sondear como antes, sin que el flujo la dé por vigente.
+  // Tiempo real por SSE. Mientras el flujo está abierto, el sondeo baja a cada 10 segundos: sigue
+  // siendo el que comprueba la sesión y el permiso. Si el sondeo es rechazado, el flujo se cierra y
+  // la consola vuelve a sondear como antes, sin que el flujo la dé por vigente.
   const streaming = useRef(false);
   const source = useRef<EventSource | null>(null);
   const lastPoll = useRef(0);

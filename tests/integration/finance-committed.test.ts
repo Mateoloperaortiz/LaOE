@@ -136,7 +136,7 @@ describe("lo comprometido por las compras aprobadas", () => {
   it("aparta su saldo al pedir otra compra, al aprobarla, al aprobar una reasignación y no cuenta contra su propio pago", async () => {
     const f = await fixture();
     const a = await f.purchase(600, "Carpas");
-    // Pendiente no aparta nada (como en la reasignación, ADR-199 regla 1).
+    // Pendiente no aparta nada (como en la reasignación, ADR-199).
     expect(await logisticaOf(f.budgetId)).toMatchObject({ committed: 0, available: 1000 });
     await f.approve(a.id);
     expect(await logisticaOf(f.budgetId)).toMatchObject({

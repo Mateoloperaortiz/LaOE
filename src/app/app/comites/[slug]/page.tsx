@@ -74,7 +74,7 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
             {t("T-024")}
           </a>
         ) : null}
-        {/* El muro es de quienes están en el comité este semestre (ADR-176 regla 2). */}
+        {/* El muro es de quienes están en el comité este semestre (ADR-176). */}
         {term && members.some((member) => member.personId === actor.personId) ? (
           <Link href={`/app/comites/${slug}/muro`} className="boton-primario self-start">
             {t("T-4967", { comité: committee.name })}

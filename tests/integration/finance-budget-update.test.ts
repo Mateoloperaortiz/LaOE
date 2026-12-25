@@ -10,11 +10,11 @@ import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember } from "../factories";
 import { truncateAll } from "./db";
 
-// Caracterización de `updateBudgetAs` (DT-147) por su única puerta, el recurso Presupuestos del kit
+// Caracterización de `updateBudgetAs` por su única puerta, el recurso Presupuestos del kit
 // (`budgetsResource.update`): en borrador se edita todo; abierto o cerrado, solo notas, actividad y
-// «presentado el», y si lleva actividad lo decide el tipo guardado, no el que llega (ADR-123 regla 4).
-// La auditoría guarda en su antes todo lo que una edición puede cambiar (ADR-122 regla 8). Una conducta
-// queda fijada como está hoy porque espera la decisión abierta 58 (DT-149 inciso d): un presupuesto
+// «presentado el», y si lleva actividad lo decide el tipo guardado, no el que llega (ADR-123). La
+// auditoría guarda en su antes todo lo que una edición puede cambiar (ADR-122). Una conducta queda
+// fijada como está hoy porque espera la decisión abierta 58 (DT-149 inciso d): un presupuesto
 // cerrado sigue aceptando cambios.
 
 type BudgetInput = Parameters<NonNullable<typeof budgetsResource.update>>[2];

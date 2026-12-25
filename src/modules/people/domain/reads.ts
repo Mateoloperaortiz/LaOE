@@ -23,7 +23,7 @@ interface MemberSummary {
   membershipStatus: MembershipStatus;
   /** Las sesiones creadas antes de esta marca no valen (ADR-034). */
   sessionsRevokedAt: Date | null;
-  /** Con qué entra (ADR-184): miembro, egresado o `null` si no entra. */
+  /** Con qué entra: miembro, egresado o `null` si no entra. */
   access: SignInAccess | null;
   canSignIn: boolean;
 }

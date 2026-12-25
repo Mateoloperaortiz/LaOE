@@ -50,9 +50,9 @@ const STAGE_CODES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as const;
 const PERMISSION_CODES = ["ADMIN", "COMMITTEE_LEADER", "BOARD"] as const;
 const DECISION_KINDS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 
-// Los campos de un evento de persona. T-427 trae once piezas (también da las columnas de Personas) y
-// los campos son ocho: no es un par uno a uno y no entra a `tLabels` (ADR-126 regla 2). Cada campo
-// lee su posición escrita, que la tupla de `tList` cuida: con una pieza de menos no compila. Sin
+// Los campos de un evento de persona. T-427 trae once piezas (también da las columnas de Personas)
+// y los campos son ocho: no es un par uno a uno y no entra a `tLabels` (ADR-126). Cada campo lee su
+// posición escrita, que la tupla de `tList` cuida: con una pieza de menos no compila. Sin
 // prototipo, como el `Record` de `tLabels`: un campo que no está acá cae al respaldo de `label`.
 function fieldLabels(): Readonly<Record<string, string>> {
   const [firstName, lastName, email, preferredName, phone, personalEmail, program, kind] =
@@ -121,8 +121,8 @@ for (const rule of TIMELINE_RULES) {
   });
 }
 
-// Solo si la baja sigue vigente cuando corre el evento (ADR-118 regla 5): uno atrasado no se lleva
-// las tareas de quien ya volvió.
+// Solo si la baja sigue vigente cuando corre el evento (ADR-118): uno atrasado no se lleva las
+// tareas de quien ya volvió.
 onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   if (to !== "INACTIVE") {
     return;
@@ -140,7 +140,7 @@ onEvent(membershipChanged, async ({ personId, to }, ctx) => {
 onEvent(personAnonymized, async ({ personId }, ctx) => {
   const tasks = await deleteTasksFor(getDb(), personId);
   const notes = await deleteNotesFor(personId);
-  // Sus credenciales publicadas dejan de existir (ADR-171 regla 5).
+  // Sus credenciales publicadas dejan de existir (ADR-171).
   const credentials = await deleteCredentialsFor(personId);
   ctx.log.info(
     { personId, tasks, notes, credentials },
@@ -148,10 +148,11 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
   );
 });
 
-// Las tareas que abre el sistema pasan por `openTaskForReason` (ADR-115 regla 9): una sola abierta por
-// motivo y sujeto, auditada a nombre del sistema. El handler solo dice el motivo, el título y el plazo.
+// Las tareas que abre el sistema pasan por `openTaskForReason` (ADR-115): una sola abierta por
+// motivo y sujeto, auditada a nombre del sistema. El handler solo dice el motivo, el título y el
+// plazo.
 
-// La solicitud de eliminación (ADR-030, ADR-034 regla 12): una tarea sin asignar que ven todos los
+// La solicitud de eliminación (ADR-034): una tarea sin asignar que ven todos los
 onEvent(inventoryIncidentReferred, async ({ incidentId, personId, actorId }, ctx) => {
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: { type: "INVENTORY_INCIDENT", incidentId, personId },
@@ -163,8 +164,8 @@ onEvent(inventoryIncidentReferred, async ({ incidentId, personId, actorId }, ctx
   ctx.log.info({ incidentId, ...opened }, "revisión de novedad de inventario");
 });
 
-// La solicitud de eliminación (ADR-030, ADR-034 regla 12): una tarea sin asignar que ven todos los
-// ADMIN, con vencimiento a `privacy.deletionDays` días hábiles.
+// La solicitud de eliminación: una tarea sin asignar que ven todos los ADMIN, con vencimiento a
+// `privacy.deletionDays` días hábiles.
 onEvent(personDeletionRequested, async ({ personId }, ctx) => {
   const people = await getPeopleByIds([personId]);
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
@@ -203,8 +204,8 @@ onEvent(committeeRemovalRequested, async (event, ctx) => {
   ctx.log.info({ personId: event.personId, ...opened }, "tarea de retiro de comité");
 });
 
-// Una inscripción aceptada que no pudo entrar a su grupo (ADR-116 regla 7): una tarea sin responsable
-// para GH con el vencimiento de las solicitudes, una por persona y convocatoria, con el motivo que dio
+// Una inscripción aceptada que no pudo entrar a su grupo (ADR-116): una tarea sin responsable para
+// GH con el vencimiento de las solicitudes, una por persona y convocatoria, con el motivo que dio
 // permanence. La inscripción no se toca: GH decide qué hacer con ella.
 onEvent(groupAdmissionFailed, async (event, ctx) => {
   const people = await getPeopleByIds([event.personId]);
@@ -225,9 +226,8 @@ onEvent(groupAdmissionFailed, async (event, ctx) => {
   );
 });
 
-// La primera integración marca sola el paso del onboarding (ADR-031, ADR-034 regla 15). Las dos
-// evidencias de este archivo las marca un trabajo del poller, que no tiene request: van sin IP (ADR-123
-// regla 3).
+// La primera integración marca sola el paso del onboarding (ADR-031). Las dos evidencias de este
+// archivo las marca un trabajo del poller, que no tiene request: van sin IP (ADR-123).
 
 // Una evaluación buena del grupo de decoración marca su paso del onboarding.
 onEvent(evaluationRecorded, async ({ personId, termId, groupId, kind, evaluation }, ctx) => {
@@ -250,7 +250,7 @@ onEvent(checkinApproved, async ({ personId, category }, ctx) => {
   ctx.log.debug({ personId, changed }, "evidencia de la primera integración");
 });
 
-// Falta crear el término siguiente (ADR-004, ADR-035 regla 14): una tarea sin asignar que ven todos los
+// Falta crear el término siguiente (ADR-004, ADR-035): una tarea sin asignar que ven todos los
 // ADMIN, una por término que falta, que vence el día en que termina el actual.
 onEvent(termSuccessorMissing, async ({ next, endsOn }, ctx) => {
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
@@ -263,7 +263,7 @@ onEvent(termSuccessorMissing, async ({ next, endsOn }, ctx) => {
   ctx.log.info({ next, ...opened }, "tarea del término siguiente");
 });
 
-// Una respuesta con la acción "entrar al pipeline" crea su tarjeta (ADR-037 regla 7); idempotente por
+// Una respuesta con la acción "entrar al pipeline" crea su tarjeta (ADR-037); idempotente por
 // `card_submission_unique`, así que procesar dos veces el mismo evento no duplica.
 onEvent(submissionReceived, async ({ submissionId, personId, actorId, actions }, ctx) => {
   if (!actions.pipelineId || !personId) {
@@ -285,8 +285,8 @@ onEvent(submissionReceived, async ({ submissionId, personId, actorId, actions },
   );
 });
 
-// Licencia vencida sin regreso (Est. art. 11.3; ADR-060 regla 10): el programado diario abre una tarea
-// a GH por persona, una sola vez mientras siga abierta; GH decide si vuelve, sigue o pierde la calidad.
+// Licencia vencida sin regreso (Est. art. 11.3; ADR-060): el programado diario abre una tarea a GH
+// por persona, una sola vez mientras siga abierta; GH decide si vuelve, sigue o pierde la calidad.
 registerHandler("membership.leave-check", async (_payload, ctx) => {
   const today = todayKey();
   const expired = await listExpiredLeaves(today);

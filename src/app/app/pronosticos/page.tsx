@@ -7,7 +7,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { placeParlayAction, placeSingleAction } from "./actions";
 
-// Los pronósticos del Athletic en Mi OE (ADR-197 regla 7): quien registró su asistencia a un partido
+// Los pronósticos del Athletic en Mi OE (ADR-197): quien registró su asistencia a un partido
 // pronostica con sus GH Points hasta que empieza, dentro del tope por partido. Se paga por bolsa.
 
 const [titulo] = tList("T-5150");

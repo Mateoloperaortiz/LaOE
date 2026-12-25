@@ -1,8 +1,8 @@
 /**
- * Contra qué servidor corre la E2E (ADR-123 regla 1, DT-338). `build` es `next start` sobre lo
- * compilado, que es lo que prueba el CI. `dev` compila cada ruta la primera vez que se visita:
- * sirve para iterar sobre unas pocas, pero una corrida completa sin nada compilado lo atasca
- * hacia su minuto 8 y lo que cae ahí se queda sin tiempo.
+ * Contra qué servidor corre la E2E (ADR-123). `build` es `next start` sobre lo compilado, que es lo
+ * que prueba el CI. `dev` compila cada ruta la primera vez que se visita: sirve para iterar sobre
+ * unas pocas, pero una corrida completa sin nada compilado lo atasca hacia su minuto 8 y lo que cae
+ * ahí se queda sin tiempo.
  */
 type E2eServer = "build" | "dev";
 

@@ -39,7 +39,7 @@ describe("logs de procesos sin terminal", () => {
     expect(result.stdout).not.toContain("sintetic");
   });
 
-  // DT-159 inciso e (ADR-121 regla 8): una variable vacía vale como ausente, igual que en `env.ts`.
+  // DT-159 inciso e (ADR-121): una variable vacía vale como ausente, igual que en `env.ts`.
   it.each([
     { NODE_ENV: "production", level: "info" },
     { NODE_ENV: "development", level: "debug" },

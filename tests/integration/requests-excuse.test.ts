@@ -27,9 +27,9 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Excusa válida como solicitud (ADR-060 regla 5): plazo de tres días hábiles, una pendiente por ocasión,
-// aceptar escribe un check-in excusado que no expulsa por una obligatoria ni cuenta como falta, y la
-// dirección del comité decide solo sobre las ocasiones de su comité.
+// Excusa válida como solicitud (ADR-060): plazo de tres días hábiles, una pendiente por ocasión,
+// aceptar escribe un check-in excusado que no expulsa por una obligatoria ni cuenta como falta, y
+// la dirección del comité decide solo sobre las ocasiones de su comité.
 
 const db = () => getDb();
 const HOUR = 3_600_000;
@@ -119,8 +119,9 @@ describe("excusas válidas", () => {
   });
 
   it("la excusa de una ocasión del viernes a las 7 p. m. se recibe todavía el miércoles en la mañana", async () => {
-    // El plazo cuenta días hábiles sobre el día civil de Colombia (ADR-118 regla 12). Miércoles 14 de
-    // octubre de 2026 a las 10:00 de Colombia: contado en UTC el plazo había vencido el martes a las 19:00.
+    // El plazo cuenta días hábiles sobre el día civil de Colombia (ADR-118). Miércoles 14 de
+    // octubre de 2026 a las 10:00 de Colombia: contado en UTC el plazo había vencido el martes a
+    // las 19:00.
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-14T15:00:00Z") });
     try {
       const termId = await seedTerm();

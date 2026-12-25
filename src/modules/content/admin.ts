@@ -113,7 +113,7 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
   }),
 };
 
-// Cartelera: se publica, se avisa por push y se despublica con acciones de fila (ADR-038 regla 6).
+// Cartelera: se publica, se avisa por push y se despublica con acciones de fila (ADR-038).
 
 const [carteleraPlural, carteleraSingular] = tList("T-331");
 const [pushNone, pushSending, pushSent] = tList("T-1114");

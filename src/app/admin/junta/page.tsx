@@ -8,8 +8,8 @@ import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 
-// Panel de la junta (ADR-036 regla 12): ADMIN o BOARD ven agregados del término sin nombres ni
-// correos; el CSV sale por `/api/export/junta` sin step-up porque no lleva datos personales.
+// Panel de la junta (ADR-036): ADMIN o BOARD ven agregados del término sin nombres ni correos; el
+// CSV sale por `/api/export/junta` sin step-up porque no lleva datos personales.
 
 export const metadata: Metadata = { title: t("T-821") };
 

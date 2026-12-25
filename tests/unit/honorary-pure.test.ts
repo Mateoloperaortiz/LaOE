@@ -6,7 +6,7 @@ import {
 } from "@/modules/people/domain/honorary-pure";
 import { tList } from "@/shared/copy";
 
-// Elegibilidad a honorario (Regl. art. 23; ADR-060 regla 13): cuatro de cinco requisitos derivados.
+// Elegibilidad a honorario (Regl. art. 23; ADR-060): cuatro de cinco requisitos derivados.
 
 const now = new Date("2026-09-13T12:00:00Z");
 const terms = [

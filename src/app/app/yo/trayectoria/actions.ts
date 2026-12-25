@@ -9,8 +9,8 @@ import { actorContext } from "@/app/_lib/actor";
 import { publishCredentialAs, revokeCredentialAs } from "@/modules/crm";
 import { getActor } from "@/modules/identity";
 
-// Publicar y dejar de publicar un elemento de la trayectoria (ADR-171 regla 2): solo lo propio; el
-// título lo arma la casa a partir del registro, nunca lo que mande el formulario.
+// Publicar y dejar de publicar un elemento de la trayectoria (ADR-171): solo lo propio; el título
+// lo arma la casa a partir del registro, nunca lo que mande el formulario.
 
 const BACK = "/app/yo/trayectoria";
 const kindSchema = z.enum(["COMMITTEE", "RECOGNITION"]);

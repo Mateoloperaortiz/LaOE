@@ -18,8 +18,8 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { addMemberAction, importAction, removeMemberAction, setEvaluatorsAction } from "./actions";
 import { altaNotice } from "./alta";
 
-// Detalle de un grupo de trabajo (ADR-036 regla 6): miembros por nombre o por CSV, evaluadores
-// (solo ADMIN) y el estado de cada evaluación. El líder del grupo lo opera sin ver correos.
+// Detalle de un grupo de trabajo (ADR-036): miembros por nombre o por CSV, evaluadores (solo ADMIN)
+// y el estado de cada evaluación. El líder del grupo lo opera sin ver correos.
 
 const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
 

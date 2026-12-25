@@ -16,13 +16,13 @@ import {
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// El `r` de la dirección de `/a/[publicId]` (ADR-120 regla 6): la action redirige con él recién
-// escrita la asistencia, pero cualquiera con sesión lo puede escribir a mano. Un resultado que
-// anuncia un registro vale solo con la fila que lo respalda; sin ella no pinta nada y decide la fila.
-// Esta matriz fija, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con
-// qué marca y si lleva el sello, antes de juntar las dos listas que la página tenía de esos
-// resultados (DT-312, inciso 6). La pantalla se monta entera contra Postgres; solo se reemplaza quién
-// tiene la sesión.
+// El `r` de la dirección de `/a/[publicId]` (ADR-120): la action redirige con él recién escrita la
+// asistencia, pero cualquiera con sesión lo puede escribir a mano. Un resultado que anuncia un
+// registro vale solo con la fila que lo respalda; sin ella no pinta nada y decide la fila. Esta
+// matriz fija, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
+// marca y si lleva el sello, antes de juntar las dos listas que la página tenía de esos resultados
+// (DT-312, inciso 6). La pantalla se monta entera contra Postgres; solo se reemplaza quién tiene la
+// sesión.
 
 const db = () => getDb();
 
@@ -81,7 +81,7 @@ async function shown(publicId: string, result: string) {
   return {
     mark: message.props["data-resultado"],
     text: message.props.children,
-    // El sello llega solo o dentro del momento de marca (ADR-160 regla 5), que lo envuelve.
+    // El sello llega solo o dentro del momento de marca (ADR-160), que lo envuelve.
     seal: all.some(
       (item) =>
         typeof item.type === "function" && ["SelloOE", "MomentoExito"].includes(item.type.name),

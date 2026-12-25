@@ -21,10 +21,11 @@ import {
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 
-// Roles del área de administración (ADR-036 regla 10, ADR-058, ADR-089): ADMIN, líder de comité, junta
-// y, derivados de los datos, líder o evaluador de un grupo de trabajo del término actual, la dirección
-// de un comité por sus cargos y el personal de The Games (Dirección, operadores y jueces). `identity` no conoce grupos ni cargos, así que la composición vive
-// aquí y no en un guard del módulo.
+// Roles del área de administración (ADR-036, ADR-058, ADR-089): ADMIN, líder de comité, junta y,
+// derivados de los datos, líder o evaluador de un grupo de trabajo del término actual, la dirección
+// de un comité por sus cargos y el personal de The Games (Dirección, operadores y jueces).
+// `identity` no conoce grupos ni cargos, así que la composición vive aquí y no en un guard del
+// módulo.
 
 export interface CommitteeAccessRef {
   committee: CommitteeRef;
@@ -40,16 +41,16 @@ export interface AdminAreaRoles {
   /** VP administrativa vigente: acceso limitado al inventario. */
   managesInventory: boolean;
   /**
-   * Los cargos de la junta por los que decide avales (ADR-195 regla 2): como titular o como Presidencia
-   * que suple a una VP ausente.
+   * Los cargos de la junta por los que decide avales (ADR-195): como titular o como Presidencia que
+   * suple a una VP ausente.
    */
   boardSeats: Array<{ seat: BoardSeat; as: SeatAuthority }>;
-  /** CML vigente (o la VP): entrega y recibe inventario desde el modo de campo (ADR-191 regla 6). */
+  /** CML vigente (o la VP): entrega y recibe inventario desde el modo de campo (ADR-191). */
   operatesInventory: boolean;
-  /** La Presidencia y quien está en el CAP leen la bitácora del CAP (ADR-197 regla 4). */
+  /** La Presidencia y quien está en el CAP leen la bitácora del CAP (ADR-197). */
   readsCapLog: boolean;
   isCafMember?: boolean;
-  /** Quien lidera el Athletic en el semestre maneja sus pronósticos (ADR-197 regla 7). */
+  /** Quien lidera el Athletic en el semestre maneja sus pronósticos. */
   leadsAthletic: boolean;
   /** Semestre ya consultado para componer navegación sin repetir la lectura. */
   currentTermId: string | null;
@@ -59,15 +60,15 @@ export interface AdminAreaRoles {
   committees: CommitteeAccessRef[];
   ledGroups: GroupRef[];
   evaluatedGroups: GroupRef[];
-  /** Competencias de The Games donde opera o juzga (ADR-089 regla 10). */
+  /** Competencias de The Games donde opera o juzga. */
   competitions: MyCompetitionRole[];
   /** Alguna razón para estar en el admin. */
   any: boolean;
 }
 
 export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
-  // En licencia solo queda la dirección de su comité (Regl. art. 27 par. 6; ADR-060 regla 10): sin
-  // permisos, junta ni grupos, que ADR-046 suspende.
+  // En licencia solo queda la dirección de su comité (Regl. art. 27 par. 6; ADR-060): sin permisos,
+  // junta ni grupos, que ADR-046 suspende.
   const onLeave = actor.membershipStatus === "ON_LEAVE";
   if (!canOperate(actor) && !onLeave) {
     return {
@@ -91,7 +92,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
   const isAdmin = actor.isAdmin;
   const isBoard = hasPermission(actor, "BOARD");
   const term = await getCurrentTerm();
-  // Los cargos de la junta por los que decide (ADR-195): el inventario es de quien decide por la VP
+  // Los cargos de la junta por los que decide: el inventario es de quien decide por la VP
   // Administrativa, la titular o, sin VP activa en el término, la Presidencia (ADR-193).
   const boardSeats = !onLeave && term !== null ? await seatsDecidedBy(actor.personId, term.id) : [];
   const managesInventory = boardSeats.some((item) => item.seat === "VP_ADMIN");
@@ -120,7 +121,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
           listMyCommitteeCapabilities(actor.personId, term.id),
         ])
       : [{ leads: [], evaluates: [] }, []];
-  // ADMIN ya ve todo; en licencia no se opera The Games (ADR-089 regla 10).
+  // ADMIN ya ve todo; en licencia no se opera The Games.
   const competitions = isAdmin || onLeave ? [] : await listMyCompetitionRoles(actor);
   const byId = new Map<string, CommitteeAccessRef>();
   for (const committee of ledCommittees) {

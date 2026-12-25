@@ -10,8 +10,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";
 
-// Anuncios de la vitrina (ADR-089 regla 11) y apuestas con puntos virtuales (ADR-091): el operador
-// abre las apuestas y registra la de cada equipo con su código; la vitrina muestra la bolsa.
+// Anuncios de la vitrina (ADR-089) y apuestas con puntos virtuales (ADR-091): el operador abre las
+// apuestas y registra la de cada equipo con su código; la vitrina muestra la bolsa.
 
 const ANNOUNCEMENT_LEVELS = ["INFO", "WARNING", "URGENT"] as const;
 

@@ -9,10 +9,9 @@ import { inputClass } from "@/shared/ui/field-class";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import type { ChallengeSubmitReply, SubmitDenial } from "../gamification-types";
 
-// Evidencia de una misión (ADR-067 reglas 5 y 6): texto acotado y hasta tres imágenes que suben
-// directo al bucket con presign y sin confirmación (`uploadToBucket`, ADR-121 regla 14); el
-// requestId de sessionStorage hace el envío idempotente. La imagen que se quita de la lista se borra
-// del bucket (ADR-122 regla 20).
+// Evidencia de una misión (ADR-067): texto acotado y hasta tres imágenes que suben directo al
+// bucket con presign y sin confirmación (`uploadToBucket`, ADR-121); el requestId de sessionStorage
+// hace el envío idempotente. La imagen que se quita de la lista se borra del bucket (ADR-122).
 
 const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
   DISABLED: "T-2442",
@@ -21,8 +20,8 @@ const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
   NOT_ELIGIBLE: "T-2440",
   ALREADY: "T-2439",
   TERM_CLOSED: "T-2443",
-  // El formulario no tiene preguntas: ninguno de sus rechazos pinta el texto de la trivia (ADR-122
-  // regla 16). `INCOMPLETE` es de la trivia y acá no llega; el tipo pide todas las razones.
+  // El formulario no tiene preguntas: ninguno de sus rechazos pinta el texto de la trivia.
+  // `INCOMPLETE` es de la trivia y acá no llega; el tipo pide todas las razones.
   INVALID_INPUT: "T-3262",
   REQUEST_CONFLICT: "T-2444",
   INCOMPLETE: "T-3262",
@@ -106,8 +105,8 @@ export function EvidenceUploader({
     return null;
   }
 
-  // El selector queda vacío también al rechazar (ADR-122 regla 18): con el archivo puesto, volver a
-  // elegir ese mismo no dispara `change` y no avisa.
+  // El selector queda vacío también al rechazar: con el archivo puesto, volver a elegir ese mismo
+  // no dispara `change` y no avisa.
   function clearPicker() {
     if (fileInput.current) fileInput.current.value = "";
   }
@@ -172,7 +171,7 @@ export function EvidenceUploader({
           setMessage(t(ERROR_COPY[result.reason]));
         }
       } catch {
-        // La acción no respondió (ADR-118 regla 21): no es que falten respuestas.
+        // La acción no respondió (ADR-118): no es que falten respuestas.
         setMessage(t("T-3253"));
       }
     });

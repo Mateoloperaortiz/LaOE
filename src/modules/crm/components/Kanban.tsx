@@ -7,9 +7,9 @@ import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink } from "@/shared/ui/AppLink";
 
-// Kanban de un pipeline (ADR-037 regla 7): columnas por etapa; cada tarjeta se mueve con "Mover a…"
-// (selector y botón, sin JS) o arrastrándola a otra columna con la API nativa del navegador. Las dos
-// vías llaman a la misma acción de servidor.
+// Kanban de un pipeline (ADR-037): columnas por etapa; cada tarjeta se mueve con "Mover a…"
+// (selector y botón, sin JS) o arrastrándola a otra columna con la API nativa del navegador. Las
+// dos vías llaman a la misma acción de servidor.
 
 interface KanbanCard {
   id: string;

@@ -8,7 +8,7 @@ import {
   totalsOf,
 } from "@/modules/finance/domain/budget-pure";
 
-// Presupuesto del comité sin I/O (ADR-059 regla 3; ADR-060 regla 12).
+// Presupuesto del comité sin I/O (ADR-059, ADR-060).
 
 const lines = [
   { id: "a", name: "Logística", assigned: 1000, sortOrder: 2 },

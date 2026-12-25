@@ -12,11 +12,11 @@ import { currentTermCode, seedMembership, seedOccasion, seedPerson, seedTerm } f
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// El registro propio (ADR-035 regla 5) responde dos veces a la misma pregunta: el comando decide si
-// la asistencia nace y la pantalla de `/a/[publicId]` decide qué texto o formulario muestra antes de
-// que la persona toque nada. Esta matriz fija, por cada motivo de rechazo y por el caso que pasa, las
-// dos respuestas juntas (DT-021). La pantalla se monta entera contra Postgres; solo se reemplaza
-// quién tiene la sesión.
+// El registro propio (ADR-035) responde dos veces a la misma pregunta: el comando decide si la
+// asistencia nace y la pantalla de `/a/[publicId]` decide qué texto o formulario muestra antes de
+// que la persona toque nada. Esta matriz fija, por cada motivo de rechazo y por el caso que pasa,
+// las dos respuestas juntas. La pantalla se monta entera contra Postgres; solo se reemplaza quién
+// tiene la sesión.
 
 const db = () => getDb();
 
@@ -109,8 +109,8 @@ const noEstaActiva = () => t("T-3269");
 async function seedCase(item: Case) {
   const termId = await seedTerm(currentTermCode());
   const previousTermId = await seedTerm("2019-1");
-  // Quien salió queda como lo deja la baja de hoy (DT-351): exalumno y con el término vigente de
-  // último semestre, también cuando entró en uno anterior.
+  // Quien salió queda como lo deja la baja de hoy: exalumno y con el término vigente de último
+  // semestre, también cuando entró en uno anterior.
   const personId = await seedPerson(
     "quien.registra@eafit.edu.co",
     item.persona.estado === "INACTIVE" ? { stage: "ALUMNI" } : {},

@@ -8,18 +8,18 @@ import type { InteractionKind } from "../../schema";
 export interface TimelineLabels {
   /** Los dieciséis textos de T-458, en orden. */
   texts: string[];
-  /** Los textos de participación de T-667, en orden (fase 3). */
+  /** Los textos de participación de T-667, en orden. */
   participationTexts: string[];
   partialAttendanceText?: string;
   /** El nombre de cada tipo de booster de T-2451, por valor (ADR-067); los usa booster.granted. */
   boosterNames?: Readonly<Record<string, string>>;
   /** Los textos de permanencia de T-832, en orden (fase 4; los dos últimos, ADR-056). */
   permanenceTexts: string[];
-  /** Los textos de admisión, aliados y contactos de T-1046, en orden (fase 5). */
+  /** Los textos de admisión, aliados y contactos de T-1046, en orden. */
   crmTexts: string[];
   /** El pedido de retiro de un comité por su dirección, T-2171 (ADR-058). */
   directionTexts: string[];
-  /** Sanción registrada y revocada, T-2234, y los tipos de T-2229 (ADR-060 regla 6). */
+  /** Sanción registrada y revocada, T-2234, y los tipos de T-2229 (ADR-060). */
   sanctionTexts?: string[];
   sanctionKinds?: Record<string, string>;
   /** Las etapas de la persona de T-1047, en el orden del modelo. */

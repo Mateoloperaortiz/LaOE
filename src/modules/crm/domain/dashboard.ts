@@ -3,7 +3,7 @@ import { listBoardSummaries } from "./cards";
 import { countPendingRequests } from "./requests";
 import { listTasks, type TaskRow } from "./tasks";
 
-// Tablero del inicio del admin (ADR-037 regla 11): lo que crm sabe de los pendientes. Las respuestas
+// Tablero del inicio del admin (ADR-037): lo que crm sabe de los pendientes. Las respuestas
 // recientes, las ocasiones abiertas y las alertas de sistema las compone src/app con sus módulos.
 
 interface BoardSummary {

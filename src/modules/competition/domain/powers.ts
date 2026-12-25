@@ -284,9 +284,11 @@ const declarePowerInputSchema = z.object({
 });
 export type DeclarePowerInput = z.input<typeof declarePowerInputSchema>;
 
-/** El líder registra la tarjeta que le entregó un equipo antes de empezar la base (ADR-098 reglas 2
+/**
+ * El líder registra la tarjeta que le entregó un equipo antes de empezar la base (ADR-098
  *  y 4). Toma la tarjeta entregada más antigua de ese poder para la jornada de la rotación. Repetir el
- *  mismo pedido no registra otra. */
+ *  mismo pedido no registra otra.
+ */
 export async function declarePower(
   ctx: CommandContext,
   actor: CompetitionActor,

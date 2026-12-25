@@ -18,10 +18,10 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
 
-// El cupo de correo (ADR-116 reglas 19 y 20, DT-115): una campaña en curso con un destinatario
-// pendiente y un corte por cuota vigente. La campaña dice cuántos faltan, por qué esperan y hasta
-// cuándo; la pantalla del cupo muestra el corte con su causa, guarda el margen y levanta el corte, y la
-// campaña deja de decir que espera.
+// El cupo de correo (ADR-116): una campaña en curso con un destinatario pendiente y un corte por
+// cuota vigente. La campaña dice cuántos faltan, por qué esperan y hasta cuándo; la pantalla del
+// cupo muestra el corte con su causa, guarda el margen y levanta el corte, y la campaña deja de
+// decir que espera.
 //
 // La suite corre con el mailer de consola, que no lleva cupo del día: el corte se siembra a nombre de
 // ese transporte, que es el que detiene los lotes de este servidor. La cuenta del cupo del día de

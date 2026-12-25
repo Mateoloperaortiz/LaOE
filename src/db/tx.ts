@@ -12,8 +12,8 @@ export type Executor = Db | Tx;
 
 /**
  * Quién ejecuta el comando y desde qué IP. `personId` nulo es el sistema (jobs, scripts). La IP es
- * obligatoria (ADR-121 regla 1): quien arma un actor dice de dónde la saca, o escribe `null` porque no
- * hay request (un trabajo, un script) o porque esa auditoría va sin IP a propósito.
+ * obligatoria (ADR-121): quien arma un actor dice de dónde la saca, o escribe `null` porque no hay
+ * request (un trabajo, un script) o porque esa auditoría va sin IP a propósito.
  */
 export interface Actor {
   personId: string | null;

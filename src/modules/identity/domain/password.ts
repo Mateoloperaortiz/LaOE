@@ -69,7 +69,7 @@ export async function hasPassword(personId: string): Promise<boolean> {
   return (await findPasswordHash(personId)) !== null;
 }
 
-/** Quiénes de esta lista ya eligieron contraseña, para la jornada de activación (ADR-051). */
+/** Quiénes de esta lista ya eligieron contraseña, para la jornada de activación. */
 export async function listPeopleWithPassword(personIds: string[]): Promise<Set<string>> {
   if (personIds.length === 0) {
     return new Set();
@@ -97,7 +97,7 @@ export interface SignInInput {
 export async function signInWithPassword(input: SignInInput): Promise<SignInResult> {
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
-  // A los registros va el resumen del correo, nunca el correo que alguien tecleó (ADR-114, regla 5).
+  // A los registros va el resumen del correo, nunca el correo que alguien tecleó (ADR-114).
   const emailDigest = emailLogDigest(getEnv().SESSION_SECRET, email);
   const since = new Date(now.getTime() - OTP_WINDOW_MS);
 
@@ -164,10 +164,10 @@ export async function deleteCredentialFor(
   return rows.length;
 }
 
-// Quien ya tiene sesión cuenta sus contraseñas equivocadas aparte (ADR-114, regla 2). El paso de
-// seguridad y el cambio de contraseña gastan un mismo contador, que es de la persona: el ingreso sin
-// sesión no lo lee ni lo escribe, y ellos no miran los contadores del ingreso, ni el del correo ni
-// el de la IP, que cualquiera mueve desde afuera.
+// Quien ya tiene sesión cuenta sus contraseñas equivocadas aparte. El paso de seguridad y el cambio
+// de contraseña gastan un mismo contador, que es de la persona: el ingreso sin sesión no lo lee ni
+// lo escribe, y ellos no miran los contadores del ingreso, ni el del correo ni el de la IP, que
+// cualquiera mueve desde afuera.
 
 /** Quién prueba su contraseña, desde dónde y a qué hora: lo que identifica un intento en el contador. */
 interface OwnAttempt {
@@ -239,9 +239,8 @@ export interface StepUpPasswordInput {
 }
 
 /**
- * Step-up con la contraseña propia (ADR-051, regla 7). Estampa la misma marca de sesión que
- * estampaba el código, así que la ventana de 15 minutos y los guards no cambian. Los fallos se
- * cuentan por persona (ADR-114, regla 2).
+ * Step-up con la contraseña propia. Estampa la misma marca de sesión que estampaba el código, así
+ * que la ventana de 15 minutos y los guards no cambian. Los fallos se cuentan por persona.
  */
 export async function verifyStepUpPassword(input: StepUpPasswordInput): Promise<StepUpResult> {
   const now = input.now ?? new Date();
@@ -277,10 +276,9 @@ export interface SetOwnPasswordInput {
 }
 
 /**
- * Crear o cambiar la contraseña propia desde Ajustes (ADR-051, regla 8). Cierra las demás sesiones:
- * cambiarla es lo que hace alguien que sospecha que su acceso quedó en otro lado. La contraseña
- * actual se prueba contra el contador de la persona (ADR-114, regla 2): quien tenga la sesión no la
- * adivina acá sin tope.
+ * Crear o cambiar la contraseña propia desde Ajustes. Cierra las demás sesiones: cambiarla es lo
+ * que hace alguien que sospecha que su acceso quedó en otro lado. La contraseña actual se prueba
+ * contra el contador de la persona: quien tenga la sesión no la adivina acá sin tope.
  */
 export async function setOwnPassword(input: SetOwnPasswordInput): Promise<SetPasswordResult> {
   const now = input.now ?? new Date();

@@ -38,7 +38,7 @@ const tsvector = customType<{ data: string }>({
 
 /**
  * Una variante generada por `media.process`. En el mapa, la clave es `w<ancho>` para las de ancho y
- * `full` para la completa, la que se entrega en lugar del original (ADR-114 regla 8).
+ * `full` para la completa, la que se entrega en lugar del original (ADR-114).
  */
 export interface MediaVariant {
   key: string;
@@ -181,7 +181,7 @@ export const announcement = pgTable(
     creativeApprovalId: text().references(() => creativeApproval.id),
     publishedAt: timestampTz(),
     pinned: boolean().notNull().default(false),
-    // Push del anuncio (ADR-038 regla 6): se pide una vez desde el admin; comms estampa el envío.
+    // Push del anuncio (ADR-038): se pide una vez desde el admin; comms estampa el envío.
     pushRequestedAt: timestampTz(),
     pushSentAt: timestampTz(),
     pushCount: integer().notNull().default(0),
@@ -225,7 +225,7 @@ export const mediaAsset = pgTable(
   ],
 );
 
-// Normativa (ADR-034): el PDF es un objeto propio del bucket privado; se abre por enlace prefirmado.
+// Normativa: el PDF es un objeto propio del bucket privado; se abre por enlace prefirmado.
 export const document = pgTable(
   "document",
   {

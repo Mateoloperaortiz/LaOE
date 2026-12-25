@@ -33,8 +33,8 @@ import { t, tList } from "@/shared/copy";
 import { seedMember } from "../factories";
 import { truncateAll } from "./db";
 
-// El ledger de los juegos (DT-026): la fila exacta que cada juego deja al acreditar, entera,
-// por sus comandos públicos. Lo demás de un crédito ya tiene su prueba en el archivo de cada juego
+// El ledger de los juegos: la fila exacta que cada juego deja al acreditar, entera, por sus
+// comandos públicos. Lo demás de un crédito ya tiene su prueba en el archivo de cada juego
 // (`wordle.test.ts`, `game2048.test.ts`, `sudoku.test.ts`, `panal.test.ts`): el evento, la
 // auditoría, el saldo y que no se acredite dos veces.
 

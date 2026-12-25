@@ -7,10 +7,10 @@ import { FULL_VARIANT } from "../media-variants";
 import { mediaAsset } from "../schema";
 import { mediaProcessDedupeKey } from "./media-pure";
 
-// Relleno de la variante completa (ADR-114 regla 8). Los medios que quedaron READY antes de esa regla no
-// la tienen y se siguen sirviendo desde su original. Cada hora el scheduler arranca una pasada: recorre
-// por id los medios READY que no la tienen, de a pocos, y a cada uno le encola su `media.process`, que es
-// quien la escribe. Es transitorio: se quita con el respaldo al original (DT-105).
+// Relleno de la variante completa (ADR-114). Los medios que quedaron READY antes de esa regla no la
+// tienen y se siguen sirviendo desde su original. Cada hora el scheduler arranca una pasada:
+// recorre por id los medios READY que no la tienen, de a pocos, y a cada uno le encola su
+// `media.process`, que es quien la escribe. Es transitorio: se quita con el respaldo al original.
 
 /** Medios por lote. El poller corre los trabajos de a uno: un lote chico no tapa el resto del outbox. */
 export const BACKFILL_BATCH = 5;

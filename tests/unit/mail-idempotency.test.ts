@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConsoleTransport, ResendTransport, SesTransport } from "@/shared/adapters/mail";
 import { logger } from "@/shared/log";
 
-// La clave de idempotencia del proveedor (ADR-116 regla 18): Resend la recibe en el encabezado
+// La clave de idempotencia del proveedor (ADR-116): Resend la recibe en el encabezado
 // `Idempotency-Key`, que es como su API la documenta; SES y la consola la ignoran.
 
 const FROM = "OE <noreply@example.test>";

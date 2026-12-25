@@ -18,8 +18,8 @@ import { t } from "@/shared/copy";
 import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// Grupos de trabajo (ADR-036 regla 6): siembra idempotente con líderes por cargo, altas solo de
-// activos, roles derivados, importación por CSV y recompute por persona.
+// Grupos de trabajo (ADR-036): siembra idempotente con líderes por cargo, altas solo de activos,
+// roles derivados, importación por CSV y recompute por persona.
 
 const admin = { personId: null, ip: null };
 

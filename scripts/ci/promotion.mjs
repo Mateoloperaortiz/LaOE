@@ -92,8 +92,8 @@ export function verifyEvidence(head, run, evidence) {
 
 /**
  * La evidencia por árbol: un CI completo y aprobado —de un PR o de un push de este repo y este
- * workflow— cuyo resultado certifica exactamente este árbol (ADR-141). El árbol idéntico ya trae
- * el mismo workflow adentro, así que no hace falta exigir rama ni SHA.
+ * workflow— cuyo resultado certifica exactamente este árbol. El árbol idéntico ya trae el mismo
+ * workflow adentro, así que no hace falta exigir rama ni SHA.
  */
 export function verifyTreeEvidence(tree, run, evidence) {
   assert(SHA.test(tree), "Árbol inválido");

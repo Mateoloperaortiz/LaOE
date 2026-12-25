@@ -17,9 +17,9 @@ import { seedMember, seedOccasion, seedTerm } from "../factories";
 import { holdTransaction, outcome, waitingForLock, waitingOn } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-119 regla 3 (DT-163): crear una asistencia ocupa el lugar de «asistencias» en el orden de
-// candados de ADR-116 regla 2. El premio de la persona (`reward:<persona>`) y su booster se toman
-// después de insertar, también cuando el booster se elige en el mismo registro.
+// ADR-119: crear una asistencia ocupa el lugar de «asistencias» en el orden de candados de ADR-116.
+// El premio de la persona (`reward:<persona>`) y su booster se toman después de insertar, también
+// cuando el booster se elige en el mismo registro.
 
 const POINTS = 10;
 const BOOST = 5;

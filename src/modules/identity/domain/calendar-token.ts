@@ -6,8 +6,8 @@ import { canParticipate, getMembershipRef, lockMembershipCycle } from "@/modules
 import { calendarToken } from "../schema";
 import { ForbiddenError } from "./errors";
 
-// Token del calendario personal (ADR-038 regla 12): una capacidad de solo lectura sobre la agenda
-// propia, en claro para que Ajustes muestre siempre la URL; regenerarlo invalida el anterior.
+// Token del calendario personal (ADR-038): una capacidad de solo lectura sobre la agenda propia, en
+// claro para que Ajustes muestre siempre la URL; regenerarlo invalida el anterior.
 
 const CALENDAR_TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
 
@@ -16,9 +16,9 @@ function newToken(): string {
 }
 
 /**
- * Toma el candado del ciclo de membresía y exige que la persona participe hoy. Quien escribe un token
- * lo hace con este candado tomado: la baja y la anonimización lo toman antes de confirmar, así que un
- * token no nace de una membresía que se leyó activa y ya no lo es (ADR-116 regla 15).
+ * Toma el candado del ciclo de membresía y exige que la persona participe hoy. Quien escribe un
+ * token lo hace con este candado tomado: la baja y la anonimización lo toman antes de confirmar,
+ * así que un token no nace de una membresía que se leyó activa y ya no lo es (ADR-116).
  */
 async function lockTokenHolder(tx: Tx, personId: string): Promise<void> {
   const state = await lockMembershipCycle(tx, personId);
@@ -104,8 +104,8 @@ export async function resolveCalendarToken(
 }
 
 /**
- * Retira el token de quien sale o se anonimiza (ADR-116 regla 15): el enlace viejo no queda dormido
- * ni revive si la persona vuelve. Devuelve cuántos borró.
+ * Retira el token de quien sale o se anonimiza: el enlace viejo no queda dormido ni revive si la
+ * persona vuelve. Devuelve cuántos borró.
  */
 export async function deleteCalendarTokenFor(exec: Executor, personId: string): Promise<number> {
   const rows = await exec
@@ -116,11 +116,11 @@ export async function deleteCalendarTokenFor(exec: Executor, personId: string): 
 }
 
 /**
- * Retira los tokens que ya no deberían existir (ADR-116 regla 15): los de quien salió o fue
- * anonimizado antes de que la baja los borrara, y los que un handler no haya alcanzado. Pasa por
- * quienes tienen token, que son a lo sumo los miembros de hoy, y decide cada borrado con el candado
- * del ciclo de membresía tomado y el estado vigente: no se lleva el enlace de quien acaba de volver.
- * Devuelve cuántos borró.
+ * Retira los tokens que ya no deberían existir: los de quien salió o fue anonimizado antes de que
+ * la baja los borrara, y los que un handler no haya alcanzado. Pasa por quienes tienen token, que
+ * son a lo sumo los miembros de hoy, y decide cada borrado con el candado del ciclo de membresía
+ * tomado y el estado vigente: no se lleva el enlace de quien acaba de volver. Devuelve cuántos
+ * borró.
  */
 export async function pruneCalendarTokens(): Promise<number> {
   const holders = await getDb().select({ personId: calendarToken.personId }).from(calendarToken);

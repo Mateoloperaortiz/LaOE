@@ -20,8 +20,8 @@ export async function requestOptions(personId: string, selected?: RequestKind) {
     getPrivacyPolicyState(),
     getCurrentTerm(),
   ]);
-  // Ocasiones que todavía se pueden excusar (ADR-060 regla 5): del término, no canceladas, sin
-  // asistencia ni excusa registrada, hasta 45 días adelante. Fuera del plazo se puede pedir revisión.
+  // Ocasiones que todavía se pueden excusar (ADR-060): del término, no canceladas, sin asistencia
+  // ni excusa registrada, hasta 45 días adelante. Fuera del plazo se puede pedir revisión.
   const now = new Date();
   const horizon = new Date(now.getTime() + 45 * 86_400_000);
   const [termOccasions, myCheckIns] =

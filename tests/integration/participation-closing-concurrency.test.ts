@@ -278,10 +278,10 @@ describe("cierre transaccional de participación", () => {
   });
 
   it("espera la aprobación de una entrega en curso y congela su premio y el reto", async () => {
-    // ADR-067 regla 13: la aprobación retenida mantiene el SHARE del término (grantReward →
+    // ADR-067: la aprobación retenida mantiene el SHARE del término (grantReward →
     // lockOpenTermPoints) y el cierre espera detrás (FOR UPDATE). Al liberar, la entrega queda
-    // COMPLETED con el premio GRANTED, así que countPendingGamification ya no bloquea y el
-    // standing congela sus puntos — este es el orden real, no un cierre rechazado con T-2562.
+    // COMPLETED con el premio GRANTED, así que countPendingGamification ya no bloquea y el standing
+    // congela sus puntos — este es el orden real, no un cierre rechazado con T-2562.
     const termId = await seedTerm();
     const reviewer = await seedMember("cierre-revisor@eafit.edu.co");
     const member = await seedMember("cierre-entrega@eafit.edu.co");

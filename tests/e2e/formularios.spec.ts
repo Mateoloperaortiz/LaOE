@@ -5,9 +5,9 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./global-setup";
 
-// Formularios propios (ADR-013, ADR-037 reglas 3 a 5): ADMIN arma y abre un formulario e2e-; un
-// visitante sin sesión lo responde con consentimiento; la segunda respuesta con el mismo correo se
-// rechaza y el honeypot no crea fila; la respuesta aparece en la bandeja y en la Persona 360.
+// Formularios propios (ADR-013, ADR-037): ADMIN arma y abre un formulario e2e-; un visitante sin
+// sesión lo responde con consentimiento; la segunda respuesta con el mismo correo se rechaza y el
+// honeypot no crea fila; la respuesta aparece en la bandeja y en la Persona 360.
 
 const SLUG = "e2e-postulacion";
 const EMAIL = "e2e-formulario@gmail.com";
@@ -79,8 +79,8 @@ test("crear formulario público, responderlo y revisar la respuesta", async ({
       await page.goto(`/f/${SLUG}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("e2e Postulación");
       await sinViolaciones(page);
-      // Sin conexión (ADR-118 regla 20): el envío falla y el formulario sigue ahí con lo escrito y
-      // con lo elegido en su lista (DT-258), que se elige una sola vez, antes del corte.
+      // Sin conexión (ADR-118): el envío falla y el formulario sigue ahí con lo escrito y con lo
+      // elegido en su lista, que se elige una sola vez, antes del corte.
       await page.getByLabel(tList("T-851")[0]).fill("Lu");
       await page.getByLabel("¿Por qué querés entrar?").fill("Se cayó la red.");
       await page.getByLabel("Comité que te interesa").selectOption("A3");

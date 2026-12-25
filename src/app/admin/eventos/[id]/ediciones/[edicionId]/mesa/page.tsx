@@ -15,8 +15,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { addDirectorAction, removeDirectorAction } from "./actions";
 
-// Mesa directiva de una edición de macroevento (ADR-060 regla 9): la elige la Asamblea; ADMIN registra
-// aquí el resultado con un titular y una codirección por cargo del catálogo.
+// Mesa directiva de una edición de macroevento (ADR-060): la elige la Asamblea; ADMIN registra aquí
+// el resultado con un titular y una codirección por cargo del catálogo.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

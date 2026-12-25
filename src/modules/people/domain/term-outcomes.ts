@@ -10,21 +10,21 @@ import { committeeMembership, membershipTerm } from "../schema";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import { liveCommitteesPayload } from "./committee-memberships";
 
-// Resultados del cierre de permanencia sobre la persona (ADR-036 regla 9): la condición de prueba
-// para el término siguiente y la salida de un comité. Los ejecuta el job `permanence.apply-decisions`
-// con el actor que confirmó la decisión; `permanence` no escribe estas tablas. La condición también la
+// Resultados del cierre de permanencia sobre la persona (ADR-036): la condición de prueba para el
+// término siguiente y la salida de un comité. Los ejecuta el job `permanence.apply-decisions` con
+// el actor que confirmó la decisión; `permanence` no escribe estas tablas. La condición también la
 // fija ADMIN desde la Persona 360 con motivo (ADR-056).
 
 export const probationInputSchema = z.object({
   probation: z.boolean(),
   reason: z.string().trim().min(2).max(500),
-  /** Comité al que aplica la condición; sin comité, a todos los de la persona (ADR-060 regla 2). */
+  /** Comité al que aplica la condición; sin comité, a todos los de la persona (ADR-060). */
   committeeId: z.string().trim().min(1).nullable().default(null),
   /** La mesa de un comité nuevo o reactivado se reporta como activa aunque sea nueva (Est. art. 5 par. 1). */
   reportAsVeteran: z.boolean().default(false),
   resumedNew: z.boolean().optional(),
   resumedTransfer: z.boolean().optional(),
-  /** Constancia de la verificación académica del término, solo en el ámbito general (ADR-060 regla 13). */
+  /** Constancia de la verificación académica del término, solo en el ámbito general. */
   academicVerified: z.boolean().optional(),
 });
 

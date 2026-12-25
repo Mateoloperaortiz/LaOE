@@ -7,8 +7,8 @@ import { seedTerm } from "../factories";
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// El ayudante que cuenta consultas (ciclo 8, DT-224, DT-225 y DT-294): lo que afirma una prueba de
-// «esta lectura hace N consultas» vale lo que valga esta cuenta.
+// El ayudante que cuenta consultas: lo que afirma una prueba de «esta lectura hace N consultas»
+// vale lo que valga esta cuenta.
 
 const db = () => getDb();
 

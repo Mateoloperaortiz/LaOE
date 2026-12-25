@@ -1,6 +1,6 @@
-// Posiciones de The Games sin I/O (ADR-089 regla 6): se suman desde el libro de puntos y nunca se
-// guardan. La general suma además los puntos de apuestas de cada equipo (ADR-104). No hay desempate: quien empata en el total comparte el puesto (1, 2, 2, 4) y el orden
-// visual sigue el número del equipo.
+// Posiciones de The Games sin I/O (ADR-089): se suman desde el libro de puntos y nunca se guardan.
+// La general suma además los puntos de apuestas de cada equipo (ADR-104). No hay desempate: quien
+// empata en el total comparte el puesto (1, 2, 2, 4) y el orden visual sigue el número del equipo.
 
 import type { Day } from "./schedule-pure";
 import type { Outcome } from "./scoring-pure";
@@ -45,8 +45,10 @@ function inScope(day: Day, scope: StandingsScope): boolean {
   return scope === "overall" || scope === day;
 }
 
-/** Tabla de un alcance: general, jornada 1 o jornada 2. Los equipos retirados no aparecen.
- *  `credits` son los puntos de apuestas de cada equipo, y solo cuentan en la general (ADR-104). */
+/**
+ * Tabla de un alcance: general, jornada 1 o jornada 2. Los equipos retirados no aparecen.
+ *  `credits` son los puntos de apuestas de cada equipo, y solo cuentan en la general.
+ */
 export function computeStandings(
   teams: readonly StandingsTeam[],
   points: readonly PointRow[],

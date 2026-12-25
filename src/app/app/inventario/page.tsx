@@ -15,9 +15,9 @@ import { LoanDetails } from "./_ui/LoanDetails";
 import { cancelReservationAction, requestLoanAction, reserveAction } from "./actions";
 import { getMemberInventory, type Reservation } from "./member-inventory";
 
-// El inventario en Mi OE (ADR-150 regla 4, ADR-191 regla 5), pensado para el celular: eliges las
-// fechas, ves lo disponible y quién tiene qué, y si tienes el permiso de la VP armas la reserva como un
-// carrito. Lo que reservaste queda abajo, con su estado.
+// El inventario en Mi OE (ADR-150, ADR-191), pensado para el celular: eliges las fechas, ves lo
+// disponible y quién tiene qué, y si tienes el permiso de la VP armas la reserva como un carrito.
+// Lo que reservaste queda abajo, con su estado.
 
 function Reserva({ row, own }: { row: Reservation; own: boolean }) {
   return (

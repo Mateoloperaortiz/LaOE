@@ -25,8 +25,8 @@ export function isNewForLeadershipInTerm(
 
 /**
  * Nuevo en el término para la permanencia es quien ingresó en él o retoma como nuevo, salvo que GH lo
- * reporte como activo (ADR-060 regla 8): con esa condición y su umbral se le mide. La recibe en el roster
- * del término (ADR-121 regla 4). Desde ADR-209 ya no es la misma definición que la de un cargo de mesa,
+ * reporte como activo: con esa condición y su umbral se le mide. La recibe en el roster
+ * del término. Desde ADR-209 ya no es la misma definición que la de un cargo de mesa,
  * que no mira la marca: difieren solo en ella.
  *
  * La agenda, el check-in «solo nuevos» y el onboarding miran solo el término de ingreso. Es otra

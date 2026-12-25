@@ -22,11 +22,11 @@ import {
   startScanLoop,
 } from "./scan-loop";
 
-// Lector del QR del carnet en modo anfitrión (ADR-035 regla 8): BarcodeDetector nativo si existe,
-// jsQR sobre un canvas si no; foto como respaldo. El token solo lo valida el servidor. El sondeo y el
-// envío viven en `scan-loop.ts` (ADR-118 regla 19): una lectura a la vez y un rechazo con su mensaje.
-// También lo que decide con una foto y con un segundo toque a «Escanear» (ADR-120 regla 15): los dos
-// reciben `camera.stop`, porque una foto apaga la cámara antes de responder y un arranque, antes de abrir
+// Lector del QR del carnet en modo anfitrión (ADR-035): BarcodeDetector nativo si existe, jsQR
+// sobre un canvas si no; foto como respaldo. El token solo lo valida el servidor. El sondeo y el
+// envío viven en `scan-loop.ts` (ADR-118): una lectura a la vez y un rechazo con su mensaje.
+// También lo que decide con una foto y con un segundo toque a «Escanear» (ADR-120): los dos reciben
+// `camera.stop`, porque una foto apaga la cámara antes de responder y un arranque, antes de abrir
 // otra. Y la cámara misma (`createCamera`): acá quedan solo los pasos que tocan el DOM.
 
 type Labels = {
@@ -59,7 +59,7 @@ type Labels = {
 type Props = {
   labels: Labels;
   onScan: (token: string) => Promise<ScanResult>;
-  /** Dónde guardar lo escaneado sin señal (ADR-182); sin clave, el lector no guarda nada. */
+  /** Dónde guardar lo escaneado sin señal; sin clave, el lector no guarda nada. */
   offlineKey?: string;
 };
 
@@ -118,8 +118,8 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
   const [syncing, setSyncing] = useState(false);
   const [rejections, setRejections] = useState<RejectedScan[]>([]);
 
-  // Al volver la señal o al reintentar con mala señal, sube lo guardado uno a uno (ADR-182). La acción
-  // y los textos van por referencia para que refrescar la pantalla no reinicie la cola.
+  // Al volver la señal o al reintentar con mala señal, sube lo guardado uno a uno. La acción y los
+  // textos van por referencia para que refrescar la pantalla no reinicie la cola.
   const scan = useRef(onScan);
   const labelsRef = useRef(labels);
   const runnerRef = useRef<OfflineQueueRunner | null>(null);
@@ -189,8 +189,8 @@ export function LectorCarnet({ labels, onScan, offlineKey }: Props) {
     };
   }, [offlineKey, router]);
 
-  // Salir de la pantalla detiene el lector, como «Detener»: apaga la cámara y cancela el arranque que
-  // siga esperando el permiso, que es cuando todavía no hay un flujo que apagar (ADR-127 regla 5).
+  // Salir de la pantalla detiene el lector, como «Detener»: apaga la cámara y cancela el arranque
+  // que siga esperando el permiso, que es cuando todavía no hay un flujo que apagar (ADR-127).
   useEffect(() => camera.stop, [camera]);
 
   async function handleToken(token: string) {

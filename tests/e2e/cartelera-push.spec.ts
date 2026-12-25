@@ -4,8 +4,8 @@ import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { drenarOutbox } from "./outbox";
 
-// Anuncios con push (ADR-038 regla 6): el miembro registra un dispositivo ficticio, ADMIN publica y
-// avisa por push, la prueba drena el outbox (en CI el poller está apagado), el registro de mensajes
+// Anuncios con push (ADR-038): el miembro registra un dispositivo ficticio, ADMIN publica y avisa
+// por push, la prueba drena el outbox (en CI el poller está apagado), el registro de mensajes
 // muestra el envío por consola y el anuncio interno abre en Mi OE.
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-cartelera";

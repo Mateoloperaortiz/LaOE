@@ -21,8 +21,8 @@ export function chooseRoute(
 
 /**
  * Cuántos correos pueden haber salido hoy por el proveedor para que una campaña todavía mande otro
- * (ADR-115 regla 5): el cupo diario menos el margen reservado para lo transaccional. Sin margen fijado
- * es un tercio del cupo, hacia arriba; un margen mayor que el cupo no deja salir ninguna.
+ * (ADR-115): el cupo diario menos el margen reservado para lo transaccional. Sin margen fijado es
+ * un tercio del cupo, hacia arriba; un margen mayor que el cupo no deja salir ninguna.
  */
 export function campaignCeiling(dailyLimit: number, reserve: number | null): number {
   return Math.max(0, dailyLimit - transactionalReserve(dailyLimit, reserve));
@@ -41,7 +41,7 @@ export function campaignRoom(ceiling: number, sentToday: number, claimed: number
   return Math.max(0, ceiling - sentToday - claimed);
 }
 
-// El corte por cuota (ADR-116 regla 19, que enmienda ADR-115 regla 6).
+// El corte por cuota (ADR-116, que enmienda ADR-115).
 
 /** Lo que deja escrito un rechazo por cuota: quién rechazó, por qué, la hora del lote y hasta cuándo. */
 export interface QuotaCut {
@@ -62,7 +62,7 @@ const BURST_CUT_DEFAULT_MINUTES = 15;
 /** Una espera más larga que esta no es de una ráfaga: el corte no la sigue más allá. */
 const BURST_CUT_MAX_MINUTES = 60;
 
-// El día del proveedor (ADR-121 regla 5, que enmienda ADR-115 regla 5 y ADR-116 regla 19).
+// El día del proveedor (ADR-121, que enmienda ADR-115 y ADR-116).
 
 /**
  * La zona por la que el proveedor cuenta su cupo del día. Resend lo cuenta por día calendario UTC, de
@@ -92,10 +92,10 @@ function startOfNextMonthIn(timeZone: string, at: Date): Date {
 }
 
 /**
- * Hasta cuándo ningún lote le pide nada al proveedor después de un rechazo por cuota. Una ráfaga corta
- * lo que el proveedor pidió esperar, en minutos enteros y entre uno y sesenta, o quince si no lo dijo;
- * el cupo del mes, hasta el primer día del mes siguiente de la zona dada; el del día, hasta que el
- * proveedor empieza su día siguiente, que no es el de esa zona (ADR-121 regla 5). Una causa que no se
+ * Hasta cuándo ningún lote le pide nada al proveedor después de un rechazo por cuota. Una ráfaga
+ * corta lo que el proveedor pidió esperar, en minutos enteros y entre uno y sesenta, o quince si no
+ * lo dijo; el cupo del mes, hasta el primer día del mes siguiente de la zona dada; el del día,
+ * hasta que el proveedor empieza su día siguiente, que no es el de esa zona. Una causa que no se
  * reconoce corta como el cupo del día, que era lo que hacía todo rechazo. Una espera que no es un
  * número vale como no dicha: de ella no sale una fecha, y sin fecha no hay corte.
  */
@@ -209,7 +209,7 @@ export function latestQuotaCut(stored: QuotaCut | null, legacy: QuotaCut | null)
 export const ADDRESS_MARK = "[correo]";
 
 /**
- * Un texto ajeno sin las direcciones de correo que traiga (ADR-114 regla 5). Es para el error de un
+ * Un texto ajeno sin las direcciones de correo que traiga (ADR-114). Es para el error de un
  * proveedor, que puede nombrar al destinatario: lo que se registra y lo que se guarda en
  * `message.error` pasa primero por acá. Se va entero todo tramo sin espacios que tenga una arroba,
  * escrita o codificada (`%40`): quita de más antes que dejar media dirección.
@@ -218,7 +218,7 @@ export function withoutAddresses(text: string): string {
   return text.replace(/\S*(?:@|%40)\S*/gi, ADDRESS_MARK);
 }
 
-// Bus de notificaciones (ADR-038 regla 2): un evento, destinatarios, textos y clave de deduplicación.
+// Bus de notificaciones: un evento, destinatarios, textos y clave de deduplicación.
 
 // El contrato del pedido vive en la capa neutral de eventos (ADR-084): lo emiten otros módulos.
 export {
@@ -256,7 +256,7 @@ export function shouldDeliver(kind: NotificationKind, preferences: PreferenceFla
     case "REMINDER":
     case "SURVEY":
       return preferences.pushReminders;
-    // Cada aviso diario tiene su interruptor (ADR-074 regla 4 y ADR-131).
+    // Cada aviso diario tiene su interruptor (ADR-074, ADR-131).
     case "WORDLE":
       return preferences.pushWordle;
     case "GAMER_STREAK":
@@ -267,9 +267,9 @@ export function shouldDeliver(kind: NotificationKind, preferences: PreferenceFla
 }
 
 /**
- * Si un aviso ya venció (ADR-122 regla 9): desde su instante, incluido. Uno sin vencimiento no vence
- * nunca. Falla cerrado: un vencimiento que no se lee como instante cuenta como vencido, aunque el
- * contrato ya no lo deja llegar hasta acá.
+ * Si un aviso ya venció (ADR-122): desde su instante, incluido. Uno sin vencimiento no vence nunca.
+ * Falla cerrado: un vencimiento que no se lee como instante cuenta como vencido, aunque el contrato
+ * ya no lo deja llegar hasta acá.
  */
 export function notificationExpired(expiresAt: string | undefined, now: Date): boolean {
   if (expiresAt === undefined) {

@@ -26,8 +26,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { importDayAction, importJuryAction } from "../actions";
 import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";
 
-// El juego en vivo (ADR-089 reglas 6 a 9): calendario y rotaciones, la mesa de control de resultados,
-// las posiciones y las competencias extra con los ajustes. Los puntos los calcula el servidor.
+// El juego en vivo (ADR-089): calendario y rotaciones, la mesa de control de resultados, las
+// posiciones y las competencias extra con los ajustes. Los puntos los calcula el servidor.
 
 function importLabels(day: 1 | 2) {
   const [sheet, minutes] = tList("T-2904");

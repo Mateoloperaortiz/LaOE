@@ -37,9 +37,9 @@ import {
   setTagsAction,
 } from "./actions";
 
-// Detalle de una organización (ADR-037 regla 6): contactos externos (alta o vínculo, rol, principal),
-// línea de tiempo con notas, tareas, etiquetas y tarjetas de patrocinio (las tarjetas llegan en el
-// tramo 4). Paneles por URL (?accion=contacto|vincular|nota|tarea|etiquetas).
+// Detalle de una organización (ADR-037): contactos externos (alta o vínculo, rol, principal), línea
+// de tiempo con notas, tareas, etiquetas y tarjetas de patrocinio (las tarjetas llegan en el tramo
+// 4). Paneles por URL (?accion=contacto|vincular|nota|tarea|etiquetas).
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

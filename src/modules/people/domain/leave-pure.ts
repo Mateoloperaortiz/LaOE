@@ -1,8 +1,8 @@
 import { addDays } from "@/shared/lib/dates-pure";
 import { addYears } from "./sanction-pure";
 
-// Licencia con vencimiento (Est. art. 5.4 y 11.3; ADR-060 regla 10), sin I/O: la ventana del regreso
-// y si una licencia ya venció. Las fechas son claves YYYY-MM-DD en Bogotá.
+// Licencia con vencimiento (Est. art. 5.4 y 11.3; ADR-060), sin I/O: la ventana del regreso y si
+// una licencia ya venció. Las fechas son claves YYYY-MM-DD en Bogotá.
 
 /** Un miembro especial lo es por un periodo máximo de un año (Est. art. 5.4). */
 const MAX_LEAVE_YEARS = 1;

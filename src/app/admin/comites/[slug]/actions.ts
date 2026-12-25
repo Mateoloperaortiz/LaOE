@@ -55,9 +55,9 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 
-// Acciones de ocasiones de la vista del comité (ADR-035 regla 15, ADR-058): quien tiene la capacidad
-// OCCASIONS (ADMIN, líder técnico o la dirección por su cargo); una ocasión nueva nace en borrador con
-// el comité fijo; la serie semanal crea reuniones abiertas sin puntos.
+// Acciones de ocasiones de la vista del comité (ADR-035, ADR-058): quien tiene la capacidad
+// OCCASIONS (ADMIN, líder técnico o la dirección por su cargo); una ocasión nueva nace en borrador
+// con el comité fijo; la serie semanal crea reuniones abiertas sin puntos.
 
 const slugSchema = z.string().regex(/^[a-z0-9-]+$/);
 
@@ -157,9 +157,9 @@ export async function createSeriesAction(formData: FormData): Promise<void> {
   }
 }
 
-// Área Personas (ADR-058, decisión 4): agregar, cargos y pedido de retiro, con la capacidad ROSTER; las
-// guardas finas viven en `people`. Las casillas se llaman `role-CODIGO` y `co-CODIGO`; un cargo de
-// dirección que el actor no puede tocar (sin DIRECTION) se conserva como está.
+// Área Personas: agregar, cargos y pedido de retiro, con la capacidad ROSTER; las guardas finas
+// viven en `people`. Las casillas se llaman `role-CODIGO` y `co-CODIGO`; un cargo de dirección que
+// el actor no puede tocar (sin DIRECTION) se conserva como está.
 
 const personas = { area: "personas" };
 
@@ -289,7 +289,7 @@ export async function requestRemovalAction(formData: FormData): Promise<void> {
   redirect(back(slug, { ...personas, pedido: "1" }));
 }
 
-// Área Comunicación (ADR-058, decisión 5): cartelera interna con BOARD y ficha con PROFILE.
+// Área Comunicación: cartelera interna con BOARD y ficha con PROFILE.
 
 const comunicacion = { area: "comunicacion" };
 
@@ -385,8 +385,8 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   redirect(back(slug, { ...comunicacion, guardado: "1" }));
 }
 
-// Representantes ante la Asamblea Directiva (ADR-060 regla 7): quien tiene ROSTER nombra al titular y
-// al suplente del término entre los miembros activos del comité.
+// Representantes ante la Asamblea Directiva (ADR-060): quien tiene ROSTER nombra al titular y al
+// suplente del término entre los miembros activos del comité.
 const representativeIdSchema = z.string().regex(/^[a-z0-9-]*$/);
 
 export async function setRepresentativesAction(formData: FormData): Promise<void> {
@@ -415,8 +415,8 @@ export async function setRepresentativesAction(formData: FormData): Promise<void
   redirect(back(slug, { area: "personas", guardado: "1" }));
 }
 
-// Área Finanzas (ADR-059 regla 2; ADR-060 regla 12): quien tiene FINANCE registra la presolicitud del
-// mes, gastos y traslados sobre un presupuesto de su comité, y pide el aval de un evento.
+// Área Finanzas (ADR-059): quien tiene FINANCE registra la presolicitud del mes, gastos y traslados
+// sobre un presupuesto de su comité, y pide el aval de un evento.
 const finanzas = { area: "finanzas" };
 
 async function financeOf(slug: string, budgetId: string) {
@@ -590,7 +590,7 @@ export async function requestApprovalAction(formData: FormData): Promise<void> {
   await runFinance(slug, "aval", () => requestEventApprovalAs(actor, parsed.data));
 }
 
-/** La versión nueva de un aval que la Presidencia devolvió con comentarios (ADR-197 regla 1). */
+/** La versión nueva de un aval que la Presidencia devolvió con comentarios (ADR-197). */
 export async function resubmitApprovalAction(formData: FormData): Promise<void> {
   const slug = slugSchema.parse(formData.get("slug"));
   const { actor, committee } = await financeOf(slug, "");

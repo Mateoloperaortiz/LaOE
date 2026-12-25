@@ -30,9 +30,9 @@ import { TODO_KINDS } from "./_ui/today-items";
 import { markStepAction } from "./actions";
 import { AnnouncementList } from "./cartelera/AnnouncementList";
 
-// «Hoy», el inicio de Mi OE (ADR-160 regla 2, tramo M2): los bloques van por urgencia y uno sin
-// contenido no aparece. Te toca, Lo que sigue, Tu permanencia, Cartelera, Juegos y retos, Tus comités.
-// El carnet ya no tiene atajo aquí: vive en «Asistencia», el botón central de la barra.
+// «Hoy», el inicio de Mi OE (ADR-160): los bloques van por urgencia y uno sin contenido no aparece.
+// Te toca, Lo que sigue, Tu permanencia, Cartelera, Juegos y retos, Tus comités. El carnet ya no
+// tiene atajo aquí: vive en «Asistencia», el botón central de la barra.
 
 const SURFACE = "rounded-tarjeta border border-superficie-borde bg-superficie sombra-flota";
 

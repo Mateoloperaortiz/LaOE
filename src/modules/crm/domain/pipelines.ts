@@ -13,8 +13,8 @@ import {
   templateStages,
 } from "./pipelines-pure";
 
-// Pipelines (02-crm.md, ADR-037 regla 7): crearlo siembra la plantilla de su tipo; las etapas se
-// renombran, reordenan y marcan como ganada o perdida desde el kanban.
+// Pipelines (02-crm.md, ADR-037): crearlo siembra la plantilla de su tipo; las etapas se renombran,
+// reordenan y marcan como ganada o perdida desde el kanban.
 
 type PipelineRecord = typeof pipeline.$inferSelect;
 type StageRecord = typeof pipelineStage.$inferSelect;
@@ -201,10 +201,11 @@ async function requireStage(ctx: CommandContext, stageId: string): Promise<Stage
 }
 
 /**
- * Crea una etapa al final o renombra y marca una existente; nunca ganada y perdida a la vez (T-979).
- * Las tarjetas que ya están en la etapa siguen su marca (ADR-118 regla 16): si la etapa queda ganada
- * o perdida, las que estaban abiertas se cierran con la fecha de ahora; si queda abierta, las cerradas
- * se reabren. Una tarjeta que ya estaba cerrada conserva su fecha, también de ganada a perdida.
+ * Crea una etapa al final o renombra y marca una existente; nunca ganada y perdida a la vez
+ * (T-979). Las tarjetas que ya están en la etapa siguen su marca (ADR-118): si la etapa queda
+ * ganada o perdida, las que estaban abiertas se cierran con la fecha de ahora; si queda abierta,
+ * las cerradas se reabren. Una tarjeta que ya estaba cerrada conserva su fecha, también de ganada a
+ * perdida.
  */
 export async function saveStage(
   ctx: CommandContext,
@@ -287,7 +288,7 @@ async function moveStage(
   scope: PipelineScope,
 ): Promise<void> {
   const stage = await requireStage(ctx, stageId);
-  // ADR-122 regla 1: la etapa de otro pipeline responde como una que no existe.
+  // ADR-122: la etapa de otro pipeline responde como una que no existe.
   assertInPipeline(stage, scope);
   const stages = await ctx.tx
     .select()
@@ -325,11 +326,11 @@ export async function deleteStage(
   scope: PipelineScope,
 ): Promise<void> {
   const stage = await requireStage(ctx, stageId);
-  // ADR-122 regla 1: la etapa de otro pipeline responde como una que no existe.
+  // ADR-122: la etapa de otro pipeline responde como una que no existe.
   assertInPipeline(stage, scope);
-  // La etapa se toma antes de contar sus tarjetas (ADR-122 regla 3): crear una tarjeta y moverla
-  // hacia acá la toman compartida, así que el borrado espera a la que va en vuelo y la cuenta. Sin
-  // esto no la veía y terminaba en el error de la llave foránea, sin traducir.
+  // La etapa se toma antes de contar sus tarjetas (ADR-122): crear una tarjeta y moverla hacia acá
+  // la toman compartida, así que el borrado espera a la que va en vuelo y la cuenta. Sin esto no la
+  // veía y terminaba en el error de la llave foránea, sin traducir.
   const [taken] = await ctx.tx
     .select({ id: pipelineStage.id })
     .from(pipelineStage)
@@ -369,7 +370,7 @@ export function saveStageAs(
   return runCommand(actor, (ctx) => saveStage(ctx, pipelineId, stageId, input));
 }
 
-/** `scope` es el pipeline de la página desde la que se mueve la etapa (ADR-122 regla 1). */
+/** `scope` es el pipeline de la página desde la que se mueve la etapa. */
 export function moveStageAs(
   actor: Actor,
   stageId: string,
@@ -379,7 +380,7 @@ export function moveStageAs(
   return runCommand(actor, (ctx) => moveStage(ctx, stageId, direction, scope));
 }
 
-/** `scope` es el pipeline de la página desde la que se borra la etapa (ADR-122 regla 1). */
+/** `scope` es el pipeline de la página desde la que se borra la etapa. */
 export function deleteStageAs(actor: Actor, stageId: string, scope: PipelineScope): Promise<void> {
   return runCommand(actor, (ctx) => deleteStage(ctx, stageId, scope));
 }

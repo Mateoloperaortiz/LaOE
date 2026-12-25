@@ -13,9 +13,9 @@ import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { noticePush } from "./notices-push-pure";
 import { computePerson, noticesFor } from "./permanence-pure";
 
-// Avisos de permanencia por push (ADR-038 regla 10): el programado `notices` calcula cada día los
-// avisos de cada activo del término vigente (la misma `noticesFor` de Mi OE) y los manda al bus con
-// una clave por persona y aviso; comms descarta lo que ya entregó.
+// Avisos de permanencia por push (ADR-038): el programado `notices` calcula cada día los avisos de
+// cada activo del término vigente (la misma `noticesFor` de Mi OE) y los manda al bus con una clave
+// por persona y aviso; comms descarta lo que ya entregó.
 
 const BATCH = 100;
 

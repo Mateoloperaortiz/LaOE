@@ -28,10 +28,10 @@ const CATALOGS = [
 const BASELINE_SCHEMA = "catalog_baseline";
 
 /**
- * Guarda la foto de los catálogos como los dejan las migraciones (ADR-124 regla 2). La toma
- * `global-setup.ts` después de migrar, una vez por corrida. Vive en la base y no en memoria porque
- * ese es otro proceso que el de las pruebas. Cubre solo los catálogos: con todo `public` volverían
- * las filas de `page` y `event`. La versión de la política queda en su valor de prueba.
+ * Guarda la foto de los catálogos como los dejan las migraciones. La toma `global-setup.ts` después
+ * de migrar, una vez por corrida. Vive en la base y no en memoria porque ese es otro proceso que el
+ * de las pruebas. Cubre solo los catálogos: con todo `public` volverían las filas de `page` y
+ * `event`. La versión de la política queda en su valor de prueba.
  */
 export async function saveCatalogBaseline(): Promise<void> {
   const baseline = sql.identifier(BASELINE_SCHEMA);
@@ -88,10 +88,10 @@ const LOCK_NOT_TAKEN = new Set<unknown>(["55P03", "40P01"]);
 /**
  * Corre `work` en una transacción que tiene `tables` bajo `ACCESS EXCLUSIVE`, el candado que tomaba
  * `TRUNCATE`, y sin los disparadores de las claves foráneas (el PostgreSQL de pruebas usa un
- * superusuario, como la E2E). Espera a quien todavía escribe en ellas, pero no retiene nada mientras
- * espera (ADR-124 regla 7): pide los candados en orden y, si uno tarda, suelta los que ya tenía y
- * vuelve a empezar. Quien escribe puede necesitar, para terminar, leer por otra conexión una tabla que
- * el vaciado ya tomó, y esa espera cruzada PostgreSQL no la ve.
+ * superusuario, como la E2E). Espera a quien todavía escribe en ellas, pero no retiene nada
+ * mientras espera: pide los candados en orden y, si uno tarda, suelta los que ya tenía y vuelve a
+ * empezar. Quien escribe puede necesitar, para terminar, leer por otra conexión una tabla que el
+ * vaciado ya tomó, y esa espera cruzada PostgreSQL no la ve.
  */
 async function underLock<T>(tables: string[], work: (tx: Tx) => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
@@ -114,10 +114,10 @@ async function underLock<T>(tables: string[], work: (tx: Tx) => Promise<T>): Pro
 }
 
 /**
- * Las tablas que se vacían: todas las de `public` (ADR-124 reglas 1 y 3). La lista sale de PostgreSQL
- * en cada vaciado, así que una tabla nueva entra sola, referencie o no a otra. El filtro por esquema
- * importa: en la misma base viven `drizzle`, con el registro de migraciones, la foto de los catálogos
- * y los esquemas que crea `e2e-baseline.test.ts`. Los nombres salen con su esquema, para que las
+ * Las tablas que se vacían: todas las de `public`. La lista sale de PostgreSQL en cada vaciado, así
+ * que una tabla nueva entra sola, referencie o no a otra. El filtro por esquema importa: en la
+ * misma base viven `drizzle`, con el registro de migraciones, la foto de los catálogos y los
+ * esquemas que crea `e2e-baseline.test.ts`. Los nombres salen con su esquema, para que las
  * sentencias alcancen lo mismo que el filtro.
  */
 async function tablesToEmpty(): Promise<string[]> {
@@ -132,10 +132,10 @@ async function tablesToEmpty(): Promise<string[]> {
 
 export async function truncateAll(): Promise<void> {
   const tables = await tablesToEmpty();
-  // Borrar y no truncar: `TRUNCATE` le crea a PostgreSQL un archivo nuevo por tabla, por TOAST y por
-  // índice en cada prueba, y la suite le dejaba al checkpoint siguiente cerca de un millón (DT-188).
-  // Todo en una transacción y bajo candado: sin los disparadores de las claves foráneas el orden entre
-  // tablas no importa. Una sola sentencia borra todas y devuelve cuáles tenían filas.
+  // Borrar y no truncar: `TRUNCATE` le crea a PostgreSQL un archivo nuevo por tabla, por TOAST y
+  // por índice en cada prueba, y la suite le dejaba al checkpoint siguiente cerca de un millón.
+  // Todo en una transacción y bajo candado: sin los disparadores de las claves foráneas el orden
+  // entre tablas no importa. Una sola sentencia borra todas y devuelve cuáles tenían filas.
   const used = await underLock(tables, async (tx) => {
     const { rows } = await tx.execute<{ name: string }>(
       sql.raw(`with ${tables.map((table, index) => `d${index} as (delete from ${table} returning 1)`).join(", ")}
@@ -150,11 +150,12 @@ export async function truncateAll(): Promise<void> {
   if (used.length > 0) {
     await getDb().execute(sql.raw(`vacuum ${used.join(", ")}`));
   }
-  // Los catálogos se borraron con las demás tablas y vuelven de la foto, no de lo que dejó la prueba
-  // anterior (ADR-124 regla 3). Van después del `VACUUM`, sobre páginas en blanco: así quedan en el
-  // orden de la foto, tenga el tamaño que tenga cada uno. Y van bajo su candado, borrando antes lo que
-  // encuentren: lo que algo haya escrito desde el borrado, u otro vaciado que ya los llenó, no choca
-  // con las filas de la foto. Si un vaciado falla antes de llegar acá, el siguiente los repone igual.
+  // Los catálogos se borraron con las demás tablas y vuelven de la foto, no de lo que dejó la
+  // prueba anterior. Van después del `VACUUM`, sobre páginas en blanco: así quedan en el orden de
+  // la foto, tenga el tamaño que tenga cada uno. Y van bajo su candado, borrando antes lo que
+  // encuentren: lo que algo haya escrito desde el borrado, u otro vaciado que ya los llenó, no
+  // choca con las filas de la foto. Si un vaciado falla antes de llegar acá, el siguiente los
+  // repone igual.
   await underLock(CATALOG_TABLES, async (tx) => {
     await tx.execute(sql.raw(EMPTY_CATALOGS_SQL));
     await tx.execute(sql.raw(REFILL_SQL));

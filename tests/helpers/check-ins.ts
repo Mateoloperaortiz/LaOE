@@ -7,8 +7,8 @@ type Decide = Parameters<typeof decideCheckInAs>;
 
 /**
  * Decide una asistencia desde la consola de su propia ocasión, que es lo que manda la página
- * (ADR-122 regla 1). Es para las pruebas que no tratan del alcance: la que manda otra ocasión llama
- * a `decideCheckInAs` con ella (participation-checkin-occasion-scope.test.ts).
+ * (ADR-122). Es para las pruebas que no tratan del alcance: la que manda otra ocasión llama a
+ * `decideCheckInAs` con ella (participation-checkin-occasion-scope.test.ts).
  */
 export async function decideInOwnOccasion(
   actor: Decide[0],

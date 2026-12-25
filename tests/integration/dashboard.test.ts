@@ -17,8 +17,8 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Tablero del inicio del admin (ADR-037 regla 11): lo que crm reúne para ADMIN y el conteo de
-// trabajos con error que compone la página.
+// Tablero del inicio del admin (ADR-037): lo que crm reúne para ADMIN y el conteo de trabajos con
+// error que compone la página.
 
 describe("tablero del admin", () => {
   beforeEach(truncateAll);

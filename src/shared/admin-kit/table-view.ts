@@ -1,6 +1,6 @@
-// La vista de una tabla del kit en la dirección (ADR-167 regla 4): búsqueda, filtros y columnas
-// visibles viajan como parámetros, así que se comparten con el enlace y una vista guardada los puede
-// llevar. Lógica pura, para el servidor y el navegador.
+// La vista de una tabla del kit en la dirección (ADR-167): búsqueda, filtros y columnas visibles
+// viajan como parámetros, así que se comparten con el enlace y una vista guardada los puede llevar.
+// Lógica pura, para el servidor y el navegador.
 
 /** Parámetro de las columnas visibles: `columnas=a,b`. Sin él se ven todas. */
 export const COLUMNS_PARAM = "columnas";

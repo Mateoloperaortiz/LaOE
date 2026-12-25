@@ -6,7 +6,7 @@ import { APP_SCREEN, internalPath } from "@/shared/lib/internal-path";
 
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_URL: "https://oe-sintetica.example" }) }));
 
-// DT-087 (ADR-114, regla 1): una sola regla decide a dónde se vuelve. Las rutas hostiles son las del
+// DT-087 (ADR-114): una sola regla decide a dónde se vuelve. Las rutas hostiles son las del
 // escenario: segmentos de punto, codificados una o varias veces, y barras invertidas.
 
 const ORIGIN = "https://oe-sintetica.example";

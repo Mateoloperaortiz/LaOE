@@ -66,9 +66,11 @@ export function readHubSession(
   return { competitionId, teamId, codeIssuedAt, expiresAt };
 }
 
-/** Por qué el dominio le rechaza una apuesta al hub cuando no es por una regla de la apuesta
- *  (ADR-114 regla 6). Quien responde por HTTP elige el código de estado por esta razón y nunca por el
- *  texto del error. `SESSION`: la sesión del equipo ya no vale y el hub vuelve a pedir el código. */
+/**
+ * Por qué el dominio le rechaza una apuesta al hub cuando no es por una regla de la apuesta
+ *  (ADR-114). Quien responde por HTTP elige el código de estado por esta razón y nunca por el
+ *  texto del error. `SESSION`: la sesión del equipo ya no vale y el hub vuelve a pedir el código.
+ */
 export type HubBetRejection = "SESSION";
 
 /** El rechazo de una apuesta del hub que lleva su razón. Sigue siendo un `DomainError`, con el texto

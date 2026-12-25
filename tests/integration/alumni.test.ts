@@ -16,9 +16,9 @@ import {
 import { truncateAll } from "./db";
 
 /**
- * Una persona egresada que entró en el término `entryTermCode` y salió en `endedAt`, con la fila que
- * deja una baja. La fecha va por la fábrica y cae dentro de ese semestre: nadie sale antes de entrar
- * (DT-397).
+ * Una persona egresada que entró en el término `entryTermCode` y salió en `endedAt`, con la fila
+ * que deja una baja. La fecha va por la fábrica y cae dentro de ese semestre: nadie sale antes de
+ * entrar.
  */
 async function alumni(
   email: string,
@@ -61,7 +61,7 @@ describe("galería de egresados", () => {
     );
     await seedCommitteeMembership(ana, a3, t2024, "GENERAL");
     await seedCommitteeMembership(ana, a3, t2026, "MIEMBRO");
-    // Junta y mesa no conviven (ADR-060 regla 11): el dato histórico entra como excepción con motivo.
+    // Junta y mesa no conviven (ADR-060): el dato histórico entra como excepción con motivo.
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       addAppointment(ctx, ana, { kind: "VP_GH", termId: t2024 }, { reason: "histórico" }),
     );

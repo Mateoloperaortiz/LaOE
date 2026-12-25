@@ -52,7 +52,7 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
     await page.reload();
     const decided = area.getByRole("listitem").filter({ hasText: name });
     await expect(decided).toContainText("Aprobado");
-    // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195 regla 1).
+    // El expediente enseña quién decidió y en nombre de qué cargo (ADR-195).
     await expect(decided).toContainText(
       `${vpFullName} · ${tLabels("T-444", APPOINTMENT_KINDS).VP_GH}`,
     );

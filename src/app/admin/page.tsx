@@ -17,8 +17,8 @@ import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { hasPanorama, Panorama } from "./_components/Panorama";
 
-// Inicio del admin (ADR-037 regla 11): las secciones de T-160 y el tablero de pendientes de ADMIN
-// (tareas propias, vencidas del equipo, solicitudes, respuestas de la semana, pipelines, convocatorias,
+// Inicio del admin (ADR-037): las secciones de T-160 y el tablero de pendientes de ADMIN (tareas
+// propias, vencidas del equipo, solicitudes, respuestas de la semana, pipelines, convocatorias,
 // ocasiones abiertas y alertas de sistema). Quien no es ADMIN entra derecho a lo suyo.
 
 const OCCASION_ROWS = 6;
@@ -81,7 +81,7 @@ function Tareas({ rows, conResponsable }: { rows: TaskRow[]; conResponsable: boo
 export default async function AdminHome() {
   const roles = await requireAdminAreaRoles("/admin");
   if (!roles.isAdmin && hasPanorama(roles)) {
-    // El Panorama por rol (ADR-169 regla 2): quien no es ADMIN ve los bloques de sus roles.
+    // El Panorama por rol (ADR-169): quien no es ADMIN ve los bloques de sus roles.
     const current = await getCurrentTerm();
     return (
       <div className="admin-dashboard flex flex-col gap-6">
@@ -95,7 +95,7 @@ export default async function AdminHome() {
     );
   }
   if (!roles.isAdmin) {
-    // Sin bloque en el Panorama, entra derecho a lo suyo (ADR-035 regla 15, ADR-036 regla 10).
+    // Sin bloque en el Panorama, entra derecho a lo suyo (ADR-035, ADR-036).
     if (
       roles.isCafMember &&
       roles.boardSeats.length === 0 &&
@@ -126,7 +126,7 @@ export default async function AdminHome() {
                   ? "/admin/inventario"
                   : roles.operatesInventory
                     ? "/admin/campo"
-                    : // Un cargo de la junta que solo decide avales entra a ellos (ADR-195 regla 3).
+                    : // Un cargo de la junta que solo decide avales entra a ellos (ADR-195).
                       roles.boardSeats.length > 0
                       ? "/admin/avales"
                       : "/app",

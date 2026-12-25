@@ -22,8 +22,8 @@ import { E2E_EMAIL } from "./global-setup";
 import { prepareReaderDocument } from "./normativa-fixture";
 import { drenarOutbox } from "./outbox";
 
-// Normativa (ADR-034 regla 9): el admin sube un PDF sintético y carga tres artículos; el miembro
-// busca, abre el artículo y el PDF original responde 302 al bucket.
+// Normativa (ADR-034): el admin sube un PDF sintético y carga tres artículos; el miembro busca,
+// abre el artículo y el PDF original responde 302 al bucket.
 
 // Cada lector prepara su versión después de restaurar la base; no depende de las cargas por UI.
 const titulo = "e2e-estatutos-prueba";

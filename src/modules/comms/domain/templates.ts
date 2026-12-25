@@ -18,8 +18,8 @@ import {
   wrapEmail,
 } from "./templates-pure";
 
-// Plantillas de correo (ADR-038 regla 8): Markdown con variables por persona; vista previa y prueba
-// al propio correo desde el admin.
+// Plantillas de correo (ADR-038): Markdown con variables por persona; vista previa y prueba al
+// propio correo desde el admin.
 
 export type TemplateRow = typeof emailTemplate.$inferSelect;
 
@@ -224,8 +224,8 @@ export async function previewTemplateFor(
 }
 
 /**
- * "Enviarme una prueba": la plantilla al correo del actor por el mailer transaccional, asunto con T-209.
- * Responde con lo que contestó el proveedor (ADR-118 regla 14): `sent` solo es cierto si aceptó el
+ * "Enviarme una prueba": la plantilla al correo del actor por el mailer transaccional, asunto con
+ * T-209. Responde con lo que contestó el proveedor (ADR-118): `sent` solo es cierto si aceptó el
  * correo, y solo entonces queda la auditoría de la prueba enviada. El rechazo queda en `message`.
  */
 export async function sendTemplateTestAs(

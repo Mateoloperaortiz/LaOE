@@ -16,7 +16,7 @@ import { getPeopleByIds, searchPeople } from "@/modules/people";
 import { campaign, message, pushDelivery } from "../schema";
 
 // Lo enviado a una persona (pestaña Comunicaciones de la Persona 360 y "mis datos") y el registro
-// que escribe cada envío (ADR-038 regla 2: una fila por persona y notificación).
+// que escribe cada envío (ADR-038: una fila por persona y notificación).
 
 type MessageKind = (typeof message.$inferSelect)["kind"];
 type MessageChannel = (typeof message.$inferSelect)["channel"];
@@ -68,8 +68,8 @@ export interface MessageInsert {
 }
 
 /**
- * Registra un envío; con `dedupeKey` no duplica la fila de esa persona (devuelve null si ya existía).
- * `exec` es la transacción de quien retiene a la persona mientras registra (ADR-120 regla 8).
+ * Registra un envío; con `dedupeKey` no duplica la fila de esa persona (devuelve null si ya
+ * existía). `exec` es la transacción de quien retiene a la persona mientras registra (ADR-120).
  */
 export async function recordMessage(
   input: MessageInsert,
@@ -193,7 +193,7 @@ export async function deleteMessagesFor(personId: string): Promise<number> {
   return rows.length;
 }
 
-// Registro de mensajes del admin (ADR-038 regla 11): cada envío con su persona, canal, tipo y campaña.
+// Registro de mensajes del admin: cada envío con su persona, canal, tipo y campaña.
 
 export interface MessageAdminRow {
   id: string;

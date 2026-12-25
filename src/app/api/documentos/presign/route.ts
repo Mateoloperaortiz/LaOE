@@ -2,7 +2,7 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { prepareDocumentSchema, prepareDocumentUpload } from "@/modules/content";
 import { getActor } from "@/modules/identity";
 
-// Paso 1 de la subida de un PDF de normativa (ADR-034 regla 9): ADMIN pide un POST prefirmado.
+// Paso 1 de la subida de un PDF de normativa (ADR-034): ADMIN pide un POST prefirmado.
 
 export const dynamic = "force-dynamic";
 

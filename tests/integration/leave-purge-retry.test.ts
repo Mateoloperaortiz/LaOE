@@ -46,11 +46,12 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Los borrados de la baja toleran el reintento (DT-216 a, ADR-118 regla 5). Identity, crm, forms, comms
-// y participation borran lo que no es historia cuando llega `membership.changed` hacia INACTIVE. Decidían
-// con el `to` del evento, que dice cómo estaba la persona cuando se emitió: un evento de baja que el
-// poller reintenta después de que la persona volvió le borraba lo que acababa de recibir. El poller es
-// el real: corre en serie los handlers de un evento y, si uno falla, lo reintenta completo.
+// Los borrados de la baja toleran el reintento (ADR-118). Identity, crm, forms, comms y
+// participation borran lo que no es historia cuando llega `membership.changed` hacia INACTIVE.
+// Decidían con el `to` del evento, que dice cómo estaba la persona cuando se emitió: un evento de
+// baja que el poller reintenta después de que la persona volvió le borraba lo que acababa de
+// recibir. El poller es el real: corre en serie los handlers de un evento y, si uno falla, lo
+// reintenta completo.
 
 const MINUTE = 60_000;
 const db = () => getDb();
@@ -88,7 +89,7 @@ async function equip({ board, personId, termId, committeeId }: Scene): Promise<v
     { personId: board, ip: null },
     { email: EMAIL, code: "COMMITTEE_LEADER", committeeId },
   );
-  // Después del permiso: concederlo borra los enlaces vivos de quien lo recibe (ADR-119 regla 17).
+  // Después del permiso: concederlo borra los enlaces vivos de quien lo recibe (ADR-119).
   await issueAccessGrantAs({ personId: board, ip: null }, { personId, kind: "ACTIVATION" });
   await getOrCreateCalendarToken(personId);
   await createTaskAs(
@@ -246,7 +247,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     expect(await holdings(who.personId)).toEqual(NOTHING);
 
     // Vuelve, recibe todo otra vez y cambia de estado antes de que el poller reintente la baja. La
-    // regla protege a quien no está de baja, no solo a quien está activa (ADR-118 regla 5).
+    // regla protege a quien no está de baja, no solo a quien está activa.
     await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
       reason: "Fue un error",
     });
@@ -307,7 +308,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     expect(await holdings(who.personId)).toEqual(NOTHING);
   });
 
-  // El cierre de sesiones del mismo handler (DT-243): también decide con el estado de ahora.
+  // El cierre de sesiones del mismo handler: también decide con el estado de ahora.
   const openSession = (personId: string) =>
     createSession(db(), { personId, remember: true, userAgent: null, ip: null });
   const sessionIdsOf = async (personId: string) =>
@@ -369,8 +370,8 @@ describe("los borrados de la baja toleran el reintento", () => {
     }
     await draining;
 
-    // Sin época en estas tablas lo anterior a la baja no se distingue de lo posterior al alta: con la
-    // persona adentro no se borra nada. Si eso está bien es la decisión abierta 44 (DT-242, DT-181).
+    // Sin época en estas tablas lo anterior a la baja no se distingue de lo posterior al alta: con
+    // la persona adentro no se borra nada. Si eso está bien es la decisión abierta 44.
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
   });
 });

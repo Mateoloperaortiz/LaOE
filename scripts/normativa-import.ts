@@ -39,7 +39,7 @@ import {
 } from "./lib/normativa-import";
 
 // El manifiesto, los PDF y los JSON revisados permanecen fuera del repositorio (ADR-034).
-// No carga .env automáticamente: el operador elige el entorno y sus variables explícitamente.
+// No carga.env automáticamente: el operador elige el entorno y sus variables explícitamente.
 // --apply solo carga borradores; --apply --publish solo publica cargas previas idénticas.
 
 const HELP = `Uso: npm run normativa:import -- --input <manifiesto privado> [--actor-id <ADMIN>] [--apply [--publish]]
@@ -289,7 +289,7 @@ async function resolveAsset(actor: Actor, asset: LocalAsset): Promise<string> {
       visibility: "PRIVATE",
     });
     await putObject(prepared.key, asset.bytes, asset.contentType);
-    // `requireExistingAdmin` ya comprobó al actor: el alcance se declara como tal (ADR-113 regla 5).
+    // `requireExistingAdmin` ya comprobó al actor: el alcance se declara como tal (ADR-113).
     const confirmed = await confirmUploadAs(
       actor,
       { key: prepared.key, filename: asset.filename, visibility: "PRIVATE", purpose: "media" },

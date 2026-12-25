@@ -44,7 +44,7 @@ interface CommitteeMembershipView {
   committeeId: string;
   committeeName: string;
   committeeSlug: string;
-  /** Cargo principal derivado (ADR-058); `roles` trae todos los vivos, con codirección. */
+  /** Cargo principal derivado; `roles` trae todos los vivos, con codirección. */
   roleCode: string;
   roleLabel: string;
   isLeadership: boolean;
@@ -162,13 +162,13 @@ export async function getMyMembership(
 /**
  * Los mismos comités vivos, para quien va a armar un cambio sobre ellos dentro de su comando. Toma antes
  * la fila de la membresía, el candado de todo el que cambia los comités de la persona
- * (`setCommitteeMemberships`, el roster de la dirección y la baja; ADR-118 regla 11): uno que va en
+ * (`setCommitteeMemberships`, el roster de la dirección y la baja; ADR-118): uno que va en
  * vuelo termina primero, y lo que esto devuelve no cambia hasta que la transacción confirme (ADR-121
  * regla 15).
  *
- * Y antes que esa fila, el consultivo del ciclo de membresía (ADR-123 regla 6): quien llama va a
+ * Y antes que esa fila, el consultivo del ciclo de membresía (ADR-123): quien llama va a
  * escribir pertenencias, que referencian la fila de `person`, y sin él se cruzaba con una
- * anonimización de la misma persona (DT-328). Quien llama no trae tomada ninguna fila de esa persona.
+ * anonimización de la misma persona. Quien llama no trae tomada ninguna fila de esa persona.
  */
 export async function getMyMembershipForUpdate(
   tx: Tx,
@@ -229,9 +229,9 @@ export async function liveCommitteesPayload(
   }));
 }
 
-// Estados de membresía con los que se cambia de comités (ADR-118 regla 11). Es la lista de los que
-// sí: un estado nuevo queda afuera hasta que alguien lo ponga acá. Hoy coincide con `SIGN_IN_STATUSES`
-// y es otra regla: quién entra y quién cambia de comités pueden separarse sin tocarse.
+// Estados de membresía con los que se cambia de comités. Es la lista de los que sí: un estado nuevo
+// queda afuera hasta que alguien lo ponga acá. Hoy coincide con `SIGN_IN_STATUSES` y es otra regla:
+// quién entra y quién cambia de comités pueden separarse sin tocarse.
 const COMMITTEE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
 /** Si una membresía en ese estado puede cambiar de comités; sin membresía, no. */
@@ -245,7 +245,7 @@ function canHoldCommittees(status: MembershipStatus | undefined): boolean {
  * membresía que no esté de baja; los activos necesitan entre `committees.min` y `committees.max` comités. Los cargos se validan y escriben en
  * `replaceRoles`, que traduce a T-452 el choque con un titular o una codirección que ya existe.
  *
- * No toma el consultivo del ciclo de membresía: lo trae quien la llama (ADR-123 regla 6). La Persona
+ * No toma el consultivo del ciclo de membresía: lo trae quien la llama. La Persona
  * 360 (`setCommitteeMembershipsAs`), el roster y la aprobación de un cambio de comité
  * (`getMyMembershipForUpdate`) llegan con `wallet-member:<persona>` tomado. La admisión no: llega con
  * la fila de `person` tomada y la membresía recién creada en su transacción, y pedirlo acá, después
@@ -263,8 +263,8 @@ export async function setCommitteeMemberships(
 }
 
 /**
- * Lo mismo para quien repite una lista que puede no traer cambios, como el roster: valida igual y, si
- * las pertenencias vivas ya son las de la lista, no escribe, no audita ni emite (ADR-120 regla 2).
+ * Lo mismo para quien repite una lista que puede no traer cambios, como el roster: valida igual y,
+ * si las pertenencias vivas ya son las de la lista, no escribe, no audita ni emite (ADR-120).
  */
 export async function setCommitteeMembershipsIfChanged(
   ctx: CommandContext,
@@ -315,9 +315,9 @@ async function writeCommitteeMemberships(
       roles: rolesFromInput(row.roleCode, row.roles),
     });
   }
-  // Solo quien tiene una membresía vigente cambia de comités (ADR-118 regla 11). La fila se lee con
-  // el candado que la baja toma antes de cerrar pertenencias: quien llega segundo ve lo que el otro
-  // confirmó, y ninguno de los dos deja a alguien de baja con una pertenencia viva.
+  // Solo quien tiene una membresía vigente cambia de comités. La fila se lee con el candado que la
+  // baja toma antes de cerrar pertenencias: quien llega segundo ve lo que el otro confirmó, y
+  // ninguno de los dos deja a alguien de baja con una pertenencia viva.
   const [current] = await ctx.tx
     .select({ status: membership.status })
     .from(membership)
@@ -338,7 +338,7 @@ async function writeCommitteeMemberships(
       throw new DomainError(t("T-451", { min, max }), "committeeId");
     }
   }
-  // Inhabilidades y topes (ADR-060 regla 11): la lista es el conjunto final de cargos de comité.
+  // Inhabilidades y topes (ADR-060): la lista es el conjunto final de cargos de comité.
   const wantedRoles: HeldRole[] = [];
   for (const [committeeId, target] of wanted) {
     wantedRoles.push(...(await leadershipRolesOf(ctx.tx, committeeId, target.roles)));
@@ -356,8 +356,8 @@ async function writeCommitteeMemberships(
     .select()
     .from(committeeMembership)
     .where(and(eq(committeeMembership.personId, personId), eq(committeeMembership.termId, termId)));
-  // ADR-073 regla 3: un comité desactivado no recibe pertenencias nuevas ni reabre una cerrada.
-  // Salir nunca se bloquea, así que lo que ya está vivo se puede conservar y cerrar.
+  // ADR-073: un comité desactivado no recibe pertenencias nuevas ni reabre una cerrada. Salir nunca
+  // se bloquea, así que lo que ya está vivo se puede conservar y cerrar.
   const opening = [...wanted.keys()].filter((committeeId) => {
     const row = existing.find((item) => item.committeeId === committeeId);
     return !row || row.leftAt !== null;
@@ -447,12 +447,12 @@ export interface CommitteeRoleRow {
   code: string;
   label: string;
   isLeadership: boolean;
-  /** No puede faltar en ningún comité (ADR-058): General y Financiero. */
+  /** No puede faltar en ningún comité: General y Financiero. */
   required: boolean;
   /** Capacidades que el cargo habilita sobre su comité (domain/capabilities.ts). */
   capabilities: string[];
   sortOrder: number;
-  /** Retirado del catálogo de comités y su reemplazo (ADR-060 regla 4). */
+  /** Retirado del catálogo de comités y su reemplazo. */
   retired: boolean;
   replacedByCode: string | null;
 }

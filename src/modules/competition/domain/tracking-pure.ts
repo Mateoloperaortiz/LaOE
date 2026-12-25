@@ -19,7 +19,7 @@ export interface TrackingMatchup {
   id: string;
   rotationId: string;
   baseId: string;
-  /** Cuándo se cerraron los poderes (ADR-098 regla 4, ADR-106). */
+  /** Cuándo se cerraron los poderes (ADR-098, ADR-106). */
   startedAt: Date | null;
   /** Si tiene un resultado vigente. */
   recorded: boolean;
@@ -211,8 +211,10 @@ export interface JudgeNudge {
   total: number;
 }
 
-/** El aviso al líder (ADR-105, regla 5): por cada enfrentamiento suyo sin resultado en la rotación en
- *  curso, cuántas bases ya registraron, solo si al menos una lo hizo. */
+/**
+ * El aviso al líder: por cada enfrentamiento suyo sin resultado en la rotación en
+ *  curso, cuántas bases ya registraron, solo si al menos una lo hizo.
+ */
 export function judgeNudges(
   matchups: ReadonlyArray<{ id: string; baseId: string; recorded: boolean }>,
   ownBaseIds: readonly string[],

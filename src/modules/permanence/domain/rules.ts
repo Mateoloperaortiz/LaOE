@@ -27,9 +27,9 @@ import {
 } from "./permanence-pure";
 import { referenceCommitteeRules, referenceGeneralRules } from "./templates";
 
-// Reglas por término y tabla (ADR-036 regla 3): GH edita la general y cada líder la de su comité
-// mientras GH no la bloquee. Cada mutación encola el recompute del término. Editar y borrar reciben la
-// tabla autorizada y solo alcanzan un criterio de ella, también ADMIN (ADR-072).
+// Reglas por término y tabla (ADR-036): GH edita la general y cada líder la de su comité mientras
+// GH no la bloquee. Cada mutación encola el recompute del término. Editar y borrar reciben la tabla
+// autorizada y solo alcanzan un criterio de ella, también ADMIN (ADR-072).
 
 type PermanenceTableRow = typeof permanenceTable.$inferSelect;
 
@@ -61,7 +61,7 @@ function tableWhere(ref: TableRef) {
   );
 }
 
-/** Los criterios de una tabla; también acota un id recibido a la tabla autorizada (ADR-072). */
+/** Los criterios de una tabla; también acota un id recibido a la tabla autorizada. */
 export function rulesWhere(ref: TableRef) {
   return and(
     eq(permanenceRule.termId, ref.termId),
@@ -214,7 +214,7 @@ export async function createRule(
   }
 }
 
-/** Un criterio de otra tabla responde igual que uno inexistente (ADR-072). */
+/** Un criterio de otra tabla responde igual que uno inexistente. */
 async function ruleOfTable(ctx: CommandContext, ref: TableRef, id: string) {
   const [row] = await ctx.tx
     .select()
@@ -461,7 +461,7 @@ export async function previewImpact(
   return { committeeId, ...distribution(rows) };
 }
 
-// Wrappers: resuelven lo que no vive en el módulo antes de la transacción (ADR-035 regla 1).
+// Wrappers: resuelven lo que no vive en el módulo antes de la transacción (ADR-035).
 
 interface EditorContext {
   bypassLock: boolean;
@@ -485,7 +485,7 @@ export async function createRuleAs(
   return runCommand(actor, (ctx) => createRule(ctx, ref, input, context));
 }
 
-/** `ref` es la tabla que autorizó la página: un criterio fuera de ella responde T-032 (ADR-072). */
+/** `ref` es la tabla que autorizó la página: un criterio fuera de ella responde T-032. */
 export async function updateRuleAs(
   actor: Actor,
   ref: TableRef,

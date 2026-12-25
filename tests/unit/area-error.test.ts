@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// La pantalla de error de cada área (ADR-122 regla 19). Las unitarias no montan componentes: se lee
-// que cada área tenga su límite de error y que los tres pinten la misma pantalla, con un solo texto,
-// y las dos áreas con un solo contenedor (DT-337, inciso c; ADR-123 regla 21).
-// Que la navegación del área se conserve lo comprueba `tests/e2e/area-error.spec.ts`.
+// La pantalla de error de cada área (ADR-122). Las unitarias no montan componentes: se lee que cada
+// área tenga su límite de error y que los tres pinten la misma pantalla, con un solo texto, y las
+// dos áreas con un solo contenedor (DT-337, inciso c; ADR-123). Que la navegación del área se
+// conserve lo comprueba `tests/e2e/area-error.spec.ts`.
 
 const SCREEN = "src/shared/ui/ErrorScreen.tsx";
 const ROOT = "src/app/error.tsx";

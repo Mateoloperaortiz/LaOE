@@ -1,6 +1,6 @@
-// La cuadrícula del Calendario de la Operación (ADR-169 regla 1): semanas de lunes a domingo y meses de
-// seis semanas, en días "AAAA-MM-DD" de la hora de la OE. Lógica pura, para probarla sin base. La suma
-// de días es la única de la casa (`addDays`, ADR-121 regla 6).
+// La cuadrícula del Calendario de la Operación (ADR-169): semanas de lunes a domingo y meses de
+// seis semanas, en días "AAAA-MM-DD" de la hora de la OE. Lógica pura, para probarla sin base. La
+// suma de días es la única de la casa (`addDays`, ADR-121).
 
 import { addDays, calendarOverlap } from "@/shared/lib/dates-pure";
 
@@ -81,9 +81,9 @@ export function daysCovered(
 }
 
 /**
- * Los cruces de la vista (ADR-197 regla 6, tramo A8 de ADR-195): los elementos con hora que caen a la
- * misma hora que otro. Dos se cruzan si uno empieza antes de que el otro termine; uno sin hora de fin
- * solo se cruza con lo que empieza a su misma hora o lo contiene.
+ * Los cruces de la vista (ADR-197, ADR-195): los elementos con hora que caen a la misma hora que
+ * otro. Dos se cruzan si uno empieza antes de que el otro termine; uno sin hora de fin solo se
+ * cruza con lo que empieza a su misma hora o lo contiene.
  */
 export function overlappingIds(
   items: ReadonlyArray<{ id: string; startsAt: Date; endsAt: Date }>,

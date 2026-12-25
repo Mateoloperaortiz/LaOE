@@ -21,10 +21,10 @@ import { assertNoInhabilities, BOARD_KINDS, type Override } from "./inhabilities
 import { lockMacroeventGovernance } from "./macroevent-lock";
 import { lockMembershipCycles } from "./wallet-member";
 
-// Cargos de junta y de GH (ADR-034, punto 13): visibles, con historia por término; no otorgan permisos.
-// Desde ADR-060 (regla 9) también los cargos de la mesa directiva de un macroevento: llevan la edición
-// y el cargo del catálogo `macroevent_role`, con un titular y una codirección por cargo, y se nombran
-// desde la edición, no desde la Persona 360.
+// Cargos de junta y de GH (ADR-034): visibles, con historia por término; no otorgan permisos. Desde
+// ADR-060 también los cargos de la mesa directiva de un macroevento: llevan la edición y el cargo
+// del catálogo `macroevent_role`, con un titular y una codirección por cargo, y se nombran desde la
+// edición, no desde la Persona 360.
 
 export { APPOINTMENT_KINDS, type AppointmentKind } from "./appointment-kinds";
 
@@ -173,7 +173,7 @@ export async function addAppointment(
   input: AppointmentInput,
   override?: Override,
 ): Promise<{ id: string }> {
-  // Junta y mesa de un comité no conviven (Regl. art. 11; ADR-060 regla 11).
+  // Junta y mesa de un comité no conviven (Regl. art. 11; ADR-060).
   if ((BOARD_KINDS as readonly string[]).includes(input.kind)) {
     await assertNoInhabilities(ctx, {
       personId,
@@ -215,7 +215,7 @@ export async function addAppointment(
 
 /**
  * De quién es el cargo que se quita: la persona de la ficha o la edición de la mesa del macroevento
- * (ADR-122 regla 1). Es uno de los dos, nunca los dos ni ninguno.
+ * (ADR-122). Es uno de los dos, nunca los dos ni ninguno.
  */
 export type AppointmentOwner = { personId: string } | { editionId: string };
 
@@ -238,8 +238,8 @@ function ownsAppointment(
 }
 
 /**
- * Quita un cargo desde la página de su dueño, que es obligatorio (ADR-122 regla 1): el cargo de otra
- * persona, o el que no es de esa mesa, responde como uno que no existe.
+ * Quita un cargo desde la página de su dueño, que es obligatorio: el cargo de otra persona, o el
+ * que no es de esa mesa, responde como uno que no existe.
  */
 export async function removeAppointment(
   ctx: CommandContext,
@@ -282,7 +282,7 @@ export async function removeAppointment(
   );
 }
 
-// Mesa directiva de un macroevento (ADR-060 regla 9).
+// Mesa directiva de un macroevento.
 
 interface MacroeventRoleRow {
   code: string;
@@ -330,8 +330,10 @@ export async function listMacroeventBoard(editionId: string): Promise<Macroevent
   return rows.map((row) => ({ ...row, fullName: row.fullName ?? "" }));
 }
 
-/** Si la persona es titular o codirección de un cargo en la mesa de una edición. Lo relee el dominio
- *  de `competition` dentro de su transacción (ADR-089 regla 10). */
+/**
+ * Si la persona es titular o codirección de un cargo en la mesa de una edición. Lo relee el dominio
+ *  de `competition` dentro de su transacción (ADR-089).
+ */
 export async function isMacroeventDirector(
   personId: string,
   editionId: string,
@@ -352,7 +354,7 @@ export async function isMacroeventDirector(
   return row !== undefined;
 }
 
-/** Las ediciones en cuya mesa la persona tiene un cargo dado (ADR-089 regla 10). */
+/** Las ediciones en cuya mesa la persona tiene un cargo dado. */
 export async function listDirectedEditionIds(
   personId: string,
   roleCode: string,
@@ -367,8 +369,8 @@ export async function listDirectedEditionIds(
 
 /**
  * El término de la mesa de una edición: el que contiene su fecha en Bogotá. Si todavía no existe no
- * hay mesa que nombrar: no se cae al vigente, donde las inhabilidades y el directorio del término de
- * la edición no la verían (ADR-118 regla 9).
+ * hay mesa que nombrar: no se cae al vigente, donde las inhabilidades y el directorio del término
+ * de la edición no la verían (ADR-118).
  */
 export async function requireEditionTerm(startsAt: Date): Promise<TermRow> {
   const term = await findTermContaining(dateKeyIn(APP_TIME_ZONE, startsAt));
@@ -419,7 +421,7 @@ export async function addMacroeventDirector(
   ) {
     throw new DomainError(input.coDirector ? codireccionTomada : titularTomado);
   }
-  // Topes entre comités y macroeventos (Regl. art. 27 par. 3 y 4; ADR-060 regla 11).
+  // Topes entre comités y macroeventos (Regl. art. 27 par. 3 y 4; ADR-060).
   await assertNoInhabilities(ctx, {
     personId: input.personId,
     termId: input.termId,
@@ -497,7 +499,7 @@ export async function listMacroeventDirectorsForTerm(
   );
 }
 
-/** Los cargos de la persona en mesas de macroevento, para su empalme (ADR-197 regla 5). */
+/** Los cargos de la persona en mesas de macroevento, para su empalme (ADR-197). */
 export async function listMyMacroeventSeats(
   personId: string,
   termId?: string,

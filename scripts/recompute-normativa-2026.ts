@@ -5,7 +5,7 @@ import { recomputeSnapshots } from "@/modules/permanence";
 import { requireConfig } from "@/modules/system";
 import { listAllTerms } from "@/modules/terms";
 
-// Ejecutar con el entorno confirmado después de desplegar ADR-157; no carga .env ni aplica cierres.
+// Ejecutar con el entorno confirmado después de desplegar ADR-157; no carga.env ni aplica cierres.
 try {
   const { values } = parseArgs({
     options: { apply: { type: "boolean" } },

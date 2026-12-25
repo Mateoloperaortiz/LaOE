@@ -16,11 +16,11 @@ import { DomainError } from "@/shared/lib/errors";
 import { editionFollowUp, followUpEntry } from "../schema";
 import { type FollowUpEntryRow, templateQuestions } from "./follow-up";
 
-// El seguimiento de un macroevento (ADR-197 regla 5): la Presidencia guarda el plan del mes con las
-// direcciones generales y las reuniones con Desarrollo Estudiantil, atados a la edición. Cada cargo de
-// la mesa entrega su empalme, con las preguntas generales y las propias del cargo. El seguimiento de la
-// edición no se cierra sin todos los empalmes, y la mesa de la edición siguiente los encuentra
-// (Regl. art. 66).
+// El seguimiento de un macroevento (ADR-197): la Presidencia guarda el plan del mes con las
+// direcciones generales y las reuniones con Desarrollo Estudiantil, atados a la edición. Cada cargo
+// de la mesa entrega su empalme, con las preguntas generales y las propias del cargo. El
+// seguimiento de la edición no se cierra sin todos los empalmes, y la mesa de la edición siguiente
+// los encuentra (Regl. art. 66).
 
 const guard = (index: number) => tList("T-5136")[index] ?? "";
 
@@ -228,7 +228,7 @@ export async function editionHandovers(editionId: string): Promise<HandoverStatu
   return [...byRole.values()];
 }
 
-/** Cierra el seguimiento de la edición; sin todos los empalmes no se cierra (ADR-197 regla 5). */
+/** Cierra el seguimiento de la edición; sin todos los empalmes no se cierra. */
 async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Promise<void> {
   await assertPresidency(ctx);
   await assertOpen(ctx, editionId);

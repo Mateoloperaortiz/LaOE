@@ -47,13 +47,14 @@ import { deliverSportSurfaces } from "./domain/sport-surfaces";
 import { deleteSubscriptionsFor } from "./domain/subscriptions";
 import { unlessAnonymized } from "./domain/unless-anonymized";
 
-// Handlers de comms (ADR-037 regla 12, ADR-038): los correos transaccionales de la fase 5 (bienvenida
-// T-200 y respuesta a una solicitud T-205), el bus de notificaciones y la limpieza al salir de la OE.
+// Handlers de comms (ADR-037, ADR-038): los correos transaccionales de la fase 5 (bienvenida T-200
+// y respuesta a una solicitud T-205), el bus de notificaciones y la limpieza al salir de la OE.
 
 /**
- * Lo que un envío por push deja en el registro (ADR-118 regla 25). Si a alguien con dispositivo no le
- * llegó a ninguno, es una advertencia y no dice «entregado». Las cuentas llevan el código con que
- * respondió el servicio de push (`deviceFailures`), nunca el endpoint ni las claves del dispositivo.
+ * Lo que un envío por push deja en el registro (ADR-118). Si a alguien con dispositivo no le llegó
+ * a ninguno, es una advertencia y no dice «entregado». Las cuentas llevan el código con que
+ * respondió el servicio de push (`deviceFailures`), nunca el endpoint ni las claves del
+ * dispositivo.
  */
 function logDelivery(ctx: JobContext, stats: DeliveryStats, deliveredMessage: string): void {
   if (stats.failed > 0 || stats.retryableDevices > 0) {
@@ -68,9 +69,9 @@ function logDelivery(ctx: JobContext, stats: DeliveryStats, deliveredMessage: st
   ctx.log.info(stats, deliveredMessage);
 }
 
-// Bus de notificaciones (ADR-038 regla 2): cualquier módulo emite `notification.requested` con
-// destinatarios, textos, URL y clave; aquí se entrega por push respetando la preferencia de cada quien.
-// Un aviso que venció en la cola no se entrega (ADR-122 regla 9): lo decide el reloj del poller.
+// Bus de notificaciones: cualquier módulo emite `notification.requested` con destinatarios, textos,
+// URL y clave; aquí se entrega por push respetando la preferencia de cada quien. Un aviso que
+// venció en la cola no se entrega (ADR-122): lo decide el reloj del poller.
 onEvent(notificationRequested, async (payload, ctx) => {
   const stats = await deliverNotification(payload, ctx.now);
   if (stats.expired > 0) {
@@ -84,7 +85,7 @@ onEvent(notificationRequested, async (payload, ctx) => {
   logDelivery(ctx, stats, "notificación entregada");
 });
 
-// Push por evento (ADR-038 reglas 6 y 7).
+// Push por evento.
 onEvent(announcementPushRequested, async (payload, ctx) => {
   const stats = await pushAnnouncement(payload);
   logDelivery(ctx, stats, "push del anuncio entregado");
@@ -137,9 +138,9 @@ onEvent(badgeUnlocked, async (payload, ctx) => {
   }
 });
 
-// Resultado de permanencia (ADR-038 regla 10): correo T-202 a quien cumple; una vez por término.
+// Resultado de permanencia: correo T-202 a quien cumple; una vez por término.
 onEvent(permanenceDecided, async (payload, ctx) => {
-  // «Tu semestre en la OE» se abre al cerrar la permanencia (ADR-173 regla 4): el centro de avisos lo
+  // «Tu semestre en la OE» se abre al cerrar la permanencia (ADR-173): el centro de avisos lo
   // anuncia una vez por persona y semestre, con la fila por persona del cierre.
   if (payload.committeeId === null) {
     const [title, body] = tList("T-4964");
@@ -160,8 +161,8 @@ onEvent(permanenceDecided, async (payload, ctx) => {
   }
 });
 
-// Campañas (ADR-038 regla 8): el programado `campaigns` encola un tick por minuto; "Enviar ahora"
-// emite `campaign.start` para no esperar al minuto. Los dos corren la misma rutina.
+// Campañas: el programado `campaigns` encola un tick por minuto; "Enviar ahora" emite
+// `campaign.start` para no esperar al minuto. Los dos corren la misma rutina.
 async function campaignTick(ctx: JobContext): Promise<void> {
   const result = await runCampaignTick();
   if (result.started > 0 || result.sent > 0) {
@@ -171,15 +172,15 @@ async function campaignTick(ctx: JobContext): Promise<void> {
 
 registerHandler("comms.campaign-tick", (_payload, ctx) => campaignTick(ctx));
 
-// El centro de avisos conserva 90 días (ADR-166 regla 3).
+// El centro de avisos conserva 90 días (ADR-166).
 registerHandler("comms.prune", async (_payload, ctx) => {
   const deleted = await pruneInbox();
   ctx.log.info({ deleted }, "avisos vencidos borrados");
 });
 onEvent(campaignStart, (_payload, ctx) => campaignTick(ctx));
 
-// Al salir de la OE se borran suscripciones y preferencias (ADR-030, ADR-038 regla 5), si la baja
-// sigue vigente cuando corre el evento (ADR-118 regla 5): uno atrasado no se lleva las de quien volvió.
+// Al salir de la OE se borran suscripciones y preferencias (ADR-030), si la baja sigue vigente
+// cuando corre el evento: uno atrasado no se lleva las de quien volvió.
 onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   if (to !== "INACTIVE") {
     return;
@@ -195,7 +196,7 @@ onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   ctx.log.info({ personId, ...purged }, "comunicaciones depuradas al salir");
 });
 
-// Anonimizar borra además los mensajes: no son historia institucional (ADR-030).
+// Anonimizar borra además los mensajes: no son historia institucional.
 onEvent(personAnonymized, async ({ personId }, ctx) => {
   const subscriptions = await deleteSubscriptionsFor(getDb(), personId);
   const preferences = await deletePreferencesFor(getDb(), personId);
@@ -220,10 +221,10 @@ function splitMail(
 }
 
 /**
- * El correo de un evento sale una sola vez (ADR-115 regla 8). Su clave es el id de la fila del outbox,
- * que es el mismo en cada reintento del evento, más el código del texto: con el registro de `message`
- * por persona y clave, el reintento que provoca otro handler encuentra el registro y no reenvía. Quien
- * lo llama lo envuelve en `unlessAnonymized`: ese registro se borra al anonimizar (ADR-116 regla 9).
+ * El correo de un evento sale una sola vez (ADR-115). Su clave es el id de la fila del outbox, que
+ * es el mismo en cada reintento del evento, más el código del texto: con el registro de `message`
+ * por persona y clave, el reintento que provoca otro handler encuentra el registro y no reenvía.
+ * Quien lo llama lo envuelve en `unlessAnonymized`: ese registro se borra al anonimizar (ADR-116).
  */
 async function sendEventEmail(
   ctx: JobContext,
@@ -267,16 +268,16 @@ onEvent(personAdmitted, async ({ personId, email, firstName, committees }, ctx) 
 
 onEvent(requestDecided, async (payload, ctx) => {
   const { personId, email, firstName, kindLabel, status, reason } = payload;
-  // El estado viaja como texto (ADR-084 regla 5). Una decisión que este código no conozca no se le
-  // comunica a nadie como «no aprobada»: se deja constancia y no se envía nada.
+  // El estado viaja como texto (ADR-084). Una decisión que este código no conozca no se le comunica
+  // a nadie como «no aprobada»: se deja constancia y no se envía nada.
   if (status !== "APPROVED" && status !== "REJECTED") {
     ctx.log.warn({ personId, status }, "solicitud decidida con un estado desconocido; no se avisa");
     return;
   }
   const [aprobó, noAprobó] = tList("T-1061");
-  // El correo y el push T-189 (ADR-038 regla 7): transaccional, no depende de la preferencia. Ninguno
-  // se repite en un reintento (el bus registra el push con la clave de la solicitud), y ninguno sale
-  // si la persona ya fue anonimizada.
+  // El correo y el push T-189: transaccional, no depende de la preferencia. Ninguno se repite en un
+  // reintento (el bus registra el push con la clave de la solicitud), y ninguno sale si la persona
+  // ya fue anonimizada.
   const delivered = await unlessAnonymized(personId, async () => {
     const receipt = await sendEventEmail(ctx, personId, email, "T-205", {
       nombre: firstName || t("T-1056"),

@@ -75,9 +75,9 @@ function existingView(existing: CheckInRow): CheckInView {
 }
 
 /**
- * El `r` de la dirección elige el texto de una asistencia que existe y que dice lo mismo (ADR-120
- * regla 6). La action redirige con él recién escrita la fila, pero cualquiera con sesión lo puede
- * escribir a mano: sin asistencia, o con una en otro estado, no pinta nada y decide la fila.
+ * El `r` de la dirección elige el texto de una asistencia que existe y que dice lo mismo (ADR-120).
+ * La action redirige con él recién escrita la fila, pero cualquiera con sesión lo puede escribir a
+ * mano: sin asistencia, o con una en otro estado, no pinta nada y decide la fila.
  */
 function resultView(
   result: CheckInResultCode,
@@ -118,11 +118,11 @@ const SUCCESS_VIEWS: Partial<
 
 /**
  * Lo que la pantalla le dice a quien no entra por su membresía (`NOT_ELIGIBLE`): un texto propio,
- * en segunda persona. T-673 es de la consola y va detrás de un nombre (ADR-123 regla 9).
+ * en segunda persona. T-673 es de la consola y va detrás de un nombre (ADR-123).
  */
 const notEligibleText = () => t("T-3269");
 
-/** El texto de cada motivo por el que el registro propio no procede (ADR-120 regla 17). */
+/** El texto de cada motivo por el que el registro propio no procede. */
 function denialText(denial: SelfCheckInEligibilityDenial, row: OccasionRow): string {
   switch (denial) {
     case "DRAFT":
@@ -218,8 +218,8 @@ export async function checkInView(
     view.boosterError = message || tList("T-2466")[3];
   }
 
-  // Selector de booster (ADR-067 regla 8): solo en ocasiones voluntarias con puntos y con la
-  // gamificación activa; el `b` del redirect resuelve el nombre para el aviso de aplicado.
+  // Selector de booster (ADR-067): solo en ocasiones voluntarias con puntos y con la gamificación
+  // activa; el `b` del redirect resuelve el nombre para el aviso de aplicado.
   const boosterEligible =
     isVoluntaryOccasion(row) && row.points > 0 && (await loadGamificationSettings()).enabled;
   const appliedBoosterId = result && result !== "booster" ? appliedId : "";

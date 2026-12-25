@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { OccasionCategory, OccasionKind } from "@/modules/participation";
 
-// Parámetros de cada tipo de cálculo (ADR-036 regla 3): se validan al escribir la regla y se
-// vuelven a parsear al leerla. `weight` vive en la regla y es el máximo del criterio.
+// Parámetros de cada tipo de cálculo (ADR-036): se validan al escribir la regla y se vuelven a
+// parsear al leerla. `weight` vive en la regla y es el máximo del criterio.
 
 const SCOPES = ["GENERAL", "COMMITTEE"] as const;
 export type Scope = (typeof SCOPES)[number];

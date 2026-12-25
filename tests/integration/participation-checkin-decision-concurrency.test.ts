@@ -36,10 +36,10 @@ import { decideInOwnOccasion } from "../helpers/check-ins";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// ADR-116 regla 1: dos decisiones a la vez sobre la misma asistencia se esperan. Toda transición de
-// una asistencia que ya existe toma su fila con candado después del candado del término y valida
-// contra lo que acaba de leer. Invariantes que estas pruebas afirman: hay puntos vivos si y solo si
-// la asistencia está aprobada; una excusada no cambia de estado; el premio reservado y el reto
+// ADR-116: dos decisiones a la vez sobre la misma asistencia se esperan. Toda transición de una
+// asistencia que ya existe toma su fila con candado después del candado del término y valida contra
+// lo que acaba de leer. Invariantes que estas pruebas afirman: hay puntos vivos si y solo si la
+// asistencia está aprobada; una excusada no cambia de estado; el premio reservado y el reto
 // presencial quedan como el estado final.
 
 const POINTS = 10;
@@ -318,7 +318,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
       const points = await balanceFor(a.personId, f.termId);
       const seen = { round, status, points };
       expect({ ...seen, live: points > 0 }).toEqual({ ...seen, live: status === "APPROVED" });
-      // Reaprobar un rechazo es válido (ADR-035 regla 6), pero no para quien lo veía pendiente: la que
+      // Reaprobar un rechazo es válido (ADR-035), pero no para quien lo veía pendiente: la que
       // llega segunda no aplica sobre lo que dejó la primera, sea la aprobación o el rechazo.
       const approval = approved ? outcome(approved) : "";
       const rejection = rejected ? outcome(rejected) : "";
@@ -365,7 +365,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     expect(await balanceFor(a.personId, f.termId)).toBe(0);
     expect(await approvedEvents()).toBe(0);
 
-    // Quien ve el rechazo en su fila sí lo puede corregir (ADR-035 regla 6).
+    // Quien ve el rechazo en su fila sí lo puede corregir.
     await decideInOwnOccasion(f.admin, {
       checkInId: a.checkInId,
       decision: "APPROVE",
@@ -449,7 +449,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     const listed = (await listCheckIns(occasion.id, ["PENDING"])).map((item) => item.id);
     await decideInOwnOccasion(f.other, { checkInId: two.checkInId, decision: "REJECT" });
 
-    // Con las filas tomadas decide cuáles siguen pendientes (ADR-116 regla 4) y dice cuántas decidió.
+    // Con las filas tomadas decide cuáles siguen pendientes (ADR-116) y dice cuántas decidió.
     expect(await decideManyAs(f.admin, occasion.id, listed, "APPROVE")).toBe(1);
 
     expect((await findCheckIn(occasion.id, two.personId))?.status).toBe("REJECTED");
@@ -527,7 +527,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     // Al aprobar la primera, el lote encola el recálculo del puntaje de la ocasión, que admite un
     // solo pendiente (`score:<ocasión>`). Si tomara la fila de la segunda después, quien la aprueba
     // desde su fila tendría la fila y esperaría esa clave, el lote tendría la clave y esperaría la
-    // fila, y PostgreSQL cortaría a uno con un error sin traducir (ADR-116 regla 2).
+    // fila, y PostgreSQL cortaría a uno con un error sin traducir.
     const f = await setup();
     const occasion = await manualOccasion(f);
     await seedChallenge(f.termId, {
@@ -666,7 +666,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
 
   it("cancelar la ocasión encola el recálculo de su puntaje junto con las anulaciones", async () => {
     // La cancelación lo encola apenas toma sus asistencias, en el lugar del orden de candados de
-    // ADR-116 regla 2, y no al final.
+    // ADR-116, y no al final.
     const f = await setup();
     const occasion = await seedOccasion(f.termId, { points: POINTS, approval: "AUTO" });
     const personId = await seedMember("miembro.recalculo.decision@eafit.edu.co");
@@ -689,9 +689,9 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
   });
 
   it("con la excusa esperando la asistencia y una anonimización en cola, quien decide todavía referencia a la persona", async () => {
-    // Orden de candados (ADR-116 regla 2): la excusa toma a la persona y después la asistencia; una
-    // decisión toma la asistencia y llega a la persona solo por las claves foráneas de lo que
-    // escribe. No se cruzan: esa referencia no hace cola detrás de la anonimización que espera.
+    // Orden de candados: la excusa toma a la persona y después la asistencia; una decisión toma la
+    // asistencia y llega a la persona solo por las claves foráneas de lo que escribe. No se cruzan:
+    // esa referencia no hace cola detrás de la anonimización que espera.
     const f = await setup();
     const a = await pendingAttendance(
       await manualOccasion(f),

@@ -10,7 +10,7 @@ import { safeBack, withQuery } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { type BoosterTarget, setBoosterTargetAs } from "@/modules/participation";
 
-// Apuntar o soltar un booster (ADR-067 regla 8): la acción traduce el objetivo del formulario
+// Apuntar o soltar un booster (ADR-067): la acción traduce el objetivo del formulario
 // ("challenge:<id>" / "occasion:<id>" / vacío para soltar) y vuelve a la página de origen.
 
 const inputSchema = z.object({

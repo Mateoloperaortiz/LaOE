@@ -95,8 +95,8 @@ export async function reverseCheckInCredit(
   return entry.points;
 }
 
-// Premios de la gamificación (ADR-067 regla 5): la base entra como CHALLENGE y el extra como
-// BOOST, ambos ligados al `Reward` por `rewardId`; la corrección es una REVERSAL por entrada.
+// Premios de la gamificación (ADR-067): la base entra como CHALLENGE y el extra como BOOST, ambos
+// ligados al `Reward` por `rewardId`; la corrección es una REVERSAL por entrada.
 
 export interface CreditRewardInput {
   rewardId: string;
@@ -186,8 +186,8 @@ export async function reverseRewardCredits(
   return reversed;
 }
 
-// Premios de los juegos (ADR-119 regla 8): el libro es el único que sabe qué columna liga una
-// entrada con su partida. Si acredita, cuánto, con qué motivo y qué evento sale lo decide el juego.
+// Premios de los juegos (ADR-119): el libro es el único que sabe qué columna liga una entrada con
+// su partida. Si acredita, cuánto, con qué motivo y qué evento sale lo decide el juego.
 
 /** Los tipos de entrada que no son el premio de un juego. Cualquier otro del enum lo es. */
 type NonGameKind =
@@ -198,7 +198,7 @@ type NonGameKind =
   | "CHALLENGE"
   | "BOOST"
   | "PRESENCE_STREAK"
-  // ADR-197 regla 7: los pronósticos del Athletic no son un juego; son GH Points.
+  // ADR-197: los pronósticos del Athletic no son un juego; son GH Points.
   | "PREDICTION_STAKE"
   | "PREDICTION_PAYOUT"
   | "PREDICTION_REFUND";
@@ -231,10 +231,10 @@ type CreditGameInput = GameRun & {
 
 /**
  * Escribe el premio de una partida. El juego llega con el término tomado y abierto por la guardia
- * de la partida diaria (ADR-119 regla 7): aquí no se vuelve a tomar. Tampoco se busca una entrada
- * previa ni se descarta un premio sin puntos: los índices únicos por partida (y por meta en el
- * Panal) y los `check` de la tabla rechazan lo que el juego no debió mandar. La firma quien corre
- * el comando, como en el resto del libro; en los juegos es siempre quien juega.
+ * de la partida diaria: aquí no se vuelve a tomar. Tampoco se busca una entrada previa ni se
+ * descarta un premio sin puntos: los índices únicos por partida (y por meta en el Panal) y los
+ * `check` de la tabla rechazan lo que el juego no debió mandar. La firma quien corre el comando,
+ * como en el resto del libro; en los juegos es siempre quien juega.
  */
 export async function creditGame(ctx: CommandContext, input: CreditGameInput): Promise<void> {
   const run: Partial<Record<(typeof GAME_RUN_COLUMN)[GameKind], string>> = {};
@@ -312,8 +312,8 @@ export async function listEntriesFor(personId: string, termId: string): Promise<
     .orderBy(desc(pointEntry.createdAt));
 }
 
-// Ajustes y reversiones manuales (ADR-007, ADR-035 regla 9): ADMIN con motivo; solo se revierten
-// ajustes e históricos, y nunca una reversión.
+// Ajustes y reversiones manuales (ADR-035): ADMIN con motivo; solo se revierten ajustes e
+// históricos, y nunca una reversión.
 
 export interface AdjustInput {
   personId: string;
@@ -488,7 +488,7 @@ export async function listEntriesForPerson(personId: string): Promise<LedgerList
   }));
 }
 
-/** Los movimientos de un pronóstico del Athletic (ADR-197 regla 7). */
+/** Los movimientos de un pronóstico del Athletic (ADR-197). */
 export type PredictionEntryKind = "PREDICTION_STAKE" | "PREDICTION_PAYOUT" | "PREDICTION_REFUND";
 
 /**

@@ -114,7 +114,7 @@ const fields: FieldDefinition[] = [
       { value: "ON_TRIAL", label: enPrueba },
     ],
   },
-  // Periodo de prueba y desactivación (Regl. art. 25 y 26; ADR-060 regla 8).
+  // Periodo de prueba y desactivación (Regl. art. 25 y 26; ADR-060).
   { name: "trialStartsOn", label: pruebaDesde, type: "date", help: t("T-2260") },
   { name: "trialEndsOn", label: pruebaHasta, type: "date" },
   { name: "deactivatedOn", label: desactivadoEl, type: "date" },
@@ -407,7 +407,7 @@ const roleFields: FieldDefinition[] = [
   { name: "required", label: obligatorio, type: "checkbox", help: t("T-2180") },
   { name: "capabilities", label: capacidades, type: "multiselect", options: capabilityOptions },
   { name: "sortOrder", label: orden, type: "number" },
-  // ADR-060 regla 4: un cargo retirado no se ofrece al nombrar y el roster lo traduce al reemplazo.
+  // ADR-060: un cargo retirado no se ofrece al nombrar y el roster lo traduce al reemplazo.
   { name: "retired", label: retirado, type: "checkbox", help: t("T-2210") },
   { name: "replacedByCode", label: reemplazo, type: "text" },
 ];
@@ -584,9 +584,9 @@ export const segmentsResource: ResourceDefinition<SegmentRow, SegmentInput> = {
     {
       key: "export",
       label: t("T-472"),
-      // El exporte nombra en `pantalla` la lista que lo origina, para volver a ella si pide el
-      // paso de seguridad (ADR-113, regla 10).
-      // Con más personas que el tope del exporte, el aviso va al lado del enlace (ADR-121 regla 12).
+      // El exporte nombra en `pantalla` la lista que lo origina, para volver a ella si pide el paso
+      // de seguridad (ADR-113). Con más personas que el tope del exporte, el aviso va al lado del
+      // enlace (ADR-121).
       render: (row) => {
         const note = exportLimitWarning(row.count);
         return {
@@ -627,7 +627,7 @@ export const segmentsResource: ResourceDefinition<SegmentRow, SegmentInput> = {
   }),
 };
 
-// Horario preferencial (Regl. art. 73; ADR-060 regla 13): exporte de solo lectura con datos personales.
+// Horario preferencial (Regl. art. 73; ADR-060): exporte de solo lectura con datos personales.
 const [preferencialPlural, preferencialSingular, nombreCol, ambitoCol, cargoCol] = tList("T-2323");
 const preferencialEmpty = z.object({});
 

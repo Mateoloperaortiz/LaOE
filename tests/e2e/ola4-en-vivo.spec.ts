@@ -15,9 +15,9 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
 
-// La ola 4 (ADR-179 a ADR-182): una consulta de asamblea que se crea en la consola, se vota desde el
-// celular y se ve en el proyector sin recargar; la consola de una ocasión en el proyector; y la cola
-// del modo anfitrión, que sube sola cuando vuelve la señal.
+// La ola 4 (ADR-179, ADR-182): una consulta de asamblea que se crea en la consola, se vota desde el
+// celular y se ve en el proyector sin recargar; la consola de una ocasión en el proyector; y la
+// cola del modo anfitrión, que sube sola cuando vuelve la señal.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

@@ -141,7 +141,7 @@ export async function grantPermission(
   if (!member) {
     throw new DomainError(t("T-267"), "email");
   }
-  // De a uno con la emisión de un enlace para esta persona (ADR-119 regla 17).
+  // De a uno con la emisión de un enlace para esta persona (ADR-119).
   await lockAccessGrantsOf(ctx.tx, member.id);
   try {
     const [row] = await ctx.tx
@@ -156,8 +156,8 @@ export async function grantPermission(
     if (!row) {
       throw new Error("No se pudo otorgar el permiso");
     }
-    // Un enlace emitido antes pasó la regla de privilegio sin este permiso (ADR-113 regla 1): deja
-    // de servir en la misma transacción que lo concede.
+    // Un enlace emitido antes pasó la regla de privilegio sin este permiso (ADR-113): deja de
+    // servir en la misma transacción que lo concede.
     await deleteAccessGrantsFor(ctx.tx, member.id);
     await ctx.audit({
       action: "permission.granted",
@@ -188,10 +188,11 @@ export function grantPermissionAs(actor: Actor, input: PermissionInput): Promise
 }
 
 /**
- * Cuántos ADMIN hay, contados con las revocaciones de ADMIN de a una (ADR-122 regla 5). «No se puede
- * retirar el último» es contar y después borrar: sin un candado común, dos revocaciones de dos ADMIN
- * distintos contaban dos cada una y borraban las dos. El consultivo se toma al final, después del
- * `wallet-member` de quien pierde el permiso, y quien lo tiene no toma después ningún otro candado.
+ * Cuántos ADMIN hay, contados con las revocaciones de ADMIN de a una (ADR-122). «No se puede
+ * retirar el último» es contar y después borrar: sin un candado común, dos revocaciones de dos
+ * ADMIN distintos contaban dos cada una y borraban las dos. El consultivo se toma al final, después
+ * del `wallet-member` de quien pierde el permiso, y quien lo tiene no toma después ningún otro
+ * candado.
  */
 async function countAdminsToRevoke(tx: Tx): Promise<number> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('permission:last-admin', 0))`);
@@ -211,10 +212,10 @@ export async function revokePermission(ctx: CommandContext, id: string): Promise
   if (!found) {
     return;
   }
-  // El consultivo del ciclo de membresía de quien pierde el permiso, que la emisión de un enlace toma
-  // para quien emite antes de leer sus permisos (ADR-122 regla 5): la emisión que llega espera y
-  // decide sin este permiso, y esta espera a una emisión que va en vuelo. La fila se vuelve a leer
-  // con el candado tomado: otra revocación o la baja pudieron borrarla mientras tanto.
+  // El consultivo del ciclo de membresía de quien pierde el permiso, que la emisión de un enlace
+  // toma para quien emite antes de leer sus permisos: la emisión que llega espera y decide sin este
+  // permiso, y esta espera a una emisión que va en vuelo. La fila se vuelve a leer con el candado
+  // tomado: otra revocación o la baja pudieron borrarla mientras tanto.
   await lockMembershipCycle(ctx.tx, found.personId);
   const [row] = await ctx.tx.select().from(permission).where(eq(permission.id, id));
   if (!row) {

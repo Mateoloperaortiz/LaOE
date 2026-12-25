@@ -41,10 +41,10 @@ const submitSchema = z.object({
   word: z.string().min(1).max(64),
 });
 
-/** Lo que el Panal le declara a la guardia de la partida diaria (ADR-119 regla 7). */
+/** Lo que el Panal le declara a la guardia de la partida diaria (ADR-119). */
 const DAILY_RULES = {
   lock: { key: "panal", per: "PERSON" },
-  // Con el semestre cerrado responde antes de mirar la partida guardada (decisión abierta 49).
+  // Con el semestre cerrado responde antes de mirar la partida guardada.
   startWhenClosed: "REFUSE",
   expiredAndClosed: "EXPIRED",
   movedTerm: "TERM_CLOSED",

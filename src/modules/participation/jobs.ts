@@ -101,7 +101,7 @@ onEvent(scoreRecompute, async ({ occasionId }, ctx) => {
     requireConfig("score.shrinkK"),
     listLiveCommitteeIds(),
   ]);
-  // Un comité desactivado no compite, así que tampoco se le calculan filas nuevas (ADR-073 regla 4).
+  // Un comité desactivado no compite, así que tampoco se le calculan filas nuevas (ADR-073).
   const rows = await recomputeOccasionScore(
     occasionId,
     roster.filter((item) => alive.has(item.committeeId)),
@@ -110,8 +110,8 @@ onEvent(scoreRecompute, async ({ occasionId }, ctx) => {
   ctx.log.info({ occasionId, rows }, "score de comité recalculado");
 });
 
-// Cierre automático (ADR-035 regla 4): una ocasión abierta cuya ventana venció hace más de
-// `occasions.autoCloseHours` se cierra sola y congela su denominador. Corre cada hora (`reminders`).
+// Cierre automático: una ocasión abierta cuya ventana venció hace más de `occasions.autoCloseHours`
+// se cierra sola y congela su denominador. Corre cada hora (`reminders`).
 registerHandler("participation.auto-close", async (_payload, ctx) => {
   const [term, hours] = await Promise.all([
     getCurrentTerm(),
@@ -130,9 +130,9 @@ registerHandler("participation.auto-close", async (_payload, ctx) => {
   ctx.log.info({ closed: due.length }, "cierre automático de ocasiones");
 });
 
-// Recordatorios a personas (ADR-038 regla 9): actividades de hoy, reuniones y asambleas de mañana,
-// asamblea en dos horas. La hora del tick viaja en `at` (el scheduler la pone); así una prueba puede
-// fijarla. Si falta o no se lee vale la del poller (`ctx.now`, ADR-118 regla 2), no la del proceso.
+// Recordatorios a personas (ADR-038): actividades de hoy, reuniones y asambleas de mañana, asamblea
+// en dos horas. La hora del tick viaja en `at` (el scheduler la pone); así una prueba puede
+// fijarla. Si falta o no se lee vale la del poller (`ctx.now`, ADR-118), no la del proceso.
 registerHandler("participation.reminders", async (payload, ctx) => {
   const at = typeof payload.at === "string" ? new Date(payload.at) : ctx.now;
   const result = await runReminders(Number.isNaN(at.getTime()) ? ctx.now : at);
@@ -181,9 +181,9 @@ registerHandler("participation.term-check", async (_payload, ctx) => {
   ctx.log.info({ next, daysLeft }, "falta crear el término siguiente");
 });
 
-// Insignias (ADR-067 reglas 9, 10 y 15): cada hecho que sostiene una familia dispara el recompute
-// de la persona — desbloqueo idempotente con su booster y revocación si el hecho desaparece — y el
-// cierre de una ocasión o un reto completado otorgan las ediciones especiales vinculadas.
+// Insignias (ADR-067): cada hecho que sostiene una familia dispara el recompute de la persona —
+// desbloqueo idempotente con su booster y revocación si el hecho desaparece — y el cierre de una
+// ocasión o un reto completado otorgan las ediciones especiales vinculadas.
 async function recomputeBadges(personId: string, event: string, ctx: JobContext): Promise<void> {
   const delta = await recomputeBadgesFor(personId, { historical: false });
   if (delta.unlocked.length > 0 || delta.revoked.length > 0) {
@@ -204,15 +204,15 @@ onEvent(challengeCompleted, async ({ challengeId, personId }, ctx) => {
 });
 
 // Una reunión de la Junta cambió de hora o se quitó: sus cruces pendientes se vuelven a mirar y se
-// cierran solos si ya no se cruzan (ADR-206 regla 3).
+// cierran solos si ya no se cruzan (ADR-206).
 onEvent(boardCalendarChanged, async ({ eventId }, ctx) => {
   await settleScheduleConflictsAs(SYSTEM_ACTOR, `j:${eventId}`, ctx.now);
 });
 
-// Encuesta tras la ocasión (ADR-038 regla 13): al cerrar, una invitación por asistente aprobado y el
-// push T-191 con la URL propia de cada uno.
+// Encuesta tras la ocasión: al cerrar, una invitación por asistente aprobado y el push T-191 con la
+// URL propia de cada uno.
 onEvent(occasionClosed, async ({ occasionId }, ctx) => {
-  // Representación de los comités en una asamblea cerrada (ADR-060 regla 7).
+  // Representación de los comités en una asamblea cerrada (ADR-060).
   const represented = await recomputeCommitteeAssembly(occasionId);
   if (represented > 0) {
     ctx.log.info({ occasionId, represented }, "representación por comité calculada");
@@ -240,17 +240,17 @@ onEvents(
   },
 );
 
-// Al anonimizar, el nombre congelado en los standings pasa a T-223 (ADR-030): people no toca
-// tablas de participation. Las invitaciones de encuesta tampoco son historia, y el motivo de una
-// asistencia excusada es texto de la persona y puede decir de su salud (ADR-114 regla 4): se vacía
-// antes de las evidencias, que dependen del bucket y pueden dejar el handler a medias.
+// Al anonimizar, el nombre congelado en los standings pasa a T-223 (ADR-030): people no toca tablas
+// de participation. Las invitaciones de encuesta tampoco son historia, y el motivo de una
+// asistencia excusada es texto de la persona y puede decir de su salud (ADR-114): se vacía antes de
+// las evidencias, que dependen del bucket y pueden dejar el handler a medias.
 onEvent(personAnonymized, async ({ personId }, ctx) => {
   const changed = await scrubStandingName(personId);
   const invites = await deleteSurveyInvitesFor(getDb(), personId);
   const featured = await clearFeaturedBadges(personId);
   const excuses = await clearExcuseReasonsFor(personId);
   const evidence = await deleteEvidenceFor(personId);
-  // La capa social (ADR-176 regla 4, ADR-178): sus aplausos y sus ligas se van.
+  // La capa social (ADR-176, ADR-178): sus aplausos y sus ligas se van.
   const applause = await deleteApplauseFor(personId);
   const leagues = await deleteLeagueStandingsFor(personId);
   ctx.log.info(
@@ -259,8 +259,8 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
   );
 });
 
-// Solo si la baja sigue vigente cuando corre el evento (ADR-118 regla 5): uno atrasado no se lleva
-// las invitaciones de quien ya volvió.
+// Solo si la baja sigue vigente cuando corre el evento: uno atrasado no se lleva las invitaciones
+// de quien ya volvió.
 onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   if (to !== "INACTIVE") {
     return;
@@ -275,22 +275,22 @@ onEvent(membershipChanged, async ({ personId, to }, ctx) => {
   ctx.log.info({ personId, invites }, "invitaciones de encuesta borradas al salir");
 });
 
-// Evidencia de una misión (ADR-067 regla 6): re-encodea a WebP sin metadatos y marca READY; un
-// objeto indecodificable queda FAILED sin reintento y un fallo del bucket reintenta con backoff.
+// Evidencia de una misión: re-encodea a WebP sin metadatos y marca READY; un objeto indecodificable
+// queda FAILED sin reintento y un fallo del bucket reintenta con backoff.
 onEvent(evidenceProcess, async ({ fileId }, ctx) => {
   const outcome = await processEvidenceFile(fileId);
   ctx.log.info({ fileId, outcome }, "evidencia procesada");
 });
 
-// Conciliación histórica (ADR-067 regla 13): cada evento procesa un lote del cursor y encadena el
-// siguiente mientras queden personas; el batch del payload es informativo (la corrida lleva su
-// cursor), así un evento duplicado o tardío no reprocesa nada.
+// Conciliación histórica: cada evento procesa un lote del cursor y encadena el siguiente mientras
+// queden personas; el batch del payload es informativo (la corrida lleva su cursor), así un evento
+// duplicado o tardío no reprocesa nada.
 onEvent(gamificationReconcile, async ({ runId, batch }, ctx) => {
   const result = await processReconciliationBatch(runId);
   ctx.log.info({ runId, batch, ...result }, "lote de conciliación procesado");
 });
 
-// Ligas semanales (ADR-178 regla 3): el programado del lunes cierra la semana anterior.
+// Ligas semanales: el programado del lunes cierra la semana anterior.
 registerHandler("participation.league-close", async (_payload, ctx) => {
   const { moved } = await closeLeagueWeek();
   ctx.log.info({ moved }, "semana de ligas cerrada");

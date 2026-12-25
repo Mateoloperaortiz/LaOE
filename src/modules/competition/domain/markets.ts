@@ -203,8 +203,10 @@ export type PlaceBetResult =
   | { ok: true; betId: string; balance: number }
   | { ok: false; message: string };
 
-/** Registra la apuesta de un equipo. Un código errado no lanza: devuelve el motivo, para que el
- *  contador de fallos y el bloqueo queden guardados (ADR-089 regla 3). */
+/**
+ * Registra la apuesta de un equipo. Un código errado no lanza: devuelve el motivo, para que el
+ *  contador de fallos y el bloqueo queden guardados (ADR-089).
+ */
 export async function placeBet(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -273,8 +275,10 @@ export async function placeBet(
   return { ok: true, ...placed };
 }
 
-/** El núcleo de una apuesta (ADR-091), una vez que se sabe qué equipo apuesta: el operador con el
- *  código o el hub de capitanes con su sesión (ADR-096). El mercado y el saldo ya están bloqueados. */
+/**
+ * El núcleo de una apuesta, una vez que se sabe qué equipo apuesta: el operador con el
+ *  código o el hub de capitanes con su sesión. El mercado y el saldo ya están bloqueados.
+ */
 async function recordBet(
   ctx: CommandContext,
   input: {
@@ -347,10 +351,12 @@ const hubBetInputSchema = z.object({
 });
 export type HubBetInput = z.input<typeof hubBetInputSchema>;
 
-/** La apuesta que registra el capitán desde el hub (ADR-096). La sesión ya probó el código, pero
+/**
+ * La apuesta que registra el capitán desde el hub. La sesión ya probó el código, pero
  *  todo se vuelve a leer aquí dentro de la transacción: el equipo sigue activo, su código no cambió,
  *  la competencia sigue en vivo con apuestas y la apuesta sigue abierta. Si la sesión ya no vale, el
- *  rechazo lleva la razón `SESSION` (ADR-114 regla 6): la ruta responde 401 por ella. */
+ *  rechazo lleva la razón `SESSION` (ADR-114): la ruta responde 401 por ella.
+ */
 export async function placeHubBet(
   ctx: CommandContext,
   session: HubSession,
@@ -441,9 +447,11 @@ async function settle(
   return settlement;
 }
 
-/** Declara el ganador y paga. Resolver otra vez con el mismo ganador no hace nada, y el índice único
- *  (apuesta, tipo) lo garantiza también en la base (ADR-091 regla 4). Con otro ganador responde que
- *  ya está resuelta y no cambia nada (ADR-118 regla 29): corregirla no tiene comando todavía. */
+/**
+ * Declara el ganador y paga. Resolver otra vez con el mismo ganador no hace nada, y el índice único
+ *  (apuesta, tipo) lo garantiza también en la base. Con otro ganador responde que
+ *  ya está resuelta y no cambia nada (ADR-118): corregirla no tiene comando todavía.
+ */
 export async function resolveMarket(
   ctx: CommandContext,
   actor: CompetitionActor,

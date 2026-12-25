@@ -16,8 +16,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { applyAction } from "../actions";
 
-// "Me apunto" a una convocatoria (ADR-037 regla 10): la descripción, los campos del formulario si lo
-// tiene y el botón; el resultado se muestra en la lista.
+// "Me apunto" a una convocatoria (ADR-037): la descripción, los campos del formulario si lo tiene y
+// el botón; el resultado se muestra en la lista.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

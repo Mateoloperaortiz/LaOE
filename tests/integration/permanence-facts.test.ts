@@ -37,7 +37,7 @@ import { type CountedQuery, countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
 // Restricciones del esquema de permanencia (03-modelo) y el cargador de hechos que alimenta el
-// cálculo (ADR-036 regla 5).
+// cálculo (ADR-036).
 
 describe("esquema de permanencia", () => {
   beforeEach(truncateAll);
@@ -194,7 +194,7 @@ describe("esquema de permanencia", () => {
     }
     await decide("primero@eafit.edu.co", 0);
     await decide("ultimo@eafit.edu.co", 5);
-    // Sin motivo también entra: así quedaron las decisiones confirmadas antes de la columna (DT-392).
+    // Sin motivo también entra: así quedaron las decisiones confirmadas antes de la columna.
     const stored = await getDb()
       .select({ proposalReason: permanenceDecision.proposalReason })
       .from(permanenceDecision)
@@ -278,9 +278,9 @@ describe("cargador de hechos", () => {
   });
 });
 
-// Caracterización (DT-022): lo que el cargador decide de cada persona antes de que el cálculo la vea.
-// Nuevo es quien ingresó en este término o retomó como nuevo, salvo que se reporte como activo
-// (Est. art. 5 par. 1); el estado y la prueba son de la persona, no del comité.
+// Caracterización: lo que el cargador decide de cada persona antes de que el cálculo la vea. Nuevo
+// es quien ingresó en este término o retomó como nuevo, salvo que se reporte como activo (Est. art.
+// 5 par. 1); el estado y la prueba son de la persona, no del comité.
 describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueba", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -398,9 +398,9 @@ describe("cargador de hechos: quién llega como nuevo, y con qué estado y prueb
   });
 });
 
-// Caracterización (DT-223): con qué requisito de asambleas llega cada persona al cálculo. El de un
-// miembro activo es su ajuste o, si no tiene, el del término; quien no está activo llega con el del
-// término aunque tenga un ajuste, que sale de las ocasiones ya cargadas y no de la lectura de asambleas.
+// Caracterización: con qué requisito de asambleas llega cada persona al cálculo. El de un miembro
+// activo es su ajuste o, si no tiene, el del término; quien no está activo llega con el del término
+// aunque tenga un ajuste, que sale de las ocasiones ya cargadas y no de la lectura de asambleas.
 describe("cargador de hechos: el requisito de asambleas de cada persona", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -528,8 +528,8 @@ describe("cargador de hechos: el requisito de asambleas de cada persona", () => 
   });
 
   // Los tres estados que no son activo, no solo la licencia: una guarda que excluyera a uno solo
-  // dejaba pasar el ajuste de los otros dos sin que nada fallara. Si el ajuste debería valerles es la
-  // decisión abierta 65 (DT-318); acá se fija lo de hoy.
+  // dejaba pasar el ajuste de los otros dos sin que nada fallara. Si el ajuste debería valerles es
+  // la decisión abierta 65; acá se fija lo de hoy.
   it.each([
     ["en licencia", "onLeave", "ON_LEAVE"],
     ["honoraria", "honorary", "HONORARY"],

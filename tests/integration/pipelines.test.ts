@@ -41,9 +41,9 @@ import { holdCommand, waitingOn, whileHeld } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Pipelines y tarjetas (ADR-037 reglas 7 y 8): plantillas por tipo, un sujeto por tarjeta, mover con
-// cierre y reapertura, tarjeta por outbox desde la respuesta, postulante, dar de alta en una
-// transacción, patrocinio ganado con tarea y correo de bienvenida al drenar.
+// Pipelines y tarjetas (ADR-037): plantillas por tipo, un sujeto por tarjeta, mover con cierre y
+// reapertura, tarjeta por outbox desde la respuesta, postulante, dar de alta en una transacción,
+// patrocinio ganado con tarea y correo de bienvenida al drenar.
 
 const admin = { personId: null, ip: null };
 
@@ -105,8 +105,8 @@ describe("pipelines y tarjetas", () => {
     ).rejects.toThrow(t("T-980"));
   });
 
-  // Las tarjetas que ya están en una etapa siguen su marca (ADR-118 regla 16): hasta entonces
-  // `closedAt` solo se escribía al mover la tarjeta.
+  // Las tarjetas que ya están en una etapa siguen su marca (ADR-118): hasta entonces `closedAt`
+  // solo se escribía al mover la tarjeta.
   const closedAtOf = async (cardId: string) =>
     (await getDb().select({ closedAt: card.closedAt }).from(card).where(eq(card.id, cardId)))[0]
       ?.closedAt ?? null;
@@ -304,7 +304,7 @@ describe("pipelines y tarjetas", () => {
     expect(how).toBe("hizo cola");
   });
 
-  // La rama «se borró» de ADR-122 regla 3: la etapa elegida ya no está cuando la creación la toma.
+  // La rama «se borró» de ADR-122: la etapa elegida ya no está cuando la creación la toma.
   it("una tarjeta nueva espera al borrado sin confirmar de su primera etapa y entra a la siguiente abierta", async () => {
     const pipe = await seedPipeline("Depurado", "CUSTOM", [
       { name: "Contacto" },

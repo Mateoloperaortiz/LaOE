@@ -10,8 +10,8 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_CLOSING_TERM } from "./global-setup";
 
-// Cierre de puntos como ADMIN (ADR-035 regla 13) sobre el término de pruebas que el global-setup
-// reinicia en cada corrida; nunca sobre el término actual.
+// Cierre de puntos como ADMIN (ADR-035) sobre el término de pruebas que el global-setup reinicia en
+// cada corrida; nunca sobre el término actual.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 let termId = "";

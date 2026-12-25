@@ -25,12 +25,12 @@ import { formatTime } from "@/shared/lib/dates";
 import { addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-// El Calendario de la Operación (ADR-169 regla 1): semana o mes, con capas por tipo que se prenden y se
+// El Calendario de la Operación (ADR-169): semana o mes, con capas por tipo que se prenden y se
 // apagan en la dirección. Junta lo que hoy vive en pantallas separadas: actividades, asambleas y
-// sesiones de macroeventos (ocasiones) y las ediciones de los macroeventos. Cada elemento lleva a su
-// pantalla. ADMIN y la junta ven todo; la dirección de un comité ve las ocasiones de sus comités, y
-// todos ven las asambleas y las ediciones, que son de toda la OE. La capa «Junta» la ven ADMIN y la
-// junta, y lo que cae a la misma hora se marca como cruce (ADR-197 regla 6).
+// sesiones de macroeventos (ocasiones) y las ediciones de los macroeventos. Cada elemento lleva a
+// su pantalla. ADMIN y la junta ven todo; la dirección de un comité ve las ocasiones de sus
+// comités, y todos ven las asambleas y las ediciones, que son de toda la OE. La capa «Junta» la ven
+// ADMIN y la junta, y lo que cae a la misma hora se marca como cruce (ADR-197).
 
 export const metadata: Metadata = { title: tList("T-4918")[0] };
 
@@ -73,7 +73,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/admin
       ? listOccasionsBetween(from, to)
       : [],
     layers.includes("EDITION") ? listEditionsBetween(from, to) : [],
-    // Las reservas son de toda la OE: cualquiera ve quién reservó y para qué frente (ADR-150 regla 4).
+    // Las reservas son de toda la OE: cualquiera ve quién reservó y para qué frente (ADR-150).
     layers.includes("RESERVATION") ? listReservations(roles.actor.personId) : [],
     layers.includes("BOARD") ? listBoardEventsBetween(from, to) : [],
   ]);
@@ -131,7 +131,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/admin
       layer: "BOARD" as const,
       title: `${row.title} · ${(row.area === "BOARD" ? juntaEnPleno : cargos[row.area]) ?? ""}`,
       time: row.allDay ? null : formatTime(row.startsAt),
-      // Lo que nació en la casa se edita en la casa; lo de Google, allá (ADR-197 regla 6).
+      // Lo que nació en la casa se edita en la casa; lo de Google, allá.
       href:
         row.origin === "GOOGLE" && row.googleHtmlLink
           ? row.googleHtmlLink

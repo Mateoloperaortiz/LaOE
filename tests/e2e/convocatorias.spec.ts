@@ -7,8 +7,8 @@ import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL } from "./global-setup";
 import { drenarOutbox } from "./outbox";
 
-// "Listo cuando" de la fase 5 (ADR-037 regla 10): una convocatoria interna a un GT sin Excel. ADMIN crea
-// un grupo e2e- y una convocatoria de un cupo por orden de llegada; el miembro se apunta y ve T-148;
+// "Listo cuando" de la fase 5 (ADR-037): una convocatoria interna a un GT sin Excel. ADMIN crea un
+// grupo e2e- y una convocatoria de un cupo por orden de llegada; el miembro se apunta y ve T-148;
 // la persona desechable, restaurada como activa al empezar este escenario, queda en lista de espera
 // con T-147; la prueba drena y el grupo lista al miembro.
 

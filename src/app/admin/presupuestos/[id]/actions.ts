@@ -18,9 +18,9 @@ import {
   setBudgetLinesAs,
 } from "@/modules/finance";
 
-// Detalle de un presupuesto (ADR-059 regla 2, ADR-060 regla 12): ADMIN fija rubros, anota la aprobación
-// de Desarrollo Estudiantil, pide el aval de la VP Financiera, abre, cierra y anota la sanción. Los avales
-// los decide el cargo de la junta, no ADMIN (ADR-195, ADR-208).
+// Detalle de un presupuesto (ADR-059, ADR-060): ADMIN fija rubros, anota la aprobación de
+// Desarrollo Estudiantil, pide el aval de la VP Financiera, abre, cierra y anota la sanción. Los
+// avales los decide el cargo de la junta, no ADMIN (ADR-195, ADR-208).
 
 const ID = /^[a-z0-9-]{10,40}$/;
 const MAX_LINES = 40;

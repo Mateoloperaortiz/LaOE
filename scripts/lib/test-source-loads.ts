@@ -2,11 +2,10 @@ import { posix } from "node:path";
 import ts from "typescript";
 import { parse, type TextFile } from "./test-suite-metrics";
 
-// La lectura de las cargas de `src` que no nombran lo que toman (DT-384, ADR-128 regla 5). No es una
-// medida de `npm run audit:metrics`: la usa solo su trinquete,
-// `tests/unit/test-named-source-loads.test.ts`, y por eso vive acá y no con las medidas de
-// `scripts/lib/test-suite-metrics.ts`, de donde toma cómo se lee un archivo. Solo lee texto: quien
-// llama decide qué archivos le pasa.
+// La lectura de las cargas de `src` que no nombran lo que toman (ADR-128). No es una medida de `npm
+// run audit:metrics`: la usa solo su trinquete, `tests/unit/test-named-source-loads.test.ts`, y por
+// eso vive acá y no con las medidas de `scripts/lib/test-suite-metrics.ts`, de donde toma cómo se
+// lee un archivo. Solo lee texto: quien llama decide qué archivos le pasa.
 
 /** Una carga de un archivo de `src` que no nombra lo que toma. */
 export interface UnnamedLoad {
@@ -108,7 +107,7 @@ function howUsed(use: ts.Identifier): Use {
     parent.initializer === use &&
     ts.isObjectBindingPattern(parent.name)
   ) {
-    // Con resto (`const { GET, ...otros } = ruta`) knip tampoco sigue. Con una clave calculada
+    // Con resto (`const { GET,...otros } = ruta`) knip tampoco sigue. Con una clave calculada
     // (`const { [metodo]: x } = ruta`) sí sigue, pero la prueba no nombra lo que toma.
     return parent.name.elements.some((element) => element.dotDotDotToken) ||
       !namesItsKeys(parent.name)
@@ -233,7 +232,7 @@ function srcSpecifier(from: string, specifier: ts.Expression | undefined): strin
 }
 
 /**
- * Las cargas de un archivo de `src` que no nombran lo que toman (DT-384, ADR-128 regla 5). Deja pasar
+ * Las cargas de un archivo de `src` que no nombran lo que toman. Deja pasar
  * solo las formas con las que knip sigue marcando un export sin uso del archivo, medidas con knip
  * 6.34 y un export sembrado por archivo:
  *

@@ -22,8 +22,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { applyAction, confirmAction, confirmAllAction } from "./actions";
 
-// Cierre de permanencia para GH (ADR-027, ADR-036 regla 9): propuestas derivadas del snapshot,
-// confirmación por persona (cambiar exige motivo), en bloque y aplicación con step-up.
+// Cierre de permanencia para GH (ADR-027, ADR-036): propuestas derivadas del snapshot, confirmación
+// por persona (cambiar exige motivo), en bloque y aplicación con step-up.
 
 export const metadata: Metadata = { title: t("T-798") };
 

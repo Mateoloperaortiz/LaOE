@@ -89,7 +89,7 @@ export async function openCompetition(
   return row;
 }
 
-/** Un objeto de la competencia; uno ajeno se responde como inexistente (ADR-072). */
+/** Un objeto de la competencia; uno ajeno se responde como inexistente. */
 async function ownedTeam(exec: Executor, competitionId: string, teamId: string) {
   const [row] = await exec
     .select()
@@ -113,7 +113,7 @@ const competitionInputSchema = z.object({
 });
 export type CompetitionInput = z.input<typeof competitionInputSchema>;
 
-/** Solo ADMIN crea competencias (ADR-089 regla 2). */
+/** Solo ADMIN crea competencias. */
 export async function createCompetition(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -198,7 +198,7 @@ export async function setCompetitionStatus(
     before: { status: row.status },
     after: { status },
   });
-  // Archivar borra los capitanes y apaga su vitrina (ADR-095 regla 5); la auditoría solo cuenta.
+  // Archivar borra los capitanes y apaga su vitrina; la auditoría solo cuenta.
   if (archiving) {
     const removed = await purgeCaptains(ctx, competitionId);
     if (removed > 0 || row.showCaptains) {
@@ -435,8 +435,8 @@ export async function saveBase(
           .limit(1);
         if (used) throw new DomainError(t("T-2791"), "day");
       }
-      // En una inflable no se usan poderes (ADR-098 regla 2): una base con poderes registrados no pasa
-      // a serlo, porque cambiaría el efecto de lo que ya se declaró.
+      // En una inflable no se usan poderes (ADR-098): una base con poderes registrados no pasa a
+      // serlo, porque cambiaría el efecto de lo que ya se declaró.
       if (before.kind === "NORMAL" && input.kind === "MACRO") {
         const [withPower] = await ctx.tx
           .select({ id: competitionPowerUse.id })
@@ -674,7 +674,7 @@ export const EXTRA_KINDS = ["DIRECT", "THE_CHALLENGE_RUBRIC"] as const;
 const extraInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   day,
-  /** Puntos directos, o la rúbrica de The Challenge: 5 criterios y total × 10 (ADR-089 regla 7). */
+  /** Puntos directos, o la rúbrica de The Challenge: 5 criterios y total × 10. */
   kind: z.enum(EXTRA_KINDS).default("DIRECT"),
 });
 export type ExtraInput = z.input<typeof extraInputSchema>;
@@ -771,8 +771,10 @@ const extraPointsSchema = z.object({
 });
 export type ExtraPointsInput = z.input<typeof extraPointsSchema>;
 
-/** Deja el total del equipo en una extra de puntos directos en `total`: inserta solo la diferencia,
- *  así que repetir la orden no suma dos veces (ADR-089 regla 7). */
+/**
+ * Deja el total del equipo en una extra de puntos directos en `total`: inserta solo la diferencia,
+ *  así que repetir la orden no suma dos veces.
+ */
 export async function setExtraPoints(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -804,8 +806,10 @@ const rubricScoresSchema = z.object({
 });
 export type RubricScoresInput = z.input<typeof rubricScoresSchema>;
 
-/** Guarda las notas consolidadas de un equipo y deja sus puntos en el total por la escala. Hacen
- *  falta todas las notas; volver a guardar las mismas no suma dos veces (ADR-089 regla 7). */
+/**
+ * Guarda las notas consolidadas de un equipo y deja sus puntos en el total por la escala. Hacen
+ *  falta todas las notas; volver a guardar las mismas no suma dos veces.
+ */
 export async function setRubricScores(
   ctx: CommandContext,
   actor: CompetitionActor,

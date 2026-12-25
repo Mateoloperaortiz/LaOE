@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
 
-// Casillas, interruptores y opciones de la capa funcional (tramo R6-B). La etiqueta envuelve el control,
-// así que toda la fila se toca, y mide al menos el alto de un control (`--alto-control`). Los tres son
+// Casillas, interruptores y opciones de la capa funcional. La etiqueta envuelve el control, así que
+// toda la fila se toca, y mide al menos el alto de un control (`--alto-control`). Los tres son
 // controles nativos: funcionan sin JavaScript y con el teclado de siempre.
 
 const ROW = "flex min-h-(--alto-control) cursor-pointer items-start gap-3 py-2.5 text-cuerpo";

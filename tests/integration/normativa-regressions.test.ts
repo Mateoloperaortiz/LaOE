@@ -138,7 +138,7 @@ describe("regresiones de la revisión normativa", () => {
       title: "",
     };
     await expect(grantRecognitionAs(SYSTEM_ACTOR, award)).rejects.toThrow(t("T-2331"));
-    // El aval de evento es del comité, no un beneficio: en prueba se pide (ADR-195 regla 5).
+    // El aval de evento es del comité, no un beneficio: en prueba se pide (ADR-195).
     await requestEventApprovalAs(
       { personId, ip: null },
       {
@@ -161,9 +161,9 @@ describe("regresiones de la revisión normativa", () => {
     await grantRecognitionAs(SYSTEM_ACTOR, award);
     expect(await listPreferentialSchedule(termId)).toHaveLength(1);
   });
-  // ADR-123 regla 7: la prueba con la que alguien salió a licencia vive en la condición guardada y no
+  // ADR-123: la prueba con la que alguien salió a licencia vive en la condición guardada y no
   // en una fila del semestre vigente. Sigue siendo prueba mientras no vuelva a activo (ADR-120 regla
-  // 4), también para los otros tres beneficios de ADR-061 regla 2 (DT-299).
+  // 4), también para los otros tres beneficios de ADR-061.
   describe("los beneficios de quien está en licencia", () => {
     /**
      * Sale a licencia en 2026-1, el semestre en que entró si no se dice otro, con o sin prueba, y
@@ -220,8 +220,9 @@ describe("regresiones de la revisión normativa", () => {
       expect(await listPreferentialSchedule(termId)).toEqual([]);
     });
 
-    // Conducta de hoy, sin elegir: si la licencia por sí sola suspende estos beneficios es la decisión
-    // abierta 71. El reglamento (ADR-061 regla 2) habla de la prueba y de la suspensión, no de la licencia.
+    // Conducta de hoy, sin elegir: si la licencia por sí sola suspende estos beneficios es la
+    // decisión abierta 71. El reglamento (ADR-061) habla de la prueba y de la suspensión, no de la
+    // licencia.
     it("sin prueba guardada recibe el reconocimiento, pide el aval y figura en el horario preferencial (decisión abierta 71)", async () => {
       const { termId, personId, award, aval } = await onLeave("licencia-sola@eafit.edu.co", false);
 
@@ -234,10 +235,10 @@ describe("regresiones de la revisión normativa", () => {
       ]);
     });
 
-    // Conducta de hoy, sin elegir (ADR-123 regla 7): la prueba guardada es la condición de la persona
+    // Conducta de hoy, sin elegir (ADR-123): la prueba guardada es la condición de la persona
     // mientras no vuelva a activo y cuenta para cualquier semestre por el que se pregunte, como la
-    // suspensión. La prueba de un activo es la fila de un semestre y cuenta solo para ese. Si las dos
-    // deben medirse igual es la decisión abierta 72.
+    // suspensión. La prueba de un activo es la fila de un semestre y cuenta solo para ese. Si las
+    // dos deben medirse igual es la decisión abierta 72.
     it("con la prueba guardada tampoco recibe el reconocimiento de un semestre anterior a su prueba, que a un activo en prueba sí se le registra (decisión abierta 72)", async () => {
       const { termId, personId, award } = await onLeave(
         "premio-previo@eafit.edu.co",

@@ -12,8 +12,8 @@ import { cancelCampaignAs, scheduleCampaignAs, sendTemplateTestAs } from "@/modu
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 
-// Detalle de una campaña (ADR-038 regla 8): programar y enviar ahora exigen ADMIN con step-up;
-// cancelar y la prueba al propio correo solo ADMIN.
+// Detalle de una campaña (ADR-038): programar y enviar ahora exigen ADMIN con step-up; cancelar y
+// la prueba al propio correo solo ADMIN.
 
 const idSchema = z.string().regex(/^[a-z0-9]+$/);
 
@@ -75,6 +75,6 @@ export async function sendTestFromCampaignAction(formData: FormData): Promise<vo
   if (!result) {
     redirect(back(id));
   }
-  // La pantalla dice lo que contestó el proveedor (ADR-118 regla 14).
+  // La pantalla dice lo que contestó el proveedor (ADR-118).
   redirect(back(id, result.sent ? { prueba: result.to } : { pruebaRechazada: result.to }));
 }

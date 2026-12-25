@@ -32,16 +32,16 @@ import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
 // El motivo que la pestaña de permanencia de la Persona 360 le muestra a GH junto a cada decisión
-// confirmada del cierre (T-831), cuando GH confirmó la propuesta sin escribir motivo (DT-388).
-// El cierre propone con su motivo automático, uno de los seis de T-801, y `confirmDecisions` lo guarda
-// con la decisión: la pestaña muestra ese, cambien o no los hechos después de confirmar (DT-392). Va
-// por el camino de verdad: el cierre propone, GH confirma con los comandos del
-// módulo y la pantalla se monta entera contra Postgres; solo se reemplaza quién tiene la sesión.
+// confirmada del cierre (T-831), cuando GH confirmó la propuesta sin escribir motivo. El cierre
+// propone con su motivo automático, uno de los seis de T-801, y `confirmDecisions` lo guarda con la
+// decisión: la pestaña muestra ese, cambien o no los hechos después de confirmar. Va por el camino
+// de verdad: el cierre propone, GH confirma con los comandos del módulo y la pantalla se monta
+// entera contra Postgres; solo se reemplaza quién tiene la sesión.
 //
-// El motivo lo resuelve el dominio, con la misma regla con la que el cierre propone (ADR-128 regla 1).
-// La pestaña lo armaba por su cuenta y no coincidía en tres casos: la salida por sanciones mostraba
-// «no le queda un comité», y a un nuevo con la inducción pendiente le mostraba «faltó a una asamblea
-// obligatoria», saliera por sanciones o por quedarse sin comité.
+// El motivo lo resuelve el dominio, con la misma regla con la que el cierre propone (ADR-128). La
+// pestaña lo armaba por su cuenta y no coincidía en tres casos: la salida por sanciones mostraba
+// «no le queda un comité», y a un nuevo con la inducción pendiente le mostraba «faltó a una
+// asamblea obligatoria», saliera por sanciones o por quedarse sin comité.
 
 const session = vi.hoisted(() => ({ personId: "" }));
 
@@ -432,11 +432,11 @@ describe("el motivo de una decisión del cierre en la pestaña de permanencia de
       drifted: true,
     });
 
-    // La línea dice el motivo con que se propuso, que `confirmDecisions` guardó con la decisión. Sin
-    // guardarlo, la lectura lo sacaba del resultado de hoy y decía «no le queda un comité», y comité
-    // les queda (DT-392). El veterano es el que prueba que se lee el guardado: al nuevo, el respaldo de
-    // las filas viejas le da ese mismo motivo por `mandatory.met`, como la pestaña de antes del ciclo
-    // 16, y al veterano le daría «no le queda un comité» (DT-401).
+    // La línea dice el motivo con que se propuso, que `confirmDecisions` guardó con la decisión.
+    // Sin guardarlo, la lectura lo sacaba del resultado de hoy y decía «no le queda un comité», y
+    // comité les queda. El veterano es el que prueba que se lee el guardado: al nuevo, el respaldo
+    // de las filas viejas le da ese mismo motivo por `mandatory.met`, como la pestaña de antes del
+    // ciclo 16, y al veterano le daría «no le queda un comité».
     for (const personId of [absent, veteran]) {
       expect(await decisionsShown(personId, termId)).toEqual([
         line("A3", "CONTINUES", met),

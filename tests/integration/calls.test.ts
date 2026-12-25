@@ -29,12 +29,12 @@ import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Convocatorias internas (ADR-031, ADR-037 regla 10): abierta por estado y ventana, solo activos que
-// no estén en el grupo, orden de llegada con cupo bajo concurrencia y lista de espera, selección
+// Convocatorias internas (ADR-031, ADR-037): abierta por estado y ventana, solo activos que no
+// estén en el grupo, orden de llegada con cupo bajo concurrencia y lista de espera, selección
 // manual, respuesta con formulario y la pertenencia al grupo al drenar.
 
 const admin = { personId: null, ip: null };
-/** Lo que compone la capa de la app: crm pregunta y permanence responde (ADR-116 regla 7). */
+/** Lo que compone la capa de la app: crm pregunta y permanence responde (ADR-116). */
 const admission = { joinBlocker: groupJoinBlocker };
 const notInGroup = { inGroup: false, ...admission };
 

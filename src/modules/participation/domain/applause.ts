@@ -92,7 +92,7 @@ export function giveApplauseAs(
   });
 }
 
-/** Quien aplaudió borra su aplauso (ADR-176 regla 4). */
+/** Quien aplaudió borra su aplauso. */
 export function deleteApplauseAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const personId = ctx.actor.personId;
@@ -158,7 +158,7 @@ export async function listCommitteeApplause(
   );
 }
 
-/** Al anonimizar a la persona se borran los aplausos que dio y recibió (ADR-176 regla 4). */
+/** Al anonimizar a la persona se borran los aplausos que dio y recibió. */
 export async function deleteApplauseFor(personId: string): Promise<number> {
   const rows = await getDb()
     .delete(applause)

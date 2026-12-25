@@ -334,7 +334,7 @@ interface TeamPower {
   } | null;
 }
 
-/** Las tarjetas de un equipo para su hub (ADR-096 enmendada por ADR-098): sin ids ni las anuladas. */
+/** Las tarjetas de un equipo para su hub (ADR-096): sin ids ni las anuladas. */
 export async function listTeamPowers(competitionId: string, teamId: string): Promise<TeamPower[]> {
   const db = getDb();
   const grants = await db

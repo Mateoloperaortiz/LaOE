@@ -9,8 +9,9 @@ import { noisePng, uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// La ruta que entrega un medio (ADR-022, ADR-114 regla 8) con el dominio de verdad, contra Postgres y
-// Garage en local. Solo se simula quién tiene sesión, que la ruta lee de las cookies de la solicitud.
+// La ruta que entrega un medio (ADR-022, ADR-114) con el dominio de verdad, contra Postgres y
+// Garage en local. Solo se simula quién tiene sesión, que la ruta lee de las cookies de la
+// solicitud.
 
 const keys: string[] = [];
 

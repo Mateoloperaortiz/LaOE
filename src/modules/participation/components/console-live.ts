@@ -1,4 +1,4 @@
-// Qué muestra como vigente la consola en vivo, sin tocar el DOM (ADR-035 regla 16 y ADR-122 regla
+// Qué muestra como vigente la consola en vivo, sin tocar el DOM (ADR-035 y ADR-122 regla
 // 14). El QR y el código rotativo valen mientras la casa los siga confirmando: lo decide cómo
 // terminó el último sondeo.
 

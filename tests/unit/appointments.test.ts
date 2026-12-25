@@ -9,8 +9,8 @@ import {
 } from "@/modules/people/domain/appointments";
 import { t, tLabels, tList } from "@/shared/copy";
 
-// Cargos de junta y de GH (ADR-034 regla 13, ADR-057) y de macroevento (ADR-060 regla 9): las
-// etiquetas de T-444 se leen por valor (ADR-126 regla 3).
+// Cargos de junta y de GH (ADR-034, ADR-057) y de macroevento (ADR-060): las etiquetas de T-444 se
+// leen por valor (ADR-126).
 
 describe("cargos de junta y de GH", () => {
   it("tiene una etiqueta de T-444 por cada tipo, en el mismo orden", () => {

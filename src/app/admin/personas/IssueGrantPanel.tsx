@@ -89,8 +89,8 @@ export function IssueGrantPanel({ personId, returnTo, labels, onIssued }: Props)
           <label htmlFor={`kind-${personId}`} className="eyebrow">
             {labels.submit}
           </label>
-          {/* Un `<select>` no sigue a su `defaultValue` cuando React reinicia el formulario: la `key` lo
-              remonta con el tipo que quedó elegido (ADR-118 regla 20). */}
+          {/* Un `<select>` no sigue a su `defaultValue` cuando React reinicia el formulario: la
+              `key` lo remonta con el tipo que quedó elegido (ADR-118). */}
           <select
             key={kind}
             id={`kind-${personId}`}

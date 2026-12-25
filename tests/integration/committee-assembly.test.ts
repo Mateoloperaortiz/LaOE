@@ -41,9 +41,9 @@ import { holdCommand, waitingOn } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Representación de los comités ante la Asamblea Directiva (ADR-060 regla 7): titular y suplente
-// activos del comité, asistencia por comité derivada al cerrar la asamblea (titular, suplente o
-// cualquier cargo de dirección), excusa aceptada y la escalera del término.
+// Representación de los comités ante la Asamblea Directiva (ADR-060): titular y suplente activos
+// del comité, asistencia por comité derivada al cerrar la asamblea (titular, suplente o cualquier
+// cargo de dirección), excusa aceptada y la escalera del término.
 
 const db = () => getDb();
 
@@ -197,8 +197,8 @@ describe("representación en la asamblea", () => {
     ).toMatchObject({ unexcused: 0, ladder: 0 });
   });
 
-  // ADR-118 regla 6 (DT-202): todo cierre de pertenencia retira la representación de ese comité. La
-  // asamblea se cierra después: las ya cerradas no se recalculan (decisión abierta 39).
+  // ADR-118: todo cierre de pertenencia retira la representación de ese comité. La asamblea se
+  // cierra después: las ya cerradas no se recalculan.
   interface Salida {
     gh: { personId: string; ip: null };
     titular: string;
@@ -274,8 +274,8 @@ describe("representación en la asamblea", () => {
     );
   });
 
-  // ADR-118 regla 6 con dos solicitudes a la vez: el nombramiento lee su elegibilidad bajo candado.
-  // Llegue primero el cierre o el nombramiento, no queda nombrada quien ya no es del comité.
+  // ADR-118 con dos solicitudes a la vez: el nombramiento lee su elegibilidad bajo candado. Llegue
+  // primero el cierre o el nombramiento, no queda nombrada quien ya no es del comité.
   const BAJA = { endReason: "RESIGNATION", memorialConsent: false, contactConsent: false } as const;
   const cierres: Array<
     [
@@ -383,8 +383,8 @@ describe("representación en la asamblea", () => {
     expect(await listRepresentatives(salida.termId, salida.a3)).toEqual([]);
   });
 
-  // ADR-118 regla 6, el alcance del retiro: «de esa persona en ese comité y término». Quien representa
-  // dos comités, o el mismo comité en dos términos, conserva la representación que no se cerró.
+  // ADR-118, el alcance del retiro: «de esa persona en ese comité y término». Quien representa dos
+  // comités, o el mismo comité en dos términos, conserva la representación que no se cerró.
   const salidasDeUnComite: Array<[string, (salida: Salida) => Promise<unknown>]> = [
     [
       "el cambio de comités",

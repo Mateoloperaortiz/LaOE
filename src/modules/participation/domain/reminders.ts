@@ -12,8 +12,8 @@ import { formatDate, formatTime } from "@/shared/lib/dates";
 import { listOccasionsForTerm, type OccasionRow } from "./occasions";
 import { type DueReminder, reminderSlots } from "./reminders-pure";
 
-// Recordatorios de participación (ADR-038 regla 9): cada hora, las ocasiones que tocan aviso salen al
-// bus de notificaciones con su audiencia (el comité, los nuevos o todos los activos y honorarios).
+// Recordatorios de participación (ADR-038): cada hora, las ocasiones que tocan aviso salen al bus
+// de notificaciones con su audiencia (el comité, los nuevos o todos los activos y honorarios).
 // comms entrega por push y descarta a quien ya recibió esa clave; la clave del outbox evita repetir
 // un envío pendiente dentro de la misma hora.
 
@@ -125,8 +125,8 @@ export async function runReminders(now = new Date()): Promise<RemindersResult> {
             url: `/a/${occasion.publicId}`,
             tag: `occasion-${occasion.id}`,
             dedupeKey,
-            // Vence cuando la ocasión empieza (ADR-122 regla 9): si la cola se atrasa, comms no avisa
-            // de algo que ya arrancó. Vale para los cuatro avisos; el de «hoy» ya salía solo para lo
+            // Vence cuando la ocasión empieza (ADR-122): si la cola se atrasa, comms no avisa de
+            // algo que ya arrancó. Vale para los cuatro avisos; el de «hoy» ya salía solo para lo
             // que no había empezado.
             expiresAt: occasion.startsAt.toISOString(),
           },

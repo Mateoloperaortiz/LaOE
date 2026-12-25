@@ -58,7 +58,7 @@ interface RouteSource {
     teamB: { id: string; number: number; name: string; color: string | null };
     /** El resultado de la cancha. */
     outcome: Outcome | null;
-    /** Con poderes: el resultado oficial y los puntos de cada lado (ADR-098). */
+    /** Con poderes: el resultado oficial y los puntos de cada lado. */
     official?: Outcome | null;
     points?: { a: number; b: number } | null;
   }>;

@@ -16,7 +16,7 @@ import {
 } from "./permanence-pure";
 import { parseGeneral, parseMandatory, parseResults, parseStoredResults } from "./snapshot-pure";
 
-// Snapshots persistidos (ADR-036 regla 5): el recompute corre por outbox con clave por término o por
+// Snapshots persistidos (ADR-036): el recompute corre por outbox con clave por término o por
 // persona, toma el lock del término antes de leer los hechos y salta los términos cerrados; las
 // filas congeladas no cambian. Las listas (cumplimiento, líder, junta, cierre) leen de aquí.
 
@@ -93,7 +93,7 @@ export async function listSnapshots(
 
 /**
  * El candado del término que serializa a quien escribe sus snapshots: cada recálculo y el cierre
- * (ADR-036 regla 5, ADR-116 regla 6). Dura hasta que termina la transacción que lo toma.
+ * (ADR-116). Dura hasta que termina la transacción que lo toma.
  */
 export async function lockTermSnapshots(tx: Tx, termId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`permanence:${termId}`}))`);
@@ -190,12 +190,13 @@ export async function recomputeSnapshots(
 }
 
 /**
- * Congela los snapshots del término al aplicar el cierre (ADR-036 regla 9). Cada uno queda con su
- * estado final y sin puntos posibles (ADR-116 regla 6): sale de lo que ya está guardado, que es lo que
- * GH vio y confirmó, y no de un cálculo nuevo. Quien la llama ya tiene el candado del término
- * (`lockTermSnapshots`): un recálculo que llegue a la vez espera ahí y después las encuentra
- * congeladas. Las filas se toman igual antes de escribirlas. Las que ya estaban congeladas no se tocan. Si lo guardado de una fila no valida, el cierre falla y se devuelve entero:
- * congelar escribe encima, y guardar el vacío al que degrada la lectura borraría ese resultado.
+ * Congela los snapshots del término al aplicar el cierre. Cada uno queda con su estado final y sin
+ * puntos posibles: sale de lo que ya está guardado, que es lo que GH vio y confirmó, y no de un
+ * cálculo nuevo. Quien la llama ya tiene el candado del término (`lockTermSnapshots`): un recálculo
+ * que llegue a la vez espera ahí y después las encuentra congeladas. Las filas se toman igual antes
+ * de escribirlas. Las que ya estaban congeladas no se tocan. Si lo guardado de una fila no valida,
+ * el cierre falla y se devuelve entero: congelar escribe encima, y guardar el vacío al que degrada
+ * la lectura borraría ese resultado.
  */
 export async function freezeSnapshots(ctx: CommandContext, termId: string, at = new Date()) {
   const rows = await ctx.tx
@@ -221,7 +222,7 @@ function storedResults(row: { id: string; general: unknown; results: unknown }) 
   }
 }
 
-/** Recalcular ahora desde el admin: encola el recompute del término con su clave (ADR-036 regla 5). */
+/** Recalcular ahora desde el admin: encola el recompute del término con su clave. */
 export function requestRecomputeAs(actor: Actor, termId: string): Promise<void> {
   return runCommand(actor, (ctx) =>
     ctx.emit(eventOf(permanenceRecompute, { termId }, { dedupeKey: `permanence:${termId}:*` })),

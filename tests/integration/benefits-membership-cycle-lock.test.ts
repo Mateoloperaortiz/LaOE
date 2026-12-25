@@ -40,11 +40,12 @@ import {
 } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// DT-343 inciso (b), ADR-127 regla 4: el reconocimiento y el aval toman el consultivo del ciclo de
+// DT-343 inciso (b), ADR-127: el reconocimiento y el aval toman el consultivo del ciclo de
 // membresía de la persona (`wallet-member:<persona>`) antes de leer si tiene los beneficios
 // bloqueados. Esa lectura son tres sentencias: sin el candado, lo que cambia la condición de la
 // persona confirmaba entre ellas, o sin que el beneficio lo esperara, y el beneficio se concedía a
-// alguien en prueba o suspendido. Cada prueba cae al quitar el candado de `assertBenefitsAvailable`.
+// alguien en prueba o suspendido. Cada prueba cae al quitar el candado de
+// `assertBenefitsAvailable`.
 
 const db = () => getDb();
 
@@ -67,8 +68,8 @@ async function activeMember(): Promise<Scenario> {
 }
 
 /**
- * Alguien que salió a licencia en 2026-1 en prueba: en el semestre vigente no tiene fila y la prueba
- * vive solo en la condición guardada (ADR-120 regla 4). El reloj se le pasa al comando.
+ * Alguien que salió a licencia en 2026-1 en prueba: en el semestre vigente no tiene fila y la
+ * prueba vive solo en la condición guardada (ADR-120). El reloj se le pasa al comando.
  */
 async function onLeaveOnProbation(): Promise<Scenario> {
   const f = await activeMember();
@@ -235,9 +236,10 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       expect(await written(f)).toBe(0);
     });
 
-    // La carrera de la fila: la primera lectura no ve la prueba en el semestre, porque sigue guardada,
-    // y la tercera ya ve a la persona activa. Y el orden de candados (ADR-123 regla 6): el beneficio
-    // toma el consultivo sin nada en la mano, así que lo que llega detrás hace cola y nadie se cruza.
+    // La carrera de la fila: la primera lectura no ve la prueba en el semestre, porque sigue
+    // guardada, y la tercera ya ve a la persona activa. Y el orden de candados (ADR-123): el
+    // beneficio toma el consultivo sin nada en la mano, así que lo que llega detrás hace cola y
+    // nadie se cruza.
     it.each(
       BEHIND,
     )("a media lectura, $arrives hace cola detrás: el beneficio responde T-2331 y nadie se interbloquea", async ({
@@ -290,8 +292,8 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
   });
 });
 
-// El aval de evento ya no es un beneficio (ADR-195 regla 5): es del comité, así que la prueba no lo
-// impide, y lo impide una suspensión vigente, porque mientras dura la mesa asume las funciones de quien
+// El aval de evento ya no es un beneficio (ADR-195): es del comité, así que la prueba no lo impide,
+// y lo impide una suspensión vigente, porque mientras dura la mesa asume las funciones de quien
 // está suspendido (Regl. art. 59.3). Toma el mismo consultivo del ciclo de membresía.
 describe("el aval de evento pedido mientras cambia la condición de la persona", () => {
   beforeEach(truncateAll);

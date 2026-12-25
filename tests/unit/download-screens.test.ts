@@ -18,8 +18,8 @@ import { t, tList } from "@/shared/copy";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { type AnyElement, elements } from "../helpers/react-tree";
 
-// Las pantallas que originan una descarga (ADR-113, regla 10), con sus módulos simulados y sin
-// sesión en las rutas: qué enlace arman, a dónde vuelve ese enlace y si avisan al volver.
+// Las pantallas que originan una descarga (ADR-113), con sus módulos simulados y sin sesión en las
+// rutas: qué enlace arman, a dónde vuelve ese enlace y si avisan al volver.
 
 const fake = vi.hoisted(() => ({
   /** Componentes y actions que la pantalla monta pero estas pruebas no ejecutan. */
@@ -33,7 +33,7 @@ vi.mock("@/env", () => ({
   getEnv: () => ({ APP_URL: "https://oe-sintetica.example", APP_TIMEZONE: "America/Bogota" }),
 }));
 vi.mock("next/server", () => ({ after: () => {} }));
-// El lector de normativa lee la IP del request para la evidencia que agenda (ADR-123 regla 3).
+// El lector de normativa lee la IP del request para la evidencia que agenda (ADR-123).
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -400,8 +400,8 @@ describe("la revisión de evidencias dice por qué no se procesó una imagen", (
   });
 });
 
-// DT-250 inciso b (ADR-121 regla 12): estas dos pantallas arman su enlace de exporte por fuera del
-// kit, y avisan igual que el listado del kit cuando el CSV va a salir recortado.
+// DT-250 inciso b (ADR-121): estas dos pantallas arman su enlace de exporte por fuera del kit, y
+// avisan igual que el listado del kit cuando el CSV va a salir recortado.
 describe("aviso de exporte recortado en las pantallas que arman su enlace", () => {
   const over = EXPORT_ROW_LIMIT + 1;
   const pageProps = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };

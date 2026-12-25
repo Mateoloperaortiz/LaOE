@@ -6,10 +6,10 @@ import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL } from "./global-setup";
 
-// "Listo cuando" de la fase 5 (ADR-037 regla 9): una licencia pedida desde Mi OE termina aprobada y
+// "Listo cuando" de la fase 5 (ADR-037): una licencia pedida desde Mi OE termina aprobada y
 // aplicada sin que GH toque la base. El miembro desechable entra por OTP (la sesión guardada es de
-// otras identidades), pide la licencia y ve T-140; ADMIN la ve en la bandeja y en Tareas y la aprueba;
-// la Persona 360 muestra "En licencia" y la persona conserva acceso de consulta a /app.
+// otras identidades), pide la licencia y ve T-140; ADMIN la ve en la bandeja y en Tareas y la
+// aprueba; la Persona 360 muestra "En licencia" y la persona conserva acceso de consulta a /app.
 
 const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 

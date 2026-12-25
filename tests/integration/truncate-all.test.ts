@@ -24,8 +24,8 @@ const CATALOGS = [
   "presence_notice_policy",
 ];
 
-// Dónde deja la preparación de la suite la foto de los catálogos (ADR-124 regla 2): escrito acá y no
-// leído del vaciado.
+// Dónde deja la preparación de la suite la foto de los catálogos: escrito acá y no leído del
+// vaciado.
 const BASELINE = "catalog_baseline";
 
 // Los valores de la migración 0030, escritos acá y no leídos del vaciado.
@@ -35,7 +35,7 @@ const GAMIFICATION_AT_MIGRATION = {
   "gamification.defaults": { trivia: 5, presential: 10, evidence: 10, passPercent: 80 },
 };
 
-// Las que ninguna migración siembra (ADR-115 reglas 5 y 6), con un valor cualquiera.
+// Las que ninguna migración siembra (ADR-115), con un valor cualquiera.
 const CAMPAIGNS_UNSEEDED = {
   "campaigns.transactionalReserve": 7,
   "campaigns.quotaCut": { at: "2026-01-01T00:00:00.000Z" },

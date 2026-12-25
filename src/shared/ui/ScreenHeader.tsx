@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { AppLink } from "@/shared/ui/AppLink";
 import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 
-// Cabecera de una pantalla de trabajo (ADR-163 reglas 3 y 9, sobre ADR-158 regla 2): el título en Plus
-// Jakarta Sans, peso 600 y tipo oración, con una línea secundaria opcional. Las acciones de la pantalla
-// van a la derecha, y solo una es principal.
-// En la Operación la cabecera abre con una ruta («Operación › Mesa»): las acciones suben a esa fila y
-// debajo queda el título grande, que dice lo que se está viendo. Quien la usa pasa el nombre accesible
-// de la ruta, porque este componente no inventa textos.
+// Cabecera de una pantalla de trabajo (ADR-163, sobre ADR-158): el título en Plus Jakarta Sans,
+// peso 600 y tipo oración, con una línea secundaria opcional. Las acciones de la pantalla van a la
+// derecha, y solo una es principal. En la Operación la cabecera abre con una ruta («Operación ›
+// Mesa»): las acciones suben a esa fila y debajo queda el título grande, que dice lo que se está
+// viendo. Quien la usa pasa el nombre accesible de la ruta, porque este componente no inventa
+// textos.
 
 type Crumb = { label: string; href?: string };
 

@@ -16,9 +16,9 @@ type Props<Row extends { id: string }> = {
   rowActions?: RowAction<Row>[];
   rowLinks?: RowLink<Row>[];
   rowActionForm?: (row: Row, action: RowAction<Row>) => React.ReactNode;
-  /** Casillas por fila para el lote (ADR-170 regla 3): el formulario de la barra y sus nombres. */
+  /** Casillas por fila para el lote (ADR-170): el formulario de la barra y sus nombres. */
   selection?: { form: string; name: string; allLabel: string; rowLabel: (row: Row) => string };
-  /** La celda editable de una columna (ADR-167 regla 5), o `null` para la de siempre. */
+  /** La celda editable de una columna (ADR-167), o `null` para la de siempre. */
   inlineCell?: (row: Row, column: Column<Row>, display: React.ReactNode) => React.ReactNode | null;
 };
 

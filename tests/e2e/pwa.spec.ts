@@ -3,9 +3,9 @@ import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 
-// PWA y notificaciones (ADR-038 reglas 4 y 5): manifest e iconos, service worker, suscripción de un
-// dispositivo (ficticio: el navegador de pruebas no llega a un servicio de push), preferencias y baja
-// del dispositivo. Como miembro sin permisos.
+// PWA y notificaciones (ADR-038): manifest e iconos, service worker, suscripción de un dispositivo
+// (ficticio: el navegador de pruebas no llega a un servicio de push), preferencias y baja del
+// dispositivo. Como miembro sin permisos.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-dispositivo";
@@ -85,7 +85,7 @@ test("un dispositivo se registra, se ve en Ajustes, las preferencias se guardan 
   await guardarPreferencias(page);
   await expect(page.locator("#notificaciones").getByLabel(tList("T-1080")[0])).toBeChecked();
 
-  // El Wordle tiene su propia casilla y se apaga sin tocar las demás (ADR-074 regla 4).
+  // El Wordle tiene su propia casilla y se apaga sin tocar las demás (ADR-074).
   const wordle = page.locator("#notificaciones").getByLabel(tList("T-1080")[4]);
   await expect(wordle).toBeChecked();
   await wordle.uncheck();

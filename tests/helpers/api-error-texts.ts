@@ -2,10 +2,10 @@ import ts from "typescript";
 import { parse } from "../../scripts/lib/test-suite-metrics";
 import type { TextFile } from "./ratchet";
 
-// El lector de `tests/unit/api-error-texts.test.ts` (DT-345, ADR-129 regla 13): saca de los archivos
-// de `src/app/api` cada texto con que una ruta responde un error. Lee con el compilador de
-// TypeScript, no con una expresión regular, porque un texto puede estar adentro de un ternario
-// (`ok ? "OK" : "Token inválido"`), partido en varios renglones o pasar por una función de la carpeta.
+// El lector de `tests/unit/api-error-texts.test.ts` (ADR-129): saca de los archivos de
+// `src/app/api` cada texto con que una ruta responde un error. Lee con el compilador de TypeScript,
+// no con una expresión regular, porque un texto puede estar adentro de un ternario (`ok ? "OK":
+// "Token inválido"`), partido en varios renglones o pasar por una función de la carpeta.
 //
 // Qué mira. Una respuesta es `new Response(cuerpo, init)` o `new NextResponse(cuerpo, init)`,
 // `Response.json(cuerpo, init)` o `NextResponse.json(cuerpo, init)`, o la llamada a una función de
@@ -14,7 +14,7 @@ import type { TextFile } from "./ratchet";
 // el alias de un `import { fn as otro }` o `ns.fn` sobre un `import * as ns`. De una respuesta que
 // sale con 400 o más, o con un status que no está escrito ahí, toma el cuerpo si es texto y, si es
 // un objeto, cada clave, también las de un objeto o una lista de adentro y las de un objeto que el
-// cuerpo esparce (`...(mal ? { error: "…" } : {})`): de `error`, lo que traiga; de las demás, solo
+// cuerpo esparce (`...(mal ? { error: "…" }: {})`): de `error`, lo que traiga; de las demás, solo
 // un texto escrito o un `t(…)`. El cuerpo, sea texto o JSON, puede ser un ternario o ir detrás de
 // un `??` o de un `||`: lee cada rama, con el status de su rama si el status pregunta lo mismo. Lo
 // que sale con menos de 400 no cuenta, tampoco si viaja en `error`.
@@ -188,7 +188,7 @@ function statusesOf(status: Status): Array<number | null> {
 /**
  * Cada valor que una expresión puede dar, con el status con que saldría. Un ternario da sus dos
  * ramas; si el status es otro ternario con la misma pregunta, cada rama va con el status de su rama
- * (`ok ? "OK" : "Token inválido"` con `ok ? 200 : 404`), y si no, con todos. El status va como está
+ * (`ok ? "OK": "Token inválido"` con `ok ? 200: 404`), y si no, con todos. El status va como está
  * escrito, sin resolver, para que un ternario de más adentro todavía encuentre su pareja.
  */
 function leavesOf(
@@ -295,7 +295,8 @@ function fromObject(body: ts.ObjectLiteralExpression, status: Status, reading: R
       return fromValue(key, property.name, status, key === "error", reading);
     }
     if (ts.isSpreadAssignment(property)) {
-      // `...(mal ? { error: "…" } : {})`: las claves del objeto que se esparce son claves del cuerpo.
+      // `...(mal ? { error: "…" }: {})`: las claves del objeto que se esparce son claves del
+      // cuerpo.
       return leavesOf(property.expression, status).flatMap((leaf) =>
         ts.isObjectLiteralExpression(leaf.node) ? fromObject(leaf.node, leaf.status, reading) : [],
       );

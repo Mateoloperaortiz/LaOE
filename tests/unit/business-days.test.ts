@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addBusinessDaysIn, dateKeyIn } from "@/shared/lib/dates-pure";
 
-// Los días hábiles se cuentan sobre el día civil de Colombia (ADR-118 regla 12; DT-198). El plazo de
-// una excusa (ADR-060 regla 5) y el vencimiento de las tareas de GH salen de la misma cuenta. Antes se
-// contaban sobre el día de UTC, que desde las 7 p. m. de Colombia ya es el día siguiente.
+// Los días hábiles se cuentan sobre el día civil de Colombia (ADR-118). El plazo de una excusa
+// (ADR-060) y el vencimiento de las tareas de GH salen de la misma cuenta. Antes se contaban sobre
+// el día de UTC, que desde las 7 p. m. de Colombia ya es el día siguiente.
 
 const BOGOTA = "America/Bogota";
 const HOUR = 3_600_000;
