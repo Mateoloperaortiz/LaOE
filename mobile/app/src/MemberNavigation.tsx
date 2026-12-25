@@ -1,8 +1,9 @@
-import { type ComponentRef, useCallback, useEffect, useRef } from "react";
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef } from "react";
 import {
   Image,
   Platform,
   Pressable,
+  type PressableProps,
   ScrollView,
   useWindowDimensions,
   View,
@@ -17,11 +18,10 @@ import { Label, useColors } from "./theme";
 export type Tab = { path: string; label: string; icon: IconName; central?: boolean };
 type NavigationProps = { tabs: Tab[]; selected: string; choose: (path: string) => void };
 
-export function TabBar({ tabs, selected, choose, top }: NavigationProps & { top: boolean }) {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
-  const scrollable = fontScale > 1.35;
+const onOrange = "#001f3e";
+
+/** Con letra grande las pestañas se desplazan; esto mantiene a la vista la elegida. */
+function useSelectedInView(selected: string, scrollable: boolean) {
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const positions = useRef(new Map<string, { x: number; width: number }>());
   const viewport = useRef(0);
@@ -36,95 +36,39 @@ export function TabBar({ tabs, selected, choose, top }: NavigationProps & { top:
       scroller.current?.scrollTo({ x: next, animated: false });
   }, [selected, scrollable]);
   useEffect(reveal, [reveal]);
-  const items = tabs.map((tab) => {
-    const active = tab.path === selected;
-    const style: ViewStyle = {
-      flex: top || scrollable ? undefined : 1,
-      minWidth:
-        !top && scrollable ? (width - insets.left - insets.right - 8) / tabs.length : undefined,
-      minHeight: top ? 44 : 56,
-      paddingHorizontal: top ? 14 : scrollable ? 8 : 1,
-      paddingVertical: top ? 8 : 4,
-      flexDirection: top ? "row" : "column",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: top ? 8 : 2,
-      borderRadius: 14,
-      backgroundColor: top
-        ? tab.central
-          ? c.orange
-          : active
-            ? c.subtle
-            : "transparent"
-        : "transparent",
-    };
-    const ink = top && tab.central ? "#001f3e" : active ? c.ink : c.muted;
-    return (
-      <Pressable
-        key={tab.path}
-        testID={"tab-" + tab.icon}
-        accessibilityRole="tab"
-        accessibilityLabel={tab.label}
-        accessibilityState={{ selected: active }}
-        onPress={() => choose(tab.path)}
-        onLayout={
-          scrollable
-            ? ({ nativeEvent: { layout } }) => {
-                positions.current.set(tab.path, layout);
-                reveal();
-              }
-            : undefined
-        }
-        android_ripple={{ color: c.selected, foreground: true }}
-        style={
-          Platform.OS === "android"
-            ? style
-            : ({ pressed }) => [style, { opacity: pressed ? 0.72 : 1 }]
-        }
-      >
-        {top ? (
-          <Icon name={tab.icon} color={ink} size={22} />
-        ) : (
-          <View
-            style={{
-              backgroundColor: tab.central ? c.orange : active ? c.selected : "transparent",
-              width: tab.central ? 46 : 38,
-              height: tab.central ? 46 : 27,
-              marginTop: tab.central && !scrollable ? -14 : 0,
-              borderRadius: tab.central ? 24 : 14,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Icon name={tab.icon} color={tab.central ? "#001f3e" : active ? c.action : c.muted} />
-          </View>
-        )}
-        <Label
-          kind="label"
-          numberOfLines={1}
-          color={ink}
-          style={{ fontSize: top ? 14 : 11, lineHeight: top ? 20 : 16, textAlign: "center" }}
-        >
-          {tab.label}
-        </Label>
-        {top && active && (
-          <View
-            pointerEvents="none"
-            accessible={false}
-            style={{
-              position: "absolute",
-              bottom: 3,
-              left: 13,
-              right: 13,
-              height: 3,
-              borderRadius: 2,
-              backgroundColor: ink,
-            }}
-          />
-        )}
-      </Pressable>
-    );
-  });
+  return {
+    scroller,
+    offset,
+    measureViewport(width: number) {
+      viewport.current = width;
+      reveal();
+    },
+    measureTab(path: string, layout: { x: number; width: number }) {
+      positions.current.set(path, layout);
+      reveal();
+    },
+  };
+}
+
+export function TabBar({ tabs, selected, choose, top }: NavigationProps & { top: boolean }) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const scrollable = fontScale > 1.35;
+  const { scroller, offset, measureViewport, measureTab } = useSelectedInView(selected, scrollable);
+  const items = tabs.map((tab) => (
+    <TabButton
+      key={tab.path}
+      tab={tab}
+      active={tab.path === selected}
+      top={top}
+      scrollWidth={scrollable ? (width - insets.left - insets.right - 8) / tabs.length : undefined}
+      onPress={() => choose(tab.path)}
+      onLayout={
+        scrollable ? ({ nativeEvent }) => measureTab(tab.path, nativeEvent.layout) : undefined
+      }
+    />
+  ));
   return (
     <View
       testID="member-tablist"
@@ -154,16 +98,128 @@ export function TabBar({ tabs, selected, choose, top }: NavigationProps & { top:
             offset.current = nativeEvent.contentOffset.x;
           }}
           scrollEventThrottle={32}
-          onLayout={({ nativeEvent }) => {
-            viewport.current = nativeEvent.layout.width;
-            reveal();
-          }}
+          onLayout={({ nativeEvent }) => measureViewport(nativeEvent.layout.width)}
         >
           {items}
         </ScrollView>
       ) : (
         items
       )}
+    </View>
+  );
+}
+
+/** Una pestaña: arriba en fila y subrayada; abajo, con el icono sobre el título. */
+function TabButton({
+  tab,
+  active,
+  top,
+  scrollWidth,
+  onPress,
+  onLayout,
+}: {
+  tab: Tab;
+  active: boolean;
+  top: boolean;
+  /** Ancho mínimo cuando la barra se desplaza; sin él, las de abajo se reparten el espacio. */
+  scrollWidth: number | undefined;
+  onPress: () => void;
+  onLayout: PressableProps["onLayout"];
+}) {
+  const c = useColors();
+  const scrollable = scrollWidth !== undefined;
+  const style: ViewStyle = {
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    ...(top
+      ? {
+          minHeight: 44,
+          paddingHorizontal: 14,
+          paddingVertical: 8,
+          flexDirection: "row",
+          gap: 8,
+          backgroundColor: tab.central ? c.orange : active ? c.subtle : "transparent",
+        }
+      : {
+          flex: scrollable ? undefined : 1,
+          minWidth: scrollWidth,
+          minHeight: 56,
+          paddingHorizontal: scrollable ? 8 : 1,
+          paddingVertical: 4,
+          flexDirection: "column",
+          gap: 2,
+          backgroundColor: "transparent",
+        }),
+  };
+  const ink = top && tab.central ? onOrange : active ? c.ink : c.muted;
+  return (
+    <Pressable
+      testID={"tab-" + tab.icon}
+      accessibilityRole="tab"
+      accessibilityLabel={tab.label}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      onLayout={onLayout}
+      android_ripple={{ color: c.selected, foreground: true }}
+      style={
+        Platform.OS === "android"
+          ? style
+          : ({ pressed }) => [style, { opacity: pressed ? 0.72 : 1 }]
+      }
+    >
+      {top ? (
+        <Icon name={tab.icon} color={ink} size={22} />
+      ) : (
+        <BottomTabIcon tab={tab} active={active} raised={!scrollable} />
+      )}
+      <Label
+        kind="label"
+        numberOfLines={1}
+        color={ink}
+        style={{ fontSize: top ? 14 : 11, lineHeight: top ? 20 : 16, textAlign: "center" }}
+      >
+        {tab.label}
+      </Label>
+      {top && active && (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          style={{
+            position: "absolute",
+            bottom: 3,
+            left: 13,
+            right: 13,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: ink,
+          }}
+        />
+      )}
+    </Pressable>
+  );
+}
+
+function BottomTabIcon({ tab, active, raised }: { tab: Tab; active: boolean; raised: boolean }) {
+  const c = useColors();
+  const shape = tab.central
+    ? { backgroundColor: c.orange, width: 46, height: 46, borderRadius: 24 }
+    : {
+        backgroundColor: active ? c.selected : "transparent",
+        width: 38,
+        height: 27,
+        borderRadius: 14,
+      };
+  return (
+    <View
+      style={{
+        ...shape,
+        marginTop: tab.central && raised ? -14 : 0,
+        justifyContent: "center",
+        alignItems: "center",
+      }}
+    >
+      <Icon name={tab.icon} color={tab.central ? onOrange : active ? c.action : c.muted} />
     </View>
   );
 }
@@ -196,24 +252,6 @@ export function MemberHeader({
   const secondRow = tablet && width < (canOperate ? 875 : 775) * Math.max(fontScale, 1);
   const nav =
     tablet && canNavigate ? <TabBar tabs={tabs} selected={selected} choose={choose} top /> : null;
-  const utility: ViewStyle = {
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: 14,
-    backgroundColor: c.subtle,
-    justifyContent: "center",
-    alignItems: "center",
-  };
-  const brand = (
-    <>
-      <Image
-        source={require("../assets/logo.png")}
-        resizeMode="contain"
-        style={{ width: tablet ? 32 : 35, height: tablet ? 40 : 42, tintColor: c.ink }}
-      />
-      <Label kind={tablet ? "card" : "section"}>{t("T-1660")}</Label>
-    </>
-  );
   return (
     <View
       style={{ backgroundColor: c.surface, borderBottomWidth: tablet ? 1 : 0, borderColor: c.line }}
@@ -243,53 +281,76 @@ export function MemberHeader({
             onPress={() => choose(home)}
             style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}
           >
-            {brand}
+            <Image
+              source={require("../assets/logo.png")}
+              resizeMode="contain"
+              style={{ width: tablet ? 32 : 35, height: tablet ? 40 : 42, tintColor: c.ink }}
+            />
+            <Label kind={tablet ? "card" : "section"}>{t("T-1660")}</Label>
           </Pressable>
           {!secondRow && nav}
           <View style={{ flex: 1 }} />
-          {goBack && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("T-5278")}
-              style={utility}
-              onPress={goBack}
-            >
-              <Icon name="ArrowLeft" color={c.ink} />
-            </Pressable>
-          )}
+          {goBack && <HeaderButton label={t("T-5278")} icon="ArrowLeft" onPress={goBack} />}
           {tablet && canOperate && (
-            <Pressable
+            <HeaderButton
+              label={t("T-2090")}
               accessibilityRole="link"
-              accessibilityLabel={t("T-2090")}
-              style={[utility, { paddingHorizontal: 12 }]}
               onPress={() => open("/admin")}
+              style={{ paddingHorizontal: 12 }}
             >
               <Label kind="card" style={{ fontSize: 15 }}>
                 {t("T-236")}
               </Label>
-            </Pressable>
+            </HeaderButton>
           )}
           {showNotices && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tList("T-4884")[0]}
-              style={utility}
+            <HeaderButton
+              label={tList("T-4884")[0]}
+              icon="Bell"
               onPress={() => open("/app/avisos")}
-            >
-              <Icon name="Bell" color={c.ink} />
-            </Pressable>
+            />
           )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tList("T-034")[c.dark ? 1 : 0]}
-            style={utility}
+          <HeaderButton
+            label={tList("T-034")[c.dark ? 1 : 0]}
+            icon={c.dark ? "Sun" : "Moon"}
             onPress={toggleTheme}
-          >
-            <Icon name={c.dark ? "Sun" : "Moon"} color={c.ink} />
-          </Pressable>
+          />
         </View>
         {secondRow && nav}
       </View>
     </View>
+  );
+}
+
+function HeaderButton({
+  label,
+  icon,
+  style,
+  children,
+  ...props
+}: Omit<PressableProps, "style" | "children"> & {
+  label: string;
+  icon?: IconName;
+  style?: ViewStyle;
+  children?: ReactNode;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{
+        minWidth: 44,
+        minHeight: 44,
+        borderRadius: 14,
+        backgroundColor: c.subtle,
+        justifyContent: "center",
+        alignItems: "center",
+        ...style,
+      }}
+      {...props}
+    >
+      {icon ? <Icon name={icon} color={c.ink} /> : children}
+    </Pressable>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { type Row, request, type Screen } from "./api";
+import { errorMessage, type Row, request, type Screen } from "./api";
 import { t } from "./copy";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
@@ -65,9 +65,7 @@ function AgendaDetail({
   detail,
   error,
   retry,
-  open,
-  onRowPress,
-  busy,
+  ...actions
 }: AgendaActions & {
   row: Row;
   detail: Screen | null;
@@ -107,43 +105,209 @@ function AgendaDetail({
       {error ? (
         <>
           <ErrorText text={error} />
-          <View style={{ alignSelf: "flex-start" }}>
-            <Button label={t("T-245")} secondary onPress={retry} />
-          </View>
+          <SmallRetry onPress={retry} />
         </>
       ) : !detail ? (
         <ActivityIndicator accessibilityLabel={t("T-3020")} color={c.action} />
-      ) : !entries ? (
-        <Label kind="secondary">{t("T-1687")}</Label>
-      ) : (
+      ) : entries ? (
         entries
           .filter((entry) => entry.id !== "when")
-          .map((entry) => {
-            if (entry.markdown)
-              return <Markdown key={entry.id} source={entry.markdown} open={open} />;
-            if (entry.href || entry.action)
-              return (
-                <View key={entry.id} style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
-                  <Button
-                    label={entry.action?.label ?? entry.title}
-                    secondary={!entry.primary}
-                    disabled={!!busy}
-                    onPress={() => onRowPress(entry)}
-                  />
-                </View>
-              );
-            return (
-              <Label key={entry.id} kind="secondary">
-                {[entry.title, entry.detail].filter(Boolean).join(" · ")}
-              </Label>
-            );
-          })
+          .map((entry) => <AgendaEntry key={entry.id} entry={entry} {...actions} />)
+      ) : (
+        <Label kind="secondary">{t("T-1687")}</Label>
       )}
     </Card>
   );
 }
 
+function AgendaEntry({ entry, open, onRowPress, busy }: AgendaActions & { entry: Row }) {
+  if (entry.markdown) return <Markdown source={entry.markdown} open={open} />;
+  if (entry.href || entry.action)
+    return (
+      <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+        <Button
+          label={entry.action?.label ?? entry.title}
+          secondary={!entry.primary}
+          disabled={!!busy}
+          onPress={() => onRowPress(entry)}
+        />
+      </View>
+    );
+  return <Label kind="secondary">{[entry.title, entry.detail].filter(Boolean).join(" · ")}</Label>;
+}
+
+function SmallRetry({ onPress }: { onPress: () => void }) {
+  return (
+    <View style={{ alignSelf: "flex-start" }}>
+      <Button secondary label={t("T-245")} onPress={onPress} />
+    </View>
+  );
+}
+
 type DetailResult = { attempt: number; row: Row; data: Screen | null; error: string | null };
+
+/** Pide el detalle de la actividad elegida. */
+function useActivityDetail(row: Row | undefined, focused: boolean) {
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState<DetailResult | null>(null);
+  useEffect(() => {
+    const href = row?.href;
+    if (!focused || !row || !href) return;
+    const controller = new AbortController();
+    const settle = (result: Pick<DetailResult, "data" | "error">) => {
+      if (!controller.signal.aborted) setResponse({ attempt, row, ...result });
+    };
+    request<Screen>(`/api/mobile/screen?path=${encodeURIComponent(href)}`, {
+      signal: controller.signal,
+    })
+      .then((data) => settle({ data, error: null }))
+      .catch((err) => settle({ data: null, error: errorMessage(err) }));
+    return () => controller.abort();
+  }, [row, focused, attempt]);
+  // Una respuesta de otra fila o de otro intento ya no vale.
+  const current = response?.row === row && response?.attempt === attempt ? response : null;
+  return {
+    detail: current?.data ?? null,
+    error: current?.error ?? null,
+    retry: () => setAttempt((value) => value + 1),
+  };
+}
+
+/** Al montar o cambiar de disposición, deja a la vista la actividad elegida. */
+function useAgendaScroll(rows: Row[], selectedId: string | null, wide: boolean) {
+  const list = useRef<FlatList<Row>>(null);
+  const previousWide = useRef<boolean | undefined>(undefined);
+  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const attempts = useRef(0);
+  const cancel = () => clearTimeout(retry.current);
+  useEffect(() => () => clearTimeout(retry.current), []);
+  function scrollAfterLayout(index: number, delay: number) {
+    cancel();
+    const targetId = rows[index]?.id;
+    retry.current = setTimeout(() => {
+      const view = list.current;
+      if (targetId && view?.props.data?.[index]?.id === targetId)
+        view.scrollToIndex({ index, animated: false });
+    }, delay);
+  }
+  return {
+    list,
+    cancel,
+    onLayout() {
+      if (previousWide.current === wide) return;
+      previousWide.current = wide;
+      cancel();
+      const index = rows.findIndex((row) => row.id === selectedId);
+      if (index < 1) return;
+      attempts.current = 0;
+      scrollAfterLayout(index, 50);
+    },
+    onFailed({ index, averageItemLength }: { index: number; averageItemLength: number }) {
+      if (attempts.current >= 4) return;
+      attempts.current += 1;
+      list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+      scrollAfterLayout(index, 120);
+    },
+  };
+}
+
+function AgendaRow({
+  row,
+  day,
+  first,
+  current,
+  wide,
+  timeWidth,
+  onPress,
+  children,
+}: {
+  row: Row;
+  /** El día, solo en la primera actividad de cada uno. */
+  day: string | undefined;
+  first: boolean;
+  current: boolean;
+  wide: boolean;
+  timeWidth: number;
+  onPress: () => void;
+  /** El detalle, que en pantalla angosta se abre bajo la fila elegida. */
+  children: ReactNode;
+}) {
+  const c = useColors();
+  if (!row.href)
+    return (
+      <Card>
+        <Label color={c.muted}>{row.title}</Label>
+      </Card>
+    );
+  return (
+    <View>
+      {day && (
+        <Label
+          kind="card"
+          accessibilityRole="header"
+          color={c.muted}
+          style={{
+            marginBottom: 8,
+            marginTop: first ? 0 : 18,
+            fontSize: 14,
+            lineHeight: 20,
+          }}
+        >
+          {day[0].toLocaleUpperCase("es") + day.slice(1)}
+        </Label>
+      )}
+      <Pressable
+        testID={`agenda-event-${row.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={[
+          row.agenda?.day,
+          row.agenda?.time,
+          row.title,
+          row.meta,
+          row.badge?.label,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        accessibilityState={{ selected: current, ...(wide ? {} : { expanded: current }) }}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          minHeight: 60,
+          borderLeftWidth: 3,
+          borderLeftColor: current ? c.action : "transparent",
+          borderRadius: 10,
+          backgroundColor: current ? c.selected : pressed ? c.subtle : "transparent",
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+        })}
+      >
+        {row.agenda?.time && (
+          <Label
+            kind="secondary"
+            color={current ? c.ink : c.muted}
+            style={{
+              width: timeWidth,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {row.agenda.time}
+          </Label>
+        )}
+        <View style={{ flex: 1, gap: 3 }}>
+          <Label kind="card">{row.title}</Label>
+          {row.meta && <Label kind="secondary">{row.meta}</Label>}
+          {!row.agenda && row.detail && <Label kind="secondary">{row.detail}</Label>}
+        </View>
+        <View style={!wide && current ? { transform: [{ rotate: "90deg" }] } : undefined}>
+          <Icon name="ChevronRight" color={current ? c.ink : c.muted} size={17} />
+        </View>
+      </Pressable>
+      {!wide && current && <View style={{ marginVertical: 8 }}>{children}</View>}
+    </View>
+  );
+}
 
 export function TabletAgenda({
   screen,
@@ -172,56 +336,9 @@ export function TabletAgenda({
   const rows = screen.sections.find((s) => s.id === "agenda")?.rows ?? [];
   const selected =
     rows.find((row) => row.href && row.id === selectedId) ?? rows.find((row) => row.href);
-  const list = useRef<FlatList<Row>>(null);
-  const previousWide = useRef<boolean | undefined>(undefined);
-  const scrollRetry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const scrollAttempts = useRef(0);
-  useEffect(() => () => clearTimeout(scrollRetry.current), []);
-  function scrollAfterLayout(index: number, delay: number) {
-    clearTimeout(scrollRetry.current);
-    const targetId = rows[index]?.id;
-    scrollRetry.current = setTimeout(() => {
-      const view = list.current;
-      if (targetId && view?.props.data?.[index]?.id === targetId)
-        view.scrollToIndex({ index, animated: false });
-    }, delay);
-  }
-  const [attempt, setAttempt] = useState(0);
-  const [response, setResponse] = useState<DetailResult | null>(null);
-  useEffect(() => {
-    const href = selected?.href;
-    if (!focused || !selected || !href) return;
-    const controller = new AbortController();
-    const load = async () => {
-      try {
-        const data = await request<Screen>(`/api/mobile/screen?path=${encodeURIComponent(href)}`, {
-          signal: controller.signal,
-        });
-        if (!controller.signal.aborted) setResponse({ attempt, row: selected, data, error: null });
-      } catch (err) {
-        if (!controller.signal.aborted)
-          setResponse({
-            attempt,
-            row: selected,
-            data: null,
-            error: err instanceof Error ? err.message : t("T-033"),
-          });
-      }
-    };
-    void load();
-    return () => controller.abort();
-  }, [selected, focused, attempt]);
-  const latest =
-    response && selected === response.row && response.attempt === attempt ? response : null;
-  const detail = selected && (
-    <AgendaDetail
-      row={selected}
-      {...actions}
-      detail={latest?.data ?? null}
-      error={latest?.error ?? null}
-      retry={() => setAttempt((value) => value + 1)}
-    />
-  );
+  const scroll = useAgendaScroll(rows, selectedId, wide);
+  const activity = useActivityDetail(selected, focused);
+  const detail = selected && <AgendaDetail row={selected} {...actions} {...activity} />;
   const header = (
     <View style={{ gap: 10, marginBottom: 16 }}>
       <TabletAgendaHeader screen={screen} open={actions.open} />
@@ -230,11 +347,7 @@ export function TabletAgenda({
       )}
       <ErrorText text={actionError} />
       <ErrorText text={error} />
-      {error && (
-        <View style={{ alignSelf: "flex-start" }}>
-          <Button secondary label={t("T-245")} onPress={refresh} />
-        </View>
-      )}
+      {error && <SmallRetry onPress={refresh} />}
     </View>
   );
   return (
@@ -252,24 +365,11 @@ export function TabletAgenda({
       {wide && header}
       <View style={{ flex: 1, flexDirection: "row", gap: wide ? 24 : 0 }}>
         <FlatList
-          ref={list}
+          ref={scroll.list}
           data={rows}
-          onLayout={() => {
-            if (previousWide.current === wide) return;
-            previousWide.current = wide;
-            clearTimeout(scrollRetry.current);
-            const index = rows.findIndex((row) => row.id === selectedId);
-            if (index < 1) return;
-            scrollAttempts.current = 0;
-            scrollAfterLayout(index, 50);
-          }}
-          onScrollBeginDrag={() => clearTimeout(scrollRetry.current)}
-          onScrollToIndexFailed={({ index, averageItemLength }) => {
-            if (scrollAttempts.current >= 4) return;
-            scrollAttempts.current += 1;
-            list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
-            scrollAfterLayout(index, 120);
-          }}
+          onLayout={scroll.onLayout}
+          onScrollBeginDrag={scroll.cancel}
+          onScrollToIndexFailed={scroll.onFailed}
           keyExtractor={(row) => row.id}
           style={{ flex: 1 }}
           initialNumToRender={12}
@@ -281,85 +381,22 @@ export function TabletAgenda({
             <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.action} />
           }
           renderItem={({ item, index }) => {
-            if (!item.href)
-              return (
-                <Card>
-                  <Label color={c.muted}>{item.title}</Label>
-                </Card>
-              );
-            const current = item.id === selected?.id;
             const day = item.agenda?.day;
-            const startsDay = !!day && day !== rows[index - 1]?.agenda?.day;
             return (
-              <View>
-                {startsDay && (
-                  <Label
-                    kind="card"
-                    accessibilityRole="header"
-                    color={c.muted}
-                    style={{
-                      marginBottom: 8,
-                      marginTop: index ? 18 : 0,
-                      fontSize: 14,
-                      lineHeight: 20,
-                    }}
-                  >
-                    {day[0].toLocaleUpperCase("es") + day.slice(1)}
-                  </Label>
-                )}
-                <Pressable
-                  testID={`agenda-event-${item.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={[
-                    day,
-                    item.agenda?.time,
-                    item.title,
-                    item.meta,
-                    item.badge?.label,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                  accessibilityState={{ selected: current, ...(wide ? {} : { expanded: current }) }}
-                  onPress={() => {
-                    clearTimeout(scrollRetry.current);
-                    setSelectedId(item.id);
-                  }}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    minHeight: 60,
-                    borderLeftWidth: 3,
-                    borderLeftColor: current ? c.action : "transparent",
-                    borderRadius: 10,
-                    backgroundColor: current ? c.selected : pressed ? c.subtle : "transparent",
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                  })}
-                >
-                  {item.agenda?.time && (
-                    <Label
-                      kind="secondary"
-                      color={current ? c.ink : c.muted}
-                      style={{
-                        width: Math.min(measuredWidth * 0.32, 83 * Math.max(1, fontScale)),
-                        fontVariant: ["tabular-nums"],
-                      }}
-                    >
-                      {item.agenda.time}
-                    </Label>
-                  )}
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Label kind="card">{item.title}</Label>
-                    {item.meta && <Label kind="secondary">{item.meta}</Label>}
-                    {!item.agenda && item.detail && <Label kind="secondary">{item.detail}</Label>}
-                  </View>
-                  <View style={!wide && current ? { transform: [{ rotate: "90deg" }] } : undefined}>
-                    <Icon name="ChevronRight" color={current ? c.ink : c.muted} size={17} />
-                  </View>
-                </Pressable>
-                {!wide && current && <View style={{ marginVertical: 8 }}>{detail}</View>}
-              </View>
+              <AgendaRow
+                row={item}
+                day={day && day !== rows[index - 1]?.agenda?.day ? day : undefined}
+                first={index === 0}
+                current={item.id === selected?.id}
+                wide={wide}
+                timeWidth={Math.min(measuredWidth * 0.32, 83 * Math.max(1, fontScale))}
+                onPress={() => {
+                  scroll.cancel();
+                  setSelectedId(item.id);
+                }}
+              >
+                {detail}
+              </AgendaRow>
             );
           }}
         />
