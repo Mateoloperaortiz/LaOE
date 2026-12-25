@@ -9,10 +9,11 @@ import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { ghRubricInput, saveGhReviewRubricAs } from "@/modules/people";
 import { t } from "@/shared/copy";
+import { decidesAs } from "../../_kit/seats";
 
 export async function saveGhRubricAction(data: FormData) {
   const roles = await requireAdminAreaRoles("/admin/avales");
-  if (!roles.boardSeats.some(({ seat }) => seat === "VP_GH")) redirect("/admin/avales");
+  if (!decidesAs(roles, "VP_GH")) redirect("/admin/avales");
   try {
     const input = ghRubricInput.parse({
       kind: formText(data, "kind"),

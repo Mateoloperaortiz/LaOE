@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import {
   type ComponentType,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -46,14 +47,9 @@ import { CreateMenu } from "./CreateMenu";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
 import { FavoriteToggle, PinnedLists, RecentTracker } from "./PinnedPages";
 
-// El marco de la Operación (ADR-159, con el aspecto de ADR-163; rama feat/rediseno).
-// - Desde 1280 px la barra lateral mide 240 px y se recoge a 64 a pedido de la persona; entre 1024 y
-//   1279 px es un riel de iconos; por debajo no hay barra y el menú vive en el cajón.
-// - En el riel, cada espacio abre el cajón con el menú completo, abierto en ese espacio.
-// - Arriba de los espacios va la Mesa, para todos los roles, y su contador en la barra superior.
-// - La barra se recoge por persona y por navegador (`localStorage`): es una comodidad, no un dato.
-// - Los patrones de escritorio de ADR-167: «Crear» y la estrella en la barra superior, Favoritos y
-//   Recientes en la barra lateral, y los atajos con su mapa en `?`.
+// El marco de la Operación (ADR-159, con los patrones de escritorio de ADR-167). Desde 1280 px la barra
+// lateral se recoge a pedido, y así queda en ese navegador; entre 1024 y 1279 px es un riel de iconos;
+// por debajo, el menú vive en el cajón.
 
 const SPACE_ICONS: Record<AdminSpaceIcon, ComponentType<IconProps>> = {
   personas: UsersIcon,
@@ -94,6 +90,61 @@ function writeCollapsed(collapsed: boolean) {
   }
 }
 
+/** Cierra un menú desplegable al tocar afuera, y con Escape devolviéndole el foco a su botón. */
+function useDismissibleMenu(menu: RefObject<HTMLDetailsElement | null>) {
+  useEffect(() => {
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) {
+        menu.current?.removeAttribute("open");
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (
+        event.key === "Escape" &&
+        menu.current?.open &&
+        menu.current.contains(document.activeElement)
+      ) {
+        menu.current.open = false;
+        menu.current.querySelector("summary")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menu]);
+}
+
+function NavLink({
+  href,
+  icon: Icon,
+  label,
+  current,
+  onNavigate,
+}: {
+  href: string;
+  icon: ComponentType<IconProps>;
+  label: string;
+  current: string | undefined;
+  onNavigate: (() => void) | undefined;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={() => onNavigate?.()}
+      aria-current={current === href ? "page" : undefined}
+      className="admin-nav-link"
+    >
+      <span className="admin-nav-icon">
+        <Icon size={18} />
+      </span>
+      <span className="admin-nav-label">{label}</span>
+    </Link>
+  );
+}
+
 function Navigation({
   groups,
   showHome,
@@ -125,55 +176,25 @@ function Navigation({
   const [expanded, setExpanded] = useState<Record<string, boolean>>(
     initialOpen ? { [initialOpen]: true } : {},
   );
+  const link = { current: active, onNavigate };
   return (
     <nav aria-label={t("T-236")} className="admin-navigation">
-      {showHome ? (
-        <Link
-          href="/admin"
-          onClick={() => onNavigate?.()}
-          aria-current={active === "/admin" ? "page" : undefined}
-          className="admin-nav-link"
-        >
-          <span className="admin-nav-icon">
-            <HomeIcon size={18} />
-          </span>
-          <span className="admin-nav-label">{t("T-4929")}</span>
-        </Link>
-      ) : null}
-      <Link
-        href="/admin/mesa"
-        onClick={() => onNavigate?.()}
-        aria-current={active === "/admin/mesa" ? "page" : undefined}
-        className="admin-nav-link"
-      >
-        <span className="admin-nav-icon">
-          <InboxIcon size={18} />
-        </span>
-        <span className="admin-nav-label">{t("T-5044")}</span>
-      </Link>
-      <Link
+      {showHome ? <NavLink href="/admin" icon={HomeIcon} label={t("T-4929")} {...link} /> : null}
+      <NavLink href="/admin/mesa" icon={InboxIcon} label={t("T-5044")} {...link} />
+      <NavLink
         href="/admin/calendario"
-        onClick={() => onNavigate?.()}
-        aria-current={active === "/admin/calendario" ? "page" : undefined}
-        className="admin-nav-link"
-      >
-        <span className="admin-nav-icon">
-          <CalendarEventIcon size={18} />
-        </span>
-        <span className="admin-nav-label">{tList("T-4918")[0]}</span>
-      </Link>
+        icon={CalendarEventIcon}
+        label={tList("T-4918")[0]}
+        {...link}
+      />
       {fieldMode ? (
-        <Link
+        <NavLink
           href="/admin/campo"
-          onClick={() => onNavigate?.()}
-          aria-current={pathname === "/admin/campo" ? "page" : undefined}
-          className="admin-nav-link"
-        >
-          <span className="admin-nav-icon">
-            <QrcodeIcon size={18} />
-          </span>
-          <span className="admin-nav-label">{tList("T-4909")[0]}</span>
-        </Link>
+          icon={QrcodeIcon}
+          label={tList("T-4909")[0]}
+          current={pathname}
+          onNavigate={onNavigate}
+        />
       ) : null}
       {rail ? null : <PinnedLists onNavigate={onNavigate} />}
       <p className="admin-nav-section">{t("T-5041")}</p>
@@ -277,29 +298,7 @@ export function AdminShell({
   useEffect(() => {
     setCollapsed(readCollapsed());
   }, []);
-  useEffect(() => {
-    function dismissAccount(event: PointerEvent) {
-      if (event.target instanceof Node && !accountMenu.current?.contains(event.target)) {
-        accountMenu.current?.removeAttribute("open");
-      }
-    }
-    function closeAccount(event: KeyboardEvent) {
-      if (
-        event.key === "Escape" &&
-        accountMenu.current?.open &&
-        accountMenu.current.contains(document.activeElement)
-      ) {
-        accountMenu.current.open = false;
-        accountMenu.current.querySelector("summary")?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", dismissAccount);
-    document.addEventListener("keydown", closeAccount);
-    return () => {
-      document.removeEventListener("pointerdown", dismissAccount);
-      document.removeEventListener("keydown", closeAccount);
-    };
-  }, []);
+  useDismissibleMenu(accountMenu);
   function openDrawer(space: string | null) {
     setDrawerSpace(space);
     drawer.current?.showModal();
@@ -354,7 +353,7 @@ export function AdminShell({
             groups={groups}
             showHome={showHome}
             rail={rail}
-            onOpenSpace={(space) => openDrawer(space)}
+            onOpenSpace={openDrawer}
           />
         </aside>
         <div className="admin-workspace">

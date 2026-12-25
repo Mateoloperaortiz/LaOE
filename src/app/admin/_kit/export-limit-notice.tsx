@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import { exportLimitWarning } from "@/shared/admin-kit/export-limit";
 
 /**
- * El aviso, ya pintado, de que el CSV de una pantalla va a salir recortado; nada si cabe entero.
- * `total` son las filas que ese exporte tendría que llevar. Es una función y no un componente: el
- * aviso queda en el árbol de la pantalla que lo pide, que es donde lo buscan sus pruebas.
+ * El aviso de que el CSV de una pantalla va a salir recortado; nada si cabe entero. Es una función y no
+ * un componente porque sus pruebas buscan el aviso en el árbol de la pantalla que lo pide.
  */
 export function exportLimitNotice(total: number): ReactNode {
   const warning = exportLimitWarning(total);

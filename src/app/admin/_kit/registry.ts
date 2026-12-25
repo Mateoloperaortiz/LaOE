@@ -47,14 +47,7 @@ import {
   type ResourceDefinition,
 } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
-
-// Lo que comparten los recursos que se componen acá: los campos del recurso del módulo, que pueden ser
-// una lista o una función que los lee de la base, y los comités como opciones de un selector.
-function baseFields(resource: {
-  fields: FieldDefinition[] | (() => Promise<FieldDefinition[]>);
-}): Promise<FieldDefinition[]> | FieldDefinition[] {
-  return typeof resource.fields === "function" ? resource.fields() : resource.fields;
-}
+import { resourceFields } from "./resource-fields";
 
 async function committeeOptions() {
   return (await listCommitteesForSelection()).map((item) => ({ value: item.id, label: item.name }));
@@ -65,7 +58,7 @@ async function committeeOptions() {
 const carteleraResource = {
   ...announcementsResource,
   fields: async () => [
-    ...(await baseFields(announcementsResource)),
+    ...(await resourceFields(announcementsResource)),
     {
       name: "committeeId",
       label: t("T-838"),
@@ -88,7 +81,10 @@ type EditionRowWithRegistrations = Parameters<typeof editionsResource.exportRow>
 export const edicionesResource = {
   ...editionsResource,
   fields: async () => {
-    const [fields, options] = await Promise.all([baseFields(editionsResource), committeeOptions()]);
+    const [fields, options] = await Promise.all([
+      resourceFields(editionsResource),
+      committeeOptions(),
+    ]);
     return fields.map((field) => (field.name === "committeeIds" ? { ...field, options } : field));
   },
   columns: [
@@ -129,7 +125,7 @@ export const convocatoriasResource = {
   ...callsResource,
   fields: async () => {
     const [fields, groups, terms] = await Promise.all([
-      baseFields(callsResource),
+      resourceFields(callsResource),
       listGroupOptions(),
       listAllTerms(),
     ]);
@@ -174,9 +170,8 @@ export const convocatoriasResource = {
 // Recursos administrables por clave (ADR-017). Cada módulo declara los suyos en su admin.ts.
 
 /**
- * El registro guarda recursos de filas distintas bajo un mismo tipo. `ResourceDefinition` es invariante
- * en su fila (la recibe `render` y la devuelve `list`), así que borrarla exige un cast: vive solo aquí,
- * y a cambio el compilador comprueba que lo que entra es un recurso bien formado (ADR-083).
+ * `ResourceDefinition` es invariante en su fila, así que guardar recursos distintos bajo un mismo tipo
+ * exige un cast: vive solo aquí, y el compilador comprueba lo que entra (ADR-083).
  */
 function erased<Row extends { id: string }, Input>(
   resource: ResourceDefinition<Row, Input>,

@@ -6,13 +6,9 @@ import { type FocusPlace, operationCommand } from "@/shared/admin-kit/operation-
 import { t, tList } from "@/shared/copy/client";
 import { isTextEntry } from "@/shared/ui/list-navigation";
 
-// Los atajos de la Operación y su mapa (ADR-167, plan maestro anexo A). Escucha la página y
-// ejecuta lo que dice `operationCommand`; cada atajo hace lo mismo que un clic que ya existe:
-// - `?` abre este mapa; G y una letra van al espacio; C crea (el «Nuevo» de la pantalla o el menú
-//   «Crear»); `/` busca en la tabla (o abre ⌘K si no hay tabla); E edita el registro con foco o el
-//   abierto; ⌘Enter guarda el formulario donde está el foco.
-// - J, K, X, Enter y Esc son de la lista y del panel (ListShortcuts, ResourcePanel): aquí solo se
-//   muestran en el mapa.
+// Los atajos de la Operación y su mapa (ADR-167). Cada uno hace lo mismo que un clic que ya existe; las
+// teclas las lee `operationCommand`. J, K, X, Enter y Esc son de la lista y del panel (ListShortcuts,
+// ResourcePanel): aquí solo salen en el mapa.
 
 const GO_WINDOW_MS = 1500;
 
@@ -34,6 +30,33 @@ function clickFirst(selectors: string[]): boolean {
     }
   }
   return false;
+}
+
+/** Corre un atajo sobre lo que hay en la pantalla; `false` si no encontró a qué aplicarlo. */
+function runOnPage(kind: "create" | "search" | "edit" | "save"): boolean {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  switch (kind) {
+    case "create":
+      return clickFirst(['main [data-shortcut="crear-aqui"]', '[data-shortcut="crear"] > summary']);
+    case "search": {
+      const search = document.querySelector<HTMLInputElement>('main input[type="search"]');
+      if (search) search.focus();
+      else clickFirst(['[data-shortcut="buscar"]']);
+      return true;
+    }
+    case "edit": {
+      const target =
+        active?.closest("[data-row]")?.querySelector<HTMLElement>('[data-shortcut="editar"]') ??
+        document.querySelector<HTMLElement>('main [data-shortcut="editar"]');
+      target?.click();
+      return target !== null;
+    }
+    case "save": {
+      const form = active?.closest("form");
+      form?.requestSubmit();
+      return Boolean(form);
+    }
+  }
 }
 
 export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
@@ -73,39 +96,8 @@ export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
           router.push(space.href);
           return;
         }
-        case "create":
-          if (
-            clickFirst(['main [data-shortcut="crear-aqui"]', '[data-shortcut="crear"] > summary'])
-          ) {
-            event.preventDefault();
-          }
-          return;
-        case "search": {
-          const search = document.querySelector<HTMLInputElement>('main input[type="search"]');
-          event.preventDefault();
-          if (search) search.focus();
-          else clickFirst(['[data-shortcut="buscar"]']);
-          return;
-        }
-        case "edit": {
-          const active = document.activeElement;
-          const row = active instanceof HTMLElement ? active.closest("[data-row]") : null;
-          const target =
-            row?.querySelector<HTMLElement>('[data-shortcut="editar"]') ??
-            document.querySelector<HTMLElement>('main [data-shortcut="editar"]');
-          if (!target) return;
-          event.preventDefault();
-          target.click();
-          return;
-        }
-        case "save": {
-          const active = document.activeElement;
-          const form = active instanceof HTMLElement ? active.closest("form") : null;
-          if (!form) return;
-          event.preventDefault();
-          form.requestSubmit();
-          return;
-        }
+        default:
+          if (runOnPage(command.kind)) event.preventDefault();
       }
     };
     document.addEventListener("keydown", onKeyDown);

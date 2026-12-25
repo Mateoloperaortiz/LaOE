@@ -5,10 +5,12 @@ import { findPublishedCrisisProtocol } from "@/modules/content";
 import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
 import { getPeopleByIds } from "@/modules/people";
 import { tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { AvalHistoria, RiesgoBadge, RiesgoRojo } from "../../../_kit/aval";
+import { Fact, formatDay } from "../../../_kit/facts";
+import { decidesAs } from "../../../_kit/seats";
 
 // El aval de evento en una hoja para imprimir o guardar en PDF (ADR-197), con la versión vigente,
 // el semáforo y la historia. Lo ven la Presidencia, ADMIN y quien maneja las finanzas del comité
@@ -25,7 +27,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
   const roles = await requireAdminAreaRoles(`/admin/avales/${id}/imprimir`);
   const aval = await getEventApprovalDetail(id);
   if (!aval) notFound();
-  const presidency = roles.boardSeats.some((item) => item.seat === "PRESIDENT");
+  const presidency = decidesAs(roles, "PRESIDENT");
   const finance = roles.committees.some(
     (item) => item.committee.id === aval.committeeId && item.capabilities.includes("FINANCE"),
   );
@@ -48,7 +50,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
   const [comite, evento, fechaEvento, loPidio, estado, pedidoEl, motivo] = tList("T-5085");
   const [riesgo, porQue] = tList("T-5103");
   const [, , version, loDecidio, decididoEl] = tList("T-5114");
-  const [, , , , , , , volver] = tList("T-5086");
+  const volver = tList("T-5086")[7];
   const back =
     roles.isAdmin || presidency
       ? `/admin/avales?aval=${aval.id}`
@@ -68,42 +70,23 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
           <h1 className="text-display-md">{aval.title}</h1>
         </header>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-tinta-secundaria">{comite}</dt>
-          <dd>{aval.committeeName}</dd>
-          <dt className="text-tinta-secundaria">{evento}</dt>
-          <dd>{aval.title}</dd>
-          <dt className="text-tinta-secundaria">{fechaEvento}</dt>
-          <dd>{formatDate(new Date(`${aval.eventOn}T12:00:00Z`))}</dd>
-          <dt className="text-tinta-secundaria">{loPidio}</dt>
-          <dd>{name(aval.requestedById)}</dd>
-          <dt className="text-tinta-secundaria">{pedidoEl}</dt>
-          <dd>{formatDateTime(aval.requestedAt)}</dd>
-          <dt className="text-tinta-secundaria">{estado}</dt>
-          <dd>{approvalStatusLabel(aval.status)}</dd>
+          <Fact label={comite}>{aval.committeeName}</Fact>
+          <Fact label={evento}>{aval.title}</Fact>
+          <Fact label={fechaEvento}>{formatDay(aval.eventOn)}</Fact>
+          <Fact label={loPidio}>{name(aval.requestedById)}</Fact>
+          <Fact label={pedidoEl}>{formatDateTime(aval.requestedAt)}</Fact>
+          <Fact label={estado}>{approvalStatusLabel(aval.status)}</Fact>
           {aval.decidedAt ? (
             <>
-              <dt className="text-tinta-secundaria">{loDecidio}</dt>
-              <dd>{name(aval.decidedById)}</dd>
-              <dt className="text-tinta-secundaria">{decididoEl}</dt>
-              <dd>{formatDateTime(aval.decidedAt)}</dd>
+              <Fact label={loDecidio}>{name(aval.decidedById)}</Fact>
+              <Fact label={decididoEl}>{formatDateTime(aval.decidedAt)}</Fact>
             </>
           ) : null}
-          {aval.decisionNote ? (
-            <>
-              <dt className="text-tinta-secundaria">{motivo}</dt>
-              <dd>{aval.decisionNote}</dd>
-            </>
-          ) : null}
-          <dt className="text-tinta-secundaria">{riesgo}</dt>
-          <dd>
+          {aval.decisionNote ? <Fact label={motivo}>{aval.decisionNote}</Fact> : null}
+          <Fact label={riesgo}>
             <RiesgoBadge level={aval.riskLevel} />
-          </dd>
-          {aval.riskJustification ? (
-            <>
-              <dt className="text-tinta-secundaria">{porQue}</dt>
-              <dd>{aval.riskJustification}</dd>
-            </>
-          ) : null}
+          </Fact>
+          {aval.riskJustification ? <Fact label={porQue}>{aval.riskJustification}</Fact> : null}
         </dl>
         {aval.riskLevel === "RED" ? <RiesgoRojo protocol={protocol} /> : null}
         {aval.description ? (

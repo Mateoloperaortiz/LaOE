@@ -1,23 +1,119 @@
 import type { Metadata } from "next";
+import type { ReactElement } from "react";
 import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { peopleBoards, rankCommittees } from "@/modules/participation";
 import { listCommitteesByIds } from "@/modules/people";
-import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { formatScore, formatShare } from "../_kit/figures";
+import { PlainTable } from "../_kit/PlainTable";
 
 // Rankings del término para GH (ADR-008, ADR-024): tableros completos de nuevos, veteranos y comités.
 
 export const metadata: Metadata = { title: tList("T-664")[0] };
 
+type PersonRank = Awaited<ReturnType<ReturnType<typeof peopleBoards>["rank"]>>[number];
+type CommitteeRank = Awaited<ReturnType<typeof rankCommittees>>[number];
+
+const cellClass = "py-2 pr-4 tabular-nums";
+
+// Son funciones y no componentes porque las pruebas buscan las filas en el árbol de la página.
+
+/** Un tablero con su tabla, o la frase de que todavía no hay a quién ordenar. */
+function board({
+  title,
+  intro,
+  columns,
+  rows,
+}: {
+  title: string;
+  intro?: string;
+  columns: readonly string[];
+  rows: ReactElement[];
+}) {
+  const empty = rows.length === 0;
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      <h2 className="text-display-md">{title}</h2>
+      {intro && !empty ? <p className="max-w-prose text-sm text-tinta-suave">{intro}</p> : null}
+      {empty ? (
+        <p className="text-tinta-suave">{t("T-542")}</p>
+      ) : (
+        PlainTable({ label: title, columns, children: rows })
+      )}
+    </section>
+  );
+}
+
+function rankCell(rank: number) {
+  return (
+    <td className="py-2 pr-4">
+      <Numeral valor={rank} className="text-display-md text-titulo" />
+    </td>
+  );
+}
+
+function peopleBoard(title: string, ranked: PersonRank[], termCode: Map<string, string>) {
+  return board({
+    title,
+    columns: tList("T-636"),
+    rows: ranked.map((item) => (
+      <tr key={item.row.personId} className="border-borde border-t">
+        {rankCell(item.rank)}
+        <td className="py-2 pr-4 font-semibold">
+          {item.row.anonymized ? (
+            t("T-223")
+          ) : (
+            <Link href={`/admin/personas/${item.row.personId}`}>{item.row.name}</Link>
+          )}
+        </td>
+        <td className="py-2 pr-4">{termCode.get(item.row.firstTermId) ?? ""}</td>
+        <td className={cellClass}>{item.total}</td>
+      </tr>
+    )),
+  });
+}
+
+function CommitteeRow({
+  item,
+  name,
+  combined,
+}: {
+  item: CommitteeRank;
+  name: string;
+  combined: boolean;
+}) {
+  const { row } = item;
+  return (
+    <tr className="border-borde border-t">
+      {rankCell(item.rank)}
+      <td className="py-2 pr-4 font-semibold">{name}</td>
+      <td className={cellClass}>
+        {row.rankingMetric === "COMBINED"
+          ? formatScore(item.total / 100)
+          : formatShare(item.total / 10_000)}
+      </td>
+      {combined ? (
+        <>
+          <td className={cellClass}>
+            {row.ghAverage === null ? t("T-3574") : formatScore(row.ghAverage)}
+          </td>
+          <td className={cellClass}>{row.activeMembers ?? t("T-3574")}</td>
+          <td className={cellClass}>{formatShare(row.attendanceScore)}</td>
+        </>
+      ) : (
+        <td className={cellClass}>{formatShare(row.rawScore)}</td>
+      )}
+    </tr>
+  );
+}
+
 export default async function RankingsPage({ searchParams }: PageProps<"/admin/rankings">) {
   await requireAdminActor("/admin/rankings");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
-  const [tabNuevos, tabVeteranos, tabComites] = tList("T-083");
-  const columns = tList("T-636");
   if (!term) {
     return (
       <div className="flex flex-col gap-6">
@@ -36,22 +132,8 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
   const committees = await listCommitteesByIds(comites.map((item) => item.row.committeeId));
   const committeeName = new Map(committees.map((item) => [item.id, item.name]));
   const termCode = new Map(terms.map((item) => [item.id, item.code]));
-  const combinedCommittees = comites[0]?.row.rankingMetric === "COMBINED";
-  const committeeColumns = tList(combinedCommittees ? "T-3573" : "T-543");
-  const decimal = new Intl.NumberFormat("es-CO", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  const percentage = new Intl.NumberFormat("es-CO", {
-    style: "percent",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-
-  const boards: Array<[string, typeof nuevos]> = [
-    [tabNuevos, nuevos],
-    [tabVeteranos, veteranos],
-  ];
+  const combined = comites[0]?.row.rankingMetric === "COMBINED";
+  const [tabNuevos, tabVeteranos, tabComites] = tList("T-083");
 
   return (
     <div className="flex flex-col gap-8">
@@ -59,112 +141,21 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
         <h1 className="text-display-lg">{t("T-635", { término: term.code })}</h1>
         <TermFilter action="/admin/rankings" label={tList("T-570")[0]} term={term} terms={terms} />
       </header>
-
-      {boards.map(([title, rows]) => (
-        <section key={title} aria-label={title} className="flex flex-col gap-3">
-          <h2 className="text-display-md">{title}</h2>
-          {rows.length === 0 ? (
-            <p className="text-tinta-suave">{t("T-542")}</p>
-          ) : (
-            <AdminTableRegion label={title} className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left">
-                    {columns.map((label) => (
-                      <th scope="col" key={label} className="eyebrow py-2 pr-4 text-xs">
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((item) => (
-                    <tr key={item.row.personId} className="border-borde border-t">
-                      <td className="py-2 pr-4">
-                        <Numeral valor={item.rank} className="text-display-md text-titulo" />
-                      </td>
-                      <td className="py-2 pr-4 font-semibold">
-                        {item.row.anonymized ? (
-                          t("T-223")
-                        ) : (
-                          <Link href={`/admin/personas/${item.row.personId}`}>{item.row.name}</Link>
-                        )}
-                      </td>
-                      <td className="py-2 pr-4">{termCode.get(item.row.firstTermId) ?? ""}</td>
-                      <td className="py-2 pr-4 tabular-nums">{item.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </AdminTableRegion>
-          )}
-        </section>
-      ))}
-
-      <section aria-label={tabComites} className="flex flex-col gap-3">
-        <h2 className="text-display-md">{tabComites}</h2>
-        {comites.length > 0 && (
-          <p className="max-w-prose text-sm text-tinta-suave">
-            {t(combinedCommittees ? "T-3566" : "T-3572")}
-          </p>
-        )}
-        {comites.length === 0 ? (
-          <p className="text-tinta-suave">{t("T-542")}</p>
-        ) : (
-          <AdminTableRegion label={tabComites} className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left">
-                  <th scope="col" className="eyebrow py-2 pr-4 text-xs">
-                    {columns[0]}
-                  </th>
-                  {committeeColumns.map((label) => (
-                    <th scope="col" key={label} className="eyebrow py-2 pr-4 text-xs">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {comites.map((item) => (
-                  <tr key={item.row.committeeId} className="border-borde border-t">
-                    <td className="py-2 pr-4">
-                      <Numeral valor={item.rank} className="text-display-md text-titulo" />
-                    </td>
-                    <td className="py-2 pr-4 font-semibold">
-                      {item.row.name ?? committeeName.get(item.row.committeeId) ?? ""}
-                    </td>
-                    <td className="py-2 pr-4 tabular-nums">
-                      {item.row.rankingMetric === "COMBINED"
-                        ? decimal.format(item.total / 100)
-                        : percentage.format(item.total / 10_000)}
-                    </td>
-                    {combinedCommittees ? (
-                      <>
-                        <td className="py-2 pr-4 tabular-nums">
-                          {item.row.ghAverage === null
-                            ? t("T-3574")
-                            : decimal.format(item.row.ghAverage)}
-                        </td>
-                        <td className="py-2 pr-4 tabular-nums">
-                          {item.row.activeMembers ?? t("T-3574")}
-                        </td>
-                        <td className="py-2 pr-4 tabular-nums">
-                          {percentage.format(item.row.attendanceScore)}
-                        </td>
-                      </>
-                    ) : (
-                      <td className="py-2 pr-4 tabular-nums">
-                        {percentage.format(item.row.rawScore)}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </AdminTableRegion>
-        )}
-      </section>
+      {peopleBoard(tabNuevos, nuevos, termCode)}
+      {peopleBoard(tabVeteranos, veteranos, termCode)}
+      {board({
+        title: tabComites,
+        intro: t(combined ? "T-3566" : "T-3572"),
+        columns: [tList("T-636")[0], ...tList(combined ? "T-3573" : "T-543")],
+        rows: comites.map((item) => (
+          <CommitteeRow
+            key={item.row.committeeId}
+            item={item}
+            name={item.row.name ?? committeeName.get(item.row.committeeId) ?? ""}
+            combined={combined}
+          />
+        )),
+      })}
     </div>
   );
 }

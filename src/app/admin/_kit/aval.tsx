@@ -1,10 +1,11 @@
 import type { EventApprovalDetail, RiskLevel } from "@/modules/finance";
 import { riskLevelLabel } from "@/modules/finance";
 import { tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
+import { formatDay } from "./facts";
 
 // Piezas del aval de evento que comparten «Avales», la página de finanzas del comité y la hoja para
 // imprimir (ADR-197): el semáforo, el aviso del rojo y la historia de versiones.
@@ -40,19 +41,29 @@ export function RiesgoRojo({ protocol }: { protocol: { id: string } | null }) {
   );
 }
 
+type Entry = EventApprovalDetail["entries"][number];
+
+/** Qué pasó en ese paso: una versión enviada, una devolución o un cambio de semáforo. */
+function entryHeading(entry: Entry): string {
+  const [, sent, returned, riskChanged] = tList("T-5108");
+  if (entry.kind === "SUBMITTED") return sent.replace("{versión}", String(entry.version));
+  if (entry.kind === "RETURNED") return returned;
+  const level = entry.riskLevel ? riskLevelLabel(entry.riskLevel).toLowerCase() : "";
+  return riskChanged.replace("{nivel}", level);
+}
+
 /** La historia del aval, de la versión 1 a lo último, con quién hizo cada paso. */
 export function AvalHistoria({
   entries,
   names,
   headingId,
 }: {
-  entries: EventApprovalDetail["entries"];
+  entries: Entry[];
   names: Map<string, string>;
   headingId: string;
 }) {
-  const [titulo, enviada, devuelto, semaforo] = tList("T-5108");
+  const [titulo] = tList("T-5108");
   const [, porQue] = tList("T-5103");
-  const day = (key: string) => formatDate(new Date(`${key}T12:00:00Z`));
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h3 id={headingId} className="text-sm font-semibold">
@@ -61,18 +72,9 @@ export function AvalHistoria({
       <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
         {entries.map((entry) => {
           const who = entry.authorId ? (names.get(entry.authorId) ?? "—") : "—";
-          const heading =
-            entry.kind === "SUBMITTED"
-              ? enviada.replace("{versión}", String(entry.version))
-              : entry.kind === "RETURNED"
-                ? devuelto
-                : semaforo.replace(
-                    "{nivel}",
-                    entry.riskLevel ? riskLevelLabel(entry.riskLevel).toLowerCase() : "",
-                  );
           return (
             <li key={entry.id} className="flex flex-col gap-1 border-l-2 border-borde pl-3">
-              <p className="m-0 font-semibold">{heading}</p>
+              <p className="m-0 font-semibold">{entryHeading(entry)}</p>
               <p className="m-0 text-tinta-secundaria">
                 {who} · {formatDateTime(entry.createdAt)}
               </p>
@@ -80,7 +82,7 @@ export function AvalHistoria({
                 <>
                   <p className="m-0">
                     {entry.title}
-                    {entry.eventOn ? ` · ${day(entry.eventOn)}` : ""}
+                    {entry.eventOn ? ` · ${formatDay(entry.eventOn)}` : ""}
                   </p>
                   {entry.riskLevel ? (
                     <p className="m-0 flex flex-wrap items-center gap-2">
