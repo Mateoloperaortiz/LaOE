@@ -201,6 +201,15 @@ export function annulParticipationAs(
   return runCommand(actor, (ctx) => annulParticipation(ctx, participationId, reason));
 }
 
+/** El término de la ocasión o del reto al que se apunta, si existe. */
+async function targetTermId(target: {
+  occasionId?: string | null | undefined;
+  challengeId?: string | null | undefined;
+}): Promise<string | undefined> {
+  if (target.occasionId) return (await getOccasion(target.occasionId))?.termId;
+  return target.challengeId ? (await findChallenge(target.challengeId))?.termId : undefined;
+}
+
 // Boosters y campañas (ADR-067): la membresía se resuelve en el término del objetivo porque el
 // público del reto compara `firstTermId` y los comités vigentes son por término.
 
@@ -209,15 +218,7 @@ export async function setBoosterTargetAs(
   input: { boosterId: string; target: BoosterTarget | null; now?: Date },
 ): Promise<BoosterRow> {
   const settings = await loadGamificationSettings();
-  let termId: string | null = null;
-  if (input.target?.challengeId) {
-    termId = (await findChallenge(input.target.challengeId))?.termId ?? null;
-  } else if (input.target?.occasionId) {
-    termId = (await getOccasion(input.target.occasionId))?.termId ?? null;
-  }
-  if (!termId) {
-    termId = (await getCurrentTerm())?.id ?? null;
-  }
+  const termId = (await targetTermId(input.target ?? {})) ?? (await getCurrentTerm())?.id;
   const member = termId ? await resolveMemberContext(actor.personId, termId) : null;
   return runCommand(actor, (ctx) =>
     setBoosterTarget(ctx, { personId: actor.personId, ...input }, { member, settings }),
@@ -263,14 +264,9 @@ export async function createSpecialBadgeAs(
   actor: Actor & { personId: string },
   input: SpecialBadgeInput,
 ): Promise<{ id: string }> {
-  let termId: string | null = null;
-  if (input.specialOccasionId) {
-    termId = (await getOccasion(input.specialOccasionId))?.termId ?? null;
-  } else if (input.specialChallengeId) {
-    termId = (await findChallenge(input.specialChallengeId))?.termId ?? null;
-  }
-  const context = { termId: requireFound(termId, t("T-675")) };
-  return runCommand(actor, (ctx) => createSpecialBadge(ctx, input, context));
+  const { specialOccasionId: occasionId, specialChallengeId: challengeId } = input;
+  const termId = requireFound(await targetTermId({ occasionId, challengeId }), t("T-675"));
+  return runCommand(actor, (ctx) => createSpecialBadge(ctx, input, { termId }));
 }
 
 export function setFeaturedAs(
