@@ -52,12 +52,11 @@ interface PreparedEvidenceUpload {
   expiresAt: string;
 }
 
-/**
- * Por qué ese tamaño no entra, o `null` si entra. Cada borde dice el suyo (ADR-122): la imagen
- * diminuta no «pesa más de 5 MB». `tooLargeText` es el texto del borde de arriba, que sale de la
- * lista de errores de la evidencia. Lo usan la firma de la subida y la comprobación del objeto ya
- * subido; el subidor del navegador decide con sus propios límites y textos (ADR-123).
- */
+function isOwnEvidenceKey(personId: string, key: string): boolean {
+  return key.startsWith(`${EVIDENCE_KEY_PREFIX}${personId}/`) && EVIDENCE_KEY_PATTERN.test(key);
+}
+
+/** Por qué ese tamaño no entra, o `null` si entra. Cada borde dice el suyo (ADR-122). */
 function sizeRejection(byteSize: number, tooLargeText: string): string | null {
   if (byteSize < EVIDENCE_MIN_BYTES) return t("T-3264");
   if (byteSize > EVIDENCE_MAX_BYTES) return tooLargeText;
@@ -101,10 +100,9 @@ export async function verifyEvidenceObjects(
   if (unique.length > EVIDENCE_MAX_FILES) {
     throw new DomainError(errors[2], "files");
   }
-  const prefix = `${EVIDENCE_KEY_PREFIX}${personId}/`;
   const verified: Array<{ key: string; contentType: string; byteSize: number }> = [];
   for (const key of unique) {
-    if (!key.startsWith(prefix) || !EVIDENCE_KEY_PATTERN.test(key)) {
+    if (!isOwnEvidenceKey(personId, key)) {
       throw new DomainError(errors[0], "files");
     }
     const info = await headObject(key);
@@ -112,11 +110,8 @@ export async function verifyEvidenceObjects(
       throw new DomainError(errors[0], "files");
     }
     const contentType = info.contentType ?? "";
-    if (!(contentType in EVIDENCE_TYPES)) {
-      await deleteObject(key).catch(() => undefined);
-      throw new DomainError(errors[0], "files");
-    }
-    const rejection = sizeRejection(info.byteSize, errors[1]);
+    const rejection =
+      contentType in EVIDENCE_TYPES ? sizeRejection(info.byteSize, errors[1]) : errors[0];
     if (rejection !== null) {
       await deleteObject(key).catch(() => undefined);
       throw new DomainError(rejection, "files");
@@ -127,9 +122,8 @@ export async function verifyEvidenceObjects(
 }
 
 /**
- * Candado de lo que una persona subió y todavía no entregó. Lo toman quitar una imagen y entregar
- * la evidencia; la entrega, antes de mirar el bucket y hasta su commit. Sin él, una imagen quitada
- * entre el HEAD y el commit dejaría una entrega apuntando a un objeto borrado.
+ * Candado de lo que una persona subió y todavía no entregó: la entrega lo toma antes de mirar el
+ * bucket y hasta su commit, para no quedar apuntando a una imagen quitada en el medio.
  */
 export async function lockEvidenceUploads(tx: Tx, personId: string): Promise<void> {
   await tx.execute(
@@ -140,17 +134,14 @@ export async function lockEvidenceUploads(tx: Tx, personId: string): Promise<voi
 export type EvidenceDiscardOutcome = "DISCARDED" | "IN_USE";
 
 /**
- * Borra del bucket la imagen que la persona subió y quitó de la lista antes de entregar. Solo una
- * suya, y eso lo decide acá el prefijo `evidence/<personId>/`, no quien llama; lo demás se rechaza.
- * Si una entrega ya la usa no se toca: es de la entrega, y la borran su procesamiento o el retiro de
- * datos. No audita: no escribe ninguna fila, como tampoco la subida.
+ * Borra del bucket la imagen que la persona subió y quitó antes de entregar. Solo una suya, y eso lo
+ * decide acá la clave, no quien llama. Si una entrega ya la usa no se toca. No audita: no escribe filas.
  */
 export async function discardEvidenceUpload(
   ctx: CommandContext,
   input: { personId: string; key: string },
 ): Promise<EvidenceDiscardOutcome> {
-  const prefix = `${EVIDENCE_KEY_PREFIX}${input.personId}/`;
-  if (!input.key.startsWith(prefix) || !EVIDENCE_KEY_PATTERN.test(input.key)) {
+  if (!isOwnEvidenceKey(input.personId, input.key)) {
     throw new DomainError(tList("T-2430")[0], "key");
   }
   await lockEvidenceUploads(ctx.tx, input.personId);
@@ -241,8 +232,7 @@ export async function resolveEvidenceRedirect(
   fileId: string,
   viewer: { personId: string; isAdmin: boolean },
 ): Promise<EvidenceRedirect> {
-  const db = getDb();
-  const [file] = await db
+  const [file] = await getDb()
     .select({
       id: challengeEvidenceFile.id,
       objectKey: challengeEvidenceFile.objectKey,
