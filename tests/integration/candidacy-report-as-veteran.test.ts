@@ -10,13 +10,11 @@ import {
 } from "@/modules/people";
 import { leadershipContext } from "@/modules/people/domain/inhabilities";
 import { applyRosterImportAs } from "@/modules/people/domain/roster-apply";
-import { createRosterPreviewAs, getRosterPreview } from "@/modules/people/domain/roster-preview";
 import { committeeRoleAssignment, membership, person } from "@/modules/people/schema";
 import { loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import {
-  currentTermCode,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -26,6 +24,8 @@ import {
 import { copyPattern } from "../helpers/copy";
 import { ghActor } from "../helpers/gh";
 import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
+import { previousTermCode } from "../helpers/terms";
 import { truncateAll } from "./db";
 
 // «Reportar como activo» no exime del aval de postulación (ADR-209): para un cargo de mesa es nuevo
@@ -33,22 +33,6 @@ import { truncateAll } from "./db";
 // permanencia la marca sí vale.
 
 const newMemberReason = tList("T-2281")[2] ?? "";
-
-async function preview(actorId: string, termId: string, bytes: Uint8Array) {
-  const { jobId } = await createRosterPreviewAs(
-    { personId: actorId, ip: null },
-    { filename: "roster.csv", contentType: "text/csv", bytes, termId },
-  );
-  const result = await getRosterPreview(jobId);
-  if (!result) throw new Error("sin vista previa");
-  return result;
-}
-
-function previousTermCode(): string {
-  const code = currentTermCode();
-  const year = Number(code.slice(0, 4));
-  return code.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
-}
 
 async function permanenceIsNew(termId: string, personId: string) {
   const facts = await loadTermFacts(termId);
@@ -139,7 +123,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
         ],
       })
       .where(eq(membership.personId, returning));
-    const draft = await preview(
+    const draft = await previewRoster(
       adminId,
       termId,
       rosterCsv([
@@ -157,7 +141,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     const previous = previousTermCode();
     await seedCommittee("a3");
     const adminId = await seedMember("gh.roster@eafit.edu.co");
-    const draft = await preview(
+    const draft = await previewRoster(
       adminId,
       termId,
       rosterCsv([

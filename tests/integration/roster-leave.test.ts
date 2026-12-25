@@ -2,18 +2,14 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
-import {
-  applyRosterImportAs,
-  createRosterPreviewAs,
-  leaveWindow,
-  listExpiredLeaves,
-} from "@/modules/people";
+import { applyRosterImportAs, leaveWindow, listExpiredLeaves } from "@/modules/people";
 import { membership, person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { currentTermCode, seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
 import { deliver } from "../helpers/outbox";
 import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
 // Una licencia lleva su fecha de regreso (Est. art. 5.4; ADR-060). El roster no la trae: la que
@@ -42,12 +38,7 @@ async function seedTermEnding(endsOn: string): Promise<string> {
 /** Un admin carga y aplica un roster con esas filas. */
 async function applyRoster(termId: string, lines: string[]): Promise<void> {
   const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "roster.csv",
-    contentType: "text/csv",
-    bytes: rosterCsv(lines),
-    termId,
-  });
+  const { jobId } = await previewRoster(admin.personId, termId, rosterCsv(lines));
   await applyRosterImportAs(admin, jobId);
 }
 

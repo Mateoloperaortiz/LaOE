@@ -4,7 +4,6 @@ import { closeDb } from "@/db/client";
 import type { Tx } from "@/db/tx";
 import {
   applyRosterImportAs,
-  createRosterPreviewAs,
   endMembershipAs,
   getRosterPreview,
   lockMembershipCycle,
@@ -38,6 +37,7 @@ import {
   waitingWithWritesTo,
 } from "../helpers/locks";
 import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
 // ADR-127: después de tomar los consultivos de las personas de su archivo, la importación del
@@ -77,12 +77,7 @@ async function scenario() {
     `Ana;Pérez;${first.email};;Derecho;A3;${ENTRY_TERM};Activo;`,
     `Juan;Gómez;${honorary.email};;Economía;A3;${ENTRY_TERM};Honorario;General de A3, Cronista de A3`,
   ]);
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "roster.csv",
-    contentType: "text/csv",
-    bytes,
-    termId,
-  });
+  const { jobId } = await previewRoster(admin.personId, termId, bytes);
   return { termId, admin, first, honorary, jobId };
 }
 
@@ -143,12 +138,7 @@ async function newGeneralScenario() {
     `Ana;Pérez;${member.email};;Derecho;A3;${ENTRY_TERM};Activo;`,
     `Juan;Gómez;${incoming};;Economía;A3;${ENTRY_TERM};Activo;General de A3`,
   ]);
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "roster.csv",
-    contentType: "text/csv",
-    bytes,
-    termId,
-  });
+  const { jobId } = await previewRoster(admin.personId, termId, bytes);
   return { admin, member, expelledId, incoming, committeeId, jobId };
 }
 

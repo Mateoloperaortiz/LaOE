@@ -43,6 +43,7 @@ import {
 } from "../factories";
 import { actor } from "../factories/actor";
 import { TEST_POLICY_VERSION } from "../factories/policy-version";
+import { previousTermCode } from "../helpers/terms";
 
 const roles = {
   president: "Presidencia",
@@ -116,7 +117,7 @@ export async function prepareBoardScenarios() {
   const year = Number(day.slice(0, 4));
   const termCode = currentTermCode();
   const termId = await seedTerm(termCode);
-  const previous = termCode.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
+  const previous = previousTermCode();
   await seedConfig("privacy.policyVersion", TEST_POLICY_VERSION);
   const accounts: Array<Awaited<ReturnType<typeof reviewer>>> = [];
   for (const key of Object.keys(roles) as Array<keyof typeof roles>)
