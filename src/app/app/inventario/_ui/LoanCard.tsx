@@ -6,7 +6,7 @@ import type { MemberLoan } from "../member-inventory";
 import { LoanDetails } from "./LoanDetails";
 
 /** Un préstamo pedido y, si está avalado y le queda material, el formulario para reservarlo. */
-export function ApprovedLoan({ loan: { row, source, pending } }: { loan: MemberLoan }) {
+export function LoanCard({ loan: { row, source, pending } }: { loan: MemberLoan }) {
   return (
     <article
       id={row.id}
