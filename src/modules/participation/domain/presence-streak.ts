@@ -14,7 +14,7 @@ import {
   type PresenceWeek,
 } from "../presence-types";
 import { checkIn, occasion, pointEntry, presenceBonus, termStanding } from "../schema";
-import { lockParticipationBatch } from "./batch-lock";
+import { lockParticipationBatch, lockPersonRewards } from "./batch-lock";
 import { getGamificationLaunch } from "./gamification-launch";
 import { weekKeyFor } from "./gamification-pure";
 import { creditPresenceBonus, type PointEntryRow, reversePresenceBonus } from "./ledger";
@@ -182,9 +182,7 @@ export async function reconcilePresenceBonuses(
 ): Promise<number> {
   const term = await lockOpenTermPoints(ctx.tx, termId);
   if (!term.gamePointsSeparated) return 0;
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
-  );
+  await lockPersonRewards(ctx.tx, personId);
   const launch = await requireConfigIn(ctx, "gamification.launch");
   if (!launch.at || new Date(launch.at) > now) return 0;
   const launchedAt = new Date(launch.at);

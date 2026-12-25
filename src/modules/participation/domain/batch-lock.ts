@@ -9,3 +9,8 @@ import type { Tx } from "@/db/tx";
 export async function lockParticipationBatch(tx: Tx): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('participation-batch', 0))`);
 }
+
+/** Serializa los premios de la persona: el cupo del día y su booster se deciden dentro de este candado. */
+export async function lockPersonRewards(tx: Tx, personId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`);
+}

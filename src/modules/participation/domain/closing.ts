@@ -45,7 +45,6 @@ const standingStats = z
   .passthrough();
 
 type StandingPerson = z.infer<typeof standingPerson>;
-type StandingCommittee = CommitteeStanding;
 type StandingStats = z.infer<typeof standingStats> & {
   gamerRankingMetric: GamerRankingMetric | null;
 };
@@ -54,7 +53,7 @@ interface TermStandingView {
   termId: string;
   topNew: StandingPerson[];
   topVeteran: StandingPerson[];
-  topCommittees: StandingCommittee[];
+  topCommittees: CommitteeStanding[];
   topGamer: z.infer<typeof standingGamer>[];
   stats: StandingStats;
   createdAt: Date;

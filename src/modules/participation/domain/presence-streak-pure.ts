@@ -1,9 +1,15 @@
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import type { PresencePauseReason, PresenceStreak, PresenceWeek } from "../presence-types";
-import { type AttendanceExtent, isCompleteAttendance } from "./check-in-pure";
+import {
+  type AttendanceExtent,
+  type CheckInStatus,
+  isCompleteAttendance,
+  type MembershipRef,
+} from "./check-in-pure";
 import { dayKeyFor, weekKeyFor } from "./gamification-pure";
+import type { OccasionStatus } from "./occasion-pure";
 
-type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
+type MembershipStatus = MembershipRef["status"];
 
 export interface PresenceMemberHistory {
   firstTermId: string;
@@ -16,16 +22,17 @@ export interface PresenceMemberHistory {
 export interface PresenceOccasionFact {
   startsAt: Date;
   openedAt: Date | null;
-  status: "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
+  status: OccasionStatus;
   committeeId: string | null;
   newMembersOnly: boolean;
-  checkInStatus: "APPROVED" | "PENDING" | "REJECTED" | "CANCELLED" | "EXCUSED" | null;
+  checkInStatus: CheckInStatus | null;
   attendanceExtent?: AttendanceExtent | null;
 }
 
 /** El bono es fijo por semana; nunca multiplica asistencias ni premios de retos. */
 export function presenceBonusFor(streakWeeks: number): number {
-  return streakWeeks < 2 ? 0 : streakWeeks < 4 ? streakWeeks : 5;
+  if (streakWeeks < 2) return 0;
+  return streakWeeks < 4 ? streakWeeks : 5;
 }
 
 function statusAt(member: PresenceMemberHistory, at: Date): MembershipStatus {
@@ -72,10 +79,7 @@ const publicationDeadline = (week: WeekScope, row: PresenceOccasionFact) =>
 function wasAttended({ member, now }: WeekScope, row: PresenceOccasionFact): boolean {
   return (
     row.checkInStatus !== null &&
-    isCompleteAttendance({
-      status: row.checkInStatus,
-      attendanceExtent: row.attendanceExtent === undefined ? "FULL" : row.attendanceExtent,
-    }) &&
+    isCompleteAttendance({ ...row, status: row.checkInStatus }) &&
     row.startsAt <= now &&
     (!member || statusAt(member, row.startsAt) !== "ON_LEAVE")
   );
@@ -110,7 +114,7 @@ function couldBeMissed(week: WeekScope, row: PresenceOccasionFact): boolean {
   );
 }
 
-/** Las ocasiones publicables que empezaron entre `from` y `to`, dentro de los días del término. */
+/** Las ocasiones publicables que empezaron entre `from` y `to`, sin pasar del fin del término. */
 function factsBetween(
   occasions: readonly PresenceOccasionFact[],
   term: PresenceTerm,
@@ -121,7 +125,6 @@ function factsBetween(
     (row) =>
       row.startsAt >= from &&
       row.startsAt < to &&
-      row.startsAt >= atHourIn(APP_TIME_ZONE, term.startsOn, 0) &&
       dayKeyFor(row.startsAt) <= term.endsOn &&
       row.status !== "DRAFT" &&
       row.status !== "CANCELLED",
@@ -204,7 +207,7 @@ export function presenceStreakFromFacts(input: {
       notice24hEffectiveAt: input.notice24hEffectiveAt ?? null,
       now,
     };
-    const facts = factsBetween(occasions, term, from, to);
+    const facts = factsBetween(occasions, term, from > start ? from : start, to);
     const attended = facts.filter((row) => wasAttended(week, row));
     const invited = facts.filter((row) => wasInvited(week, row));
     const onLeave = member !== null && onLeaveDuring(member, from, to);
