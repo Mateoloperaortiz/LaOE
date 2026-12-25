@@ -89,7 +89,7 @@ export async function AddPanel({
   const searched = q.length >= MIN_QUERY;
   const [candidates, roles, max] = await Promise.all([
     searched && termId ? searchEligibleMembers(committeeId, termId, q) : [],
-    canDirect ? listCommitteeRoles() : [],
+    canDirect ? listCommitteeRoles() : null,
     requireConfig("committees.max"),
   ]);
   return (
@@ -144,7 +144,7 @@ export async function AddPanel({
   );
 }
 
-/** `roles` llega vacío si el actor no puede dar cargos: la persona entra como miembro. */
+/** Sin `roles`, la persona entra como miembro. */
 function AddForm({
   slug,
   q,
@@ -154,14 +154,14 @@ function AddForm({
   slug: string;
   q: string;
   candidate: EligibleMember;
-  roles: CommitteeRoleRow[];
+  roles: CommitteeRoleRow[] | null;
 }) {
   return (
     <ActionForm action={addMemberAction} className="flex flex-col gap-3">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="personId" value={candidate.id} />
       <input type="hidden" name="q" value={q} />
-      {roles.length > 0 ? (
+      {roles ? (
         <RoleBoxes prefix={`agregar-${candidate.id}`} roles={roles} current={[]} canDirect />
       ) : null}
       <div>

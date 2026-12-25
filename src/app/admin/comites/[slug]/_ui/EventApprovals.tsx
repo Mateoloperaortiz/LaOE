@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { listEditionsByCommittee } from "@/modules/events";
 import {
   approvalStatusLabel,
@@ -33,7 +34,7 @@ export async function EventApprovals({
   budgetId: string;
 }) {
   const editions = await listEditionsByCommittee(committee.id);
-  const [titulo, evento, fecha, edicion, descripcion, pedir] = tList("T-2299");
+  const [titulo, , , edicion, , pedir] = tList("T-2299");
   return (
     <section aria-labelledby="avales-comite" className="flex flex-col gap-3">
       <h3 id="avales-comite" className="text-display-md">
@@ -53,21 +54,19 @@ export async function EventApprovals({
         <AdminFormBody>
           <input type="hidden" name="slug" value={committee.slug} />
           <input type="hidden" name="budgetId" value={budgetId} />
-          <TextField id="aval-title" label={evento} name="title" required />
-          <TextField id="aval-eventOn" label={fecha} name="eventOn" type="date" required />
-          <SelectField
-            id="aval-editionId"
-            label={edicion}
-            name="editionId"
-            defaultValue=""
-            blank="—"
-            options={editions.map((item) => ({
-              value: item.id,
-              label: `${item.eventName} · ${item.name}`,
-            }))}
-          />
-          <TextAreaField id="aval-description" label={descripcion} name="description" rows={3} />
-          <RiskFields prefix="aval" />
+          <EventFields prefix="aval">
+            <SelectField
+              id="aval-editionId"
+              label={edicion}
+              name="editionId"
+              defaultValue=""
+              blank="—"
+              options={editions.map((item) => ({
+                value: item.id,
+                label: `${item.eventName} · ${item.name}`,
+              }))}
+            />
+          </EventFields>
           <AdminSubmitButton type="submit" className="boton-secundario self-start">
             {pedir}
           </AdminSubmitButton>
@@ -104,8 +103,6 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
   const detail = await getEventApprovalDetail(item.id);
   const note = detail?.entries.findLast((entry) => entry.kind === "RETURNED")?.note;
   const [devuelto, enviar, , corregir] = tList("T-5109");
-  const [, evento, fecha, , descripcion] = tList("T-2299");
-  const prefix = `version-${item.id}`;
   return (
     <div className="flex w-full flex-col gap-2 rounded-xl border-2 border-borde p-3">
       <p className="m-0">{devuelto}</p>
@@ -116,33 +113,7 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
           <AdminFormBody>
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="approvalId" value={item.id} />
-            <TextField
-              id={`${prefix}-title`}
-              label={evento}
-              name="title"
-              required
-              defaultValue={item.title}
-            />
-            <TextField
-              id={`${prefix}-eventOn`}
-              label={fecha}
-              name="eventOn"
-              type="date"
-              required
-              defaultValue={item.eventOn}
-            />
-            <TextAreaField
-              id={`${prefix}-description`}
-              label={descripcion}
-              name="description"
-              rows={3}
-              defaultValue={item.description}
-            />
-            <RiskFields
-              prefix={prefix}
-              level={item.riskLevel}
-              justification={item.riskJustification}
-            />
+            <EventFields prefix={`version-${item.id}`} item={item} />
             <AdminSubmitButton type="submit" className="boton-secundario self-start">
               {enviar}
             </AdminSubmitButton>
@@ -153,16 +124,49 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
   );
 }
 
-/** El semáforo que declara el comité, con su porqué. */
-function RiskFields({
+/** Lo que lleva un aval, al pedirlo y al corregir `item`; `children` va después de la fecha. */
+function EventFields({
   prefix,
-  level = null,
-  justification = "",
+  item,
+  children,
 }: {
   prefix: string;
-  level?: EventApprovalListRow["riskLevel"];
-  justification?: string;
+  item?: EventApprovalListRow;
+  children?: ReactNode;
 }) {
+  const [, evento, fecha, , descripcion] = tList("T-2299");
+  return (
+    <>
+      <TextField
+        id={`${prefix}-title`}
+        label={evento}
+        name="title"
+        required
+        defaultValue={item?.title}
+      />
+      <TextField
+        id={`${prefix}-eventOn`}
+        label={fecha}
+        name="eventOn"
+        type="date"
+        required
+        defaultValue={item?.eventOn}
+      />
+      {children}
+      <TextAreaField
+        id={`${prefix}-description`}
+        label={descripcion}
+        name="description"
+        rows={3}
+        defaultValue={item?.description}
+      />
+      <RiskFields prefix={prefix} item={item} />
+    </>
+  );
+}
+
+/** El semáforo que declara el comité, con su porqué. */
+function RiskFields({ prefix, item }: { prefix: string; item: EventApprovalListRow | undefined }) {
   const [riesgo, porQue] = tList("T-5103");
   return (
     <>
@@ -172,14 +176,14 @@ function RiskFields({
           name="riskLevel"
           required
           className={inputClass}
-          defaultValue={level ?? ""}
+          defaultValue={item?.riskLevel ?? ""}
         >
           <option value="" disabled>
             —
           </option>
-          {RISK_LEVELS.map((item) => (
-            <option key={item} value={item}>
-              {riskLevelLabel(item)}
+          {RISK_LEVELS.map((level) => (
+            <option key={level} value={level}>
+              {riskLevelLabel(level)}
             </option>
           ))}
         </select>
@@ -192,7 +196,7 @@ function RiskFields({
         minLength={2}
         maxLength={1000}
         rows={2}
-        defaultValue={justification}
+        defaultValue={item?.riskJustification ?? ""}
       />
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-5104")}</p>
     </>
