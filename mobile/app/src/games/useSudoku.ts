@@ -126,9 +126,9 @@ export function useSudoku(onSessionExpired: () => void) {
     assisted,
     setAssisted,
     pencil,
-    togglePencil: () => setBoard(board && { ...board, pencil: !pencil }),
+    togglePencil: () => setBoard((current) => current && { ...current, pencil: !current.pencil }),
     selected,
-    setSelected: (cell: number) => setBoard(board && { ...board, selected: cell }),
+    setSelected: (cell: number) => setBoard((current) => current && { ...current, selected: cell }),
     editable:
       board !== null && !locked && !isSudokuCellLocked(board.play, board.run.givens, selected),
     act,

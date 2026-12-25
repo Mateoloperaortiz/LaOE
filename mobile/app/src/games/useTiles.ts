@@ -1,7 +1,6 @@
 import { game2048Finished } from "@domain/participation/components/game2048-resume";
 import {
   applyGame2048Move,
-  GAME2048_MAX_MOVES,
   GAME2048_RULES_VERSION,
   newGame2048,
   replayGame2048,
@@ -31,7 +30,7 @@ export type TilesGame = ReturnType<typeof useTiles>;
 
 function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
   const moves = typeof saved === "string" ? saved : "";
-  const state = moves.length <= GAME2048_MAX_MOVES ? replayGame2048(run.seed, moves) : null;
+  const state = replayGame2048(run.seed, moves);
   return {
     run,
     state: state ?? newGame2048(run.seed),

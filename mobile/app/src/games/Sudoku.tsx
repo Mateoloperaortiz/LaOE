@@ -95,7 +95,7 @@ function OpenBoard({ game, board }: { game: SudokuGame; board: SudokuBoard }) {
         {tList("T-2683")[assisted ? 1 : 0]}
       </Label>
       <Label>{t("T-2702", { n: sudokuEmptyCells(board.play.values) })}</Label>
-      <SudokuGrid board={board} selected={game.selected} select={game.setSelected} />
+      <SudokuGrid board={board} select={game.setSelected} />
     </>
   );
 }
