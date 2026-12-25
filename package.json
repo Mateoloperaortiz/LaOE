@@ -93,7 +93,7 @@
     "@types/web-push": "^3.6.4",
     "@zxing/library": "^0.23.0",
     "babel-plugin-react-compiler": "1.0.0",
-    "dependency-cruiser": "^18.2.0",
+    "dependency-cruiser": "^18.9.1",
     "drizzle-kit": "^0.31.10",
     "esbuild": "0.28.2",
     "knip": "^6.34.0",
