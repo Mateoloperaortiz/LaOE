@@ -43,16 +43,14 @@ export async function seedAdminDetails(): Promise<AdminDetails> {
   const admin = await adminPerson();
   const [pixel] = await db.select().from(committee).where(eq(committee.slug, "pixel"));
   if (!pixel) throw new Error("Faltan las referencias sintéticas del E2E");
-  const template = {
-    id: await seedEmailTemplate(prefix, {
-      name: prefix,
-      subject: "Prueba de diseño",
-      body: "Texto sintético de la plantilla.",
-    }),
-  };
-  const audience = { id: await seedSegment(prefix) };
-  const mail = { id: await seedCampaign(prefix, template.id, audience.id) };
-  const org = { id: await seedOrganization(prefix, "OTHER") };
+  const templateId = await seedEmailTemplate(prefix, {
+    name: prefix,
+    subject: "Prueba de diseño",
+    body: "Texto sintético de la plantilla.",
+  });
+  const audienceId = await seedSegment(prefix);
+  const campaignId = await seedCampaign(prefix, templateId, audienceId);
+  const organizationId = await seedOrganization(prefix, "OTHER");
   const flow = await seedPipeline(
     prefix,
     "CUSTOM",
@@ -63,41 +61,35 @@ export async function seedAdminDetails(): Promise<AdminDetails> {
   await seedCard(
     flow.id,
     first(flow.stages).id,
-    { organizationId: org.id },
+    { organizationId },
     { title: "Tarjeta de prueba con un título largo para revisar el ajuste de líneas" },
   );
-  const group = { id: await seedWorkGroup(current.id, prefix, { kind: "GAP" }) };
-  const call = {
-    id: await seedCall(current.id, group.id, {
-      title: prefix,
-      opensAt: new Date(Date.now() - 86_400_000),
-      closesAt: new Date(Date.now() + 7 * 86_400_000),
-      status: "DRAFT",
-    }),
-  };
-  const questionnaire = {
-    id: await seedForm(prefix, {
-      title: prefix,
-      status: "DRAFT",
-      actions: {},
-      fields: [
-        {
-          key: "motivacion",
-          type: "TEXT",
-          label:
-            "Una pregunta con un texto extenso para revisar la disposición de sus acciones en celular",
-          required: true,
-        },
-        { key: "comentario", type: "TEXTAREA", label: "Comentario adicional", required: false },
-      ],
-    }),
-  };
-  const permanent = { id: await seedEvent(prefix, prefix) };
-  const edition = {
-    id: await seedEdition(permanent.id, prefix, prefix, {
-      startsAt: new Date(Date.now() + 86_400_000),
-    }),
-  };
+  const groupId = await seedWorkGroup(current.id, prefix, { kind: "GAP" });
+  const callId = await seedCall(current.id, groupId, {
+    title: prefix,
+    opensAt: new Date(Date.now() - 86_400_000),
+    closesAt: new Date(Date.now() + 7 * 86_400_000),
+    status: "DRAFT",
+  });
+  const formId = await seedForm(prefix, {
+    title: prefix,
+    status: "DRAFT",
+    actions: {},
+    fields: [
+      {
+        key: "motivacion",
+        type: "TEXT",
+        label:
+          "Una pregunta con un texto extenso para revisar la disposición de sus acciones en celular",
+        required: true,
+      },
+      { key: "comentario", type: "TEXTAREA", label: "Comentario adicional", required: false },
+    ],
+  });
+  const eventId = await seedEvent(prefix, prefix);
+  const editionId = await seedEdition(eventId, prefix, prefix, {
+    startsAt: new Date(Date.now() + 86_400_000),
+  });
   const activity = await seedOccasion(current.id, {
     publicId: randomBytes(5).toString("hex"),
     title: prefix,
@@ -107,24 +99,24 @@ export async function seedAdminDetails(): Promise<AdminDetails> {
     checkInClosesAt: new Date(Date.now() + 3_600_000),
     status: "OPEN",
   });
-  const pdf = { id: await seedDocument(prefix, { version: "Versión de prueba, texto libre" }) };
+  const documentId = await seedDocument(prefix, { version: "Versión de prueba, texto libre" });
   const routes = [
-    `/admin/campanas/${mail.id}`,
+    `/admin/campanas/${campaignId}`,
     `/admin/comites/${pixel.slug}`,
     `/admin/comites/${pixel.slug}/permanencia`,
-    `/admin/convocatorias/${call.id}`,
-    `/admin/documentos/${pdf.id}`,
-    `/admin/eventos/${permanent.id}/ediciones`,
-    `/admin/eventos/${permanent.id}/ediciones/${edition.id}/inscritos`,
-    `/admin/formularios/${questionnaire.id}`,
-    `/admin/formularios/${questionnaire.id}/respuestas`,
+    `/admin/convocatorias/${callId}`,
+    `/admin/documentos/${documentId}`,
+    `/admin/eventos/${eventId}/ediciones`,
+    `/admin/eventos/${eventId}/ediciones/${editionId}/inscritos`,
+    `/admin/formularios/${formId}`,
+    `/admin/formularios/${formId}/respuestas`,
     `/admin/ocasiones/${activity.id}`,
     `/admin/ocasiones/${activity.id}/anfitrion`,
-    `/admin/organizaciones/${org.id}`,
-    `/admin/permanencia/grupos/${group.id}`,
+    `/admin/organizaciones/${organizationId}`,
+    `/admin/permanencia/grupos/${groupId}`,
     `/admin/personas/${admin.id}`,
     `/admin/pipelines/${flow.id}`,
-    `/admin/plantillas/${template.id}`,
+    `/admin/plantillas/${templateId}`,
   ];
   return { routes, pipelineId: flow.id };
 }

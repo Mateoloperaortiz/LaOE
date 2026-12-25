@@ -11,13 +11,13 @@ import {
   seedCommittee,
   seedCommitteeMembership,
   seedConsent,
-  seedMembership,
+  seedMember,
   seedOccasion,
-  seedPerson,
 } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { holdPost } from "./hold-post";
 import { currentTerm } from "./identities";
 import { openAs, signInWithCode } from "./sessions";
 
@@ -28,14 +28,22 @@ let personId: string;
 let committeeIds: string[];
 const prefix = `e2e-solicitud-ux-${randomBytes(4).toString("hex")}`;
 
+/** Deja la sesión vencida: sin cookie responde el proxy; con una inválida, el guard de la ruta. */
+async function expireSession(context: BrowserContext, missingCookie: boolean): Promise<void> {
+  await context.clearCookies();
+  if (missingCookie) return;
+  const session = cookies.find((cookie) => cookie.name === "oe_sesion");
+  if (!session) throw new Error("No se creó la sesión sintética");
+  await context.addCookies([{ ...session, value: "sesion-sintetica-vencida" }]);
+}
+
 test.beforeEach(async ({ browser }) => {
   const current = await currentTerm();
-  personId = await seedPerson(`${prefix}@eafit.edu.co`, {
+  personId = await seedMember(`${prefix}@eafit.edu.co`, {
     firstName: "Solicitud",
     lastName: "UX",
     source: "E2E",
   });
-  await seedMembership(personId, current.id);
   // ADR-048: sin autorización viva no se entra a Mi OE; esta suite prueba solicitudes, no la pantalla.
   await seedConsent(personId);
   const active: string[] = [];
@@ -218,25 +226,13 @@ test("el envío bloquea cambios y dobles envíos y permite retirar la solicitud"
   const reason = `${prefix} motivo de prueba`;
   await form.getByLabel(t("T-880"), { exact: true }).fill(reason);
   await form.getByLabel(t("T-881")).fill(E2E_TERM.endsOn);
-  let release = () => {};
-  let started = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const requestStarted = new Promise<void>((resolve) => {
-    started = resolve;
-  });
   let postCount = 0;
-  await page.route("**/app/solicitudes**", async (route) => {
-    if (route.request().method() === "POST") {
-      postCount++;
-      started();
-      await gate;
-    }
-    await route.continue();
+  page.on("request", (sent) => {
+    if (sent.method() === "POST" && sent.url().includes("/app/solicitudes")) postCount += 1;
   });
+  const { started, release } = await holdPost(page, "**/app/solicitudes**");
   await form.getByRole("button", { name: t("T-893"), exact: true }).click();
-  await requestStarted;
+  await started;
   try {
     await expect(form.getByLabel(t("T-880"), { exact: true })).toBeDisabled();
     await expect(form.getByRole("button", { name: t("T-1583") })).toBeDisabled();
@@ -264,19 +260,13 @@ test("una sesión vencida vuelve al ingreso sin crear solicitudes", async ({ pag
     .select({ id: request.id })
     .from(request)
     .where(eq(request.personId, personId));
-  // Sin cookie verifica el proxy; una cookie inválida deja pasar al guard de la Server Action.
   for (const missingCookie of [true, false]) {
     await context.addCookies(cookies);
     await page.goto("/app/solicitudes?tipo=licencia");
     const form = page.getByRole("form", { name: t("T-1593") });
     await form.getByLabel(t("T-880"), { exact: true }).fill(`${prefix} sin sesión válida`);
     await form.getByLabel(t("T-881")).fill(E2E_TERM.endsOn);
-    await context.clearCookies();
-    if (!missingCookie) {
-      const session = cookies.find((cookie) => cookie.name === "oe_sesion");
-      if (!session) throw new Error("No se creó la sesión sintética");
-      await context.addCookies([{ ...session, value: "sesion-sintetica-vencida" }]);
-    }
+    await expireSession(context, missingCookie);
     await form.getByRole("button", { name: t("T-893"), exact: true }).click();
     await expect(page).toHaveURL(
       (url) =>
@@ -307,12 +297,7 @@ test("Ajustes con sesión vencida vuelve al ingreso sin cambiar datos", async ({
     const form = page.locator("form").filter({ has: page.getByLabel(t("T-404"), { exact: true }) });
     await form.getByLabel(t("T-404"), { exact: true }).fill("+573001234567");
     await form.getByRole("textbox", { name: t("T-4100"), exact: true }).fill("00 11 22 33");
-    await context.clearCookies();
-    if (!missingCookie) {
-      const session = cookies.find((cookie) => cookie.name === "oe_sesion");
-      if (!session) throw new Error("No se creó la sesión sintética");
-      await context.addCookies([{ ...session, value: "sesion-sintetica-vencida" }]);
-    }
+    await expireSession(context, missingCookie);
     await form.getByRole("button", { name: t("T-253"), exact: true }).click();
     await expect(page).toHaveURL(
       (url) => url.pathname === "/ingresar" && url.searchParams.get("next") === "/app/ajustes",
@@ -348,12 +333,7 @@ test("Mis datos con sesión vencida lleva al ingreso sin descargar nada, y de vu
     await context.addCookies(cookies);
     await page.goto("/app/ajustes#privacidad");
     await expect(link).toBeVisible();
-    await context.clearCookies();
-    if (!missingCookie) {
-      const session = cookies.find((cookie) => cookie.name === "oe_sesion");
-      if (!session) throw new Error("No se creó la sesión sintética");
-      await context.addCookies([{ ...session, value: "sesion-sintetica-vencida" }]);
-    }
+    await expireSession(context, missingCookie);
     await link.click();
     await expect(page).toHaveURL(
       (url) =>

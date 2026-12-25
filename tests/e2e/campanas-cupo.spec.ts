@@ -1,7 +1,6 @@
 import { expect } from "@playwright/test";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
 import { appConfig, auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -15,7 +14,7 @@ import {
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./identities";
+import { adminPerson, memberPerson } from "./identities";
 
 // El cupo de correo (ADR-116): una campaña en curso con un destinatario pendiente y un corte por
 // cuota vigente. La campaña dice cuántos faltan, por qué esperan y hasta cuándo; la pantalla del
@@ -41,35 +40,25 @@ interface Sembrado {
 }
 
 async function sembrar(): Promise<Sembrado> {
-  const db = getDb();
-  const people = await db
-    .select({ id: person.id, email: person.email })
-    .from(person)
-    .where(inArray(person.email, [E2E_EMAIL, E2E_MEMBER_EMAIL]));
-  const adminId = people.find((row) => row.email === E2E_EMAIL)?.id;
-  const memberId = people.find((row) => row.email === E2E_MEMBER_EMAIL)?.id;
-  if (!adminId || !memberId) throw new Error("Faltan las personas de la suite");
-  const template = {
-    id: await seedEmailTemplate(NOMBRE, {
-      name: NOMBRE,
-      subject: "Prueba del cupo",
-      body: "Texto sintético.",
-    }),
-  };
-  const audience = { id: await seedSegment(NOMBRE) };
+  const { id: adminId } = await adminPerson();
+  const { id: memberId } = await memberPerson();
+  const templateId = await seedEmailTemplate(NOMBRE, {
+    name: NOMBRE,
+    subject: "Prueba del cupo",
+    body: "Texto sintético.",
+  });
+  const audienceId = await seedSegment(NOMBRE);
   const at = new Date(Date.now() - 10 * 60_000);
   at.setUTCSeconds(0, 0);
   const until = new Date(at.getTime() + 6 * 3_600_000);
-  const row = {
-    id: await seedCampaign(NOMBRE, template.id, audience.id, {
-      status: "SENDING",
-      scheduledAt: at,
-      startedAt: at,
-      totalCount: 2,
-      sentCount: 1,
-    }),
-  };
-  await seedCampaignRecipients(row.id, [
+  const campaignId = await seedCampaign(NOMBRE, templateId, audienceId, {
+    status: "SENDING",
+    scheduledAt: at,
+    startedAt: at,
+    totalCount: 2,
+    sentCount: 1,
+  });
+  await seedCampaignRecipients(campaignId, [
     { personId: adminId, status: "SENT", sentAt: at },
     { personId: memberId, status: "PENDING" },
   ]);
@@ -81,7 +70,7 @@ async function sembrar(): Promise<Sembrado> {
   };
   await seedConfig(CUT_KEY, cut);
   return {
-    campaignId: row.id,
+    campaignId,
     adminId,
     at,
     until,

@@ -3,11 +3,12 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
 import { processMedia } from "@/modules/content/domain/media-process";
-import { document as documentTable, mediaAsset } from "@/modules/content/schema";
+import { mediaAsset } from "@/modules/content/schema";
 import { onboardingProgress } from "@/modules/crm/schema";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
+import { deferred } from "../helpers/locks";
 import {
   SAMPLE_LONG_ARTICLE_TITLE,
   sampleArticlesJson,
@@ -45,13 +46,10 @@ test.describe("como admin", () => {
     page,
   }) => {
     let attempts = 0;
-    let finishFirst = () => {};
-    const firstResponse = new Promise<void>((resolve) => {
-      finishFirst = resolve;
-    });
+    const firstResponse = deferred<void>();
     await page.route("**/api/documentos/presign", async (route) => {
       attempts += 1;
-      if (attempts === 1) await firstResponse;
+      if (attempts === 1) await firstResponse.promise;
       await route.fulfill({ status: 503, json: { error: "Subida de prueba interrumpida." } });
     });
     await page.goto("/admin/documentos?q=conservar");
@@ -73,7 +71,7 @@ test.describe("como admin", () => {
       await expect(panel.getByLabel(tList("T-494")[3])).toBeDisabled();
       await expect(submit).toBeDisabled();
     } finally {
-      finishFirst();
+      firstResponse.resolve();
     }
     await expect(panel.getByRole("alert")).toHaveText("Subida de prueba interrumpida.");
     await expect(panel.getByLabel(tList("T-494")[0])).toHaveValue("e2e-Conservar documento");
@@ -188,7 +186,6 @@ test.describe("como admin", () => {
   });
 
   test("sube un PDF, carga los artículos desde el JSON y lo publica", async ({ page }) => {
-    await getDb().delete(documentTable).where(eq(documentTable.title, titulo));
     await page.goto("/admin/documentos");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-425")[0]);
     await sinViolaciones(page);
@@ -262,7 +259,6 @@ test.describe("como admin", () => {
     browser,
   }) => {
     test.setTimeout(120_000);
-    await getDb().delete(documentTable).where(eq(documentTable.title, tituloV2));
     await page.goto("/admin/medios");
     await page.getByRole("link", { name: t("T-356"), exact: true }).click();
     await page.getByLabel(t("T-365")).selectOption("PRIVATE");

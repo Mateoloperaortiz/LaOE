@@ -1,30 +1,20 @@
-import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { pendingCandidacies, requestCandidacyAs } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedCommittee,
-  seedConsent,
-  seedCredential,
-  seedMember,
-} from "../factories";
+import { seedAppointment, seedCommittee, seedMember } from "../factories";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
+import { seedAccount } from "./sessions";
+import { pasarStepUp } from "./stepup";
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
 
 test("GH prepara una consulta y contrasta una respuesta sin decidir la postulación", async ({
   page,
 }) => {
-  const term = await getCurrentTerm();
-  if (!term) throw new Error("Falta el semestre de pruebas");
-  const email = "vp-revision@ensayo.example";
-  const password = randomBytes(18).toString("base64url");
-  const vp = await seedMember(email);
-  await seedCredential(vp, password);
-  await seedConsent(vp);
-  await seedAppointment(vp, term.id, "VP_GH");
+  const term = await currentTerm();
+  const vp = await seedAccount("vp-revision@ensayo.example");
+  await seedAppointment(vp.personId, term.id, "VP_GH");
   const personId = await seedMember("aspirante@ensayo.example", {
     firstName: "Aspirante",
     lastName: "Ficticio",
@@ -36,9 +26,8 @@ test("GH prepara una consulta y contrasta una respuesta sin decidir la postulaci
   );
   const target = `/admin/avales?postulacion=${id}`;
   await page.goto(`/ingresar?next=${encodeURIComponent(target)}`);
-  await page.getByLabel(t("T-042")).fill(email);
-  await page.getByLabel(t("T-2094"), { exact: true }).fill(password);
-  await page.getByRole("button", { name: t("T-2095"), exact: true }).click();
+  await page.getByLabel(t("T-042")).fill(vp.email);
+  await pasarStepUp(page, vp.password);
   await page.getByText(t("T-5760"), { exact: true }).click();
   const field = page.getByLabel(t("T-5763"), { exact: true });
   await field.fill("Correo de alguien@ensayo.example");

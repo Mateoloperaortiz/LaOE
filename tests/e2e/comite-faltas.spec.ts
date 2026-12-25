@@ -1,11 +1,11 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { person, sanction } from "@/modules/people/schema";
+import { sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_LEAVE_EMAIL, seedHomeRole } from "./identities";
+import { E2E_LEAVE_EMAIL, personByEmail, seedHomeRole } from "./identities";
 
 // La dirección de un comité registra una falta desde su página de permanencia (Regl. art. 69 par.
 // 2; ADR-060 y ADR-112). El miembro de pruebas recibe por SQL el cargo de Gestión Humana de su
@@ -30,11 +30,7 @@ interface Scenario {
 /** Da al miembro de pruebas el cargo de Gestión Humana de su comité base y ubica a quien va a sancionar. */
 async function seedDirector(): Promise<Scenario> {
   const { home, termId, memberId: directorId } = await seedHomeRole("GESTION_HUMANA");
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_LEAVE_EMAIL));
-  if (!member) throw new Error("Falta quien va a ser sancionado");
+  const member = await personByEmail(E2E_LEAVE_EMAIL);
   return {
     slug: home.slug,
     committeeId: home.id,

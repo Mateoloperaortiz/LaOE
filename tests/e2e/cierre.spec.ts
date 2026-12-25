@@ -1,39 +1,19 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { termStanding } from "@/modules/participation/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_CLOSING_TERM } from "./identities";
+import { E2E_CLOSING_TERM, termByCode } from "./identities";
 
-// Cierre de puntos como ADMIN (ADR-035) sobre el término de pruebas que el global-setup reinicia en
-// cada corrida; nunca sobre el término actual.
+// Cierre de puntos como ADMIN (ADR-035) sobre el término de pruebas que siembra el global-setup;
+// nunca sobre el término actual.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
-
-let termId = "";
-
-test.beforeEach(async () => {
-  const db = getDb();
-  const [row] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_CLOSING_TERM));
-  if (!row) throw new Error("sin término de pruebas");
-  termId = row.id;
-});
-
-test.beforeEach(async () => {
-  // Un fallo posterior al cierre no puede dejar cerrado el término al reintentar.
-  await getDb().transaction(async (tx) => {
-    await tx.update(term).set({ pointsClosedAt: null }).where(eq(term.id, termId));
-    await tx.delete(termStanding).where(eq(termStanding.termId, termId));
-  });
-});
 
 test("GH ve las asambleas del término y cierra los puntos con el standing congelado", async ({
   page,
 }) => {
+  const { id: termId } = await termByCode(E2E_CLOSING_TERM);
   await page.goto("/admin/asambleas");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     t("T-637", { término: E2E_TERM.code }),

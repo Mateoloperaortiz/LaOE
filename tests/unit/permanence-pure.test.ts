@@ -1754,15 +1754,15 @@ describe("ventana, avisos y distribución", () => {
 
   it("tras aplicar el cierre avisa el resultado durante un mes y nada más", () => {
     const closedAt = new Date("2026-12-10T15:00:00Z");
-    const CLOSED_TERM = { ...TERM, pointsClosedAt: closedAt, permanenceClosedAt: closedAt };
-    const closedFacts = facts({ rules: generalRules(), term: CLOSED_TERM });
+    const closedTerm = { ...TERM, pointsClosedAt: closedAt, permanenceClosedAt: closedAt };
+    const closedFacts = facts({ rules: generalRules(), term: closedTerm });
     const result = computePerson(closedFacts, person(), closedAt);
     const soon = new Date("2026-12-20T15:00:00Z");
     expect(
-      noticesFor(CLOSED_TERM, result, CONFIG, soon, { pendingEvaluations: 3, isEvaluator: true }),
+      noticesFor(closedTerm, result, CONFIG, soon, { pendingEvaluations: 3, isEvaluator: true }),
     ).toEqual([{ kind: "TERM_CLOSED", values: { término: "2026-2" } }]);
     const later = new Date("2027-02-01T15:00:00Z");
-    expect(noticesFor(CLOSED_TERM, result, CONFIG, later)).toEqual([]);
+    expect(noticesFor(closedTerm, result, CONFIG, later)).toEqual([]);
   });
 
   it("resume la distribución de estados", () => {
@@ -1999,8 +1999,8 @@ describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23
       achieved: 0,
       detail: { type: "CHECKIN_RATE", held: 0, rate: 0 },
     });
-    const CLOSED_TERM = { ...TERM, permanenceClosedAt: NOW };
-    expect(rateOf([meeting("r1")], excusedOnly, CLOSED_TERM)).toMatchObject({
+    const closedTerm = { ...TERM, permanenceClosedAt: NOW };
+    expect(rateOf([meeting("r1")], excusedOnly, closedTerm)).toMatchObject({
       achieved: 0,
       remaining: 0,
       detail: { type: "CHECKIN_RATE", held: 0, rate: 0 },

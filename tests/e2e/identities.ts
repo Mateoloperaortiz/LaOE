@@ -21,14 +21,16 @@ export const E2E_CLOSING_EMAIL = "e2e-cierre@eafit.edu.co";
 /** Miembro desechable que pide una licencia desde Mi OE; activo en el término actual. */
 export const E2E_LEAVE_EMAIL = "e2e-licencia@eafit.edu.co";
 
-/** El semestre vigente de la base E2E. */
-export async function currentTerm() {
-  const [row] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!row) throw new Error("Falta el semestre sintético");
+export async function termByCode(code: string) {
+  const [row] = await getDb().select().from(term).where(eq(term.code, code));
+  if (!row) throw new Error(`Falta el semestre sintético ${code}`);
   return row;
 }
 
-async function personByEmail(email: string) {
+/** El semestre vigente de la base E2E. */
+export const currentTerm = () => termByCode(E2E_TERM.code);
+
+export async function personByEmail(email: string) {
   const [row] = await getDb().select().from(person).where(eq(person.email, email));
   if (!row) throw new Error(`Falta la persona sintética ${email}`);
   return row;

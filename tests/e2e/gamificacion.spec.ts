@@ -173,7 +173,6 @@ test("editor: una misión nacida en trivia guarda la hora de Colombia, se public
     admin.getByRole("heading", { level: 1, name: "e2e-Misión retitulada" }),
   ).toBeVisible();
   await expect(admin.getByLabel(tList("T-2504")[6])).toHaveValue(cierra);
-  await admin.context().close();
 });
 
 test("editor: un error al crear deja el formulario nuevo con lo escrito", async ({ browser }) => {
@@ -204,7 +203,6 @@ test("editor: un error al crear deja el formulario nuevo con lo escrito", async 
   // El formulario se remonta tras el error: el formato y las preguntas vuelven con el borrador.
   await admin.getByLabel(tList("T-2504")[0]).selectOption({ label: tList("T-2409")[1] });
   await expect(pregunta).toHaveValue("e2e-¿Dónde está la estatua?");
-  await admin.context().close();
 });
 
 test("evidencia: el miembro entrega texto e imagen y el admin la aprueba", async ({

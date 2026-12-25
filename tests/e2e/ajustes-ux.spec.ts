@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import sharp from "sharp";
 import { t, tList } from "@/shared/copy";
+import { deferred } from "../helpers/locks";
 import { sinViolaciones } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
@@ -19,13 +20,10 @@ test("la foto se revisa antes de subir, bloquea dobles envíos y conserva el arc
   page,
 }) => {
   let presigns = 0;
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const held = deferred<void>();
   await page.route("**/api/media/presign", async (route) => {
     presigns += 1;
-    await held;
+    await held.promise;
     await route.fulfill({
       status: 503,
       contentType: "application/json",
@@ -52,7 +50,7 @@ test("la foto se revisa antes de subir, bloquea dobles envíos y conserva el arc
   await expect(photo.getByRole("button", { name: t("T-1623"), exact: true })).toBeDisabled();
   await expect(photo.getByRole("button", { name: t("T-1620"), exact: true })).toBeDisabled();
   await photo.evaluate((form) => (form as HTMLFormElement).requestSubmit());
-  release();
+  held.resolve();
   await expect(photo.getByRole("alert")).toHaveText("Fallo temporal de prueba");
   expect(presigns).toBe(1);
   await expect(photo.getByText(/e2e-foto-reemplazada\.png/)).toBeVisible();
@@ -187,14 +185,11 @@ test("las preferencias conservan casillas tras error y guardado sin reinicio aut
   await announcements.setChecked(!originalAnnouncements);
   await points.setChecked(!originalPoints);
   let attempts = 0;
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const held = deferred<void>();
   await page.route("**/app/ajustes*", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     attempts += 1;
-    await held;
+    await held.promise;
     await route.fulfill({
       status: 503,
       contentType: "text/plain",
@@ -205,7 +200,7 @@ test("las preferencias conservan casillas tras error y guardado sin reinicio aut
   await expect.poll(() => attempts).toBe(1);
   await expect(announcements).toBeDisabled();
   await expect(points).toBeDisabled();
-  release();
+  held.resolve();
   const error = notifications.getByRole("alert");
   await expect(error).toHaveText(t("T-1629"));
   await expect(error).toBeFocused();

@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   revalidate: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next-navigation"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/modules/content", () => ({
   publishDocumentAs: state.publish,
   unpublishDocumentAs: state.unpublish,

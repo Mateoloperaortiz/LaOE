@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { changeMembershipStatusAs } from "@/modules/people";
 import { appointment, membership } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { leaveUntilSoon, seedAppointment, seedMembership, seedPerson } from "../factories";
+import { leaveUntilSoon, seedAppointment, seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
@@ -52,12 +52,11 @@ test("la Presidencia administra el inventario mientras no hay VP activa", async 
 
   // Llega una VP activa: el inventario vuelve a ella y la Presidencia ya no lo administra. Sigue en
   // la Operación por sus avales (ADR-195), así que el inventario la manda a su vista de Mi OE.
-  const vp = await seedPerson(`e2e-vp-presidencia-${marca}@eafit.edu.co`, {
+  const vp = await seedMember(`e2e-vp-presidencia-${marca}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
     lastName: `Sintética ${marca}`,
     source: "E2E",
   });
-  await seedMembership(vp, current.id);
   await seedAppointment(vp, current.id, "VP_ADMIN");
   await page.goto("/admin/inventario");
   await expect(page).toHaveURL(/\/app\/inventario$/);

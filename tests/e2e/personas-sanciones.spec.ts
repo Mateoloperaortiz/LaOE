@@ -4,13 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedCommittee,
-  seedCommitteeMembership,
-  seedMembership,
-  seedPerson,
-} from "../factories";
+import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
@@ -27,12 +21,11 @@ const REASON = "e2e-La junta revisó los descargos y levantó la sanción";
 async function sancionable() {
   const current = await currentTerm();
   const comite = await seedCommittee(`e2e-faltas-${marca}`, `Comité Faltas ${marca}`);
-  const target = await seedPerson(`e2e-sancionable-${marca}@eafit.edu.co`, {
+  const target = await seedMember(`e2e-sancionable-${marca}@eafit.edu.co`, {
     firstName: "Persona",
     lastName: `Sancionable ${marca}`,
     source: "E2E",
   });
-  await seedMembership(target, current.id);
   await seedCommitteeMembership(target, comite, current.id);
   return { termId: current.id, target, name: `Persona Sancionable ${marca}` };
 }

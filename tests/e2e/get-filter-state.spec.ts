@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { t } from "@/shared/copy";
-import { seedCommittee, seedCommitteeMembership, seedMembership, seedPerson } from "../factories";
+import { seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
+import { deferred } from "../helpers/locks";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 
@@ -78,14 +79,8 @@ test.describe("filtro público", () => {
     const firstResult = page.getByRole("heading", { name: first.name, exact: true });
     const secondResult = page.getByRole("heading", { name: second.name, exact: true });
     const marker = await markDocument(page);
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let markStarted = () => {};
-    const started = new Promise<void>((resolve) => {
-      markStarted = resolve;
-    });
+    const held = deferred<void>();
+    const started = deferred<void>();
     await page.route("**/comites?*", async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -94,8 +89,8 @@ test.describe("filtro público", () => {
         request.headers().rsc === "1" &&
         url.searchParams.get("q") === first.query
       ) {
-        markStarted();
-        await held;
+        started.resolve();
+        await held.promise;
       }
       await route.continue();
     });
@@ -103,13 +98,13 @@ test.describe("filtro público", () => {
     await input.fill(first.query);
     try {
       await submit.click();
-      await started;
+      await started.promise;
       await expect(form).toHaveAttribute("aria-busy", "true");
       await expect(input).toBeDisabled();
       await expect(submit).toBeDisabled();
       await expect(input).toHaveValue(first.query);
     } finally {
-      release();
+      held.resolve();
     }
     await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(first.query);
     await expect(firstResult).toBeAttached();
@@ -149,12 +144,11 @@ test.describe("directorio de miembros", () => {
       ["ZafiroEstado", true],
       ["CuarzoEstado", false],
     ] as const) {
-      const personId = await seedPerson(`e2e-estado-${lastName.toLowerCase()}@example.invalid`, {
+      const personId = await seedMember(`e2e-estado-${lastName.toLowerCase()}@example.invalid`, {
         firstName: "Aaaa sintética",
         lastName,
         source: "E2E",
       });
-      await seedMembership(personId, current.id);
       if (ownCommittee) await seedCommitteeMembership(personId, committeeId, current.id);
     }
     await page.goto("/app/personas");

@@ -1,10 +1,4 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { pipeline } from "@/modules/crm/schema";
-import { form } from "@/modules/forms/schema";
-import { otpChallenge } from "@/modules/identity/schema";
-import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
@@ -20,19 +14,6 @@ import { openAs, signInWithCode } from "./sessions";
 const PIPELINE = "e2e-Admisión";
 const FORM = "e2e-admision";
 const EMAIL = "e2e-postulante@eafit.edu.co";
-
-// Los cuatro pasos forman un único recorrido: un retry debe comenzar con la misma convocatoria
-// limpia, no continuar con pipelines duplicados o una persona que el intento anterior ya admitió.
-
-test.beforeEach(async () => {
-  await drenarOutbox();
-  await getDb().transaction(async (tx) => {
-    await tx.delete(form).where(eq(form.slug, FORM));
-    await tx.delete(pipeline).where(eq(pipeline.name, PIPELINE));
-    await tx.delete(person).where(eq(person.email, EMAIL));
-    await tx.delete(otpChallenge).where(eq(otpChallenge.email, EMAIL));
-  });
-});
 
 test("crear convocatoria, recibir postulación, admitir y entrar a Mi OE", async ({ browser }) => {
   test.setTimeout(120_000);

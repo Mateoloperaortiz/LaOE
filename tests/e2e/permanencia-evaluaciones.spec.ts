@@ -3,9 +3,8 @@ import { evaluateAs, grantManualCreditAs } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import {
   seedCommitteeMembership,
-  seedMembership,
+  seedMember,
   seedPermission,
-  seedPerson,
   seedRule,
   seedWorkGroup,
   seedWorkGroupMembership,
@@ -83,25 +82,23 @@ test.describe("miembro", () => {
 
   test.beforeEach(async () => {
     const { admin, member, current, home } = await ids();
-    const group = { id: await seedWorkGroup(current.id, "e2e-GAP evaluado", { kind: "GAP" }) };
-    const rule = {
-      id: await seedRule(current.id, "e2e-manual", {
-        scope: "COMMITTEE",
-        committeeId: home.id,
-        label: "e2e-Apoyo especial",
-        weight: 6,
-        computation: "MANUAL",
-      }),
-    };
-    await seedWorkGroupMembership(group.id, member.id);
+    const groupId = await seedWorkGroup(current.id, "e2e-GAP evaluado", { kind: "GAP" });
+    const ruleId = await seedRule(current.id, "e2e-manual", {
+      scope: "COMMITTEE",
+      committeeId: home.id,
+      label: "e2e-Apoyo especial",
+      weight: 6,
+      computation: "MANUAL",
+    });
+    await seedWorkGroupMembership(groupId, member.id);
     const actor = { personId: admin.id, ip: null };
     await evaluateAs(
       actor,
-      { groupId: group.id, personId: member.id, evaluation: "GOOD", note: "" },
+      { groupId, personId: member.id, evaluation: "GOOD", note: "" },
       { isAdmin: true },
     );
     await grantManualCreditAs(actor, {
-      ruleId: rule.id,
+      ruleId,
       personId: member.id,
       value: 4,
       reason: "e2e-Organizó la integración",
@@ -143,11 +140,10 @@ test.describe("líder", () => {
 
   test("pone un puntaje con observación y nombra al destacado del mes", async ({ page }) => {
     const { current, home } = await ids();
-    const director = await seedPerson("e2e-puntajes-direccion@example.test", {
+    const director = await seedMember("e2e-puntajes-direccion@example.test", {
       firstName: "Óscar",
       lastName: "E2E",
     });
-    await seedMembership(director, current.id);
     await seedCommitteeMembership(director, home.id, current.id, "GESTION_HUMANA");
 
     await page.goto(`/admin/comites/${slug}/permanencia`);

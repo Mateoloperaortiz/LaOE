@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { seedRule, seedTerm } from "../factories";
+import { deferred } from "../helpers/locks";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
@@ -39,22 +40,19 @@ test("GH completa dos criterios con un bono y el miembro ve el motivo en Mi OE",
     await panel.getByLabel(t("T-4861")).selectOption(member.id);
     await panel.getByRole("button", { name: t("T-4862") }).click();
   };
-  let finish = () => {};
-  const pending = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
+  const pending = deferred<void>();
   const preview = (url: URL) =>
     url.pathname === "/admin/permanencia/cumplimiento" &&
     url.searchParams.get("persona") === member.id;
   await page.route(preview, async (route) => {
-    await pending;
+    await pending.promise;
     await route.continue();
   });
   try {
     await choosePerson();
     await expect(close).toBeDisabled();
   } finally {
-    finish();
+    pending.resolve();
   }
   await expect(panel.getByRole("link", { name: t("T-4882") })).toBeVisible();
   await expect(close).toBeEnabled();

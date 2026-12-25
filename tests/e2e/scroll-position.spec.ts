@@ -3,15 +3,15 @@ import sharp from "sharp";
 import { t, tList } from "@/shared/copy";
 import {
   seedMediaAsset,
-  seedMembership,
+  seedMember,
   seedOccasion,
-  seedPerson,
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
 import { test } from "./fixtures";
+import { holdPost } from "./hold-post";
 import { adminPerson, currentTerm } from "./identities";
-import { expectNoPageJump, holdPost, trackScroll } from "./scroll-observer";
+import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -174,12 +174,11 @@ for (const width of [390, 1440]) {
     let lastPersonId = "";
     for (let index = 0; index < 12; index += 1) {
       const suffix = String(index).padStart(2, "0");
-      const personId = await seedPerson(`e2e-posicion-${suffix}@example.invalid`, {
+      const personId = await seedMember(`e2e-posicion-${suffix}@example.invalid`, {
         firstName: "Persona sintética",
         lastName: suffix,
         source: "E2E",
       });
-      await seedMembership(personId, current.id);
       // Mantener GOOD conserva el orden de las filas al guardar de nuevo.
       await seedWorkGroupMembership(groupId, personId, "GOOD", admin.id);
       lastPersonId = personId;

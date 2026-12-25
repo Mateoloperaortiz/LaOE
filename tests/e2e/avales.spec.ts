@@ -8,13 +8,7 @@ import { eventApproval } from "@/modules/finance/schema";
 import { recordSanctionAs } from "@/modules/people";
 import { sanction } from "@/modules/people/schema";
 import { t, tLabels, tList } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedCommittee,
-  seedCommitteeMembership,
-  seedMembership,
-  seedPerson,
-} from "../factories";
+import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
@@ -34,12 +28,11 @@ async function avalPedido(titulo: string) {
   const n = ++pedidos;
   const slug = `e2e-avales-${marca}-${n}`;
   const comite = await seedCommittee(slug, `Comité Avales ${marca} ${n}`);
-  const pide = await seedPerson(`e2e-avales-${marca}-${n}@eafit.edu.co`, {
+  const pide = await seedMember(`e2e-avales-${marca}-${n}@eafit.edu.co`, {
     firstName: "Dirección",
     lastName: `General ${marca}`,
     source: "E2E",
   });
-  await seedMembership(pide, current.id);
   const { id } = await requestEventApprovalAs(
     { personId: pide, ip: null },
     {
@@ -188,14 +181,12 @@ test.describe("la VP de Gestión Humana", () => {
     const current = await currentTerm();
     const member = await memberPerson();
     const comite = await seedCommittee(`e2e-faltas-gh-${marca}`, `Comité Faltas GH ${marca}`);
-    const direccion = await seedPerson(`e2e-direccion-gh-${marca}@eafit.edu.co`, { source: "E2E" });
-    await seedMembership(direccion, current.id);
-    const anotada = await seedPerson(`e2e-anotada-${marca}@eafit.edu.co`, {
+    const direccion = await seedMember(`e2e-direccion-gh-${marca}@eafit.edu.co`, { source: "E2E" });
+    const anotada = await seedMember(`e2e-anotada-${marca}@eafit.edu.co`, {
       firstName: "Persona",
       lastName: `Anotada ${marca}`,
       source: "E2E",
     });
-    await seedMembership(anotada, current.id);
     await seedCommitteeMembership(anotada, comite, current.id);
     await seedAppointment(member.id, current.id, "VP_GH");
     const { id } = await recordSanctionAs(

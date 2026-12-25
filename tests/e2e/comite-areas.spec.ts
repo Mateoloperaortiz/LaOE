@@ -2,14 +2,13 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
-import { membership, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { membership } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { seedMembership, seedPerson } from "../factories";
+import { seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_LEAVE_EMAIL, seedHomeRole } from "./identities";
+import { E2E_LEAVE_EMAIL, personByEmail, seedHomeRole, termByCode } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // La dirección del comité por áreas (ADR-058): el miembro de pruebas recibe un cargo de dirección por
@@ -24,14 +23,13 @@ let slug = "";
 
 /** Da al miembro de pruebas un cargo en su comité base y siembra una persona activa sin comités. */
 async function direct(roleCode: string, coDirector = false): Promise<void> {
-  const { home, termId } = await seedHomeRole(roleCode, coDirector);
+  const { home } = await seedHomeRole(roleCode, coDirector);
   slug = home.slug;
-  const nuevo = await seedPerson(NEW_EMAIL, {
+  await seedMember(NEW_EMAIL, {
     firstName: "Director",
     lastName: "Nuevo",
     source: "E2E",
   });
-  await seedMembership(nuevo, termId);
 }
 
 test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH", async ({
@@ -82,12 +80,8 @@ test("Gestión Humana ve solo Personas, agrega un miembro y pide un retiro a GH"
     .click();
   await expect(page.getByText(t("T-2160"))).toBeVisible();
   await drenarOutbox();
-  const db = getDb();
-  const [leaver] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_LEAVE_EMAIL));
-  const tasks = leaver ? await db.select().from(task).where(eq(task.personId, leaver.id)) : [];
+  const leaver = await personByEmail(E2E_LEAVE_EMAIL);
+  const tasks = await getDb().select().from(task).where(eq(task.personId, leaver.id));
   expect(tasks.map((row) => [row.kind, row.status, row.assigneeId])).toEqual([
     ["COMMITTEE_REMOVAL", "OPEN", null],
   ]);
@@ -139,9 +133,8 @@ test("la codirección del General ve las cinco áreas y no deja un cargo obligat
   await expect(panel.getByRole("alert")).toContainText(tList("T-2281")[2]);
   // La guarda sigue vigente. Para el camino permitido, la misma identidad sintética es veterana.
   const db = getDb();
-  const [previous] = await db.select().from(term).where(eq(term.code, E2E_CALENDAR.previous.code));
-  const [target] = await db.select().from(person).where(eq(person.email, E2E_LEAVE_EMAIL));
-  if (!previous || !target) throw new Error("Faltan identidades sintéticas");
+  const previous = await termByCode(E2E_CALENDAR.previous.code);
+  const target = await personByEmail(E2E_LEAVE_EMAIL);
   await db
     .update(membership)
     .set({ firstTermId: previous.id })

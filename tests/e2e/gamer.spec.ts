@@ -9,7 +9,7 @@ import { membership, person } from "@/modules/people/schema";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
-import { seedMembership, seedPerson, seedWordleGame } from "../factories";
+import { seedMember, seedWordleGame } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { E2E_MEMBER_EMAIL } from "./identities";
@@ -45,11 +45,10 @@ async function seedPodiumPeer(
   answer: string,
   longName = false,
 ) {
-  const personId = await seedPerson(`podio-${suffix}@example.test`, {
+  const personId = await seedMember(`podio-${suffix}@example.test`, {
     firstName: longName ? "Persona sintética con nombre compuesto extenso" : `Persona ${suffix}`,
     lastName: "de prueba del podio",
   });
-  await seedMembership(personId, termId);
   await seedGamerCredits(personId, termId, days, answer);
 }
 

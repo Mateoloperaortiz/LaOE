@@ -15,16 +15,14 @@ test("líder y evaluador de grupo reciben solo sus destinos, con un único activ
   const db = getDb();
   const member = await memberPerson();
   const current = await currentTerm();
-  const group = {
-    id: await seedWorkGroup(current.id, "e2e-Navegación de grupo", {
-      kind: "GAP",
-      leaderPersonId: member.id,
-      evaluatorIds: [member.id],
-    }),
-  };
+  const groupId = await seedWorkGroup(current.id, "e2e-Navegación de grupo", {
+    kind: "GAP",
+    leaderPersonId: member.id,
+    evaluatorIds: [member.id],
+  });
   await page.goto("/app");
   await page.getByRole("link", { name: t("T-2090"), exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/admin/permanencia/grupos/${group.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/permanencia/grupos/${groupId}$`));
   const nav = page.locator(".admin-sidebar nav");
   await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
   // Mesa, Calendario (ADR-169) y su grupo; sin bloque en el Panorama, no lleva Panorama.
@@ -34,7 +32,7 @@ test("líder y evaluador de grupo reciben solo sus destinos, con un único activ
   await expect(nav.locator('a[href="/admin/personas"]')).toHaveCount(0);
   await page.goto("/admin/personas");
   await expect(page).toHaveURL(/\/app$/);
-  await db.update(workGroup).set({ leaderPersonId: null }).where(eq(workGroup.id, group.id));
+  await db.update(workGroup).set({ leaderPersonId: null }).where(eq(workGroup.id, groupId));
   await page.goto("/app");
   await page.getByRole("link", { name: t("T-2090"), exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/permanencia\/evaluaciones$/);

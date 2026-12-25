@@ -32,7 +32,7 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "user-agent": "navegador-sintetico" }),
 }));
-vi.mock("next/navigation", () => import("../helpers/next-navigation"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_URL: state.appUrl }) }));
 vi.mock("@/modules/identity/domain/password", async (original) => ({

@@ -4,7 +4,6 @@ import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
 import { addFormField } from "./form-fields";
-import { E2E_MEMBER_EMAIL } from "./identities";
 import { openAs } from "./sessions";
 
 // Formularios propios (ADR-013, ADR-037): ADMIN arma y abre un formulario e2e-; un visitante sin
@@ -185,6 +184,5 @@ test("inscribirse a una edición mediante un formulario de miembros", async ({ b
     await page.goto("/f/e2e-inscripcion");
     await page.getByRole("button", { name: t("T-852") }).click();
     await expect(page.getByText(t("T-862"))).toBeVisible();
-    void E2E_MEMBER_EMAIL;
   });
 });

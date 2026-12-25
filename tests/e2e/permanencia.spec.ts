@@ -72,10 +72,10 @@ test.describe("miembro", () => {
   }) => {
     const member = await memberPerson();
     const current = await currentTerm();
-    const grupo = {
-      id: await seedWorkGroup(current.id, "e2e-GT que cumple el GAP", { kind: "GT_MACROEVENT" }),
-    };
-    await seedWorkGroupMembership(grupo.id, member.id, "GOOD", member.id);
+    const groupId = await seedWorkGroup(current.id, "e2e-GT que cumple el GAP", {
+      kind: "GT_MACROEVENT",
+    });
+    await seedWorkGroupMembership(groupId, member.id, "GOOD", member.id);
 
     await page.goto("/app/permanencia");
     const gap = page

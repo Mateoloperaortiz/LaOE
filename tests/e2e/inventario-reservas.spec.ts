@@ -7,13 +7,7 @@ import { inventoryReservation } from "@/modules/inventory/schema";
 import { listLogisticsSources } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedCommittee,
-  seedCommitteeMembership,
-  seedMembership,
-  seedPerson,
-} from "../factories";
+import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
@@ -33,12 +27,11 @@ async function preparar() {
   const member = await memberPerson();
   const current = await currentTerm();
   await getDb().update(person).set({ cardUid: "AB CD EF 12" }).where(eq(person.id, member.id));
-  const vp = await seedPerson(`e2e-vp-reservas-${marca}@eafit.edu.co`, {
+  const vp = await seedMember(`e2e-vp-reservas-${marca}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
     lastName: `Sintética ${marca}`,
     source: "E2E",
   });
-  await seedMembership(vp, current.id);
   await seedAppointment(vp, current.id, "VP_ADMIN");
   const comite = await seedCommittee(`e2e-reservas-${marca}`, `Comité de reservas ${marca}`);
   await seedCommitteeMembership(member.id, comite, current.id, "LOGISTICA");
