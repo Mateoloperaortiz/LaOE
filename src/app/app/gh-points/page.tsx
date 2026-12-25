@@ -22,10 +22,10 @@ import { PresenceStreak } from "@/modules/participation/components/PresenceStrea
 import { getMembershipRef, listCommitteesByIds } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { Numeral } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { NoTerm } from "../_ui/NoTerm";
-import { Section } from "../_ui/Section";
 import { TermForm } from "../_ui/TermForm";
 import { Vacio } from "../_ui/Vacio";
 import { AssemblyList } from "./_ui/AssemblyList";
@@ -33,7 +33,6 @@ import { GamesInvite } from "./_ui/GamesInvite";
 import { LevelCutoffs } from "./_ui/LevelCutoffs";
 import { Movements } from "./_ui/Movements";
 import { NextChallenge } from "./_ui/NextChallenge";
-import { PeopleRanking } from "./_ui/PeopleRanking";
 import { PointsSummary } from "./_ui/PointsSummary";
 import { Rankings } from "./_ui/Rankings";
 import { Rewards } from "./_ui/Rewards";
@@ -150,7 +149,10 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
       {/* Los juegos viven en su propia sección (ADR-075); aquí queda el camino de vuelta. */}
       <GamesInvite />
       <Movements entries={entries} />
-      <Section id="asambleas" title={t("T-544")} gap={4} display>
+      <section aria-labelledby="asambleas" className="flex flex-col gap-4">
+        <h2 id="asambleas" className="text-display-md">
+          {t("T-544")}
+        </h2>
         <p className="font-semibold">
           {t("T-545", {
             n: attendedRequired(assemblies.requirement, assemblies.compliance),
@@ -158,14 +160,33 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
           })}
         </p>
         <AssemblyList assemblies={assemblies.assemblies} />
-      </Section>
+      </section>
       <Rankings termId={term.id} board={tablero}>
         {committees.length > 0 ? (
           <CommitteePodium key={term.id} entries={committees} />
         ) : people.length === 0 ? (
           <Vacio texto={t("T-542")} elemento="bucle" color="text-oe-blue" />
         ) : (
-          <PeopleRanking people={people} personId={actor.personId} />
+          <ol className="flex list-none flex-col gap-2 p-0">
+            {people.map(({ rank, total: points, row }) => {
+              const name = row.anonymized ? t("T-223") : row.name;
+              const mine = row.personId === actor.personId;
+              return (
+                <li
+                  key={`${rank}-${name}`}
+                  aria-current={mine ? "true" : undefined}
+                  className={`flex items-center gap-4 rounded-[var(--radius-cartel)] border border-borde p-3 ${mine ? "bg-oe-yellow-soft text-oe-navy" : "bg-fondo"}`}
+                >
+                  <Numeral
+                    valor={rank}
+                    className={`w-14 text-display-md ${mine ? "text-oe-navy" : "text-titulo"}`}
+                  />
+                  <span className="flex-1 text-lg font-semibold">{name}</span>
+                  <span className="font-semibold tabular-nums">{String(points)}</span>
+                </li>
+              );
+            })}
+          </ol>
         )}
       </Rankings>
     </div>
