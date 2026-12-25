@@ -62,11 +62,14 @@ type Options = {
 };
 const jsonRoutes = ["/api/media/presign", "/api/media/confirm", "/api/retos/evidencia/presign"];
 
-/** El error de la casa; si la sesión enviada ya no vale, la olvida y avisa. */
+/**
+ * El error de la casa; si la sesión enviada ya no vale, la olvida y avisa.
+ * Sin cookie también avisa: el llavero pudo fallar al borrarla y nadie se enteró.
+ */
 async function rejection(res: Response, sentCookie: string | null) {
   const { error, path } = await res.json().catch(() => ({}));
-  if (res.status === 401 && sentCookie && sentCookie === cookie) {
-    await forget();
+  if (res.status === 401 && sentCookie === cookie) {
+    if (cookie) await forget();
     for (const notify of listeners) notify();
   }
   return new ApiError(res.status, typeof error === "string" ? error : t("T-033"), path);
