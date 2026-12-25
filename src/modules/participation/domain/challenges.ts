@@ -5,7 +5,7 @@ import { type Page, type PageRequest, requireFound, requireRow, writtenRow } fro
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { challengePublished, challengeRejected } from "@/domain-events/participation";
-import { getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -33,7 +33,6 @@ import {
 } from "../schema";
 import { audienceIncludes, challengeState, memberChallengeStatus } from "./gamification-pure";
 import { resolveMemberContext } from "./member-context";
-import { nameOf } from "./person-names";
 import { extraPercent, type RewardBoosts, type RewardRow, releaseReward } from "./rewards";
 
 // Retos relámpago (ADR-067): el editor del admin escribe borradores; publicar congela formato,
@@ -551,7 +550,7 @@ export async function listParticipantRows(
   return rows.map((row) => ({
     ...row,
     personId: row.participation.personId,
-    personName: nameOf(people, row.participation.personId),
+    personName: personNameOf(people, row.participation.personId),
     files: filesByParticipation.get(row.participation.id) ?? [],
   }));
 }

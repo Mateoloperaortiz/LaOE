@@ -1,3 +1,4 @@
+import { personNames } from "@/app/admin/_kit/person-names";
 import { noticeText } from "@/app/app/_ui/avisos";
 import { STOP_STATES, stopState } from "@/app/app/permanencia/_ui/route-stops";
 import { SEMESTER_CARDS, semesterCards } from "@/app/app/semestre/semester-cards";
@@ -5,7 +6,6 @@ import { getOnboarding, listInteractions } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import { ASSEMBLY_KINDS, semesterSummaryFor } from "@/modules/participation";
 import {
-  getPeopleByIds,
   listCommitteeMembershipsByTerm,
   listCommitteesByIds,
   listSanctionsForPerson,
@@ -280,16 +280,15 @@ export async function permanenceScreen(actor: Actor, url: URL): Promise<MobileSc
   const view = await getPersonPermanence(actor.personId, term),
     result = view?.result,
     results = result?.results ?? [];
-  const [committees, people, onboarding, history, sanctions, state] = await Promise.all([
+  const [committees, names, onboarding, history, sanctions, state] = await Promise.all([
     listCommitteesByIds(results.map((r) => r.committeeId)),
-    getPeopleByIds(result ? resultEvaluatorIds(result) : []),
+    personNames(result ? resultEvaluatorIds(result) : []),
     result?.isNew && term.id === current?.id ? getOnboarding(actor.personId, term.id) : null,
     listInteractions(actor.personId, "PERMANENCE", 30),
     listSanctionsForPerson(actor.personId),
     sanctionStateFor(actor.personId),
   ]);
-  const committeeNames = new Map(committees.map((c) => [c.id, c.name])),
-    names = new Map([...people.values()].map((p) => [p.id, p.fullName]));
+  const committeeNames = new Map(committees.map((c) => [c.id, c.name]));
   const closed = term.permanenceClosedAt !== null;
   const alerts = alertRows(actor, view?.notices ?? [], state.suspendedUntil, committeeNames);
   const sections: MobileSection[] = [

@@ -20,6 +20,7 @@ import {
   listAllCommittees,
   listCommitteeRoles,
   listExpiredLeaves,
+  personNameOf,
   purgeIfMembershipEnded,
   SANCTION_KINDS,
 } from "@/modules/people";
@@ -113,8 +114,7 @@ async function timeline(rule: TimelineRule, payload: unknown, ctx: { id: string 
 }
 
 async function fullNameOf(personId: string): Promise<string> {
-  const people = await getPeopleByIds([personId]);
-  return people.get(personId)?.fullName.trim() ?? "";
+  return personNameOf(await getPeopleByIds([personId]), personId);
 }
 
 // Una regla por tipo de evento, cada una con su contrato: `onEvent` valida el payload antes de contarlo.

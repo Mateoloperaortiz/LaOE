@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { getOnboarding, listInteractions } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
-import {
-  getPeopleByIds,
-  listCommitteesByIds,
-  listSanctionsForPerson,
-  sanctionStateFor,
-} from "@/modules/people";
+import { listCommitteesByIds, listSanctionsForPerson, sanctionStateFor } from "@/modules/people";
 import { getPersonPermanence, resultEvaluatorIds } from "@/modules/permanence";
 import { Desglose } from "@/modules/permanence/components/Desglose";
 import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
@@ -42,17 +38,17 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
   const committeeIds = result?.results.map((item) => item.committeeId) ?? [];
   // La suspensión de derechos se lee de people, que es quien la decide (ADR-060): la página no la
   // recalcula a partir de la lista de sanciones.
-  const [committees, people, onboarding, history, sanctions, { suspendedUntil }] =
-    await Promise.all([
+  const [committees, names, onboarding, history, sanctions, { suspendedUntil }] = await Promise.all(
+    [
       listCommitteesByIds(committeeIds),
-      getPeopleByIds(result ? resultEvaluatorIds(result) : []),
+      personNames(result ? resultEvaluatorIds(result) : []),
       result?.isNew && term.id === current?.id ? getOnboarding(actor.personId, term.id) : null,
       listInteractions(actor.personId, "PERMANENCE", 30),
       listSanctionsForPerson(actor.personId),
       sanctionStateFor(actor.personId),
-    ]);
+    ],
+  );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
-  const personNames = new Map([...people.values()].map((item) => [item.id, item.fullName]));
   const closed = term.permanenceClosedAt !== null;
   const projected = result?.results.filter((item) => hasProjection(result, item, closed)) ?? [];
   const pendingSteps = onboarding?.filter((step) => !step.doneAt) ?? [];
@@ -95,7 +91,7 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
           result={result}
           closed={closed}
           committeeNames={committeeNames}
-          personNames={personNames}
+          personNames={names}
           generalMissing={result.general.length === 0 && result.evaluated}
           voice="self"
         />

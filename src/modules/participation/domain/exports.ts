@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
-import { getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, personContactOf, personNameOf } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import type { ChallengeKind, ParticipationStatus } from "../gamification-types";
 import {
@@ -21,7 +21,6 @@ import type {
   CheckInSource,
   CheckInStatus,
 } from "./check-in-pure";
-import { contactOf, nameOf } from "./person-names";
 import { getPresenceStreak } from "./presence-streak";
 
 /** Reconocimientos propios: no incluye clasificaciones ni nombres de otras personas. */
@@ -81,7 +80,9 @@ export async function listCheckInsForExport(
     const personIds = candidates.map((item) => item.personId);
     const names = await getPeopleByIds(personIds);
     const needle = params.q.toLowerCase();
-    const matching = personIds.filter((id) => nameOf(names, id).toLowerCase().includes(needle));
+    const matching = personIds.filter((id) =>
+      personNameOf(names, id).toLowerCase().includes(needle),
+    );
     if (matching.length === 0) {
       return { rows: [], total: 0 };
     }
@@ -100,7 +101,7 @@ export async function listCheckInsForExport(
   const people = await getPeopleByIds(rows.map((item) => item.row.personId));
   const mapped = rows.map(({ row, occasionTitle }) => ({
     ...row,
-    ...contactOf(people, row.personId),
+    ...personContactOf(people, row.personId),
     occasionTitle,
   }));
   return { rows: mapped, total };
@@ -167,7 +168,7 @@ export async function listParticipationsForExport(
     challengeTitle: item.challenge.title,
     kind: item.challenge.kind,
     termCode: termCode.get(item.challenge.termId) ?? "",
-    ...contactOf(people, item.participation.personId),
+    ...personContactOf(people, item.participation.personId),
     status: item.participation.status,
     submittedAt: item.participation.submittedAt,
     base: item.reward?.baseGranted ?? null,
@@ -175,7 +176,7 @@ export async function listParticipationsForExport(
     boosterKind: item.boosterKind,
     decidedAt: item.participation.decidedAt,
     decidedByName: item.participation.decidedById
-      ? nameOf(people, item.participation.decidedById)
+      ? personNameOf(people, item.participation.decidedById)
       : null,
     reason: item.participation.reason,
   }));
@@ -214,7 +215,7 @@ export async function listAchievementsForExport(
   const people = await getPeopleByIds(rows.map((item) => item.achievement.personId));
   const mapped = rows.map(({ achievement: row, badge }) => ({
     ...row,
-    ...contactOf(people, row.personId),
+    ...personContactOf(people, row.personId),
     badgeCode: badge.code,
     badgeName: badge.name,
     level: badge.level,

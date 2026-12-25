@@ -24,6 +24,7 @@ import {
   getPeopleByIds,
   listAllCommittees,
   listTermCommitteeMembers,
+  personNameOf,
   searchMembersByName,
 } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
@@ -151,7 +152,6 @@ export default async function ConsolaPage({
   const people = await getPeopleByIds(checkIns.map((item) => item.personId));
   const committeeName = new Map(committees.map((item) => [item.id, item.name]));
   const committeesOf = committeesByPerson(roster, committeeName);
-  const nameOf = (personId: string) => people.get(personId)?.fullName.trim();
   const pending = checkIns.filter((item) => item.status === "PENDING");
   const toCancel = checkInParam ? checkIns.find((item) => item.id === checkInParam) : undefined;
 
@@ -183,7 +183,7 @@ export default async function ConsolaPage({
         occasionId={id}
         entries={checkIns.map((item) => ({
           checkIn: item,
-          name: nameOf(item.personId),
+          name: personNameOf(people, item.personId),
           committees: committeesOf.get(item.personId) ?? [],
           excuse: excuseStates.get(item.personId),
         }))}
@@ -193,7 +193,7 @@ export default async function ConsolaPage({
       {occasion.kind === "ASSEMBLY" ? <AssemblyPolls occasionId={id} /> : null}
       {accion === "cancelar" && actor.isAdmin ? <CancelOccasionPanel occasion={occasion} /> : null}
       {accion === "anular" && actor.isAdmin && toCancel ? (
-        <CancelCheckInPanel checkIn={toCancel} name={nameOf(toCancel.personId)} />
+        <CancelCheckInPanel checkIn={toCancel} name={personNameOf(people, toCancel.personId)} />
       ) : null}
       {occasion.status === "CLOSED" ? <SurveyResults survey={survey} /> : null}
     </div>

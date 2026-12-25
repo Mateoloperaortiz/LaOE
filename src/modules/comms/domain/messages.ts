@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
-import { getPeopleByIds, searchPeople } from "@/modules/people";
+import { getPeopleByIds, personContactOf, searchPeople } from "@/modules/people";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { campaign, message, pushDelivery } from "../schema";
 
@@ -232,8 +232,7 @@ export async function listMessages(params: MessageListParams): Promise<Page<Mess
   return {
     rows: rows.map((row) => ({
       ...row,
-      personName: people.get(row.personId)?.fullName.trim() ?? "",
-      email: people.get(row.personId)?.email ?? "",
+      ...personContactOf(people, row.personId),
     })),
     total,
   };

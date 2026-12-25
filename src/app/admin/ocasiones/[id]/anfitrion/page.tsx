@@ -6,7 +6,7 @@ import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getOccasion, listCheckIns } from "@/modules/participation";
 import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
-import { getPeopleByIds, searchMembersByName } from "@/modules/people";
+import { getPeopleByIds, personNameOf, searchMembersByName } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
@@ -126,9 +126,7 @@ function PendingList({ pending, people }: { pending: CheckIn[]; people: People }
             key={item.id}
             className="flex flex-col gap-2 rounded-xl border border-borde bg-fondo px-4 py-3"
           >
-            <span className="text-lg font-semibold">
-              {people.get(item.personId)?.fullName.trim()}
-            </span>
+            <span className="text-lg font-semibold">{personNameOf(people, item.personId)}</span>
             <div className="admin-campo-acciones">
               <DecideCheckIn
                 checkIn={item}
@@ -161,7 +159,7 @@ function LatestList({ latest, people }: { latest: CheckIn[]; people: People }) {
           {latest.map((item) => (
             <li key={item.id} className="border-borde border-b py-1">
               {t("T-621", {
-                nombre: people.get(item.personId)?.fullName.trim() ?? "",
+                nombre: personNameOf(people, item.personId),
                 hora: formatTime(item.at),
               })}
             </li>

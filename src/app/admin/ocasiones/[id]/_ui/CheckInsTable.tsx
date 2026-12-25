@@ -62,7 +62,7 @@ function StatusFilter({ base, current }: { base: string; current: CheckInStatus 
 
 type CheckInEntry = {
   checkIn: CheckInRow;
-  name: string | undefined;
+  name: string;
   committees: string[];
   excuse: Parameters<typeof excuseCell>[1];
 };

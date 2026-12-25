@@ -8,6 +8,8 @@ import {
   listActiveMemberRefs,
   listAllCommittees,
   listCommitteesForSelection,
+  personContactOf,
+  personNameOf,
 } from "@/modules/people";
 import { createAlias, getAlias, type LegacyAliasRow, listAliases } from "@/modules/system";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
@@ -82,7 +84,6 @@ import {
   type OccasionListRow,
   occasionInputSchema,
 } from "./domain/occasions";
-import { contactOf, nameOf } from "./domain/person-names";
 import { type Board, peopleBoards } from "./domain/rankings";
 import type { GamerRankingMetric } from "./gamer-types";
 import { occasionApproval, sportScoreMode } from "./schema";
@@ -483,7 +484,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
       total: result.total,
       rows: result.rows.map((row) => ({
         ...row,
-        ...contactOf(people, row.personId),
+        ...personContactOf(people, row.personId),
         termCode: termCode.get(row.termId) ?? "",
       })),
     };
@@ -955,7 +956,7 @@ async function claimViews(rows: RewardClaimRow[]): Promise<RewardClaimView[]> {
   const people = await getPeopleByIds(rows.map((row) => row.personId));
   return rows.map((row) => ({
     ...row,
-    personName: nameOf(people, row.personId),
+    personName: personNameOf(people, row.personId),
   }));
 }
 

@@ -24,6 +24,7 @@ import {
   getPeopleByIds,
   listAllCommittees,
   listTermCommitteeMembers,
+  personNameOf,
   searchMembersByName,
 } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -335,7 +336,7 @@ function registrations(
     excusesById = new Map(excuses.map((e) => [e.personId, e.status]));
   return checks.map((check) => ({
     check,
-    name: people.get(check.personId)?.fullName.trim() ?? "",
+    name: personNameOf(people, check.personId),
     cells: [
       committeesOf.get(check.personId)?.join(", ") ?? "",
       formatDateTime(check.at),

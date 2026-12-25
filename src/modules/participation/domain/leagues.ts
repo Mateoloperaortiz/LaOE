@@ -5,6 +5,7 @@ import {
   canParticipate,
   getMembershipRef,
   getPeopleByIds,
+  personNameOf,
   socialVisibleIds,
 } from "@/modules/people";
 import { addDays, atHourIn } from "@/shared/lib/dates-pure";
@@ -19,7 +20,6 @@ import {
   promoted,
 } from "./league-pure";
 import { ghPointCondition } from "./ledger-classification";
-import { nameOf } from "./person-names";
 
 // Las ligas semanales (ADR-178): la liga de cada persona vive en `league_standing` por semana; la
 // tabla se arma con los GH Points ganados en la semana, del mismo libro de puntos. Entra quien tiene la
@@ -135,7 +135,7 @@ export async function myLeague(personId: string, now = new Date()): Promise<Leag
     ids.map((id) => ({ personId: id, tier, points: points.get(id) ?? 0 })),
   ).map((row) => ({
     personId: row.personId,
-    name: nameOf(people, row.personId),
+    name: personNameOf(people, row.personId),
     points: row.points,
     me: row.personId === personId,
   }));

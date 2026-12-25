@@ -21,13 +21,7 @@ export function CancelOccasionPanel({ occasion }: { occasion: OccasionListRow })
   );
 }
 
-export function CancelCheckInPanel({
-  checkIn,
-  name,
-}: {
-  checkIn: CheckInRow;
-  name: string | undefined;
-}) {
+export function CancelCheckInPanel({ checkIn, name }: { checkIn: CheckInRow; name: string }) {
   const cancel = tList("T-592")[2];
   return (
     <PanelForm

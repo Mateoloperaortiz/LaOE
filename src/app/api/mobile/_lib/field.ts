@@ -9,7 +9,7 @@ import { decideRequestAs, getRequest } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import { decideCheckInAs, getOccasion, hostCheckInAs, listCheckIns } from "@/modules/participation";
 import { occasionStatusCell } from "@/modules/participation/admin";
-import { getPeopleByIds, searchMembersByName } from "@/modules/people";
+import { getPeopleByIds, personNameOf, searchMembersByName } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -145,7 +145,6 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
   ]);
   const latest = recent.slice(0, 10);
   const people = await getPeopleByIds([...latest, ...pending].map((c) => c.personId));
-  const nameOf = (c: { personId: string }) => people.get(c.personId)?.fullName.trim() ?? "";
   const [approve, reject] = tList("T-592");
   const sections: MobileSection[] = [];
   if (q && registers)
@@ -168,7 +167,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
       `${t("T-591")} · ${pending.length}`,
       pending.flatMap((c) =>
         (["APPROVE", "REJECT"] as const).map((decision) =>
-          actionRow(c.id + decision, nameOf(c), {
+          actionRow(c.id + decision, personNameOf(people, c.personId), {
             id: "field.decide",
             label: decision === "APPROVE" ? approve : reject,
             values: { occasionId: id, checkInId: c.id, decision },
@@ -183,7 +182,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
     rows: latest.length
       ? latest.map((c) => ({
           id: c.id,
-          title: t("T-621", { nombre: nameOf(c), hora: formatTime(c.at) }),
+          title: t("T-621", { nombre: personNameOf(people, c.personId), hora: formatTime(c.at) }),
         }))
       : [{ id: "none", title: t("T-671") }],
   });
