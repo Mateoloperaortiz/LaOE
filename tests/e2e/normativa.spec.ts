@@ -8,6 +8,7 @@ import { onboardingProgress } from "@/modules/crm/schema";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
+import { deferred } from "../helpers/locks";
 import {
   SAMPLE_LONG_ARTICLE_TITLE,
   sampleArticlesJson,
@@ -45,13 +46,10 @@ test.describe("como admin", () => {
     page,
   }) => {
     let attempts = 0;
-    let finishFirst = () => {};
-    const firstResponse = new Promise<void>((resolve) => {
-      finishFirst = resolve;
-    });
+    const firstResponse = deferred<void>();
     await page.route("**/api/documentos/presign", async (route) => {
       attempts += 1;
-      if (attempts === 1) await firstResponse;
+      if (attempts === 1) await firstResponse.promise;
       await route.fulfill({ status: 503, json: { error: "Subida de prueba interrumpida." } });
     });
     await page.goto("/admin/documentos?q=conservar");
@@ -73,7 +71,7 @@ test.describe("como admin", () => {
       await expect(panel.getByLabel(tList("T-494")[3])).toBeDisabled();
       await expect(submit).toBeDisabled();
     } finally {
-      finishFirst();
+      firstResponse.resolve();
     }
     await expect(panel.getByRole("alert")).toHaveText("Subida de prueba interrumpida.");
     await expect(panel.getByLabel(tList("T-494")[0])).toHaveValue("e2e-Conservar documento");

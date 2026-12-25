@@ -10,8 +10,9 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { test } from "./fixtures";
+import { holdPost } from "./hold-post";
 import { adminPerson, currentTerm } from "./identities";
-import { expectNoPageJump, holdPost, trackScroll } from "./scroll-observer";
+import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

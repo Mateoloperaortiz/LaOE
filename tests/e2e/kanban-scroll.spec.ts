@@ -2,7 +2,8 @@ import { expect } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { seedCard, seedOrganization, seedPipeline } from "../factories";
 import { test } from "./fixtures";
-import { expectNoPageJump, holdPost, trackScroll } from "./scroll-observer";
+import { holdPost } from "./hold-post";
+import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 

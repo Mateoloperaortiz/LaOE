@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
+import { holdPost } from "./hold-post";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -55,28 +56,14 @@ test("guardar datos mantiene los campos bloqueados hasta recibir la respuesta", 
   const panel = page.getByRole("dialog");
   const phone = panel.getByLabel(tList("T-427")[4]);
   await expect(phone).toBeEnabled();
-  let releaseRequest = () => {};
-  const waitForRelease = new Promise<void>((resolve) => {
-    releaseRequest = resolve;
-  });
-  let markRequestStarted = () => {};
-  const requestStarted = new Promise<void>((resolve) => {
-    markRequestStarted = resolve;
-  });
-  await page.route("**/admin/personas/*", async (route) => {
-    if (route.request().method() === "POST") {
-      markRequestStarted();
-      await waitForRelease;
-    }
-    await route.continue();
-  });
+  const { started, release } = await holdPost(page, "**/admin/personas/*");
   const save = panel.getByRole("button", { name: t("T-253"), exact: true }).click();
-  await requestStarted;
+  await started;
   try {
     await expect(phone).toBeDisabled();
     await expect(panel.getByRole("button", { name: t("T-1501") })).toBeDisabled();
   } finally {
-    releaseRequest();
+    release();
   }
   await save;
   await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
