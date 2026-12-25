@@ -1,4 +1,5 @@
 import { canRegisterByHand } from "@/app/_lib/manual-check-in";
+import { surveyAnswerLabel } from "@/app/_lib/survey-answer";
 import { loadOccasionConsole, type OccasionConsole } from "@/app/_reads/occasion-console";
 import type { Actor } from "@/modules/identity";
 import {
@@ -258,20 +259,11 @@ function pollSection(id: string, polls: Polls): MobileSection {
 
 type Question = OccasionSurveySummary["questions"][number];
 
-function answerLabel(type: Question["type"], value: string): string {
-  if (type === "CHECKBOX") {
-    const [yes, no] = tList("T-1058");
-    return value === "true" ? yes : no;
-  }
-  if (type !== "RATING") return value;
-  const [low, high] = tList("T-1102");
-  if (value === "1") return `${low} ${value}`;
-  return value === "5" ? `${high} ${value}` : value;
-}
-
 function questionLines(question: Question): string[] {
   const { type, average, texts } = question;
-  const counts = question.distribution.map((d) => `${answerLabel(type, d.value)} · ${d.count}`);
+  const counts = question.distribution.map(
+    (d) => `${surveyAnswerLabel(type, d.value)} · ${d.count}`,
+  );
   if (type === "RATING")
     return [average === null ? "—" : t("T-1164", { promedio: average.toFixed(1) }), ...counts];
   return counts.length ? counts : (texts ?? [t("T-1165", { n: SURVEY_TEXT_MIN })]);
