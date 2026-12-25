@@ -36,6 +36,12 @@ describe("oportunidades de los aliados", () => {
     const ally = await seedOrganization("Aliado de prueba");
     await create({ organizationId: ally, title: "Para todos, sin fecha" });
     await create({ organizationId: ally, title: "Para todos, cierra pronto", closesOn: TODAY });
+    await create({
+      organizationId: ally,
+      title: "Solo miembros, cierra después",
+      audience: "MEMBERS",
+      closesOn: "2026-11-30",
+    });
     await create({ organizationId: ally, title: "Solo miembros", audience: "MEMBERS" });
     await create({ organizationId: ally, title: "Solo egresados", audience: "ALUMNI" });
     await create({ organizationId: ally, title: "Ya cerró", closesOn: "2026-11-12" });
@@ -44,6 +50,7 @@ describe("oportunidades de los aliados", () => {
     const members = await listOpenOpportunitiesFor("MEMBER", TODAY);
     expect(members.map((item) => item.title)).toEqual([
       "Para todos, cierra pronto",
+      "Solo miembros, cierra después",
       "Solo miembros",
       "Para todos, sin fecha",
     ]);
