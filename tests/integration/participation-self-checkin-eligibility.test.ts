@@ -9,6 +9,7 @@ import { t } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { currentTermCode, seedMembership, seedOccasion, seedPerson, seedTerm } from "../factories";
+import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
@@ -24,37 +25,14 @@ type Status = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
 
 let session: { personId: string; status: Status } = { personId: "", status: "ACTIVE" };
 
-// La pantalla monta componentes de marca que cargan sus fuentes con `next/font`, que fuera de Next no
-// existe; ninguno se ejecuta acá, solo se lee el árbol que la página devuelve.
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireActor: async () => memberActor(session.personId, { membershipStatus: session.status }),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireActor: () =>
-      Promise.resolve({
-        personId: session.personId,
-        sessionId: "sesion-test",
-        email: "miembro@test.dev",
-        name: "Miembro Sintético",
-        firstName: "Miembro",
-        membershipStatus: session.status,
-        permissions: [],
-        otpVerifiedAt: new Date(),
-        sessionLastSeenAt: new Date(),
-      }),
-  };
-});
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 

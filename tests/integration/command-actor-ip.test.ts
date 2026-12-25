@@ -17,6 +17,8 @@ import {
 } from "@/modules/permanence";
 import { auditLog } from "@/modules/system/schema";
 import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
+import { memberActor } from "../factories/actor";
+import { settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -39,12 +41,8 @@ vi.mock("next/headers", () => ({
       "user-agent": "Chrome/140 Android",
     }),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 // `after` solo existe dentro de un request de Next: acá guarda lo que la puerta agenda, y lo corre a
 // mano la prueba que lo mira.
 const scheduled = vi.hoisted(() => ({ tasks: [] as Array<() => unknown> }));
@@ -69,15 +67,6 @@ vi.mock("@/modules/content", async (importOriginal) => ({
 // La página devuelve el lector sin pintarlo, y pintarlo pide las fuentes de `next/font`.
 vi.mock("@/modules/content/components/DocumentReader", () => ({ DocumentReader: () => null }));
 
-/** A dónde redirige la action; si no redirige, lo que devolvió o el error con que falló. */
-async function redirectOf(action: Promise<unknown>): Promise<unknown> {
-  try {
-    return await action;
-  } catch (error) {
-    return error instanceof Error ? error.message : error;
-  }
-}
-
 function audits(action: string) {
   return getDb()
     .select({ actorId: auditLog.actorId, ip: auditLog.ip })
@@ -96,20 +85,7 @@ async function seedUnsubscribeToken(email: string): Promise<{ personId: string; 
 
 async function seedSession(email: string): Promise<string> {
   const personId = await seedMember(email);
-  session.getActor.mockResolvedValue({
-    personId,
-    sessionId: "sesion-de-prueba",
-    email,
-    name: "Persona De Prueba",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin: false,
-  });
+  session.getActor.mockResolvedValue(memberActor(personId, { email }));
   return personId;
 }
 
@@ -129,7 +105,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
 
     const revoked = revokeCarnetAction(form);
 
-    expect(await redirectOf(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
+    expect(await settle(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
     expect(await audits("carnet-token.rotated")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
@@ -208,7 +184,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
 
     const confirmed = unsubscribeAction(form);
 
-    expect(await redirectOf(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
+    expect(await settle(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
     expect(await audits("notification-preference.unsubscribed")).toEqual([
       { actorId: personId, ip: IP },
     ]);

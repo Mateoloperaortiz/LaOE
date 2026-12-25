@@ -14,6 +14,7 @@ import {
   seedReward,
   seedTerm,
 } from "../factories";
+import { memberActor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // "Mis datos" (ADR-034, ADR-067): el export incluye la actividad de la gamificación — entregas,
@@ -23,27 +24,11 @@ import { truncateAll } from "./db";
 const db = () => getDb();
 let currentPerson = "";
 
-// La ruta arma el actor del comando con la IP del request (ADR-082): fuera de Next, las cabeceras
-// son estas.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    getActor: () =>
-      Promise.resolve({
-        personId: currentPerson,
-        sessionId: "sesion-test",
-        email: "miembro@test.dev",
-        name: "Miembro Sintético",
-        firstName: "Miembro",
-        membershipStatus: "ACTIVE" as const,
-        permissions: [],
-        otpVerifiedAt: new Date(),
-        sessionLastSeenAt: new Date(),
-      }),
-  };
-});
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  getActor: async () => memberActor(currentPerson),
+}));
 
 const { GET } = await import("@/app/api/mis-datos/route");
 

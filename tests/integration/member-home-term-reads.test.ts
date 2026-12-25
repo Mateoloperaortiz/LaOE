@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import type { Actor } from "@/modules/identity";
 import { getPersonPermanence } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 import { seedConsent, seedMember } from "../factories";
+import { memberActor } from "../factories/actor";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
@@ -20,47 +20,19 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ actor: null as unknown }));
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireActor: async () => session.actor,
+  requireSignedIn: async () => session.actor,
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireActor: () => Promise.resolve(session.actor),
-    requireSignedIn: () => Promise.resolve(session.actor),
-  };
-});
 
 const { default: AppLayout } = await import("@/app/app/layout");
 const { default: AppHome } = await import("@/app/app/page");
 const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
-
-function memberActor(personId: string): Actor {
-  const now = new Date();
-  return {
-    personId,
-    sessionId: "sesion-de-prueba",
-    email: "miembro.inicio@eafit.edu.co",
-    name: "Persona",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: now,
-    sessionLastSeenAt: now,
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin: false,
-  };
-}
 
 /** Las lecturas de `term` de una cuenta, en orden: la del día de hoy, la de un término por su id o la lista. */
 function termReads(queries: CountedQuery[]): string[] {

@@ -13,24 +13,14 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ personId: "" }));
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireAdminActor: async () => ({ personId: session.personId, ip: null }),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireAdminActor: () => Promise.resolve({ personId: session.personId, ip: null }),
-  };
-});
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
 const { TabLinea } = await import("@/app/admin/personas/[id]/_ui/Tabs");

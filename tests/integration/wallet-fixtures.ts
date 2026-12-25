@@ -1,4 +1,5 @@
 import type { Actor } from "@/modules/identity";
+import { memberActor } from "../factories/actor";
 
 export interface WalletCall {
   url: string;
@@ -56,21 +57,7 @@ export class FakeGoogleWallet {
 
 /** La sesión como la entrega `sessionActorContext`: con la IP del request, que acá no hay. */
 export function walletActor(personId: string): Actor & { ip: string | null } {
-  return {
-    personId,
-    ip: null,
-    sessionId: "sesion-sintetica",
-    email: "wallet-sintetica@eafit.edu.co",
-    name: "Persona",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin: false,
-  };
+  return { ...memberActor(personId), ip: null };
 }
 
 export function walletBarrier() {

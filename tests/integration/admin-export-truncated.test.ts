@@ -16,6 +16,7 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
+import { adminActor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // Un exporte tiene un tope de filas (ADR-118). Lo que pasa del tope no viaja, y el archivo y la
@@ -24,34 +25,16 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 
-// La ruta arma el actor del comando con la IP del request (ADR-082): fuera de Next, las cabeceras
-// son estas.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
-// ruta y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV.
-vi.mock("@/shared/admin-kit", async () => {
-  const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
-    "@/shared/admin-kit/types"
-  );
-  const { toCsv } = await import("@/shared/admin-kit/csv");
-  return { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters, toCsv };
-});
+vi.mock("next/headers", () => import("../helpers/next"));
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
+vi.mock("@/shared/admin-kit", async () => ({
+  ...(await import("@/shared/admin-kit/types")),
+  ...(await import("@/shared/admin-kit/csv")),
+}));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,
 }));
-
-/** Una sesión de ADMIN con el paso de seguridad recién hecho. */
-function adminSession(personId: string) {
-  return {
-    personId,
-    email: "admin.recorte@eafit.edu.co",
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-    otpVerifiedAt: new Date(Date.now() - 60_000),
-  };
-}
 
 function requestExport(key: string, query: string): Promise<Response> {
   return exportCsv(new Request(`http://localhost/api/export/${key}?${query}`), {
@@ -89,7 +72,7 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, EXPORT_ROW_LIMIT + 1);
-    session.getActor.mockResolvedValue(adminSession(adminId));
+    session.getActor.mockResolvedValue(adminActor(adminId));
 
     const response = await requestExport("ledger", `termId=${termId}`);
 
@@ -110,7 +93,7 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, 3);
-    session.getActor.mockResolvedValue(adminSession(adminId));
+    session.getActor.mockResolvedValue(adminActor(adminId));
 
     const response = await requestExport("ledger", `termId=${termId}`);
 

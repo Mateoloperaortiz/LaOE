@@ -17,6 +17,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { adminActor, memberActor } from "../factories/actor";
 import { type ClosingWorld, closingWorld } from "../helpers/closing-world";
 import { copyPattern } from "../helpers/copy";
 import { elements } from "../helpers/react-tree";
@@ -36,40 +37,15 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ member: "", admin: "" }));
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireActor: async () => memberActor(session.member),
+  requireAdminActor: async () => adminActor(session.admin),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  const actor = (personId: string, isAdmin: boolean) => ({
-    personId,
-    sessionId: "sesion-test",
-    email: "sesion@test.dev",
-    name: "Persona Sintética",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE" as const,
-    permissions: isAdmin ? [{ code: "ADMIN" as const, committeeId: null }] : [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin,
-    ip: null,
-  });
-  return {
-    ...mod,
-    requireActor: () => Promise.resolve(actor(session.member, false)),
-    requireAdminActor: () => Promise.resolve(actor(session.admin, true)),
-  };
-});
 
 const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");

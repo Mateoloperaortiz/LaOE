@@ -27,26 +27,14 @@ import { getWalletMemberState } from "@/modules/people/domain/wallet-member";
 import { person } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { leaveUntilSoon, seedMember, seedPerson } from "../factories";
+import { adminActor, memberActor } from "../factories/actor";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 /** La sesión como la entrega `sessionActorContext`: con la IP del request, que acá no hay. */
 function actorFor(personId: string, isAdmin = false): Actor & { ip: string | null } {
-  return {
-    personId,
-    ip: null,
-    sessionId: "sesion-sintetica",
-    email: "sintetica@eafit.edu.co",
-    name: "Persona",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: isAdmin ? [{ code: "ADMIN", committeeId: null }] : [],
-    otpVerifiedAt: new Date(0),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    access: "MEMBER",
-    isAdmin,
-  };
+  const actor = isAdmin ? adminActor(personId) : memberActor(personId);
+  return { ...actor, otpVerifiedAt: new Date(0), ip: null };
 }
 
 function barrier() {

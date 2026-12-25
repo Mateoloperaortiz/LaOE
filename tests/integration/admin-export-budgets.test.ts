@@ -10,6 +10,7 @@ import {
 } from "@/modules/finance/domain/commands";
 import { tList } from "@/shared/copy";
 import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
+import { adminActor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con
@@ -19,18 +20,12 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 
-// La ruta arma el actor del comando con la IP del request (ADR-082): fuera de Next, las cabeceras
-// son estas.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
-// ruta y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV.
-vi.mock("@/shared/admin-kit", async () => {
-  const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
-    "@/shared/admin-kit/types"
-  );
-  const { toCsv } = await import("@/shared/admin-kit/csv");
-  return { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters, toCsv };
-});
+vi.mock("next/headers", () => import("../helpers/next"));
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
+vi.mock("@/shared/admin-kit", async () => ({
+  ...(await import("@/shared/admin-kit/types")),
+  ...(await import("@/shared/admin-kit/csv")),
+}));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,
@@ -59,14 +54,7 @@ describe("el CSV de presupuestos", () => {
 
   it("lleva en cada fila la etiqueta de su tipo y la de su estado, y no el código", async () => {
     const adminId = await seedMember("admin.presupuestos@eafit.edu.co");
-    session.getActor.mockResolvedValue({
-      personId: adminId,
-      email: "admin.presupuestos@eafit.edu.co",
-      membershipStatus: "ACTIVE",
-      isAdmin: true,
-      permissions: [{ code: "ADMIN", committeeId: null }],
-      otpVerifiedAt: new Date(),
-    });
+    session.getActor.mockResolvedValue(adminActor(adminId));
     const [borrador, abierto, cerrado] = await Promise.all([
       seedCommittee("borrador", "Comité Borrador"),
       seedCommittee("abierto", "Comité Abierto"),

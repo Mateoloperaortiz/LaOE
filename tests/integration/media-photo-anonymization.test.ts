@@ -25,6 +25,7 @@ import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedForm, seedMember, seedSubmission } from "../factories";
+import { memberActor } from "../factories/actor";
 import { holdCommand, waitingOn } from "../helpers/locks";
 import { noisePng, uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
@@ -92,28 +93,10 @@ vi.mock("@/shared/adapters/storage", async (importOriginal) => {
   };
 });
 
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    getActor: () =>
-      Promise.resolve(
-        signedInAs === null
-          ? null
-          : {
-              personId: signedInAs,
-              sessionId: "sesion-test",
-              email: "miembro@test.dev",
-              name: "Miembro Sintético",
-              firstName: "Miembro",
-              membershipStatus: "ACTIVE" as const,
-              permissions: [],
-              otpVerifiedAt: new Date(),
-              sessionLastSeenAt: new Date(),
-            },
-      ),
-  };
-});
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  getActor: async () => (signedInAs === null ? null : memberActor(signedInAs)),
+}));
 
 const { GET } = await import("@/app/api/media/[id]/route");
 

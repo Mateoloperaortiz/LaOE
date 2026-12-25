@@ -8,6 +8,7 @@ import { listActiveMemberRefs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { currentTermCode, seedMember, seedTerm, seedVeteran } from "../factories";
+import { adminActor } from "../factories/actor";
 import { countQueries } from "../helpers/queries";
 import { elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
@@ -18,40 +19,14 @@ import { truncateAll } from "./db";
 
 let adminId = "";
 
-// La pantalla monta componentes de marca que cargan sus fuentes con `next/font`, que fuera de Next no
-// existe; ninguno se ejecuta acá, solo se lee el árbol que la página devuelve.
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+vi.mock("@/modules/identity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/identity")>()),
+  requireAdminActor: async () => adminActor(adminId),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireAdminActor: () =>
-      Promise.resolve({
-        personId: adminId,
-        sessionId: "sesion-test",
-        email: "admin@test.dev",
-        name: "Admin Veterano",
-        firstName: "Admin",
-        membershipStatus: "ACTIVE" as const,
-        permissions: [{ code: "ADMIN" as const, committeeId: null }],
-        otpVerifiedAt: new Date(),
-        sessionLastSeenAt: new Date(),
-        sessionRemembered: false,
-        access: "MEMBER",
-        isAdmin: true,
-      }),
-  };
-});
 
 const { default: RankingsPage } = await import("@/app/admin/rankings/page");
 

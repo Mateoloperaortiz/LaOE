@@ -7,6 +7,8 @@ import { deleteSavedViewsOf, listSavedViews } from "@/modules/system/domain/save
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember, seedTask } from "../factories";
+import { adminActor } from "../factories/actor";
+import { settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
 // Vistas guardadas y acciones en lote del kit (ADR-170): una vista es una dirección con nombre, propia
@@ -17,53 +19,18 @@ const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
-vi.mock("@/shared/admin-kit", async () => {
-  const {
-    formDataToInput,
-    formDataToValues,
-    isInlineField,
-    MULTI_SEPARATOR,
-    storedFormData,
-    withLockedFormValues,
-  } = await import("@/shared/admin-kit/types");
-  return {
-    formDataToInput,
-    formDataToValues,
-    isInlineField,
-    MULTI_SEPARATOR,
-    storedFormData,
-    withLockedFormValues,
-  };
-});
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
+vi.mock("@/shared/admin-kit", () => import("@/shared/admin-kit/types"));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,
 }));
 
-async function settle(action: Promise<unknown>): Promise<unknown> {
-  try {
-    return await action;
-  } catch (error) {
-    return error instanceof Error ? error.message : error;
-  }
-}
-
 async function adminSession(email: string): Promise<string> {
   const id = await seedMember(email);
-  session.getActor.mockResolvedValue({
-    personId: id,
-    email,
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-    otpVerifiedAt: new Date(),
-  });
+  session.getActor.mockResolvedValue(adminActor(id));
   return id;
 }
 

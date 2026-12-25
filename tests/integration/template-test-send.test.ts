@@ -17,12 +17,8 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ personId: "" }));
 
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/app/_lib/actor", () => ({
   actorContext: async () => ({ personId: session.personId, ip: null }),
 }));

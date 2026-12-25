@@ -19,7 +19,7 @@ import {
 import { createEdition } from "@/modules/events/domain/editions";
 import { createEvent } from "@/modules/events/domain/events";
 import { seedCompetitionSupport, seedMember, seedTerm } from "../factories";
-import { mobileActorFixture } from "../factories/mobile-actor";
+import { memberActor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // El seguimiento del registro (ADR-105): la lista de la rotación en curso con el líder y el
@@ -101,8 +101,8 @@ describe("seguimiento del registro", () => {
   it("la consola móvil del juez muestra su base, exige confirmar y vuelve a consultar su asignación", async () => {
     const { id, adminId, judgeA, baseA, baseB } = await seedField();
     await advanceRotationAs(admin(adminId), id);
-    const judge = mobileActorFixture(judgeA),
-      outsider = mobileActorFixture(await seedMember("sin-base@example.org"));
+    const judge = memberActor(judgeA),
+      outsider = memberActor(await seedMember("sin-base@example.org"));
     expect(await judgeScreen(outsider, id)).toBeNull();
     expect(await judgeScreen({ ...judge, membershipStatus: "ON_LEAVE" }, id)).toBeNull();
     const screen = await judgeScreen(judge, id),

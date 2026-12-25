@@ -10,6 +10,7 @@ import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import type { AnyResource } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
+import { adminActor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
@@ -24,15 +25,11 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
 }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
-// ruta y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV.
-vi.mock("@/shared/admin-kit", async () => {
-  const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
-    "@/shared/admin-kit/types"
-  );
-  const { toCsv } = await import("@/shared/admin-kit/csv");
-  return { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters, toCsv };
-});
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
+vi.mock("@/shared/admin-kit", async () => ({
+  ...(await import("@/shared/admin-kit/types")),
+  ...(await import("@/shared/admin-kit/csv")),
+}));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,
@@ -42,14 +39,7 @@ const MINUTE = 60_000;
 
 /** Una sesión de ADMIN cuyo último paso de seguridad fue hace `minutes` minutos. */
 function adminSession(personId: string, minutes: number) {
-  return {
-    personId,
-    email: "admin.exportes@eafit.edu.co",
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-    otpVerifiedAt: new Date(Date.now() - minutes * MINUTE),
-  };
+  return adminActor(personId, { otpVerifiedAt: new Date(Date.now() - minutes * MINUTE) });
 }
 
 function requestExport(key: string): Promise<Response> {

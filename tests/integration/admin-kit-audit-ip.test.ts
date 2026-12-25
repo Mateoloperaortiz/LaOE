@@ -7,6 +7,8 @@ import { tag } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import type { FormState } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
+import { adminActor } from "../factories/actor";
+import { settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
 // Lo que se escribe por el admin kit se audita con la IP del request (ADR-082; ADR-116 regla
@@ -21,32 +23,10 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la
-// action y los recursos solo usan lo que va nombrado acá.
-vi.mock("@/shared/admin-kit", async () => {
-  const {
-    formDataToInput,
-    formDataToValues,
-    isInlineField,
-    MULTI_SEPARATOR,
-    storedFormData,
-    withLockedFormValues,
-  } = await import("@/shared/admin-kit/types");
-  return {
-    formDataToInput,
-    formDataToValues,
-    isInlineField,
-    MULTI_SEPARATOR,
-    storedFormData,
-    withLockedFormValues,
-  };
-});
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));
+// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
+vi.mock("@/shared/admin-kit", () => import("@/shared/admin-kit/types"));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,
@@ -63,15 +43,6 @@ function kitForm(values: Record<string, string>, resource = "permisos"): FormDat
   return data;
 }
 
-/** A dónde redirige la action; si no redirige, lo que devolvió o el error con que falló. */
-async function redirectOf(action: Promise<unknown>): Promise<unknown> {
-  try {
-    return await action;
-  } catch (error) {
-    return error instanceof Error ? error.message : error;
-  }
-}
-
 function audits(action: string) {
   return getDb()
     .select({ actorId: auditLog.actorId, ip: auditLog.ip })
@@ -82,14 +53,7 @@ function audits(action: string) {
 async function seedAdminSession(): Promise<string> {
   const adminId = await seedMember("admin.kit@eafit.edu.co");
   await seedMember(TARGET);
-  session.getActor.mockResolvedValue({
-    personId: adminId,
-    email: "admin.kit@eafit.edu.co",
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-    otpVerifiedAt: new Date(),
-  });
+  session.getActor.mockResolvedValue(adminActor(adminId));
   return adminId;
 }
 
@@ -102,13 +66,13 @@ describe("auditoría de lo que se escribe por el admin kit", () => {
 
     const saved = saveResourceAction(initial, kitForm({ email: TARGET, code: "BOARD" }));
 
-    expect(await redirectOf(saved)).toBe("redirect:/admin/permisos?guardado=1");
+    expect(await settle(saved)).toBe("redirect:/admin/permisos?guardado=1");
     expect(await audits("permission.granted")).toEqual([{ actorId: adminId, ip: IP }]);
   });
 
   it("editar por el kit deja en la auditoría la IP de quien editó", async () => {
     const adminId = await seedAdminSession();
-    await redirectOf(saveResourceAction(initial, kitForm({ name: "Egresados" }, "etiquetas")));
+    await settle(saveResourceAction(initial, kitForm({ name: "Egresados" }, "etiquetas")));
     const [created] = await getDb().select({ id: tag.id }).from(tag);
     if (!created) throw new Error("la etiqueta no se creó");
 
@@ -117,19 +81,19 @@ describe("auditoría de lo que se escribe por el admin kit", () => {
       kitForm({ __id: created.id, name: "Egresadas" }, "etiquetas"),
     );
 
-    expect(await redirectOf(saved)).toBe("redirect:/admin/etiquetas?guardado=1");
+    expect(await settle(saved)).toBe("redirect:/admin/etiquetas?guardado=1");
     expect(await audits("tag.updated")).toEqual([{ actorId: adminId, ip: IP }]);
   });
 
   it("revocar un permiso desde la fila deja en la auditoría la IP de quien lo revocó", async () => {
     const adminId = await seedAdminSession();
-    await redirectOf(saveResourceAction(initial, kitForm({ email: TARGET, code: "BOARD" })));
+    await settle(saveResourceAction(initial, kitForm({ email: TARGET, code: "BOARD" })));
     const [granted] = await getDb().select({ id: permission.id }).from(permission);
     if (!granted) throw new Error("el permiso no se concedió");
 
     const revoked = rowActionAction(kitForm({ __action: "revoke", __id: granted.id }));
 
-    expect(await redirectOf(revoked)).toBe("redirect:/admin/permisos");
+    expect(await settle(revoked)).toBe("redirect:/admin/permisos");
     expect(await audits("permission.revoked")).toEqual([{ actorId: adminId, ip: IP }]);
   });
 });
