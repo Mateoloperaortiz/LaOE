@@ -29,7 +29,7 @@ import type { PowerDetail } from "./powers-pure";
 import { type JudgeMatchupPowers, judgePowers } from "./powers-reads";
 import { type RouteStop, toRouteStops } from "./route-pure";
 import { type RubricLevel, rubricLevel, rubricTotal, THE_CHALLENGE_RUBRIC } from "./rubric-pure";
-import { type Day, nextPendingRotation, type ScheduleRotation } from "./schedule-pure";
+import { type Day, nextPendingRotation, toSchedule } from "./schedule-pure";
 import type { BaseKind, Outcome } from "./scoring-pure";
 import { computeStandings, type StandingRow } from "./standings-pure";
 import { listJudgeDebts } from "./tracking";
@@ -527,22 +527,8 @@ export async function getScheduleForValidation(competitionId: string) {
     : [];
   const teams = await listTeams(competitionId);
   const bases = await listBases(competitionId);
-  return {
-    rotations: rotations.map(
-      (rotation): ScheduleRotation => ({
-        id: rotation.id,
-        day: rotation.day as Day,
-        number: rotation.number,
-        matchups: matchups.filter((matchup) => matchup.rotationId === rotation.id),
-      }),
-    ),
-    teams: teams.map((team) => ({
-      id: team.id,
-      number: team.number,
-      active: team.status === "ACTIVE",
-    })),
-    bases: bases.map((base) => ({ id: base.id, day: base.day as Day })),
-  };
+  const { schedule, ...rest } = toSchedule(rotations, matchups, teams, bases);
+  return { rotations: schedule, ...rest };
 }
 
 // --- Posiciones, extras y libro ------------------------------------------------------------------

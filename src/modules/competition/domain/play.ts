@@ -20,10 +20,11 @@ import {
   type Day,
   dayOneRounds,
   dayTwoRounds,
+  newIssues,
   nextPendingRotation,
   type ScheduleIssue,
   type ScheduleReport,
-  type ScheduleRotation,
+  toSchedule,
   validateSchedule,
 } from "./schedule-pure";
 import { type Outcome, pointsFor } from "./scoring-pure";
@@ -208,27 +209,7 @@ export async function scheduleOf(ctx: CommandContext, competitionId: string) {
     .select({ id: competitionBase.id, day: competitionBase.day })
     .from(competitionBase)
     .where(eq(competitionBase.competitionId, competitionId));
-  return {
-    rotations,
-    schedule: rotations.map(
-      (rotation): ScheduleRotation => ({
-        id: rotation.id,
-        day: rotation.day as Day,
-        number: rotation.number,
-        matchups: matchups.filter((matchup) => matchup.rotationId === rotation.id),
-      }),
-    ),
-    teams: teams.map((team) => ({
-      id: team.id,
-      number: team.number,
-      active: team.status === "ACTIVE",
-    })),
-    bases: bases.map((base) => ({ id: base.id, day: base.day as Day })),
-  };
-}
-
-export function issueKey(issue: ScheduleIssue): string {
-  return JSON.stringify(issue);
+  return { rotations, ...toSchedule(rotations, matchups, teams, bases) };
 }
 
 const rotationMatchupsSchema = z.object({
@@ -312,8 +293,7 @@ export async function saveRotationMatchups(
     item.id === rotationId ? { ...item, matchups: input.matchups } : item,
   );
   const report = validateSchedule(proposed, current.teams, current.bases);
-  const known = new Set(before.warnings.map(issueKey));
-  const newWarnings = report.warnings.filter((issue) => !known.has(issueKey(issue)));
+  const { warnings: newWarnings } = newIssues(before, report);
   if (report.errors.length > 0 || (newWarnings.length > 0 && !input.confirmWarnings)) {
     return { saved: false, report, newWarnings };
   }

@@ -27,7 +27,7 @@ interface SheetMatchup {
   b: string;
 }
 
-interface ScheduleSheet {
+export interface ScheduleSheet {
   /** En el orden en que aparecen: primero la columna Equipo y después los que solo son rivales. */
   teams: SheetTeam[];
   /** El número de la primera rotación: la hoja puede seguir la numeración de la jornada anterior. */
@@ -52,10 +52,44 @@ export function teamKey(value: string): string {
   return cleanTeamName(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
+/** Las palabras de una celda para comparar: sin mayúsculas, tildes ni signos. */
+export function cellWords(value: string): string {
+  return teamKey(value)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 /** Las celdas de una fila pegada: por tabulador, que es lo que da la hoja, o por `;` o `,`. */
-export function splitLine(line: string): string[] {
+function splitLine(line: string): string[] {
   const separator = line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
   return line.split(separator).map((cell) => cell.trim());
+}
+
+/** Quita las celdas vacías del final: la hoja las agrega al copiar una selección más ancha. */
+export function trimCells(cells: readonly string[]): string[] {
+  return cells.slice(0, cells.findLastIndex((cell) => cell !== "") + 1);
+}
+
+/** Las filas con contenido de un texto pegado, con su número de línea. */
+export function sheetRows(text: string): Array<{ line: number; cells: string[] }> {
+  return text
+    .split(/\r?\n/)
+    .flatMap((raw, index) =>
+      raw.trim() === "" ? [] : [{ line: index + 1, cells: trimCells(splitLine(raw)) }],
+    );
+}
+
+/** Las bases que se llaman «Base N», por número; un número repetido no cuenta. */
+export function namedBases<T extends { name: string }>(bases: readonly T[]): Map<number, T> {
+  const named = bases.flatMap((base) => {
+    const match = /^base\s+(\d+)(?:$|\s)/i.exec(base.name.trim());
+    return match?.[1] ? [{ number: Number(match[1]), base }] : [];
+  });
+  return new Map(
+    named
+      .filter((item) => named.filter((other) => other.number === item.number).length === 1)
+      .map((item) => [item.number, item.base]),
+  );
 }
 
 function numberIn(value: string, pattern: RegExp): number | null {
@@ -73,6 +107,54 @@ interface Row {
   base: number;
 }
 
+function readRow(line: number, cells: readonly string[]): Row | SheetProblem[] {
+  const [team = "", rotationCell = "", baseCell = "", rival = ""] = cells.map(cleanTeamName);
+  if (team === "" || rival === "") return [{ kind: "COLUMNS", line }];
+  const rotation = numberIn(rotationCell, /^(\d+)$/);
+  const base = numberIn(baseCell, /^(?:base\s*)?(\d+)$/i);
+  if (rotation === null || base === null) {
+    const problems: SheetProblem[] = [];
+    if (rotation === null) problems.push({ kind: "ROTATION", line });
+    if (base === null) problems.push({ kind: "BASE", line });
+    return problems;
+  }
+  if (teamKey(team) === teamKey(rival)) return [{ kind: "SELF_MATCH", line, team }];
+  return { line, team, rival, rotation, base };
+}
+
+/** Una rotación en construcción: qué juega cada equipo y qué enfrentamiento hay en cada base. */
+interface RotationDraft {
+  slots: Map<string, { base: number; other: string }>;
+  bases: Map<number, SheetMatchup>;
+}
+
+/** Pone una fila en su rotación, o dice con qué fila anterior choca. */
+function placeRow(
+  { slots, bases }: RotationDraft,
+  row: Row,
+  names: ReadonlyMap<string, string>,
+): SheetProblem | null {
+  const { line, rotation, base } = row;
+  const team = teamKey(row.team);
+  const rival = teamKey(row.rival);
+  const busy = (key: string, other: string) => {
+    const slot = slots.get(key);
+    return slot !== undefined && (slot.base !== base || slot.other !== other);
+  };
+  const clash = busy(team, rival) ? team : busy(rival, team) ? rival : null;
+  if (clash !== null)
+    return { kind: "TEAM_TWICE", line, team: names.get(clash) ?? clash, rotation };
+  const current = bases.get(base);
+  const pair = [team, rival];
+  if (current && !(pair.includes(current.a) && pair.includes(current.b))) {
+    return { kind: "BASE_TWICE", line, base, rotation };
+  }
+  slots.set(team, { base, other: rival });
+  slots.set(rival, { base, other: team });
+  if (!current) bases.set(base, { base, a: team, b: rival });
+  return null;
+}
+
 /** Lee la hoja pegada. Devuelve el calendario o, si algo no cuadra, todos los problemas con su línea. */
 export function parseScheduleSheet(text: string): {
   sheet: ScheduleSheet | null;
@@ -80,108 +162,49 @@ export function parseScheduleSheet(text: string): {
 } {
   const problems: SheetProblem[] = [];
   const rows: Row[] = [];
-  const names = new Map<string, string>();
-  let firstLine = true;
-  for (const [index, raw] of text.split(/\r?\n/).entries()) {
-    if (raw.trim() === "") continue;
-    const line = index + 1;
-    const cells = splitLine(raw);
-    const [team = "", rotationCell = "", baseCell = "", rival = ""] = cells.map(cleanTeamName);
-    const rotation = numberIn(rotationCell, /^(\d+)$/);
-    const isFirst = firstLine;
-    firstLine = false;
+  for (const [index, { line, cells }] of sheetRows(text).entries()) {
     // La primera fila puede ser el encabezado: no trae número de rotación.
-    if (isFirst && rotation === null && !/\d/.test(rotationCell)) continue;
-    if (cells.length < 4 || team === "" || rival === "") {
-      problems.push({ kind: "COLUMNS", line });
-      continue;
-    }
-    const base = numberIn(baseCell, /^(?:base\s*)?(\d+)$/i);
-    if (rotation === null) problems.push({ kind: "ROTATION", line });
-    if (base === null) problems.push({ kind: "BASE", line });
-    if (rotation === null || base === null) continue;
-    if (teamKey(team) === teamKey(rival)) {
-      problems.push({ kind: "SELF_MATCH", line, team });
-      continue;
-    }
-    rows.push({ line, team, rival, rotation, base });
+    if (index === 0 && !/\d/.test(cells[1] ?? "")) continue;
+    const row = readRow(line, cells);
+    if (Array.isArray(row)) problems.push(...row);
+    else rows.push(row);
   }
   if (rows.length === 0 && problems.length === 0) problems.push({ kind: "EMPTY" });
 
-  for (const row of rows) {
-    if (!names.has(teamKey(row.team))) names.set(teamKey(row.team), row.team);
-  }
-  for (const row of rows) {
-    if (!names.has(teamKey(row.rival))) names.set(teamKey(row.rival), row.rival);
+  const names = new Map<string, string>();
+  for (const name of [...rows.map((row) => row.team), ...rows.map((row) => row.rival)]) {
+    if (!names.has(teamKey(name))) names.set(teamKey(name), name);
   }
 
-  // Cada rotación: qué juega cada equipo y qué enfrentamiento hay en cada base.
-  const slots = new Map<number, Map<string, { base: number; other: string }>>();
-  const byBase = new Map<number, Map<number, SheetMatchup>>();
+  const drafts = new Map<number, RotationDraft>();
   for (const row of rows) {
-    const team = teamKey(row.team);
-    const rival = teamKey(row.rival);
-    const own = slots.get(row.rotation) ?? new Map<string, { base: number; other: string }>();
-    slots.set(row.rotation, own);
-    let clash = false;
-    for (const [key, other] of [
-      [team, rival],
-      [rival, team],
-    ] as const) {
-      const current = own.get(key);
-      if (current && (current.base !== row.base || current.other !== other)) {
-        problems.push({
-          kind: "TEAM_TWICE",
-          line: row.line,
-          team: names.get(key) ?? key,
-          rotation: row.rotation,
-        });
-        clash = true;
-        break;
-      }
-    }
-    if (clash) continue;
-    const bases = byBase.get(row.rotation) ?? new Map<number, SheetMatchup>();
-    byBase.set(row.rotation, bases);
-    const current = bases.get(row.base);
-    const pair = new Set([team, rival]);
-    if (current && !(pair.has(current.a) && pair.has(current.b))) {
-      problems.push({ kind: "BASE_TWICE", line: row.line, base: row.base, rotation: row.rotation });
-      continue;
-    }
-    own.set(team, { base: row.base, other: rival });
-    own.set(rival, { base: row.base, other: team });
-    if (!current) bases.set(row.base, { base: row.base, a: team, b: rival });
+    const draft = drafts.get(row.rotation) ?? { slots: new Map(), bases: new Map() };
+    drafts.set(row.rotation, draft);
+    const problem = placeRow(draft, row, names);
+    if (problem) problems.push(problem);
   }
 
-  const numbers = rows.map((row) => row.rotation);
-  const first = numbers.length > 0 ? Math.min(...numbers) : 1;
-  const last = Math.max(0, ...numbers);
+  const first = drafts.size > 0 ? Math.min(...drafts.keys()) : 1;
+  const last = Math.max(0, ...drafts.keys());
   for (let rotation = first; rotation <= last; rotation++) {
-    if (!rows.some((row) => row.rotation === rotation)) {
-      problems.push({ kind: "MISSING_ROTATION", rotation });
-    }
+    if (!drafts.has(rotation)) problems.push({ kind: "MISSING_ROTATION", rotation });
   }
   if (problems.length > 0) return { sheet: null, problems };
 
   const order = [...names.keys()];
-  const rank = (key: string) => order.indexOf(key);
   const rotations = Array.from({ length: last - first + 1 }, (_, index) =>
-    [...(byBase.get(first + index)?.values() ?? [])]
-      .map((matchup) =>
-        rank(matchup.a) <= rank(matchup.b)
-          ? matchup
-          : { base: matchup.base, a: matchup.b, b: matchup.a },
+    [...(drafts.get(first + index)?.bases.values() ?? [])]
+      .map(({ base, a, b }) =>
+        order.indexOf(a) <= order.indexOf(b) ? { base, a, b } : { base, a: b, b: a },
       )
       .sort((x, y) => x.base - y.base),
   );
-  const bases = [...new Set(rotations.flat().map((matchup) => matchup.base))].sort((x, y) => x - y);
   return {
     sheet: {
-      teams: order.map((key) => ({ key, name: names.get(key) ?? key })),
+      teams: [...names].map(([key, name]) => ({ key, name })),
       firstRotation: first,
       rotations,
-      bases,
+      bases: [...new Set(rotations.flat().map((matchup) => matchup.base))].sort((x, y) => x - y),
     },
     problems,
   };
