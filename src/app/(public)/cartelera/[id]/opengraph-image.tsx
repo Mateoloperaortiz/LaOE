@@ -1,9 +1,9 @@
+import { isId } from "@/app/_ui/record-id";
 import { excerpt, getPublicAnnouncement } from "@/modules/content";
 import { OG_CONTENT_TYPE, OG_SIZE } from "@/shared/brand/og";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { recordImage } from "../../_ui/og";
-import { isId } from "../../_ui/slug";
 
 // Lee la base: nunca se prerrenderiza (ADR-033).
 export const dynamic = "force-dynamic";

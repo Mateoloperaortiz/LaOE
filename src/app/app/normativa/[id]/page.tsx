@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { actorContext } from "@/app/_lib/actor";
 import { downloadHref, isDownloadPending } from "@/app/_lib/download";
+import { isId } from "@/app/_ui/record-id";
 import { getPublishedDocumentWithArticles } from "@/modules/content";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { recordOnboardingEvidence } from "@/modules/crm";
@@ -13,10 +14,8 @@ import { t } from "@/shared/copy";
 // enlace prefirmado. Abrirlo cuenta como evidencia del onboarding, que se audita con la IP de este
 // request: se lee antes de `after()`, que corre cuando la página ya respondió (ADR-123).
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 async function cargar(id: string) {
-  return ID.test(id) ? getPublishedDocumentWithArticles(id) : null;
+  return isId(id) ? getPublishedDocumentWithArticles(id) : null;
 }
 
 export async function generateMetadata({

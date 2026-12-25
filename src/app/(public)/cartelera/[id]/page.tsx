@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isId } from "@/app/_ui/record-id";
 import { excerpt, getPublicAnnouncement } from "@/modules/content";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
@@ -7,7 +8,6 @@ import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
-import { isId } from "../../_ui/slug";
 
 // Un anuncio de la cartelera: la URL que se comparte (y que usará el push de la fase 6).
 
