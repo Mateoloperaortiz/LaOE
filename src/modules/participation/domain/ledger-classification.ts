@@ -12,16 +12,9 @@ export function legacyGamerKind(column: SQLWrapper): SQL<GamerGame | null> {
     else null end`;
 }
 
-/** Contaron en GH hasta la separación (ADR-131); los demás de `GAMER_GAMES` nunca cuentan. */
-const GAMES_BEFORE_SPLIT = [
-  "WORDLE",
-  "GAME2048",
-  "SUDOKU",
-  "PANAL",
-] as const satisfies readonly GamerGame[];
-const NEVER_COUNTED_GAMES = GAMER_GAMES.filter(
-  (game) => !(GAMES_BEFORE_SPLIT as readonly GamerGame[]).includes(game),
-);
+/** Contaron en GH hasta la separación (ADR-131); los que llegaron con ella o después nunca cuentan. */
+const GAMES_BEFORE_SPLIT: readonly GamerGame[] = ["WORDLE", "GAME2048", "SUDOKU", "PANAL"];
+const GAMES_SINCE_SPLIT = GAMER_GAMES.filter((game) => !GAMES_BEFORE_SPLIT.includes(game));
 
 /** Literales y no parámetros: el fragmento también vive en un `case when` del select. */
 function originKindIn(games: readonly GamerGame[]): SQL {
@@ -37,20 +30,20 @@ function originIsNot(condition: SQL): SQL {
 )`;
 }
 
-const notNeverCountedGame = originIsNot(originKindIn(NEVER_COUNTED_GAMES));
+const notGameSinceSplit = originIsNot(originKindIn(GAMES_SINCE_SPLIT));
 
 const notGameBeforeSplit = originIsNot(sql`${originKindIn(GAMES_BEFORE_SPLIT)}
       or (origin.kind::text = 'LEGACY' and ${legacyGamerKind(sql`origin.legacy_type`)} is not null)`);
 
 /** Separa los juegos en todos los semestres, también en los que `ghPointCondition` deja mezclados. */
-export const strictGhPointCondition = sql`(${notNeverCountedGame} and ${notGameBeforeSplit})`;
+export const strictGhPointCondition = sql`(${notGameSinceSplit} and ${notGameBeforeSplit})`;
 
 /**
  * Una sola clasificación para todos los saldos GH. El puntaje interno de los juegos conserva su
  * historial. No se adivina el origen de un ajuste por su motivo.
  */
 export const ghPointCondition = sql`(
-  ${notNeverCountedGame}
+  ${notGameSinceSplit}
   and (
   exists (select 1 from term historical_term
     where historical_term.id = point_entry.term_id and not historical_term.game_points_separated)
