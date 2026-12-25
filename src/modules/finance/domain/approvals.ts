@@ -400,18 +400,16 @@ export async function listEventApprovals(params: {
   committeeId?: string | undefined;
   status?: string | undefined;
 }): Promise<EventApprovalListRow[]> {
-  const conditions = [];
-  if (params.committeeId) {
-    conditions.push(eq(eventApproval.committeeId, params.committeeId));
-  }
   const status = APPROVAL_STATUSES.find((value) => value === params.status);
-  if (status) {
-    conditions.push(eq(eventApproval.status, status));
-  }
   const rows = await getDb()
     .select()
     .from(eventApproval)
-    .where(and(...conditions))
+    .where(
+      and(
+        params.committeeId ? eq(eventApproval.committeeId, params.committeeId) : undefined,
+        status && eq(eventApproval.status, status),
+      ),
+    )
     .orderBy(desc(eventApproval.requestedAt));
   return withCommittees(rows);
 }

@@ -66,11 +66,10 @@ export async function honoraryFacts(
       editionStartsAt: editions.get(id)?.startsAt ?? null,
     })),
     memberTermIds: memberships
-      .filter(
-        (row) =>
-          row.leftAt === null ||
-          row.leftAt >= (termEnds.get(row.termId) ?? new Date(8640000000000000)),
-      )
+      .filter((row) => {
+        const termEnd = termEnds.get(row.termId);
+        return row.leftAt === null || (termEnd !== undefined && row.leftAt >= termEnd);
+      })
       .map((row) => row.termId),
     boardTermIds: appointments
       .filter((row) => (BOARD_KINDS as readonly string[]).includes(row.kind))

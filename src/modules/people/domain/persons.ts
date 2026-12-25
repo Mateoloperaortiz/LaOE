@@ -249,10 +249,6 @@ interface PersonListParams extends PageRequest {
   personIds?: string[] | undefined;
 }
 
-function isOneOf<T extends string>(value: string | undefined, options: readonly T[]): value is T {
-  return value !== undefined && (options as readonly string[]).includes(value);
-}
-
 /** Códigos de término por id: los términos son pocos y viven en otro módulo (sin join entre esquemas). */
 export async function termCodesById(): Promise<Map<string, string>> {
   return new Map((await listAllTerms()).map((row) => [row.id, row.code]));
@@ -275,11 +271,14 @@ export function inCommittee(committeeId: string, termId: string): SQL {
 }
 
 function peopleWhere(params: PersonListParams, termId: string | undefined): SQL | undefined {
-  const { q, stage, status, committeeId, personIds } = params;
+  const { q, committeeId, personIds } = params;
+  // Un filtro que no es del catálogo no filtra.
+  const stage = personStage.enumValues.find((value) => value === params.stage);
+  const status = membershipStatus.enumValues.find((value) => value === params.status);
   return and(
     q ? or(nameMatches(q), ilike(person.email, `%${q}%`)) : undefined,
-    isOneOf(stage, personStage.enumValues) ? eq(person.stage, stage) : undefined,
-    isOneOf(status, membershipStatus.enumValues) ? eq(membership.status, status) : undefined,
+    stage && eq(person.stage, stage),
+    status && eq(membership.status, status),
     committeeId && termId ? inCommittee(committeeId, termId) : undefined,
     personIds ? inArray(person.id, personIds) : undefined,
   );

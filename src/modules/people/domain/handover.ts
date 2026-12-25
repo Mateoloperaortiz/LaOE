@@ -5,7 +5,9 @@ import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getCurrentTerm, listAllTerms, nextTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { committee, committeeRole, committeeRoleAssignment, handoverDoc, person } from "../schema";
+import { committeeRole, committeeRoleAssignment, handoverDoc } from "../schema";
+import { listCommitteesByIds } from "./committees";
+import { getPeopleByIds } from "./people-reads";
 
 // El empalme entre semestres (ADR-172): un documento por comité y cargo. Lo edita y lo verifica quien
 // tiene ese cargo en el semestre actual; lo lee también quien lo va a tener en el siguiente. ADMIN lo
@@ -67,23 +69,12 @@ export async function listHandoverDocsFor(personId: string): Promise<HandoverDoc
   const committeeIds = [...new Set(seats.map((seat) => seat.committeeId))];
   const [docs, committees, roles] = await Promise.all([
     getDb().select().from(handoverDoc).where(inArray(handoverDoc.committeeId, committeeIds)),
-    getDb()
-      .select({ id: committee.id, name: committee.name })
-      .from(committee)
-      .where(inArray(committee.id, committeeIds)),
+    listCommitteesByIds(committeeIds),
     getDb().select({ code: committeeRole.code, label: committeeRole.label }).from(committeeRole),
   ]);
-  const verifierIds = docs.flatMap((doc) => (doc.verifiedById ? [doc.verifiedById] : []));
-  const verifiers =
-    verifierIds.length > 0
-      ? await getDb()
-          .select({ id: person.id, fullName: person.fullName })
-          .from(person)
-          .where(inArray(person.id, verifierIds))
-      : [];
+  const verifiers = await getPeopleByIds(docs.map((doc) => doc.verifiedById));
   const committeeName = new Map(committees.map((row) => [row.id, row.name]));
   const roleLabel = new Map(roles.map((row) => [row.code, row.label]));
-  const verifierName = new Map(verifiers.map((row) => [row.id, row.fullName?.trim() ?? ""]));
   return seats
     .map((seat) => {
       const doc = docs.find(
@@ -97,7 +88,7 @@ export async function listHandoverDocsFor(personId: string): Promise<HandoverDoc
         body: doc?.body ?? "",
         updatedAt: doc?.updatedAt ?? null,
         verifiedAt: doc?.verifiedAt ?? null,
-        verifiedByName: doc?.verifiedById ? (verifierName.get(doc.verifiedById) ?? null) : null,
+        verifiedByName: verifiers.get(doc?.verifiedById ?? "")?.fullName.trim() ?? null,
         canEdit: seat.current,
       };
     })

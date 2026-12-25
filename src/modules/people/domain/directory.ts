@@ -123,19 +123,14 @@ async function decorate(rows: BaseRow[], term: TermRow | null): Promise<Director
 /** Miembros con membresía viva (activos, en licencia y honorarios), por nombre, con filtro por comité. */
 export async function listDirectory(params: DirectoryParams): Promise<DirectoryPage> {
   const term = await getCurrentTerm();
-  const conditions = [
+  const q = params.q.trim();
+  const where = and(
     inArray(membership.status, DIRECTORY_STATUSES),
     eq(person.stage, "MEMBER"),
     isNull(person.anonymizedAt),
-  ];
-  const q = params.q.trim();
-  if (q) {
-    conditions.push(ilike(person.fullName, `%${q}%`));
-  }
-  if (params.committeeId && term) {
-    conditions.push(inCommittee(params.committeeId, term.id));
-  }
-  const where = and(...conditions);
+    q ? ilike(person.fullName, `%${q}%`) : undefined,
+    params.committeeId && term ? inCommittee(params.committeeId, term.id) : undefined,
+  );
   const { rows, total } = await readPage(
     params,
     getDb()
