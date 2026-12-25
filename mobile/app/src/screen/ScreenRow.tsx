@@ -115,7 +115,7 @@ export function ScreenRow({
   );
 }
 
-/** Lo que la fila lleva debajo del texto: imagen, tiempo, recordatorio, contenido y código. */
+/** Lo que la fila lleva debajo del texto. */
 function RowExtras({
   row,
   focused,

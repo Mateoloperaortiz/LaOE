@@ -80,14 +80,13 @@ export async function request<T>(
   if (!localRoute(path) || !(path.startsWith("/api/mobile/") || jsonRoutes.includes(path)))
     throw new Error(t("T-032"));
   await restore();
-  const sentCookie = cookie;
-  // Both native transports disable their cookie jar for "omit". Only our Keychain/Keystore cookie travels.
   const controller = new AbortController();
   const cancel = () => controller.abort();
   if (signal?.aborted) cancel();
   signal?.addEventListener("abort", cancel);
   const timer = setTimeout(cancel, 25000);
   try {
+    const sentCookie = cookie;
     const res = await fetch(origin + path, {
       method,
       headers: {
@@ -97,6 +96,7 @@ export async function request<T>(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "error",
+      // Both native transports disable their cookie jar for "omit". Only our Keychain/Keystore cookie travels.
       credentials: "omit",
       signal: controller.signal,
     });
@@ -113,7 +113,6 @@ export async function request<T>(
     signal?.removeEventListener("abort", cancel);
   }
 }
-/** Pide una pantalla de la casa. */
 export const loadScreen = (path: string, signal: AbortSignal) =>
   request<MobileScreen>(`/api/mobile/screen?path=${encodeURIComponent(path)}`, { signal });
 /** Corre un comando de la casa, que responde a dónde seguir. */

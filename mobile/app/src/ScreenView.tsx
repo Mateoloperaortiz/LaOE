@@ -173,7 +173,6 @@ function ScreenList({
   );
 }
 
-/** La foto ampliada y el formulario del comando abierto. */
 function Dialogs({ screen, actions }: { screen: Screen | null; actions: ScreenActions }) {
   const { form, photo } = actions;
   return (
