@@ -908,7 +908,7 @@ describe("marca de datos personales en el registro del admin", () => {
       resources,
       {
         // Con la fila entera no alcanza con revisar la llamada: hay que declarar la función.
-        entrega: ["kind", "quien()", "slug"],
+        entrega: ["kind", "who()", "slug"],
         "entrega-declarada": ["kind", "name", "slug"],
         "entrega-a-dos": ["*.keys", "*.length", "String()", "kind", "name", "slug"],
         "clave-calculada": ["String()", "phone"],
@@ -924,8 +924,8 @@ describe("marca de datos personales en el registro del admin", () => {
       "entrega-a-dos: entrega la fila entera y nadie declaró a quién",
       "clave-calculada: entrega la fila entera y nadie declaró a quién",
       "desarmada: entrega la fila entera y nadie declaró a quién",
-      "ya-no-entrega: ya no le entrega la fila a quien",
-      "entrega-en-cadena: copia entrega la fila a su vez, y hasta ahí no se sigue",
+      "ya-no-entrega: ya no le entrega la fila a who",
+      "entrega-en-cadena: copy entrega la fila a su vez, y hasta ahí no se sigue",
       "ya-marcado: declara a quién le entrega la fila, y no es un recurso sin datos personales",
     ]);
     // Declarada la función, la lectura que hace por un valor sale como dato de persona del recurso. Lo
