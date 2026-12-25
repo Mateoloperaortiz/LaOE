@@ -8,8 +8,8 @@ import { useGame } from "./game";
 
 export type WordleGame = ReturnType<typeof useWordle>;
 
-export function useWordle(onSessionExpired: () => void) {
-  const controller = useGame("wordle", onSessionExpired);
+export function useWordle() {
+  const controller = useGame("wordle");
   const today = controller.day;
   const game = today?.game;
   const attempts = game?.attempts ?? [];

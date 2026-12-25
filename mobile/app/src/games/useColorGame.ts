@@ -73,8 +73,8 @@ function useWatch(key: string | null) {
   return { seconds, watched: watched === key };
 }
 
-export function useColorGame(onSessionExpired: () => void) {
-  const controller = useGame("color", onSessionExpired);
+export function useColorGame() {
+  const controller = useGame("color");
   const [revealed, setRevealed] = useState<{ key: string; color: HslColor } | null>(null);
   const [done, setDone] = useState<ColorRunView | null>(null);
   const [mix, setMix] = useState<{ round: string | null; color: HslColor }>({

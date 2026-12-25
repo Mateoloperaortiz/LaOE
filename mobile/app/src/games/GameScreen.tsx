@@ -1,21 +1,21 @@
 import { ColorGame } from "./ColorGame";
-import type { GameProps, GameSlug } from "./game";
+import type { GameSlug } from "./game";
 import { Native2048 } from "./Native2048";
 import { Panal } from "./Panal";
 import { Sudoku } from "./Sudoku";
 import { Wordle } from "./Wordle";
 
-export function GameScreen({ game, ...props }: GameProps & { game: GameSlug }) {
+export function GameScreen({ game }: { game: GameSlug }) {
   switch (game) {
     case "wordle":
-      return <Wordle {...props} />;
+      return <Wordle />;
     case "panal":
-      return <Panal {...props} />;
+      return <Panal />;
     case "2048":
-      return <Native2048 {...props} />;
+      return <Native2048 />;
     case "sudoku":
-      return <Sudoku {...props} />;
+      return <Sudoku />;
     case "color":
-      return <ColorGame {...props} />;
+      return <ColorGame />;
   }
 }

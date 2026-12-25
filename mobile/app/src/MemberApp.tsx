@@ -63,7 +63,6 @@ type NavigationActions = {
   open: (path: string) => void;
   refreshMember: () => Promise<void>;
   logout: () => Promise<void>;
-  onSessionExpired: () => void;
 };
 const Actions = createContext<NavigationActions | null>(null);
 function useNavigationActions(): NavigationActions {
@@ -73,8 +72,7 @@ function useNavigationActions(): NavigationActions {
 }
 const gamePaths = ["wordle", "panal", "2048", "sudoku", "color"] as const;
 function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackParams>) {
-  const { open, refreshMember, logout, onSessionExpired, syncSports, refreshSidePane } =
-    useNavigationActions();
+  const { open, refreshMember, logout, syncSports, refreshSidePane } = useNavigationActions();
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
   const { path } = route.params;
@@ -86,7 +84,7 @@ function Destination({ route }: NativeStackScreenProps<StackParams, keyof StackP
         {sport ? (
           <SportsScreen key={path} id={sport[1]} focused={focused} open={open} sync={syncSports} />
         ) : game ? (
-          <GameScreen game={game} onSessionExpired={onSessionExpired} />
+          <GameScreen game={game} />
         ) : (
           <ScreenView
             key={path}
@@ -107,7 +105,7 @@ export function MemberApp({
   syncSports,
   member,
   refreshMember,
-  onSessionExpired,
+  onSignedOut,
   toggleTheme,
   pendingPath,
   onPendingOpened,
@@ -115,7 +113,7 @@ export function MemberApp({
   syncSports: () => void;
   member: Member;
   refreshMember: () => Promise<void>;
-  onSessionExpired: () => void;
+  onSignedOut: () => void;
   toggleTheme: () => void;
   pendingPath: string | null;
   onPendingOpened: () => void;
@@ -135,13 +133,13 @@ export function MemberApp({
   }, [ready, pendingPath, member.hasConsent, open, onPendingOpened]);
   const logout = useCallback(async () => {
     await request("/api/mobile/session", { method: "DELETE" });
-    onSessionExpired();
-  }, [onSessionExpired]);
+    onSignedOut();
+  }, [onSignedOut]);
   const sidePaneRefresh = useRef<(() => void) | null>(null);
   const refreshSidePane = useCallback(() => sidePaneRefresh.current?.(), []);
   const actions = useMemo<NavigationActions>(
-    () => ({ open, refreshMember, logout, onSessionExpired, syncSports, refreshSidePane }),
-    [open, refreshMember, logout, onSessionExpired, syncSports, refreshSidePane],
+    () => ({ open, refreshMember, logout, syncSports, refreshSidePane }),
+    [open, refreshMember, logout, syncSports, refreshSidePane],
   );
   const split = tablet && member.hasConsent && showsContextPane(root, path, width, fontScale);
   return (

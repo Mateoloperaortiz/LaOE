@@ -15,7 +15,7 @@ import { Pressable, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, Input, reward, Stage, styles } from "./game";
 import { useWordle, type WordleGame } from "./useWordle";
 
 const stateStyles = {
@@ -209,8 +209,8 @@ function Today({ game, today }: { game: WordleGame; today: TodayWordle }) {
   );
 }
 
-export function Wordle({ onSessionExpired }: GameProps) {
-  const game = useWordle(onSessionExpired);
+export function Wordle() {
+  const game = useWordle();
   const today = game.controller.day;
   return (
     <Stage title={t("T-2626")} description={t("T-1233")} controller={game.controller}>

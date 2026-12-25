@@ -10,7 +10,7 @@ import Svg, { Polygon } from "react-native-svg";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, Input, reward, Stage, styles } from "./game";
 import { type PanalGame, usePanal } from "./usePanal";
 
 const positions = [
@@ -202,8 +202,8 @@ function Controls({
   );
 }
 
-export function Panal({ onSessionExpired }: GameProps) {
-  const game = usePanal(onSessionExpired);
+export function Panal() {
+  const game = usePanal();
   const today = game.controller.day;
   const puzzle = today?.puzzle;
   return (

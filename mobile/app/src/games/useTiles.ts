@@ -39,8 +39,8 @@ function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
   };
 }
 
-export function useTiles(onSessionExpired: () => void) {
-  const controller = useGame("2048", onSessionExpired);
+export function useTiles() {
+  const controller = useGame("2048");
   const { locked } = controller;
   const [finished, setFinished] = useState<Game2048RunView | null>(null);
   const run = controller.day?.open;

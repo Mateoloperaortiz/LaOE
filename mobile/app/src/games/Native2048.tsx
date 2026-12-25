@@ -5,7 +5,7 @@ import { PanResponder, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, reward, Stage, styles } from "./game";
 import { type LiveTiles, type TilesGame, useTiles } from "./useTiles";
 
 const moves: Game2048Move[] = ["U", "D", "L", "R"];
@@ -174,8 +174,8 @@ function Prizes({ game: { done }, day }: { game: TilesGame; day: TodayGame2048 }
   );
 }
 
-export function Native2048({ onSessionExpired }: GameProps) {
-  const game = useTiles(onSessionExpired);
+export function Native2048() {
+  const game = useTiles();
   const { day } = game.controller;
   return (
     <Stage controller={game.controller} title={t("T-2630")} description={t("T-2631")}>

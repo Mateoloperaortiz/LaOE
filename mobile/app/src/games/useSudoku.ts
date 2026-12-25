@@ -37,8 +37,8 @@ function restoreBoard(run: SudokuStartedView, saved: unknown): SudokuBoard {
   return { run, play, history: [], selected: Math.max(play.values.indexOf("0"), 0), pencil: false };
 }
 
-export function useSudoku(onSessionExpired: () => void) {
-  const controller = useGame("sudoku", onSessionExpired);
+export function useSudoku() {
+  const controller = useGame("sudoku");
   const { locked } = controller;
   const [difficulty, setDifficulty] = useState<SudokuDifficulty>("EASY");
   const [assisted, setAssisted] = useState(false);

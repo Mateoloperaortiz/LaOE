@@ -31,7 +31,9 @@ interface GameDays {
   color: TodayColor;
 }
 export type GameSlug = keyof GameDays;
-export type GameProps = { onSessionExpired: () => void };
+
+const failureText = (error: unknown, fallback: string) =>
+  error instanceof ApiError ? error.message : t(fallback);
 
 /** Pide el juego de nuevo cuando empieza el día siguiente. */
 function useNextDay(startsAt: string | undefined, refresh: () => void) {
@@ -43,7 +45,7 @@ function useNextDay(startsAt: string | undefined, refresh: () => void) {
   }, [startsAt, refresh]);
 }
 
-export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => void) {
+export function useGame<G extends GameSlug>(game: G) {
   const focused = useIsFocused();
   const [day, setDay] = useState<GameDays[G] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,14 +55,7 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
   const locked = useRef(false);
   const read = useRef<AbortController | null>(null);
   const alive = useRef(true);
-  const expired = useRef(onSessionExpired);
-  expired.current = onSessionExpired;
   const path = `/api/mobile/games/${game}`;
-
-  const failure = useCallback((error: unknown, fallback: string) => {
-    if (error instanceof ApiError && error.status === 401) expired.current();
-    else setMessage(error instanceof ApiError ? error.message : t(fallback));
-  }, []);
 
   const refresh = useCallback(async () => {
     if (locked.current) return;
@@ -76,11 +71,11 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
         setMessage("");
       }
     } catch (error) {
-      if (alive.current && !controller.signal.aborted) failure(error, "T-033");
+      if (alive.current && !controller.signal.aborted) setMessage(failureText(error, "T-033"));
     } finally {
       if (alive.current && !controller.signal.aborted) setLoading(false);
     }
-  }, [path, failure]);
+  }, [path]);
 
   useEffect(() => {
     alive.current = true;
@@ -115,7 +110,7 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
       })
       .catch((error: unknown) => {
         if (!alive.current) return;
-        failure(error, "T-2662");
+        setMessage(failureText(error, "T-2662"));
         // Ante respuesta incierta se conserva el comando entero, incluido el UUID original.
         if (!(error instanceof ApiError) || error.status >= 500)
           setRetry(() => () => send(command, input, apply));

@@ -11,7 +11,7 @@ import { Switch, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label } from "../theme";
-import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
+import { Button, GameWorkspace, reward, Stage, styles } from "./game";
 import { SudokuGrid } from "./SudokuGrid";
 import { type SudokuBoard, type SudokuGame, useSudoku } from "./useSudoku";
 
@@ -184,8 +184,8 @@ function Today({ game, day }: { game: SudokuGame; day: TodaySudoku }) {
   );
 }
 
-export function Sudoku({ onSessionExpired }: GameProps) {
-  const game = useSudoku(onSessionExpired);
+export function Sudoku() {
+  const game = useSudoku();
   const { controller } = game;
   return (
     <Stage title={t("T-2677")} description={t("T-2678")} controller={controller}>

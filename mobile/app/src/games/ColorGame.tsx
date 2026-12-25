@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label, useColors } from "../theme";
-import { Button, type GameProps, GameWorkspace, reward, Stage } from "./game";
+import { Button, GameWorkspace, reward, Stage } from "./game";
 import { type ColorGameState, useColorGame } from "./useColorGame";
 
 const channels = ["h", "s", "l"] as const;
@@ -168,8 +168,8 @@ function PhaseControls({ game }: { game: ColorGameState }) {
   }
 }
 
-export function ColorGame({ onSessionExpired }: GameProps) {
-  const game = useColorGame(onSessionExpired);
+export function ColorGame() {
+  const game = useColorGame();
   const { day } = game.controller;
   return (
     <Stage title={t("T-3487")} description={t("T-3493")} controller={game.controller}>

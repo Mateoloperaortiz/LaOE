@@ -18,8 +18,8 @@ function wordMessage(word: string, added: boolean) {
   return t(isPanalPangram(word) ? "T-2744" : "T-2743", { palabra: word, n: panalWordScore(word) });
 }
 
-export function usePanal(onSessionExpired: () => void) {
-  const controller = useGame("panal", onSessionExpired);
+export function usePanal() {
+  const controller = useGame("panal");
   const today = controller.day;
   const game = today?.game;
   const puzzle = today?.puzzle;
