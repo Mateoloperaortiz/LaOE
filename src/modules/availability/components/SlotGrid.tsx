@@ -1,13 +1,10 @@
 "use client";
 
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, useId, useRef, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
+import { SLOTS_PER_DAY, timeLabel, withSlots } from "../slots";
 import styles from "./availability.module.css";
-
-export function timeLabel(minute: number) {
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-}
 
 export interface GridWindow {
   days: string[];
@@ -15,9 +12,11 @@ export interface GridWindow {
   endMinute: number;
 }
 
+export type DaySelection = { day: number; setDay: (day: number) => void };
+
 type Props = GridWindow & {
   label: string;
-  daySelection?: { day: number; setDay: (day: number) => void };
+  daySelection?: DaySelection;
   selected: number[];
   disabled?: boolean;
   counts?: number[];
@@ -25,6 +24,61 @@ type Props = GridWindow & {
   onChange?: (slots: number[]) => void;
   onInspect?: (slot: number) => void;
 };
+
+type Painting = {
+  selected: number[];
+  disabled: boolean | undefined;
+  onChange: Props["onChange"] | undefined;
+  onInspect: Props["onInspect"] | undefined;
+};
+
+/** Marcar bloques: arrastrando con el mouse pinta el rectángulo; con toque o teclado, de a uno. */
+function usePainting({ selected, disabled, onChange, onInspect }: Painting) {
+  const drag = useRef<{ start: number; adding: boolean; base: number[] } | null>(null);
+  // El clic que sigue a un arrastre ya quedó pintado: no se vuelve a contar.
+  const mouseClick = useRef(false);
+
+  function paint(slot: number) {
+    const gesture = drag.current;
+    if (!gesture || !onChange || disabled) return;
+    const { start, base, adding } = gesture;
+    const between = (a: number, b: number) =>
+      Array.from({ length: Math.abs(a - b) + 1 }, (_, index) => Math.min(a, b) + index);
+    const days = between(Math.floor(start / SLOTS_PER_DAY), Math.floor(slot / SLOTS_PER_DAY));
+    const times = between(start % SLOTS_PER_DAY, slot % SLOTS_PER_DAY);
+    const area = days.flatMap((day) => times.map((time) => day * SLOTS_PER_DAY + time));
+    onChange(withSlots(base, area, adding));
+  }
+
+  return (slot: number, marked: boolean): ComponentProps<"button"> => ({
+    onPointerDown: (event) => {
+      mouseClick.current = false;
+      if (event.pointerType !== "mouse" || event.button !== 0 || !onChange || disabled) return;
+      mouseClick.current = true;
+      drag.current = { start: slot, adding: !marked, base: selected };
+      paint(slot);
+    },
+    onPointerEnter: (event) => {
+      if (event.buttons === 1) paint(slot);
+      else drag.current = null;
+    },
+    onPointerUp: () => {
+      drag.current = null;
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+      mouseClick.current = false;
+    },
+    onClick: (event) => {
+      if (onInspect) return onInspect(slot);
+      if (event.detail > 0 && mouseClick.current) {
+        mouseClick.current = false;
+        return;
+      }
+      onChange?.(withSlots(selected, [slot], !marked));
+    },
+  });
+}
 
 export function SlotGrid({
   days,
@@ -44,46 +98,32 @@ export function SlotGrid({
   const [localDay, setLocalDay] = useState(0);
   const { day, setDay } = daySelection ?? { day: localDay, setDay: setLocalDay };
   const [focused, setFocused] = useState(startMinute / 30);
-  const drag = useRef<{ start: number; adding: boolean; base: number[] } | null>(null);
-  const mouseClick = useRef(false);
+  const painting = usePainting({ selected, disabled, onChange, onInspect });
   const selectedSet = new Set(selected);
   const rows = Array.from(
     { length: (endMinute - startMinute) / 30 },
     (_, index) => startMinute / 30 + index,
   );
 
-  function paint(slot: number) {
-    const gesture = drag.current;
-    if (!gesture || !onChange || disabled) return;
-    const next = new Set(gesture.base);
-    const firstDay = Math.min(Math.floor(gesture.start / 48), Math.floor(slot / 48));
-    const lastDay = Math.max(Math.floor(gesture.start / 48), Math.floor(slot / 48));
-    const firstTime = Math.min(gesture.start % 48, slot % 48);
-    const lastTime = Math.max(gesture.start % 48, slot % 48);
-    for (let d = firstDay; d <= lastDay; d++) {
-      for (let time = firstTime; time <= lastTime; time++) {
-        const value = d * 48 + time;
-        if (gesture.adding) next.add(value);
-        else next.delete(value);
-      }
-    }
-    onChange([...next].sort((a, b) => a - b));
-  }
-
   function navigate(event: KeyboardEvent<HTMLButtonElement>, slot: number) {
-    const delta = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 48, ArrowLeft: -48 }[event.key];
+    const delta = {
+      ArrowDown: 1,
+      ArrowUp: -1,
+      ArrowRight: SLOTS_PER_DAY,
+      ArrowLeft: -SLOTS_PER_DAY,
+    }[event.key];
     if (delta === undefined) return;
     event.preventDefault();
     const next = slot + delta;
     if (
       next < 0 ||
-      next >= days.length * 48 ||
-      next % 48 < startMinute / 30 ||
-      next % 48 >= endMinute / 30
+      next >= days.length * SLOTS_PER_DAY ||
+      next % SLOTS_PER_DAY < startMinute / 30 ||
+      next % SLOTS_PER_DAY >= endMinute / 30
     )
       return;
     setFocused(next);
-    setDay(Math.floor(next / 48));
+    setDay(Math.floor(next / SLOTS_PER_DAY));
     requestAnimationFrame(() =>
       root.current?.querySelector<HTMLButtonElement>(`button[data-slot="${next}"]`)?.focus(),
     );
@@ -99,7 +139,7 @@ export function SlotGrid({
           onChange={(event) => {
             const value = Number(event.target.value);
             setDay(value);
-            setFocused(value * 48 + startMinute / 30);
+            setFocused(value * SLOTS_PER_DAY + startMinute / 30);
           }}
         >
           {days.map((name, index) => (
@@ -126,90 +166,25 @@ export function SlotGrid({
               <tr key={time}>
                 <th scope="row">{timeLabel(time * 30)}</th>
                 {days.map((name, index) => {
-                  const slot = index * 48 + time;
-                  const count = counts?.[slot] ?? 0;
+                  const slot = index * SLOTS_PER_DAY + time;
                   const marked = selectedSet.has(slot);
-                  const state = counts
-                    ? t("T-4618", { n: count, total })
-                    : t(marked ? "T-4620" : "T-4621");
-                  const intensity = counts
-                    ? count === 0
-                      ? 0
-                      : count === total
-                        ? 3
-                        : count / Math.max(total, 1) >= 0.5
-                          ? 2
-                          : 1
-                    : marked
-                      ? 3
-                      : 0;
                   return (
                     <td key={name} data-visible={index === day}>
-                      <button
-                        type="button"
-                        data-slot={slot}
-                        data-intensity={intensity}
-                        aria-pressed={marked}
+                      <SlotButton
+                        block={slot}
+                        day={name}
+                        marked={marked}
+                        count={counts?.[slot]}
+                        total={total}
                         disabled={disabled}
-                        aria-label={t("T-4622", {
-                          día: name,
-                          inicio: timeLabel(time * 30),
-                          fin: timeLabel((time + 1) * 30),
-                          estado: state,
-                        })}
-                        tabIndex={day * 48 + (focused % 48) === slot ? 0 : -1}
+                        tabIndex={day * SLOTS_PER_DAY + (focused % SLOTS_PER_DAY) === slot ? 0 : -1}
                         onFocus={() => {
                           setFocused(slot);
                           setDay(index);
                         }}
                         onKeyDown={(event) => navigate(event, slot)}
-                        onPointerDown={(event) => {
-                          mouseClick.current = false;
-                          if (
-                            event.pointerType !== "mouse" ||
-                            event.button !== 0 ||
-                            !onChange ||
-                            disabled
-                          )
-                            return;
-                          mouseClick.current = true;
-                          drag.current = { start: slot, adding: !marked, base: selected };
-                          paint(slot);
-                        }}
-                        onPointerEnter={(event) => {
-                          if (event.buttons === 1) paint(slot);
-                          else drag.current = null;
-                        }}
-                        onPointerUp={() => {
-                          drag.current = null;
-                        }}
-                        onPointerCancel={() => {
-                          drag.current = null;
-                          mouseClick.current = false;
-                        }}
-                        onClick={(event) => {
-                          if (onInspect) {
-                            onInspect(slot);
-                            return;
-                          }
-                          if (event.detail > 0 && mouseClick.current) {
-                            mouseClick.current = false;
-                            return;
-                          }
-                          const next = new Set(selected);
-                          if (marked) next.delete(slot);
-                          else next.add(slot);
-                          onChange?.([...next].sort((a, b) => a - b));
-                        }}
-                      >
-                        {counts ? (
-                          <span>{count}</span>
-                        ) : marked ? (
-                          <CheckIcon size={16} />
-                        ) : (
-                          <span aria-hidden="true" className={styles.emptySlot} />
-                        )}
-                      </button>
+                        {...painting(slot, marked)}
+                      />
                     </td>
                   );
                 })}
@@ -219,5 +194,56 @@ export function SlotGrid({
         </table>
       </div>
     </div>
+  );
+}
+
+/** De 0 a 3, cuánto se pinta un bloque según la parte del grupo que puede. */
+function intensityOf(count: number, total: number): number {
+  if (count === 0) return 0;
+  if (count === total) return 3;
+  return count / Math.max(total, 1) >= 0.5 ? 2 : 1;
+}
+
+/** Un bloque: con `count`, cuántas personas pueden; sin él, si está marcado. */
+function SlotButton({
+  block,
+  day,
+  marked,
+  count,
+  total,
+  disabled,
+  ...props
+}: ComponentProps<"button"> & {
+  block: number;
+  day: string;
+  marked: boolean;
+  count: number | undefined;
+  total: number;
+}) {
+  const minute = (block % SLOTS_PER_DAY) * 30;
+  return (
+    <button
+      type="button"
+      data-slot={block}
+      data-intensity={count === undefined ? (marked ? 3 : 0) : intensityOf(count, total)}
+      aria-pressed={marked}
+      disabled={disabled}
+      aria-label={t("T-4622", {
+        día: day,
+        inicio: timeLabel(minute),
+        fin: timeLabel(minute + 30),
+        estado:
+          count === undefined ? t(marked ? "T-4620" : "T-4621") : t("T-4618", { n: count, total }),
+      })}
+      {...props}
+    >
+      {count !== undefined ? (
+        <span>{count}</span>
+      ) : marked ? (
+        <CheckIcon size={16} />
+      ) : (
+        <span aria-hidden="true" className={styles.emptySlot} />
+      )}
+    </button>
   );
 }

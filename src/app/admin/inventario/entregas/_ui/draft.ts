@@ -1,22 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import type { listReservations } from "@/modules/inventory";
 import type { checkoutAction, returnAction } from "../actions";
 
-type Unit = { id: string; barcode: string };
-export type Line = {
-  id: string;
-  itemId: string;
-  itemName: string;
-  barcode: string;
-  mode: "UNIT" | "QUANTITY";
-  quantity: number;
-  outstanding: number;
-  units: Unit[];
-};
-export type Reservation = {
-  id: string;
+type ReservationView = Awaited<ReturnType<typeof listReservations>>[number];
+export type Reservation = Pick<ReservationView, "id" | "collectorId" | "lines"> & {
   status: "CONFIRMED" | "OUT";
-  collectorId: string;
-  lines: Line[];
 };
 export type Place = { location: string; box: string };
 export type CheckoutInput = Parameters<typeof checkoutAction>[0];

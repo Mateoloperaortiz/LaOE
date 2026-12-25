@@ -3,19 +3,26 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, runCommand } from "@/db/tx";
-import { listAvailabilityPeople, lockMembershipCycle } from "@/modules/people";
+import { listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { weeklyAvailability } from "../schema";
+import { sortedSlots } from "../slots";
 import type { AvailabilityGroup } from "../types";
-import { availabilityContext, availabilityGroups, requireAvailabilityGroup } from "./access";
+import {
+  availabilityContext,
+  availabilityGroups,
+  lockOwnMembership,
+  requireAvailabilityGroup,
+  revisionInput,
+} from "./access";
 import { compareAvailability } from "./comparison";
 import { listMeetingPolls } from "./polls";
 
 const weeklyInput = z.object({
   termId: z.string().min(1).max(100),
   slots: z.array(z.number().int().min(0).max(335)).max(336),
-  revision: z.union([z.literal(0), z.string().min(1).max(100)]),
+  revision: revisionInput,
 });
 
 export async function getAvailabilityAs(
@@ -71,8 +78,7 @@ export async function saveAvailabilityAs(actor: Actor, input: unknown) {
   const parsed = weeklyInput.safeParse(input);
   if (!parsed.success) throw new DomainError(t("T-4608"));
   return runCommand(actor, async (ctx) => {
-    if (!actor.personId) throw new DomainError(t("T-4609"));
-    await lockMembershipCycle(ctx.tx, actor.personId);
+    await lockOwnMembership(ctx);
     const { member, term } = await availabilityContext(ctx.tx, actor);
     if (!term || term.id !== parsed.data.termId) throw new DomainError(t("T-4610"));
     const where = and(
@@ -82,7 +88,7 @@ export async function saveAvailabilityAs(actor: Actor, input: unknown) {
     const [before] = await ctx.tx.select().from(weeklyAvailability).where(where);
     if ((before?.revision ?? 0) !== parsed.data.revision) throw new DomainError(t("T-4611"));
     const values = {
-      slots: [...new Set(parsed.data.slots)].sort((a, b) => a - b),
+      slots: sortedSlots(parsed.data.slots),
       revision: createId(),
     };
     const [saved] = before
@@ -102,10 +108,6 @@ export async function saveAvailabilityAs(actor: Actor, input: unknown) {
   });
 }
 
-/**
- * Si la persona ya marcó su disponibilidad de la semana en el término: «Hoy» la pide en «Te toca»
- * mientras falte (ADR-160).
- */
 export async function hasWeeklyAvailability(personId: string, termId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ personId: weeklyAvailability.personId })

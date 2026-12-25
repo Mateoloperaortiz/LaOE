@@ -1,16 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { type Actor, runCommand } from "@/db/tx";
-import { lockMembershipCycle } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { meetingAvailability, weeklyAvailability } from "../schema";
-import { availabilityContext } from "./access";
+import { availabilityContext, lockOwnMembership, revisionInput } from "./access";
 
 const withdrawal = z.object({
   termId: z.string().min(1).max(100),
   pollId: z.string().min(1).max(100).optional(),
-  revision: z.union([z.literal(0), z.string().min(1).max(100)]),
+  revision: revisionInput,
 });
 
 /** Retirar los datos propios sigue permitido aunque la propuesta esté cerrada o se deje el grupo. */
@@ -18,8 +17,7 @@ export async function withdrawAvailabilityAs(actor: Actor, input: unknown) {
   const parsed = withdrawal.safeParse(input);
   if (!parsed.success) throw new DomainError(t("T-4608"));
   return runCommand(actor, async (ctx) => {
-    if (!actor.personId) throw new DomainError(t("T-4609"));
-    await lockMembershipCycle(ctx.tx, actor.personId);
+    await lockOwnMembership(ctx);
     const { member } = await availabilityContext(ctx.tx, actor);
     const { pollId, termId, revision } = parsed.data;
     const table = pollId ? meetingAvailability : weeklyAvailability;

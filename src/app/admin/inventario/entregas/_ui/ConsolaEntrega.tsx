@@ -8,7 +8,6 @@ import {
   type CheckoutInput,
   candidatesOf,
   type Draft,
-  type Line,
   type Place,
   type Reservation,
   type ReturnInput,
@@ -18,6 +17,7 @@ import {
 } from "./draft";
 import { useScanner } from "./useScanner";
 
+type Line = Reservation["lines"][number];
 type Result = { ok: boolean; error?: string };
 
 // La consola de entregas y devoluciones del CML (ADR-191). Leer un código no mueve nada: el
@@ -42,7 +42,7 @@ export function ConsolaEntrega({
   const [last, setLast] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; failure: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
-  const { video, scanning, start, stop } = useScanner(add, () => fail(t("T-4368")));
+  const scanner = useScanner(add, () => fail(t("T-4368")));
   const out = reservation.status === "OUT";
   const candidates = candidatesOf(reservation, places);
 
@@ -85,7 +85,7 @@ export function ConsolaEntrega({
 
   async function confirm() {
     if (saving || draft.scans.length === 0) return;
-    stop();
+    scanner.stop();
     if (!navigator.onLine) return keepPending();
     setSaving(true);
     setNotice(null);
@@ -122,59 +122,9 @@ export function ConsolaEntrega({
     <div className="flex flex-col gap-4 pb-28">
       {restored ? <p className="text-sm text-tinta-secundaria">{t("T-5072")}</p> : null}
       <p className="text-sm text-tinta-secundaria">{t("T-4383")}</p>
-      <div className="flex flex-wrap gap-2">
-        {scanning ? (
-          <button type="button" className="boton-secundario min-h-11" onClick={stop}>
-            {t("T-4367")}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="boton-primario min-h-11"
-            disabled={saving}
-            onClick={() => void start()}
-          >
-            {t("T-4366")}
-          </button>
-        )}
-      </div>
-      <video
-        ref={video}
-        playsInline
-        muted
-        hidden={!scanning}
-        className="aspect-[4/3] w-full rounded-tarjeta bg-black object-cover"
-      >
-        <track kind="captions" />
-      </video>
+      <Camera scanner={scanner} disabled={saving} />
       {lastEntry ? <LastScan entry={lastEntry} /> : null}
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          add(code);
-        }}
-      >
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-semibold">{t("T-4369")}</span>
-          <input
-            value={code}
-            maxLength={160}
-            autoCapitalize="characters"
-            autoComplete="off"
-            disabled={saving}
-            onChange={(event) => setCode(event.target.value)}
-            className="campo min-h-11"
-          />
-        </label>
-        <button
-          type="submit"
-          className="boton-secundario min-h-11"
-          disabled={saving || !code.trim()}
-        >
-          {t("T-4370")}
-        </button>
-      </form>
+      <CodeForm code={code} setCode={setCode} disabled={saving} onSubmit={() => add(code)} />
       <section aria-labelledby="revisados" className="flex flex-col gap-2">
         <h3 id="revisados" className="font-semibold">
           {t("T-4374")}
@@ -194,25 +144,7 @@ export function ConsolaEntrega({
           })}
         </ul>
       </section>
-      {out
-        ? reservation.lines
-            .filter((line) => line.mode === "QUANTITY" && draft.scans.includes(line.barcode))
-            .map((line) => (
-              <ReturnedQuantity key={line.id} line={line} draft={draft} update={update} />
-            ))
-        : null}
-      {out ? (
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">{t("T-4380")}</span>
-          <textarea
-            maxLength={2000}
-            rows={3}
-            value={draft.note}
-            onChange={(event) => update((current) => ({ ...current, note: event.target.value }))}
-            className="campo"
-          />
-        </label>
-      ) : null}
+      {out ? <ReturnDetails lines={reservation.lines} draft={draft} update={update} /> : null}
       {notice ? (
         <p
           role={notice.failure ? "alert" : "status"}
@@ -234,6 +166,86 @@ export function ConsolaEntrega({
         </button>
       </div>
     </div>
+  );
+}
+
+function Camera({
+  scanner: { video, scanning, start, stop },
+  disabled,
+}: {
+  scanner: ReturnType<typeof useScanner>;
+  disabled: boolean;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {scanning ? (
+          <button type="button" className="boton-secundario min-h-11" onClick={stop}>
+            {t("T-4367")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="boton-primario min-h-11"
+            disabled={disabled}
+            onClick={() => void start()}
+          >
+            {t("T-4366")}
+          </button>
+        )}
+      </div>
+      <video
+        ref={video}
+        playsInline
+        muted
+        hidden={!scanning}
+        className="aspect-[4/3] w-full rounded-tarjeta bg-black object-cover"
+      >
+        <track kind="captions" />
+      </video>
+    </>
+  );
+}
+
+function CodeForm({
+  code,
+  setCode,
+  disabled,
+  onSubmit,
+}: {
+  code: string;
+  setCode: (code: string) => void;
+  disabled: boolean;
+  onSubmit: () => void;
+}) {
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <label className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-semibold">{t("T-4369")}</span>
+        <input
+          value={code}
+          maxLength={160}
+          autoCapitalize="characters"
+          autoComplete="off"
+          disabled={disabled}
+          onChange={(event) => setCode(event.target.value)}
+          className="campo min-h-11"
+        />
+      </label>
+      <button
+        type="submit"
+        className="boton-secundario min-h-11"
+        disabled={disabled || !code.trim()}
+      >
+        {t("T-4370")}
+      </button>
+    </form>
   );
 }
 
@@ -320,15 +332,31 @@ function ScannedItem({
   );
 }
 
-function ReturnedQuantity({
-  line,
-  draft,
-  update,
-}: {
-  line: Line;
-  draft: Draft;
-  update: UpdateDraft;
-}) {
+type DraftProps = { draft: Draft; update: UpdateDraft };
+
+function ReturnDetails({ lines, draft, update }: DraftProps & { lines: Line[] }) {
+  return (
+    <>
+      {lines
+        .filter((line) => line.mode === "QUANTITY" && draft.scans.includes(line.barcode))
+        .map((line) => (
+          <ReturnedQuantity key={line.id} line={line} draft={draft} update={update} />
+        ))}
+      <label className="flex flex-col gap-1">
+        <span className="font-semibold">{t("T-4380")}</span>
+        <textarea
+          maxLength={2000}
+          rows={3}
+          value={draft.note}
+          onChange={(event) => update((current) => ({ ...current, note: event.target.value }))}
+          className="campo"
+        />
+      </label>
+    </>
+  );
+}
+
+function ReturnedQuantity({ line, draft, update }: DraftProps & { line: Line }) {
   return (
     <fieldset className="grid grid-cols-2 gap-3">
       <legend className="col-span-2 font-semibold">
