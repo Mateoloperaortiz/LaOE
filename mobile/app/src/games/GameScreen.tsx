@@ -1,6 +1,6 @@
 import { ColorGame } from "./ColorGame";
+import { Game2048 } from "./Game2048";
 import type { GameSlug } from "./game";
-import { Native2048 } from "./Native2048";
 import { Panal } from "./Panal";
 import { Sudoku } from "./Sudoku";
 import { Wordle } from "./Wordle";
@@ -12,7 +12,7 @@ export function GameScreen({ game }: { game: GameSlug }) {
     case "panal":
       return <Panal />;
     case "2048":
-      return <Native2048 />;
+      return <Game2048 />;
     case "sudoku":
       return <Sudoku />;
     case "color":

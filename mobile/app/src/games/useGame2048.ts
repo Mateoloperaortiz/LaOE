@@ -26,7 +26,7 @@ export type LiveTiles = {
   moves: string;
   resuming: boolean;
 };
-export type TilesGame = ReturnType<typeof useTiles>;
+export type Game2048Play = ReturnType<typeof useGame2048>;
 
 function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
   const moves = typeof saved === "string" ? saved : "";
@@ -39,7 +39,7 @@ function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
   };
 }
 
-export function useTiles() {
+export function useGame2048() {
   const controller = useGame("2048");
   const { locked } = controller;
   const [finished, setFinished] = useState<Game2048RunView | null>(null);

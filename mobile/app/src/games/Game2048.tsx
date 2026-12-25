@@ -6,7 +6,7 @@ import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
 import { Button, GameWorkspace, reward, Stage, styles } from "./game";
-import { type LiveTiles, type TilesGame, useTiles } from "./useTiles";
+import { type Game2048Play, type LiveTiles, useGame2048 } from "./useGame2048";
 
 const moves: Game2048Move[] = ["U", "D", "L", "R"];
 const arrows = ["↑", "↓", "←", "→"];
@@ -52,7 +52,7 @@ function Tile({ n }: { n: number }) {
   );
 }
 
-function Tiles({ game: { live, playing, move } }: { game: TilesGame }) {
+function Tiles({ game: { live, playing, move } }: { game: Game2048Play }) {
   const colors = useColors();
   const gesture = PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => playing && Math.max(Math.abs(g.dx), Math.abs(g.dy)) > 8,
@@ -84,7 +84,7 @@ function Tiles({ game: { live, playing, move } }: { game: TilesGame }) {
   );
 }
 
-function Score({ game: { live, done } }: { game: TilesGame }) {
+function Score({ game: { live, done } }: { game: Game2048Play }) {
   const { score, maxTile } = live?.state ?? done ?? { score: 0, maxTile: 0 };
   return (
     <View style={styles.row}>
@@ -94,7 +94,7 @@ function Score({ game: { live, done } }: { game: TilesGame }) {
   );
 }
 
-function MovePad({ game: { locked, move } }: { game: TilesGame }) {
+function MovePad({ game: { locked, move } }: { game: Game2048Play }) {
   const labels = tList("T-2639");
   const moveButton = (direction: Game2048Move) => {
     const i = moves.indexOf(direction);
@@ -125,7 +125,7 @@ function MovePad({ game: { locked, move } }: { game: TilesGame }) {
   );
 }
 
-function Resume({ game, live }: { game: TilesGame; live: LiveTiles }) {
+function Resume({ game, live }: { game: Game2048Play; live: LiveTiles }) {
   return (
     <>
       <Label>{t("T-2646")}</Label>
@@ -142,7 +142,7 @@ function Resume({ game, live }: { game: TilesGame; live: LiveTiles }) {
   );
 }
 
-function Controls({ game, day }: { game: TilesGame; day: TodayGame2048 }) {
+function Controls({ game, day }: { game: Game2048Play; day: TodayGame2048 }) {
   const { live, run } = game;
   if (day.availability !== "AVAILABLE")
     return <Label>{t(GAME2048_DENIAL_COPY[day.availability])}</Label>;
@@ -152,7 +152,7 @@ function Controls({ game, day }: { game: TilesGame; day: TodayGame2048 }) {
   return <Button label={t("T-2633")} onPress={game.begin} disabled={game.locked} />;
 }
 
-function Prizes({ game: { done }, day }: { game: TilesGame; day: TodayGame2048 }) {
+function Prizes({ game: { done }, day }: { game: Game2048Play; day: TodayGame2048 }) {
   return (
     <>
       {done && (
@@ -174,8 +174,8 @@ function Prizes({ game: { done }, day }: { game: TilesGame; day: TodayGame2048 }
   );
 }
 
-export function Native2048() {
-  const game = useTiles();
+export function Game2048() {
+  const game = useGame2048();
   const { day } = game.controller;
   return (
     <Stage controller={game.controller} title={t("T-2630")} description={t("T-2631")}>
