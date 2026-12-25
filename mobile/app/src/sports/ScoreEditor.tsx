@@ -7,20 +7,18 @@ import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label, useColors } from "../theme";
 import { matchTeams, setsOf, sides } from "./match";
 
-const pointsOf = { home: "home", away: "away" } as const;
-
 type Values = Record<"home" | "away" | "homeSets" | "awaySets" | "period", string>;
 
 function ScoreRow({
   label,
-  keys,
+  sets,
   teams,
   values,
   busy,
   change,
 }: {
   label: string;
-  keys: typeof setsOf | typeof pointsOf;
+  sets?: boolean;
   teams: { home: string; away: string };
   values: Values;
   busy: boolean;
@@ -33,7 +31,7 @@ function ScoreRow({
       <View style={{ flexDirection: "row", gap: 12 }}>
         {sides.map((side) => {
           const team = teams[side];
-          const key = keys[side];
+          const key = sets ? setsOf[side] : side;
           return (
             <View key={side} style={{ flex: 1, gap: 4 }}>
               {!isTabletDevice && <Label kind="secondary">{team}</Label>}
@@ -122,8 +120,8 @@ export function ScoreEditor({
           </Label>
         </View>
       )}
-      {isSets && <ScoreRow label={sets} keys={setsOf} {...row} />}
-      <ScoreRow label={isSets ? current : points} keys={pointsOf} {...row} />
+      {isSets && <ScoreRow sets label={sets} {...row} />}
+      <ScoreRow label={isSets ? current : points} {...row} />
       <Field
         label={period}
         limit={40}

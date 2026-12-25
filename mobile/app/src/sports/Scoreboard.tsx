@@ -4,7 +4,7 @@ import type { SportMatch } from "../../../../src/shared/sport-match";
 import { t, tList } from "../copy";
 import { Label, useColors } from "../theme";
 import { matchTeams, setsOf, sides } from "./match";
-import type { SendMatch } from "./useSportsFeed";
+import type { SportsFeed } from "./useSportsFeed";
 
 const statusIndex = { scheduled: 0, live: 1, final: 2 };
 
@@ -58,15 +58,15 @@ function PointButton({
   );
 }
 
-function UndoPoint({ match, busy, send }: { match: SportMatch; busy: boolean; send: SendMatch }) {
+function UndoPoint({ match, feed }: { match: SportMatch; feed: SportsFeed }) {
   const side = match.lastPointSide;
-  const disabled = busy || !side;
+  const disabled = feed.busy || !side;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={() => void send("undo-point", match)}
+      onPress={() => void feed.send("undo-point", match)}
       style={({ pressed }) => ({
         borderTopWidth: 1,
         borderColor: "#38536f",
@@ -93,16 +93,12 @@ function setsLine({ score, status }: SportMatch) {
 
 export function TabletScoreboard({
   match,
-  busy,
-  editing,
+  feed,
   wide,
-  send,
 }: {
   match: SportMatch;
-  busy: boolean;
-  editing: boolean;
+  feed: SportsFeed;
   wide: boolean;
-  send: SendMatch;
 }) {
   const [, , points, sets, currentSet] = tList("T-5229");
   const teams = matchTeams(match);
@@ -111,7 +107,7 @@ export function TabletScoreboard({
   const bySets = match.scoreMode === "sets";
   const unit = bySets ? (live ? currentSet : sets) : points;
   const detail = bySets && setsLine(match);
-  const canScore = !!score && live && match.mine && match.canReport && !editing;
+  const canScore = !!score && live && match.mine && match.canReport && !feed.editor;
   return (
     <Board padding={wide ? 28 : 20} gap={16}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
@@ -150,8 +146,8 @@ export function TabletScoreboard({
                 {canScore && (
                   <PointButton
                     team={teams[side]}
-                    disabled={busy || score[side] >= 999}
-                    onPress={() => void send(`point-${side}`, match)}
+                    disabled={feed.busy || score[side] >= 999}
+                    onPress={() => void feed.send(`point-${side}`, match)}
                   />
                 )}
               </View>
@@ -164,7 +160,7 @@ export function TabletScoreboard({
           {detail}
         </Label>
       )}
-      {canScore && <UndoPoint match={match} busy={busy} send={send} />}
+      {canScore && <UndoPoint match={match} feed={feed} />}
     </Board>
   );
 }
