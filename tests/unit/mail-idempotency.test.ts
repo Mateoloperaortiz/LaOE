@@ -1,14 +1,12 @@
 import { SESv2Client, type SendEmailCommand } from "@aws-sdk/client-sesv2";
-import type { CreateEmailResponse } from "resend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConsoleTransport, ResendTransport, SesTransport } from "@/shared/adapters/mail";
 import { logger } from "@/shared/log";
-import { resendFailure } from "../helpers/resend";
+import { FROM, resendFailure, resendTransport } from "../helpers/resend";
 
 // La clave de idempotencia del proveedor (ADR-116): Resend la recibe en el encabezado
 // `Idempotency-Key`, que es como su API la documenta; SES y la consola la ignoran.
 
-const FROM = "OE <noreply@example.test>";
 const KEY = "casa.example.test/event:5f0c2a:T-200/persona-de-prueba";
 const message = {
   to: "persona@example.test",
@@ -71,12 +69,8 @@ describe("Resend: clave de idempotencia", () => {
   });
 
   it("los reintentos de ráfaga repiten la misma clave", async () => {
-    const send = vi
-      .fn<(_message: unknown, _options?: unknown) => Promise<CreateEmailResponse>>()
-      .mockResolvedValueOnce(resendFailure("rate_limit_exceeded", { "retry-after": "1" }))
-      .mockResolvedValue({ data: { id: "email-prueba" }, error: null, headers: null });
-    const wait = vi.fn<(_: number) => Promise<void>>().mockResolvedValue(undefined);
-    const mail = new ResendTransport("re_prueba", FROM, { send, wait });
+    const { mail, send } = resendTransport();
+    send.mockResolvedValueOnce(resendFailure("rate_limit_exceeded", { "retry-after": "1" }));
 
     await expect(mail.send({ ...message, idempotencyKey: KEY })).resolves.toEqual({
       id: "email-prueba",
