@@ -17,7 +17,6 @@ const SUGGESTION_THRESHOLD = 0.5;
 export const STAFF_SHEET_ROLES = ["LEADER", "GRADER", "OVERSEER", "VAR"] as const;
 /** El líder queda como `JUDGE` en `competition_staff`; los demás, como apoyo de la base. */
 export type StaffSheetRole = (typeof STAFF_SHEET_ROLES)[number];
-export type SupportRole = Exclude<StaffSheetRole, "LEADER">;
 
 export type StaffSheetProblem =
   | { kind: "COLUMNS"; line: number }
@@ -446,12 +445,18 @@ export interface DesiredStaffRow {
 
 const rowKey = (row: DesiredStaffRow) => `${row.baseId}:${row.personId}:${row.role}`;
 
+export interface StaffPlan {
+  keep: CurrentStaffRow[];
+  add: DesiredStaffRow[];
+  remove: CurrentStaffRow[];
+}
+
 /** Qué sigue, qué entra y qué sale de la jornada. Cambiar de función en la misma base es salir y
  *  entrar; lo que sigue conserva su fila. */
 export function planStaffChanges(
   current: readonly CurrentStaffRow[],
   desired: readonly DesiredStaffRow[],
-): { keep: CurrentStaffRow[]; add: DesiredStaffRow[]; remove: CurrentStaffRow[] } {
+): StaffPlan {
   const wanted = new Set(desired.map(rowKey));
   const existing = new Set(current.map(rowKey));
   return {

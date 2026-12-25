@@ -140,6 +140,30 @@ export interface DelayRow {
   lastCount: number;
 }
 
+function delayRow(
+  base: TrackingBase,
+  matchups: readonly TrackingMatchup[],
+  played: ReadonlyMap<string, TrackingRotation>,
+  last: ReadonlySet<string>,
+): DelayRow {
+  const own = matchups.filter((matchup) => matchup.baseId === base.id);
+  const recorded = own.filter((matchup) => matchup.recorded);
+  const byJudge = recorded.filter((matchup) => recordedBy(matchup, base) === "JUDGE").length;
+  const minutes = recorded.map((matchup) =>
+    minutesBetween(played.get(matchup.rotationId)?.startsAt ?? null, matchup.firstRecordedAt),
+  );
+  return {
+    baseId: base.id,
+    byJudge,
+    byOperation: recorded.length - byJudge,
+    owed: own.filter(
+      (matchup) => !matchup.recorded && played.get(matchup.rotationId)?.status === "CLOSED",
+    ).length,
+    medianMinutes: median(minutes.filter((value) => value !== null)),
+    lastCount: own.filter((matchup) => last.has(matchup.id)).length,
+  };
+}
+
 /** Quién se demora más en una jornada: una fila por base, con las que deben más arriba, después las
  *  que más le dejaron a la operación, la mediana más alta y las más veces últimas. Solo cuentan las
  *  rotaciones que ya empezaron. */
@@ -154,47 +178,20 @@ export function delayRanking(
       .filter((rotation) => rotation.day === day && rotation.status !== "PENDING")
       .map((rotation) => [rotation.id, rotation]),
   );
-  const rows = new Map<string, DelayRow & { minutes: number[] }>();
-  for (const base of bases.values()) {
-    if (base.day !== day) continue;
-    rows.set(base.id, {
-      baseId: base.id,
-      byJudge: 0,
-      byOperation: 0,
-      owed: 0,
-      medianMinutes: null,
-      lastCount: 0,
-      minutes: [],
-    });
-  }
-  const byRotation = new Map<string, TrackingMatchup[]>();
-  for (const matchup of matchups) {
-    const rotation = played.get(matchup.rotationId);
-    const row = rows.get(matchup.baseId);
-    if (!rotation || !row) continue;
-    const own = byRotation.get(rotation.id) ?? [];
-    own.push(matchup);
-    byRotation.set(rotation.id, own);
-    if (matchup.recorded) {
-      if (recordedBy(matchup, bases.get(matchup.baseId)) === "JUDGE") row.byJudge += 1;
-      else row.byOperation += 1;
-      const minutes = minutesBetween(rotation.startsAt, matchup.firstRecordedAt);
-      if (minutes !== null) row.minutes.push(minutes);
-    } else if (rotation.status === "CLOSED") {
-      row.owed += 1;
-    }
-  }
-  for (const [rotationId, own] of byRotation) {
-    if (played.get(rotationId)?.status !== "CLOSED") continue;
-    for (const matchupId of lastToRecord(own)) {
-      const matchup = own.find((item) => item.id === matchupId);
-      const row = matchup ? rows.get(matchup.baseId) : undefined;
-      if (row) row.lastCount += 1;
-    }
-  }
+  const counted = matchups.filter(
+    (matchup) => played.has(matchup.rotationId) && bases.get(matchup.baseId)?.day === day,
+  );
+  const last = new Set(
+    [...played.values()]
+      .filter((rotation) => rotation.status === "CLOSED")
+      .flatMap(({ id }) => [
+        ...lastToRecord(counted.filter((matchup) => matchup.rotationId === id)),
+      ]),
+  );
   const order = (baseId: string) => bases.get(baseId)?.orderIndex ?? Number.MAX_SAFE_INTEGER;
-  return [...rows.values()]
-    .map(({ minutes, ...row }) => ({ ...row, medianMinutes: median(minutes) }))
+  return [...bases.values()]
+    .filter((base) => base.day === day)
+    .map((base) => delayRow(base, counted, played, last))
     .sort(
       (a, b) =>
         b.owed - a.owed ||

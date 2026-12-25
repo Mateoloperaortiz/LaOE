@@ -25,10 +25,10 @@ import {
   planStaffChanges,
   STAFF_SHEET_ROLES,
   type StaffDirectory,
+  type StaffPlan,
   type StaffSheetProblem,
   type StaffSheetRole,
   SUPPORT_STATUSES,
-  type SupportRole,
   staffPlanFingerprint,
 } from "./staff-import-pure";
 
@@ -91,15 +91,24 @@ export interface ImportStaffResult {
   };
 }
 
-const EMPTY_SUMMARY: ImportStaffResult["summary"] = {
-  bases: 0,
-  leaders: 0,
-  graders: 0,
-  overseers: 0,
-  vars: 0,
-  added: 0,
-  removed: 0,
-  kept: 0,
+/** Nada guardado y nada que revisar: la base de todos los resultados. */
+const NOTHING_SAVED: ImportStaffResult = {
+  saved: false,
+  unchanged: false,
+  stale: false,
+  errors: [],
+  fingerprint: null,
+  preview: null,
+  summary: {
+    bases: 0,
+    leaders: 0,
+    graders: 0,
+    overseers: 0,
+    vars: 0,
+    added: 0,
+    removed: 0,
+    kept: 0,
+  },
 };
 
 /** El día en minúscula, como lo usan los textos («el jueves»). */
@@ -155,15 +164,7 @@ function describeProblem(problem: StaffSheetProblem, day: Day): string {
 }
 
 function blocked(errors: string[]): ImportStaffResult {
-  return {
-    saved: false,
-    unchanged: false,
-    stale: false,
-    errors,
-    fingerprint: null,
-    preview: null,
-    summary: EMPTY_SUMMARY,
-  };
+  return { ...NOTHING_SAVED, errors };
 }
 
 /** Los correos que trae lo pegado, para buscarlos antes de la transacción. */
@@ -173,12 +174,88 @@ export function staffSheetEmails(text: string): string[] {
   ];
 }
 
-/**
- * Revisa y, con la huella de esa misma revisión, guarda el personal de una jornada. Sin huella, o si
- * la huella ya no corresponde (alguien cambió el personal o los miembros), devuelve la revisión sin
- * guardar. `directory` son los miembros que pueden quedar, leídos antes de la transacción; dentro de
- * ella se vuelve a mirar la membresía de quien entra.
- */
+function summarize(rows: readonly ParsedStaffRow[], plan: StaffPlan): ImportStaffResult["summary"] {
+  const count = (role: StaffSheetRole) => rows.filter((item) => item.role === role).length;
+  return {
+    bases: new Set(rows.map((item) => item.baseId)).size,
+    leaders: count("LEADER"),
+    graders: count("GRADER"),
+    overseers: count("OVERSEER"),
+    vars: count("VAR"),
+    added: plan.add.length,
+    removed: plan.remove.length,
+    kept: plan.keep.length,
+  };
+}
+
+/** Vuelve a mirar la membresía dentro de la transacción, con la regla de cada función: el líder activo
+ *  u honorario, y el apoyo además en licencia (ADR-102). */
+async function assertStillMembers(ctx: CommandContext, added: StaffPlan["add"]): Promise<void> {
+  for (const item of added) {
+    const membership = await getMembershipRef(item.personId, ctx.tx);
+    const allowed: readonly string[] =
+      item.role === "LEADER" ? ["ACTIVE", "HONORARY"] : SUPPORT_STATUSES;
+    if (!membership || !allowed.includes(membership.status)) {
+      throw new DomainError(t("T-2796"));
+    }
+  }
+}
+
+/** Saca a quien sale y mete a quien entra. Una persona no cabe dos veces en la misma base. */
+async function applyPlan(
+  ctx: CommandContext,
+  actor: CompetitionActor,
+  competitionId: string,
+  { add, remove }: StaffPlan,
+): Promise<void> {
+  const removeIds = (table: CurrentStaffRow["table"]) =>
+    remove.filter((item) => item.table === table).map((item) => item.id);
+  const staffGone = removeIds("STAFF");
+  const supportGone = removeIds("SUPPORT");
+  if (staffGone.length > 0) {
+    await ctx.tx
+      .delete(competitionStaff)
+      .where(
+        and(
+          eq(competitionStaff.competitionId, competitionId),
+          inArray(competitionStaff.id, staffGone),
+        ),
+      );
+  }
+  if (supportGone.length > 0) {
+    await ctx.tx
+      .delete(competitionSupport)
+      .where(
+        and(
+          eq(competitionSupport.competitionId, competitionId),
+          inArray(competitionSupport.id, supportGone),
+        ),
+      );
+  }
+  const row = { competitionId, createdById: actor.personId };
+  const judges = add
+    .filter((item) => item.role === "LEADER")
+    .map(({ personId, baseId }) => ({ ...row, personId, role: "JUDGE" as const, baseId }));
+  const support = add.flatMap(({ personId, baseId, role }) =>
+    role === "LEADER" ? [] : [{ ...row, personId, baseId, role }],
+  );
+  try {
+    if (judges.length > 0) await ctx.tx.insert(competitionStaff).values(judges);
+    if (support.length > 0) await ctx.tx.insert(competitionSupport).values(support);
+  } catch (error) {
+    if (
+      isUniqueViolation(error, "competition_staff_judge_unique") ||
+      isUniqueViolation(error, "competition_support_base_person_unique")
+    ) {
+      throw new DomainError(t("T-2797"));
+    }
+    throw error;
+  }
+}
+
+/** Revisa y, con la huella de esa misma revisión, guarda el personal de una jornada. Si la huella ya
+ *  no corresponde (alguien cambió el personal o los miembros), devuelve la revisión sin guardar.
+ *  `directory` se lee antes de la transacción. */
 export async function importStaffSheet(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -214,149 +291,43 @@ export async function importStaffSheet(
   if (dayBases.length === 0) return blocked([t("T-3153", { dia: dayName(day) })]);
   const parsed = parseStaffSheet(input.text, day, bases, directory);
   if (!parsed.rows) return blocked(parsed.problems.map((problem) => describeProblem(problem, day)));
-  const rows = parsed.rows;
+  const { rows } = parsed;
 
   const dayBaseIds = dayBases.map((base) => base.id);
   const current = await currentDayStaff(ctx, competitionId, dayBaseIds);
-  const desired: DesiredStaffRow[] = rows.map(({ baseId, personId, role }) => ({
-    baseId,
-    personId,
-    role,
-  }));
-  const plan = planStaffChanges(current, desired);
-  const fingerprint = staffPlanFingerprint(day, desired, current);
-  const count = (role: StaffSheetRole) => rows.filter((item) => item.role === role).length;
-  const summary: ImportStaffResult["summary"] = {
-    bases: new Set(rows.map((item) => item.baseId)).size,
-    leaders: count("LEADER"),
-    graders: count("GRADER"),
-    overseers: count("OVERSEER"),
-    vars: count("VAR"),
-    added: plan.add.length,
-    removed: plan.remove.length,
-    kept: plan.keep.length,
-  };
-
+  const plan = planStaffChanges(current, rows);
+  const fingerprint = staffPlanFingerprint(day, rows, current);
+  const summary = summarize(rows, plan);
   if (input.fingerprint !== fingerprint) {
     const preview = await buildPreview(ctx, competitionId, day, dayBases, rows, plan.remove);
-    return {
-      saved: false,
-      unchanged: false,
-      stale: input.fingerprint !== null,
-      errors: [],
-      fingerprint,
-      preview,
-      summary,
-    };
+    const stale = input.fingerprint !== null;
+    return { ...NOTHING_SAVED, stale, fingerprint, preview, summary };
   }
-  if (plan.add.length === 0 && plan.remove.length === 0) {
-    return {
-      saved: true,
-      unchanged: true,
-      stale: false,
-      errors: [],
-      fingerprint,
-      preview: null,
-      summary,
-    };
-  }
+  const saved = { ...NOTHING_SAVED, saved: true, fingerprint, summary };
+  if (plan.add.length === 0 && plan.remove.length === 0) return { ...saved, unchanged: true };
 
-  // La membresía se vuelve a mirar dentro de la transacción, con la regla de cada función: el líder
-  // activo u honorario, y el apoyo además en licencia (ADR-102).
-  for (const item of plan.add) {
-    const membership = await getMembershipRef(item.personId, ctx.tx);
-    const allowed: readonly string[] =
-      item.role === "LEADER" ? ["ACTIVE", "HONORARY"] : SUPPORT_STATUSES;
-    if (!membership || !allowed.includes(membership.status)) {
-      throw new DomainError(t("T-2796"));
-    }
-  }
-  const removeIds = (table: CurrentStaffRow["table"]) =>
-    plan.remove.filter((item) => item.table === table).map((item) => item.id);
-  const staffGone = removeIds("STAFF");
-  const supportGone = removeIds("SUPPORT");
-  if (staffGone.length > 0) {
-    await ctx.tx
-      .delete(competitionStaff)
-      .where(
-        and(
-          eq(competitionStaff.competitionId, competitionId),
-          inArray(competitionStaff.id, staffGone),
-        ),
-      );
-  }
-  if (supportGone.length > 0) {
-    await ctx.tx
-      .delete(competitionSupport)
-      .where(
-        and(
-          eq(competitionSupport.competitionId, competitionId),
-          inArray(competitionSupport.id, supportGone),
-        ),
-      );
-  }
-  const judges = plan.add.filter((item) => item.role === "LEADER");
-  const support = plan.add.flatMap((item) =>
-    item.role === "LEADER" ? [] : [{ ...item, role: item.role as SupportRole }],
-  );
-  try {
-    if (judges.length > 0) {
-      await ctx.tx.insert(competitionStaff).values(
-        judges.map((item) => ({
-          competitionId,
-          personId: item.personId,
-          role: "JUDGE" as const,
-          baseId: item.baseId,
-          createdById: actor.personId,
-        })),
-      );
-    }
-    if (support.length > 0) {
-      await ctx.tx.insert(competitionSupport).values(
-        support.map((item) => ({
-          competitionId,
-          baseId: item.baseId,
-          personId: item.personId,
-          role: item.role,
-          createdById: actor.personId,
-        })),
-      );
-    }
-  } catch (error) {
-    if (
-      isUniqueViolation(error, "competition_staff_judge_unique") ||
-      isUniqueViolation(error, "competition_support_base_person_unique")
-    ) {
-      throw new DomainError(t("T-2797"));
-    }
-    throw error;
-  }
-  const judgesRemoved = plan.remove.filter((item) => item.table === "STAFF");
+  await assertStillMembers(ctx, plan.add);
+  await applyPlan(ctx, actor, competitionId, plan);
+  const personAndBase = ({ personId, baseId }: DesiredStaffRow) => ({ personId, baseId });
+  const judgesAdded = plan.add.filter((item) => item.role === "LEADER").map(personAndBase);
+  const judgesRemoved = plan.remove.filter((item) => item.table === "STAFF").map(personAndBase);
   await ctx.audit({
     action: "competition.staff.import",
     entityType: "competition",
     entityId: competitionId,
     after: {
       day,
-      judgesAdded: judges.map(({ personId, baseId }) => ({ personId, baseId })),
-      judgesRemoved: judgesRemoved.map(({ personId, baseId }) => ({ personId, baseId })),
+      judgesAdded,
+      judgesRemoved,
       support: {
-        added: support.length,
-        removed: supportGone.length,
+        added: plan.add.length - judgesAdded.length,
+        removed: plan.remove.length - judgesRemoved.length,
       },
       kept: plan.keep.length,
       bases: summary.bases,
     },
   });
-  return {
-    saved: true,
-    unchanged: false,
-    stale: false,
-    errors: [],
-    fingerprint,
-    preview: null,
-    summary,
-  };
+  return saved;
 }
 
 /** Los jueces y el apoyo vigentes de las bases de una jornada. */
