@@ -13,13 +13,13 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
 import { ResultBanner } from "../../_kit/ResultBanner";
-import { HandoverConsole } from "./_ui/HandoverConsole";
+import { DeliveryConsole } from "./_ui/DeliveryConsole";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 
 // Entregas y devoluciones (ADR-150, ADR-191): la pantalla de campo del CML y de la VP. Sin una
 // reserva abierta, lista lo que hay por entregar o recibir; con una, abre la consola.
 
-export default async function HandoversPage({
+export default async function DeliveriesPage({
   searchParams,
 }: PageProps<"/admin/inventario/entregas">) {
   const { session } = await requireInventoryAccess("/admin/inventario/entregas", "OPERATE");
@@ -50,7 +50,7 @@ export default async function HandoversPage({
         <>
           <ReservationSummary reservation={selected} />
           {isLiveReservation(selected) ? (
-            <HandoverConsole
+            <DeliveryConsole
               reservation={{
                 id: selected.id,
                 status: selected.status,
