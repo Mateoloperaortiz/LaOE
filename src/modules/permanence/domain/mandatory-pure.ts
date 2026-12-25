@@ -1,15 +1,14 @@
+import type { AssemblyKind } from "@/modules/participation";
 import { byStart, upcomingView } from "./criteria-pure";
-import type {
-  AssemblyKindName,
-  MandatoryView,
-  OccasionFact,
-  PersonFacts,
-  TermFacts,
+import {
+  ASSEMBLY_KINDS,
+  type MandatoryView,
+  type OccasionFact,
+  type PersonFacts,
+  type TermFacts,
 } from "./permanence-types";
 
-const ASSEMBLY_KINDS = ["ORDINARY", "BOARD_ELECTION", "RUNOFF"] as const;
-
-type AssemblyFact = OccasionFact & { assemblyKind: AssemblyKindName };
+type AssemblyFact = OccasionFact & { assemblyKind: AssemblyKind };
 type Standing = "MET" | "MISSING" | "LOST";
 
 interface AssemblyTally {
@@ -83,9 +82,8 @@ export function mandatoryFor(facts: TermFacts, person: PersonFacts, now: Date): 
     (item): item is AssemblyFact =>
       item.kind === "ASSEMBLY" && item.assemblyKind !== null && item.status !== "CANCELLED",
   );
-  const ofKind = (kind: AssemblyKindName) =>
-    assemblies.filter((item) => item.assemblyKind === kind);
-  const tallies: Record<AssemblyKindName, AssemblyTally> = {
+  const ofKind = (kind: AssemblyKind) => assemblies.filter((item) => item.assemblyKind === kind);
+  const tallies: Record<AssemblyKind, AssemblyTally> = {
     ORDINARY: tallyOf(ofKind("ORDINARY"), person, now),
     BOARD_ELECTION: tallyOf(ofKind("BOARD_ELECTION"), person, now),
     RUNOFF: tallyOf(ofKind("RUNOFF"), person, now),
@@ -95,7 +93,7 @@ export function mandatoryFor(facts: TermFacts, person: PersonFacts, now: Date): 
   const requiredRunoffs = requirement.requiresRunoff
     ? Math.max(1, runoffs.length, requirement.requiredRunoffs ?? 0)
     : 0;
-  const standings: Record<AssemblyKindName, Standing> = {
+  const standings: Record<AssemblyKind, Standing> = {
     ORDINARY: replaceableStanding(tallies.ORDINARY, requirement.requiredOrdinary),
     BOARD_ELECTION: replaceableStanding(
       tallies.BOARD_ELECTION,

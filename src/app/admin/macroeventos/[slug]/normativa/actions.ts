@@ -10,6 +10,7 @@ import { listMacroevents } from "@/modules/events";
 import {
   decideMacroeventReactivationAs,
   electionRecordSchema,
+  GOVERNANCE_YEARS,
   proposeMacroeventReactivationAs,
   recordMacroeventElectionAs,
   reviewMacroeventAs,
@@ -87,7 +88,7 @@ export async function governanceAction(form: FormData) {
   if (!event) redirect("/admin/macroeventos");
   const base = `/admin/macroeventos/${event.slug}/normativa`;
   const year = Number(formText(form, "year"));
-  const back = `${base}?year=${Number.isInteger(year) ? year : 2026}`;
+  const back = `${base}?year=${Number.isInteger(year) ? year : GOVERNANCE_YEARS.min}`;
   await attempt(back, () => govern(actor, event.id, year, form), t("T-260"));
   revalidatePath(base);
   revalidatePath(`/admin/macroeventos/${event.slug}`);

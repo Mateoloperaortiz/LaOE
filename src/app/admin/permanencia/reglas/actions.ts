@@ -68,7 +68,7 @@ export async function saveRuleAction(formData: FormData): Promise<void> {
   const id = formText(formData, "id");
   const panel = `${back}${id ? `&accion=editar&regla=${id}` : "&accion=nueva"}`;
   const actor = await requireAdminContext(back);
-  const input = validRule(panel, formData, { committeeScoped: ref.committeeId !== null });
+  const input = validRule(panel, formData, ref.scope);
   await attempt<unknown>(panel, () =>
     id
       ? updateRuleAs(actor, ref, idSchema.parse(id), input, { bypassLock: true })
@@ -98,7 +98,7 @@ export async function applyTemplateAction(formData: FormData): Promise<void> {
 
 export async function lockTableAction(formData: FormData): Promise<void> {
   await changeTable(formData, (actor, ref) =>
-    setTableLockAs(actor, ref, formText(formData, "locked") === "1"),
+    setTableLockAs(actor, ref, { locked: formText(formData, "locked") === "1" }),
   );
 }
 

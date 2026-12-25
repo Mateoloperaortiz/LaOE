@@ -22,8 +22,6 @@ import { getGroup, type WorkGroupRow } from "./group-reads";
 import { GROUP_CODE, WORK_GROUP_KINDS } from "./params";
 import { requestRecompute } from "./recompute";
 
-// ── Comandos ──────────────────────────────────────────────────────────────────────────────────
-
 const blankToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
 const optionalId = z.preprocess(blankToUndefined, z.string().min(1).optional());
@@ -387,8 +385,6 @@ export async function seedWorkCommittees(
   }
   return missing.length;
 }
-
-// ── Wrappers ─────────────────────────────────────────────────────────────────────────────────
 
 export function createGroupAs(actor: Actor, input: GroupInput) {
   return runCommand(actor, (ctx) => createGroup(ctx, input));

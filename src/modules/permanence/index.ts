@@ -13,6 +13,7 @@ export {
   applyDecisions,
   CLOSING_FILTERS,
   type ClosingPersonRow,
+  type ClosingSummary,
   closeTermPermanenceAs,
   confirmAllProposedAs,
   confirmDecisionsAs,
@@ -23,6 +24,7 @@ export {
 } from "./domain/closing";
 export {
   COMPLIANCE_FILTERS,
+  type ComplianceRow,
   complianceSummary,
   listCompliance,
 } from "./domain/compliance";
@@ -42,6 +44,7 @@ export {
   evaluateAs,
   evaluationInputSchema,
   listEvaluationTray,
+  type TrayMember,
 } from "./domain/evaluations";
 export { loadPeopleFacts, loadPermanenceConfig, loadRules, loadTermFacts } from "./domain/facts";
 export {
@@ -57,6 +60,8 @@ export {
 export { FOLLOW_UP_KINDS, questionsFromText } from "./domain/follow-up-pure";
 export { applyMemberImportAs, previewMemberImport } from "./domain/group-import";
 export {
+  type GroupDetail,
+  type GroupMemberView,
   type GroupRef,
   getGroup,
   getGroupDetail,
@@ -77,6 +82,13 @@ export {
   seedWorkCommitteesAs,
   setEvaluatorsAs,
 } from "./domain/groups";
+export {
+  complianceLabel,
+  conditionLabel,
+  decisionLabel,
+  evaluationLabel,
+  groupKindLabel,
+} from "./domain/labels";
 export {
   grantManualCreditAs,
   leaderScoreInputSchema,
@@ -100,7 +112,10 @@ export {
   COMPUTATIONS,
   type Computation,
   GROUP_MODES,
+  type MacroeventGroupKind,
   NEW_MEMBERS_FILTERS,
+  RULE_CATEGORIES,
+  RULE_OCCASION_KINDS,
   type Rule,
   type RuleInputValues,
   ruleInputSchema,
@@ -114,12 +129,18 @@ export {
   type Notice,
   resultEvaluatorIds,
 } from "./domain/permanence-pure";
-export type {
-  CommitteeResult,
-  CriterionResult,
-  GroupStanding,
-  MandatoryView,
-  PersonPermanence,
+export {
+  COMMITTEE_DECISIONS,
+  type CommitteeResult,
+  type CriterionResult,
+  DECISION_KINDS,
+  type DecisionKind,
+  EVALUATIONS,
+  type Evaluation,
+  type GroupStanding,
+  type MandatoryView,
+  PERSON_DECISIONS,
+  type PersonPermanence,
 } from "./domain/permanence-types";
 export {
   applyTemplateAs,
@@ -136,7 +157,7 @@ export {
   type TableView,
   updateRuleAs,
 } from "./domain/rules";
-export { COMPLIANCE_STATES, parseResults } from "./domain/snapshot-pure";
+export { parseResults } from "./domain/snapshot-pure";
 export {
   freezeSnapshots,
   getSnapshot,

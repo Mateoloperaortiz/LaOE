@@ -1,17 +1,22 @@
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { EvaluationBadge, evaluatedBy } from "@/app/admin/_kit/group-badges";
 import type { searchMembersByName } from "@/modules/people";
-import type { getGroupDetail } from "@/modules/permanence";
+import type { GroupMemberView } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { RecordButton } from "../../../../_kit/RecordForm";
 import { PlainTable } from "../../../../_kit/table";
 import { addMemberAction, removeMemberAction } from "../actions";
 
-type Member = NonNullable<Awaited<ReturnType<typeof getGroupDetail>>>["members"][number];
 type Candidate = Awaited<ReturnType<typeof searchMembersByName>>[number];
 
-export function MembersTable({ groupId, members }: { groupId: string; members: Member[] }) {
+export function MembersTable({
+  groupId,
+  members,
+}: {
+  groupId: string;
+  members: GroupMemberView[];
+}) {
   if (members.length === 0) return <p className="text-tinta-suave">{t("T-844")}</p>;
   return (
     <PlainTable label={tList("T-747")[0]} look="tight" columns={tList("T-749")} withActions>
@@ -51,7 +56,7 @@ export function Candidates({
 }: {
   groupId: string;
   q: string;
-  members: Member[];
+  members: GroupMemberView[];
   candidates: Candidate[];
 }) {
   const currentIds = new Set(members.map((member) => member.personId));

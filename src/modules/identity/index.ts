@@ -24,7 +24,6 @@ export {
 } from "./domain/carnet-token";
 export { ForbiddenError } from "./domain/errors";
 export {
-  assertAdmin,
   assertBoard,
   hasPermission,
   hasRecentStepUp,

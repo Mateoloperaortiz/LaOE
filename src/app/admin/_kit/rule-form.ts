@@ -8,8 +8,11 @@ import {
   type Computation,
   GROUP_MODES,
   NEW_MEMBERS_FILTERS,
+  RULE_CATEGORIES,
+  RULE_OCCASION_KINDS,
   type Rule,
   type RuleInputValues,
+  type TableRef,
   WORK_GROUP_KINDS,
 } from "@/modules/permanence";
 import type { RuleFormLabels, RuleFormValues } from "@/modules/permanence/components/RuleForm";
@@ -18,19 +21,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 
 // Ayudas del editor de reglas compartidas por GH (/admin/permanencia/reglas) y el líder
 // (/admin/comites/[slug]/permanencia).
-
-// Las siete categorías que admite una regla (`src/modules/permanence/domain/params.ts`): las de una
-// ocasión menos `INDUCTION`. Su etiqueta se lee por valor con el par de las ocho (ADR-126).
-const CATEGORIES = [
-  "INTEGRATION",
-  "ATHLETIC_MATCH",
-  "COMMITTEE_MEETING",
-  "TALK",
-  "WORKSHOP",
-  "SOCIAL",
-  "OTHER",
-] as const;
-const KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
 
 export function ruleFormLabels(): RuleFormLabels {
   const names = tLabels("T-718", COMPUTATIONS);
@@ -46,8 +36,8 @@ export function ruleFormLabels(): RuleFormLabels {
     occasionParams: tList("T-720"),
     newMembersFilters: optionsOf(NEW_MEMBERS_FILTERS, tLabels("T-721", NEW_MEMBERS_FILTERS)),
     committeeFilters: optionsOf(COMMITTEE_FILTERS, tLabels("T-722", COMMITTEE_FILTERS)),
-    categories: optionsOf(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES)),
-    kinds: optionsOf(KINDS, tLabels("T-564", KINDS)),
+    categories: optionsOf(RULE_CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES)),
+    kinds: optionsOf(RULE_OCCASION_KINDS, tLabels("T-564", RULE_OCCASION_KINDS)),
     any: t("T-740"),
     groupParams: tList("T-723"),
     groupModes: optionsOf(GROUP_MODES, tLabels("T-724", GROUP_MODES)),
@@ -63,7 +53,7 @@ export function ruleFormLabels(): RuleFormLabels {
   };
 }
 
-/** Una lista queda separada por comas, como la parte `ReglaForm`. */
+/** Una lista queda separada por comas, como la parte `RuleForm`. */
 function paramTexts(params: object): Record<string, string> {
   return Object.fromEntries(
     Object.entries(params).map(([key, value]) => [key, String(value ?? "")]),
@@ -119,11 +109,11 @@ function optionalNumber(formData: FormData, name: string): number | undefined {
   return value === "" ? undefined : Number(value);
 }
 
-function occasionFilter(formData: FormData, committeeScoped: boolean) {
+function occasionFilter(formData: FormData, scope: TableRef["scope"]) {
   return {
     category: formOptional(formData, "category"),
     kind: formOptional(formData, "kind"),
-    committee: committeeScoped ? formOptional(formData, "committee") : "ANY",
+    committee: scope === "COMMITTEE" ? formOptional(formData, "committee") : "ANY",
     newMembersOnly: formOptional(formData, "newMembersOnly"),
     expectedCount: optionalNumber(formData, "expectedCount"),
   };
@@ -139,17 +129,17 @@ function tiersFromForm(formData: FormData) {
 function paramsFromForm(
   formData: FormData,
   computation: Computation,
-  committeeScoped: boolean,
+  scope: TableRef["scope"],
 ): Record<string, unknown> {
   switch (computation) {
     case "CHECKIN_COUNT":
       return {
-        ...occasionFilter(formData, committeeScoped),
+        ...occasionFilter(formData, scope),
         perUnit: optionalNumber(formData, "perUnit"),
       };
     case "CHECKIN_THRESHOLD":
       return {
-        ...occasionFilter(formData, committeeScoped),
+        ...occasionFilter(formData, scope),
         minCount: optionalNumber(formData, "minCount"),
       };
     case "CHECKIN_RATE":
@@ -172,7 +162,7 @@ function paramsFromForm(
       return {
         eitherEvidence: formChecked(formData, "eitherEvidence") ? true : undefined,
         checkIns: {
-          ...occasionFilter(formData, committeeScoped),
+          ...occasionFilter(formData, scope),
           minCount: optionalNumber(formData, "minCount"),
         },
         group: {
@@ -188,12 +178,9 @@ function paramsFromForm(
 }
 
 /** Arma la entrada de la regla desde el formulario; la validación final es de `ruleInputSchema`. */
-export function ruleInputFromForm(
-  formData: FormData,
-  { committeeScoped }: { committeeScoped: boolean },
-): RuleInputValues {
+export function ruleInputFromForm(formData: FormData, scope: TableRef["scope"]): RuleInputValues {
   const computation = formText(formData, "computation") as Computation;
-  const params = paramsFromForm(formData, computation, committeeScoped);
+  const params = paramsFromForm(formData, computation, scope);
   return {
     key: formText(formData, "key"),
     label: formText(formData, "label"),

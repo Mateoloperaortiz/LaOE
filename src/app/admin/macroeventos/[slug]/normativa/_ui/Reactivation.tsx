@@ -2,8 +2,8 @@ import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
 import {
   type ActiveMemberRef,
+  GOVERNANCE_YEARS,
   type getMacroeventGovernance,
-  MACROEVENT_YEARS,
   REACTIVATION_STATUSES,
 } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
@@ -34,8 +34,8 @@ export function ProposalForm({
           label={t("T-4810")}
           name="targetYear"
           type="number"
-          min={MACROEVENT_YEARS.min}
-          max={MACROEVENT_YEARS.max}
+          min={GOVERNANCE_YEARS.min}
+          max={GOVERNANCE_YEARS.max}
           defaultValue={target.year + 1}
           required
         />

@@ -1,12 +1,10 @@
 import { withQuery } from "@/app/_lib/search";
-import { complianceTone, conditionLabel } from "@/app/admin/_kit/compliance-labels";
+import { complianceTone } from "@/app/admin/_kit/compliance-tone";
 import { membershipStatusLabel } from "@/modules/people";
-import { COMPLIANCE_STATES, type listCompliance } from "@/modules/permanence";
+import { type ComplianceRow, complianceLabel, conditionLabel } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-
-type ComplianceRow = Awaited<ReturnType<typeof listCompliance>>[number];
 
 /** Dar un bono a la persona de la fila, si se la evalúa. */
 export function BonusLink({ row, bonusHref }: { row: ComplianceRow; bonusHref: string }) {
@@ -26,7 +24,6 @@ export function BonusLink({ row, bonusHref }: { row: ComplianceRow; bonusHref: s
 
 /** De la condición al estado: cómo va la persona en el comité de la fila. */
 export function ComplianceCells({ row }: { row: ComplianceRow }) {
-  const stateLabels = tLabels("T-791", COMPLIANCE_STATES);
   return (
     <>
       <td className="py-2 pr-3">
@@ -41,9 +38,7 @@ export function ComplianceCells({ row }: { row: ComplianceRow }) {
       <td className="py-2 pr-3 tabular-nums">{row.threshold || ""}</td>
       <td className="py-2 pr-3">
         {row.state ? (
-          <Insignia background={complianceTone(row.state)}>
-            {stateLabels[row.state] ?? row.state}
-          </Insignia>
+          <Insignia background={complianceTone(row.state)}>{complianceLabel(row.state)}</Insignia>
         ) : null}
       </td>
     </>

@@ -6,7 +6,7 @@ import {
   reconciliationStatus,
   rewardStatus,
 } from "@/modules/participation/schema";
-import { COMPLIANCE_STATES } from "@/modules/permanence/domain/snapshot-pure";
+import { RULE_OCCASION_KINDS } from "@/modules/permanence/domain/params";
 import {
   FALLBACK_SHAPES,
   type LabelCall,
@@ -603,7 +603,7 @@ const TABLE = [...PAIRS, ...UNSEEN_PAIRS];
 // Los órdenes que el código nombra distinto que la tabla y que no están escritos en el archivo que
 // los usa: acá va la tupla de verdad, y lo que se compara son sus valores.
 const NAMED_OTHERWISE: { order: string; tuple: readonly string[] }[] = [
-  { order: "COMPLIANCE_STATES", tuple: COMPLIANCE_STATES },
+  { order: "RULE_OCCASION_KINDS", tuple: RULE_OCCASION_KINDS },
   { order: "MARKET_STATUSES", tuple: MARKET_STATUSES },
   {
     order: "challengeParticipationStatus.enumValues",

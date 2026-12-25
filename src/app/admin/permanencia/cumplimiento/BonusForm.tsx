@@ -10,10 +10,9 @@ import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { parseBonusTotal } from "./bonus-input";
+import { type BonusState, parseBonusTotal } from "./bonus-input";
 
 type BonusGroup = PermanenceBonusGroup & { title: string };
-type BonusState = { error: string; refresh?: boolean } | null;
 
 const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 

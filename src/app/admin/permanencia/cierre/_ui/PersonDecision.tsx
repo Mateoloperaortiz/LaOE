@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
-import { conditionLabel } from "@/app/admin/_kit/compliance-labels";
-import { type ClosingPersonRow, COMPLIANCE_STATES } from "@/modules/permanence";
+import {
+  type ClosingPersonRow,
+  complianceLabel,
+  conditionLabel,
+  decisionLabel,
+} from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { RecordButton } from "../../../_kit/RecordForm";
 import { confirmAction } from "../actions";
-import { decisionLabel } from "./decisions";
 
 /** La propuesta de una persona, por comité y para la OE, con lo que GH ya confirmó. */
 export function PersonDecision({
@@ -73,7 +76,6 @@ export function PersonDecision({
 }
 
 function CommitteeDecisions({ committees }: { committees: ClosingPersonRow["committees"] }) {
-  const stateLabels = tLabels("T-791", COMPLIANCE_STATES);
   return (
     <ul className="flex list-none flex-col gap-1 p-0 text-sm">
       {committees.map((committee) => (
@@ -86,11 +88,9 @@ function CommitteeDecisions({ committees }: { committees: ClosingPersonRow["comm
             <span className="tabular-nums text-tinta-suave">
               {committee.total} / {committee.threshold}
             </span>{" "}
-            <span className="text-tinta-suave">{stateLabels[committee.finalState] ?? ""}</span>
+            <span className="text-tinta-suave">{complianceLabel(committee.finalState)}</span>
           </span>
-          <span className="font-semibold">
-            {decisionLabel(committee.decision?.decision ?? committee.proposed)}
-          </span>
+          <span className="font-semibold">{decisionLabel(committee.effective)}</span>
         </li>
       ))}
     </ul>

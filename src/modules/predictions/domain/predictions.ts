@@ -27,22 +27,20 @@ import { reasonFor, settleParlays, settleSingles } from "./settlement";
 type MarketRow = typeof predictionMarket.$inferSelect;
 type TicketRow = typeof predictionTicket.$inferSelect;
 
-const guardMessage = (index: number) => tList("T-5149")[index] ?? "";
-
 async function assertAthleticLeader(ctx: CommandContext): Promise<void> {
   const term = await getCurrentTerm();
   const leads =
     ctx.actor.personId !== null &&
     term !== null &&
     (await leadsWorkCommittee(ctx.actor.personId, term.id, "ATHLETIC", ctx.tx));
-  if (!leads) throw new DomainError(guardMessage(0));
+  if (!leads) throw new DomainError(tList("T-5149")[0]);
 }
 
 /** El partido del pronóstico: una ocasión del Athletic que no se canceló. */
 async function athleticMatch(occasionId: string) {
   const match = await getOccasion(occasionId);
   if (!match || match.category !== "ATHLETIC_MATCH" || match.status === "CANCELLED") {
-    throw new DomainError(guardMessage(1));
+    throw new DomainError(tList("T-5149")[1]);
   }
   return match;
 }
@@ -68,15 +66,13 @@ async function lockMarketOfMatch(ctx: CommandContext, id: string): Promise<Marke
   );
 }
 
-// --- El tope ---
-
 /** Gestión Humana fija cuántos GH Points puede apostar una persona en un partido. */
 async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<void> {
   const cap = z.number().int().min(1).max(1000).parse(rawCap);
   const decides =
     ctx.actor.personId !== null &&
     (await currentSeatAuthority(ctx.actor.personId, "VP_GH", ctx.tx)) !== null;
-  if (!decides) throw new DomainError(guardMessage(2));
+  if (!decides) throw new DomainError(tList("T-5149")[2]);
   const before = await getMatchCap(ctx.tx);
   await ctx.tx
     .insert(predictionSettings)
@@ -93,8 +89,6 @@ async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<void> {
     after: { matchCap: cap },
   });
 }
-
-// --- Los pronósticos de un partido ---
 
 const marketInputSchema = z.object({
   occasionId: z.string().trim().min(1),
@@ -114,9 +108,9 @@ async function createMarket(
   await assertAthleticLeader(ctx);
   await lockMatch(ctx, input.occasionId);
   const match = await athleticMatch(input.occasionId);
-  if (match.startsAt <= now) throw new DomainError(guardMessage(3));
+  if (match.startsAt <= now) throw new DomainError(tList("T-5149")[3]);
   const options = [...new Set(input.options)];
-  if (options.length < 2) throw new DomainError(guardMessage(4), "options");
+  if (options.length < 2) throw new DomainError(tList("T-5149")[4], "options");
   const row = await writtenRow(
     ctx.tx
       .insert(predictionMarket)
@@ -139,10 +133,10 @@ async function createMarket(
 async function openMarket(ctx: CommandContext, id: string, now = new Date()): Promise<void> {
   await assertAthleticLeader(ctx);
   const market = await lockMarketOfMatch(ctx, id);
-  if (market.status !== "DRAFT") throw new DomainError(guardMessage(5));
-  if ((await getMatchCap(ctx.tx)) === null) throw new DomainError(guardMessage(6));
+  if (market.status !== "DRAFT") throw new DomainError(tList("T-5149")[5]);
+  if ((await getMatchCap(ctx.tx)) === null) throw new DomainError(tList("T-5149")[6]);
   const match = await athleticMatch(market.occasionId);
-  if (match.startsAt <= now) throw new DomainError(guardMessage(3));
+  if (match.startsAt <= now) throw new DomainError(tList("T-5149")[3]);
   await ctx.tx.update(predictionMarket).set({ status: "OPEN" }).where(eq(predictionMarket.id, id));
   await ctx.audit({
     action: "prediction.market-opened",
@@ -162,15 +156,15 @@ export async function resolveMarket(
 ): Promise<void> {
   await assertAthleticLeader(ctx);
   const market = await lockMarketOfMatch(ctx, id);
-  if (market.status !== "OPEN") throw new DomainError(guardMessage(5));
+  if (market.status !== "OPEN") throw new DomainError(tList("T-5149")[5]);
   const match = await athleticMatch(market.occasionId);
-  if (match.startsAt > now) throw new DomainError(guardMessage(7));
+  if (match.startsAt > now) throw new DomainError(tList("T-5149")[7]);
   await requireRow(
     ctx.tx
       .select({ id: predictionOption.id })
       .from(predictionOption)
       .where(and(eq(predictionOption.id, optionId), eq(predictionOption.marketId, id))),
-    guardMessage(8),
+    tList("T-5149")[8],
     "optionId",
   );
   await ctx.tx
@@ -206,7 +200,8 @@ export async function cancelMarket(
 ): Promise<void> {
   await assertAthleticLeader(ctx);
   const market = await lockMarketOfMatch(ctx, id);
-  if (market.status !== "DRAFT" && market.status !== "OPEN") throw new DomainError(guardMessage(5));
+  if (market.status !== "DRAFT" && market.status !== "OPEN")
+    throw new DomainError(tList("T-5149")[5]);
   await cancelAndRefund(ctx, market.occasionId, [market], now);
 }
 
@@ -263,8 +258,6 @@ async function cancelAndRefund(
   await settleParlays(ctx, occasionId, title, now);
 }
 
-// --- Pronosticar ---
-
 const ticketInputSchema = z.object({
   occasionId: z.string().trim().min(1),
   stake: z.number().int().min(1),
@@ -283,7 +276,7 @@ async function assertPicks(
   input: Pick<Ticket, "occasionId" | "picks">,
 ): Promise<void> {
   const marketIds = input.picks.map((pick) => pick.marketId);
-  if (new Set(marketIds).size !== marketIds.length) throw new DomainError(guardMessage(10));
+  if (new Set(marketIds).size !== marketIds.length) throw new DomainError(tList("T-5149")[10]);
   const markets = await ctx.tx
     .select()
     .from(predictionMarket)
@@ -306,7 +299,7 @@ async function assertPicks(
       market.status !== "OPEN" ||
       option?.marketId !== market.id
     ) {
-      throw new DomainError(guardMessage(11));
+      throw new DomainError(tList("T-5149")[11]);
     }
   }
 }
@@ -318,7 +311,7 @@ async function assertWithinCap(
   input: Pick<Ticket, "occasionId" | "stake">,
 ): Promise<void> {
   const cap = await getMatchCap(ctx.tx);
-  if (cap === null) throw new DomainError(guardMessage(6));
+  if (cap === null) throw new DomainError(tList("T-5149")[6]);
   const [spent] = await ctx.tx
     .select({ total: sql<number>`coalesce(sum(${predictionTicket.stake}), 0)::int` })
     .from(predictionTicket)
@@ -342,20 +335,20 @@ async function placePrediction(
   now = new Date(),
 ): Promise<{ id: string }> {
   const input = ticketInputSchema.parse(raw);
-  const personId = requireFound(ctx.actor.personId, guardMessage(9));
+  const personId = requireFound(ctx.actor.personId, tList("T-5149")[9]);
   // Primero el partido: los pronósticos se leen ya sin un cierre en curso, y el cierre que llegue
   // después espera a esta apuesta y la liquida o la devuelve.
   await lockMatch(ctx, input.occasionId);
   const match = await athleticMatch(input.occasionId);
-  if (match.startsAt <= now) throw new DomainError(guardMessage(3));
-  if (!(await isRegistered(input.occasionId, personId))) throw new DomainError(guardMessage(9));
+  if (match.startsAt <= now) throw new DomainError(tList("T-5149")[3]);
+  if (!(await isRegistered(input.occasionId, personId))) throw new DomainError(tList("T-5149")[9]);
   await assertPicks(ctx, input);
   const { id: termId } = requireFound(await getCurrentTerm());
   // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.
   await shortAdvisoryLock(ctx.tx, `prediction:${personId}`);
   await assertWithinCap(ctx, personId, input);
   if ((await balanceFor(personId, termId, ctx.tx)) < input.stake) {
-    throw new DomainError(guardMessage(12), "stake");
+    throw new DomainError(tList("T-5149")[12], "stake");
   }
   const ticket = await writtenRow(
     ctx.tx
@@ -390,8 +383,6 @@ export function marketStatusLabel(status: MarketRow["status"]): string {
 export function ticketStatusLabel(status: TicketRow["status"]): string {
   return tLabels("T-5151", PREDICTION_TICKET_STATUSES)[status] ?? status;
 }
-
-// --- Comandos (ADR-003) ---
 
 export function setMatchCapAs(actor: Actor, cap: number): Promise<void> {
   return runCommand(actor, (ctx) => setMatchCap(ctx, cap));

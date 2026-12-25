@@ -76,7 +76,7 @@ export async function saveCommitteeRuleAction(formData: FormData): Promise<void>
   const panel = id ? { accion: "editar", regla: id } : { accion: "nueva" };
   const returnTo = back(slug, panel);
   const { actor, editor, ref } = await tableEditor(slug, returnTo);
-  const input = validRule(returnTo, formData, { committeeScoped: true });
+  const input = validRule(returnTo, formData, ref.scope);
   await attempt<unknown>(returnTo, () =>
     id
       ? updateRuleAs(actor, ref, idSchema.parse(id), input, editor)

@@ -4,7 +4,12 @@ import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
-import { COMPLIANCE_FILTERS, complianceSummary, listCompliance } from "@/modules/permanence";
+import {
+  COMPLIANCE_FILTERS,
+  type ComplianceRow,
+  complianceSummary,
+  listCompliance,
+} from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -21,10 +26,7 @@ import { BonusPanel } from "./BonusPanel";
 export const metadata: Metadata = { title: t("T-788") };
 
 /** Es función y no componente porque las pruebas leen las filas en el árbol de la página. */
-function complianceTable(
-  rows: Awaited<ReturnType<typeof listCompliance>>,
-  bonusHref: string | null,
-) {
+function complianceTable(rows: ComplianceRow[], bonusHref: string | null) {
   return (
     <PlainTable label={t("T-788")} look="tight" columns={tList("T-790")}>
       {rows.map((row) => (

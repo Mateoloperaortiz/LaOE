@@ -7,9 +7,9 @@ const state = vi.hoisted(() => ({ configure: vi.fn(), members: vi.fn(), revalida
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),
-  assertAdmin: vi.fn(),
 }));
 vi.mock("@/modules/events", () => ({
+  MACROEVENT_SLUGS: ["inventiva"],
   listMacroevents: async () => [{ id: "event-sintetico", slug: "inventiva" }],
   getMacroeventEdition: vi.fn(),
 }));

@@ -9,6 +9,7 @@ import { criterionResult, round2, sum } from "./criteria-pure";
 import { mandatoryFor } from "./mandatory-pure";
 import type { AppliesTo, Rule } from "./params";
 import type {
+  CommitteeDecision,
   CommitteeFact,
   CommitteeResult,
   Condition,
@@ -18,21 +19,12 @@ import type {
   MandatoryView,
   PermanenceConfig,
   PermanenceState,
+  PersonDecision,
   PersonFacts,
   PersonPermanence,
   SnapshotResults,
   TermFacts,
   TermLike,
-} from "./permanence-types";
-
-export { round2, tierFor } from "./criteria-pure";
-export type {
-  CommitteeFact,
-  GroupFact,
-  OccasionFact,
-  PermanenceConfig,
-  PersonFacts,
-  TermFacts,
 } from "./permanence-types";
 
 // Cálculo de permanencia sin I/O (ADR-025, ADR-028, ADR-036): recibe reglas y hechos y devuelve,
@@ -280,8 +272,6 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
   };
 }
 
-export type CommitteeDecision = Exclude<DecisionKind, "EXIT_OE">;
-
 /**
  * Los motivos automáticos de una propuesta del cierre. Cada número es la posición de su texto en T-801
  * y lo que guarda `permanence_decision.proposal_reason`: moverlo cambia qué muestra una decisión ya
@@ -305,16 +295,30 @@ export const PROPOSAL_REASON = {
 /** Motivo automático de una propuesta, en el orden de T-801. */
 export type ProposalReason = (typeof PROPOSAL_REASON)[keyof typeof PROPOSAL_REASON];
 
-/** Lo que el cierre propone para un comité según su estado final. */
-export const DECISION_BY_FINAL_STATE = {
+const DECISION_BY_FINAL_STATE = {
   CUMPLE: "CONTINUES",
   PRUEBA: "PROBATION",
   NO_CUMPLE: "EXIT_COMMITTEE",
 } as const satisfies Record<FinalState, CommitteeDecision>;
 
+export interface CommitteeProposal {
+  committeeId: string;
+  proposed: CommitteeDecision;
+  reason: ProposalReason;
+}
+
+/** Lo que el cierre propone para un comité según su estado final. */
+export function proposeForCommittee({
+  committeeId,
+  finalState,
+}: CommitteeResult): CommitteeProposal {
+  const proposed = DECISION_BY_FINAL_STATE[finalState];
+  return { committeeId, proposed, reason: PROPOSAL_REASON[proposed] };
+}
+
 interface Proposal {
-  committees: Array<{ committeeId: string; proposed: CommitteeDecision; reason: ProposalReason }>;
-  person: { proposed: "CONTINUES" | "EXIT_OE"; reason: ProposalReason };
+  committees: CommitteeProposal[];
+  person: { proposed: PersonDecision; reason: ProposalReason };
 }
 
 /**
@@ -342,10 +346,7 @@ export function exitEndReason(
 
 /** Propuesta del cierre: por comité según el estado final; por persona si no queda comité, faltó a una obligatoria o la expulsan sus sanciones. */
 export function proposeDecisions(result: PersonPermanence): Proposal {
-  const committees = result.results.map((item) => {
-    const proposed = DECISION_BY_FINAL_STATE[item.finalState];
-    return { committeeId: item.committeeId, proposed, reason: PROPOSAL_REASON[proposed] };
-  });
+  const committees = result.results.map(proposeForCommittee);
   const forced = forcedExitReason(result);
   const stays = committees.some((item) => item.proposed !== "EXIT_COMMITTEE");
   return {

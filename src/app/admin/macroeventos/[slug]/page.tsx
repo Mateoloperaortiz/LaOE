@@ -17,11 +17,9 @@ import { ErrorNotice } from "@/shared/ui/Notice";
 import { Board } from "./_ui/Board";
 import type { MacroContext } from "./_ui/Fields";
 import { Team } from "./_ui/Team";
+import { groupKindOf, MACROEVENT_TABS } from "./_ui/tabs";
 
 type Edition = Awaited<ReturnType<typeof listEditions>>["rows"][number];
-
-// Las áreas de la vista, en el orden de T-2375.
-const MACROEVENT_TABS = ["mesa", "equipo", "gap", "ediciones"] as const;
 
 export async function generateMetadata({ params }: PageProps<"/admin/macroeventos/[slug]">) {
   const { slug } = await params;
@@ -152,7 +150,7 @@ export default async function MacroeventPage({
   }));
   const [board, group] = await Promise.all([
     edition ? listMacroeventBoard(edition.id) : [],
-    findMacroeventGroup(event.id, term.id, area === "gap" ? "GAP" : "GT_MACROEVENT"),
+    findMacroeventGroup(event.id, term.id, groupKindOf(area)),
   ]);
   const detail = group ? await getGroupDetail(group.id) : null;
   const members = selectableMembers(activeMembers);

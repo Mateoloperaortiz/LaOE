@@ -31,12 +31,24 @@ export const WORK_GROUP_KINDS = [
 ] as const;
 export type WorkGroupKind = (typeof WORK_GROUP_KINDS)[number];
 
+/** Los grupos que pueden ser de un macroevento. */
+export const MACROEVENT_GROUP_KINDS = [
+  "GT_MACROEVENT",
+  "GAP",
+] as const satisfies readonly WorkGroupKind[];
+export type MacroeventGroupKind = (typeof MACROEVENT_GROUP_KINDS)[number];
+
+export function isMacroeventGroup(kind: string): kind is MacroeventGroupKind {
+  return MACROEVENT_GROUP_KINDS.some((item) => item === kind);
+}
+
 export const GROUP_MODES = ["FIXED", "PER_GROUP", "TIERS"] as const;
 
 export const NEW_MEMBERS_FILTERS = ["ANY", "ONLY", "EXCLUDE"] as const;
 export const COMMITTEE_FILTERS = ["ANY", "OWN"] as const;
 
-const CATEGORIES = [
+/** Las categorías que admite un criterio: las de una ocasión menos la inducción. */
+export const RULE_CATEGORIES = [
   "INTEGRATION",
   "ATHLETIC_MATCH",
   "COMMITTEE_MEETING",
@@ -45,7 +57,7 @@ const CATEGORIES = [
   "SOCIAL",
   "OTHER",
 ] as const satisfies readonly OccasionCategory[];
-const OCCASION_KINDS = [
+export const RULE_OCCASION_KINDS = [
   "ACTIVITY",
   "ASSEMBLY",
   "EDITION_SESSION",
@@ -57,8 +69,8 @@ const RULE_KEY = /^[a-z0-9-]{2,40}$/;
 /** Qué ocasiones cuentan: categoría o tipo (al menos uno, salvo que se listen ocasiones concretas). */
 const occasionFilterSchema = z
   .object({
-    category: z.enum(CATEGORIES).optional(),
-    kind: z.enum(OCCASION_KINDS).optional(),
+    category: z.enum(RULE_CATEGORIES).optional(),
+    kind: z.enum(RULE_OCCASION_KINDS).optional(),
     committee: z.enum(COMMITTEE_FILTERS).default("ANY"),
     occasionIds: z.array(z.string().min(1)).max(20).optional(),
     newMembersOnly: z.enum(NEW_MEMBERS_FILTERS).default("ANY"),
@@ -102,7 +114,7 @@ const PARAMS_SCHEMAS = {
   CHECKIN_COUNT: occasionFilterSchema.safeExtend({ perUnit: z.number().positive() }),
   CHECKIN_THRESHOLD: occasionFilterSchema.safeExtend({ minCount: z.number().int().min(1) }),
   CHECKIN_RATE: z.object({
-    category: z.enum(CATEGORIES).default("COMMITTEE_MEETING"),
+    category: z.enum(RULE_CATEGORIES).default("COMMITTEE_MEETING"),
     committee: z.literal("OWN").default("OWN"),
   }),
   GROUP_EVALUATED: groupParamsSchema,

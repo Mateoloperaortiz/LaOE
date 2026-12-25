@@ -26,7 +26,7 @@ import {
   personNameOf,
   SANCTION_KINDS,
 } from "@/modules/people";
-import { isOfficeDecorationGroup } from "@/modules/permanence";
+import { DECISION_KINDS, isOfficeDecorationGroup } from "@/modules/permanence";
 import { termCodesById } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { atHourIn, bogotaHourToUtc, formatDate, todayKey } from "@/shared/lib/dates";
@@ -47,8 +47,6 @@ import {
 
 // La línea de tiempo se alimenta sola (01-arquitectura.md): cada evento de dominio produce una
 // interacción, idempotente por la fila del outbox. Salir o anonimizarse borra tareas y notas (ADR-030).
-
-const DECISION_KINDS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 
 // T-427 trae once piezas y los campos de un evento de persona son ocho: no es un par uno a uno y no
 // entra a `tLabels` (ADR-126). Sin prototipo, como el `Record` de `tLabels`: un campo que no está acá

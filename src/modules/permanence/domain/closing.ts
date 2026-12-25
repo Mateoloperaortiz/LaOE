@@ -15,15 +15,22 @@ import { permanenceDecision } from "../schema";
 import { loadCommitteeNames, loadPersonNames, type NameOf } from "./names";
 import {
   allCriteria,
-  type CommitteeDecision,
-  DECISION_BY_FINAL_STATE,
+  type CommitteeProposal,
   exitEndReason,
-  PROPOSAL_REASON,
   type ProposalReason,
   proposalReason,
   proposeDecisions,
+  proposeForCommittee,
 } from "./permanence-pure";
-import type { DecisionKind, FinalState, PersonPermanence, TermLike } from "./permanence-types";
+import {
+  COMMITTEE_DECISIONS,
+  type DecisionKind,
+  type FinalState,
+  PERSON_DECISIONS,
+  type PersonDecision,
+  type PersonPermanence,
+  type TermLike,
+} from "./permanence-types";
 import {
   freezeSnapshots,
   getSnapshot,
@@ -39,15 +46,14 @@ import {
 
 type DecisionRow = typeof permanenceDecision.$inferSelect;
 
-interface ClosingCommitteeRow {
-  committeeId: string;
+interface ClosingCommitteeRow extends CommitteeProposal {
   committeeName: string;
   total: number;
   threshold: number;
   finalState: FinalState;
-  proposed: CommitteeDecision;
-  reason: ProposalReason;
   decision: DecisionRow | null;
+  /** Lo que rige hoy para el comité: lo confirmado o, si no hay, lo propuesto. */
+  effective: DecisionKind;
 }
 
 export interface ClosingPersonRow {
@@ -58,7 +64,7 @@ export interface ClosingPersonRow {
   mandatoryMet: boolean;
   pendingEvaluations: number;
   committees: ClosingCommitteeRow[];
-  personProposed: "CONTINUES" | "EXIT_OE";
+  personProposed: PersonDecision;
   personReason: ProposalReason;
   personDecision: DecisionRow | null;
   /** Quién confirmó la fila de la persona (T-817). */
@@ -70,10 +76,10 @@ export interface ClosingPersonRow {
   /** La propuesta actual difiere de la que se confirmó: rige la confirmada (T-806). */
   drifted: boolean;
   /** Lo que rige hoy para la persona: la confirmada o, si no hay, la propuesta. */
-  effective: "CONTINUES" | "EXIT_OE";
+  effective: PersonDecision;
 }
 
-interface ClosingSummary {
+export interface ClosingSummary {
   people: number;
   continues: number;
   probation: number;
@@ -176,7 +182,9 @@ export function filterClosingRows(
       return rows.filter((row) => row.overridden || row.drifted);
     case "EXITS":
       return rows.filter(
-        (row) => row.effective === "EXIT_OE" || effectiveCommittees(row).includes("EXIT_COMMITTEE"),
+        (row) =>
+          row.effective === "EXIT_OE" ||
+          row.committees.some((item) => item.effective === "EXIT_COMMITTEE"),
       );
     default:
       return rows;
@@ -191,25 +199,25 @@ function closingRow(
   committeeName: NameOf,
 ): ClosingPersonRow {
   const result = snapshotToResult(snapshot);
-  const proposal = proposeDecisions(result);
+  const { person } = proposeDecisions(result);
   const decisionFor = (committeeId: string | null) =>
     decisions.find((item) => item.committeeId === committeeId) ?? null;
   const committees: ClosingCommitteeRow[] = result.results.map((item) => {
-    const proposed = DECISION_BY_FINAL_STATE[item.finalState];
+    const proposal = proposeForCommittee(item);
+    const decision = decisionFor(item.committeeId);
     return {
-      committeeId: item.committeeId,
+      ...proposal,
       committeeName: committeeName(item.committeeId),
       total: item.total,
       threshold: item.threshold,
       finalState: item.finalState,
-      proposed,
-      reason: PROPOSAL_REASON[proposed],
-      decision: decisionFor(item.committeeId),
+      decision,
+      effective: decision?.decision ?? proposal.proposed,
     };
   });
   const personDecision = decisionFor(null);
   const all: Array<{ proposed: DecisionKind; decision: DecisionRow | null }> = [
-    { proposed: proposal.person.proposed, decision: personDecision },
+    { proposed: person.proposed, decision: personDecision },
     ...committees,
   ];
   const confirmed = personDecision?.decision;
@@ -221,30 +229,24 @@ function closingRow(
     mandatoryMet: result.mandatory.met,
     pendingEvaluations: pendingOf(result),
     committees,
-    personProposed: proposal.person.proposed,
-    personReason: proposal.person.reason,
+    personProposed: person.proposed,
+    personReason: person.reason,
     personDecision,
     decidedByName: personName(personDecision?.decidedById),
     decided: all.every(({ decision }) => decision !== null),
     overridden: all.some(({ decision }) => decision && decision.decision !== decision.proposed),
     drifted: all.some(({ decision, proposed }) => decision && decision.proposed !== proposed),
-    effective:
-      confirmed === "EXIT_OE" || confirmed === "CONTINUES" ? confirmed : proposal.person.proposed,
+    effective: confirmed === "EXIT_OE" || confirmed === "CONTINUES" ? confirmed : person.proposed,
   };
 }
 
-/** El veredicto que rige de cada comité: el confirmado o, si no hay, el propuesto. */
-function effectiveCommittees(row: ClosingPersonRow): DecisionKind[] {
-  return row.committees.map((item) => item.decision?.decision ?? item.proposed);
-}
-
 function summarize(rows: ClosingPersonRow[], decisions: DecisionRow[]): ClosingSummary {
-  const committeeDecisions = rows.flatMap(effectiveCommittees);
+  const committees = rows.flatMap((row) => row.committees);
   return {
     people: rows.length,
     continues: rows.filter((row) => row.effective === "CONTINUES").length,
-    probation: committeeDecisions.filter((d) => d === "PROBATION").length,
-    exitCommittee: committeeDecisions.filter((d) => d === "EXIT_COMMITTEE").length,
+    probation: committees.filter((item) => item.effective === "PROBATION").length,
+    exitCommittee: committees.filter((item) => item.effective === "EXIT_COMMITTEE").length,
     exitOe: rows.filter((row) => row.effective === "EXIT_OE").length,
     undecided: rows.filter((row) => !row.decided).length,
     pendingEvaluations: rows.reduce((acc, row) => acc + row.pendingEvaluations, 0),
@@ -282,12 +284,12 @@ export async function listClosingRows(
 
 export const decisionInputSchema = z.object({
   personId: z.string().min(1),
-  person: z.enum(["CONTINUES", "EXIT_OE"]),
+  person: z.enum(PERSON_DECISIONS),
   committees: z
     .array(
       z.object({
         committeeId: z.string().min(1),
-        decision: z.enum(["CONTINUES", "PROBATION", "EXIT_COMMITTEE"]),
+        decision: z.enum(COMMITTEE_DECISIONS),
       }),
     )
     .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") }),

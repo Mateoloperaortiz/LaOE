@@ -26,8 +26,8 @@ import {
   electionRecordSchema,
   electionRecordValid,
   evidence,
+  governanceYearSchema,
   macroeventViability,
-  macroeventYearSchema,
   type ReactivationInput,
   reactivationInputSchema,
   reactivationValid,
@@ -109,7 +109,7 @@ async function annualBoard(eventId: string, year: number, exec: Executor) {
 }
 
 export async function getMacroeventGovernance(eventId: string, year: number) {
-  macroeventYearSchema.parse(year);
+  governanceYearSchema.parse(year);
   const exec = getDb();
   const event = await requireMacroevent(eventId, exec);
   const board = await annualBoard(eventId, year, exec);
@@ -198,7 +198,7 @@ export function reviewMacroeventAs(
     const input = z
       .object({
         eventId: z.string().min(1),
-        year: macroeventYearSchema,
+        year: governanceYearSchema,
         assemblyOn: z.iso.date(),
         minutes: evidence,
         afterElections: z.literal(true),

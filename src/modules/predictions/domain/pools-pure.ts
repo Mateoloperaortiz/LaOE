@@ -9,9 +9,10 @@ interface PoolEntry {
   won: boolean;
 }
 
-type PoolOutcome =
-  | { kind: "PAID"; payouts: Map<string, number> }
-  | { kind: "REFUNDED"; payouts: Map<string, number> };
+interface PoolOutcome {
+  kind: "PAID" | "REFUNDED";
+  payouts: Map<string, number>;
+}
 
 export function distributePool(entries: readonly PoolEntry[]): PoolOutcome {
   const winners = entries.filter((entry) => entry.won);

@@ -5,16 +5,15 @@ import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { listTermRoster } from "@/modules/people";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadCommitteeNames, loadPersonNames } from "./names";
-import { groupParamsSchema, WORK_GROUP_KINDS } from "./params";
+import { groupParamsSchema, WORK_GROUP_KINDS, type WorkGroupKind } from "./params";
 import type { Evaluation } from "./permanence-types";
 
-// Grupos de trabajo (ADR-036): comandos, siembra de los comités de trabajo, lecturas del admin y
-// los roles derivados de los datos.
+// Los grupos de trabajo (ADR-036): sus lecturas y los roles que se derivan de sus datos.
 
 export interface GroupRef {
   id: string;
   name: string;
-  kind: (typeof workGroup.$inferSelect)["kind"];
+  kind: WorkGroupKind;
   code: string | null;
 }
 
@@ -77,7 +76,7 @@ export interface GroupListRow extends WorkGroupRow {
   pending: number;
 }
 
-interface GroupMemberView {
+export interface GroupMemberView {
   personId: string;
   name: string;
   joinedAt: Date;
@@ -92,14 +91,12 @@ interface GroupMemberView {
   committees: string[];
 }
 
-interface GroupDetail {
+export interface GroupDetail {
   group: WorkGroupRow;
   leaderName: string;
   evaluators: Array<{ personId: string; name: string }>;
   members: GroupMemberView[];
 }
-
-// ── Lecturas para el admin ────────────────────────────────────────────────────────────────────
 
 interface GroupListParams extends PageRequest {
   q: string;

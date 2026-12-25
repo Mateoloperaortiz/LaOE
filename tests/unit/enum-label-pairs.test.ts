@@ -377,12 +377,11 @@ describe("las constantes que guardan la posición de cada valor", () => {
 describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
   // Qué etiqueta le toca a cada valor lo fija tests/integration/crm-timeline-labels.test.ts, que pasa
   // por `labels()` y lee el resumen guardado. Acá queda lo que solo se ve en el texto: que el `zip`
-  // ya no existe, qué posición escrita lee cada campo del par de largo distinto y que cada orden
-  // propio sigue escrito como en la tabla.
+  // ya no existe, qué posición escrita lee cada campo del par de largo distinto y que ningún orden
+  // se declara en el archivo.
   it("nueve de los diez pares se leen por valor y el de largo distinto ya no pasa por un zip", () => {
     const source = sourceOf(JOBS);
     expect(ZIP_PAIRS).toHaveLength(10);
-    expect(ZIP_PAIRS.filter((pair) => pair.own)).toHaveLength(1);
     for (const { key, order, code } of ZIP_PAIRS) {
       expect(source).toContain(
         squash(
@@ -410,19 +409,15 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
 
   it.each(
     ZIP_PAIRS.filter((pair) => pair.code !== UNZIPPED_FIELDS.code),
-  )("$key lee $code con $order, en el orden de la tabla", ({ order, code, own }) => {
+  )("$key lee $code con $order, en el orden de la tabla", ({ order, code }) => {
     const source = sourceOf(JOBS);
     const pair = ONE_TO_ONE.find((item) => item.code === code);
     const values = pair ? valuesOf(pair) : [];
     expect(values.length).toBeGreaterThan(0);
-    if (own) {
-      expect(source).toContain(`const${order}=${literal(values)}asconst;`);
-    } else {
-      // El orden es una tupla exportada, de `people` o del propio `crm`: la fila de la tabla lo
-      // compara con ella.
-      expect(pair?.canonical).toBeDefined();
-      expect(source).not.toContain(`const${order}=`);
-    }
+    // El orden es una tupla exportada, de otro módulo o del propio `crm`: la fila de la tabla lo
+    // compara con ella.
+    expect(pair?.canonical).toBeDefined();
+    expect(source).not.toContain(`const${order}=`);
   });
 });
 

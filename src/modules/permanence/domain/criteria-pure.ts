@@ -1,4 +1,10 @@
-import type { Computation, OccasionFilter, Rule, WorkGroupKind } from "./params";
+import {
+  type Computation,
+  isMacroeventGroup,
+  type OccasionFilter,
+  type Rule,
+  type WorkGroupKind,
+} from "./params";
 import type {
   CriterionDetail,
   CriterionResult,
@@ -125,9 +131,7 @@ function canReach({ attended, opportunities }: CheckInCounts, minCount: number):
 
 /** Un macroevento cuenta una vez, ya sea por su GT o por su GAP. */
 function groupIdentity(group: GroupFact): string {
-  return group.kind === "GT_MACROEVENT" || group.kind === "GAP"
-    ? (group.macroeventId ?? group.id)
-    : group.id;
+  return isMacroeventGroup(group.kind) ? (group.macroeventId ?? group.id) : group.id;
 }
 
 function groupStanding(

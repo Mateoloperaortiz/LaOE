@@ -10,10 +10,11 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
-import { type GroupRef, liveMembersOf } from "./group-reads";
+import { liveMembersOf } from "./group-reads";
 import { loadPersonNames } from "./names";
+import type { WorkGroupKind } from "./params";
 import { evaluationWindow } from "./permanence-pure";
-import type { Evaluation } from "./permanence-types";
+import { EVALUATIONS, type Evaluation } from "./permanence-types";
 import { requestRecompute } from "./recompute";
 
 // Evaluaciones de desempeño (ADR-028, ADR-036): el evaluador del grupo dentro de la ventana, ADMIN
@@ -22,7 +23,7 @@ import { requestRecompute } from "./recompute";
 export const evaluationInputSchema = z.object({
   groupId: z.string().min(1),
   personId: z.string().min(1),
-  evaluation: z.enum(["GOOD", "INSUFFICIENT"]),
+  evaluation: z.enum(EVALUATIONS).exclude(["PENDING"]),
   note: z.string().trim().max(1000).default(""),
 });
 type EvaluationInput = z.infer<typeof evaluationInputSchema>;
@@ -143,7 +144,7 @@ export async function evaluateAs(
   return runCommand(actor, (ctx) => evaluate(ctx, input, context));
 }
 
-interface TrayMember {
+export interface TrayMember {
   personId: string;
   name: string;
   evaluation: Evaluation;
@@ -155,7 +156,7 @@ interface TrayMember {
 interface TrayGroup {
   id: string;
   name: string;
-  kind: GroupRef["kind"];
+  kind: WorkGroupKind;
   code: string | null;
   pending: number;
   members: TrayMember[];

@@ -1,6 +1,5 @@
-import { t, tLabels } from "@/shared/copy";
-
-const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
+import { type Evaluation, evaluationLabel } from "@/modules/permanence";
+import { t } from "@/shared/copy";
 
 export function TeamParticipations({
   items,
@@ -9,7 +8,7 @@ export function TeamParticipations({
   items: readonly {
     groupId: string;
     label: string;
-    evaluation: (typeof EVALUATIONS)[number];
+    evaluation: Evaluation;
   }[];
   term: string;
 }) {
@@ -26,9 +25,7 @@ export function TeamParticipations({
               className="flex flex-wrap items-center justify-between gap-2 py-3"
             >
               <span className="font-semibold">{item.label}</span>
-              <span className="text-sm text-tinta-suave">
-                {tLabels("T-750", EVALUATIONS)[item.evaluation]}
-              </span>
+              <span className="text-sm text-tinta-suave">{evaluationLabel(item.evaluation)}</span>
             </li>
           ))}
         </ul>

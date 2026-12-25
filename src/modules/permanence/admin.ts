@@ -14,8 +14,8 @@ import {
 } from "./domain/compliance";
 import { type GroupListRow, getGroup, getGroupDetail, listGroups } from "./domain/group-reads";
 import { createGroupAs, type GroupInput, groupInputSchema, updateGroupAs } from "./domain/groups";
+import { complianceLabel, conditionLabel, groupKindLabel } from "./domain/labels";
 import { WORK_GROUP_KINDS } from "./domain/params";
-import { COMPLIANCE_STATES } from "./domain/snapshot-pure";
 
 // Recursos del kit de permanencia (ADR-017, ADR-036): el exporte de cumplimiento con datos
 // personales (step-up), los grupos de trabajo y el exporte agregado de la junta (ADMIN o BOARD).
@@ -28,16 +28,6 @@ const termFilter = async () => ({
   label: tList("T-570")[0],
   options: termOptions(await listAllTerms()),
 });
-
-const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
-
-function stateLabel(state: ComplianceRow["state"]): string {
-  return state ? (tLabels("T-791", COMPLIANCE_STATES)[state] ?? state) : tList("T-789")[5];
-}
-
-function conditionLabel(condition: ComplianceRow["condition"]): string {
-  return condition ? (tLabels("T-792", CONDITIONS)[condition] ?? condition) : "";
-}
 
 const [title] = tList("T-788");
 
@@ -86,27 +76,23 @@ export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
       [firstNameHeader]: firstName ?? "",
       [lastNameHeader]: rest.join(" "),
       [emailHeader]: row.email,
-      [conditionHeader]: conditionLabel(row.condition),
+      [conditionHeader]: row.condition ? conditionLabel(row.condition) : "",
       [committeeHeader]: row.committeeName,
       [generalTotalHeader]: row.generalTotal,
       [committeeTotalHeader]: row.committeeTotal,
       [totalHeader]: row.total,
       [thresholdHeader]: row.threshold,
-      [stateHeader]: stateLabel(row.state),
+      [stateHeader]: row.state ? complianceLabel(row.state) : tList("T-789")[5],
       [mandatoryHeader]: `${row.mandatoryAttended} de ${row.mandatoryTotal}`,
     };
   },
 };
 
-// ── Grupos de trabajo ───────────────────────────────────────────────────────────────
-
 const [groupsPlural, groupsSingular] = tList("T-742");
 const groupFieldLabels = tList("T-743");
 const groupColumnLabels = tList("T-744");
 const groupFilterLabels = tList("T-745");
-const groupKindLabels = tLabels("T-725", WORK_GROUP_KINDS);
-
-const kindOptions = optionsOf(WORK_GROUP_KINDS, groupKindLabels);
+const kindOptions = optionsOf(WORK_GROUP_KINDS, tLabels("T-725", WORK_GROUP_KINDS));
 
 /** Lo que llega del formulario del kit: el líder viene por correo y se resuelve al guardar. */
 const groupFormSchema = z.object({
@@ -176,7 +162,7 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
     {
       key: "kind",
       label: groupColumnLabels[1],
-      render: (row) => groupKindLabels[row.kind] ?? row.kind,
+      render: (row) => groupKindLabel(row.kind),
     },
     { key: "code", label: groupColumnLabels[2], render: (row) => row.code },
     {
@@ -237,7 +223,7 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
   personalData: true,
   exportRow: (row) => ({
     nombre: row.name,
-    tipo: groupKindLabels[row.kind] ?? row.kind,
+    tipo: groupKindLabel(row.kind),
     codigo: row.code ?? "",
     lider: row.leaderName,
     miembros: row.members,
@@ -245,8 +231,6 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
     pendientes: row.pending,
   }),
 };
-
-// ── Junta ───────────────────────────────────────────────────────────────────────────
 
 const [boardTitle] = tList("T-821");
 const boardHeaders = tList("T-837");

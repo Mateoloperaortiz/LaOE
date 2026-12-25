@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { groupParam } from "@/app/_lib/group-param";
 import { getMeetingPollAs } from "@/modules/availability";
 import { AvailabilityEditor } from "@/modules/availability/components/AvailabilityEditor";
 import styles from "@/modules/availability/components/availability.module.css";
@@ -35,10 +36,7 @@ export default async function MeetingPollPage({
   return (
     <div className={styles.page}>
       <header className={styles.intro}>
-        <Link
-          className="underline"
-          href={`/app/disponibilidad?grupo=${data.group.type}:${data.group.id}`}
-        >
+        <Link className="underline" href={`/app/disponibilidad?grupo=${groupParam(data.group)}`}>
           {t("T-4659")}
         </Link>
         <h1>{data.poll.title}</h1>

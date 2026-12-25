@@ -4,12 +4,12 @@ import { TextField } from "@/app/admin/_kit/fields";
 import { listMacroevents } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import {
+  GOVERNANCE_YEARS,
   getMacroeventGovernance,
+  governanceYearSchema,
   listActiveMemberRefs,
   listMacroeventRoles,
   MACROEVENT_STATUSES,
-  MACROEVENT_YEARS,
-  macroeventYearSchema,
 } from "@/modules/people";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
@@ -46,7 +46,7 @@ export default async function GovernancePage({
   const event = (await listMacroevents()).find((row) => row.slug === slug);
   if (!event) notFound();
   const currentYear = Number(dateKeyIn(APP_TIME_ZONE, new Date()).slice(0, 4));
-  const year = macroeventYearSchema.safeParse(Number(single(search.year))).data ?? currentYear;
+  const year = governanceYearSchema.safeParse(Number(single(search.year))).data ?? currentYear;
   const [data, roles, members] = await Promise.all([
     getMacroeventGovernance(event.id, year),
     listMacroeventRoles(slug),
@@ -67,8 +67,8 @@ export default async function GovernancePage({
           label={t("T-4810")}
           name="year"
           type="number"
-          min={MACROEVENT_YEARS.min}
-          max={MACROEVENT_YEARS.max}
+          min={GOVERNANCE_YEARS.min}
+          max={GOVERNANCE_YEARS.max}
           defaultValue={year}
           required
         />

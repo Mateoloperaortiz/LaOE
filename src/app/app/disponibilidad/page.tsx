@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { parseGroup } from "@/app/_lib/group-param";
+import { groupParam, parseGroup } from "@/app/_lib/group-param";
 import { single } from "@/app/_lib/search";
 import { type AvailabilityGroup, getAvailabilityAs } from "@/modules/availability";
 import { AvailabilityEditor } from "@/modules/availability/components/AvailabilityEditor";
@@ -29,7 +29,7 @@ function GroupPicker({ groups, selected }: { groups: AvailabilityGroup[]; select
         <select id="availability-group" name="grupo" defaultValue={selected} required>
           <option value="">{t("T-4613")}</option>
           {groups.map((item) => (
-            <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>
+            <option key={groupParam(item)} value={groupParam(item)}>
               {item.name} · {t(item.type === "COMMITTEE" ? "T-4650" : "T-4651")}
             </option>
           ))}
@@ -71,7 +71,7 @@ function MeetingPolls({
       )}
       {data.canCreate ? (
         <MeetingPollForm
-          key={`${group.type}:${group.id}`}
+          key={groupParam(group)}
           termId={term.id}
           group={group}
           today={todayKey()}
@@ -140,7 +140,7 @@ export default async function AvailabilityPage({ searchParams }: PageProps<"/app
               <>
                 <h3>{selected.name}</h3>
                 <GroupComparison
-                  key={`${selected.type}:${selected.id}`}
+                  key={groupParam(selected)}
                   comparison={data.comparison}
                   days={days}
                   startMinute={0}

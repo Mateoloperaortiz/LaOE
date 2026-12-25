@@ -1,8 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { parseGroup } from "@/app/_lib/group-param";
+import { type GroupRef, groupParam, parseGroup } from "@/app/_lib/group-param";
 import {
-  type AvailabilityGroup,
   closeMeetingPollAs,
   createMeetingPollAs,
   getAvailabilityAs,
@@ -19,11 +18,9 @@ import { link, type MobileCommand, rowsOr } from "./model";
 
 const path = "/app/disponibilidad";
 const meetingPath = `${path}/reuniones/`;
-type GroupRef = Pick<AvailabilityGroup, "type" | "id">;
 
-const groupValue = (group: GroupRef) => `${group.type}:${group.id}`;
 const groupHref = (group: GroupRef) =>
-  `${path}?${new URLSearchParams({ grupo: groupValue(group) })}`;
+  `${path}?${new URLSearchParams({ grupo: groupParam(group) })}`;
 function ownData(own: { slots: number[]; revision: string } | null) {
   return { slots: own?.slots ?? [], revision: own?.revision ?? "0" };
 }
@@ -49,7 +46,7 @@ async function weekScreen(who: CommandActor, raw: string | null) {
   );
   if (!data) return null;
   if (!data.term) return { title: t("T-4600"), subtitle: t("T-4610"), sections: [] };
-  const group = data.groups.find((g) => groupValue(g) === raw) ?? null;
+  const group = data.groups.find((g) => groupParam(g) === raw) ?? null;
   return {
     title: t("T-4600"),
     subtitle: t("T-4603"),

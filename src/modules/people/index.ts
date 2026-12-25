@@ -204,10 +204,10 @@ export {
 } from "./domain/macroevent-governance";
 export {
   electionRecordSchema,
+  GOVERNANCE_YEARS,
+  governanceYearSchema,
   MACROEVENT_ORIGINS,
   MACROEVENT_STATUSES,
-  MACROEVENT_YEARS,
-  macroeventYearSchema,
   REACTIVATION_STATUSES,
 } from "./domain/macroevent-governance-pure";
 export {

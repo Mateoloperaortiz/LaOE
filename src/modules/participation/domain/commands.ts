@@ -2,12 +2,7 @@ import { requireFound } from "@/db/rows";
 import { type Actor, runCommand } from "@/db/tx";
 import { getMembershipRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { getConfig, requireConfig } from "@/modules/system";
-import {
-  closeTermPoints,
-  findTermContaining,
-  getTerm,
-  lockOpenTermForClosing,
-} from "@/modules/terms";
+import { closeTermPoints, findTermContaining, getTerm, lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -238,7 +233,7 @@ export async function closeTermPointsAs(
   ]);
   return runCommand(actor, async (ctx) => {
     await lockParticipationBatch(ctx.tx);
-    await lockOpenTermForClosing(ctx.tx, termId);
+    await lockOpenTermPoints(ctx.tx, termId, "exclusive");
     const committees = await listAllCommittees(ctx.tx);
     const openOccasions = await countOpenOccasions(termId, ctx.tx);
     if (openOccasions > 0) {

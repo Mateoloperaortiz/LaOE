@@ -10,7 +10,6 @@ export {
   getCurrentTerm,
   getTerm,
   listAllTerms,
-  lockOpenTermForClosing,
   lockOpenTermPoints,
   lockTermPoints,
   nextTermCode,

@@ -1,12 +1,10 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { getGroupDetail } from "@/modules/permanence";
+import type { GroupDetail } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
 import { setEvaluatorsAction } from "../actions";
-
-type Evaluators = NonNullable<Awaited<ReturnType<typeof getGroupDetail>>>["evaluators"];
 
 /** Quién evalúa el grupo; solo ADMIN lo cambia. */
 export function EvaluatorsSection({
@@ -15,7 +13,7 @@ export function EvaluatorsSection({
   editable,
 }: {
   groupId: string;
-  evaluators: Evaluators;
+  evaluators: GroupDetail["evaluators"];
   editable: boolean;
 }) {
   return (
