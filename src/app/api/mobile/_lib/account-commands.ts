@@ -25,7 +25,7 @@ import {
   setSocialVisibleAs,
   updateOwnContactAs,
 } from "@/modules/people";
-import { getPrivacyPolicyState, PrivacyPolicyPendingError } from "@/modules/system";
+import { getPrivacyPolicyState } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { historyCommands } from "./account-history";
@@ -162,12 +162,7 @@ export const accountCommands: Record<string, MobileCommand> = {
     if (v.intent === "grant") {
       const policy = await getPrivacyPolicyState();
       if (!policy.ready || policy.version !== v.version) throw new DomainError(t("T-1178"));
-      try {
-        await recordConsentAs(who, actor.personId, parsed.data, "SELF");
-      } catch (e) {
-        if (e instanceof PrivacyPolicyPendingError) throw new DomainError(t("T-1178"));
-        throw e;
-      }
+      await recordConsentAs(who, actor.personId, parsed.data, "SELF");
     } else await revokeConsentAs(who, actor.personId, parsed.data);
   }),
   "settings.deletion": commandAt(privacyPath, async (who, v) => {
