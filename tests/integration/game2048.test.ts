@@ -322,9 +322,9 @@ describe("2048 con replay verificado", () => {
   });
 
   it("cruzar la medianoche vence la partida y no acredita", async () => {
-    const personId = await seedMember("g2048.medianoche@eafit.edu.co");
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
+    const personId = await seedMember("g2048.medianoche@eafit.edu.co");
     const run = await openRun(personId);
     const { moves } = playOut(run.seed);
     // 05:00 UTC es la medianoche de Colombia: ya es otro día del juego.

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
   assignCompanionAs,
@@ -11,7 +11,6 @@ import {
 } from "@/modules/permanence";
 import { followUpEntry } from "@/modules/permanence/schema";
 import { tList } from "@/shared/copy";
-import { todayKey } from "@/shared/lib/dates";
 import {
   seedCommittee,
   seedMember,
@@ -77,9 +76,13 @@ describe("los acompañantes del CAP", () => {
 
 describe("la bitácora de un comité", () => {
   beforeEach(truncateAll);
+  afterEach(() => vi.useRealTimers());
   afterAll(() => closeDb());
 
   it("el acompañante guarda el plan del mes, uno por mes, con las preguntas como estaban", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Las 23:59 del último día de noviembre en Bogotá: en UTC ya es diciembre.
+    vi.setSystemTime(new Date("2026-12-01T04:59:00Z"));
     const f = await setup();
     await assignCompanionAs(f.president, f.committeeId, f.companionId);
     const questions = await templateQuestions("CAP_PLAN");
@@ -110,8 +113,16 @@ describe("la bitácora de un comité", () => {
     });
     expect(again.id).toBe(id);
     const [plan] = await getDb().select().from(followUpEntry).where(eq(followUpEntry.id, id));
-    expect(plan).toMatchObject({ month: todayKey().slice(0, 7), committeeId: f.committeeId });
+    expect(plan).toMatchObject({ month: "2026-11", committeeId: f.committeeId });
     expect(plan?.answers).toEqual([{ question: "¿Qué sigue?", answer: "Abrir la convocatoria" }]);
+
+    vi.setSystemTime(new Date("2026-12-01T05:00:00Z"));
+    const next = await saveCapEntryAs(f.companion, {
+      committeeId: f.committeeId,
+      kind: "CAP_PLAN",
+      answers: ["Cerrar el semestre"],
+    });
+    expect(next.id).not.toBe(id);
   });
 
   it("las notas de reunión se suman, y la Presidencia también escribe", async () => {
