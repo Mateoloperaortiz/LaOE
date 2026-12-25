@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { actorContext } from "@/app/_lib/actor";
 import { CHALLENGE_FILTER_KEYS, filterChallenges } from "@/app/_lib/challenge-filters";
+import { boosterOriginText } from "@/app/_lib/point-labels";
 import { loadChallengeBoosters } from "@/app/_reads/points";
 import { submitEvidenceAction, submitTriviaAction } from "@/app/app/gh-points/retos/[id]/actions";
 import type { Actor } from "@/modules/identity";
@@ -93,8 +94,7 @@ function rewardRows(reward: Participation["reward"]): MobileRow[] {
   if (reward.extra > 0)
     rows.push(textRow("reward", t("T-2435", { base: reward.base, extra: reward.extra })));
   if (reward.capped) rows.push(textRow("cap", t("T-2436")));
-  if (reward.boosterRequested && !reward.personalConsumed)
-    rows.push(textRow("booster", t("T-2437")));
+  if (reward.boosterReturned) rows.push(textRow("booster", t("T-2437")));
   return rows;
 }
 
@@ -287,13 +287,6 @@ export async function challengeDetail(actor: Actor, id: string): Promise<MobileS
 
 type Booster = Awaited<ReturnType<typeof listBoostersFor>>[number];
 
-function originText({ origin }: Booster): string | undefined {
-  if (!origin) return undefined;
-  return origin.kind === "MANUAL"
-    ? t("T-2468", { motivo: origin.reason })
-    : t("T-2467", { origen: origin.label });
-}
-
 function boosterRows(booster: Booster, options: NonNullable<MobileField["options"]>): MobileRow[] {
   const states = tLabels("T-2455", BOOSTER_STATES);
   const rows: MobileRow[] = [
@@ -301,7 +294,7 @@ function boosterRows(booster: Booster, options: NonNullable<MobileField["options
       id: booster.id,
       title: states[booster.state],
       detail: t("T-2456", { fecha: formatDate(booster.expiresAt) }),
-      meta: originText(booster),
+      meta: boosterOriginText(booster) ?? undefined,
     },
   ];
   if (booster.target) rows.push(link(booster.target.href, booster.target.title));

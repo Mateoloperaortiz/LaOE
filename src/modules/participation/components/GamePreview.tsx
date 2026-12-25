@@ -38,10 +38,10 @@ const PREVIEWS: Record<Exclude<GamerGame, "COLOR">, ReactNode> = {
 };
 
 /** Miniaturas decorativas del gesto de cada juego, nunca resultados de una persona. */
-export function GamePreview({ game, featured = false }: { game: GamerGame; featured?: boolean }) {
+export function GamePreview({ game }: { game: GamerGame }) {
   if (game === "COLOR") {
     return (
-      <span className={featured ? styles.colorFeature : styles.colors} aria-hidden="true">
+      <span className={styles.colorFeature} aria-hidden="true">
         <i />
         <i />
         <i />

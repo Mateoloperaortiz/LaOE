@@ -5,7 +5,7 @@ import { useState } from "react";
 import { type ClientCopyCode, t, tLabels, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { looksSolved, SUDOKU_DIFFICULTIES, SUDOKU_REWARDS, sudokuReward } from "../sudoku-engine";
-import { newSudokuPlay, restoreSudokuPlay, sudokuEmptyCells } from "../sudoku-play";
+import { countEmptyCells, newSudokuPlay, restoreSudokuPlay } from "../sudoku-play";
 import type {
   AbandonSudokuInput,
   FinishSudokuInput,
@@ -152,7 +152,7 @@ function Summary({ live: { run, play } }: { live: Live }) {
       <p>
         {difficultyName(run.difficulty)} · {modeName(run.assisted)}
       </p>
-      <p className="text-tinta-suave">{t("T-2702", { n: sudokuEmptyCells(play.values) })}</p>
+      <p className="text-tinta-suave">{t("T-2702", { n: countEmptyCells(play.values) })}</p>
     </div>
   );
 }

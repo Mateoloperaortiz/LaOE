@@ -78,9 +78,7 @@ export function TriviaResult({
       ) : (
         <p className="text-sm text-tinta-suave">{t("T-2425")}</p>
       )}
-      {completed && participation.reward ? (
-        <RewardBreakdown reward={participation.reward} boosterKind={challenge.boosterKind} />
-      ) : null}
+      {completed && participation.reward ? <RewardBreakdown reward={participation.reward} /> : null}
       {participation.status === "REJECTED" ? (
         <p className="text-sm text-tinta-suave">{participation.reason}</p>
       ) : null}

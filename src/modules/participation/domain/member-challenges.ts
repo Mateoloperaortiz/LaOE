@@ -10,7 +10,6 @@ import type {
   MemberChallengeStatus,
   ParticipationStatus,
   RewardBreakdown,
-  RewardStatus,
 } from "../gamification-types";
 import {
   boostCampaign,
@@ -73,10 +72,8 @@ export interface MemberChallengeDetail extends MemberChallengeCard {
       base: number;
       extra: number;
       capped: boolean;
-      personalConsumed: boolean;
-      /** El miembro pidió booster pero la campaña lo cubrió: quedó disponible (T-2437). */
-      boosterRequested: boolean;
-      status: RewardStatus;
+      /** Pidió booster y la campaña o el tope lo cubrieron: quedó disponible (T-2437). */
+      boosterReturned: boolean;
     } | null;
   } | null;
 }
@@ -338,10 +335,8 @@ export async function getChallengeForMember(
                 base: rewardRow.baseGranted,
                 extra: rewardRow.extraPoints,
                 capped: breakdownOf(rewardRow).capped,
-                personalConsumed: rewardRow.boosterItemId !== null,
-                boosterRequested:
+                boosterReturned:
                   rewardRow.requestedPersonalPercent > 0 && rewardRow.boosterItemId === null,
-                status: rewardRow.status,
               }
             : null,
         }

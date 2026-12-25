@@ -110,7 +110,7 @@ export function Ready({ heading, children }: { heading: HeadingRef; children: Re
         {children}
       </div>
       <div className={styles.readyArt}>
-        <GamePreview game="COLOR" featured />
+        <GamePreview game="COLOR" />
       </div>
     </div>
   );
