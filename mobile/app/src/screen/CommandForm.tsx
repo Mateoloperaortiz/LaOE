@@ -31,6 +31,13 @@ export function CommandForm({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const uploadingRef = useRef(false);
   const fields = command.fields ?? [];
+  const sending = busy || uploading;
+  const blocked = sending || evidenceBusy;
+  const answerTo = (name: string) => values[name] ?? command.values?.[name];
+  const change = (name: string, value: string) => setValues((v) => ({ ...v, [name]: value }));
+  const missing = fields.some(
+    (f) => f.required && !photos[f.name] && !hasAnswer(f, answerTo(f.name)),
+  );
   async function submit() {
     if (uploadingRef.current || evidenceBusy) return;
     uploadingRef.current = true;
@@ -52,27 +59,12 @@ export function CommandForm({
       context={context}
       title={command.label}
       close={() => {
-        if (!busy && !uploading && !evidenceBusy) onClose();
+        if (!blocked) onClose();
       }}
       actions={
         <>
-          <Button
-            label={command.label}
-            busy={busy || uploading || evidenceBusy}
-            disabled={fields.some(
-              (f) =>
-                f.required &&
-                !photos[f.name] &&
-                !hasAnswer(f, values[f.name] ?? command.values?.[f.name]),
-            )}
-            onPress={submit}
-          />
-          <Button
-            secondary
-            disabled={busy || uploading || evidenceBusy}
-            label={t("T-254")}
-            onPress={onClose}
-          />
+          <Button label={command.label} busy={blocked} disabled={missing} onPress={submit} />
+          <Button secondary disabled={blocked} label={t("T-254")} onPress={onClose} />
         </>
       }
     >
@@ -83,22 +75,22 @@ export function CommandForm({
             <PhotoField
               asset={photos[f.name]}
               choose={(asset) => setPhotos((v) => ({ ...v, [f.name]: asset }))}
-              disabled={busy || uploading}
+              disabled={sending}
             />
           ) : f.type === "evidence" ? (
             <EvidenceField
               challengeId={command.values?.challengeId ?? ""}
-              value={values[f.name] ?? command.values?.[f.name] ?? "[]"}
-              disabled={busy || uploading}
+              value={answerTo(f.name) ?? "[]"}
+              disabled={sending}
               onBusyChange={setEvidenceBusy}
-              onChange={(value) => setValues((v) => ({ ...v, [f.name]: value }))}
+              onChange={(value) => change(f.name, value)}
             />
           ) : (
             <NativeField
               field={f}
-              value={values[f.name] ?? command.values?.[f.name] ?? ""}
-              disabled={busy || uploading}
-              onChange={(value) => setValues((v) => ({ ...v, [f.name]: value }))}
+              value={answerTo(f.name) ?? ""}
+              disabled={sending}
+              onChange={(value) => change(f.name, value)}
             />
           )}
           {f.help && <Label kind="secondary">{f.help}</Label>}

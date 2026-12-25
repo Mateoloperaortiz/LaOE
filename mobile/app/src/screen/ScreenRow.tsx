@@ -1,10 +1,4 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import type { Row } from "../api";
 import { Emblem } from "../Emblem";
@@ -40,7 +34,30 @@ function useTones(featured: boolean): typeof featuredTones {
 }
 type Tones = ReturnType<typeof useTones>;
 
-/** Una fila del servidor. Las filas seguidas de una sección forman una sola tarjeta. */
+const isOnboarding = (row: Row) => row.action?.id === "onboarding";
+
+/** Las filas seguidas de una sección forman una sola tarjeta; las de la agenda van sueltas. */
+function rowStyle({ row, section, first, last }: RowLine, surface: string, border: string) {
+  const alone = section.id === "agenda";
+  const top = first || alone ? 18 : 0;
+  const bottom = last || alone ? 18 : 0;
+  return {
+    backgroundColor: surface,
+    paddingTop: row.primary ? 0 : 16,
+    paddingBottom: 16,
+    paddingHorizontal: 18,
+    marginBottom: bottom ? 14 : 0,
+    borderTopLeftRadius: top,
+    borderTopRightRadius: top,
+    borderBottomLeftRadius: bottom,
+    borderBottomRightRadius: bottom,
+    borderBottomWidth: bottom || section.id === "next" || isOnboarding(row) ? 0 : 1,
+    borderBottomColor: border,
+    gap: 8,
+  };
+}
+
+/** Una fila del servidor. */
 export function ScreenRow({
   line,
   reader,
@@ -53,27 +70,11 @@ export function ScreenRow({
   actions: ScreenActions;
 }) {
   const c = useColors();
-  const { row, section } = line;
+  const { row } = line;
   const { busy, pressRow, activate } = actions;
-  const tones = useTones(section.style === "feature");
-  const onboarding = row.action?.id === "onboarding";
-  const alone = section.id === "agenda";
-  const top = line.first || alone ? 18 : 0;
-  const bottom = line.last || alone ? 18 : 0;
-  const style: ViewStyle = {
-    backgroundColor: tones.surface,
-    paddingTop: row.primary ? 0 : 16,
-    paddingBottom: 16,
-    paddingHorizontal: 18,
-    marginBottom: bottom ? 14 : 0,
-    borderTopLeftRadius: top,
-    borderTopRightRadius: top,
-    borderBottomLeftRadius: bottom,
-    borderBottomRightRadius: bottom,
-    borderBottomWidth: bottom || section.id === "next" || onboarding ? 0 : 1,
-    borderBottomColor: c.line,
-    gap: 8,
-  };
+  const tones = useTones(line.section.style === "feature");
+  const onboarding = isOnboarding(row);
+  const style = rowStyle(line, tones.surface, c.line);
   const press = () => pressRow(row);
   if (row.primary || onboarding)
     return (

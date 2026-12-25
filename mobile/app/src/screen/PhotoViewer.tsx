@@ -1,6 +1,6 @@
 import { Modal, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { Row } from "../api";
+import type { Section } from "../api";
 import { t, tList } from "../copy";
 import { PrivateImage, TabletPhotoViewer } from "../Media";
 import { isTabletDevice } from "../tabletDevice";
@@ -8,15 +8,18 @@ import { Button, Label, useColors } from "../theme";
 
 export function PhotoViewer({
   url,
-  rows,
+  sections,
   close,
   choose,
 }: {
   url: string;
-  rows: Row[];
+  sections: Section[];
   close: () => void;
   choose: (p: string) => void;
 }) {
+  const rows = sections.flatMap((section) =>
+    section.rows.filter((row) => row.href?.startsWith("/api/fotos/")),
+  );
   const current = rows.findIndex((row) => row.href === url);
   const item = rows[current];
   const previous = rows[current - 1]?.href;

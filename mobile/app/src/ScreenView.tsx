@@ -1,15 +1,16 @@
-import { type Ref, useMemo, useRef, useState } from "react";
+import { type ReactNode, type Ref, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
+import type { Screen } from "./api";
 import { t } from "./copy";
 import { CommandForm } from "./screen/CommandForm";
-import { screenFrame, screenLayout } from "./screen/layout";
+import { type Layout, listStyle, screenFrame, screenLayout } from "./screen/layout";
 import { type Line, screenLines } from "./screen/lines";
 import { PhotoViewer } from "./screen/PhotoViewer";
 import { ScreenHeader } from "./screen/ScreenHeader";
 import { ScreenLine } from "./screen/ScreenLine";
 import { useLineScroll } from "./screen/useLineScroll";
 import { useScreen } from "./screen/useScreen";
-import { useScreenActions } from "./screen/useScreenActions";
+import { type ScreenActions, useScreenActions } from "./screen/useScreenActions";
 import { TabletAgenda } from "./TabletAgenda";
 import { TabletPageHeading } from "./TabletPage";
 import { TabletAlbumEnd } from "./TabletPhotos";
@@ -60,15 +61,9 @@ export function ScreenView({
     scroll,
   });
   const { form, photo, busy, activate, pressRow } = actions;
-  const { desktop, album, sidebar, pad } = layout;
+  const { desktop, album, sidebar } = layout;
 
-  const [visibleSection, setVisibleSection] = useState<string>();
-  const trackSection = useRef(sidebar);
-  trackSection.current = sidebar;
-  // FlatList no admite que esta función cambie mientras está montada.
-  const onSectionsVisible = useRef(({ viewableItems }: { viewableItems: { item: Line }[] }) => {
-    if (trackSection.current) setVisibleSection(viewableItems[0]?.item.section.id);
-  }).current;
+  const [visibleSection, onSectionsVisible] = useVisibleSection(sidebar);
 
   const pageHeading = layout.workspace && screen && (
     <TabletPageHeading
@@ -84,7 +79,6 @@ export function ScreenView({
       open={activate}
     />
   );
-  const centeredReader = layout.reader && !sidebar;
   return (
     <>
       {layout.agenda && screen ? (
@@ -111,21 +105,7 @@ export function ScreenView({
             alignSelf: "center",
           }}
         >
-          {sidebar && (
-            <ScrollView
-              testID="tablet-page-sidebar"
-              keyboardShouldPersistTaps="handled"
-              style={{ width: layout.metrics.sidebar + pad + 16, flexGrow: 0 }}
-              contentContainerStyle={{
-                paddingTop: 30,
-                paddingBottom: 36,
-                paddingLeft: pad,
-                paddingRight: 16,
-              }}
-            >
-              {pageHeading}
-            </ScrollView>
-          )}
+          {sidebar && <Sidebar layout={layout}>{pageHeading}</Sidebar>}
           <FlatList
             ref={scroll.list}
             style={{ flex: 1, minWidth: 0 }}
@@ -146,15 +126,7 @@ export function ScreenView({
                 tintColor={c.action}
               />
             }
-            contentContainerStyle={{
-              paddingLeft: sidebar ? 16 : pad,
-              paddingRight: pad,
-              paddingTop: desktop ? (viewportWidth >= 720 ? 32 : 20) : 16,
-              paddingBottom: 40,
-              width: "100%",
-              maxWidth: centeredReader ? 760 : layout.maxWidth,
-              alignSelf: desktop && !centeredReader ? "flex-start" : "center",
-            }}
+            contentContainerStyle={listStyle(layout)}
             ListHeaderComponent={
               <ScreenHeader
                 path={path}
@@ -178,17 +150,7 @@ export function ScreenView({
               )
             }
             ListFooterComponent={
-              <View style={{ gap: 12 }}>
-                {screen && album && <TabletAlbumEnd screen={screen} />}
-                {["/app/yo", "/app/ajustes", "/autorizacion"].includes(path) && (
-                  <Button
-                    secondary
-                    label={t("T-231")}
-                    busy={busy === "logout"}
-                    onPress={actions.logout}
-                  />
-                )}
-              </View>
+              <Footer screen={screen} album={album} path={path} actions={actions} />
             }
           />
         </View>
@@ -196,11 +158,7 @@ export function ScreenView({
       {photo && (
         <PhotoViewer
           url={photo}
-          rows={
-            screen?.sections.flatMap((section) =>
-              section.rows.filter((row) => row.href?.startsWith("/api/fotos/")),
-            ) ?? []
-          }
+          sections={screen?.sections ?? []}
           close={() => actions.setPhoto(null)}
           choose={actions.setPhoto}
         />
@@ -216,5 +174,61 @@ export function ScreenView({
         />
       )}
     </>
+  );
+}
+
+/** La sección que se ve en la lista, para marcarla en el índice lateral. */
+function useVisibleSection(sidebar: boolean) {
+  const [visibleSection, setVisibleSection] = useState<string>();
+  const trackSection = useRef(sidebar);
+  trackSection.current = sidebar;
+  // FlatList no admite que esta función cambie mientras está montada.
+  const onSectionsVisible = useRef(({ viewableItems }: { viewableItems: { item: Line }[] }) => {
+    if (trackSection.current) setVisibleSection(viewableItems[0]?.item.section.id);
+  }).current;
+  return [visibleSection, onSectionsVisible] as const;
+}
+
+function Sidebar({ layout, children }: { layout: Layout; children: ReactNode }) {
+  return (
+    <ScrollView
+      testID="tablet-page-sidebar"
+      keyboardShouldPersistTaps="handled"
+      style={{ width: layout.metrics.sidebar + layout.pad + 16, flexGrow: 0 }}
+      contentContainerStyle={{
+        paddingTop: 30,
+        paddingBottom: 36,
+        paddingLeft: layout.pad,
+        paddingRight: 16,
+      }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+function Footer({
+  screen,
+  album,
+  path,
+  actions,
+}: {
+  screen: Screen | null;
+  album: boolean;
+  path: string;
+  actions: ScreenActions;
+}) {
+  return (
+    <View style={{ gap: 12 }}>
+      {screen && album && <TabletAlbumEnd screen={screen} />}
+      {["/app/yo", "/app/ajustes", "/autorizacion"].includes(path) && (
+        <Button
+          secondary
+          label={t("T-231")}
+          busy={actions.busy === "logout"}
+          onPress={actions.logout}
+        />
+      )}
+    </View>
   );
 }

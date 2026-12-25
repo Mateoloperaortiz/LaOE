@@ -16,6 +16,17 @@ import { Icon } from "./Icon";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label, useColors } from "./theme";
 
+const isLogo = (path: string) => path.startsWith("/logos/committees/");
+const avatarSize = { width: 48, height: 48, borderRadius: 24 };
+function pictureSize(path: string, full: boolean, thumbnail: boolean) {
+  const logo = isLogo(path);
+  return {
+    width: logo ? 108 : "100%",
+    height: full || thumbnail ? "100%" : logo ? 48 : 180,
+    borderRadius: logo || thumbnail ? 0 : 12,
+  } as const;
+}
+
 export function PrivateImage({
   path,
   label,
@@ -34,7 +45,7 @@ export function PrivateImage({
   const [loaded, setLoaded] = useState<{ path: string; source: ImageSource } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const c = useColors();
-  const logo = path.startsWith("/logos/committees/");
+  const logo = isLogo(path);
   useEffect(() => {
     const controller = new AbortController();
     setFailed(null);
@@ -47,14 +58,13 @@ export function PrivateImage({
       });
     return () => controller.abort();
   }, [path]);
-  if (failed === path && avatar) return null;
   if (failed === path)
-    return (
+    return avatar ? null : (
       <Label kind="secondary" color={onDarkCanvas ? "#dae5f2" : undefined}>
         {label}
       </Label>
     );
-  if (!loaded || loaded.path !== path)
+  if (loaded?.path !== path)
     return (
       <ActivityIndicator
         accessibilityLabel={t("T-3020")}
@@ -72,11 +82,7 @@ export function PrivateImage({
       contentFit={avatar || thumbnail ? "cover" : "contain"}
       contentPosition={logo ? "left" : "center"}
       tintColor={logo ? c.ink : undefined}
-      style={{
-        width: avatar ? 48 : logo ? 108 : "100%",
-        height: avatar ? 48 : full || thumbnail ? "100%" : logo ? 48 : 180,
-        borderRadius: avatar ? 24 : logo || thumbnail ? 0 : 12,
-      }}
+      style={avatar ? avatarSize : pictureSize(path, full, thumbnail)}
     />
   );
 }

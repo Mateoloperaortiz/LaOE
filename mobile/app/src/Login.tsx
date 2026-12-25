@@ -7,6 +7,19 @@ import { t } from "./copy";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label, useColors } from "./theme";
 
+type Mode = "password" | "requestCode" | "code";
+const texts: Record<Mode, { title: string; description: string; context: string; submit: string }> =
+  {
+    password: { title: "T-040", description: "T-2093", context: "T-2098", submit: "T-046" },
+    requestCode: { title: "T-040", description: "T-041", context: "T-2100", submit: "T-043" },
+    code: { title: "T-045", description: "T-041", context: "T-2100", submit: "T-046" },
+  };
+
+function canSubmit(mode: Mode, email: string, secret: string) {
+  if (!email.trim()) return false;
+  return mode === "requestCode" || (mode === "code" ? /^\d{6}$/.test(secret) : !!secret);
+}
+
 export function Login({
   onSignedIn,
   acceptLink,
@@ -16,13 +29,14 @@ export function Login({
 }) {
   const c = useColors();
   const nextField = useRef<ComponentRef<typeof TextInput>>(null);
-  const [mode, setMode] = useState<"password" | "requestCode" | "code">("password");
+  const [mode, setMode] = useState<Mode>("password");
   const [email, setEmail] = useState("");
   const [secret, setSecret] = useState("");
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  function change(next: typeof mode) {
+  const text = texts[mode];
+  function change(next: Mode) {
     setMode(next);
     setSecret("");
     setError(null);
@@ -47,9 +61,9 @@ export function Login({
   return (
     <AccessLayout
       phoneLogo
-      title={t(mode === "code" ? "T-045" : "T-040")}
-      description={t(mode === "password" ? "T-2093" : "T-041")}
-      context={mode === "password" ? t("T-2098") : t("T-2100")}
+      title={t(text.title)}
+      description={t(text.description)}
+      context={t(text.context)}
     >
       {!isTabletDevice && mode !== "password" && <Label kind="secondary">{t("T-2100")}</Label>}
       {mode !== "code" && (
@@ -105,12 +119,8 @@ export function Login({
       )}
       <ErrorText text={error} />
       <Button
-        label={t(mode === "requestCode" ? "T-043" : "T-046")}
-        disabled={
-          !email.trim() ||
-          (mode === "password" && !secret) ||
-          (mode === "code" && !/^\d{6}$/.test(secret))
-        }
+        label={t(text.submit)}
+        disabled={!canSubmit(mode, email, secret)}
         onPress={submit}
         busy={busy}
       />

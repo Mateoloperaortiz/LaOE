@@ -99,3 +99,16 @@ export function screenLayout(frame: Frame, screen: Screen | null) {
   };
 }
 export type Layout = ReturnType<typeof screenLayout>;
+
+export function listStyle({ desktop, sidebar, reader, pad, maxWidth, viewportWidth }: Layout) {
+  const centeredReader = reader && !sidebar;
+  return {
+    paddingLeft: sidebar ? 16 : pad,
+    paddingRight: pad,
+    paddingTop: desktop ? (viewportWidth >= 720 ? 32 : 20) : 16,
+    paddingBottom: 40,
+    width: "100%",
+    maxWidth: centeredReader ? 760 : maxWidth,
+    alignSelf: desktop && !centeredReader ? "flex-start" : "center",
+  } as const;
+}

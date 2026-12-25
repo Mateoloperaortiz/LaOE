@@ -29,9 +29,10 @@ function Filters({
   execute: (command: Command, values: Record<string, string>) => void;
   busy: boolean;
 }) {
-  const c = useColors();
   const [values, setValues] = useState(command.values ?? {});
   const [picker, setPicker] = useState<ScreenField | null>(null);
+  const change = (name: string, value: string) =>
+    setValues((current) => ({ ...current, [name]: value }));
   return (
     <View
       style={{
@@ -46,38 +47,18 @@ function Filters({
         <View key={field.name} style={{ width: 260, maxWidth: "100%", gap: 6 }}>
           <Label kind="label">{field.label}</Label>
           {field.type === "select" ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                field.label +
-                ", " +
-                (field.options?.find((option) => option.value === values[field.name])?.label ?? "")
-              }
+            <PickerButton
+              label={field.label}
+              value={field.options?.find((option) => option.value === values[field.name])?.label}
               disabled={busy}
               onPress={() => setPicker(field)}
-              style={{
-                minHeight: 50,
-                paddingHorizontal: 14,
-                flexDirection: "row",
-                gap: 8,
-                alignItems: "center",
-                backgroundColor: c.surface,
-                borderWidth: 1,
-                borderColor: c.line,
-                borderRadius: 14,
-              }}
-            >
-              <Label style={{ flex: 1 }}>
-                {field.options?.find((option) => option.value === values[field.name])?.label}
-              </Label>
-              <Icon name="ChevronRight" color={c.muted} size={16} />
-            </Pressable>
+            />
           ) : (
             <NativeField
               field={field}
               value={values[field.name] ?? ""}
               disabled={busy}
-              onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
+              onChange={(value) => change(field.name, value)}
             />
           )}
         </View>
@@ -89,39 +70,102 @@ function Filters({
         onPress={() => execute(command, values)}
       />
       {picker && (
-        <Modal transparent animationType="fade" onRequestClose={() => setPicker(null)}>
-          <View
-            style={{
-              flex: 1,
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-              backgroundColor: "rgba(0,18,40,.48)",
-            }}
-          >
-            <Card
-              accessibilityViewIsModal
-              style={{ width: "100%", maxWidth: 480, maxHeight: "85%", padding: 24, gap: 16 }}
-            >
-              <Label kind="section">{picker.label}</Label>
-              <ScrollView style={{ flexShrink: 1 }}>
-                <NativeField
-                  field={picker}
-                  value={values[picker.name] ?? ""}
-                  disabled={busy}
-                  onChange={(value) => {
-                    setValues((current) => ({ ...current, [picker.name]: value }));
-                    setPicker(null);
-                  }}
-                />
-              </ScrollView>
-              <Button secondary label={t("T-3298")} onPress={() => setPicker(null)} />
-            </Card>
-          </View>
-        </Modal>
+        <OptionPicker
+          field={picker}
+          value={values[picker.name] ?? ""}
+          disabled={busy}
+          choose={(value) => {
+            change(picker.name, value);
+            setPicker(null);
+          }}
+          close={() => setPicker(null)}
+        />
       )}
     </View>
   );
+}
+
+function PickerButton({
+  label,
+  value,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  value: string | undefined;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value ?? ""}`}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        minHeight: 50,
+        paddingHorizontal: 14,
+        flexDirection: "row",
+        gap: 8,
+        alignItems: "center",
+        backgroundColor: c.surface,
+        borderWidth: 1,
+        borderColor: c.line,
+        borderRadius: 14,
+      }}
+    >
+      <Label style={{ flex: 1 }}>{value}</Label>
+      <Icon name="ChevronRight" color={c.muted} size={16} />
+    </Pressable>
+  );
+}
+
+function OptionPicker({
+  field,
+  value,
+  disabled,
+  choose,
+  close,
+}: {
+  field: ScreenField;
+  value: string;
+  disabled: boolean;
+  choose: (value: string) => void;
+  close: () => void;
+}) {
+  return (
+    <Modal transparent animationType="fade" onRequestClose={close}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          backgroundColor: "rgba(0,18,40,.48)",
+        }}
+      >
+        <Card
+          accessibilityViewIsModal
+          style={{ width: "100%", maxWidth: 480, maxHeight: "85%", padding: 24, gap: 16 }}
+        >
+          <Label kind="section">{field.label}</Label>
+          <ScrollView style={{ flexShrink: 1 }}>
+            <NativeField field={field} value={value} disabled={disabled} onChange={choose} />
+          </ScrollView>
+          <Button secondary label={t("T-3298")} onPress={close} />
+        </Card>
+      </View>
+    </Modal>
+  );
+}
+
+function initials(name: string) {
+  const words = name.trim().split(/\s+/).slice(0, 2);
+  return words
+    .map((word) => word[0])
+    .join("")
+    .toLocaleUpperCase("es");
 }
 
 export function TabletDirectory({
@@ -172,13 +216,7 @@ export function TabletDirectory({
                 }}
               >
                 <Label accessible={false} importantForAccessibility="no" kind="card">
-                  {row.title
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((word) => word[0])
-                    .join("")
-                    .toLocaleUpperCase("es")}
+                  {initials(row.title)}
                 </Label>
                 {row.image && (
                   <View style={{ position: "absolute" }}>

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import type { Row, Screen, Section } from "./api";
@@ -286,99 +285,107 @@ function ProfileLink({ row, open }: { row: Row; open: Open }) {
 }
 
 function ProfileSection({ section, open }: { section: Section; open: Open }) {
-  const c = useColors();
-  let body: ReactNode;
-  if (section.id === "badges" || section.id === "applause") {
-    const links = section.rows.filter((row) => row.href);
-    const items = section.rows.filter((row) => !row.href);
-    body = (
-      <View style={{ gap: 4 }}>
-        {section.id === "badges" ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-            {items.map((row) => (
-              <View key={row.id} style={{ width: 96, alignItems: "center", gap: 4 }}>
-                {row.emblem && <Emblem emblem={row.emblem} />}
-                <Label kind="secondary" color={c.body} style={{ textAlign: "center" }}>
-                  {row.title}
-                </Label>
-              </View>
-            ))}
-          </View>
-        ) : (
-          items.map((row) =>
-            row.id === "empty" ? (
-              <Label key={row.id} kind="secondary">
-                {row.title}
-              </Label>
-            ) : (
-              <View
-                key={row.id}
-                style={{ padding: 12, backgroundColor: c.surface, borderRadius: 16 }}
-              >
-                <Label kind="card">{row.title}</Label>
-                {row.detail && <Label>{row.detail}</Label>}
-              </View>
-            ),
-          )
-        )}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
-          {links.map((row) => (
-            <ProfileLink key={row.id} row={row} open={open} />
-          ))}
-        </View>
-      </View>
-    );
-  } else {
-    body = (
-      <View
-        style={{
-          padding: 4,
-          borderRadius: 20,
-          borderWidth: 1,
-          borderColor: c.line,
-          backgroundColor: c.surface,
-          boxShadow: c.dark
-            ? undefined
-            : "0 1px 2px rgba(0,31,62,.04), 0 12px 32px rgba(0,31,62,.07)",
-        }}
-      >
-        {section.rows.map((row) => (
-          <Pressable
-            key={row.id}
-            accessibilityRole="link"
-            disabled={!row.href}
-            onPress={() => row.href && open(row.href)}
-            style={({ pressed }) => ({
-              minHeight: 48,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-              borderRadius: 14,
-              flexDirection: "row",
-              gap: 12,
-              alignItems: "center",
-              backgroundColor: pressed ? c.subtle : "transparent",
-            })}
-          >
-            <View style={{ flex: 1 }}>
-              <Label kind="card">{row.title}</Label>
-              {row.detail && <Label kind="secondary">{row.detail}</Label>}
-            </View>
-            {row.href && <Icon name="ChevronRight" color={c.muted} size={16} />}
-          </Pressable>
-        ))}
-      </View>
-    );
-  }
+  const recognitions = section.id === "badges" || section.id === "applause";
   return (
     <View style={{ gap: 8 }}>
       {section.title && <Label kind="section">{section.title}</Label>}
-      {body}
+      {recognitions ? (
+        <Recognitions section={section} open={open} />
+      ) : (
+        <LinkCard rows={section.rows} open={open} />
+      )}
+    </View>
+  );
+}
+
+function Recognitions({ section, open }: { section: Section; open: Open }) {
+  const c = useColors();
+  const links = section.rows.filter((row) => row.href);
+  const items = section.rows.filter((row) => !row.href);
+  return (
+    <View style={{ gap: 4 }}>
+      {section.id === "badges" ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          {items.map((row) => (
+            <View key={row.id} style={{ width: 96, alignItems: "center", gap: 4 }}>
+              {row.emblem && <Emblem emblem={row.emblem} />}
+              <Label kind="secondary" color={c.body} style={{ textAlign: "center" }}>
+                {row.title}
+              </Label>
+            </View>
+          ))}
+        </View>
+      ) : (
+        items.map((row) =>
+          row.id === "empty" ? (
+            <Label key={row.id} kind="secondary">
+              {row.title}
+            </Label>
+          ) : (
+            <View
+              key={row.id}
+              style={{ padding: 12, backgroundColor: c.surface, borderRadius: 16 }}
+            >
+              <Label kind="card">{row.title}</Label>
+              {row.detail && <Label>{row.detail}</Label>}
+            </View>
+          ),
+        )
+      )}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
+        {links.map((row) => (
+          <ProfileLink key={row.id} row={row} open={open} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function LinkCard({ rows, open }: { rows: Row[]; open: Open }) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        padding: 4,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: c.line,
+        backgroundColor: c.surface,
+        boxShadow: c.dark
+          ? undefined
+          : "0 1px 2px rgba(0,31,62,.04), 0 12px 32px rgba(0,31,62,.07)",
+      }}
+    >
+      {rows.map((row) => (
+        <Pressable
+          key={row.id}
+          accessibilityRole="link"
+          disabled={!row.href}
+          onPress={() => row.href && open(row.href)}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 14,
+            flexDirection: "row",
+            gap: 12,
+            alignItems: "center",
+            backgroundColor: pressed ? c.subtle : "transparent",
+          })}
+        >
+          <View style={{ flex: 1 }}>
+            <Label kind="card">{row.title}</Label>
+            {row.detail && <Label kind="secondary">{row.detail}</Label>}
+          </View>
+          {row.href && <Icon name="ChevronRight" color={c.muted} size={16} />}
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 export function isTabletCatalogueSection(kind: Kind, section: Section) {
-  // Los formularios y los destinos del navegador conservan el ejecutor de ScreenView.
+  // Los formularios y los destinos del navegador se quedan como filas, que saben ejecutarlos.
   if (section.link || section.description || section.rows.some((row) => row.action || row.browser))
     return false;
   return kind === "games"
