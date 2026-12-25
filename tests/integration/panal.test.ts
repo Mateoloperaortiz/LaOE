@@ -20,7 +20,13 @@ import { panalGame, panalWord, pointEntry } from "@/modules/participation/schema
 import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { seedMember, seedPerson } from "../factories";
-import { heldThenSettled, holdTransaction } from "../helpers/locks";
+import {
+  firstThenSecond,
+  heldThenSettled,
+  holdTerm,
+  holdTransaction,
+  outcome,
+} from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
@@ -247,30 +253,42 @@ describe("Panal diario persistido", () => {
     expect(await submit(id, game.id, word)).toMatchObject({ reason: "NOT_ELIGIBLE" });
   });
 
-  it("acreditar a la vez que se cierra queda en el snapshot o se rechaza sin crédito", async () => {
+  it.each([
+    "el envío",
+    "el cierre",
+  ])("acreditar a la vez que se cierra queda en el snapshot o se rechaza sin crédito: primero %s", async (first) => {
     const id = await seedMember("panal.cierreconcurrente@eafit.edu.co");
     const game = await start(id);
     const { puzzle, next } = await playUpToGenius(id, game);
     const [row] = await db().select().from(panalGame).where(eq(panalGame.id, game.id));
     if (!row) throw new Error("Falta partida");
-    await warmPool();
-    const [result] = await Promise.all([
-      submit(id, game.id, puzzle.words[next] ?? ""),
-      closeTermPointsAs({ personId: id, ip: null }, row.termId),
-    ]);
+    const genius = () => submit(id, game.id, puzzle.words[next] ?? "");
+    const closing = () => closeTermPointsAs({ personId: id, ip: null }, row.termId);
+    const credited = first === "el envío";
+    const held = await holdTerm(row.termId);
+    const results = credited
+      ? await firstThenSecond(held, genius, closing)
+      : await firstThenSecond(held, closing, genius);
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+    expect(results[credited ? 0 : 1]).toMatchObject({
+      value: credited ? { ok: true, added: true } : { ok: false, reason: "TERM_CLOSED" },
+    });
+    const points = credited ? 6 : 3;
     const standing = await getTermStanding(row.termId);
     expect(standing?.stats.pointsAwarded).toBe(0);
-    expect(standing?.topGamer).toMatchObject([{ personId: id, participations: 1, activeDays: 1 }]);
-    expect((await credits()).reduce((sum, entry) => sum + entry.points, 0)).toBe(result.ok ? 6 : 3);
-    expect(await credits()).toHaveLength(result.ok ? 3 : 2);
-    if (!result.ok) expect(result.reason).toBe("TERM_CLOSED");
+    expect(standing?.topGamer).toMatchObject([
+      { personId: id, points, participations: 1, activeDays: 1 },
+    ]);
+    expect((await credits()).reduce((sum, entry) => sum + entry.points, 0)).toBe(points);
+    expect(await credits()).toHaveLength(credited ? 3 : 2);
     expect(
       await db()
         .select()
         .from(panalWord)
         .where(and(eq(panalWord.gameId, game.id), eq(panalWord.word, puzzle.words[next] ?? ""))),
-    ).toHaveLength(result.ok ? 1 : 0);
+    ).toHaveLength(credited ? 1 : 0);
   });
+
   it("el 23 conserva las letras, el premio único y los textos de la política original hasta medianoche", async () => {
     vi.setSystemTime(new Date("2026-09-24T04:59:59Z"));
     const id = await seedMember("panal.hoy@eafit.edu.co");
@@ -339,9 +357,14 @@ describe("Panal diario persistido", () => {
       points: 6,
       reason: "Premio histórico de prueba",
     });
-    for (const word of puzzle.words.slice(0, 11)) await submit(id, game.id, word);
+    const words = puzzle.words.slice(0, 11);
+    for (const word of words) {
+      expect(await submit(id, game.id, word)).toMatchObject({ ok: true, added: true });
+    }
     expect((await getTodayPanal(id)).puzzle).toEqual(panalPuzzleView(puzzle));
-    expect((await start(id)).points).toBe(6);
+    const resumed = await start(id);
+    expect(resumed.points).toBe(6);
+    expect([...resumed.words].sort()).toEqual([...words].sort());
     expect(await credits()).toHaveLength(1);
   });
 

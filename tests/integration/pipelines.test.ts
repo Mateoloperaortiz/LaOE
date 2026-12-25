@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
@@ -380,7 +380,8 @@ describe("pipelines y tarjetas", () => {
     const timeline = await getDb()
       .select()
       .from(interaction)
-      .where(eq(interaction.organizationId, organizationId));
+      .where(eq(interaction.organizationId, organizationId))
+      .orderBy(asc(interaction.createdAt));
     expect(timeline.map((item) => item.kind)).toEqual(["PIPELINE", "PIPELINE", "PIPELINE"]);
     expect(timeline[0]?.summary).toBe(
       tList("T-1046")[2].replace("{pipeline}", "P").replace("{etapa}", tList("T-966")[0]),

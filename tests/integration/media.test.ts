@@ -14,8 +14,7 @@ import { processMedia } from "@/modules/content/domain/media-process";
 import { mediaAsset } from "@/modules/content/schema";
 import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
-import { tList } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { t, tList } from "@/shared/copy";
 import { IMAGE_MAX_OUTPUT_PIXELS } from "@/shared/lib/image-decoder";
 import { ownerCheck, uploadAsBrowser } from "../helpers/media";
 import { noisePng } from "../helpers/noise-png";
@@ -81,7 +80,7 @@ describe("medios", () => {
         byteSize: 10_000,
         visibility: "PUBLIC",
       }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-361"));
     await expect(
       prepareUpload({
         filename: "a.png",
@@ -89,7 +88,7 @@ describe("medios", () => {
         byteSize: 100,
         visibility: "PUBLIC",
       }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-362"));
   });
 
   it("confirma una subida, genera las variantes por outbox y resuelve el 302 por ancho", async () => {
@@ -110,8 +109,10 @@ describe("medios", () => {
         and(eq(outbox.eventType, "media.process"), eq(outbox.dedupeKey, `media.process:${id}`)),
       );
     expect(job?.payload).toEqual({ assetId: id });
-    // Confirmar dos veces la misma clave falla.
-    await expect(confirmMedia(key, "portada.png", "PUBLIC")).rejects.toBeInstanceOf(DomainError);
+    // Confirmar dos veces la misma clave falla por repetida: si faltara el objeto, el texto sería el mismo.
+    await expect(confirmMedia(key, "portada.png", "PUBLIC")).rejects.toThrow(t("T-363"));
+    expect(await headObject(key)).not.toBeNull();
+    expect(await getDb().select().from(mediaAsset)).toHaveLength(1);
 
     // Todavía no está lista: la entrega responde 404.
     expect(await resolveMediaRedirect(id, 960, { authenticated: false })).toEqual({ status: 404 });

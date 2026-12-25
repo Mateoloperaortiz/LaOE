@@ -21,7 +21,7 @@ import {
   seedVeteran,
 } from "../factories";
 import { enableGamification } from "../helpers/gamification";
-import { holdTransaction, queuedWhile } from "../helpers/locks";
+import { firstThenSecond, holdTransaction, queuedWhile } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 const NOW = new Date("2026-11-02T15:00:00Z");
@@ -124,13 +124,17 @@ describe("activación única del aviso presencial de 24 horas", () => {
   });
 
   it("dos activaciones en cola fijan una sola vigencia y los reintentos no normalizan datos nuevos", async () => {
-    const [first, second] = await Promise.all([
-      activatePresenceNotice24hAs(SYSTEM_ACTOR),
-      activatePresenceNotice24hAs(SYSTEM_ACTOR),
-    ]);
-    expect([first.activated, second.activated].sort()).toEqual([false, true]);
-    expect(first.effectiveAt).toBe(second.effectiveAt);
     const termId = await seedTerm();
+    const waiting = await seedOccasion(termId, { startsAt: new Date("2026-11-05T15:00:00Z") });
+    const held = await holdTransaction((tx) =>
+      tx.select().from(occasion).where(eq(occasion.id, waiting.id)).for("update"),
+    );
+    const activate = () => activatePresenceNotice24hAs(SYSTEM_ACTOR);
+    const effectiveAt = NOW.toISOString();
+    expect(await firstThenSecond(held, activate, activate)).toEqual([
+      { status: "fulfilled", value: { effectiveAt, activated: true, normalized: 0, unknown: 1 } },
+      { status: "fulfilled", value: { effectiveAt, activated: false, normalized: 0, unknown: 0 } },
+    ]);
     const openedAt = new Date("2026-11-02T15:01:00Z");
     const future = await seedOccasion(termId, {
       startsAt: new Date("2026-11-05T15:00:00Z"),

@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   createRequestAs,
   decideExcuseForCommitteeAs,
@@ -12,10 +11,8 @@ import {
 import { interaction, request, task } from "@/modules/crm/schema";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { getSnapshot, recomputeSnapshots } from "@/modules/permanence";
-import { closeTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
-import { DomainError } from "@/shared/lib/errors";
 import {
   seedCheckIn,
   seedCommittee,
@@ -198,8 +195,9 @@ describe("excusas válidas", () => {
         occasionId: f.old.id,
         cause: "WORK",
         reason: "Turno",
+        lateSubmission: true,
       }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-2223"));
   });
 
   it("aceptarla escribe un check-in excusado que no cuenta como obligatoria perdida ni como falta", async () => {
@@ -261,10 +259,10 @@ describe("excusas válidas", () => {
     const general = { personId: f.gh, ip: null };
     await expect(
       decideExcuseForCommitteeAs(general, election.id, f.a3, { decision: "APPROVED" }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-032"));
     await expect(
       decideExcuseForCommitteeAs(general, meeting.id, f.pixel, { decision: "APPROVED" }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-032"));
     await decideExcuseForCommitteeAs(general, meeting.id, f.a3, {
       decision: "REJECTED",
       reason: "El parcial era a otra hora",
@@ -272,7 +270,5 @@ describe("excusas válidas", () => {
     const [stored] = await db().select().from(request).where(eq(request.id, meeting.id));
     expect(stored).toMatchObject({ status: "REJECTED", reason: "El parcial era a otra hora" });
     expect(await listPendingExcusesForCommittee(f.a3, f.termId)).toEqual([]);
-    // El cierre de puntos no cambia nada de lo anterior.
-    await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, f.termId));
   });
 });

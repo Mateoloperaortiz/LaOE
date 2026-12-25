@@ -1,4 +1,4 @@
-import { count, eq, sql } from "drizzle-orm";
+import { count, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
@@ -11,6 +11,7 @@ import {
 } from "@/modules/participation/domain/commands";
 import { balanceFor, listEntriesFor } from "@/modules/participation/domain/ledger";
 import { rawRate, round4, smoothedRate } from "@/modules/participation/domain/ledger-pure";
+import { lockPersonRewards } from "@/modules/participation/domain/locks";
 import { getOccasion } from "@/modules/participation/domain/occasion-reads";
 import { rotatingCodeAt } from "@/modules/participation/domain/rotating-code-pure";
 import { listOccasionScores } from "@/modules/participation/domain/scores";
@@ -33,6 +34,7 @@ import {
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { itemPattern } from "../helpers/copy";
 import { enableGamification } from "../helpers/gamification";
+import { holdTransaction, queuedWhile } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { outboxRows, pendingEvents } from "../helpers/records";
@@ -129,68 +131,81 @@ describe("check-in propio", () => {
     },
   );
 
-  it("valida en orden: borrador, ventana, solo nuevos, código rotativo, término cerrado", async () => {
+  it("valida en orden: borrador, término cerrado, ventana, solo nuevos, código rotativo", async () => {
     const termId = await seedTerm();
     const previousTermId = await seedTerm("2019-1");
     const member = { personId: await seedMember("socia@eafit.edu.co"), ip: null };
-    const veteranId = await seedMember("veterana@eafit.edu.co");
+    const veteran = { personId: await seedMember("veterana@eafit.edu.co"), ip: null };
     await db()
       .update(membership)
       .set({ firstTermId: previousTermId })
-      .where(eq(membership.personId, veteranId));
+      .where(eq(membership.personId, veteran.personId));
 
-    const draft = await seedOccasion(termId, { status: "DRAFT" });
-    expect(await checkInSelfAs(member, { publicId: draft.publicId })).toEqual({
+    // Cada ocasión incumple su condición y todas las que se miran después: responde la primera. La
+    // veterana no es nueva ni manda código.
+    const secret = "secreto";
+    const forNewWithCode = {
+      newMembersOnly: true,
+      requireRotatingCode: true,
+      rotatingSecret: secret,
+    };
+    const pastWindow = {
+      checkInOpensAt: new Date(Date.now() - 7_200_000),
+      checkInClosesAt: new Date(Date.now() - 3_600_000),
+    };
+    const draft = await seedOccasion(termId, {
+      ...forNewWithCode,
+      ...pastWindow,
+      status: "DRAFT",
+    });
+    expect(await checkInSelfAs(veteran, { publicId: draft.publicId })).toEqual({
       ok: false,
       reason: "DRAFT",
     });
 
+    const opensAt = new Date(Date.now() + 3_600_000);
     const future = await seedOccasion(termId, {
-      checkInOpensAt: new Date(Date.now() + 3_600_000),
+      ...forNewWithCode,
+      checkInOpensAt: opensAt,
       checkInClosesAt: new Date(Date.now() + 7_200_000),
     });
-    const notOpen = await checkInSelfAs(member, { publicId: future.publicId });
-    expect(notOpen.ok).toBe(false);
-    if (!notOpen.ok) expect(notOpen.reason).toBe("NOT_OPEN_YET");
-
-    const past = await seedOccasion(termId, {
-      checkInOpensAt: new Date(Date.now() - 7_200_000),
-      checkInClosesAt: new Date(Date.now() - 3_600_000),
+    expect(await checkInSelfAs(veteran, { publicId: future.publicId })).toEqual({
+      ok: false,
+      reason: "NOT_OPEN_YET",
+      opensAt,
     });
-    expect(await checkInSelfAs(member, { publicId: past.publicId })).toEqual({
+
+    const past = await seedOccasion(termId, { ...forNewWithCode, ...pastWindow });
+    expect(await checkInSelfAs(veteran, { publicId: past.publicId })).toEqual({
       ok: false,
       reason: "WINDOW_CLOSED",
     });
 
-    const onlyNew = await seedOccasion(termId, { newMembersOnly: true });
-    expect(
-      await checkInSelfAs({ personId: veteranId, ip: null }, { publicId: onlyNew.publicId }),
-    ).toEqual({
+    const open = await seedOccasion(termId, forNewWithCode);
+    expect(await checkInSelfAs(veteran, { publicId: open.publicId })).toEqual({
       ok: false,
       reason: "NEW_MEMBERS_ONLY",
     });
-    const asNew = await checkInSelfAs(member, { publicId: onlyNew.publicId });
-    expect(asNew.ok).toBe(true);
-
-    const secret = "secreto";
-    const coded = await seedOccasion(termId, { requireRotatingCode: true, rotatingSecret: secret });
-    expect(await checkInSelfAs(member, { publicId: coded.publicId })).toEqual({
+    expect(await checkInSelfAs(member, { publicId: open.publicId })).toEqual({
       ok: false,
       reason: "CODE_REQUIRED",
     });
-    expect(await checkInSelfAs(member, { publicId: coded.publicId, code: "000000" })).toEqual({
+    expect(await checkInSelfAs(member, { publicId: open.publicId, code: "000000" })).toEqual({
       ok: false,
       reason: "BAD_CODE",
     });
     const good = await checkInSelfAs(member, {
-      publicId: coded.publicId,
-      code: rotatingCodeAt(secret, coded.id, new Date()),
+      publicId: open.publicId,
+      code: rotatingCodeAt(secret, open.id, new Date()),
     });
     expect(good.ok).toBe(true);
 
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, termId));
-    const closedTerm = await seedOccasion(termId);
-    expect(await checkInSelfAs(member, { publicId: closedTerm.publicId })).toEqual({
+    expect(await checkInSelfAs(veteran, { publicId: draft.publicId })).toEqual({
+      ok: false,
+      reason: "DRAFT",
+    });
+    expect(await checkInSelfAs(veteran, { publicId: past.publicId })).toEqual({
       ok: false,
       reason: "TERM_CLOSED",
     });
@@ -296,8 +311,27 @@ describe("check-in propio", () => {
     await checkInSelfAs({ personId: first, ip: null }, { publicId });
     await checkInSelfAs({ personId: second, ip: null }, { publicId });
     expect(await balanceFor(first, termId)).toBe(15);
-    const { cancelledCheckIns } = await cancelOccasionAs(SYSTEM_ACTOR, id, "se canceló el evento");
-    expect(cancelledCheckIns).toBe(2);
+    // La cancelación se detiene en la última asistencia, con la ocasión y la otra ya escritas: hasta que
+    // confirme, nadie ve nada de eso.
+    const [last] = await db()
+      .select({ personId: checkIn.personId })
+      .from(checkIn)
+      .where(eq(checkIn.occasionId, id))
+      .orderBy(desc(checkIn.id))
+      .limit(1);
+    const held = await holdTransaction((tx) => lockPersonRewards(tx, last?.personId ?? ""));
+    const cancelled = await queuedWhile(
+      held,
+      () => cancelOccasionAs(SYSTEM_ACTOR, id, "se canceló el evento"),
+      async () => {
+        expect((await getOccasion(id))?.status).toBe("OPEN");
+        for (const personId of [first, second]) {
+          expect((await findCheckIn(id, personId))?.status).toBe("APPROVED");
+          expect(await balanceFor(personId, termId)).toBe(15);
+        }
+      },
+    );
+    expect(cancelled).toMatchObject({ status: "fulfilled", value: { cancelledCheckIns: 2 } });
     expect((await getOccasion(id))?.status).toBe("CANCELLED");
     expect((await findCheckIn(id, first))?.status).toBe("CANCELLED");
     expect(await balanceFor(first, termId)).toBe(0);

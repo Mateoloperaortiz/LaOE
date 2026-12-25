@@ -4,7 +4,7 @@ import { closeDb, getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
 import { type Actor, runCommand } from "@/db/tx";
 import { adjustPointsAs, balanceFor, cancelOccasionAs, myLeague } from "@/modules/participation";
-import { checkIn, pointEntry } from "@/modules/participation/schema";
+import { checkIn, occasion, pointEntry } from "@/modules/participation/schema";
 import { setSocialVisibleAs } from "@/modules/people";
 import {
   cancelMarketAs,
@@ -211,12 +211,26 @@ describe("pronosticar", () => {
     expect(mine.tickets[0]).toMatchObject({ status: "WON", stake: 30, payout: 45 });
   });
 
-  it("no se pronostica cuando el partido ya empezó ni en un pronóstico cerrado", async () => {
+  it("no se pronostica cuando el partido ya empezó ni en un pronóstico sin abrir, resuelto o cancelado", async () => {
     const f = await setup();
     await setMatchCapAs(f.gh, 30);
-    const market = await marketWithOptions(f, "Resultado");
+    const draft = await marketWithOptions(f, "Tarjetas amarillas");
+    const { result, goals } = await openResultAndGoals(f);
+    const open = await marketWithOptions(f, "Diferencia de goles");
+    await openMarketAs(f.leader, open.id);
+    await resolveAfterKickoff(f, result);
+    await cancelMarketAs(f.leader, goals.id);
     const [ana] = f.people;
-    await expect(bet(f, ana.actor, 5, [market, 0])).rejects.toThrow(rejections[11]);
+    for (const market of [draft, result, goals]) {
+      await expect(bet(f, ana.actor, 5, [market, 0])).rejects.toThrow(rejections[11]);
+    }
+    await bet(f, ana.actor, 5, [open, 0]);
+    await getDb()
+      .update(occasion)
+      .set({ startsAt: new Date(Date.now() - 1000) })
+      .where(eq(occasion.id, f.match));
+    await expect(bet(f, ana.actor, 5, [open, 0])).rejects.toThrow(rejections[3]);
+    expect(await balanceFor(ana.id, f.termId)).toBe(45);
   });
 });
 

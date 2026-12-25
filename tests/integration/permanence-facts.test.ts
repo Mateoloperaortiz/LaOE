@@ -157,7 +157,7 @@ describe("esquema de permanencia", () => {
 
   it("el motivo con que el cierre propuso una decisión es uno de los seis de T-801, o no está (ADR-128 regla 1)", async () => {
     const termId = await seedTerm();
-    const decide = async (email: string, proposalReason: number) =>
+    const decide = async (email: string, proposalReason: number | null) =>
       getDb()
         .insert(permanenceDecision)
         .values({
@@ -166,7 +166,7 @@ describe("esquema de permanencia", () => {
           committeeId: null,
           proposed: "EXIT_OE",
           decision: "EXIT_OE",
-          proposalReason: proposalReason as ProposalReason,
+          proposalReason: proposalReason as ProposalReason | null,
         });
     for (const outOfRange of [-1, 6]) {
       await expect(decide(`fuera${outOfRange}@eafit.edu.co`, outOfRange)).rejects.toSatisfy(
@@ -175,11 +175,12 @@ describe("esquema de permanencia", () => {
     }
     await decide("primero@eafit.edu.co", 0);
     await decide("ultimo@eafit.edu.co", 5);
+    await decide("sin.motivo@eafit.edu.co", null);
     const stored = await getDb()
       .select({ proposalReason: permanenceDecision.proposalReason })
       .from(permanenceDecision)
       .where(eq(permanenceDecision.termId, termId));
-    expect(stored.map((row) => row.proposalReason).sort()).toEqual([0, 5]);
+    expect(stored.map((row) => row.proposalReason).sort()).toEqual([0, 5, null]);
   });
 });
 
