@@ -32,6 +32,8 @@ import {
 } from "./domain/reservations";
 
 export { getInventoryContext } from "./domain/access";
+export { INVENTORY_MODES } from "./domain/catalog";
+export { INVENTORY_INCIDENT_STATUSES } from "./domain/incidents";
 export {
   exportOwnInventoryData,
   getAvailability,
@@ -68,6 +70,7 @@ export const referIncidentAs = (actor: Actor, input: { incidentId: string }) =>
 
 export {
   decideLoanApprovalAs,
+  type LoanApprovalView,
   listLoanApprovals,
   loanEnd,
   remainingLoanLines,
@@ -80,9 +83,19 @@ export {
   requestSpaceAs,
   revokeSpaceAs,
   SPACE_BOOKING_RELEASES,
+  type SpaceBookingView,
+  type SpaceCatalogView,
   setSpaceActiveAs,
   spaceBookingsFor,
   spaceCatalogFor,
   withdrawSpaceAs,
 } from "./domain/spaces";
-export { isLiveReservation, LOAN_PURPOSES } from "./domain/types";
+export {
+  INVENTORY_SOURCE_KINDS,
+  type InventoryContext,
+  type InventoryIncidentView,
+  type InventoryItemView,
+  type InventoryReservationView,
+  isLiveReservation,
+  LOAN_PURPOSES,
+} from "./domain/types";

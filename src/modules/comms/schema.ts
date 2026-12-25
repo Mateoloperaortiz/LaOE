@@ -18,7 +18,13 @@ import { boardApprovalStatus } from "@/db/enums";
 import { eventEdition } from "@/modules/events/schema";
 import { session } from "@/modules/identity/schema";
 import { occasion, sportMatchFollower } from "@/modules/participation/schema";
-import { committee, committeeRoleAssignment, person, segment } from "@/modules/people/schema";
+import {
+  committee,
+  committeeRoleAssignment,
+  person,
+  type SeatAuthority,
+  segment,
+} from "@/modules/people/schema";
 
 import { term } from "@/modules/terms/schema";
 
@@ -51,7 +57,7 @@ export const creativeApproval = pgTable(
     requestedById: text().references(() => person.id, { onDelete: "set null" }),
     decidedAt: timestampTz(),
     decidedById: text().references(() => person.id, { onDelete: "set null" }),
-    decidedAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    decidedAs: text().$type<SeatAuthority>(),
     decisionNote: text().notNull().default(""),
     publishedAt: timestampTz(),
     publishedById: text().references(() => person.id, { onDelete: "set null" }),

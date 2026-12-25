@@ -4,8 +4,9 @@ import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { single } from "@/app/_lib/search";
 import {
   BOARD_CALENDAR_AREAS,
-  type BoardCalendarArea,
+  type BoardEventRow,
   boardCalendarStatus,
+  calendarAreaSeat,
   getBoardEvent,
   listBoardEventsBetween,
 } from "@/modules/people";
@@ -22,7 +23,7 @@ import { BoardEventList } from "./_ui/BoardEventList";
 // Google Calendar, allá. ADMIN lo ve sin agendar: no decide por la junta.
 
 const [title] = tList("T-5115");
-export const metadata: Metadata = { title: title };
+export const metadata: Metadata = { title };
 
 const DAY_MS = 86_400_000;
 
@@ -55,10 +56,9 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
     editId ? getBoardEvent(editId) : null,
   ]);
   const seats = new Set(roles.boardSeats.map((item) => item.seat));
-  const canEdit = (row: { origin: string; createdById: string | null; area: BoardCalendarArea }) =>
+  const canEdit = (row: BoardEventRow) =>
     row.origin === "CASA" &&
-    (row.createdById === roles.actor.personId ||
-      seats.has(row.area === "BOARD" ? "PRESIDENT" : row.area));
+    (row.createdById === roles.actor.personId || seats.has(calendarAreaSeat(row.area)));
 
   return (
     <div className="flex flex-col gap-6">

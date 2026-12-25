@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { attempt } from "@/app/_lib/action";
+import { formBoardDecision } from "@/app/_lib/board-decision";
 import { formChecked, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
@@ -13,6 +14,8 @@ import {
   cancelReservationAs,
   createItemAs,
   decideLoanApprovalAs,
+  INVENTORY_MODES,
+  INVENTORY_SOURCE_KINDS,
   manageIncidentAs,
   referIncidentAs,
   setReservationGrantAs,
@@ -52,7 +55,7 @@ export async function createItemAction(formData: FormData): Promise<void> {
     () =>
       createItemAs(actor, {
         name: formText(formData, "name"),
-        mode: z.enum(["UNIT", "QUANTITY"]).parse(formText(formData, "mode")),
+        mode: z.enum(INVENTORY_MODES).parse(formText(formData, "mode")),
         total: Number(formText(formData, "total")),
         location: formText(formData, "location"),
         box: formText(formData, "box"),
@@ -103,9 +106,7 @@ export async function grantAction(formData: FormData): Promise<void> {
   const { actor } = await requireInventoryAccess("/admin/inventario/logistica", "MANAGE");
   await run({ tab: "logistica" }, () =>
     setReservationGrantAs(actor, {
-      sourceKind: z
-        .enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"])
-        .parse(formText(formData, "sourceKind")),
+      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(formText(formData, "sourceKind")),
       sourceId: formText(formData, "sourceId"),
       enabled: formText(formData, "enabled") === "true",
     }),
@@ -187,11 +188,7 @@ export async function decideLoanAction(formData: FormData) {
   const { actor } = await requireInventoryAccess(path, "MANAGE");
   await attempt(
     path,
-    () =>
-      decideLoanApprovalAs(actor, formText(formData, "id"), {
-        decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(formData, "decision")),
-        note: formText(formData, "note"),
-      }),
+    () => decideLoanApprovalAs(actor, formText(formData, "id"), formBoardDecision(formData)),
     t("T-260"),
   );
   revalidatePath(path);

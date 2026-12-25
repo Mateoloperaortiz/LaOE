@@ -6,8 +6,10 @@ import { eventOf } from "@/domain-events/define";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { inventoryIncident, inventoryReservation } from "../schema";
+import { inventoryIncident, inventoryIncidentStatus, inventoryReservation } from "../schema";
 import { assertNotAnonymized, idInput, lockManager, lockOperator } from "./access";
+
+export const INVENTORY_INCIDENT_STATUSES = inventoryIncidentStatus.enumValues;
 
 const noteSchema = z.object({
   reservationId: idInput,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { outstandingText, ReservationBadge } from "@/app/_ui/reservation-status";
-import type { listReservations } from "@/modules/inventory";
+import type { InventoryReservationView } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { Button } from "@/shared/ui/Button";
@@ -12,9 +12,7 @@ import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
 import { INVENTORY_PATHS } from "../../_ui/tabs";
 import { cancelReservationAction, writeOffAction } from "../../actions";
 
-type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
-
-export function ReservationPanel({ reservation }: { reservation: Reservation }) {
+export function ReservationPanel({ reservation }: { reservation: InventoryReservationView }) {
   const pending =
     reservation.status === "OUT" ? reservation.lines.filter((line) => line.outstanding > 0) : [];
   return (
@@ -60,7 +58,7 @@ function WriteOffForm({
   line,
 }: {
   reservationId: string;
-  line: Reservation["lines"][number];
+  line: InventoryReservationView["lines"][number];
 }) {
   return (
     <form action={writeOffAction} className="flex flex-col gap-3">

@@ -96,7 +96,7 @@ export function HandoverConsole({
         router.refresh();
       } else {
         update((current) => ({ ...current, pending: false }));
-        fail(result.error ?? t("T-4393"));
+        fail(result.error);
       }
     } catch {
       keepPending();

@@ -49,7 +49,7 @@ import {
 // decidir, porque no decide por la junta.
 
 const [title] = tList("T-5083");
-export const metadata: Metadata = { title: title };
+export const metadata: Metadata = { title };
 
 const isPending = (row: { status: string }) => row.status === "PENDING";
 const isDecided = (row: { status: string }) => !isPending(row);

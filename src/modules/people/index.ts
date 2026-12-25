@@ -17,6 +17,7 @@ export {
 export { listAvailabilityCommittees, listAvailabilityPeople } from "./domain/availability";
 export { assertBenefitsAvailable, assertNotSuspended } from "./domain/benefits";
 export {
+  BOARD_DECISIONS,
   type BoardDecision,
   boardApprovalLabel,
   boardSeatLabel,
@@ -27,7 +28,9 @@ export {
   requireApprovalAuthority,
 } from "./domain/board-approval";
 export {
+  type BoardEventRow,
   boardCalendarStatus,
+  calendarAreaSeat,
   cancelBoardEventAs,
   createBoardEventAs,
   getBoardEvent,
@@ -44,11 +47,11 @@ export {
   currentSeatAuthority,
   currentSeatDeciders,
   isBoardSeat,
-  type SeatAuthority,
   seatDeciders,
   seatsDecidedBy,
 } from "./domain/board-seats";
 export {
+  type CandidacyApprovalView,
   decideCandidacyAs,
   myCandidacies,
   pendingCandidacies,
@@ -94,6 +97,7 @@ export {
   listCommitteesMissingRequiredRoles,
   listMyCommitteeCapabilities,
   listScopeDirectorIds,
+  type MissingRequiredRoles,
 } from "./domain/committee-capabilities";
 export {
   type RosterActorContext,
@@ -168,7 +172,9 @@ export {
 export { leaveUntilError, leaveWindow } from "./domain/leave-pure";
 export {
   currentInventoryManagerRole,
+  type InventoryManagerRole,
   inventoryManagerRoleInTerm,
+  type LogisticsSourceView,
   listLogisticsSources,
   resolveLogisticsSource,
   setLogisticsDirectorAs,
@@ -296,6 +302,7 @@ export {
   listPendingSanctions,
   listSanctionsForPerson,
   listSanctionsOfTerm,
+  type SanctionListRow,
   type SanctionView,
   sanctionInputSchema,
   sanctionStateFor,
@@ -321,3 +328,4 @@ export {
   lockMembershipCycles,
   type WalletMemberState,
 } from "./domain/wallet-member";
+export type { SeatAuthority } from "./schema";

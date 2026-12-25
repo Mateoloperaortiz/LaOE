@@ -4,9 +4,9 @@ import { single } from "@/app/_lib/search";
 import {
   getMemberInventory,
   type MemberInventory,
-  type Reservation,
   withPendingLines,
 } from "@/app/_reads/member-inventory";
+import type { InventoryReservationView } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
@@ -105,7 +105,7 @@ function Reservations({
 }: {
   id: string;
   title: string;
-  rows: Reservation[];
+  rows: InventoryReservationView[];
   requesterId?: string;
 }) {
   return (

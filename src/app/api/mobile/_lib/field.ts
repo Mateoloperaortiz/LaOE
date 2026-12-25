@@ -3,10 +3,11 @@ import { revalidatePath } from "next/cache";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
 import { actorContext } from "@/app/_lib/actor";
-import { getFieldDay, isLate } from "@/app/_reads/field-day";
+import { type FieldDay, getFieldDay, isLate } from "@/app/_reads/field-day";
 import { loadHostMode } from "@/app/_reads/occasion-console";
 import { decideRequestAs, getRequest } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
+import type { InventoryReservationView } from "@/modules/inventory";
 import { decideCheckInAs, getOccasion, hostCheckInAs } from "@/modules/participation";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { getPeopleByIds, personNameOf } from "@/modules/people";
@@ -34,7 +35,6 @@ export async function fieldOccasion(actor: Actor, id: string) {
   const [occasion, roles] = await Promise.all([getOccasion(id), adminAreaRoles(actor)]);
   return occasion && roles.any && (await canOperateOccasion(actor, occasion)) ? occasion : null;
 }
-type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
 type Roles = Awaited<ReturnType<typeof adminAreaRoles>>;
 
 function excusesSection(rows: FieldDay["excuses"]["rows"]): MobileSection[] {
@@ -78,7 +78,7 @@ function gamesSection(competitions: Roles["competitions"]): MobileSection[] {
     },
   ];
 }
-function deliveriesSection(reservations: FieldDay["porEntregar"]): MobileSection[] {
+function deliveriesSection(reservations: InventoryReservationView[]): MobileSection[] {
   const [inventory, deliver, receive] = tList("T-5070");
   return filledSection(
     "inventory",
@@ -126,7 +126,7 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
     ),
     ...excusesSection(day.excuses.rows),
     ...gamesSection(roles.competitions),
-    ...deliveriesSection([...day.porEntregar, ...day.porRecibir]),
+    ...deliveriesSection([...day.toHandOver, ...day.toReceive]),
   ];
   if (day.nothing) sections.push({ id: "empty", rows: [{ id: "today", title: t("T-4914") }] });
   return {

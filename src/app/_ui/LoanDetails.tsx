@@ -1,12 +1,9 @@
-import { LOAN_PURPOSES, type listLoanApprovals, loanEnd } from "@/modules/inventory";
+import { LOAN_PURPOSES, type LoanApprovalView, loanEnd } from "@/modules/inventory";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-export function LoanDetails({
-  row,
-}: {
-  row: Awaited<ReturnType<typeof listLoanApprovals>>[number];
-}) {
+
+export function LoanDetails({ row }: { row: LoanApprovalView }) {
   const labels = tList("T-5189");
   const purpose = tLabels("T-5220", LOAN_PURPOSES)[row.purpose];
   return (

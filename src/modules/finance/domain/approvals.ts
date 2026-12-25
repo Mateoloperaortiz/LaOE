@@ -75,7 +75,16 @@ export interface EventApprovalDetail extends EventApprovalListRow {
   entries: EventApprovalEntryRow[];
 }
 
-const rejection = (index: number) => tList("T-5113")[index] ?? "";
+/** Por qué no avanza un aval que va y vuelve con comentarios. */
+const [
+  awaitingNewVersion,
+  onlyReturnedResubmits,
+  returnNoteRequired,
+  riskNoteRequired,
+  rejectedKeepsRisk,
+  sameRisk,
+  riskReasonRequired,
+] = tList("T-5113");
 
 export function riskLevelLabel(level: RiskLevel): string {
   return tLabels("T-5102", RISK_LEVELS)[level] ?? level;
@@ -84,7 +93,7 @@ export function riskLevelLabel(level: RiskLevel): string {
 /** El comité declara por qué ese nivel. */
 function assertJustified(input: { riskJustification: string }) {
   if (input.riskJustification.length < 2) {
-    throw new DomainError(rejection(6), "riskJustification");
+    throw new DomainError(riskReasonRequired, "riskJustification");
   }
 }
 
@@ -117,7 +126,7 @@ async function lockApproval(ctx: CommandContext, id: string): Promise<EventAppro
 async function lockPendingApproval(ctx: CommandContext, id: string): Promise<EventApprovalRow> {
   const row = await lockApproval(ctx, id);
   if (row.status === "RETURNED") {
-    throw new DomainError(rejection(0));
+    throw new DomainError(awaitingNewVersion);
   }
   if (row.status !== "PENDING") {
     throw new DomainError(t("T-2296"));
@@ -231,7 +240,7 @@ export async function returnEventApproval(
   const input = approvalReturnSchema.parse(raw);
   await requireApprovalAuthority(ctx, "PRESIDENT", now);
   if (input.note.length < 2) {
-    throw new DomainError(rejection(2), "note");
+    throw new DomainError(returnNoteRequired, "note");
   }
   const row = await lockPendingApproval(ctx, id);
   await ctx.tx.update(eventApproval).set({ status: "RETURNED" }).where(eq(eventApproval.id, id));
@@ -274,7 +283,7 @@ export async function resubmitEventApproval(
     throw new DomainError(t("T-032"));
   }
   if (row.status !== "RETURNED") {
-    throw new DomainError(rejection(1));
+    throw new DomainError(onlyReturnedResubmits);
   }
   await assertBudgetFits(ctx, row.committeeId, row.budgetId, input.eventOn);
   const version = row.version + 1;
@@ -315,14 +324,14 @@ export async function changeEventApprovalRisk(
   const input = approvalRiskSchema.parse(raw);
   await requireApprovalAuthority(ctx, "PRESIDENT", now);
   if (input.note.length < 2) {
-    throw new DomainError(rejection(3), "note");
+    throw new DomainError(riskNoteRequired, "note");
   }
   const row = await lockApproval(ctx, id);
   if (row.status === "REJECTED") {
-    throw new DomainError(rejection(4));
+    throw new DomainError(rejectedKeepsRisk);
   }
   if (row.riskLevel === input.riskLevel) {
-    throw new DomainError(rejection(5), "riskLevel");
+    throw new DomainError(sameRisk, "riskLevel");
   }
   await ctx.tx
     .update(eventApproval)

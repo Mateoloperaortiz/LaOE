@@ -143,7 +143,7 @@ export async function listScopeDirectorIds(
   return [...ids].sort();
 }
 
-interface MissingRequiredRoles {
+export interface MissingRequiredRoles {
   committee: CommitteeRef;
   missing: Array<{ roleCode: string; roleLabel: string }>;
 }

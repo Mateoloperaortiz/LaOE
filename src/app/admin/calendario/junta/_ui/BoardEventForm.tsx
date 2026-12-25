@@ -1,4 +1,4 @@
-import type { BoardCalendarArea, getBoardEvent } from "@/modules/people";
+import type { BoardCalendarArea, BoardEventRow } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -7,14 +7,12 @@ import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
 import { areaLabel } from "../../_ui/board-area";
 import { cancelBoardEventAction, saveBoardEventAction } from "../actions";
 
-type BoardEvent = NonNullable<Awaited<ReturnType<typeof getBoardEvent>>>;
-
 /** Agendar una fecha de la junta; con `event`, editarla o quitarla. */
 export function BoardEventForm({
   event,
   areas,
 }: {
-  event: BoardEvent | null;
+  event: BoardEventRow | null;
   areas: BoardCalendarArea[];
 }) {
   const [what, area, starts, ends, place, details] = tList("T-5116");

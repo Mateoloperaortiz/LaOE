@@ -7,6 +7,7 @@ import { approvedEventForCommittee } from "@/modules/finance";
 import {
   type BoardDecision,
   getPeopleByIds,
+  type LogisticsSourceView,
   notifyApproval,
   notifySeat,
   readBoardDecision,
@@ -23,7 +24,12 @@ import {
   inventoryReservationLine,
 } from "../schema";
 import { grantedSource, idInput, lockActors, repeatsDecision } from "./access";
-import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES, type LoanPurpose } from "./types";
+import {
+  INVENTORY_SOURCE_KINDS,
+  type InventorySourceKind,
+  LOAN_PURPOSES,
+  type LoanPurpose,
+} from "./types";
 
 const lineSchema = z.object({
   itemId: idInput,
@@ -55,7 +61,7 @@ function orderedLines(lines: RequestLine[]) {
 /** Cada propósito pide su respaldo: un evento de comité, su aval; los demás, el acta que los sustenta. */
 function fitsPurpose(
   input: LoanInput,
-  source: Awaited<ReturnType<typeof grantedSource>>,
+  source: LogisticsSourceView,
   hasApprovedEvent: boolean,
 ): boolean {
   if (input.purpose === "COMMITTEE_EVENT") return hasApprovedEvent && !source.editionId;
@@ -230,6 +236,8 @@ export async function listLoanApprovals(
   }));
 }
 
+export type LoanApprovalView = Awaited<ReturnType<typeof listLoanApprovals>>[number];
+
 /** El fin que se muestra: un préstamo de evento termina a medianoche y se dice su último día. */
 export function loanEnd({ purpose, endsAt }: { purpose: LoanPurpose; endsAt: Date }): Date {
   return new Date(endsAt.getTime() - (purpose === "OTHER" ? 0 : 1));
@@ -259,7 +267,7 @@ async function consumedQuantities(approvalId: string, exec: Executor) {
 type AllowanceInput = {
   approvalId: string;
   requestKey: string;
-  sourceKind: string;
+  sourceKind: InventorySourceKind;
   sourceId: string;
   startsAt: string;
   endsAt: string;

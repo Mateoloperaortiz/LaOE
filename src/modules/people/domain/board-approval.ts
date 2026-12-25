@@ -5,11 +5,15 @@ import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import type { SeatAuthority } from "../schema";
 import { APPOINTMENT_KINDS } from "./appointment-kinds";
 import { type BoardSeat, currentSeatAuthority, currentSeatDeciders } from "./board-seats";
 
+/** Lo que un cargo decide sobre un aval. */
+export const BOARD_DECISIONS = ["APPROVED", "REJECTED"] as const;
+
 const approvalDecision = z.object({
-  decision: z.enum(["APPROVED", "REJECTED"]),
+  decision: z.enum(BOARD_DECISIONS),
   note: z.string().trim().max(500).default(""),
 });
 export type BoardDecision = z.input<typeof approvalDecision>;
@@ -27,7 +31,7 @@ export function boardApprovalLabel(status: (typeof BOARD_APPROVAL_STATUSES)[numb
 }
 
 /** El nombre del cargo; si `decidedAs` dice que la Presidencia suplió a la VP, el de la Presidencia. */
-export function boardSeatLabel(seat: BoardSeat, decidedAs?: string | null) {
+export function boardSeatLabel(seat: BoardSeat, decidedAs?: SeatAuthority | null) {
   return tLabels("T-444", APPOINTMENT_KINDS)[decidedAs === "PRESIDENCY" ? "PRESIDENT" : seat];
 }
 

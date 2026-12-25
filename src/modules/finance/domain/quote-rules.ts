@@ -1,11 +1,12 @@
 import { stripAccents } from "@/shared/lib/accents";
 import { civilNoon } from "@/shared/lib/dates-pure";
+import { quoteFeedback, quoteReviewer, supplierAspect, supplierExperience } from "../schema";
 
 export const QUOTE_STATES = ["PENDING", "CHANGES", "REVIEWED"] as const;
-export const QUOTE_REVIEWERS = ["CAF", "VP_FINANCE"] as const;
-export const QUOTE_FEEDBACK = ["REVIEWED", "CHANGES"] as const;
-export const SUPPLIER_ASPECTS = ["DELIVERY", "QUALITY", "SERVICE", "VALUE"] as const;
-export const SUPPLIER_EXPERIENCES = ["RECOMMEND", "CAUTION", "NEUTRAL"] as const;
+export const QUOTE_REVIEWERS = quoteReviewer.enumValues;
+export const QUOTE_FEEDBACK = quoteFeedback.enumValues;
+export const SUPPLIER_ASPECTS = supplierAspect.enumValues;
+export const SUPPLIER_EXPERIENCES = supplierExperience.enumValues;
 
 export function quoteState(
   reviews: readonly {

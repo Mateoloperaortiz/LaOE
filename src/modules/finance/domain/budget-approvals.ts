@@ -35,8 +35,10 @@ type Budget = typeof committeeBudget.$inferSelect;
 type Approval = typeof budgetApproval.$inferSelect;
 type TransferProposal = Extract<BudgetProposal, { kind: "TRANSFER" }>;
 
+const [, , , purchaseCancelled] = tList("T-5214");
+
 /** Una solicitud de aval financiero con los nombres que lleva su expediente (ADR-195, ADR-207). */
-export type FinancialApproval = Approval & {
+export type FinancialApprovalRecord = Approval & {
   decidedByName: string | undefined;
   cancelledByName: string | undefined;
 };
@@ -71,6 +73,8 @@ export async function pendingFinancialApprovals() {
   return withCommittees(rows);
 }
 
+export type FinancialApprovalView = Awaited<ReturnType<typeof pendingFinancialApprovals>>[number];
+
 /** Las compras aprobadas que siguen apartando saldo: sin pago y sin anular. */
 export async function unpaidPurchases() {
   const rows = await getDb()
@@ -91,7 +95,7 @@ export async function unpaidPurchases() {
 export async function budgetApprovalHistory(
   budgetId: string,
   committeeId: string,
-): Promise<FinancialApproval[]> {
+): Promise<FinancialApprovalRecord[]> {
   const rows = await getDb()
     .select()
     .from(budgetApproval)
@@ -320,7 +324,7 @@ export function decideFinancialApprovalAs(
     const input = readBoardDecision(raw);
     const authority = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
     const { budget, row } = await lockFinancialApproval(ctx, id);
-    if (row.cancellation) throw new DomainError(tList("T-5214")[3]);
+    if (row.cancellation) throw new DomainError(purchaseCancelled);
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
     const transferId =
       input.decision === "APPROVED" ? await applyApproval(ctx, budget, row, now) : null;

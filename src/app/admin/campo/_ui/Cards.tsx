@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
-import { type getFieldDay, isLate } from "@/app/_reads/field-day";
+import { type FieldDay, isLate } from "@/app/_reads/field-day";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
+import type { InventoryReservationView } from "@/modules/inventory";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../../solicitudes/actions";
-
-type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
 
 /** Un grupo de tarjetas del modo de campo; sin ninguna, no se dibuja. */
 export function CardGroup({
@@ -121,7 +120,7 @@ export function CompetitionCard({
 }
 
 /** Lo que hay que entregar o recibir hoy del inventario. */
-export function LoanCard({ loan }: { loan: FieldDay["porEntregar"][number] }) {
+export function LoanCard({ loan }: { loan: InventoryReservationView }) {
   const [, handOver, receive] = tList("T-5070");
   const isOut = loan.status === "OUT";
   return (

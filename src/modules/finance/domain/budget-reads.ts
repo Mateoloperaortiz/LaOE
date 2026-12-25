@@ -11,7 +11,7 @@ import {
   committeeBudget,
   eventApproval,
 } from "../schema";
-import { budgetApprovalHistory, type FinancialApproval } from "./budget-approvals";
+import { budgetApprovalHistory, type FinancialApprovalRecord } from "./budget-approvals";
 import {
   BUDGET_KINDS,
   BUDGET_STATUSES,
@@ -98,44 +98,27 @@ export async function listCommitteeBudgets(
   return withCommittees(rows);
 }
 
-type PrerequestView = Pick<
-  typeof budgetPrerequest.$inferSelect,
-  "id" | "month" | "submittedOn" | "notes"
->;
+type ExpenseView = typeof budgetExpense.$inferSelect & {
+  lineName: string;
+  approvalTitle: string | null;
+};
 
-type ApprovalView = Pick<
-  typeof eventApproval.$inferSelect,
-  | "id"
-  | "title"
-  | "description"
-  | "eventOn"
-  | "status"
-  | "decisionNote"
-  | "requestedAt"
-  | "decidedAt"
-  | "editionId"
->;
-
-type ExpenseView = Pick<
-  typeof budgetExpense.$inferSelect,
-  "id" | "lineId" | "spentOn" | "amount" | "description" | "supplier"
-> & { lineName: string; approvalTitle: string | null };
-
-type TransferView = Pick<
-  typeof budgetTransfer.$inferSelect,
-  "id" | "amount" | "reason" | "createdAt"
-> & { fromLineName: string; toLineName: string; approvalTitle: string | null };
+type TransferView = typeof budgetTransfer.$inferSelect & {
+  fromLineName: string;
+  toLineName: string;
+  approvalTitle: string | null;
+};
 
 export interface BudgetSummary {
   budget: BudgetListRow;
   lines: LineSummary[];
   rawLines: BudgetLineRow[];
   totals: BudgetTotals;
-  prerequests: PrerequestView[];
-  approvals: ApprovalView[];
+  prerequests: (typeof budgetPrerequest.$inferSelect)[];
+  approvals: (typeof eventApproval.$inferSelect)[];
   expenses: ExpenseView[];
   transfers: TransferView[];
-  financialApprovals: FinancialApproval[];
+  financialApprovals: FinancialApprovalRecord[];
 }
 
 /** Todo lo de un presupuesto para el detalle de ADMIN y el área Finanzas del comité. */
@@ -190,41 +173,18 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
     lines,
     rawLines,
     totals: totalsOf(lines),
-    prerequests: prerequests.map(({ id, month, submittedOn, notes }) => ({
-      id,
-      month,
-      submittedOn,
-      notes,
-    })),
-    approvals: approvals.map((item) => ({
-      id: item.id,
-      title: item.title,
-      description: item.description,
-      eventOn: item.eventOn,
-      status: item.status,
-      decisionNote: item.decisionNote,
-      requestedAt: item.requestedAt,
-      decidedAt: item.decidedAt,
-      editionId: item.editionId,
-    })),
+    prerequests,
+    approvals,
     expenses: expenses.map((item) => ({
-      id: item.id,
-      lineId: item.lineId,
+      ...item,
       lineName: lineName(item.lineId),
-      spentOn: item.spentOn,
-      amount: item.amount,
-      description: item.description,
-      supplier: item.supplier,
       approvalTitle: approvalTitle(item.approvalId),
     })),
     transfers: transfers.map((item) => ({
-      id: item.id,
+      ...item,
       fromLineName: lineName(item.fromLineId),
       toLineName: lineName(item.toLineId),
-      amount: item.amount,
-      reason: item.reason,
       approvalTitle: approvalTitle(item.approvalId),
-      createdAt: item.createdAt,
     })),
   };
 }

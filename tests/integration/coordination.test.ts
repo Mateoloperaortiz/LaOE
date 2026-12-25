@@ -283,7 +283,9 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
   await withdrawSpaceAs(actor(dir), pending);
   await withdrawSpaceAs(actor(dir), pending);
   expect(await releases(pending)).toHaveLength(1);
-  expect((await spaceBookingsFor(vp, true)).map((row) => row.id)).not.toContain(pending);
+  expect((await spaceBookingsFor(vp, { pendingOnly: true })).map((row) => row.id)).not.toContain(
+    pending,
+  );
   await expect(decideSpaceAs(actor(vp), pending, { decision: "APPROVED" })).rejects.toThrow(stale);
   await expect(cancelSpaceAs(actor(dir), pending)).rejects.toThrow(stale);
   expect(await recipientsOf(`espacio-liberado:${pending}`)).toEqual([vp]);
@@ -393,9 +395,9 @@ it("un cruce pendiente se cierra solo al cancelarse o moverse una actividad, sal
   const [pair] = await weeklyScheduleConflicts(f.dX, day);
   if (!pair) throw new Error("Falta el cruce");
   const id = await reportConflictAs(actor(f.dX), { day, pairKey: pair.pairKey, attempts });
-  expect((await reportedConflictsFor(f.vp, true)).map((r) => r.id)).toEqual([id]);
+  expect((await reportedConflictsFor(f.vp, { pendingOnly: true })).map((r) => r.id)).toEqual([id]);
   await cancelOccasionAs({ personId: null, ip: null }, f.oy, "Se canceló la actividad");
-  expect(await reportedConflictsFor(f.vp, true)).toEqual([]);
+  expect(await reportedConflictsFor(f.vp, { pendingOnly: true })).toEqual([]);
   const [closed] = await reportedConflictsFor(f.dX);
   expect(closed).toMatchObject({ id, resolvedById: null, resolution: null });
   expect(closed?.resolvedAt).toBeInstanceOf(Date);
@@ -433,7 +435,9 @@ it("un cruce pendiente se cierra solo al cancelarse o moverse una actividad, sal
     endsAt: local(new Date(+meetingEnd + 7200000)),
   });
   await drainOutbox();
-  expect((await reportedConflictsFor(f.vp, true)).map((r) => r.id)).not.toContain(boardCase);
+  expect((await reportedConflictsFor(f.vp, { pendingOnly: true })).map((r) => r.id)).not.toContain(
+    boardCase,
+  );
   expect(await recipientsOf(`cruce-cerrado:${boardCase}`)).toEqual([f.vp]);
 });
 

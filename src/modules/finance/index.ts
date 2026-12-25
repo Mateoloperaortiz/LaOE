@@ -13,6 +13,7 @@ export {
 } from "./domain/approvals";
 export {
   decideFinancialApprovalAs,
+  type FinancialApprovalView,
   pendingFinancialApprovals,
   proposalTitle,
   requestBudgetApprovalAs,
@@ -37,6 +38,7 @@ export {
 export {
   approveBudgetSchema,
   budgetLinesInputSchema,
+  MAX_BUDGET_LINES,
   sanctionBudgetSchema,
 } from "./domain/budgets";
 export {
@@ -54,6 +56,7 @@ export {
 } from "./domain/commands";
 export {
   CONTRACT_FILE_MAX_BYTES,
+  type ContractView,
   contractFileUrl,
   contractRequestSchema,
   contractStatusLabel,

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import type { listReservations } from "@/modules/inventory";
+import type { InventoryReservationView } from "@/modules/inventory";
 import type { returnAction } from "../actions";
 
-type ReservationView = Awaited<ReturnType<typeof listReservations>>[number];
-export type Reservation = Pick<ReservationView, "id" | "collectorId" | "lines"> & {
+export type Reservation = Pick<InventoryReservationView, "id" | "collectorId" | "lines"> & {
   status: "CONFIRMED" | "OUT";
 };
 export type Place = { location: string; box: string };

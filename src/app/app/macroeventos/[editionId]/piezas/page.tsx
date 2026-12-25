@@ -5,7 +5,7 @@ import { single } from "@/app/_lib/search";
 import { CreativeDetails } from "@/app/_ui/CreativeDetails";
 import { APPROVAL_TONE } from "@/app/_ui/event-approval";
 import { CreativeForm } from "@/app/admin/comites/[slug]/_ui/CreativeForm";
-import { listCreativeApprovals } from "@/modules/comms";
+import { type CreativeApprovalView, listCreativeApprovals } from "@/modules/comms";
 import { getMacroeventEdition } from "@/modules/events";
 import { requireActor } from "@/modules/identity";
 import { boardApprovalLabel } from "@/modules/people";
@@ -22,9 +22,7 @@ import { publishEditionPieceAction, submitEditionPieceAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-5900") };
 
-type Piece = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
-
-function PieceCard({ piece, editionId }: { piece: Piece; editionId: string }) {
+function PieceCard({ piece, editionId }: { piece: CreativeApprovalView; editionId: string }) {
   const [, record, recorded] = tList("T-5182");
   return (
     <article id={piece.id} className="grid min-w-0 gap-3 rounded-tarjeta bg-superficie p-4">

@@ -8,7 +8,6 @@ import {
   getMemberInventory,
   type MemberInventory,
   type MemberLoan,
-  type Reservation,
   withPendingLines,
 } from "@/app/_reads/member-inventory";
 import { outstandingText, statusLabel } from "@/app/_ui/reservation-status";
@@ -16,6 +15,8 @@ import type { Actor } from "@/modules/identity";
 import {
   cancelReservationAs,
   getInventoryContext,
+  INVENTORY_SOURCE_KINDS,
+  type InventoryReservationView,
   LOAN_PURPOSES,
   loanEnd,
   requestLoanApprovalAs,
@@ -38,7 +39,7 @@ import {
 } from "./model";
 
 const path = "/app/inventario";
-function reservationRow(row: Reservation): MobileRow {
+function reservationRow(row: InventoryReservationView): MobileRow {
   const detail = [
     `${formatDateTime(row.startsAt)} · ${formatDateTime(row.endsAt)}`,
     `${t("T-4323")}: ${row.requesterName}`,
@@ -111,7 +112,7 @@ function approvalRow(loan: MemberLoan): MobileRow {
   };
 }
 
-function ownSection(personId: string, mine: Reservation[]) {
+function ownSection(personId: string, mine: InventoryReservationView[]) {
   return {
     id: "own",
     title: t("T-4405"),
@@ -222,7 +223,7 @@ function parseMaterial(values: Record<string, string>) {
   const [kind, id, extra] = (values.source ?? "").split(":");
   const source = z
     .object({
-      sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]),
+      sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
       sourceId: z.string().min(1).max(80),
     })
     .safeParse({ sourceKind: kind, sourceId: id });

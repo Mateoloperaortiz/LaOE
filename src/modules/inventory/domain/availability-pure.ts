@@ -1,4 +1,5 @@
-import { type InventoryReservationView, isLiveReservation } from "./types";
+import type { inventoryReservationLine, inventoryReservationUnit } from "../schema";
+import { type InventoryItemView, type InventoryReservationView, isLiveReservation } from "./types";
 
 /** El fin de lo que no tiene fecha de regreso: la última que admite `Date`. */
 export const FOREVER = new Date(8640000000000000);
@@ -57,33 +58,16 @@ type ReservationAvailability = Pick<
   InventoryReservationView,
   "id" | "startsAt" | "endsAt" | "status"
 >;
-type LineAvailability = {
-  id: string;
-  reservationId: string;
-  itemId: string;
-  quantity: number;
-  returned: number;
-  lost: number;
-};
-type UnitAssignmentAvailability = {
-  lineId: string;
-  unitId: string;
-  returnedAt: Date | null;
-  lostAt: Date | null;
-};
-type ItemAvailability = {
-  id: string;
-  mode: "UNIT" | "QUANTITY";
-  total: number;
-  quarantined: number;
-};
-type UnitAvailability = { id: string; state: "AVAILABLE" | "QUARANTINED" | "LOST" };
+type LineAvailability = typeof inventoryReservationLine.$inferSelect;
+type UnitAssignment = Omit<typeof inventoryReservationUnit.$inferSelect, "id">;
+type ItemAvailability = Pick<InventoryItemView, "id" | "mode" | "total" | "quarantined">;
+type UnitAvailability = Pick<InventoryItemView["units"][number], "id" | "state">;
 
 /** Proyección de las reservas afectadas: informa el conflicto sin modificar lo confirmado. */
 export function conflictedReservationIds(
   reservations: readonly ReservationAvailability[],
   lines: readonly LineAvailability[],
-  assignments: readonly UnitAssignmentAvailability[],
+  assignments: readonly UnitAssignment[],
   items: readonly ItemAvailability[],
   units: readonly UnitAvailability[],
   now: Date,

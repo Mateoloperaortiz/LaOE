@@ -1,10 +1,8 @@
+import type { InventoryReservationView } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { Badge } from "@/shared/ui/Badge";
 
-type Reservation = {
-  status: "CONFIRMED" | "OUT" | "RETURNED" | "CANCELLED";
-  overdue: boolean;
-};
+type Reservation = Pick<InventoryReservationView, "status" | "overdue">;
 
 const LABELS = {
   CONFIRMED: "T-4327",

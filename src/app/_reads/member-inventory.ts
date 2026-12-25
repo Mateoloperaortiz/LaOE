@@ -3,7 +3,7 @@ import { inventoryRange } from "@/app/_lib/inventory-range";
 import { listEventApprovals } from "@/modules/finance";
 import {
   getAvailability,
-  type getInventoryContext,
+  type InventoryContext,
   isLiveReservation,
   listLoanApprovals,
   listReservations,
@@ -11,9 +11,6 @@ import {
 } from "@/modules/inventory";
 import { getPersonRecord, listAllCommittees, listInternalRoster } from "@/modules/people";
 import { utcToBogotaInput } from "@/shared/lib/dates";
-
-type InventoryContext = Awaited<ReturnType<typeof getInventoryContext>>;
-export type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
 
 export type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
 export type LoanSource = MemberInventory["sources"][number];
@@ -67,15 +64,11 @@ export async function getMemberInventory(
   ]);
   const sources = await loanSources(personId, context.sources);
   const ownApprovals = await listLoanApprovals({ requesterId: personId });
+  const live = reservations.filter(isLiveReservation);
   const inRange = range
-    ? reservations.filter(
-        (row) => isLiveReservation(row) && row.startsAt < range.end && row.endsAt > range.start,
-      )
+    ? live.filter((row) => row.startsAt < range.end && row.endsAt > range.start)
     : [];
-  const mine = reservations.filter(
-    (row) =>
-      isLiveReservation(row) && (row.requesterId === personId || row.collectorId === personId),
-  );
+  const mine = live.filter((row) => row.requesterId === personId || row.collectorId === personId);
   return {
     startsAt,
     endsAt,

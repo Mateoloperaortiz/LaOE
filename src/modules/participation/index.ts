@@ -126,7 +126,7 @@ export {
   listCommitteeRepresentation,
   recomputeCommitteeAssembly,
 } from "./domain/committee-assembly";
-export { listCommitteeViability } from "./domain/committee-viability";
+export { type CommitteeViability, listCommitteeViability } from "./domain/committee-viability";
 export { VIABILITY_ALERTS } from "./domain/committee-viability-pure";
 export {
   EVIDENCE_KEY_PATTERN,
@@ -245,9 +245,11 @@ export {
 } from "./domain/rewards";
 export { rotatingCodeAt, secondsUntilRotation } from "./domain/rotating-code-pure";
 export {
+  type ReportedConflictView,
   reportConflictAs,
   reportedConflictsFor,
   resolveConflictAs,
+  type ScheduleConflictView,
   weeklyScheduleConflicts,
 } from "./domain/schedule-conflicts";
 export { listCommitteeScores, listOccasionScores } from "./domain/scores";

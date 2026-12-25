@@ -5,11 +5,12 @@ import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { inventoryItem, inventoryUnit } from "../schema";
+import { inventoryItem, inventoryMode, inventoryUnit } from "../schema";
 import { idInput, lockManager } from "./access";
 import { FOREVER, peakReserved } from "./availability-pure";
 import { allocationsFor, busyUnitIds } from "./reads";
-import { INVENTORY_MODES } from "./types";
+
+export const INVENTORY_MODES = inventoryMode.enumValues;
 
 const fields = z.object({
   name: z.string().trim().min(2).max(160),

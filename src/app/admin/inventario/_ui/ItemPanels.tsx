@@ -1,4 +1,4 @@
-import type { readCatalog } from "@/modules/inventory";
+import type { InventoryItemView } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button, buttonClass } from "@/shared/ui/Button";
@@ -9,11 +9,10 @@ import { adjustStockAction, createItemAction, updateItemAction } from "../action
 import { ReasonField, UnitCheckboxes } from "./fields";
 import { INVENTORY_PATHS } from "./tabs";
 
-type Item = Awaited<ReturnType<typeof readCatalog>>[number];
-type ItemProps = { item: Item };
+type ItemProps = { item: InventoryItemView };
 
 /** Cómo se lleva la cuenta de un material: por unidad identificada o por cantidad. */
-export function modeLabel(mode: Item["mode"]): string {
+export function modeLabel(mode: InventoryItemView["mode"]): string {
   return t(mode === "UNIT" ? "T-4336" : "T-4337");
 }
 

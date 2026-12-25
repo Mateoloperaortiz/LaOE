@@ -249,6 +249,8 @@ export async function listContracts(filter: ContractFilter) {
   });
 }
 
+export type ContractView = Awaited<ReturnType<typeof listContracts>>[number];
+
 /** Decide la Presidencia o la VP Financiera titular, y queda con qué cargo. */
 async function contractSeat(
   exec: Executor,

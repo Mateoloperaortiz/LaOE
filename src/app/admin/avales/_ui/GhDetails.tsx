@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import type { GhReviewRubric } from "@/modules/people";
+import type { CandidacyApprovalView, GhReviewRubric, SanctionListRow } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { Fact, FactList } from "../../_kit/facts";
 import { GhReview } from "../gh/GhReview";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { Decision } from "./Decision";
-import type { CandidacyApproval, SanctionApproval } from "./rows";
 
 // Lo que decide la VP de Gestión Humana: postulaciones y faltas, con su rúbrica al lado.
 
@@ -16,7 +15,7 @@ export function CandidacyDetail({
   canDecide,
   notice,
 }: {
-  approval: CandidacyApproval;
+  approval: CandidacyApprovalView;
   rubric: GhReviewRubric | null;
   canDecide: boolean;
   notice: ReactNode;
@@ -52,7 +51,7 @@ export function SanctionDetail({
   canDecide,
   notice,
 }: {
-  approval: SanctionApproval;
+  approval: SanctionListRow;
   rubric: GhReviewRubric | null;
   canDecide: boolean;
   notice: ReactNode;

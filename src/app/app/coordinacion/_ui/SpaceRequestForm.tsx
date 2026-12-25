@@ -1,15 +1,15 @@
 import { createId } from "@paralleldrive/cuid2";
+import type { SpaceCatalogView } from "@/modules/inventory";
 import { tList } from "@/shared/copy";
 import { requestSpaceAction } from "../actions";
 import { LabeledText } from "./LabeledText";
-import type { Catalog } from "./SpaceCatalog";
 
 export function SpaceRequestForm({
   spaces,
   sources,
 }: {
-  spaces: Catalog["spaces"];
-  sources: Catalog["sources"];
+  spaces: SpaceCatalogView["spaces"];
+  sources: SpaceCatalogView["sources"];
 }) {
   const [title, space, logistics, starts, ends, purpose, send] = tList("T-5197");
   return (

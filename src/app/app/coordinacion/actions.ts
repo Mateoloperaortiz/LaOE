@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { type CommandActor, requireActorContext } from "@/app/_lib/actor";
+import { formBoardDecision } from "@/app/_lib/board-decision";
 import { formText } from "@/app/_lib/form";
 import { inventoryRange } from "@/app/_lib/inventory-range";
 import {
   addSpaceAs,
   cancelSpaceAs,
   decideSpaceAs,
+  INVENTORY_SOURCE_KINDS,
   requestSpaceAs,
   revokeSpaceAs,
   setSpaceActiveAs,
@@ -59,7 +61,7 @@ export async function requestSpaceAction(form: FormData) {
     return requestSpaceAs(actor, {
       id: formText(form, "id"),
       spaceId: formText(form, "space"),
-      sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]).parse(kind),
+      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(kind),
       sourceId: id ?? "",
       startsAt: range.start,
       endsAt: range.end,
@@ -69,10 +71,7 @@ export async function requestSpaceAction(form: FormData) {
 }
 export async function decideSpaceAction(form: FormData) {
   return submit(form, (actor) =>
-    decideSpaceAs(actor, formText(form, "id"), {
-      decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(form, "decision")),
-      note: formText(form, "note"),
-    }),
+    decideSpaceAs(actor, formText(form, "id"), formBoardDecision(form)),
   );
 }
 export async function withdrawSpaceAction(form: FormData) {

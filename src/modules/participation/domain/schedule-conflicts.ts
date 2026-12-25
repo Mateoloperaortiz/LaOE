@@ -209,6 +209,8 @@ export async function weeklyScheduleConflicts(personId: string, day: string, now
   }));
 }
 
+export type ScheduleConflictView = Awaited<ReturnType<typeof weeklyScheduleConflicts>>[number];
+
 type ConflictRow = typeof scheduleConflict.$inferSelect;
 
 /** El intervalo vigente de una actividad del cruce, o `null` si se canceló o se quitó. */
@@ -428,7 +430,7 @@ export function resolveConflictAs(actor: Actor, id: string, raw: string, now = n
 
 export async function reportedConflictsFor(
   personId: string,
-  pendingOnly = false,
+  { pendingOnly = false } = {},
   now = new Date(),
 ) {
   const exec = getDb();
@@ -461,3 +463,5 @@ export async function reportedConflictsFor(
     resolvedByName: people.get(r.resolvedById ?? "")?.fullName,
   }));
 }
+
+export type ReportedConflictView = Awaited<ReturnType<typeof reportedConflictsFor>>[number];

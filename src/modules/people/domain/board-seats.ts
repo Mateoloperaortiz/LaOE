@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
-import { appointment, membership, person } from "../schema";
+import { appointment, membership, person, type SeatAuthority } from "../schema";
 import { OPERATING_STATUSES } from "./access-pure";
 
 // Quién decide por un cargo de la junta (ADR-195): quien tiene el nombramiento en el término vigente y
@@ -23,9 +23,6 @@ export type BoardSeat = (typeof BOARD_SEATS)[number];
 export function isBoardSeat(kind: string): kind is BoardSeat {
   return BOARD_SEATS.some((seat) => seat === kind);
 }
-
-/** Cómo decide: como titular del cargo o como Presidencia que suple a una VP ausente. */
-export type SeatAuthority = "HOLDER" | "PRESIDENCY";
 
 /** Las personas con ese nombramiento en el término y la membresía activa u honoraria. */
 async function operatingHolders(

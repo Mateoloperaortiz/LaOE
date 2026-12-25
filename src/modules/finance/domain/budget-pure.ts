@@ -1,3 +1,5 @@
+import type { budgetApproval } from "../schema";
+
 // Presupuesto del comité sin I/O (ADR-059, ADR-060): disponible por rubro, totales, sanción por
 // presentación tardía y la clave del mes de un gasto. Lo comprometido por las compras aprobadas sin
 // pago descuenta el disponible (ADR-207).
@@ -36,7 +38,8 @@ interface LineLike {
   sortOrder: number;
 }
 
-interface ExpenseLike {
+/** Lo que un rubro gasta, o lo que le aparta una compra aprobada. */
+interface LineAmount {
   lineId: string;
   amount: number;
 }
@@ -44,12 +47,6 @@ interface ExpenseLike {
 interface TransferLike {
   fromLineId: string;
   toLineId: string;
-  amount: number;
-}
-
-/** Lo que aparta una compra aprobada, sin pago y sin anular. */
-interface CommittedLike {
-  lineId: string;
   amount: number;
 }
 
@@ -78,20 +75,16 @@ export interface BudgetTotals {
  * que la reasignación pendiente (ADR-199).
  */
 export function committedOf(
-  rows: readonly {
-    status: string;
-    expenseId: string | null;
-    cancellation: string | null;
-    proposal: { kind: string; lineId?: string; amount?: number };
-  }[],
-): CommittedLike[] {
+  rows: readonly Pick<
+    typeof budgetApproval.$inferSelect,
+    "status" | "expenseId" | "cancellation" | "proposal"
+  >[],
+): LineAmount[] {
   return rows.flatMap((row) =>
     row.status === "APPROVED" &&
     row.expenseId === null &&
     row.cancellation === null &&
-    row.proposal.kind === "PURCHASE" &&
-    row.proposal.lineId !== undefined &&
-    row.proposal.amount !== undefined
+    row.proposal.kind === "PURCHASE"
       ? [{ lineId: row.proposal.lineId, amount: row.proposal.amount }]
       : [],
   );
@@ -116,10 +109,10 @@ export function sanctioned(assigned: number, percent: number): number {
  */
 export function summarizeLines(
   lines: readonly LineLike[],
-  expenses: readonly ExpenseLike[],
+  expenses: readonly LineAmount[],
   transfers: readonly TransferLike[],
   sanctionPercent = 0,
-  committed: readonly CommittedLike[] = [],
+  committed: readonly LineAmount[] = [],
 ): LineSummary[] {
   return [...lines]
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"))
@@ -145,10 +138,10 @@ export function summarizeLines(
 export function availableOf(
   lineId: string,
   lines: readonly LineLike[],
-  expenses: readonly ExpenseLike[],
+  expenses: readonly LineAmount[],
   transfers: readonly TransferLike[],
   sanctionPercent = 0,
-  committed: readonly CommittedLike[] = [],
+  committed: readonly LineAmount[] = [],
 ): number {
   return (
     summarizeLines(lines, expenses, transfers, sanctionPercent, committed).find(

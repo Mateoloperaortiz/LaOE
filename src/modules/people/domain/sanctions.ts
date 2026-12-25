@@ -448,7 +448,7 @@ export async function listExpulsionWarnings(
   return warned;
 }
 
-interface SanctionListRow extends SanctionView {
+export interface SanctionListRow extends SanctionView {
   personName: string;
   issuedByName: string | null;
 }

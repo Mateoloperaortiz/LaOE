@@ -1,5 +1,5 @@
 import { bookingActions } from "@/app/_reads/coordination";
-import { SPACE_BOOKING_RELEASES, type spaceBookingsFor } from "@/modules/inventory";
+import { SPACE_BOOKING_RELEASES, type SpaceBookingView } from "@/modules/inventory";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -11,14 +11,12 @@ import {
 } from "../actions";
 import { LabeledText } from "./LabeledText";
 
-type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
-
 export function SpaceBooking({
   booking,
   personId,
   manager,
 }: {
-  booking: Booking;
+  booking: SpaceBookingView;
   personId: string;
   manager: boolean;
 }) {
@@ -60,7 +58,7 @@ function BookingActions({
   booking,
   can,
 }: {
-  booking: Booking;
+  booking: SpaceBookingView;
   can: ReturnType<typeof bookingActions>;
 }) {
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
