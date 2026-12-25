@@ -1245,7 +1245,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     code: "T-639",
     order: "FILTERS",
     positions: { todos: 0, cumplen: 1, "no-cumplen": 2, ajustados: 3 },
-    copies: ["src/app/admin/asambleas/page.tsx"],
+    copies: ["src/app/admin/asambleas/_ui/Compliance.tsx"],
   },
   {
     code: "T-721",
@@ -1700,7 +1700,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/asambleas/page.tsx",
+      file: "src/app/admin/asambleas/_ui/Compliance.tsx",
       order: "FILTERS",
       code: "T-639",
       own: true,
