@@ -1,6 +1,6 @@
 # ADR-184: Egresados con acceso
 
-- Estado: Aceptada (2026-11-13)
+- Estado: Aceptada (2026-11-13); enmendada por ADR-224
 - Fecha: 2026-11-13
 - Enmienda: ADR-051 (quién recibe el enlace de la junta), ADR-034 (qué depura una baja)
 - Relacionadas: ADR-030, ADR-048, ADR-085, ADR-164, plan maestro del rediseño §7 (ola 5) y decisión abierta 8
@@ -39,3 +39,7 @@ Dos datos pesan en el «con qué»:
 - **El actor lleva `access`.** `Actor.access` es `MEMBER` o `ALUMNI`. Las pruebas que arman un actor a mano lo llevan.
 - **Lo que la baja depura en otros módulos no cambia.** Una suscripción push que el egresado registre antes de que corra el evento de su baja se borra con ella, y la vuelve a registrar.
 - **Pendiente con la junta.** Que la política de datos incluya a los egresados y que la junta acepte emitir enlaces para ellos (contenido pendiente).
+
+## Enmienda (2026-12-25, ADR-224)
+
+El guard que la decisión nombra como `getMemberActor` se llama `requireMemberActor` desde [ADR-224](ADR-224-un-solo-lugar-para-cada-cosa.md) regla 3. Hace lo mismo.

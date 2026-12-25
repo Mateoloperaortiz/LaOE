@@ -1,6 +1,6 @@
 # ADR-083: Lo compartido no vive en la carpeta de una pantalla
 
-- Estado: Aceptada
+- Estado: Aceptada (enmendada por ADR-224)
 - Fecha: 2026-09-19
 - Relacionadas: ADR-011, ADR-017, ADR-020, ADR-058, ADR-080, ADR-082
 - Enmienda: ADR-017 (registro de recursos y navegación del admin)
@@ -38,3 +38,7 @@ Cinco piezas que usa medio código vivían en un lugar que no les correspondía,
 - Quedan sin tocar, a propósito, tres desfases `-05:00` escritos a mano (`people/domain/honorary.ts`, `participation/domain/occasions.ts` y `Wordle.tsx`): cambiarlos es tocar cómo se calcula el fin de un término, y eso no entra en una mudanza.
 - Los documentos de ADR anteriores que nombran las rutas viejas de la autorización (ADR-011, ADR-036, ADR-058) no se editan: esta ADR dice dónde quedaron. `05-acceso.md`, que es documento vivo, sí se actualiza.
 - No cambia comportamiento, pantallas ni textos.
+
+## Enmienda (2026-12-25, ADR-224)
+
+Regla 7: lo que comparten varias rutas vivía en `src/app/_lib/` o en `src/app/_authz/`. [ADR-224](ADR-224-un-solo-lugar-para-cada-cosa.md) regla 2 suma `src/app/_reads/`, para las lecturas que juntan varios módulos y usan la web y la app móvil, y su regla 1 suma `lo-comun-no-entra-a-pantallas` en `.dependency-cruiser.cjs`: `src/app/_*` y la API móvil no importan de la carpeta de una pantalla, salvo sus acciones y el registro y la navegación del kit del admin.

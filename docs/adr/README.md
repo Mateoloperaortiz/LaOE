@@ -19,6 +19,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 | [ADR-221](ADR-221-revision-asistida-de-avales-de-gh.md) | Revisión asistida de avales de GH | Propuesta |
 | [ADR-222](ADR-222-formacion-de-mercadeo.md) | Formación de Mercadeo | Propuesta |
 | [ADR-223](ADR-223-avales-por-edicion.md) | Avales por edición de macroevento | Propuesta |
+| [ADR-224](ADR-224-un-solo-lugar-para-cada-cosa.md) | Un solo lugar para cada cosa: las reglas que deja la limpieza general del código | Propuesta |
 | [ADR-217](ADR-217-todas-las-pantallas-de-tableta.md) | Todas las pantallas de Mi OE en tabletas | Aceptada |
 | [ADR-216](ADR-216-diseno-exclusivo-de-tableta.md) | Diseño exclusivo de iPad y tabletas Android | Aceptada (enmendada por ADR-217) |
 | [ADR-215](ADR-215-agenda-y-operacion-en-tabletas.md) | Agenda y operación en tabletas | Aceptada |
@@ -52,7 +53,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 | [ADR-187](ADR-187-la-entrada-externa-y-la-inscripcion-por-la-api.md) | La entrada externa y la inscripción por la API | Aceptada |
 | [ADR-186](ADR-186-oportunidades-de-los-aliados.md) | Oportunidades de los aliados | Aceptada |
 | [ADR-185](ADR-185-padrinos.md) | Padrinos | Aceptada |
-| [ADR-184](ADR-184-egresados-con-acceso.md) | Egresados con acceso | Aceptada |
+| [ADR-184](ADR-184-egresados-con-acceso.md) | Egresados con acceso | Aceptada (enmendada por ADR-224) |
 | [ADR-183](ADR-183-escala-de-las-olas-en-vivo.md) | La escala de las olas en vivo | Aceptada |
 | [ADR-182](ADR-182-registro-sin-senal.md) | El registro sin señal | Aceptada |
 | [ADR-181](ADR-181-the-games-en-vivo-y-pantallas-de-presentacion.md) | The Games en vivo y las pantallas de presentación | Aceptada |
@@ -107,15 +108,15 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 | [ADR-130](ADR-130-fotos-privadas-en-mi-oe.md) | Fotos privadas en Mi OE y carga reanudable de DÍAS 2026 | Aceptada |
 | [ADR-129](ADR-129-reglas-de-consolidacion-del-decimoseptimo-ciclo.md) | Reglas de consolidación del decimoséptimo ciclo del refactor | Aceptada |
 | [ADR-128](ADR-128-reglas-de-correccion-del-decimosexto-ciclo.md) | Reglas de corrección del decimosexto ciclo del refactor | Aceptada (enmendada por ADR-129) |
-| [ADR-127](ADR-127-reglas-de-correccion-del-decimoquinto-ciclo.md) | Reglas de corrección del decimoquinto ciclo del refactor | Aceptada (enmendada por ADR-128 y ADR-129) |
+| [ADR-127](ADR-127-reglas-de-correccion-del-decimoquinto-ciclo.md) | Reglas de corrección del decimoquinto ciclo del refactor | Aceptada (enmendada por ADR-128, ADR-129 y ADR-224) |
 | [ADR-126](ADR-126-reglas-de-las-etiquetas-por-valor-del-decimocuarto-ciclo.md) | Reglas de las etiquetas por valor del decimocuarto ciclo del refactor | Aceptada (enmendada por ADR-128) |
 | [ADR-125](ADR-125-reglas-de-la-interfaz-de-los-modulos-del-decimotercer-ciclo.md) | Reglas de la interfaz pública de los módulos del decimotercer ciclo del refactor | Aceptada (enmendada por ADR-127) |
 | [ADR-124](ADR-124-reglas-de-la-base-de-pruebas-del-duodecimo-ciclo.md) | Reglas de la base de pruebas del duodécimo ciclo del refactor | Aceptada (enmendada por ADR-127, ADR-128 y ADR-140) |
 | [ADR-123](ADR-123-reglas-de-verificacion-y-correccion-del-undecimo-ciclo.md) | Reglas de verificación y corrección del undécimo ciclo del refactor | Aceptada (enmendada por ADR-127, ADR-129 y ADR-195) |
-| [ADR-122](ADR-122-reglas-de-alcance-y-correccion-del-decimo-ciclo.md) | Reglas de alcance y corrección del décimo ciclo del refactor | Aceptada (enmendada por ADR-123 y ADR-195) |
+| [ADR-122](ADR-122-reglas-de-alcance-y-correccion-del-decimo-ciclo.md) | Reglas de alcance y corrección del décimo ciclo del refactor | Aceptada (enmendada por ADR-123, ADR-195 y ADR-224) |
 | [ADR-121](ADR-121-reglas-de-estructura-y-pruebas-del-noveno-ciclo.md) | Reglas de estructura y pruebas del noveno ciclo del refactor | Aceptada (enmendada por ADR-122 y ADR-123) |
 | [ADR-120](ADR-120-reglas-de-correccion-del-octavo-ciclo.md) | Reglas de corrección del octavo ciclo del refactor | Aceptada (enmendada por ADR-121, ADR-122, ADR-123, ADR-127 y ADR-129) |
-| [ADR-119](ADR-119-reglas-de-estructura-y-robustez-del-septimo-ciclo.md) | Reglas de estructura y robustez del séptimo ciclo del refactor | Aceptada (enmendada por ADR-120, ADR-123, ADR-124, ADR-125, ADR-127, ADR-129 y ADR-131); enmendada por ADR-144 |
+| [ADR-119](ADR-119-reglas-de-estructura-y-robustez-del-septimo-ciclo.md) | Reglas de estructura y robustez del séptimo ciclo del refactor | Aceptada (enmendada por ADR-120, ADR-123, ADR-124, ADR-125, ADR-127, ADR-129 y ADR-131); enmendada por ADR-144 y ADR-224 |
 | [ADR-118](ADR-118-reglas-de-correccion-del-sexto-ciclo.md) | Reglas de corrección del sexto ciclo del refactor | Aceptada (enmendada por ADR-119, ADR-120, ADR-121, ADR-122, ADR-123 y ADR-127); enmendada por ADR-144 |
 | [ADR-117](ADR-117-db-release-comprueba-que-el-diario-quedo-aplicado.md) | `db:release` comprueba que el diario de migraciones quedó aplicado | Aceptada |
 | [ADR-116](ADR-116-reglas-de-correccion-privacidad-y-permisos.md) | Reglas de corrección, privacidad y permisos del quinto ciclo del refactor | Aceptada (enmendada por ADR-118, ADR-119, ADR-120, ADR-121, ADR-123, ADR-124 y ADR-131); enmendada por ADR-144 y ADR-196 |
@@ -151,8 +152,8 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 | [ADR-086](ADR-086-copy-paisa-y-parchado.md) | Copy paisa y parchado | Aceptada (enmendada por ADR-138) |
 | [ADR-085](ADR-085-plataforma-oe-digital-un-backend-y-frontends-delgados.md) | Plataforma OE Digital: un backend y frontends delgados | Aceptada (enmendada por ADR-090) |
 | [ADR-084](ADR-084-catalogo-tipado-de-eventos-de-dominio.md) | Catálogo tipado de eventos de dominio | Aceptada |
-| [ADR-083](ADR-083-lo-compartido-no-vive-en-la-carpeta-de-una-pantalla.md) | Lo compartido no vive en la carpeta de una pantalla | Aceptada |
-| [ADR-082](ADR-082-un-kit-para-las-server-actions-y-auditoria-con-ip.md) | Un kit para las server actions, y la auditoría siempre con IP | Aceptada (enmendada por ADR-114, ADR-116 y ADR-121) |
+| [ADR-083](ADR-083-lo-compartido-no-vive-en-la-carpeta-de-una-pantalla.md) | Lo compartido no vive en la carpeta de una pantalla | Aceptada (enmendada por ADR-224) |
+| [ADR-082](ADR-082-un-kit-para-las-server-actions-y-auditoria-con-ip.md) | Un kit para las server actions, y la auditoría siempre con IP | Aceptada (enmendada por ADR-114, ADR-116, ADR-121 y ADR-224) |
 | [ADR-081](ADR-081-el-catalogo-de-textos-no-viaja-entero-al-navegador.md) | El catálogo de textos no viaja entero al navegador | Aceptada (enmendada por ADR-126) |
 | [ADR-080](ADR-080-la-arquitectura-documentada-es-la-del-codigo.md) | La arquitectura documentada es la del código | Aceptada (enmendada por ADR-110 y ADR-125) |
 | [ADR-079](ADR-079-limites-de-espera-y-esquema-verificado-desde-el-esquema.md) | Ninguna espera es indefinida, y lo que se verifica sale de su fuente | Aceptada (enmendada por ADR-117, ADR-118 y ADR-119) |
