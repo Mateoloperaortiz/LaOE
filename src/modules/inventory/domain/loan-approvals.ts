@@ -30,6 +30,8 @@ const lineSchema = z.object({
   itemId: idInput,
   quantity: z.number().int().positive().max(10000),
 });
+/** Los materiales de un préstamo: los mismos topes al pedir el aval y al reservar con él. */
+export const loanLinesSchema = z.array(lineSchema).min(1).max(100);
 const requestSchema = z.object({
   id: z.cuid2(),
   sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
@@ -44,7 +46,7 @@ const requestSchema = z.object({
   minutes: z.string().trim().min(3).max(6000),
   supportingRecord: z.string().trim().max(2000).default(""),
   lateReason: z.string().trim().max(2000).default(""),
-  lines: z.array(lineSchema).min(1).max(100),
+  lines: loanLinesSchema,
 });
 type LoanRequest = z.input<typeof requestSchema>;
 type LoanInput = z.output<typeof requestSchema>;
@@ -240,7 +242,8 @@ export function loanEnd({ purpose, endsAt }: { purpose: LoanPurpose; endsAt: Dat
   return new Date(endsAt.getTime() - (purpose === "OTHER" ? 0 : 1));
 }
 
-async function consumedQuantities(approvalId: string, exec: Executor) {
+/** Lo que al aval le queda por reservar de cada línea. */
+export async function remainingLoanLines(approval: LoanApproval, exec: Executor = getDb()) {
   const used = await exec
     .select({
       itemId: inventoryReservationLine.itemId,
@@ -253,12 +256,16 @@ async function consumedQuantities(approvalId: string, exec: Executor) {
     )
     .where(
       and(
-        eq(inventoryReservation.approvalId, approvalId),
+        eq(inventoryReservation.approvalId, approval.id),
         ne(inventoryReservation.status, "CANCELLED"),
       ),
     )
     .groupBy(inventoryReservationLine.itemId);
-  return new Map(used.map((line) => [line.itemId, line.quantity]));
+  const usedByItem = new Map(used.map((line) => [line.itemId, line.quantity]));
+  return approval.lines.map((line) => ({
+    ...line,
+    remaining: line.quantity - (usedByItem.get(line.itemId) ?? 0),
+  }));
 }
 
 /**
@@ -296,18 +303,9 @@ export async function assertWithinLoan(
   approval: LoanApproval,
   lines: RequestLine[],
 ): Promise<void> {
-  const used = await consumedQuantities(approval.id, ctx.tx);
-  for (const requested of lines) {
-    const limit = approval.lines.find((line) => line.itemId === requested.itemId)?.quantity ?? 0;
-    if (requested.quantity > limit - (used.get(requested.itemId) ?? 0))
+  const left = await remainingLoanLines(approval, ctx.tx);
+  for (const { itemId, quantity } of lines) {
+    if (quantity > (left.find((line) => line.itemId === itemId)?.remaining ?? 0))
       throw new DomainError(t("T-5192"));
   }
-}
-
-export async function remainingLoanLines(approval: LoanApproval) {
-  const used = await consumedQuantities(approval.id, getDb());
-  return approval.lines.map((line) => ({
-    ...line,
-    remaining: line.quantity - (used.get(line.itemId) ?? 0),
-  }));
 }

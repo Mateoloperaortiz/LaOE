@@ -19,7 +19,12 @@ import {
 } from "../schema";
 import { assertManager, getInventoryContext, grantedSource, idInput, lockActors } from "./access";
 import { lockItems } from "./catalog";
-import { assertWithinLoan, lockApprovedLoan, orderedLines } from "./loan-approvals";
+import {
+  assertWithinLoan,
+  loanLinesSchema,
+  lockApprovedLoan,
+  orderedLines,
+} from "./loan-approvals";
 import { pickUnits } from "./stock";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
@@ -34,15 +39,7 @@ const reserveSchema = sourceSchema.extend({
   startsAt: z.iso.datetime({ offset: true }),
   endsAt: z.iso.datetime({ offset: true }),
   collectorId: idInput.optional(),
-  lines: z
-    .array(
-      z.object({
-        itemId: idInput,
-        quantity: z.number().int().min(1).max(10000),
-      }),
-    )
-    .min(1)
-    .max(100),
+  lines: loanLinesSchema,
 });
 const cancelSchema = z.object({
   reservationId: idInput,
