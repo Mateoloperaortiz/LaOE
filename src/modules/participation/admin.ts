@@ -82,6 +82,7 @@ import {
   type OccasionListRow,
   occasionInputSchema,
 } from "./domain/occasions";
+import { contactOf, nameOf } from "./domain/person-names";
 import { type Board, peopleBoards } from "./domain/rankings";
 import type { GamerRankingMetric } from "./gamer-types";
 import { occasionApproval, sportScoreMode } from "./schema";
@@ -482,8 +483,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
       total: result.total,
       rows: result.rows.map((row) => ({
         ...row,
-        personName: people.get(row.personId)?.fullName?.trim() ?? "",
-        email: people.get(row.personId)?.email ?? "",
+        ...contactOf(people, row.personId),
         termCode: termCode.get(row.termId) ?? "",
       })),
     };
@@ -955,7 +955,7 @@ async function claimViews(rows: RewardClaimRow[]): Promise<RewardClaimView[]> {
   const people = await getPeopleByIds(rows.map((row) => row.personId));
   return rows.map((row) => ({
     ...row,
-    personName: people.get(row.personId)?.fullName?.trim() ?? "",
+    personName: nameOf(people, row.personId),
   }));
 }
 

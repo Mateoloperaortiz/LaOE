@@ -21,6 +21,7 @@ import type {
   CheckInSource,
   CheckInStatus,
 } from "./check-in-pure";
+import { contactOf, nameOf } from "./person-names";
 import { getPresenceStreak } from "./presence-streak";
 
 /** Reconocimientos propios: no incluye clasificaciones ni nombres de otras personas. */
@@ -41,15 +42,6 @@ export async function listPresenceHistoryFor(personId: string) {
 }
 
 // Lecturas planas para los exportes CSV (ADR-035): con nombre y correo, solo para ADMIN.
-
-type People = Awaited<ReturnType<typeof getPeopleByIds>>;
-
-const nameOf = (people: People, id: string) => people.get(id)?.fullName.trim() ?? "";
-
-const contactOf = (people: People, id: string) => ({
-  personName: nameOf(people, id),
-  email: people.get(id)?.email ?? "",
-});
 
 export interface CheckInExportRow {
   id: string;

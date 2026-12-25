@@ -11,6 +11,7 @@ import { atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { applause } from "../schema";
 import { dayKeyFor, GAMIFICATION_TIMEZONE } from "./gamification-pure";
+import { nameOf } from "./person-names";
 
 // Aplausos entre miembros de un comité (ADR-176): un mensaje corto a alguien del mismo comité en el
 // semestre, hasta cinco al día. Quien lo recibe siempre lo ve; en el muro solo sale si los dos tienen
@@ -112,8 +113,8 @@ async function withNames(
   const people = await getPeopleByIds(rows.flatMap((row) => [row.fromPersonId, row.toPersonId]));
   return rows.map((row) => ({
     ...row,
-    fromName: people.get(row.fromPersonId)?.fullName?.trim() ?? "",
-    toName: people.get(row.toPersonId)?.fullName?.trim() ?? "",
+    fromName: nameOf(people, row.fromPersonId),
+    toName: nameOf(people, row.toPersonId),
   }));
 }
 
