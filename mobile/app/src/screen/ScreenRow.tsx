@@ -19,8 +19,9 @@ const featuredTones = {
   action: "#fff",
   icon: "#fff",
 };
+type Tones = typeof featuredTones;
 
-function useTones(featured: boolean): typeof featuredTones {
+function useTones(featured: boolean): Tones {
   const c = useColors();
   if (featured) return featuredTones;
   return {
@@ -32,26 +33,27 @@ function useTones(featured: boolean): typeof featuredTones {
     icon: c.muted,
   };
 }
-type Tones = ReturnType<typeof useTones>;
 
 const isOnboarding = (row: Row) => row.action?.id === "onboarding";
 
 /** Las filas seguidas de una sección forman una sola tarjeta; las de la agenda van sueltas. */
 function rowStyle({ row, section, first, last }: RowLine, surface: string, border: string) {
   const alone = section.id === "agenda";
-  const top = first || alone ? 18 : 0;
-  const bottom = last || alone ? 18 : 0;
+  const opensCard = first || alone;
+  const closesCard = last || alone;
+  const top = opensCard ? 18 : 0;
+  const bottom = closesCard ? 18 : 0;
   return {
     backgroundColor: surface,
     paddingTop: row.primary ? 0 : 16,
     paddingBottom: 16,
     paddingHorizontal: 18,
-    marginBottom: bottom ? 14 : 0,
+    marginBottom: closesCard ? 14 : 0,
     borderTopLeftRadius: top,
     borderTopRightRadius: top,
     borderBottomLeftRadius: bottom,
     borderBottomRightRadius: bottom,
-    borderBottomWidth: bottom || section.id === "next" || isOnboarding(row) ? 0 : 1,
+    borderBottomWidth: closesCard || section.id === "next" || isOnboarding(row) ? 0 : 1,
     borderBottomColor: border,
     gap: 8,
   };
