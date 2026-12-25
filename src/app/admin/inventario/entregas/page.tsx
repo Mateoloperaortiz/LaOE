@@ -1,6 +1,6 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
-import { listReservations, readCatalog } from "@/modules/inventory";
+import { isLiveReservation, listReservations, readCatalog } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -24,7 +24,7 @@ export default async function EntregasPage({
     listReservations(session.personId),
     readCatalog(),
   ]);
-  const operable = reservations.filter((row) => row.status === "CONFIRMED" || row.status === "OUT");
+  const operable = reservations.filter(isLiveReservation);
   const selected = reservations.find((row) => row.id === single(query.reserva));
   const places = Object.fromEntries(
     items.map((item) => [item.id, { location: item.location, box: item.box }]),
@@ -45,7 +45,7 @@ export default async function EntregasPage({
       {selected ? (
         <>
           <ReservationSummary reservation={selected} />
-          {selected.status === "CONFIRMED" || selected.status === "OUT" ? (
+          {isLiveReservation(selected) ? (
             <HandoverConsole
               reservation={{
                 id: selected.id,

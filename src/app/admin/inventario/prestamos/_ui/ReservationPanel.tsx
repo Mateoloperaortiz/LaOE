@@ -8,7 +8,7 @@ import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, TextInput } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { Fact } from "../../../_kit/facts";
-import { reservationTone, statusLabel } from "../../_ui/estado";
+import { outstandingText, reservationTone, statusLabel } from "../../_ui/estado";
 import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
 import { INVENTORY_PATHS } from "../../_ui/tabs";
 import { cancelReservationAction, writeOffAction } from "../../actions";
@@ -39,9 +39,7 @@ export function ReservationPanel({ reservation }: { reservation: Reservation }) 
         {reservation.lines.map((line) => (
           <li key={line.id}>
             {line.quantity} × {line.itemName}
-            {reservation.status === "OUT" && line.outstanding > 0
-              ? ` · ${t("T-4377")}: ${line.outstanding}`
-              : ""}
+            {outstandingText(reservation, line)}
           </li>
         ))}
       </ul>

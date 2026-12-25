@@ -69,6 +69,7 @@ export const referIncidentAs = (actor: Actor, input: { incidentId: string }) =>
 export {
   decideLoanApprovalAs,
   listLoanApprovals,
+  loanEnd,
   remainingLoanLines,
   requestLoanApprovalAs,
 } from "./domain/loan-approvals";
@@ -84,4 +85,4 @@ export {
   spaceCatalogFor,
   withdrawSpaceAs,
 } from "./domain/spaces";
-export { LOAN_PURPOSES } from "./domain/types";
+export { isLiveReservation, LOAN_PURPOSES } from "./domain/types";

@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
+import { refreshDeliveries } from "@/app/_lib/inventory-refresh";
 import { checkoutAs, returnAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { mobileJson, mobileWriter } from "../../_lib/access";
-import { deliveryPath, mayDeliver, refreshDeliveries } from "../../_lib/field-operations";
+import { deliveryPath, mayDeliver } from "../../_lib/field-operations";
 
 const id = z.string().min(1).max(160);
 const common = { reservationId: id, requestId: z.string().min(8).max(160) };

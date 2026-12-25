@@ -1,4 +1,4 @@
-import { reservationTone, statusLabel } from "@/app/admin/inventario/_ui/estado";
+import { outstandingText, reservationTone, statusLabel } from "@/app/admin/inventario/_ui/estado";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { Badge } from "@/shared/ui/Badge";
@@ -25,9 +25,7 @@ export function ReservationCard({ row, own }: { row: Reservation; own: boolean }
         {row.lines.map((line) => (
           <li key={line.id}>
             {line.quantity} × {line.itemName}
-            {row.status === "OUT" && line.outstanding > 0
-              ? ` · ${t("T-4377")}: ${line.outstanding}`
-              : ""}
+            {outstandingText(row, line)}
           </li>
         ))}
       </ul>

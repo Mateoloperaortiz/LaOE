@@ -17,6 +17,14 @@ export function statusLabel(row: Reservation): string {
   return t(row.status === "OUT" && row.overdue ? "T-4331" : LABELS[row.status]);
 }
 
+/** Lo que sigue afuera de una línea en préstamo, para decirlo detrás del material. */
+export function outstandingText(
+  { status }: Pick<Reservation, "status">,
+  { outstanding }: { outstanding: number },
+): string {
+  return status === "OUT" && outstanding > 0 ? ` · ${t("T-4377")}: ${outstanding}` : "";
+}
+
 export function reservationTone(row: Reservation): "error" | "info" | "exito" | "neutral" {
   if (row.status === "OUT") return row.overdue ? "error" : "info";
   if (row.status === "CONFIRMED") return "exito";

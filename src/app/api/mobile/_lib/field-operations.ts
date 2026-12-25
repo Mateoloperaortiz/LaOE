@@ -1,9 +1,10 @@
-import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
+import { refreshDeliveries } from "@/app/_lib/inventory-refresh";
 import { statusLabel } from "@/app/admin/inventario/_ui/estado";
 import { type Actor, canOperate } from "@/modules/identity";
 import {
   getInventoryContext,
+  isLiveReservation,
   listReservations,
   readCatalog,
   recordIncidentAs,
@@ -28,11 +29,6 @@ export const deliveryPath = "/admin/inventario/entregas";
 const deliveryLink = (id: string) => `${deliveryPath}?reserva=${encodeURIComponent(id)}`;
 export async function mayDeliver(actor: Actor) {
   return canOperate(actor) && (await getInventoryContext(actor.personId)).canOperate;
-}
-export function refreshDeliveries() {
-  revalidatePath("/admin/inventario", "layout");
-  revalidatePath("/admin/campo");
-  revalidatePath("/app", "layout");
 }
 
 type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
@@ -62,7 +58,7 @@ async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> 
   const selected = reservations.find((row) => row.id === id);
   const title = t("T-4301");
   if (!selected) {
-    const operable = reservations.filter((r) => r.status === "CONFIRMED" || r.status === "OUT");
+    const operable = reservations.filter(isLiveReservation);
     return {
       title,
       subtitle: t("T-4382"),
@@ -91,7 +87,7 @@ async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> 
       },
     ],
   };
-  if (selected.status === "CONFIRMED" || selected.status === "OUT") {
+  if (isLiveReservation(selected)) {
     screen.delivery = {
       scope: actor.personId,
       id: selected.id,

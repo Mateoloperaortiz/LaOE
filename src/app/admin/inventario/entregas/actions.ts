@@ -1,11 +1,11 @@
 "use server";
 
 import "server-only";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { rejectionMessage } from "@/app/_lib/action";
 import { formText } from "@/app/_lib/form";
+import { refreshDeliveries } from "@/app/_lib/inventory-refresh";
 import { withQuery } from "@/app/_lib/search";
 import { checkoutAs, recordIncidentAs, returnAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
@@ -15,12 +15,6 @@ import { t } from "@/shared/copy";
 
 const PATH = "/admin/inventario/entregas";
 
-function refresh() {
-  revalidatePath("/admin/inventario", "layout");
-  revalidatePath("/admin/campo");
-  revalidatePath("/app", "layout");
-}
-
 async function movement(
   work: () => Promise<unknown>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -29,7 +23,7 @@ async function movement(
   } catch (error) {
     return { ok: false, error: rejectionMessage(error, t("T-4357")) };
   }
-  refresh();
+  refreshDeliveries();
   return { ok: true };
 }
 
