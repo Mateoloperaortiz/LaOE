@@ -36,6 +36,7 @@ import {
   type GhPlannedActivity,
   type GhPlannedRow,
   type GhSnapshot,
+  hasConflicts,
   kindFor,
   legacyKey,
   planGhImport,
@@ -229,10 +230,7 @@ interface ImportBatch {
 function requireReviewedPlan(plan: GhPlan, manifest: GhManifest, options: GhApplyOptions) {
   if (plan.planHash !== options.planHash)
     throw new GhImportError("Cambió la vista previa; regenerala antes de aplicar");
-  if (
-    plan.ruleChanges.some((r) => r.action === "BLOCKED") ||
-    plan.activities.some((a) => a.action === "BLOCKED")
-  )
+  if (hasConflicts(plan))
     throw new GhImportError("Hay conflictos de actividades, reglas o cierre del término");
   if (plan.summary.rowsBlocked && !options.skipBlocked)
     throw new GhImportError(

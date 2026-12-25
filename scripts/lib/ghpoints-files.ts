@@ -3,8 +3,6 @@ import path from "node:path";
 import { GhImportError, type GhManifest } from "./ghpoints-plan";
 import { sha256 } from "./sha256";
 
-export { sha256 };
-
 function contentTypeOf(file: string) {
   if (file.endsWith(".xlsx"))
     return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

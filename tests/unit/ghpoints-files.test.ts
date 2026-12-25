@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadGhEvidence, sha256 } from "../../scripts/lib/ghpoints-files";
+import { loadGhEvidence } from "../../scripts/lib/ghpoints-files";
+import { sha256 } from "../../scripts/lib/sha256";
 
 let directory: string, root: string;
 beforeEach(async () => {
