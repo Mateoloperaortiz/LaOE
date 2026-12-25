@@ -324,9 +324,8 @@ async function writeRowCommittees(
       ctx,
       personId,
       termId,
-      committees.map(({ committeeId, roleCode, roles, slug }) => ({
+      committees.map(({ committeeId, roles, slug }) => ({
         committeeId,
-        roleCode,
         roles: roles.map((role) => ({ roleCode: role.roleCode, coDirector: role.coDirector })),
         transferredIn: row.transferSlug === slug,
       })),

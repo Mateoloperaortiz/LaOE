@@ -64,7 +64,9 @@ describe("cambiar los comités exige una membresía vigente", () => {
     await endMembershipAs(gh, personId, LEAVING);
 
     await expect(
-      setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roleCode: "GENERAL" }]),
+      setCommitteeMembershipsAs(gh, personId, termId, [
+        { committeeId: a3, roles: [{ roleCode: "GENERAL" }] },
+      ]),
     ).rejects.toThrow(new DomainError(t("T-3246"), "committeeId"));
 
     expect(await liveCommittees(personId)).toEqual([]);
@@ -94,7 +96,9 @@ describe("cambiar los comités exige una membresía vigente", () => {
     const { termId, a3, gh, personId } = await scene();
     const held = await holdCommand(gh, (ctx) => endMembership(ctx, personId, LEAVING));
     const { during, after } = await heldThenSettled(held, () =>
-      setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roleCode: "GENERAL" }]),
+      setCommitteeMembershipsAs(gh, personId, termId, [
+        { committeeId: a3, roles: [{ roleCode: "GENERAL" }] },
+      ]),
     );
 
     expect(during).toBe("hizo cola");
@@ -110,7 +114,7 @@ describe("cambiar los comités exige una membresía vigente", () => {
     const { termId, a3, pixel, gh, personId } = await scene();
     const held = await holdCommand(gh, (ctx) =>
       setCommitteeMemberships(ctx, personId, termId, [
-        { committeeId: a3, roleCode: "GENERAL" },
+        { committeeId: a3, roles: [{ roleCode: "GENERAL" }] },
         { committeeId: pixel },
       ]),
     );

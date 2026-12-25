@@ -11,6 +11,7 @@ import {
   committeeRolesLabel,
   getRosterPreview,
   HEADER_ALIASES,
+  MEMBER_ROLE,
   membershipStatusLabel,
   type PreviewRow,
   ROSTER_COLUMNS,
@@ -82,18 +83,12 @@ function ColumnMapping({ preview }: { preview: RosterPreview }) {
 function committeesText(row: PreviewRow): string {
   return (row.committees ?? [])
     .map((item) => {
-      const rolesText =
-        item.roles.length > 0
-          ? committeeRolesLabel(
-              item.roles.map((role) => ({
-                roleCode: role.roleCode,
-                roleLabel: role.newLabel ?? role.roleCode,
-                coDirector: role.coDirector,
-              })),
-              item.roleCode,
-            )
-          : (item.newRoleLabel ?? item.roleCode);
-      return `${item.name} · ${rolesText}`;
+      const roles = item.roles.map((role) => ({
+        roleCode: role.roleCode,
+        roleLabel: role.newLabel ?? role.roleCode,
+        coDirector: role.coDirector,
+      }));
+      return `${item.name} · ${committeeRolesLabel(roles, MEMBER_ROLE)}`;
     })
     .join(", ");
 }

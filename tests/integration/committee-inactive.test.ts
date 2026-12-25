@@ -65,8 +65,8 @@ describe("comité desactivado", () => {
     const staying = await seedVeteran("queda@eafit.edu.co");
     await seedCommitteeMembership(staying, sos, termId);
     await seedCommitteeMembership(staying, a3, termId);
-    const inA3 = { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false };
-    const inSos = { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false };
+    const inA3 = { committeeId: a3, transferredIn: false };
+    const inSos = { committeeId: sos, transferredIn: false };
 
     // Conservarla no es entrar: la lista repite lo que ya estaba abierto.
     await runCommand(SYSTEM_ACTOR, (ctx) =>

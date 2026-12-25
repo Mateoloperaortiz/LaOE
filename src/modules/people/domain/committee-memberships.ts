@@ -12,16 +12,16 @@ import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { committee, committeeMembership, committeeRole, membership } from "../schema";
 import type { MembershipStatus } from "./access-pure";
-import { MEMBER_ROLE, type RoleView, rolesKey } from "./committee-direction-pure";
+import { type RoleView, rolesKey } from "./committee-direction-pure";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
   type CommitteeMembershipRef,
   type LiveRole,
   listLiveRolesByMembership,
+  normalizeRoles,
   type RoleAssignmentInput,
   replaceRoles,
   roleAssignmentInputSchema,
-  rolesFromInput,
 } from "./committee-role-assignments";
 import { liveCommitteeMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf, type Override } from "./inhabilities";
@@ -34,8 +34,6 @@ import { lockMembershipCycle } from "./wallet-member";
 
 export const committeeMembershipInputSchema = z.object({
   committeeId: z.string().trim().min(1),
-  /** Cargo suelto (ADR-029), para quien todavía manda uno solo; si viene `roles`, manda `roles`. */
-  roleCode: z.string().trim().min(1).max(40).default(MEMBER_ROLE),
   roles: z.array(roleAssignmentInputSchema).default([]),
   transferredIn: z.boolean().default(false),
 });
@@ -379,7 +377,7 @@ function wantedCommittees(rows: CommitteeMembershipInput[]): WantedCommittees {
       row.committeeId,
       {
         transferredIn: row.transferredIn ?? false,
-        roles: rolesFromInput(row.roleCode, row.roles),
+        roles: normalizeRoles(row.roles ?? []),
       },
     ]),
   );

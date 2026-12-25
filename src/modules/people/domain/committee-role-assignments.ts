@@ -85,17 +85,6 @@ export function normalizeRoles(roles: RoleAssignmentLike[]): RoleAssignmentInput
   return [...byCode.values()];
 }
 
-/** Compatibilidad con el cargo suelto de ADR-029: si viene la lista, manda la lista. */
-export function rolesFromInput(
-  roleCode: string | undefined,
-  roles: RoleAssignmentLike[] | undefined,
-): RoleAssignmentInput[] {
-  if (roles && roles.length > 0) {
-    return normalizeRoles(roles);
-  }
-  return roleCode ? normalizeRoles([{ roleCode }]) : [];
-}
-
 interface RolesChange {
   changed: boolean;
   before: RoleAssignmentInput[];

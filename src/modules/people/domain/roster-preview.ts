@@ -81,7 +81,6 @@ const previewRowSchema = z.object({
         committeeId: z.string(),
         slug: z.string(),
         name: z.string(),
-        roleCode: z.string(),
         roles: z
           .array(
             z.object({
@@ -91,7 +90,6 @@ const previewRowSchema = z.object({
             }),
           )
           .default([]),
-        newRoleLabel: z.string().optional(),
       }),
     )
     .optional(),

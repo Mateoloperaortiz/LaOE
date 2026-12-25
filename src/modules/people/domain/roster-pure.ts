@@ -1,7 +1,6 @@
 import { t, tList } from "@/shared/copy";
 import { type CopyValues, fillCopy } from "@/shared/copy/format";
 import type { MembershipStatus } from "./access-pure";
-import { MEMBER_ROLE } from "./committee-direction-pure";
 import type { CommitteeStatus } from "./committees";
 import {
   documentTypeSchema,
@@ -92,12 +91,8 @@ export interface ParsedCommittee {
   committeeId: string;
   slug: string;
   name: string;
-  /** Cargo principal: el primero que ya está en el catálogo o, si ninguno está, el primero. */
-  roleCode: string;
   /** Todos los cargos de la persona en ese comité, titulares o codirecciones (ADR-058). */
   roles: ParsedRole[];
-  /** Cargo que no está en el catálogo: se crea al aplicar (T-486). */
-  newRoleLabel?: string;
 }
 
 export interface ParsedRole {
@@ -440,16 +435,7 @@ function readCommittees(row: ValidatedRow, context: RowContext): void {
       roleColumn === undefined
         ? heldRoles(current, target.slug)
         : (assigned.get(target.slug) ?? []).map((item) => resolveRole(row, item, catalog.roles));
-    const main = roles.find((role) => !role.newLabel) ?? roles[0];
-    const newRoleLabel = roles.find((role) => role.newLabel)?.newLabel;
-    return {
-      committeeId: target.id,
-      slug: target.slug,
-      name: target.name,
-      roleCode: main?.roleCode ?? MEMBER_ROLE,
-      roles,
-      ...(newRoleLabel !== undefined ? { newRoleLabel } : {}),
-    };
+    return { committeeId: target.id, slug: target.slug, name: target.name, roles };
   });
 }
 

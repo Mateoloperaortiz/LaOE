@@ -218,7 +218,7 @@ describe("validación por fila", () => {
       ["Nueva;Persona;nueva@eafit.edu.co;;Derecho;A3;2026-2;JUNTA"],
       ROSTER_HEADER.split(";CARGO")[0],
     );
-    expect(board.rows[0]?.committees?.[0]?.roleCode).toBe("MIEMBRO");
+    expect(board.rows[0]?.committees?.[0]?.roles).toEqual([]);
     expect(
       validate(["Nueva;Persona;nueva@eafit.edu.co;;Derecho;A3;2026-2;GRADUADO;"]).rows[0]
         ?.errors[0],
@@ -286,8 +286,7 @@ describe("validación por fila", () => {
     expect(isa?.warnings).toHaveLength(2);
     expect(isa?.probation).toBe(true);
     expect(isa?.committees?.[0]).toMatchObject({
-      roleCode: "TESORERIA",
-      newRoleLabel: "Tesorería",
+      roles: [{ roleCode: "TESORERIA", coDirector: false, newLabel: "Tesorería" }],
     });
     expect(result.missingTerms).toEqual(["2019-1"]);
     expect(result.unknownRoles).toEqual(["Tesorería"]);
@@ -443,7 +442,6 @@ describe("los comités que una fila le deja escritos a la persona", () => {
       committeeId: "c-a3",
       slug: "a3",
       name: "A3",
-      roleCode: "GENERAL",
       roles: [{ roleCode: "GENERAL", coDirector: false }],
     },
   ];
