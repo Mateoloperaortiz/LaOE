@@ -69,9 +69,7 @@ export function setMailTransportsForTests(replacement: MailTransports | undefine
 
 /**
  * Correos que ese proveedor aceptó hoy, transaccionales y de campaña por igual. «Hoy» es el día del
- * proveedor, que no es el de la zona de la app (ADR-121), y un correo es del día en que salió:
- * `sentAt`, la hora que le dio quien lo envió. Es la única cuenta: la usan el lote de una campaña,
- * la elección de transporte de lo transaccional y la pantalla del cupo.
+ * proveedor, que no es el de la zona de la app (ADR-121).
  */
 export async function sentTodayVia(
   provider: string,
@@ -93,27 +91,110 @@ async function attempt(transport: MailTransport, mail: MailMessage): Promise<Sen
   return { status: "SENT", provider: transport.name, providerId: id, error: null };
 }
 
+/**
+ * El texto del error de un proveedor, sin las direcciones que nombre. El error entero no se registra:
+ * su mensaje y su traza traen ese mismo texto sin filtrar.
+ */
+function providerErrorText(error: unknown): string {
+  return withoutAddresses(error instanceof Error ? error.message : String(error));
+}
+
+function failed(transport: MailTransport, error: unknown): SendReceipt {
+  return {
+    status: "FAILED",
+    provider: transport.name,
+    providerId: null,
+    error: providerErrorText(error),
+  };
+}
+
 /** Lo más largo que Resend admite como clave de idempotencia. */
 const PROVIDER_KEY_MAX = 256;
 
 /**
- * La clave de idempotencia con la que un correo llega al proveedor (ADR-116): el entorno, la clave
- * con la que queda registrado y la persona, que es lo que hace único a su `message`. Es la misma en
- * cada intento, así que el proveedor que la entiende descarta el reenvío del correo que ya aceptó y
- * cuyo registro no se alcanzó a guardar. El entorno es el host de `APP_URL`: dos entornos que
- * compartan la cuenta del proveedor, o una base restaurada de otro, no comparten claves. Si no cabe
- * en lo que el proveedor admite va su huella, que es igual de estable.
+ * La clave de idempotencia ante el proveedor (ADR-116): la misma en cada intento, para que descarte el
+ * reenvío de un correo que aceptó y no se alcanzó a registrar. Lleva el host de `APP_URL` porque dos
+ * entornos pueden compartir la cuenta del proveedor.
  */
 function providerKey(personId: string, dedupeKey: string): string {
   const key = `${new URL(getEnv().APP_URL).host}/${dedupeKey}/${personId}`;
   return key.length <= PROVIDER_KEY_MAX ? key : createHash("sha256").update(key).digest("hex");
 }
 
+/**
+ * Deja el intento en `message` y avisa en el registro si falló. Se escribe con la persona retenida y
+ * recién ahora, con el proveedor ya de vuelta: mientras el correo viaja no se ocupa una conexión, y de
+ * quien se anonimizó entretanto no queda nada (ADR-120). Responde el id del mensaje, o `null` si no lo
+ * escribió.
+ */
+async function recordAttempt(
+  email: { personId: string; subject: string; campaignId?: string },
+  receipt: SendReceipt,
+  dedupeKey: string | null,
+  sentAt: Date | null,
+): Promise<string | null> {
+  const { personId, subject, campaignId } = email;
+  const { status, provider, providerId, error } = receipt;
+  const messageId = await unlessAnonymized(personId, (tx) =>
+    recordMessage(
+      {
+        personId,
+        channel: "EMAIL",
+        kind: campaignId ? "CAMPAIGN" : "TRANSACTIONAL",
+        campaignId: campaignId ?? null,
+        subject,
+        status,
+        provider,
+        providerId,
+        error,
+        dedupeKey,
+        sentAt,
+      },
+      tx,
+    ),
+  );
+  if (status === "FAILED") {
+    // A la persona se la nombra por su id, no por su dirección: este aviso también lo dispara quien
+    // pide un código sin sesión con el correo de un miembro (ADR-114).
+    logger.error(
+      { personId, provider, error },
+      campaignId ? "correo de campaña no enviado" : "correo no enviado",
+    );
+  }
+  return messageId;
+}
+
+/** Por Resend mientras le quede cupo del día; si se le agota, por el de desbordamiento. */
+async function attemptWithOverflow(mail: MailMessage, now: Date): Promise<SendReceipt> {
+  const { primary, overflow } = getTransports();
+  if (!overflow) {
+    return attempt(primary, mail).catch((error) => failed(primary, error));
+  }
+  const route = chooseRoute(
+    await sentTodayVia(primary.name, now),
+    getEnv().RESEND_DAILY_LIMIT,
+    true,
+  );
+  if (route === "primary") {
+    try {
+      return await attempt(primary, mail);
+    } catch (error) {
+      if (!(error instanceof QuotaExceededError)) {
+        return failed(primary, error);
+      }
+      logger.warn(
+        { error: providerErrorText(error) },
+        "correo: cuota de Resend agotada, sale por SES",
+      );
+    }
+  }
+  return attempt(overflow, mail).catch((error) => failed(overflow, error));
+}
+
 interface TransactionalOptions {
   /**
-   * Con clave, un segundo intento para la misma persona no vuelve a mandar (handlers reintentados) y
-   * responde con lo que dejó registrado el primero, sea un envío o un rechazo. Con ella el correo lleva
-   * además su clave de idempotencia al proveedor; sin ella no lleva ninguna.
+   * Con clave, un segundo intento para la misma persona no vuelve a mandar y responde con lo que dejó
+   * registrado el primero, sea un envío o un rechazo; y el correo lleva su clave de idempotencia.
    */
   dedupeKey?: string;
 }
@@ -121,119 +202,46 @@ interface TransactionalOptions {
 export async function sendTransactionalEmail(
   email: TransactionalEmail,
   now = new Date(),
-  options: TransactionalOptions = {},
+  { dedupeKey }: TransactionalOptions = {},
 ): Promise<SendReceipt> {
-  if (options.dedupeKey) {
-    const recorded = await findRecordedMessage(email.personId, options.dedupeKey);
+  if (dedupeKey) {
+    const recorded = await findRecordedMessage(email.personId, dedupeKey);
     if (recorded) {
-      return {
-        status: recorded.status,
-        provider: recorded.provider,
-        providerId: recorded.providerId,
-        error: recorded.error,
-      };
+      const { status, provider, providerId, error } = recorded;
+      return { status, provider, providerId, error };
     }
   }
-  // La clave del proveedor sale solo de la clave del registro. El tipo no deja que quien llama la pase;
-  // si aun así viene en el objeto, no viaja.
+  // El tipo no deja que quien llama pase la clave del proveedor; si aun así viene en el objeto, no viaja.
   const { idempotencyKey: _slipped, ...outgoing } = email as MailMessage;
-  const mail: MailMessage = options.dedupeKey
-    ? { ...outgoing, idempotencyKey: providerKey(email.personId, options.dedupeKey) }
+  const mail: MailMessage = dedupeKey
+    ? { ...outgoing, idempotencyKey: providerKey(email.personId, dedupeKey) }
     : outgoing;
-  const { primary, overflow } = getTransports();
-  const route = chooseRoute(
-    overflow ? await sentTodayVia(primary.name, now) : 0,
-    getEnv().RESEND_DAILY_LIMIT,
-    overflow !== null,
+  const receipt = await attemptWithOverflow(mail, now);
+  await recordAttempt(
+    { personId: email.personId, subject: email.subject },
+    receipt,
+    dedupeKey ?? null,
+    receipt.status === "SENT" ? now : null,
   );
-  let receipt: SendReceipt;
-  try {
-    receipt = await attempt(route === "overflow" && overflow ? overflow : primary, mail);
-  } catch (error) {
-    if (error instanceof QuotaExceededError && overflow && route === "primary") {
-      logger.warn(
-        { error: providerErrorText(error) },
-        "correo: cuota de Resend agotada, sale por SES",
-      );
-      try {
-        receipt = await attempt(overflow, mail);
-      } catch (overflowError) {
-        receipt = failed(overflow.name, overflowError);
-      }
-    } else {
-      receipt = failed(route === "overflow" && overflow ? overflow.name : primary.name, error);
-    }
-  }
-  // El registro se escribe con la persona retenida y no se escribe si ya fue anonimizada (ADR-120):
-  // la limpieza de `person.anonymized` corre una sola vez, y lo que se registre después queda para
-  // siempre a nombre de alguien anonimizado. Va por la transacción del candado, después de que el
-  // proveedor respondió: quien envía desde un request, como el código de ingreso, no retiene una
-  // conexión mientras el correo viaja ni pide dos para registrar.
-  await unlessAnonymized(email.personId, (tx) =>
-    recordMessage(
-      {
-        personId: email.personId,
-        channel: "EMAIL",
-        kind: "TRANSACTIONAL",
-        subject: email.subject,
-        status: receipt.status,
-        provider: receipt.provider,
-        providerId: receipt.providerId,
-        error: receipt.error,
-        dedupeKey: options.dedupeKey ?? null,
-        sentAt: receipt.status === "SENT" ? now : null,
-      },
-      tx,
-    ),
-  );
-  if (receipt.status === "FAILED") {
-    // A la persona se la nombra por su id, no por su dirección: este aviso también lo dispara quien
-    // pide un código sin sesión con el correo de un miembro (ADR-114).
-    logger.error(
-      { personId: email.personId, provider: receipt.provider, error: receipt.error },
-      "correo no enviado",
-    );
-  }
   return receipt;
 }
 
-/**
- * El texto del error de un proveedor, sin las direcciones que nombre: es lo único del error que
- * llega al registro y a `message.error`. El error entero no se registra, porque su mensaje y su
- * traza traen ese mismo texto sin filtrar.
- */
-function providerErrorText(error: unknown): string {
-  return withoutAddresses(error instanceof Error ? error.message : String(error));
-}
+// Campañas (ADR-038): siempre por el transporte de desbordamiento cuando existe; si no, por el
+// primario. Cuando salen por Resend comparten su cupo diario con lo transaccional y le dejan un margen.
 
-function failed(provider: string, error: unknown): SendReceipt {
-  return { status: "FAILED", provider, providerId: null, error: providerErrorText(error) };
-}
-
-// Campañas (ADR-038): siempre por el transporte de desbordamiento (SES) cuando existe; si no, por
-// el primario (consola en local). Cada envío queda en `message` con su campaña y con una clave por
-// campaña y persona, y quien ya la tiene no recibe otro (ADR-115). Cuando salen por Resend
-// comparten su cupo diario con lo transaccional y le dejan un margen.
-
-/** El transporte por el que sale una campaña. */
 function campaignTransport(): MailTransport {
   const { primary, overflow } = getTransports();
   return overflow ?? primary;
 }
 
-/** De los transportes, solo Resend tiene un cupo diario que cuidar acá: `RESEND_DAILY_LIMIT`. */
-function hasDailyQuota(transport: MailTransport): boolean {
-  return transport.name === "resend";
-}
-
-/** El nombre del proveedor por el que sale una campaña: el del cupo y el del corte. */
+/** El proveedor por el que salen las campañas: el del cupo y el del corte. */
 export function campaignProvider(): string {
   return campaignTransport().name;
 }
 
-/** El cupo del día del proveedor por el que salen las campañas, o `null` si acá no lleva uno. */
+/** El cupo del día de ese proveedor, o `null` si acá no lleva uno: solo lo lleva Resend. */
 export function campaignDailyLimit(): number | null {
-  return hasDailyQuota(campaignTransport()) ? getEnv().RESEND_DAILY_LIMIT : null;
+  return campaignProvider() === "resend" ? getEnv().RESEND_DAILY_LIMIT : null;
 }
 
 export interface CampaignQuota {
@@ -243,10 +251,7 @@ export interface CampaignQuota {
   ceiling: number;
 }
 
-/**
- * El cupo que rige hoy para las campañas, o `null` si salen por un transporte sin cupo diario. El
- * tope es `RESEND_DAILY_LIMIT` menos el margen de `campaigns.transactionalReserve`.
- */
+/** El cupo que rige hoy para las campañas, o `null` si salen por un transporte sin cupo diario. */
 export async function campaignQuota(): Promise<CampaignQuota | null> {
   const limit = campaignDailyLimit();
   if (limit === null) {
@@ -262,9 +267,8 @@ export async function campaignQuota(): Promise<CampaignQuota | null> {
 export const QUOTA_CUT_KEY = "campaigns.quotaCut";
 
 /**
- * Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Ya no se escribe: se lee,
- * para que el corte que dejó la versión anterior siga rigiendo después de desplegar. Y como esa versión
- * no lee la clave de hoy, volver a ella no pide tocar la base.
+ * Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Se lee para que ese corte
+ * siga rigiendo, y nunca se escribe.
  */
 export const LEGACY_QUOTA_CUT_KEY = "campaigns.quotaExhaustedAt";
 
@@ -280,27 +284,19 @@ export async function storedQuotaCut(options: { fresh: boolean }): Promise<Quota
   return latestQuotaCut(readQuotaCut(stored, timeZone), readQuotaCut(legacy, timeZone));
 }
 
-/**
- * El corte que a esa hora detiene los lotes, o `null` si no hay. Es del proveedor que rechazó: no
- * depende de que ese proveedor tenga un cupo diario que contar acá.
- */
+/** El corte que a esa hora detiene los lotes, tenga o no el proveedor un cupo diario que contar acá. */
 export async function campaignQuotaCut(now: Date): Promise<QuotaCut | null> {
   return quotaCutInEffect(await storedQuotaCut({ fresh: false }), campaignProvider(), now);
 }
 
-/**
- * Deja escrito el corte de un rechazo por cuota: el proveedor, la causa, la hora del lote que lo
- * recibió y hasta cuándo dura según esa causa. Se decide bajo el candado de la clave, y un corte no
- * se acorta: solo lo reemplaza uno que termina después, también si el que rige lo dejó una versión
- * anterior en su clave.
- */
+/** Escribe el corte de un rechazo por cuota. Se decide bajo el candado de la clave, y un corte no se acorta. */
 export async function markCampaignQuotaExhausted(
   deferral: CampaignDeferral,
   at: Date,
 ): Promise<void> {
   const timeZone = getEnv().APP_TIMEZONE;
   const cut = quotaCutFor(deferral, at, timeZone);
-  // El de antes se lee fuera del candado: esta versión no lo escribe.
+  // Fuera del candado: esta versión no lo escribe.
   const legacy = readQuotaCut(await readConfigNow(LEGACY_QUOTA_CUT_KEY), timeZone);
   await reviseConfig(SYSTEM_ACTOR, QUOTA_CUT_KEY, (current) =>
     quotaCutReplaces(latestQuotaCut(readQuotaCut(current, timeZone), legacy), cut)
@@ -309,8 +305,7 @@ export async function markCampaignQuotaExhausted(
   );
 }
 
-interface CampaignEmail extends OutgoingMail {
-  personId: string;
+export interface CampaignEmail extends TransactionalEmail {
   campaignId: string;
 }
 
@@ -360,12 +355,9 @@ export async function recordedCampaignEmail(
 }
 
 /**
- * Envía el correo de una campaña a una persona y lo registra. Si ya hay un registro de esa campaña
- * para esa persona no envía nada y responde con él, sea de un envío o de un rechazo. Si el
- * proveedor lo rechaza por cuota no registra nada y responde que queda para después. No corre
- * dentro de una transacción: mientras el proveedor responde no hay conexión ocupada. El correo
- * lleva al proveedor su clave de idempotencia, por campaña y persona. El registro se escribe con la
- * persona retenida; si se anonimizó con el correo en vuelo responde sin mensaje.
+ * Si ya hay un registro de esa campaña para esa persona no envía nada y responde con él (ADR-115). Si el
+ * proveedor rechaza por cuota no registra nada y responde que queda para después. No corre dentro de
+ * una transacción: mientras el proveedor responde no hay conexión ocupada.
  */
 export async function sendCampaignEmail(
   email: CampaignEmail,
@@ -393,40 +385,13 @@ export async function sendCampaignEmail(
         retryAfterMs: error.retryAfterMs,
       };
     }
-    receipt = failed(transport.name, error);
+    receipt = failed(transport, error);
   }
   const sentAt = receipt.status === "SENT" ? now : null;
-  // Con la persona retenida, como el transaccional: de quien se anonimizó con el correo en vuelo no
-  // se escribe nada, y su destinatario queda con lo que respondió el proveedor y sin mensaje. El
-  // candado se toma recién ahora, con el proveedor ya de vuelta.
-  const messageId = await unlessAnonymized(email.personId, (tx) =>
-    recordMessage(
-      {
-        personId: email.personId,
-        channel: "EMAIL",
-        kind: "CAMPAIGN",
-        campaignId: email.campaignId,
-        subject: email.subject,
-        status: receipt.status,
-        provider: receipt.provider,
-        providerId: receipt.providerId,
-        error: receipt.error,
-        dedupeKey,
-        sentAt,
-      },
-      tx,
-    ),
-  );
-  if (receipt.status === "FAILED") {
-    // Como el transaccional: a la persona se la nombra por su id, no por su dirección.
-    logger.error(
-      { personId: email.personId, provider: receipt.provider, error: receipt.error },
-      "correo de campaña no enviado",
-    );
-  }
+  const messageId = await recordAttempt(email, receipt, dedupeKey, sentAt);
   if (messageId === null) {
-    // Otro lote lo registró mientras este enviaba: el registro es uno solo y de él sale el resultado.
-    // Si no hay ninguno es que la persona se anonimizó: sigue con lo que respondió el proveedor.
+    // Otro lote lo registró mientras este enviaba. Si no hay ningún registro es que la persona se
+    // anonimizó: sigue con lo que respondió el proveedor.
     const winner = await findRecordedMessage(email.personId, dedupeKey);
     if (winner) {
       return receiptOf(winner);

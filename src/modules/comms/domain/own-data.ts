@@ -2,23 +2,14 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { OWN_DATA_QUERY_LIMIT, ownDataCollections } from "@/shared/lib/own-data";
 import { campaignRecipient, inboxItem, message, pushDelivery } from "../schema";
+import { messageViewColumns } from "./messages";
 
 /** El historial propio usa su tope declarado, independiente de la pestaña de cien mensajes. */
 export async function collectOwnCommsData(personId: string) {
   const db = getDb();
   const [messages, campaignRecipients, pushDeliveries, inbox] = await Promise.all([
     db
-      .select({
-        id: message.id,
-        channel: message.channel,
-        kind: message.kind,
-        subject: message.subject,
-        status: message.status,
-        provider: message.provider,
-        campaignId: message.campaignId,
-        sentAt: message.sentAt,
-        createdAt: message.createdAt,
-      })
+      .select(messageViewColumns)
       .from(message)
       .where(eq(message.personId, personId))
       .orderBy(desc(message.createdAt), desc(message.id))

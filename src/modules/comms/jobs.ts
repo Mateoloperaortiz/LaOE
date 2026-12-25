@@ -24,7 +24,7 @@ import { purgeIfMembershipEnded } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { renderHtml, renderPlain } from "@/shared/copy/render";
-import { runCampaignTick } from "./domain/campaigns";
+import { runCampaignTick } from "./domain/campaign-batch";
 import {
   emailPermanenceOutcome,
   pushAccessGrantIssued,

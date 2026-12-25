@@ -69,22 +69,22 @@ export async function listTemplateOptions(): Promise<Array<{ id: string; name: s
     .orderBy(asc(emailTemplate.name));
 }
 
+function rejectTakenSlug(error: unknown): never {
+  if (isUniqueViolation(error, "email_template_slug_unique")) {
+    throw new DomainError(t("T-1122"), "slug");
+  }
+  throw error;
+}
+
 export async function createTemplate(
   ctx: CommandContext,
   input: TemplateInput,
 ): Promise<{ id: string }> {
-  let row: { id: string } | undefined;
-  try {
-    [row] = await ctx.tx
-      .insert(emailTemplate)
-      .values({ ...input, createdById: ctx.actor.personId })
-      .returning({ id: emailTemplate.id });
-  } catch (error) {
-    if (isUniqueViolation(error, "email_template_slug_unique")) {
-      throw new DomainError(t("T-1122"), "slug");
-    }
-    throw error;
-  }
+  const [row] = await ctx.tx
+    .insert(emailTemplate)
+    .values({ ...input, createdById: ctx.actor.personId })
+    .returning({ id: emailTemplate.id })
+    .catch(rejectTakenSlug);
   if (!row) {
     throw new Error("No se pudo crear la plantilla");
   }
@@ -106,14 +106,11 @@ export async function updateTemplate(
   if (!before) {
     throw new DomainError(t("T-032"));
   }
-  try {
-    await ctx.tx.update(emailTemplate).set(input).where(eq(emailTemplate.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "email_template_slug_unique")) {
-      throw new DomainError(t("T-1122"), "slug");
-    }
-    throw error;
-  }
+  await ctx.tx
+    .update(emailTemplate)
+    .set(input)
+    .where(eq(emailTemplate.id, id))
+    .catch(rejectTakenSlug);
   await ctx.audit({
     action: "email-template.updated",
     entityType: "email_template",
@@ -150,17 +147,12 @@ export function renderEmail(
   return { subject, html, text, preview };
 }
 
-interface CommitteeIndex {
-  /** Comités del término vigente por persona, con sus nombres. */
-  byPerson: Map<string, string[]>;
-}
-
-/** Comités del término vigente por persona, para la variable {comités}. */
-export async function loadCommitteeIndex(personIds: string[]): Promise<CommitteeIndex> {
+/** Los comités del término vigente de cada persona, para la variable {comités}. */
+export async function loadCommitteeIndex(personIds: string[]): Promise<Map<string, string[]>> {
   const term = await getCurrentTerm();
   const byPerson = new Map<string, string[]>();
   if (!term || personIds.length === 0) {
-    return { byPerson };
+    return byPerson;
   }
   const wanted = new Set(personIds);
   const rows = (await listTermCommitteeMembers(term.id)).filter(
@@ -180,7 +172,7 @@ export async function loadCommitteeIndex(personIds: string[]): Promise<Committee
     }
     byPerson.set(row.personId, list);
   }
-  return { byPerson };
+  return byPerson;
 }
 
 export function valuesFor(
@@ -207,26 +199,21 @@ export async function previewTemplateFor(
   if (!template) {
     return null;
   }
-  const refs = await listMailingRefs([personId]);
-  const ref = refs.get(personId);
+  const ref = (await listMailingRefs([personId])).get(personId);
   if (!ref) {
     return null;
   }
-  const [{ byPerson }, term] = await Promise.all([
-    loadCommitteeIndex([personId]),
-    getCurrentTerm(),
-  ]);
+  const [committees, term] = await Promise.all([loadCommitteeIndex([personId]), getCurrentTerm()]);
   return renderEmail(
     template,
-    valuesFor(ref, byPerson.get(personId) ?? [], term?.code ?? ""),
+    valuesFor(ref, committees.get(personId) ?? [], term?.code ?? ""),
     `${getEnv().APP_URL}/baja/ejemplo`,
   );
 }
 
 /**
- * "Enviarme una prueba": la plantilla al correo del actor por el mailer transaccional, asunto con
- * T-209. Responde con lo que contestó el proveedor (ADR-118): `sent` solo es cierto si aceptó el
- * correo, y solo entonces queda la auditoría de la prueba enviada. El rechazo queda en `message`.
+ * "Enviarme una prueba": la plantilla al correo del actor. `sent` y la auditoría dependen de que el
+ * proveedor haya aceptado el correo (ADR-118); el rechazo queda en `message`.
  */
 export async function sendTemplateTestAs(
   actor: Actor,
