@@ -27,14 +27,9 @@ import { membership, person } from "@/modules/people/schema";
 import { logger } from "@/shared/log";
 import { ADMIN_EMAIL, type Db, demoEditionId, personByEmail } from "./seed-common";
 
-// Ensayo sintético de The Games (ADR-089, ADR-091) para desarrollo y staging, sobre la edición
-// «prueba» de Días EAFIT que siembra el seed. Tiene 30 equipos con dos capitanes sintéticos cada
-// uno, publicados en la vitrina (ADR-095), 15 bases por jornada (la 5 y la 10 son inflables), las
-// dos jornadas generadas, la rúbrica de The Challenge, apuestas con 1000 puntos, un anuncio, el
-// reparto de poderes (ADR-098), un operador y dos jueces demo. El ensayo de producción usa el mismo
-// armado sin capitanes. Queda en vivo para verse en la vitrina con `?c=ensayo-the-games`. Se crea
-// con los comandos del dominio, así que todo queda auditado. Idempotente por slug; nunca corre en
-// producción.
+// Ensayo sintético de The Games (ADR-089) para desarrollo y staging, sobre la edición «prueba» que
+// siembra el seed; el de producción usa el mismo armado, sin capitanes. Se crea con los comandos del
+// dominio, así que queda auditado. Idempotente por slug; se ve en la vitrina con `?c=ensayo-the-games`.
 
 export const THE_GAMES_REHEARSAL_SLUG = "ensayo-the-games";
 const COLORS = ["#a53420", "#40658a", "#e3a419", "#8cbcd0", "#82261a", "#b89343"];

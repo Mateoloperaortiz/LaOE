@@ -2,10 +2,8 @@ import { posix } from "node:path";
 import ts from "typescript";
 import { parse, type TextFile } from "./test-suite-metrics";
 
-// La lectura de las cargas de `src` que no nombran lo que toman (ADR-128). No es una medida de `npm
-// run audit:metrics`: la usa solo su trinquete, `tests/unit/test-named-source-loads.test.ts`, y por
-// eso vive acá y no con las medidas de `scripts/lib/test-suite-metrics.ts`, de donde toma cómo se
-// lee un archivo. Solo lee texto: quien llama decide qué archivos le pasa.
+// Las cargas de `src` que no nombran lo que toman (ADR-128): con ellas knip deja de marcar los exports
+// sin uso del archivo. Solo lee texto: quien llama decide qué archivos le pasa.
 
 /** Una carga de un archivo de `src` que no nombra lo que toma. */
 export interface UnnamedLoad {
@@ -84,36 +82,41 @@ function exportedWhereDeclared(declaration: ts.VariableDeclaration): boolean {
 }
 
 /**
- * Qué hace con una carga guardada un nombre igual al de su variable: le lee un miembro por su
- * nombre o la desestructura (`named`); la usa de tipo (`type`, `typeof ruta`); la pasa entera como
- * argumento de una llamada (`argument`); la usa entera de otra forma (`whole`), o es ajeno
- * (`unrelated`): el nombre de un miembro o de otra declaración (`otro.cargado`, `{ cargado: 1 }`),
- * que no es la variable.
+ * Qué hace con una carga guardada un nombre igual al de su variable: le lee un miembro por su nombre
+ * (`named`), la usa de tipo (`type`), la pasa entera como argumento (`argument`) o la usa entera de
+ * otra forma (`whole`); `unrelated` es el nombre de un miembro o de otra declaración.
  */
 type Use = "named" | "type" | "argument" | "whole" | "unrelated";
 
-function howUsed(use: ts.Identifier): Use {
+/** Si un nombre lee miembros de la variable, y si los nombra; nulo si hace otra cosa con ella. */
+function memberUse(use: ts.Identifier): "named" | "whole" | null {
   const parent = use.parent;
   if (ts.isPropertyAccessExpression(parent) && parent.expression === use) {
     return "named";
   }
   if (ts.isElementAccessExpression(parent) && parent.expression === use) {
-    // `ruta["GET"]` nombra. `ruta[metodo]` no: con una clave que no es un texto escrito ahí, knip da
-    // por usado todo el archivo, aunque al lado se lea otro miembro por nombre.
+    // `ruta["GET"]` nombra. Con una clave que no es un texto, knip da por usado todo el archivo.
     return ts.isStringLiteralLike(parent.argumentExpression) ? "named" : "whole";
   }
   if (
-    ts.isVariableDeclaration(parent) &&
-    parent.initializer === use &&
-    ts.isObjectBindingPattern(parent.name)
+    !ts.isVariableDeclaration(parent) ||
+    parent.initializer !== use ||
+    !ts.isObjectBindingPattern(parent.name)
   ) {
-    // Con resto (`const { GET,...otros } = ruta`) knip tampoco sigue. Con una clave calculada
-    // (`const { [metodo]: x } = ruta`) sí sigue, pero la prueba no nombra lo que toma.
-    return parent.name.elements.some((element) => element.dotDotDotToken) ||
-      !namesItsKeys(parent.name)
-      ? "whole"
-      : "named";
+    return null;
   }
+  // Con resto (`const { GET,...otros } = ruta`) knip tampoco sigue. Con una clave calculada
+  // (`const { [metodo]: x } = ruta`) sí sigue, pero la prueba no nombra lo que toma.
+  const rest = parent.name.elements.some((element) => element.dotDotDotToken);
+  return rest || !namesItsKeys(parent.name) ? "whole" : "named";
+}
+
+function howUsed(use: ts.Identifier): Use {
+  const member = memberUse(use);
+  if (member) {
+    return member;
+  }
+  const parent = use.parent;
   if (ts.isTypeQueryNode(parent)) {
     return "type";
   }
@@ -232,35 +235,18 @@ function srcSpecifier(from: string, specifier: ts.Expression | undefined): strin
 }
 
 /**
- * Las cargas de un archivo de `src` que no nombran lo que toman. Deja pasar
- * solo las formas con las que knip sigue marcando un export sin uso del archivo, medidas con knip
- * 6.34 y un export sembrado por archivo:
+ * Las cargas de un archivo de `src` que no nombran lo que toman. Solo pasan las formas con las que knip
+ * sigue marcando un export sin uso (medidas con knip 6.34) y, además, dicen qué toman:
  *
  * - `const { nombre } = await import("…")`, también con resto, con cada clave escrita;
- * - la carga con `await` guardada en una variable a la que después solo se le leen miembros por
- *   nombre (`ruta.GET`, `ruta?.GET`, `ruta["GET"]`) o que se desestructura sin resto;
+ * - la carga con `await` guardada en una variable a la que solo se le leen miembros por nombre
+ *   (`ruta.GET`, `ruta["GET"]`) o que se desestructura sin resto, y que no sale exportada;
  * - la de una lista `const [{ a }, { b }] = await Promise.all([…])`;
- * - el `import * as` al que se le lee al menos un miembro por nombre, o que se desestructura sin
- *   resto, aunque además vaya entero como argumento de una llamada: `vi.spyOn(espacio, "nombre")`.
+ * - el `import * as` al que se le lee al menos un miembro por nombre, aunque además vaya entero como
+ *   argumento de una llamada: `vi.spyOn(espacio, "nombre")`.
  *
- * Las tres primeras, escritas tal cual: `await import("…")` va solo a la derecha del `=`.
- * `vi.importActual` y el `importOriginal` de una fábrica no son un `import("…")` y no pasan por
- * acá; knip marca también con ellos.
- *
- * Lo demás sale. Con esto knip dejó de marcar el sembrado: un miembro leído sobre la carga (con
- * `await` o sin él, por punto, por corchetes o por `then`); la carga esparcida, devuelta por una
- * función, pasada como argumento (ella o su promesa), asignada a una variable ya declarada,
- * guardada sin `await` o suelta, que solo corre el archivo; la que lleva un paréntesis, un `as`, un
- * `satisfies` o un `!` entre la declaración y el `import("…")`; la variable que la guarda,
- * esparcida, pasada como argumento, leída con una clave que no es un texto (`ruta[metodo]`, aunque
- * al lado se lea otro miembro por nombre) o desestructurada con resto; el `import * as` sin ningún
- * miembro leído por nombre (solo de argumento, esparcido, guardado en otra variable o usado solo de
- * tipo), o con uno y además leído con una clave que no es un texto, guardado en otra variable o
- * desestructurado con resto; y el `export * from` de una prueba, con `as` o sin él. Sale además lo
- * que no se midió, y lo que knip sí sigue pero no nombra: la variable devuelta o exportada entera, en un `export { … }` o en
- * su declaración; la desestructuración con una clave calculada (`{ [clave]: x }`), y
- * el `import * as` que, con un miembro leído, además se esparce o pasa por un `satisfies`. La regla
- * es nombrar.
+ * `await import("…")` va solo a la derecha del `=`: un paréntesis, un `as`, un `satisfies` o un `!` en
+ * medio hacen que knip deje de seguirla.
  */
 export function unnamedSourceLoads(files: TextFile[]): UnnamedLoad[] {
   const found: UnnamedLoad[] = [];

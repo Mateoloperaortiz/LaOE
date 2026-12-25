@@ -14,12 +14,9 @@ import { person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { logger } from "@/shared/log";
 
-// "Listo cuando" de la fase 6 con push real (10-verificacion): con `next dev` arriba, claves VAPID en
-// `.env` y `JOBS_ENABLED=true`, Google Chrome de escritorio (perfil temporal persistente: en incógnito
-// no hay Push API) entra como el miembro sintético, activa las notificaciones en Ajustes, ADMIN avisa
-// por push el anuncio de prueba desde la cartelera y se cierra una ocasión con encuesta a la que ese
-// miembro asistió; mide cuánto tarda cada notificación en llegar al service worker y abre la URL del
-// push de la encuesta. Solo local: usa el seed y el código fijo de desarrollo.
+// Comprobación local de push real (10-verificacion), sobre el seed: con `next dev` arriba, claves VAPID
+// en `.env` y `JOBS_ENABLED=true`, mide cuánto tardan en llegarle a un miembro sintético, en Google
+// Chrome con un perfil temporal (en incógnito no hay Push API), el aviso de un anuncio y una encuesta.
 
 const BASE = "http://localhost:3000";
 const CODE = "123456";

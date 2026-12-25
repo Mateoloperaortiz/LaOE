@@ -2,15 +2,9 @@ import { posix } from "node:path";
 import ts from "typescript";
 import { lineOf, parse, type TextFile } from "./test-suite-metrics";
 
-// La interfaz pública de los módulos (spec #238, DT-012): qué exporta el `index.ts` de cada módulo de
-// `src/modules` y quién se lo importa por nombre. La comparten `npm run audit:metrics` y la prueba que
-// no deja que un `index.ts` gane un export sin consumidor (`tests/unit/module-public-interface.test.ts`).
-// Solo lee texto: quien llama decide qué archivos le pasa, y por eso se puede probar con archivos que
-// no existen.
-//
-// El criterio de uso es el de la spec: un nombre se queda si lo importa por nombre un archivo de
-// producción (`src`, `scripts`, `.railway`) de fuera del módulo, o un componente del propio módulo, que
-// no puede importar `domain/` (regla `componentes-sin-servidor`). Los tipos siguen el mismo criterio.
+// Qué exporta el `index.ts` de cada módulo de `src/modules` y quién se lo importa por nombre (spec #238).
+// Un nombre se queda si lo importa un archivo de producción de fuera del módulo, o un componente del
+// propio módulo, que no puede importar `domain/` (regla `componentes-sin-servidor`).
 
 interface IndexUse {
   path: string;

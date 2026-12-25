@@ -1,20 +1,10 @@
 import ts from "typescript";
 import { lineOf, parse, type TextFile } from "./test-suite-metrics";
 
-// Las lecturas por posición de una lista del catálogo de textos (spec #242, ADR-126): la etiqueta
-// de un valor de un enum se lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las formas
-// viejas, que emparejan dos secuencias por su posición. Lo comparten la prueba
-// `tests/unit/label-positions.test.ts`, que las compara con su lista de excepciones, y la fila de
-// `npm run audit:metrics`. Solo lee texto, archivo por archivo y sin tipos: quien llama decide qué
-// archivos le pasa.
-//
-// Qué es una lista del catálogo, para lo que sigue: una llamada a `tList(…)`, se importe con el nombre
-// que se importe; lo que sale de ella con un método que devuelve otra lista (`map`, `slice`, `filter`,
-// `concat`, `toSorted`, `toReversed`, `sort`, `reverse`), con `[...lista]` o con `Array.from(lista)`;
-// una variable del archivo que guarda una de esas, al nacer o después; o la propiedad de un objeto
-// literal del archivo que la guarda, leída con punto o desestructurada. Una lista que llega por
-// parámetro o por props no se sigue, ni un `tList` envuelto en una función propia: de la primera no
-// se sabe si es del catálogo, y por eso su recorrido tiene forma y cuenta propias (`paramTraversal`).
+// Las lecturas por posición de una lista del catálogo de textos (ADR-126): la etiqueta de un valor se
+// lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las formas que emparejan dos secuencias por
+// su posición. Lee texto archivo por archivo, sin tipos: una lista que llega por parámetro o un `tList`
+// envuelto en una función propia no se siguen.
 
 /**
  * - `indexOf`: el subíndice trae un `indexOf` o un `findIndex` (`lista[ENUM.indexOf(valor)]`).
@@ -930,11 +920,9 @@ export interface LabelFallback {
 }
 
 /**
- * El respaldo de cada lectura por valor de un `Record` de `tLabels` o de `labelsFromProps`: lo que
- * el sitio muestra cuando el valor no tiene etiqueta. La migración de la spec #242 no cambió
- * ninguno y qué se muestra ahí espera una decisión: quien llama los compara con su cuenta por
- * archivo. Como lo demás, lee sin tipos: ve el `Record` leído en la llamada o en la variable del
- * archivo que lo guarda, no el que llega por parámetro, por props o en la propiedad de un objeto.
+ * El respaldo de cada lectura por valor de un `Record` de `tLabels` o de `labelsFromProps`: lo que el
+ * sitio muestra cuando el valor no tiene etiqueta. No ve el `Record` que llega por parámetro, por
+ * props o en la propiedad de un objeto.
  */
 export function labelFallbacks(files: TextFile[]): LabelFallback[] {
   return files.filter(isSource).flatMap((file) => {

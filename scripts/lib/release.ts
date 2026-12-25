@@ -115,13 +115,8 @@ const UNAPPLIED_REMEDIES =
 
 /**
  * Aplica las migraciones pendientes y verifica el diario, los índices y las extensiones. Nunca hace seed.
- * Sin argumentos usa la carpeta `drizzle` y la tabla de Drizzle; una prueba puede pasar las suyas.
- *
- * El diario se compara con la tabla de migraciones dos veces (ADR-117). El migrador lee solo la fila de
- * mayor `created_at` y aplica las entradas con un `when` posterior: una sin registro y con una marca
- * menor o igual no corre ni queda registrada, y no hay error. Antes de migrar, si hay alguna así, falla
- * sin tocar la base: las que sí se podían aplicar tampoco corren. Después, cada entrada tiene que tener
- * su registro.
+ * El migrador no aplica ni registra, y sin error, una entrada con una marca menor o igual a la última
+ * (ADR-117): si hay alguna así, falla antes de tocar la base, y al final cada entrada debe tener registro.
  */
 export async function applyMigrationsAndVerify(
   overrides: Partial<MigrationTarget> = {},
