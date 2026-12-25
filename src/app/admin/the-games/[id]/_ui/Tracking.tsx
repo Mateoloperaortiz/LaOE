@@ -109,7 +109,7 @@ function Delays({ tracker }: { tracker: RecordingTracker }) {
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-borde text-left">
-            <HeadCells columns={tList("T-3192")} look="dense" />
+            <HeadCells columns={tList("T-3192")} />
           </tr>
         </thead>
         <tbody>

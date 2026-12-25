@@ -166,7 +166,7 @@ export function ResourceTable<Row extends { id: string }>({
     >
       <table className="admin-resource-table text-left">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-fondo-suave text-xs">
+        <thead>
           <tr>
             {selection ? (
               <th scope="col" className="admin-table-heading w-10">

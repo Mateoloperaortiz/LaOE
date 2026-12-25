@@ -1,5 +1,5 @@
 import { TextField } from "@/app/admin/_kit/fields";
-import { HeadCells } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import {
   type CaptainRow,
   hubAddress,
@@ -73,14 +73,11 @@ function TeamTable({
   };
   return (
     <table className="admin-data-table text-left">
-      <thead>
-        <tr>
-          <HeadCells columns={[...tList("T-2811"), t("T-3015"), t("T-3121")]} look="bare" />
-          <th scope="col">
-            <span className="sr-only">{withdraw}</span>
-          </th>
-        </tr>
-      </thead>
+      <TableHead columns={[...tList("T-2811"), t("T-3015"), t("T-3121")]}>
+        <th scope="col">
+          <span className="sr-only">{withdraw}</span>
+        </th>
+      </TableHead>
       <tbody>
         {teams.map((team) => (
           <tr key={team.id} className="border-t border-borde">

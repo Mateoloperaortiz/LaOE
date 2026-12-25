@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: t("T-788") };
 /** Es función y no componente porque las pruebas leen las filas en el árbol de la página. */
 function complianceTable(rows: ComplianceRow[], bonusHref: string | null) {
   return (
-    <PlainTable label={t("T-788")} look="tight" columns={tList("T-790")}>
+    <PlainTable label={t("T-788")} columns={tList("T-790")}>
       {rows.map((row) => (
         <tr key={row.id} className="border-borde border-t">
           <td className="font-semibold">

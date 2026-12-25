@@ -17,7 +17,7 @@ export function MemberProgress({
   const title = tList("T-819")[3];
   return (
     <Section id="progreso" title={title}>
-      <PlainTable label={title} look="tight" columns={tList("T-820")}>
+      <PlainTable label={title} columns={tList("T-820")}>
         {members.map((member) => (
           <tr key={member.personId} className="border-borde border-t">
             <td className="font-semibold">{member.fullName}</td>

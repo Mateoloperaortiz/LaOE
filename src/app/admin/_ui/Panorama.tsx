@@ -13,6 +13,7 @@ import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { TableHead } from "../_kit/table";
 
 // Los panoramas por rol (ADR-169): un bloque por cada rol del actor, con numerales grandes en la
 // letra condensada. Son agregados sin nombres, salvo la dirección de un comité, que ya ve a su
@@ -104,15 +105,7 @@ function CommitteeHealth({
     <div className="admin-table-region overflow-x-auto">
       <table className="admin-data-table">
         <caption className="etiqueta-corta text-left text-tinta-secundaria">{caption}</caption>
-        <thead>
-          <tr className="text-left">
-            {[committee, members, attendance, risk, seats].map((label) => (
-              <th key={label} scope="col">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        <TableHead columns={[committee, members, attendance, risk, seats]} />
         <tbody>
           {committees.map((row) => (
             <tr key={row.committeeId} className="border-t border-borde">

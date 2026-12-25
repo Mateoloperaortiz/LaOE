@@ -1,3 +1,4 @@
+import { TableHead } from "@/app/admin/_kit/table";
 import { DOCUMENT_KINDS, type DocumentListRow } from "@/modules/content";
 import { statusCell } from "@/shared/admin-kit/publication";
 import { Insignia } from "@/shared/brand";
@@ -12,16 +13,7 @@ export function DocumentsTable({ rows, empty }: { rows: DocumentListRow[]; empty
     <div className="admin-table-wrap overflow-x-auto rounded-xl border border-borde">
       <table className="admin-data-table text-left">
         <caption className="sr-only">{tList("T-425")[0]}</caption>
-        <thead className="eyebrow bg-fondo-suave text-xs">
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col">
-                {column}
-              </th>
-            ))}
-            <th scope="col">{t("T-1426")}</th>
-          </tr>
-        </thead>
+        <TableHead columns={[...columns, t("T-1426")]} />
         <tbody>
           {rows.length === 0 ? (
             <tr className="border-t border-borde">

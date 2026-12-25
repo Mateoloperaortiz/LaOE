@@ -108,7 +108,7 @@ function JuryRanking({ jury, teams }: { jury: Jury; teams: TeamRow[] }) {
         <caption className="mb-2 text-left font-semibold">{t("T-3180")}</caption>
         <thead>
           <tr className="border-b border-borde text-left">
-            <HeadCells columns={tList("T-3175")} look="dense" />
+            <HeadCells columns={tList("T-3175")} />
           </tr>
         </thead>
         <tbody>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { single, withQuery } from "@/app/_lib/search";
 import { pageOf } from "@/app/admin/_kit/list-view";
-import { PlainTableHead } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
@@ -72,7 +72,7 @@ function ChallengeTable({ title, rows }: { title: string; rows: readonly Challen
   return (
     <AdminTableRegion label={title}>
       <table className="admin-data-table">
-        <PlainTableHead columns={columns} />
+        <TableHead columns={columns} />
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-borde border-t">

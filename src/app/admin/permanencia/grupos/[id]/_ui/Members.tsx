@@ -19,7 +19,7 @@ export function MembersTable({
 }) {
   if (members.length === 0) return <p className="text-tinta-suave">{t("T-844")}</p>;
   return (
-    <PlainTable label={tList("T-747")[0]} look="tight" columns={tList("T-749")} withActions>
+    <PlainTable label={tList("T-747")[0]} columns={tList("T-749")} withActions>
       {members.map((member) => (
         <tr key={member.personId} className="border-borde border-t">
           <td className="font-semibold">{member.name}</td>

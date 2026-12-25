@@ -46,7 +46,7 @@ function Cards({ cards }: { cards: Indicators["cards"] }) {
 
 function Retention({ rows, title }: { rows: Indicators["retention"]; title: string }) {
   return (
-    <PlainTable label={title} columns={tList("T-825")} look="tight">
+    <PlainTable label={title} columns={tList("T-825")}>
       {rows.map((row) => (
         <tr key={row.termCode} className="border-borde border-t">
           <td className="font-semibold">{row.termCode}</td>
@@ -79,7 +79,7 @@ function Newcomers({ committees }: { committees: Indicators["committees"] }) {
 
 function CommitteeTable({ rows, title }: { rows: Indicators["committees"]; title: string }) {
   return (
-    <PlainTable label={title} columns={tList("T-828")} look="tight">
+    <PlainTable label={title} columns={tList("T-828")}>
       {rows.map((item) => (
         <tr key={item.committeeId} className="border-borde border-t">
           <td className="font-semibold">{item.committeeName}</td>

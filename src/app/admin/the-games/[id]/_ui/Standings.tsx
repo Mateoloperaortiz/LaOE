@@ -1,4 +1,4 @@
-import { HeadCells } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import type { CompetitionRow, Standings } from "@/modules/competition";
 import { LiveStandings } from "@/modules/competition/components/LiveStandings";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -49,11 +49,7 @@ export function StandingsPanel({
       />
       <table className="admin-data-table text-left">
         <caption className="sr-only">{scopes[selected]}</caption>
-        <thead>
-          <tr>
-            <HeadCells columns={tList("T-2852")} look="bare" />
-          </tr>
-        </thead>
+        <TableHead columns={tList("T-2852")} />
         <tbody>
           {standings[selected].map((row) => (
             <tr key={row.teamId} className="border-t border-borde">

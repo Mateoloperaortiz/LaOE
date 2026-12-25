@@ -1,4 +1,4 @@
-import { PlainTableHead } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import { type LedgerListRow, POINT_ENTRY_KINDS } from "@/modules/participation";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -38,7 +38,7 @@ export function EntriesTable({
   return (
     <div className="overflow-x-auto">
       <table className="admin-data-table">
-        <PlainTableHead columns={columns} withActions />
+        <TableHead columns={columns} withActions />
         <tbody>
           {entries.map((row) => (
             <tr key={row.id} className="border-borde border-t">

@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { PlainTableHead } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import type { getChallengeAdmin, listOccasionsForTerm } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
@@ -270,7 +270,7 @@ export function participantsSection({
       ) : (
         <AdminTableRegion label={t("T-2517")}>
           <table className="admin-data-table">
-            <PlainTableHead columns={columns} withActions />
+            <TableHead columns={columns} withActions />
             <tbody>
               {participants.map((row) => (
                 <tr key={row.participation.id} className="border-borde border-t align-top">

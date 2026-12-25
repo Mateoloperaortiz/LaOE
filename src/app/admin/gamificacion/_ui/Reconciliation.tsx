@@ -6,7 +6,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
-import { HeadCells } from "../../_kit/table";
+import { TableHead } from "../../_kit/table";
 import { resumeReconciliationAction, startReconciliationAction } from "../actions";
 
 type Run = Awaited<ReturnType<typeof listReconciliationRuns>>[number];
@@ -53,14 +53,11 @@ function RunsTable({ runs }: { runs: readonly Run[] }) {
       <h3 className="eyebrow text-xs">{t("T-2588")}</h3>
       <div className="overflow-x-auto">
         <table className="admin-data-table">
-          <thead>
-            <tr className="text-left">
-              <HeadCells columns={columns} />
-              <th scope="col">
-                <span className="sr-only">{tList("T-2558")[0]}</span>
-              </th>
-            </tr>
-          </thead>
+          <TableHead columns={columns}>
+            <th scope="col">
+              <span className="sr-only">{tList("T-2558")[0]}</span>
+            </th>
+          </TableHead>
           <tbody>
             {runs.map((run) => (
               <tr key={run.id} className="border-borde border-t">

@@ -126,7 +126,7 @@ export default async function BoardCompositionPage({
           ) : null}
         </Banner>
       )}
-      <PlainTable label={heading} columns={tList("T-5079")} look="tight">
+      <PlainTable label={heading} columns={tList("T-5079")}>
         {seats.map((seat) => (
           <SeatRow key={seat.kind} seat={seat} />
         ))}

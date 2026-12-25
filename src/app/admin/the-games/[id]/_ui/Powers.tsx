@@ -1,5 +1,5 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
-import { HeadCells } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import {
   DAYS,
   dayName,
@@ -120,11 +120,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
         ))}
       </div>
       <table className="admin-data-table text-left">
-        <thead>
-          <tr>
-            <HeadCells columns={tList("T-3078")} look="bare" />
-          </tr>
-        </thead>
+        <TableHead columns={tList("T-3078")} />
         <tbody>
           {teams.map((team) => (
             <TeamGrants key={team.id} context={context} team={team} />
@@ -260,14 +256,11 @@ export function Powers({ context, board }: { context: PanelContext; board: Power
           <p>{t("T-3095")}</p>
         ) : (
           <table className="admin-data-table text-left">
-            <thead>
-              <tr>
-                <HeadCells columns={tList("T-3088")} look="bare" />
-                <th scope="col">
-                  <span className="sr-only">{t("T-3089")}</span>
-                </th>
-              </tr>
-            </thead>
+            <TableHead columns={tList("T-3088")}>
+              <th scope="col">
+                <span className="sr-only">{t("T-3089")}</span>
+              </th>
+            </TableHead>
             <tbody>
               {board.uses.map((use) => (
                 <RegisteredUse key={use.id} context={context} use={use} />
