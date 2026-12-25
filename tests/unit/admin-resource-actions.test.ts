@@ -17,7 +17,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next-navigation"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/modules/identity/current", () => ({ getActor: state.actor }));
 // Del barrel del admin kit van nombradas las tres funciones que la action toma, con el código de
 // verdad: devuelto entero, `types` le tapaba a knip sus exports sin uso.

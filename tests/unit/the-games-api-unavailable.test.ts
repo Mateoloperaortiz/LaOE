@@ -43,7 +43,7 @@ vi.mock("@/modules/identity", () => ({
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
 }));
-vi.mock("next/navigation", () => import("../helpers/next-navigation"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 
 const session = {
   competitionId: "comp1abcdefgh",

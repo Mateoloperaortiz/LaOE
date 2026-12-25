@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   revalidate: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => import("../helpers/next-navigation"));
+vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/modules/system", () => ({ retryDeadLetterAs: state.retry }));
 // Se simula la sesión, no el guard: `requireAdminActor` corre de verdad, con su regla de licencia.
 vi.mock("next/headers", () => import("../helpers/admin-session"));
