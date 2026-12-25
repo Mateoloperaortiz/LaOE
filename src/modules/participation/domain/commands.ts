@@ -108,7 +108,7 @@ export async function cancelOccasionAs(
 /** Check-in propio: resuelve ocasión y membresía afuera; el cierre se valida dentro. */
 export async function checkInSelfAs(
   actor: Actor & { personId: string },
-  input: { publicId: string; code?: string | null; boosterId?: string | null; now?: Date },
+  input: { publicId: string; code?: string | null; boosterId?: string | null },
 ): Promise<SelfCheckInResult> {
   const row = await getOccasionByPublicId(input.publicId);
   if (!row) {
@@ -128,7 +128,6 @@ export async function checkInSelfAs(
           personId: actor.personId,
           code: input.code,
           boosterId: input.boosterId,
-          now: input.now,
         },
         { membership, member, settings },
       ),
@@ -171,7 +170,7 @@ export async function hostCheckInAs(
 
 export async function decideCheckInAs(
   actor: Actor & { personId: string },
-  input: Pick<DecideInput, "checkInId" | "occasionId" | "decision" | "reason" | "seenStatus">,
+  input: DecideInput,
 ): Promise<void> {
   const settings = await loadGamificationSettings();
   return runCommand(actor, (ctx) => decideCheckIn(ctx, input, { settings }));
@@ -191,8 +190,12 @@ export async function decideManyAs(
   );
 }
 
-export function setRotatingCodeAs(actor: Actor, id: string, enabled: boolean): Promise<void> {
-  return runCommand(actor, (ctx) => setRotatingCode(ctx, id, enabled));
+export function setRotatingCodeAs(
+  actor: Actor,
+  id: string,
+  code: { enabled: boolean },
+): Promise<void> {
+  return runCommand(actor, (ctx) => setRotatingCode(ctx, id, code));
 }
 
 export function rotateSecretAs(actor: Actor, id: string): Promise<void> {

@@ -9,12 +9,14 @@ import { getEnv } from "@/env";
 import {
   buildLiveSnapshot,
   CHECK_IN_STATUSES,
+  cancelRevokesPoints,
   getOccasion,
   type OccasionListRow,
   surveySummary,
 } from "@/modules/participation";
 import {
   liveConsoleLabels,
+  occasionEnding,
   occasionKindLabel,
   occasionPointsText,
   occasionStatusCell,
@@ -22,7 +24,7 @@ import {
 import { LiveConsole } from "@/modules/participation/components/LiveConsole";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
+import { formatDateRange } from "@/shared/lib/dates";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { AssemblyPolls } from "./_ui/AssemblyPolls";
 import { CancelCheckInPanel, CancelOccasionPanel } from "./_ui/CancelPanels";
@@ -51,6 +53,7 @@ function OccasionHeader({
   error: string;
 }) {
   const cell = occasionStatusCell(occasion.status);
+  const ending = occasionEnding(occasion);
   return (
     <header className="flex flex-col gap-3" data-imprimir>
       <div className="flex flex-wrap items-center gap-2">
@@ -64,15 +67,9 @@ function OccasionHeader({
         {" · "}
         {occasionPointsText(occasion)}
       </p>
-      {occasion.status === "CLOSED" && occasion.closedAt ? (
-        <p className="text-sm">{t("T-612", { fecha: formatDateTime(occasion.closedAt) })}</p>
-      ) : null}
-      {occasion.status === "CANCELLED" ? (
-        <p className="text-sm text-oe-orange">
-          {t("T-613", {
-            fecha: formatDateTime(occasion.updatedAt),
-            motivo: occasion.cancelReason ?? "—",
-          })}
+      {ending ? (
+        <p className={occasion.status === "CANCELLED" ? "text-sm text-oe-orange" : "text-sm"}>
+          {ending}
         </p>
       ) : null}
       <DoneNotice look="blue">{saved ? t("T-259") : null}</DoneNotice>
@@ -102,7 +99,6 @@ export default async function OccasionConsolePage({
   const search = await searchParams;
   const action = single(search.accion);
   const q = single(search.q).trim();
-  const checkInParam = single(search.checkIn);
   const base = `/admin/ocasiones/${id}`;
 
   const found = await requireOperator(id, base);
@@ -111,15 +107,13 @@ export default async function OccasionConsolePage({
   }
   const { actor, occasion } = found;
   const survey = occasion.status === "CLOSED" ? await surveySummary(id) : null;
-  const hasLiveCredits = occasion.points > 0 && occasion.approvedCount > 0;
-  if (action === "cancelar" && hasLiveCredits) requireStepUp(actor, `${base}?accion=cancelar`);
+  if (action === "cancelar" && cancelRevokesPoints(occasion))
+    requireStepUp(actor, `${base}?accion=cancelar`);
 
   const status = CHECK_IN_STATUSES.find((item) => item === single(search.estado));
   const [snapshot, { people, committeeNames, scores, results, entries, pending }] =
     await Promise.all([buildLiveSnapshot(occasion), loadOccasionConsole(occasion, { q, status })]);
-  const toCancel = checkInParam
-    ? entries.find(({ checkIn }) => checkIn.id === checkInParam)
-    : undefined;
+  const toCancel = entries.find(({ checkIn }) => checkIn.id === single(search.checkIn));
 
   return (
     <div className="flex flex-col gap-8" data-imprime-solo>

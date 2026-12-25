@@ -157,8 +157,8 @@ export interface CommitteeRepresentationSummary {
   committeeId: string;
   committeeName: string;
   committeeSlug: string;
-  titular: RepresentativeView | null;
-  suplente: RepresentativeView | null;
+  primary: RepresentativeView | null;
+  alternate: RepresentativeView | null;
   /** Asambleas cerradas del término en que el comité tenía miembros activos. */
   assemblies: number;
   represented: number;
@@ -194,8 +194,8 @@ export async function listCommitteeRepresentation(
         committeeId: committee.id,
         committeeName: committee.name,
         committeeSlug: committee.slug,
-        titular: holder("TITULAR"),
-        suplente: holder("SUPLENTE"),
+        primary: holder("TITULAR"),
+        alternate: holder("SUPLENTE"),
         assemblies: mine.length,
         represented,
         unexcused,
@@ -204,6 +204,6 @@ export async function listCommitteeRepresentation(
         excusedOverflow: excused > MAX_EXCUSED_ABSENCES,
       };
     })
-    .filter((item) => item.assemblies > 0 || item.titular !== null || item.suplente !== null)
+    .filter((item) => item.assemblies > 0 || item.primary !== null || item.alternate !== null)
     .sort((a, b) => a.committeeName.localeCompare(b.committeeName, "es"));
 }

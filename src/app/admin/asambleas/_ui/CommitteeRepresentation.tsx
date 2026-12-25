@@ -1,16 +1,12 @@
 import { TableHead } from "@/app/admin/_kit/table";
-import type { listCommitteeRepresentation } from "@/modules/participation";
+import type { CommitteeRepresentationSummary } from "@/modules/participation";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
 /** Cómo va cada comité con su representación en las asambleas y en qué escalón quedó. */
-export function CommitteeRepresentation({
-  rows,
-}: {
-  rows: Awaited<ReturnType<typeof listCommitteeRepresentation>>;
-}) {
+export function CommitteeRepresentation({ rows }: { rows: CommitteeRepresentationSummary[] }) {
   const ladderLabels = tList("T-2250");
   const [noDelegate, noAssemblies] = tList("T-2257");
   return (
@@ -38,8 +34,8 @@ export function CommitteeRepresentation({
                       {row.committeeName}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{row.titular?.fullName ?? noDelegate}</td>
-                  <td className="px-3 py-2">{row.suplente?.fullName ?? noDelegate}</td>
+                  <td className="px-3 py-2">{row.primary?.fullName ?? noDelegate}</td>
+                  <td className="px-3 py-2">{row.alternate?.fullName ?? noDelegate}</td>
                   <td className="px-3 py-2">
                     {row.represented}/{row.assemblies}
                   </td>

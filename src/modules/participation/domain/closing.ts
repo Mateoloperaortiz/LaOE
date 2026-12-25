@@ -17,6 +17,7 @@ import { storedCommitteeRanking } from "./committee-snapshot";
 import { rankGamerFromMembers } from "./gamer";
 import { gamerSnapshotStats, standingGamer, storedGamerMetric } from "./gamer-snapshot";
 import { ghPointCondition } from "./ledger-classification";
+import { countOpenOccasions } from "./occasion-reads";
 import { rankCurrentCommittees, rankPeopleFromMembers } from "./rankings";
 import { countPendingGamification, countTermParticipations } from "./rewards";
 
@@ -169,7 +170,11 @@ export async function buildStanding(
   };
 }
 
-/** Escribe el snapshot (una vez por término) y emite `term.points-closed`. */
+/**
+ * Escribe el snapshot (una vez por término) y emite `term.points-closed`. No comprueba nada:
+ * `closeTermPointsAs` ya rechazó, con el término tomado, las ocasiones abiertas y las entregas y
+ * premios pendientes.
+ */
 export async function writeTermStanding(
   ctx: CommandContext,
   termId: string,
@@ -270,10 +275,7 @@ export async function closingSummary(termId: string): Promise<{
   pointsAwarded: number;
 }> {
   const db = getDb();
-  const open = await db.$count(
-    occasion,
-    and(eq(occasion.termId, termId), eq(occasion.status, "OPEN")),
-  );
+  const openOccasions = await countOpenOccasions(termId, db);
   const pending = await db.$count(
     checkIn,
     and(inArray(checkIn.occasionId, termOccasionIds(db, termId)), eq(checkIn.status, "PENDING")),
@@ -284,7 +286,7 @@ export async function closingSummary(termId: string): Promise<{
     .where(and(eq(pointEntry.termId, termId), ghPointCondition));
   const pointsAwarded = await sumPoints(db, termId, ghPointCondition);
   return {
-    openOccasions: open,
+    openOccasions,
     pendingCheckIns: pending,
     ...(await countPendingGamification(termId, db)),
     membersWithPoints: members?.n ?? 0,

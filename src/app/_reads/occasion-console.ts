@@ -53,6 +53,8 @@ export async function loadOccasionConsole(
   };
 }
 
+export type OccasionConsole = Awaited<ReturnType<typeof loadOccasionConsole>>;
+
 /** El modo anfitrión: los pendientes, para quien los decide (ADR-168), y los últimos registrados. */
 export async function loadHostMode(actor: Actor, occasion: OccasionListRow, q: string) {
   const canRegister = canRegisterByHand(actor, occasion);

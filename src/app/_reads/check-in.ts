@@ -5,7 +5,7 @@ import {
   ATTENDANCE_LISTS,
   type BoosterView,
   type CheckInRow,
-  canRequestExcuse,
+  canExcuseMissedList,
   findCheckIn,
   getOccasion,
   getOccasionByPublicId,
@@ -141,7 +141,7 @@ function occasionView(
   now: Date,
   result: CheckInResultCode | null,
 ): CheckInView {
-  const denial = selfCheckInEligibilityDenial({ occasion: occasion, termClosed, membership, now });
+  const denial = selfCheckInEligibilityDenial({ occasion, termClosed, membership, now });
   if (denial) return { kind: "message", text: denialText(denial, occasion) };
   if (result === "inactivo") return { kind: "message", text: notEligibleText() };
   return {
@@ -206,7 +206,7 @@ export async function checkInView(
         (item) => item.occasionId === occasion.id,
       )
     : undefined;
-  const offerExcuse = partial && canRequestExcuse(existing) && excuseState?.status !== "PENDING";
+  const offerExcuse = canExcuseMissedList(existing) && excuseState?.status !== "PENDING";
   const fresh = claimed ? resultView(claimed, existing, occasion.points) : null;
   // Un resultado de éxito que la fila no respalda no cuenta para nada de lo que sigue.
   const result = claimed && SUCCESS_VIEWS[claimed] && !fresh ? null : claimed;

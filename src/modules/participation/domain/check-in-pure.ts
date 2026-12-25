@@ -12,14 +12,21 @@ export const CHECK_IN_STATUSES = [
   "EXCUSED",
 ] as const;
 export const CHECK_IN_SOURCES = ["SELF_QR", "HOST", "ADMIN", "IMPORT"] as const;
+export const CHECK_IN_DECISIONS = ["APPROVE", "REJECT", "CANCEL"] as const;
 export const ATTENDANCE_EXTENTS = ["FULL", "PARTIAL"] as const;
 export const ATTENDANCE_LISTS = ["FIRST", "SECOND"] as const;
+/** Lo que se elige al registrar a mano: firmó todas las listas o solo una. */
+export const ATTENDANCE_CHOICES = ["FULL", ...ATTENDANCE_LISTS] as const;
 
 export type CheckInStatus = (typeof CHECK_IN_STATUSES)[number];
 export type CheckInSource = (typeof CHECK_IN_SOURCES)[number];
-export type CheckInDecision = "APPROVE" | "REJECT" | "CANCEL";
+export type CheckInDecision = (typeof CHECK_IN_DECISIONS)[number];
 export type AttendanceExtent = (typeof ATTENDANCE_EXTENTS)[number];
 export type AttendanceList = (typeof ATTENDANCE_LISTS)[number];
+export type AttendanceChoice = (typeof ATTENDANCE_CHOICES)[number];
+
+/** Lo que reciben los ganchos del premio y del reto presencial: ahí una excusa es un rechazo. */
+export type CheckInHookOutcome = Exclude<CheckInStatus, "EXCUSED">;
 
 type AttendanceFact = {
   status: CheckInStatus;
@@ -37,6 +44,11 @@ export function isCompleteAttendance(fact: AttendanceFact): boolean {
 /** La excusa justifica lo que faltó: una parcial sigue siendo excusable aunque esté aprobada. */
 export function canRequestExcuse(existing: AttendanceFact | null | undefined): boolean {
   return !existing || (existing.status !== "EXCUSED" && !isCompleteAttendance(existing));
+}
+
+/** Asistió a una sola toma y todavía puede excusar la que le faltó. */
+export function canExcuseMissedList(existing: AttendanceFact | null): boolean {
+  return existing?.attendanceExtent === "PARTIAL" && canRequestExcuse(existing);
 }
 
 const TRANSITIONS: Record<CheckInStatus, readonly CheckInStatus[]> = {

@@ -11,6 +11,7 @@ export {
   listCommitteeApplause,
 } from "./domain/applause";
 export {
+  type AssemblyOverviewRow,
   assemblyAdjustmentsFor,
   assemblyOverview,
   assemblyStatusFor,
@@ -69,12 +70,16 @@ export {
 } from "./domain/challenge-submissions";
 export { challengeInputSchema, hasGrantedRewards } from "./domain/challenges";
 export {
-  ATTENDANCE_EXTENTS,
+  ATTENDANCE_CHOICES,
   ATTENDANCE_LISTS,
+  type AttendanceChoice,
+  CHECK_IN_DECISIONS,
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
+  type CheckInDecision,
   type CheckInSource,
   type CheckInStatus,
+  canExcuseMissedList,
   canRequestExcuse,
   isCompleteAttendance,
   type SelfCheckInEligibilityDenial,
@@ -204,6 +209,7 @@ export {
 export { type GamificationSettings, loadGamificationSettings } from "./domain/member-context";
 export {
   ASSEMBLY_KINDS,
+  cancelRevokesPoints,
   canOpenOccasion,
   OCCASION_CATEGORIES,
   type OccasionCategory,
@@ -275,6 +281,7 @@ export {
   createSurveyInvites,
   getSurveyInviteForActor,
   listPendingSurveys,
+  type OccasionSurveySummary,
   surveySummary,
   surveySummaryForCommittee,
 } from "./domain/surveys";

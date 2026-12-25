@@ -1,17 +1,19 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
+import { approvePendingAs } from "@/app/_lib/approve-pending";
+import { attendanceChoiceSchema, manualAttendance } from "@/app/_lib/manual-check-in";
 import { type Actor, hasRecentStepUp } from "@/modules/identity";
 import {
+  CHECK_IN_DECISIONS,
   CHECK_IN_STATUSES,
   cancelOccasionAs,
+  cancelRevokesPoints,
   canOpenOccasion,
   closeOccasionAs,
   createPollAs,
   decideCheckInAs,
-  decideManyAs,
   hostCheckInAs,
-  listCheckIns,
   type OccasionListRow,
   openOccasionAs,
   pollOccasionId,
@@ -27,7 +29,7 @@ export const consolePath = (id: string) => `/admin/ocasiones/${id}`;
 
 /** A dónde va ADMIN antes de cancelar una actividad con puntos ya entregados; null si puede seguir. */
 export function cancelStepPath(actor: Actor, occasion: OccasionListRow): string | null {
-  return occasion.points > 0 && occasion.approvedCount > 0 && !hasRecentStepUp(actor)
+  return cancelRevokesPoints(occasion) && !hasRecentStepUp(actor)
     ? `/app/ajustes/verificar?volver=ocasion-${occasion.id}`
     : null;
 }
@@ -53,13 +55,13 @@ const operations: Record<string, Operation> = {
   },
   close: (who, { id }) => closeOccasionAs(who, id),
   cancel: (who, { id }, v) => cancelOccasionAs(who, id, v.reason ?? ""),
-  enable: (who, { id }) => setRotatingCodeAs(who, id, true),
-  disable: (who, { id }) => setRotatingCodeAs(who, id, false),
+  enable: (who, { id }) => setRotatingCodeAs(who, id, { enabled: true }),
+  disable: (who, { id }) => setRotatingCodeAs(who, id, { enabled: false }),
   rotate: (who, { id }) => rotateSecretAs(who, id),
   async decide(who, { id }, v, actor) {
     if (!actor.isAdmin) throw denied();
     const seen = z.enum(CHECK_IN_STATUSES).safeParse(v.seen);
-    const decision = z.enum(["APPROVE", "REJECT", "CANCEL"]).safeParse(v.decision);
+    const decision = z.enum(CHECK_IN_DECISIONS).safeParse(v.decision);
     if (!seen.success || !decision.success) throw invalid();
     await decideCheckInAs(who, {
       occasionId: id,
@@ -71,27 +73,18 @@ const operations: Record<string, Operation> = {
   },
   async approveAll(who, { id }, _, actor) {
     if (!actor.isAdmin) throw denied();
-    const pending = await listCheckIns(id, ["PENDING"]);
-    await decideManyAs(
-      who,
-      id,
-      pending.map((r) => r.id),
-      "APPROVE",
-    );
+    await approvePendingAs(who, id);
   },
   async register(who, { id }, v, actor) {
     const personId = v.personId ?? "";
     const person = (await getPeopleByIds([personId])).get(personId);
-    const choice = z.enum(["FULL", "FIRST", "SECOND"]).safeParse(v.attendanceChoice || "FULL");
+    const choice = attendanceChoiceSchema.safeParse(v.attendanceChoice || "FULL");
     if (!person || !choice.success) throw invalid();
     await hostCheckInAs(who, {
       occasionId: id,
       personId,
       personName: person.fullName.trim(),
-      source: actor.isAdmin ? "ADMIN" : "HOST",
-      ...(choice.data === "FULL"
-        ? { attendanceExtent: "FULL", attendanceList: null }
-        : { attendanceExtent: "PARTIAL", attendanceList: choice.data }),
+      ...manualAttendance(actor, choice.data),
     });
   },
   pollCreate: (who, { id }, v) =>

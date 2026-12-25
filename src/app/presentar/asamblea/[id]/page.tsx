@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
-import { ASSEMBLY_POLL_STATUSES, listPolls } from "@/modules/participation";
+import { pollLabels } from "@/app/_lib/poll-labels";
+import { listPolls } from "@/modules/participation";
 import { LivePolls } from "@/modules/participation/components/LivePolls";
-import { t, tLabels, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 
 // Una asamblea en el proyector (ADR-180, ADR-181): las consultas que no son borrador, con sus
 // resultados en vivo; las secretas abiertas solo dicen cuántos han votado.
@@ -17,7 +18,6 @@ export default async function AssemblyPresentationPage({
   const found = await requireOperator(id, `/presentar/asamblea/${id}`);
   if (!found || found.occasion.kind !== "ASSEMBLY") notFound();
   const polls = await listPolls(id);
-  const statuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
   return (
     <>
       <h1 className="presentacion-titulo">{found.occasion.title}</h1>
@@ -25,7 +25,7 @@ export default async function AssemblyPresentationPage({
         url={`/api/asambleas/${id}/vivo?vista=proyector`}
         initial={polls}
         occasionId={id}
-        labels={{ statuses: { ...statuses }, votes: t("T-5000"), secret: t("T-5001"), empty: "" }}
+        labels={{ ...pollLabels(), empty: "" }}
         big
       />
     </>

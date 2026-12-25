@@ -169,7 +169,8 @@ function audienceWhere(scopes: Scope[], member: Scope) {
 }
 
 /** Únicamente partidos programados: el widget compartido no recibe la ficha personal de seguimiento. */
-export async function listSportWidgetFixtures(personId: string, now = new Date()) {
+export async function listSportWidgetFixtures(personId: string) {
+  const now = new Date();
   const scopes = await listMemberAgendaScopes([personId]);
   const member = scopes[0];
   if (!member) return [];
@@ -201,7 +202,8 @@ export async function listSportWidgetFixtures(personId: string, now = new Date()
   }));
 }
 
-export async function listSportMatches(personId: string, now = new Date()): Promise<SportMatch[]> {
+export async function listSportMatches(personId: string): Promise<SportMatch[]> {
+  const now = new Date();
   const db = getDb();
   const scopes = await listMemberAgendaScopes([personId]);
   const member = scopes[0];

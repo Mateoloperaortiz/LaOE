@@ -2,7 +2,7 @@ import { passState } from "@/app/_lib/pass-state";
 import { roleInCommittee } from "@/app/_lib/person-labels";
 import { type CheckIn, checkInView, resolveOccasion } from "@/app/_reads/check-in";
 import { type Actor, getCarnetMetadata, issueCarnet } from "@/modules/identity";
-import { boosterName, boosterOptions } from "@/modules/participation";
+import { boosterName, boosterOptions, type OccasionRow } from "@/modules/participation";
 import { excuseCell } from "@/modules/participation/admin";
 import { canParticipate, getMyMembership, getPersonRecord } from "@/modules/people";
 import { listPassesFor, walletAvailability } from "@/modules/wallet";
@@ -106,9 +106,8 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
     ],
   };
 }
-type Occasion = NonNullable<Awaited<ReturnType<typeof resolveOccasion>>>;
 
-function detailRows(occasion: Occasion, pointsText: string): MobileRow[] {
+function detailRows(occasion: OccasionRow, pointsText: string): MobileRow[] {
   const [when, where, points] = tList("T-528");
   return [
     textRow("when", when, formatDateRange(occasion.startsAt, occasion.endsAt)),

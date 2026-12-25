@@ -1,7 +1,8 @@
-import { ASSEMBLY_POLL_STATUSES, listPolls } from "@/modules/participation";
+import { pollLabels } from "@/app/_lib/poll-labels";
+import { listPolls } from "@/modules/participation";
 import { LivePolls } from "@/modules/participation/components/LivePolls";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { t, tLabels, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { createPollAction, pollStatusAction } from "../actions";
@@ -10,7 +11,6 @@ import { createPollAction, pollStatusAction } from "../actions";
 export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
   const polls = await listPolls(occasionId, { includeDrafts: true });
   const [title, question, options, secret, create, open, close, present] = tList("T-4992");
-  const statuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
   return (
     <section aria-labelledby="consultas-titulo" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -28,12 +28,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
       <LivePolls
         url={`/api/asambleas/${occasionId}/vivo?vista=consola`}
         initial={polls}
-        labels={{
-          statuses: { ...statuses },
-          votes: t("T-5000"),
-          secret: t("T-5001"),
-          empty: "",
-        }}
+        labels={{ ...pollLabels(), empty: "" }}
         occasionId={occasionId}
         operator={{ action: pollStatusAction, open, close }}
       />

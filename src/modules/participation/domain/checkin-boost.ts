@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { type boosterItem, type checkIn, reward } from "../schema";
+import { type boosterItem, reward } from "../schema";
 import { activeCampaignFor, findTargetedBooster } from "./challenge-boosts";
+import type { CheckInHookOutcome } from "./check-in-pure";
+import type { CheckInRow } from "./check-in-reads";
 import { isVoluntaryOccasion } from "./gamification-pure";
 import type { GamificationSettings } from "./member-context";
 import type { OccasionRow } from "./occasion-reads";
@@ -21,15 +23,10 @@ import {
 // Asistencia impulsada (ADR-067): el booster apuntado a la ocasión o la campaña vigente suma un
 // extra. La base la acredita `creditCheckIn` fuera del cupo; aquí solo se mueve el extra.
 
-export type CheckInBoostOutcome = "APPROVED" | "PENDING" | "REJECTED" | "CANCELLED";
-
-// El tipo sale del schema y no de check-ins.ts: ese módulo importa este gancho.
-type CheckInRow = typeof checkIn.$inferSelect;
-
 interface CheckInBoostInput {
   checkIn: CheckInRow;
   occasion: OccasionRow;
-  outcome: CheckInBoostOutcome;
+  outcome: CheckInHookOutcome;
   /** Selección propia validada por el check-in; conserva lo pedido aunque haya perdido la carrera. */
   selectedBooster?: Pick<typeof boosterItem.$inferSelect, "id" | "kind"> | undefined;
   reason: string | null;

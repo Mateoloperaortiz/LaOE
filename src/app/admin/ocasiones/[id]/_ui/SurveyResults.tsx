@@ -1,9 +1,8 @@
-import { SURVEY_TEXT_MIN, type surveySummary } from "@/modules/participation";
+import { type OccasionSurveySummary, SURVEY_TEXT_MIN } from "@/modules/participation";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 
-type Survey = NonNullable<Awaited<ReturnType<typeof surveySummary>>>;
-type Question = Survey["questions"][number];
+type Question = OccasionSurveySummary["questions"][number];
 
 /** Lo que se muestra de una respuesta contada: una calificación nombra sus dos extremos. */
 function answerLabel(type: Question["type"], value: string): string {
@@ -55,7 +54,7 @@ function Answers({ question }: { question: Question }) {
 }
 
 /** Los resultados de la encuesta de una ocasión cerrada; sin encuesta, lo dice. */
-export function SurveyResults({ survey }: { survey: Survey | null }) {
+export function SurveyResults({ survey }: { survey: OccasionSurveySummary | null }) {
   return (
     <section
       aria-labelledby="encuesta-titulo"

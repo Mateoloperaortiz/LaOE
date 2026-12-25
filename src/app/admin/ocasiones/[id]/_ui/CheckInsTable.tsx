@@ -1,9 +1,10 @@
+import type { OccasionConsole } from "@/app/_reads/occasion-console";
 import {
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
   type CheckInRow,
   type CheckInStatus,
-  canRequestExcuse,
+  canExcuseMissedList,
 } from "@/modules/participation";
 import { attendanceCell, excuseCell } from "@/modules/participation/admin";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -60,13 +61,6 @@ function StatusFilter({ base, current }: { base: string; current: CheckInStatus 
   );
 }
 
-type CheckInEntry = {
-  checkIn: CheckInRow;
-  name: string;
-  committees: string[];
-  excuse: Parameters<typeof excuseCell>[1];
-};
-
 /** Todos los registros de la ocasión, plegados mientras no se filtren por estado. */
 export function CheckInsTable({
   occasionId,
@@ -75,7 +69,7 @@ export function CheckInsTable({
   canDecide,
 }: {
   occasionId: string;
-  entries: CheckInEntry[];
+  entries: OccasionConsole["entries"];
   status: CheckInStatus | undefined;
   canDecide: boolean;
 }) {
@@ -133,7 +127,7 @@ export function CheckInsTable({
                     </td>
                     <td data-label={t("T-3577")} className="py-2 pr-4 sm:min-w-48">
                       <span className="whitespace-nowrap">{attendanceCell(checkIn)}</span>
-                      {checkIn.attendanceExtent === "PARTIAL" && canRequestExcuse(checkIn) ? (
+                      {canExcuseMissedList(checkIn) ? (
                         <p className="mt-1 max-w-prose text-xs text-tinta-suave">{t("T-3588")}</p>
                       ) : null}
                     </td>

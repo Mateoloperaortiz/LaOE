@@ -4,9 +4,10 @@ import { type AssemblyOverviewRow, assemblyOverview } from "../domain/assemblies
 import {
   ATTENDANCE_EXTENTS,
   ATTENDANCE_LISTS,
-  type CheckInStatus,
+  type AttendanceChoice,
   canRequestExcuse,
 } from "../domain/check-in-pure";
+import type { CheckInRow } from "../domain/check-in-reads";
 import { type CheckInExportRow, listCheckInsForExport } from "../domain/exports";
 import {
   type Empty,
@@ -17,11 +18,7 @@ import {
   termFilter,
 } from "./shared";
 
-type AttendanceCellFact = {
-  status: CheckInStatus;
-  attendanceExtent: (typeof ATTENDANCE_EXTENTS)[number] | null;
-  attendanceList: (typeof ATTENDANCE_LISTS)[number] | null;
-};
+type AttendanceCellFact = Pick<CheckInRow, "status" | "attendanceExtent" | "attendanceList">;
 
 /** La cobertura conserva la parte asistida incluso después de aceptar una excusa. */
 export function attendanceCell(row: AttendanceCellFact): string {
@@ -29,6 +26,18 @@ export function attendanceCell(row: AttendanceCellFact): string {
   const extent = tLabels("T-3578", ATTENDANCE_EXTENTS)[row.attendanceExtent];
   const list = row.attendanceList ? tLabels("T-3579", ATTENDANCE_LISTS)[row.attendanceList] : null;
   return list ? `${extent} · ${list}` : extent;
+}
+
+/** Lo que se elige al registrar a mano en una asamblea: firmó todas las listas o solo una. */
+export function attendanceChoices(): { value: AttendanceChoice; label: string }[] {
+  const lists = tLabels("T-3579", ATTENDANCE_LISTS);
+  return [
+    { value: "FULL", label: tLabels("T-3578", ATTENDANCE_EXTENTS).FULL },
+    ...ATTENDANCE_LISTS.map((list) => ({
+      value: list,
+      label: t("T-3586", { lista: lists[list] }),
+    })),
+  ];
 }
 
 const EXCUSE_DISPLAY_STATES = [

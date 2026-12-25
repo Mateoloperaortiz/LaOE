@@ -5,7 +5,7 @@ import { single } from "@/app/_lib/search";
 import { loadHostMode } from "@/app/_reads/occasion-console";
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
-import { getOccasion, type listCheckIns } from "@/modules/participation";
+import { type CheckInRow, getOccasion } from "@/modules/participation";
 import { QrReader } from "@/modules/participation/components/QrReader";
 import { type getPeopleByIds, personNameOf, type searchMembersByName } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -29,7 +29,6 @@ export async function generateMetadata({
 }
 
 type People = Awaited<ReturnType<typeof getPeopleByIds>>;
-type CheckIn = Awaited<ReturnType<typeof listCheckIns>>[number];
 
 function Scanner({ occasionId }: { occasionId: string }) {
   const [scan, stop, upload] = tList("T-616");
@@ -112,7 +111,7 @@ function SearchByName({
   );
 }
 
-function PendingList({ pending, people }: { pending: CheckIn[]; people: People }) {
+function PendingList({ pending, people }: { pending: CheckInRow[]; people: People }) {
   return (
     <section aria-labelledby="anfitrion-pendientes" className="flex flex-col gap-2">
       <h2 id="anfitrion-pendientes" className="eyebrow text-xs">
@@ -146,7 +145,7 @@ function PendingList({ pending, people }: { pending: CheckIn[]; people: People }
   );
 }
 
-function LatestList({ latest, people }: { latest: CheckIn[]; people: People }) {
+function LatestList({ latest, people }: { latest: CheckInRow[]; people: People }) {
   return (
     <section aria-label={t("T-603")} className="flex flex-col gap-2">
       <h2 className="eyebrow text-xs">{t("T-603")}</h2>

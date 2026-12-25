@@ -393,8 +393,8 @@ export async function cancelOccasion(
   ctx: CommandContext,
   id: string,
   reason: string,
-  now = new Date(),
 ): Promise<OccasionRow> {
+  const now = new Date();
   const before = await transition(ctx, id, "CANCELLED");
   const cancelReason = requireFound(reason.trim(), t("T-609"), "reason");
   await ctx.tx
@@ -425,7 +425,7 @@ export async function cancelOccasion(
 export async function setRotatingCode(
   ctx: CommandContext,
   id: string,
-  enabled: boolean,
+  { enabled }: { enabled: boolean },
 ): Promise<void> {
   const before = await requireRow(ctx.tx.select().from(occasion).where(eq(occasion.id, id)));
   const rotatingSecret = enabled
