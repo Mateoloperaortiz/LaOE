@@ -70,16 +70,14 @@ export function TablaReglas({
   deleteHidden,
   acciones,
 }: Props) {
-  const [sinCriterios, abierta] = tList("T-738");
+  const [sinCriterios, abierta, bloqueada] = tList("T-738");
   const appliesLabels = tLabels("T-717", APPLIES_TO);
   // El cálculo de una regla llega como texto: uno que el modelo no trae cae al respaldo.
   const computationLabels: Readonly<Record<string, string>> = tLabels("T-718", COMPUTATIONS);
   const [clave, nombre, , peso, aplicaA, calculo, orden] = tList("T-716");
   const isEmpty = rules.length === 0;
   const openStateText = isEmpty ? sinCriterios : abierta;
-  const estado = lockedAt
-    ? t("T-738").split(" · ")[2]?.replace("{fecha}", formatDateTime(lockedAt))
-    : openStateText;
+  const estado = lockedAt ? bloqueada.replace("{fecha}", formatDateTime(lockedAt)) : openStateText;
   return (
     <section
       aria-label={titulo}
@@ -92,9 +90,7 @@ export function TablaReglas({
             {t("T-713", { v: sums.veterans, n: sums.newcomers, nominal })}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Insignia fondo={lockedAt ? "naranja" : isEmpty ? "paper" : "sky"}>
-              {estado ?? ""}
-            </Insignia>
+            <Insignia fondo={lockedAt ? "naranja" : isEmpty ? "paper" : "sky"}>{estado}</Insignia>
             {deviates && !isEmpty ? (
               <span className="text-sm font-semibold text-oe-navy">{t("T-714", { nominal })}</span>
             ) : null}

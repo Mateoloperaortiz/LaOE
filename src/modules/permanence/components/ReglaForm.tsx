@@ -317,6 +317,57 @@ function AlsoCountsFields({
   );
 }
 
+/** Lo que no depende del cálculo. */
+function BasicFields({ values, labels }: Pick<Props, "values" | "labels">) {
+  const [clave, nombre, descripcion, peso, aplicaA, , orden] = labels.fields;
+  return (
+    <>
+      <InputField
+        name="key"
+        label={clave}
+        defaultValue={values.key}
+        required
+        pattern="[a-z0-9-]{2,40}"
+      />
+      <InputField name="label" label={nombre} defaultValue={values.label} required />
+      <FieldShell id="campo-description" label={descripcion}>
+        <textarea
+          id="campo-description"
+          name="description"
+          defaultValue={values.description}
+          rows={2}
+          className={inputClass}
+        />
+      </FieldShell>
+      <div className="grid grid-cols-2 gap-4">
+        <InputField
+          name="weight"
+          label={peso}
+          type="number"
+          step="0.5"
+          min="0"
+          max="100"
+          defaultValue={values.weight}
+          required
+        />
+        <InputField
+          name="sortOrder"
+          label={orden}
+          type="number"
+          min="0"
+          defaultValue={values.sortOrder}
+        />
+      </div>
+      <SelectField
+        name="appliesTo"
+        label={aplicaA}
+        defaultValue={values.appliesTo}
+        options={labels.appliesTo}
+      />
+    </>
+  );
+}
+
 export function ReglaForm({
   action,
   values,
@@ -331,7 +382,7 @@ export function ReglaForm({
   const [computation, setComputation] = useState<Computation>(values.computation);
   const [mode, setMode] = useState(params.mode ?? "FIXED");
   const [groupKind, setGroupKind] = useState(params.groupKind ?? "GAP");
-  const [clave, nombre, descripcion, peso, aplicaA, calculo, orden] = labels.fields;
+  const [, , , , , calculo] = labels.fields;
   const [tipoGrupo, codigo] = labels.groupParams;
   const option = (value: Computation) => labels.computations.find((item) => item.value === value);
   return (
@@ -339,48 +390,7 @@ export function ReglaForm({
       <AdminFormBody>
         <HiddenFields values={hidden} />
         <ErrorNotice>{error}</ErrorNotice>
-        <InputField
-          name="key"
-          label={clave}
-          defaultValue={values.key}
-          required
-          pattern="[a-z0-9-]{2,40}"
-        />
-        <InputField name="label" label={nombre} defaultValue={values.label} required />
-        <FieldShell id="campo-description" label={descripcion}>
-          <textarea
-            id="campo-description"
-            name="description"
-            defaultValue={values.description}
-            rows={2}
-            className={inputClass}
-          />
-        </FieldShell>
-        <div className="grid grid-cols-2 gap-4">
-          <InputField
-            name="weight"
-            label={peso}
-            type="number"
-            step="0.5"
-            min="0"
-            max="100"
-            defaultValue={values.weight}
-            required
-          />
-          <InputField
-            name="sortOrder"
-            label={orden}
-            type="number"
-            min="0"
-            defaultValue={values.sortOrder}
-          />
-        </div>
-        <SelectField
-          name="appliesTo"
-          label={aplicaA}
-          defaultValue={values.appliesTo}
-          options={labels.appliesTo}
-        />
+        <BasicFields values={values} labels={labels} />
         <SelectField
           name="computation"
           label={calculo}
