@@ -73,7 +73,7 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     path: "src/app/admin/gamificacion/campanas/page.tsx",
     form: "positionConstant",
     read: "stateLabels[STATE_INDEX[campaign.state]]",
-    reason: `${UNEVEN} los cuatro estados de una campaña leen las piezas 1 a 4 de T-2511, la lista de los estados de un reto, y no hay enum de esa lista con el que leerla por valor (DT-366).`,
+    reason: `${UNEVEN} los cuatro estados de una campaña leen las piezas 1 a 4 de T-2511, la lista de los estados de un reto, y \`CHALLENGE_STATES\` nombra distinto los de una campaña (DT-366).`,
   },
   {
     path: "src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
