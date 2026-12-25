@@ -3,13 +3,11 @@
 export {
   cancelMarketAs,
   createMarketAs,
-  getMatchCap,
-  listPredictionMatches,
   marketStatusLabel,
-  myPredictions,
   openMarketAs,
   placePredictionAs,
   resolveMarketAs,
   setMatchCapAs,
   ticketStatusLabel,
 } from "./domain/predictions";
+export { getMatchCap, listPredictionMatches, myPredictions } from "./domain/reads";
