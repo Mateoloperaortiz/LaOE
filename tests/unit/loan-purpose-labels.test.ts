@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -9,17 +8,15 @@ import { tLabels } from "@/shared/copy";
 
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
 
-describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
-  it("LoanDetails y Carrito leen T-5220 con tLabels y no por posición desde T-5189", () => {
-    const details = readFileSync("src/app/_ui/LoanDetails.tsx", "utf8");
-    const cart = readFileSync("src/app/app/inventario/_ui/LoanCart.tsx", "utf8");
-    expect(details).toContain('tLabels("T-5220", LOAN_PURPOSES)');
-    expect(details).not.toContain("l[2]");
-    expect(cart).toContain('tLabels("T-5220", LOAN_PURPOSES)');
-    expect(cart).not.toContain("labels[2]");
-    expect(cart).not.toContain("labels[3]");
-  });
+/** Las opciones de propósito que ofrece el carrito: su valor y el texto que se lee. */
+function purposeOptions(html: string): Record<string, string | undefined> {
+  const select = html.match(/<select name="purpose".*?<\/select>/s)?.[0] ?? "";
+  return Object.fromEntries(
+    [...select.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]),
+  );
+}
 
+describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
   it("LoanDetails muestra la etiqueta de cada propósito del modelo", () => {
     const expected = tLabels("T-5220", LOAN_PURPOSES);
     for (const purpose of LOAN_PURPOSES) {
@@ -73,10 +70,11 @@ describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
         sources: [{ value: "COMMITTEE_ASSIGNMENT:s-1", label: "Teatro", macro: false, events: [] }],
       }),
     );
-    expect(committeeHtml).toContain(`value="COMMITTEE_EVENT"`);
-    expect(committeeHtml).toContain(expected.COMMITTEE_EVENT);
-    expect(committeeHtml).toContain(expected.OTHER);
-    expect(committeeHtml).toContain(expected.EXCEPTION);
+    expect(purposeOptions(committeeHtml)).toEqual({
+      COMMITTEE_EVENT: expected.COMMITTEE_EVENT,
+      OTHER: expected.OTHER,
+      EXCEPTION: expected.EXCEPTION,
+    });
 
     const macroHtml = renderToStaticMarkup(
       createElement(LoanCart, {
@@ -90,8 +88,9 @@ describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
         ],
       }),
     );
-    expect(macroHtml).toContain(`value="MACROEVENT"`);
-    expect(macroHtml).toContain(expected.MACROEVENT);
-    expect(macroHtml).toContain(expected.OTHER);
+    expect(purposeOptions(macroHtml)).toEqual({
+      MACROEVENT: expected.MACROEVENT,
+      OTHER: expected.OTHER,
+    });
   });
 });
