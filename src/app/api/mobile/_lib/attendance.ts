@@ -1,11 +1,13 @@
 import { checkInView, resolveOccasion } from "@/app/a/[publicId]/view";
 import { cargoEnComite } from "@/app/app/_ui/PersonaTarjeta";
+import { passState } from "@/app/app/carnet/pass-state";
 import { type Actor, getCarnetMetadata, issueCarnet } from "@/modules/identity";
+import { boosterName, boosterOptions } from "@/modules/participation";
 import { excuseCell } from "@/modules/participation/admin";
 import { canParticipate, getMyMembership, getPersonRecord } from "@/modules/people";
-import { isStalePass, listPassesFor, walletAvailability } from "@/modules/wallet";
+import { listPassesFor, walletAvailability } from "@/modules/wallet";
 import { t, tList } from "@/shared/copy";
-import { formatDate, formatDateRange, formatDateTime } from "@/shared/lib/dates";
+import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
 import {
   dots,
   field,
@@ -37,15 +39,13 @@ function walletRows(
   justSaved: boolean,
 ): MobileRow[] {
   const available = walletAvailability();
-  const apple = passes.find((p) => p.platform === "APPLE"),
-    google = passes.find((p) => p.platform === "GOOGLE");
+  const { staleAppleSince, googlePending } = passState(passes, credential, termId);
   const rows: MobileRow[] = [];
   if (justSaved) rows.push(textRow("saved", t("T-1195")));
   if (available.apple || available.google) rows.push(textRow("information", t("T-1190")));
-  if (apple?.lastIssuedAt && isStalePass(apple, credential, termId))
-    rows.push(textRow("apple-stale", t("T-1196", { fecha: formatDateTime(apple.lastIssuedAt) })));
-  if (google && !google.revokedAt && (!google.issuedAt || isStalePass(google, credential, termId)))
-    rows.push(textRow("google-pending", t("T-1218")));
+  if (staleAppleSince)
+    rows.push(textRow("apple-stale", t("T-1196", { fecha: formatDateTime(staleAppleSince) })));
+  if (googlePending) rows.push(textRow("google-pending", t("T-1218")));
   if (available.apple) rows.push(link("/api/wallet/apple", t("T-1191"), t("T-1215")));
   if (available.google) rows.push(link("/api/wallet/google", t("T-1192"), t("T-1214")));
   if (credential)
@@ -109,26 +109,22 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
 type Occasion = NonNullable<Awaited<ReturnType<typeof resolveOccasion>>>;
 type CheckIn = Awaited<ReturnType<typeof checkInView>>;
 
-function detailRows(row: Occasion, existing: CheckIn["existing"]): MobileRow[] {
+function detailRows(row: Occasion, pointsText: string): MobileRow[] {
   const [when, where, points] = tList("T-528");
-  const withoutPoints = existing?.attendanceExtent === "PARTIAL" || existing?.status === "EXCUSED";
-  const worth = row.points > 0 ? t("T-529", { n: row.points }) : t("T-530");
   return [
     textRow("when", when, formatDateRange(row.startsAt, row.endsAt)),
     ...(row.location ? [textRow("where", where, row.location)] : []),
-    textRow("points", points, withoutPoints ? t("T-3598") : worth),
+    textRow("points", points, pointsText),
   ];
 }
 
-function messageRows(occasionId: string, text: string, checkIn: CheckIn): MobileRow[] {
-  const { existing, excuseState, offerExcuse, applied, boosterName } = checkIn;
+function messageRows(text: string, checkIn: CheckIn): MobileRow[] {
+  const { existing, excuseState, excuseLink, applied } = checkIn;
   const rows = [textRow("result", text)];
   if (existing?.attendanceExtent === "PARTIAL")
     rows.push(
       textRow("excuse", t("T-3581"), excuseCell(existing, excuseState?.status)),
-      offerExcuse
-        ? link(`/app/solicitudes?tipo=excusa&ocasion=${occasionId}`, t("T-3584"))
-        : link("/app/solicitudes#solicitudes", t("T-3589")),
+      link(excuseLink.href, excuseLink.label),
     );
   if (applied) rows.push(textRow("booster", t("T-2462", { booster: boosterName(applied.kind) })));
   return rows;
@@ -138,7 +134,7 @@ function formRow(
   publicId: string,
   code: string,
   view: Extract<CheckIn["view"], { kind: "form" }>,
-  { selectable, targeted, selectorLabels, boosterName }: CheckIn,
+  { selectable, targeted }: CheckIn,
 ): MobileRow {
   const fields: MobileField[] = view.needsCode ? [field("code", t("T-098"), "number")] : [];
   if (selectable.length)
@@ -146,15 +142,7 @@ function formRow(
       name: "boosterId",
       label: t("T-2452"),
       type: "select",
-      options: [
-        { value: "", label: selectorLabels[0] },
-        ...selectable.map((b) => ({
-          value: b.id,
-          label: selectorLabels[1]
-            .replace("{booster}", boosterName(b.kind))
-            .replace("{fecha}", formatDate(b.expiresAt)),
-        })),
-      ],
+      options: boosterOptions(selectable),
     });
   return {
     id: "register",
@@ -177,13 +165,13 @@ export async function checkInScreen(actor: Actor, id: string, url: URL): Promise
   const { view } = checkIn;
   let rows: MobileRow[];
   if (actor.membershipStatus === "ON_LEAVE") rows = [textRow("leave", t("T-2041"))];
-  else if (view.kind === "message") rows = messageRows(row.id, view.text, checkIn);
+  else if (view.kind === "message") rows = messageRows(view.text, checkIn);
   else rows = [formRow(row.publicId, param("c"), view, checkIn)];
   return {
     title: t("T-090", { "nombre de la actividad": row.title }),
     subtitle: t("T-534"),
     sections: [
-      { id: "occasion", rows: detailRows(row, checkIn.existing) },
+      { id: "occasion", rows: detailRows(row, checkIn.pointsText) },
       { id: "check-in", rows },
     ],
   };

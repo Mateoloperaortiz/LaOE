@@ -15,6 +15,7 @@ import {
 import {
   liveConsoleLabels,
   occasionKindLabel,
+  occasionPointsText,
   occasionStatusCell,
 } from "@/modules/participation/admin";
 import { ConsolaEnVivo } from "@/modules/participation/components/ConsolaEnVivo";
@@ -64,7 +65,7 @@ function OccasionHeader({
         {formatDateRange(occasion.startsAt, occasion.endsAt)}
         {occasion.location ? ` · ${occasion.location}` : ""}
         {" · "}
-        {occasion.points > 0 ? t("T-529", { n: occasion.points }) : t("T-530")}
+        {occasionPointsText(occasion)}
       </p>
       {occasion.status === "CLOSED" && occasion.closedAt ? (
         <p className="text-sm">{t("T-612", { fecha: formatDateTime(occasion.closedAt) })}</p>

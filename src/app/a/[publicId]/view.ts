@@ -2,8 +2,6 @@ import { listExcuseStates } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
   ATTENDANCE_LISTS,
-  BOOSTER_KINDS,
-  type BoosterKind,
   type BoosterView,
   type CheckInRow,
   canRequestExcuse,
@@ -20,7 +18,7 @@ import {
   type SelfCheckInFacts,
   selfCheckInEligibilityDenial,
 } from "@/modules/participation";
-import { excuseCell } from "@/modules/participation/admin";
+import { excuseCell, occasionPointsText } from "@/modules/participation/admin";
 import { getMembershipRef } from "@/modules/people";
 import { resolveAlias } from "@/modules/system";
 import { getTerm } from "@/modules/terms";
@@ -162,10 +160,6 @@ export async function resolveOccasion(publicId: string) {
   return alias ? getOccasion(alias.targetId) : null;
 }
 
-function boosterName(kind: BoosterKind): string {
-  return tLabels("T-2451", BOOSTER_KINDS)[kind] ?? kind;
-}
-
 /**
  * El selector de booster (ADR-067): solo en ocasiones voluntarias con puntos y con la gamificación
  * activa. `appliedId` es el que acaba de aplicarse, para nombrarlo en el aviso.
@@ -231,11 +225,15 @@ export async function checkInView(
   return {
     existing,
     excuseState,
-    offerExcuse,
+    excuseLink: offerExcuse
+      ? {
+          href: `/app/solicitudes?tipo=excusa&ocasion=${encodeURIComponent(row.id)}`,
+          label: t("T-3584"),
+        }
+      : { href: "/app/solicitudes#solicitudes", label: t("T-3589") },
     result,
     view,
     ...boosters,
-    boosterName,
-    selectorLabels: tList("T-2578"),
+    pointsText: partial || existing?.status === "EXCUSED" ? t("T-3598") : occasionPointsText(row),
   };
 }

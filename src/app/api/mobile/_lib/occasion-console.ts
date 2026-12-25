@@ -16,6 +16,7 @@ import {
   attendanceCell,
   excuseCell,
   occasionKindLabel,
+  occasionPointsText,
   occasionStatusCell,
 } from "@/modules/participation/admin";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -73,7 +74,7 @@ function summary(occasion: OccasionListRow): string {
     occasionKindLabel(occasion),
     formatDateRange(occasion.startsAt, occasion.endsAt),
     occasion.location,
-    occasion.points ? t("T-529", { n: occasion.points }) : t("T-530"),
+    occasionPointsText(occasion),
     occasion.status === "CLOSED" &&
       occasion.closedAt &&
       t("T-612", { fecha: formatDateTime(occasion.closedAt) }),

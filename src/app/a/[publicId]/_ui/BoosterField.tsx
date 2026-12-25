@@ -1,15 +1,14 @@
+import { boosterName, boosterOptions } from "@/modules/participation";
 import { t } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
 import type { CheckIn } from "../view";
 
 export function BoosterField({
-  checkIn: { selectable, targeted, boosterName, selectorLabels },
+  checkIn: { selectable, targeted },
   error,
 }: {
   checkIn: CheckIn;
   error: string | null;
 }) {
-  const [none, option] = selectorLabels;
   return (
     <label className="flex flex-col gap-1 text-base font-semibold">
       <span>{t("T-2452")}</span>
@@ -19,12 +18,9 @@ export function BoosterField({
         aria-describedby={error ? "booster-error" : undefined}
         className="px-4 py-3"
       >
-        <option value="">{none}</option>
-        {selectable.map((item) => (
-          <option key={item.id} value={item.id}>
-            {option
-              .replace("{booster}", boosterName(item.kind))
-              .replace("{fecha}", formatDate(item.expiresAt))}
+        {boosterOptions(selectable).map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
           </option>
         ))}
       </select>

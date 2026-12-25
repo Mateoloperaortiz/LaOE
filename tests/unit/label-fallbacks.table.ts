@@ -11,7 +11,7 @@ export const FALLBACKS_BY_FILE: Record<
   string,
   readonly [raw: number, empty: number, other: number, none: number]
 > = {
-  "src/app/a/[publicId]/view.ts": [1, 0, 0, 1],
+  "src/app/a/[publicId]/view.ts": [0, 0, 0, 1],
   "src/app/admin/inventario/novedades/page.tsx": [0, 0, 0, 1],
   "src/app/admin/junta/composicion/page.tsx": [0, 0, 0, 2],
   "src/app/admin/avales/_ui/AvalList.tsx": [0, 0, 0, 1],
@@ -117,7 +117,6 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/app/gh-points/_ui/Rankings.tsx": [0, 0, 0, 1],
   "src/app/app/gh-points/_ui/AssemblyList.tsx": [0, 1, 0, 0],
   "src/app/app/gh-points/boosters/page.tsx": [2, 0, 0, 0],
-  "src/app/app/gh-points/retos/[id]/_ui/BoosterSelector.tsx": [2, 0, 0, 0],
   "src/app/app/gh-points/retos/page.tsx": [1, 0, 0, 0],
   "src/app/app/inventario/_ui/LoanDetails.tsx": [0, 0, 0, 1],
   "src/app/app/juegos/liga/page.tsx": [0, 1, 0, 1],
@@ -145,7 +144,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/participation/components/ConsolaEnVivo.tsx": [3, 0, 0, 2],
   "src/modules/participation/components/Game2048.tsx": [1, 0, 0, 0],
   "src/modules/participation/components/Sudoku.tsx": [1, 0, 0, 0],
-  "src/modules/participation/domain/boosters.ts": [1, 0, 0, 0],
+  "src/modules/participation/domain/boosters.ts": [2, 0, 0, 0],
   "src/modules/participation/domain/challenge-participation.ts": [1, 0, 0, 0],
   "src/modules/participation/domain/check-in-transition.ts": [1, 0, 0, 0],
   "src/modules/participation/domain/occasions.ts": [1, 0, 0, 0],
