@@ -1,5 +1,6 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
+import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listLoanApprovals, listReservations, readCatalog } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, formatDateTime, todayKey } from "@/shared/lib/dates";
@@ -9,7 +10,6 @@ import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { reservationTone, statusLabel } from "../_ui/estado";
 import { InventoryFrame } from "../_ui/InventoryFrame";
-import { RecordLink } from "../_ui/RecordLink";
 import { ReservationTimeline } from "../_ui/ReservationTimeline";
 import { INVENTORY_PATHS } from "../_ui/tabs";
 import { buildTimeline, timelineDays } from "../_ui/timeline";
