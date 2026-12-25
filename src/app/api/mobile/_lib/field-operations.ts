@@ -20,7 +20,7 @@ const deliveryLink = (id: string) => `${deliveryPath}?reserva=${encodeURICompone
 export async function mayDeliver(actor: Actor) {
   return canOperate(actor) && (await getInventoryContext(actor.personId)).canOperate;
 }
-export function refreshInventory() {
+export function refreshDeliveries() {
   revalidatePath("/admin/inventario", "layout");
   revalidatePath("/admin/campo");
   revalidatePath("/app", "layout");
@@ -135,7 +135,7 @@ export const fieldOperationActions: Record<string, MobileCommand> = {
       if (!(await mayDeliver(actor))) throw new DomainError(t("T-412"));
       const reservationId = v.reservationId ?? "";
       await recordIncidentAs(await actorContext(actor), { reservationId, note: v.note ?? "" });
-      refreshInventory();
+      refreshDeliveries();
       return deliveryLink(reservationId);
     },
   },

@@ -21,6 +21,8 @@ import { formatDate } from "@/shared/lib/dates";
 import {
   avatar,
   dots,
+  emptySection,
+  filteredPath,
   lines,
   link,
   type MobileCommand,
@@ -29,15 +31,10 @@ import {
   type MobileSection,
   pageLinks,
   rowsOr,
+  selectField,
   textRow,
 } from "./model";
 
-function searchLink(path: string, values: Record<string, string>, page?: number) {
-  const params = new URLSearchParams(Object.entries(values).filter(([, v]) => v !== ""));
-  if (page && page > 1) params.set("pagina", String(page));
-  const query = params.toString();
-  return path + (query ? `?${query}` : "");
-}
 function filters(
   id: string,
   title: string,
@@ -62,15 +59,15 @@ const committees = "/app/comites",
 export const directoryActions: Record<string, MobileCommand> = {
   "directory.people": {
     path: people,
-    run: async (_, v) => searchLink(people, { q: v.q ?? "", comite: v.comite ?? "" }),
+    run: async (_, v) => filteredPath(people, { q: v.q ?? "", comite: v.comite ?? "" }),
   },
   "directory.committees": {
     path: committees,
-    run: async (_, v) => searchLink(committees, { q: v.q ?? "" }),
+    run: async (_, v) => filteredPath(committees, { q: v.q ?? "" }),
   },
   "directory.institution": {
     path: institution,
-    run: async (_, v) => searchLink(institution, { q: v.q ?? "" }),
+    run: async (_, v) => filteredPath(institution, { q: v.q ?? "" }),
   },
   "committee.apply": {
     path: committees,
@@ -111,7 +108,7 @@ export async function institutionScreen(url: URL): Promise<MobileScreen> {
       }));
     if (rows.length) sections.push({ id: unit.id, title: unit.name, rows });
   }
-  if (sections.length === 1) sections.push({ id: "empty", rows: [textRow("empty", empty)] });
+  if (sections.length === 1) sections.push(emptySection(empty));
   return { title, subtitle, sections };
 }
 export async function peopleScreen(url: URL): Promise<MobileScreen> {
@@ -168,7 +165,9 @@ export async function peopleScreen(url: URL): Promise<MobileScreen> {
     title: t("T-1678", { n: directory.total }),
     rows: rowsOr(rows, t(term ? noMatches : "T-1688")),
   });
-  const pagination = pageLinks(page, pages, (n) => searchLink(people, values, n));
+  const pagination = pageLinks(page, pages, (n) =>
+    filteredPath(people, { ...values, pagina: n > 1 ? String(n) : "" }),
+  );
   if (pagination.length) sections.push({ id: "pagination", rows: pagination });
   return { title: t("T-070"), sections };
 }
@@ -232,20 +231,16 @@ export async function committeesScreen(actor: Actor, url: URL): Promise<MobileSc
             values: { termId: candidacies.term.id },
             label: submit,
             fields: [
-              {
-                name: "committeeId",
-                label: committeeLabel,
-                type: "select",
-                required: true,
-                options: all.map((c) => ({ value: c.id, label: c.name })),
-              },
-              {
-                name: "roleCode",
-                label: roleLabel,
-                type: "select",
-                required: true,
-                options: candidacies.roles.map((r) => ({ value: r.code, label: r.label })),
-              },
+              selectField(
+                "committeeId",
+                committeeLabel,
+                all.map((c) => ({ value: c.id, label: c.name })),
+              ),
+              selectField(
+                "roleCode",
+                roleLabel,
+                candidacies.roles.map((r) => ({ value: r.code, label: r.label })),
+              ),
             ],
           },
         },

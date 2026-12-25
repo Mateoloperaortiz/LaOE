@@ -13,6 +13,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import {
+  emptySection,
   link,
   type MobileCommand,
   type MobileRow,
@@ -71,9 +72,7 @@ export async function trajectoryScreen(actor: Actor): Promise<MobileScreen> {
   return {
     title,
     subtitle,
-    sections: sections.size
-      ? [...sections.values()]
-      : [{ id: "empty", rows: [textRow("empty", empty)] }],
+    sections: sections.size ? [...sections.values()] : [emptySection(empty)],
   };
 }
 
@@ -147,7 +146,7 @@ export async function handoverScreen(actor: Actor): Promise<MobileScreen> {
   return {
     title,
     subtitle,
-    sections: sections.length ? sections : [{ id: "empty", rows: [textRow("empty", empty)] }],
+    sections: sections.length ? sections : [emptySection(empty)],
   };
 }
 

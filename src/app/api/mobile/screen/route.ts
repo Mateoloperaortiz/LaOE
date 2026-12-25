@@ -61,29 +61,23 @@ const screens = new Map<string, (actor: Actor, url: URL) => Resolved>([
 
 /** Las rutas con parámetros: la pantalla recibe lo que captura el patrón. */
 const patterns: [RegExp, (actor: Actor, url: URL, ...params: string[]) => Resolved][] = [
-  [/^\/app\/comites\/([a-z0-9-]{1,80})\/muro$/, (actor, _, slug = "") => wallScreen(actor, slug)],
-  [/^\/app\/asamblea\/([a-z0-9-]{1,64})$/, (actor, _, id = "") => assemblyScreen(actor, id)],
-  [/^\/f\/([a-z0-9-]{2,60})$/, (actor, url, slug = "") => publicFormScreen(actor, slug, url)],
+  [/^\/app\/comites\/([a-z0-9-]{1,80})\/muro$/, (actor, _, slug) => wallScreen(actor, slug)],
+  [/^\/app\/asamblea\/([a-z0-9-]{1,64})$/, (actor, _, id) => assemblyScreen(actor, id)],
+  [/^\/f\/([a-z0-9-]{2,60})$/, (actor, url, slug) => publicFormScreen(actor, slug, url)],
   [
     /^\/app\/encuestas\/([a-z0-9]{8,64})$/,
-    (actor, _, inviteId = "") => surveyScreen(actor, { inviteId }),
+    (actor, _, inviteId) => surveyScreen(actor, { inviteId }),
   ],
-  [
-    /^\/app\/encuesta\/([A-Za-z0-9_-]{24,64})$/,
-    (actor, _, token = "") => surveyScreen(actor, token),
-  ],
-  [
-    /^\/app\/normativa\/([a-z0-9]{10,40})$/,
-    (actor, url, id = "") => documentScreen(actor, id, url),
-  ],
+  [/^\/app\/encuesta\/([A-Za-z0-9_-]{24,64})$/, (actor, _, token) => surveyScreen(actor, token)],
+  [/^\/app\/normativa\/([a-z0-9]{10,40})$/, (actor, url, id) => documentScreen(actor, id, url)],
   [
     /^\/app\/fotos\/([a-z0-9-]+)\/([a-z0-9-]+)$/,
-    (_, url, collection = "", album = "") => albumScreen(collection, album, url),
+    (_, url, collection, album) => albumScreen(collection, album, url),
   ],
-  [/^\/app\/comites\/([a-z0-9-]+)$/, (actor, _, slug = "") => committeeScreen(actor, slug)],
-  [/^\/app\/convocatorias\/([a-z0-9-]{10,40})$/, (actor, _, id = "") => callScreen(actor, id)],
-  [/^\/a\/([a-z0-9]{10})$/, (actor, url, id = "") => checkInScreen(actor, id, url)],
-  [/^\/app\/cartelera\/([a-z0-9]{10,40})$/, (actor, _, id = "") => announcementScreen(actor, id)],
+  [/^\/app\/comites\/([a-z0-9-]+)$/, (actor, _, slug) => committeeScreen(actor, slug)],
+  [/^\/app\/convocatorias\/([a-z0-9-]{10,40})$/, (actor, _, id) => callScreen(actor, id)],
+  [/^\/a\/([a-z0-9]{10})$/, (actor, url, id) => checkInScreen(actor, id, url)],
+  [/^\/app\/cartelera\/([a-z0-9]{10,40})$/, (actor, _, id) => announcementScreen(actor, id)],
 ];
 
 async function resolveScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {

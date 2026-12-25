@@ -55,8 +55,7 @@ import {
 } from "./rewards-challenges";
 import { permanenceScreen, semesterScreen } from "./rewards-semester";
 
-const base = "/app/gh-points",
-  collection = `${base}/coleccion`;
+const [base, challengesPath, boostersPath, collection] = HREFS;
 
 type Loaded<Read extends (...args: never[]) => unknown> = Awaited<ReturnType<Read>>;
 type Committees = Loaded<typeof rankCommittees>;
@@ -214,12 +213,10 @@ function peopleRanking(people: Loaded<ReturnType<typeof peopleBoards>["rank"]>):
 
 function scoreLines(entry: ReturnType<typeof committeeEntries>[number]): string {
   const [raw, adjustment, score, occasions] = tList("T-2608");
-  const [members, attendance, normalized, contribution] = [
-    t("T-3568"),
-    t("T-3569"),
-    t("T-3563"),
-    t("T-3564"),
-  ];
+  const members = t("T-3568"),
+    attendance = t("T-3569"),
+    normalized = t("T-3563"),
+    contribution = t("T-3564");
   const rows = [
     [raw, entry.rawScore],
     [adjustment, entry.adjustment],
@@ -488,8 +485,8 @@ export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<Mobi
   const enabled = (await loadGamificationSettings()).enabled;
   let screen: MobileScreen | null = null;
   if (url.pathname === base || !enabled) screen = await points(actor, url, enabled);
-  else if (url.pathname === HREFS[1]) screen = await challengeList(actor, url);
-  else if (url.pathname === HREFS[2]) screen = await boosterScreen(actor);
+  else if (url.pathname === challengesPath) screen = await challengeList(actor, url);
+  else if (url.pathname === boostersPath) screen = await boosterScreen(actor);
   else if (url.pathname === collection) screen = await badges(actor, url);
   else if (detail) screen = await challengeDetail(actor, detail);
   if (screen && enabled) {

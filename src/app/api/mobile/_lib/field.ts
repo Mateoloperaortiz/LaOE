@@ -12,6 +12,7 @@ import { getPeopleByIds, searchMembersByName } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { deliveryPath } from "./field-operations";
 import { dots, link, type MobileCommand, type MobileScreen, type MobileSection } from "./model";
 
 const base = "/admin/campo";
@@ -80,7 +81,7 @@ function deliveriesSection(reservations: FieldDay["porEntregar"]): MobileSection
       id: "inventory",
       title: inventory,
       rows: reservations.map((row) => ({
-        ...link(`/admin/inventario/entregas?reserva=${row.id}`, row.scopeLabel),
+        ...link(`${deliveryPath}?reserva=${row.id}`, row.scopeLabel),
         detail: [
           row.collectorName,
           formatDateRange(row.status === "OUT" ? row.endsAt : row.startsAt, null),

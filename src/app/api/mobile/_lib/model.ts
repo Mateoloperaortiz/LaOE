@@ -2,7 +2,7 @@ import type { Actor } from "@/modules/identity";
 import { FAMILY_ELEMENT } from "@/modules/participation/components/badge-element";
 import { tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
-import type { MobileField, MobileRow } from "@/shared/mobile-screen";
+import type { MobileField, MobileRow, MobileSection } from "@/shared/mobile-screen";
 
 export type {
   MobileAction,
@@ -29,6 +29,10 @@ export function rowsOr(rows: MobileRow[], empty: string): MobileRow[] {
   return rows.length ? rows : [textRow("empty", empty)];
 }
 
+export function emptySection(text: string): MobileSection {
+  return { id: "empty", rows: [textRow("empty", text)] };
+}
+
 export function field(
   name: string,
   label: string,
@@ -36,6 +40,14 @@ export function field(
   required = true,
 ): MobileField {
   return { name, label, type, required };
+}
+
+export function selectField(
+  name: string,
+  label: string,
+  options: NonNullable<MobileField["options"]>,
+): MobileField {
+  return { ...field(name, label, "select"), options };
 }
 
 type Part = string | number | false | null | undefined;
@@ -58,6 +70,12 @@ export function emblem(
   unlocked: boolean,
 ) {
   return { element: FAMILY_ELEMENT[badge.family], level: badge.level, unlocked };
+}
+
+/** La ruta con sus filtros; los vacíos no van en la dirección. */
+export function filteredPath(path: string, values: Record<string, string>): string {
+  const params = new URLSearchParams(Object.entries(values).filter(([, v]) => v));
+  return params.size ? `${path}?${params}` : path;
 }
 
 /** Anterior y siguiente. Una página más allá del final vuelve a la última. */

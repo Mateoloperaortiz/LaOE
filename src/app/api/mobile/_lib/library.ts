@@ -16,6 +16,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 import {
   dots,
+  emptySection,
   link,
   type MobileCommand,
   type MobileRow,
@@ -188,7 +189,7 @@ export async function galleryScreen(): Promise<MobileScreen> {
     return {
       title: t("T-3270"),
       subtitle: t("T-3271"),
-      sections: [{ id: "empty", rows: [textRow("empty", t("T-3294"))] }],
+      sections: [emptySection(t("T-3294"))],
     };
   return {
     title: t("T-3270"),

@@ -227,8 +227,7 @@ function filtersSection(id: string): MobileSection {
 /** La fila del registro y, para ADMIN, la decisión que admite su estado. */
 function registrationRows(
   actor: Actor,
-  check: Check,
-  [name = "", ...cells]: string[],
+  { check, name, cells }: { check: Check; name: string; cells: string[] },
   annulling: string | null,
 ): MobileRow[] {
   const record = {
@@ -307,6 +306,20 @@ function surveyRows(survey: Survey | null): MobileRow[] {
   ];
 }
 
+/** Los comités vigentes de cada persona, en el orden de la nómina. */
+function committeesByPerson(
+  roster: Awaited<ReturnType<typeof listTermCommitteeMembers>>,
+  committeeNames: ReadonlyMap<string, string>,
+) {
+  const byPerson = new Map<string, string[]>();
+  for (const { personId, committeeId, leftAt } of roster) {
+    if (leftAt) continue;
+    const names = byPerson.get(personId) ?? [];
+    byPerson.set(personId, [...names, committeeNames.get(committeeId) ?? ""]);
+  }
+  return byPerson;
+}
+
 export async function occasionConsole(
   actor: Actor,
   id: string,
@@ -331,21 +344,21 @@ export async function occasionConsole(
   const people = await getPeopleByIds(checks.map((c) => c.personId));
   const committeeNames = new Map(committees.map((c) => [c.id, c.name])),
     excusesById = new Map(excuses.map((e) => [e.personId, e.status])),
-    active = roster.filter((r) => !r.leftAt);
+    committeesOf = committeesByPerson(roster, committeeNames);
   const statuses = tLabels("T-597", CHECK_IN_STATUSES),
     sources = tLabels("T-596", CHECK_IN_SOURCES);
-  const rows = checks.map((c) => [
-    people.get(c.personId)?.fullName.trim() ?? "",
-    active
-      .filter((r) => r.personId === c.personId)
-      .map((r) => committeeNames.get(r.committeeId) ?? "")
-      .join(", "),
-    formatDateTime(c.at),
-    sources[c.source],
-    statuses[c.status],
-    attendanceCell(c),
-    excuseCell(c, excusesById.get(c.personId)),
-  ]);
+  const records = checks.map((check) => ({
+    check,
+    name: people.get(check.personId)?.fullName.trim() ?? "",
+    cells: [
+      committeesOf.get(check.personId)?.join(", ") ?? "",
+      formatDateTime(check.at),
+      sources[check.source],
+      statuses[check.status],
+      attendanceCell(check),
+      excuseCell(check, excusesById.get(check.personId)),
+    ],
+  }));
   const title = t("T-584", { título: occasion.title }),
     subtitle = summary(occasion),
     columns = [...tList("T-595"), t("T-3577"), t("T-3581")],
@@ -361,7 +374,12 @@ export async function occasionConsole(
       title: occasion.title,
       assembly,
       live,
-      print: { heading: title, summary: subtitle, columns, rows },
+      print: {
+        heading: title,
+        summary: subtitle,
+        columns,
+        rows: records.map((r) => [r.name, ...r.cells]),
+      },
     },
     sections: [
       ...managementSection(actor, occasion, operation === "cancelar"),
@@ -373,7 +391,7 @@ export async function occasionConsole(
         id: "registrations",
         title: `${t("T-594")} · ${checks.length}`,
         rows: rowsOr(
-          checks.flatMap((c, i) => registrationRows(actor, c, rows[i] ?? [], annulling)),
+          records.flatMap((record) => registrationRows(actor, record, annulling)),
           t("T-671"),
         ),
       },

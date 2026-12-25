@@ -31,6 +31,7 @@ import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import {
   dots,
+  emptySection,
   field,
   lines,
   link,
@@ -40,6 +41,7 @@ import {
   type MobileScreen,
   type MobileSection,
   rowsOr,
+  selectField,
   textRow,
 } from "./model";
 
@@ -97,7 +99,7 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
               : []),
           ],
         }))
-      : [{ id: "empty", rows: [textRow("empty", empty)] }],
+      : [emptySection(empty)],
   };
 }
 type Spaces = Awaited<ReturnType<typeof spaceCatalogFor>>;
@@ -136,20 +138,16 @@ function requestSection(day: string, { spaces, sources }: Spaces): MobileSection
       title,
       rows: [
         action("space.request", send, { id: createId(), fecha: day }, [
-          {
-            name: "space",
-            label: space,
-            type: "select",
-            required: true,
-            options: offered.map((s) => ({ value: s.id, label: s.name })),
-          },
-          {
-            name: "source",
-            label: logistics,
-            type: "select",
-            required: true,
-            options: sources.map((s) => ({ value: `${s.kind}:${s.id}`, label: s.label })),
-          },
+          selectField(
+            "space",
+            space,
+            offered.map((s) => ({ value: s.id, label: s.name })),
+          ),
+          selectField(
+            "source",
+            logistics,
+            sources.map((s) => ({ value: `${s.kind}:${s.id}`, label: s.label })),
+          ),
           field("startsAt", starts, "datetime"),
           field("endsAt", ends, "datetime"),
           field("purpose", purpose, "multiline"),

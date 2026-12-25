@@ -31,6 +31,7 @@ import {
   type MobileRow,
   type MobileScreen,
   rowsOr,
+  selectField,
   textRow,
 } from "./model";
 import { stepReturnKey } from "./step-return";
@@ -50,18 +51,12 @@ const labels = () => tLabels("T-133", sections);
 function row(id: string, title: string, action: MobileAction, detail?: string): MobileRow {
   return { id, title, action, detail };
 }
-function select(name: string, label: string): MobileField {
+function yesNoField(name: string, label: string): MobileField {
   const [yes, no] = tList("T-1058");
-  return {
-    name,
-    label,
-    type: "select",
-    required: true,
-    options: [
-      { value: "true", label: yes },
-      { value: "false", label: no },
-    ],
-  };
+  return selectField(name, label, [
+    { value: "true", label: yes },
+    { value: "false", label: no },
+  ]);
 }
 const passField = (name: string, label: string) => field(name, label, "password");
 /** «Chrome en macOS», o vacío si el navegador no se reconoce. */
@@ -161,7 +156,7 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
     pushWordle,
     pushGamerStreak: t("T-3451"),
   };
-  const fields = preferenceNames.map((key) => select(key, names[key]));
+  const fields = preferenceNames.map((key) => yesNoField(key, names[key]));
   const [dev, since, last] = tList("T-1076");
   const [community, visible, explanation, save] = tList("T-4965");
   const choices = tList("T-1058");
@@ -215,7 +210,7 @@ async function notificationScreen(actor: Actor): Promise<MobileScreen> {
               id: "settings.social",
               label: save,
               values: { visible: String(social) },
-              fields: [select("visible", visible)],
+              fields: [yesNoField("visible", visible)],
             },
             explanation,
           ),

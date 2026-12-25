@@ -18,6 +18,7 @@ import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { deliveryPath } from "./field-operations";
 import { dots, lines, link, type MobileAction, type MobileCommand, type MobileRow } from "./model";
 
 const path = "/app/inventario";
@@ -153,8 +154,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
       links: [{ id: "inventory", href: path, title: t("T-4407") }],
     };
   const coordination = "/app/coordinacion",
-    manage = "/admin/inventario",
-    deliveries = "/admin/inventario/entregas";
+    manage = "/admin/inventario";
   return {
     title: t("T-4300"),
     subtitle: t("T-4304"),
@@ -190,7 +190,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
       ...(own.rows.length ? [{ id: "own", href: `${path}?devoluciones=1`, title: own.title }] : []),
       { id: coordination, title: tList("T-5196")[0], href: coordination },
       ...(context.canManage ? [{ id: manage, title: t("T-4303"), href: manage }] : []),
-      ...(context.canOperate ? [{ id: deliveries, title: t("T-4301"), href: deliveries }] : []),
+      ...(context.canOperate ? [{ id: deliveryPath, title: t("T-4301"), href: deliveryPath }] : []),
     ],
     logistics: {
       kind: "inventory" as const,
@@ -243,7 +243,7 @@ function materialInputs(values: Record<string, string>) {
 function rangePath(v: Record<string, string>) {
   return `${path}?${new URLSearchParams({ desde: v.startsAt ?? "", hasta: v.endsAt ?? "" })}`;
 }
-function refreshInventory() {
+function refreshReservations() {
   revalidatePath("/app", "layout");
   revalidatePath("/admin/inventario", "layout");
   revalidatePath("/admin/calendario");
@@ -257,7 +257,7 @@ export const inventoryActions: Record<string, MobileCommand> = {
         reservationId: v.reservationId ?? "",
         reason: v.reason ?? "",
       });
-      refreshInventory();
+      refreshReservations();
       return path;
     },
   },
@@ -271,7 +271,7 @@ export const inventoryActions: Record<string, MobileCommand> = {
         requestKey: v.requestKey ?? "",
         collectorId: v.collectorId || undefined,
       });
-      refreshInventory();
+      refreshReservations();
       return rangePath(v);
     },
   },
@@ -294,7 +294,7 @@ export const inventoryActions: Record<string, MobileCommand> = {
         supportingRecord: v.supportingRecord ?? "",
         lateReason: v.lateReason ?? "",
       });
-      refreshInventory();
+      refreshReservations();
       return rangePath(v);
     },
   },

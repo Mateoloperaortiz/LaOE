@@ -22,6 +22,7 @@ import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import {
+  emptySection,
   link,
   type MobileRow,
   type MobileScreen,
@@ -183,7 +184,7 @@ function resultSections(
   committees: Names,
   people: Names,
 ): MobileSection[] {
-  if (!result) return [{ id: "empty", rows: [textRow("empty", t("T-548"))] }];
+  if (!result) return [emptySection(t("T-548"))];
   if (!result.evaluated) {
     const statuses = tLabels("T-381", ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const);
     const status = t("T-680", { estado: statuses[result.status] });
@@ -193,19 +194,19 @@ function resultSections(
     assemblies = tLabels("T-546", ASSEMBLY_KINDS);
   return [
     ...result.results.map((r) => {
-      const comité = committees.get(r.committeeId) ?? "";
+      const committeeName = committees.get(r.committeeId) ?? "";
       return {
         id: r.committeeId,
-        title: t("T-113", { comité, n: Math.round(r.total) }),
+        title: t("T-113", { comité: committeeName, n: Math.round(r.total) }),
         rows: [
           textRow(
             "threshold",
             t(standingCode(r, closed), {
               n: Math.round(r.remaining),
               umbral: r.threshold,
-              comité,
+              comité: committeeName,
             }),
-            t("T-705", { g: result.generalTotal, comité, c: r.committeeTotal }),
+            t("T-705", { g: result.generalTotal, comité: committeeName, c: r.committeeTotal }),
           ),
           ...r.criteria.map((c) => criterionRow(c, closed, people)),
         ],
