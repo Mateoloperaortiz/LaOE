@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { HREFS } from "@/app/_lib/point-routes";
+import { POINT_PATHS } from "@/app/_lib/point-routes";
 import { resolveRewardsScreen } from "@/app/api/mobile/_lib/rewards";
 import { closeDb } from "@/db/client";
 import { adjustPointsAs, collectionFor, unseenBadgesFor } from "@/modules/participation";
@@ -189,16 +189,16 @@ describe("GH Points: lo que la vista muestra", () => {
     const own = await seedAchievement(personId, termId, occasionId);
     const other = await seedAchievement(otherId, termId, occasionId);
     const [challenges, boosters, badges] = await Promise.all(
-      HREFS.slice(1).map((path) =>
+      POINT_PATHS.slice(1).map((path) =>
         resolveRewardsScreen(actor, new URL(path, "https://example.org")),
       ),
     );
     const challengePaths = challenges?.sections.flatMap((section) =>
       section.rows.map((row) => row.href),
     );
-    expect(challenges?.links?.map((link) => link.href)).toEqual(HREFS);
-    expect(challengePaths).toContain(`${HREFS[1]}/${challenge}`);
-    expect(challengePaths).not.toContain(`${HREFS[1]}/${draft}`);
+    expect(challenges?.links?.map((link) => link.href)).toEqual(POINT_PATHS);
+    expect(challengePaths).toContain(`${POINT_PATHS[1]}/${challenge}`);
+    expect(challengePaths).not.toContain(`${POINT_PATHS[1]}/${draft}`);
     expect(boosters?.sections.find((section) => section.id === ownBooster)?.rows).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ action: expect.objectContaining({ id: "rewards.booster" }) }),

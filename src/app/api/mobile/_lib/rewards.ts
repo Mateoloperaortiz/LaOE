@@ -6,7 +6,7 @@ import {
   familyProgress,
   pointLevelLabel,
 } from "@/app/_lib/point-labels";
-import { BOARDS, HREFS } from "@/app/_lib/point-routes";
+import { POINT_BOARDS, POINT_PATHS } from "@/app/_lib/point-routes";
 import { loadPoints } from "@/app/_reads/points";
 import type { Actor } from "@/modules/identity";
 import {
@@ -50,7 +50,7 @@ import {
 } from "./rewards-challenges";
 import { permanenceScreen, semesterScreen } from "./rewards-semester";
 
-const [base, challengesPath, boostersPath, collection] = HREFS;
+const [base, challengesPath, boostersPath, collection] = POINT_PATHS;
 
 type Loaded<Read extends (...args: never[]) => unknown> = Awaited<ReturnType<Read>>;
 type Points = NonNullable<Loaded<typeof loadPoints>>;
@@ -242,7 +242,7 @@ async function pointsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
       ],
     };
   const { terms, term, cutoffs, nextChallenge } = loaded;
-  const boards = tLabels("T-083", BOARDS);
+  const boards = tLabels("T-083", POINT_BOARDS);
   return {
     title: t("T-080"),
     eyebrow: term.code,
@@ -285,7 +285,9 @@ async function pointsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
       {
         id: "boards",
         title: t("T-539"),
-        rows: BOARDS.map((key) => link(`${base}?semestre=${term.id}&tablero=${key}`, boards[key])),
+        rows: POINT_BOARDS.map((key) =>
+          link(`${base}?semestre=${term.id}&tablero=${key}`, boards[key]),
+        ),
       },
       {
         id: "ranking",
@@ -406,7 +408,7 @@ export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<Mobi
   if (url.pathname === "/app/permanencia") return permanenceScreen(actor, url);
   if (url.pathname === "/app/semestre") return semesterScreen(actor, url);
   const detail = /^\/app\/gh-points\/retos\/([a-z0-9]{10,40})$/.exec(url.pathname)?.[1];
-  if (!HREFS.some((path) => path === url.pathname) && !detail) return null;
+  if (!POINT_PATHS.some((path) => path === url.pathname) && !detail) return null;
   const { enabled } = await loadGamificationSettings();
   let screen: MobileScreen | null = null;
   if (url.pathname === base || !enabled) screen = await pointsScreen(actor, url);
@@ -415,8 +417,8 @@ export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<Mobi
   else if (url.pathname === collection) screen = await badgesScreen(actor, url);
   else if (detail) screen = await challengeDetail(actor, detail);
   if (screen && enabled) {
-    const names = tLabels("T-2402", HREFS);
-    screen.links = HREFS.map((path) => ({ id: path, title: names[path], href: path }));
+    const names = tLabels("T-2402", POINT_PATHS);
+    screen.links = POINT_PATHS.map((path) => ({ id: path, title: names[path], href: path }));
   }
   return screen;
 }

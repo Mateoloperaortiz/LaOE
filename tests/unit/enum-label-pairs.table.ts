@@ -5,7 +5,7 @@
 import { CALENDAR_LAYERS } from "@/app/_lib/calendar-grid";
 import { CHALLENGE_FILTER_KEYS } from "@/app/_lib/challenge-filters";
 import { STOP_STATES } from "@/app/_lib/permanence-stops";
-import { BOARDS, HREFS } from "@/app/_lib/point-routes";
+import { POINT_BOARDS, POINT_PATHS } from "@/app/_lib/point-routes";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
 import { TODO_KINDS } from "@/app/_lib/todo-items";
@@ -1352,20 +1352,20 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-083",
-    order: "BOARDS",
+    order: "POINT_BOARDS",
     positions: { nuevos: 0, veteranos: 1, comites: 2 },
-    canonical: BOARDS,
+    canonical: POINT_BOARDS,
   },
   {
     code: "T-2402",
-    order: "HREFS",
+    order: "POINT_PATHS",
     positions: {
       "/app/gh-points": 0,
       "/app/gh-points/retos": 1,
       "/app/gh-points/boosters": 2,
       "/app/gh-points/coleccion": 3,
     },
-    canonical: HREFS,
+    canonical: POINT_PATHS,
   },
   {
     code: "T-2448",
@@ -1683,15 +1683,25 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/app/gh-points/_ui/PointsNav.tsx",
-      order: "HREFS",
+      order: "POINT_PATHS",
       code: "T-2402",
       own: false,
     },
-    { file: "src/app/api/mobile/_lib/rewards.ts", order: "HREFS", code: "T-2402", own: false },
-    { file: "src/app/api/mobile/_lib/rewards.ts", order: "BOARDS", code: "T-083", own: false },
+    {
+      file: "src/app/api/mobile/_lib/rewards.ts",
+      order: "POINT_PATHS",
+      code: "T-2402",
+      own: false,
+    },
+    {
+      file: "src/app/api/mobile/_lib/rewards.ts",
+      order: "POINT_BOARDS",
+      code: "T-083",
+      own: false,
+    },
     {
       file: "src/app/app/gh-points/_ui/Rankings.tsx",
-      order: "BOARDS",
+      order: "POINT_BOARDS",
       code: "T-083",
       own: false,
     },
