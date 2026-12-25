@@ -18,6 +18,7 @@ import {
 import { PrivacyPolicyPendingError, requirePrivacyPolicyVersion } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { logger } from "@/shared/log";
 import { editionRegistration, form, formSubmission } from "../schema";
 import type { FormView, PublicForm } from "./forms";
@@ -87,8 +88,32 @@ async function registerInEdition(
 }
 
 /**
- * Inserta la respuesta y ejecuta las acciones que necesitan persona (consentimiento, etiquetas,
- * inscripción) en la misma transacción; emite `submission.received` con payload autosuficiente.
+ * Las acciones que necesitan persona: consentimiento, etiquetas e inscripción. Devuelve el código de
+ * la entrada, si la inscribió.
+ */
+async function runPersonActions(
+  ctx: CommandContext,
+  input: CreateSubmissionInput,
+  personId: string,
+  submissionId: string,
+): Promise<string | null> {
+  const { tagIds, editionId } = input.form.parsedActions;
+  if (input.consentAcceptedAt) {
+    await recordConsent(ctx, personId, {
+      purpose: "DATA_PROCESSING",
+      source: "FORM",
+      ip: input.ip ?? null,
+    });
+  }
+  if (tagIds.length > 0) {
+    await addPersonTags(ctx, personId, tagIds);
+  }
+  return editionId ? registerInEdition(ctx, { editionId, personId, submissionId }) : null;
+}
+
+/**
+ * Inserta la respuesta y ejecuta sus acciones en la misma transacción; emite `submission.received`
+ * con payload autosuficiente.
  */
 export async function createSubmission(
   ctx: CommandContext,
@@ -128,27 +153,7 @@ export async function createSubmission(
       })
       .returning({ id: formSubmission.id }),
   );
-  let ticket: string | null = null;
-  const actions = input.form.parsedActions;
-  if (input.personId) {
-    if (input.consentAcceptedAt) {
-      await recordConsent(ctx, input.personId, {
-        purpose: "DATA_PROCESSING",
-        source: "FORM",
-        ip: input.ip ?? null,
-      });
-    }
-    if (actions.tagIds.length > 0) {
-      await addPersonTags(ctx, input.personId, actions.tagIds);
-    }
-    if (actions.editionId) {
-      ticket = await registerInEdition(ctx, {
-        editionId: actions.editionId,
-        personId: input.personId,
-        submissionId: row.id,
-      });
-    }
-  }
+  const ticket = input.personId ? await runPersonActions(ctx, input, input.personId, row.id) : null;
   // Sin el correo: la entrada es de la entidad `form` y la anonimización no la limpia, así que el id de
   // la persona junto a su correo la volvería a identificar. El id de la respuesta ya nombra el hecho.
   await ctx.audit({
@@ -166,7 +171,7 @@ export async function createSubmission(
       formSlug: input.form.slug,
       personId: input.personId,
       email: input.email,
-      actions,
+      actions: input.form.parsedActions,
     }),
   );
   return { id: row.id, registered: ticket !== null, ticket };
@@ -288,23 +293,15 @@ function rejectionOf(error: unknown): SubmitRejection {
   throw error;
 }
 
-/**
- * Envío desde `/f/[slug]`: público sin sesión o de miembros con el actor. El campo trampa lleno
- * responde "gracias" sin guardar; el tope y la ventana se comprueban con el formulario bloqueado.
- */
-export async function submitFormAs(
+/** Lo que rechaza la respuesta antes de abrir la transacción, o quién responde y qué. */
+async function checkSubmission(
   actor: Submitter | null,
   target: PublicForm,
   input: SubmitInput,
-  now = new Date(),
-): Promise<SubmitResult> {
-  if (input.honeypot?.trim()) {
-    logger.warn(
-      { formId: target.id, ip: input.ip },
-      "formulario: campo trampa lleno, respuesta descartada",
-    );
-    return { ok: true, submissionId: null, registered: false, honeypot: true, ticket: null };
-  }
+  now: Date,
+): Promise<
+  { ok: true; identity: Identity; answers: Record<string, AnswerValue> } | SubmitRejection
+> {
   if (target.state !== "OPEN") {
     return rejected(target.state);
   }
@@ -319,7 +316,6 @@ export async function submitFormAs(
   if (!checked.ok) {
     return rejected("INVALID", checked.errors);
   }
-  const { answers } = checked;
   const isPublic = target.audience === "PUBLIC";
   if (isPublic && target.consentRequired && !input.consent) {
     return rejected("CONSENT", { consent: "T-858" });
@@ -327,26 +323,63 @@ export async function submitFormAs(
   if (isPublic && input.ip && (await countRecentByIp(input.ip, now)) >= FORM_MAX_PER_IP) {
     return rejected("RATE_LIMITED");
   }
+  return { ok: true, identity, answers: checked.answers };
+}
+
+/** El tope, la ventana y la respuesta repetida, con el formulario bloqueado. */
+async function lockedRejection(
+  ctx: CommandContext,
+  formId: string,
+  email: string,
+  now: Date,
+): Promise<SubmitRejection | null> {
+  const [locked] = await ctx.tx.select().from(form).where(eq(form.id, formId)).for("update");
+  if (!locked) {
+    return rejected("CLOSED");
+  }
+  const current = await ctx.tx.$count(formSubmission, eq(formSubmission.formId, formId));
+  const state = formOpenState(locked, current, now);
+  if (state !== "OPEN") {
+    return rejected(state);
+  }
+  if (locked.allowMultiple) {
+    return null;
+  }
+  const [existing] = await ctx.tx
+    .select({ id: formSubmission.id })
+    .from(formSubmission)
+    .where(and(eq(formSubmission.formId, formId), eq(formSubmission.email, email)))
+    .limit(1);
+  return existing ? rejected("DUPLICATE", { email: "T-862" }) : null;
+}
+
+/**
+ * Envío desde `/f/[slug]`: público sin sesión o de miembros con el actor. El campo trampa lleno
+ * responde "gracias" sin guardar.
+ */
+export async function submitFormAs(
+  actor: Submitter | null,
+  target: PublicForm,
+  input: SubmitInput,
+  now = new Date(),
+): Promise<SubmitResult> {
+  if (input.honeypot?.trim()) {
+    logger.warn(
+      { formId: target.id, ip: input.ip },
+      "formulario: campo trampa lleno, respuesta descartada",
+    );
+    return { ok: true, submissionId: null, registered: false, honeypot: true, ticket: null };
+  }
+  const checked = await checkSubmission(actor, target, input, now);
+  if (!checked.ok) {
+    return checked;
+  }
+  const { identity, answers } = checked;
   const commandActor: Actor = { personId: actor?.personId ?? null, ip: input.ip };
   return runCommand(commandActor, async (ctx): Promise<SubmitResult> => {
-    const [locked] = await ctx.tx.select().from(form).where(eq(form.id, target.id)).for("update");
-    if (!locked) {
-      return rejected("CLOSED");
-    }
-    const current = await ctx.tx.$count(formSubmission, eq(formSubmission.formId, target.id));
-    const state = formOpenState(locked, current, now);
-    if (state !== "OPEN") {
-      return rejected(state);
-    }
-    if (!locked.allowMultiple) {
-      const [existing] = await ctx.tx
-        .select({ id: formSubmission.id })
-        .from(formSubmission)
-        .where(and(eq(formSubmission.formId, target.id), eq(formSubmission.email, identity.email)))
-        .limit(1);
-      if (existing) {
-        return rejected("DUPLICATE", { email: "T-862" });
-      }
+    const rejection = await lockedRejection(ctx, target.id, identity.email, now);
+    if (rejection) {
+      return rejection;
     }
     const created = await createSubmission(ctx, {
       form: target,
@@ -355,7 +388,7 @@ export async function submitFormAs(
       firstName: identity.firstName,
       lastName: identity.lastName,
       answers,
-      consentAcceptedAt: isPublic && input.consent ? now : null,
+      consentAcceptedAt: target.audience === "PUBLIC" && input.consent ? now : null,
       ip: input.ip,
       userAgent: input.userAgent ?? null,
     });
@@ -389,7 +422,7 @@ const listColumns = {
 async function withPeople(
   rows: Array<Omit<SubmissionListRow, "personName">>,
 ): Promise<SubmissionListRow[]> {
-  const people = await getPeopleByIds(rows.map((row) => row.personId).filter((id) => id !== null));
+  const people = await getPeopleByIds(uniqueIds(rows.map((row) => row.personId)));
   return rows.map((row) => ({
     ...row,
     personName: row.personId ? (people.get(row.personId)?.fullName ?? null) : null,
