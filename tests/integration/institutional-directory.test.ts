@@ -109,7 +109,7 @@ describe("el directorio institucional", () => {
     });
     expect(JSON.stringify(published)).not.toContain("example.org");
 
-    // Sin autorización, la ficha se guarda sin foto.
+    // Retirar la autorización la quita de la ficha junto con la foto.
     await saveDirectoryEntryAs(president, contact, {
       functions: "Acompaña a los grupos",
       handles: "Préstamo de espacios de bienestar",
@@ -117,6 +117,9 @@ describe("el directorio institucional", () => {
       photoAssetId: null,
       photoAuthorized: false,
     });
-    expect((await listInstitutionalDirectory())[0]?.people[0]?.photoAssetId).toBeNull();
+    expect((await listInstitutionalDirectory())[0]?.people[0]).toMatchObject({
+      photoAssetId: null,
+      photoAuthorized: false,
+    });
   });
 });

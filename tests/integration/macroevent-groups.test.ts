@@ -59,7 +59,7 @@ describe("equipo del macroevento por semestre", () => {
     ).rejects.toThrow(t("T-2352"));
   });
 
-  it("guarda responsables juntos y revierte si la edición pertenece a otro evento", async () => {
+  it("guarda responsables juntos: ni una edición de otro evento ni una lista de evaluadores inválida los cambian a medias", async () => {
     const { eventId, termId } = await setup();
     const group = await prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, termId, "GT_MACROEVENT");
     const leader = await seedMember("lider@example.com");
@@ -78,12 +78,24 @@ describe("equipo del macroevento por semestre", () => {
         editionId,
       }),
     ).rejects.toThrow(t("T-2353"));
+    // La lista se revisa después de escribir el líder: su rechazo tiene que deshacerlo.
+    await expect(
+      configureMacroeventGroupAs(SYSTEM_ACTOR, group.id, {
+        leaderPersonId: undefined,
+        evaluatorIds: [""],
+        editionId: undefined,
+      }),
+    ).rejects.toThrow(t("T-260"));
     const detail = await getGroupDetail(group.id);
     expect(detail?.group.leaderPersonId).toBe(leader);
     expect(detail?.evaluators.map((row) => row.personId)).toEqual([evaluator]);
+  });
+
+  it("con la permanencia del término cerrada no prepara el equipo", async () => {
+    const { eventId, termId } = await setup();
     await getDb().update(term).set({ permanenceClosedAt: new Date() }).where(eq(term.id, termId));
     await expect(
       prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, termId, "GT_MACROEVENT"),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-834"));
   });
 });
