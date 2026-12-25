@@ -2,10 +2,8 @@ import { type Options as FromMarkdownOptions, fromMarkdown } from "mdast-util-fr
 import remarkGfm from "remark-gfm";
 
 /**
- * Sintaxis única de Markdown compartida entre la cartelera (`Markdown`) y el validador de avisos de
- * comité (ADR-202, ADR-210): ambos aplican los mismos plugins de remark y el mismo descarte de HTML
- * embebido (ADR-033), de modo que ninguna sintaxis que la cartelera pinta quede fuera del análisis
- * al guardar.
+ * Sintaxis única de Markdown para la cartelera (`Markdown`) y el validador de avisos de comité
+ * (ADR-202, ADR-210): lo que la cartelera pinta es lo que se analiza al guardar.
  */
 export const MARKDOWN_REMARK_PLUGINS = [remarkGfm] as const;
 
@@ -19,9 +17,8 @@ interface ProcessorData {
 }
 
 /**
- * Extrae las extensiones de análisis (`micromarkExtensions` y `fromMarkdownExtensions`) de los
- * mismos plugins de `MARKDOWN_REMARK_PLUGINS` que recibe `react-markdown`, siguiendo el contrato de
- * `remark-parse`.
+ * Las extensiones de análisis de los mismos plugins que recibe `react-markdown`, según el contrato
+ * de `remark-parse`.
  */
 function syntaxOptionsFromPlugins(): FromMarkdownOptions {
   const store: ProcessorData = {};
@@ -63,9 +60,8 @@ function containsImageNode(node: object): boolean {
 }
 
 /**
- * Indica si un cuerpo Markdown contiene una imagen que la cartelera pintaría o una etiqueta HTML de
- * imagen incrustada (`<img>`, `<picture>`, `<svg>`). Comparte la configuración de sintaxis con
- * `<Markdown />`.
+ * Si un cuerpo Markdown trae una imagen que la cartelera pintaría o una etiqueta HTML de imagen
+ * (`<img>`, `<picture>`, `<svg>`).
  */
 export function hasMarkdownImage(source: string): boolean {
   if (!source.includes("!") && !source.includes("<")) return false;

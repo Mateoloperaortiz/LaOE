@@ -175,11 +175,9 @@ export function grantPermissionAs(actor: Actor, input: PermissionInput): Promise
 }
 
 /**
- * Cuántos ADMIN hay, contados con las revocaciones de ADMIN de a una (ADR-122). «No se puede
- * retirar el último» es contar y después borrar: sin un candado común, dos revocaciones de dos
- * ADMIN distintos contaban dos cada una y borraban las dos. El consultivo se toma al final, después
- * del `wallet-member` de quien pierde el permiso, y quien lo tiene no toma después ningún otro
- * candado.
+ * Cuántos ADMIN hay, con las revocaciones de ADMIN de a una (ADR-122): sin un candado común, dos
+ * revocaciones simultáneas contarían dos cada una y borrarían las dos. El consultivo se toma al
+ * final, después del `wallet-member` de quien pierde el permiso, y nada se bloquea después de él.
  */
 async function countAdminsToRevoke(tx: Tx): Promise<number> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('permission:last-admin', 0))`);
@@ -199,10 +197,9 @@ export async function revokePermission(ctx: CommandContext, id: string): Promise
   if (!found) {
     return;
   }
-  // El consultivo del ciclo de membresía de quien pierde el permiso, que la emisión de un enlace
-  // toma para quien emite antes de leer sus permisos: la emisión que llega espera y decide sin este
-  // permiso, y esta espera a una emisión que va en vuelo. La fila se vuelve a leer con el candado
-  // tomado: otra revocación o la baja pudieron borrarla mientras tanto.
+  // La emisión de un enlace toma este mismo candado antes de leer los permisos de quien emite: la
+  // que llega espera y decide sin este permiso. La fila se vuelve a leer con él tomado, porque otra
+  // revocación o la baja pudieron borrarla.
   await lockMembershipCycle(ctx.tx, found.personId);
   const [row] = await ctx.tx.select().from(permission).where(eq(permission.id, id));
   if (!row) {

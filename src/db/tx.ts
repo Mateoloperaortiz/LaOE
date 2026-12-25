@@ -11,9 +11,8 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type Executor = Db | Tx;
 
 /**
- * Quién ejecuta el comando y desde qué IP. `personId` nulo es el sistema (jobs, scripts). La IP es
- * obligatoria (ADR-121): quien arma un actor dice de dónde la saca, o escribe `null` porque no hay
- * request (un trabajo, un script) o porque esa auditoría va sin IP a propósito.
+ * Quién ejecuta el comando y desde qué IP. `personId` nulo es el sistema. La IP es obligatoria
+ * (ADR-121): quien arma un actor dice de dónde la saca o escribe `null` a propósito.
  */
 export interface Actor {
   personId: string | null;
@@ -45,9 +44,9 @@ export interface CommandContext {
 }
 
 /**
- * Encola un evento de dominio; con dedupeKey no duplica un pendiente igual. `nextAttemptAt` se
- * estampa con el reloj de la app, el mismo que usa el poller: si el reloj de Postgres va unos
- * milisegundos adelante (pasa en OrbStack), la fila no queda "todavía no vencida" al encolarla.
+ * Encola un evento de dominio; con dedupeKey no duplica un pendiente igual. `nextAttemptAt` lleva
+ * el reloj de la app, que es el del poller: el de Postgres puede ir adelante y la fila parecería no
+ * vencida.
  */
 export async function enqueueEvent(
   exec: Executor,

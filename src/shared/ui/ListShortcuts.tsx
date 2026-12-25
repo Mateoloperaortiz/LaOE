@@ -4,9 +4,8 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { listCommand, moveIndex } from "@/shared/ui/list-navigation";
 
 // Atajos de una lista o una tabla de trabajo (ADR-159): J y K mueven el foco al enlace o botón
-// principal de la fila siguiente o anterior, X marca su casilla y Enter abre lo que tiene el foco,
-// como cualquier enlace. Ningún atajo actúa mientras se escribe ni con un diálogo abierto, y todo
-// lo que hacen también se hace con un clic.
+// principal de la fila siguiente o anterior y X marca su casilla. Ninguno actúa mientras se escribe
+// ni con un diálogo abierto, y todo lo que hacen también se hace con un clic.
 
 const ROW = "[data-row]";
 const TARGET = 'a[href], button:not([disabled]), input[type="checkbox"]:not([data-row-select])';

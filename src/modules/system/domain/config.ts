@@ -65,13 +65,10 @@ export const CONFIG = {
   "occasions.autoCloseHours": z.number().int().min(1),
   // Fase 6 (ADR-038): lotes de campañas, horas de los recordatorios y encuesta tras la ocasión.
   "campaigns.perMinute": z.number().int().min(1).max(200),
-  // ADR-115: correos del cupo diario del proveedor que una campaña no toca, y el corte que deja un
-  // rechazo por cuota. Ninguna se siembra: sin fila, el margen es un tercio del cupo y no hay
-  // corte. El corte guarda el proveedor, la causa, la hora del lote que lo recibió y hasta cuándo
-  // dura, en `campaigns.quotaCut`. `campaigns.quotaExhaustedAt` es donde lo dejaban las versiones
-  // anteriores, como una fecha sola: ya no se escribe y se lee como un corte de Resend por el cupo
-  // del día. Admite también la forma con causa porque el ciclo 5 la escribió ahí antes de
-  // publicarse, en bases de desarrollo.
+  // ADR-115: correos del cupo diario que una campaña no toca, y el corte que deja un rechazo por
+  // cuota (`campaigns.quotaCut`). Ninguna se siembra: sin fila, el margen es un tercio del cupo y
+  // no hay corte. `campaigns.quotaExhaustedAt` ya no se escribe: se lee como un corte de Resend por
+  // el cupo del día, y admite la forma con causa que quedó en bases de desarrollo.
   "campaigns.transactionalReserve": z.number().int().min(0),
   "campaigns.quotaCut": quotaCutSchema,
   "campaigns.quotaExhaustedAt": z.union([z.string().datetime({ offset: true }), quotaCutSchema]),
@@ -134,9 +131,8 @@ export async function getConfig<K extends ConfigKey>(key: K): Promise<ConfigValu
 }
 
 /**
- * El valor como está en la base en este momento, sin la caché: para la pantalla que opera una
- * clave, que tiene que mostrar lo que otro proceso acaba de escribir. No guarda lo que lee: quien
- * decide con la clave sigue leyendo con `getConfig`.
+ * El valor como está en la base, sin la caché: para la pantalla que opera una clave. No guarda lo
+ * que lee: quien decide con la clave lee con `getConfig`.
  */
 export function readConfigNow<K extends ConfigKey>(key: K): Promise<ConfigValue<K> | null> {
   return readConfig(getDb(), key);
@@ -155,11 +151,9 @@ export async function requireConfig<K extends ConfigKey>(
 }
 
 /**
- * La lectura obligatoria desde un comando, por la conexión de su transacción (ADR-115). Con la
- * transacción abierta no se le pide otra conexión al pool: una ráfaga con más comandos que
- * conexiones las tiene todas tomadas, cada comando espera una más y ninguno la suelta. No pasa por
- * la caché, ni para leer ni para guardar: lo que ve una transacción puede no estar confirmado
- * (ADR-113).
+ * La lectura obligatoria desde un comando, por la conexión de su transacción: pedirle otra al pool
+ * con la transacción abierta puede trabarlo en una ráfaga (ADR-115). No pasa por la caché: lo que
+ * ve una transacción puede no estar confirmado.
  */
 export async function requireConfigIn<K extends ConfigKey>(
   ctx: CommandContext,
@@ -198,9 +192,8 @@ export async function setConfig<K extends ConfigKey>(
 }
 
 /**
- * Corre un cambio de una clave en su propio comando y suelta su entrada de la caché cuando la
- * transacción ya terminó: una lectura que cayó antes del commit no deja guardado el valor anterior.
- * También la suelta si el comando falla: de más solo cuesta una lectura.
+ * Corre un cambio de una clave en su propio comando y suelta su entrada de la caché al terminar,
+ * también si falla: una lectura que cayó antes del commit no deja guardado el valor anterior.
  */
 async function changeConfig<Result>(
   actor: Actor,
@@ -250,9 +243,8 @@ export function resetConfig(actor: Actor, key: ResettableConfigKey): Promise<boo
 }
 
 /**
- * Cambia una clave según el valor que tiene, bajo un candado por clave: dos cambios a la vez deciden
- * uno después del otro, también cuando la clave todavía no tiene fila. `next` devuelve el valor
- * nuevo, o `undefined` para dejarla como está.
+ * Cambia una clave según el valor que tiene, bajo un candado por clave que vale también sin fila.
+ * `next` devuelve el valor nuevo, o `undefined` para dejarla como está.
  */
 export function reviseConfig<K extends ConfigKey>(
   actor: Actor,

@@ -4,10 +4,8 @@ import { AlertTriangleIcon } from "@/shared/ui/icons/AlertTriangleIcon";
 import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
 import { InfoCircleIcon } from "@/shared/ui/icons/InfoCircleIcon";
 
-// Aviso de estado de la capa funcional (ADR-158). Un estado nunca se indica solo con color: lleva
-// icono y texto. Error y éxito usan sus colores nuevos; aviso e información, los del manual,
-// siempre con texto navy, también en tema oscuro. Con el aspecto sobrio no lleva borde y su título
-// baja a peso 600 (ADR-163).
+// Aviso de estado (ADR-158, ADR-163). Un estado nunca se indica solo con color: lleva icono y
+// texto. Aviso e información van siempre con texto navy, también en tema oscuro.
 
 type Tone = "error" | "exito" | "aviso" | "info";
 

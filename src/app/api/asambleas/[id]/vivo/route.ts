@@ -3,10 +3,9 @@ import { getActor } from "@/modules/identity";
 import { getOccasion, listPolls, listPollsForMember } from "@/modules/participation";
 import { sseResponse } from "@/shared/lib/sse";
 
-// Las consultas de una asamblea en vivo (ADR-179, ADR-180, ADR-181): la consola (`vista=consola`)
-// exige permiso de operación y trae también los borradores; el proyector (`vista=proyector`) exige
-// el mismo permiso y excluye borradores; la vista por defecto es la del miembro presente (también
-// cuando quien opera vota desde su celular), sin borradores y con su marca `voted`.
+// Las consultas de una asamblea en vivo (ADR-179 a ADR-181). `consola` y `proyector` exigen permiso
+// de operación, y solo la consola trae borradores; por defecto responde la vista del miembro
+// presente, con su marca `voted`.
 
 export const dynamic = "force-dynamic";
 

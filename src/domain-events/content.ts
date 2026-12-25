@@ -27,8 +27,7 @@ export const announcementPushRequested = defineEvent(
 export const mediaProcess = defineEvent("media.process", z.object({ assetId: id }));
 
 /**
- * Trabajo interno: un lote del relleno de la variante completa (ADR-114), encadenado con cursor.
- * También es el programado de cada hora, que llega sin cursor: el payload del scheduler
- * (`scheduled`, `at`) no está en el contrato y se descarta al validar.
+ * Trabajo interno: un lote del relleno de la variante completa (ADR-114), encadenado con cursor. El
+ * programado de cada hora llega sin cursor, y lo que manda el scheduler se descarta al validar.
  */
 export const mediaBackfill = defineEvent("media.backfill", z.object({ cursor: id.optional() }));

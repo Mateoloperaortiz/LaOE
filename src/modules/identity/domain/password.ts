@@ -27,10 +27,9 @@ import { createSession, destroySessionsFor, markStepUp } from "./session";
 // tiempo. Los límites se cuentan en Postgres, igual que los del OTP.
 
 /**
- * Fallos de la ventana en `login_attempt`, por la columna del correo (un correo, o la clave de una
- * persona con sesión) o por la IP. Recibe con qué consulta, sin valor por omisión: el ingreso cuenta
- * suelto y el contador de la persona cuenta dentro de su transacción, bajo su candado. Sin cuenta no
- * hay número que comparar, y falla cerrado para los dos.
+ * Fallos de la ventana en `login_attempt`, por la columna del correo (un correo o la clave de una
+ * persona con sesión) o por la IP. Quien llama dice con qué consulta, porque el contador de la
+ * persona cuenta dentro de su transacción. Sin cuenta falla cerrado.
  */
 async function countFailures(
   executor: Executor,
@@ -180,10 +179,9 @@ export async function deleteCredentialFor(
   return rows.length;
 }
 
-// Quien ya tiene sesión cuenta sus contraseñas equivocadas aparte. El paso de seguridad y el cambio
-// de contraseña gastan un mismo contador, que es de la persona: el ingreso sin sesión no lo lee ni
-// lo escribe, y ellos no miran los contadores del ingreso, ni el del correo ni el de la IP, que
-// cualquiera mueve desde afuera.
+// Quien ya tiene sesión cuenta sus contraseñas equivocadas en un contador propio, que comparten el
+// paso de seguridad y el cambio de contraseña. No se mezcla con los del ingreso, por correo y por
+// IP, que cualquiera mueve desde afuera.
 
 /** Quién prueba su contraseña, desde dónde y a qué hora: lo que identifica un intento en el contador. */
 interface OwnAttempt {
@@ -193,11 +191,10 @@ interface OwnAttempt {
 }
 
 /**
- * Anota el intento de una persona con sesión antes de comparar la contraseña y devuelve su fila, o
- * null si ya gastó los de la ventana. Contar y anotar van juntos bajo un candado por persona: los
- * intentos que llegan a la vez hacen fila y ninguno cae entre la cuenta y la escritura. El intento
- * nace como fallo y `settlePersonAttempt` lo corrige si la contraseña era la buena, así que uno que
- * queda a medias cuenta en contra. Uno bloqueado no se anota: insistir no alarga el bloqueo.
+ * Anota el intento antes de comparar la contraseña y devuelve su fila, o null si ya gastó los de la
+ * ventana. Contar y anotar van juntos bajo un candado por persona. Nace como fallo y
+ * `settlePersonAttempt` lo corrige: el que queda a medias cuenta en contra. El bloqueado no se
+ * anota: insistir no alarga el bloqueo.
  */
 async function openPersonAttempt({ personId, ip, now }: OwnAttempt): Promise<string | null> {
   const key = personAttemptKey(personId);
@@ -252,8 +249,8 @@ export interface StepUpPasswordInput {
 }
 
 /**
- * Step-up con la contraseña propia. Estampa la misma marca de sesión que estampaba el código, así
- * que la ventana de 15 minutos y los guards no cambian. Los fallos se cuentan por persona.
+ * Step-up con la contraseña propia: estampa la misma marca de sesión que el código. Los fallos se
+ * cuentan por persona.
  */
 export async function verifyStepUpPassword(input: StepUpPasswordInput): Promise<StepUpResult> {
   const now = input.now ?? new Date();
@@ -289,9 +286,9 @@ export interface SetOwnPasswordInput {
 }
 
 /**
- * Crear o cambiar la contraseña propia desde Ajustes. Cierra las demás sesiones: cambiarla es lo
- * que hace alguien que sospecha que su acceso quedó en otro lado. La contraseña actual se prueba
- * contra el contador de la persona: quien tenga la sesión no la adivina acá sin tope.
+ * Crear o cambiar la contraseña propia desde Ajustes. Cierra las demás sesiones: la cambia quien
+ * sospecha que su acceso quedó en otro lado. La actual se prueba contra el contador de la persona,
+ * para que quien tenga la sesión no la adivine sin tope.
  */
 export async function setOwnPassword(input: SetOwnPasswordInput): Promise<SetPasswordResult> {
   const now = input.now ?? new Date();

@@ -16,9 +16,8 @@ export const dynamic = "force-dynamic";
 const ADMIN_SCREEN = /^\/admin(\/[A-Za-z0-9_-]+)*(\?[A-Za-z0-9\-._~*=&%+]*)?$/;
 
 /**
- * Pantalla que originó el exporte (ADR-113): la que nombra el enlace, que es como se conoce la de
- * un recurso montado bajo otra ruta; si no nombra una del admin, el listado del recurso con la
- * misma búsqueda del exporte.
+ * La pantalla que originó el exporte (ADR-113): la que nombra el enlace, porque un recurso puede
+ * estar montado bajo otra ruta; si no es una del admin, el listado con la misma búsqueda.
  */
 function exportScreen(basePath: string, params: URLSearchParams): string {
   const query = new URLSearchParams(params);

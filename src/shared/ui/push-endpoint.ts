@@ -5,10 +5,8 @@
 const ENDPOINT_WAIT_MS = 2000;
 
 /**
- * Lee el endpoint de la suscripción push de este navegador, o `null` si no tiene. No la suelta: la
- * casa retira la fila de quien sale y el navegador conserva su suscripción, que es lo que deja que
- * entrar la vuelva a registrar sin gesto. Nunca frena a quien la llama: si el navegador falla o no
- * responde a tiempo, devuelve `null`.
+ * Lee el endpoint de la suscripción push de este navegador sin soltarla, para que entrar la vuelva
+ * a registrar sin gesto. Nunca frena a quien la llama: si no hay, falla o tarda, devuelve `null`.
  */
 export async function readPushEndpoint(waitMs = ENDPOINT_WAIT_MS): Promise<string | null> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {

@@ -12,10 +12,9 @@ export const creativeUploadExpires = defineEvent(
   }),
 );
 
-// Pedidos que atiende `comms`. No son hechos de un productor sino encargos: cualquier módulo pide
-// una notificación y comms la entrega (ADR-038). Por eso el contrato vive con quien lo atiende y no
-// con quien lo emite, y por eso `kind` sí es un enumerado: el vocabulario lo fija comms, y un tipo
-// que comms no conoce es un error de quien pide, no un valor nuevo que haya que dejar pasar.
+// Pedidos que atiende `comms`: no son hechos de un productor sino encargos de cualquier módulo
+// (ADR-038). Por eso el contrato vive con quien lo atiende y `kind` es un enumerado: un tipo que
+// comms no conoce es un error de quien pide.
 
 export const NOTIFICATION_KINDS = [
   "ANNOUNCEMENT",
@@ -52,10 +51,8 @@ export const notificationRequestedSchema = z.object({
   /** Clave de entrega: una persona no recibe dos veces la misma. No es la del outbox. */
   dedupeKey: z.string().min(1).max(200),
   /**
-   * Desde cuándo el aviso ya no sirve: un instante ISO en UTC, como lo da `toISOString()`. Quien lo
-   * entrega lo descarta a partir de ahí (ADR-122). Es opcional y así se queda: un pedido sin él se
-   * entrega siempre, que es lo que hace con todos el poller de la versión anterior mientras dura un
-   * despliegue. Lo que no se lee como instante no pasa el contrato.
+   * Desde cuándo el aviso ya no sirve: un instante ISO en UTC. Quien lo entrega lo descarta a
+   * partir de ahí (ADR-122); sin él se entrega siempre.
    */
   expiresAt: z.iso.datetime().optional(),
 });

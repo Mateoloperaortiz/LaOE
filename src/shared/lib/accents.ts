@@ -3,10 +3,9 @@
 // (mayúsculas, minúsculas, espacios, recorte) es suyo y sigue en él.
 
 /**
- * Toda marca (`\p{M}`): lo que Unicode clasifica como marca, sea del bloque U+0300 a U+036F, donde
- * caen los acentos del español, o de fuera, como las vocales del árabe o el selector de variante de
- * un emoji. Un acento suelto (´, `, ^, ¨) no es una marca y se queda, igual que el modificador de
- * tono de un emoji. Es un solo conjunto para los ocho sitios (`tests/unit/accent-stripping.test.ts`).
+ * Lo que Unicode clasifica como marca, también fuera del bloque de los acentos del español. Un
+ * acento suelto (´, `, ^, ¨) no es una marca y se queda. Es un solo conjunto para todos los sitios
+ * (`tests/unit/accent-stripping.test.ts`).
  */
 const MARKS = /\p{M}/gu;
 

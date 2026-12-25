@@ -120,7 +120,7 @@ async function apple(token: string, body: object, live = false): Promise<PushOut
     const stream = session.request({
       ":method": "POST",
       ":path": `/3/device/${token}`,
-      "apns-topic": live ? env.APNS_BUNDLE_ID + ".push-type.liveactivity" : env.APNS_BUNDLE_ID,
+      "apns-topic": live ? `${env.APNS_BUNDLE_ID}.push-type.liveactivity` : env.APNS_BUNDLE_ID,
       "apns-push-type": live ? "liveactivity" : "alert",
       "apns-priority": "10",
       "apns-expiration": String(Math.floor(Date.now() / 1000) + (live ? 300 : 3600)),

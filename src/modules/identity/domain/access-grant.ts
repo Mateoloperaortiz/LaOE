@@ -44,13 +44,10 @@ export interface IssuedAccessGrant {
 const alive = (now: Date) => [isNull(accessGrant.consumedAt), gt(accessGrant.expiresAt, now)];
 
 /**
- * Emite el enlace y consume los que la persona tuviera vivos: hay uno solo a la vez, así que ante
- * la duda de si el anterior llegó bien, se emite otro y el viejo deja de servir.
- *
- * Todo lo que decide se lee en la transacción y con su candado tomado, en este orden (ADR-122 regla
- * 5): `access-grant:<destinatario>`, que frena una concesión; después los consultivos del ciclo de
- * membresía (`wallet-member`) del destinatario y, si la regla de privilegio aplica, de quien emite,
- * de menor a mayor `id`; y recién ahí el estado de los dos y los permisos.
+ * Emite el enlace y consume los que la persona tuviera vivos: hay uno solo a la vez.
+ * Todo lo que decide se lee con su candado tomado, en este orden (ADR-122 regla 5):
+ * `access-grant:<destinatario>`; los `wallet-member` del destinatario y, si la regla de privilegio
+ * aplica, de quien emite, de menor a mayor `id`; y recién ahí el estado de los dos y los permisos.
  */
 export async function issueAccessGrant(
   ctx: CommandContext,
@@ -127,17 +124,12 @@ export function issueAccessGrantAs(
 }
 
 /**
- * Quien emite ve el enlace y puede entrar como su destinatario (amenaza aceptada de ADR-051), así
- * que el enlace no le puede dar permisos que no tiene: si el destinatario tiene alguno de más, solo
- * ADMIN emite (ADR-113). Los permisos se leen acá, en la transacción, y no de la sesión de
- * quien llama. De quien emite cuentan los que hoy operan (en licencia, ninguno, como en
- * `resolveActor`); del destinatario, todos los guardados, porque vuelven a operar con él.
- *
- * El estado de quien emite llega leído con el candado de su ciclo de membresía tomado (ADR-120 regla
- * 5): la emisión que llega mientras sale a licencia o lo dan de baja espera y decide con lo que quedó
- * confirmado. Sus permisos se leen acá, después de ese candado, que es el que toma revocarle uno
- * (ADR-122): una revocación que va en vuelo termina primero. Va después del candado del
- * destinatario (`lockAccessGrantsOf`), y ningún camino toma los dos en el otro orden.
+ * Quien emite ve el enlace y puede entrar como su destinatario: si este tiene algún permiso que
+ * quien emite no, solo ADMIN emite (ADR-113). De quien emite cuentan los que hoy operan; del
+ * destinatario, todos los guardados, porque vuelven a operar con él.
+ * Los permisos se leen acá y no de la sesión, después del `wallet-member` de quien emite, que es el
+ * que toma una revocación: la que va en vuelo termina primero. Ese candado va después de
+ * `lockAccessGrantsOf`, y ningún camino toma los dos en el otro orden.
  */
 async function assertNoPrivilegeGain(
   ctx: CommandContext,
@@ -258,9 +250,8 @@ export interface ConsumeAccessGrantInput {
 
 /**
  * Fija la contraseña, consume el enlace, cierra las sesiones anteriores y abre la nueva, todo en
- * una transacción. Las sesiones se borran en vez de invalidarse con `person.sessionsRevokedAt`:
- * esa marca y el `createdAt` de la sesión nueva caerían en el mismo instante dentro de la
- * transacción, y `resolveActor` rechaza lo creado en ese instante o antes (corrección de ADR-051).
+ * una transacción. Las sesiones se borran en vez de usar `person.sessionsRevokedAt`: esa marca
+ * caería en el mismo instante que la sesión nueva, y `resolveActor` la rechazaría.
  */
 export async function consumeAccessGrant(
   input: ConsumeAccessGrantInput,

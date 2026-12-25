@@ -4,10 +4,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { formatCount } from "@/shared/ui/list-navigation";
 import { onSelectionChange, rowCheckboxes } from "@/shared/ui/table-selection-dom";
 
-// Barra de acciones en lote de la tabla de trabajo (ADR-159, ADR-163). Es el formulario al que
-// pertenecen las casillas de la tabla: sus botones envían los ids marcados con la misma orden y la
-// misma auditoría de siempre. Se ve solo con algo marcado, y la cuenta se anuncia. Los botones van
-// con `onFloating`, porque la barra es una superficie que flota.
+// Barra de acciones en lote de la tabla de trabajo (ADR-159). Es el formulario al que pertenecen
+// las casillas de la tabla. Se ve solo con algo marcado, y la cuenta se anuncia.
 
 export function BatchBar({
   form,

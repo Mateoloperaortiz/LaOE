@@ -19,9 +19,8 @@ type WalletIssueFailureReason =
 export type WalletFailureReason = WalletAdapterFailureReason | WalletIssueFailureReason;
 
 /**
- * El error de un motivo de la emisión: la misma clase que lanza un adaptador. Es el único sitio que
- * le nombra a `WalletError` el tipo de su motivo, así que por acá no pasa uno que no sea de los
- * tres. El tipo de la clase no impide nombrarle otra unión: que nadie más lo haga lo fija
+ * El error de un motivo de la emisión, con la misma clase que lanza un adaptador. Es el único sitio
+ * que le nombra a `WalletError` el tipo de su motivo; lo fija
  * `tests/unit/wallet-error-reasons.test.ts`.
  */
 export function issueError(
@@ -51,17 +50,13 @@ function className(error: Error): string {
 }
 
 /**
- * Lo que es seguro registrar de un carnet que no se pudo emitir, o `REFUSED` si no fue un fallo: el
- * dominio dijo que a esa persona no se le emite. Lo dice de dos maneras: la reserva de la credencial
- * rechaza con `ForbiddenError` a quien no participa (de baja, en licencia, anonimizada), y leer el
- * carnet rechaza con `DomainError` a quien no tiene uno vigente. Con cuál de las dos lo dijo sale en
- * `errorType`, escrito acá y no leído del error: un `DomainError` de otro punto de la emisión se
- * distingue así de quien no participa.
- *
- * De un error de billetera sale su motivo y, si el proveedor respondió, su estado. De cualquier otro,
- * la clase del error y su código o el de su causa (`57P01` de la base, `ECONNREFUSED` de la red).
- * Nunca el mensaje ni la traza: los de un error que no escribió la casa pueden traer el token del QR
- * o el enlace firmado (ADR-120).
+ * Lo que es seguro registrar de un carnet que no se pudo emitir, o `REFUSED` si el dominio dijo que
+ * a esa persona no se le emite: con `ForbiddenError` al reservar la credencial a quien no
+ * participa, o con `DomainError` al leer el carnet de quien no tiene uno vigente. `errorType` dice
+ * cuál de las dos.
+ * De un error de billetera sale su motivo y el estado del proveedor; de cualquier otro, su clase y
+ * su código. Nunca el mensaje ni la traza: pueden traer el token del QR o el enlace firmado
+ * (ADR-120).
  */
 export function walletFailure(error: unknown): WalletFailure | WalletRefusal {
   if (error instanceof ForbiddenError) {
