@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { isUniqueViolation } from "@/db/errors";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -13,6 +13,7 @@ import {
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { checkIn } from "../schema";
+import { lockPersonRewards } from "./batch-lock";
 import { type BoosterRow, setBoosterTarget } from "./boosters";
 import { applyPresentialCheckIn } from "./challenge-participation";
 import {
@@ -283,9 +284,7 @@ async function takeChosenBooster(
 ): Promise<BoosterRow | undefined> {
   if (!booster) return undefined;
   // Mismo orden que reserveReward: persona antes que booster, también en carreras con trivia.
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
-  );
+  await lockPersonRewards(ctx.tx, personId);
   try {
     return await setBoosterTarget(
       ctx,
@@ -326,16 +325,7 @@ export async function transitionCheckIn(
   }
   const row = current
     ? await rewrite(ctx, current, to, reason, now)
-    : await insert(ctx, {
-        occasion,
-        personId,
-        to,
-        source,
-        reason,
-        attendanceExtent: to === "EXCUSED" ? null : (change.attendanceExtent ?? "FULL"),
-        attendanceList: change.attendanceList ?? null,
-        now,
-      });
+    : await insert(ctx, change, source);
 
   const reversed = await moveLedger(ctx, occasion, row);
   await auditTransition(ctx, current?.status ?? null, row, source, reversed);
@@ -390,33 +380,26 @@ async function rewrite(
 
 async function insert(
   ctx: CommandContext,
-  born: {
-    occasion: OccasionRow;
-    personId: string;
-    to: CheckInStatus;
-    source: CheckInSource;
-    reason: string | null;
-    attendanceExtent: AttendanceExtent | null;
-    attendanceList: AttendanceList | null;
-    now: Date;
-  },
+  change: CheckInChange,
+  source: CheckInSource,
 ): Promise<CheckInRow> {
+  const { occasion, personId, to, now } = change;
   try {
     const [created] = await ctx.tx
       .insert(checkIn)
       .values({
-        occasionId: born.occasion.id,
-        personId: born.personId,
-        status: born.to,
-        source: born.source,
-        at: born.now,
+        occasionId: occasion.id,
+        personId,
+        status: to,
+        source,
+        at: now,
         // El registro propio lo decide la regla de la ocasión, no una persona; el organizador y la
         // excusa los decide quien actúa. Una pendiente todavía no tiene decisión.
-        decidedById: born.source === "SELF_QR" ? null : ctx.actor.personId,
-        decidedAt: born.to === "PENDING" ? null : born.now,
-        reason: born.reason,
-        attendanceExtent: born.attendanceExtent,
-        attendanceList: born.attendanceList,
+        decidedById: source === "SELF_QR" ? null : ctx.actor.personId,
+        decidedAt: to === "PENDING" ? null : now,
+        reason: change.reason ?? null,
+        attendanceExtent: to === "EXCUSED" ? null : (change.attendanceExtent ?? "FULL"),
+        attendanceList: change.attendanceList ?? null,
       })
       .returning();
     if (!created) {
@@ -426,7 +409,7 @@ async function insert(
   } catch (error) {
     if (isUniqueViolation(error, "check_in_occasion_person_unique")) {
       // La transacción quedó abortada: quien llama decide qué responder afuera.
-      throw new AlreadyCheckedIn(born.occasion.id, born.personId);
+      throw new AlreadyCheckedIn(occasion.id, personId);
     }
     throw error;
   }
