@@ -5,12 +5,12 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
 import {
   QUOTE_REVIEWERS,
-  type QuoteWorkspace,
+  type QuoteAccess,
   SUPPLIER_ASPECTS,
   SUPPLIER_EXPERIENCES,
+  type SupplierNotes,
   supplierKey,
 } from "@/modules/finance";
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -18,52 +18,7 @@ import { formatDay, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { QUOTES_PATH } from "./access";
-import { assignCompanionAction, supplierNoteAction } from "./actions";
-
-export function Companions({
-  assignments,
-}: {
-  assignments: NonNullable<QuoteWorkspace["assignments"]>;
-}) {
-  const [label, none, save] = tList("T-5694");
-  return (
-    <section className="grid min-w-0 gap-4">
-      <h2>{t("T-5709", { semestre: assignments.term })}</h2>
-      {!assignments.companions.length ? <p>{t("T-5703")}</p> : null}
-      <div className="divide-y divide-borde">
-        {assignments.committees.map((c) => (
-          <RecordForm
-            key={c.id}
-            action={assignCompanionAction}
-            hidden={{ committeeId: c.id, back: withQuery(QUOTES_PATH, { vista: "caf" }) }}
-            className="grid min-w-0 items-center gap-3 py-4 lg:grid-cols-[1fr_1fr_auto]"
-          >
-            <label className="font-semibold" htmlFor={`caf-${c.id}`}>
-              {c.name}
-              <span className="sr-only"> · {label}</span>
-            </label>
-            <select
-              name="personId"
-              id={`caf-${c.id}`}
-              defaultValue={c.companionId}
-              className={adminFieldClass}
-            >
-              <option value="">{none}</option>
-              {assignments.companions.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.fullName}
-                </option>
-              ))}
-            </select>
-            <AdminSubmitButton className="boton-secundario" aria-label={`${save} · ${c.name}`}>
-              {save}
-            </AdminSubmitButton>
-          </RecordForm>
-        ))}
-      </div>
-    </section>
-  );
-}
+import { supplierNoteAction } from "./actions";
 
 const aspects = tLabels("T-5666", SUPPLIER_ASPECTS);
 const experiences = tLabels("T-5667", SUPPLIER_EXPERIENCES);
@@ -141,30 +96,32 @@ function SupplierNoteForm({ supplier: initialSupplier, back }: { supplier: strin
 }
 
 export function Suppliers({
-  data,
+  access,
+  data: { notes, supplier },
   query,
   sourceId,
   newNote,
 }: {
-  data: QuoteWorkspace;
+  access: QuoteAccess;
+  data: SupplierNotes;
   query: string;
   sourceId: string;
   newNote: boolean;
 }) {
   const [searchLabel, submit, clear] = tList("T-5688");
-  const canWrite = data.access.vp || data.access.caf;
-  const searched = data.supplier || query;
+  const canWrite = access.vp || access.caf;
+  const searched = supplier || query;
   const searchKey = supplierKey(searched);
   const directory = withQuery(QUOTES_PATH, { vista: "proveedores" });
-  const back = data.supplier ? withQuery(directory, { desde: sourceId }) : directory;
-  const records = data.notes.filter((item) =>
-    data.supplier
+  const back = supplier ? withQuery(directory, { desde: sourceId }) : directory;
+  const records = notes.filter((item) =>
+    supplier
       ? item.supplierKey === searchKey
       : !searchKey ||
         item.supplierKey.includes(searchKey) ||
         supplierKey(item.service).includes(searchKey),
   );
-  if (newNote && canWrite) return <SupplierNoteForm supplier={data.supplier} back={back} />;
+  if (newNote && canWrite) return <SupplierNoteForm supplier={supplier} back={back} />;
   return (
     <section className="grid min-w-0 gap-5">
       <ActionForm action={QUOTES_PATH} method="get" className="flex flex-wrap items-end gap-3">
@@ -188,7 +145,7 @@ export function Suppliers({
         ) : null}
       </ActionForm>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2>{data.supplier || t("T-5712")}</h2>
+        <h2>{supplier || t("T-5712")}</h2>
         {canWrite ? (
           <Link className="boton-primario" href={withQuery(back, { nuevo: "1" })}>
             {tList("T-5689")[0]}
@@ -196,7 +153,7 @@ export function Suppliers({
         ) : null}
       </div>
       {!records.length ? (
-        <p className="text-tinta-suave">{t(data.supplier ? "T-5692" : "T-5691")}</p>
+        <p className="text-tinta-suave">{t(supplier ? "T-5692" : "T-5691")}</p>
       ) : null}
       <div className="divide-y divide-borde">
         {records.map((item) => (
@@ -216,7 +173,7 @@ export function Suppliers({
           </article>
         ))}
       </div>
-      {data.supplier ? <Link href={QUOTES_PATH}>{t("T-5708")}</Link> : null}
+      {supplier ? <Link href={QUOTES_PATH}>{t("T-5708")}</Link> : null}
     </section>
   );
 }

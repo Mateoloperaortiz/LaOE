@@ -3,10 +3,9 @@ import {
   buildTimeline,
   type TimelineReservation,
   timelineDays,
-} from "@/app/admin/inventario/_ui/timeline";
+} from "@/app/admin/inventario/prestamos/_ui/timeline";
 
 // La línea de tiempo del inventario (ADR-191): una barra por reserva viva, en su carril.
-const timeZone = "America/Bogota";
 const days = timelineDays("2026-03-09", 7); // lunes 9 a domingo 15 de marzo
 const items = [
   { id: "parlante", name: "Parlante" },
@@ -33,7 +32,7 @@ function reservation(
 }
 
 const timeline = (reservations: TimelineReservation[], now?: Date) =>
-  buildTimeline(items, reservations, days, timeZone, now);
+  buildTimeline(items, reservations, days, now);
 
 describe("buildTimeline", () => {
   it("pone cada reserva en sus días, en la hora de Bogotá", () => {

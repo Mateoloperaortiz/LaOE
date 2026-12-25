@@ -12,17 +12,17 @@ import { formChecked, formOptional, formRaw, formText, idSchema } from "@/app/_l
 import { creativeRequestSchema, publishCreativeAs, requestCreativeAs } from "@/modules/comms";
 import { committeeAnnouncementSchema, createCommitteeAnnouncementAs } from "@/modules/content";
 import {
-  approvalRequestSchema,
-  approvalVersionSchema,
+  cancelPurchaseAs,
   contractRequestSchema,
-  desistPurchaseAs,
+  eventApprovalRequestSchema,
+  eventApprovalVersionSchema,
   getBudget,
   prerequestInputSchema,
   purchaseCancellationSchema,
   purchasePaymentSchema,
   purchaseRequestSchema,
   recordPurchasePaymentAs,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestContractAs,
   requestEventApprovalAs,
   requestPurchaseAs,
@@ -396,9 +396,9 @@ export async function recordPurchasePaymentAction(formData: FormData): Promise<v
 }
 
 /** El comité retira la compra pendiente o desiste de la aprobada sin pago, con motivo (ADR-207). */
-async function cancelPurchase(
+async function endPurchase(
   formData: FormData,
-  command: typeof withdrawPurchaseAs | typeof desistPurchaseAs,
+  command: typeof withdrawPurchaseAs | typeof cancelPurchaseAs,
   saved: string,
 ): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
@@ -414,16 +414,16 @@ async function cancelPurchase(
 }
 
 export async function withdrawPurchaseAction(formData: FormData): Promise<void> {
-  await cancelPurchase(formData, withdrawPurchaseAs, "retirada");
+  await endPurchase(formData, withdrawPurchaseAs, "retirada");
 }
 
-export async function desistPurchaseAction(formData: FormData): Promise<void> {
-  await cancelPurchase(formData, desistPurchaseAs, "desistida");
+export async function cancelPurchaseAction(formData: FormData): Promise<void> {
+  await endPurchase(formData, cancelPurchaseAs, "desistida");
 }
 
-export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
+export async function requestBudgetDraftApprovalAction(formData: FormData): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
-  await run(origin, () => requestBudgetApprovalAs(actor, budgetId, scope), {
+  await run(origin, () => requestBudgetDraftApprovalAs(actor, budgetId, scope), {
     guardado: "aval-presupuesto",
   });
 }
@@ -455,11 +455,11 @@ function eventFields(formData: FormData) {
   };
 }
 
-export async function requestApprovalAction(formData: FormData): Promise<void> {
+export async function requestEventApprovalAction(formData: FormData): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
   const input = validInput(
     origin.back,
-    approvalRequestSchema.safeParse({
+    eventApprovalRequestSchema.safeParse({
       ...scope,
       budgetId: budgetId || undefined,
       editionId: formOptional(formData, "editionId"),
@@ -470,9 +470,12 @@ export async function requestApprovalAction(formData: FormData): Promise<void> {
 }
 
 /** La versión nueva de un aval que la Presidencia devolvió con comentarios (ADR-197). */
-export async function resubmitApprovalAction(formData: FormData): Promise<void> {
+export async function resubmitEventApprovalAction(formData: FormData): Promise<void> {
   const { origin, actor, scope } = await financeOf(formData.get("slug"));
-  const input = validInput(origin.back, approvalVersionSchema.safeParse(eventFields(formData)));
+  const input = validInput(
+    origin.back,
+    eventApprovalVersionSchema.safeParse(eventFields(formData)),
+  );
   const approvalId = validInput(
     origin.back,
     recordIdSchema.safeParse(formText(formData, "approvalId")),

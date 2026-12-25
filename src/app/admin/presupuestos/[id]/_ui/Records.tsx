@@ -25,7 +25,7 @@ export function Prerequests({ prerequests }: { prerequests: BudgetSummary["prere
   );
 }
 
-export function EventApprovals({ approvals }: { approvals: BudgetSummary["approvals"] }) {
+export function EventApprovals({ approvals }: { approvals: BudgetSummary["eventApprovals"] }) {
   // El aval de evento lo decide la Presidencia por su cargo (ADR-195), no esta página.
   const decidedByText = tList("T-5086")[3].replace("{cargo}", boardSeatLabel("PRESIDENT"));
   return (

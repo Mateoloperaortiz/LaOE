@@ -14,6 +14,7 @@ import { t, tList } from "@/shared/copy";
 import { seedMember, seedWorkGroupMembership } from "../factories";
 import { reserveFromApprovedList, seedReservationGrant } from "../factories/inventory-loan";
 import { expectNoViolations } from "./axe";
+import { cameraRequests, cameraTracks, grantCamera, holdCamera } from "./camera";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
@@ -25,10 +26,8 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const stamp = randomBytes(3).toString("hex");
 
-test("el CML entrega con la señal caída y recibe una devolución parcial con daño", async ({
-  page,
-  context,
-}) => {
+/** El miembro de pruebas queda en el CML con una reserva de otra persona por entregar. */
+async function prepareHandover() {
   const member = await memberPerson();
   const current = await currentTerm();
   const director = await seedMember(`e2e-director-cml-${stamp}@eafit.edu.co`, {
@@ -69,6 +68,14 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   await seedWorkGroupMembership(await workCommitteeId("CML"), member.id);
   const item = (await readCatalog()).find((row) => row.id === created.id);
   if (!item) throw new Error("Falta la etiqueta del material sintético");
+  return { item, director, reservationId: reservation.id };
+}
+
+test("el CML entrega con la señal caída y recibe una devolución parcial con daño", async ({
+  page,
+  context,
+}) => {
+  const { item, director, reservationId } = await prepareHandover();
 
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/campo$/);
@@ -100,7 +107,7 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   const [delivered] = await getDb()
     .select()
     .from(inventoryReservation)
-    .where(eq(inventoryReservation.id, reservation.id));
+    .where(eq(inventoryReservation.id, reservationId));
   expect(delivered?.status).toBe("OUT");
 
   // Devolución parcial: uno vuelve, y con daño.
@@ -117,15 +124,49 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   const [line] = await getDb()
     .select()
     .from(inventoryReservationLine)
-    .where(eq(inventoryReservationLine.reservationId, reservation.id));
+    .where(eq(inventoryReservationLine.reservationId, reservationId));
   expect(line?.returned).toBe(1);
   const [damaged] = await getDb().select().from(inventoryItem).where(eq(inventoryItem.id, item.id));
   expect(damaged?.quarantined).toBe(1);
   const incidents = await getDb()
     .select()
     .from(inventoryIncident)
-    .where(eq(inventoryIncident.reservationId, reservation.id));
+    .where(eq(inventoryIncident.reservationId, reservationId));
   expect(incidents.length).toBeGreaterThan(0);
   const sanctions = await getDb().select().from(sanction).where(eq(sanction.personId, director));
   expect(sanctions).toHaveLength(0);
+});
+
+test("detener la cámara mientras el navegador pide el permiso la deja apagada", async ({
+  page,
+}) => {
+  const { reservationId } = await prepareHandover();
+  await holdCamera(page);
+  await page.goto(`/admin/inventario/entregas?reserva=${reservationId}`);
+  const open = page.getByRole("button", { name: t("T-4366"), exact: true });
+  const stop = page.getByRole("button", { name: t("T-4367"), exact: true });
+  // El toque que cae antes de que la página hidrate se pierde: se repite hasta que cambia el botón.
+  await expect(async () => {
+    await open.click({ timeout: 1000 });
+    await expect(stop).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect.poll(() => cameraRequests(page)).toBe(1);
+
+  await stop.click();
+  await grantCamera(page);
+  await expect.poll(() => cameraTracks(page)).toEqual(["ended"]);
+  await expect(open).toBeVisible();
+
+  // Con dos permisos a la vez solo queda encendida la cámara del segundo arranque, que se ve y se apaga.
+  await open.click();
+  await expect.poll(() => cameraRequests(page)).toBe(2);
+  await stop.click();
+  await open.click();
+  await expect.poll(() => cameraRequests(page)).toBe(3);
+  await grantCamera(page);
+  await expect.poll(() => cameraTracks(page)).toEqual(["ended", "ended", "live"]);
+  await expect(page.locator("video")).toHaveJSProperty("paused", false);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await stop.click();
+  await expect.poll(() => cameraTracks(page)).toEqual(["ended", "ended", "ended"]);
 });

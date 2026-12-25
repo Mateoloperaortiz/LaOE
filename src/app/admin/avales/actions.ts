@@ -13,31 +13,31 @@ import { withQuery } from "@/app/_lib/search";
 import { decideCreativeAs } from "@/modules/comms";
 import {
   changeEventApprovalRiskAs,
+  decideBudgetApprovalAs,
   decideContractAs,
   decideEventApprovalAs,
-  decideFinancialApprovalAs,
   RISK_LEVELS,
   returnEventApprovalAs,
   revokePurchaseAs,
 } from "@/modules/finance";
 import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { APPROVAL_KINDS, approvalParam } from "./_ui/kinds";
+import { APPROVAL_KINDS, type ApprovalKind, approvalHref } from "../_kit/approval-kinds";
 
 // Decidir un aval (ADR-195). El dominio comprueba que quien decide tenga el cargo; la acción solo
 // lee el formulario y vuelve a la pantalla con el aval abierto y lo que pasó.
 
 const PAGE = "/admin/avales";
 
-/** Corre lo que se hizo sobre el aval del formulario y vuelve con él abierto en su parámetro. */
+/** Corre lo que se hizo sobre el aval del formulario y vuelve con él abierto. */
 async function run(
   formData: FormData,
-  param: string,
+  kind: ApprovalKind,
   work: (actor: CommandActor, id: string) => Promise<unknown>,
 ): Promise<void> {
   const actor = await requireAreaContext(PAGE);
   const id = formRecordId(formData, "avalId", PAGE);
-  const open = withQuery(PAGE, { [param]: id });
+  const open = approvalHref(kind, id);
   await attempt(open, () => work(actor, id), t("T-260"));
   revalidatePath("/admin", "layout");
   redirect(withQuery(open, { guardado: "1" }));
@@ -47,12 +47,12 @@ const DECIDE = {
   EVENT: decideEventApprovalAs,
   SANCTION: decideSanctionAs,
   CANDIDACY: decideCandidacyAs,
-  TRANSFER: decideFinancialApprovalAs,
-  EXTRAORDINARY: decideFinancialApprovalAs,
-  PURCHASE: decideFinancialApprovalAs,
+  TRANSFER: decideBudgetApprovalAs,
+  EXTRAORDINARY: decideBudgetApprovalAs,
+  PURCHASE: decideBudgetApprovalAs,
   CONTRACT: decideContractAs,
   CREATIVE: decideCreativeAs,
-  ORDINARY: decideFinancialApprovalAs,
+  ORDINARY: decideBudgetApprovalAs,
 };
 
 export async function decideApprovalAction(formData: FormData): Promise<void> {
@@ -61,28 +61,26 @@ export async function decideApprovalAction(formData: FormData): Promise<void> {
     await requireAreaContext(PAGE);
     redirect(PAGE);
   }
-  await run(formData, approvalParam(kind), (actor, id) =>
-    DECIDE[kind](actor, id, formBoardDecision(formData)),
-  );
+  await run(formData, kind, (actor, id) => DECIDE[kind](actor, id, formBoardDecision(formData)));
 }
 
 /** Anular una compra aprobada sin pago, con motivo (ADR-207). */
 export async function revokePurchaseAction(formData: FormData): Promise<void> {
-  await run(formData, "finanzas", (actor, id) =>
+  await run(formData, "PURCHASE", (actor, id) =>
     revokePurchaseAs(actor, id, { note: formText(formData, "note") }),
   );
 }
 
 /** Devolver con comentarios un aval de evento (ADR-197). */
-export async function returnApprovalAction(formData: FormData): Promise<void> {
-  await run(formData, "aval", (actor, id) =>
+export async function returnEventApprovalAction(formData: FormData): Promise<void> {
+  await run(formData, "EVENT", (actor, id) =>
     returnEventApprovalAs(actor, id, { note: formText(formData, "note") }),
   );
 }
 
 /** Cambiar el semáforo de un aval de evento (ADR-197). */
-export async function changeRiskAction(formData: FormData): Promise<void> {
-  await run(formData, "aval", (actor, id) =>
+export async function changeEventApprovalRiskAction(formData: FormData): Promise<void> {
+  await run(formData, "EVENT", (actor, id) =>
     changeEventApprovalRiskAs(actor, id, {
       riskLevel: z.enum(RISK_LEVELS).parse(formText(formData, "riskLevel")),
       note: formText(formData, "note"),

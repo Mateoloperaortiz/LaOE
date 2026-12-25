@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { ReactNode } from "react";
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
+import { type BudgetSummary, type EventApprovalListRow, eventFitsBudget } from "@/modules/finance";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
@@ -40,18 +40,13 @@ function BudgetForm({
   );
 }
 
-/** Los avales aprobados que cubren un movimiento: los de este presupuesto o de ninguno, en su año. */
+/** Los avales aprobados que cubren un movimiento de este presupuesto. */
 function approvalOptions(
   budget: BudgetSummary["budget"],
   approvals: EventApprovalListRow[],
 ): FilterOption[] {
   return approvals
-    .filter(
-      (item) =>
-        item.status === "APPROVED" &&
-        (!item.budgetId || item.budgetId === budget.id) &&
-        Number(item.eventOn.slice(0, 4)) === budget.year,
-    )
+    .filter((item) => item.status === "APPROVED" && eventFitsBudget(item, budget))
     .map((item) => ({ value: item.id, label: `${item.title} · ${formatDay(item.eventOn)}` }));
 }
 

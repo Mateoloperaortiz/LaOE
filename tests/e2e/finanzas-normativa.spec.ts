@@ -2,14 +2,14 @@ import { expect } from "@playwright/test";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { decideFinancialApprovalAs, requestBudgetApprovalAs } from "@/modules/finance";
+import { decideBudgetApprovalAs, requestBudgetDraftApprovalAs } from "@/modules/finance";
 import { getBudgetSummary } from "@/modules/finance/domain/budget-reads";
 import {
   approveBudgetAs,
   createBudgetAs,
   openBudgetAs,
   setBudgetLinesAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/budgets";
 import { committee } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedAppointment, seedTerm } from "../factories";
@@ -51,8 +51,8 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
     approver: "STUDENT_DEVELOPMENT",
     on: E2E_CALENDAR.day,
   });
-  const ordinary = await requestBudgetApprovalAs(SYSTEM_ACTOR, id, { committeeId: home.id });
-  await decideFinancialApprovalAs({ personId: vp.id, ip: null }, ordinary.id, {
+  const ordinary = await requestBudgetDraftApprovalAs(SYSTEM_ACTOR, id, { committeeId: home.id });
+  await decideBudgetApprovalAs({ personId: vp.id, ip: null }, ordinary.id, {
     decision: "APPROVED",
   });
   await openBudgetAs(SYSTEM_ACTOR, id);

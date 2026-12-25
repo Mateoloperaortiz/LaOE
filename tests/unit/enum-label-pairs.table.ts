@@ -9,8 +9,8 @@ import { BOARDS, HREFS } from "@/app/_lib/point-routes";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
 import { TODO_KINDS } from "@/app/_lib/today-items";
+import { APPROVAL_KINDS } from "@/app/admin/_kit/approval-kinds";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
-import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
 import { MACROEVENT_TABS } from "@/app/admin/macroeventos/[slug]/_ui/tabs";
@@ -68,15 +68,19 @@ import {
   REQUEST_STATUSES_AND_ALL,
 } from "@/modules/crm/domain/requests-pure";
 import { BRAND_STATUSES, BRAND_UPDATES } from "@/modules/crm/schema";
-import { approvalStatusLabel, riskLevelLabel } from "@/modules/finance/domain/approvals";
+import { APPROVERS } from "@/modules/finance/domain/budget-pure";
 import {
-  APPROVAL_STATUSES,
-  APPROVERS,
   BUDGET_KINDS,
   BUDGET_STATUSES,
+  budgetKindLabel,
+  budgetStatusLabel,
+} from "@/modules/finance/domain/budget-reads";
+import {
+  EVENT_APPROVAL_STATUSES,
+  eventApprovalStatusLabel,
   RISK_LEVELS,
-} from "@/modules/finance/domain/budget-pure";
-import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budget-reads";
+  riskLevelLabel,
+} from "@/modules/finance/domain/event-approvals";
 import {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,
@@ -182,7 +186,7 @@ import { IMAGE_REJECTIONS } from "@/shared/lib/image-decoder";
 const LABELS = {
   appointment: (value) => appointmentLabel({ kind: value as never, title: null }),
   area: (value) => areaLabel(value as never),
-  approvalStatus: (value) => approvalStatusLabel(value as never),
+  approvalStatus: (value) => eventApprovalStatusLabel(value as never),
   riskLevel: (value) => riskLevelLabel(value as never),
   predictionMarketStatus: (value) => marketStatusLabel(value as never),
   predictionTicketStatus: (value) => ticketStatusLabel(value as never),
@@ -649,7 +653,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2202",
-    order: "BUDGET_STATUSES",
+    order: "budgetStatus.enumValues",
     positions: { DRAFT: 0, OPEN: 1, CLOSED: 2 },
     canonical: BUDGET_STATUSES,
     label: LABELS.budgetStatus,
@@ -722,16 +726,16 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2286",
-    order: "BUDGET_KINDS",
+    order: "budgetKind.enumValues",
     positions: { ORDINARY: 0, EXTRAORDINARY: 1 },
     canonical: BUDGET_KINDS,
     label: LABELS.budgetKind,
   },
   {
     code: "T-2300",
-    order: "APPROVAL_STATUSES",
+    order: "eventApprovalStatus.enumValues",
     positions: { PENDING: 0, APPROVED: 1, REJECTED: 2, RETURNED: 3 },
-    canonical: APPROVAL_STATUSES,
+    canonical: EVENT_APPROVAL_STATUSES,
     label: LABELS.approvalStatus,
   },
   {
@@ -1127,7 +1131,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-5102",
-    order: "RISK_LEVELS",
+    order: "eventRiskLevel.enumValues",
     positions: { GREEN: 0, YELLOW: 1, RED: 2 },
     canonical: RISK_LEVELS,
     label: LABELS.riskLevel,
@@ -1741,6 +1745,11 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
 
 /** Lo que tiene la forma de esas lecturas y no es la etiqueta de un valor. */
 export const INDEXED_BUT_NOT_LABELS: readonly { file: string; order: string; why: string }[] = [
+  {
+    file: "src/app/admin/avales/page.tsx",
+    order: "APPROVAL_PARAMS",
+    why: "elige el parámetro de la URL que abre la ficha de cada tipo de aval",
+  },
   {
     file: "src/modules/participation/domain/ledger.ts",
     order: "GAME_RUN_COLUMN",

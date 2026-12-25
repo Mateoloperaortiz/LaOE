@@ -96,7 +96,7 @@ export default async function Page({
       <Approvals summary={summary} />
       <Sanction budget={summary.budget} />
       <Prerequests prerequests={summary.prerequests} />
-      <EventApprovals approvals={summary.approvals} />
+      <EventApprovals approvals={summary.eventApprovals} />
       <Movements summary={summary} />
     </div>
   );

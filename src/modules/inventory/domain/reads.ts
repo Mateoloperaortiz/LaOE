@@ -1,7 +1,6 @@
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireFound } from "@/db/rows";
-import type { Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { OWN_DATA_QUERY_LIMIT, ownDataCollections } from "@/shared/lib/own-data";
@@ -15,13 +14,7 @@ import {
   inventoryUnit,
 } from "../schema";
 import { getInventoryContext } from "./access";
-import {
-  allocationOf,
-  conflictedReservationIds,
-  outstanding,
-  overlaps,
-  peakReserved,
-} from "./availability-pure";
+import { conflictedReservationIds, outstanding } from "./availability-pure";
 import {
   type InventoryIncidentView,
   type InventoryItemView,
@@ -46,79 +39,6 @@ export async function readCatalog(): Promise<InventoryItemView[]> {
     active: item.active === 1,
     units: units.filter((unit) => unit.itemId === item.id).map(unitView),
   }));
-}
-
-export async function allocationsFor(itemId: string, exec: Executor, now = new Date()) {
-  const rows = await exec
-    .select({ reservation: inventoryReservation, line: inventoryReservationLine })
-    .from(inventoryReservationLine)
-    .innerJoin(
-      inventoryReservation,
-      eq(inventoryReservation.id, inventoryReservationLine.reservationId),
-    )
-    .where(
-      and(
-        eq(inventoryReservationLine.itemId, itemId),
-        inArray(inventoryReservation.status, LIVE_RESERVATION_STATUSES),
-      ),
-    );
-  return rows.map(({ reservation, line }) => allocationOf(line, reservation, now));
-}
-
-/** Las unidades de esas líneas que nadie ha devuelto ni se dieron por perdidas. */
-export async function unitsStillOut(lineIds: string[], exec: Executor): Promise<Set<string>> {
-  if (!lineIds.length) return new Set();
-  const rows = await exec
-    .select({ unitId: inventoryReservationUnit.unitId })
-    .from(inventoryReservationUnit)
-    .where(
-      and(
-        inArray(inventoryReservationUnit.lineId, lineIds),
-        isNull(inventoryReservationUnit.returnedAt),
-        isNull(inventoryReservationUnit.lostAt),
-      ),
-    );
-  return new Set(rows.map((row) => row.unitId));
-}
-
-export async function busyUnitIds(
-  itemId: string,
-  startsAt: Date,
-  endsAt: Date,
-  exec: Executor,
-): Promise<Set<string>> {
-  const busy = (await allocationsFor(itemId, exec)).filter((row) =>
-    overlaps(row, { startsAt, endsAt }),
-  );
-  return unitsStillOut(
-    busy.map((row) => row.id),
-    exec,
-  );
-}
-
-export async function getAvailability(input: { startsAt: string; endsAt: string }) {
-  const startsAt = new Date(input.startsAt);
-  const endsAt = new Date(input.endsAt);
-  if (
-    !Number.isFinite(startsAt.getTime()) ||
-    !Number.isFinite(endsAt.getTime()) ||
-    startsAt >= endsAt
-  )
-    throw new DomainError(t("T-4201"));
-  const db = getDb();
-  const catalog = await readCatalog();
-  return Promise.all(
-    catalog.map(async (item) => {
-      const rows = await allocationsFor(item.id, db);
-      const busy =
-        item.mode === "UNIT" ? await busyUnitIds(item.id, startsAt, endsAt, db) : new Set<string>();
-      const available =
-        item.mode === "UNIT"
-          ? item.units.filter((unit) => unit.state === "AVAILABLE" && !busy.has(unit.id)).length
-          : Math.max(0, item.total - item.quarantined - peakReserved(rows, startsAt, endsAt));
-      return { ...item, available: item.active ? available : 0 };
-    }),
-  );
 }
 
 export async function listReservations(personId: string): Promise<InventoryReservationView[]> {

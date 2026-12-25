@@ -210,6 +210,7 @@ export {
   REACTIVATION_STATUSES,
 } from "./domain/macroevent-governance-pure";
 export {
+  isEditionOfficer,
   isMacroeventDirector,
   listDirectedEditionIds,
   listMacroeventBoard,

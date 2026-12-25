@@ -5,12 +5,13 @@ import { decidesAs } from "@/app/_authz/seats";
 import { personNames } from "@/app/_lib/person-names";
 import { EventApprovalHistory, RedRiskNotice } from "@/app/_ui/event-approval";
 import { findPublishedCrisisProtocol } from "@/modules/content";
-import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
+import { eventApprovalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
+import { approvalHref } from "../../../_kit/approval-kinds";
 import { Fact } from "../../../_kit/facts";
 import { DecisionFacts } from "../../_ui/DecisionFacts";
 
@@ -47,7 +48,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
   const backLabel = tList("T-5086")[7];
   const back =
     roles.isAdmin || isPresidency
-      ? `/admin/avales?aval=${approval.id}`
+      ? approvalHref("EVENT", approval.id)
       : `/admin/comites/${approval.committeeSlug}?area=finanzas`;
 
   return (
@@ -69,7 +70,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
           <Fact label={eventOn}>{formatDay(approval.eventOn)}</Fact>
           <Fact label={requestedBy}>{name(approval.requestedById)}</Fact>
           <Fact label={requestedAt}>{formatDateTime(approval.requestedAt)}</Fact>
-          <Fact label={status}>{approvalStatusLabel(approval.status)}</Fact>
+          <Fact label={status}>{eventApprovalStatusLabel(approval.status)}</Fact>
           {approval.decidedAt ? (
             <>
               <Fact label={decidedBy}>{name(approval.decidedById)}</Fact>

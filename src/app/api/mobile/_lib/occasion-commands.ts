@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { approvePendingAs } from "@/app/_lib/approve-pending";
+import { approvePendingCheckInsAs } from "@/app/_lib/approve-pending-check-ins";
 import { attendanceChoiceSchema, registerByHandAs } from "@/app/_lib/manual-check-in";
 import { type Actor, hasRecentStepUp } from "@/modules/identity";
 import {
@@ -72,7 +72,7 @@ const operations: Record<string, Operation> = {
   },
   async approveAll(who, { id }, _, actor) {
     if (!actor.isAdmin) throw denied();
-    await approvePendingAs(who, id);
+    await approvePendingCheckInsAs(who, id);
   },
   async register(who, { id }, v, actor) {
     const personId = v.personId ?? "";

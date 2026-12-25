@@ -1,6 +1,7 @@
 import {
   BUDGET_APPROVAL_CANCELLATIONS,
   type BudgetSummary,
+  isBudgetDraftProposal,
   proposalTitle,
 } from "@/modules/finance";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
@@ -10,12 +11,12 @@ import { formatDate, todayKey } from "@/shared/lib/dates";
 import { TextField } from "./fields";
 import { RecordButton, RecordForm } from "./RecordForm";
 
-type Row = BudgetSummary["financialApprovals"][number];
+type Row = BudgetSummary["budgetApprovals"][number];
 type Action = (data: FormData) => Promise<void>;
 type FormProps = { row: Row; slug: string; budgetId: string; action: Action };
 
 /** Lo que el comité hace con sus compras desde Finanzas; en la revisión de la VP no viaja. */
-type PurchaseActions = Partial<Record<"pay" | "withdraw" | "desist", Action | undefined>>;
+type CommitteeActions = { slug: string; pay: Action; withdraw: Action; cancel: Action };
 
 /** El comité retira la compra pendiente o desiste de la aprobada sin pago, con motivo (ADR-207). */
 function CancelForm({ row, slug, budgetId, action, label }: FormProps & { label: string }) {
@@ -58,20 +59,19 @@ function PaymentForm({ row, slug, budgetId, action }: FormProps) {
 function PurchaseSteps({
   row,
   budget,
-  slug,
-  actions,
+  committee,
 }: {
   row: Row;
   budget: BudgetSummary["budget"];
-  slug: string | undefined;
-  actions: PurchaseActions;
+  committee: CommitteeActions | undefined;
 }) {
   const [, , awaitingPayment, paid] = tList("T-5165");
-  const [withdraw, desist] = tList("T-5212");
-  const form = slug && !row.expenseId ? { row, slug, budgetId: budget.id } : null;
+  const [withdraw, cancel] = tList("T-5212");
+  const actions = row.expenseId ? undefined : committee;
+  const purchase = { row, budgetId: budget.id };
   if (row.status === "PENDING") {
-    return form && actions.withdraw ? (
-      <CancelForm {...form} action={actions.withdraw} label={withdraw} />
+    return actions ? (
+      <CancelForm {...purchase} slug={actions.slug} action={actions.withdraw} label={withdraw} />
     ) : null;
   }
   if (row.status !== "APPROVED") return null;
@@ -79,11 +79,11 @@ function PurchaseSteps({
     <>
       {" · "}
       {row.expenseId ? paid : awaitingPayment}
-      {form && actions.pay && budget.status === "OPEN" ? (
-        <PaymentForm {...form} action={actions.pay} />
+      {actions && budget.status === "OPEN" ? (
+        <PaymentForm {...purchase} slug={actions.slug} action={actions.pay} />
       ) : null}
-      {form && actions.desist ? (
-        <CancelForm {...form} action={actions.desist} label={desist} />
+      {actions ? (
+        <CancelForm {...purchase} slug={actions.slug} action={actions.cancel} label={cancel} />
       ) : null}
     </>
   );
@@ -115,39 +115,24 @@ function ApprovalHistory({ row }: { row: Row }) {
   );
 }
 
-export function FinancialApprovals({
+export function BudgetApprovals({
   budget,
   history,
   action,
-  paymentAction,
-  withdrawAction,
-  desistAction,
-  slug,
+  committee,
 }: {
   budget: BudgetSummary["budget"];
-  history: BudgetSummary["financialApprovals"];
+  history: BudgetSummary["budgetApprovals"];
   action: Action;
-  paymentAction?: Action;
-  withdrawAction?: Action;
-  desistAction?: Action;
-  slug?: string;
+  committee?: CommitteeActions;
 }) {
   const [heading, ask] = tList("T-5159");
   // El aval de la VP para el borrador, ordinario (ADR-208) o extraordinario (ADR-199).
   const canRequest =
     budget.status === "DRAFT" &&
     !budget.vpFinanceApprovedOn &&
-    !history.some(
-      (r) =>
-        (r.proposal.kind === "EXTRAORDINARY" || r.proposal.kind === "ORDINARY") &&
-        r.status === "PENDING",
-    );
+    !history.some((r) => r.status === "PENDING" && isBudgetDraftProposal(r.proposal));
   if (!canRequest && !history.length) return null;
-  const purchaseActions = {
-    pay: paymentAction,
-    withdraw: withdrawAction,
-    desist: desistAction,
-  };
   return (
     <section className="flex flex-col gap-2" aria-label={heading}>
       <h4 className="font-semibold">{heading}</h4>
@@ -157,7 +142,7 @@ export function FinancialApprovals({
             <li key={row.id}>
               <ApprovalHistory row={row} />
               {row.proposal.kind === "PURCHASE" && !row.cancellation ? (
-                <PurchaseSteps row={row} budget={budget} slug={slug} actions={purchaseActions} />
+                <PurchaseSteps row={row} budget={budget} committee={committee} />
               ) : null}
             </li>
           ))}
@@ -169,7 +154,7 @@ export function FinancialApprovals({
           hidden={{
             budgetId: budget.id,
             committeeId: budget.committeeId,
-            ...(slug ? { slug } : {}),
+            ...(committee ? { slug: committee.slug } : {}),
           }}
           className="boton-secundario"
         >

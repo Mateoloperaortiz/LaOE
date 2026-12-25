@@ -16,6 +16,8 @@ import {
   financeSupplierNote,
 } from "../schema";
 import { lockCommitteeBudget } from "./budget-lock";
+import { eventFitsBudget } from "./event-approvals";
+import { amountInput } from "./movements";
 import { type QuoteGrants, quoteAccess, reviewerAccess } from "./quote-access";
 import {
   QUOTE_FEEDBACK,
@@ -39,7 +41,7 @@ const quoteInput = z.object({
   eventId: id,
   lineId: id,
   supplier,
-  amount: z.coerce.number().positive().max(9_999_999_999.99).multipleOf(0.01),
+  amount: amountInput,
   concept: z.string().trim().min(2).max(500),
   supportUrl: z.string().trim(),
 });
@@ -97,8 +99,7 @@ export function sendQuoteAs(actor: Actor, raw: z.input<typeof quoteInput>, grant
       !event ||
       budget.status !== "OPEN" ||
       event.status === "REJECTED" ||
-      (event.budgetId && event.budgetId !== budget.id) ||
-      Number(event.eventOn.slice(0, 4)) !== budget.year
+      !eventFitsBudget(event, budget)
     )
       throw new DomainError(t("T-5674"));
     let seriesId = data.requestId;

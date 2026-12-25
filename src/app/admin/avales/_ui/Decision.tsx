@@ -3,8 +3,8 @@ import { t, tList } from "@/shared/copy";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextArea } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import type { ApprovalKind } from "../../_kit/approval-kinds";
 import { decideApprovalAction } from "../actions";
-import type { ApprovalKind } from "./kinds";
 
 /** Aprobar o rechazar con motivo; a quien no le toca, le dice qué cargo lo decide. */
 export function Decision({

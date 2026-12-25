@@ -12,7 +12,7 @@ import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { budgetApproval, budgetApprovalCancellation, budgetExpense } from "../schema";
-import { lockFinancialApproval, proposalTitle, submitFinancialApproval } from "./budget-approvals";
+import { lockBudgetApproval, proposalTitle, submitBudgetApproval } from "./budget-approvals";
 import { lockCommitteeBudget } from "./budget-lock";
 import { committeeFinanceUrl } from "./committees";
 import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./movements";
@@ -66,7 +66,7 @@ export function requestPurchaseAs(
       return { id: existing.id };
     }
     const proposal = await validatePurchase(ctx, budget, input);
-    return submitFinancialApproval(ctx, budget, proposal, now, input.requestId);
+    return submitBudgetApproval(ctx, budget, proposal, now, input.requestId);
   });
 }
 
@@ -166,7 +166,7 @@ function readNote(note: string): string {
  * Deja la anulación aparte de la decisión, en la auditoría, y avisa a la otra parte: a quien decide por
  * la VP si el comité retira o desiste, y a quien pidió la compra si la anula quien decide.
  */
-async function cancelPurchase(
+async function recordCancellation(
   ctx: CommandContext,
   row: Approval,
   change: {
@@ -242,7 +242,7 @@ function cancelAsCommittee(
     if (row.expenseId) throw new DomainError(alreadyPaid);
     if (row.status !== (kind === "WITHDRAWN" ? "PENDING" : "APPROVED"))
       throw new DomainError(stale);
-    await cancelPurchase(ctx, row, { kind, as: null, note, now });
+    await recordCancellation(ctx, row, { kind, as: null, note, now });
   });
 }
 
@@ -257,7 +257,7 @@ export function withdrawPurchaseAs(
 }
 
 /** El comité desiste de una aprobada sin pago y su saldo vuelve al rubro. Repetirlo no cambia nada. */
-export function desistPurchaseAs(
+export function cancelPurchaseAs(
   actor: Actor,
   raw: z.input<typeof purchaseCancellationSchema>,
   scope: MovementScope,
@@ -279,7 +279,7 @@ export function revokePurchaseAs(
   return runCommand(actor, async (ctx) => {
     const note = readNote(z.string().trim().max(500).parse(raw.note));
     const as = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
-    const { row } = await lockFinancialApproval(ctx, id);
+    const { row } = await lockBudgetApproval(ctx, id);
     if (row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
     if (row.cancellation) {
       if (
@@ -292,6 +292,6 @@ export function revokePurchaseAs(
     }
     if (row.expenseId) throw new DomainError(alreadyPaid);
     if (row.status !== "APPROVED") throw new DomainError(stale);
-    await cancelPurchase(ctx, row, { kind: "REVOKED", as, note, now });
+    await recordCancellation(ctx, row, { kind: "REVOKED", as, note, now });
   });
 }

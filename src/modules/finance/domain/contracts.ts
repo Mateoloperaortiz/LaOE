@@ -14,6 +14,7 @@ import {
   currentSeatAuthority,
   currentSeatDeciders,
   getPeopleByIds,
+  isEditionOfficer,
   listCommitteesByIds,
   notifyApproval,
   readBoardDecision,
@@ -34,6 +35,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { CONTRACT_FILE_SLOTS, type ContractFileSlot, financeContract } from "../schema";
 import { committeeFinanceUrl } from "./committees";
+import { amountInput } from "./movements";
 
 export const CONTRACT_FILE_MAX_BYTES = REVIEW_FILE_MAX_BYTES;
 const storedFiles = z.object({ contract: reviewFile, legal: reviewFile, coordinator: reviewFile });
@@ -42,7 +44,7 @@ export const contractRequestSchema = z.object({
   id: reviewId,
   title: z.string().trim().min(2).max(200),
   supplier: z.string().trim().min(1).max(200),
-  amount: z.coerce.number().positive().max(9_999_999_999.99).multipleOf(0.01),
+  amount: amountInput,
   files: z.object({
     contract: submittedReviewFile,
     legal: submittedReviewFile,
@@ -313,14 +315,7 @@ async function canRead(
 ): Promise<boolean> {
   if (access.all) return true;
   if (!row.editionId) return !!row.committeeId && access.committees.includes(row.committeeId);
-  if (!access.personId) return false;
-  try {
-    await requireEditionOfficer(access.personId, row.editionId, "FINANZAS");
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError) return false;
-    throw error;
-  }
+  return isEditionOfficer(access.personId ?? null, row.editionId, "FINANZAS");
 }
 
 export async function contractFileUrl(id: string, slot: ContractFileSlot, access: ContractAccess) {

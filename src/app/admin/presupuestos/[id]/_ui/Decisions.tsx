@@ -1,4 +1,4 @@
-import { FinancialApprovals } from "@/app/admin/_kit/FinancialApprovals";
+import { BudgetApprovals } from "@/app/admin/_kit/BudgetApprovals";
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Section } from "@/app/admin/_kit/Section";
@@ -11,7 +11,7 @@ import {
   approveAction,
   closeAction,
   openAction,
-  requestBudgetApprovalAction,
+  requestBudgetDraftApprovalAction,
   sanctionAction,
 } from "../actions";
 
@@ -61,7 +61,7 @@ function StatusForm({ budget }: { budget: Budget }) {
   );
 }
 
-export function Approvals({ summary: { budget, financialApprovals } }: { summary: BudgetSummary }) {
+export function Approvals({ summary: { budget, budgetApprovals } }: { summary: BudgetSummary }) {
   const fieldLabels = tList("T-2288");
   const approvedOn = (key: string | null) => (key ? formatDay(key) : "—");
   return (
@@ -72,10 +72,10 @@ export function Approvals({ summary: { budget, financialApprovals } }: { summary
         {fieldLabels[3]}: {approvedOn(budget.studentDevelopmentApprovedOn)} · {fieldLabels[4]}:{" "}
         {approvedOn(budget.vpFinanceApprovedOn)}
       </p>
-      <FinancialApprovals
+      <BudgetApprovals
         budget={budget}
-        history={financialApprovals}
-        action={requestBudgetApprovalAction}
+        history={budgetApprovals}
+        action={requestBudgetDraftApprovalAction}
       />
       {budget.status === "CLOSED" ? null : (
         <div className="flex flex-wrap items-end gap-4">

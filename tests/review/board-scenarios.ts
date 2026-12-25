@@ -4,14 +4,14 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   approveBudgetAs,
+  decideBudgetApprovalAs,
   decideEventApprovalAs,
-  decideFinancialApprovalAs,
   openBudgetAs,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestEventApprovalAs,
   setBudgetLinesAs,
 } from "@/modules/finance";
-import { createBudgetAs } from "@/modules/finance/domain/commands";
+import { createBudgetAs } from "@/modules/finance/domain/budgets";
 import {
   createItemAs,
   readCatalog,
@@ -202,8 +202,8 @@ export async function prepareBoardScenarios() {
   });
   // ADMIN anota Desarrollo Estudiantil y la VP Financiera decide su aval (ADR-208).
   await approveBudgetAs(operator, budgetId, { approver: "STUDENT_DEVELOPMENT", on: day });
-  const ordinaryApproval = await requestBudgetApprovalAs(operator, budgetId, { committeeId });
-  await decideFinancialApprovalAs(actor(who("finance")), ordinaryApproval.id, {
+  const ordinaryApproval = await requestBudgetDraftApprovalAs(operator, budgetId, { committeeId });
+  await decideBudgetApprovalAs(actor(who("finance")), ordinaryApproval.id, {
     decision: "APPROVED",
   });
   await openBudgetAs(operator, budgetId);

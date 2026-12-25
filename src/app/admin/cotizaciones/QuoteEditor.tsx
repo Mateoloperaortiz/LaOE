@@ -1,7 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { QuoteWorkspace } from "@/modules/finance";
+import type { QuoteAccess, QuoteBoardData } from "@/modules/finance";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
@@ -12,14 +12,16 @@ import { sendQuoteAction } from "./actions";
 import { QuotePicker } from "./QuotePicker";
 
 export function QuoteEditor({
-  data,
+  access,
+  options,
   previous,
   selected,
   back,
   cancelHref,
 }: {
-  data: QuoteWorkspace;
-  previous: QuoteWorkspace["quotes"][number] | undefined;
+  access: QuoteAccess;
+  options: QuoteBoardData["options"];
+  previous: QuoteBoardData["quotes"][number] | undefined;
   selected: { committee: string; event: string; line: string };
   back: string;
   cancelHref: string;
@@ -27,8 +29,8 @@ export function QuoteEditor({
   const [committee, event, line] = tList("T-5668");
   const [supplier, concept, amount, support] = tList("T-5670");
   const [send, correct, edit] = tList("T-5677");
-  const committees = namedOptions(data.access.committees.filter((c) => c.canSubmit));
-  const events = data.options.map((e) => ({
+  const committees = namedOptions(access.committees.filter((c) => c.canSubmit));
+  const events = options.map((e) => ({
     committeeId: e.committeeId,
     value: e.id,
     label: `${e.title} · ${formatDay(e.eventOn)}`,

@@ -225,6 +225,20 @@ export async function myEditionOffices(
   );
 }
 
+/** Si la persona dirige hoy esa área del macroevento. */
+export async function isEditionOfficer(
+  personId: string | null,
+  editionId: string,
+  role: "FINANZAS" | "MERCADEO",
+  exec: Executor = getDb(),
+  now = new Date(),
+): Promise<boolean> {
+  const offices = personId ? await myEditionOffices(personId, exec, now) : [];
+  const holdsOffice = offices.some((row) => row.editionId === editionId && row.roleCode === role);
+  const edition = holdsOffice ? await getEditionRef(editionId, exec) : null;
+  return edition !== null && isMacroeventSlug(edition.eventSlug);
+}
+
 export async function requireEditionOfficer(
   personId: string | null,
   editionId: string,
@@ -232,10 +246,7 @@ export async function requireEditionOfficer(
   exec: Executor = getDb(),
   now = new Date(),
 ): Promise<void> {
-  const offices = personId ? await myEditionOffices(personId, exec, now) : [];
-  const holdsOffice = offices.some((row) => row.editionId === editionId && row.roleCode === role);
-  const edition = holdsOffice ? await getEditionRef(editionId, exec) : null;
-  if (!edition || !isMacroeventSlug(edition.eventSlug)) {
+  if (!(await isEditionOfficer(personId, editionId, role, exec, now))) {
     throw new DomainError(t("T-032"));
   }
 }

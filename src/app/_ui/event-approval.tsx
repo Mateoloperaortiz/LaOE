@@ -1,5 +1,5 @@
 import type { EventApprovalDetail, RiskLevel } from "@/modules/finance";
-import { approvalStatusLabel, riskLevelLabel } from "@/modules/finance";
+import { eventApprovalStatusLabel, riskLevelLabel } from "@/modules/finance";
 import { Insignia } from "@/shared/brand";
 import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
@@ -26,7 +26,7 @@ const APPROVAL_FILL = {
 
 /** El estado de un aval de evento en `Insignia`, que lleva otros colores que `APPROVAL_TONE`. */
 export function EventApprovalBadge({ status }: { status: keyof typeof APPROVAL_FILL }) {
-  return <Insignia background={APPROVAL_FILL[status]}>{approvalStatusLabel(status)}</Insignia>;
+  return <Insignia background={APPROVAL_FILL[status]}>{eventApprovalStatusLabel(status)}</Insignia>;
 }
 
 const RISK_TONE = { GREEN: "success", YELLOW: "warning", RED: "error" } as const;

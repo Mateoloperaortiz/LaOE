@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { closeBudgetAs, createBudgetAs } from "@/modules/finance/domain/commands";
+import { closeBudgetAs, createBudgetAs } from "@/modules/finance/domain/budgets";
 import { tList } from "@/shared/copy";
 import { seedCommittee } from "../factories";
 import { seedOpenBudget } from "../factories/open-budget";

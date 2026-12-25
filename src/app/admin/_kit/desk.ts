@@ -7,8 +7,8 @@ import {
   byRisk,
   listContracts,
   listEventApprovals,
+  pendingBudgetApprovals,
   pendingEditionReviews,
-  pendingFinancialApprovals,
   proposalTitle,
 } from "@/modules/finance";
 import {
@@ -32,6 +32,7 @@ import { countDeadLetters } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { formatCount } from "@/shared/ui/list-navigation";
+import { approvalHref } from "./approval-kinds";
 import { missingRoleAlerts, viabilityAlerts } from "./committee-alerts";
 import {
   composeDesk,
@@ -129,23 +130,23 @@ async function approvalsSection({ roles, now }: Viewer): Promise<DeskSection[]> 
       president,
       async () => (await listEventApprovals({ status: "PENDING" })).toSorted(byRisk),
       (row) => ({
-        ...approvalItem(row, row.title, row.committeeName, `/admin/avales?aval=${row.id}`),
+        ...approvalItem(row, row.title, row.committeeName, approvalHref("EVENT", row.id)),
         risk: row.riskLevel,
       }),
     ),
     finance ? pendingEditionReviews(personId, now) : [],
-    itemsIf(finance, pendingFinancialApprovals, (row) =>
+    itemsIf(finance, pendingBudgetApprovals, (row) =>
       approvalItem(
         row,
         proposalTitle(row.proposal),
         row.committeeName,
-        `/admin/avales?finanzas=${row.id}`,
+        approvalHref(row.proposal.kind, row.id),
       ),
     ),
     itemsIf(
       finance || president,
       () => listContracts({ pendingOnly: true }),
-      (row) => approvalItem(row, row.title, row.scopeName, `/admin/avales?contrato=${row.id}`),
+      (row) => approvalItem(row, row.title, row.scopeName, approvalHref("CONTRACT", row.id)),
     ),
     itemsIf(
       roles.managesInventory,
@@ -172,7 +173,7 @@ async function approvalsSection({ roles, now }: Viewer): Promise<DeskSection[]> 
     itemsIf(
       decidesAs(roles, "VP_COMMUNICATIONS"),
       () => listCreativeApprovals({ pendingOnly: true }),
-      (row) => approvalItem(row, row.title, row.committeeName, `/admin/avales?pieza=${row.id}`),
+      (row) => approvalItem(row, row.title, row.committeeName, approvalHref("CREATIVE", row.id)),
     ),
     itemsIf(
       gh,
@@ -182,14 +183,14 @@ async function approvalsSection({ roles, now }: Viewer): Promise<DeskSection[]> 
           row,
           row.personName,
           `${row.roleLabel} · ${row.committeeName}`,
-          `/admin/avales?postulacion=${row.id}`,
+          approvalHref("CANDIDACY", row.id),
         ),
     ),
     itemsIf(gh, listPendingSanctions, (row) => ({
       id: row.id,
       title: row.personName,
       detail: [row.kindLabel, row.committeeName].filter(Boolean).join(" · "),
-      href: `/admin/avales?falta=${row.id}`,
+      href: approvalHref("SANCTION", row.id),
       date: arrived(row.createdAt),
     })),
   ]);

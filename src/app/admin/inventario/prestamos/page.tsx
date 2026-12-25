@@ -4,16 +4,16 @@ import { ReservationBadge } from "@/app/_ui/reservation-status";
 import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listLoanApprovals, listReservations, readCatalog } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
-import { APP_TIME_ZONE, formatDateTime, todayKey } from "@/shared/lib/dates";
+import { formatDateTime, todayKey } from "@/shared/lib/dates";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { InventoryFrame } from "../_ui/InventoryFrame";
-import { ReservationTimeline } from "../_ui/ReservationTimeline";
 import { INVENTORY_PATHS } from "../_ui/tabs";
-import { buildTimeline, timelineDays } from "../_ui/timeline";
 import { LoanRequest } from "./_ui/LoanRequest";
 import { ReservationPanel } from "./_ui/ReservationPanel";
+import { ReservationTimeline } from "./_ui/ReservationTimeline";
+import { buildTimeline, timelineDays } from "./_ui/timeline";
 
 // Las reservas y los préstamos de toda la OE (ADR-150): quién reservó, quién recoge, el estado y lo
 // que falta por devolver. La VP cancela una reserva con su motivo y declara una pérdida con su
@@ -39,7 +39,6 @@ export default async function InventoryLoansPage({
     items.filter((item) => item.active),
     reservations,
     days,
-    APP_TIME_ZONE,
   );
   const selected = reservations.find((row) => row.id === single(query.reserva));
 
@@ -51,13 +50,7 @@ export default async function InventoryLoansPage({
           <LoanRequest key={row.id} row={row} />
         ))}
       </section>
-      <ReservationTimeline
-        rows={timeline}
-        days={days}
-        today={today}
-        timeZone={APP_TIME_ZONE}
-        basePath={INVENTORY_PATHS.prestamos}
-      />
+      <ReservationTimeline rows={timeline} days={days} today={today} />
       <SplitView
         list={
           <WorkTable

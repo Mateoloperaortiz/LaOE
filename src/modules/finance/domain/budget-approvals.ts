@@ -38,7 +38,7 @@ type TransferProposal = Extract<BudgetProposal, { kind: "TRANSFER" }>;
 const [, , , purchaseCancelled] = tList("T-5214");
 
 /** Una solicitud de aval financiero con los nombres que lleva su expediente (ADR-195, ADR-207). */
-export type FinancialApprovalRecord = Approval & {
+export type BudgetApprovalRecord = Approval & {
   decidedByName: string | undefined;
   cancelledByName: string | undefined;
 };
@@ -46,7 +46,7 @@ export type FinancialApprovalRecord = Approval & {
 type BudgetDraftProposal = Extract<BudgetProposal, { kind: "EXTRAORDINARY" | "ORDINARY" }>;
 
 /** El aval de un presupuesto en borrador, ordinario (ADR-208) o extraordinario (ADR-199). */
-function isBudgetDraftProposal(p: BudgetProposal): p is BudgetDraftProposal {
+export function isBudgetDraftProposal(p: BudgetProposal): p is BudgetDraftProposal {
   return p.kind === "EXTRAORDINARY" || p.kind === "ORDINARY";
 }
 
@@ -64,7 +64,7 @@ export function proposalTitle(p: BudgetProposal) {
 }
 
 /** Lo que espera la decisión de la VP. Una compra retirada por el comité ya no. */
-export async function pendingFinancialApprovals() {
+export async function pendingBudgetApprovals() {
   const rows = await getDb()
     .select()
     .from(budgetApproval)
@@ -73,7 +73,7 @@ export async function pendingFinancialApprovals() {
   return withCommittees(rows);
 }
 
-export type FinancialApprovalView = Awaited<ReturnType<typeof pendingFinancialApprovals>>[number];
+export type BudgetApprovalView = Awaited<ReturnType<typeof pendingBudgetApprovals>>[number];
 
 /** Las compras aprobadas que siguen apartando saldo: sin pago y sin anular. */
 export async function unpaidPurchases() {
@@ -95,7 +95,7 @@ export async function unpaidPurchases() {
 export async function budgetApprovalHistory(
   budgetId: string,
   committeeId: string,
-): Promise<FinancialApprovalRecord[]> {
+): Promise<BudgetApprovalRecord[]> {
   const rows = await getDb()
     .select()
     .from(budgetApproval)
@@ -131,10 +131,10 @@ async function findOrSubmitApproval(
         p.approvalId === proposal.approvalId,
   );
   if (existing) return { id: existing.id };
-  return submitFinancialApproval(ctx, budget, proposal, now);
+  return submitBudgetApproval(ctx, budget, proposal, now);
 }
 
-export async function submitFinancialApproval(
+export async function submitBudgetApproval(
   ctx: CommandContext,
   budget: Budget,
   proposal: BudgetProposal,
@@ -185,7 +185,7 @@ export function requestTransferAs(
 }
 
 /** Pide el aval de un presupuesto en borrador. La solicitud guarda lo que se presentó. */
-export function requestBudgetApprovalAs(
+export function requestBudgetDraftApprovalAs(
   actor: Actor,
   id: string,
   scope: MovementScope,
@@ -214,7 +214,7 @@ export function requestBudgetApprovalAs(
 }
 
 /** El comité conserva en el historial la versión del borrador que envió a la VP. */
-export async function assertNoPendingBudgetApproval(ctx: CommandContext, id: string) {
+export async function assertNoPendingBudgetDraftApproval(ctx: CommandContext, id: string) {
   const rows = await ctx.tx
     .select({ proposal: budgetApproval.proposal })
     .from(budgetApproval)
@@ -224,7 +224,7 @@ export async function assertNoPendingBudgetApproval(ctx: CommandContext, id: str
 }
 
 /** La solicitud y su presupuesto, tomado antes que ella. */
-export async function lockFinancialApproval(ctx: CommandContext, id: string) {
+export async function lockBudgetApproval(ctx: CommandContext, id: string) {
   const hint = await requireRow(
     ctx.tx
       .select({ budgetId: budgetApproval.budgetId })
@@ -314,7 +314,7 @@ async function applyApproval(
   return null;
 }
 
-export function decideFinancialApprovalAs(
+export function decideBudgetApprovalAs(
   actor: Actor,
   id: string,
   raw: BoardDecision,
@@ -323,7 +323,7 @@ export function decideFinancialApprovalAs(
   return runCommand(actor, async (ctx) => {
     const input = readBoardDecision(raw);
     const authority = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
-    const { budget, row } = await lockFinancialApproval(ctx, id);
+    const { budget, row } = await lockBudgetApproval(ctx, id);
     if (row.cancellation) throw new DomainError(purchaseCancelled);
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
     const transferId =

@@ -13,7 +13,7 @@ export const APPROVAL_KINDS = [
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 /** El parámetro de la URL que abre la ficha de cada tipo. */
-const PARAMS = {
+export const APPROVAL_PARAMS = {
   EVENT: "aval",
   SANCTION: "falta",
   CANDIDACY: "postulacion",
@@ -25,6 +25,5 @@ const PARAMS = {
   ORDINARY: "finanzas",
 } as const;
 
-export function approvalParam(kind: ApprovalKind) {
-  return PARAMS[kind];
-}
+export const approvalHref = (kind: ApprovalKind, id: string) =>
+  `/admin/avales?${APPROVAL_PARAMS[kind]}=${id}`;

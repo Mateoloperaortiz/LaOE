@@ -375,7 +375,7 @@ export async function seedCommittee(
 /**
  * La fecha de aprobación de la VP Financiera escrita como registro, igual que las que ADMIN anotó antes
  * de ADR-208 y se conservan: para las pruebas que solo necesitan un presupuesto que se pueda abrir. La
- * aprobación de hoy se pide como aval y la decide la VP (`requestBudgetApprovalAs`).
+ * aprobación de hoy se pide como aval y la decide la VP (`requestBudgetDraftApprovalAs`).
  */
 export async function recordVpFinanceApprovalDate(budgetId: string, on: string): Promise<void> {
   await db()

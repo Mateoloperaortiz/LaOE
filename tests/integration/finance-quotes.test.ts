@@ -4,7 +4,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
   assignFinanceCompanionAs,
-  getQuoteWorkspace,
+  getQuoteAccess,
+  getQuoteBoard,
+  getSupplierNotes,
   recordSupplierNoteAs,
   reviewQuoteAs,
   sendQuoteAs,
@@ -32,12 +34,15 @@ import { seedQuoteScope } from "../factories/finance-quotes";
 import { truncateAll } from "./db";
 
 const noGrants = { isAdmin: false, ledCommitteeIds: [] };
-const workspace = (personId: string, committeeId = "", sourceId = "") =>
-  getQuoteWorkspace(personId, noGrants, {
-    view: sourceId ? "proveedores" : "",
-    committeeIdOrSlug: committeeId,
-    sourceId,
-  });
+const workspace = async (personId: string, committeeId = "", sourceId = "") => {
+  const access = await getQuoteAccess(personId, noGrants);
+  if (!access) return null;
+  return {
+    access,
+    ...(await getQuoteBoard(access, committeeId)),
+    ...(await getSupplierNotes(access, sourceId)),
+  };
+};
 const actor = async (name: string) => ({
   personId: await seedMember(`prueba.cotizacion.${name}@eafit.edu.co`),
   ip: null,

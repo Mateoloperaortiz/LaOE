@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { tLabels, tList } from "@/shared/copy";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
-import { APPROVAL_KINDS, type ApprovalKind } from "./kinds";
+import { APPROVAL_KINDS, type ApprovalKind } from "../../_kit/approval-kinds";
 
 /** La ficha de un aval. Como diálogo deja inerte lo de atrás, así que el aviso va adentro. */
 export function ApprovalPanel({

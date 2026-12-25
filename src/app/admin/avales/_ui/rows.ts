@@ -1,10 +1,10 @@
 import type { CreativeApprovalView } from "@/modules/comms";
 import {
-  approvalStatusLabel,
+  type BudgetApprovalView,
   type ContractView,
   contractStatusLabel,
   type EventApprovalListRow,
-  type FinancialApprovalView,
+  eventApprovalStatusLabel,
   proposalTitle,
   type RiskLevel,
 } from "@/modules/finance";
@@ -14,7 +14,7 @@ import {
   type SanctionListRow,
 } from "@/modules/people";
 import { todayKey } from "@/shared/lib/dates";
-import type { ApprovalKind } from "./kinds";
+import type { ApprovalKind } from "../../_kit/approval-kinds";
 
 /** Una fila de la lista, venga del aval que venga; solo los de evento llevan semáforo. */
 export type ApprovalRow = {
@@ -36,7 +36,7 @@ export const eventRow = (row: EventApprovalListRow): ApprovalRow => ({
   committee: row.committeeName,
   date: row.eventOn,
   status: row.status,
-  statusLabel: approvalStatusLabel(row.status),
+  statusLabel: eventApprovalStatusLabel(row.status),
   risk: row.riskLevel,
 });
 
@@ -68,7 +68,7 @@ const boardRow = (
 export const candidacyRow = (row: CandidacyApprovalView) =>
   boardRow("CANDIDACY", `${row.personName} · ${row.roleLabel}`, row);
 
-export const financialRow = (row: FinancialApprovalView) =>
+export const financialRow = (row: BudgetApprovalView) =>
   boardRow(row.proposal.kind, proposalTitle(row.proposal), row);
 
 export const creativeRow = (row: CreativeApprovalView) => boardRow("CREATIVE", row.title, row);

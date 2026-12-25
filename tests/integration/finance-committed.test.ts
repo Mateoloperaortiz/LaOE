@@ -4,10 +4,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
-  decideFinancialApprovalAs,
-  desistPurchaseAs,
+  cancelPurchaseAs,
+  decideBudgetApprovalAs,
   getBudgetSummary,
-  pendingFinancialApprovals,
+  pendingBudgetApprovals,
   recordPurchasePaymentAs,
   requestPurchaseAs,
   requestTransferAs,
@@ -15,7 +15,7 @@ import {
   unpaidPurchases,
   withdrawPurchaseAs,
 } from "@/modules/finance";
-import { submitPrerequestAs } from "@/modules/finance/domain/commands";
+import { submitPrerequestAs } from "@/modules/finance/domain/movements";
 import { budgetApproval } from "@/modules/finance/schema";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
@@ -70,7 +70,7 @@ async function fixture({ withVp = true } = {}) {
       now,
     );
   const approve = (id: string, who = vp) =>
-    decideFinancialApprovalAs(who, id, { decision: "APPROVED" }, now);
+    decideBudgetApprovalAs(who, id, { decision: "APPROVED" }, now);
   const pay = (purchaseId: string) =>
     recordPurchasePaymentAs(finance, { budgetId, purchaseId, paidOn: "2026-09-13" }, scope, now);
   return {
@@ -145,7 +145,7 @@ describe("lo comprometido por las compras aprobadas", () => {
     );
     expect((await rowOf(stage.id))?.status).toBe("PENDING");
     // La VP sí puede rechazarla con motivo.
-    await decideFinancialApprovalAs(
+    await decideBudgetApprovalAs(
       f.vp,
       stage.id,
       { decision: "REJECTED", note: "No alcanza el rubro" },
@@ -223,7 +223,7 @@ describe("anular una compra", () => {
       ),
     ).rejects.toThrow(t("T-032"));
     await expect(
-      desistPurchaseAs(f.finance, { ...input, note: "Mal botón" }, f.scope, now),
+      cancelPurchaseAs(f.finance, { ...input, note: "Mal botón" }, f.scope, now),
     ).rejects.toThrow(stale);
     await withdrawPurchaseAs(f.finance, { ...input, note: "Ya no hace falta" }, f.scope, now);
     await withdrawPurchaseAs(f.finance, { ...input, note: "Ya no hace falta" }, f.scope, now);
@@ -236,7 +236,7 @@ describe("anular una compra", () => {
       cancelledAt: now,
     });
     expect(await cancellationsOf(purchase.id)).toHaveLength(1);
-    expect((await pendingFinancialApprovals()).map((row) => row.id)).not.toContain(purchase.id);
+    expect((await pendingBudgetApprovals()).map((row) => row.id)).not.toContain(purchase.id);
     await expect(f.approve(purchase.id)).rejects.toThrow(cancelled);
     await expect(f.pay(purchase.id)).rejects.toThrow(cancelled);
     expect(await noticesTo(f.vp.personId)).toContain(tList("T-5213")[0]);
@@ -246,12 +246,12 @@ describe("anular una compra", () => {
     const f = await fixture();
     const purchase = await f.purchase(600, "Carpas");
     const input = { budgetId: f.budgetId, purchaseId: purchase.id, note: "Se canceló la función" };
-    await expect(desistPurchaseAs(f.finance, input, f.scope, now)).rejects.toThrow(stale);
+    await expect(cancelPurchaseAs(f.finance, input, f.scope, now)).rejects.toThrow(stale);
     await f.approve(purchase.id);
     await expect(withdrawPurchaseAs(f.finance, input, f.scope, now)).rejects.toThrow(stale);
     expect(await logisticsLineOf(f.budgetId)).toMatchObject({ committed: 600, available: 400 });
-    await desistPurchaseAs(f.finance, input, f.scope, now);
-    await desistPurchaseAs(f.finance, input, f.scope, now);
+    await cancelPurchaseAs(f.finance, input, f.scope, now);
+    await cancelPurchaseAs(f.finance, input, f.scope, now);
     expect(await logisticsLineOf(f.budgetId)).toMatchObject({ committed: 0, available: 1000 });
     expect(await rowOf(purchase.id)).toMatchObject({
       status: "APPROVED",
@@ -263,7 +263,7 @@ describe("anular una compra", () => {
     expect((await unpaidPurchases()).map((row) => row.id)).not.toContain(purchase.id);
     expect(await noticesTo(f.vp.personId)).toContain(tList("T-5213")[1]);
     // El historial del presupuesto conserva la decisión y, aparte, quién desistió y cuándo.
-    const history = (await getBudgetSummary(f.budgetId))?.financialApprovals ?? [];
+    const history = (await getBudgetSummary(f.budgetId))?.budgetApprovals ?? [];
     expect(history.find((row) => row.id === purchase.id)).toMatchObject({
       cancellation: "CANCELLED",
       cancelledByName: expect.any(String),
@@ -307,7 +307,7 @@ describe("anular una compra", () => {
       alreadyPaid,
     );
     await expect(
-      desistPurchaseAs(
+      cancelPurchaseAs(
         f.finance,
         { budgetId: f.budgetId, purchaseId: paid.id, note: "Tarde" },
         f.scope,

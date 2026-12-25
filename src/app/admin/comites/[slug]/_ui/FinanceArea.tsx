@@ -1,8 +1,8 @@
 import { createId } from "@paralleldrive/cuid2";
 import { ContractDetails } from "@/app/_ui/ContractDetails";
+import { BudgetApprovals } from "@/app/admin/_kit/BudgetApprovals";
 import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
 import { ContractForm } from "@/app/admin/_kit/ContractForm";
-import { FinancialApprovals } from "@/app/admin/_kit/FinancialApprovals";
 import {
   type BudgetSummary,
   budgetKindLabel,
@@ -21,9 +21,9 @@ import { todayKey } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import {
-  desistPurchaseAction,
+  cancelPurchaseAction,
   recordPurchasePaymentAction,
-  requestBudgetApprovalAction,
+  requestBudgetDraftApprovalAction,
   submitContractAction,
   withdrawPurchaseAction,
 } from "../actions";
@@ -111,7 +111,7 @@ function budgetTitle({ kind, title, year }: BudgetSummary["budget"]): string {
 
 function Budget({
   slug,
-  summary: { budget, lines, rawLines, totals, prerequests, financialApprovals },
+  summary: { budget, lines, rawLines, totals, prerequests, budgetApprovals },
   approvals,
 }: {
   slug: string;
@@ -138,14 +138,16 @@ function Budget({
           <span className="text-tinta-suave"> · {t("T-2204", { año: budget.year })}</span>
         ) : null}
       </p>
-      <FinancialApprovals
+      <BudgetApprovals
         budget={budget}
-        history={financialApprovals}
-        action={requestBudgetApprovalAction}
-        paymentAction={recordPurchasePaymentAction}
-        withdrawAction={withdrawPurchaseAction}
-        desistAction={desistPurchaseAction}
-        slug={slug}
+        history={budgetApprovals}
+        action={requestBudgetDraftApprovalAction}
+        committee={{
+          slug,
+          pay: recordPurchasePaymentAction,
+          withdraw: withdrawPurchaseAction,
+          cancel: cancelPurchaseAction,
+        }}
       />
       <BudgetLinesTable label={`${linesLabel} ${budgetLabel}`.trim()} lines={lines} />
       {budget.status === "OPEN" ? (

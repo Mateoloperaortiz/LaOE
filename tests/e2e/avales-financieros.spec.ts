@@ -2,10 +2,10 @@ import { expect, type Page } from "@playwright/test";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   APPROVERS,
-  decideFinancialApprovalAs,
+  decideBudgetApprovalAs,
   getBudgetSummary,
   listContracts,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestPurchaseAs,
 } from "@/modules/finance";
 import {
@@ -13,8 +13,8 @@ import {
   createBudgetAs,
   openBudgetAs,
   setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/budgets";
+import { submitPrerequestAs } from "@/modules/finance/domain/movements";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -113,8 +113,8 @@ async function openOrdinary(
     approver: "STUDENT_DEVELOPMENT",
     on: E2E_CALENDAR.day,
   });
-  const ordinary = await requestBudgetApprovalAs(SYSTEM_ACTOR, id, { committeeId });
-  await decideFinancialApprovalAs({ personId: vpId, ip: null }, ordinary.id, {
+  const ordinary = await requestBudgetDraftApprovalAs(SYSTEM_ACTOR, id, { committeeId });
+  await decideBudgetApprovalAs({ personId: vpId, ip: null }, ordinary.id, {
     decision: "APPROVED",
   });
   await openBudgetAs(SYSTEM_ACTOR, id);
@@ -230,7 +230,7 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
     },
     scope,
   );
-  await decideFinancialApprovalAs({ personId: vp.id, ip: null }, purchase.id, {
+  await decideBudgetApprovalAs({ personId: vp.id, ip: null }, purchase.id, {
     decision: "APPROVED",
   });
 

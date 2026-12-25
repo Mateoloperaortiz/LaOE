@@ -5,9 +5,8 @@ import { requestPurchaseAs, requestTransferAs } from "@/modules/finance";
 import {
   decideEventApprovalAs,
   requestEventApprovalAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
-import type { MovementScope } from "@/modules/finance/domain/movements";
+} from "@/modules/finance/domain/event-approvals";
+import { type MovementScope, submitPrerequestAs } from "@/modules/finance/domain/movements";
 import {
   budgetApproval,
   budgetExpense,

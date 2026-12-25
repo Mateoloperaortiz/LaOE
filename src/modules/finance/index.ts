@@ -1,31 +1,18 @@
 // API pública del módulo finance (ADR-059, ADR-060).
 
 export {
-  approvalRequestSchema,
-  approvalStatusLabel,
-  approvalVersionSchema,
-  approvedEventForCommittee,
-  type EventApprovalDetail,
-  type EventApprovalListRow,
-  getEventApprovalDetail,
-  listEventApprovals,
-  riskLevelLabel,
-} from "./domain/approvals";
-export {
-  decideFinancialApprovalAs,
-  type FinancialApprovalView,
-  pendingFinancialApprovals,
+  type BudgetApprovalView,
+  decideBudgetApprovalAs,
+  isBudgetDraftProposal,
+  pendingBudgetApprovals,
   proposalTitle,
-  requestBudgetApprovalAs,
+  requestBudgetDraftApprovalAs,
   requestTransferAs,
   unpaidPurchases,
 } from "./domain/budget-approvals";
 export {
   APPROVERS,
-  byRisk,
   LATE_BUDGET_SANCTION_PERCENT,
-  RISK_LEVELS,
-  type RiskLevel,
 } from "./domain/budget-pure";
 export {
   type BudgetSummary,
@@ -36,24 +23,16 @@ export {
   listCommitteeBudgets,
 } from "./domain/budget-reads";
 export {
+  approveBudgetAs,
   approveBudgetSchema,
   budgetLinesInputSchema,
-  MAX_BUDGET_LINES,
-  sanctionBudgetSchema,
-} from "./domain/budgets";
-export {
-  approveBudgetAs,
-  changeEventApprovalRiskAs,
   closeBudgetAs,
-  decideEventApprovalAs,
+  MAX_BUDGET_LINES,
   openBudgetAs,
-  requestEventApprovalAs,
-  resubmitEventApprovalAs,
-  returnEventApprovalAs,
   sanctionBudgetAs,
+  sanctionBudgetSchema,
   setBudgetLinesAs,
-  submitPrerequestAs,
-} from "./domain/commands";
+} from "./domain/budgets";
 export {
   CONTRACT_FILE_MAX_BYTES,
   type ContractView,
@@ -76,13 +55,34 @@ export {
   requestEditionPurchaseAs,
 } from "./domain/edition-budgets";
 export {
+  approvedEventForCommittee,
+  byRisk,
+  changeEventApprovalRiskAs,
+  decideEventApprovalAs,
+  type EventApprovalDetail,
+  type EventApprovalListRow,
+  eventApprovalRequestSchema,
+  eventApprovalStatusLabel,
+  eventApprovalVersionSchema,
+  eventFitsBudget,
+  getEventApprovalDetail,
+  listEventApprovals,
+  RISK_LEVELS,
+  type RiskLevel,
+  requestEventApprovalAs,
+  resubmitEventApprovalAs,
+  returnEventApprovalAs,
+  riskLevelLabel,
+} from "./domain/event-approvals";
+export {
   prerequestInputSchema,
   purchaseRequestSchema,
+  submitPrerequestAs,
   transferInputSchema,
 } from "./domain/movements";
 export {
   BUDGET_APPROVAL_CANCELLATIONS,
-  desistPurchaseAs,
+  cancelPurchaseAs,
   purchaseCancellationSchema,
   purchasePaymentSchema,
   recordPurchasePaymentAs,
@@ -90,13 +90,22 @@ export {
   revokePurchaseAs,
   withdrawPurchaseAs,
 } from "./domain/purchases";
+export type { QuoteAccess } from "./domain/quote-access";
 export {
   assignFinanceCompanionAs,
   recordSupplierNoteAs,
   reviewQuoteAs,
   sendQuoteAs,
 } from "./domain/quote-commands";
-export { getQuoteWorkspace, type QuoteWorkspace } from "./domain/quote-reads";
+export {
+  type CompanionAssignments,
+  getCompanionAssignments,
+  getQuoteAccess,
+  getQuoteBoard,
+  getSupplierNotes,
+  type QuoteBoardData,
+  type SupplierNotes,
+} from "./domain/quote-reads";
 export {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,

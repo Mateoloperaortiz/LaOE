@@ -3,16 +3,21 @@ import { namedOptions } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
-import { BUDGET_KINDS, BUDGET_STATUSES } from "./domain/budget-pure";
 import {
+  BUDGET_KINDS,
+  BUDGET_STATUSES,
   type BudgetListRow,
   budgetKindLabel,
   budgetStatusLabel,
   getBudget,
   listBudgets,
 } from "./domain/budget-reads";
-import { type BudgetInput, budgetInputSchema } from "./domain/budgets";
-import { createBudgetAs, updateBudgetAs } from "./domain/commands";
+import {
+  type BudgetInput,
+  budgetInputSchema,
+  createBudgetAs,
+  updateBudgetAs,
+} from "./domain/budgets";
 
 // Recurso Presupuestos del kit (ADR-059): ADMIN crea el ordinario del año y los extraordinarios;
 // los rubros, aprobaciones, apertura, cierre y sanción viven en /admin/presupuestos/[id].
