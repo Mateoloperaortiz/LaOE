@@ -24,9 +24,9 @@ import {
 import { lockTermIfOpen } from "./batch-lock";
 import {
   type AdminParticipantRow,
-  boostsFor,
   breakdownOf,
   type ChallengeRow,
+  challengeBoosts,
   listParticipantRows,
   type ParticipationRow,
 } from "./challenges";
@@ -36,6 +36,7 @@ import { resolveMemberContext } from "./member-context";
 import type { OccasionRow } from "./occasions";
 import {
   boostValues,
+  type ExtraPercents,
   extraReason,
   grantReward,
   type ReserveRewardInput,
@@ -126,7 +127,7 @@ async function rewardOf(ctx: CommandContext, rewardId: string | null): Promise<R
 
 function rewardReasons(
   row: ChallengeRow,
-  percents: Parameters<typeof extraReason>[0],
+  percents: ExtraPercents,
 ): { base: string; extra: string } {
   return { base: t("T-2469", { reto: row.title }), extra: extraReason(percents, row.title) };
 }
@@ -623,15 +624,6 @@ async function admitsCheckIn(
   );
 }
 
-// Solo lo apuntado al reto: un booster o campaña sobre la ocasión potencia el premio de la
-// asistencia (reward CHECKIN, G-T4), no el del reto.
-async function challengeBoosts(
-  ctx: CommandContext,
-  { row, checkIn, now }: PresentialEntry,
-): Promise<RewardBoosts> {
-  return boostsFor(ctx.tx, checkIn.personId, { challengeId: row.id }, now);
-}
-
 async function insertFromCheckIn(
   ctx: CommandContext,
   { row, checkIn, now }: PresentialEntry,
@@ -654,7 +646,7 @@ async function insertFromCheckIn(
 
 async function reserveFromCheckIn(ctx: CommandContext, entry: PresentialEntry): Promise<void> {
   const { row, settings, now } = entry;
-  const boosts = await challengeBoosts(ctx, entry);
+  const boosts = await challengeBoosts(ctx.tx, entry.checkIn.personId, row.id, now);
   const created = await insertFromCheckIn(ctx, entry, "PENDING");
   const request = rewardInput(row, created, boosts, now);
   const { reward: reserved } = await reserveReward(ctx, request, settings.caps);
@@ -669,7 +661,7 @@ async function completeFromCheckIn(
   rejected: ParticipationRow | null,
 ): Promise<void> {
   const { row, settings, now } = entry;
-  const boosts = await challengeBoosts(ctx, entry);
+  const boosts = await challengeBoosts(ctx.tx, entry.checkIn.personId, row.id, now);
   const participation = rejected ?? (await insertFromCheckIn(ctx, entry, "COMPLETED"));
   const request = rewardInput(row, participation, boosts, now);
   const reasons = rewardReasons(row, request);

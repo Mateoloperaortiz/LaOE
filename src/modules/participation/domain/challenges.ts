@@ -611,8 +611,8 @@ export async function findTargetedBooster(
   exec: Executor,
   personId: string,
   target: BoostTarget,
-  now = new Date(),
-): Promise<{ id: string; kind: BoosterKind } | null> {
+  now: Date,
+): Promise<RewardBoosts["booster"]> {
   const [row] = await exec
     .select({ id: boosterItem.id, kind: boosterItem.kind })
     .from(boosterItem)
@@ -639,10 +639,10 @@ export function campaignIsLive(now: Date): SQL | undefined {
 export async function activeCampaignFor(
   exec: Executor,
   target: BoostTarget,
-  now = new Date(),
-): Promise<{ id: string; percent: CampaignPercent; endsAt: Date } | null> {
+  now: Date,
+): Promise<RewardBoosts["campaign"]> {
   const rows = await exec
-    .select({ id: boostCampaign.id, percent: boostCampaign.percent, endsAt: boostCampaign.endsAt })
+    .select({ id: boostCampaign.id, percent: boostCampaign.percent })
     .from(boostCampaign)
     .where(
       and(
@@ -656,13 +656,17 @@ export async function activeCampaignFor(
   return best ? { ...best, percent: best.percent as CampaignPercent } : null;
 }
 
-/** El booster y la campaña del objetivo. En serie: la conexión de una transacción es una sola. */
-export async function boostsFor(
+/**
+ * Solo lo apuntado al reto: un booster o campaña sobre la ocasión potencia el premio de la
+ * asistencia, no el del reto. En serie: la conexión de una transacción es una sola.
+ */
+export async function challengeBoosts(
   exec: Executor,
   personId: string,
-  target: BoostTarget,
+  challengeId: string,
   now: Date,
 ): Promise<RewardBoosts> {
+  const target = { challengeId };
   return {
     booster: await findTargetedBooster(exec, personId, target, now),
     campaign: await activeCampaignFor(exec, target, now),

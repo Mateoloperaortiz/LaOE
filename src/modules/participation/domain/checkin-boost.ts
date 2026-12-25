@@ -8,6 +8,7 @@ import type { GamificationSettings } from "./member-context";
 import type { OccasionRow } from "./occasions";
 import {
   boostValues,
+  type ExtraPercents,
   extraReason,
   grantReward,
   type ReserveRewardInput,
@@ -96,7 +97,7 @@ async function undoBoost(
 }
 
 // La base no lleva motivo: la acredita la asistencia con el suyo.
-function boostReasons(occasion: OccasionRow, percents: Parameters<typeof extraReason>[0]) {
+function boostReasons(occasion: OccasionRow, percents: ExtraPercents) {
   return { base: "", extra: extraReason(percents, occasion.title) };
 }
 

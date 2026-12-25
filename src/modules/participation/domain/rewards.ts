@@ -67,7 +67,7 @@ export function boostValues({ booster, campaign }: RewardBoosts) {
   } as const;
 }
 
-interface ExtraPercents {
+export interface ExtraPercents {
   personalPercent: number;
   campaignPercent: number;
 }
@@ -78,8 +78,8 @@ export function extraPercent({ personalPercent, campaignPercent }: ExtraPercents
 }
 
 /** El motivo del extra en el libro: su porcentaje y el título del reto o de la ocasión. */
-export function extraReason(percents: ExtraPercents, origen: string): string {
-  return t("T-2470", { porcentaje: extraPercent(percents), origen });
+export function extraReason(percents: ExtraPercents, title: string): string {
+  return t("T-2470", { porcentaje: extraPercent(percents), origen: title });
 }
 
 /** Puntos extra ya comprometidos en el día y la semana de la reserva: RESERVED + GRANTED + REVERSED. */

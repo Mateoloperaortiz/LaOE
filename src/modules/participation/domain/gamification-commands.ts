@@ -1,5 +1,5 @@
 import { requireFound } from "@/db/rows";
-import { type Actor, runCommand, type Tx } from "@/db/tx";
+import { type Actor, runCommand } from "@/db/tx";
 import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -24,9 +24,9 @@ import {
   submitTrivia,
 } from "./challenge-participation";
 import {
-  boostsFor,
   type ChallengeInput,
   cancelChallenge,
+  challengeBoosts,
   createChallenge,
   duplicateChallenge,
   findChallenge,
@@ -42,7 +42,6 @@ import {
 import { loadGamificationSettings, resolveMemberContext } from "./member-context";
 import { getOccasion } from "./occasions";
 import { resumeReconciliation, startReconciliation } from "./reconciliation";
-import type { RewardBoosts } from "./rewards";
 
 // Comandos de la gamificación (ADR-012): el término, la membresía y los objetos ya subidos se
 // resuelven antes de abrir la transacción; el booster apuntado y la campaña vigente se leen
@@ -100,18 +99,6 @@ export function duplicateChallengeAs(
   return runCommand(actor, (ctx) => duplicateChallenge(ctx, id));
 }
 
-/** Lo apuntado al reto que se entrega, leído con la transacción de la entrega. */
-async function challengeBoosts(
-  tx: Tx,
-  row: Awaited<ReturnType<typeof findChallenge>>,
-  personId: string,
-  now: Date,
-): Promise<RewardBoosts> {
-  return row
-    ? boostsFor(tx, personId, { challengeId: row.id }, now)
-    : { booster: null, campaign: null };
-}
-
 interface TriviaSubmitInput {
   challengeId: string;
   requestId: string;
@@ -128,7 +115,7 @@ export async function submitTriviaAs(
   const member = row ? await resolveMemberContext(actor.personId, row.termId) : null;
   return runCommand(actor, async (ctx) => {
     const now = input.now ?? new Date();
-    const boosts = await challengeBoosts(ctx.tx, row, actor.personId, now);
+    const boosts = await challengeBoosts(ctx.tx, actor.personId, input.challengeId, now);
     return submitTrivia(
       ctx,
       { ...input, personId: actor.personId, now },
@@ -173,7 +160,7 @@ export async function submitEvidenceAs(
       throw error;
     }
     const now = input.now ?? new Date();
-    const boosts = await challengeBoosts(ctx.tx, row, actor.personId, now);
+    const boosts = await challengeBoosts(ctx.tx, actor.personId, input.challengeId, now);
     return submitEvidence(
       ctx,
       { ...input, personId: actor.personId, files, now },
