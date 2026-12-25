@@ -1,27 +1,15 @@
 "use client";
 
+import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
-
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { activateAction } from "./actions";
 import { initialActivateState } from "./state";
 
-interface ActivateLabels {
-  passwordLabel: string;
-  confirmationLabel: string;
-  hint: string;
-  submit: string;
-}
-
-type Props = {
-  token: string;
-  labels: ActivateLabels;
-};
-
 const campo =
   "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-lg text-tinta focus:border-titulo focus:outline-none";
 
-export function ActivateForm({ token, labels }: Props) {
+export function ActivateForm({ token }: { token: string }) {
   const [state, action, pending] = useGuardedActionState(
     activateAction,
     initialActivateState,
@@ -33,7 +21,7 @@ export function ActivateForm({ token, labels }: Props) {
       <input type="hidden" name="token" value={token} />
       <div className="flex flex-col gap-2">
         <label htmlFor="password" className="eyebrow">
-          {labels.passwordLabel}
+          {t("T-2103")}
         </label>
         <input
           id="password"
@@ -46,12 +34,12 @@ export function ActivateForm({ token, labels }: Props) {
           className={campo}
         />
         <p id="password-hint" className="text-sm text-tinta-suave">
-          {labels.hint}
+          {t("T-2105")}
         </p>
       </div>
       <div className="flex flex-col gap-2">
         <label htmlFor="confirmation" className="eyebrow">
-          {labels.confirmationLabel}
+          {t("T-2104")}
         </label>
         <input
           id="confirmation"
@@ -74,7 +62,7 @@ export function ActivateForm({ token, labels }: Props) {
         </p>
       ) : null}
       <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
-        {labels.submit}
+        {t("T-2106")}
       </button>
     </ActionForm>
   );

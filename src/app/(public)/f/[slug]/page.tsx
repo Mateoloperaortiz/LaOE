@@ -99,7 +99,6 @@ function Contenido({
   if (formulario.state === "FULL") return <Aviso>{t("T-861")}</Aviso>;
   if (formulario.state === "CLOSED") return <Aviso>{t("T-860")}</Aviso>;
   if (formulario.consentRequired && !policyReady) return <PrivacyPolicyNotice />;
-  const [firstName, lastName, email] = tList("T-851");
   return (
     <FormularioPublico
       slug={formulario.slug}
@@ -108,19 +107,6 @@ function Contenido({
       consentRequired={formulario.consentRequired}
       honeypotName={HONEYPOT_FIELD}
       memberLine={actor ? t("T-872", { nombre: actor.name, correo: actor.email }) : null}
-      labels={{
-        firstName,
-        lastName,
-        email,
-        requiredNote: t("T-866"),
-        consent: t("T-154"),
-        policyLink: t("T-865"),
-        submit: t("T-852"),
-        honeypot: t("T-873"),
-        multiHelp: t("T-870"),
-        dateHelp: t("T-871"),
-        required: t("T-853"),
-      }}
     />
   );
 }

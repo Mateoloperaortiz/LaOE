@@ -4,13 +4,13 @@ import { useId } from "react";
 import type { FormField } from "@/modules/forms";
 import { answersFromFormData } from "@/modules/forms/components/answers";
 import { FormFields } from "@/modules/forms/components/FormFields";
+import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { submitAction } from "./actions";
 import { initialSubmitState, type SubmitState } from "./state";
 
 // Formulario propio en el navegador: controles nativos, errores por campo y campo trampa oculto.
-// Los textos llegan por props (src/shared no conoce módulos; este componente no llama a t()).
 
 interface FormularioPublicoProps {
   slug: string;
@@ -19,19 +19,6 @@ interface FormularioPublicoProps {
   consentRequired: boolean;
   honeypotName: string;
   memberLine: string | null;
-  labels: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    requiredNote: string;
-    consent: string;
-    policyLink: string;
-    submit: string;
-    honeypot: string;
-    multiHelp: string;
-    dateHelp: string;
-    required: string;
-  };
 }
 
 const inputClass =
@@ -45,15 +32,8 @@ function FieldError({ id, message }: { id: string; message: string | undefined }
   ) : null;
 }
 
-function IdentityFields({
-  labels,
-  state,
-  baseId,
-}: {
-  labels: FormularioPublicoProps["labels"];
-  state: SubmitState;
-  baseId: string;
-}) {
+function IdentityFields({ state, baseId }: { state: SubmitState; baseId: string }) {
+  const [firstName, lastName, email] = tList("T-851");
   const value = (key: string) => {
     const raw = state.values[key];
     return typeof raw === "string" ? raw : "";
@@ -62,9 +42,9 @@ function IdentityFields({
     <div className="grid gap-5 sm:grid-cols-2">
       {(
         [
-          ["firstName", labels.firstName, "given-name", "text"],
-          ["lastName", labels.lastName, "family-name", "text"],
-          ["email", labels.email, "email", "email"],
+          ["firstName", firstName, "given-name", "text"],
+          ["lastName", lastName, "family-name", "text"],
+          ["email", email, "email", "email"],
         ] as const
       ).map(([name, label, autoComplete, type]) => {
         const id = `${baseId}-${name}`;
@@ -125,9 +105,9 @@ export function FormularioPublico(props: FormularioPublicoProps) {
           {state.message}
         </p>
       ) : null}
-      <p className="text-sm text-tinta-suave">{props.labels.requiredNote}</p>
+      <p className="text-sm text-tinta-suave">{t("T-866")}</p>
       {props.isPublic ? (
-        <IdentityFields labels={props.labels} state={state} baseId={baseId} />
+        <IdentityFields state={state} baseId={baseId} />
       ) : props.memberLine ? (
         <p className="text-base">{props.memberLine}</p>
       ) : null}
@@ -138,7 +118,7 @@ export function FormularioPublico(props: FormularioPublicoProps) {
         fields={props.fields}
         values={state.values}
         errors={state.errors}
-        labels={props.labels}
+        labels={{ required: t("T-853"), multiHelp: t("T-870"), dateHelp: t("T-871") }}
         inputClass={inputClass}
       />
       {/* Campo trampa: fuera de la vista y del orden de tabulación; un humano no lo llena. */}
@@ -146,7 +126,7 @@ export function FormularioPublico(props: FormularioPublicoProps) {
         className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden"
         aria-hidden="true"
       >
-        <label htmlFor={`${baseId}-hp`}>{props.labels.honeypot}</label>
+        <label htmlFor={`${baseId}-hp`}>{t("T-873")}</label>
         <input
           id={`${baseId}-hp`}
           name={props.honeypotName}
@@ -168,9 +148,9 @@ export function FormularioPublico(props: FormularioPublicoProps) {
               aria-describedby={state.errors.consent ? `${baseId}-consent-error` : undefined}
             />
             <span>
-              {props.labels.consent}{" "}
+              {t("T-154")}{" "}
               <a href="/privacidad" target="_blank" rel="noopener noreferrer" className="underline">
-                {props.labels.policyLink}
+                {t("T-865")}
               </a>
             </span>
           </label>
@@ -178,7 +158,7 @@ export function FormularioPublico(props: FormularioPublicoProps) {
         </div>
       ) : null}
       <button type="submit" className="boton-calido self-start" disabled={pending}>
-        {props.labels.submit}
+        {t("T-852")}
       </button>
     </ActionForm>
   );
