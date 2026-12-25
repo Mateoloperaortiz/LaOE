@@ -1,7 +1,6 @@
 import { expect } from "@playwright/test";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
 import { appConfig, auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -15,7 +14,7 @@ import {
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./identities";
+import { adminPerson, memberPerson } from "./identities";
 
 // El cupo de correo (ADR-116): una campaña en curso con un destinatario pendiente y un corte por
 // cuota vigente. La campaña dice cuántos faltan, por qué esperan y hasta cuándo; la pantalla del
@@ -41,14 +40,8 @@ interface Sembrado {
 }
 
 async function sembrar(): Promise<Sembrado> {
-  const db = getDb();
-  const people = await db
-    .select({ id: person.id, email: person.email })
-    .from(person)
-    .where(inArray(person.email, [E2E_EMAIL, E2E_MEMBER_EMAIL]));
-  const adminId = people.find((row) => row.email === E2E_EMAIL)?.id;
-  const memberId = people.find((row) => row.email === E2E_MEMBER_EMAIL)?.id;
-  if (!adminId || !memberId) throw new Error("Faltan las personas de la suite");
+  const { id: adminId } = await adminPerson();
+  const { id: memberId } = await memberPerson();
   const template = {
     id: await seedEmailTemplate(NOMBRE, {
       name: NOMBRE,

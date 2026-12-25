@@ -1,13 +1,16 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedPermission, seedRule, seedTable } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { currentTerm, E2E_CLOSING_TERM, homeCommittee, memberPerson } from "./identities";
+import {
+  currentTerm,
+  E2E_CLOSING_TERM,
+  homeCommittee,
+  memberPerson,
+  termByCode,
+} from "./identities";
 
 // Tablas de permanencia (ADR-036): GH carga la referencia sobre el término de pruebas, crea un
 // criterio de comité y bloquea la tabla; el líder edita la suya, no abre un criterio de otra tabla
@@ -21,13 +24,7 @@ test.describe("GH", () => {
   let name = "";
 
   test.beforeEach(async () => {
-    const db = getDb();
-    const [closing] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_CLOSING_TERM));
-    if (!closing) throw new Error("sin término de pruebas");
-    termId = closing.id;
+    termId = (await termByCode(E2E_CLOSING_TERM)).id;
     const home = await homeCommittee();
     slug = home.slug;
     name = home.name;

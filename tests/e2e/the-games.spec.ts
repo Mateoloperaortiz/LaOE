@@ -24,24 +24,17 @@ import {
 import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
 import { event } from "@/modules/events/schema";
-import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedMembership, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { currentTerm, E2E_EMAIL, E2E_MEMBER_EMAIL } from "./identities";
+import { adminPerson, currentTerm, memberPerson } from "./identities";
 
 // The Games (ADR-089, ADR-090): el operador genera la jornada, avanza y registra un resultado; el juez
 // registra desde el celular en su base; la vitrina sale con CORS y sin datos personales. Con poderes
 // (ADR-098), el líder registra las tarjetas, empieza la base y ve el resultado oficial. El personal de
 // cada base sale de la hoja del GAP (ADR-101), con nombres sintéticos.
-
-async function personId(email: string): Promise<string> {
-  const [row] = await getDb().select({ id: person.id }).from(person).where(eq(person.email, email));
-  if (!row) throw new Error(`Falta la persona sintética ${email}`);
-  return row.id;
-}
 
 /** Una competencia de 6 equipos y 3 bases por jornada, sembrada con los comandos del dominio. */
 async function seedCompetition(slug: string) {
@@ -53,7 +46,7 @@ async function seedCompetition(slug: string) {
       startsAt: new Date(`${withinTermInput()}-05:00`),
     }),
   };
-  const admin: CompetitionActor = { personId: await personId(E2E_EMAIL), isAdmin: true, ip: null };
+  const admin: CompetitionActor = { personId: (await adminPerson()).id, isAdmin: true, ip: null };
   const { id } = await createCompetitionAs(admin, {
     editionId: edition.id,
     slug,
@@ -233,7 +226,7 @@ test.describe("juez", () => {
   test("registra el resultado de su base desde el celular", async ({ page }) => {
     const { id, admin, bases } = await seedCompetition("the-games-juez");
     await assignStaffAs(admin, id, {
-      personId: await personId(E2E_MEMBER_EMAIL),
+      personId: (await memberPerson()).id,
       role: "JUDGE",
       baseId: bases[0] ?? "",
     });
@@ -267,7 +260,7 @@ test.describe("poderes", () => {
     }) => {
       const { id, admin, bases } = await seedCompetition("the-games-poderes");
       await assignStaffAs(admin, id, {
-        personId: await personId(E2E_MEMBER_EMAIL),
+        personId: (await memberPerson()).id,
         role: "JUDGE",
         baseId: bases[0] ?? "",
       });

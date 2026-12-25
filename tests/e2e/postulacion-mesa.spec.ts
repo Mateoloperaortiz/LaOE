@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -13,6 +12,7 @@ import {
   seedMembershipTerm,
 } from "../factories";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { signInAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -20,8 +20,7 @@ test("el miembro pide el aval en Comités y la VP de Gestión Humana lo decide d
   page,
   browser,
 }) => {
-  const term = await getCurrentTerm();
-  if (!term) throw new Error("Falta el semestre de pruebas");
+  const term = await currentTerm();
   const key = randomBytes(4).toString("hex");
   const password = randomBytes(18).toString("base64url");
   const name = `Comité de postulación ${key}`;
@@ -60,8 +59,7 @@ test.describe("«reportar como activo» ya no exime del aval de postulación (AD
     page,
     browser,
   }) => {
-    const term = await getCurrentTerm();
-    if (!term) throw new Error("Falta el semestre de pruebas");
+    const term = await currentTerm();
     const key = randomBytes(4).toString("hex");
     const password = randomBytes(18).toString("base64url");
     const slug = `reportada-${key}`;

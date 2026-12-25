@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { pendingCandidacies, requestCandidacyAs } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import {
   seedAppointment,
@@ -11,14 +10,14 @@ import {
   seedMember,
 } from "../factories";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
 
 test("GH prepara una consulta y contrasta una respuesta sin decidir la postulación", async ({
   page,
 }) => {
-  const term = await getCurrentTerm();
-  if (!term) throw new Error("Falta el semestre de pruebas");
+  const term = await currentTerm();
   const email = "vp-revision@ensayo.example";
   const password = randomBytes(18).toString("base64url");
   const vp = await seedMember(email);
