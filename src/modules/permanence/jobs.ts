@@ -29,18 +29,14 @@ import { DomainError } from "@/shared/lib/errors";
 import { applyDecisions } from "./domain/closing";
 import { addMembersAs } from "./domain/groups";
 import { runNotices } from "./domain/notices";
+import { recomputeEvent } from "./domain/recompute";
 import { recomputeSnapshots } from "./domain/snapshots";
 
 // Handlers del outbox de permanencia (ADR-012, ADR-036): el recompute corre fuera del request con
 // clave por término o por persona; los eventos de otros módulos solo lo encolan.
 
 async function enqueueRecompute(termId: string, personId: string | null = null) {
-  await enqueueEvent(
-    getDb(),
-    eventOf(permanenceRecompute, personId ? { termId, personId } : { termId }, {
-      dedupeKey: `permanence:${termId}:${personId ?? "*"}`,
-    }),
-  );
+  await enqueueEvent(getDb(), recomputeEvent(termId, personId));
 }
 
 onEvent(permanenceRecompute, async ({ termId, personId }, ctx) => {

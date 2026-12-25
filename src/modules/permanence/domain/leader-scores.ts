@@ -9,7 +9,7 @@ import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { leaderScore, manualCredit, permanenceRule } from "../schema";
-import { recomputePerson } from "./recompute";
+import { requestRecompute } from "./recompute";
 import { getRule, rulesWhere, type TableRef } from "./rules";
 
 // Puntajes del líder (ADR-026) y créditos manuales de GH (ADR-025): siempre acotados al peso del
@@ -102,7 +102,7 @@ export async function scoreCriterion(
       note: input.note,
     }),
   );
-  await recomputePerson(ctx, rule.termId, input.personId);
+  await requestRecompute(ctx, rule.termId, input.personId);
 }
 
 export const manualCreditInputSchema = z.object({
@@ -164,7 +164,7 @@ export async function grantManualCredit(
       reason: input.reason,
     }),
   );
-  await recomputePerson(ctx, rule.termId, input.personId);
+  await requestRecompute(ctx, rule.termId, input.personId);
 }
 
 interface LeaderScoreView {

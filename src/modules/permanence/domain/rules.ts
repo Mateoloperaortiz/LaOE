@@ -16,7 +16,7 @@ import {
 import { loadPeopleFacts, loadRules, loadTermFacts } from "./facts";
 import { type Rule, type RuleInput, ruleInputSchema, type Scope, toRule } from "./params";
 import { computePerson, type Distribution, distribution, tableSums } from "./permanence-pure";
-import { recomputeTerm } from "./recompute";
+import { requestRecompute } from "./recompute";
 import { referenceCommitteeRules, referenceGeneralRules } from "./templates";
 
 // Reglas por término y tabla (ADR-036): GH edita la general y cada líder la de su comité mientras
@@ -180,7 +180,7 @@ export async function createRule(
       entityId: row.id,
       after: toValues(ref, input),
     });
-    await recomputeTerm(ctx, ref.termId);
+    await requestRecompute(ctx, ref.termId);
     return row;
   } catch (error) {
     throw isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
@@ -221,7 +221,7 @@ async function updateRule(
     before: { key: before.key, weight: before.weight, params: before.params },
     after: toValues(ref, input),
   });
-  await recomputeTerm(ctx, ref.termId);
+  await requestRecompute(ctx, ref.termId);
 }
 
 async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, context: RuleContext) {
@@ -248,7 +248,7 @@ async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, contex
       weight: before.weight,
     },
   });
-  await recomputeTerm(ctx, ref.termId);
+  await requestRecompute(ctx, ref.termId);
 }
 
 async function insertMany(
@@ -260,7 +260,7 @@ async function insertMany(
     return 0;
   }
   await ctx.tx.insert(permanenceRule).values(inputs.map((input) => toValues(ref, input)));
-  await recomputeTerm(ctx, ref.termId);
+  await requestRecompute(ctx, ref.termId);
   return inputs.length;
 }
 

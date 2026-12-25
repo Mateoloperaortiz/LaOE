@@ -19,7 +19,7 @@ import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { resolveGroupEvent } from "./group-links";
 import { GROUP_CODE, groupParamsSchema, WORK_GROUP_KINDS } from "./params";
-import { recomputePerson } from "./recompute";
+import { requestRecompute } from "./recompute";
 
 export { hasCurrentCmlMembership } from "./work-committees";
 
@@ -318,7 +318,7 @@ async function membershipChanged(
       change,
     }),
   );
-  await recomputePerson(ctx, group.termId, personId);
+  await requestRecompute(ctx, group.termId, personId);
 }
 
 /**
