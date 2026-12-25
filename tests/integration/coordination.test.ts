@@ -42,7 +42,9 @@ import {
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
 import { onlyDecidedBy } from "../helpers/decided-by";
+import { outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { warmPool } from "../helpers/pool";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -90,10 +92,11 @@ it("Logística pide sin concesión de bodega y la VP serializa el uso de un mism
   expect(await requestSpaceAs(actor(director), input)).toBe(input.id);
   expect(await requestSpaceAs(actor(director), input)).toBe(input.id);
   const second = await requestSpaceAs(actor(director), { ...input, id: createId() });
+  await warmPool();
   const decisions = await Promise.allSettled(
     [input.id, second].map((id) => decideSpaceAs(actor(vp), id, { decision: "APPROVED" })),
   );
-  expect(decisions.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  expect(decisions.map(outcome).sort()).toEqual(["ok", t("T-5199")].sort());
   const rows = await spaceBookingsFor(director);
   const approved = rows.find((r) => r.status === "APPROVED");
   const pending = rows.find((r) => r.status === "PENDING");
