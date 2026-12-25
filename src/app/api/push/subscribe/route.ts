@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
-import { NO_STORE, readBody, signedInActor } from "@/app/api/_lib/command";
+import { NO_STORE, readBody, signedInActor } from "@/app/api/_lib/json-route";
 import {
   removeSubscriptionAs,
   SubscriptionTakenError,

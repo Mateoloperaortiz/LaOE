@@ -1,5 +1,5 @@
 import { actorContext } from "@/app/_lib/actor";
-import { adminActor, answerCommand, readBody } from "@/app/api/_lib/command";
+import { adminActor, answerCommand, readBody } from "@/app/api/_lib/json-route";
 import { confirmDocumentAs, confirmDocumentSchema } from "@/modules/content";
 
 // Paso 2 de la subida de un PDF: comprueba el objeto, calcula el sha256 y registra el documento.

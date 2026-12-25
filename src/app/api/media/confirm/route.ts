@@ -1,5 +1,5 @@
 import { actorContext } from "@/app/_lib/actor";
-import { adminOnly, answerCommand, readBody, signedInActor } from "@/app/api/_lib/command";
+import { adminOnly, answerCommand, readBody, signedInActor } from "@/app/api/_lib/json-route";
 import { confirmUploadAs, confirmUploadSchema, type UploadScope } from "@/modules/content";
 import { lockPersonAnonymization } from "@/modules/people";
 

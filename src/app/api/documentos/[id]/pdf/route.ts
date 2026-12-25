@@ -1,4 +1,5 @@
 import { namedScreen, redirectFromDownload } from "@/app/_lib/download";
+import { NO_STORE } from "@/app/api/_lib/json-route";
 import { FILE_ID, signedFileResponse } from "@/app/api/_lib/signed-file";
 import { resolveDocumentRedirect } from "@/modules/content";
 import { getActor } from "@/modules/identity";
@@ -25,7 +26,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/docum
     );
   }
   if (actor.access !== "MEMBER") {
-    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+    return new Response(null, { status: 403, headers: NO_STORE });
   }
   const result = await resolveDocumentRedirect(id, {
     authenticated: true,

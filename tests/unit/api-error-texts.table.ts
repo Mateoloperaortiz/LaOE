@@ -69,7 +69,7 @@ const EDITION_API =
 
 /** Por archivo, con la ruta desde `src/app/api`. */
 export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
-  "_lib/command.ts": [
+  "_lib/json-route.ts": [
     { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: BROWSER_COMMANDS },
     { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: BROWSER_COMMANDS },
     {

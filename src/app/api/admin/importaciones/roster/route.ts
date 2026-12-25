@@ -1,5 +1,5 @@
 import { actorContext } from "@/app/_lib/actor";
-import { adminActor, answerCommand } from "@/app/api/_lib/command";
+import { adminActor, answerCommand } from "@/app/api/_lib/json-route";
 import { createRosterPreviewAs, ROSTER_MAX_BYTES } from "@/modules/people";
 import { t } from "@/shared/copy";
 

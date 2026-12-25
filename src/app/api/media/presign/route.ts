@@ -1,4 +1,4 @@
-import { adminOnly, answerCommand, readBody, signedInActor } from "@/app/api/_lib/command";
+import { adminOnly, answerCommand, readBody, signedInActor } from "@/app/api/_lib/json-route";
 import { prepareUpload, prepareUploadSchema } from "@/modules/content";
 
 // Paso 1 de la subida directa (ADR-022): ADMIN pide un POST prefirmado con tipo y tamaño acotados.

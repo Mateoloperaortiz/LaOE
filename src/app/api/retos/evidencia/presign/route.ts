@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { answerCommand, readBody, signedInActor } from "@/app/api/_lib/command";
+import { answerCommand, readBody, signedInActor } from "@/app/api/_lib/json-route";
 import { loadGamificationSettings, prepareEvidenceUpload } from "@/modules/participation";
 import { getMembershipRef } from "@/modules/people";
 import { t } from "@/shared/copy";

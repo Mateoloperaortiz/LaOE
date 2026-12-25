@@ -1,7 +1,7 @@
 import { redirectFromDownload } from "@/app/_lib/download";
 import { getActor } from "@/modules/identity";
 import { type WalletPlatform, walletAvailability } from "@/modules/wallet";
-import { NO_STORE } from "../_lib/command";
+import { NO_STORE } from "../_lib/json-route";
 import { logCarnetNotIssued } from "./not-issued";
 
 /** Entrega el carnet en una billetera; lo que no se pueda emitir vuelve al carnet con su aviso. */

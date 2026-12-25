@@ -1,4 +1,5 @@
 import { canOperateOccasion } from "@/app/_authz/occasion";
+import { NO_STORE } from "@/app/api/_lib/json-route";
 import { getActor } from "@/modules/identity";
 import { getOccasion, listPolls, listPollsForMember } from "@/modules/participation";
 import { sseResponse } from "@/shared/lib/sse";
@@ -16,7 +17,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/asamb
     return Response.json({ error: "sin sesión" }, { status: 401 });
   }
   if (actor.access !== "MEMBER") {
-    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+    return new Response(null, { status: 403, headers: NO_STORE });
   }
   const occasion = await getOccasion(id);
   if (!occasion || occasion.kind !== "ASSEMBLY") {
@@ -25,7 +26,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/asamb
   const vista = new URL(request.url).searchParams.get("vista");
   if (vista === "consola" || vista === "proyector") {
     if (!(await canOperateOccasion(actor, occasion))) {
-      return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+      return new Response(null, { status: 403, headers: NO_STORE });
     }
     return sseResponse(request, () =>
       vista === "consola" ? listPolls(id, { includeDrafts: true }) : listPolls(id),

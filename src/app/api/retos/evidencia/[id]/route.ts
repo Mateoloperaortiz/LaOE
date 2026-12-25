@@ -1,4 +1,5 @@
 import { namedScreen, redirectFromDownload } from "@/app/_lib/download";
+import { NO_STORE } from "@/app/api/_lib/json-route";
 import { FILE_ID, signedFileResponse } from "@/app/api/_lib/signed-file";
 import { getActor } from "@/modules/identity";
 import { resolveEvidenceRedirect } from "@/modules/participation";
@@ -26,7 +27,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/retos
     );
   }
   if (actor.access !== "MEMBER") {
-    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+    return new Response(null, { status: 403, headers: NO_STORE });
   }
   const result = await resolveEvidenceRedirect(id, {
     personId: actor.personId,

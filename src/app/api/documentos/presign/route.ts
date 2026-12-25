@@ -1,4 +1,4 @@
-import { adminActor, answerCommand, readBody } from "@/app/api/_lib/command";
+import { adminActor, answerCommand, readBody } from "@/app/api/_lib/json-route";
 import { prepareDocumentSchema, prepareDocumentUpload } from "@/modules/content";
 
 // Paso 1 de la subida de un PDF de normativa (ADR-034): ADMIN pide un POST prefirmado.

@@ -1,4 +1,4 @@
-import { NO_STORE } from "./command";
+import { NO_STORE } from "./json-route";
 
 export const FILE_ID = /^[a-z0-9]{10,40}$/;
 

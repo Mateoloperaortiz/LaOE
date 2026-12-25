@@ -1,3 +1,4 @@
+import { NO_STORE } from "@/app/api/_lib/json-route";
 import { buildLiveSnapshot } from "@/modules/participation";
 import { operatedOccasion } from "../operated";
 
@@ -9,5 +10,5 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/ocas
   const occasion = await operatedOccasion((await params).id);
   if (occasion instanceof Response) return occasion;
   const snapshot = await buildLiveSnapshot(occasion);
-  return Response.json(snapshot, { headers: { "cache-control": "no-store" } });
+  return Response.json(snapshot, { headers: NO_STORE });
 }
