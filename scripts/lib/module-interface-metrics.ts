@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import ts from "typescript";
-import { lineOf, parse, type TextFile } from "./test-suite-metrics";
+import { lineOf, parse, type TextFile } from "./ts-source";
 
 // Qué exporta el `index.ts` de cada módulo de `src/modules` y quién se lo importa por nombre (spec #238).
 // Un nombre se queda si lo importa un archivo de producción de fuera del módulo, o un componente del

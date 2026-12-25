@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { lineOf, parse, type TextFile } from "./test-suite-metrics";
+import { lineOf, nodesIn, parse, type TextFile } from "./ts-source";
 
 // Las lecturas por posición de una lista del catálogo de textos (ADR-126): la etiqueta de un valor se
 // lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las formas que emparejan dos secuencias por
@@ -207,6 +207,14 @@ function declarationOf(identifier: ts.Identifier): ts.Node | undefined {
   return undefined;
 }
 
+/** Lo que guarda la variable del archivo que nombra ese identificador. */
+function storedValue(name: ts.Identifier): ts.Expression | undefined {
+  const declaration = declarationOf(name);
+  return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
+    ? unwrap(declaration.initializer)
+    : undefined;
+}
+
 /** Un recorrido por índice; `sequence` es lo que recorre, que de un contador de `for` no se sabe. */
 interface Traversal {
   sequence?: ts.Expression;
@@ -279,7 +287,7 @@ function valuesOf(declaration: ts.VariableDeclaration): {
     const target = unwrap(expression);
     return ts.isIdentifier(target) && declarationOf(target) === declaration;
   };
-  const visit = (node: ts.Node) => {
+  for (const node of nodesIn(declaration.getSourceFile())) {
     if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
@@ -299,9 +307,7 @@ function valuesOf(declaration: ts.VariableDeclaration): {
     ) {
       stepped = true;
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(declaration.getSourceFile());
+  }
   return { values, stepped };
 }
 
@@ -346,18 +352,12 @@ function returnsOf(fn: ts.FunctionLikeDeclaration): ts.Expression[] {
 /** Una constante que guarda a mano la posición de cada valor: un objeto literal de números. */
 function keepsPositions(expression: ts.Expression): boolean {
   const target = unwrap(expression);
-  if (!ts.isIdentifier(target)) {
-    return false;
-  }
-  const declaration = declarationOf(target);
-  if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer) {
-    return false;
-  }
-  const initializer = unwrap(declaration.initializer);
+  const stored = ts.isIdentifier(target) ? storedValue(target) : undefined;
   return (
-    ts.isObjectLiteralExpression(initializer) &&
-    initializer.properties.length > 0 &&
-    initializer.properties.every(
+    !!stored &&
+    ts.isObjectLiteralExpression(stored) &&
+    stored.properties.length > 0 &&
+    stored.properties.every(
       (property) => ts.isPropertyAssignment(property) && ts.isNumericLiteral(property.initializer),
     )
   );
@@ -473,14 +473,10 @@ function isArrayFrom(callee: ts.Expression): boolean {
 
 /** Si `holder` es un objeto literal, o la variable del archivo que lo guarda, con una lista en `key`. */
 function holdsLabelList(holder: ts.Expression, key: string, depth: number): boolean {
-  let literal = unwrap(holder);
-  if (ts.isIdentifier(literal)) {
-    const declaration = declarationOf(literal);
-    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer) {
-      literal = unwrap(declaration.initializer);
-    }
-  }
+  const node = unwrap(holder);
+  const literal = ts.isIdentifier(node) ? storedValue(node) : node;
   return (
+    !!literal &&
     ts.isObjectLiteralExpression(literal) &&
     literal.properties.some(
       (property) =>
@@ -565,19 +561,8 @@ function namesLabelList(name: ts.Identifier, depth: number): boolean {
 /** Si la expresión es un `Record` de `tLabels`, o la variable del archivo que lo guarda. */
 function isLabelRecord(expression: ts.Expression): boolean {
   const node = unwrap(expression);
-  if (called(node, RECORDS)) {
-    return true;
-  }
-  if (!ts.isIdentifier(node)) {
-    return false;
-  }
-  const declaration = declarationOf(node);
-  return (
-    !!declaration &&
-    ts.isVariableDeclaration(declaration) &&
-    !!declaration.initializer &&
-    called(declaration.initializer, RECORDS)
-  );
+  const value = ts.isIdentifier(node) ? storedValue(node) : node;
+  return !!value && called(value, RECORDS);
 }
 
 /** La lista de la que sale otra con un método que devuelve otra lista, con `[...x]` o con `Array.from(x)`. */
@@ -679,15 +664,7 @@ function privateHelper(helper: ts.SignatureDeclaration): ts.Node | undefined {
 }
 
 function callsIn(source: ts.SourceFile): ts.CallExpression[] {
-  const calls: ts.CallExpression[] = [];
-  const collect = (node: ts.Node) => {
-    if (ts.isCallExpression(node)) {
-      calls.push(node);
-    }
-    ts.forEachChild(node, collect);
-  };
-  collect(source);
-  return calls;
+  return [...nodesIn(source)].filter(ts.isCallExpression);
 }
 
 type FoundRead = [node: ts.Node, form: PositionalForm];
@@ -842,10 +819,8 @@ function writtenValues(expression: ts.Expression, depth = 0): string[] | null {
   if (!ts.isIdentifier(node) || depth > DEPTH) {
     return null;
   }
-  const declaration = declarationOf(node);
-  return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
-    ? writtenValues(declaration.initializer, depth + 1)
-    : null;
+  const stored = storedValue(node);
+  return stored ? writtenValues(stored, depth + 1) : null;
 }
 
 /**
@@ -859,11 +834,9 @@ function declaredOrder(expression: ts.Expression, depth = 0): string {
     if (declaration && ts.isImportSpecifier(declaration) && declaration.propertyName) {
       return declaration.propertyName.text;
     }
-    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer) {
-      const initializer = unwrap(declaration.initializer);
-      if (ts.isIdentifier(initializer) || ts.isPropertyAccessExpression(initializer)) {
-        return declaredOrder(initializer, depth + 1);
-      }
+    const stored = storedValue(node);
+    if (stored && (ts.isIdentifier(stored) || ts.isPropertyAccessExpression(stored))) {
+      return declaredOrder(stored, depth + 1);
     }
   }
   return compact(node.getText());
