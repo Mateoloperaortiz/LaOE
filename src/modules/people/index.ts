@@ -113,6 +113,7 @@ export {
 export {
   assignedRoleLabel,
   committeeRolesLabel,
+  MEMBER_ROLE,
   type RoleView,
 } from "./domain/committee-direction-pure";
 export {

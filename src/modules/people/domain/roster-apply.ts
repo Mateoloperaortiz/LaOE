@@ -149,10 +149,8 @@ interface RosterRun {
 /**
  * La persona de un correo, tomada en el orden del ciclo de membresía (ADR-120): primero el consultivo
  * `wallet-member:<persona>` y después su fila. Si mientras se esperaba el correo dejó de ser de esa
- * persona, se vuelve a buscar.
- *
- * La fila va con `for no key update` y no con `for update`: el comando de GH sobre otra persona
- * referencia por clave foránea a quien actúa, y con el candado fuerte los dos se quedaban esperando.
+ * persona, se vuelve a buscar. La fila va con `for no key update`: con `for update`, el comando de GH
+ * que referencia a esa persona por clave foránea y este se esperarían entre sí.
  */
 async function lockPersonByEmail(
   ctx: CommandContext,
@@ -441,11 +439,9 @@ function rejectedIn(rows: readonly PreviewRow[]): Map<number, string[]> {
 }
 
 /**
- * Paso 3: relee el archivo, vuelve a validar contra la base de hoy y aplica todo en una transacción.
- *
- * Valida dos veces: la primera pasada, sin candados, dice de quién tomar el consultivo y qué términos
- * y cargos crear; la segunda, con los consultivos tomados, decide qué filas se aplican. Las propuestas
- * de líder no salen de ninguna de las dos, sino de los comités que cada fila escribió (`applyRow`).
+ * Paso 3: relee el archivo y aplica todo en una transacción. Valida dos veces: la primera, sin
+ * candados, dice de quién tomar el consultivo y qué términos y cargos crear; la segunda, con ellos
+ * tomados, decide qué filas se aplican. Las propuestas de líder salen de los comités ya escritos.
  */
 export async function applyRosterImportAs(actor: Actor, jobId: string): Promise<ApplySummary> {
   const { cells, format, termId } = await readRosterJob(jobId);

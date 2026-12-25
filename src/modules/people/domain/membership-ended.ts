@@ -5,10 +5,8 @@ import { lockMembershipCycle } from "./wallet-member";
 
 /**
  * Corre `purge` solo si la baja de la persona sigue vigente (ADR-118): el poller puede entregar el
- * evento después de que volvió. Quien no tiene membresía no está adentro, y también se le borra.
- *
- * `purge` escribe con la transacción que recibe. Nada de lo que llame puede tomar este mismo candado
- * desde otra conexión, o se queda esperándose a sí mismo.
+ * evento después de que volvió. A quien no tiene membresía también se le borra. `purge` escribe con la
+ * transacción que recibe: si pidiera este candado desde otra conexión, se esperaría a sí mismo.
  */
 export async function purgeIfMembershipEnded<Purged>(
   personId: string,

@@ -11,6 +11,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { committee, membership, membershipEvent, person } from "../schema";
+import { MEMBER_ROLE } from "./committee-direction-pure";
 import { setCommitteeMemberships } from "./committee-memberships";
 import { recordConsent } from "./consents";
 import { hasInstitutionalDomain } from "./person-pure";
@@ -86,7 +87,11 @@ export async function admitPerson(
     ctx,
     personId,
     term.id,
-    committeeIds.map((committeeId) => ({ committeeId, roleCode: "MIEMBRO", transferredIn: false })),
+    committeeIds.map((committeeId) => ({
+      committeeId,
+      roleCode: MEMBER_ROLE,
+      transferredIn: false,
+    })),
   );
   await recordConsent(ctx, personId, { purpose: "MEMBERSHIP", source: "ADMIN" });
   await ctx.audit({

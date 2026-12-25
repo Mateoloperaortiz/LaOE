@@ -31,6 +31,7 @@ import {
   segment,
 } from "../schema";
 import { MEMBERSHIP_STATUSES } from "./access-pure";
+import { MEMBER_ROLE } from "./committee-direction-pure";
 import { liveMembershipIn } from "./committees";
 import { PERSON_STAGES } from "./persons";
 
@@ -82,7 +83,7 @@ export interface SegmentRow {
 
 /** Los cargos vivos de la pertenencia (ADR-058); "Miembro" es no tener ninguno. */
 function holdsAnyRole(roleCodes: string[]): SQL | undefined {
-  const codes = roleCodes.filter((code) => code !== "MIEMBRO");
+  const codes = roleCodes.filter((code) => code !== MEMBER_ROLE);
   const byRole = getDb()
     .select({ one: sql`1` })
     .from(committeeRoleAssignment)
@@ -95,7 +96,7 @@ function holdsAnyRole(roleCodes: string[]): SQL | undefined {
     );
   return or(
     codes.length > 0 ? exists(byRole) : undefined,
-    roleCodes.includes("MIEMBRO") ? eq(committeeMembership.roleCode, "MIEMBRO") : undefined,
+    roleCodes.includes(MEMBER_ROLE) ? eq(committeeMembership.roleCode, MEMBER_ROLE) : undefined,
   );
 }
 

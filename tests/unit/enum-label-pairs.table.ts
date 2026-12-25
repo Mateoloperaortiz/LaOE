@@ -7,6 +7,7 @@ import { CHALLENGE_FILTER_KEYS } from "@/app/_lib/challenge-filters";
 import { STOP_STATES } from "@/app/_lib/permanence-stops";
 import { BOARDS, HREFS } from "@/app/_lib/point-routes";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
+import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
 import { TODO_KINDS } from "@/app/_lib/today-items";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
@@ -219,7 +220,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-133",
-    order: "SECTION_IDS",
+    order: "SETTINGS_SECTIONS",
     positions: {
       "mis-datos": 0,
       notificaciones: 1,
@@ -228,7 +229,7 @@ export const PAIRS: readonly LabelPair[] = [
       consentimientos: 4,
       privacidad: 5,
     },
-    copies: ["src/app/app/ajustes/page.tsx"],
+    canonical: SETTINGS_SECTIONS,
   },
   {
     code: "T-289",
@@ -1677,9 +1678,9 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/app/ajustes/page.tsx",
-      order: "SECTION_IDS",
+      order: "SETTINGS_SECTIONS",
       code: "T-133",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/api/admin/buscar/route.ts",

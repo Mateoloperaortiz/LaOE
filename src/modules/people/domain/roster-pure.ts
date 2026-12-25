@@ -1,6 +1,8 @@
 import { t, tList } from "@/shared/copy";
 import { type CopyValues, fillCopy } from "@/shared/copy/format";
+import type { committee } from "../schema";
 import type { MembershipStatus } from "./access-pure";
+import { MEMBER_ROLE } from "./committee-direction-pure";
 import {
   documentTypeSchema,
   hasInstitutionalDomain,
@@ -61,7 +63,7 @@ export interface RosterCommittee {
   slug: string;
   name: string;
   /** Un comité desactivado se reconoce por su sigla, pero no recibe gente (ADR-073). */
-  status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
+  status: (typeof committee.$inferSelect)["status"];
 }
 
 interface RosterRole {
@@ -416,8 +418,7 @@ function resolveRole(
 }
 
 function heldRoles(current: ExistingPerson | undefined, slug: string): ParsedRole[] {
-  const held = current?.committees.find((item) => item.slug === slug);
-  return held ? existingRoles(held) : [];
+  return current?.committees.find((item) => item.slug === slug)?.roles ?? [];
 }
 
 function readCommittees(row: ValidatedRow, context: RowContext): void {
@@ -445,7 +446,7 @@ function readCommittees(row: ValidatedRow, context: RowContext): void {
       committeeId: target.id,
       slug: target.slug,
       name: target.name,
-      roleCode: main?.roleCode ?? "MIEMBRO",
+      roleCode: main?.roleCode ?? MEMBER_ROLE,
       roles,
       ...(newRoleLabel !== undefined ? { newRoleLabel } : {}),
     };
@@ -580,20 +581,10 @@ export interface ExistingPerson {
   committees: Array<{
     slug: string;
     roleCode: string;
-    /** Todos los cargos vivos; si falta, se deriva del cargo principal. */
-    roles?: ParsedRole[];
+    /** Los cargos vivos. */
+    roles: ParsedRole[];
     transferredIn: boolean;
   }>;
-}
-
-/** Los cargos de una pertenencia existente, derivados del principal cuando la lectura no los trae. */
-export function existingRoles(
-  item: Pick<ExistingPerson["committees"][number], "roleCode" | "roles">,
-): ParsedRole[] {
-  if (item.roles) {
-    return item.roles;
-  }
-  return item.roleCode !== "MIEMBRO" ? [{ roleCode: item.roleCode, coDirector: false }] : [];
 }
 
 /**

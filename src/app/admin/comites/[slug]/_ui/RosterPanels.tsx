@@ -2,6 +2,7 @@ import {
   type CommitteeRoleRow,
   type EligibleMember,
   listCommitteeRoles,
+  MEMBER_ROLE,
   type RoleView,
   type RosterMember,
   searchEligibleMembers,
@@ -187,7 +188,7 @@ function RoleBoxes({
   return (
     <ul className="flex list-none flex-col gap-2 p-0">
       {roles
-        .filter((role) => role.code !== "MIEMBRO")
+        .filter((role) => role.code !== MEMBER_ROLE)
         .map((role) => ({ role, mine: current.find((item) => item.roleCode === role.code) }))
         .filter(({ role, mine }) => !role.retired || mine)
         .map(({ role, mine }) => {

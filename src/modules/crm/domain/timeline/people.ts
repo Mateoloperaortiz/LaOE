@@ -18,7 +18,7 @@ import {
   stageChanged,
 } from "@/domain-events/people";
 import { personDataExported } from "@/domain-events/system";
-import { committeeRolesLabel } from "@/modules/people";
+import { committeeRolesLabel, MEMBER_ROLE } from "@/modules/people";
 import { label, rule, type TimelineRule, textAt } from "./kit";
 
 // La persona y su membresía: roster, estados, comités, cargos, consentimientos, datos, sanciones y permisos.
@@ -75,7 +75,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
       // Una pertenencia sin cargos registrados se cuenta por su cargo principal.
       const rolesLabel =
         roles.length > 0
-          ? committeeRolesLabel(roles, lookup.roleLabel("MIEMBRO"))
+          ? committeeRolesLabel(roles, lookup.roleLabel(MEMBER_ROLE))
           : lookup.roleLabel(row.roleCode);
       return `${lookup.committeeName(row.committeeId)} · ${rolesLabel}`;
     });

@@ -13,9 +13,7 @@ import { lockMembershipCycle } from "./wallet-member";
 /**
  * Prueba en cualquier comité o suspensión vigente: sin beneficios ni avales (Regl. art. 74). También
  * quien está en licencia con la prueba guardada al salir (ADR-123); la licencia sola no bloquea.
- *
- * No toma ningún candado: quien decide con ella dentro de un comando llega con el consultivo del ciclo
- * de membresía. `readSavedCondition` es con qué se lee la condición guardada (ADR-127).
+ * No toma candados: un comando llega con el del ciclo de membresía ya tomado.
  */
 export async function blockedBenefits(
   personIds: string[],

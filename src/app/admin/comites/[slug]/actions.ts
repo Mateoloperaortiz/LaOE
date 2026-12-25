@@ -45,6 +45,7 @@ import {
   committeeProfileSchema,
   getPeopleByIds,
   listCommitteeRoles,
+  MEMBER_ROLE,
   personNameOf,
   REPRESENTATIVE_ROLES,
   type RoleView,
@@ -204,7 +205,7 @@ function rolesFromForm(
   canDirect: boolean,
 ): Array<{ roleCode: string; coDirector: boolean }> {
   return catalog.flatMap(({ code, isLeadership }) => {
-    if (code === "MIEMBRO") return [];
+    if (code === MEMBER_ROLE) return [];
     if (isLeadership && !canDirect) {
       return current
         .filter((role) => role.roleCode === code)

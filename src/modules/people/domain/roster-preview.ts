@@ -31,8 +31,14 @@ import {
   inhabilityLabels,
 } from "./inhabilities-pure";
 import { honoraryBlockedAmong } from "./membership";
-import { committeesToWrite, type DiffGroup, diffRoster } from "./roster-diff-pure";
-import { ROSTER_MAX_BYTES, type RosterFormat, readRosterCells, rosterFormat } from "./roster-file";
+import { committeesToWrite, DIFF_GROUPS, type DiffGroup, diffRoster } from "./roster-diff-pure";
+import {
+  ROSTER_FORMATS,
+  ROSTER_MAX_BYTES,
+  type RosterFormat,
+  readRosterCells,
+  rosterFormat,
+} from "./roster-file";
 import {
   detectMapping,
   ROSTER_COLUMNS,
@@ -95,7 +101,7 @@ const previewRowSchema = z.object({
   transferSlug: z.string().nullable().optional(),
   errors: z.array(z.string()),
   warnings: z.array(z.string()),
-  group: z.enum(["NEW", "CHANGED", "UNCHANGED", "ERROR"]),
+  group: z.enum(DIFF_GROUPS),
   changes: z.array(z.enum(ROSTER_COLUMNS)),
 });
 
@@ -111,7 +117,7 @@ const leaderProposalSchema = z.object({
 const previewPayloadSchema = z.object({
   headers: z.array(z.string()),
   mapping: mappingSchema,
-  format: z.enum(["csv", "xlsx"]),
+  format: z.enum(ROSTER_FORMATS),
   updateMode: z.boolean(),
   missingRequired: z.array(z.enum(ROSTER_COLUMNS)),
   missingTerms: z.array(z.string()),

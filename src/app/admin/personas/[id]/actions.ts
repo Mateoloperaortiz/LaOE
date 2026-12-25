@@ -42,6 +42,7 @@ import {
   endMembershipSchema,
   getPersonRecord,
   listCommitteeRoles,
+  MEMBER_ROLE,
   personInputSchema,
   probationInputSchema,
   reactivateMembershipAs,
@@ -197,7 +198,8 @@ export async function setCommitteesAction(formData: FormData): Promise<void> {
         committeeId,
         roles: catalog
           .filter(
-            (role) => role.code !== "MIEMBRO" && formChecked(formData, `role${index}-${role.code}`),
+            (role) =>
+              role.code !== MEMBER_ROLE && formChecked(formData, `role${index}-${role.code}`),
           )
           .map((role) => ({
             roleCode: role.code,

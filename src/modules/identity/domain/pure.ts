@@ -187,11 +187,8 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   return null;
 }
 
-export function generateAccessToken(): string {
-  return randomBytes(32).toString("base64url");
-}
-
-export function generateSessionToken(): string {
+/** Un token de sesión o de acceso. */
+export function generateToken(): string {
   return randomBytes(32).toString("base64url");
 }
 

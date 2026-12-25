@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ComponentProps, ReactNode } from "react";
 import { isDownloadPending } from "@/app/_lib/download";
+import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
 import { getPreferences, listSubscriptionsFor } from "@/modules/comms";
 import {
   getOrCreateCalendarToken,
@@ -24,14 +25,6 @@ import { Sessions } from "./_ui/Sessions";
 import { SettingsSections } from "./SettingsSections";
 import "./settings.css";
 
-const SECTION_IDS = [
-  "mis-datos",
-  "notificaciones",
-  "calendario",
-  "sesiones",
-  "consentimientos",
-  "privacidad",
-] as const;
 export const metadata: Metadata = { title: t("T-418") };
 
 export default async function SettingsPage({ searchParams }: PageProps<"/app/ajustes">) {
@@ -66,10 +59,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/aju
   const calendarUrl = canParticipate(actor.membershipStatus)
     ? siteUrl(`/api/ics/mi-agenda.ics?t=${await getOrCreateCalendarToken(actor.personId)}`)
     : null;
-  const sectionLabels = tLabels("T-133", SECTION_IDS);
-  const sections = SECTION_IDS.filter((id) => id !== "calendario" || calendarUrl !== null).map(
-    (id) => ({ id, label: sectionLabels[id] ?? id }),
-  );
+  const sectionLabels = tLabels("T-133", SETTINGS_SECTIONS);
+  const sections = SETTINGS_SECTIONS.filter(
+    (id) => id !== "calendario" || calendarUrl !== null,
+  ).map((id) => ({ id, label: sectionLabels[id] ?? id }));
   const initialSection = () => {
     if (confirming || downloadPending) return "privacidad";
     if (policyPending) return "consentimientos";
@@ -136,7 +129,7 @@ function Section({
   title,
   children,
 }: {
-  id: (typeof SECTION_IDS)[number];
+  id: (typeof SETTINGS_SECTIONS)[number];
   color: NonNullable<ComponentProps<typeof BarraTitulo>["color"]>;
   title: string;
   children: ReactNode;

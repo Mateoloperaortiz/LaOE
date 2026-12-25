@@ -52,7 +52,14 @@ const catalog: RosterCatalog = {
         status: "ACTIVE" as const,
         probation: false,
         honoraryBlocked: false,
-        committees: [{ slug: "a3", roleCode: "GENERAL", transferredIn: false }],
+        committees: [
+          {
+            slug: "a3",
+            roleCode: "GENERAL",
+            roles: [{ roleCode: "GENERAL", coDirector: false }],
+            transferredIn: false,
+          },
+        ],
       },
     ],
   ]),
@@ -358,7 +365,14 @@ describe("validación por fila", () => {
           status: "ACTIVE" as const,
           probation: false,
           honoraryBlocked: false,
-          committees: [{ slug: "a3", roleCode: "GENERAL", transferredIn: false }],
+          committees: [
+            {
+              slug: "a3",
+              roleCode: "GENERAL",
+              roles: [{ roleCode: "GENERAL", coDirector: false }],
+              transferredIn: false,
+            },
+          ],
         },
       ],
     ]);

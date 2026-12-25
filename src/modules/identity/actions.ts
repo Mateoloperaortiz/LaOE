@@ -173,14 +173,12 @@ export async function closeOtherSessionsAction(): Promise<CloseOthersState> {
 export interface StepUpState {
   /** La contraseña es el camino principal; el código queda para cuando el correo llegue. */
   mode: "password" | "code";
-  /** En modo código: si ya se pidió uno. */
-  sent: boolean;
   next: string;
   error: string | null;
 }
 
 export async function initialStepUpState(next: string): Promise<StepUpState> {
-  return { mode: "password", sent: false, next: safeNextPath(next, "/admin"), error: null };
+  return { mode: "password", next: safeNextPath(next, "/admin"), error: null };
 }
 
 /** Step-up: la contraseña del actor, o un código al correo si llega. */
@@ -198,16 +196,16 @@ export async function stepUpAction(
 
   if (intent === "use-code") {
     await requestOtp({ email: actor.email, ip: await clientIp(), purpose: "STEP_UP" });
-    return { ...base, mode: "code", sent: true };
+    return { ...base, mode: "code" };
   }
   if (intent === "use-password") {
-    return { ...base, mode: "password", sent: false };
+    return { ...base, mode: "password" };
   }
 
   if (intent === "verify-code") {
     const code = codeSchema.safeParse(formData.get("code"));
     if (!code.success) {
-      return { ...base, mode: "code", sent: true, error: t("T-048") };
+      return { ...base, mode: "code", error: t("T-048") };
     }
     const result = await verifyStepUp({
       email: actor.email,
@@ -215,7 +213,7 @@ export async function stepUpAction(
       sessionId: actor.sessionId,
     });
     if (!result.ok) {
-      return { ...base, mode: "code", sent: true, error: codeError(result) };
+      return { ...base, mode: "code", error: codeError(result) };
     }
     redirect(next);
   }

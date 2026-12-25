@@ -1,4 +1,5 @@
 import { deviceName } from "@/app/_lib/device-name";
+import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
 import { getEnv } from "@/env";
 import { getPreferences, listSubscriptionsFor } from "@/modules/comms";
 import {
@@ -38,15 +39,7 @@ import {
 import { stepReturnKey } from "./step-return";
 
 const base = "/app/ajustes";
-const sections = [
-  "mis-datos",
-  "notificaciones",
-  "calendario",
-  "sesiones",
-  "consentimientos",
-  "privacidad",
-] as const;
-const labels = () => tLabels("T-133", sections);
+const labels = () => tLabels("T-133", SETTINGS_SECTIONS);
 function yesNoField(name: string, label: string): MobileField {
   const [yes, no] = tList("T-1058");
   return selectField(name, label, [
@@ -64,9 +57,9 @@ async function settingsScreen(actor: Actor): Promise<MobileScreen> {
     sections: [
       {
         id: "settings",
-        rows: sections
-          .filter((s) => s !== "calendario" || canParticipate(actor.membershipStatus))
-          .map((s) => link(`${base}/${s}`, names[s])),
+        rows: SETTINGS_SECTIONS.filter(
+          (s) => s !== "calendario" || canParticipate(actor.membershipStatus),
+        ).map((s) => link(`${base}/${s}`, names[s])),
       },
     ],
   };

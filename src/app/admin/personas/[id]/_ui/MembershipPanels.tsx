@@ -6,6 +6,7 @@ import {
   type CurrentMembership,
   listCommitteeRoles,
   listCommitteesForSelection,
+  MEMBER_ROLE,
   MEMBERSHIP_END_REASONS,
   MEMBERSHIP_STATUSES,
   membershipStatusLabel,
@@ -254,7 +255,7 @@ function CommitteeFields({
   const [committeeLabel, roleLabel, transferLabel] = tList("T-450");
   const held = new Map(row?.roles.map((role) => [role.roleCode, role]));
   const offered = roles.filter(
-    (role) => role.code !== "MIEMBRO" && (!role.retired || held.has(role.code)),
+    (role) => role.code !== MEMBER_ROLE && (!role.retired || held.has(role.code)),
   );
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-borde p-3">

@@ -20,7 +20,7 @@ import { savePasswordHash } from "./password";
 import {
   ACCESS_GRANT_TTL_MS,
   checkPassword,
-  generateAccessToken,
+  generateToken,
   hashPassword,
   hashToken,
   type PasswordProblem,
@@ -88,7 +88,7 @@ export async function issueAccessGrant(
     .update(accessGrant)
     .set({ consumedAt: now })
     .where(and(eq(accessGrant.personId, input.personId), ...alive(now)));
-  const token = generateAccessToken();
+  const token = generateToken();
   const expiresAt = new Date(now.getTime() + ACCESS_GRANT_TTL_MS);
   const row = await writtenRow(
     ctx.tx
@@ -128,10 +128,8 @@ export function issueAccessGrantAs(
 /**
  * Quien emite ve el enlace y puede entrar como su destinatario: si este tiene algún permiso que
  * quien emite no, solo ADMIN emite (ADR-113). De quien emite cuentan los que hoy operan; del
- * destinatario, todos los guardados, porque vuelven a operar con él.
- * Los permisos se leen acá y no de la sesión, después del `wallet-member` de quien emite, que es el
- * que toma una revocación: la que va en vuelo termina primero. Ese candado va después de
- * `lockAccessGrantsOf`, y ningún camino toma los dos en el otro orden.
+ * destinatario, todos los guardados, porque vuelven a operar con él. Se leen después del
+ * `wallet-member` de quien emite, para que una revocación en vuelo termine primero.
  */
 async function assertNoPrivilegeGain(
   ctx: CommandContext,

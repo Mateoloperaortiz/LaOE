@@ -12,7 +12,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { committee, committeeMembership, committeeRole, membership } from "../schema";
 import type { MembershipStatus } from "./access-pure";
-import { type RoleView, rolesKey } from "./committee-direction-pure";
+import { MEMBER_ROLE, type RoleView, rolesKey } from "./committee-direction-pure";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
   type LiveRole,
@@ -35,7 +35,7 @@ import { lockMembershipCycle } from "./wallet-member";
 export const committeeMembershipInputSchema = z.object({
   committeeId: z.string().trim().min(1),
   /** Cargo suelto (ADR-029), para quien todavía manda uno solo; si viene `roles`, manda `roles`. */
-  roleCode: z.string().trim().min(1).max(40).default("MIEMBRO"),
+  roleCode: z.string().trim().min(1).max(40).default(MEMBER_ROLE),
   roles: z.array(roleAssignmentInputSchema).default([]),
   transferredIn: z.boolean().default(false),
 });
@@ -342,10 +342,8 @@ const COMMITTEE_CHANGE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "ON_LE
 
 /**
  * Deja las pertenencias de la persona en un término como dice la lista: cierra las que ya no figuran
- * (con sus cargos), actualiza transferencia y cargos en las que siguen y crea las nuevas.
- *
- * No toma el consultivo del ciclo de membresía: lo trae quien la llama. La admisión no lo tiene: llega
- * con la fila de `person` tomada, y pedirlo acá sería el orden al revés del de la anonimización.
+ * (con sus cargos), actualiza las que siguen y crea las nuevas. No toma el candado del ciclo de
+ * membresía: la admisión llega con la fila de `person`, y pedirlo acá invertiría el orden.
  */
 export async function setCommitteeMemberships(
   ctx: CommandContext,
