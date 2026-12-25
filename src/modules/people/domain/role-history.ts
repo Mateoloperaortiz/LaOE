@@ -102,12 +102,13 @@ export function partitionRoleHistory(
   const past: RoleHistoryEntry[] = [];
   const upcoming: RoleHistoryEntry[] = [];
   for (const entry of entries) {
-    if (!membershipLive || !currentTerm || entry.endedAt) {
-      past.push(entry);
-    } else if (entry.termId === currentTerm.id) {
+    const live = membershipLive && currentTerm && !entry.endedAt;
+    if (live && entry.termId === currentTerm.id) {
       current.push(entry);
+    } else if (live && entry.termCode > currentTerm.code) {
+      upcoming.push(entry);
     } else {
-      (entry.termCode > currentTerm.code ? upcoming : past).push(entry);
+      past.push(entry);
     }
   }
   return { current, past, upcoming };

@@ -1,6 +1,6 @@
 import { z } from "zod";
+import type { MembershipStatus } from "./access-pure";
 
-type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
 type StatusChange = { at: Date; from: MembershipStatus | null; to: MembershipStatus };
 
 interface CommitteeRow {

@@ -1,6 +1,6 @@
 import type { membership } from "../schema";
 
-type MembershipStatus = (typeof membership.$inferSelect)["status"];
+export type MembershipStatus = (typeof membership.$inferSelect)["status"];
 
 /** Entrar en Mi OE no habilita la participación ni la emisión de credenciales. */
 export function canParticipate(status: MembershipStatus | null | undefined): boolean {

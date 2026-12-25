@@ -3,7 +3,12 @@ import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { exportLimitWarning } from "@/shared/admin-kit/export-limit";
-import type { Badge, FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
+import type {
+  Badge,
+  FieldDefinition,
+  FilterOption,
+  ResourceDefinition,
+} from "@/shared/admin-kit/types";
 import { MULTI_SEPARATOR } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -81,32 +86,30 @@ const [activo, inactivo, enPrueba] = tList("T-287");
 const [pruebaDesde, pruebaHasta, desactivadoEl] = tList("T-2259");
 const [borrador, publicado] = tList("T-288");
 
-type Option = { value: string; label: string };
-
-const statusOptions: Option[] = [
+const statusOptions: FilterOption[] = [
   { value: "ACTIVE", label: activo },
   { value: "INACTIVE", label: inactivo },
   { value: "ON_TRIAL", label: enPrueba },
 ];
-const publicationOptions: Option[] = [
+const publicationOptions: FilterOption[] = [
   { value: "DRAFT", label: borrador },
   { value: "PUBLISHED", label: publicado },
 ];
 
-function namedOptions(items: ReadonlyArray<{ id: string; name: string }>): Option[] {
+function namedOptions(items: ReadonlyArray<{ id: string; name: string }>): FilterOption[] {
   return items.map((item) => ({ value: item.id, label: item.name }));
 }
 
 function codeOptions<Code extends string>(
   codes: readonly Code[],
   labelOf: (code: Code) => string,
-): Option[] {
+): FilterOption[] {
   return codes.map((value) => ({ value, label: labelOf(value) }));
 }
 
-const flag = (on: boolean) => (on ? "true" : "");
+const checkboxValue = (on: boolean) => (on ? "true" : "");
 
-function logoOptions(): Option[] {
+function logoOptions(): FilterOption[] {
   try {
     return readdirSync("public/logos/committees")
       .filter((file) => file.endsWith(".svg"))
@@ -464,11 +467,11 @@ export const rolesResource: ResourceDefinition<CommitteeRoleRow, CommitteeRoleIn
   toFormValues: (row) => ({
     code: row.code,
     label: row.label,
-    isLeadership: flag(row.isLeadership),
-    required: flag(row.required),
+    isLeadership: checkboxValue(row.isLeadership),
+    required: checkboxValue(row.required),
     capabilities: row.capabilities.join(MULTI_SEPARATOR),
     sortOrder: String(row.sortOrder),
-    retired: flag(row.retired),
+    retired: checkboxValue(row.retired),
     replacedByCode: row.replacedByCode ?? "",
   }),
   create: (actor, input) => runCommand(actor, (ctx) => createCommitteeRole(ctx, input)),
@@ -723,7 +726,7 @@ export const mentorshipsResource: ResourceDefinition<MentorshipRow, MentorshipIn
       },
     ];
   },
-  list: (params) => listMentorships({ page: params.page, pageSize: params.pageSize }),
+  list: listMentorships,
   get: getMentorship,
   toFormValues: (row) => ({ menteeId: row.menteeId, mentorId: row.mentorId }),
   create: (actor, input) => runCommand(actor, (ctx) => assignMentor(ctx, input)),
