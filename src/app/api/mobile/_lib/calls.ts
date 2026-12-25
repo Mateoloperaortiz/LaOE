@@ -15,7 +15,14 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { nativeAnswers, nativeFields } from "./form-fields";
-import { lines, type MobileCommand, type MobileRow, type MobileScreen, textRow } from "./model";
+import {
+  actionRow,
+  lines,
+  type MobileCommand,
+  type MobileRow,
+  type MobileScreen,
+  textRow,
+} from "./model";
 
 const base = "/app/convocatorias";
 const callId = /^[a-z0-9-]{10,40}$/;
@@ -116,16 +123,12 @@ export async function callScreen(actor: Actor, id: string): Promise<MobileScreen
   rows.push(
     reason
       ? textRow("blocked", reason)
-      : {
-          id: "apply",
-          title: t("T-146"),
-          action: {
-            id: "call.apply",
-            label: t("T-146"),
-            values: { callId: id },
-            fields: nativeFields(form?.parsedFields ?? []),
-          },
-        },
+      : actionRow("apply", t("T-146"), {
+          id: "call.apply",
+          label: t("T-146"),
+          values: { callId: id },
+          fields: nativeFields(form?.parsedFields ?? []),
+        }),
   );
   return {
     title: call.title,

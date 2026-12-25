@@ -12,8 +12,9 @@ import { type Actor, canOperate } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
+import { denied, invalid } from "./commands";
 import {
+  actionRow,
   dots,
   field,
   filteredPath,
@@ -63,16 +64,13 @@ function decisionRows(
     label: string,
     decision: "APPROVED" | "REJECTED",
     fields: MobileField[],
-  ) => ({
-    id,
-    title: label,
-    action: {
+  ) =>
+    actionRow(id, label, {
       id: "admin.request.decide",
       label,
       values: { requestId: r.id, ...list, decision },
       fields,
-    },
-  });
+    });
   return [
     textRow("effect", effectText(r, nextTerm)),
     ...(r.kind === "TRANSFER" && nextTerm
@@ -198,13 +196,13 @@ export const adminRequestActions: Record<string, MobileCommand> = {
   "admin.request.decide": {
     path,
     async run(actor, v) {
-      if (!allowed(actor)) throw new DomainError(t("T-412"));
+      if (!allowed(actor)) throw denied();
       if (
         !v.requestId ||
         !idPattern.test(v.requestId) ||
         (v.decision !== "APPROVED" && v.decision !== "REJECTED")
       )
-        throw new DomainError(t("T-4357"));
+        throw invalid();
       await decideRequestAs(await actorContext(actor), v.requestId, {
         decision: v.decision,
         reason: v.reason?.trim() || undefined,

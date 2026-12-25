@@ -8,6 +8,7 @@ import {
 } from "@/modules/participation";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { denied } from "./commands";
 import { type MobileCommand, type MobileRow, type MobileScreen, textRow } from "./model";
 
 const base = "/app/asamblea";
@@ -61,7 +62,7 @@ export const voteCommand: MobileCommand = {
     if (!idPattern.test(occasionId) || !idPattern.test(pollId) || !/^\d{1,3}$/.test(optionIndex))
       throw new DomainError(t("T-260"));
     const { present, polls } = await listPollsForMember(actor.personId, occasionId);
-    if (!present || !polls.some((poll) => poll.id === pollId)) throw new DomainError(t("T-412"));
+    if (!present || !polls.some((poll) => poll.id === pollId)) throw denied();
     await votePollAs(await actorContext(actor), pollId, Number(optionIndex));
     return `${base}/${occasionId}`;
   },

@@ -1,4 +1,3 @@
-import { actorContext } from "@/app/_lib/actor";
 import { getEnv } from "@/env";
 import {
   linkedInAddUrl,
@@ -11,8 +10,9 @@ import { listHandoverDocsFor, saveHandoverAs, verifyHandoverAs } from "@/modules
 import { myEditionHandovers, saveEditionHandoverAs } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
+import { commandAt, denied, invalid } from "./commands";
 import {
+  actionRow,
   emptySection,
   link,
   type MobileCommand,
@@ -51,22 +51,20 @@ export async function trajectoryScreen(actor: Actor): Promise<MobileScreen> {
         { id, title: item.title, meta: published, href: url.pathname },
         { ...link(url.pathname, view), id: `${id}-public` },
         { ...link(linked, linkedIn), id: `${id}-linkedin` },
-        {
-          id: `${id}-revoke`,
-          title: revoke,
-          action: {
-            id: "credential.revoke",
-            label: revoke,
-            values: { publicId: credential.publicId },
-          },
-        },
+        actionRow(`${id}-revoke`, revoke, {
+          id: "credential.revoke",
+          label: revoke,
+          values: { publicId: credential.publicId },
+        }),
       );
     } else {
-      section.rows.push({
-        id,
-        title: item.title,
-        action: { id: "credential.publish", label: publish, values: { kind, sourceId } },
-      });
+      section.rows.push(
+        actionRow(id, item.title, {
+          id: "credential.publish",
+          label: publish,
+          values: { kind, sourceId },
+        }),
+      );
     }
   }
   return {
@@ -88,22 +86,22 @@ function docSection(doc: HandoverDoc): MobileSection {
     : unverified;
   const rows: MobileRow[] = [textRow("document", state, body || `${missing} ${writer}`)];
   if (doc.canEdit)
-    rows.push({
-      id: "edit",
-      title: save,
-      action: {
+    rows.push(
+      actionRow("edit", save, {
         id: "handover.save",
         label: save,
         values: { committeeId, roleCode, body },
         fields: [{ name: "body", label: name, type: "multiline" }],
-      },
-    });
+      }),
+    );
   if (doc.canEdit && body && !doc.verifiedAt)
-    rows.push({
-      id: "verify",
-      title: verify,
-      action: { id: "handover.verify", label: verify, values: { committeeId, roleCode } },
-    });
+    rows.push(
+      actionRow("verify", verify, {
+        id: "handover.verify",
+        label: verify,
+        values: { committeeId, roleCode },
+      }),
+    );
   return { id: `${committeeId}-${roleCode}`, title: name, rows };
 }
 
@@ -123,11 +121,14 @@ function editionSection(item: EditionHandover): MobileSection {
       values[name] = item.entry?.answers.find((a) => a.question === label)?.answer ?? "";
       return { name, label, type: "multiline" as const };
     });
-    rows.push({
-      id: "give",
-      title: give.replace("{edición}", editionLabel),
-      action: { id: "handover.edition", label: submit, values, fields },
-    });
+    rows.push(
+      actionRow("give", give.replace("{edición}", editionLabel), {
+        id: "handover.edition",
+        label: submit,
+        values,
+        fields,
+      }),
+    );
   }
   return { id: `${editionId}-${roleCode}`, title: `${item.roleLabel} · ${editionLabel}`, rows };
 }
@@ -151,65 +152,44 @@ export async function handoverScreen(actor: Actor): Promise<MobileScreen> {
 }
 
 export const historyActions: Record<string, MobileCommand> = {
-  "credential.publish": {
-    path: trajectory,
-    async run(actor, v) {
-      if (
-        (v.kind !== "COMMITTEE" && v.kind !== "RECOGNITION") ||
-        !v.sourceId ||
-        v.sourceId.length > 64
-      )
-        throw new DomainError(t("T-4357"));
-      await publishCredentialAs(await actorContext(actor), { kind: v.kind, sourceId: v.sourceId });
-      return trajectory;
-    },
-  },
-  "credential.revoke": {
-    path: trajectory,
-    async run(actor, v) {
-      if (!v.publicId || v.publicId.length > 64) throw new DomainError(t("T-4357"));
-      await revokeCredentialAs(await actorContext(actor), v.publicId);
-      return trajectory;
-    },
-  },
-  "handover.save": {
-    path: handover,
-    async run(actor, v) {
-      if (!v.committeeId || !v.roleCode || typeof v.body !== "string")
-        throw new DomainError(t("T-4357"));
-      await saveHandoverAs(await actorContext(actor), {
-        committeeId: v.committeeId,
-        roleCode: v.roleCode,
-        body: v.body,
-      });
-      return handover;
-    },
-  },
-  "handover.verify": {
-    path: handover,
-    async run(actor, v) {
-      if (!v.committeeId || !v.roleCode) throw new DomainError(t("T-4357"));
-      await verifyHandoverAs(await actorContext(actor), {
-        committeeId: v.committeeId,
-        roleCode: v.roleCode,
-      });
-      return handover;
-    },
-  },
-  "handover.edition": {
-    path: handover,
-    async run(actor, v) {
-      const item = (await myEditionHandovers(actor.personId)).find(
-        (e) => e.editionId === v.editionId && e.roleCode === v.roleCode && !e.closed,
-      );
-      if (!item) throw new DomainError(t("T-412"));
-      const answers = item.questions.map((_, i) => v[`answer${i}`] ?? "");
-      await saveEditionHandoverAs(await actorContext(actor), {
-        editionId: item.editionId,
-        roleCode: item.roleCode,
-        answers,
-      });
-      return handover;
-    },
-  },
+  "credential.publish": commandAt(trajectory, async (who, v) => {
+    if (
+      (v.kind !== "COMMITTEE" && v.kind !== "RECOGNITION") ||
+      !v.sourceId ||
+      v.sourceId.length > 64
+    )
+      throw invalid();
+    await publishCredentialAs(who, { kind: v.kind, sourceId: v.sourceId });
+  }),
+  "credential.revoke": commandAt(trajectory, async (who, v) => {
+    if (!v.publicId || v.publicId.length > 64) throw invalid();
+    await revokeCredentialAs(who, v.publicId);
+  }),
+  "handover.save": commandAt(handover, async (who, v) => {
+    if (!v.committeeId || !v.roleCode || typeof v.body !== "string") throw invalid();
+    await saveHandoverAs(who, {
+      committeeId: v.committeeId,
+      roleCode: v.roleCode,
+      body: v.body,
+    });
+  }),
+  "handover.verify": commandAt(handover, async (who, v) => {
+    if (!v.committeeId || !v.roleCode) throw invalid();
+    await verifyHandoverAs(who, {
+      committeeId: v.committeeId,
+      roleCode: v.roleCode,
+    });
+  }),
+  "handover.edition": commandAt(handover, async (who, v, actor) => {
+    const item = (await myEditionHandovers(actor.personId)).find(
+      (e) => e.editionId === v.editionId && e.roleCode === v.roleCode && !e.closed,
+    );
+    if (!item) throw denied();
+    const answers = item.questions.map((_, i) => v[`answer${i}`] ?? "");
+    await saveEditionHandoverAs(who, {
+      editionId: item.editionId,
+      roleCode: item.roleCode,
+      answers,
+    });
+  }),
 };

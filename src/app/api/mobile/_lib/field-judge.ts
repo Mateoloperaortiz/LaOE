@@ -12,6 +12,7 @@ import {
   type Outcome,
   POWER_EFFECTS,
   POWER_TYPES,
+  powerName,
   recordResultAs,
   revertPowerUseAs,
   startMatchupAs,
@@ -19,7 +20,7 @@ import {
 import { type Actor, canOperate } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
+import { denied } from "./commands";
 import {
   emptySection,
   lines,
@@ -73,13 +74,12 @@ function declareRows(
   m: MatchupView,
   powers: JudgeMatchupPowers | undefined,
 ): MobileRow[] {
-  const labels = tLabels("T-3040", POWER_TYPES);
   return sides.flatMap((side) => {
     const team = teamOf(m, side),
       own = powers?.uses.find((u) => u.side === side),
       available = powers?.available[side] ?? [];
     if (own) {
-      const power = labels[own.power],
+      const power = powerName(own.power),
         withdraw = t("T-3103");
       return [
         textRow(
@@ -97,7 +97,7 @@ function declareRows(
     }
     if (!available.length) return [textRow(`none-${side}`, team.name, t("T-3097"))];
     return available.map((p) => {
-      const power = labels[p.power];
+      const power = powerName(p.power);
       return confirmRow(
         "declare",
         {
@@ -113,7 +113,7 @@ function declareRows(
 }
 
 function useRows(m: MatchupView, use: PowerUse, now: string): MobileRow[] {
-  const power = tLabels("T-3040", POWER_TYPES)[use.power];
+  const power = powerName(use.power);
   const title = t("T-3118", { poder: power, equipo: teamOf(m, use.side).name });
   if (use.state !== "ACTIVE")
     return [textRow(use.id, title, tLabels("T-3047", POWER_EFFECTS)[use.state])];
@@ -310,7 +310,7 @@ function command(
         .string()
         .regex(/^[a-z0-9]{10,40}$/)
         .parse(v.competitionId);
-      if (v.confirm !== "on" || !(await staff(actor, id))) throw new DomainError(t("T-412"));
+      if (v.confirm !== "on" || !(await staff(actor, id))) throw denied();
       await run(await sessionActorContext(actor), id, v, v.matchupId ?? "");
       return route(id);
     },

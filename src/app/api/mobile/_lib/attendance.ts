@@ -9,6 +9,7 @@ import { formatDate, formatDateRange, formatDateTime } from "@/shared/lib/dates"
 import {
   dots,
   field,
+  filledSection,
   link,
   type MobileField,
   type MobileRow,
@@ -101,7 +102,7 @@ export async function cardScreen(actor: Actor, url: URL): Promise<MobileScreen> 
           },
         ],
       },
-      ...(wallet.length ? [{ id: "wallet", title: t("T-1189"), rows: wallet }] : []),
+      ...filledSection("wallet", t("T-1189"), wallet),
     ],
   };
 }

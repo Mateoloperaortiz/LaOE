@@ -8,6 +8,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { nativeFormData } from "./form-fields";
 import {
+  actionRow,
   lines,
   link,
   type MobileCommand,
@@ -122,16 +123,12 @@ function newRequestRows(
   return [
     intro,
     ...(kind === "RESIGNATION" && !options.policy.ready ? [textRow("policy", t("T-1178"))] : []),
-    {
-      id: "apply",
-      title: t("T-893"),
-      action: {
-        id: "request.create",
-        label: t("T-893"),
-        values,
-        fields: fieldsFor(kind, options),
-      },
-    },
+    actionRow("apply", t("T-893"), {
+      id: "request.create",
+      label: t("T-893"),
+      values,
+      fields: fieldsFor(kind, options),
+    }),
   ];
 }
 

@@ -8,6 +8,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { nativeAnswers, nativeFields } from "./form-fields";
 import {
+  actionRow,
   field,
   link,
   type MobileCommand,
@@ -55,16 +56,12 @@ export async function surveyScreen(
       {
         id: "survey",
         rows: [
-          {
-            id: "respond",
-            title: t("T-1097"),
-            action: {
-              id: "survey.answer",
-              label: t("T-1097"),
-              values,
-              fields: nativeFields(invite.fields),
-            },
-          },
+          actionRow("respond", t("T-1097"), {
+            id: "survey.answer",
+            label: t("T-1097"),
+            values,
+            fields: nativeFields(invite.fields),
+          }),
         ],
       },
     ],
