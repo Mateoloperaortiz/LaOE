@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { notificationPreference } from "../schema";
 import { DEFAULT_PREFERENCES, type PreferenceFlags } from "./pure";
 
@@ -82,68 +82,35 @@ export async function listPreferencesFor(
   return result;
 }
 
-/** Crea la fila con los valores por defecto si falta y devuelve el token de baja. */
-async function ensurePreferences(
-  exec: CommandContext["tx"] | ReturnType<typeof getDb>,
-  personId: string,
-): Promise<string> {
-  const [existing] = await exec
-    .select({ token: notificationPreference.unsubscribeToken })
-    .from(notificationPreference)
-    .where(eq(notificationPreference.personId, personId))
-    .limit(1);
-  if (existing) {
-    return existing.token;
-  }
-  const token = newToken();
-  await exec
-    .insert(notificationPreference)
-    .values({ personId, unsubscribeToken: token })
-    .onConflictDoNothing({ target: notificationPreference.personId });
-  const [row] = await exec
-    .select({ token: notificationPreference.unsubscribeToken })
-    .from(notificationPreference)
-    .where(eq(notificationPreference.personId, personId))
-    .limit(1);
-  return row?.token ?? token;
-}
-
-/** Tokens de baja de varias personas de una vez (fan-out de una campaña); crea las filas que faltan. */
-export async function ensurePreferencesFor(personIds: string[]): Promise<Map<string, string>> {
+/** Tokens de baja de varias personas de una vez; crea con los valores por defecto las filas que faltan. */
+export async function ensurePreferencesFor(
+  personIds: string[],
+  exec: Executor = getDb(),
+): Promise<Map<string, string>> {
   const ids = [...new Set(personIds)];
-  const result = new Map<string, string>();
   if (ids.length === 0) {
-    return result;
+    return new Map();
   }
-  const db = getDb();
-  const existing = await db
-    .select({
-      personId: notificationPreference.personId,
-      token: notificationPreference.unsubscribeToken,
-    })
-    .from(notificationPreference)
-    .where(inArray(notificationPreference.personId, ids));
-  for (const row of existing) {
-    result.set(row.personId, row.token);
-  }
-  const missing = ids.filter((id) => !result.has(id));
-  if (missing.length > 0) {
-    await db
-      .insert(notificationPreference)
-      .values(missing.map((personId) => ({ personId, unsubscribeToken: newToken() })))
-      .onConflictDoNothing({ target: notificationPreference.personId });
-    const created = await db
+  const readTokens = async (wanted: string[]) => {
+    const rows = await exec
       .select({
         personId: notificationPreference.personId,
         token: notificationPreference.unsubscribeToken,
       })
       .from(notificationPreference)
-      .where(inArray(notificationPreference.personId, missing));
-    for (const row of created) {
-      result.set(row.personId, row.token);
-    }
+      .where(inArray(notificationPreference.personId, wanted));
+    return rows.map((row) => [row.personId, row.token] as const);
+  };
+  const tokens = new Map(await readTokens(ids));
+  const missing = ids.filter((id) => !tokens.has(id));
+  if (missing.length === 0) {
+    return tokens;
   }
-  return result;
+  await exec
+    .insert(notificationPreference)
+    .values(missing.map((personId) => ({ personId, unsubscribeToken: newToken() })))
+    .onConflictDoNothing({ target: notificationPreference.personId });
+  return new Map([...tokens, ...(await readTokens(missing))]);
 }
 
 /** La persona cambia sus propias preferencias (Ajustes). */
@@ -154,7 +121,7 @@ export async function updatePreferencesAs(actor: Actor, input: PreferencesInput)
   }
   const parsed = preferencesInputSchema.parse(input);
   await runCommand(actor, async (ctx) => {
-    await ensurePreferences(ctx.tx, personId);
+    await ensurePreferencesFor([personId], ctx.tx);
     const [before] = await ctx.tx
       .select()
       .from(notificationPreference)
@@ -173,46 +140,42 @@ export async function updatePreferencesAs(actor: Actor, input: PreferencesInput)
   });
 }
 
-/** ¿Existe el token de baja? Para que la página pública distinga un enlace roto antes de confirmar. */
-export async function unsubscribeTokenExists(token: string): Promise<boolean> {
+async function findTokenOwner(token: string): Promise<string | null> {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
-    return false;
-  }
-  const [row] = await getDb()
-    .select({ id: notificationPreference.id })
-    .from(notificationPreference)
-    .where(eq(notificationPreference.unsubscribeToken, token))
-    .limit(1);
-  return row !== undefined;
-}
-
-/**
- * Baja de campañas por el token del pie del correo (sin sesión); devuelve false si no existe. `ip`
- * es la del request que la pulsó y la pasa la puerta, como texto o nula (ADR-123): dice desde dónde
- * llegó la baja, no quién la pulsó, que en el clic único puede ser el proveedor del correo.
- */
-export async function unsubscribeByToken(token: string, ip: string | null): Promise<boolean> {
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
-    return false;
+    return null;
   }
   const [row] = await getDb()
     .select({ personId: notificationPreference.personId })
     .from(notificationPreference)
     .where(eq(notificationPreference.unsubscribeToken, token))
     .limit(1);
-  if (!row) {
+  return row?.personId ?? null;
+}
+
+/** Para que la página pública distinga un enlace roto antes de confirmar. */
+export async function unsubscribeTokenExists(token: string): Promise<boolean> {
+  return (await findTokenOwner(token)) !== null;
+}
+
+/**
+ * Baja de campañas por el token del pie del correo; falso si no existe. `ip` dice desde dónde llegó la
+ * baja, no quién la pulsó, que en el clic único puede ser el proveedor del correo (ADR-123).
+ */
+export async function unsubscribeByToken(token: string, ip: string | null): Promise<boolean> {
+  const personId = await findTokenOwner(token);
+  if (personId === null) {
     return false;
   }
-  // Sin sesión: actúa el dueño del token, con la IP del request que trajo la puerta.
-  await runCommand({ personId: row.personId, ip }, async (ctx) => {
+  // Sin sesión: actúa el dueño del token.
+  await runCommand({ personId, ip }, async (ctx) => {
     await ctx.tx
       .update(notificationPreference)
       .set({ emailCampaigns: false })
-      .where(eq(notificationPreference.personId, row.personId));
+      .where(eq(notificationPreference.personId, personId));
     await ctx.audit({
       action: "notification-preference.unsubscribed",
       entityType: "notification_preference",
-      entityId: row.personId,
+      entityId: personId,
       after: { emailCampaigns: false, source: "TOKEN" },
     });
   });

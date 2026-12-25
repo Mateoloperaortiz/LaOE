@@ -1,6 +1,5 @@
 import type { NotificationKind } from "@/domain-events/comms";
 import type { QuotaReason } from "@/shared/adapters/mail";
-import { splitTitleBody } from "@/shared/copy/render";
 import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/lib/dates-pure";
 
 // Reglas de comunicaciones sin I/O (ADR-023, ADR-038).
@@ -19,11 +18,7 @@ export function chooseRoute(
   return sentTodayViaPrimary >= dailyLimit ? "overflow" : "primary";
 }
 
-/**
- * Cuántos correos pueden haber salido hoy por el proveedor para que una campaña todavía mande otro
- * (ADR-115): el cupo diario menos el margen reservado para lo transaccional. Sin margen fijado es
- * un tercio del cupo, hacia arriba; un margen mayor que el cupo no deja salir ninguna.
- */
+/** Con cuántos correos salidos hoy por el proveedor una campaña ya no manda otro (ADR-115). */
 export function campaignCeiling(dailyLimit: number, reserve: number | null): number {
   return Math.max(0, dailyLimit - transactionalReserve(dailyLimit, reserve));
 }
@@ -33,15 +28,12 @@ export function transactionalReserve(dailyLimit: number, reserve: number | null)
   return reserve ?? Math.ceil(dailyLimit / 3);
 }
 
-/**
- * Cuántos correos de campaña caben todavía hoy, que es el día del proveedor: lo que un lote reclamó y
- * no ha enviado ya cuenta.
- */
+/** Cuántos correos de campaña caben todavía hoy: lo reclamado y sin enviar ya cuenta. */
 export function campaignRoom(ceiling: number, sentToday: number, claimed: number): number {
   return Math.max(0, ceiling - sentToday - claimed);
 }
 
-// El corte por cuota (ADR-116, que enmienda ADR-115).
+// El corte por cuota (ADR-116).
 
 /** Lo que deja escrito un rechazo por cuota: quién rechazó, por qué, la hora del lote y hasta cuándo. */
 export interface QuotaCut {
@@ -62,14 +54,10 @@ const BURST_CUT_DEFAULT_MINUTES = 15;
 /** Una espera más larga que esta no es de una ráfaga: el corte no la sigue más allá. */
 const BURST_CUT_MAX_MINUTES = 60;
 
-// El día del proveedor (ADR-121, que enmienda ADR-115 y ADR-116).
-
 /**
- * La zona por la que el proveedor cuenta su cupo del día. Resend lo cuenta por día calendario UTC, de
- * 00:00 a 24:00, y lo reinicia a la medianoche UTC: no es una ventana móvil de 24 horas (su
- * documentación de cuotas y límites, consultada el 2026-10-10). En Colombia ese día empieza a las
- * 7:00 p. m. Es el único sitio que la nombra: la cuenta de lo enviado hoy, el final del corte por el
- * cupo del día y la hora que muestran las pantallas salen de las dos funciones que siguen.
+ * La zona por la que el proveedor cuenta su cupo del día (ADR-121). Resend lo cuenta por día calendario
+ * UTC, no por una ventana móvil de 24 horas (su documentación, consultada el 2026-10-10): en Colombia
+ * ese día empieza a las 7:00 p. m.
  */
 const PROVIDER_DAY_ZONE = "UTC";
 
@@ -92,12 +80,8 @@ function startOfNextMonthIn(timeZone: string, at: Date): Date {
 }
 
 /**
- * Hasta cuándo ningún lote le pide nada al proveedor después de un rechazo por cuota. Una ráfaga
- * corta lo que el proveedor pidió esperar, en minutos enteros y entre uno y sesenta, o quince si no
- * lo dijo; el cupo del mes, hasta el primer día del mes siguiente de la zona dada; el del día,
- * hasta que el proveedor empieza su día siguiente, que no es el de esa zona. Una causa que no se
- * reconoce corta como el cupo del día, que era lo que hacía todo rechazo. Una espera que no es un
- * número vale como no dicha: de ella no sale una fecha, y sin fecha no hay corte.
+ * Hasta cuándo ningún lote le pide nada al proveedor después de un rechazo por cuota. Una espera que
+ * no es un número vale como no dicha: de ella no sale una fecha, y sin fecha no hay corte.
  */
 export function quotaCutUntil(
   reason: QuotaReason,
@@ -106,18 +90,16 @@ export function quotaCutUntil(
   retryAfterMs: number | null,
 ): Date {
   if (reason === "BURST") {
-    const requested =
-      typeof retryAfterMs === "number" && !Number.isNaN(retryAfterMs) ? retryAfterMs : null;
     const minutes =
-      requested === null
-        ? BURST_CUT_DEFAULT_MINUTES
-        : Math.min(BURST_CUT_MAX_MINUTES, Math.max(1, Math.ceil(requested / 60_000)));
+      typeof retryAfterMs === "number" && !Number.isNaN(retryAfterMs)
+        ? Math.min(BURST_CUT_MAX_MINUTES, Math.max(1, Math.ceil(retryAfterMs / 60_000)))
+        : BURST_CUT_DEFAULT_MINUTES;
     return new Date(at.getTime() + minutes * 60_000);
   }
   return reason === "MONTHLY" ? startOfNextMonthIn(timeZone, at) : providerDayEnd(at);
 }
 
-/** El corte que deja el rechazo que recibió el lote de las `at`. */
+/** Una causa que no se reconoce corta como el cupo del día. */
 export function quotaCutFor(
   rejection: { provider: string; reason: QuotaReason; retryAfterMs: number | null },
   at: Date,
@@ -166,10 +148,7 @@ export function storeQuotaCut(cut: QuotaCut): Exclude<StoredQuotaCut, string> {
   };
 }
 
-/**
- * El corte, si a esa hora detiene los lotes que salen por ese proveedor: el de otro proveedor no lo
- * detiene, y el que ya llegó a su hora tampoco.
- */
+/** El corte, si a esa hora detiene los lotes que salen por ese proveedor. */
 export function quotaCutInEffect(
   cut: QuotaCut | null,
   provider: string,
@@ -181,9 +160,8 @@ export function quotaCutInEffect(
 }
 
 /**
- * Si un rechazo nuevo reemplaza al corte guardado. Un corte no se acorta: del mismo proveedor solo lo
- * reemplaza el que termina después, así que ni el rechazo tardío de un lote de ayer ni la ráfaga de uno
- * que venía en vuelo levantan el corte más largo que otro dejó.
+ * Un corte no se acorta: ni el rechazo tardío de un lote de ayer ni la ráfaga de uno que venía en vuelo
+ * levantan el corte más largo que otro dejó.
  */
 export function quotaCutReplaces(stored: QuotaCut | null, next: QuotaCut): boolean {
   return (
@@ -194,9 +172,8 @@ export function quotaCutReplaces(stored: QuotaCut | null, next: QuotaCut): boole
 }
 
 /**
- * El corte guardado que rige entre el de la clave de hoy y el que dejó una versión anterior en la suya.
- * El de antes solo cuenta si es más reciente: lo escribió una versión anterior después del último de
- * hoy. Con la misma hora rige el de hoy, que es como queda levantado un corte de antes.
+ * El que rige entre el corte de la clave de hoy y el que dejó una versión anterior en la suya, que solo
+ * cuenta si es más reciente. Con la misma hora rige el de hoy: así queda levantado uno de antes.
  */
 export function latestQuotaCut(stored: QuotaCut | null, legacy: QuotaCut | null): QuotaCut | null {
   if (legacy !== null && (stored === null || stored.at.getTime() < legacy.at.getTime())) {
@@ -209,10 +186,8 @@ export function latestQuotaCut(stored: QuotaCut | null, legacy: QuotaCut | null)
 export const ADDRESS_MARK = "[correo]";
 
 /**
- * Un texto ajeno sin las direcciones de correo que traiga (ADR-114). Es para el error de un
- * proveedor, que puede nombrar al destinatario: lo que se registra y lo que se guarda en
- * `message.error` pasa primero por acá. Se va entero todo tramo sin espacios que tenga una arroba,
- * escrita o codificada (`%40`): quita de más antes que dejar media dirección.
+ * Un texto ajeno, como el error de un proveedor, sin direcciones de correo (ADR-114). Se va entero todo
+ * tramo sin espacios con una arroba, escrita o codificada: quita de más antes que dejar media dirección.
  */
 export function withoutAddresses(text: string): string {
   return text.replace(/\S*(?:@|%40)\S*/gi, ADDRESS_MARK);
@@ -266,11 +241,7 @@ export function shouldDeliver(kind: NotificationKind, preferences: PreferenceFla
   }
 }
 
-/**
- * Si un aviso ya venció (ADR-122): desde su instante, incluido. Uno sin vencimiento no vence nunca.
- * Falla cerrado: un vencimiento que no se lee como instante cuenta como vencido, aunque el contrato
- * ya no lo deja llegar hasta acá.
- */
+/** Vence desde su instante, incluido (ADR-122). Un vencimiento ilegible cuenta como vencido. */
 export function notificationExpired(expiresAt: string | undefined, now: Date): boolean {
   if (expiresAt === undefined) {
     return false;
@@ -280,6 +251,4 @@ export function notificationExpired(expiresAt: string | undefined, now: Date): b
 }
 
 /** "Título · cuerpo" del inventario de push (14-copy §6): la primera parte es el título. */
-export function splitPush(text: string): { title: string; body: string } {
-  return splitTitleBody(text);
-}
+export { splitTitleBody as splitPush } from "@/shared/copy/render";

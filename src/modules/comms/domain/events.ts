@@ -34,8 +34,7 @@ async function notify(
   text: string,
   url: string,
   dedupeKey: string,
-  tag?: string,
-  inbox = true,
+  options: { tag?: string; inbox?: false } = {},
 ): Promise<DeliveryStats> {
   if (personIds.length === 0) {
     return emptyDeliveryStats();
@@ -48,8 +47,7 @@ async function notify(
     body,
     url,
     dedupeKey,
-    ...(tag ? { tag } : {}),
-    ...(inbox ? {} : { inbox: false }),
+    ...options,
   });
 }
 
@@ -66,7 +64,7 @@ export async function pushAnnouncement(
     t("T-180", { "título del anuncio": payload.title, "primera línea": payload.excerpt }),
     payload.url,
     `announcement:${payload.announcementId}`,
-    `announcement-${payload.announcementId}`,
+    { tag: `announcement-${payload.announcementId}` },
   );
   await markAnnouncementPushSent(
     payload.announcementId,
@@ -110,11 +108,9 @@ export async function pushRequestDecided(
 }
 
 /**
- * Se emitió un enlace de acceso para esta persona (T-2132, ADR-051). Transaccional: llega aunque la
- * persona haya apagado las notificaciones, porque es la única forma de que se entere si el enlace
- * lo pidió alguien más. La clave es la de su evento (ADR-116): cada emisión es un evento y avisa, y
- * un reintento de ese evento, que trae el mismo id, no avisa otra vez. Sin id falla: la clave sería
- * la misma para todos los enlaces de esa persona y el primer aviso taparía los siguientes.
+ * Se emitió un enlace de acceso para esta persona (T-2132, ADR-051). Transaccional, porque es la única
+ * forma de que se entere si lo pidió alguien más. Sin el id del evento falla: la clave sería la misma
+ * para todos sus enlaces y el primer aviso taparía los siguientes (ADR-116).
  */
 export async function pushAccessGrantIssued(
   payload: EventPayload<typeof accessGrantIssued>,
@@ -129,9 +125,8 @@ export async function pushAccessGrantIssued(
     t("T-2132"),
     "/app/ajustes",
     `access-grant:${payload.personId}:${eventId}`,
-    undefined,
     // Un aviso sobre el acceso a la cuenta no se guarda en el centro (ADR-166).
-    false,
+    { inbox: false },
   );
 }
 
@@ -166,10 +161,15 @@ export async function pushRecognition(
   );
 }
 
+/** El pie legal (T-208) de un correo que no lleva enlace de baja. */
+export function plainMailFooter(): { text: string; html: string } {
+  const text = t("T-208").replace("{enlace de baja si aplica}", "").trim();
+  return { text, html: `<p style="color:#666;font-size:12px">${renderHtml(text)}</p>` };
+}
+
 /**
- * Resultado de permanencia por correo: solo la fila por persona y solo cuando cumple (T-202).
- * Prueba (T-203) y salida (T-204) esperan el texto de GH. Idempotente por clave. La persona se lee
- * retenida y así sigue mientras sale el correo y queda su registro (ADR-119).
+ * Resultado de permanencia por correo: solo la fila por persona y solo cuando cumple (T-202). Prueba
+ * (T-203) y salida (T-204) esperan el texto de GH.
  */
 export async function emailPermanenceOutcome(
   payload: EventPayload<typeof permanenceDecided>,
@@ -188,14 +188,14 @@ export async function emailPermanenceOutcome(
     }
     const { title, body } = splitPush(t("T-202", { término: term.code }));
     const link = `${getEnv().APP_URL}/app/permanencia`;
-    const pie = t("T-208").replace("{enlace de baja si aplica}", "").trim();
+    const footer = plainMailFooter();
     return sendTransactionalEmail(
       {
         personId: payload.personId,
         to: ref.email,
         subject: title,
-        text: `${renderPlain(body)}\n\n${t("T-699")}: ${link}\n\n${pie}`,
-        html: `<p>${renderHtml(body)}</p><p><a href="${link}">${t("T-699")}</a></p><p style="color:#666;font-size:12px">${renderHtml(pie)}</p>`,
+        text: `${renderPlain(body)}\n\n${t("T-699")}: ${link}\n\n${footer.text}`,
+        html: `<p>${renderHtml(body)}</p><p><a href="${link}">${t("T-699")}</a></p>${footer.html}`,
       },
       new Date(),
       { dedupeKey: `permanence-outcome:${payload.termId}` },
@@ -208,34 +208,41 @@ function clip(value: string, max = 60): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-/**
- * Reto publicado (T-2566): a la audiencia del reto — todos, nuevos, veteranos o sus comités. Una
- * audiencia que este código no conozca no le llega a nadie: es preferible a avisarle a toda la OE.
- */
+/** Una audiencia que este código no conozca queda vacía: es preferible a avisarle a toda la OE. */
+async function challengeAudience({
+  audience,
+  audienceCommitteeIds,
+  termId,
+}: EventPayload<typeof challengePublished>): Promise<string[]> {
+  const members = (await listActiveMemberRefs(true)).filter((ref) => !ref.anonymized);
+  const idsWhere = (belongs: (ref: (typeof members)[number]) => boolean) =>
+    members.filter(belongs).map((ref) => ref.personId);
+  switch (audience) {
+    case "ALL":
+      return idsWhere(() => true);
+    case "NEW":
+      return idsWhere((ref) => ref.firstTermId === termId);
+    case "VETERAN":
+      return idsWhere((ref) => ref.firstTermId !== termId);
+    case "COMMITTEES": {
+      const roster = (await listTermCommitteeMembers(termId)).filter((row) =>
+        audienceCommitteeIds.includes(row.committeeId),
+      );
+      const inCommittee = new Set(roster.map((row) => row.personId));
+      return idsWhere((ref) => inCommittee.has(ref.personId));
+    }
+    default:
+      return [];
+  }
+}
+
+/** Reto publicado (T-2566), a la audiencia del reto. */
 export async function pushChallengePublished(
   payload: EventPayload<typeof challengePublished>,
 ): Promise<DeliveryStats> {
-  const members = (await listActiveMemberRefs(true)).filter((ref) => !ref.anonymized);
-  let ids: string[];
-  if (payload.audience === "COMMITTEES") {
-    const wanted = new Set(payload.audienceCommitteeIds);
-    const roster = await listTermCommitteeMembers(payload.termId);
-    const inCommittee = new Set(
-      roster.filter((row) => wanted.has(row.committeeId)).map((row) => row.personId),
-    );
-    ids = members.filter((ref) => inCommittee.has(ref.personId)).map((ref) => ref.personId);
-  } else if (payload.audience === "NEW") {
-    ids = members.filter((ref) => ref.firstTermId === payload.termId).map((ref) => ref.personId);
-  } else if (payload.audience === "VETERAN") {
-    ids = members.filter((ref) => ref.firstTermId !== payload.termId).map((ref) => ref.personId);
-  } else if (payload.audience === "ALL") {
-    ids = members.map((ref) => ref.personId);
-  } else {
-    ids = [];
-  }
   return notify(
     "POINTS",
-    ids,
+    await challengeAudience(payload),
     t("T-2566", {
       reto: clip(payload.title),
       fecha: formatDateTime(new Date(payload.closesAt)),

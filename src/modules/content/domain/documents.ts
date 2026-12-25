@@ -28,9 +28,8 @@ import {
 } from "./documents-pure";
 import { DELIVERY, UPLOAD_EXPIRY_SECONDS } from "./media-pure";
 
-// Normativa (ADR-034): el PDF firmado sube directo al bucket privado con un POST prefirmado propio,
-// se confirma con HEAD + cabecera %PDF- + sha256, y sus artículos se cargan desde el JSON del
-// extractor. El lector abre el PDF por una URL prefirmada de 10 minutos.
+// Normativa (ADR-034): el PDF firmado sube directo al bucket privado y sus artículos se cargan desde el
+// JSON del extractor.
 
 export type DocumentRow = typeof document.$inferSelect;
 export type ArticleRow = typeof documentArticle.$inferSelect;
@@ -87,7 +86,6 @@ export const confirmDocumentSchema = z.object({
 
 type ConfirmDocumentInput = z.infer<typeof confirmDocumentSchema>;
 
-/** Comprueba el objeto (HEAD, cabecera %PDF-, tamaño), calcula el sha256 y registra el documento en borrador. */
 export async function confirmDocument(
   ctx: CommandContext,
   input: ConfirmDocumentInput,
@@ -96,12 +94,10 @@ export async function confirmDocument(
   if (!info || info.byteSize === null) {
     throw new DomainError(t("T-518"), "file");
   }
-  if ((info.contentType ?? "") !== DOCUMENT_CONTENT_TYPE || !sizeAllowed(info.byteSize)) {
+  const isPdf = info.contentType === DOCUMENT_CONTENT_TYPE;
+  if (!isPdf || !sizeAllowed(info.byteSize)) {
     await deleteObject(input.key);
-    throw new DomainError(
-      t(info.contentType === DOCUMENT_CONTENT_TYPE ? "T-519" : "T-501"),
-      "file",
-    );
+    throw new DomainError(t(isPdf ? "T-519" : "T-501"), "file");
   }
   const bytes = await getObject(input.key);
   if (!isPdfHeader(bytes)) {
@@ -162,7 +158,7 @@ export async function listDocuments(params: {
 }): Promise<{ rows: DocumentListRow[]; total: number }> {
   const db = getDb();
   const where = params.q ? ilike(document.title, `%${params.q}%`) : undefined;
-  const [rows, totals] = await Promise.all([
+  const [rows, [total]] = await Promise.all([
     db
       .select({ row: document, articleCount, unitCount })
       .from(document)
@@ -173,12 +169,8 @@ export async function listDocuments(params: {
     db.select({ n: count() }).from(document).where(where),
   ]);
   return {
-    rows: rows.map((item) => ({
-      ...item.row,
-      articleCount: item.articleCount,
-      unitCount: item.unitCount,
-    })),
-    total: totals[0]?.n ?? 0,
+    rows: rows.map(({ row, ...counts }) => ({ ...row, ...counts })),
+    total: total?.n ?? 0,
   };
 }
 
@@ -187,16 +179,21 @@ async function getDocument(id: string): Promise<DocumentRow | null> {
   return row ?? null;
 }
 
+async function lockDocument(ctx: CommandContext, id: string): Promise<DocumentRow> {
+  const [row] = await ctx.tx.select().from(document).where(eq(document.id, id)).for("update");
+  if (!row) {
+    throw new DomainError(t("T-032"));
+  }
+  return row;
+}
+
 async function setStatus(
   ctx: CommandContext,
   id: string,
   status: "DRAFT" | "PUBLISHED",
   expectedContentSha256?: string | null,
 ): Promise<void> {
-  const [row] = await ctx.tx.select().from(document).where(eq(document.id, id)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await lockDocument(ctx, id);
   if (expectedContentSha256 !== undefined && expectedContentSha256 !== row.contentSha256) {
     throw new DomainError(t("T-1304"));
   }
@@ -285,14 +282,7 @@ export async function replaceArticles(
   documentId: string,
   json: ArticlesJson,
 ): Promise<number> {
-  const [row] = await ctx.tx
-    .select()
-    .from(document)
-    .where(eq(document.id, documentId))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await lockDocument(ctx, documentId);
   const parsed = parseArticlesJson(
     JSON.stringify(json.format === ARTICLES_FORMAT ? { ...json, units: json.articles } : json),
   );
@@ -366,20 +356,22 @@ interface PublishedDocument {
   unitCount: number;
 }
 
+const publishedColumns = {
+  id: document.id,
+  title: document.title,
+  kind: document.kind,
+  version: document.version,
+  audience: document.audience,
+  byteSize: document.byteSize,
+  updatedAt: document.updatedAt,
+  articleCount,
+  unitCount,
+};
+
 /** Lo publicado, para el lector de Mi OE: por tipo (estatutos primero) y título. */
 export async function listPublishedDocuments(): Promise<PublishedDocument[]> {
   const rows = await getDb()
-    .select({
-      id: document.id,
-      title: document.title,
-      kind: document.kind,
-      version: document.version,
-      audience: document.audience,
-      byteSize: document.byteSize,
-      updatedAt: document.updatedAt,
-      articleCount,
-      unitCount,
-    })
+    .select(publishedColumns)
     .from(document)
     .where(eq(document.status, "PUBLISHED"))
     .orderBy(asc(document.title));
@@ -387,10 +379,7 @@ export async function listPublishedDocuments(): Promise<PublishedDocument[]> {
   return rows.sort((a, b) => (order.get(a.kind) ?? 9) - (order.get(b.kind) ?? 9));
 }
 
-/**
- * El protocolo de crisis publicado más reciente, que enlaza el semáforo rojo de un aval (ADR-197 regla
- * 2); null mientras no se haya publicado.
- */
+/** El protocolo de crisis publicado más reciente, que enlaza el semáforo rojo de un aval (ADR-197). */
 export async function findPublishedCrisisProtocol(): Promise<{ id: string; title: string } | null> {
   const [row] = await getDb()
     .select({ id: document.id, title: document.title })
@@ -406,54 +395,40 @@ interface PublishedDocumentDetail {
   articles: ArticleRow[];
 }
 
+function listArticles(documentId: string): Promise<ArticleRow[]> {
+  return getDb()
+    .select()
+    .from(documentArticle)
+    .where(eq(documentArticle.documentId, documentId))
+    .orderBy(asc(documentArticle.sortOrder));
+}
+
 /** Lectura administrativa; la ruta o el comando operativo deben autorizar ADMIN antes de usarla. */
 export async function getDocumentWithArticles(
   id: string,
 ): Promise<{ document: DocumentListRow; articles: ArticleRow[] } | null> {
-  const [row] = await getDb()
+  const [found] = await getDb()
     .select({ row: document, articleCount, unitCount })
     .from(document)
     .where(eq(document.id, id))
     .limit(1);
-  if (!row) return null;
-  const articles = await getDb()
-    .select()
-    .from(documentArticle)
-    .where(eq(documentArticle.documentId, id))
-    .orderBy(asc(documentArticle.sortOrder));
-  return {
-    document: { ...row.row, articleCount: row.articleCount, unitCount: row.unitCount },
-    articles,
-  };
+  if (!found) return null;
+  const { row, ...counts } = found;
+  return { document: { ...row, ...counts }, articles: await listArticles(id) };
 }
 
 export async function getPublishedDocumentWithArticles(
   id: string,
 ): Promise<PublishedDocumentDetail | null> {
   const [row] = await getDb()
-    .select({
-      id: document.id,
-      title: document.title,
-      kind: document.kind,
-      version: document.version,
-      audience: document.audience,
-      byteSize: document.byteSize,
-      updatedAt: document.updatedAt,
-      articleCount,
-      unitCount,
-    })
+    .select(publishedColumns)
     .from(document)
     .where(and(eq(document.id, id), eq(document.status, "PUBLISHED")))
     .limit(1);
   if (!row) {
     return null;
   }
-  const articles = await getDb()
-    .select()
-    .from(documentArticle)
-    .where(eq(documentArticle.documentId, id))
-    .orderBy(asc(documentArticle.sortOrder));
-  return { document: row, articles };
+  return { document: row, articles: await listArticles(id) };
 }
 
 interface ArticleHit {

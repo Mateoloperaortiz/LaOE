@@ -7,6 +7,7 @@ import {
 } from "@/domain-events/comms";
 import { announcementPushRequested } from "@/domain-events/content";
 import { callOpened, recognitionGranted, requestDecided } from "@/domain-events/crm";
+import type { DomainEventDefinition, EventPayload } from "@/domain-events/define";
 import { accessGrantIssued } from "@/domain-events/identity";
 import {
   badgeUnlocked,
@@ -23,10 +24,11 @@ import { type JobContext, onEvent, registerHandler } from "@/jobs/registry";
 import { purgeIfMembershipEnded } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
-import { renderHtml, renderPlain } from "@/shared/copy/render";
-import { runCampaignTick } from "./domain/campaigns";
+import { renderHtml, renderPlain, splitTitleBody } from "@/shared/copy/render";
+import { runCampaignTick } from "./domain/campaign-batch";
 import {
   emailPermanenceOutcome,
+  plainMailFooter,
   pushAccessGrantIssued,
   pushAnnouncement,
   pushBadgeUnlocked,
@@ -47,31 +49,41 @@ import { deliverSportSurfaces } from "./domain/sport-surfaces";
 import { deleteSubscriptionsFor } from "./domain/subscriptions";
 import { unlessAnonymized } from "./domain/unless-anonymized";
 
-// Handlers de comms (ADR-037, ADR-038): los correos transaccionales de la fase 5 (bienvenida T-200
-// y respuesta a una solicitud T-205), el bus de notificaciones y la limpieza al salir de la OE.
+// Handlers de comms (ADR-037, ADR-038).
 
 /**
- * Lo que un envío por push deja en el registro (ADR-118). Si a alguien con dispositivo no le llegó
- * a ninguno, es una advertencia y no dice «entregado». Las cuentas llevan el código con que
- * respondió el servicio de push (`deviceFailures`), nunca el endpoint ni las claves del
- * dispositivo.
+ * Las cuentas llevan el código con que respondió el servicio de push (`deviceFailures`), nunca el
+ * endpoint ni las claves del dispositivo (ADR-118).
  */
 function logDelivery(ctx: JobContext, stats: DeliveryStats, deliveredMessage: string): void {
-  if (stats.failed > 0 || stats.retryableDevices > 0) {
-    ctx.log.warn(stats, "push sin entregar");
-    if (stats.retryableDevices > 0) {
-      // El bus ya confirmó cada resultado y limpió los dispositivos vencidos. El poller reintenta
-      // el evento con su backoff; los éxitos y rechazos permanentes no se vuelven a enviar (ADR-144).
-      throw new Error("Push pendiente por un rechazo transitorio del servicio");
-    }
+  if (stats.failed === 0 && stats.retryableDevices === 0) {
+    ctx.log.info(stats, deliveredMessage);
     return;
   }
-  ctx.log.info(stats, deliveredMessage);
+  ctx.log.warn(stats, "push sin entregar");
+  if (stats.retryableDevices > 0) {
+    // El poller reintenta el evento con su backoff; el bus ya confirmó cada resultado, así que los
+    // éxitos y los rechazos permanentes no se vuelven a enviar (ADR-144).
+    throw new Error("Push pendiente por un rechazo transitorio del servicio");
+  }
 }
 
-// Bus de notificaciones: cualquier módulo emite `notification.requested` con destinatarios, textos,
-// URL y clave; aquí se entrega por push respetando la preferencia de cada quien. Un aviso que
-// venció en la cola no se entrega (ADR-122): lo decide el reloj del poller.
+/** El push de un evento; `push` responde `null` cuando ese evento no se le avisa a nadie. */
+function pushOnEvent<Definition extends DomainEventDefinition>(
+  definition: Definition,
+  push: (payload: EventPayload<Definition>, eventId: string) => Promise<DeliveryStats | null>,
+  deliveredMessage: string,
+): void {
+  onEvent(definition, async (payload, ctx) => {
+    const stats = await push(payload, ctx.id);
+    if (stats) {
+      logDelivery(ctx, stats, deliveredMessage);
+    }
+  });
+}
+
+// El bus: cualquier módulo emite `notification.requested`. Si el aviso ya venció lo decide el reloj del
+// poller (ADR-122).
 onEvent(notificationRequested, async (payload, ctx) => {
   const stats = await deliverNotification(payload, ctx.now);
   if (stats.expired > 0) {
@@ -85,69 +97,27 @@ onEvent(notificationRequested, async (payload, ctx) => {
   logDelivery(ctx, stats, "notificación entregada");
 });
 
-// Push por evento.
-onEvent(announcementPushRequested, async (payload, ctx) => {
-  const stats = await pushAnnouncement(payload);
-  logDelivery(ctx, stats, "push del anuncio entregado");
-});
-
-onEvent(checkinApproved, async (payload, ctx) => {
-  const stats = await pushPointsCredited(payload);
-  if (stats) {
-    logDelivery(ctx, stats, "push de puntos entregado");
-  }
-});
-
-onEvent(callOpened, async (payload, ctx) => {
-  const stats = await pushCallOpened(payload);
-  logDelivery(ctx, stats, "push de convocatoria entregado");
-});
-
+pushOnEvent(announcementPushRequested, pushAnnouncement, "push del anuncio entregado");
+pushOnEvent(checkinApproved, pushPointsCredited, "push de puntos entregado");
+pushOnEvent(callOpened, pushCallOpened, "push de convocatoria entregado");
 // La titular se entera de que se emitió un enlace para su cuenta aunque el enlace se lo hayan
 // entregado a otra persona (ADR-051, amenaza aceptada).
-onEvent(accessGrantIssued, async (payload, ctx) => {
-  const stats = await pushAccessGrantIssued(payload, ctx.id);
-  logDelivery(ctx, stats, "push del enlace de acceso entregado");
-});
+pushOnEvent(accessGrantIssued, pushAccessGrantIssued, "push del enlace de acceso entregado");
+pushOnEvent(recognitionGranted, pushRecognition, "push de reconocimiento entregado");
+pushOnEvent(challengePublished, pushChallengePublished, "push de reto publicado entregado");
+pushOnEvent(challengeCompleted, pushChallengeCompleted, "push de reto completado entregado");
+pushOnEvent(challengeRejected, pushChallengeRejected, "push de reto rechazado entregado");
+pushOnEvent(badgeUnlocked, pushBadgeUnlocked, "push de insignia entregado");
 
-onEvent(recognitionGranted, async (payload, ctx) => {
-  const stats = await pushRecognition(payload);
-  logDelivery(ctx, stats, "push de reconocimiento entregado");
-});
-
-// Gamificación (ADR-067): reto publicado a su audiencia, decisión de la entrega e insignia nueva.
-onEvent(challengePublished, async (payload, ctx) => {
-  const stats = await pushChallengePublished(payload);
-  logDelivery(ctx, stats, "push de reto publicado entregado");
-});
-
-onEvent(challengeCompleted, async (payload, ctx) => {
-  const stats = await pushChallengeCompleted(payload);
-  logDelivery(ctx, stats, "push de reto completado entregado");
-});
-
-onEvent(challengeRejected, async (payload, ctx) => {
-  const stats = await pushChallengeRejected(payload);
-  logDelivery(ctx, stats, "push de reto rechazado entregado");
-});
-
-onEvent(badgeUnlocked, async (payload, ctx) => {
-  const stats = await pushBadgeUnlocked(payload);
-  if (stats) {
-    logDelivery(ctx, stats, "push de insignia entregado");
-  }
-});
-
-// Resultado de permanencia: correo T-202 a quien cumple; una vez por término.
 onEvent(permanenceDecided, async (payload, ctx) => {
-  // «Tu semestre en la OE» se abre al cerrar la permanencia (ADR-173): el centro de avisos lo
-  // anuncia una vez por persona y semestre, con la fila por persona del cierre.
+  // «Tu semestre en la OE» se abre al cerrar la permanencia (ADR-173). La fila sin comité es la de la
+  // persona.
   if (payload.committeeId === null) {
     const [title, body] = tList("T-4964");
     await recordInbox(payload.personId, {
       kind: "ANNOUNCEMENT",
-      title: title,
-      body: body,
+      title,
+      body,
       href: "/app/semestre",
       dedupeKey: `semestre:${payload.termId}`,
     });
@@ -171,13 +141,13 @@ async function campaignTick(ctx: JobContext): Promise<void> {
 }
 
 registerHandler("comms.campaign-tick", (_payload, ctx) => campaignTick(ctx));
+onEvent(campaignStart, (_payload, ctx) => campaignTick(ctx));
 
 // El centro de avisos conserva 90 días (ADR-166).
 registerHandler("comms.prune", async (_payload, ctx) => {
   const deleted = await pruneInbox();
   ctx.log.info({ deleted }, "avisos vencidos borrados");
 });
-onEvent(campaignStart, (_payload, ctx) => campaignTick(ctx));
 
 // Al salir de la OE se borran suscripciones y preferencias (ADR-030), si la baja sigue vigente
 // cuando corre el evento: uno atrasado no se lleva las de quien volvió.
@@ -208,23 +178,10 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
   );
 });
 
-/** "Asunto · Cuerpo" del inventario de correos: la primera parte es el asunto. */
-function splitMail(
-  code: "T-200" | "T-205",
-  values: Record<string, string>,
-): {
-  subject: string;
-  body: string;
-} {
-  const [subject = "", ...rest] = t(code, values).split(" · ");
-  return { subject, body: rest.join(" · ") };
-}
-
 /**
- * El correo de un evento sale una sola vez (ADR-115). Su clave es el id de la fila del outbox, que
- * es el mismo en cada reintento del evento, más el código del texto: con el registro de `message`
- * por persona y clave, el reintento que provoca otro handler encuentra el registro y no reenvía.
- * Quien lo llama lo envuelve en `unlessAnonymized`: ese registro se borra al anonimizar (ADR-116).
+ * El correo de un evento sale una sola vez (ADR-115): su clave es el id de la fila del outbox, el mismo
+ * en cada reintento. Quien lo llama lo envuelve en `unlessAnonymized`, porque el registro que evita el
+ * reenvío se borra al anonimizar (ADR-116).
  */
 async function sendEventEmail(
   ctx: JobContext,
@@ -233,15 +190,15 @@ async function sendEventEmail(
   code: "T-200" | "T-205",
   values: Record<string, string>,
 ) {
-  const { subject, body } = splitMail(code, values);
-  const pie = t("T-208").replace("{enlace de baja si aplica}", "").trim();
+  const { title: subject, body } = splitTitleBody(t(code, values));
+  const footer = plainMailFooter();
   return sendTransactionalEmail(
     {
       personId,
       to,
       subject,
-      text: `${renderPlain(body)}\n\n${pie}`,
-      html: `<p>${renderHtml(body)}</p><p style="color:#666;font-size:12px">${renderHtml(pie)}</p>`,
+      text: `${renderPlain(body)}\n\n${footer.text}`,
+      html: `<p>${renderHtml(body)}</p>${footer.html}`,
     },
     new Date(),
     { dedupeKey: `event:${ctx.id}:${code}` },
@@ -268,16 +225,13 @@ onEvent(personAdmitted, async ({ personId, email, firstName, committees }, ctx) 
 
 onEvent(requestDecided, async (payload, ctx) => {
   const { personId, email, firstName, kindLabel, status, reason } = payload;
-  // El estado viaja como texto (ADR-084). Una decisión que este código no conozca no se le comunica
-  // a nadie como «no aprobada»: se deja constancia y no se envía nada.
+  // El estado viaja como texto (ADR-084): uno que este código no conozca no se comunica como «no
+  // aprobada».
   if (status !== "APPROVED" && status !== "REJECTED") {
     ctx.log.warn({ personId, status }, "solicitud decidida con un estado desconocido; no se avisa");
     return;
   }
   const [aprobó, noAprobó] = tList("T-1061");
-  // El correo y el push T-189: transaccional, no depende de la preferencia. Ninguno se repite en un
-  // reintento (el bus registra el push con la clave de la solicitud), y ninguno sale si la persona
-  // ya fue anonimizada.
   const delivered = await unlessAnonymized(personId, async () => {
     const receipt = await sendEventEmail(ctx, personId, email, "T-205", {
       nombre: firstName || t("T-1056"),
@@ -300,6 +254,7 @@ onEvent(requestDecided, async (payload, ctx) => {
   );
   logDelivery(ctx, delivered.stats, "push de la solicitud entregado");
 });
+
 onEvent(creativeUploadExpires, async ({ key }) => {
   await deleteObject(key);
 });

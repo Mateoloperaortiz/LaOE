@@ -178,7 +178,7 @@ ${preview}</body></html>`;
 
 export type SkipReason = "NO_EMAIL" | "OPTED_OUT" | "NO_CONSENT";
 
-const ROSTER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY"] as const;
+const ROSTER_STATUSES: readonly (string | null)[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
 interface EligibilityInput {
   email: string | null;
@@ -195,7 +195,7 @@ type Eligibility = { ok: true; address: string } | { ok: false; reason: SkipReas
  * prospectos, externos) solo con consentimiento vivo y al personal si lo tiene.
  */
 export function campaignEligibility(input: EligibilityInput): Eligibility {
-  const roster = (ROSTER_STATUSES as readonly string[]).includes(input.membershipStatus ?? "");
+  const roster = ROSTER_STATUSES.includes(input.membershipStatus);
   const address = roster ? input.email : (input.personalEmail ?? input.email);
   if (!address) {
     return { ok: false, reason: "NO_EMAIL" };
@@ -212,30 +212,17 @@ export function campaignEligibility(input: EligibilityInput): Eligibility {
 /** Por qué el lote omite a alguien justo antes de su correo (ADR-115). */
 export type SendSkipReason = SkipReason | "ANONYMIZED";
 
-interface SendEligibilityInput {
-  anonymized: boolean;
-  email: string | null;
-  personalEmail: string | null;
-  membershipStatus: string | null;
-  hasCommunicationsConsent: boolean;
-}
+type SendEligibilityInput = Omit<EligibilityInput, "emailCampaigns"> & { anonymized: boolean };
 
 type SendEligibility = { ok: true; address: string } | { ok: false; reason: SendSkipReason };
 
 /**
- * Elegibilidad al enviar: la regla con la que se congeló la audiencia, aplicada a la persona como
- * está ahora. Lo único que no se vuelve a mirar es la preferencia de campañas, que quedó congelada
- * con la audiencia. Quien se anonimizó no recibe nada, tenga los datos que tenga.
+ * La regla con la que se congeló la audiencia, aplicada a la persona como está ahora. La preferencia
+ * de campañas no se vuelve a mirar: quedó congelada con la audiencia.
  */
 export function sendEligibility(input: SendEligibilityInput): SendEligibility {
   if (input.anonymized) {
     return { ok: false, reason: "ANONYMIZED" };
   }
-  return campaignEligibility({
-    email: input.email,
-    personalEmail: input.personalEmail,
-    membershipStatus: input.membershipStatus,
-    emailCampaigns: true,
-    hasCommunicationsConsent: input.hasCommunicationsConsent,
-  });
+  return campaignEligibility({ ...input, emailCampaigns: true });
 }

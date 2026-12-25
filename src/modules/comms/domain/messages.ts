@@ -34,19 +34,22 @@ export interface MessageView {
   createdAt: Date;
 }
 
+/** Lo que la propia persona ve de cada mensaje. */
+export const messageViewColumns = {
+  id: message.id,
+  channel: message.channel,
+  kind: message.kind,
+  subject: message.subject,
+  status: message.status,
+  provider: message.provider,
+  campaignId: message.campaignId,
+  sentAt: message.sentAt,
+  createdAt: message.createdAt,
+};
+
 export async function listMessagesFor(personId: string, limit = 100): Promise<MessageView[]> {
   return getDb()
-    .select({
-      id: message.id,
-      channel: message.channel,
-      kind: message.kind,
-      subject: message.subject,
-      status: message.status,
-      provider: message.provider,
-      campaignId: message.campaignId,
-      sentAt: message.sentAt,
-      createdAt: message.createdAt,
-    })
+    .select(messageViewColumns)
     .from(message)
     .where(eq(message.personId, personId))
     .orderBy(desc(message.createdAt))
@@ -77,19 +80,7 @@ export async function recordMessage(
 ): Promise<string | null> {
   const rows = await exec
     .insert(message)
-    .values({
-      personId: input.personId,
-      channel: input.channel,
-      kind: input.kind,
-      subject: input.subject,
-      status: input.status,
-      provider: input.provider,
-      providerId: input.providerId ?? null,
-      error: input.error ?? null,
-      dedupeKey: input.dedupeKey ?? null,
-      campaignId: input.campaignId ?? null,
-      sentAt: input.sentAt ?? null,
-    })
+    .values(input)
     .onConflictDoNothing()
     .returning({ id: message.id });
   return rows[0]?.id ?? null;
@@ -260,7 +251,7 @@ export async function listMessages(
   if (params.campaignId) {
     conditions.push(eq(message.campaignId, params.campaignId));
   }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db

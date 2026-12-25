@@ -33,6 +33,30 @@ import {
 
 // Recursos del admin de Contenido (ADR-017, ADR-033).
 
+const titleField: FieldDefinition = {
+  name: "title",
+  label: t("T-335"),
+  type: "text",
+  required: true,
+};
+
+const audienceField: FieldDefinition = {
+  name: "audience",
+  label: t("T-338"),
+  type: "select",
+  required: true,
+  options: audienceOptions,
+};
+
+const bodyField = (rows: number): FieldDefinition => ({
+  name: "body",
+  label: t("T-336"),
+  type: "textarea",
+  textVariant: "code",
+  rows,
+  help: t("T-337"),
+});
+
 // Páginas fijas (La OE, Unirse, Privacidad y las que se creen).
 
 const [pagesPlural, pagesSingular] = tList("T-330");
@@ -46,23 +70,10 @@ const pageFields: FieldDefinition[] = [
     lockedOnEdit: true,
     placeholder: "la-oe",
   },
-  { name: "title", label: t("T-335"), type: "text", required: true },
-  {
-    name: "body",
-    label: t("T-336"),
-    type: "textarea",
-    textVariant: "code",
-    rows: 18,
-    help: t("T-337"),
-  },
+  titleField,
+  bodyField(18),
   { name: "status", label: t("T-279"), type: "select", required: true, options: statusOptions },
-  {
-    name: "audience",
-    label: t("T-338"),
-    type: "select",
-    required: true,
-    options: audienceOptions,
-  },
+  audienceField,
 ];
 
 export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
@@ -119,22 +130,9 @@ const [carteleraPlural, carteleraSingular] = tList("T-331");
 const [pushNone, pushSending, pushSent] = tList("T-1114");
 
 const announcementFields: FieldDefinition[] = [
-  { name: "title", label: t("T-335"), type: "text", required: true },
-  {
-    name: "body",
-    label: t("T-336"),
-    type: "textarea",
-    textVariant: "code",
-    rows: 12,
-    help: t("T-337"),
-  },
-  {
-    name: "audience",
-    label: t("T-338"),
-    type: "select",
-    required: true,
-    options: audienceOptions,
-  },
+  titleField,
+  bodyField(12),
+  audienceField,
   { name: "pinned", label: t("T-340"), type: "checkbox" },
 ];
 

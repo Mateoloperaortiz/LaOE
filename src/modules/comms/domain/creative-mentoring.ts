@@ -34,7 +34,6 @@ export async function marketingAttribution(
   };
 }
 
-// La posición depende de cuándo se publicó.
 // Se cuenta por persona y comité, no por nombramiento: pasar de titular a codirección en el mismo
 // comité abre otro nombramiento y no reinicia las tres primeras.
 function rankedFeed(exec: Executor, termId: string) {
@@ -105,10 +104,7 @@ async function notifyMentoring(
   });
 }
 
-/**
- * Registrar la publicación de una pieza del feed avisa al CCM y a la dirección de Mercadeo cuando
- * es una de sus tres primeras del semestre (ADR-203). Corre en la transacción del registro.
- */
+/** Avisa cuando la pieza es una de las tres primeras del semestre (ADR-203). */
 export async function notifyPublishedForMentoring(ctx: CommandContext, pieceId: string) {
   const [piece] = await ctx.tx
     .select({ termId: creativeApproval.marketingTermId })
@@ -148,7 +144,7 @@ export async function creativeMentoringFor(personId: string, now = new Date()) {
   const people = await getPeopleByIds([
     ...new Set(
       [...rows.map((row) => row.directorId), ...notes.map((row) => row.authorId)].filter(
-        (id): id is string => id !== null,
+        (id) => id !== null,
       ),
     ),
   ]);

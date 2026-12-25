@@ -9,8 +9,8 @@ import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 const FALLBACK = t("T-363");
 const UPLOADERS = [
   "src/modules/people/components/PhotoUploader.tsx",
-  "src/modules/content/components/MediaUploader.tsx",
-  "src/modules/content/components/DocumentUploader.tsx",
+  // La subida que comparten `MediaUploader` y `DocumentUploader`.
+  "src/modules/content/components/UploadForm.tsx",
   "src/modules/people/components/RosterUploader.tsx",
 ];
 
@@ -34,7 +34,7 @@ describe("el texto de una subida que falló", () => {
     expect(uploadErrorMessage(reason, FALLBACK)).toBe("El archivo pesa más de 5 MB.");
   });
 
-  it("los cuatro subidores pasan sus fallos por ahí", () => {
+  it("todos los subidores pasan sus fallos por ahí", () => {
     for (const path of UPLOADERS) {
       const source = readFileSync(path, "utf8");
       expect(source, path).not.toContain("error.message");

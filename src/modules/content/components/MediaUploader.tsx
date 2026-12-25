@@ -1,28 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
-import { FilePicker, type FilePickerLabels } from "@/shared/ui/FilePicker";
+import { FilePicker } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
-import { uploadErrorMessage } from "@/shared/ui/upload-error";
+import { UploadForm, type UploadLabels, useUpload } from "./UploadForm";
 
-// Subida directa al bucket (ADR-022) por `uploadToBucket` (ADR-121): presign → POST al bucket →
-// confirm. Los bytes no pasan por la app.
-
-type Labels = FilePickerLabels & {
+type Labels = UploadLabels & {
   button: string;
-  help: string;
-  uploading: string; // con {nombre}
-  done: string;
-  errorType: string;
-  errorSize: string;
-  errorUpload: string;
   visibility: string;
   visibilityOptions: [string, string]; // [pública, privada]
-  errorFile: string;
 };
 
 type Props = {
@@ -33,41 +22,19 @@ type Props = {
   successHref: string;
 };
 
-type State =
-  | { kind: "idle" }
-  | { kind: "uploading"; name: string }
-  | { kind: "done" }
-  | { kind: "error"; message: string };
-
 export function MediaUploader({ allowedTypes, minBytes, maxBytes, labels, successHref }: Props) {
   const router = useRouter();
   const inputId = useId();
   const visibilityId = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const uploading = useRef(false);
-  const [file, setFile] = useState<File | null>(null);
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
-  const [state, setState] = useState<State>({ kind: "idle" });
 
-  function choose(next: File | null) {
-    setFile(next);
-    setState({ kind: "idle" });
-  }
-
-  async function upload(file: File) {
-    if (uploading.current) return;
-    if (!allowedTypes.includes(file.type)) {
-      setState({ kind: "error", message: labels.errorType });
-      return;
-    }
-    if (file.size < minBytes || file.size > maxBytes) {
-      setState({ kind: "error", message: labels.errorSize });
-      return;
-    }
-    uploading.current = true;
-    setState({ kind: "uploading", name: file.name });
-    try {
-      await uploadToBucket(file, {
+  const upload = useUpload({
+    labels,
+    minBytes,
+    maxBytes,
+    problem: (file) => (allowedTypes.includes(file.type) ? null : labels.errorType),
+    send: (file) =>
+      uploadToBucket(file, {
         presign: {
           url: "/api/media/presign",
           body: {
@@ -78,87 +45,56 @@ export function MediaUploader({ allowedTypes, minBytes, maxBytes, labels, succes
           },
         },
         confirm: { url: "/api/media/confirm", body: { filename: file.name, visibility } },
-      });
-      setState({ kind: "done" });
-      if (input.current) input.current.value = "";
-      setFile(null);
+      }),
+    onDone(_result, clear) {
+      clear();
       router.push(successHref, {
         scroll: !preservePageScroll(successHref, window.location.pathname, window.location.origin),
       });
       router.refresh();
       // Las variantes las genera el outbox en segundos: se vuelve a leer el listado.
       setTimeout(() => router.refresh(), 4_000);
-    } catch (error) {
-      setState({
-        kind: "error",
-        message: uploadErrorMessage(error, labels.errorUpload),
-      });
-    } finally {
-      uploading.current = false;
-    }
-  }
+    },
+  });
 
   return (
-    <ActionForm
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (file) void upload(file);
-        else setState({ kind: "error", message: labels.errorFile });
-      }}
-      className="admin-upload flex min-w-0 flex-col gap-5"
-      aria-busy={state.kind === "uploading"}
+    <UploadForm
+      upload={upload}
+      labels={labels}
+      helpId={`${inputId}-help`}
+      fieldsClass="flex min-w-0 flex-col gap-4"
     >
-      <p id={`${inputId}-help`} className="text-sm text-tinta-suave">
-        {labels.help}
-      </p>
-      <fieldset
-        disabled={state.kind === "uploading" || state.kind === "done"}
-        className="flex min-w-0 flex-col gap-4"
-      >
-        <div className="flex min-w-0 flex-col gap-2">
-          <FilePicker
-            id={inputId}
-            label={labels.button}
-            labels={labels}
-            file={file}
-            onChange={choose}
-            inputRef={input}
-            accept={allowedTypes.join(",")}
-            aria-describedby={`${inputId}-help`}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={visibilityId} className="eyebrow text-xs">
-            {labels.visibility}
-          </label>
-          <select
-            id={visibilityId}
-            value={visibility}
-            onChange={(event) =>
-              setVisibility(event.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")
-            }
-            className={controlClass}
-          >
-            <option value="PUBLIC">{labels.visibilityOptions[0]}</option>
-            <option value="PRIVATE">{labels.visibilityOptions[1]}</option>
-          </select>
-        </div>
-        <button type="submit" className="boton-calido self-start">
-          {labels.button}
-        </button>
-      </fieldset>
-      <output className="block text-sm font-semibold" aria-live="polite">
-        {state.kind === "uploading" ? labels.uploading.replace("{nombre}", state.name) : null}
-        {state.kind === "done" ? labels.done : null}
-        {state.kind === "error" ? (
-          <span
-            role="alert"
-            className="inline-block rounded-lg bg-oe-orange px-2 py-1 text-oe-navy"
-          >
-            {state.message}
-          </span>
-        ) : null}
-      </output>
-    </ActionForm>
+      <div className="flex min-w-0 flex-col gap-2">
+        <FilePicker
+          id={inputId}
+          label={labels.button}
+          labels={labels}
+          file={upload.file}
+          onChange={upload.choose}
+          inputRef={upload.input}
+          accept={allowedTypes.join(",")}
+          aria-describedby={`${inputId}-help`}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={visibilityId} className="eyebrow text-xs">
+          {labels.visibility}
+        </label>
+        <select
+          id={visibilityId}
+          value={visibility}
+          onChange={(event) =>
+            setVisibility(event.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")
+          }
+          className={controlClass}
+        >
+          <option value="PUBLIC">{labels.visibilityOptions[0]}</option>
+          <option value="PRIVATE">{labels.visibilityOptions[1]}</option>
+        </select>
+      </div>
+      <button type="submit" className="boton-calido self-start">
+        {labels.button}
+      </button>
+    </UploadForm>
   );
 }

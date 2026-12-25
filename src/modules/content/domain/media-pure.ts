@@ -56,10 +56,8 @@ function scopeBy(scope: unknown): UploadScope["by"] | null {
 }
 
 /**
- * Qué se puede confirmar con esa clave: el propósito, o null si no se confirma. Decide la clave y
- * no lo que se declara. El propósito declarado tiene que coincidir con el prefijo; una foto solo la
- * confirma su dueña, sea quien sea; lo demás es un medio y pide el alcance de ADMIN. Un alcance o
- * un propósito que falta o no se reconoce no confirma nada.
+ * Qué se puede confirmar con esa clave, o null. Decide la clave y no lo que se declara: una foto solo la
+ * confirma su dueña, sea quien sea; lo demás es un medio y pide el alcance de ADMIN.
  */
 export function confirmablePurpose(input: {
   key: string;
@@ -87,12 +85,17 @@ export function isAllowedSize(byteSize: number, maxBytes = MEDIA_MAX_BYTES): boo
   return Number.isInteger(byteSize) && byteSize >= MEDIA_MIN_BYTES && byteSize <= maxBytes;
 }
 
-/** `uploads/AAAA/MM/<id>.<ext>`, con el mes de la subida en UTC. */
-export function uploadKey(contentType: string, id: string, now = new Date()): string {
+function extensionOf(contentType: string): string {
   const ext = MEDIA_TYPES[contentType];
   if (!ext) {
     throw new Error(`Tipo no permitido: ${contentType}`);
   }
+  return ext;
+}
+
+/** `uploads/AAAA/MM/<id>.<ext>`, con el mes de la subida en UTC. */
+export function uploadKey(contentType: string, id: string, now = new Date()): string {
+  const ext = extensionOf(contentType);
   const year = now.getUTCFullYear();
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   return `${UPLOAD_KEY_PREFIX}${year}/${month}/${id}.${ext}`;
@@ -100,11 +103,7 @@ export function uploadKey(contentType: string, id: string, now = new Date()): st
 
 /** `photos/<personId>/<id>.<ext>`: la foto propia, siempre privada. */
 export function photoKey(personId: string, contentType: string, id: string): string {
-  const ext = MEDIA_TYPES[contentType];
-  if (!ext) {
-    throw new Error(`Tipo no permitido: ${contentType}`);
-  }
-  return `${PHOTO_KEY_PREFIX}${personId}/${id}.${ext}`;
+  return `${photoPrefix(personId)}${id}.${extensionOf(contentType)}`;
 }
 
 /** `photos/<personId>/`: bajo este prefijo está toda foto propia de la persona, y nada más. */
@@ -121,10 +120,7 @@ export function variantName(width: number): string {
   return `w${width}`;
 }
 
-/**
- * Clave de deduplicación de `media.process` (ADR-114): un medio no tiene dos procesos pendientes.
- * La usan la confirmación y el relleno; si no fuera la misma, el relleno duplicaría trabajo.
- */
+/** La misma en la confirmación y en el relleno: un medio no tiene dos procesos pendientes (ADR-114). */
 export function mediaProcessDedupeKey(assetId: string): string {
   return `media.process:${assetId}`;
 }
@@ -136,30 +132,22 @@ export function variantWidthsFor(originalWidth: number): number[] {
 
 /**
  * Lado más largo de la variante completa, en píxeles. Es el de una evidencia de reto, a propósito:
- * codificar la completa no pide más memoria que la que ya pedía una evidencia. Codificar entera una
- * imagen de las que el decodificador admite pide varias veces ese techo. La imagen que no pasa de
- * este lado sale entera, porque nunca se agranda.
+ * codificar entera una imagen de las que el decodificador admite pide varias veces esa memoria.
  */
 export const FULL_VARIANT_MAX_SIDE = 2560;
 
-/** Clave determinista de la variante completa, como las de ancho: procesar de nuevo la sobrescribe. */
 export function fullVariantKey(assetId: string): string {
   return `variants/${assetId}/${FULL_VARIANT}.webp`;
 }
 
-/**
- * Las claves de variante que el proceso de un medio puede haber escrito: son deterministas, así que se
- * conocen sin su fila (cada ancho de la escalera y la completa).
- */
+/** Las claves de variante que el proceso de un medio puede haber escrito, se conozca o no su fila. */
 export function variantKeysFor(assetId: string): string[] {
   return [...VARIANT_WIDTHS.map((width) => variantKey(assetId, width)), fullVariantKey(assetId)];
 }
 
 /**
- * Todo lo que un medio puede tener en el bucket, sin repetir: el original, las variantes que su
- * fila registra y las de clave determinista (cada ancho de la escalera y la completa). Estas
- * últimas pueden existir sin estar en la fila, si el proceso se cayó después de escribirlas; quien
- * borra un medio las borra todas (ADR-116).
+ * Todo lo que un medio puede tener en el bucket, sin repetir (ADR-116). Las variantes de clave
+ * determinista pueden existir sin estar en la fila, si el proceso se cayó después de escribirlas.
  */
 export function mediaObjectKeys(asset: {
   id: string;
@@ -175,31 +163,20 @@ export function mediaObjectKeys(asset: {
   ];
 }
 
-/**
- * La variante completa de un medio, o null si no la tiene. Es la única lectura de «tiene la completa»
- * y dice lo mismo que la consulta del relleno: una completa anotada en nulo no es una variante, y ese
- * medio se sigue sirviendo desde su original.
- */
-function fullVariantOf(variants: MediaVariants): MediaVariant | null {
-  return variants[FULL_VARIANT] ?? null;
-}
-
-/** Lo que pregunta quien procesa; quien entrega (`pickVariant`) lee la misma. */
+/** Una completa anotada en nulo no es una variante: así la cuenta también la consulta del relleno. */
 export function hasFullVariant(variants: MediaVariants): boolean {
-  return fullVariantOf(variants) !== null;
+  return Boolean(variants[FULL_VARIANT]);
 }
 
 /**
- * Qué variante se entrega. De las de ancho, la más grande que no supere el ancho pedido y, si todas
- * lo superan, la más chica. Sin ancho pedido o sin variantes de ancho, la completa. Devuelve null
- * solo para un medio que todavía no tiene la completa: es el único que se sirve desde su original,
- * mientras el relleno no lo alcance.
+ * De las de ancho, la más grande que no supere el pedido y, si todas lo superan, la más chica. Sin ancho
+ * pedido o sin variantes de ancho, la completa; null si el medio todavía no la tiene.
  */
 export function pickVariant(
   variants: MediaVariants,
   requestedWidth: number | null,
 ): MediaVariant | null {
-  const full = fullVariantOf(variants);
+  const full = variants[FULL_VARIANT] ?? null;
   const ladder = widthVariants(variants);
   if (requestedWidth === null || ladder.length === 0) {
     return full;
