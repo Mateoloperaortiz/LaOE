@@ -5,21 +5,16 @@ import { ContactItem, publicContacts } from "./_ui/ContactItem";
 import { PublicHeader } from "./_ui/PublicHeader";
 import "./portal.css";
 
-// A dónde lleva cada nombre de la navegación (T-038).
-const PATHS: Record<string, string> = {
-  Inicio: "/",
-  "La OE": "/la-oe",
-  Cartelera: "/cartelera",
-  Eventos: "/eventos",
-  Comités: "/comites",
-  Unirse: "/unirse",
-};
-
 export default function PublicLayout({ children }: LayoutProps<"/">) {
-  const destinations = tList("T-038").flatMap((name) => {
-    const href = PATHS[name];
-    return href ? [{ name, href }] : [];
-  });
+  const [home, about, announcements, events, committees, join] = tList("T-038");
+  const destinations = [
+    { name: home, href: "/" },
+    { name: about, href: "/la-oe" },
+    { name: announcements, href: "/cartelera" },
+    { name: events, href: "/eventos" },
+    { name: committees, href: "/comites" },
+    { name: join, href: "/unirse" },
+  ];
   return (
     // El portal es capa de marca (ADR-158): conserva la línea gráfica del manual y lo declara.
     <div className="portal-shell" data-capa="marca">
