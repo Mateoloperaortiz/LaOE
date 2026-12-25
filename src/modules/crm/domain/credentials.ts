@@ -177,7 +177,7 @@ export async function getPublicCredential(publicId: string): Promise<PublicCrede
   if (!row) return null;
   const people = await getPeopleByIds([row.personId]);
   return {
-    personName: people.get(row.personId)?.fullName?.trim() ?? "",
+    personName: people.get(row.personId)?.fullName.trim() ?? "",
     title: row.title,
     termCode: row.termCode,
     publishedAt: row.publishedAt,

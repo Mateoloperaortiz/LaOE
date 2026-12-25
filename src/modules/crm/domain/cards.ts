@@ -186,15 +186,15 @@ export async function listCardsByOrganization(organizationId: string): Promise<C
   return decorate(rows);
 }
 
+export interface BoardSummary {
+  pipelineId: string;
+  name: string;
+  kind: string;
+  stages: Array<{ name: string; open: number }>;
+}
+
 /** Tarjetas abiertas por pipeline y etapa (tablero del admin). */
-export async function listBoardSummaries(): Promise<
-  Array<{
-    pipelineId: string;
-    name: string;
-    kind: string;
-    stages: Array<{ name: string; open: number }>;
-  }>
-> {
+export async function listBoardSummaries(): Promise<BoardSummary[]> {
   const db = getDb();
   const [pipelines, stages, rows] = await Promise.all([
     db.select().from(pipeline).where(eq(pipeline.isArchived, false)).orderBy(asc(pipeline.name)),

@@ -8,11 +8,9 @@ import { DomainError } from "@/shared/lib/errors";
 import { institutionalDirectoryEntry, organization, organizationContact } from "../schema";
 import { createExternalContact, createOrganization, externalContactSchema } from "./organizations";
 
-// El directorio institucional (ADR-197): las personas de la universidad con las que trabaja la OE,
-// sobre las organizaciones «Unidad EAFIT» del CRM y sus contactos. Lo edita la Presidencia y lo ve
-// toda la OE en Mi OE. Solo lleva datos de trabajo: nombre, cargo, dependencia, funciones y qué
-// solicitudes atiende; nunca el correo ni el teléfono. La foto, solo con la autorización de la
-// persona.
+// El directorio institucional (ADR-197): las organizaciones «Unidad EAFIT» del CRM y sus contactos.
+// Lo edita la Presidencia y lo ve toda la OE en Mi OE. Solo lleva datos de trabajo, nunca el correo
+// ni el teléfono; la foto, solo con la autorización de la persona.
 
 const guard = (index: number) => tList("T-5143")[index] ?? "";
 

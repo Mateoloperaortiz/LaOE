@@ -50,10 +50,9 @@ const STAGE_CODES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as const;
 const PERMISSION_CODES = ["ADMIN", "COMMITTEE_LEADER", "BOARD"] as const;
 const DECISION_KINDS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 
-// Los campos de un evento de persona. T-427 trae once piezas (también da las columnas de Personas)
-// y los campos son ocho: no es un par uno a uno y no entra a `tLabels` (ADR-126). Cada campo lee su
-// posición escrita, que la tupla de `tList` cuida: con una pieza de menos no compila. Sin
-// prototipo, como el `Record` de `tLabels`: un campo que no está acá cae al respaldo de `label`.
+// T-427 trae once piezas y los campos de un evento de persona son ocho: no es un par uno a uno y no
+// entra a `tLabels` (ADR-126). Sin prototipo, como el `Record` de `tLabels`: un campo que no está acá
+// cae al respaldo de `label`.
 function fieldLabels(): Readonly<Record<string, string>> {
   const [firstName, lastName, email, preferredName, phone, personalEmail, program, kind] =
     tList("T-427");
@@ -149,10 +148,13 @@ onEvent(personAnonymized, async ({ personId }, ctx) => {
 });
 
 // Las tareas que abre el sistema pasan por `openTaskForReason` (ADR-115): una sola abierta por
-// motivo y sujeto, auditada a nombre del sistema. El handler solo dice el motivo, el título y el
-// plazo.
+// motivo y sujeto, auditada a nombre del sistema.
 
-// La solicitud de eliminación (ADR-034): una tarea sin asignar que ven todos los
+async function fullNameOf(personId: string): Promise<string> {
+  const people = await getPeopleByIds([personId]);
+  return people.get(personId)?.fullName.trim() ?? "";
+}
+
 onEvent(inventoryIncidentReferred, async ({ incidentId, personId, actorId }, ctx) => {
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: { type: "INVENTORY_INCIDENT", incidentId, personId },
@@ -164,13 +166,13 @@ onEvent(inventoryIncidentReferred, async ({ incidentId, personId, actorId }, ctx
   ctx.log.info({ incidentId, ...opened }, "revisión de novedad de inventario");
 });
 
-// La solicitud de eliminación: una tarea sin asignar que ven todos los ADMIN, con vencimiento a
+// La solicitud de eliminación (ADR-034): una tarea sin asignar que ven todos los ADMIN, con vencimiento a
 // `privacy.deletionDays` días hábiles.
 onEvent(personDeletionRequested, async ({ personId }, ctx) => {
-  const people = await getPeopleByIds([personId]);
+  const nombre = await fullNameOf(personId);
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: { type: "DELETION_REQUEST", personId },
-    title: t("T-464", { nombre: people.get(personId)?.fullName?.trim() ?? "" }),
+    title: t("T-464", { nombre }),
     assigneeId: null,
     due: { businessDays: "privacy.deletionDays" },
     requestedById: personId,
@@ -182,10 +184,7 @@ onEvent(personDeletionRequested, async ({ personId }, ctx) => {
 // vencimiento de las solicitudes, una por persona y comité. La pertenencia no se toca: GH decide desde
 // la Persona 360.
 onEvent(committeeRemovalRequested, async (event, ctx) => {
-  const [people, committees] = await Promise.all([
-    getPeopleByIds([event.personId]),
-    listAllCommittees(),
-  ]);
+  const [nombre, committees] = await Promise.all([fullNameOf(event.personId), listAllCommittees()]);
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: {
       type: "COMMITTEE_REMOVAL",
@@ -193,7 +192,7 @@ onEvent(committeeRemovalRequested, async (event, ctx) => {
       committeeId: event.committeeId,
     },
     title: t("T-2170", {
-      nombre: people.get(event.personId)?.fullName?.trim() ?? "",
+      nombre,
       comité: committees.find((item) => item.id === event.committeeId)?.name ?? "",
       motivo: event.reason || "—",
     }),
@@ -208,11 +207,11 @@ onEvent(committeeRemovalRequested, async (event, ctx) => {
 // GH con el vencimiento de las solicitudes, una por persona y convocatoria, con el motivo que dio
 // permanence. La inscripción no se toca: GH decide qué hacer con ella.
 onEvent(groupAdmissionFailed, async (event, ctx) => {
-  const people = await getPeopleByIds([event.personId]);
+  const nombre = await fullNameOf(event.personId);
   const opened = await openTaskForReasonAs(SYSTEM_ACTOR, {
     reason: { type: "GROUP_ADMISSION_FAILED", personId: event.personId, callId: event.callId },
     title: t("T-3217", {
-      nombre: people.get(event.personId)?.fullName?.trim() ?? "",
+      nombre,
       convocatoria: event.callTitle,
       motivo: event.reason,
     }),
@@ -266,14 +265,15 @@ onEvent(termSuccessorMissing, async ({ next, endsOn }, ctx) => {
 // Una respuesta con la acción "entrar al pipeline" crea su tarjeta (ADR-037); idempotente por
 // `card_submission_unique`, así que procesar dos veces el mismo evento no duplica.
 onEvent(submissionReceived, async ({ submissionId, personId, actorId, actions }, ctx) => {
-  if (!actions.pipelineId || !personId) {
+  const { pipelineId } = actions;
+  if (!pipelineId || !personId) {
     return;
   }
   const who = await getPersonRecord(personId);
   // Un trabajo no tiene request: actúa a nombre de quien envió la respuesta, sin IP.
   const result = await runCommand(actorId ? { personId: actorId, ip: null } : SYSTEM_ACTOR, (tx) =>
     createCardFromSubmission(tx, {
-      pipelineId: actions.pipelineId ?? "",
+      pipelineId,
       submissionId,
       personId,
       personStage: who?.stage ?? null,

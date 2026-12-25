@@ -59,6 +59,14 @@ import {
   taskInputSchema,
 } from "./domain/tasks";
 
+/** Las opciones de un selector con la etiqueta de cada valor. */
+function optionsOf<Value extends string>(
+  values: readonly Value[],
+  labels: Readonly<Partial<Record<Value, string>>>,
+) {
+  return values.map((value) => ({ value, label: labels[value] ?? value }));
+}
+
 // Recurso "Tareas" del admin kit (ADR-017): las de la persona se crean desde la Persona 360.
 
 const [plural, singular] = tList("T-423");
@@ -93,6 +101,33 @@ async function fields(): Promise<FieldDefinition[]> {
       ],
     },
   ];
+}
+
+/** La tarea sobre la membresía de alguien lleva a esa pestaña de su ficha. */
+function membershipCell(row: TaskRow, text: string) {
+  return row.personId ? { text, href: `/admin/personas/${row.personId}?pestana=membresia` } : text;
+}
+
+function taskKindCell(row: TaskRow) {
+  switch (row.kind) {
+    case "INVENTORY_INCIDENT":
+      return row.inventoryIncidentId
+        ? {
+            text: t("T-4501"),
+            href: `/admin/inventario?incidencia=${encodeURIComponent(row.inventoryIncidentId)}&persona=${encodeURIComponent(row.personId ?? "")}`,
+          }
+        : t("T-4501");
+    case "REQUEST":
+      return { text: t("T-1013"), href: `/admin/solicitudes?tarea=${row.id}` };
+    case "COMMITTEE_REMOVAL":
+      return membershipCell(row, retiroComite);
+    case "LEAVE_EXPIRED":
+      return membershipCell(row, licenciaVencida);
+    case "DELETION_REQUEST":
+      return eliminacion;
+    default:
+      return general;
+  }
 }
 
 export const tasksResource: ResourceDefinition<TaskRow, TaskInput> = {
@@ -130,28 +165,7 @@ export const tasksResource: ResourceDefinition<TaskRow, TaskInput> = {
     {
       key: "kind",
       label: tipo,
-      render: (row) =>
-        row.kind === "INVENTORY_INCIDENT"
-          ? row.inventoryIncidentId
-            ? {
-                text: t("T-4501"),
-                href: `/admin/inventario?incidencia=${encodeURIComponent(row.inventoryIncidentId)}&persona=${encodeURIComponent(row.personId ?? "")}`,
-              }
-            : t("T-4501")
-          : row.kind === "REQUEST"
-            ? { text: t("T-1013"), href: `/admin/solicitudes?tarea=${row.id}` }
-            : row.kind === "COMMITTEE_REMOVAL" || row.kind === "LEAVE_EXPIRED"
-              ? row.personId
-                ? {
-                    text: row.kind === "LEAVE_EXPIRED" ? licenciaVencida : retiroComite,
-                    href: `/admin/personas/${row.personId}?pestana=membresia`,
-                  }
-                : row.kind === "LEAVE_EXPIRED"
-                  ? licenciaVencida
-                  : retiroComite
-              : row.kind === "DELETION_REQUEST"
-                ? eliminacion
-                : general,
+      render: taskKindCell,
     },
   ],
   filters: [
@@ -218,10 +232,7 @@ export const tasksResource: ResourceDefinition<TaskRow, TaskInput> = {
 const [orgSingular, orgPlural] = tList("T-947");
 const [orgNombre, orgTipo, orgSitio, orgNotas, orgContactos, orgEtiquetas] = tList("T-948");
 const orgKindLabels = tLabels("T-949", ORGANIZATION_KINDS);
-const kindOptions = ORGANIZATION_KINDS.map((value) => ({
-  value,
-  label: orgKindLabels[value] ?? value,
-}));
+const kindOptions = optionsOf(ORGANIZATION_KINDS, orgKindLabels);
 
 export const organizationsResource: ResourceDefinition<OrganizationListRow, OrganizationInput> = {
   key: "organizaciones",
@@ -295,10 +306,7 @@ const [pipeNombre, pipeTipo, pipeArchivado, pipeAbiertas, pipeTablero] = tList("
 const pipeKindLabels = tLabels("T-964", PIPELINE_KINDS);
 const [archivar, desarchivar] = tList("T-969");
 const [si, no] = tList("T-1058");
-const pipeKindOptions = PIPELINE_KINDS.map((value) => ({
-  value,
-  label: pipeKindLabels[value] ?? value,
-}));
+const pipeKindOptions = optionsOf(PIPELINE_KINDS, pipeKindLabels);
 
 export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInput> = {
   key: "pipelines",
@@ -318,10 +326,7 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
     {
       key: "archived",
       label: pipeArchivado,
-      render: (row) =>
-        row.isArchived
-          ? { text: si, badge: "paper" as const }
-          : { text: no, badge: "sky" as const },
+      render: (row) => (row.isArchived ? { text: si, badge: "paper" } : { text: no, badge: "sky" }),
     },
     { key: "open", label: pipeAbiertas, render: (row) => row.openCards },
     {
@@ -403,14 +408,7 @@ const selectionLabels = tLabels("T-1018", CALL_SELECTIONS);
 const callStatusLabels = tLabels("T-1019", CALL_STATUSES);
 const [cAbrir, cCerrar] = tList("T-1020");
 
-function callStatusCell(status: CallListRow["status"]) {
-  const label = callStatusLabels[status] ?? status;
-  return status === "OPEN"
-    ? { text: label, badge: "amarillo" as const }
-    : status === "CLOSED"
-      ? { text: label, badge: "paper" as const }
-      : { text: label, badge: "sky" as const };
-}
+const CALL_STATUS_BADGES = { DRAFT: "sky", OPEN: "amarillo", CLOSED: "paper" } as const;
 
 async function callFields(): Promise<FieldDefinition[]> {
   const [terms, forms] = await Promise.all([listAllTerms(), listFormOptions()]);
@@ -449,20 +447,14 @@ async function callFields(): Promise<FieldDefinition[]> {
       label: cSeleccion,
       type: "select",
       required: true,
-      options: CALL_SELECTIONS.map((value) => ({
-        value,
-        label: selectionLabels[value] ?? value,
-      })),
+      options: optionsOf(CALL_SELECTIONS, selectionLabels),
     },
     {
       name: "status",
       label: cEstado,
       type: "select",
       required: true,
-      options: CALL_STATUSES.map((value) => ({
-        value,
-        label: callStatusLabels[value] ?? value,
-      })),
+      options: optionsOf(CALL_STATUSES, callStatusLabels),
     },
   ];
 }
@@ -492,17 +484,21 @@ export const callsResource: ResourceDefinition<CallListRow, CallInput> = {
       label: cSeleccion,
       render: (row) => selectionLabels[row.selection] ?? row.selection,
     },
-    { key: "status", label: cEstado, render: (row) => callStatusCell(row.status) },
+    {
+      key: "status",
+      label: cEstado,
+      render: (row) => ({
+        text: callStatusLabels[row.status] ?? row.status,
+        badge: CALL_STATUS_BADGES[row.status],
+      }),
+    },
     { key: "entries", label: cInscritos, render: (row) => row.entries },
   ],
   filters: [
     {
       key: "status",
       label: cEstado,
-      options: CALL_STATUSES.map((value) => ({
-        value,
-        label: callStatusLabels[value] ?? value,
-      })),
+      options: optionsOf(CALL_STATUSES, callStatusLabels),
     },
     { key: "groupId", label: cGrupo, options: [] },
   ],
@@ -617,17 +613,14 @@ export const opportunitiesResource: ResourceDefinition<OpportunityRow, Opportuni
         label: oportunidadTipo,
         type: "select",
         required: true,
-        options: OPPORTUNITY_KINDS.map((value) => ({ value, label: opportunityKindLabels[value] })),
+        options: optionsOf(OPPORTUNITY_KINDS, opportunityKindLabels),
       },
       {
         name: "audience",
         label: oportunidadPublico,
         type: "select",
         required: true,
-        options: OPPORTUNITY_AUDIENCES.map((value) => ({
-          value,
-          label: opportunityAudienceLabels[value],
-        })),
+        options: optionsOf(OPPORTUNITY_AUDIENCES, opportunityAudienceLabels),
       },
       { name: "title", label: oportunidadTitulo, type: "text", required: true },
       {

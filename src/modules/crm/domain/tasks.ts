@@ -86,7 +86,7 @@ async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow
   const organizations = await organizationNames(
     rows.flatMap((row) => (row.organizationId ? [row.organizationId] : [])),
   );
-  const name = (id: string | null) => (id ? (people.get(id)?.fullName?.trim() ?? null) : null);
+  const name = (id: string | null) => (id ? (people.get(id)?.fullName.trim() ?? null) : null);
   return rows.map((row) => ({
     id: row.id,
     title: row.title,

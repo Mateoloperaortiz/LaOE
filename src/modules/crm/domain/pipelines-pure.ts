@@ -27,11 +27,7 @@ export function templateStages(kind: PipelineKind, names: string[]): StageTempla
   }));
 }
 
-/**
- * `closedAt` de una tarjeta según su etapa: la fecha si la etapa es ganada o perdida; nulo si es
- * abierta. Vale al mover la tarjeta y al reconciliar las que ya estaban en una etapa que cambió de
- * marca (ADR-118).
- */
+/** `closedAt` de una tarjeta según su etapa: la fecha si es ganada o perdida, nulo si es abierta (ADR-118). */
 export function closedAtForStage(
   stage: { isWon: boolean; isLost: boolean },
   now = new Date(),

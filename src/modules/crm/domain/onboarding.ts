@@ -86,9 +86,8 @@ type OnboardingEvidence =
   | "NEW_MEMBER_TASK";
 
 /**
- * Evidencia automática (leer la normativa, la primera integración, activar push): marca como hechos
- * los pasos con ese `auto` para quien entró este término. Devuelve cuántos pasos cambiaron. `ip` es
- * la del request que la originó, o nula si la marca un trabajo, que no tiene request (ADR-123).
+ * Evidencia automática: marca los pasos con ese `auto` para quien entró este término y devuelve
+ * cuántos cambiaron. `ip` es la del request que la originó, o nula si la marca un trabajo (ADR-123).
  */
 export async function recordOnboardingEvidence(
   personId: string,
@@ -105,8 +104,6 @@ export async function recordOnboardingEvidence(
     return 0;
   }
   let changed = 0;
-  // La marca el sistema a nombre de la persona, desde un trabajo o después de responder. La IP la trae
-  // quien llama: la puerta que la agenda leyó la de su request, y un trabajo escribe nulo.
   await runCommand({ personId, ip }, async (ctx) => {
     for (const step of matching) {
       if (await markOnboardingStep(ctx, personId, term.id, step.key, "AUTO")) {

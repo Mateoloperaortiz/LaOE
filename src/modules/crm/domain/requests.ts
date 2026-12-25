@@ -412,6 +412,29 @@ async function sentAfterDeadline(row: RequestRecord): Promise<boolean> {
   return occasion !== undefined && row.createdAt > excuseDeadline(occasion.startsAt);
 }
 
+/** La solicitud por decidir; rechazar exige motivo, y aprobar una excusa tardía también. */
+async function requireDecidable(
+  requestId: string,
+  approved: boolean,
+  reason: string,
+): Promise<RequestView> {
+  const lacksReason = reason.length < 2;
+  if (!approved && lacksReason) {
+    throw new DomainError(t("T-1003"), "reason");
+  }
+  const current = await getRequest(requestId);
+  if (!current) {
+    throw new DomainError(t("T-032"));
+  }
+  if (current.status !== "PENDING") {
+    throw new DomainError(t("T-1007"));
+  }
+  if (approved && lacksReason && current.kind === "EXCUSE" && (await sentAfterDeadline(current))) {
+    throw new DomainError(t("T-2337"), "reason");
+  }
+  return current;
+}
+
 /**
  * GH decide (ADMIN): aprobar ejecuta el comando de `people` en la misma transacción (licencia, baja
  * con motivo retiro, o comités del término siguiente con transferencia); rechazar exige motivo.
@@ -424,21 +447,7 @@ export async function decideRequestAs(
 ): Promise<void> {
   const approved = input.decision === "APPROVED";
   const reason = input.reason?.trim() ?? "";
-  const lacksReason = reason.length < 2;
-  if (!approved && lacksReason) {
-    throw new DomainError(t("T-1003"), "reason");
-  }
-  const current = await getRequest(requestId);
-  if (!current) {
-    throw new DomainError(t("T-032"));
-  }
-  if (current.status !== "PENDING") {
-    throw new DomainError(t("T-1007"));
-  }
-  const approvesExcuse = approved && current.kind === "EXCUSE";
-  if (approvesExcuse && lacksReason && (await sentAfterDeadline(current))) {
-    throw new DomainError(t("T-2337"), "reason");
-  }
+  const current = await requireDecidable(requestId, approved, reason);
   // Lecturas cruzadas antes de la transacción (people, terms y participation por getDb()). Los
   // comités de quien pide un cambio de comité no van acá: se leen adentro, bajo candado (ADR-121).
   const [who, term, limits, gamification] = await Promise.all([
@@ -446,7 +455,7 @@ export async function decideRequestAs(
     getCurrentTerm(),
     committeeLimits(),
     // La excusa libera el premio reservado de una asistencia pendiente (ADR-067).
-    approvesExcuse ? loadGamificationSettings() : null,
+    approved && current.kind === "EXCUSE" ? loadGamificationSettings() : null,
   ]);
   if (!who) {
     throw new DomainError(t("T-032"));
