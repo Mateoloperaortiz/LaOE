@@ -1,5 +1,5 @@
-import { canReadCreativeBoard } from "@/app/_authz/creative";
-import { findPublicPage, getMemberAnnouncement } from "@/modules/content";
+import { readAnnouncement } from "@/app/_authz/creative";
+import { loadPublishedPolicy } from "@/app/_reads/privacy-policy";
 import { listOpenOpportunitiesFor, OPPORTUNITY_KINDS } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
@@ -8,7 +8,6 @@ import {
   type MentorshipPerson,
   mentorshipsFor,
 } from "@/modules/people";
-import { getPrivacyPolicyState } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaHourToUtc, formatDate } from "@/shared/lib/dates";
 import {
@@ -108,13 +107,8 @@ export async function opportunitiesScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 export async function announcementScreen(actor: Actor, id: string): Promise<MobileScreen | null> {
-  const item = await getMemberAnnouncement(id);
-  if (
-    !item ||
-    (item.creativeApprovalId &&
-      !(item.committeeId && (await canReadCreativeBoard(actor, item.committeeId))))
-  )
-    return null;
+  const item = await readAnnouncement(actor, id);
+  if (!item) return null;
   return {
     title: item.title,
     subtitle: t("T-313", { fecha: formatDate(item.publishedAt) }),
@@ -132,23 +126,22 @@ export async function announcementScreen(actor: Actor, id: string): Promise<Mobi
   };
 }
 export async function consentScreen(): Promise<MobileScreen> {
-  const [policy, page] = await Promise.all([getPrivacyPolicyState(), findPublicPage("privacidad")]);
-  const visible = policy.ready && page?.status === "PUBLISHED" && page.body.trim();
+  const { version, page } = await loadPublishedPolicy();
   return {
     title: t("T-2085"),
-    subtitle: t(visible ? "T-2086" : "T-2088"),
+    subtitle: t(page ? "T-2086" : "T-2088"),
     sections: [
-      ...(visible && page
+      ...(page
         ? [
             {
               id: "policy",
               title: page.title,
               rows: [
                 { id: "body", title: "", markdown: page.body },
-                actionRow("consent", t("T-150", { v: policy.version ?? "—" }), {
+                actionRow("consent", t("T-150", { v: version ?? "—" }), {
                   id: "consent",
                   label: t("T-2087"),
-                  values: { version: policy.version ?? "" },
+                  values: { version: version ?? "" },
                 }),
               ],
             },

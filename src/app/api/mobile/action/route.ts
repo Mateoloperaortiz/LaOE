@@ -1,12 +1,11 @@
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
+import { loadPublishedPolicy } from "@/app/_reads/privacy-policy";
 import { submitCheckIn } from "@/app/a/[publicId]/submit";
 import { markInboxRead, openInboxItem } from "@/modules/comms";
-import { findPublicPage } from "@/modules/content";
 import { markOnboardingStepAs } from "@/modules/crm";
 import { ForbiddenError } from "@/modules/identity";
 import { ownContactSchema, recordConsentAs, updateOwnContactAs } from "@/modules/people";
-import { getPrivacyPolicyState } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../_lib/access";
@@ -43,18 +42,8 @@ const commands: Record<string, MobileCommand> = {
   consent: {
     path: "/autorizacion",
     async run(actor, values) {
-      const [policy, page] = await Promise.all([
-        getPrivacyPolicyState(),
-        findPublicPage("privacidad"),
-      ]);
-      if (
-        !policy.ready ||
-        !policy.version ||
-        page?.status !== "PUBLISHED" ||
-        !page.body.trim() ||
-        values.version !== policy.version
-      )
-        throw new DomainError(t("T-2088"));
+      const { version, page } = await loadPublishedPolicy();
+      if (!page || !version || values.version !== version) throw new DomainError(t("T-2088"));
       await recordConsentAs(await actorContext(actor), actor.personId, "MEMBERSHIP", "SELF");
       return actor.access === "ALUMNI" ? "/app/egresados" : "/app";
     },
