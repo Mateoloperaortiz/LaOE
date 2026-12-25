@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BACKOFF_MS, backoffFor, isDeadAfter, MAX_ATTEMPTS } from "@/jobs/backoff";
-import { chooseRoute, splitPush } from "@/modules/comms/domain/pure";
+import { chooseRoute } from "@/modules/comms/domain/pure";
 import { campaignCeiling, campaignRoom } from "@/modules/comms/domain/quota-pure";
 import { buildPushPayload, PUSH_BODY_MAX, PUSH_TITLE_MAX } from "@/shared/adapters/pusher";
 import { t, tList } from "@/shared/copy";
+import { splitTitleBody } from "@/shared/copy/render";
 import { startOfTodayIn } from "@/shared/lib/dates-pure";
 
 describe("backoff del outbox", () => {
@@ -68,7 +69,7 @@ describe("push", () => {
     const cut: string[] = [];
     for (const kind of tList("T-894")) {
       for (const decision of tList("T-195")) {
-        const whole = splitPush(t("T-189", { tipo: kind, decisión: decision }));
+        const whole = splitTitleBody(t("T-189", { tipo: kind, decisión: decision }));
         const received = buildPushPayload({ ...whole, url: "/app/solicitudes" });
         const text = `${received.title} · ${received.body}`;
         if (

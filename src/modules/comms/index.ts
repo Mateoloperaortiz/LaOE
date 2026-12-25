@@ -58,7 +58,7 @@ export {
   unsubscribeTokenExists,
   updatePreferencesAs,
 } from "./domain/preferences";
-export { DEFAULT_PREFERENCES, splitPush } from "./domain/pure";
+export { DEFAULT_PREFERENCES } from "./domain/pure";
 export {
   type CampaignHold,
   type CampaignQuotaStatus,

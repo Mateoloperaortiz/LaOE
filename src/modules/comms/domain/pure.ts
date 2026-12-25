@@ -74,6 +74,3 @@ export function notificationExpired(expiresAt: string | undefined, now: Date): b
   // Negada y no con `<=`: una fecha ilegible da NaN, y con NaN toda comparación es falsa.
   return !(Date.parse(expiresAt) > now.getTime());
 }
-
-/** "Título · cuerpo" del inventario de push (14-copy §6): la primera parte es el título. */
-export { splitTitleBody as splitPush } from "@/shared/copy/render";

@@ -6,7 +6,6 @@ import {
   notificationExpired,
   notificationRequestedSchema,
   shouldDeliver,
-  splitPush,
   withoutAddresses,
 } from "@/modules/comms/domain/pure";
 import {
@@ -16,6 +15,7 @@ import {
   renderTemplate,
   sendEligibility,
 } from "@/modules/comms/domain/templates-pure";
+import { splitTitleBody } from "@/shared/copy/render";
 
 describe("withoutAddresses (ADR-114 regla 5)", () => {
   it("quita toda dirección de correo de un texto ajeno y deja lo demás", () => {
@@ -112,13 +112,13 @@ describe("notificationRequestedSchema", () => {
   });
 });
 
-describe("splitPush", () => {
+describe("splitTitleBody", () => {
   it("separa título y cuerpo por el primer ' · ' y conserva los demás", () => {
-    expect(splitPush("Hoy: Integración · 18:00 en el Bloque 29 · abre a las 17:30")).toEqual({
+    expect(splitTitleBody("Hoy: Integración · 18:00 en el Bloque 29 · abre a las 17:30")).toEqual({
       title: "Hoy: Integración",
       body: "18:00 en el Bloque 29 · abre a las 17:30",
     });
-    expect(splitPush("Solo título")).toEqual({ title: "Solo título", body: "" });
+    expect(splitTitleBody("Solo título")).toEqual({ title: "Solo título", body: "" });
   });
 });
 

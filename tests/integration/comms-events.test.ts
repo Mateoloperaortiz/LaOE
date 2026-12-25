@@ -2,12 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import {
-  listMessagesFor,
-  setMailTransportsForTests,
-  setPushSenderForTests,
-  splitPush,
-} from "@/modules/comms";
+import { listMessagesFor, setMailTransportsForTests, setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import {
   createAnnouncement,
@@ -29,6 +24,7 @@ import { recordConsentAs } from "@/modules/people";
 import { membership } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
+import { splitTitleBody } from "@/shared/copy/render";
 import {
   leaveUntilSoon,
   seedCommittee,
@@ -324,7 +320,7 @@ describe("push por evento", () => {
       expect(received).not.toMatch(/[{}]/);
       expect(pushed[0]?.title).toContain(decision);
       expect(received).toContain(kind);
-      const expected = splitPush(t("T-189", { tipo: kind, decisión: decision }));
+      const expected = splitTitleBody(t("T-189", { tipo: kind, decisión: decision }));
       expect(pushed).toEqual([{ endpoint: DEVICE, ...expected }]);
       const records = (await listMessagesFor(personId)).filter((row) => row.channel === "PUSH");
       expect(records).toHaveLength(1);

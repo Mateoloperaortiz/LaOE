@@ -62,7 +62,6 @@ const EXCEPTIONS: Exceptions = {
       runCampaignTick
       setMailTransportsForTests
       setPushSenderForTests
-      splitPush
       startDueCampaigns
       updateCampaignAs
     `,
