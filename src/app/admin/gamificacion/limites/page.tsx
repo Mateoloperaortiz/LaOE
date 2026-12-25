@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { requireAdminActor } from "@/modules/identity";
-import { getGamificationLaunch, loadGamificationSettings } from "@/modules/participation";
+import {
+  CHALLENGE_MAX_BASE_POINTS,
+  getGamificationLaunch,
+  loadGamificationSettings,
+} from "@/modules/participation";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -27,12 +31,13 @@ export default async function LimitsPage({
   ]);
   const [daily, weekly, trivia, presential, evidence, passPercent] = tList("T-2551");
   const { caps, defaults } = settings;
+  const maxPrize = CHALLENGE_MAX_BASE_POINTS;
   const fields = [
     { name: "daily", label: daily, min: 0, max: 1000, value: caps.daily },
     { name: "weekly", label: weekly, min: 0, max: 5000, value: caps.weekly },
-    { name: "trivia", label: trivia, min: 0, max: 20, value: defaults.trivia },
-    { name: "presential", label: presential, min: 0, max: 20, value: defaults.presential },
-    { name: "evidence", label: evidence, min: 0, max: 20, value: defaults.evidence },
+    { name: "trivia", label: trivia, min: 0, max: maxPrize, value: defaults.trivia },
+    { name: "presential", label: presential, min: 0, max: maxPrize, value: defaults.presential },
+    { name: "evidence", label: evidence, min: 0, max: maxPrize, value: defaults.evidence },
     { name: "passPercent", label: passPercent, min: 1, max: 100, value: defaults.passPercent },
   ];
 

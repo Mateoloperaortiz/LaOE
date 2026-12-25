@@ -11,6 +11,7 @@ import { DomainError } from "@/shared/lib/errors";
 import {
   CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_MAX_BASE_POINTS,
   TRIVIA_MAX_OPTIONS,
   TRIVIA_MAX_QUESTIONS,
 } from "../gamification-types";
@@ -65,7 +66,11 @@ export const challengeInputSchema = z.preprocess(
       audienceCommitteeIds: z.array(z.string().trim().min(1).max(80)).max(60).default([]),
       opensAt: z.coerce.date(),
       closesAt: z.coerce.date(),
-      basePoints: z.coerce.number().int().min(0, editorErrors[5]).max(20, editorErrors[5]),
+      basePoints: z.coerce
+        .number()
+        .int()
+        .min(0, editorErrors[5])
+        .max(CHALLENGE_MAX_BASE_POINTS, editorErrors[5]),
       passPercent: optionalPercent,
       occasionId: optionalId,
       questions: z.array(questionSchema).max(TRIVIA_MAX_QUESTIONS).default([]),

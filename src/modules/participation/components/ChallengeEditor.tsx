@@ -10,6 +10,7 @@ import { LabeledField } from "@/shared/ui/LabeledField";
 import {
   CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_MAX_BASE_POINTS,
   type ChallengeAudience,
   type ChallengeKind,
   TRIVIA_MAX_OPTIONS,
@@ -121,7 +122,7 @@ function Schedule({
           name="basePoints"
           type="number"
           min={0}
-          max={20}
+          max={CHALLENGE_MAX_BASE_POINTS}
           step={1}
           required
           disabled={locked}

@@ -2,6 +2,8 @@
 
 export const CHALLENGE_KINDS = ["PRESENTIAL", "TRIVIA", "EVIDENCE"] as const;
 export type ChallengeKind = (typeof CHALLENGE_KINDS)[number];
+/** El premio de un reto; la base de datos lo limita igual. */
+export const CHALLENGE_MAX_BASE_POINTS = 20;
 export const TRIVIA_MAX_QUESTIONS = 5;
 /** Las de cada pregunta. */
 export const TRIVIA_MAX_OPTIONS = 6;
