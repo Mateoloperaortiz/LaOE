@@ -69,8 +69,7 @@ function TabletAgendaHeader({
       </View>
       {missing && <Label kind="secondary">{t("T-1687")}</Label>}
       <ErrorText text={actions.form ? null : actions.error} />
-      <ErrorText text={error} />
-      {error && <SmallRetry onPress={refresh} />}
+      {error && <AgendaError error={error} retry={refresh} />}
     </View>
   );
 }
@@ -117,10 +116,7 @@ function AgendaDetail({
         {location && <Label color={c.muted}>{location}</Label>}
       </View>
       {error ? (
-        <>
-          <ErrorText text={error} />
-          <SmallRetry onPress={retry} />
-        </>
+        <AgendaError error={error} retry={retry} />
       ) : !detail ? (
         <ActivityIndicator accessibilityLabel={t("T-3020")} color={c.action} />
       ) : entries ? (
@@ -150,11 +146,14 @@ function AgendaEntry({ entry, actions }: { entry: Row; actions: ScreenActions })
   return <Label kind="secondary">{[entry.title, entry.detail].filter(Boolean).join(" · ")}</Label>;
 }
 
-function SmallRetry({ onPress }: { onPress: () => void }) {
+function AgendaError({ error, retry }: { error: string; retry: () => void }) {
   return (
-    <View style={{ alignSelf: "flex-start" }}>
-      <Button secondary label={t("T-245")} onPress={onPress} />
-    </View>
+    <>
+      <ErrorText text={error} />
+      <View style={{ alignSelf: "flex-start" }}>
+        <Button secondary label={t("T-245")} onPress={retry} />
+      </View>
+    </>
   );
 }
 
@@ -224,11 +223,12 @@ function useAgendaScroll(rows: Row[], selectedId: string | null, wide: boolean) 
 }
 
 function DayHeading({ day, first }: { day: string; first: boolean }) {
+  const c = useColors();
   return (
     <Label
       kind="card"
       accessibilityRole="header"
-      color={useColors().muted}
+      color={c.muted}
       style={{ marginBottom: 8, marginTop: first ? 0 : 18, fontSize: 14, lineHeight: 20 }}
     >
       {day[0].toLocaleUpperCase("es") + day.slice(1)}
@@ -238,8 +238,7 @@ function DayHeading({ day, first }: { day: string; first: boolean }) {
 
 function AgendaRow({
   row,
-  day,
-  first,
+  heading,
   current,
   wide,
   timeWidth,
@@ -248,8 +247,7 @@ function AgendaRow({
 }: {
   row: Row;
   /** El día, solo en la primera actividad de cada uno. */
-  day: string | undefined;
-  first: boolean;
+  heading: ReactNode;
   current: boolean;
   wide: boolean;
   timeWidth: number;
@@ -266,7 +264,7 @@ function AgendaRow({
     );
   return (
     <View>
-      {day && <DayHeading day={day} first={first} />}
+      {heading}
       <Pressable
         testID={`agenda-event-${row.id}`}
         accessibilityRole="button"
@@ -389,8 +387,12 @@ export function TabletAgenda({
             return (
               <AgendaRow
                 row={item}
-                day={day && day !== rows[index - 1]?.agenda?.day ? day : undefined}
-                first={index === 0}
+                heading={
+                  day &&
+                  day !== rows[index - 1]?.agenda?.day && (
+                    <DayHeading day={day} first={index === 0} />
+                  )
+                }
                 current={item.id === selected?.id}
                 wide={wide}
                 timeWidth={Math.min(measuredWidth * 0.32, 83 * Math.max(1, fontScale))}
