@@ -6,7 +6,12 @@ import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { TableHead } from "@/app/admin/_kit/table";
 import { editionLabel } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
-import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
+import {
+  type ActiveMemberRef,
+  listActiveMemberRefs,
+  listMacroeventBoard,
+  listMacroeventRoles,
+} from "@/modules/people";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
@@ -88,7 +93,7 @@ function AddDirectorForm({
   eventId: string;
   editionId: string;
   roles: Awaited<ReturnType<typeof listMacroeventRoles>>;
-  members: Awaited<ReturnType<typeof listActiveMemberRefs>>;
+  members: ActiveMemberRef[];
 }) {
   const [roleLabel, personLabel, add] = tList("T-2270");
   const [exception, exceptionHelp] = tList("T-2283");

@@ -24,10 +24,10 @@ import { Sanctions } from "./Sanctions";
 
 export async function MembershipTab({
   data,
-  current,
+  currentMembership,
 }: {
   data: Person360;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
 }) {
   const personId = data.person.id;
   const [facts, workCommitteeTermIds, recognitions] = await Promise.all([
@@ -38,8 +38,8 @@ export async function MembershipTab({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <StatusHistory data={data} />
-      <TermCommittees data={data} current={current} />
-      <RoleHistory data={data} current={current} />
+      <TermCommittees data={data} currentMembership={currentMembership} />
+      <RoleHistory data={data} currentMembership={currentMembership} />
       <Condition data={data} />
       <Honorary honorary={honoraryEligibility({ ...facts, workCommitteeTermIds })} />
       <Recognitions
@@ -83,7 +83,13 @@ function StatusHistory({ data: { membership, events } }: { data: Person360 }) {
   );
 }
 
-function TermCommittees({ data, current }: { data: Person360; current: CurrentMembership }) {
+function TermCommittees({
+  data,
+  currentMembership,
+}: {
+  data: Person360;
+  currentMembership: CurrentMembership;
+}) {
   const personId = data.person.id;
   return (
     <AdminBlock title={tList("T-443")[1]}>
@@ -98,9 +104,9 @@ function TermCommittees({ data, current }: { data: Person360; current: CurrentMe
           </Link>
         </div>
       ) : null}
-      {current.term && data.membership ? (
+      {currentMembership.term && data.membership ? (
         <PanelLink href={personHref(personId, "membresia", { accion: "comites" })}>
-          {t("T-448", { término: current.term.code })}
+          {t("T-448", { término: currentMembership.term.code })}
         </PanelLink>
       ) : null}
       {data.committeesByTerm.length === 0 ? (

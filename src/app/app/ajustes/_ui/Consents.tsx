@@ -1,8 +1,8 @@
 import {
   CONSENT_PURPOSES,
+  type ConsentState,
   consentText,
   isSelfManagedPurpose,
-  type listConsents,
 } from "@/modules/people";
 import type { getPrivacyPolicyState } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -15,7 +15,7 @@ export function Consents({
   consents,
   policy,
 }: {
-  consents: Awaited<ReturnType<typeof listConsents>>;
+  consents: ConsentState[];
   policy: Awaited<ReturnType<typeof getPrivacyPolicyState>>;
 }) {
   const purposeLabels = tLabels("T-516", CONSENT_PURPOSES);

@@ -13,7 +13,13 @@ import {
   personInputSchema,
 } from "../domain/persons";
 import { findPeopleByFilter, getSegment, listAllSegments } from "../domain/segments";
-import { membershipStatusOptions, stageCell, stageLabel, stageOptions, statusCell } from "./labels";
+import {
+  membershipStatusCell,
+  membershipStatusOptions,
+  stageCell,
+  stageLabel,
+  stageOptions,
+} from "./labels";
 
 // Personas: el kit lista, filtra, crea (alta manual de prospectos y externos) y exporta con step-up;
 // editar y todo lo demás pasa por la Persona 360 (02-crm.md).
@@ -68,7 +74,7 @@ export const peopleResource: ResourceDefinition<PersonRow, PersonInput> = {
     {
       key: "status",
       label: personFieldLabels[9],
-      render: (row) => (row.membershipStatus ? statusCell(row.membershipStatus) : null),
+      render: (row) => (row.membershipStatus ? membershipStatusCell(row.membershipStatus) : null),
     },
     { key: "committees", label: t("T-431"), render: (row) => row.committees.join(", ") || null },
     { key: "firstTerm", label: personFieldLabels[10], render: (row) => row.firstTermCode },

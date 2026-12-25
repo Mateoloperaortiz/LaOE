@@ -8,6 +8,7 @@ import {
   appointmentLabel,
   boardApprovalLabel,
   getCurrentMembership,
+  type InternalCommittee,
   listDirectory,
   listInternalCommittees,
   membershipStatusLabel,
@@ -100,7 +101,6 @@ export async function institutionScreen(url: URL): Promise<MobileScreen> {
   return { title, subtitle, sections };
 }
 type Directory = Awaited<ReturnType<typeof listDirectory>>;
-type InternalCommittees = Awaited<ReturnType<typeof listInternalCommittees>>;
 
 async function personRows({ rows, term }: Directory): Promise<MobileRow[]> {
   const detailsOf = await loadCardDetails(
@@ -162,7 +162,7 @@ export async function peopleScreen(url: URL): Promise<MobileScreen> {
 }
 function candidacySections(
   { term, roles, history }: Awaited<ReturnType<typeof myCandidacies>>,
-  committees: InternalCommittees,
+  committees: InternalCommittee[],
 ): MobileSection[] {
   const [heading, intro, committeeLabel, roleLabel, submit, past] = tList("T-5154");
   const apply = (termId: string) =>

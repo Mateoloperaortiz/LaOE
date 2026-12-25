@@ -1,5 +1,5 @@
 export { committeesResource } from "./admin/committees";
-export { stageCell, stageLabel, statusCell } from "./admin/labels";
+export { membershipStatusCell, stageCell, stageLabel } from "./admin/labels";
 export { mentorshipsResource } from "./admin/mentorships";
 export { peopleResource } from "./admin/people";
 export { rolesResource } from "./admin/roles";

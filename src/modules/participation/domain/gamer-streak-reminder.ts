@@ -1,5 +1,5 @@
 import { getEnv } from "@/env";
-import { listActiveMemberRefs } from "@/modules/people";
+import { type ActiveMemberRef, listActiveMemberRefs } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { findTermContaining } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -21,7 +21,7 @@ interface GamerStreakReminderResult {
 
 /** Quienes llevan una racha y no han jugado hoy, según les quede o no el comodín de la semana. */
 function atRiskOfLosing(
-  members: Awaited<ReturnType<typeof listActiveMemberRefs>>,
+  members: ActiveMemberRef[],
   participations: GamerParticipation[],
   term: { startsOn: string; endsOn: string },
   today: string,

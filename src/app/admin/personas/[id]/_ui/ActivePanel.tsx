@@ -18,7 +18,7 @@ type Props = {
   action: string;
   frame: PanelFrame;
   data: Person360;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
   terms: TermRow[];
   /** El término que pide la URL, si existe. */
   term: TermRow | undefined;
@@ -32,7 +32,7 @@ export function ActivePanel({
   action,
   frame,
   data,
-  current,
+  currentMembership,
   terms,
   term,
   tags,
@@ -61,12 +61,23 @@ export function ActivePanel({
       return (
         !membership &&
         person.kind === "STUDENT" && (
-          <AdmitPanel frame={frame} person={person} current={current} policyReady={policyReady} />
+          <AdmitPanel
+            frame={frame}
+            person={person}
+            currentMembership={currentMembership}
+            policyReady={policyReady}
+          />
         )
       );
     case "comites":
       return (
-        current.term && <CommitteesPanel frame={frame} current={current} term={current.term} />
+        currentMembership.term && (
+          <CommitteesPanel
+            frame={frame}
+            currentMembership={currentMembership}
+            term={currentMembership.term}
+          />
+        )
       );
     case "condicion":
       return (
@@ -75,14 +86,16 @@ export function ActivePanel({
             frame={frame}
             data={data}
             terms={terms}
-            term={term ?? current.term ?? terms[0] ?? null}
+            term={term ?? currentMembership.term ?? terms[0] ?? null}
           />
         )
       );
     case "cargo":
-      return <AppointmentPanel frame={frame} current={current} terms={terms} />;
+      return <AppointmentPanel frame={frame} currentMembership={currentMembership} terms={terms} />;
     case "premio":
-      return live && <AwardPanel frame={frame} current={current} terms={terms} />;
+      return (
+        live && <AwardPanel frame={frame} currentMembership={currentMembership} terms={terms} />
+      );
     case "nota":
       return <NotePanel frame={frame} noteId={noteId} />;
     case "tarea":

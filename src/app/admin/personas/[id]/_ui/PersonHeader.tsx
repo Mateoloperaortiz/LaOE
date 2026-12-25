@@ -5,7 +5,7 @@ import {
   type Person360,
   type TagRow,
 } from "@/modules/people";
-import { stageCell, statusCell } from "@/modules/people/admin";
+import { membershipStatusCell, stageCell } from "@/modules/people/admin";
 import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
 import { AdminActionsMenu } from "@/shared/admin-kit/AdminActionsMenu";
 import { AdminFact } from "@/shared/admin-kit/AdminFields";
@@ -71,22 +71,22 @@ function isAdmissible({ person, membership }: Person360): boolean {
 /** Quién es, en qué está y qué se puede hacer con ella. */
 export function PersonHeader({
   data,
-  current,
+  currentMembership,
   permissions,
   committeeNames,
   tags,
 }: {
   data: Person360;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
   permissions: ActorPermission[];
   committeeNames: Map<string, string>;
   tags: TagRow[];
 }) {
   const { person, membership } = data;
-  const { current: held } = roleHistoryOf(data, current);
+  const { current } = roleHistoryOf(data, currentMembership);
   const [email, phone, program, joined] = tList("T-511");
   const stage = stageCell(person.stage);
-  const status = membership && statusCell(membership.status);
+  const status = membership && membershipStatusCell(membership.status);
   return (
     <header className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -122,11 +122,14 @@ export function PersonHeader({
           value={membership?.firstTermCode}
         />
       </dl>
-      <CurrentCommittees committees={current.committees} admissible={isAdmissible(data)} />
-      {held.length > 0 ? (
+      <CurrentCommittees
+        committees={currentMembership.committees}
+        admissible={isAdmissible(data)}
+      />
+      {current.length > 0 ? (
         <section aria-label={t("T-374")} className="flex flex-col gap-3">
           <h2 className="text-base font-semibold text-titulo">{t("T-374")}</h2>
-          <RoleHistoryList entries={held} showTerm={false} />
+          <RoleHistoryList entries={current} showTerm={false} />
         </section>
       ) : null}
     </header>

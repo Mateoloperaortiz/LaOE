@@ -37,8 +37,8 @@ import { fullName, MAX_COMMITTEES, type Person } from "./person";
 type Membership = NonNullable<Person360["membership"]>;
 
 /** Para elegir, los comités vivos más los que la persona ya tiene (ADR-073). */
-function selectableCommittees(current: CurrentMembership) {
-  return listCommitteesForSelection(current.committees.map((item) => item.committeeId));
+function selectableCommittees(currentMembership: CurrentMembership) {
+  return listCommitteesForSelection(currentMembership.committees.map((item) => item.committeeId));
 }
 
 /** El motivo de una excepción de la junta a las inhabilidades. */
@@ -157,16 +157,16 @@ export function ReactivatePanel({ frame, person }: { frame: PanelFrame; person: 
 export async function AdmitPanel({
   frame,
   person,
-  current,
+  currentMembership,
   policyReady,
 }: {
   frame: PanelFrame;
   person: Person;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
   policyReady: boolean;
 }) {
-  const committees = await selectableCommittees(current);
-  const { term } = current;
+  const committees = await selectableCommittees(currentMembership);
+  const { term } = currentMembership;
   return (
     <PersonPanel
       frame={frame}
@@ -200,21 +200,21 @@ export async function AdmitPanel({
 
 export async function CommitteesPanel({
   frame,
-  current,
+  currentMembership,
   term,
 }: {
   frame: PanelFrame;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
   term: TermRow;
 }) {
   const [committees, roles] = await Promise.all([
-    selectableCommittees(current),
+    selectableCommittees(currentMembership),
     listCommitteeRoles(),
   ]);
   const committeeOptions = namedOptions(committees);
   const rows = Array.from(
     { length: MAX_COMMITTEES },
-    (_, index) => current.committees[index] ?? null,
+    (_, index) => currentMembership.committees[index] ?? null,
   );
   return (
     <PersonPanel
@@ -375,14 +375,14 @@ export function ProbationPanel({
 
 export async function AppointmentPanel({
   frame,
-  current,
+  currentMembership,
   terms,
 }: {
   frame: PanelFrame;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
   terms: TermRow[];
 }) {
-  const committees = await selectableCommittees(current);
+  const committees = await selectableCommittees(currentMembership);
   const kinds = tLabels("T-444", APPOINTMENT_KINDS);
   const [add] = tList("T-447");
   return (
@@ -407,7 +407,7 @@ export async function AppointmentPanel({
         label={tList("T-262")[1]}
         name="termId"
         required
-        defaultValue={current.term?.id ?? ""}
+        defaultValue={currentMembership.term?.id ?? ""}
         blank="—"
         options={termOptions(terms)}
       />
@@ -429,11 +429,11 @@ export async function AppointmentPanel({
 /** Premios OE (Regl. art. 71): ADMIN registra la categoría del año. */
 export function AwardPanel({
   frame,
-  current,
+  currentMembership,
   terms,
 }: {
   frame: PanelFrame;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
   terms: TermRow[];
 }) {
   const [title, category, grant] = tList("T-2321");
@@ -454,7 +454,7 @@ export function AwardPanel({
         label={tList("T-262")[1]}
         name="termId"
         required
-        defaultValue={current.term?.id ?? ""}
+        defaultValue={currentMembership.term?.id ?? ""}
         options={termOptions(terms)}
       />
     </PersonPanel>

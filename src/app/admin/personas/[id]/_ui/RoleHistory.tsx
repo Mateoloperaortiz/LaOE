@@ -8,8 +8,14 @@ import { removeAppointmentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { personHref, roleHistoryOf } from "./person";
 
-export function RoleHistory({ data, current }: { data: Person360; current: CurrentMembership }) {
-  const { current: held, past, upcoming } = roleHistoryOf(data, current);
+export function RoleHistory({
+  data,
+  currentMembership,
+}: {
+  data: Person360;
+  currentMembership: CurrentMembership;
+}) {
+  const { current, past, upcoming } = roleHistoryOf(data, currentMembership);
   const [add, remove] = tList("T-447");
   const actions = (entry: RoleHistoryEntry) =>
     entry.appointmentId ? (
@@ -32,8 +38,8 @@ export function RoleHistory({ data, current }: { data: Person360; current: Curre
         <PanelLink href={personHref(data.person.id, "membresia", { accion: "cargo" })}>
           {add}
         </PanelLink>
-        {held.length ? (
-          <RoleHistoryList entries={held} actions={actions} />
+        {current.length ? (
+          <RoleHistoryList entries={current} actions={actions} />
         ) : (
           <p className="text-sm text-tinta-suave">{t("T-2396")}</p>
         )}

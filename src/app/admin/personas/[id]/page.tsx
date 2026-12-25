@@ -75,7 +75,7 @@ export default async function PersonPage({
   if (action === "anonimizar") {
     requireStepUp(actor, personHref(id, tab, { accion: action }));
   }
-  const [current, permissions, committees, terms, tags, policy] = await Promise.all([
+  const [currentMembership, permissions, committees, terms, tags, policy] = await Promise.all([
     getCurrentMembership(id),
     listPermissionsFor(id),
     listAllCommittees(),
@@ -89,7 +89,7 @@ export default async function PersonPage({
     search,
     actor,
     data,
-    current,
+    currentMembership,
     permissions,
     committeeNames,
     terms,
@@ -100,7 +100,7 @@ export default async function PersonPage({
     <div className="flex flex-col gap-8">
       <PersonHeader
         data={data}
-        current={current}
+        currentMembership={currentMembership}
         permissions={permissions}
         committeeNames={committeeNames}
         tags={tags}
@@ -114,7 +114,7 @@ export default async function PersonPage({
           action={action}
           frame={{ personId: id, closeHref: personHref(id, tab), error }}
           data={data}
-          current={current}
+          currentMembership={currentMembership}
           terms={terms}
           term={requestedTerm(terms, search)}
           tags={tags}
@@ -140,7 +140,7 @@ type PersonView = {
   search: SearchParams;
   actor: Actor;
   data: Person360;
-  current: CurrentMembership;
+  currentMembership: CurrentMembership;
   permissions: ActorPermission[];
   committeeNames: Map<string, string>;
   terms: TermRow[];
@@ -148,7 +148,7 @@ type PersonView = {
 };
 
 async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
-  const { search, actor, data, current, terms } = view;
+  const { search, actor, data, currentMembership, terms } = view;
   const personId = data.person.id;
   switch (tab) {
     case "resumen":
@@ -164,7 +164,7 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       return (
         <PermanenceTab
           personId={personId}
-          termId={(requestedTerm(terms, search) ?? current.term)?.id ?? null}
+          termId={(requestedTerm(terms, search) ?? currentMembership.term)?.id ?? null}
           terms={terms}
           action={single(search.accion)}
           error={single(search.error)}
@@ -189,7 +189,7 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       );
     }
     case "membresia":
-      return <MembershipTab data={data} current={current} />;
+      return <MembershipTab data={data} currentMembership={currentMembership} />;
     case "comunicaciones":
       return <CommunicationsTab data={data} viewerId={actor.personId} />;
     case "tareas":
@@ -203,7 +203,7 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
 async function summary({
   actor,
   data,
-  current: { term },
+  currentMembership: { term },
   permissions,
   committeeNames,
 }: PersonView) {

@@ -144,7 +144,7 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
   {
     path: "src/app/admin/personas/[id]/_ui/MembershipPanels.tsx",
     form: "paramTraversal",
-    read: "current.committees[index]",
+    read: "currentMembership.committees[index]",
     reason: `${NOT_TEXTS} llena las filas fijas del formulario de comités con las pertenencias de la persona; lo que recorre es \`{ length: MAX_COMMITTEES }\`.`,
   },
   {

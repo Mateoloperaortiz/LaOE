@@ -37,6 +37,6 @@ export function stageCell(stage: PersonStage): { text: string; badge: Badge } {
   return { text: stageLabel(stage), badge: stageBadges[stage] };
 }
 
-export function statusCell(status: MembershipStatus): { text: string; badge: Badge } {
+export function membershipStatusCell(status: MembershipStatus): { text: string; badge: Badge } {
   return { text: membershipStatusLabel(status), badge: statusBadges[status] };
 }
