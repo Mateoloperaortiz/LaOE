@@ -19,11 +19,7 @@ import { truncateAll } from "./db";
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 
 vi.mock("next/headers", () => import("../helpers/next"));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
-vi.mock("@/shared/admin-kit", async () => ({
-  ...(await import("@/shared/admin-kit/types")),
-  ...(await import("@/shared/admin-kit/csv")),
-}));
+vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
 vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 
 const admin = { personId: null, ip: null };

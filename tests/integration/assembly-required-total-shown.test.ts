@@ -7,17 +7,10 @@ import { adminActor, memberActor } from "../factories/actor";
 import { type AnyElement, elements } from "../helpers/react-tree";
 import { truncateAll } from "./db";
 
-// El total de asambleas obligatorias que lee el miembro en GH Points (T-545) y GH en el Resumen de la
-// Persona 360 (T-670): las ordinarias que exige el requisito, más la elección de junta y la segunda
-// vuelta cuando aplican. Las dos pantallas lo sumaban cada una a mano, sin llamar a `requiredTotal`
-// (DT-358, auditoría C6). Acá queda fijado lo que muestran, antes de que pasen a llamarla. Las
-// pantallas se montan enteras contra Postgres; solo se reemplaza quién tiene la sesión.
-//
-// Y cuántas de esas lleva firmadas la persona, la `n` de los dos textos, que cada pantalla también
-// sumaba a mano (DT-385, la otra mitad de C6): las ordinarias firmadas hasta las que exige el
-// requisito, más la elección de junta y la segunda vuelta si el requisito las exige y están
-// firmadas. Quedó fijada por las dos pantallas, sobre las dos copias, antes de que pasaran a llamar
-// a `attendedRequired` (ADR-128).
+// Las asambleas obligatorias que leen el miembro en GH Points (T-545) y GH en el Resumen de la
+// Persona 360 (T-670): de cuántas, las ordinarias que exige el requisito más la elección de junta y
+// la segunda vuelta cuando aplican; y cuántas lleva firmadas (ADR-128). Las dos pantallas dicen lo
+// mismo. Se montan enteras contra Postgres; solo se reemplaza quién tiene la sesión.
 
 const session = vi.hoisted(() => ({ member: "", admin: "" }));
 

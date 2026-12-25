@@ -29,13 +29,13 @@ import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { setConfigAs } from "@/modules/system";
 import { outbox } from "@/modules/system/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tLabels } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import {
   heldThenSettled,
   holdCommand,
+  holdTerm,
   holdTransaction,
   outcome,
   waitingForLock,
@@ -56,13 +56,6 @@ const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED", "EXCUSED"] as 
 /** El estado como lo nombra el error de transición (T-676). */
 function notApplicable(status: (typeof STATUSES)[number]): string {
   return t("T-676", { estado: (tLabels("T-597", STATUSES)[status] ?? "").toLowerCase() });
-}
-
-/** Retiene la fila del término como la retiene el cierre de puntos (`for update`). */
-function holdTerm(termId: string) {
-  return holdTransaction((tx) =>
-    tx.select({ id: term.id }).from(term).where(eq(term.id, termId)).for("update"),
-  );
 }
 
 /** Retiene el reto presencial de la ocasión: quien decide una asistencia se detiene al llegar a él. */
@@ -142,6 +135,21 @@ async function pendingScoreRecomputes(occasionId: string): Promise<number> {
     .from(outbox)
     .where(and(eq(outbox.dedupeKey, `score:${occasionId}`), isNull(outbox.processedAt)));
   return rows.length;
+}
+
+/** Cancelar la ocasión con la aprobación escrita y sin confirmar: hace cola y anula lo aprobado. */
+async function expectCancelledAfterApproval(
+  f: Awaited<ReturnType<typeof setup>>,
+  a: Awaited<ReturnType<typeof pendingAttendance>>,
+): Promise<void> {
+  const held = await holdDecision(f.admin, a, "APPROVE");
+  const { during, after } = await heldThenSettled(held, () =>
+    cancelOccasionAs(f.other, a.occasion.id, "Cancelación sintética"),
+  );
+  expect(during).toBe("hizo cola");
+  expect(after).toEqual({ status: "fulfilled", value: { cancelledCheckIns: 1 } });
+  expect((await findCheckIn(a.occasion.id, a.personId))?.status).toBe("CANCELLED");
+  expect(await balanceFor(a.personId, f.termId)).toBe(0);
 }
 
 describe("dos decisiones a la vez sobre la misma asistencia", () => {
@@ -515,14 +523,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
       await manualOccasion(f),
       "miembro.cancela.decision@eafit.edu.co",
     );
-    const held = await holdDecision(f.admin, a, "APPROVE");
-    const { during, after } = await heldThenSettled(held, () =>
-      cancelOccasionAs(f.other, a.occasion.id, "Cancelación sintética"),
-    );
-    expect(during).toBe("hizo cola");
-    expect(after).toEqual({ status: "fulfilled", value: { cancelledCheckIns: 1 } });
-    expect((await findCheckIn(a.occasion.id, a.personId))?.status).toBe("CANCELLED");
-    expect(await balanceFor(a.personId, f.termId)).toBe(0);
+    await expectCancelledAfterApproval(f, a);
   });
 
   it("cancelar la ocasión mientras se reaprueba un rechazo espera y anula lo que quedó aprobado", async () => {
@@ -534,14 +535,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
       "miembro.vuelve.decision@eafit.edu.co",
     );
     await decideInOwnOccasion(f.admin, { checkInId: a.checkInId, decision: "REJECT" });
-    const held = await holdDecision(f.admin, a, "APPROVE");
-    const { during, after } = await heldThenSettled(held, () =>
-      cancelOccasionAs(f.other, a.occasion.id, "Cancelación sintética"),
-    );
-    expect(during).toBe("hizo cola");
-    expect(after).toEqual({ status: "fulfilled", value: { cancelledCheckIns: 1 } });
-    expect((await findCheckIn(a.occasion.id, a.personId))?.status).toBe("CANCELLED");
-    expect(await balanceFor(a.personId, f.termId)).toBe(0);
+    await expectCancelledAfterApproval(f, a);
   });
 
   it("cancelar la ocasión encola el recálculo de su puntaje junto con las anulaciones", async () => {

@@ -1,13 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import { confirmUploadAs, getMedia, prepareUpload } from "@/modules/content";
 import { DELIVERY } from "@/modules/content/domain/media-pure";
-import { lockPersonAnonymization } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { seedMember } from "../factories";
 import { memberActor } from "../factories/actor";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
-import { drainOutbox } from "../helpers/outbox";
+import { noisePng, uploadMedia } from "../helpers/media";
 import { truncateAll } from "./db";
 
 // La ruta que entrega un medio (ADR-022, ADR-114) con el dominio de verdad, contra Postgres y
@@ -16,8 +13,6 @@ import { truncateAll } from "./db";
 
 const keys: string[] = [];
 
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 let signedInAs: string | null = null;
 
 vi.mock("@/modules/identity/current", () => ({
@@ -25,31 +20,6 @@ vi.mock("@/modules/identity/current", () => ({
 }));
 
 const { GET } = await import("@/app/api/media/[id]/route");
-
-/** Sube como hace el navegador, confirma y procesa por el outbox. Devuelve el medio y su original. */
-async function upload(
-  personId: string,
-  purpose: "media" | "photo",
-  bytes: Buffer,
-): Promise<{ id: string; originalKey: string }> {
-  const visibility = purpose === "photo" ? "PRIVATE" : "PUBLIC";
-  const contentType = "image/png";
-  const prepared = await prepareUpload(
-    { filename: "imagen", contentType, byteSize: bytes.byteLength, visibility, purpose },
-    { personId },
-  );
-  keys.push(prepared.key);
-  await uploadAsBrowser(prepared, { bytes, contentType, filename: "imagen" });
-  const { id } = await confirmUploadAs(
-    { personId, ip: null },
-    { key: prepared.key, filename: "imagen", visibility, purpose },
-    purpose === "photo" ? { by: "SELF" } : { by: "ADMIN" },
-    ownerCheck,
-  );
-  await drainOutbox();
-  keys.push(...Object.values((await getMedia(id))?.variants ?? {}).map((variant) => variant.key));
-  return { id, originalKey: prepared.key };
-}
 
 /** Lo que responde la ruta a `/api/media/<id><búsqueda>`. */
 function request(id: string, search = ""): Promise<Response> {
@@ -78,7 +48,7 @@ describe("GET /api/media/[id]", () => {
   it("la foto de un miembro sale en su variante completa y nunca en su original, se pida lo que se pida", async () => {
     const member = await seedMember("foto.ruta@eafit.edu.co");
     // De menos de 480 px: no tiene variantes de ancho, y antes salía entera con cualquier ancho.
-    const photo = await upload(member, "photo", await noisePng(300, 200));
+    const photo = await uploadMedia(member, "photo", { bytes: await noisePng(300, 200) }, keys);
     signedInAs = member;
 
     for (const search of [
@@ -105,7 +75,7 @@ describe("GET /api/media/[id]", () => {
 
   it("con un ancho de dos a cuatro cifras entrega la variante de ese ancho, y con lo demás la completa", async () => {
     const admin = await seedMember("medios.ruta@eafit.edu.co");
-    const media = await upload(admin, "media", await noisePng(1200, 800));
+    const media = await uploadMedia(admin, "media", { bytes: await noisePng(1200, 800) }, keys);
     const variant = (name: string) => `/variants/${media.id}/${name}.webp`;
 
     // Un medio público sale sin sesión.
@@ -132,7 +102,7 @@ describe("GET /api/media/[id]", () => {
 
   it("un medio privado no sale sin sesión, y lo que no existe responde 404 sin caché", async () => {
     const member = await seedMember("foto.privada@eafit.edu.co");
-    const photo = await upload(member, "photo", await noisePng(300, 200));
+    const photo = await uploadMedia(member, "photo", { bytes: await noisePng(300, 200) }, keys);
 
     const anonymous = await request(photo.id, "?w=480");
     expect(anonymous.status).toBe(403);

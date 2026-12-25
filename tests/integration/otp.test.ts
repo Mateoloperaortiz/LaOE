@@ -108,17 +108,7 @@ function attempt(email: string, code: string, now = new Date()): Promise<VerifyO
 describe("requestOtp", () => {
   beforeEach(async () => {
     await truncateAll();
-    sent.length = 0;
-    setMailTransportsForTests({
-      primary: {
-        name: "console",
-        async send(message) {
-          sent.push(message);
-          return { id: null };
-        },
-      },
-      overflow: null,
-    });
+    captureMail();
   });
   afterAll(async () => {
     setMailTransportsForTests(undefined);

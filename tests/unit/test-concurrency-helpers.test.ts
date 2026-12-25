@@ -46,32 +46,6 @@ const EXCEPTIONS: Exception[] = [
       "Prueba el contador `countQueries` y no un candado: las tres consultas no compiten por nada y lo que afirma no depende del orden en que lleguen.",
   },
   {
-    path: "tests/integration/participation-checkin-decision-concurrency.test.ts",
-    title:
-      "aprobar y rechazar a la vez desde la fila, veinte veces: gana la primera, la otra recibe el error de transición y nunca quedan puntos vivos sin aprobación",
-    reason:
-      "Retiene la fila del término con el `holdRows` de su archivo y no la suelta hasta que PostgreSQL ve a las dos decisiones en cola: es la copia local de los ayudantes que anota DT-193 (14).",
-  },
-  {
-    path: "tests/integration/participation-checkin-decision-concurrency.test.ts",
-    title:
-      "el registro propio y el del organizador a la vez dejan una sola asistencia y un solo crédito",
-    reason:
-      "Retiene la fila del término con el `holdRows` de su archivo y no la suelta hasta que PostgreSQL ve a los dos registros en cola: es la copia local de los ayudantes que anota DT-193 (14).",
-  },
-  {
-    path: "tests/integration/participation-closing-concurrency.test.ts",
-    title: "permite dos escritores del mismo término a la vez",
-    reason:
-      "Deja un crédito sin confirmar con el `holdCommand` de su archivo y le da 2 s de `lock_timeout` al segundo: afirma que no hace cola, con la copia local que anota DT-193 (14).",
-  },
-  {
-    path: "tests/integration/participation-closing-concurrency.test.ts",
-    title: "ve la apertura concurrente de una ocasión sin puntos y revierte íntegramente el cierre",
-    reason:
-      "Deja la apertura sin confirmar con el `holdCommand` de su archivo y no la suelta hasta que PostgreSQL ve al cierre detrás de ella (`pg_blocking_pids`), con la copia local que anota DT-193 (14).",
-  },
-  {
     path: "tests/integration/wallet-google.test.ts",
     title: "recupera carreras 409 de clase y objeto mediante PATCH y PUT",
     reason:

@@ -1,7 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { Actor } from "@/db/tx";
+import { recordSanctionAs, setProbationAs } from "@/modules/people";
 import { appointment, person } from "@/modules/people/schema";
 import { getCurrentTerm } from "@/modules/terms";
+import { todayKey } from "@/shared/lib/dates";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
 
 // Quien decide por la VP de Gestión Humana (ADR-196): registra, avala y anula sanciones, que ADMIN ya
@@ -34,4 +37,28 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
     );
   if (!cargo) await seedAppointment(personId, term.id, "VP_GH");
   return { personId, ip: null };
+}
+
+/** GH suspende diez días a una persona: queda con los derechos suspendidos desde hoy. */
+export function suspendMember(gh: Actor, personId: string, termId: string): Promise<unknown> {
+  return recordSanctionAs(
+    gh,
+    personId,
+    {
+      termId,
+      kind: "SUSPENSION",
+      cause: "Uso indebido de la oficina, con descargos",
+      occurredOn: todayKey(),
+      suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
+    },
+    { by: "GH" },
+  );
+}
+
+/** GH deja a una persona en periodo de prueba en ese semestre. */
+export function putOnProbation(gh: Actor, personId: string, termId: string): Promise<unknown> {
+  return setProbationAs(gh, personId, termId, {
+    probation: true,
+    reason: "Bajo desempeño el semestre pasado",
+  });
 }

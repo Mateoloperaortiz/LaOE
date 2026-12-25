@@ -9,17 +9,13 @@ import { closeDb, getDb } from "@/db/client";
 import { DEFAULT_PREFERENCES, getPreferences, updatePreferencesAs } from "@/modules/comms";
 import { decideEntryAs } from "@/modules/crm";
 import { getOrCreateCarnetToken } from "@/modules/identity";
-import {
-  groupJoinBlocker,
-  listGroupIdsOf,
-  listGroups,
-  seedWorkCommitteesAs,
-} from "@/modules/permanence";
+import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 import { auditLog } from "@/modules/system/schema";
 import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
 import { formData, settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
+import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
 // La IP del actor de un comando, puerta por puerta (ADR-121): una action y una ruta la leen del
@@ -180,17 +176,8 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
   });
 
   it("un trabajo audita a nombre de quien originó el evento y sin IP: la inscripción aceptada entra al grupo", async () => {
-    const system = { personId: null, ip: null };
     const termId = await seedTerm();
-    await seedWorkCommitteesAs(system, termId);
-    const { rows } = await listGroups({
-      q: "",
-      termId,
-      kind: "WORK_COMMITTEE",
-      page: 1,
-      pageSize: 20,
-    });
-    const groupId = rows[0]?.id;
+    const [groupId] = await seedWorkCommittees(termId);
     if (!groupId) throw new Error("faltan comités de trabajo");
     const adminId = await seedMember("acepta.ip@eafit.edu.co");
     const personId = await seedMember("entra.ip@eafit.edu.co");

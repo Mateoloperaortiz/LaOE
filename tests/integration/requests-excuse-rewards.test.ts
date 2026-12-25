@@ -79,6 +79,16 @@ async function auditOf(actions: string[]) {
     .where(inArray(auditLog.action, actions));
 }
 
+/** Nada bloquea el cierre y el booster volvió a quedar disponible, sin apuntar a nada. */
+async function expectNothingHeld(
+  f: Awaited<ReturnType<typeof pendingAttendanceWithBooster>>,
+): Promise<void> {
+  expect(await closingSummary(f.termId)).toMatchObject({ pendingCheckIns: 0, reservedRewards: 0 });
+  expect(await listBoostersFor(f.personId)).toEqual([
+    expect.objectContaining({ id: f.boosterId, state: "AVAILABLE", target: null }),
+  ]);
+}
+
 describe("excusa sobre una asistencia pendiente con premio reservado", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -96,13 +106,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, f.occasion.id);
 
     expect((await findCheckIn(f.occasion.id, f.personId))?.status).toBe("EXCUSED");
-    expect(await closingSummary(f.termId)).toMatchObject({
-      pendingCheckIns: 0,
-      reservedRewards: 0,
-    });
-    expect(await listBoostersFor(f.personId)).toEqual([
-      expect.objectContaining({ id: f.boosterId, state: "AVAILABLE", target: null }),
-    ]);
+    await expectNothingHeld(f);
   });
 
   it("deja cerrar el semestre: la reserva ya no lo bloquea", async () => {
@@ -156,13 +160,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, f.occasion.id);
 
     expect((await findCheckIn(f.occasion.id, f.personId))?.status).toBe("EXCUSED");
-    expect(await closingSummary(f.termId)).toMatchObject({
-      pendingCheckIns: 0,
-      reservedRewards: 0,
-    });
-    expect(await listBoostersFor(f.personId)).toEqual([
-      expect.objectContaining({ id: f.boosterId, state: "AVAILABLE", target: null }),
-    ]);
+    await expectNothingHeld(f);
     expect(await auditOf(["reward.released"])).toHaveLength(1);
   });
 

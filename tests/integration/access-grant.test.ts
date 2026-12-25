@@ -619,10 +619,9 @@ describe("enlace de acceso", () => {
     });
   });
 
-  // DT-302: la emisión leía por otra conexión si el destinatario puede entrar, y los permisos de
-  // quien emite antes de esperar su candado; revocar un permiso no tomaba ninguno. Cada cruce se
-  // fuerza en los dos órdenes de llegada, con uno de los dos comandos escrito y sin confirmar
-  // (ADR-122).
+  // Emitir y revocar un permiso toman el candado antes de leer quién puede entrar y qué permisos
+  // tiene quien emite (ADR-122). Cada cruce se fuerza en los dos órdenes de llegada, con uno de los
+  // dos comandos escrito y sin confirmar.
   describe("mientras dan de baja al destinatario o le revocan un permiso a quien emite", () => {
     const DESTINO = "destino.carrera@eafit.edu.co";
     const BAJA = {

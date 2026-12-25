@@ -43,6 +43,7 @@ import {
   backendPid,
   deferred,
   holdCommand,
+  holdTerm,
   holdTransaction,
   outcome,
   waitingForLock,
@@ -55,8 +56,6 @@ import { truncateAll } from "./db";
 // confirmación en bloque y aplicación reanudable por el job con comandos de `people`.
 
 const GH = { personId: null as string | null, ip: null };
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
 
 /**
  * Un término ya vencido (2024-2) con tres personas en A3 y una tabla del comité de 60 puntos por
@@ -129,11 +128,35 @@ async function decisionsOf(personId: string, termId: string) {
   return listPersonDecisions(personId, termId, view);
 }
 
-/** Retiene la fila del término: el cierre se detiene al estamparlo, con su transacción ya abierta. */
-function holdTerm(termId: string) {
-  return holdTransaction((tx) =>
-    tx.select({ id: term.id }).from(term).where(eq(term.id, termId)).for("update"),
-  );
+type Closing = Awaited<ReturnType<typeof setup>>;
+
+/** Las dos que GH deja adentro contra la propuesta: una en prueba y otra solo en Pixel. */
+async function confirmStaying({ termId, people, a3, pixel }: Closing): Promise<void> {
+  await confirmDecisionsAs(GH, termId, {
+    personId: people.prueba,
+    person: "CONTINUES",
+    committees: [{ committeeId: a3, decision: "PROBATION" }],
+    reason: "Justificó la falta",
+  });
+  await confirmDecisionsAs(GH, termId, {
+    personId: people.sale,
+    person: "CONTINUES",
+    committees: [
+      { committeeId: a3, decision: "EXIT_COMMITTEE" },
+      { committeeId: pixel, decision: "PROBATION" },
+    ],
+    reason: "Se queda solo en Pixel",
+  });
+}
+
+/** Una salida de la OE real: la persona que cumple, cambiada con motivo. */
+async function confirmLeaving({ termId, people, a3 }: Closing): Promise<void> {
+  await confirmDecisionsAs(GH, termId, {
+    personId: people.cumple,
+    person: "EXIT_OE",
+    committees: [{ committeeId: a3, decision: "CONTINUES" }],
+    reason: "Se retira por decisión propia",
+  });
 }
 
 describe("cierre de permanencia", () => {
@@ -233,31 +256,12 @@ describe("cierre de permanencia", () => {
   });
 
   it("el job aplica cada decisión con comandos de people, es reanudable y no repite efectos", async () => {
-    const { termId, people, a3, pixel, gh } = await setup();
+    const closing = await setup();
+    const { termId, people, a3, pixel, gh } = closing;
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
-    await confirmDecisionsAs(GH, termId, {
-      personId: people.prueba,
-      person: "CONTINUES",
-      committees: [{ committeeId: a3, decision: "PROBATION" }],
-      reason: "Justificó la falta",
-    });
-    await confirmDecisionsAs(GH, termId, {
-      personId: people.sale,
-      person: "CONTINUES",
-      committees: [
-        { committeeId: a3, decision: "EXIT_COMMITTEE" },
-        { committeeId: pixel, decision: "PROBATION" },
-      ],
-      reason: "Se queda solo en Pixel",
-    });
+    await confirmStaying(closing);
     await confirmAllProposedAs(GH, termId);
-    // Una salida de la OE real: la persona que cumple, cambiada con motivo.
-    await confirmDecisionsAs(GH, termId, {
-      personId: people.cumple,
-      person: "EXIT_OE",
-      committees: [{ committeeId: a3, decision: "CONTINUES" }],
-      reason: "Se retira por decisión propia",
-    });
+    await confirmLeaving(closing);
     const { nextTermId } = await closeTermPermanenceAs(GH, termId);
     // Primera pasada parcial: aplica todo lo pendiente y una segunda no repite nada.
     const applied = await applyDecisions(termId, nextTermId);
@@ -761,29 +765,11 @@ describe("cierre de permanencia", () => {
    * su consecuencia ya quedó confirmada y su marca no. Devuelve lo que quedó después de reanudar.
    */
   async function applyClosing(victim: "cumple" | "prueba" | "sale" | null) {
-    const { termId, people, a3, pixel } = await setup();
+    const closing = await setup();
+    const { termId, people, a3, pixel } = closing;
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
-    await confirmDecisionsAs(GH, termId, {
-      personId: people.prueba,
-      person: "CONTINUES",
-      committees: [{ committeeId: a3, decision: "PROBATION" }],
-      reason: "Justificó la falta",
-    });
-    await confirmDecisionsAs(GH, termId, {
-      personId: people.sale,
-      person: "CONTINUES",
-      committees: [
-        { committeeId: a3, decision: "EXIT_COMMITTEE" },
-        { committeeId: pixel, decision: "PROBATION" },
-      ],
-      reason: "Se queda solo en Pixel",
-    });
-    await confirmDecisionsAs(GH, termId, {
-      personId: people.cumple,
-      person: "EXIT_OE",
-      committees: [{ committeeId: a3, decision: "CONTINUES" }],
-      reason: "Se retira por decisión propia",
-    });
+    await confirmStaying(closing);
+    await confirmLeaving(closing);
     const { nextTermId } = await closeTermPermanenceAs(GH, termId);
     const db = getDb();
     if (victim) {

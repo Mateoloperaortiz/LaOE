@@ -167,6 +167,25 @@ const NOTHING = {
   surveyInvites: 0,
 };
 
+/** La baja corrió en los cinco módulos antes de que fallara el vecino: el evento queda en reintento. */
+async function sceneWithLeaveToRetry() {
+  const who = await scene();
+  await equip(who);
+  await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
+  neighbour.failures = 1;
+  await drainOutbox({ expectFailures: [membershipChanged] });
+  expect(await holdings(who.personId)).toEqual(NOTHING);
+  return who;
+}
+
+/** GH corrige la baja y la persona vuelve a recibir todo lo que tenía. */
+async function comeBack(who: Awaited<ReturnType<typeof scene>>): Promise<void> {
+  await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
+    reason: "Fue un error",
+  });
+  await equip(who);
+}
+
 describe("los borrados de la baja toleran el reintento", () => {
   beforeAll(() => {
     // Un vecino de los cinco módulos en el evento de membresía. Importar el drenado ya registró sus
@@ -190,20 +209,11 @@ describe("los borrados de la baja toleran el reintento", () => {
   });
 
   it("una baja que se reintenta después del alta no se lleva lo que la persona recibió al volver", async () => {
-    const who = await scene();
-    await equip(who);
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbour.failures = 1;
-    await drainOutbox({ expectFailures: [membershipChanged] });
-    // La baja corrió en los cinco módulos antes de que fallara el vecino: el evento queda en reintento.
-    expect(await holdings(who.personId)).toEqual(NOTHING);
+    const who = await sceneWithLeaveToRetry();
 
     // GH corrige la baja: la da de alta, le devuelve su acceso y su permiso, y la persona vuelve a
     // entrar, activa sus avisos y responde un formulario.
-    await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
-      reason: "Fue un error",
-    });
-    await equip(who);
+    await comeBack(who);
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
     const runsBeforeRetry = neighbour.runs;
@@ -219,19 +229,11 @@ describe("los borrados de la baja toleran el reintento", () => {
     ["sale a licencia", { to: "ON_LEAVE" as const, leaveUntil: leaveUntilSoon() }],
     ["pasa a honoraria", { to: "HONORARY" as const }],
   ])("quien volvió y después %s sigue adentro: el reintento de su baja tampoco le borra nada", async (_caso, cambio) => {
-    const who = await scene();
-    await equip(who);
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbour.failures = 1;
-    await drainOutbox({ expectFailures: [membershipChanged] });
-    expect(await holdings(who.personId)).toEqual(NOTHING);
+    const who = await sceneWithLeaveToRetry();
 
     // Vuelve, recibe todo otra vez y cambia de estado antes de que el poller reintente la baja. La
     // regla protege a quien no está de baja, no solo a quien está activa.
-    await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
-      reason: "Fue un error",
-    });
-    await equip(who);
+    await comeBack(who);
     await changeMembershipStatusAs({ personId: who.board, ip: null }, who.personId, {
       ...cambio,
       reason: "Cambio posterior al alta",
@@ -248,12 +250,7 @@ describe("los borrados de la baja toleran el reintento", () => {
   });
 
   it("mientras la baja siga vigente su reintento sigue borrando, también lo que apareció entre los dos intentos", async () => {
-    const who = await scene();
-    await equip(who);
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
-    neighbour.failures = 1;
-    await drainOutbox({ expectFailures: [membershipChanged] });
-    expect(await holdings(who.personId)).toEqual(NOTHING);
+    const who = await sceneWithLeaveToRetry();
 
     // Con la persona afuera, GH le anota una tarea y queda una respuesta suya de un formulario público.
     await createTaskAs(
@@ -272,10 +269,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
     neighbour.failures = 1;
     await drainOutbox({ expectFailures: [membershipChanged] });
-    await reactivateMembershipAs({ personId: who.board, ip: null }, who.personId, {
-      reason: "Fue un error",
-    });
-    await equip(who);
+    await comeBack(who);
     await drainOutbox({ expectFailures: [membershipChanged] });
     expect(await holdings(who.personId)).toEqual(EVERYTHING);
 

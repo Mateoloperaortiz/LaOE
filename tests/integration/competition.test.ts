@@ -115,6 +115,33 @@ async function seedField(competitionId: string, adminId: string) {
   return { teams, bases };
 }
 
+/** Una persona con la Dirección de The Games en esa edición. */
+async function seedDirector(email: string, editionId: string, termId: string): Promise<string> {
+  const personId = await seedVeteran(email);
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    addMacroeventDirector(ctx, { editionId, termId, personId, roleCode: "THE_GAMES" }),
+  );
+  return personId;
+}
+
+/** El campo con la primera jornada programada y un juez en su primera base: `own` es su encuentro. */
+async function seedJudge(email: string) {
+  const { id, adminId } = await seedCompetition();
+  const { bases } = await seedField(id, adminId);
+  const baseId = bases[1][0] ?? "";
+  const judgeId = await seedMember(email);
+  await assignStaffAs(gamesAdmin(adminId), id, { personId: judgeId, role: "JUDGE", baseId });
+  await generateDayScheduleAs(gamesAdmin(adminId), id, {
+    day: 1,
+    rotations: 15,
+    plannedMinutes: 20,
+  });
+  const { next: rotation } = await getLiveRotations(id);
+  const own = rotation?.matchups.find((m) => m.base.id === baseId);
+  if (!rotation || !own) throw new Error("sin calendario");
+  return { id, adminId, judgeId, baseId, rotation, own };
+}
+
 describe("The Games", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -122,26 +149,10 @@ describe("The Games", () => {
   describe("acceso", () => {
     it("opera ADMIN, la Dirección de The Games de la edición y el operador asignado; nadie más", async () => {
       const { id, editionId, termId, adminId } = await seedCompetition();
-      const directorId = await seedVeteran("direccion-games@example.com");
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId,
-          termId,
-          personId: directorId,
-          roleCode: "THE_GAMES",
-        }),
-      );
+      const directorId = await seedDirector("direccion-games@example.com", editionId, termId);
       const eventId = (await getEdition(editionId))?.eventId ?? "";
       const otherEdition = await seedEdition(eventId, "2027", "2027");
-      const outsiderId = await seedVeteran("otra-edicion@example.com");
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId: otherEdition,
-          termId,
-          personId: outsiderId,
-          roleCode: "THE_GAMES",
-        }),
-      );
+      const outsiderId = await seedDirector("otra-edicion@example.com", otherEdition, termId);
       const plainId = await seedMember("sin-rol@example.com");
 
       expect((await competitionRoles(gamesAdmin(adminId), id)).operator).toBe(true);
@@ -173,55 +184,23 @@ describe("The Games", () => {
     });
 
     it("el juez registra solo en su base y en la rotación en curso", async () => {
-      const { id, adminId } = await seedCompetition();
-      const { bases } = await seedField(id, adminId);
-      const judgeId = await seedMember("juez@example.com");
-      await assignStaffAs(gamesAdmin(adminId), id, {
-        personId: judgeId,
-        role: "JUDGE",
-        baseId: bases[1][0],
-      });
-      await generateDayScheduleAs(gamesAdmin(adminId), id, {
-        day: 1,
-        rotations: 15,
-        plannedMinutes: 20,
-      });
-      const pending = await getLiveRotations(id);
-      const first = pending.next?.matchups.find((m) => m.base.id === bases[1][0]);
-      if (!first || !pending.next) throw new Error("sin calendario");
+      const { id, adminId, judgeId, baseId, rotation, own } = await seedJudge("juez@example.com");
       await expect(
-        recordResultAs(gamesMember(judgeId), id, { matchupId: first.id, outcome: "A_WIN" }),
+        recordResultAs(gamesMember(judgeId), id, { matchupId: own.id, outcome: "A_WIN" }),
       ).rejects.toThrow(t("T-2775"));
-      await startRotationAs(gamesAdmin(adminId), id, pending.next.id);
-      await recordResultAs(gamesMember(judgeId), id, { matchupId: first.id, outcome: "A_WIN" });
-      const other = pending.next.matchups.find((m) => m.base.id !== bases[1][0]);
+      await startRotationAs(gamesAdmin(adminId), id, rotation.id);
+      await recordResultAs(gamesMember(judgeId), id, { matchupId: own.id, outcome: "A_WIN" });
+      const other = rotation.matchups.find((m) => m.base.id !== baseId);
       if (!other) throw new Error("sin otra base");
       await expect(
         recordResultAs(gamesMember(judgeId), id, { matchupId: other.id, outcome: "DRAW" }),
       ).rejects.toThrow(t("T-2764"));
-      expect((await competitionRoles(gamesMember(judgeId), id)).judgeBaseIds).toEqual([
-        bases[1][0],
-      ]);
+      expect((await competitionRoles(gamesMember(judgeId), id)).judgeBaseIds).toEqual([baseId]);
     });
 
     it("el juez registra una sola vez y cambiarlo es de la operación (ADR-106)", async () => {
-      const { id, adminId } = await seedCompetition();
-      const { bases } = await seedField(id, adminId);
-      const judgeId = await seedMember("juez-bloqueo@example.com");
-      await assignStaffAs(gamesAdmin(adminId), id, {
-        personId: judgeId,
-        role: "JUDGE",
-        baseId: bases[1][0],
-      });
-      await generateDayScheduleAs(gamesAdmin(adminId), id, {
-        day: 1,
-        rotations: 15,
-        plannedMinutes: 20,
-      });
-      const pending = await getLiveRotations(id);
-      const own = pending.next?.matchups.find((m) => m.base.id === bases[1][0]);
-      if (!own || !pending.next) throw new Error("sin calendario");
-      await startRotationAs(gamesAdmin(adminId), id, pending.next.id);
+      const { id, adminId, judgeId, rotation, own } = await seedJudge("juez-bloqueo@example.com");
+      await startRotationAs(gamesAdmin(adminId), id, rotation.id);
       const judge = gamesMember(judgeId);
 
       const first = await recordResultAs(judge, id, { matchupId: own.id, outcome: "A_WIN" });
@@ -607,7 +586,19 @@ describe("The Games", () => {
         teamIds: [teamIds[0] ?? "", teamIds[1] ?? ""],
       });
       await setMarketOpenAs(actor, base.id, market.id, true);
-      return { ...base, actor, teamIds, code, marketId: market.id };
+      const marketId = market.id;
+      const [t1 = "", t2 = "", t3 = ""] = teamIds;
+      /** El equipo 3 apuesta 300 por el 1, y el 1 apuesta 200 por el 2. */
+      const crossBets = async () => {
+        const bets = [
+          { teamId: t3, pickTeamId: t1, stake: 300 },
+          { teamId: t1, pickTeamId: t2, stake: 200 },
+        ];
+        for (const bet of bets) {
+          await placeBetAs(actor, base.id, { marketId, ...bet, code: code(bet.teamId) });
+        }
+      };
+      return { ...base, actor, teamIds, code, marketId, crossBets };
     }
 
     it("apuesta con código, descuenta el saldo, no duplica y paga una sola vez", async () => {
@@ -668,22 +659,9 @@ describe("The Games", () => {
     // ADR-118. Cómo se corrige una apuesta mal resuelta es la decisión abierta 41: hoy no hay
     // comando. Esta prueba fija lo que no cambia: nada se mueve y cancelar una resuelta se rechaza.
     it("resolver otra vez con otro ganador responde que ya está resuelta; con el mismo no hace nada (decisión abierta 41)", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t3,
-        pickTeamId: t1,
-        stake: 300,
-        code: code(t3),
-      });
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t1,
-        pickTeamId: t2,
-        stake: 200,
-        code: code(t1),
-      });
+      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
+      const [t1 = "", t2 = ""] = teamIds;
+      await crossBets();
       expect(await resolveMarketAs(actor, id, marketId, t1)).toEqual({ paid: 500 });
       const state = async () => {
         const db = getDb();
@@ -720,22 +698,9 @@ describe("The Games", () => {
     });
 
     it("dos operadores resuelven a la vez con ganadores distintos: uno queda y el otro recibe que ya está resuelta", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
-      const [t1 = "", t2 = "", t3 = ""] = teamIds;
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t3,
-        pickTeamId: t1,
-        stake: 300,
-        code: code(t3),
-      });
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t1,
-        pickTeamId: t2,
-        stake: 200,
-        code: code(t1),
-      });
+      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
+      const [t1 = "", t2 = ""] = teamIds;
+      await crossBets();
       await warmPool();
       const results = await Promise.allSettled([
         resolveMarketAs(actor, id, marketId, t1),
@@ -886,26 +851,13 @@ describe("The Games", () => {
     });
 
     it("la general suma los puntos de apuestas sin descontar las que siguen abiertas (ADR-104)", async () => {
-      const { id, actor, teamIds, code, marketId } = await seedBetting();
+      const { id, actor, teamIds, marketId, crossBets } = await seedBetting();
       const [t1 = "", t2 = "", t3 = ""] = teamIds;
       const overall = async (teamId: string) =>
         (await listStandings(id)).overall.find((row) => row.teamId === teamId)?.points;
       expect(await overall(t1)).toBe(1000);
       // Lo apostado sigue contando mientras la apuesta no se resuelva, aunque ya esté cerrada.
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t3,
-        pickTeamId: t1,
-        stake: 300,
-        code: code(t3),
-      });
-      await placeBetAs(actor, id, {
-        marketId,
-        teamId: t1,
-        pickTeamId: t2,
-        stake: 200,
-        code: code(t1),
-      });
+      await crossBets();
       expect((await creditBalances(id)).get(t3)).toBe(700);
       expect(await overall(t3)).toBe(1000);
       await setMarketOpenAs(actor, id, marketId, false);
@@ -1451,15 +1403,7 @@ describe("The Games", () => {
       const { id, editionId, termId, adminId } = await seedCompetition();
       await seedField(id, adminId);
       await importCaptainsAs(gamesAdmin(adminId), id, { text: sheet });
-      const directorId = await seedVeteran("direccion-games@example.com");
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId,
-          termId,
-          personId: directorId,
-          roleCode: "THE_GAMES",
-        }),
-      );
+      const directorId = await seedDirector("direccion-games@example.com", editionId, termId);
       expect((await competitionRoles(gamesMember(directorId), id)).operator).toBe(true);
       await expect(importCaptainsAs(gamesMember(directorId), id, { text: sheet })).rejects.toThrow(
         t("T-3033"),

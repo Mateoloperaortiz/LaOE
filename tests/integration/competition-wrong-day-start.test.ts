@@ -30,12 +30,10 @@ import { seedMember } from "../factories";
 import { gamesAdmin, seedTheGames } from "../factories/competition";
 import { truncateAll } from "./db";
 
-// El error del operador de DT-264, de punta a punta y por los comandos: con la jornada 1 a medias y
-// sin rotación en curso, inicia a mano una rotación de la jornada 2. Estas pruebas no corrigen
-// nada: fijan lo que pasa HOY, para que quien elija el arreglo (que «Avanzar» nombre la rotación,
-// pedir confirmación al iniciar una de otra jornada, o un comando que devuelva a pendiente una
-// rotación iniciada sin resultados) lo cambie a sabiendas. Esa elección es diseño del operador y
-// sigue en la fila del ledger. La regla de «la que sigue» es ADR-118; la de las tarjetas, ADR-098.
+// El error del operador, de punta a punta y por los comandos: con la jornada 1 a medias y sin
+// rotación en curso, inicia a mano una rotación de la jornada 2. Estas pruebas dicen lo que pasa
+// hoy, que espera una decisión de diseño (DT-264). La regla de «la que sigue» es ADR-118; la de las
+// tarjetas, ADR-098.
 
 const SLUG = "the-games-2026";
 

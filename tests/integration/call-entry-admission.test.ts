@@ -7,8 +7,6 @@ import {
   createGroupAs,
   groupJoinBlocker,
   listGroupIdsOf,
-  listGroups,
-  seedWorkCommitteesAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
 import {
@@ -21,6 +19,7 @@ import {
 } from "../factories";
 import { flakyNeighbour } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
+import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
 // Una inscripción aceptada entra al grupo o quien acepta recibe el motivo (ADR-116): aceptar
@@ -34,15 +33,7 @@ const admission = { joinBlocker: groupJoinBlocker };
 
 async function setup() {
   const termId = await seedTerm();
-  await seedWorkCommitteesAs(admin, termId);
-  const { rows } = await listGroups({
-    q: "",
-    termId,
-    kind: "WORK_COMMITTEE",
-    page: 1,
-    pageSize: 20,
-  });
-  const [cap, cgh, cml] = rows.map((row) => row.id);
+  const [cap, cgh, cml] = await seedWorkCommittees(termId);
   if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
   const personId = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
   return { termId, cap, cgh, cml, personId };

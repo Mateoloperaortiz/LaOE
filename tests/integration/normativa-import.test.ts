@@ -306,8 +306,8 @@ describe("comando operativo de normativa", () => {
     expect(await writesSnapshot()).toEqual(before);
   });
 
-  it("un miembro sin ADMIN no puede cargar archivos ni crear sesiones", async () => {
-    const actorId = await seedMember("cli.miembro.sintetico@eafit.edu.co");
+  /** El CLI le dice que no es un ADMIN habilitado, no escribe nada y no le abre sesión. */
+  async function expectRefusedActor(actorId: string): Promise<void> {
     const input = await fixture();
     const path = await manifestFile([input.manifest]);
     const before = await writesSnapshot();
@@ -316,6 +316,11 @@ describe("comando operativo de normativa", () => {
     expect(result.stderr).toContain("ADMIN existente y habilitado");
     expect(await writesSnapshot()).toEqual(before);
     expect(await listSessionsFor(actorId)).toEqual([]);
+  }
+
+  it("un miembro sin ADMIN no puede cargar archivos ni crear sesiones", async () => {
+    const actorId = await seedMember("cli.miembro.sintetico@eafit.edu.co");
+    await expectRefusedActor(actorId);
   });
 
   it("un ADMIN en licencia conserva Mi OE pero no puede importar normativa", async () => {
@@ -330,13 +335,6 @@ describe("comando operativo de normativa", () => {
       }),
     );
     expect((await getMemberSummary(actorId))?.canSignIn).toBe(true);
-    const input = await fixture();
-    const path = await manifestFile([input.manifest]);
-    const before = await writesSnapshot();
-    const result = await runCli(path, ["--actor-id", actorId, "--apply"]);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("ADMIN existente y habilitado");
-    expect(await writesSnapshot()).toEqual(before);
-    expect(await listSessionsFor(actorId)).toEqual([]);
+    await expectRefusedActor(actorId);
   });
 });

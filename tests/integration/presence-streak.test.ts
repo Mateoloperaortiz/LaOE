@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
   cancelOccasionAs,
@@ -36,6 +36,7 @@ import {
   deferred,
   firstThenSecond,
   holdTransaction,
+  launch,
   outcome,
   waitingOn,
 } from "../helpers/locks";
@@ -68,6 +69,52 @@ async function attend(personId: string, occasionId: string) {
     { personId, ip: null },
     { personId, personName: "Persona Sintética", occasionId, source: "ADMIN" },
   );
+}
+
+/** Sale a licencia el 14 de septiembre y vuelve el 21; el reloj queda en `NOW`. */
+async function leaveForAWeek(personId: string): Promise<void> {
+  vi.setSystemTime(at("2026-09-14"));
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    changeMembershipStatus(ctx, personId, {
+      to: "ON_LEAVE",
+      reason: "Licencia sintética",
+      leaveUntil: "2026-10-01",
+    }),
+  );
+  vi.setSystemTime(at("2026-09-21"));
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Regreso sintético" }),
+  );
+  vi.setSystemTime(NOW);
+}
+
+/**
+ * Un barrido de bonos detenido entre dos personas mientras llega `cancel`: sigue con `rest` recién
+ * cuando la cancelación hace cola detrás de él.
+ */
+async function cancelDuringSweep(
+  start: (ctx: CommandContext) => Promise<unknown>,
+  cancel: () => Promise<unknown>,
+  rest: (ctx: CommandContext) => Promise<unknown>,
+) {
+  const ready = deferred<number>();
+  const resume = deferred<void>();
+  const sweep = runCommand(SYSTEM_ACTOR, async (ctx) => {
+    await start(ctx);
+    ready.resolve(await backendPid(ctx.tx));
+    await resume.promise;
+    await rest(ctx);
+  });
+  void sweep.catch(ready.reject);
+  const pid = await ready.promise;
+  const running = [sweep, launch(cancel())];
+  try {
+    await expect.poll(() => waitingOn(pid)).toBe(1);
+  } finally {
+    resume.resolve();
+    await Promise.allSettled(running);
+  }
+  return Promise.allSettled(running);
 }
 
 beforeEach(async () => {
@@ -147,29 +194,14 @@ describe("bonos por constancia presencial", () => {
     await attend(firstId, first.id);
     await attend(lastId, cancelled.id);
     if (!launched) await seedConfig("gamification.launch", { at: null });
-    const ready = deferred<number>();
-    const resume = deferred<void>();
     // El mismo barrido A → B del job, retenido después de A para fijar el cruce real.
-    const reconciliation = runCommand(SYSTEM_ACTOR, async (ctx) => {
-      await reconcilePresenceBonuses(ctx, firstId, termId);
-      ready.resolve(await backendPid(ctx.tx));
-      await resume.promise;
-      await reconcilePresenceBonuses(ctx, lastId, termId);
-    });
-    void reconciliation.catch(ready.reject);
-    const pid = await ready.promise;
-    const cancellation = cancelOccasionAs(actor, cancelled.id, "Cancelación sintética");
-    void cancellation.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(pid)).toBe(1);
-      resume.resolve();
-      const results = await Promise.allSettled([reconciliation, cancellation]);
-      expect(results.map(outcome)).toEqual(["ok", "ok"]);
-      expect(await balanceFor(lastId, termId)).toBe(0);
-    } finally {
-      resume.resolve();
-      await Promise.allSettled([reconciliation, cancellation]);
-    }
+    const results = await cancelDuringSweep(
+      (ctx) => reconcilePresenceBonuses(ctx, firstId, termId),
+      () => cancelOccasionAs(actor, cancelled.id, "Cancelación sintética"),
+      (ctx) => reconcilePresenceBonuses(ctx, lastId, termId),
+    );
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+    expect(await balanceFor(lastId, termId)).toBe(0);
   });
 
   it("dos lotes de aprobaciones con personas en orden opuesto no invierten sus candados de rewards", async () => {
@@ -213,31 +245,18 @@ describe("bonos por constancia presencial", () => {
     await seedCheckIn(next.id, firstId);
     await seedCheckIn(next.id, lastId);
     vi.setSystemTime(at("2027-01-20"));
-    const ready = deferred<number>();
-    const resume = deferred<void>();
-    const reconciliation = runCommand(SYSTEM_ACTOR, async (ctx) => {
-      // El protocolo de entrada del barrido real, retenido entre A y B para fijar la intercalación.
-      await lockParticipationBatch(ctx.tx);
-      await lockOpenTermPoints(ctx.tx, nextTermId, "exclusive");
-      await reconcilePresenceBonuses(ctx, firstId, nextTermId);
-      ready.resolve(await backendPid(ctx.tx));
-      await resume.promise;
-      await reconcilePresenceBonuses(ctx, lastId, nextTermId);
-    });
-    void reconciliation.catch(ready.reject);
-    const pid = await ready.promise;
-    const cancellation = cancelOccasionAs(actor, cancelled.id, "Cancelación del semestre anterior");
-    void cancellation.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(pid)).toBe(1);
-      resume.resolve();
-      const results = await Promise.allSettled([reconciliation, cancellation]);
-      expect(results.map(outcome)).toEqual(["ok", "ok"]);
-      expect(await balanceFor(lastId, termId)).toBe(0);
-    } finally {
-      resume.resolve();
-      await Promise.allSettled([reconciliation, cancellation]);
-    }
+    const results = await cancelDuringSweep(
+      async (ctx) => {
+        // El protocolo de entrada del barrido real, retenido entre A y B para fijar la intercalación.
+        await lockParticipationBatch(ctx.tx);
+        await lockOpenTermPoints(ctx.tx, nextTermId, "exclusive");
+        await reconcilePresenceBonuses(ctx, firstId, nextTermId);
+      },
+      () => cancelOccasionAs(actor, cancelled.id, "Cancelación del semestre anterior"),
+      (ctx) => reconcilePresenceBonuses(ctx, lastId, nextTermId),
+    );
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+    expect(await balanceFor(lastId, termId)).toBe(0);
   });
 
   it("anular una asistencia corrige las semanas posteriores con reversiones y una asistencia alternativa las repone", async () => {
@@ -300,19 +319,7 @@ describe("bonos por constancia presencial", () => {
     const { personId, termId } = await setup();
     await attend(personId, (await activity(termId, "2026-09-08")).id);
     await activity(termId, "2026-09-15");
-    vi.setSystemTime(at("2026-09-14"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, {
-        to: "ON_LEAVE",
-        reason: "Licencia sintética",
-        leaveUntil: "2026-10-01",
-      }),
-    );
-    vi.setSystemTime(at("2026-09-21"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Regreso sintético" }),
-    );
-    vi.setSystemTime(NOW);
+    await leaveForAWeek(personId);
     await attend(personId, (await activity(termId, "2026-09-22")).id);
     expect((await getPresenceStreak(personId, termId)).currentStreak).toBe(2);
     expect(await balanceFor(personId, termId)).toBe(2);
@@ -321,19 +328,7 @@ describe("bonos por constancia presencial", () => {
   it("una asistencia aprobada después del regreso conserva sus GH base y pausa la constancia si ocurrió en licencia", async () => {
     const { personId, termId } = await setup();
     await attend(personId, (await activity(termId, "2026-09-08")).id);
-    vi.setSystemTime(at("2026-09-14"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, {
-        to: "ON_LEAVE",
-        reason: "Licencia sintética",
-        leaveUntil: "2026-10-01",
-      }),
-    );
-    vi.setSystemTime(at("2026-09-21"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Regreso sintético" }),
-    );
-    vi.setSystemTime(NOW);
+    await leaveForAWeek(personId);
     await attend(personId, (await activity(termId, "2026-09-15", 10)).id);
     expect(await balanceFor(personId, termId)).toBe(10);
     expect(

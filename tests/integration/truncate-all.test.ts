@@ -7,11 +7,10 @@ import { deferred, heldThenSettled, holdTransaction, waitingOn } from "../helper
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Lo que el vaciado de la base de pruebas deja entre una prueba y la siguiente (spec #244, ADR-124):
-// cada tabla de `public` sin filas y los catálogos de migración como en la foto que tomó la
-// preparación de la suite. Nació como caracterización del vaciado anterior (DT-030 y DT-149 inciso e):
-// las celdas que fijaban que una prueba le heredaba la configuración o un cargo a la siguiente
-// cambiaron con #300 y llevan «DT-149 e» en el título.
+// Lo que el vaciado de la base de pruebas deja entre una prueba y la siguiente (ADR-124): cada
+// tabla de `public` sin filas y los catálogos de migración como en la foto que tomó la preparación
+// de la suite. Las celdas con «DT-149 e» en el título comprueban que una prueba no le herede la
+// configuración ni un cargo a la siguiente.
 
 // Los catálogos que llenan las migraciones y vuelven a su foto. Las migraciones también llenan `page`
 // y `event`, y esas quedan vacías.

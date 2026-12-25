@@ -24,9 +24,9 @@ import {
 import { type MailAccept, mailInto } from "../helpers/comms";
 import { truncateAll } from "./db";
 
-// DT-117 (ADR-116, que enmienda ADR-115): el corte de las campañas guarda la causa del rechazo y
-// dura según cuál. Todo por el tick que exporta `comms`, con el reloj de cada tick inyectado y un
-// Resend de pruebas, sin desbordamiento: es por donde salen hoy las campañas.
+// El corte de las campañas guarda la causa del rechazo y dura según cuál (ADR-116). Todo por el
+// tick que exporta `comms`, con el reloj de cada tick inyectado y un Resend de pruebas, sin
+// desbordamiento: es por donde salen hoy las campañas.
 
 const KEY = "campaigns.quotaCut";
 /** Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Ya no se escribe. */

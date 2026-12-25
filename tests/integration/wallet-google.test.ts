@@ -38,6 +38,24 @@ describe("emisión y reconciliación Google Wallet", () => {
   });
   afterAll(closeDb);
 
+  /** Sincroniza el pase con el PUT detenido en Google hasta que se llame a `finish`. */
+  async function holdRefresh(personId: string) {
+    const entered = deferred<void>();
+    const finish = deferred<void>();
+    let held = false;
+    server.intercept = async (call) => {
+      if (!held && call.path.startsWith("/genericObject/") && call.method === "PUT") {
+        held = true;
+        entered.resolve();
+        await finish.promise;
+      }
+      return undefined;
+    };
+    const refresh = refreshGooglePass(personId);
+    await entered.promise;
+    return { refresh, finish: () => finish.resolve() };
+  }
+
   it("reserva, crea clase y objeto, y firma un enlace mínimo sin exponer el QR en los claims", async () => {
     const personId = await seedMember("google-emision@eafit.edu.co", {
       firstName: "Alma",
@@ -203,19 +221,7 @@ describe("emisión y reconciliación Google Wallet", () => {
   it("rotar durante un PUT no espera a Google y deja otra sincronización con la nueva revisión", async () => {
     const personId = await seedMember("google-rotacion-en-vuelo@eafit.edu.co");
     await issueGoogleSaveUrl(personId);
-    const entered = deferred<void>();
-    const finish = deferred<void>();
-    let held = false;
-    server.intercept = async (call) => {
-      if (!held && call.path.startsWith("/genericObject/") && call.method === "PUT") {
-        held = true;
-        entered.resolve();
-        await finish.promise;
-      }
-      return undefined;
-    };
-    const refresh = refreshGooglePass(personId);
-    await entered.promise;
+    const { refresh, finish } = await holdRefresh(personId);
     let rotated: string | undefined;
     const rotation = rotateCarnetTokenAs(walletActor(personId)).then((token) => {
       rotated = token;
@@ -223,7 +229,7 @@ describe("emisión y reconciliación Google Wallet", () => {
     try {
       await vi.waitFor(() => expect(rotated).toBeTypeOf("string"), { timeout: 1000 });
     } finally {
-      finish.resolve();
+      finish();
     }
     await Promise.all([refresh, rotation]);
     const queued = await outboxRows("wallet.sync");
@@ -306,19 +312,7 @@ describe("emisión y reconciliación Google Wallet", () => {
   it("dar de baja durante un PUT no espera a la red y después se expira el objeto", async () => {
     const personId = await seedMember("google-baja-en-vuelo@eafit.edu.co");
     await issueGoogleSaveUrl(personId);
-    const entered = deferred<void>();
-    const finish = deferred<void>();
-    let held = false;
-    server.intercept = async (call) => {
-      if (!held && call.path.startsWith("/genericObject/") && call.method === "PUT") {
-        held = true;
-        entered.resolve();
-        await finish.promise;
-      }
-      return undefined;
-    };
-    const refresh = refreshGooglePass(personId);
-    await entered.promise;
+    const { refresh, finish } = await holdRefresh(personId);
     let ended = false;
     const ending = runCommand(SYSTEM_ACTOR, (ctx) =>
       endMembership(ctx, personId, {
@@ -332,7 +326,7 @@ describe("emisión y reconciliación Google Wallet", () => {
     try {
       await vi.waitFor(() => expect(ended).toBe(true), { timeout: 1000 });
     } finally {
-      finish.resolve();
+      finish();
     }
     await Promise.all([refresh, ending]);
     await refreshGooglePass(personId);

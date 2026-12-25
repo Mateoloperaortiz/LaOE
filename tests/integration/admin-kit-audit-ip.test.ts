@@ -25,8 +25,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/cache", () => import("../helpers/next"));
 vi.mock("next/navigation", () => import("../helpers/next"));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
-vi.mock("@/shared/admin-kit", () => import("@/shared/admin-kit/types"));
+vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
 vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 
 const initial: FormState = { ok: false, message: null, errors: {}, values: {} };

@@ -16,6 +16,7 @@ import { message, notificationPreference, pushSubscription } from "@/modules/com
 import { endMembership } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { optOutOfCampaigns } from "../helpers/campaigns";
 import { DEVICE_KEYS, fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
@@ -217,17 +218,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
     const own = await subscribe(bruno, fcmEndpoint("de-bruno"));
     expect(own.created).toBe(true);
     expect(await listSubscriptionsFor(bruno)).toHaveLength(1);
-    await updatePreferencesAs(
-      { personId: bruno, ip: null },
-      {
-        emailCampaigns: false,
-        pushAnnouncements: true,
-        pushPoints: true,
-        pushReminders: true,
-        pushWordle: true,
-        pushGamerStreak: false,
-      },
-    );
+    await optOutOfCampaigns(bruno);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       endMembership(ctx, bruno, {
         endReason: "OTHER",
