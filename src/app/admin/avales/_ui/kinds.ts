@@ -10,7 +10,10 @@ export const AVAL_KINDS = [
   "CREATIVE",
   "ORDINARY",
 ] as const;
-const params = {
+export type AvalKind = (typeof AVAL_KINDS)[number];
+
+/** El parámetro de la URL que abre la ficha de cada tipo. */
+const PARAMS = {
   EVENT: "aval",
   SANCTION: "falta",
   CANDIDACY: "postulacion",
@@ -21,6 +24,7 @@ const params = {
   CREATIVE: "pieza",
   ORDINARY: "finanzas",
 } as const;
-export function avalParam(kind: (typeof AVAL_KINDS)[number]) {
-  return params[kind];
+
+export function avalParam(kind: AvalKind) {
+  return PARAMS[kind];
 }
