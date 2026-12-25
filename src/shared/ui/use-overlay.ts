@@ -34,29 +34,6 @@ export function useCloseTo(closeHref: string, root: RefObject<HTMLElement | null
   return { close, closing };
 }
 
-/**
- * Al abrir, el foco va al título. Al cerrar vuelve a lo que lo tenía antes, si sigue en la página, y si
- * no, al título de la pantalla.
- */
-export function useFocusOnOpen(heading: RefObject<HTMLElement | null>, active = true) {
-  useEffect(() => {
-    if (!active) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    heading.current?.focus({ preventScroll: true });
-    return () => {
-      requestAnimationFrame(() => {
-        if (opener?.isConnected && opener !== document.body) {
-          opener.focus({ preventScroll: true });
-          return;
-        }
-        const title = document.querySelector<HTMLElement>("main h1");
-        title?.setAttribute("tabindex", "-1");
-        title?.focus({ preventScroll: true });
-      });
-    };
-  }, [heading, active]);
-}
-
 /** Abre el `<dialog>` como modal y bloquea el desplazamiento de la página; devuelve cómo cerrarlo. */
 function openModal(dialog: HTMLDialogElement): () => void {
   const previousOverflow = document.body.style.overflow;
@@ -89,9 +66,10 @@ function findLink(href: string) {
 export function useModalPanel(
   dialog: RefObject<HTMLDialogElement | null>,
   heading: RefObject<HTMLElement | null>,
+  active = true,
 ) {
   useEffect(() => {
-    if (!dialog.current) return;
+    if (!active || !dialog.current) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const openerHref = opener?.closest("a")?.getAttribute("href");
     const closeModal = openModal(dialog.current);
@@ -112,5 +90,5 @@ export function useModalPanel(
         pageTitle?.focus({ preventScroll: true });
       });
     };
-  }, [dialog, heading]);
+  }, [dialog, heading, active]);
 }

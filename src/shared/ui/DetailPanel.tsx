@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { isTextEntry } from "@/shared/ui/list-navigation";
-import { useCloseTo, useFocusOnOpen, useModalDialog, useWideLayout } from "@/shared/ui/use-overlay";
+import { useCloseTo, useModalPanel, useWideLayout } from "@/shared/ui/use-overlay";
 
 // Detalle de la vista dividida (ADR-159): desde 1280 px, un panel junto a la lista; por debajo, un
 // diálogo. La URL lleva el registro abierto y cerrar vuelve a `closeHref`. Esc no cierra mientras
@@ -33,8 +33,7 @@ export function DetailPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const { close, closing } = useCloseTo(closeHref, wide ? root : dialog);
-  useModalDialog(dialog, !wide);
-  useFocusOnOpen(heading, !wide);
+  useModalPanel(dialog, heading, !wide);
 
   useEffect(() => {
     if (!wide) return;

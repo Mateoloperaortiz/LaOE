@@ -65,6 +65,20 @@ test("la VP crea un material, ve sus etiquetas y no entra a Personas", async ({ 
   await expect(page).not.toHaveURL(/\/admin\/personas$/);
 });
 
+test("al cerrar el panel de detalle en pantalla angosta el foco vuelve a quien lo abrió", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto("/admin/inventario");
+  const opener = page.getByRole("link", { name: t("T-4333"), exact: true });
+  await opener.click();
+  const panel = page.getByRole("dialog", { name: t("T-4333") });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
 test("la VP habilita y quita el permiso de reservar de una dirección logística", async ({
   page,
 }) => {
