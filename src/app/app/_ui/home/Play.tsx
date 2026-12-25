@@ -1,3 +1,4 @@
+import type { MemberHome } from "@/app/_reads/member-home";
 import { dayKeyFor, gameEditionFor } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { t, tList } from "@/shared/copy";
@@ -5,7 +6,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { DeviceGamepad2Icon } from "@/shared/ui/icons/DeviceGamepad2Icon";
-import type { MemberHome } from "../home-data";
 import { Block } from "./Block";
 
 /** Juegos y retos. Sin reto que mostrar, el bloque no queda vacío: lleva a los juegos del día. */

@@ -12,7 +12,7 @@ import {
 import { RulesTable } from "@/modules/permanence/components/RulesTable";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { RuleEditorPanel } from "../_ui/RuleEditorPanel";
+import { RuleEditorPanel } from "../../_kit/RuleEditorPanel";
 import { CommentPanel } from "./_ui/CommentPanel";
 import { CommitteeTables } from "./_ui/CommitteeTables";
 import { ImpactPanel } from "./_ui/ImpactPanel";

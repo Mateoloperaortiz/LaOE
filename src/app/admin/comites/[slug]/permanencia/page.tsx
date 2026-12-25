@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
+import { RuleEditorPanel } from "@/app/admin/_kit/RuleEditorPanel";
 import { NoTerms } from "@/app/admin/_kit/terms";
-import { RuleEditorPanel } from "@/app/admin/permanencia/_ui/RuleEditorPanel";
 import {
   listCommitteeRecognitions,
   listPendingExcusesForCommittee,

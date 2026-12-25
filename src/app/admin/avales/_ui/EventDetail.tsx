@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { EventApprovalHistory, RedRiskNotice } from "@/app/_ui/event-approval";
 import {
   approvalStatusLabel,
   type EventApprovalDetail,
@@ -10,7 +11,6 @@ import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea } from "@/shared/ui/Field";
-import { EventApprovalHistory, RedRiskNotice } from "../../_kit/event-approval";
 import { Fact, FactList } from "../../_kit/facts";
 import { changeRiskAction, returnApprovalAction } from "../actions";
 import { StatusBadge } from "./ApprovalList";

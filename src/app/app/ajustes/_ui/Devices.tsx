@@ -1,3 +1,4 @@
+import { deviceName } from "@/app/_lib/device-name";
 import type { listSubscriptionsFor } from "@/modules/comms";
 import { DeviceMark } from "@/modules/comms/components/DeviceMark";
 import { t, tList } from "@/shared/copy";
@@ -5,7 +6,6 @@ import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { removeDeviceAction } from "../actions";
 import { SettingsFormBody } from "../SettingsFormBody";
-import { deviceName } from "./device-name";
 import { SettingsTable } from "./SettingsTable";
 
 export type Device = Awaited<ReturnType<typeof listSubscriptionsFor>>[number];

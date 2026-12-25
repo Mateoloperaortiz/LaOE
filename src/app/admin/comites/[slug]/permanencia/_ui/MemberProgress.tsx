@@ -1,4 +1,4 @@
-import { complianceTone, conditionLabel } from "@/app/admin/permanencia/_ui/compliance";
+import { complianceTone, conditionLabel } from "@/app/admin/_kit/compliance-labels";
 import type { RosterMember } from "@/modules/people";
 import { COMPLIANCE_STATES, type CommitteeResult } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";

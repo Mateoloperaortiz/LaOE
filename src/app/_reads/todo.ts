@@ -1,3 +1,4 @@
+import { sortTodo, type TodoItem } from "@/app/_lib/today-items";
 import { hasWeeklyAvailability } from "@/modules/availability";
 import { listMyEntries, listOpenCalls, listRequestsByPerson } from "@/modules/crm";
 import { listMyLiveReservations } from "@/modules/inventory";
@@ -8,7 +9,6 @@ import {
 } from "@/modules/participation";
 import { getPersonRecord } from "@/modules/people";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
-import { sortTodo, type TodoItem } from "./today-items";
 
 // «Te toca» de «Hoy» (ADR-160): lo pendiente de varios módulos en una sola lista. Los pasos de
 // bienvenida no están aquí: se marcan en la misma página, con su botón.

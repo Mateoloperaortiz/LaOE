@@ -9,7 +9,7 @@ import {
   shiftMonth,
   weekDays,
   weekStart,
-} from "@/app/admin/_kit/calendar-grid";
+} from "@/app/_lib/calendar-grid";
 import { addDays } from "@/shared/lib/dates-pure";
 
 // La cuadrícula del Calendario de la Operación (ADR-169).

@@ -1,6 +1,6 @@
+import type { CheckIn } from "@/app/_reads/check-in";
 import { boosterName, boosterOptions } from "@/modules/participation";
 import { t } from "@/shared/copy";
-import type { CheckIn } from "../view";
 
 export function BoosterField({
   checkIn: { selectable, targeted },

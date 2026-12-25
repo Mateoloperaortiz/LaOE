@@ -1,3 +1,4 @@
+import { canRegisterByHand } from "@/app/_lib/manual-check-in";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { Actor } from "@/modules/identity";
 import { canOpenOccasion, type OccasionListRow } from "@/modules/participation";
@@ -6,7 +7,6 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { lifecycleAction, rotatingAction } from "../actions";
-import { canRegisterByHand } from "../manual-check-in";
 
 function LifecycleButton({ occasionId, op }: { occasionId: string; op: "open" | "close" }) {
   const [open, close] = tList("T-589");

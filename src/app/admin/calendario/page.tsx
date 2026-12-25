@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { single } from "@/app/_lib/search";
 import {
   CALENDAR_LAYERS,
   type CalendarView,
@@ -8,7 +7,8 @@ import {
   parseDayKey,
   parseLayers,
   visibleDays,
-} from "@/app/admin/_kit/calendar-grid";
+} from "@/app/_lib/calendar-grid";
+import { single } from "@/app/_lib/search";
 import { dayKeyFor } from "@/modules/participation";
 import { tList } from "@/shared/copy";
 import { civilNoon } from "@/shared/lib/dates";

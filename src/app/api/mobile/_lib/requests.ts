@@ -1,7 +1,7 @@
-import { requestMenu } from "@/app/app/solicitudes/_ui/request-menu";
+import { requestMenu } from "@/app/_lib/request-menu";
+import { requestTypes } from "@/app/_lib/request-types";
+import { requestOptions } from "@/app/_reads/request-options";
 import { createRequestAction, withdrawRequestAction } from "@/app/app/solicitudes/actions";
-import { requestTypes } from "@/app/app/solicitudes/form-state";
-import { requestOptions } from "@/app/app/solicitudes/options";
 import type { RequestKind } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import { codedOptions, labeledOptions, namedOptions } from "@/shared/admin-kit/options";

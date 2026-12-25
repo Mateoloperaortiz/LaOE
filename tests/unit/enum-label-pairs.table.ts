@@ -2,17 +2,17 @@
 // tupla que hace sus veces) y una lista del catálogo de textos que el código empareja por posición
 // (ADR-126). `positions` dice qué posición LITERAL de la lista lee hoy cada valor. No se compara
 // ninguna redacción: un texto de docs/14-copy-y-textos.md cambia sin tocar esta tabla.
-import { CALENDAR_LAYERS } from "@/app/admin/_kit/calendar-grid";
+import { CALENDAR_LAYERS } from "@/app/_lib/calendar-grid";
+import { CHALLENGE_FILTER_KEYS } from "@/app/_lib/challenge-filters";
+import { STOP_STATES } from "@/app/_lib/permanence-stops";
+import { BOARDS, HREFS } from "@/app/_lib/point-routes";
+import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
+import { TODO_KINDS } from "@/app/_lib/today-items";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
 import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/person-tabs";
-import { TODO_KINDS } from "@/app/app/_ui/today-items";
-import { BOARDS, HREFS } from "@/app/app/gh-points/point-routes";
-import { CHALLENGE_FILTER_KEYS } from "@/app/app/gh-points/retos/challenge-filters";
-import { STOP_STATES } from "@/app/app/permanencia/_ui/route-stops";
-import { SEMESTER_CARDS } from "@/app/app/semestre/semester-cards";
 import { boardApprovalStatus } from "@/db/enums";
 import {
   campaignStatusLabel,
@@ -240,7 +240,7 @@ export const PAIRS: readonly LabelPair[] = [
     copies: [
       "src/modules/people/admin/labels.ts",
       "src/modules/permanence/components/PermanenceBreakdown.tsx",
-      "src/app/app/_ui/PersonCard.tsx",
+      "src/app/_lib/person-labels.ts",
       "src/modules/crm/jobs.ts",
     ],
   },
@@ -355,7 +355,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "OCCASION_KINDS",
     positions: { ACTIVITY: 0, ASSEMBLY: 1, EDITION_SESSION: 2 },
     canonical: OCCASION_KINDS,
-    copies: ["src/app/admin/permanencia/_ui/rule-form.ts"],
+    copies: ["src/app/admin/_kit/rule-form.ts"],
   },
   {
     code: "T-565",
@@ -453,7 +453,7 @@ export const PAIRS: readonly LabelPair[] = [
       "src/modules/permanence/components/criterion-text.ts",
       "src/modules/permanence/components/TeamParticipations.tsx",
       "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
-      "src/app/admin/permanencia/_ui/groups.tsx",
+      "src/app/admin/_kit/group-badges.tsx",
     ],
   },
   {
@@ -470,7 +470,7 @@ export const PAIRS: readonly LabelPair[] = [
     copies: [
       "src/modules/permanence/components/PermanenceBreakdown.tsx",
       "src/modules/permanence/admin.ts",
-      "src/app/admin/permanencia/_ui/compliance.ts",
+      "src/app/admin/_kit/compliance-labels.ts",
     ],
   },
   {
@@ -1473,7 +1473,7 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
   {
     code: "T-566",
     order: "CATEGORIES",
-    file: "src/app/admin/permanencia/_ui/rule-form.ts",
+    file: "src/app/admin/_kit/rule-form.ts",
     by: "OCCASION_CATEGORIES",
     canonical: OCCASION_CATEGORIES,
     positions: {
@@ -1596,7 +1596,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/permanencia/_ui/compliance.ts",
+      file: "src/app/admin/_kit/compliance-labels.ts",
       order: "CONDITIONS",
       code: "T-792",
       own: true,
@@ -1614,7 +1614,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/permanencia/_ui/groups.tsx",
+      file: "src/app/admin/_kit/group-badges.tsx",
       order: "EVALUATIONS",
       code: "T-750",
       own: true,
@@ -1627,7 +1627,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     // Las categorías del formulario de reglas: un par de largo distinto que la migración deshizo.
     {
-      file: "src/app/admin/permanencia/_ui/rule-form.ts",
+      file: "src/app/admin/_kit/rule-form.ts",
       order: "OCCASION_CATEGORIES",
       code: "T-566",
       own: false,
@@ -1684,7 +1684,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: true,
     },
     {
-      file: "src/app/app/_ui/PersonCard.tsx",
+      file: "src/app/_lib/person-labels.ts",
       order: "STATUS_CODES",
       code: "T-381",
       own: true,

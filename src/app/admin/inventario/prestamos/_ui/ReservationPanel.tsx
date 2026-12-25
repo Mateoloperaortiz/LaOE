@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { outstandingText, ReservationBadge } from "@/app/_ui/reservation-status";
 import type { listReservations } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -8,7 +9,6 @@ import { Field, TextInput } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { Fact } from "../../../_kit/facts";
 import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
-import { outstandingText, ReservationBadge } from "../../_ui/reservation-status";
 import { INVENTORY_PATHS } from "../../_ui/tabs";
 import { cancelReservationAction, writeOffAction } from "../../actions";
 

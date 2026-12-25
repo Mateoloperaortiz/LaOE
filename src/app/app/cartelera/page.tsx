@@ -4,8 +4,8 @@ import { listMemberAnnouncements } from "@/modules/content";
 import { requireActor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { AnnouncementList } from "../_ui/AnnouncementList";
 import { EmptyMessage } from "../_ui/EmptyMessage";
-import { AnnouncementList } from "./AnnouncementList";
 
 export const metadata: Metadata = { title: t("T-301") };
 const PAGE_SIZE = 12;

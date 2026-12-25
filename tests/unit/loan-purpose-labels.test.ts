@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { LoanDetails } from "@/app/_ui/LoanDetails";
 import { LoanCart } from "@/app/app/inventario/_ui/LoanCart";
-import { LoanDetails } from "@/app/app/inventario/_ui/LoanDetails";
 import { LOAN_PURPOSES } from "@/modules/inventory";
 import { tLabels } from "@/shared/copy";
 
@@ -11,7 +11,7 @@ vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }))
 
 describe("etiquetas de propósito del préstamo por valor (ADR-126)", () => {
   it("LoanDetails y Carrito leen T-5220 con tLabels y no por posición desde T-5189", () => {
-    const details = readFileSync("src/app/app/inventario/_ui/LoanDetails.tsx", "utf8");
+    const details = readFileSync("src/app/_ui/LoanDetails.tsx", "utf8");
     const cart = readFileSync("src/app/app/inventario/_ui/LoanCart.tsx", "utf8");
     expect(details).toContain('tLabels("T-5220", LOAN_PURPOSES)');
     expect(details).not.toContain("l[2]");

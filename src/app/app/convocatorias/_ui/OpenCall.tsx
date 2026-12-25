@@ -1,8 +1,8 @@
+import { callTerms } from "@/app/_lib/call-terms";
 import type { loadCalls } from "@/app/_reads/calls";
 import { Cartel } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { callTerms } from "./call-terms";
 
 export function OpenCall({
   call,

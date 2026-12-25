@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { passState } from "@/app/_lib/pass-state";
 import type { getCarnetMetadata } from "@/modules/identity";
 import { type listPassesFor, walletAvailability } from "@/modules/wallet";
 import { AppleWalletLink } from "@/modules/wallet/components/AppleWalletLink";
@@ -7,7 +8,6 @@ import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { revokeCarnetAction } from "../actions";
-import { passState } from "../pass-state";
 
 const BADGE_LINK =
   "inline-flex min-h-12 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo";

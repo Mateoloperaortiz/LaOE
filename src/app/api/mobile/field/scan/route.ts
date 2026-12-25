@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { recordHostScan } from "@/app/admin/ocasiones/[id]/scan";
+import { recordHostScan } from "@/app/_lib/host-scan";
 import { t } from "@/shared/copy";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
 import { fieldOccasion } from "../../_lib/field";

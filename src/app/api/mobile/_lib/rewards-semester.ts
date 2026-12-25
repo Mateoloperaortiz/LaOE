@@ -1,8 +1,8 @@
+import { noticeText } from "@/app/_lib/notices";
+import { STOP_STATES, stopState } from "@/app/_lib/permanence-stops";
+import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { loadPermanence } from "@/app/_reads/permanence";
 import { loadSemester } from "@/app/_reads/semester";
-import { noticeText } from "@/app/app/_ui/notices";
-import { STOP_STATES, stopState } from "@/app/app/permanencia/_ui/route-stops";
-import { SEMESTER_CARDS } from "@/app/app/semestre/semester-cards";
 import type { Actor } from "@/modules/identity";
 import { ASSEMBLY_KINDS } from "@/modules/participation";
 import { membershipTitle } from "@/modules/people";

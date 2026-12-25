@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { parseGroup } from "@/app/_lib/group-param";
 import { single } from "@/app/_lib/search";
 import { type AvailabilityGroup, getAvailabilityAs } from "@/modules/availability";
 import { AvailabilityEditor } from "@/modules/availability/components/AvailabilityEditor";
@@ -14,7 +15,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
 import { notFoundOnRefusal } from "../_ui/not-found-on-refusal";
 import { createMeetingPollAction, saveAvailabilityAction } from "./actions";
-import { parseGroup } from "./group-param";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: t("T-4600"), robots: { index: false, follow: false } };

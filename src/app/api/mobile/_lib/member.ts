@@ -1,9 +1,9 @@
 import { adminAreaRoles } from "@/app/_authz/admin-area";
+import { asksForEvaluation, isUrgentNotice, noticeText } from "@/app/_lib/notices";
+import { roleInCommittee } from "@/app/_lib/person-labels";
+import { TODO_KINDS } from "@/app/_lib/today-items";
 import { loadAgenda } from "@/app/_reads/agenda";
-import { loadMemberHome } from "@/app/app/_ui/home-data";
-import { asksForEvaluation, isUrgentNotice, noticeText } from "@/app/app/_ui/notices";
-import { roleInCommittee } from "@/app/app/_ui/PersonCard";
-import { TODO_KINDS } from "@/app/app/_ui/today-items";
+import { loadMemberHome } from "@/app/_reads/member-home";
 import { getEnv } from "@/env";
 import { INBOX_FILTER_KEYS, kindFilter, listInbox } from "@/modules/comms";
 import { excerpt } from "@/modules/content";

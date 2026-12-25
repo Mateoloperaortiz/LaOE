@@ -1,4 +1,5 @@
 import "server-only";
+import { inventoryRange } from "@/app/_lib/inventory-range";
 import { listEventApprovals } from "@/modules/finance";
 import {
   getAvailability,
@@ -10,7 +11,6 @@ import {
 } from "@/modules/inventory";
 import { getPersonRecord, listAllCommittees, listInternalRoster } from "@/modules/people";
 import { utcToBogotaInput } from "@/shared/lib/dates";
-import { inventoryRange } from "./range";
 
 type InventoryContext = Awaited<ReturnType<typeof getInventoryContext>>;
 export type Reservation = Awaited<ReturnType<typeof listReservations>>[number];

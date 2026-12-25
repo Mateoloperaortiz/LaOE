@@ -18,7 +18,7 @@ import {
   type TableRef,
   updateRuleAs,
 } from "@/modules/permanence";
-import { validRule } from "../_lib/valid-rule";
+import { validRule } from "../../_kit/valid-rule";
 
 // Editor de reglas de GH (ADR-036): ADMIN edita cualquier tabla, salta el bloqueo, comenta y
 // bloquea. Editar y borrar declaran la tabla que muestra la página; un criterio de otra responde

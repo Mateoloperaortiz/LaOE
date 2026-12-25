@@ -6,6 +6,7 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { type CommandActor, requireActorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
+import { inventoryRange } from "@/app/_lib/inventory-range";
 import {
   addSpaceAs,
   cancelSpaceAs,
@@ -18,7 +19,6 @@ import {
 import { reportConflictAs, resolveConflictAs } from "@/modules/participation";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { inventoryRange } from "../inventario/range";
 
 const path = "/app/coordinacion";
 async function submit(form: FormData, command: (actor: CommandActor) => Promise<unknown>) {

@@ -5,6 +5,8 @@ import { type AdminAreaRoles, requireAdminAreaRoles } from "@/app/_authz/admin-a
 import { decidesAs } from "@/app/_authz/seats";
 import { personNames } from "@/app/_lib/person-names";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { ContractDetails } from "@/app/_ui/ContractDetails";
+import { CreativeDetails } from "@/app/_ui/CreativeDetails";
 import { listCreativeApprovals } from "@/modules/comms";
 import { findPublishedCrisisProtocol } from "@/modules/content";
 import {
@@ -25,8 +27,6 @@ import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { SplitView } from "@/shared/ui/SplitView";
-import { ContractDetails } from "../_kit/ContractDetails";
-import { CreativeDetails } from "../_kit/CreativeDetails";
 import { ResultBanner } from "../_kit/ResultBanner";
 import { ApprovalList } from "./_ui/ApprovalList";
 import { ApprovalPanel } from "./_ui/ApprovalPanel";

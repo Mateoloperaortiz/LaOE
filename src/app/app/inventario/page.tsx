@@ -1,6 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single } from "@/app/_lib/search";
+import {
+  getMemberInventory,
+  type MemberInventory,
+  type Reservation,
+  withPendingLines,
+} from "@/app/_reads/member-inventory";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
@@ -10,12 +16,6 @@ import { LoanCard } from "./_ui/LoanCard";
 import { LoanCart } from "./_ui/LoanCart";
 import { ReservationCard } from "./_ui/ReservationCard";
 import { requestLoanAction } from "./actions";
-import {
-  getMemberInventory,
-  type MemberInventory,
-  type Reservation,
-  withPendingLines,
-} from "./member-inventory";
 
 function RangeForm({ startsAt, endsAt }: { startsAt: string; endsAt: string }) {
   return (

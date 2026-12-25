@@ -9,28 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
+import type { CommitteePodiumEntry } from "@/app/_reads/committee-entries";
 import { t, tList } from "@/shared/copy/client";
 import styles from "./committee-podium.module.css";
-
-/** Valores ya calculados y formateados por el servidor; el cliente solo abre el detalle. */
-export interface CommitteePodiumEntry {
-  id: string;
-  rank: number;
-  name: string;
-  score: string;
-  rawScore: string;
-  adjustment: string;
-  occasions: number;
-  rankingMetric: "COMBINED" | "ATTENDANCE";
-  attendanceScore: string;
-  ghAverage: string | null;
-  ghTotal: string | null;
-  activeMembers: number | null;
-  ghNormalized: string | null;
-  attendanceNormalized: string | null;
-  ghContribution: string | null;
-  attendanceContribution: string | null;
-}
 
 function buttonLabel(entry: CommitteePodiumEntry) {
   if (entry.rankingMetric === "COMBINED") {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ruleFormLabels } from "@/app/admin/permanencia/_ui/rule-form";
+import { ruleFormLabels } from "@/app/admin/_kit/rule-form";
 import { tList } from "@/shared/copy";
 
 // Las opciones que el formulario de reglas de permanencia arma con un orden escrito en su archivo
-// (`src/app/admin/permanencia/_ui/rule-form.ts`, ADR-126). Las categorías eran un par de largo
+// (`src/app/admin/_kit/rule-form.ts`, ADR-126). Las categorías eran un par de largo
 // distinto: el formulario ofrece siete y T-566 trae ocho piezas, porque el dominio de permanencia
 // no admite `INDUCTION` en una regla. Acá queda qué pieza lleva cada opción, comparada con
 // posiciones literales de la lista como en la tabla de enum-label-pairs.

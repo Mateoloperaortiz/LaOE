@@ -26,7 +26,7 @@ import {
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { validRule } from "../../../permanencia/_lib/valid-rule";
+import { validRule } from "../../../_kit/valid-rule";
 
 // Permanencia del comité, con la capacidad PERMANENCE y sobre el término actual: solo ADMIN pasa por
 // encima del bloqueo de GH. Cada comando recibe la tabla del comité y el dominio rechaza un criterio

@@ -1,4 +1,4 @@
-import { deviceName } from "@/app/app/ajustes/_ui/device-name";
+import { deviceName } from "@/app/_lib/device-name";
 import { getEnv } from "@/env";
 import { getPreferences, listSubscriptionsFor } from "@/modules/comms";
 import {

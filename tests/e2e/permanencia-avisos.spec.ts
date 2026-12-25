@@ -32,7 +32,7 @@ test.beforeEach(async () => {
 test("el miembro ve el aviso de la asamblea obligatoria en el inicio y en su permanencia", async ({
   page,
 }) => {
-  // En Mi OE el aviso une título y cuerpo con un punto (noticeText en src/app/app/_ui/notices.ts).
+  // En Mi OE el aviso une título y cuerpo con un punto (noticeText en src/app/_lib/notices.ts).
   const notice = itemPattern(t("T-183", { lugar: "Auditorio e2e" }).replace(" · ", ". "));
   await page.goto("/app");
   const barra = page.getByRole("region", { name: t("T-110") });

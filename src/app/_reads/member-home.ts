@@ -1,3 +1,5 @@
+import { agendaItems } from "@/app/_lib/agenda-items";
+import { loadTodo } from "@/app/_reads/todo";
 import { countSubscriptionsFor, countUnreadInbox } from "@/modules/comms";
 import { listMemberAnnouncements } from "@/modules/content";
 import { getOnboarding } from "@/modules/crm";
@@ -13,8 +15,6 @@ import {
 } from "@/modules/participation";
 import { canParticipate, getMyMembership } from "@/modules/people";
 import { getPersonPermanence, listTeamParticipations } from "@/modules/permanence";
-import { agendaItems } from "./MemberAgenda";
-import { loadTodo } from "./today";
 
 export type MemberHome = Awaited<ReturnType<typeof loadMemberHome>>;
 

@@ -1,10 +1,10 @@
+import { badgeCondition, familyDescription, familyProgress } from "@/app/_lib/point-labels";
 import type { AchievementRow, CollectionFamily } from "@/modules/participation";
 import { BadgeArt } from "@/modules/participation/components/BadgeArt";
 import { Insignia, ProgressBar } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { badgeCondition, familyDescription, familyProgress } from "../../point-labels";
 import { setFeaturedAction } from "../actions";
 
 type FactFamily = CollectionFamily["family"];

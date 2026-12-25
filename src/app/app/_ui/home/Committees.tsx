@@ -1,9 +1,9 @@
+import type { MemberHome } from "@/app/_reads/member-home";
 import { committeeRolesLabel } from "@/modules/people";
 import { CommitteeLogo } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
-import type { MemberHome } from "../home-data";
 import { Block, SURFACE } from "./Block";
 
 export function Committees({ committees }: { committees: MemberHome["mine"]["committees"] }) {

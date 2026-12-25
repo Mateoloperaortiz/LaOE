@@ -1,6 +1,8 @@
+import { loadMemberHome } from "@/app/_reads/member-home";
 import { InstallBanner } from "@/modules/comms/components/InstallBanner";
 import { requireActor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
+import { AnnouncementList } from "./_ui/AnnouncementList";
 import { GoalProgress } from "./_ui/GoalProgress";
 import { Block, SURFACE } from "./_ui/home/Block";
 import { Committees } from "./_ui/home/Committees";
@@ -8,9 +10,7 @@ import { Header } from "./_ui/home/Header";
 import { Permanence } from "./_ui/home/Permanence";
 import { Play } from "./_ui/home/Play";
 import { Todo } from "./_ui/home/Todo";
-import { loadMemberHome } from "./_ui/home-data";
 import { MemberAgenda } from "./_ui/MemberAgenda";
-import { AnnouncementList } from "./cartelera/AnnouncementList";
 
 // «Hoy», el inicio de Mi OE (ADR-160): los bloques van por urgencia y uno sin contenido no aparece.
 

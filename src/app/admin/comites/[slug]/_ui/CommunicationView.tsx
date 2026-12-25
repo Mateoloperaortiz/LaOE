@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { CreativeDetails } from "@/app/admin/_kit/CreativeDetails";
+import { CreativeDetails } from "@/app/_ui/CreativeDetails";
 import type { listCreativeApprovals } from "@/modules/comms";
 import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";

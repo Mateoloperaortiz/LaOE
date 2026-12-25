@@ -1,9 +1,9 @@
+import { routeStops, STOP_STATES } from "@/app/_lib/permanence-stops";
 import type { CommitteeResult } from "@/modules/permanence";
 import { t, tLabels } from "@/shared/copy";
 import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
 import { CircleDotIcon } from "@/shared/ui/icons/CircleDotIcon";
 import { Section } from "../../_ui/Section";
-import { routeStops, STOP_STATES } from "./route-stops";
 
 // Solo presentación: los números son los mismos del desglose que va debajo.
 

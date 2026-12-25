@@ -1,6 +1,6 @@
 import { actorContext } from "@/app/_lib/actor";
+import { callTerms } from "@/app/_lib/call-terms";
 import { loadCall, loadCalls } from "@/app/_reads/calls";
-import { callTerms } from "@/app/app/convocatorias/_ui/call-terms";
 import { applyToCallAs, CALL_ENTRY_STATUSES, callEntryMessage, getCall } from "@/modules/crm";
 import { getFormView } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";

@@ -64,7 +64,7 @@ const BADGE_LEVELS = writtenIn(
   .map(Number);
 const BADGE_POSITIONS = range(BADGE_LEVELS[0] ?? 0, BADGE_LEVELS[1] ?? 0).map((level) => level - 1);
 
-const COLLECTION_PAGE = "src/app/app/gh-points/point-labels.ts";
+const COLLECTION_PAGE = "src/app/_lib/point-labels.ts";
 const BADGE_CONDITION_LISTS = [
   ...writtenIn(COLLECTION_PAGE, /const FAMILY_CONDITIONS[^=]*=\s*\{([^}]*)\}/).matchAll(
     /"(T-\d+)"/g,

@@ -1,4 +1,4 @@
-import { EventApprovalBadge } from "@/app/admin/_kit/event-approval";
+import { EventApprovalBadge } from "@/app/_ui/event-approval";
 import { Section } from "@/app/admin/_kit/Section";
 import type { BudgetSummary } from "@/modules/finance";
 import { boardSeatLabel } from "@/modules/people";

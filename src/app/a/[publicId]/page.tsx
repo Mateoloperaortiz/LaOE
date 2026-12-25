@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { checkInView, resolveOccasion } from "@/app/_reads/check-in";
 import { DeadEnd } from "@/app/_ui/DeadEnd";
 import { requireActor } from "@/modules/identity";
 import { boosterName } from "@/modules/participation";
@@ -13,7 +14,6 @@ import { BoosterField } from "./_ui/BoosterField";
 import { CodeField } from "./_ui/CodeField";
 import { PartialExcuse } from "./_ui/PartialExcuse";
 import { checkInAction } from "./actions";
-import { checkInView, resolveOccasion } from "./view";
 
 // Check-in por QR (ADR-006, ADR-035).
 

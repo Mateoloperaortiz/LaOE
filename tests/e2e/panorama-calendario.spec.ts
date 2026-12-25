@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { CALENDAR_LAYERS } from "@/app/admin/_kit/calendar-grid";
+import { CALENDAR_LAYERS } from "@/app/_lib/calendar-grid";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { expectNoViolations } from "./axe";

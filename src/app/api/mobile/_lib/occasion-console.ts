@@ -1,5 +1,5 @@
+import { canRegisterByHand } from "@/app/_lib/manual-check-in";
 import { loadOccasionConsole } from "@/app/_reads/occasion-console";
-import { canRegisterByHand } from "@/app/admin/ocasiones/[id]/manual-check-in";
 import type { Actor } from "@/modules/identity";
 import {
   ATTENDANCE_EXTENTS,

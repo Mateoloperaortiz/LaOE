@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
+import { submitCheckIn } from "@/app/_lib/submit-check-in";
 import { loadPublishedPolicy } from "@/app/_reads/privacy-policy";
-import { submitCheckIn } from "@/app/a/[publicId]/submit";
 import { markInboxRead, openInboxItem } from "@/modules/comms";
 import { markOnboardingStepAs } from "@/modules/crm";
 import { ForbiddenError } from "@/modules/identity";

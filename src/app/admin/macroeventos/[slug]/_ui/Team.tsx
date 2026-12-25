@@ -1,6 +1,6 @@
 import { SelectField, TextAreaField } from "@/app/admin/_kit/fields";
+import { EvaluationBadge, evaluatedBy } from "@/app/admin/_kit/group-badges";
 import { memberOptions } from "@/app/admin/_kit/members";
-import { EvaluationBadge, evaluatedBy } from "@/app/admin/permanencia/_ui/groups";
 import { type getGroupDetail, teamAreaLabel } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";

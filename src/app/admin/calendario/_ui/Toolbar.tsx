@@ -3,7 +3,7 @@ import {
   type CalendarLayer,
   type CalendarView,
   shiftMonth,
-} from "@/app/admin/_kit/calendar-grid";
+} from "@/app/_lib/calendar-grid";
 import { tLabels, tList } from "@/shared/copy";
 import { addDays } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";

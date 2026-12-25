@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
+import { type getFieldDay, isLate } from "@/app/_reads/field-day";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { Insignia } from "@/shared/brand";
@@ -7,7 +8,6 @@ import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../../solicitudes/actions";
-import { type getFieldDay, isLate } from "../data";
 
 type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
 

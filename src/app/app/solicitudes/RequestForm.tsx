@@ -1,6 +1,12 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
+import type {
+  CauseOption,
+  CommitteeOption,
+  OccasionOption,
+  RequestActionState,
+} from "@/app/_lib/request-types";
 import type { RequestKind } from "@/modules/crm";
 import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -10,12 +16,6 @@ import { TextField } from "./_ui/fields";
 import { ResignationFields } from "./_ui/ResignationFields";
 import { TransferFields } from "./_ui/TransferFields";
 import { createRequestAction } from "./actions";
-import type {
-  CauseOption,
-  CommitteeOption,
-  OccasionOption,
-  RequestActionState,
-} from "./form-state";
 import { useRequestAction } from "./use-request-action";
 
 /** Al volver con error, el foco va al primer campo inválido a la vista o, si no hay, al aviso. */

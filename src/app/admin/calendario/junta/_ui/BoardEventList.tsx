@@ -4,7 +4,7 @@ import { formatDate, formatTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { EmptyState } from "@/shared/ui/States";
-import { areaLabel } from "./area";
+import { areaLabel } from "../../_ui/board-area";
 
 type BoardEventRow = Awaited<ReturnType<typeof listBoardEventsBetween>>[number];
 

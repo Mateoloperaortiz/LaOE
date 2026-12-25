@@ -74,13 +74,13 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
     lists: ["T-801"],
   },
   {
-    path: "src/app/app/gh-points/point-labels.ts",
+    path: "src/app/_lib/point-labels.ts",
     read: 'tList("T-082")[index]',
     reason: `${DOMAIN_NUMBER} el índice de la escala de puntos que comparten ambas aplicaciones.`,
     lists: ["T-082"],
   },
   {
-    path: "src/app/app/gh-points/point-labels.ts",
+    path: "src/app/_lib/point-labels.ts",
     read: "tList(FAMILY_CONDITIONS[family])[level-1]",
     reason: `${DOMAIN_NUMBER} el nivel de la insignia determina la condición de su familia.`,
     lists: ["T-2475", "T-2477", "T-2479", "T-2481"],

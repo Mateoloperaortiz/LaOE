@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { callTerms } from "@/app/_lib/call-terms";
 import { single } from "@/app/_lib/search";
 import { loadCall } from "@/app/_reads/calls";
 import { getCall } from "@/modules/crm";
@@ -12,7 +13,6 @@ import { isRecordId } from "@/shared/lib/record-id";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { callTerms } from "../_ui/call-terms";
 import { applyAction } from "../actions";
 
 // "Me apunto" a una convocatoria (ADR-037).

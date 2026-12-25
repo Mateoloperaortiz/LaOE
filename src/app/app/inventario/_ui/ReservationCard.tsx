@@ -1,8 +1,8 @@
-import { outstandingText, ReservationBadge } from "@/app/admin/inventario/_ui/reservation-status";
+import type { Reservation } from "@/app/_reads/member-inventory";
+import { outstandingText, ReservationBadge } from "@/app/_ui/reservation-status";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { cancelReservationAction } from "../actions";
-import type { Reservation } from "../member-inventory";
 
 export function ReservationCard({ row, own }: { row: Reservation; own: boolean }) {
   return (

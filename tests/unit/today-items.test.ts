@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortTodo, TODO_KINDS, type TodoItem } from "@/app/app/_ui/today-items";
+import { sortTodo, TODO_KINDS, type TodoItem } from "@/app/_lib/today-items";
 import { tList } from "@/shared/copy";
 
 // «Te toca» de «Hoy» (ADR-160): lo que vence antes va primero y lo que no tiene fecha, al final.

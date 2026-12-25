@@ -1,10 +1,10 @@
+import { deviceName } from "@/app/_lib/device-name";
 import type { listSessionsFor } from "@/modules/identity";
 import { SessionsPanel } from "@/modules/identity/components/SessionsPanel";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { PasswordForm } from "../PasswordForm";
-import { deviceName } from "./device-name";
 import { SettingsTable } from "./SettingsTable";
 
 export function Sessions({

@@ -1,7 +1,7 @@
+import type { CheckIn } from "@/app/_reads/check-in";
 import { excuseCell } from "@/modules/participation/admin";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import type { CheckIn } from "../view";
 
 /** Quien fue a una sola lista ve su excusa: pedirla, o seguir la que ya pidió. */
 export function PartialExcuse({ checkIn }: { checkIn: CheckIn }) {

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { HREFS } from "@/app/_lib/point-routes";
 import { resolveRewardsScreen } from "@/app/api/mobile/_lib/rewards";
-import { HREFS } from "@/app/app/gh-points/point-routes";
 import { closeDb } from "@/db/client";
 import { adjustPointsAs, collectionFor, unseenBadgesFor } from "@/modules/participation";
 import type { achievement } from "@/modules/participation/schema";

@@ -1,5 +1,6 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
+import { ReservationBadge } from "@/app/_ui/reservation-status";
 import { isLiveReservation, listReservations, readCatalog } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -7,7 +8,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
 import { ResultBanner } from "../../_kit/ResultBanner";
-import { ReservationBadge } from "../_ui/reservation-status";
 import { HandoverConsole } from "./_ui/HandoverConsole";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 

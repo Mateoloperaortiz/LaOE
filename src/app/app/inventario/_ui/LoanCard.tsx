@@ -1,10 +1,10 @@
 import { createId } from "@paralleldrive/cuid2";
+import type { MemberLoan } from "@/app/_reads/member-inventory";
+import { LoanDetails } from "@/app/_ui/LoanDetails";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { reserveAction } from "../actions";
-import type { MemberLoan } from "../member-inventory";
-import { LoanDetails } from "./LoanDetails";
 
 /** Un préstamo pedido y, si está avalado y le queda material, el formulario para reservarlo. */
 export function LoanCard({ loan: { row, source, pending } }: { loan: MemberLoan }) {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireGroupOperator } from "@/app/_authz/group";
 import { single } from "@/app/_lib/search";
-import { GroupKindBadge } from "@/app/admin/permanencia/_ui/groups";
+import { GroupKindBadge } from "@/app/admin/_kit/group-badges";
 import { searchMembersByName } from "@/modules/people";
 import { getGroupDetail } from "@/modules/permanence";
 import { GroupImporter } from "@/modules/permanence/components/GroupImporter";

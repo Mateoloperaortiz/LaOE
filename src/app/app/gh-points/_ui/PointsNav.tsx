@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { HREFS } from "@/app/_lib/point-routes";
 import { t, tLabels } from "@/shared/copy/client";
-import { HREFS } from "../point-routes";
 import { PillLink } from "./PillLink";
 
 export function PointsNav() {

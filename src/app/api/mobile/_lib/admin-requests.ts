@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
-import { approvalEffect } from "@/app/admin/solicitudes/_ui/approval-effect";
+import { approvalEffect } from "@/app/_lib/approval-effect";
 import {
   decideRequestAs,
   getRequest,

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import { pointLevelLabel } from "@/app/_lib/point-labels";
 import type { levelFor } from "@/modules/participation";
 import type { TermRow } from "@/modules/terms";
 import { Cartel, SelloOE } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
-import { pointLevelLabel } from "../point-labels";
 
 /** El afiche del saldo: nivel y cuánto falta para el siguiente. */
 export function PointsSummary({

@@ -11,7 +11,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../_ui/groups";
+import { EvaluationBadge, evaluatedBy, GroupKindBadge } from "../../_kit/group-badges";
 import { evaluateAction } from "./actions";
 
 // Bandeja de evaluaciones (12-permanencia, "Lo que ve el director de GH"): los grupos que evalúa el

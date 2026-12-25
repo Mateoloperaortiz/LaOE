@@ -130,6 +130,17 @@ module.exports = {
       to: { path: "^src/modules/[^/]+/(domain/|admin/|schema\\.ts$|jobs\\.ts$)" },
     },
     {
+      name: "lo-comun-no-entra-a-pantallas",
+      comment:
+        "Lo que comparten varias rutas vive en src/app/_lib, _reads, _ui o _authz; ni eso ni la API importan de la carpeta de una pantalla, salvo su acción o el kit del admin (ADR-083).",
+      severity: "error",
+      from: { path: "^src/app/(api|_lib|_reads|_ui|_authz)/" },
+      to: {
+        path: "^src/app/(app|admin|a|activar|autorizacion|ingresar|presentar|\\(public\\))/",
+        pathNot: "/actions\\.ts$|\\.css$|^src/app/admin/_kit/(registry|role-navigation)\\.ts$",
+      },
+    },
+    {
       name: "componentes-sin-servidor",
       comment: "Los componentes client no importan base de datos, entorno ni dominio.",
       severity: "error",

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { loadSemester } from "@/app/_reads/semester";
 import { requireActor } from "@/modules/identity";
 import { membershipTitle } from "@/modules/people";
 import { Cartel, Numeral, SelloOE } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { Section } from "../_ui/Section";
-import { SEMESTER_CARDS } from "./semester-cards";
 
 // «Tu semestre en la OE» (ADR-173): el resumen de un semestre cerrado, en la capa de marca. Se abre
 // cuando cerró la permanencia del semestre; antes los números todavía cambian. Solo de la persona.

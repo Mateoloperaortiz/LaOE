@@ -1,5 +1,5 @@
 import "server-only";
-import { agendaItems } from "@/app/app/_ui/MemberAgenda";
+import { agendaItems } from "@/app/_lib/agenda-items";
 import { findUpcomingEditionsForMembers } from "@/modules/events";
 import { listMemberAgenda } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";

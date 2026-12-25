@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireMemberContext } from "@/app/_lib/actor";
 import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
+import type { RequestActionState } from "@/app/_lib/request-types";
 import {
   createRequestAs,
   REQUEST_KINDS,
@@ -14,7 +15,6 @@ import {
 } from "@/modules/crm";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import type { RequestActionState } from "./form-state";
 
 function requestPayload(kind: RequestKind, formData: FormData) {
   const reason = formText(formData, "reason");

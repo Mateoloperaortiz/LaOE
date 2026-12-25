@@ -1,3 +1,4 @@
+import { approvalEffect } from "@/app/_lib/approval-effect";
 import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
@@ -11,7 +12,6 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../actions";
-import { approvalEffect } from "./approval-effect";
 
 // Panel de una solicitud: detalle, texto de lo que pasa al aprobar y los dos botones; rechazar pide
 // el motivo que la persona va a leer.

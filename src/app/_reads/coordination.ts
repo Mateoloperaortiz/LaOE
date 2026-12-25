@@ -1,5 +1,5 @@
 import "server-only";
-import { parseDayKey, visibleDays } from "@/app/admin/_kit/calendar-grid";
+import { parseDayKey, visibleDays } from "@/app/_lib/calendar-grid";
 import { spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
 import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
 import { todayKey } from "@/shared/lib/dates";

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { attempt, reject } from "@/app/_lib/action";
 import { formOptional, formText } from "@/app/_lib/form";
+import { inventoryRange } from "@/app/_lib/inventory-range";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
 import { withQuery } from "@/app/_lib/search";
 import {
@@ -16,7 +17,6 @@ import {
   reserveAs,
 } from "@/modules/inventory";
 import { t } from "@/shared/copy";
-import { inventoryRange } from "./range";
 
 // La disponibilidad y el permiso se comprueban en el dominio, bajo bloqueo (ADR-150); esta capa solo
 // arma la entrada.

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import { BOARDS } from "@/app/_lib/point-routes";
 import { t, tLabels } from "@/shared/copy";
 import { Section } from "../../_ui/Section";
-import { BOARDS } from "../point-routes";
 import { PillLink } from "./PillLink";
 
 type Board = (typeof BOARDS)[number];

@@ -1,3 +1,4 @@
+import { CHECK_IN_RESULTS, type CheckInResultCode } from "@/app/_lib/submit-check-in";
 import { listExcuseStates } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
@@ -24,7 +25,6 @@ import { resolveAlias } from "@/modules/system";
 import { getTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
-import { CHECK_IN_RESULTS, type CheckInResultCode } from "./submit";
 
 type CheckInView =
   | { kind: "message"; text: string; success?: boolean; points?: number }

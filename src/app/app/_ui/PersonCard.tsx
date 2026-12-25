@@ -1,33 +1,12 @@
-import { committeeRolesLabel, type MembershipStatus, type RoleView } from "@/modules/people";
+import { statusLabel } from "@/app/_lib/person-labels";
+import type { MembershipStatus } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
 import { initials } from "./initials";
 
 // La tarjeta de una persona en el directorio y en los comités internos: nunca lleva correos ni
 // celulares, y la foto solo con consentimiento.
-
-const STATUS_CODES = [
-  "ACTIVE",
-  "ON_LEAVE",
-  "HONORARY",
-  "INACTIVE",
-] as const satisfies readonly MembershipStatus[];
-
-export function statusLabel(status: MembershipStatus): string {
-  return tLabels("T-381", STATUS_CODES)[status] ?? status;
-}
-
-/** "{cargos} de {comité}" (T-370): todos los cargos vivos, con codirección; Miembro si no hay ninguno. */
-export function roleInCommittee(
-  item: { roleLabel: string; roles: readonly RoleView[] },
-  committeeName: string,
-): string {
-  return t("T-370", {
-    cargo: committeeRolesLabel(item.roles, item.roleLabel),
-    comité: committeeName,
-  });
-}
 
 function BadgeList({
   items,

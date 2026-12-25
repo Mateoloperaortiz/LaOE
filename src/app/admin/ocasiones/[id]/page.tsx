@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { requireStepUp } from "@/app/_lib/actor";
+import { canRegisterByHand } from "@/app/_lib/manual-check-in";
 import { single } from "@/app/_lib/search";
 import { loadOccasionConsole } from "@/app/_reads/occasion-console";
 import { getEnv } from "@/env";
@@ -31,7 +32,6 @@ import { OccasionActions } from "./_ui/OccasionActions";
 import { OccasionScores } from "./_ui/OccasionScores";
 import { PendingCheckIns } from "./_ui/PendingCheckIns";
 import { SurveyResults } from "./_ui/SurveyResults";
-import { canRegisterByHand } from "./manual-check-in";
 
 export async function generateMetadata({
   params,

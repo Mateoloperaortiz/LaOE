@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { conditionLabel } from "@/app/admin/permanencia/_ui/compliance";
+import { conditionLabel } from "@/app/admin/_kit/compliance-labels";
 import { type ClosingPersonRow, COMPLIANCE_STATES } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";

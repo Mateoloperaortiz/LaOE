@@ -1,6 +1,6 @@
 import "server-only";
-import { committeeEntries } from "@/app/app/gh-points/committee-entries";
-import { BOARDS } from "@/app/app/gh-points/point-routes";
+import { BOARDS } from "@/app/_lib/point-routes";
+import { committeeEntries } from "@/app/_reads/committee-entries";
 import {
   assemblyStatusFor,
   balanceFor,

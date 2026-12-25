@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { roleInCommittee } from "@/app/_lib/person-labels";
+import { loadCardDetails } from "@/app/_reads/card-details";
 import { requireActor } from "@/modules/identity";
 import { appointmentLabel, listDirectory, listInternalCommittees } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { EmptyMessage } from "../_ui/EmptyMessage";
-import { PersonCard, roleInCommittee } from "../_ui/PersonCard";
+import { PersonCard } from "../_ui/PersonCard";
 import { DirectoryFilter } from "./_ui/DirectoryFilter";
-import { loadCardDetails } from "./_ui/load-card-details";
 import { Pagination } from "./_ui/Pagination";
 
 // Directorio de Mi OE: la foto va solo con consentimiento, y nunca salen correos.

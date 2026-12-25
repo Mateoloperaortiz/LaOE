@@ -4,8 +4,8 @@ import { utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
+import { areaLabel } from "../../_ui/board-area";
 import { cancelBoardEventAction, saveBoardEventAction } from "../actions";
-import { areaLabel } from "./area";
 
 type BoardEvent = NonNullable<Awaited<ReturnType<typeof getBoardEvent>>>;
 

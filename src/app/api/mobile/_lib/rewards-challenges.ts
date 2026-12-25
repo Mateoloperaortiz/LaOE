@@ -1,11 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { actorContext } from "@/app/_lib/actor";
+import { CHALLENGE_FILTER_KEYS, filterChallenges } from "@/app/_lib/challenge-filters";
 import { loadChallengeBoosters } from "@/app/_reads/points";
 import { submitEvidenceAction, submitTriviaAction } from "@/app/app/gh-points/retos/[id]/actions";
-import {
-  CHALLENGE_FILTER_KEYS,
-  filterChallenges,
-} from "@/app/app/gh-points/retos/challenge-filters";
 import type { Actor } from "@/modules/identity";
 import {
   BOOSTER_STATES,

@@ -1,7 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import { overlappingIds } from "@/app/admin/_kit/calendar-grid";
+import { overlappingIds } from "@/app/_lib/calendar-grid";
 import { closeDb, getDb } from "@/db/client";
 import {
   addSpaceAs,

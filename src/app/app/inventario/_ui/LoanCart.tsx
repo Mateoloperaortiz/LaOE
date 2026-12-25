@@ -2,9 +2,9 @@
 
 import { type ComponentProps, useState } from "react";
 import { useFormStatus } from "react-dom";
+import type { LoanSource } from "@/app/_reads/member-inventory";
 import { t, tLabels, tList } from "@/shared/copy/client";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
-import type { LoanSource } from "../member-inventory";
 
 const LOAN_PURPOSES = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] as const;
 

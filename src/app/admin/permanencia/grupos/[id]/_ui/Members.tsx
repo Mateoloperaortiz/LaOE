@@ -1,5 +1,5 @@
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
-import { EvaluationBadge, evaluatedBy } from "@/app/admin/permanencia/_ui/groups";
+import { EvaluationBadge, evaluatedBy } from "@/app/admin/_kit/group-badges";
 import type { searchMembersByName } from "@/modules/people";
 import type { getGroupDetail } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";

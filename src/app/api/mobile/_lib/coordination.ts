@@ -2,9 +2,9 @@ import { createId } from "@paralleldrive/cuid2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
+import { parseDayKey } from "@/app/_lib/calendar-grid";
+import { inventoryRange } from "@/app/_lib/inventory-range";
 import { bookingActions, loadConflicts, loadSpaces, weekStart } from "@/app/_reads/coordination";
-import { parseDayKey } from "@/app/admin/_kit/calendar-grid";
-import { inventoryRange } from "@/app/app/inventario/range";
 import { creativeMentoringFor, leaveCreativeFeedbackAs } from "@/modules/comms";
 import type { Actor } from "@/modules/identity";
 import {

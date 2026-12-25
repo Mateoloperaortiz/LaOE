@@ -1,13 +1,13 @@
 import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
-import { loadPoints } from "@/app/_reads/points";
 import {
   badgeCondition,
   familyDescription,
   familyProgress,
   pointLevelLabel,
-} from "@/app/app/gh-points/point-labels";
-import { BOARDS, HREFS } from "@/app/app/gh-points/point-routes";
+} from "@/app/_lib/point-labels";
+import { BOARDS, HREFS } from "@/app/_lib/point-routes";
+import { loadPoints } from "@/app/_reads/points";
 import type { Actor } from "@/modules/identity";
 import {
   ASSEMBLY_KINDS,

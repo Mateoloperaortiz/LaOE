@@ -1,6 +1,6 @@
 import "server-only";
 import { canReadCreativeBoard } from "@/app/_authz/creative";
-import { recognitionBadges } from "@/app/app/_ui/recognition-badges";
+import { recognitionBadges } from "@/app/_lib/recognition-badges";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { listCommitteeRecognitions, listRecognitionsByPeople } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";

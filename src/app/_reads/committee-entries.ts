@@ -1,6 +1,25 @@
 import type { rankCommittees } from "@/modules/participation";
 import { t } from "@/shared/copy";
-import type { CommitteePodiumEntry } from "./CommitteePodium";
+
+/** Valores ya calculados y formateados por el servidor; el cliente solo abre el detalle. */
+export interface CommitteePodiumEntry {
+  id: string;
+  rank: number;
+  name: string;
+  score: string;
+  rawScore: string;
+  adjustment: string;
+  occasions: number;
+  rankingMetric: "COMBINED" | "ATTENDANCE";
+  attendanceScore: string;
+  ghAverage: string | null;
+  ghTotal: string | null;
+  activeMembers: number | null;
+  ghNormalized: string | null;
+  attendanceNormalized: string | null;
+  ghContribution: string | null;
+  attendanceContribution: string | null;
+}
 
 const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 

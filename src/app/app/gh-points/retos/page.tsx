@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CHALLENGE_FILTER_KEYS, filterChallenges } from "@/app/_lib/challenge-filters";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { listChallengesForMember } from "@/modules/participation";
@@ -10,7 +11,6 @@ import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { NoTerm } from "../../_ui/NoTerm";
 import { PillLink } from "../_ui/PillLink";
 import { requireGamification } from "../_ui/require-gamification";
-import { CHALLENGE_FILTER_KEYS, filterChallenges } from "./challenge-filters";
 
 export const metadata: Metadata = { title: t("T-2406") };
 

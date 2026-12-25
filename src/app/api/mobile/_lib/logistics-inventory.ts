@@ -2,15 +2,15 @@ import { createId } from "@paralleldrive/cuid2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
+import { inventoryRange } from "@/app/_lib/inventory-range";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
-import { outstandingText, statusLabel } from "@/app/admin/inventario/_ui/reservation-status";
 import {
   getMemberInventory,
   type MemberLoan,
   type Reservation,
   withPendingLines,
-} from "@/app/app/inventario/member-inventory";
-import { inventoryRange } from "@/app/app/inventario/range";
+} from "@/app/_reads/member-inventory";
+import { outstandingText, statusLabel } from "@/app/_ui/reservation-status";
 import type { Actor } from "@/modules/identity";
 import {
   cancelReservationAs,

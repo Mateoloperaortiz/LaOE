@@ -1,4 +1,4 @@
-import { LoanDetails } from "@/app/app/inventario/_ui/LoanDetails";
+import { LoanDetails } from "@/app/_ui/LoanDetails";
 import type { listLoanApprovals } from "@/modules/inventory";
 import { tList } from "@/shared/copy";
 import { decideLoanAction } from "../../actions";

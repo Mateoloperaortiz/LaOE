@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { single } from "@/app/_lib/search";
+import { getFieldDay } from "@/app/_reads/field-day";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { CardGroup, CompetitionCard, ExcuseCard, LoanCard, OccasionCard } from "./_ui/Cards";
-import { getFieldDay } from "./data";
 
 // El modo de campo (ADR-168): en el celular, lo que se hace de pie hoy y el actor puede operar, cada
 // cosa con el paso a su pantalla de siempre.

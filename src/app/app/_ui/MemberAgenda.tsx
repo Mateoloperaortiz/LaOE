@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { AgendaItem } from "@/app/_lib/agenda-items";
 import type { MemberEdition } from "@/modules/events";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
 import { OCCASION_CATEGORIES, type OccasionRow, windowState } from "@/modules/participation";
@@ -10,43 +11,6 @@ import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { Markdown } from "@/shared/ui/Markdown";
 import { EmptyMessage } from "./EmptyMessage";
-
-type AgendaItem = {
-  key: string;
-  title: string;
-  label: string;
-  startsAt: Date;
-  endsAt: Date | null;
-  location: string;
-  description: string;
-} & ({ occasion: OccasionRow; edition?: never } | { edition: MemberEdition; occasion?: never });
-
-export function agendaItems(occasions: OccasionRow[], editions: MemberEdition[]): AgendaItem[] {
-  const categories = tLabels("T-521", OCCASION_CATEGORIES);
-  return [
-    ...occasions.map((occasion) => ({
-      key: `ocasion-${occasion.id}`,
-      title: occasion.title,
-      label:
-        occasion.kind === "ASSEMBLY" ? tList("T-522")[1] : (categories[occasion.category] ?? ""),
-      startsAt: occasion.startsAt,
-      endsAt: occasion.endsAt,
-      location: occasion.location,
-      description: occasion.description,
-      occasion,
-    })),
-    ...editions.map((edition) => ({
-      key: `edicion-${edition.id}`,
-      title: edition.name,
-      label: edition.event.name,
-      startsAt: edition.startsAt,
-      endsAt: edition.endsAt,
-      location: edition.location,
-      description: edition.description,
-      edition,
-    })),
-  ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
-}
 
 export function MemberAgenda({
   items,

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { EventApprovalBadge, RiskBadge } from "@/app/admin/_kit/event-approval";
+import { EventApprovalBadge, RiskBadge } from "@/app/_ui/event-approval";
 import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";

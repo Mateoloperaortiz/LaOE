@@ -1,5 +1,5 @@
 import "server-only";
-import { canRegisterByHand } from "@/app/admin/ocasiones/[id]/manual-check-in";
+import { canRegisterByHand } from "@/app/_lib/manual-check-in";
 import { listExcuseStates } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {

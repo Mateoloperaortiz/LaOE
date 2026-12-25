@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { parseGroup } from "@/app/app/disponibilidad/group-param";
+import { parseGroup } from "@/app/_lib/group-param";
 import {
   type AvailabilityGroup,
   closeMeetingPollAs,

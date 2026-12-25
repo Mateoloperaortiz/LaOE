@@ -1,5 +1,5 @@
 import { withQuery } from "@/app/_lib/search";
-import { complianceTone, conditionLabel } from "@/app/admin/permanencia/_ui/compliance";
+import { complianceTone, conditionLabel } from "@/app/admin/_kit/compliance-labels";
 import { statusLabel } from "@/modules/people/admin";
 import { COMPLIANCE_STATES, type listCompliance } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";

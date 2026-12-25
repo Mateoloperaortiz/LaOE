@@ -1,5 +1,5 @@
 import "server-only";
-import { semesterCards } from "@/app/app/semestre/semester-cards";
+import { semesterCards } from "@/app/_lib/semester-cards";
 import { semesterSummaryFor } from "@/modules/participation";
 import { listCommitteeMembershipsByTerm } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";

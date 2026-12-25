@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CommitteePodium, type CommitteePodiumEntry } from "@/app/app/gh-points/CommitteePodium";
+import type { CommitteePodiumEntry } from "@/app/_reads/committee-entries";
+import { CommitteePodium } from "@/app/app/gh-points/CommitteePodium";
 import { t } from "@/shared/copy";
 
 const combined: CommitteePodiumEntry = {

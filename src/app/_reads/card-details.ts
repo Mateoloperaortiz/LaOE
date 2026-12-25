@@ -1,8 +1,8 @@
+import { recognitionBadges } from "@/app/_lib/recognition-badges";
 import { listRecognitionsByPeople } from "@/modules/crm";
 import { listFeaturedBadgesFor, loadGamificationSettings } from "@/modules/participation";
 import { listTeamParticipations } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { recognitionBadges } from "../../_ui/recognition-badges";
 
 /** Los equipos y las insignias que la tarjeta de cada persona suma a su nombre y sus comités. */
 export async function loadCardDetails(personIds: string[], termId: string | null) {

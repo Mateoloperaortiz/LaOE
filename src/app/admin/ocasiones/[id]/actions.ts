@@ -8,6 +8,7 @@ import { requireOperator } from "@/app/_authz/occasion";
 import { attempt } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { formChecked, formLines, formText, idSchema } from "@/app/_lib/form";
+import { recordHostScan } from "@/app/_lib/host-scan";
 import { withQuery } from "@/app/_lib/search";
 import {
   ATTENDANCE_LISTS,
@@ -29,7 +30,6 @@ import {
 import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { recordHostScan } from "./scan";
 
 // Quién puede qué (ADR-035): aprobar, rechazar, anular y cancelar son de ADMIN; abrir (solo sin
 // puntos), cerrar, registrar, el código rotativo y las consultas de la asamblea, también del líder.

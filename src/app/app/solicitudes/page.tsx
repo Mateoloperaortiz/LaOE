@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { requestMenu } from "@/app/_lib/request-menu";
+import { requestTypes } from "@/app/_lib/request-types";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { requestOptions } from "@/app/_reads/request-options";
 import { requireActor } from "@/modules/identity";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { t } from "@/shared/copy";
@@ -7,9 +10,6 @@ import { EmptyMessage } from "../_ui/EmptyMessage";
 import { RequestHistory } from "./_ui/RequestHistory";
 import { RequestMenu } from "./_ui/RequestMenu";
 import { RequestResult } from "./_ui/RequestResult";
-import { requestMenu } from "./_ui/request-menu";
-import { requestTypes } from "./form-state";
-import { requestOptions } from "./options";
 import { RequestForm } from "./RequestForm";
 
 export const metadata: Metadata = { title: t("T-138") };

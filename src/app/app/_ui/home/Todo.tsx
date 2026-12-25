@@ -1,3 +1,5 @@
+import { TODO_KINDS, type TodoItem } from "@/app/_lib/today-items";
+import type { MemberHome } from "@/app/_reads/member-home";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
@@ -9,8 +11,6 @@ import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { ClipboardCheckIcon } from "@/shared/ui/icons/ClipboardCheckIcon";
 import { IdIcon } from "@/shared/ui/icons/IdIcon";
 import { markStepAction } from "../../actions";
-import type { MemberHome } from "../home-data";
-import { TODO_KINDS, type TodoItem } from "../today-items";
 import { Block, SURFACE } from "./Block";
 
 /** «Te toca»: los pasos de bienvenida que faltan y lo pendiente de cada módulo. */
