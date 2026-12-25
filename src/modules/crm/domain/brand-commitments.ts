@@ -44,6 +44,18 @@ async function assignments(personId: string, termId: string, exec: Executor) {
   });
 }
 
+type BrandRole = "marketing" | "liaison";
+
+async function holdsRole(
+  personId: string,
+  role: BrandRole,
+  at: { committeeId: string; termId: string },
+  exec: Executor,
+): Promise<boolean> {
+  const own = await assignments(personId, at.termId, exec);
+  return own.some((row) => row.id === at.committeeId && row[role]);
+}
+
 async function scope(personId: string | null, now: Date, exec: Executor) {
   if (!personId) return null;
   const term = await getCurrentTerm(now, exec);
@@ -140,7 +152,7 @@ export async function brandFormFor(personId: string, committeeId: string, now = 
       })),
     ),
   ]);
-  const options = (role: "marketing" | "liaison") =>
+  const options = (role: BrandRole) =>
     roles.flatMap((row) => {
       const name = names.get(row.id)?.fullName;
       return row.role?.[role] && name ? [{ id: row.id, name }] : [];
@@ -203,8 +215,7 @@ async function notifyOwners(ctx: CommandContext, row: typeof brandCommitment.$in
     [row.liaisonId, "liaison"],
   ] as const) {
     if (ctx.actor.personId === id) continue;
-    const roles = await assignments(id, row.termId, ctx.tx);
-    if (roles.some((item) => item.id === row.committeeId && item[role])) recipients.add(id);
+    if (await holdsRole(id, role, row, ctx.tx)) recipients.add(id);
   }
   await notifyApproval(ctx, [...recipients], {
     title: t("T-5561"),
@@ -214,36 +225,43 @@ async function notifyOwners(ctx: CommandContext, row: typeof brandCommitment.$in
   });
 }
 
+/** La fecha de firma del contrato del comité; solo la lee quien es su Mercadeo. */
+async function contractSignedOn(
+  personId: string | null,
+  committeeId: string,
+  contractId: string,
+  now: Date,
+): Promise<string | undefined> {
+  const term = await getCurrentTerm(now);
+  if (
+    !term ||
+    !personId ||
+    !(await holdsRole(personId, "marketing", { committeeId, termId: term.id }, getDb()))
+  ) {
+    throw new DomainError(t("T-5573"));
+  }
+  const contracts = await signedContracts(committeeId);
+  return contracts.find((row) => row.id === contractId)?.signedOn;
+}
+
 export async function createBrandCommitmentAs(actor: Actor, raw: unknown, now = new Date()) {
   const input = briefSchema.parse(raw);
+  const { committeeId, contractId } = input;
   // El contrato firmado es definitivo. Se consulta por la API de Finanzas antes de tomar
   // la conexión de la transacción. Dentro se vuelven a comprobar el cargo y los responsables.
-  let signedOn = input.signedOn;
-  if (input.contractId) {
-    const term = await getCurrentTerm(now);
-    if (
-      !term ||
-      !actor.personId ||
-      !(await assignments(actor.personId, term.id, getDb())).some(
-        (row) => row.id === input.committeeId && row.marketing,
-      )
-    )
-      throw new DomainError(t("T-5573"));
-    const contracts = await signedContracts(input.committeeId);
-    signedOn = contracts.find((row) => row.id === input.contractId)?.signedOn;
-  }
+  const signedOn = contractId
+    ? await contractSignedOn(actor.personId, committeeId, contractId, now)
+    : input.signedOn;
   const date = checkBrief(input, signedOn, todayKey(now));
   return runCommand(actor, async (ctx) => {
     const term = await getCurrentTerm(now, ctx.tx);
     if (!actor.personId || !term) throw new DomainError(t("T-5573"));
-    const hasRole = async (personId: string, role: "marketing" | "liaison") =>
-      (await assignments(personId, term.id, ctx.tx)).some(
-        (row) => row.id === input.committeeId && row[role],
-      );
-    if (!(await hasRole(actor.personId, "marketing"))) throw new DomainError(t("T-5573"));
+    const holds = (personId: string, role: BrandRole) =>
+      holdsRole(personId, role, { committeeId, termId: term.id }, ctx.tx);
+    if (!(await holds(actor.personId, "marketing"))) throw new DomainError(t("T-5573"));
     if (
-      !(await hasRole(input.marketingId, "marketing")) ||
-      !(await hasRole(input.liaisonId, "liaison"))
+      !(await holds(input.marketingId, "marketing")) ||
+      !(await holds(input.liaisonId, "liaison"))
     ) {
       throw new DomainError(t("T-5576"));
     }
@@ -256,7 +274,7 @@ export async function createBrandCommitmentAs(actor: Actor, raw: unknown, now = 
         createdById: actor.personId,
         requirements: input.requirements || null,
         agreementRef: input.agreementRef ?? null,
-        contractId: input.contractId ?? null,
+        contractId: contractId ?? null,
         createdAt: now,
         updatedAt: now,
       })
