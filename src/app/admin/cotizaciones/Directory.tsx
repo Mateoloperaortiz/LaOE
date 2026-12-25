@@ -16,6 +16,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { base } from "./access";
 import { assignCompanionAction, supplierNoteAction } from "./actions";
+import { RequiredOptions } from "./RequiredOptions";
 
 export function Companions({ team }: { team: NonNullable<QuoteWorkspace["team"]> }) {
   const [label, none, save] = tList("T-5694");
@@ -65,6 +66,91 @@ const aspects = tLabels("T-5666", SUPPLIER_ASPECTS);
 const experiences = tLabels("T-5667", SUPPLIER_EXPERIENCES);
 const role = tLabels("T-5664", QUOTE_REVIEWERS);
 
+function SupplierNoteForm({ supplier: initialSupplier, back }: { supplier: string; back: string }) {
+  const [create, when, aspect, experience, note, save] = tList("T-5689");
+  const [supplier, service] = tList("T-5670");
+  return (
+    <section className="grid gap-4">
+      <h2>{create}</h2>
+      <ActionForm action={supplierNoteAction.bind(null, createId())} className="grid min-w-0 gap-4">
+        <AdminFormBody>
+          <input type="hidden" name="back" value={withQuery(back, { nuevo: "1" })} />
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <Campo id="supplier" label={supplier}>
+              <input
+                name="supplier"
+                id="supplier"
+                required
+                minLength={2}
+                maxLength={200}
+                className={inputClass}
+                defaultValue={initialSupplier}
+              />
+            </Campo>
+            <Campo id="service" label={service}>
+              <input
+                name="service"
+                id="service"
+                required
+                minLength={2}
+                maxLength={200}
+                className={inputClass}
+              />
+            </Campo>
+            <Campo id="occurredOn" label={when}>
+              <input
+                type="date"
+                name="occurredOn"
+                id="occurredOn"
+                required
+                max={todayKey()}
+                className={inputClass}
+              />
+            </Campo>
+            <Campo id="aspect" label={aspect}>
+              <select name="aspect" id="aspect" className={inputClass} required defaultValue="">
+                <RequiredOptions
+                  rows={SUPPLIER_ASPECTS.map((id) => ({ id, label: aspects[id] }))}
+                />
+              </select>
+            </Campo>
+            <Campo id="experience" label={experience}>
+              <select
+                name="experience"
+                id="experience"
+                className={inputClass}
+                required
+                defaultValue=""
+              >
+                <RequiredOptions
+                  rows={SUPPLIER_EXPERIENCES.map((id) => ({ id, label: experiences[id] }))}
+                />
+              </select>
+            </Campo>
+          </div>
+          <Campo id="note" label={note} help={t("T-5690")}>
+            <textarea
+              rows={4}
+              name="note"
+              id="note"
+              required
+              minLength={2}
+              maxLength={1200}
+              className={inputClass}
+            />
+          </Campo>
+          <div className="flex flex-wrap gap-3">
+            <AdminSubmitButton className="boton-primario">{save}</AdminSubmitButton>
+            <Link href={back} className="boton-secundario">
+              {t("T-5707")}
+            </Link>
+          </div>
+        </AdminFormBody>
+      </ActionForm>
+    </section>
+  );
+}
+
 export function Suppliers({
   data,
   query,
@@ -77,112 +163,17 @@ export function Suppliers({
   newNote: boolean;
 }) {
   const [searchLabel, submit, clear] = tList("T-5688");
-  const [create, when, aspect, experience, note, save] = tList("T-5689");
-  const [supplier, service] = tList("T-5670");
   const canWrite = data.access.vp || data.access.caf;
-  const q = supplierKey(data.supplier || query);
+  const searched = data.supplier || query;
+  const q = supplierKey(searched);
   const directory = withQuery(base, { vista: "proveedores" });
   const back = data.supplier ? withQuery(directory, { desde: sourceId }) : directory;
-  const editor = withQuery(back, { nuevo: "1" });
   const records = data.notes.filter((item) =>
     data.supplier
       ? item.supplierKey === q
       : !q || item.supplierKey.includes(q) || supplierKey(item.service).includes(q),
   );
-  if (newNote && canWrite)
-    return (
-      <section className="grid gap-4">
-        <h2>{create}</h2>
-        <ActionForm
-          action={supplierNoteAction.bind(null, createId())}
-          className="grid min-w-0 gap-4"
-        >
-          <AdminFormBody>
-            <input type="hidden" name="back" value={editor} />
-            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <Campo id="supplier" label={supplier}>
-                <input
-                  name="supplier"
-                  id="supplier"
-                  required
-                  minLength={2}
-                  maxLength={200}
-                  className={inputClass}
-                  defaultValue={data.supplier}
-                />
-              </Campo>
-              <Campo id="service" label={service}>
-                <input
-                  name="service"
-                  id="service"
-                  required
-                  minLength={2}
-                  maxLength={200}
-                  className={inputClass}
-                />
-              </Campo>
-              <Campo id="occurredOn" label={when}>
-                <input
-                  type="date"
-                  name="occurredOn"
-                  id="occurredOn"
-                  required
-                  max={todayKey()}
-                  className={inputClass}
-                />
-              </Campo>
-              <Campo id="aspect" label={aspect}>
-                <select name="aspect" id="aspect" className={inputClass} required defaultValue="">
-                  <option value="" disabled>
-                    —
-                  </option>
-                  {SUPPLIER_ASPECTS.map((a) => (
-                    <option key={a} value={a}>
-                      {aspects[a]}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-              <Campo id="experience" label={experience}>
-                <select
-                  name="experience"
-                  id="experience"
-                  className={inputClass}
-                  required
-                  defaultValue=""
-                >
-                  <option value="" disabled>
-                    —
-                  </option>
-                  {SUPPLIER_EXPERIENCES.map((e) => (
-                    <option key={e} value={e}>
-                      {experiences[e]}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-            </div>
-            <Campo id="note" label={note} help={t("T-5690")}>
-              <textarea
-                rows={4}
-                name="note"
-                id="note"
-                required
-                minLength={2}
-                maxLength={1200}
-                className={inputClass}
-              />
-            </Campo>
-            <div className="flex flex-wrap gap-3">
-              <AdminSubmitButton className="boton-primario">{save}</AdminSubmitButton>
-              <Link href={back} className="boton-secundario">
-                {t("T-5707")}
-              </Link>
-            </div>
-          </AdminFormBody>
-        </ActionForm>
-      </section>
-    );
+  if (newNote && canWrite) return <SupplierNoteForm supplier={data.supplier} back={back} />;
   return (
     <section className="grid min-w-0 gap-5">
       <ActionForm action={base} method="get" className="flex flex-wrap items-end gap-3">
@@ -190,11 +181,11 @@ export function Suppliers({
         <div className="min-w-0 flex-[1_1_16rem]">
           <Campo id="q" label={searchLabel}>
             <input
-              key={data.supplier || query}
+              key={searched}
               id="q"
               name="q"
               type="search"
-              defaultValue={data.supplier || query}
+              defaultValue={searched}
               className={inputClass}
               maxLength={200}
             />
@@ -210,8 +201,8 @@ export function Suppliers({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2>{data.supplier || t("T-5712")}</h2>
         {canWrite ? (
-          <Link className="boton-primario" href={editor}>
-            {create}
+          <Link className="boton-primario" href={withQuery(back, { nuevo: "1" })}>
+            {tList("T-5689")[0]}
           </Link>
         ) : null}
       </div>

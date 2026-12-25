@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { rejectionMessage } from "@/app/_lib/action";
-import { requireAdminContext } from "@/app/_lib/actor";
+import { type CommandActor, requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import {
   approveBudgetAs,
@@ -29,6 +29,18 @@ function base(id: string): string {
   return `/admin/presupuestos/${id}`;
 }
 
+function rejectInput(id: string): never {
+  redirect(`${base(id)}?error=T-260`);
+}
+
+async function budgetForm(formData: FormData): Promise<[string, CommandActor]> {
+  const id = formText(formData, "budgetId");
+  if (!ID.test(id)) {
+    redirect("/admin/presupuestos");
+  }
+  return [id, await requireAdminContext(base(id))];
+}
+
 async function run(id: string, work: () => Promise<unknown>): Promise<void> {
   try {
     await work();
@@ -40,17 +52,8 @@ async function run(id: string, work: () => Promise<unknown>): Promise<void> {
   redirect(`${base(id)}?guardado=1`);
 }
 
-function budgetId(formData: FormData): string {
-  const id = formText(formData, "budgetId");
-  if (!ID.test(id)) {
-    redirect("/admin/presupuestos");
-  }
-  return id;
-}
-
 export async function setLinesAction(formData: FormData): Promise<void> {
-  const id = budgetId(formData);
-  const actor = await requireAdminContext(base(id));
+  const [id, actor] = await budgetForm(formData);
   const lines = [];
   for (let index = 0; index < MAX_LINES; index += 1) {
     const name = formText(formData, `line-${index}-name`);
@@ -66,53 +69,48 @@ export async function setLinesAction(formData: FormData): Promise<void> {
   }
   const parsed = budgetLinesInputSchema.safeParse({ lines });
   if (!parsed.success) {
-    redirect(`${base(id)}?error=${encodeURIComponent("T-260")}`);
+    rejectInput(id);
   }
   await run(id, () => setBudgetLinesAs(actor, id, parsed.data));
 }
 
 export async function approveAction(formData: FormData): Promise<void> {
-  const id = budgetId(formData);
-  const actor = await requireAdminContext(base(id));
+  const [id, actor] = await budgetForm(formData);
   const parsed = approveBudgetSchema.safeParse({
     approver: formText(formData, "approver"),
     on: formText(formData, "on"),
   });
   if (!parsed.success) {
-    redirect(`${base(id)}?error=${encodeURIComponent("T-260")}`);
+    rejectInput(id);
   }
   await run(id, () => approveBudgetAs(actor, id, parsed.data));
 }
 
 export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
-  const id = budgetId(formData);
-  const actor = await requireAdminContext(base(id));
+  const [id, actor] = await budgetForm(formData);
   await run(id, () =>
     requestBudgetApprovalAs(actor, id, { committeeId: formText(formData, "committeeId") }),
   );
 }
 
 export async function openAction(formData: FormData): Promise<void> {
-  const id = budgetId(formData);
-  const actor = await requireAdminContext(base(id));
+  const [id, actor] = await budgetForm(formData);
   await run(id, () => openBudgetAs(actor, id));
 }
 
 export async function closeAction(formData: FormData): Promise<void> {
-  const id = budgetId(formData);
-  const actor = await requireAdminContext(base(id));
+  const [id, actor] = await budgetForm(formData);
   await run(id, () => closeBudgetAs(actor, id));
 }
 
 export async function sanctionAction(formData: FormData): Promise<void> {
-  const id = budgetId(formData);
-  const actor = await requireAdminContext(base(id));
+  const [id, actor] = await budgetForm(formData);
   const parsed = sanctionBudgetSchema.safeParse({
     percent: formText(formData, "percent"),
     reason: formText(formData, "reason"),
   });
   if (!parsed.success) {
-    redirect(`${base(id)}?error=${encodeURIComponent("T-260")}`);
+    rejectInput(id);
   }
   await run(id, () => sanctionBudgetAs(actor, id, parsed.data));
 }

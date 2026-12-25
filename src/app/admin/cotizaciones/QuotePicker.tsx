@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
+import { RequiredOptions } from "./RequiredOptions";
 
 type Props = {
   committees: { id: string; name: string }[];
@@ -37,14 +38,7 @@ export function QuotePicker({ committees, events, labels, selected, empty }: Pro
             setEvent("");
           }}
         >
-          <option value="" disabled>
-            —
-          </option>
-          {committees.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          <RequiredOptions rows={committees.map(({ id, name }) => ({ id, label: name }))} />
         </select>
       </Campo>
       <Campo id="eventId" label={labels[1]}>
@@ -57,14 +51,7 @@ export function QuotePicker({ committees, events, labels, selected, empty }: Pro
           onChange={(ev) => setEvent(ev.target.value)}
           disabled={!committee}
         >
-          <option value="" disabled>
-            —
-          </option>
-          {selectedEvents.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.label}
-            </option>
-          ))}
+          <RequiredOptions rows={selectedEvents} />
         </select>
       </Campo>
       <Campo id="lineId" label={labels[2]}>
@@ -77,14 +64,7 @@ export function QuotePicker({ committees, events, labels, selected, empty }: Pro
           defaultValue={current?.id === selected.event ? selected.line : ""}
           disabled={!current}
         >
-          <option value="" disabled>
-            —
-          </option>
-          {current?.lines.map((line) => (
-            <option key={line.id} value={line.id}>
-              {line.label}
-            </option>
-          ))}
+          <RequiredOptions rows={current?.lines ?? []} />
         </select>
       </Campo>
       {committee && selectedEvents.length === 0 ? (
