@@ -612,33 +612,17 @@ export async function seedOccasion(
     .insert(occasion)
     .values({
       termId,
-      publicId:
-        overrides.publicId ??
-        `t${String(occasionCounter).padStart(4, "0")}${String(now % 100_000).padStart(5, "0")}`,
-      title: overrides.title ?? `Ocasión de prueba ${occasionCounter}`,
-      description: overrides.description ?? "",
-      location: overrides.location ?? "",
-      kind: overrides.kind ?? "ACTIVITY",
-      assemblyKind: overrides.assemblyKind ?? null,
-      category: overrides.category ?? "OTHER",
-      newMembersOnly: overrides.newMembersOnly ?? false,
-      points: overrides.points ?? 10,
-      approval: overrides.approval ?? "AUTO",
-      status: overrides.status ?? "OPEN",
-      openedAt:
-        overrides.openedAt !== undefined
-          ? overrides.openedAt
-          : overrides.status === "DRAFT"
-            ? null
-            : new Date(now),
-      requireRotatingCode: overrides.requireRotatingCode ?? false,
-      rotatingSecret: overrides.rotatingSecret ?? null,
-      committeeId: overrides.committeeId ?? null,
-      editionId: overrides.editionId ?? null,
-      endsAt: overrides.endsAt ?? null,
-      startsAt: overrides.startsAt ?? new Date(now),
-      checkInOpensAt: overrides.checkInOpensAt ?? new Date(now - 3_600_000),
-      checkInClosesAt: overrides.checkInClosesAt ?? new Date(now + 3_600_000),
+      publicId: `t${String(occasionCounter).padStart(4, "0")}${String(now % 100_000).padStart(5, "0")}`,
+      title: `Ocasión de prueba ${occasionCounter}`,
+      kind: "ACTIVITY",
+      points: 10,
+      approval: "AUTO",
+      status: "OPEN",
+      openedAt: overrides.status === "DRAFT" ? null : new Date(now),
+      startsAt: new Date(now),
+      checkInOpensAt: new Date(now - 3_600_000),
+      checkInClosesAt: new Date(now + 3_600_000),
+      ...overrides,
     })
     .returning({ id: occasion.id, publicId: occasion.publicId });
   if (!row) throw new Error("seed occasion");
@@ -1116,6 +1100,16 @@ type ChallengeOverrides = Partial<{
 
 let challengeCounter = 0;
 
+/** El reto presencial se cumple en una ocasión: si no se dice cuál, se siembra una. */
+async function challengeOccasion(
+  termId: string,
+  kind: ChallengeOverrides["kind"],
+  occasionId: string | null | undefined,
+): Promise<string | null> {
+  if (occasionId !== undefined) return occasionId;
+  return kind === "PRESENTIAL" ? (await seedOccasion(termId)).id : null;
+}
+
 /** Reto publicado y abierto ahora mismo: trivia con umbral 80 % y 5 puntos base, salvo overrides. */
 export async function seedChallenge(
   termId: string,
@@ -1123,36 +1117,25 @@ export async function seedChallenge(
 ): Promise<string> {
   challengeCounter += 1;
   const now = Date.now();
-  const kind = overrides.kind ?? "TRIVIA";
-  const status = overrides.status ?? "PUBLISHED";
-  const occasionId =
-    overrides.occasionId === undefined
-      ? kind === "PRESENTIAL"
-        ? (await seedOccasion(termId)).id
-        : null
-      : overrides.occasionId;
+  const { kind = "TRIVIA", status = "PUBLISHED" } = overrides;
   const [row] = await db()
     .insert(challenge)
     .values({
       termId,
       kind,
       status,
-      title: overrides.title ?? `Reto de prueba ${challengeCounter}`,
-      audience: overrides.audience ?? "ALL",
-      audienceCommitteeIds: overrides.audienceCommitteeIds ?? [],
-      opensAt: overrides.opensAt ?? new Date(now - 3_600_000),
-      closesAt: overrides.closesAt ?? new Date(now + 86_400_000),
-      basePoints: overrides.basePoints ?? 5,
-      passPercent:
-        overrides.passPercent === undefined
-          ? kind === "TRIVIA"
-            ? 80
-            : null
-          : overrides.passPercent,
-      occasionId,
+      title: `Reto de prueba ${challengeCounter}`,
+      audience: "ALL",
+      audienceCommitteeIds: [],
+      opensAt: new Date(now - 3_600_000),
+      closesAt: new Date(now + 86_400_000),
+      basePoints: 5,
+      passPercent: kind === "TRIVIA" ? 80 : null,
       publishedAt: status === "DRAFT" ? null : new Date(now - 3_600_000),
       cancelledAt: status === "CANCELLED" ? new Date(now) : null,
       cancelReason: status === "CANCELLED" ? "Cancelación de prueba" : null,
+      ...overrides,
+      occasionId: await challengeOccasion(termId, kind, overrides.occasionId),
     })
     .returning({ id: challenge.id });
   if (!row) throw new Error("seed challenge");
