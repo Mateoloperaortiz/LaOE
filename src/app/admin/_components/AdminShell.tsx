@@ -9,6 +9,7 @@ import { useDismissibleMenu } from "@/shared/admin-kit/use-dismissible-menu";
 import { t, tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 import { ChevronDownIcon } from "@/shared/ui/icons/ChevronDownIcon";
 import { LayoutSidebarLeftCollapseIcon } from "@/shared/ui/icons/LayoutSidebarLeftCollapseIcon";
 import { LayoutSidebarLeftExpandIcon } from "@/shared/ui/icons/LayoutSidebarLeftExpandIcon";
@@ -27,23 +28,6 @@ import { FavoriteToggle, RecentTracker } from "./PinnedPages";
 
 const COLLAPSED_KEY = "oe.operacion.barra";
 const MID_WIDTH = "(min-width: 64rem) and (max-width: 79.999rem)";
-
-function readCollapsed(): boolean {
-  try {
-    return window.localStorage.getItem(COLLAPSED_KEY) === "recogida";
-  } catch {
-    return false;
-  }
-}
-
-function writeCollapsed(collapsed: boolean) {
-  try {
-    if (collapsed) window.localStorage.setItem(COLLAPSED_KEY, "recogida");
-    else window.localStorage.removeItem(COLLAPSED_KEY);
-  } catch {
-    // Sin almacenamiento, la barra solo vuelve a abrirse al recargar.
-  }
-}
 
 function CollapseButton({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [collapse, expand] = tList("T-5042");
@@ -129,7 +113,7 @@ export function AdminShell({
   const rail = collapsed || midWidth;
 
   useEffect(() => {
-    setCollapsed(readCollapsed());
+    setCollapsed(readStored(COLLAPSED_KEY) === "recogida");
   }, []);
   function openDrawer(space: string | null) {
     setDrawerSpace(space);
@@ -163,7 +147,7 @@ export function AdminShell({
             <CollapseButton
               collapsed={collapsed}
               onToggle={() => {
-                writeCollapsed(!collapsed);
+                writeStored(COLLAPSED_KEY, collapsed ? null : "recogida");
                 setCollapsed(!collapsed);
               }}
             />

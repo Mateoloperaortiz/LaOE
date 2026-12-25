@@ -14,6 +14,7 @@ import {
 } from "@/shared/admin-kit/pinned-pages";
 import { tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 import { StarFilledIcon } from "@/shared/ui/icons/StarFilledIcon";
 import { StarIcon } from "@/shared/ui/icons/StarIcon";
 
@@ -24,21 +25,8 @@ import { StarIcon } from "@/shared/ui/icons/StarIcon";
 const CHANGE_EVENT = "oe-operacion-fijadas";
 const ALWAYS_THERE = new Set(["/admin", "/admin/mesa"]);
 
-function read(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 function write(key: string, list: PinnedPage[]): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(list));
-    window.dispatchEvent(new Event(CHANGE_EVENT));
-  } catch {
-    // Sin almacenamiento no hay favoritos: la pantalla sigue igual.
-  }
+  if (writeStored(key, JSON.stringify(list))) window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -53,7 +41,7 @@ function subscribe(onChange: () => void): () => void {
 function useStored(key: string): PinnedPage[] {
   const raw = useSyncExternalStore(
     subscribe,
-    () => read(key),
+    () => readStored(key) ?? null,
     () => null,
   );
   return parsePinned(raw);
@@ -105,7 +93,7 @@ export function RecentTracker() {
     const timer = window.setTimeout(() => {
       const href = pinnableHref(window.location.pathname, window.location.search);
       const page = currentPage(href, previousTitle.current);
-      write(RECENTS_KEY, addRecent(parsePinned(read(RECENTS_KEY)), page));
+      write(RECENTS_KEY, addRecent(parsePinned(readStored(RECENTS_KEY) ?? null), page));
     }, 400);
     return () => window.clearTimeout(timer);
   }, [pathname, previousTitle]);
