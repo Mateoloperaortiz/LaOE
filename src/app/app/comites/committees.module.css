@@ -24,9 +24,6 @@
   align-items: center;
   gap: 0.75rem;
 }
-.sectionHeading h2 {
-  font-size: 1.125rem;
-}
 .count {
   color: var(--tinta-suave);
   font-size: 0.875rem;
