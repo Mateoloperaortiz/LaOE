@@ -17,8 +17,8 @@ import { saveCapEntryAction } from "../actions";
 // La bitácora de un comité (ADR-197): el plan del mes y una nota por reunión, que escribe su
 // acompañante del CAP (o la Presidencia), y la historia. La leen la Presidencia y el CAP.
 
-const [titulo] = tList("T-5130");
-export const metadata: Metadata = { title: titulo };
+const textos = tList("T-5130");
+export const metadata: Metadata = { title: textos[0] };
 
 export default async function Page({ params, searchParams }: PageProps<"/admin/cap/[slug]">) {
   const { slug } = await params;
@@ -46,7 +46,6 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "CAP_PLAN" && entry.month === month);
 
-  const [, , , , , acompanante, volver] = tList("T-5130");
   const [planTitulo, guardarPlan, reunionTitulo, fechaReunion, guardarNota, historia, vacio] =
     tList("T-5132");
 
@@ -54,10 +53,10 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
     <div className="flex flex-col gap-6">
       <ScreenHeader
         title={committee.name}
-        description={`${acompanante}: ${personName(people, companionId)}`}
+        description={`${textos[5]}: ${personName(people, companionId)}`}
       />
       <p className="text-sm">
-        <Link href="/admin/cap">{volver}</Link>
+        <Link href="/admin/cap">{textos[6]}</Link>
       </p>
       <ResultBanner query={query} />
 

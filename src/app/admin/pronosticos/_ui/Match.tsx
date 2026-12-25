@@ -17,21 +17,21 @@ type MarketData = MatchData["markets"][number];
 const TONE = { DRAFT: "neutral", OPEN: "aviso", RESOLVED: "exito", CANCELLED: "error" } as const;
 
 function MarketActions({ market, started }: { market: MarketData; started: boolean }) {
-  const [, , , , abrir, cancelar, resultado, registrar] = tList("T-5147");
+  const textos = tList("T-5147");
   return (
     <div className="flex flex-wrap items-end gap-2">
       {market.status === "DRAFT" && !started ? (
         <form action={openMarketAction}>
           <input type="hidden" name="marketId" value={market.id} />
           <Button type="submit" area="operacion">
-            {abrir}
+            {textos[4]}
           </Button>
         </form>
       ) : null}
       {market.status === "OPEN" && started ? (
         <form action={resolveMarketAction} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="marketId" value={market.id} />
-          <Field id={`resultado-${market.id}`} label={resultado}>
+          <Field id={`resultado-${market.id}`} label={textos[6]}>
             <Select id={`resultado-${market.id}`} name="optionId" required>
               {market.options.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -41,7 +41,7 @@ function MarketActions({ market, started }: { market: MarketData; started: boole
             </Select>
           </Field>
           <Button type="submit" area="operacion">
-            {registrar}
+            {textos[7]}
           </Button>
         </form>
       ) : null}
@@ -49,7 +49,7 @@ function MarketActions({ market, started }: { market: MarketData; started: boole
         <form action={cancelMarketAction}>
           <input type="hidden" name="marketId" value={market.id} />
           <Button type="submit" variant="secundaria" area="operacion">
-            {cancelar}
+            {textos[5]}
           </Button>
         </form>
       ) : null}
@@ -66,21 +66,21 @@ function Market({
   started: boolean;
   managed: boolean;
 }) {
-  const [, , , , , , , , bolsa, , , gano] = tList("T-5147");
+  const textos = tList("T-5147");
   return (
     <article aria-label={market.title} className="flex flex-col gap-2 border-l-2 border-borde pl-3">
       <p className="m-0 flex flex-wrap items-center gap-2 font-semibold">
         {market.title}
         <Badge tone={TONE[market.status]}>{marketStatusLabel(market.status)}</Badge>
         <span className="text-sm font-normal text-tinta-secundaria">
-          {bolsa.replace("{n}", String(market.pool))}
+          {textos[8].replace("{n}", String(market.pool))}
         </span>
       </p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
         {market.options.map((option) => (
           <li key={option.id}>
             {option.label} · {option.pool}
-            {market.winningOptionId === option.id ? ` · ${gano}` : ""}
+            {market.winningOptionId === option.id ? ` · ${textos[11]}` : ""}
           </li>
         ))}
       </ul>

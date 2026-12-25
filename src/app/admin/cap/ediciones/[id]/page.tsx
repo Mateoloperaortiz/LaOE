@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
+import { Section } from "@/app/admin/_kit/Section";
 import { listEditionRefs } from "@/modules/events";
 import { currentSeatAuthority, getPeopleByIds } from "@/modules/people";
 import {
@@ -42,14 +43,11 @@ function Handovers({
   people: People;
   canClose: boolean;
 }) {
-  const [, , , , , empalmesTitulo, entregado, falta, cerrar] = tList("T-5137");
+  const textos = tList("T-5137");
   return (
-    <section aria-labelledby="edicion-empalmes" className="flex flex-col gap-3">
-      <h2 id="edicion-empalmes" className="text-display-md">
-        {empalmesTitulo}
-      </h2>
+    <Section id="edicion-empalmes" title={textos[5]}>
       {handovers.length === 0 ? (
-        <EmptyState title={tList("T-5137")[11]} />
+        <EmptyState title={textos[11]} />
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
           {handovers.map((item) => (
@@ -60,11 +58,11 @@ function Handovers({
               </span>
               <Badge tone={item.entry ? "exito" : "aviso"}>
                 {item.entry
-                  ? entregado.replace(
+                  ? textos[6].replace(
                       "{fecha}",
                       formatDate(new Date(`${item.entry.occurredOn}T12:00:00Z`)),
                     )
-                  : falta}
+                  : textos[7]}
               </Badge>
             </li>
           ))}
@@ -74,11 +72,11 @@ function Handovers({
         <form action={closeEditionAction}>
           <input type="hidden" name="editionId" value={editionId} />
           <Button type="submit" variant="secundaria" area="operacion">
-            {cerrar}
+            {textos[8]}
           </Button>
         </form>
       ) : null}
-    </section>
+    </Section>
   );
 }
 
@@ -109,31 +107,21 @@ export default async function Page({
   ]);
   const month = todayKey().slice(0, 7);
   const plan = log.find((entry) => entry.kind === "EDITION_PLAN" && entry.month === month);
-  const [
-    ,
-    planTitulo,
-    reunionTitulo,
-    fechaReunion,
-    guardar,
-    ,
-    ,
-    ,
-    ,
-    cerrado,
-    historia,
-    vacio,
-    volver,
-  ] = tList("T-5137");
+  const textos = tList("T-5137");
+  const [, planTitulo, reunionTitulo, fechaReunion, guardar] = textos;
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={`${edition.eventName} · ${edition.name}`} description={titulo} />
       <p className="text-sm">
-        <Link href="/admin/cap/ediciones">{volver}</Link>
+        <Link href="/admin/cap/ediciones">{textos[12]}</Link>
       </p>
       <ResultBanner query={query} />
       {closure ? (
-        <Banner tone="info" title={cerrado.replace("{fecha}", formatDateTime(closure.closedAt))} />
+        <Banner
+          tone="info"
+          title={textos[9].replace("{fecha}", formatDateTime(closure.closedAt))}
+        />
       ) : null}
 
       <Handovers editionId={id} handovers={handovers} people={people} canClose={writes} />
@@ -163,8 +151,8 @@ export default async function Page({
 
       <History
         id="edicion-historia"
-        title={historia}
-        empty={vacio}
+        title={textos[10]}
+        empty={textos[11]}
         labels={tList("T-5138")}
         log={log}
         people={people}

@@ -1,3 +1,4 @@
+import { Section } from "@/app/admin/_kit/Section";
 import type { listCommitteeLog } from "@/modules/permanence";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { EmptyState } from "@/shared/ui/States";
@@ -20,10 +21,7 @@ export function History({
   people: People;
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-display-md">
-        {title}
-      </h2>
+    <Section id={id} title={title}>
       {log.length === 0 ? (
         <EmptyState title={empty} />
       ) : (
@@ -55,6 +53,6 @@ export function History({
           ))}
         </ol>
       )}
-    </section>
+    </Section>
   );
 }

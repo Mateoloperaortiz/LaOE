@@ -71,13 +71,12 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap/plant
   );
   const kinds = tLabels("T-5123", FOLLOW_UP_KINDS);
   const [heading, intro] = tList("T-5134");
-  const [, , , , , , volver] = tList("T-5130");
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={heading} description={intro} />
       <p className="text-sm">
-        <Link href="/admin/cap">{volver}</Link>
+        <Link href="/admin/cap">{tList("T-5130")[6]}</Link>
       </p>
       <ResultBanner query={query} />
       <div className="grid gap-6 lg:grid-cols-2">
