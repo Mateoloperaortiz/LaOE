@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { useErrorFocus } from "@/shared/ui/use-error-focus";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { resourceInputClass } from "./AdminFields";
 import { describedBy, type FieldProps, ResourceMultiSelect } from "./AdminMultiSelect";
@@ -164,8 +165,6 @@ export function ResourceForm({
   cancelHref,
   labels,
 }: Props) {
-  const form = useRef<HTMLFormElement>(null);
-  const feedback = useRef<HTMLDivElement>(null);
   const [values, setValues] = useState(initialValues);
   // Los campos son controlados: si la acción no responde, lo escrito sigue en `values` (ADR-118).
   const [state, formAction, pending] = useGuardedActionState(
@@ -180,11 +179,7 @@ export function ResourceForm({
     if (!state.message) return;
     setValues((current) => ({ ...current }));
   }, [state]);
-  useEffect(() => {
-    if (!state.message) return;
-    const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    (invalid ?? feedback.current)?.focus();
-  }, [state]);
+  const form = useErrorFocus(state.message ? state : null);
   return (
     <ActionForm
       ref={form}
@@ -199,7 +194,6 @@ export function ResourceForm({
       <HiddenFields values={{ __resource: resourceKey, __id: id ?? "", __returnTo: returnTo }} />
       {state.message ? (
         <div
-          ref={feedback}
           tabIndex={-1}
           role="alert"
           className="admin-feedback rounded-xl border border-oe-orange bg-fondo-suave px-4 py-3 text-sm font-semibold"
