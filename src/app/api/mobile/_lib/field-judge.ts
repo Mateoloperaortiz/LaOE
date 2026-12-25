@@ -21,6 +21,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import {
+  emptySection,
   lines,
   link,
   type MobileCommand,
@@ -49,24 +50,20 @@ function resultText(m: MatchupView, outcome: Outcome): string {
   return t("T-2846", { equipo: teamOf(m, outcome === "A_WIN" ? "A" : "B").name });
 }
 
-/** Una acción del juez: `key` empieza por el comando y `detail` es lo que se confirma. */
+/** Una acción del juez, que confirma lo que dice el detalle de la fila. */
 function confirmRow(
-  target: { competitionId: string; matchupId: string },
-  key: string,
-  title: string,
+  command: "declare" | "withdraw" | "start" | "result",
+  row: { id: string; title: string; detail: string },
   label: string,
-  detail: string,
-  values: Record<string, string> = {},
+  values: Record<string, string>,
 ): MobileRow {
   return {
-    id: key,
-    title,
-    detail,
+    ...row,
     action: {
-      id: `judge.${key.split("/")[0]}`,
+      id: `judge.${command}`,
       label,
-      values: { ...target, ...values },
-      fields: [{ name: "confirm", type: "checkbox", label: detail, required: true }],
+      values,
+      fields: [{ name: "confirm", type: "checkbox", label: row.detail, required: true }],
     },
   };
 }
@@ -90,46 +87,51 @@ function declareRows(
           `${power} · ${team.name}`,
           t("T-3102", { hora: formatTime(own.receivedAt) }),
         ),
-        confirmRow(target, `withdraw/${own.id}`, withdraw, withdraw, `${team.name} · ${power}`, {
-          useId: own.id,
-        }),
+        confirmRow(
+          "withdraw",
+          { id: `withdraw/${own.id}`, title: withdraw, detail: `${team.name} · ${power}` },
+          withdraw,
+          { ...target, useId: own.id },
+        ),
       ];
     }
     if (!available.length) return [textRow(`none-${side}`, team.name, t("T-3097"))];
     return available.map((p) => {
-      const poder = labels[p.power];
+      const power = labels[p.power];
       return confirmRow(
-        target,
-        `declare/${side}/${p.power}`,
-        t("T-3098", { poder, n: p.count }),
+        "declare",
+        {
+          id: `declare/${side}/${p.power}`,
+          title: t("T-3098", { poder: power, n: p.count }),
+          detail: t("T-3099", { poder: power, equipo: team.name }),
+        },
         t("T-3101"),
-        t("T-3099", { poder, equipo: team.name }),
-        { teamId: team.id, power: p.power },
+        { ...target, teamId: team.id, power: p.power },
       );
     });
   });
 }
 
 function useRows(m: MatchupView, use: PowerUse, now: string): MobileRow[] {
-  const poder = tLabels("T-3040", POWER_TYPES)[use.power];
-  const title = t("T-3118", { poder, equipo: teamOf(m, use.side).name });
+  const power = tLabels("T-3040", POWER_TYPES)[use.power];
+  const title = t("T-3118", { poder: power, equipo: teamOf(m, use.side).name });
   if (use.state !== "ACTIVE")
     return [textRow(use.id, title, tLabels("T-3047", POWER_EFFECTS)[use.state])];
   const rows = [textRow(use.id, title)];
-  const equipo = teamOf(m, use.side === "A" ? "B" : "A").name;
+  const rival = teamOf(m, use.side === "A" ? "B" : "A").name;
   if (use.power === "LATE_START" && m.startedAt && !m.outcome)
     rows.push({
       id: `late-${use.id}`,
-      title: equipo,
+      title: rival,
       timer: {
         ends: new Date(m.startedAt.getTime() + LATE_START_SECONDS * 1000).toISOString(),
         now,
-        left: t("T-3108", { equipo }),
-        done: t("T-3109", { equipo }),
+        left: t("T-3108", { equipo: rival }),
+        done: t("T-3109", { equipo: rival }),
       },
     });
   if (use.power === "ONE_PLAYER_DOWN")
-    rows.push(textRow(`down-${use.id}`, t("T-3110", { equipo })));
+    rows.push(textRow(`down-${use.id}`, t("T-3110", { equipo: rival })));
   return rows;
 }
 
@@ -143,12 +145,12 @@ function breakdownRows(m: MatchupView): MobileRow[] {
     ),
     ...sides.map((side) => {
       const { total, base, bonus } = d.teams[side],
-        equipo = teamOf(m, side).name;
+        team = teamOf(m, side).name;
       return textRow(
         `score-${side}`,
         bonus > 0
-          ? t("T-3113", { equipo, total, base, bono: bonus })
-          : t("T-3114", { equipo, total }),
+          ? t("T-3113", { equipo: team, total, base, bono: bonus })
+          : t("T-3114", { equipo: team, total }),
       );
     }),
   ];
@@ -180,7 +182,12 @@ function matchupSection(
   if (stage.powers)
     rows.push(
       ...declareRows(target, m, powers),
-      confirmRow(target, "start", t("T-3104"), t("T-3106"), t("T-3105")),
+      confirmRow(
+        "start",
+        { id: "start", title: t("T-3104"), detail: t("T-3105") },
+        t("T-3106"),
+        target,
+      ),
     );
   else {
     if (m.startedAt && !m.outcome)
@@ -191,9 +198,9 @@ function matchupSection(
   if (stage.results)
     for (const outcome of ["A_WIN", "DRAW", "B_WIN"] as const) {
       const preview = powers?.preview?.[outcome],
-        resultado = resultText(m, outcome);
+        result = resultText(m, outcome);
       const detail = lines(
-        t("T-3196", { resultado }),
+        t("T-3196", { resultado: result }),
         preview &&
           t("T-3111", {
             resultado: resultText(m, preview.official),
@@ -203,7 +210,10 @@ function matchupSection(
         stage.powers && t("T-3197"),
       );
       rows.push(
-        confirmRow(target, `result/${outcome}`, resultado, t("T-3198"), detail, { outcome }),
+        confirmRow("result", { id: `result/${outcome}`, title: result, detail }, t("T-3198"), {
+          ...target,
+          outcome,
+        }),
       );
     }
   if (stage.locked && m.outcome)
@@ -269,11 +279,7 @@ export async function judgeScreen(actor: Actor, id: string): Promise<MobileScree
         );
       sections.push(section);
     }
-  } else
-    sections.push({
-      id: "empty",
-      rows: [textRow("empty", t(view.bases.length ? "T-2877" : "T-2876"))],
-    });
+  } else sections.push(emptySection(t(view.bases.length ? "T-2877" : "T-2876")));
   if (view.nextMatchups.length)
     sections.push({
       id: "next",
