@@ -1,6 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { CreativeDetails } from "@/app/_ui/CreativeDetails";
-import type { listCreativeApprovals } from "@/modules/comms";
+import type { CreativeApprovalView } from "@/modules/comms";
 import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";
 import { REVIEW_FILE_MAX_BYTES } from "@/shared/adapters/review-file";
@@ -24,8 +24,6 @@ import { AreaSection, DatedList } from "./AreaSection";
 import { CommitteePanel } from "./CommitteePanel";
 import { CreativeForm } from "./CreativeForm";
 
-type Piece = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
-
 /**
  * Área Comunicación (ADR-058): las piezas y la cartelera interna (BOARD), y la presentación y el contacto
  * de la ficha (PROFILE); publicar la ficha y el logo siguen con ADMIN.
@@ -47,7 +45,7 @@ export function CommunicationView({
   committee: InternalCommittee;
   announcements: MemberAnnouncement[];
   directors: { id: string; name: string | null }[];
-  pieces: Piece[];
+  pieces: CreativeApprovalView[];
   canManageBoard: boolean;
   canEditProfile: boolean;
   action: string;
@@ -81,7 +79,15 @@ export function CommunicationView({
   );
 }
 
-function Pieces({ slug, areaPath, pieces }: { slug: string; areaPath: string; pieces: Piece[] }) {
+function Pieces({
+  slug,
+  areaPath,
+  pieces,
+}: {
+  slug: string;
+  areaPath: string;
+  pieces: CreativeApprovalView[];
+}) {
   const [title, , , , , request] = tList("T-5178");
   const [publish, record] = tList("T-5182");
   return (

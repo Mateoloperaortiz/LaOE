@@ -252,6 +252,7 @@ export {
   reportConflictAs,
   reportedConflictsFor,
   resolveConflictAs,
+  type ScheduleConflictView,
   weeklyScheduleConflicts,
 } from "./domain/schedule-conflicts";
 export { listCommitteeScores, listOccasionScores } from "./domain/scores";

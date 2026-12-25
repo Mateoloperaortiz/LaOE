@@ -1,4 +1,4 @@
-import type { ReportedConflictView, weeklyScheduleConflicts } from "@/modules/participation";
+import type { ReportedConflictView, ScheduleConflictView } from "@/modules/participation";
 import { boardSeatLabel } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -10,7 +10,7 @@ export function PendingConflict({
   conflict,
   day,
 }: {
-  conflict: Awaited<ReturnType<typeof weeklyScheduleConflicts>>[number];
+  conflict: ScheduleConflictView;
   day: string;
 }) {
   const [, , , , attempts, send] = tList("T-5195");

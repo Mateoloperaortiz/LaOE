@@ -50,6 +50,7 @@ export {
   seatsDecidedBy,
 } from "./domain/board-seats";
 export {
+  type CandidacyApprovalView,
   decideCandidacyAs,
   myCandidacies,
   pendingCandidacies,
@@ -300,6 +301,7 @@ export {
   listPendingSanctions,
   listSanctionsForPerson,
   listSanctionsOfTerm,
+  type SanctionListRow,
   type SanctionView,
   sanctionInputSchema,
   sanctionStateFor,

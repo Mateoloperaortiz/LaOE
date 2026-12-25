@@ -209,6 +209,8 @@ export async function weeklyScheduleConflicts(personId: string, day: string, now
   }));
 }
 
+export type ScheduleConflictView = Awaited<ReturnType<typeof weeklyScheduleConflicts>>[number];
+
 type ConflictRow = typeof scheduleConflict.$inferSelect;
 
 /** El intervalo vigente de una actividad del cruce, o `null` si se canceló o se quitó. */

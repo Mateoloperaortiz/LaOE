@@ -50,6 +50,8 @@ export async function pendingCandidacies(now = new Date()) {
   return term ? candidacies({ pendingTermId: term.id }) : [];
 }
 
+export type CandidacyApprovalView = Awaited<ReturnType<typeof pendingCandidacies>>[number];
+
 export async function myCandidacies(personId: string, now = new Date()) {
   const term = await getCurrentTerm(now);
   const db = getDb();

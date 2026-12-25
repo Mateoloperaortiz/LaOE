@@ -13,6 +13,7 @@ export {
 } from "./domain/approvals";
 export {
   decideFinancialApprovalAs,
+  type FinancialApprovalView,
   pendingFinancialApprovals,
   proposalTitle,
   requestBudgetApprovalAs,

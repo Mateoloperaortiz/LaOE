@@ -11,7 +11,7 @@ import {
   committeeBudget,
   eventApproval,
 } from "../schema";
-import { budgetApprovalHistory, type FinancialApproval } from "./budget-approvals";
+import { budgetApprovalHistory, type FinancialApprovalRecord } from "./budget-approvals";
 import {
   BUDGET_KINDS,
   BUDGET_STATUSES,
@@ -118,7 +118,7 @@ export interface BudgetSummary {
   approvals: (typeof eventApproval.$inferSelect)[];
   expenses: ExpenseView[];
   transfers: TransferView[];
-  financialApprovals: FinancialApproval[];
+  financialApprovals: FinancialApprovalRecord[];
 }
 
 /** Todo lo de un presupuesto para el detalle de ADMIN y el área Finanzas del comité. */

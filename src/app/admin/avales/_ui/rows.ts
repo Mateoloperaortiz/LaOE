@@ -4,21 +4,17 @@ import {
   type ContractView,
   contractStatusLabel,
   type EventApprovalListRow,
-  type pendingFinancialApprovals,
+  type FinancialApprovalView,
   proposalTitle,
   type RiskLevel,
 } from "@/modules/finance";
 import {
   boardApprovalLabel,
-  type listPendingSanctions,
-  type pendingCandidacies,
+  type CandidacyApprovalView,
+  type SanctionListRow,
 } from "@/modules/people";
 import { todayKey } from "@/shared/lib/dates";
 import type { ApprovalKind } from "./kinds";
-
-export type FinancialApproval = Awaited<ReturnType<typeof pendingFinancialApprovals>>[number];
-export type SanctionApproval = Awaited<ReturnType<typeof listPendingSanctions>>[number];
-export type CandidacyApproval = Awaited<ReturnType<typeof pendingCandidacies>>[number];
 
 /** Una fila de la lista, venga del aval que venga; solo los de evento llevan semáforo. */
 export type ApprovalRow = {
@@ -44,7 +40,7 @@ export const eventRow = (row: EventApprovalListRow): ApprovalRow => ({
   risk: row.riskLevel,
 });
 
-export const sanctionRow = (row: SanctionApproval): ApprovalRow => ({
+export const sanctionRow = (row: SanctionListRow): ApprovalRow => ({
   kind: "SANCTION",
   id: row.id,
   title: `${row.personName} · ${row.kindLabel}`,
@@ -58,7 +54,7 @@ export const sanctionRow = (row: SanctionApproval): ApprovalRow => ({
 const boardRow = (
   kind: ApprovalKind,
   title: string,
-  row: Pick<CandidacyApproval, "id" | "committeeName" | "requestedAt" | "status">,
+  row: Pick<CandidacyApprovalView, "id" | "committeeName" | "requestedAt" | "status">,
 ): ApprovalRow => ({
   kind,
   id: row.id,
@@ -69,10 +65,10 @@ const boardRow = (
   statusLabel: boardApprovalLabel(row.status),
 });
 
-export const candidacyRow = (row: CandidacyApproval) =>
+export const candidacyRow = (row: CandidacyApprovalView) =>
   boardRow("CANDIDACY", `${row.personName} · ${row.roleLabel}`, row);
 
-export const financialRow = (row: FinancialApproval) =>
+export const financialRow = (row: FinancialApprovalView) =>
   boardRow(row.proposal.kind, proposalTitle(row.proposal), row);
 
 export const creativeRow = (row: CreativeApprovalView) => boardRow("CREATIVE", row.title, row);
