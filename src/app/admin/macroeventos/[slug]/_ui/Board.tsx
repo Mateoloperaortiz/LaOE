@@ -2,6 +2,7 @@ import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { codedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
@@ -81,7 +82,7 @@ function AppointForm({
           required
           defaultValue=""
           blank="—"
-          options={roles.map((role) => ({ value: role.code, label: role.label }))}
+          options={codedOptions(roles)}
         />
         <MemberSelect members={members} name="personId" label={persona} />
         <Casilla id="coDirector" name="coDirector" label={t("T-2153")} />

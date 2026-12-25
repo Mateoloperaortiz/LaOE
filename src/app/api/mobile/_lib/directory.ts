@@ -15,7 +15,7 @@ import {
   requestCandidacyAs,
 } from "@/modules/people";
 import { listTeamParticipations } from "@/modules/permanence";
-import { namedOptions } from "@/shared/admin-kit/options";
+import { codedOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { stripAccents } from "@/shared/lib/accents";
 import { formatDate } from "@/shared/lib/dates";
@@ -177,11 +177,7 @@ function candidacySections(
       label: submit,
       fields: [
         selectField("committeeId", committeeLabel, namedOptions(all)),
-        selectField(
-          "roleCode",
-          roleLabel,
-          roles.map((r) => ({ value: r.code, label: r.label })),
-        ),
+        selectField("roleCode", roleLabel, codedOptions(roles)),
       ],
     });
   return [

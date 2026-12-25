@@ -3,7 +3,7 @@ import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { exportLimitWarning } from "@/shared/admin-kit/export-limit";
-import { namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
+import { codedOptions, namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import {
   statusCell as publicationCell,
   statusOptions as publicationOptions,
@@ -550,7 +550,7 @@ async function segmentFields(): Promise<FieldDefinition[]> {
       name: "roleCodes",
       label: segmentoCampos[5],
       type: "multiselect",
-      options: roles.map((item) => ({ value: item.code, label: item.label })),
+      options: codedOptions(roles),
     },
     {
       name: "tagIds",

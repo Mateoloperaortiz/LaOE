@@ -3,7 +3,7 @@ import { requestTypes } from "@/app/app/solicitudes/form-state";
 import { requestOptions } from "@/app/app/solicitudes/options";
 import type { RequestKind } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
-import { labeledOptions, namedOptions } from "@/shared/admin-kit/options";
+import { codedOptions, labeledOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -45,11 +45,7 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
     const [occasion, cause, evidence] = tList("T-2218");
     return [
       selectField("occasionId", occasion, labeledOptions(options.occasionOptions)),
-      selectField(
-        "cause",
-        cause,
-        options.causeOptions.map((o) => ({ value: o.code, label: o.label })),
-      ),
+      selectField("cause", cause, codedOptions(options.causeOptions)),
       { name: "lateSubmission", label: t("T-2336"), type: "checkbox" },
       reason,
       { name: "evidence", label: evidence, type: "text" },

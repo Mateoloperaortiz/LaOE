@@ -22,3 +22,8 @@ export function termOptions(terms: readonly { id: string; code: string }[]): Fil
 export function labeledOptions(rows: readonly { id: string; label: string }[]): FilterOption[] {
   return rows.map((row) => ({ value: row.id, label: row.label }));
 }
+
+/** Las de un catálogo por código: cargos, causas de excusa. */
+export function codedOptions(rows: readonly { code: string; label: string }[]): FilterOption[] {
+  return rows.map((row) => ({ value: row.code, label: row.label }));
+}
