@@ -183,6 +183,7 @@ export {
 export {
   electionRecordSchema,
   GOVERNANCE_YEARS,
+  governanceYearSchema,
   MACROEVENT_ORIGINS,
   MACROEVENT_STATUSES,
   REACTIVATION_STATUSES,

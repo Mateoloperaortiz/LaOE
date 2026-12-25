@@ -6,6 +6,7 @@ import { requireAdminActor } from "@/modules/identity";
 import {
   GOVERNANCE_YEARS,
   getMacroeventGovernance,
+  governanceYearSchema,
   listActiveMemberRefs,
   listMacroeventRoles,
   MACROEVENT_STATUSES,
@@ -45,12 +46,7 @@ export default async function GovernancePage({
   const event = (await listMacroevents()).find((row) => row.slug === slug);
   if (!event) notFound();
   const currentYear = Number(dateKeyIn(APP_TIME_ZONE, new Date()).slice(0, 4));
-  const selected = Number(single(search.year));
-  const known =
-    Number.isInteger(selected) &&
-    selected >= GOVERNANCE_YEARS.min &&
-    selected <= GOVERNANCE_YEARS.max;
-  const year = known ? selected : currentYear;
+  const year = governanceYearSchema.safeParse(Number(single(search.year))).data ?? currentYear;
   const [data, roles, members] = await Promise.all([
     getMacroeventGovernance(event.id, year),
     listMacroeventRoles(slug),
