@@ -12,9 +12,9 @@ import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { EntriesTable } from "./_ui/EntriesTable";
 import {
   Filters,
-  FoundPeople,
   type HrefFor,
   type LedgerQuery,
+  PersonMatches,
   SelectedPerson,
 } from "./_ui/Filters";
 import { AdjustPanel, ReversePanel } from "./_ui/Panels";
@@ -80,7 +80,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
         <ErrorNotice>{error === "T-260" ? t("T-260") : error}</ErrorNotice>
       </header>
       <Filters query={query} terms={terms} />
-      {q ? <FoundPeople people={found} hrefFor={hrefFor} /> : null}
+      {q ? <PersonMatches people={found} hrefFor={hrefFor} /> : null}
       {personId ? <SelectedPerson id={personId} name={nameOf(personId)} hrefFor={hrefFor} /> : null}
       <EntriesTable entries={ledger.rows} terms={terms} nameOf={nameOf} hrefFor={hrefFor} />
       <Pagination

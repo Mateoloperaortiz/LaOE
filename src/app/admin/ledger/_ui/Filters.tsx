@@ -59,7 +59,7 @@ export function Filters({
 }
 
 /** Las personas que encontró la búsqueda: se elige una para ver sus movimientos o ajustarla. */
-export function FoundPeople({
+export function PersonMatches({
   people,
   hrefFor,
 }: {

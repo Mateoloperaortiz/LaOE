@@ -72,13 +72,20 @@ function NavLink({
 function NavGroup({
   group,
   open,
-  state: { rail, active, current, listId },
+  rail,
+  selected,
+  active,
+  listId,
   onToggle,
   onNavigate,
 }: {
   group: AdminNavGroup;
   open: boolean;
-  state: { rail: boolean; active: string | undefined; current: boolean; listId: string };
+  rail: boolean;
+  /** Si la página abierta es de este espacio. */
+  selected: boolean;
+  active: string | undefined;
+  listId: string;
   onToggle: () => void;
   onNavigate: (() => void) | undefined;
 }) {
@@ -88,7 +95,7 @@ function NavGroup({
       <button
         type="button"
         className="admin-nav-group-toggle"
-        data-active={current ? "true" : undefined}
+        data-active={selected ? "true" : undefined}
         aria-expanded={rail ? undefined : open}
         aria-controls={rail ? undefined : listId}
         aria-haspopup={rail ? "dialog" : undefined}
@@ -185,7 +192,10 @@ export function Navigation({
             key={group.id}
             group={group}
             open={open}
-            state={{ rail, active, current: group.id === activeGroup, listId: `${id}-${group.id}` }}
+            rail={rail}
+            selected={group.id === activeGroup}
+            active={active}
+            listId={`${id}-${group.id}`}
             onToggle={() =>
               rail ? onOpenSpace?.(group.id) : setExpanded({ ...expanded, [group.id]: !open })
             }

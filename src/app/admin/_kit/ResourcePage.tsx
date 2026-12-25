@@ -16,7 +16,7 @@ import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { deleteViewAction, saveViewAction } from "./actions";
 import { DownloadNotice } from "./DownloadNotice";
-import { feedback } from "./feedback";
+import { listNotice } from "./list-notice";
 import { batchActionsOf, type ListView, readListView } from "./list-view";
 import { BatchControls, ResourceRows } from "./ResourceRows";
 import { resourceFields } from "./resource-fields";
@@ -164,7 +164,7 @@ export async function ResourcePage({
         total={total}
         createHref={resource.create ? buildHref(basePath, { ...params, nuevo: "1" }) : null}
       />
-      {feedback(doneText(searchParams))}
+      {listNotice(doneText(searchParams))}
       <DownloadNotice searchParams={searchParams} />
       {exportLimitNotice(total)}
       {rowError ? (

@@ -7,7 +7,7 @@ import {
   visibleColumnKeys,
 } from "@/shared/admin-kit";
 
-/** La página que pide una tabla propia; lo que no se entienda es la primera. */
+/** La página de las tablas que no pasan por readListView. Son dos reglas: «2abc» acá es la 2; allá, la 1. */
 export function pageOf(searchParams: SearchParams): number {
   return Math.max(1, Number.parseInt(single(searchParams.pagina) || "1", 10) || 1);
 }
