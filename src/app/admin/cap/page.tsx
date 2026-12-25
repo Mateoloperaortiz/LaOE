@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { single } from "@/app/_lib/search";
+import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { currentSeatAuthority, getPeopleByIds, listCommitteesForSelection } from "@/modules/people";
 import { listCapMembers, listCompanions } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Banner } from "@/shared/ui/Banner";
 import { Button } from "@/shared/ui/Button";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
+import { personName } from "./_ui/person-name";
 import { assignCompanionAction } from "./actions";
 
 // La bitácora del CAP (ADR-197): cada comité del semestre con su acompañante, que asigna la
@@ -33,21 +33,14 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
     listCapMembers(term.id),
   ]);
   const people = await getPeopleByIds([...new Set([...companions.values(), ...members])]);
-  const name = (personId: string | undefined) =>
-    personId ? (people.get(personId)?.fullName ?? "—") : "—";
 
   const [heading, intro, sinAcompanante, asignar, plantillas] = tList("T-5130");
   const columnas = tList("T-5131");
-  const error = single(query.error);
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={heading} description={intro} />
-      {error ? (
-        <Banner tone="error" title={error} />
-      ) : single(query.guardado) === "1" ? (
-        <Banner tone="exito" title={tList("T-4302")[0]} />
-      ) : null}
+      <ResultBanner query={query} />
       <p className="flex flex-wrap gap-4 text-sm">
         <Link href="/admin/cap/ediciones">{tList("T-5135")[0]}</Link>
         {presidency ? <Link href="/admin/cap/plantillas">{plantillas}</Link> : null}
@@ -84,7 +77,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
                   <option value="">{sinAcompanante}</option>
                   {members.map((personId) => (
                     <option key={personId} value={personId}>
-                      {name(personId)}
+                      {personName(people, personId)}
                     </option>
                   ))}
                 </select>
@@ -93,11 +86,11 @@ export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
                 </Button>
               </form>
             ) : (
-              (name(companions.get(committee.id)) ?? sinAcompanante)
+              personName(people, companions.get(committee.id))
             ),
           },
         }))}
-        empty={<EmptyState title={tList("T-5131")[2]} />}
+        empty={<EmptyState title={columnas[2]} />}
       />
     </div>
   );
