@@ -9,7 +9,7 @@ import { ExcuseFields } from "./_ui/ExcuseFields";
 import { TextField } from "./_ui/fields";
 import { ResignationFields } from "./_ui/ResignationFields";
 import { TransferFields } from "./_ui/TransferFields";
-import { createRequestAction, withdrawRequestAction } from "./actions";
+import { createRequestAction } from "./actions";
 import type { CauseOption, CommitteeOption, OccasionOption } from "./form-state";
 import { useRequestAction } from "./use-request-action";
 
@@ -19,6 +19,7 @@ export function RequestForm({
   explanation,
   committees,
   excuse,
+  policyReady,
   policyNotice,
   pendingNotice,
   closeHref,
@@ -30,6 +31,7 @@ export function RequestForm({
   committees: { current: CommitteeOption[]; other: CommitteeOption[] };
   /** Ocasiones que se pueden excusar y causales del Anexo 1 (ADR-060). */
   excuse: { occasions: OccasionOption[]; initialOccasionId: string; causes: CauseOption[] };
+  policyReady: boolean;
   policyNotice: ReactNode;
   /** Ya hay un trámite igual en revisión: el formulario se muestra, pero no se envía. */
   pendingNotice: string | null;
@@ -137,7 +139,11 @@ export function RequestForm({
             />
           ) : null}
           {kind === "RESIGNATION" ? (
-            <ResignationFields policyNotice={policyNotice} errors={errors} />
+            <ResignationFields
+              policyReady={policyReady}
+              policyNotice={policyNotice}
+              errors={errors}
+            />
           ) : null}
           <footer className="flex flex-wrap items-center gap-3 border-t border-borde pt-4">
             <button type="submit" className="boton-calido">
@@ -190,62 +196,5 @@ function RequestHeader({
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-3590")}</p>
       ) : null}
     </header>
-  );
-}
-
-export function WithdrawRequest({
-  requestId,
-  successHref,
-}: {
-  requestId: string;
-  successHref: string;
-}) {
-  const alertRef = useRef<HTMLParagraphElement>(null);
-  const { state, action, pending, blocked, onSubmit } = useRequestAction(
-    withdrawRequestAction,
-    successHref,
-    t("T-1595"),
-  );
-  useEffect(() => {
-    if (state.error) alertRef.current?.focus();
-  }, [state]);
-  return (
-    <ActionForm
-      action={action}
-      aria-busy={pending}
-      onSubmit={onSubmit}
-      className="flex flex-col gap-2"
-    >
-      <input type="hidden" name="requestId" value={requestId} />
-      <button
-        type="submit"
-        className="boton-secundario min-h-11 self-start px-4 text-sm"
-        disabled={blocked}
-      >
-        {pending ? t("T-1594") : t("T-878")}
-      </button>
-      <output className="sr-only">{pending ? t("T-1594") : ""}</output>
-      {state.error ? (
-        <p ref={alertRef} role="alert" tabIndex={-1}>
-          {state.error}
-        </p>
-      ) : null}
-    </ActionForm>
-  );
-}
-
-export function RequestResult({ message }: { message: string }) {
-  const ref = useRef<HTMLOutputElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-  return (
-    <output
-      ref={ref}
-      tabIndex={-1}
-      className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy"
-    >
-      {message}
-    </output>
   );
 }

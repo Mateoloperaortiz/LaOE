@@ -24,7 +24,7 @@ export function DirectoryFilter({
           name="q"
           type="search"
           defaultValue={q}
-          className="w-72 max-w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
+          className={`w-72 max-w-full ${controlClass}`}
         />
       </div>
       <div className="flex flex-col gap-1">

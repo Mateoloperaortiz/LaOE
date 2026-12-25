@@ -77,9 +77,9 @@ type Props = {
   cargos: string[];
   equipos?: string[];
   /** Reconocimientos publicados ("Destacado de agosto"), solo con consentimiento de directorio. */
-  insignias?: string[] | undefined;
+  insignias?: string[];
   /** Insignias destacadas de la colección ("En parche · Nivel 1"), máximo tres (ADR-067). */
-  destacadas?: string[] | undefined;
+  destacadas?: string[];
 };
 
 export function PersonaTarjeta({

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { canReadCreativeBoard } from "@/app/_authz/creative";
 import { listCommitteeAnnouncements } from "@/modules/content";
-import { listRecognitionsByPeople, type RecognitionView } from "@/modules/crm";
+import { listRecognitionsByPeople } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listInternalRoster } from "@/modules/people";
 import { BarraTitulo, Cartel } from "@/shared/brand";
@@ -40,7 +40,7 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
           members.map((member) => member.personId),
           term.id,
         )
-      : new Map<string, RecognitionView[]>(),
+      : null,
   ]);
   return (
     <div className="flex flex-col gap-10">
@@ -118,7 +118,7 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
                   estado={member.status}
                   comites={[cargoEnComite(member, committee.name)]}
                   cargos={[]}
-                  insignias={recognitionBadges(recognitions.get(member.personId))}
+                  insignias={recognitionBadges(recognitions?.get(member.personId))}
                 />
               </li>
             ))}

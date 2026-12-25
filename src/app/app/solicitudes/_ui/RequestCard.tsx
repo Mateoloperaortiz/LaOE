@@ -2,7 +2,7 @@ import type { listRequestsByPerson } from "@/modules/crm";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { WithdrawRequest } from "../RequestForm";
+import { WithdrawRequest } from "./WithdrawRequest";
 
 type Request = Awaited<ReturnType<typeof listRequestsByPerson>>[number];
 

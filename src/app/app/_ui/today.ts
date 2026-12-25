@@ -141,13 +141,25 @@ async function reservationItems(personId: string, now: Date): Promise<TodoItem[]
   const reservations = await listMyLiveReservations(personId);
   const pickups = reservations
     .filter((row) => row.status === "CONFIRMED" && row.startsAt.getTime() <= soon)
-    .map((row) => ({ id: `recoger-${row.id}`, kind: "pickup" as const, row, due: row.startsAt }));
+    .map(
+      (row): TodoItem => ({
+        id: `recoger-${row.id}`,
+        kind: "pickup",
+        subject: row.scopeLabel,
+        href: "/app/inventario",
+        due: row.startsAt,
+      }),
+    );
   const returns = reservations
     .filter((row) => row.status === "OUT" && row.endsAt.getTime() <= soon)
-    .map((row) => ({ id: `devolver-${row.id}`, kind: "return" as const, row, due: row.endsAt }));
-  return [...pickups, ...returns].map(({ row, ...item }) => ({
-    ...item,
-    subject: row.scopeLabel,
-    href: "/app/inventario",
-  }));
+    .map(
+      (row): TodoItem => ({
+        id: `devolver-${row.id}`,
+        kind: "return",
+        subject: row.scopeLabel,
+        href: "/app/inventario",
+        due: row.endsAt,
+      }),
+    );
+  return [...pickups, ...returns];
 }

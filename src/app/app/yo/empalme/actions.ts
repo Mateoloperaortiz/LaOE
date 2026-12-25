@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { formRaw } from "@/app/_lib/form";
 import { getMemberActor } from "@/modules/identity";
 import { saveHandoverAs, verifyHandoverAs } from "@/modules/people";
@@ -17,10 +17,8 @@ import { saveEditionHandoverAs } from "@/modules/permanence";
 const BACK = "/app/yo/empalme";
 const ref = z.object({ committeeId: z.string().min(1), roleCode: z.string().min(1) });
 
-type ActorContext = Awaited<ReturnType<typeof actorContext>>;
-
 async function run(
-  command: (actor: ActorContext) => Promise<unknown>,
+  command: (actor: CommandActor) => Promise<unknown>,
   { errorAnchor, done }: { errorAnchor: string; done: string },
 ): Promise<never> {
   const actor = await getMemberActor();
