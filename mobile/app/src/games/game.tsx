@@ -33,6 +33,16 @@ interface GameDays {
 export type GameSlug = keyof GameDays;
 export type GameProps = { onSessionExpired: () => void };
 
+/** Pide el juego de nuevo cuando empieza el día siguiente. */
+function useNextDay(startsAt: string | undefined, refresh: () => void) {
+  useEffect(() => {
+    if (!startsAt) return;
+    const wait = Math.max(1000, Date.parse(startsAt) - Date.now());
+    const timer = setTimeout(refresh, Math.min(2_147_483_647, wait));
+    return () => clearTimeout(timer);
+  }, [startsAt, refresh]);
+}
+
 export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => void) {
   const focused = useIsFocused();
   const [day, setDay] = useState<GameDays[G] | null>(null);
@@ -89,15 +99,7 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
     };
   }, [focused, refresh]);
 
-  const nextDay = day?.nextAvailableAt;
-  useEffect(() => {
-    if (!nextDay || !focused) return;
-    const timer = setTimeout(
-      refresh,
-      Math.min(2_147_483_647, Math.max(1000, Date.parse(nextDay) - Date.now())),
-    );
-    return () => clearTimeout(timer);
-  }, [focused, refresh, nextDay]);
+  useNextDay(focused ? day?.nextAvailableAt : undefined, refresh);
 
   function send<R>(command: string, input: object, apply: (result: R) => void) {
     if (locked.current) return;
