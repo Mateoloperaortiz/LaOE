@@ -316,6 +316,7 @@ export async function moveCard(
   );
 }
 
+/** A mano y no con `asCommand`: `knownMember` salta una validación y no sale del módulo. */
 export function moveCardAs(actor: Actor, cardId: string, stageId: string): Promise<void> {
   return runCommand(actor, (ctx) => moveCard(ctx, cardId, stageId));
 }

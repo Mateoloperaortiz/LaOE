@@ -315,8 +315,6 @@ export function listCommitteeLog(committeeId: string): Promise<FollowUpEntryRow[
   return listLog({ committeeId }, ["CAP_PLAN", "CAP_MEETING"]);
 }
 
-// Comandos (ADR-003).
-
 export const saveTemplateAs = asCommand(saveTemplate);
 export const assignCompanionAs = asCommand(assignCompanion);
 export const saveCapEntryAs = asCommand(saveCapEntry);

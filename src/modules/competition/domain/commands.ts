@@ -49,7 +49,7 @@ import { createTeam, issueTeamCodes, setTeamStatus } from "./teams";
 // Comandos de The Games (ADR-089, ADR-091): cada uno corre en runCommand con auditoría e IP. Quién
 // puede llamarlos lo decide src/app, y el dominio lo relee dentro de la transacción (ADR-072).
 
-/** El comando en su transacción, con el actor por delante. */
+/** Como `asCommand`, para los comandos que además reciben el `CompetitionActor` con su `isAdmin`. */
 function asCompetitionCommand<Args extends unknown[], Result>(
   command: (ctx: CommandContext, actor: CompetitionActor, ...args: Args) => Promise<Result>,
 ) {

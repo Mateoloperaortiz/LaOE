@@ -350,7 +350,5 @@ export async function getFormsByIds(
   return new Map(rows.map(({ id, title, slug }) => [id, { title, slug }]));
 }
 
-// Wrappers con transacción para las acciones del constructor (src/app no abre transacciones).
-
 export const setFormFieldsAs = asCommand(setFormFields);
 export const setFormActionsAs = asCommand(setFormActions);

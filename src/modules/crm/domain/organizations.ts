@@ -337,6 +337,7 @@ async function addContact(
   return row;
 }
 
+/** A mano y no con `asCommand`: `knownExternal` salta una validación y no sale del módulo. */
 export function addContactAs(
   actor: Actor,
   organizationId: string,
