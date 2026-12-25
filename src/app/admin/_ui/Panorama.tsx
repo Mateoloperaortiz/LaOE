@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
+import { formatPercent } from "@/app/_lib/figures";
 import {
   type CampaignQuotaStatus,
   getCampaignQuotaStatus,
@@ -12,7 +13,6 @@ import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { formatPercent } from "../_kit/figures";
 
 // Los panoramas por rol (ADR-169): un bloque por cada rol del actor, con numerales grandes en la
 // letra condensada. Son agregados sin nombres, salvo la dirección de un comité, que ya ve a su

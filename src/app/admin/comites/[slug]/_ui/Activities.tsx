@@ -1,3 +1,4 @@
+import { formatScore, formatShare } from "@/app/_lib/figures";
 import { single } from "@/app/_lib/search";
 import { editionLabel, listEditionsByCommittee } from "@/modules/events";
 import {
@@ -14,7 +15,6 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { formatScore, formatShare } from "../../../_kit/figures";
 import { PlainTable, TableHead } from "../../../_kit/table";
 import { AreaSection, DatedList } from "./AreaSection";
 import type { AreaProps } from "./area-props";

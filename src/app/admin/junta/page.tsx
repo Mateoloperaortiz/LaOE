@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { formatPercent } from "@/app/_lib/figures";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
-import { formatPercent } from "@/app/admin/_kit/figures";
 import { Section } from "@/app/admin/_kit/Section";
 import { StatCard } from "@/app/admin/_kit/StatCard";
 import { PlainTable } from "@/app/admin/_kit/table";

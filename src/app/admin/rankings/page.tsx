@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
+import { formatScore, formatShare } from "@/app/_lib/figures";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { peopleBoards, rankCommittees } from "@/modules/participation";
@@ -7,7 +8,6 @@ import { listCommitteesByIds } from "@/modules/people";
 import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { formatScore, formatShare } from "../_kit/figures";
 import { PlainTable } from "../_kit/table";
 
 // Rankings del término para GH (ADR-008, ADR-024): tableros completos de nuevos, veteranos y comités.

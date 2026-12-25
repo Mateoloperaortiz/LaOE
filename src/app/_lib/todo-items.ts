@@ -1,5 +1,5 @@
 // Las piezas puras de «Hoy» (ADR-160): qué le toca a la persona y en qué orden. Lo que se lee de la
-// base vive en `today.ts`.
+// base vive en `src/app/_reads/todo.ts`.
 
 /** Lo que puede tocarle a la persona, en el orden de T-4891. */
 export const TODO_KINDS = [
