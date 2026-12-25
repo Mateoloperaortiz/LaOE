@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { requireFound, requireRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { canParticipate, lockPersonAnonymization } from "@/modules/people";
-import { lockOpenTermPoints, lockTermPoints } from "@/modules/terms";
+import { lockOpenTermPoints, lockTermPoints, TermPointsClosedError } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { asScopeId } from "@/shared/lib/scope-id";
@@ -193,7 +193,7 @@ export async function checkInSelf(
   }
   // Con los puntos cerrados siempre hay motivo; si un día no lo hubiera, esto falla cerrado.
   if (termClosed) {
-    throw new DomainError(t("T-629"));
+    throw new TermPointsClosedError();
   }
   const codeDenial = rotatingCodeDenial(row, input.code?.trim() ?? "", now);
   if (codeDenial) {

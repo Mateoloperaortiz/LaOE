@@ -7,6 +7,9 @@ import { t } from "../copy";
 import { changeQueue } from "./hostQueue";
 import { type ReturnLoan, reminderTime, returnSchedule } from "./returnSchedule";
 
+/** Un motivo que la persona puede leer: sin permiso para avisar o con la hora ya pasada. */
+export class ReminderError extends Error {}
+
 const storageKey = "oe.return-reminders.v1";
 const channelId = "oe-returns";
 const prefix = (personId: string) => `oe.return:${origin}:${personId}:`;
@@ -82,7 +85,7 @@ async function askPermission() {
       (await notifications.getNotificationChannelAsync(channelId))?.importance ===
       notifications.AndroidImportance.NONE
     )
-      throw new Error(t("T-5274"));
+      throw new ReminderError(t("T-5274"));
   }
   let permission = await notifications.getPermissionsAsync();
   if (!permission.granted && permission.canAskAgain)
@@ -91,7 +94,7 @@ async function askPermission() {
     !permission.granted &&
     permission.ios?.status !== notifications.IosAuthorizationStatus.PROVISIONAL
   )
-    throw new Error(t("T-5274"));
+    throw new ReminderError(t("T-5274"));
 }
 export async function setLoanReminder(personId: string, loan: ReturnLoan, enabled: boolean) {
   // El diálogo del sistema puede quedar abierto mientras cambia la sesión.
@@ -101,7 +104,7 @@ export async function setLoanReminder(personId: string, loan: ReturnLoan, enable
     const current = await read();
     const key = prefix(personId) + loan.id;
     if (enabled) {
-      if (!(reminderTime(loan.endsAt) > Date.now())) throw new Error(t("T-5276"));
+      if (!(reminderTime(loan.endsAt) > Date.now())) throw new ReminderError(t("T-5276"));
       if (current.includes(key)) return;
       // Persistir la intención primero permite recuperar una interrupción entre el guardado y el aviso del SO.
       await save([...current, key]);

@@ -5,7 +5,7 @@ import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { occasionCancelled, occasionClosed, scoreRecompute } from "@/domain-events/participation";
-import { lockOpenTermPoints } from "@/modules/terms";
+import { lockOpenTermPoints, lockTermPoints, TermPointsClosedError } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -310,14 +310,14 @@ async function transition(
   const observed = await requireRow(ctx.tx.select().from(occasion).where(eq(occasion.id, id)));
   // Cancelar afecta varias personas y después barre el término: necesita exclusividad antes de
   // tomar ocasión o rewards. Los demás cambios conservan el compartido. Nunca se asciende después.
-  try {
-    if (to === "CANCELLED") await lockParticipationBatch(ctx.tx);
-    await lockOpenTermPoints(ctx.tx, observed.termId, to === "CANCELLED" ? "exclusive" : "shared");
-  } catch (error) {
-    if (to === "OPEN" && error instanceof DomainError && error.message === t("T-629")) {
-      throw new DomainError(t("T-579"));
-    }
-    throw error;
+  if (to === "CANCELLED") await lockParticipationBatch(ctx.tx);
+  const term = await lockTermPoints(
+    ctx.tx,
+    observed.termId,
+    to === "CANCELLED" ? "exclusive" : "shared",
+  );
+  if (term.pointsClosedAt) {
+    throw to === "OPEN" ? new DomainError(t("T-579")) : new TermPointsClosedError();
   }
   const [before] = await ctx.tx.select().from(occasion).where(eq(occasion.id, id)).for("update");
   if (!before || before.termId !== observed.termId) {

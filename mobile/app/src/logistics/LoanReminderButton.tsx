@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { t } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, ErrorText } from "../theme";
-import { setLoanReminder, useLoanReminderEnabled } from "./loanReminders";
+import { ReminderError, setLoanReminder, useLoanReminderEnabled } from "./loanReminders";
 import { reminderTime } from "./returnSchedule";
 
 export function LoanReminderButton({
@@ -26,8 +26,7 @@ export function LoanReminderButton({
     try {
       await setLoanReminder(personId, { id, endsAt }, !enabled);
     } catch (e) {
-      const known = [t("T-5274"), t("T-5276")];
-      setError(e instanceof Error && known.includes(e.message) ? e.message : t("T-5275"));
+      setError(e instanceof ReminderError ? e.message : t("T-5275"));
     } finally {
       setBusy(false);
     }
