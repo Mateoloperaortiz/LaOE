@@ -2,7 +2,7 @@ import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor } from "@/db/tx";
-import { getMembershipRef } from "@/modules/people";
+import { canParticipate, getMembershipRef } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
 import { dayKeyFor, nextDayAt } from "./gamification-pure";
@@ -53,8 +53,7 @@ type DailyGameStart =
 
 /** Activos y honorarios (ADR-075). Se relee en cada comando: no se confía en el actor. */
 async function isEligibleToPlay(personId: string, exec: Executor): Promise<boolean> {
-  const membership = await getMembershipRef(personId, exec);
-  return membership?.status === "ACTIVE" || membership?.status === "HONORARY";
+  return canParticipate((await getMembershipRef(personId, exec))?.status);
 }
 
 interface TodayInGame {

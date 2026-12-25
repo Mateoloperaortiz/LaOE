@@ -1,7 +1,12 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Actor, Executor } from "@/db/tx";
-import { getMembershipRef, isMacroeventDirector, listDirectedEditionIds } from "@/modules/people";
+import {
+  canParticipate,
+  getMembershipRef,
+  isMacroeventDirector,
+  listDirectedEditionIds,
+} from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competition, competitionStaff } from "../schema";
@@ -11,9 +16,6 @@ import { competition, competitionStaff } from "../schema";
 // los dos casos con una membresía que pueda operar, que los comandos releen en su transacción (ADR-072).
 
 export const THE_GAMES_ROLE_CODE = "THE_GAMES";
-
-/** Los estados de membresía con los que se puede operar o ser juez. */
-export const OPERATING_STATUSES: ReadonlySet<string> = new Set(["ACTIVE", "HONORARY"]);
 
 /** Quién ejecuta un comando de la competencia: `isAdmin` lo decide la sesión en src/app. */
 export interface CompetitionActor extends Actor {
@@ -41,8 +43,7 @@ export async function competitionRoles(
     .where(eq(competition.id, competitionId))
     .limit(1);
   if (!row) return NONE;
-  const membership = await getMembershipRef(actor.personId, exec);
-  if (!membership || !OPERATING_STATUSES.has(membership.status)) return NONE;
+  if (!canParticipate((await getMembershipRef(actor.personId, exec))?.status)) return NONE;
   const staff = await exec
     .select({ baseId: competitionStaff.baseId })
     .from(competitionStaff)
@@ -96,8 +97,7 @@ export async function listMyCompetitionRoles(
   actor: Pick<CompetitionActor, "personId" | "isAdmin">,
 ): Promise<MyCompetitionRole[]> {
   const db = getDb();
-  const membership = await getMembershipRef(actor.personId);
-  if (!membership || !OPERATING_STATUSES.has(membership.status)) return [];
+  if (!canParticipate((await getMembershipRef(actor.personId))?.status)) return [];
   const editionIds = await listDirectedEditionIds(actor.personId, THE_GAMES_ROLE_CODE);
   const staff = await db
     .select({ competitionId: competitionStaff.competitionId, baseId: competitionStaff.baseId })
