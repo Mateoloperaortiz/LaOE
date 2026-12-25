@@ -259,7 +259,6 @@ describe("cargador de hechos", () => {
   });
 });
 
-/** Los hechos de una sola persona, como los piden Mi OE y el recálculo por persona. */
 // Lo que el cargador decide de cada persona antes de que el cálculo la vea. Nuevo es quien ingresó
 // en este término o retomó como nuevo, salvo que se reporte como activo (Est. art. 5 par. 1); el
 // estado y la prueba son de la persona, no del comité.

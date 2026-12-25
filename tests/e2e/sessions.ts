@@ -3,7 +3,7 @@ import { type Browser, expect, type Page } from "@playwright/test";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
 import { t } from "@/shared/copy";
-import { seedCredential, type seedMember } from "../factories";
+import { seedCredential } from "../factories";
 import { seedMemberWithConsent } from "../factories/consented-member";
 import { passStepUp } from "./stepup";
 
@@ -20,7 +20,10 @@ export async function openAs(browser: Browser, who: keyof typeof SESSIONS): Prom
 }
 
 /** Un miembro activo con contraseña propia y autorización, listo para `signInAs`. */
-export async function seedAccount(email: string, overrides?: Parameters<typeof seedMember>[1]) {
+export async function seedAccount(
+  email: string,
+  overrides?: Parameters<typeof seedMemberWithConsent>[1],
+) {
   const password = randomBytes(18).toString("base64url");
   const personId = await seedMemberWithConsent(email, overrides);
   await seedCredential(personId, password);
