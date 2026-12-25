@@ -11,6 +11,7 @@ import {
   addSpaceAs,
   cancelSpaceAs,
   decideSpaceAs,
+  INVENTORY_SOURCE_KINDS,
   requestSpaceAs,
   revokeSpaceAs,
   setSpaceActiveAs,
@@ -59,7 +60,7 @@ export async function requestSpaceAction(form: FormData) {
     return requestSpaceAs(actor, {
       id: formText(form, "id"),
       spaceId: formText(form, "space"),
-      sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]).parse(kind),
+      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(kind),
       sourceId: id ?? "",
       startsAt: range.start,
       endsAt: range.end,

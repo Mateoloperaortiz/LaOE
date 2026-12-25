@@ -1,10 +1,10 @@
-import type { Reservation } from "@/app/_reads/member-inventory";
 import { outstandingText, ReservationBadge } from "@/app/_ui/reservation-status";
+import type { InventoryReservationView } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { cancelReservationAction } from "../actions";
 
-export function ReservationCard({ row, own }: { row: Reservation; own: boolean }) {
+export function ReservationCard({ row, own }: { row: InventoryReservationView; own: boolean }) {
   return (
     <li className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
       <div className="flex flex-wrap items-start justify-between gap-2">

@@ -70,7 +70,7 @@ import {
 import { budgetApprovalCancellation, CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
 import { FIELD_TYPES } from "@/modules/forms/domain/pure";
 import { LOAN_PURPOSES } from "@/modules/inventory/domain/types";
-import { spaceBookingRelease } from "@/modules/inventory/schema";
+import { inventoryIncidentStatus, spaceBookingRelease } from "@/modules/inventory/schema";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { ASSEMBLY_POLL_STATUSES } from "@/modules/participation/domain/assembly-polls";
 import {
@@ -982,7 +982,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-4403",
     order: "INVENTORY_INCIDENT_STATUSES",
     positions: { OPEN: 0, RESOLVED: 1, REFERRED: 2 },
-    copies: ["src/app/admin/inventario/novedades/page.tsx"],
+    canonical: inventoryIncidentStatus.enumValues,
   },
   {
     code: "T-5064",

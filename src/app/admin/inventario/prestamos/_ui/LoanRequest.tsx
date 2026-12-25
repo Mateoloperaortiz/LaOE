@@ -1,13 +1,9 @@
 import { LoanDetails } from "@/app/_ui/LoanDetails";
-import type { listLoanApprovals } from "@/modules/inventory";
+import type { LoanApprovalView } from "@/modules/inventory";
 import { tList } from "@/shared/copy";
 import { decideLoanAction } from "../../actions";
 
-export function LoanRequest({
-  row,
-}: {
-  row: Awaited<ReturnType<typeof listLoanApprovals>>[number];
-}) {
+export function LoanRequest({ row }: { row: LoanApprovalView }) {
   const [approve, reject] = tList("T-5086");
   return (
     <article id={row.id} className="grid gap-3 rounded-tarjeta border border-borde p-4">

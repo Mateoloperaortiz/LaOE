@@ -259,7 +259,7 @@ function releaseAsRequester(actor: Actor, id: string, kind: "WITHDRAWN" | "CANCE
       throw new DomainError(stale);
     if (kind === "CANCELLED" && row.endsAt <= now) throw new DomainError(ended);
     const source = await resolveLogisticsSource(
-      { kind: z.enum(INVENTORY_SOURCE_KINDS).parse(row.sourceKind), id: row.sourceId },
+      { kind: row.sourceKind, id: row.sourceId },
       ctx.tx,
       now,
     );
@@ -298,7 +298,7 @@ export function revokeSpaceAs(actor: Actor, id: string, rawNote: string, now = n
   });
 }
 
-export async function spaceBookingsFor(personId: string, pendingOnly = false) {
+export async function spaceBookingsFor(personId: string, { pendingOnly = false } = {}) {
   const manager = await currentInventoryManagerRole(personId);
   const rows = await getDb()
     .select({ booking: spaceBooking, name: inventorySpace.name })
@@ -322,6 +322,8 @@ export async function spaceBookingsFor(personId: string, pendingOnly = false) {
     releasedByName: people.get(r.releasedById ?? "")?.fullName,
   }));
 }
+
+export type SpaceBookingView = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
 
 export async function spaceCatalogFor(personId: string, from: Date, to: Date) {
   const [manager, sources] = await Promise.all([
@@ -354,3 +356,5 @@ export async function spaceCatalogFor(personId: string, from: Date, to: Date) {
     .orderBy(asc(spaceBooking.startsAt), asc(inventorySpace.name));
   return { manager, sources, spaces, booked };
 }
+
+export type SpaceCatalogView = Awaited<ReturnType<typeof spaceCatalogFor>>;

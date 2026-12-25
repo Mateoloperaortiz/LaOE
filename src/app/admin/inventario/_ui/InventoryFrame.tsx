@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { SearchParams } from "@/app/_lib/search";
+import type { InventoryContext } from "@/modules/inventory";
 import { AdminSectionSelect } from "@/shared/admin-kit/AdminSectionSelect";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -10,7 +11,7 @@ import { INVENTORY_PATHS, INVENTORY_TABS, type InventoryTab } from "./tabs";
 type Props = {
   active: InventoryTab;
   /** Por qué administra quien mira (ADR-193): la Presidencia ve que está supliendo a la VP. */
-  managerRole: "VP" | "PRESIDENCY" | null;
+  managerRole: InventoryContext["managerRole"];
   query: SearchParams;
   actions?: ReactNode;
   children: ReactNode;

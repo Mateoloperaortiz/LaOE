@@ -4,6 +4,7 @@ import { statusLabel } from "@/app/_ui/reservation-status";
 import { type Actor, canOperate } from "@/modules/identity";
 import {
   getInventoryContext,
+  type InventoryReservationView,
   isLiveReservation,
   listReservations,
   readCatalog,
@@ -31,15 +32,13 @@ export async function mayDeliver(actor: Actor) {
   return canOperate(actor) && (await getInventoryContext(actor.personId)).canOperate;
 }
 
-type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
-
-function deliveryRow(r: Reservation): MobileRow {
+function deliveryRow(r: InventoryReservationView): MobileRow {
   const detail = `${t("T-4324")} · ${r.collectorName} · ${formatDateTime(r.startsAt)}`;
   return { ...link(deliveryLink(r.id), r.scopeLabel, detail), meta: statusLabel(r) };
 }
 
 /** Lo que se entrega o se recibe, unidad por unidad si el material lleva código propio. */
-async function deliveryItems({ lines, status }: Reservation): Promise<DeliveryItem[]> {
+async function deliveryItems({ lines, status }: InventoryReservationView): Promise<DeliveryItem[]> {
   const catalog = await readCatalog();
   const places = new Map(catalog.map((item) => [item.id, dots(item.location, item.box)]));
   return lines.flatMap<DeliveryItem>((line) => {

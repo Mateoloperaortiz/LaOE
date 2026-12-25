@@ -13,6 +13,8 @@ import {
   cancelReservationAs,
   createItemAs,
   decideLoanApprovalAs,
+  INVENTORY_MODES,
+  INVENTORY_SOURCE_KINDS,
   manageIncidentAs,
   referIncidentAs,
   setReservationGrantAs,
@@ -52,7 +54,7 @@ export async function createItemAction(formData: FormData): Promise<void> {
     () =>
       createItemAs(actor, {
         name: formText(formData, "name"),
-        mode: z.enum(["UNIT", "QUANTITY"]).parse(formText(formData, "mode")),
+        mode: z.enum(INVENTORY_MODES).parse(formText(formData, "mode")),
         total: Number(formText(formData, "total")),
         location: formText(formData, "location"),
         box: formText(formData, "box"),
@@ -103,9 +105,7 @@ export async function grantAction(formData: FormData): Promise<void> {
   const { actor } = await requireInventoryAccess("/admin/inventario/logistica", "MANAGE");
   await run({ tab: "logistica" }, () =>
     setReservationGrantAs(actor, {
-      sourceKind: z
-        .enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"])
-        .parse(formText(formData, "sourceKind")),
+      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(formText(formData, "sourceKind")),
       sourceId: formText(formData, "sourceId"),
       enabled: formText(formData, "enabled") === "true",
     }),

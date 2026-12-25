@@ -6,6 +6,7 @@ import {
   BOARD_CALENDAR_AREAS,
   type BoardCalendarArea,
   boardCalendarStatus,
+  calendarAreaSeat,
   getBoardEvent,
   listBoardEventsBetween,
 } from "@/modules/people";
@@ -57,8 +58,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/calendari
   const seats = new Set(roles.boardSeats.map((item) => item.seat));
   const canEdit = (row: { origin: string; createdById: string | null; area: BoardCalendarArea }) =>
     row.origin === "CASA" &&
-    (row.createdById === roles.actor.personId ||
-      seats.has(row.area === "BOARD" ? "PRESIDENT" : row.area));
+    (row.createdById === roles.actor.personId || seats.has(calendarAreaSeat(row.area)));
 
   return (
     <div className="flex flex-col gap-6">

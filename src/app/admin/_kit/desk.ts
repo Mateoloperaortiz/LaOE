@@ -149,12 +149,12 @@ async function approvalsSection({ roles, now }: Viewer): Promise<DeskSection[]> 
     ),
     itemsIf(
       roles.managesInventory,
-      () => spaceBookingsFor(personId, true),
+      () => spaceBookingsFor(personId, { pendingOnly: true }),
       (row) => approvalItem(row, row.name, row.scopeLabel, `/app/coordinacion#${row.id}`),
     ),
     itemsIf(
       decidesAs(roles, "VP_GH", "VP_ADMIN"),
-      () => reportedConflictsFor(personId, true),
+      () => reportedConflictsFor(personId, { pendingOnly: true }),
       (row) =>
         approvalItem(
           row,

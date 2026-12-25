@@ -1,7 +1,11 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
 import { RecordLink } from "@/app/admin/_kit/RecordLink";
-import { listIncidents } from "@/modules/inventory";
+import {
+  INVENTORY_INCIDENT_STATUSES,
+  type InventoryIncidentView,
+  listIncidents,
+} from "@/modules/inventory";
 import { t, tLabels } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { Badge } from "@/shared/ui/Badge";
@@ -63,11 +67,9 @@ export default async function InventoryIncidentsPage({
   );
 }
 
-type Incident = Awaited<ReturnType<typeof listIncidents>>[number];
-
-function IncidentBadge({ status }: { status: Incident["status"] }) {
+function IncidentBadge({ status }: { status: InventoryIncidentView["status"] }) {
   const tone = { OPEN: "aviso", RESOLVED: "exito", REFERRED: "info" } as const;
-  const labels = tLabels("T-4403", ["OPEN", "RESOLVED", "REFERRED"] as const);
+  const labels = tLabels("T-4403", INVENTORY_INCIDENT_STATUSES);
   return (
     <Badge tone={tone[status]} className="whitespace-nowrap">
       {labels[status]}
@@ -75,7 +77,7 @@ function IncidentBadge({ status }: { status: Incident["status"] }) {
   );
 }
 
-function IncidentPanel({ incident }: { incident: Incident }) {
+function IncidentPanel({ incident }: { incident: InventoryIncidentView }) {
   const referable = incident.status !== "REFERRED";
   return (
     <DetailPanel

@@ -211,6 +211,9 @@ export const membershipTerm = pgTable(
   ],
 );
 
+/** Cómo decide un cargo de la junta: su titular, o la Presidencia que suple a una VP ausente. */
+export type SeatAuthority = "HOLDER" | "PRESIDENCY";
+
 export interface LeaveCondition {
   committeeId: string | null;
   probation: boolean;
@@ -452,7 +455,7 @@ export const candidacyApproval = pgTable(
     requestedAt: createdAt(),
     decidedAt: timestampTz(),
     decidedById: text().references(() => person.id, { onDelete: "set null" }),
-    decidedAs: text(),
+    decidedAs: text().$type<SeatAuthority>(),
     decisionNote: text().notNull().default(""),
   },
   (t) => [
@@ -532,7 +535,7 @@ export const sanction = pgTable(
     decidedAt: timestampTz(),
     decidedById: text().references(() => person.id, { onDelete: "set null" }),
     /** Si decidió la titular de la VP de GH o la Presidencia que la suple. */
-    decidedAs: text(),
+    decidedAs: text().$type<SeatAuthority>(),
     decisionNote: text().notNull().default(""),
     createdAt: createdAt(),
   },

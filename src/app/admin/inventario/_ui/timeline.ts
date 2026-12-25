@@ -1,4 +1,4 @@
-import { isLiveReservation } from "@/modules/inventory";
+import { type InventoryReservationView, isLiveReservation } from "@/modules/inventory";
 import { addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 
 // La línea de tiempo del inventario (ADR-191): una fila por material y una columna por día, con
@@ -7,15 +7,12 @@ import { addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 
 export const TIMELINE_DAYS = 14;
 
-export interface TimelineReservation {
-  id: string;
-  status: "CONFIRMED" | "OUT" | "RETURNED" | "CANCELLED";
-  overdue: boolean;
-  startsAt: Date;
-  endsAt: Date;
-  scopeLabel: string;
-  requesterName: string;
-  lines: Array<{ itemId: string; itemName: string; quantity: number }>;
+export interface TimelineReservation
+  extends Pick<
+    InventoryReservationView,
+    "id" | "status" | "overdue" | "startsAt" | "endsAt" | "scopeLabel" | "requesterName"
+  > {
+  lines: Array<Pick<InventoryReservationView["lines"][number], "itemId" | "itemName" | "quantity">>;
 }
 
 interface TimelineBar {

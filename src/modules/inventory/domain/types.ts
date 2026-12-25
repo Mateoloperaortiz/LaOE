@@ -1,70 +1,62 @@
-export const INVENTORY_MODES = ["UNIT", "QUANTITY"] as const;
-type InventoryMode = (typeof INVENTORY_MODES)[number];
-export const INVENTORY_SOURCE_KINDS = ["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"] as const;
+import type { InventoryManagerRole, LogisticsSourceView } from "@/modules/people";
+import type {
+  inventoryIncident,
+  inventoryItem,
+  inventoryReservation,
+  inventoryUnit,
+} from "../schema";
+
+/** De dónde sale el permiso para pedir: la Logística de un comité o la de un macroevento. */
+export const INVENTORY_SOURCE_KINDS = [
+  "COMMITTEE_ASSIGNMENT",
+  "MACROEVENT_APPOINTMENT",
+] as const satisfies readonly LogisticsSourceView["kind"][];
 export type InventorySourceKind = (typeof INVENTORY_SOURCE_KINDS)[number];
+
 export const LOAN_PURPOSES = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] as const;
 export type LoanPurpose = (typeof LOAN_PURPOSES)[number];
-interface InventoryUnitView {
-  id: string;
-  barcode: string;
-  state: "AVAILABLE" | "QUARANTINED" | "LOST";
-}
-export interface InventoryItemView {
-  id: string;
-  name: string;
-  code: string;
-  barcode: string;
-  mode: InventoryMode;
-  total: number;
-  quarantined: number;
-  location: string;
-  box: string;
+
+type Item = typeof inventoryItem.$inferSelect;
+type Reservation = typeof inventoryReservation.$inferSelect;
+type Incident = typeof inventoryIncident.$inferSelect;
+type InventoryUnitView = Pick<typeof inventoryUnit.$inferSelect, "id" | "barcode" | "state">;
+
+export interface InventoryItemView extends Omit<Item, "active" | "createdAt" | "updatedAt"> {
   active: boolean;
   units: InventoryUnitView[];
-}
-interface InventorySourceView {
-  id: string;
-  kind: InventorySourceKind;
-  personId: string;
-  termId: string;
-  committeeId: string | null;
-  editionId: string | null;
-  label: string;
-  live: boolean;
-  granted: boolean;
 }
 export interface InventoryContext {
   canManage: boolean;
   /** Por qué administra (ADR-193): la VP, o la Presidencia porque no hay VP activa. */
-  managerRole: "VP" | "PRESIDENCY" | null;
+  managerRole: InventoryManagerRole | null;
   canOperate: boolean;
   canReserve: boolean;
   termId: string | null;
-  sources: InventorySourceView[];
+  sources: Array<LogisticsSourceView & { granted: boolean }>;
 }
-interface ReservationLineView {
+interface ReservationLineView extends Pick<InventoryItemView, "barcode" | "mode" | "units"> {
   id: string;
   itemId: string;
   itemName: string;
-  barcode: string;
-  mode: InventoryMode;
   quantity: number;
   outstanding: number;
   returned: number;
-  units: InventoryUnitView[];
 }
-export interface InventoryReservationView {
-  id: string;
-  requesterId: string;
-  requesterName: string;
-  scopeLabel: string;
-  committeeId: string | null;
-  editionId: string | null;
-  startsAt: Date;
-  endsAt: Date;
-  status: "CONFIRMED" | "OUT" | "RETURNED" | "CANCELLED";
-  collectorId: string;
-  collectorName: string;
+export interface InventoryReservationView
+  extends Pick<
+    Reservation,
+    | "id"
+    | "requesterId"
+    | "requesterName"
+    | "scopeLabel"
+    | "committeeId"
+    | "editionId"
+    | "startsAt"
+    | "endsAt"
+    | "status"
+    | "collectorId"
+    | "collectorName"
+  > {
   canCancel: boolean;
   overdue: boolean;
   conflicted: boolean;
@@ -77,15 +69,18 @@ export function isLiveReservation<T extends Pick<InventoryReservationView, "stat
 ): row is T & { status: (typeof LIVE_RESERVATION_STATUSES)[number] } {
   return LIVE_RESERVATION_STATUSES.some((status) => status === row.status);
 }
-export interface InventoryIncidentView {
-  id: string;
-  reservationId: string;
-  personId: string;
+export interface InventoryIncidentView
+  extends Pick<
+    Incident,
+    | "id"
+    | "reservationId"
+    | "personId"
+    | "note"
+    | "management"
+    | "status"
+    | "createdAt"
+    | "referredAt"
+  > {
   personName: string;
   scopeLabel: string;
-  note: string;
-  management: string;
-  status: "OPEN" | "RESOLVED" | "REFERRED";
-  createdAt: Date;
-  referredAt: Date | null;
 }

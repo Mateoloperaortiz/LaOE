@@ -1,6 +1,7 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { personNames } from "@/app/_lib/person-names";
 import { editionLabel, listEditions, listMacroevents } from "@/modules/events";
+import type { InventoryContext } from "@/modules/inventory";
 import { type ActiveMemberRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -77,9 +78,13 @@ export default async function InventoryLogisticsPage({
   );
 }
 
-type Source = Awaited<ReturnType<typeof requireInventoryAccess>>["context"]["sources"][number];
-
-function GrantForm({ source, personName }: { source: Source; personName: string }) {
+function GrantForm({
+  source,
+  personName,
+}: {
+  source: InventoryContext["sources"][number];
+  personName: string;
+}) {
   const label = t(source.granted ? "T-4345" : "T-4344");
   return (
     <form action={grantAction}>

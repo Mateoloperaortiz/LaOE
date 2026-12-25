@@ -1,7 +1,12 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
 import { ReservationBadge } from "@/app/_ui/reservation-status";
-import { isLiveReservation, listReservations, readCatalog } from "@/modules/inventory";
+import {
+  type InventoryReservationView,
+  isLiveReservation,
+  listReservations,
+  readCatalog,
+} from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -70,9 +75,7 @@ export default async function HandoversPage({
   );
 }
 
-type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
-
-function ReservationSummary({ reservation }: { reservation: Reservation }) {
+function ReservationSummary({ reservation }: { reservation: InventoryReservationView }) {
   return (
     <section className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -117,7 +120,7 @@ function IncidentForm({ reservationId }: { reservationId: string }) {
   );
 }
 
-function OperableList({ reservations }: { reservations: Reservation[] }) {
+function OperableList({ reservations }: { reservations: InventoryReservationView[] }) {
   return (
     <ul className="flex list-none flex-col gap-3 p-0">
       {reservations.map((row) => (

@@ -58,7 +58,7 @@ const boardEventInputSchema = z.object({
 type BoardEventInput = z.input<typeof boardEventInputSchema>;
 
 /** El cargo que decide por un área: la junta en pleno la convoca la Presidencia. */
-function seatOf(area: BoardCalendarArea): BoardSeat {
+export function calendarAreaSeat(area: BoardCalendarArea): BoardSeat {
   return area === "BOARD" ? "PRESIDENT" : area;
 }
 
@@ -136,7 +136,7 @@ async function requireEditableEvent(ctx: CommandContext, id: string): Promise<Bo
   const mayEdit =
     personId !== null &&
     (row.createdById === personId ||
-      (await currentSeatAuthority(personId, seatOf(row.area), ctx.tx)) !== null);
+      (await currentSeatAuthority(personId, calendarAreaSeat(row.area), ctx.tx)) !== null);
   if (!mayEdit) {
     throw new DomainError(guardMessage(3));
   }

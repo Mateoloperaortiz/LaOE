@@ -14,9 +14,9 @@ import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
 import { boardApprovalStatus } from "@/db/enums";
 import { eventEdition } from "@/modules/events/schema";
 import { eventApproval } from "@/modules/finance/schema";
-import { committee, person } from "@/modules/people/schema";
+import { committee, person, type SeatAuthority } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
-import type { LoanPurpose } from "./domain/types";
+import type { InventorySourceKind, LoanPurpose } from "./domain/types";
 
 export const inventoryMode = pgEnum("inventory_mode", ["UNIT", "QUANTITY"]);
 export const inventoryUnitState = pgEnum("inventory_unit_state", [
@@ -96,7 +96,7 @@ export const inventoryGrant = pgTable(
     personId: text()
       .notNull()
       .references(() => person.id),
-    sourceKind: text().notNull(),
+    sourceKind: text().$type<InventorySourceKind>().notNull(),
     sourceId: text().notNull(),
     termId: text()
       .notNull()
@@ -121,7 +121,7 @@ export const inventoryLoanApproval = pgTable(
       .notNull()
       .references(() => person.id),
     sourceId: text().notNull(),
-    sourceKind: text().notNull(),
+    sourceKind: text().$type<InventorySourceKind>().notNull(),
     scopeLabel: text().notNull(),
     committeeId: text().references(() => committee.id),
     editionId: text().references(() => eventEdition.id),
@@ -141,7 +141,7 @@ export const inventoryLoanApproval = pgTable(
     requestedAt: createdAt(),
     decidedById: text().references(() => person.id),
     decidedAt: timestampTz(),
-    decidedAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    decidedAs: text().$type<SeatAuthority>(),
     decisionNote: text().notNull().default(""),
   },
   (t) => [
@@ -167,7 +167,7 @@ export const inventoryReservation = pgTable(
     termId: text()
       .notNull()
       .references(() => term.id),
-    sourceKind: text().notNull(),
+    sourceKind: text().$type<InventorySourceKind>().notNull(),
     sourceId: text().notNull(),
     committeeId: text().references(() => committee.id),
     editionId: text().references(() => eventEdition.id),
@@ -305,7 +305,7 @@ export const spaceBooking = pgTable(
       .notNull()
       .references(() => person.id),
     sourceId: text().notNull(),
-    sourceKind: text().notNull(),
+    sourceKind: text().$type<InventorySourceKind>().notNull(),
     scopeLabel: text().notNull(),
     startsAt: timestampTz().notNull(),
     endsAt: timestampTz().notNull(),
@@ -313,12 +313,12 @@ export const spaceBooking = pgTable(
     status: boardApprovalStatus().notNull().default("PENDING"),
     requestedAt: createdAt(),
     decidedById: text().references(() => person.id),
-    decidedAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    decidedAs: text().$type<SeatAuthority>(),
     decidedAt: timestampTz(),
     decisionNote: text(),
     release: spaceBookingRelease(),
     releasedById: text().references(() => person.id),
-    releasedAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    releasedAs: text().$type<SeatAuthority>(),
     releasedAt: timestampTz(),
     releaseNote: text(),
   },

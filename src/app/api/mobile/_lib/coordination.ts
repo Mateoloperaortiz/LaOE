@@ -4,16 +4,23 @@ import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { parseDayKey } from "@/app/_lib/calendar-grid";
 import { inventoryRange } from "@/app/_lib/inventory-range";
-import { bookingActions, loadConflicts, loadSpaces, weekStart } from "@/app/_reads/coordination";
+import {
+  bookingActions,
+  loadConflicts,
+  loadSpaces,
+  requestedWeek,
+} from "@/app/_reads/coordination";
 import { creativeMentoringFor, leaveCreativeFeedbackAs } from "@/modules/comms";
 import type { Actor } from "@/modules/identity";
 import {
   addSpaceAs,
   cancelSpaceAs,
   decideSpaceAs,
+  INVENTORY_SOURCE_KINDS,
   requestSpaceAs,
   revokeSpaceAs,
   SPACE_BOOKING_RELEASES,
+  type SpaceBookingView,
   setSpaceActiveAs,
   withdrawSpaceAs,
 } from "@/modules/inventory";
@@ -101,23 +108,22 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 type Spaces = Awaited<ReturnType<typeof loadSpaces>>;
-type Booking = Spaces["bookings"][number];
 
 const period = (range: { startsAt: Date; endsAt: Date }) =>
   `${formatDateTime(range.startsAt)} – ${formatDateTime(range.endsAt)}`;
 
-function catalogSection(weekStart: string, spaces: Spaces["spaces"]): MobileSection {
+function catalogSection(day: string, spaces: Spaces["spaces"]): MobileSection {
   const [title, name, add, retire, restore, available, retired] = tList("T-5196");
   return {
     id: "catalog",
     title,
     rows: [
-      action("space.add", add, { fecha: weekStart }, [field("name", name)]),
+      action("space.add", add, { fecha: day }, [field("name", name)]),
       ...spaces.map((s) => ({
         ...action("space.active", s.active ? retire : restore, {
           id: s.id,
           active: s.active ? "0" : "1",
-          fecha: weekStart,
+          fecha: day,
         }),
         title: s.name,
         meta: s.active ? available : retired,
@@ -150,7 +156,7 @@ function requestSection(day: string, { offered, sources }: Spaces): MobileSectio
   ];
 }
 
-function bookingRow(booking: Booking): MobileRow {
+function bookingRow(booking: SpaceBookingView): MobileRow {
   const releases = tLabels("T-5206", SPACE_BOOKING_RELEASES);
   return {
     id: booking.id,
@@ -180,7 +186,7 @@ function bookingRow(booking: Booking): MobileRow {
 }
 
 function bookingActionRows(
-  booking: Booking,
+  booking: SpaceBookingView,
   day: string,
   actor: Actor,
   manager: boolean,
@@ -236,7 +242,7 @@ function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection
 
 type Conflict = Awaited<ReturnType<typeof reportedConflictsFor>>[number];
 
-function conflictRow(conflict: Conflict, weekStart: string): MobileRow {
+function conflictRow(conflict: Conflict, day: string): MobileRow {
   const [, , , , , , , prompt, save, pending, resolved] = tList("T-5195");
   const [closed, closedText] = tList("T-5210");
   const settled = conflict.resolvedById ? resolved : closed;
@@ -264,7 +270,7 @@ function conflictRow(conflict: Conflict, weekStart: string): MobileRow {
         ? {
             id: "coordination.resolve",
             label: save,
-            values: { id: conflict.id, fecha: weekStart },
+            values: { id: conflict.id, fecha: day },
             fields: [field("resolution", prompt, "multiline")],
           }
         : undefined,
@@ -272,7 +278,7 @@ function conflictRow(conflict: Conflict, weekStart: string): MobileRow {
 }
 
 export async function coordinationScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const day = weekStart(url.searchParams.get("fecha"));
+  const day = requestedWeek(url.searchParams.get("fecha"));
   const [{ open, reported }, spaces] = await Promise.all([
     loadConflicts(actor.personId, day),
     loadSpaces(actor.personId, day),
@@ -359,7 +365,7 @@ export const coordinationActions: Record<string, MobileCommand> = {
     return requestSpaceAs(a, {
       id: v.id ?? "",
       spaceId: v.space ?? "",
-      sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]).parse(kind),
+      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(kind),
       sourceId: id ?? "",
       startsAt: range.start,
       endsAt: range.end,

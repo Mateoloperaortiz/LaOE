@@ -12,6 +12,7 @@ import { refreshReservations } from "@/app/_lib/inventory-refresh";
 import { withQuery } from "@/app/_lib/search";
 import {
   cancelReservationAs,
+  INVENTORY_SOURCE_KINDS,
   LOAN_PURPOSES,
   requestLoanApprovalAs,
   reserveAs,
@@ -22,7 +23,7 @@ import { t } from "@/shared/copy";
 // arma la entrada.
 
 const sourceSchema = z.object({
-  sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]),
+  sourceKind: z.enum(INVENTORY_SOURCE_KINDS),
   sourceId: z.string().min(1).max(80),
 });
 

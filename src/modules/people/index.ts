@@ -28,6 +28,7 @@ export {
 } from "./domain/board-approval";
 export {
   boardCalendarStatus,
+  calendarAreaSeat,
   cancelBoardEventAs,
   createBoardEventAs,
   getBoardEvent,
@@ -44,7 +45,6 @@ export {
   currentSeatAuthority,
   currentSeatDeciders,
   isBoardSeat,
-  type SeatAuthority,
   seatDeciders,
   seatsDecidedBy,
 } from "./domain/board-seats";
@@ -168,7 +168,9 @@ export {
 export { leaveUntilError, leaveWindow } from "./domain/leave-pure";
 export {
   currentInventoryManagerRole,
+  type InventoryManagerRole,
   inventoryManagerRoleInTerm,
+  type LogisticsSourceView,
   listLogisticsSources,
   resolveLogisticsSource,
   setLogisticsDirectorAs,
@@ -321,3 +323,4 @@ export {
   lockMembershipCycles,
   type WalletMemberState,
 } from "./domain/wallet-member";
+export type { SeatAuthority } from "./schema";

@@ -31,7 +31,7 @@ type LogisticsSource = {
   id: string;
 };
 
-interface LogisticsSourceView extends LogisticsSource {
+export interface LogisticsSourceView extends LogisticsSource {
   personId: string;
   termId: string;
   committeeId: string | null;
@@ -44,7 +44,7 @@ interface LogisticsSourceView extends LogisticsSource {
  * Quién administra el inventario y sus cargos logísticos (ADR-193): la VP administrativa vigente y, si
  * el término no tiene ninguna con membresía operativa, la Presidencia (Reglamento art. 54).
  */
-type InventoryManagerRole = "VP" | "PRESIDENCY";
+export type InventoryManagerRole = "VP" | "PRESIDENCY";
 
 export async function currentInventoryManagerRole(
   personId: string,

@@ -14,7 +14,7 @@ import {
 import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
 import { boardApprovalStatus } from "@/db/enums";
 import { eventEdition } from "@/modules/events/schema";
-import { committee, person } from "@/modules/people/schema";
+import { committee, person, type SeatAuthority } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 
 // Presupuesto del comité (ADR-059, ADR-060): presupuesto ordinario anual o extraordinario, aprobado
@@ -349,7 +349,7 @@ export const budgetApproval = pgTable(
     requestedAt: createdAt(),
     decidedById: text().references(() => person.id, { onDelete: "set null" }),
     decidedAt: timestampTz(),
-    decidedAs: text(),
+    decidedAs: text().$type<SeatAuthority>(),
     decisionNote: text().notNull().default(""),
     transferId: text().references(() => budgetTransfer.id),
     expenseId: text().references(() => budgetExpense.id),
@@ -357,7 +357,7 @@ export const budgetApproval = pgTable(
     cancellation: budgetApprovalCancellation(),
     cancelledById: text().references(() => person.id, { onDelete: "set null" }),
     /** Solo en la anulación de quien decide: la titular o la Presidencia supliendo. */
-    cancelledAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    cancelledAs: text().$type<SeatAuthority>(),
     cancelledAt: timestampTz(),
     cancellationNote: text().notNull().default(""),
   },
@@ -521,7 +521,7 @@ const editionReview = () => ({
   note: text(),
   decidedAt: timestampTz(),
   decidedById: text().references(() => person.id),
-  authority: text(),
+  authority: text().$type<SeatAuthority>(),
 });
 export const editionBudget = pgTable(
   "edition_budget",

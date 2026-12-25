@@ -1,14 +1,13 @@
 import "server-only";
-import { parseDayKey, visibleDays } from "@/app/_lib/calendar-grid";
-import { spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
+import { parseDayKey, weekStart } from "@/app/_lib/calendar-grid";
+import { type SpaceBookingView, spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
 import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
 import { todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 
-/** El lunes de la semana de una fecha, o de la actual. */
-export function weekStart(value: string | null | undefined): string {
-  const date = parseDayKey(value) ?? todayKey();
-  return visibleDays("semana", date)[0] ?? date;
+/** El lunes de la semana pedida en la dirección, o de la actual. */
+export function requestedWeek(value: string | null | undefined): string {
+  return weekStart(parseDayKey(value) ?? todayKey());
 }
 
 /** Los cruces de la semana que empieza en `day`: los que faltan por enviar y los enviados. */
@@ -41,10 +40,8 @@ export async function loadSpaces(personId: string, day: string) {
   };
 }
 
-type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
-
 /** Qué se puede hacer con una reserva: quien la pidió y quien maneja los espacios. */
-export function bookingActions(booking: Booking, personId: string, manager: boolean) {
+export function bookingActions(booking: SpaceBookingView, personId: string, manager: boolean) {
   const pending = !booking.release && booking.status === "PENDING";
   const approved = !booking.release && booking.status === "APPROVED";
   const own = booking.requesterId === personId;

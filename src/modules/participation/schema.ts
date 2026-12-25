@@ -17,7 +17,7 @@ import {
 import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
 import { eventEdition } from "@/modules/events/schema";
 import { form } from "@/modules/forms/schema";
-import { committee, person } from "@/modules/people/schema";
+import { committee, person, type SeatAuthority } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import type { SportScore } from "@/shared/sport-match";
 import type { HslColor } from "./color-types";
@@ -1485,7 +1485,7 @@ export const scheduleConflict = pgTable(
     requestedAt: createdAt(),
     resolution: text(),
     resolvedById: text().references(() => person.id),
-    resolvedAs: text().$type<"HOLDER" | "PRESIDENCY">(),
+    resolvedAs: text().$type<SeatAuthority>(),
     resolvedAt: timestampTz(),
   },
   (s) => [index("schedule_conflict_inbox_idx").on(s.seat, s.resolvedAt)],

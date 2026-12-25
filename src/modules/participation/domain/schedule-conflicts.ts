@@ -428,7 +428,7 @@ export function resolveConflictAs(actor: Actor, id: string, raw: string, now = n
 
 export async function reportedConflictsFor(
   personId: string,
-  pendingOnly = false,
+  { pendingOnly = false } = {},
   now = new Date(),
 ) {
   const exec = getDb();

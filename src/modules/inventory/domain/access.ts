@@ -121,7 +121,7 @@ export function repeatsDecision(
 
 async function hasReservationGrant(
   personId: string,
-  sourceKind: string,
+  sourceKind: InventorySourceKind,
   sourceId: string,
   exec: Executor,
 ): Promise<boolean> {

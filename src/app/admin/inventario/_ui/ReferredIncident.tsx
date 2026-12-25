@@ -1,15 +1,11 @@
-import type { getIncidentForReview } from "@/modules/inventory";
+import type { InventoryIncidentView } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { Surface } from "@/shared/ui/Surface";
 
-export function ReferredIncident({
-  incident,
-}: {
-  incident: NonNullable<Awaited<ReturnType<typeof getIncidentForReview>>>;
-}) {
+export function ReferredIncident({ incident }: { incident: InventoryIncidentView }) {
   return (
     <div className="flex flex-col gap-5">
       <ScreenHeader title={t("T-4352")} />
