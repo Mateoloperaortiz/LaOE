@@ -52,18 +52,13 @@ type LiveOccasion = Pick<
   "id" | "publicId" | "status" | "requireRotatingCode" | "rotatingSecret"
 >;
 
-/**
- * El snapshot de la consola de una ocasión que su llamador ya leyó para decidir quién la opera: no
- * la vuelve a leer (ADR-123). Si existe y quién la ve lo responde quien llama.
- */
+/** El snapshot de la consola de una ocasión que su llamador ya leyó para decidir quién la opera. */
 export async function buildLiveData(
   row: LiveOccasion,
   now = new Date(),
 ): Promise<Omit<LiveSnapshot, "qrSvg">> {
-  // La consola lo pide cada pocos segundos mientras la gente se registra: se le pide a la base lo que
-  // se muestra, cinco conteos y diez filas, no todas las asistencias de la ocasión. Son dos lecturas
-  // seguidas: un registro que entre entre una y otra puede salir en la lista un sondeo antes que en
-  // su conteo.
+  // Se pide cada pocos segundos: cinco conteos y diez filas, no todas las asistencias. Un registro que
+  // entre entre las dos lecturas puede salir en la lista un sondeo antes que en su conteo.
   const counts = await countCheckInsByStatus(row.id);
   const recentRows = await listRecentCheckIns(row.id, RECENT_SHOWN);
   const people = await getPeopleByIds(recentRows.map((item) => item.personId));

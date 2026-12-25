@@ -28,13 +28,9 @@ export async function listAgendaForPerson(context: PersonAgendaContext): Promise
     .from(occasion)
     .where(and(eq(occasion.termId, context.termId), inArray(occasion.status, ["OPEN", "CLOSED"])))
     .orderBy(asc(occasion.startsAt));
-  return rows.filter((row) => {
-    if (row.committeeId && !committees.has(row.committeeId)) {
-      return false;
-    }
-    if (row.newMembersOnly && !context.isNew) {
-      return false;
-    }
-    return true;
-  });
+  return rows.filter(
+    (row) =>
+      (!row.committeeId || committees.has(row.committeeId)) &&
+      (!row.newMembersOnly || context.isNew),
+  );
 }

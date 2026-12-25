@@ -4,16 +4,6 @@ import { daysBetween } from "@/shared/lib/dates-pure";
 // la app puede ver y los criterios del periodo de prueba, como avisos en el orden de T-2264. La
 // desactivación sigue siendo decisión de la junta.
 
-export type ViabilityAlert =
-  | "FEW_DIRECTIONS"
-  | "MISSING_REQUIRED"
-  | "FEW_MEMBERS"
-  | "ABSENCES"
-  | "NO_EVENT"
-  | "TRIAL_FEW_MEMBERS"
-  | "TRIAL_LOW_ATTENDANCE"
-  | "TRIAL_ENDING";
-
 export const VIABILITY_ALERTS = [
   "FEW_DIRECTIONS",
   "MISSING_REQUIRED",
@@ -23,7 +13,8 @@ export const VIABILITY_ALERTS = [
   "TRIAL_FEW_MEMBERS",
   "TRIAL_LOW_ATTENDANCE",
   "TRIAL_ENDING",
-] as const satisfies readonly ViabilityAlert[];
+] as const;
+export type ViabilityAlert = (typeof VIABILITY_ALERTS)[number];
 
 /** Regl. art. 26: tres direcciones, seis miembros fuera de la mesa, tres faltas; art. 25: diez miembros y 90 %. */
 const MIN_DIRECTIONS = 3;
@@ -69,9 +60,11 @@ export function viabilityAlerts(input: ViabilityInput): ViabilityAlert[] {
     ) {
       alerts.push("TRIAL_LOW_ATTENDANCE");
     }
-    if (input.trialEndsOn !== null) {
-      const days = daysBetween(input.todayKey, input.trialEndsOn);
-      if (days <= TRIAL_ENDING_DAYS) alerts.push("TRIAL_ENDING");
+    if (
+      input.trialEndsOn !== null &&
+      daysBetween(input.todayKey, input.trialEndsOn) <= TRIAL_ENDING_DAYS
+    ) {
+      alerts.push("TRIAL_ENDING");
     }
   }
   return alerts;

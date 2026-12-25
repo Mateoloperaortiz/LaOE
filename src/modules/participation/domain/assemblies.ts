@@ -8,10 +8,11 @@ import { assemblyRequirement, checkIn, occasion } from "../schema";
 import {
   type AssemblyCompliance,
   type AssemblyRequirementView,
+  type AttendedAssembly,
   assemblyCompliance,
   termAssemblyRequirement,
 } from "./assembly-pure";
-import type { AttendanceExtent, AttendanceList } from "./check-in-pure";
+import type { AttendanceExtent, AttendanceList, CheckInStatus } from "./check-in-pure";
 import type { OccasionRow } from "./occasions";
 
 // Asambleas (ADR-024, ADR-028, ADR-035): el requisito se deriva del término y solo los ajustes se
@@ -25,7 +26,7 @@ interface TermLike {
   requiredOrdinaryAssemblies: number;
 }
 
-/** Asambleas no canceladas del término, de la más reciente a la más vieja. */
+/** Asambleas no canceladas del término, de la más vieja a la más reciente. */
 export async function listTermAssemblies(termId: string): Promise<OccasionRow[]> {
   return getDb()
     .select()
@@ -61,7 +62,7 @@ interface PersonAssemblyStatus {
   compliance: AssemblyCompliance;
   assemblies: Array<{
     occasion: OccasionRow;
-    status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXCUSED" | null;
+    status: CheckInStatus | null;
     attendanceExtent: AttendanceExtent | null;
     attendanceList: AttendanceList | null;
   }>;
@@ -101,30 +102,28 @@ export async function assemblyStatusFor(
             ),
           );
   const checkInByOccasion = new Map(checkIns.map((item) => [item.occasionId, item]));
-  const attended = assemblies
-    .filter((item) => item.assemblyKind !== null && checkInByOccasion.has(item.id))
-    .map((item) => ({
-      assemblyKind: item.assemblyKind as "ORDINARY" | "BOARD_ELECTION" | "RUNOFF",
-      status: checkInByOccasion.get(item.id)?.status ?? "PENDING",
-      attendanceExtent: checkInByOccasion.get(item.id)?.attendanceExtent ?? null,
-    }));
+  const attended = assemblies.flatMap((item): AttendedAssembly[] => {
+    const own = checkInByOccasion.get(item.id);
+    return item.assemblyKind && own ? [{ ...own, assemblyKind: item.assemblyKind }] : [];
+  });
   return {
     requirement,
     compliance: assemblyCompliance(requirement, attended),
-    assemblies: assemblies.map((item) => ({
-      occasion: item,
-      status: checkInByOccasion.get(item.id)?.status ?? null,
-      attendanceExtent: checkInByOccasion.get(item.id)?.attendanceExtent ?? null,
-      attendanceList: checkInByOccasion.get(item.id)?.attendanceList ?? null,
-    })),
+    assemblies: assemblies.map((item) => {
+      const own = checkInByOccasion.get(item.id);
+      return {
+        occasion: item,
+        status: own?.status ?? null,
+        attendanceExtent: own?.attendanceExtent ?? null,
+        attendanceList: own?.attendanceList ?? null,
+      };
+    }),
   };
 }
 
 /**
- * El ajuste del requisito de asambleas de cada persona pedida que tenga uno en el término. Lee esos
- * ajustes y nada más: lo que trae no depende de cuánta gente tenga la OE. Quien no aparece va con
- * el requisito del término (`termAssemblyRequirement`), que arma quien llama con las ocasiones que
- * ya leyó (ADR-123). No mira si la persona es miembro activo; eso también lo decide quien llama.
+ * El ajuste del requisito de asambleas de cada persona pedida que tenga uno en el término. Quien no
+ * aparece va con `termAssemblyRequirement` (ADR-123). No mira si la persona es miembro activo.
  */
 export async function assemblyAdjustmentsFor(
   termId: string,
@@ -180,14 +179,7 @@ export async function assemblyOverview(term: TermLike): Promise<AssemblyOverview
               assemblies.map((item) => item.id),
             ),
           );
-  const byPerson = new Map<
-    string,
-    Array<{
-      assemblyKind: "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
-      status: typeof checkIn.$inferSelect.status;
-      attendanceExtent: AttendanceExtent | null;
-    }>
-  >();
+  const byPerson = new Map<string, AttendedAssembly[]>();
   for (const item of checkIns) {
     const kind = kindByOccasion.get(item.occasionId);
     if (!kind) continue;

@@ -20,22 +20,20 @@ import { type DueReminder, reminderSlots } from "./reminders-pure";
 interface Audience {
   all: string[];
   newMembers: string[];
-  byCommittee: Map<string, string[]>;
+  byCommittee: Map<string, Set<string>>;
 }
 
 async function loadAudience(termId: string): Promise<Audience> {
   const [members, roster] = await Promise.all([listActiveMemberRefs(true), listTermRoster(termId)]);
   const eligible = new Set(members.filter((item) => !item.anonymized).map((item) => item.personId));
-  const byCommittee = new Map<string, string[]>();
+  const byCommittee = new Map<string, Set<string>>();
   for (const row of roster) {
     if (row.leftAt !== null || !eligible.has(row.personId)) {
       continue;
     }
-    const list = byCommittee.get(row.committeeId) ?? [];
-    if (!list.includes(row.personId)) {
-      list.push(row.personId);
-    }
-    byCommittee.set(row.committeeId, list);
+    const people = byCommittee.get(row.committeeId) ?? new Set<string>();
+    people.add(row.personId);
+    byCommittee.set(row.committeeId, people);
   }
   return {
     all: [...eligible],
@@ -48,7 +46,7 @@ async function loadAudience(termId: string): Promise<Audience> {
 
 function audienceFor(occasion: OccasionRow, audience: Audience): string[] {
   if (occasion.committeeId) {
-    return audience.byCommittee.get(occasion.committeeId) ?? [];
+    return [...(audience.byCommittee.get(occasion.committeeId) ?? [])];
   }
   return occasion.newMembersOnly ? audience.newMembers : audience.all;
 }
@@ -90,12 +88,10 @@ export async function runReminders(now = new Date()): Promise<RemindersResult> {
   }
   const byId = new Map(occasions.map((row) => [row.id, row]));
   const audience = await loadAudience(term.id);
-  const committeeIds = [
-    ...new Set(occasions.map((row) => row.committeeId).filter((id): id is string => id !== null)),
-  ];
-  const committeeNames = new Map(
-    (await listCommitteesByIds(committeeIds)).map((item) => [item.id, item.name]),
-  );
+  const committees = await listCommitteesByIds([
+    ...new Set(occasions.map((row) => row.committeeId).filter((id) => id !== null)),
+  ]);
+  const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   let enqueued = 0;
   for (const item of due) {
     const occasion = byId.get(item.occasionId);
@@ -104,11 +100,7 @@ export async function runReminders(now = new Date()): Promise<RemindersResult> {
     }
     const recipients = audienceFor(occasion, audience);
     const { title, body } = splitTitleBody(
-      textFor(
-        item,
-        occasion,
-        occasion.committeeId ? (committeeNames.get(occasion.committeeId) ?? "") : "",
-      ),
+      textFor(item, occasion, committeeNames.get(occasion.committeeId ?? "") ?? ""),
     );
     const dedupeKey = `reminder:${item.slot}:${occasion.id}`;
     for (let start = 0; start < recipients.length; start += NOTIFICATION_MAX_RECIPIENTS) {
@@ -125,9 +117,7 @@ export async function runReminders(now = new Date()): Promise<RemindersResult> {
             url: `/a/${occasion.publicId}`,
             tag: `occasion-${occasion.id}`,
             dedupeKey,
-            // Vence cuando la ocasión empieza (ADR-122): si la cola se atrasa, comms no avisa de
-            // algo que ya arrancó. Vale para los cuatro avisos; el de «hoy» ya salía solo para lo
-            // que no había empezado.
+            // Si la cola se atrasa, comms no avisa de algo que ya arrancó (ADR-122).
             expiresAt: occasion.startsAt.toISOString(),
           },
           { dedupeKey: `${dedupeKey}:${start / NOTIFICATION_MAX_RECIPIENTS}` },

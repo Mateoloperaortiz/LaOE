@@ -4,14 +4,22 @@ import { type OccasionStatus, windowState } from "./occasion-pure";
 // un aprobado revierte su crédito y es terminal. EXCUSED es la falta con excusa válida aceptada
 // (ADR-060): sin crédito, terminal, y no cuenta como falta.
 
-export type CheckInStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXCUSED";
-export type CheckInSource = "SELF_QR" | "HOST" | "ADMIN" | "IMPORT";
-export type CheckInDecision = "APPROVE" | "REJECT" | "CANCEL";
-export type AttendanceExtent = "FULL" | "PARTIAL";
-export type AttendanceList = "FIRST" | "SECOND";
-
+export const CHECK_IN_STATUSES = [
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+  "CANCELLED",
+  "EXCUSED",
+] as const;
+export const CHECK_IN_SOURCES = ["SELF_QR", "HOST", "ADMIN", "IMPORT"] as const;
 export const ATTENDANCE_EXTENTS = ["FULL", "PARTIAL"] as const;
 export const ATTENDANCE_LISTS = ["FIRST", "SECOND"] as const;
+
+export type CheckInStatus = (typeof CHECK_IN_STATUSES)[number];
+export type CheckInSource = (typeof CHECK_IN_SOURCES)[number];
+export type CheckInDecision = "APPROVE" | "REJECT" | "CANCEL";
+export type AttendanceExtent = (typeof ATTENDANCE_EXTENTS)[number];
+export type AttendanceList = (typeof ATTENDANCE_LISTS)[number];
 
 type AttendanceFact = {
   status: CheckInStatus;
@@ -31,20 +39,6 @@ export function canRequestExcuse(existing: AttendanceFact | null | undefined): b
   return !existing || (existing.status !== "EXCUSED" && !isCompleteAttendance(existing));
 }
 
-export const CHECK_IN_STATUSES = [
-  "PENDING",
-  "APPROVED",
-  "REJECTED",
-  "CANCELLED",
-  "EXCUSED",
-] as const satisfies readonly CheckInStatus[];
-export const CHECK_IN_SOURCES = [
-  "SELF_QR",
-  "HOST",
-  "ADMIN",
-  "IMPORT",
-] as const satisfies readonly CheckInSource[];
-
 const TRANSITIONS: Record<CheckInStatus, readonly CheckInStatus[]> = {
   PENDING: ["APPROVED", "REJECTED", "EXCUSED"],
   APPROVED: ["CANCELLED"],
@@ -62,24 +56,23 @@ export function canTransitionCheckIn(
   return TRANSITIONS[from].includes(to);
 }
 
-// Cancelar la ocasión anula sus asistencias vivas, también las pendientes. `PENDING → CANCELLED`
-// vale solo por ese camino (ADR-119): a una decisión, la tabla de arriba se lo niega.
-const CANCELLED_WITH_OCCASION: readonly CheckInStatus[] = ["PENDING", "APPROVED"];
-
+/**
+ * Cancelar la ocasión anula sus asistencias vivas. `PENDING → CANCELLED` vale solo por ese camino
+ * (ADR-119): a una decisión, la tabla de arriba se lo niega.
+ */
 export function canCancelWithOccasion(from: CheckInStatus): boolean {
-  return CANCELLED_WITH_OCCASION.includes(from);
+  return from === "PENDING" || from === "APPROVED";
 }
 
+const DECIDED = { APPROVE: "APPROVED", REJECT: "REJECTED", CANCEL: "CANCELLED" } as const;
+
 export function statusForDecision(decision: CheckInDecision): CheckInStatus {
-  return decision === "APPROVE" ? "APPROVED" : decision === "REJECT" ? "REJECTED" : "CANCELLED";
+  return DECIDED[decision];
 }
 
 /** El estado con el que nace un check-in: el organizador da fe (anfitrión y admin); el propio respeta la aprobación. */
 export function initialStatus(source: CheckInSource, approval: "AUTO" | "MANUAL"): CheckInStatus {
-  if (source === "SELF_QR") {
-    return approval === "AUTO" ? "APPROVED" : "PENDING";
-  }
-  return "APPROVED";
+  return source === "SELF_QR" && approval === "MANUAL" ? "PENDING" : "APPROVED";
 }
 
 export type CheckInOutcome = "APPROVED_WITH_POINTS" | "APPROVED" | "PENDING";
@@ -91,10 +84,8 @@ export function outcomeFor(status: CheckInStatus, points: number): CheckInOutcom
   return points > 0 ? "APPROVED_WITH_POINTS" : "APPROVED";
 }
 
-// Registro propio (ADR-120): por qué no procede. El orden de rechazos vive acá y en ningún otro
-// lado: lo usa `checkInSelf`, con el término y la ocasión ya tomados, y lo usa la pantalla de
-// `/a/[publicId]` para elegir el texto. El código rotativo y el booster son del comando. El
-// registro del organizador es otra política (`hostCheckIn`).
+// Registro propio (ADR-120): el orden de rechazos vive acá y en ningún otro lado. Lo usan
+// `checkInSelf` y la pantalla de `/a/[publicId]`; el código rotativo y el booster son del comando.
 
 /** Lo que el check-in mira de la membresía de una persona. */
 export interface MembershipRef {
@@ -130,19 +121,14 @@ export interface SelfCheckInFacts {
   now: Date;
 }
 
-/**
- * El primer peldaño del orden: una ocasión que no está abierta no recibe registros, y eso no depende
- * de nada más. Falla cerrado: todo estado que no sea `OPEN` es motivo.
- */
+/** El primer peldaño del orden: una ocasión que no está abierta no recibe registros. */
 export function closedToSelf(status: OccasionStatus): "DRAFT" | "CANCELLED" | "CLOSED" | null {
   return status === "OPEN" ? null : status;
 }
 
 /**
- * El motivo por el que la persona no puede registrarse por su cuenta, o `null` si puede. En orden:
- * estado de la ocasión → término → ventana → membresía → solo nuevos. «Nuevo» es acá quien entró a
- * la OE en el término de la ocasión. Falla cerrado: una ventana que no sea la abierta y una
- * membresía que no sea de las que registran son motivo.
+ * El motivo por el que la persona no puede registrarse por su cuenta, o `null` si puede. «Nuevo» es
+ * acá quien entró a la OE en el término de la ocasión.
  */
 export function selfCheckInEligibilityDenial(
   facts: SelfCheckInFacts,

@@ -1,29 +1,8 @@
 // Reglas puras de la ocasión (ADR-006, ADR-035): ciclo de vida, ventana de check-in y qué campos se
 // congelan al abrir.
 
-export type OccasionStatus = "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
-export type OccasionKind = "ACTIVITY" | "ASSEMBLY" | "EDITION_SESSION";
-export type AssemblyKind = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
-export type OccasionCategory =
-  | "INTEGRATION"
-  | "ATHLETIC_MATCH"
-  | "COMMITTEE_MEETING"
-  | "TALK"
-  | "WORKSHOP"
-  | "SOCIAL"
-  | "OTHER"
-  | "INDUCTION";
-
-export const OCCASION_KINDS = [
-  "ACTIVITY",
-  "ASSEMBLY",
-  "EDITION_SESSION",
-] as const satisfies readonly OccasionKind[];
-export const ASSEMBLY_KINDS = [
-  "ORDINARY",
-  "BOARD_ELECTION",
-  "RUNOFF",
-] as const satisfies readonly AssemblyKind[];
+export const OCCASION_KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
+export const ASSEMBLY_KINDS = ["ORDINARY", "BOARD_ELECTION", "RUNOFF"] as const;
 export const OCCASION_CATEGORIES = [
   "INTEGRATION",
   "ATHLETIC_MATCH",
@@ -33,7 +12,13 @@ export const OCCASION_CATEGORIES = [
   "SOCIAL",
   "OTHER",
   "INDUCTION",
-] as const satisfies readonly OccasionCategory[];
+] as const;
+export const OCCASION_STATUSES = ["DRAFT", "OPEN", "CLOSED", "CANCELLED"] as const;
+
+export type OccasionKind = (typeof OCCASION_KINDS)[number];
+export type AssemblyKind = (typeof ASSEMBLY_KINDS)[number];
+export type OccasionCategory = (typeof OCCASION_CATEGORIES)[number];
+export type OccasionStatus = (typeof OCCASION_STATUSES)[number];
 
 /** Una asamblea citada con menos de tres días hábiles (Regl. art. 15 par. 1; ADR-060). */
 export function isShortNotice(createdAt: Date, startsAt: Date, businessDays = 3): boolean {
@@ -48,12 +33,6 @@ export function isShortNotice(createdAt: Date, startsAt: Date, businessDays = 3)
   }
   return startsAt < cursor;
 }
-export const OCCASION_STATUSES = [
-  "DRAFT",
-  "OPEN",
-  "CLOSED",
-  "CANCELLED",
-] as const satisfies readonly OccasionStatus[];
 
 const TRANSITIONS: Record<OccasionStatus, readonly OccasionStatus[]> = {
   DRAFT: ["OPEN", "CANCELLED"],

@@ -46,26 +46,17 @@ export function reminderSlots(
     if (occasion.status !== "OPEN") {
       continue;
     }
+    const add = (slot: ReminderSlot) => due.push({ slot, occasionId: occasion.id });
     const day = dateKeyIn(timeZone, occasion.startsAt);
     const untilStart = occasion.startsAt.getTime() - now.getTime();
-    const meeting = occasion.kind === "ACTIVITY" && occasion.category === "COMMITTEE_MEETING";
+    const isEve = hour === hours.eve && day === tomorrow;
     if (occasion.kind === "ASSEMBLY") {
-      if (hour === hours.eve && day === tomorrow) {
-        due.push({ slot: "ASSEMBLY_EVE", occasionId: occasion.id });
-      }
-      if (untilStart >= 2 * HOUR_MS && untilStart < 3 * HOUR_MS) {
-        due.push({ slot: "ASSEMBLY_SOON", occasionId: occasion.id });
-      }
-      continue;
-    }
-    if (meeting) {
-      if (hour === hours.eve && day === tomorrow) {
-        due.push({ slot: "MEETING_EVE", occasionId: occasion.id });
-      }
-      continue;
-    }
-    if (hour === hours.today && day === today && untilStart > 0) {
-      due.push({ slot: "TODAY", occasionId: occasion.id });
+      if (isEve) add("ASSEMBLY_EVE");
+      if (untilStart >= 2 * HOUR_MS && untilStart < 3 * HOUR_MS) add("ASSEMBLY_SOON");
+    } else if (occasion.kind === "ACTIVITY" && occasion.category === "COMMITTEE_MEETING") {
+      if (isEve) add("MEETING_EVE");
+    } else if (hour === hours.today && day === today && untilStart > 0) {
+      add("TODAY");
     }
   }
   return due;
