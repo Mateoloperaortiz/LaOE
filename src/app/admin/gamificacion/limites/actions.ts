@@ -39,10 +39,9 @@ export async function saveLimitsAction(formData: FormData): Promise<void> {
   if (!caps.success || !defaults.success) {
     redirect(`${BACK}?error=T-260`);
   }
-  const me = actor;
-  await setConfigAs(me, "gamification.caps", caps.data);
-  await setConfigAs(me, "gamification.defaults", defaults.data);
-  await setGamificationEnabledAs(me, formData.get("enabled") === "1");
+  await setConfigAs(actor, "gamification.caps", caps.data);
+  await setConfigAs(actor, "gamification.defaults", defaults.data);
+  await setGamificationEnabledAs(actor, formData.get("enabled") === "1");
   revalidatePath("/app/gh-points");
   revalidatePath("/app/juegos");
   revalidatePath(BACK);

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt } from "@/app/_lib/action";
 import { requireAreaContext } from "@/app/_lib/area-actor";
-import { formRecordId, formText } from "@/app/_lib/form";
+import { formRaw, formRecordId, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   assignCompanionAs,
@@ -63,7 +63,7 @@ export async function saveTemplateAction(formData: FormData): Promise<void> {
     saveTemplateAs(actor, {
       kind: z.enum(FOLLOW_UP_KINDS).parse(formText(formData, "kind")),
       roleCode: formText(formData, "roleCode") || null,
-      questions: questionsFromText(String(formData.get("questions") ?? "")),
+      questions: questionsFromText(formRaw(formData, "questions")),
     }),
   );
 }

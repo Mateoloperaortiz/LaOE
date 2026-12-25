@@ -14,10 +14,9 @@ import { revalidateGame } from "../revalidate";
 
 // El navegador manda partida, cuadrícula y requestId; el dominio compara con la solución que guarda.
 
-async function ownActor() {
-  const actor = await requireActorContext("/app/juegos/sudoku");
-  return actor;
-}
+const PAGE = "/app/juegos/sudoku";
+
+const ownActor = () => requireActorContext(PAGE);
 
 export async function startSudokuAction(input: unknown): Promise<SudokuStartResult> {
   return startSudokuAs(await ownActor(), input);
@@ -26,7 +25,7 @@ export async function startSudokuAction(input: unknown): Promise<SudokuStartResu
 export async function finishSudokuAction(input: unknown): Promise<SudokuResult> {
   const result = await finishSudokuAs(await ownActor(), input);
   if (result.ok) {
-    revalidateGame("/app/juegos/sudoku", result.run.points);
+    revalidateGame(PAGE, result.run.points);
   }
   return result;
 }
@@ -34,7 +33,7 @@ export async function finishSudokuAction(input: unknown): Promise<SudokuResult> 
 export async function abandonSudokuAction(input: unknown): Promise<SudokuResult> {
   const result = await abandonSudokuAs(await ownActor(), input);
   if (result.ok) {
-    revalidatePath("/app/juegos/sudoku");
+    revalidatePath(PAGE);
   }
   return result;
 }

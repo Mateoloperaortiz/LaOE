@@ -16,7 +16,8 @@ import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
 
 export async function applyAction(formData: FormData): Promise<void> {
   const callId = idSchema.parse(formData.get("callId"));
-  const actor = await requireMemberContext(`/app/convocatorias/${callId}`);
+  const back = `/app/convocatorias/${callId}`;
+  const actor = await requireMemberContext(back);
   const call = await getCall(callId);
   if (!call) {
     redirect("/app/convocatorias");
@@ -24,12 +25,12 @@ export async function applyAction(formData: FormData): Promise<void> {
   const form = call.formId ? await getFormView(call.formId) : null;
   const answers = form ? answersFromFormData(formData, form.parsedFields) : {};
   const groups = await listGroupIdsOf(actor.personId);
-  await attempt(`/app/convocatorias/${callId}`, async () => {
-    const result = await applyToCallAs(actor, callId, answers, {
+  const { status } = await attempt(back, () =>
+    applyToCallAs(actor, callId, answers, {
       inGroup: groups.includes(call.groupId),
       joinBlocker: groupJoinBlocker,
-    });
-    revalidatePath("/app/convocatorias");
-    redirect(`/app/convocatorias?inscrita=${result.status}&convocatoria=${callId}`);
-  });
+    }),
+  );
+  revalidatePath("/app/convocatorias");
+  redirect(`/app/convocatorias?inscrita=${status}&convocatoria=${callId}`);
 }

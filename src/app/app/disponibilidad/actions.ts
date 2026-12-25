@@ -24,14 +24,13 @@ export async function saveAvailabilityAction(
   data: FormData,
 ): Promise<AvailabilitySaveState> {
   const actor = await requireActorContext("/app/disponibilidad");
-  const context = actor;
   const termId = formText(data, "termId");
   const pollId = formOptional(data, "pollId");
   const rawRevision = formText(data, "revision");
   const revision = rawRevision === "0" ? 0 : rawRevision;
   try {
     if (formText(data, "intent") === "withdraw") {
-      await withdrawAvailabilityAs(context, { termId, pollId, revision });
+      await withdrawAvailabilityAs(actor, { termId, pollId, revision });
       revalidatePath("/app/disponibilidad", "layout");
       return { status: "done", revision: 0, slots: [], withdrawn: true, message: t("T-4643") };
     }
@@ -44,8 +43,8 @@ export async function saveAvailabilityAction(
       throw new DomainError(t("T-4608"));
     }
     const saved = pollId
-      ? await saveMeetingAvailabilityAs(context, { pollId, slots, revision })
-      : await saveAvailabilityAs(context, { termId, slots, revision });
+      ? await saveMeetingAvailabilityAs(actor, { pollId, slots, revision })
+      : await saveAvailabilityAs(actor, { termId, slots, revision });
     revalidatePath("/app/disponibilidad", "layout");
     return { status: "done", revision: saved.revision, slots: saved.slots, message: t("T-4607") };
   } catch (error) {

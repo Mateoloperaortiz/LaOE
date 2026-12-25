@@ -252,7 +252,7 @@ export async function changePasswordAction(
 /** Prender o apagar la actividad en la comunidad (ADR-175). */
 export async function socialVisibilityAction(formData: FormData): Promise<void> {
   const actor = await requireOwnActor();
-  const visible = formRaw(formData, "socialVisible") === "on";
+  const visible = formChecked(formData, "socialVisible");
   await setSocialVisibleAs(await actorContext(actor), visible);
   revalidatePath("/app/ajustes");
   back("comunidad", { guardado: visible ? "comunidad-on" : "comunidad-off" });

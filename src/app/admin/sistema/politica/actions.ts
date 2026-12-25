@@ -4,6 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { formRaw } from "@/app/_lib/form";
 import { findPublicPage } from "@/modules/content";
 import { requireAdminActor } from "@/modules/identity";
 import {
@@ -24,9 +25,8 @@ export async function savePrivacyPolicyVersionAction(
   const actor = await requireAdminActor(PATH);
   requireStepUp(actor, PATH);
 
-  const raw = formData.get("version");
-  const values = { version: typeof raw === "string" ? raw : "" };
-  const parsed = privacyPolicyVersionSchema.safeParse(raw);
+  const values = { version: formRaw(formData, "version") };
+  const parsed = privacyPolicyVersionSchema.safeParse(values.version);
   if (!parsed.success) {
     return { ok: false, message: t("T-260"), errors: { version: t("T-1188") }, values };
   }

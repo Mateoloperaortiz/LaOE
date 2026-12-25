@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { requireActorContext } from "@/app/_lib/actor";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { type BoosterTarget, setBoosterTargetAs } from "@/modules/participation";
@@ -55,11 +55,9 @@ export async function setBoosterTargetAction(formData: FormData): Promise<void> 
   if (!change?.boosterId) {
     redirect(back);
   }
-  try {
-    await setBoosterTargetAs(actor, change);
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error), booster: change.boosterId }));
-  }
+  await attempt(withQuery(back, { booster: change.boosterId }), () =>
+    setBoosterTargetAs(actor, change),
+  );
   revalidatePath("/app/gh-points");
   revalidatePath("/app/gh-points/boosters");
   revalidatePath("/app/gh-points/retos");

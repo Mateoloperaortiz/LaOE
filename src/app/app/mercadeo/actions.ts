@@ -13,11 +13,12 @@ import {
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
+const PAGE = "/app/mercadeo";
+
 export async function leaveFeedbackAction(form: FormData) {
-  const path = "/app/mercadeo";
-  const actor = await requireActorContext(path);
+  const actor = await requireActorContext(PAGE);
   await attempt(
-    path,
+    PAGE,
     () =>
       leaveCreativeFeedbackAs(actor, {
         id: formText(form, "id"),
@@ -26,36 +27,29 @@ export async function leaveFeedbackAction(form: FormData) {
       }),
     t("T-260"),
   );
-  revalidatePath(path);
-  redirect(`${path}?guardado=1`);
+  revalidatePath(PAGE);
+  redirect(withQuery(PAGE, { guardado: "1" }));
 }
 
 export async function recordTrainingAction(form: FormData) {
-  const path = "/app/mercadeo";
-  const actor = await requireActorContext(path);
+  const actor = await requireActorContext(PAGE);
   const personId = formText(form, "person");
   const day = formText(form, "day");
   const kind = formText(form, "kind");
+  const back = withQuery(PAGE, { persona: personId });
   await attempt(
-    withQuery(path, { persona: personId }),
+    back,
     async () => {
-      const ctx = actor;
-      if (kind === "workshop")
-        await recordTrainingAs(ctx, {
-          personId,
-          day,
-          workshop: Number(formText(form, "workshop")),
-        });
-      else if (kind === "meeting")
-        await recordMarketingCheckinAs(ctx, {
-          personId,
-          day,
-          agreement: formText(form, "agreement"),
-        });
-      else throw new DomainError(t("T-260"));
+      if (kind === "workshop") {
+        const workshop = Number(formText(form, "workshop"));
+        await recordTrainingAs(actor, { personId, day, workshop });
+      } else if (kind === "meeting") {
+        const agreement = formText(form, "agreement");
+        await recordMarketingCheckinAs(actor, { personId, day, agreement });
+      } else throw new DomainError(t("T-260"));
     },
     t("T-260"),
   );
-  revalidatePath(path);
-  redirect(`${withQuery(path, { persona: personId, formacion: "1" })}#formacion`);
+  revalidatePath(PAGE);
+  redirect(withQuery(`${back}#formacion`, { formacion: "1" }));
 }

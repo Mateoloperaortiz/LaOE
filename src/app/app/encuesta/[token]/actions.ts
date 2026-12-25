@@ -1,6 +1,7 @@
 "use server";
 
 import "server-only";
+import { formRaw } from "@/app/_lib/form";
 import { answersFromFormData } from "@/modules/forms";
 import { requireMemberActor } from "@/modules/identity";
 import { answerSurveyAs, getSurveyInviteForActor } from "@/modules/participation";
@@ -18,8 +19,8 @@ export async function answerSurveyAction(
   formData: FormData,
 ): Promise<SurveyFormState> {
   // Por el token del enlace o, con la sesión, por el id de la invitación (ADR-174).
-  const inviteId = String(formData.get("invite") ?? "");
-  const token = String(formData.get("token") ?? "");
+  const inviteId = formRaw(formData, "invite");
+  const token = formRaw(formData, "token");
   const back = inviteId ? `/app/encuestas/${inviteId}` : `/app/encuesta/${token}`;
   const actor = await requireMemberActor(back);
   if (inviteId ? !INVITE_ID.test(inviteId) : !TOKEN.test(token)) {

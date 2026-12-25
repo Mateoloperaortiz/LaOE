@@ -42,10 +42,6 @@ export async function placeSingleAction(formData: FormData): Promise<void> {
 }
 
 export async function placeParlayAction(formData: FormData): Promise<void> {
-  const picks = formData
-    .getAll("picks")
-    .map((value) => String(value))
-    .filter(Boolean)
-    .map(pickOf);
+  const picks = formData.getAll("picks").map(String).filter(Boolean).map(pickOf);
   await place(formData, picks);
 }

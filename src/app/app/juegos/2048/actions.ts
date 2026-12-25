@@ -12,10 +12,9 @@ import { revalidateGame } from "../revalidate";
 
 // El navegador manda partida, movimientos y requestId; nunca un puntaje. El dominio rejuega.
 
-async function ownActor() {
-  const actor = await requireActorContext("/app/juegos/2048");
-  return actor;
-}
+const PAGE = "/app/juegos/2048";
+
+const ownActor = () => requireActorContext(PAGE);
 
 export async function startGame2048Action(input: unknown): Promise<Game2048StartResult> {
   return startGame2048As(await ownActor(), input);
@@ -24,7 +23,7 @@ export async function startGame2048Action(input: unknown): Promise<Game2048Start
 export async function finishGame2048Action(input: unknown): Promise<Game2048Result> {
   const result = await finishGame2048As(await ownActor(), input);
   if (result.ok) {
-    revalidateGame("/app/juegos/2048", result.run.points);
+    revalidateGame(PAGE, result.run.points);
   }
   return result;
 }

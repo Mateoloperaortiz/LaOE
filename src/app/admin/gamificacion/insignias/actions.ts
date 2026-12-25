@@ -87,7 +87,7 @@ export async function grantBoosterAction(formData: FormData): Promise<void> {
 export async function revokeBoosterAction(formData: FormData): Promise<void> {
   const back = termBack(formData);
   const actor = await requireAdminContext(back);
-  const input = validInput(
+  const { boosterId, reason } = validInput(
     back,
     revokeSchema.safeParse({
       boosterId: formData.get("boosterId"),
@@ -96,12 +96,7 @@ export async function revokeBoosterAction(formData: FormData): Promise<void> {
     }),
     "T-260",
   );
-  await attempt(back, () =>
-    revokeBoosterAs(actor, {
-      boosterId: input.boosterId,
-      reason: input.reason,
-    }),
-  );
+  await attempt(back, () => revokeBoosterAs(actor, { boosterId, reason }));
   revalidatePath(BACK);
   redirect(withQuery(back, { retirado: "1" }));
 }

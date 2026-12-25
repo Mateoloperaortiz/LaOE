@@ -43,8 +43,9 @@ async function contactOf(formData: FormData) {
 
 export async function createContactAction(formData: FormData): Promise<void> {
   const { id, actor } = await organizationOf(formData);
+  const panel = back(id, { accion: "contacto" });
   const input = validInput(
-    back(id, { accion: "contacto" }),
+    panel,
     externalContactSchema.safeParse({
       firstName: formText(formData, "firstName"),
       lastName: formText(formData, "lastName"),
@@ -55,7 +56,7 @@ export async function createContactAction(formData: FormData): Promise<void> {
     }),
     firstIssue,
   );
-  await attempt(back(id, { accion: "contacto" }), () => createExternalContactAs(actor, id, input));
+  await attempt(panel, () => createExternalContactAs(actor, id, input));
   done(id);
 }
 

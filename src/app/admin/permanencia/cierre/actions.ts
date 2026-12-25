@@ -10,7 +10,7 @@ import {
   requireAdminContext,
   requireStepUp,
 } from "@/app/_lib/actor";
-import { idSchema } from "@/app/_lib/form";
+import { formRaw, idSchema } from "@/app/_lib/form";
 import { requireAdminActor } from "@/modules/identity";
 import {
   closeTermPermanenceAs,
@@ -39,7 +39,7 @@ async function requireRecentStepUp(
 /** Confirmar la propuesta tal cual o con cambios: el formulario trae la decisión por comité y la de la persona. */
 export async function confirmAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
-  const filtro = String(formData.get("filtro") ?? "");
+  const filtro = formRaw(formData, "filtro");
   const back = baseFor(termId, filtro);
   const actor = await requireAdminContext(back);
   const personId = idSchema.parse(formData.get("personId"));

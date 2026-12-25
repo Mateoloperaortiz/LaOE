@@ -14,14 +14,13 @@ const inputSchema = z.object({
   expectedAttempt: z.number().int().min(1).max(6),
 });
 
-async function ownActor() {
-  const actor = await requireActorContext("/app/juegos/wordle");
-  return actor;
-}
+const PAGE = "/app/juegos/wordle";
+
+const ownActor = () => requireActorContext(PAGE);
 
 /** Revalida también el resumen y la biblioteca: los dos muestran el estado del juego. */
 function revalidateGame(won = false) {
-  revalidatePath("/app/juegos/wordle");
+  revalidatePath(PAGE);
   revalidatePath("/app/juegos");
   revalidatePath("/app/gh-points");
   if (won) revalidatePath("/app");

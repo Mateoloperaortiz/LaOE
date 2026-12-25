@@ -15,6 +15,8 @@ import {
 import { t } from "@/shared/copy";
 import { parseBonusTotal } from "./bonus-input";
 
+const PATH = "/admin/permanencia/cumplimiento";
+
 // Recalcular ahora (ADR-036): encola el recompute del término con su clave; el poller lo corre.
 
 export async function grantBonusAction(
@@ -24,8 +26,7 @@ export async function grantBonusAction(
   _previous: { error: string; refresh?: boolean } | null,
   formData: FormData,
 ): Promise<{ error: string; refresh?: boolean }> {
-  const path = "/admin/permanencia/cumplimiento";
-  const back = withQuery(path, { termId, filtro: filter });
+  const back = withQuery(PATH, { termId, filtro: filter });
   const actor = await requireAdminContext(back);
   const parsed = permanenceBonusInputSchema.safeParse({
     termId,
@@ -41,7 +42,7 @@ export async function grantBonusAction(
   } catch (error) {
     return { error: rejectionMessage(error), refresh: true };
   }
-  revalidatePath(path);
+  revalidatePath(PATH);
   revalidatePath(`/admin/personas/${personId}`);
   revalidatePath("/app/permanencia");
   revalidatePath("/app");
@@ -50,9 +51,9 @@ export async function grantBonusAction(
 
 export async function recomputeAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
-  const back = `/admin/permanencia/cumplimiento?termId=${termId}`;
+  const back = `${PATH}?termId=${termId}`;
   const actor = await requireAdminContext(back);
   await requestRecomputeAs(actor, termId);
-  revalidatePath("/admin/permanencia/cumplimiento");
+  revalidatePath(PATH);
   redirect(`${back}&recalculando=1`);
 }

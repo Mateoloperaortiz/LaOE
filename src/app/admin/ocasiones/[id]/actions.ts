@@ -7,7 +7,8 @@ import { z } from "zod";
 import { requireOperator } from "@/app/_authz/occasion";
 import { attempt } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
-import { formChecked, formText, idSchema } from "@/app/_lib/form";
+import { formChecked, formLines, formText, idSchema } from "@/app/_lib/form";
+import { withQuery } from "@/app/_lib/search";
 import {
   CHECK_IN_STATUSES,
   cancelOccasionAs,
@@ -33,73 +34,67 @@ import { recordHostScan } from "./scan";
 // (actor, permisos, step-up, carnet) y participation. Aprobar, rechazar, anular y cancelar son de
 // ADMIN; abrir (solo sin puntos), cerrar, registrar y el código rotativo también del líder.
 
-const backSchema = z.enum(["consola", "anfitrion"]).catch("consola");
-const attendanceChoiceSchema = z.enum(["FULL", "FIRST", "SECOND"]);
-
-function pageUrl(id: string, back: "consola" | "anfitrion", extra: Record<string, string> = {}) {
-  const base = back === "anfitrion" ? `/admin/ocasiones/${id}/anfitrion` : `/admin/ocasiones/${id}`;
-  const query = new URLSearchParams(extra).toString();
-  return query ? `${base}?${query}` : base;
+/** La pantalla a la que se vuelve: la consola, o el modo anfitrión si el formulario salió de allá. */
+function screenOf(id: string, back = ""): string {
+  return back === "anfitrion" ? `/admin/ocasiones/${id}/anfitrion` : `/admin/ocasiones/${id}`;
 }
 
-async function operator(id: string, back: "consola" | "anfitrion") {
-  const found = await requireOperator(id, pageUrl(id, back));
+async function operator(id: string, screen: string) {
+  const found = await requireOperator(id, screen);
   if (!found) {
     redirect("/admin/ocasiones");
+  }
+  return { ...found, context: await actorContext(found.actor) };
+}
+
+/** Lo que es solo de ADMIN: el líder que opera la ocasión sale a su inicio. */
+async function adminOperator(id: string, screen: string) {
+  const found = await operator(id, screen);
+  if (!found.actor.isAdmin) {
+    redirect("/app");
   }
   return found;
 }
 
-/** Corre el comando y vuelve a la pantalla; un DomainError vuelve con su mensaje. */
+/** Corre el comando y vuelve a la pantalla con `done`; un DomainError vuelve a `failedAt`. */
 async function run(
-  id: string,
-  back: "consola" | "anfitrion",
-  command: () => Promise<Record<string, string> | undefined>,
-  extra: Record<string, string> = {},
+  screen: string,
+  command: () => Promise<unknown>,
+  { failedAt = screen, done = {} }: { failedAt?: string; done?: Record<string, string> } = {},
 ): Promise<never> {
-  const done = await attempt(pageUrl(id, back, { ...extra }), () => command());
-  revalidatePath(pageUrl(id, back));
-  redirect(pageUrl(id, back, { guardado: "1", ...done }));
+  await attempt(failedAt, command);
+  revalidatePath(screen);
+  redirect(withQuery(screen, { guardado: "1", ...done }));
 }
 
 export async function lifecycleAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const op = formText(formData, "op");
-  const { actor, occasion } = await operator(id, "consola");
-  const who = await actorContext(actor);
-  await run(id, "consola", async () => {
+  const screen = screenOf(id);
+  const { actor, occasion, context } = await operator(id, screen);
+  await run(screen, async () => {
     if (op === "open") {
       // La comprobación previa conserva el orden de las respuestas de la pantalla; la que protege
       // la regla es la del comando, con la fila tomada (ADR-122).
       if (!canOpenOccasion(actor, occasion)) {
         throw new DomainError(t("T-653"));
       }
-      await openOccasionAs(who, id, { isAdmin: actor.isAdmin });
+      await openOccasionAs(context, id, { isAdmin: actor.isAdmin });
     } else if (op === "close") {
-      await closeOccasionAs(who, id);
+      await closeOccasionAs(context, id);
     }
-    return undefined;
   });
 }
 
 export async function cancelAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
-  const { actor, occasion } = await operator(id, "consola");
-  if (!actor.isAdmin) {
-    redirect("/app");
-  }
-  const returnTo = pageUrl(id, "consola", { accion: "cancelar" });
-  if (occasion.points > 0 && occasion.approvedCount > 0) requireStepUp(actor, returnTo);
-  const reason = formText(formData, "reason");
-  await run(
-    id,
-    "consola",
-    async () => {
-      await cancelOccasionAs(await actorContext(actor), id, reason);
-      return undefined;
-    },
-    { accion: "cancelar" },
-  );
+  const screen = screenOf(id);
+  const { actor, occasion, context } = await adminOperator(id, screen);
+  const failedAt = withQuery(screen, { accion: "cancelar" });
+  if (occasion.points > 0 && occasion.approvedCount > 0) requireStepUp(actor, failedAt);
+  await run(screen, () => cancelOccasionAs(context, id, formText(formData, "reason")), {
+    failedAt,
+  });
 }
 
 const decisionSchema = z.enum(["APPROVE", "REJECT", "CANCEL"]);
@@ -112,84 +107,77 @@ export async function decideAction(formData: FormData): Promise<void> {
   const decision = decisionSchema.parse(formData.get("decision"));
   const seenStatus = seenStatusSchema.parse(formData.get("seen"));
   // Desde el modo anfitrión (ADR-168) la decisión vuelve allá; por defecto, a la consola.
-  const back = backSchema.parse(formText(formData, "back"));
-  const { actor } = await operator(id, back);
-  if (!actor.isAdmin) {
-    redirect("/app");
-  }
-  const reason = formText(formData, "reason") || null;
+  const screen = screenOf(id, formText(formData, "back"));
+  const { context } = await adminOperator(id, screen);
   await run(
-    id,
-    back,
-    async () => {
-      await decideCheckInAs(await actorContext(actor), {
+    screen,
+    () =>
+      decideCheckInAs(context, {
         occasionId: id,
         checkInId,
         decision,
-        reason,
+        reason: formText(formData, "reason") || null,
         seenStatus,
-      });
-      return undefined;
-    },
-    decision === "CANCEL" ? { accion: "anular", checkIn: checkInId } : {},
+      }),
+    decision === "CANCEL"
+      ? { failedAt: withQuery(screen, { accion: "anular", checkIn: checkInId }) }
+      : {},
   );
 }
 
 export async function approveAllAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
-  const { actor } = await operator(id, "consola");
-  if (!actor.isAdmin) {
-    redirect("/app");
-  }
-  await run(id, "consola", async () => {
+  const screen = screenOf(id);
+  const { context } = await adminOperator(id, screen);
+  await run(screen, async () => {
     const pending = await listCheckIns(id, ["PENDING"]);
     await decideManyAs(
-      await actorContext(actor),
+      context,
       id,
       pending.map((item) => item.id),
       "APPROVE",
     );
-    return undefined;
   });
 }
+
+const attendanceChoiceSchema = z.enum(["FULL", "FIRST", "SECOND"]);
 
 export async function registerAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const personId = idSchema.parse(formData.get("personId"));
-  const back = backSchema.parse(formText(formData, "back"));
+  const screen = screenOf(id, formText(formData, "back"));
   const attendanceChoice = attendanceChoiceSchema.parse(
     formText(formData, "attendanceChoice") || "FULL",
   );
-  const { actor } = await operator(id, back);
+  const { actor, context } = await operator(id, screen);
   const people = await getPeopleByIds([personId]);
   const personName = people.get(personId)?.fullName?.trim() ?? "";
-  await run(id, back, async () => {
-    await hostCheckInAs(await actorContext(actor), {
-      occasionId: id,
-      personId,
-      personName,
-      source: actor.isAdmin ? "ADMIN" : "HOST",
-      attendanceExtent: attendanceChoice === "FULL" ? "FULL" : "PARTIAL",
-      attendanceList: attendanceChoice === "FULL" ? null : attendanceChoice,
-    });
-    return { nombre: personName };
-  });
+  await run(
+    screen,
+    () =>
+      hostCheckInAs(context, {
+        occasionId: id,
+        personId,
+        personName,
+        source: actor.isAdmin ? "ADMIN" : "HOST",
+        attendanceExtent: attendanceChoice === "FULL" ? "FULL" : "PARTIAL",
+        attendanceList: attendanceChoice === "FULL" ? null : attendanceChoice,
+      }),
+    { done: { nombre: personName } },
+  );
 }
 
 export async function rotatingAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const op = formText(formData, "op");
-  const { actor } = await operator(id, "consola");
-  const who = await actorContext(actor);
-  await run(id, "consola", async () => {
-    if (op === "enable") {
-      await setRotatingCodeAs(who, id, true);
-    } else if (op === "disable") {
-      await setRotatingCodeAs(who, id, false);
+  const screen = screenOf(id);
+  const { context } = await operator(id, screen);
+  await run(screen, async () => {
+    if (op === "enable" || op === "disable") {
+      await setRotatingCodeAs(context, id, op === "enable");
     } else if (op === "rotate") {
-      await rotateSecretAs(who, id);
+      await rotateSecretAs(context, id);
     }
-    return undefined;
   });
 }
 
@@ -199,39 +187,37 @@ export async function scanAction(
   token: string,
 ): Promise<{ ok: boolean; message: string }> {
   const id = idSchema.parse(occasionId);
-  const { actor } = await operator(id, "anfitrion");
+  const screen = screenOf(id, "anfitrion");
+  const { actor } = await operator(id, screen);
   const result = await recordHostScan(actor, id, token);
-  if (result.ok) revalidatePath(pageUrl(id, "anfitrion"));
+  if (result.ok) revalidatePath(screen);
   return result;
 }
 
 // El modo asamblea (ADR-180): quien opera la asamblea crea, abre y cierra sus consultas.
 export async function createPollAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
-  const { actor } = await operator(id, "consola");
-  const options = String(formData.get("options") ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  await run(id, "consola", async () => {
-    await createPollAs(await actorContext(actor), {
-      occasionId: id,
-      question: formText(formData, "question"),
-      options,
-      secret: formChecked(formData, "secret"),
-    });
-    return { consultas: "1" };
-  });
+  const screen = screenOf(id);
+  const { context } = await operator(id, screen);
+  await run(
+    screen,
+    () =>
+      createPollAs(context, {
+        occasionId: id,
+        question: formText(formData, "question"),
+        options: formLines(formData, "options"),
+        secret: formChecked(formData, "secret"),
+      }),
+    { done: { consultas: "1" } },
+  );
 }
 
 export async function pollStatusAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const pollId = idSchema.parse(formData.get("pollId"));
   const to = z.enum(["OPEN", "CLOSED"]).parse(formData.get("to"));
-  const { actor } = await operator(id, "consola");
-  if ((await pollOccasionId(pollId)) !== id) redirect(pageUrl(id, "consola"));
-  await run(id, "consola", async () => {
-    await setPollStatusAs(await actorContext(actor), pollId, to);
-    return { consultas: "1" };
-  });
+  const screen = screenOf(id);
+  const { context } = await operator(id, screen);
+  if ((await pollOccasionId(pollId)) !== id) redirect(screen);
+  await run(screen, () => setPollStatusAs(context, pollId, to), { done: { consultas: "1" } });
 }
