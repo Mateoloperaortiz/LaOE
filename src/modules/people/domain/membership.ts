@@ -123,7 +123,7 @@ export async function leftOnProbationOf(personId: string): Promise<boolean> {
 /**
  * De estas membresías, las que no pueden pasar a honorario (ADR-061): en prueba o con los derechos
  * suspendidos en el término vigente, o con la prueba guardada al salir a licencia (ADR-120), que
- * `blockedBenefits` ya cuenta; sin término vigente se mira acá. `readSavedCondition` es con qué se lee esa condición.
+ * `blockedBenefits` ya cuenta; sin término vigente se mira acá, con `readSavedCondition`.
  */
 async function honoraryBlocked(
   exec: Executor,

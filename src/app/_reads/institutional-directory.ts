@@ -1,6 +1,6 @@
 import { listInstitutionalDirectory } from "@/modules/crm";
 
-/** El directorio publicado, con los contactos que traen `q` en su unidad, nombre, cargo, funciones o canales. */
+/** El directorio publicado: los contactos que traen `q` en su unidad o en alguno de sus datos. */
 export async function searchInstitutionalDirectory(q: string) {
   const wanted = q.trim().toLowerCase();
   const units = await listInstitutionalDirectory({ publishedOnly: true });
