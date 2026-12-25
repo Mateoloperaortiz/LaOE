@@ -25,6 +25,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { jsonRequest } from "../helpers/json-request";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -37,13 +38,7 @@ vi.mock("@/modules/identity/current", () => ({
 const url = "http://localhost/api/mobile/sports";
 const score: SportScore = { home: 21, away: 15, period: "Set 3", homeSets: 2, awaySets: 1 };
 function post(id: string, action: string, version: number, value?: SportScore) {
-  return POST(
-    new Request(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, action, version, score: value }),
-    }),
-  );
+  return POST(jsonRequest(url, { id, action, version, score: value }));
 }
 async function visible(id: string) {
   const response = await GET(new Request(`${url}?id=${id}`));
@@ -294,13 +289,7 @@ describe("partidos de los equipos de la OE", () => {
       startsAt: new Date(Date.now() - 60_000),
     });
     await seedOccasion(term, { category: "ATHLETIC_MATCH", startsAt, status: "DRAFT" });
-    const grant = await widgetGrant(
-      new Request(`${url}/widget`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      }),
-    );
+    const grant = await widgetGrant(jsonRequest(`${url}/widget`, {}));
     expect(grant.status).toBe(200);
     const { token } = await grant.json();
     expect(await resolveActor(token)).toBeNull();

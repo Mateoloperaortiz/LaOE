@@ -14,9 +14,8 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
-import { adminActor } from "../factories/actor";
 import { exportAudits, requestExport } from "../helpers/admin-export";
-import { session } from "../helpers/current-actor";
+import { signInAdmin } from "../helpers/admin-sign-in";
 import { truncateAll } from "./db";
 
 // Un exporte tiene un tope de filas (ADR-118). Lo que pasa del tope no viaja, y el archivo y la
@@ -44,11 +43,10 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
   afterAll(() => closeDb());
 
   it("el libro de puntos que pasa del tope lo dice en la última fila y audita lo exportado y el total real", async () => {
-    const adminId = await seedMember("admin.recorte@eafit.edu.co");
+    const adminId = await signInAdmin("admin.recorte@eafit.edu.co");
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, EXPORT_ROW_LIMIT + 1);
-    session.actor = adminActor(adminId);
 
     const response = await requestExport("ledger", `termId=${termId}`);
 
@@ -65,11 +63,10 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
   }, 60_000);
 
   it("el que cabe entero no lleva aviso y audita las dos cifras iguales", async () => {
-    const adminId = await seedMember("admin.recorte@eafit.edu.co");
+    const adminId = await signInAdmin("admin.recorte@eafit.edu.co");
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, 3);
-    session.actor = adminActor(adminId);
 
     const response = await requestExport("ledger", `termId=${termId}`);
 

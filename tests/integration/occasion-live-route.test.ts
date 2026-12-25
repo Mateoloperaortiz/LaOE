@@ -14,7 +14,8 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
-import { adminActor, memberActor } from "../factories/actor";
+import { memberActor } from "../factories/actor";
+import { signInAdmin } from "../helpers/admin-sign-in";
 import { session } from "../helpers/current-actor";
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
@@ -52,7 +53,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   });
 
   it("una ocasión que no existe responde 404", async () => {
-    session.actor = adminActor(await seedMember("admin@test.dev"));
+    await signInAdmin("admin@test.dev");
 
     const response = await poll("no-existe");
 
@@ -104,7 +105,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
     const beto = await seedMember("beto@test.dev", { firstName: "Beto", lastName: "Dos" });
     await seedCheckIn(id, ana);
     await seedCheckIn(id, beto, "PENDING");
-    session.actor = adminActor(await seedMember("admin@test.dev"));
+    await signInAdmin("admin@test.dev");
 
     const response = await poll(id);
 
@@ -146,7 +147,7 @@ describe("sondeo de la consola en vivo: lo que responde la ruta", () => {
   it("sin código rotativo el snapshot no trae código y el enlace va limpio", async () => {
     const termId = await seedTerm();
     const { id, publicId } = await seedOccasion(termId);
-    session.actor = adminActor(await seedMember("admin@test.dev"));
+    await signInAdmin("admin@test.dev");
 
     const body = await (await poll(id)).json();
 
@@ -167,7 +168,7 @@ describe("sondeo de la consola en vivo: cuánto lee la ruta (DT-308)", () => {
     const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
     await seedCheckIn(id, await seedMember("ana@test.dev", { firstName: "Ana", lastName: "Uno" }));
-    session.actor = adminActor(await seedMember("admin@test.dev"));
+    await signInAdmin("admin@test.dev");
 
     const { result, queries } = await countQueries(() => poll(id));
 

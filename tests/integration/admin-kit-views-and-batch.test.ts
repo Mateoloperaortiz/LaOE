@@ -5,10 +5,9 @@ import { closeDb, getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
 import { deleteSavedViewsOf, listSavedViews } from "@/modules/system/domain/saved-views";
 import { t } from "@/shared/copy";
-import { seedMember, seedTask } from "../factories";
-import { adminActor } from "../factories/actor";
+import { seedTask } from "../factories";
 import { IP } from "../helpers/admin-session";
-import { session } from "../helpers/current-actor";
+import { signInAdmin } from "../helpers/admin-sign-in";
 import { formData, kitForm, settle } from "../helpers/next";
 import { auditActors, auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -18,12 +17,6 @@ import { truncateAll } from "./db";
 
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
-
-async function adminSession(email: string): Promise<string> {
-  const id = await seedMember(email);
-  session.actor = adminActor(id);
-  return id;
-}
 
 function viewForm(name: string, query: string, shared = false): FormData {
   return formData({
@@ -39,7 +32,7 @@ describe("vistas guardadas", () => {
   afterAll(() => closeDb());
 
   it("guardar vuelve a la tabla con la vista abierta y sin la página ni el registro abierto", async () => {
-    const owner = await adminSession("vistas.duena@eafit.edu.co");
+    const owner = await signInAdmin("vistas.duena@eafit.edu.co");
 
     const result = await settle(
       saveViewAction(viewForm("Abiertas mías", "status=OPEN&assignee=mine&pagina=3&editar=x")),
@@ -52,10 +45,10 @@ describe("vistas guardadas", () => {
   });
 
   it("otra persona ve solo las compartidas y no puede borrar las ajenas", async () => {
-    const owner = await adminSession("vistas.duena@eafit.edu.co");
+    const owner = await signInAdmin("vistas.duena@eafit.edu.co");
     await settle(saveViewAction(viewForm("Mía", "status=OPEN")));
     await settle(saveViewAction(viewForm("Del equipo", "status=DONE", true)));
-    const other = await adminSession("vistas.otra@eafit.edu.co");
+    const other = await signInAdmin("vistas.otra@eafit.edu.co");
 
     const seen = await listSavedViews(other, "/admin/tareas");
 
@@ -70,7 +63,7 @@ describe("vistas guardadas", () => {
   });
 
   it("un nombre repetido en la misma tabla no se guarda", async () => {
-    await adminSession("vistas.duena@eafit.edu.co");
+    await signInAdmin("vistas.duena@eafit.edu.co");
     await settle(saveViewAction(viewForm("Abiertas", "status=OPEN")));
 
     const result = await settle(saveViewAction(viewForm("Abiertas", "status=DONE")));
@@ -81,9 +74,9 @@ describe("vistas guardadas", () => {
   });
 
   it("al anonimizar a una persona se van sus vistas, también las compartidas", async () => {
-    const owner = await adminSession("vistas.duena@eafit.edu.co");
+    const owner = await signInAdmin("vistas.duena@eafit.edu.co");
     await settle(saveViewAction(viewForm("Compartida", "status=OPEN", true)));
-    const other = await adminSession("vistas.otra@eafit.edu.co");
+    const other = await signInAdmin("vistas.otra@eafit.edu.co");
 
     expect(await deleteSavedViewsOf(owner)).toBe(1);
 
@@ -96,7 +89,7 @@ describe("acciones en lote", () => {
   afterAll(() => closeDb());
 
   it("marca como hechas las que aplican, salta la que ya estaba hecha y audita cada una", async () => {
-    const adminId = await adminSession("lote.admin@eafit.edu.co");
+    const adminId = await signInAdmin("lote.admin@eafit.edu.co");
     const ids = [
       await seedTask("Llamar a la aliada"),
       await seedTask("Reservar el salón"),
@@ -127,7 +120,7 @@ describe("acciones en lote", () => {
   });
 
   it("una acción que el recurso no declaró para el lote no corre", async () => {
-    await adminSession("lote.admin@eafit.edu.co");
+    await signInAdmin("lote.admin@eafit.edu.co");
     const data = kitForm("permisos", { __action: "revoke", ids: "cualquiera" });
 
     expect(await settle(batchRowAction(data))).toBe("redirect:/admin");

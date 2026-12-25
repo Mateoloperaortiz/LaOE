@@ -15,6 +15,7 @@ import { memberActor } from "../factories/actor";
 import { getOrCreateCarnetToken } from "../helpers/carnet-token";
 import { DEVICE_KEYS } from "../helpers/comms";
 import { session } from "../helpers/current-actor";
+import { jsonRequest } from "../helpers/json-request";
 import { formData, settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
 import { auditActors } from "../helpers/records";
@@ -90,12 +91,9 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     const personId = await seedSession("push.ip@eafit.edu.co");
 
     const response = await subscribeToPush(
-      new Request("http://localhost/api/push/subscribe", {
-        method: "POST",
-        body: JSON.stringify({
-          endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-ip",
-          keys: DEVICE_KEYS,
-        }),
+      jsonRequest("http://localhost/api/push/subscribe", {
+        endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-ip",
+        keys: DEVICE_KEYS,
       }),
     );
 
@@ -107,12 +105,9 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     const personId = await seedSession("push.evidencia@eafit.edu.co");
 
     const response = await subscribeToPush(
-      new Request("http://localhost/api/push/subscribe", {
-        method: "POST",
-        body: JSON.stringify({
-          endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-evidencia",
-          keys: DEVICE_KEYS,
-        }),
+      jsonRequest("http://localhost/api/push/subscribe", {
+        endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-evidencia",
+        keys: DEVICE_KEYS,
       }),
     );
     expect(response.status).toBe(200);

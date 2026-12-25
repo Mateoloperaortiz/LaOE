@@ -9,6 +9,7 @@ import { checkInTicketAs } from "@/modules/forms/domain/tickets";
 import { t } from "@/shared/copy";
 import { seedEdition, seedEvent } from "../factories";
 import { openForm } from "../helpers/forms";
+import { jsonRequest } from "../helpers/json-request";
 import { truncateAll } from "./db";
 
 // La entrada externa y la inscripción por la API (ADR-187): cada inscripción a una edición lleva su
@@ -41,14 +42,10 @@ function readEdition(id: string) {
   return GET(new Request(`http://casa.test/api/v1/ediciones/${id}`), context(id));
 }
 
-function postRegistration(id: string, init: RequestInit) {
-  return POST(
-    new Request(`http://casa.test/api/v1/ediciones/${id}/inscripciones`, {
-      method: "POST",
-      ...init,
-    }),
-    context(id),
-  );
+const registrationUrl = (id: string) => `http://casa.test/api/v1/ediciones/${id}/inscripciones`;
+
+function register(id: string, body: unknown) {
+  return POST(jsonRequest(registrationUrl(id), body, { "x-real-ip": "10.0.0.7" }), context(id));
 }
 
 describe("la entrada externa", () => {
@@ -99,28 +96,30 @@ describe("la API de ediciones", () => {
       },
     });
 
-    const register = (body: unknown) =>
-      postRegistration(editionId, {
-        headers: { "content-type": "application/json", "x-real-ip": "10.0.0.7" },
-        body: JSON.stringify(body),
-      });
     const data = {
       firstName: "Tomás",
       lastName: "Afuera",
       email: "tomas@example.com",
       answers: { colegio: "Colegio de prueba" },
     };
-    const created = await register(data);
+    const created = await register(editionId, data);
     expect(created.status).toBe(201);
     const body = await created.json();
     expect(body).toMatchObject({ version: 1, registered: true });
     expect(body.ticketUrl).toMatch(/\/entrada\/[A-Za-z0-9_-]{24}$/);
 
-    expect((await register(data)).status).toBe(409);
-    const withoutSchool = await register({ ...data, email: "otra@example.com", answers: {} });
+    expect((await register(editionId, data)).status).toBe(409);
+    const withoutSchool = await register(editionId, {
+      ...data,
+      email: "otra@example.com",
+      answers: {},
+    });
     expect(withoutSchool.status).toBe(422);
     expect((await withoutSchool.json()).fields).toHaveProperty("colegio");
-    const garbage = await postRegistration(editionId, { body: "no es json" });
+    const garbage = await POST(
+      new Request(registrationUrl(editionId), { method: "POST", body: "no es json" }),
+      context(editionId),
+    );
     expect(garbage.status).toBe(400);
   });
 
@@ -128,7 +127,7 @@ describe("la API de ediciones", () => {
     const { editionId } = await editionWithForm("DRAFT");
     const reading = await readEdition(editionId);
     expect(reading.status).toBe(404);
-    const writeResponse = await postRegistration(editionId, { body: "{}" });
+    const writeResponse = await register(editionId, {});
     expect(writeResponse.status).toBe(404);
   });
 });

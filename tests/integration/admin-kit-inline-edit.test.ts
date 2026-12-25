@@ -4,13 +4,13 @@ import { inlineEditAction, saveResourceAction } from "@/app/admin/_kit/actions";
 import { closeDb, getDb } from "@/db/client";
 import { committeeRole, tag } from "@/modules/people/schema";
 import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
-import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { adminActor, memberActor } from "../factories/actor";
+import { memberActor } from "../factories/actor";
 import { IP } from "../helpers/admin-session";
+import { signInAdmin } from "../helpers/admin-sign-in";
 import { session } from "../helpers/current-actor";
-import { kitForm, settle } from "../helpers/next";
+import { EMPTY_FORM, kitForm, settle } from "../helpers/next";
 import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -20,21 +20,14 @@ import { truncateAll } from "./db";
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
-const initialForm: FormState = { ok: false, message: null, errors: {}, values: {} };
 const initial: InlineState = { ok: false, message: null, at: 0 };
 
 function cell(resource: string, id: string, field: string, value: string): FormData {
   return kitForm(resource, { __id: id, __field: field, value });
 }
 
-async function seedAdminSession(): Promise<string> {
-  const adminId = await seedMember("admin.celda@eafit.edu.co");
-  session.actor = adminActor(adminId);
-  return adminId;
-}
-
 async function seedTag(name: string): Promise<string> {
-  await settle(saveResourceAction(initialForm, kitForm("etiquetas", { name, color: "#123456" })));
+  await settle(saveResourceAction(EMPTY_FORM, kitForm("etiquetas", { name, color: "#123456" })));
   const [created] = await getDb().select({ id: tag.id }).from(tag).where(eq(tag.name, name));
   if (!created) throw new Error("la etiqueta no se creó");
   return created.id;
@@ -45,7 +38,7 @@ describe("edición en línea por el admin kit", () => {
   afterAll(() => closeDb());
 
   it("cambia solo el campo de la celda, con el mismo update y la IP en la auditoría", async () => {
-    const adminId = await seedAdminSession();
+    const adminId = await signInAdmin("admin.celda@eafit.edu.co");
     const id = await seedTag("Egresados");
 
     const result = await inlineEditAction(initial, cell("etiquetas", id, "name", "Egresadas"));
@@ -57,7 +50,7 @@ describe("edición en línea por el admin kit", () => {
   });
 
   it("valida con el mismo esquema: un nombre vacío no se guarda y el error vuelve a la celda", async () => {
-    await seedAdminSession();
+    await signInAdmin("admin.celda@eafit.edu.co");
     const id = await seedTag("Aliados");
 
     const result = await inlineEditAction(initial, cell("etiquetas", id, "name", ""));
@@ -69,7 +62,7 @@ describe("edición en línea por el admin kit", () => {
   });
 
   it("un campo que el recurso no declaró para la celda no se edita así", async () => {
-    await seedAdminSession();
+    await signInAdmin("admin.celda@eafit.edu.co");
     const id = await seedTag("Prensa");
 
     const result = await inlineEditAction(initial, cell("etiquetas", id, "color", "#000000"));
@@ -80,10 +73,10 @@ describe("edición en línea por el admin kit", () => {
   });
 
   it("conserva las casillas y las listas del registro al cambiar otro campo", async () => {
-    await seedAdminSession();
+    await signInAdmin("admin.celda@eafit.edu.co");
     await settle(
       saveResourceAction(
-        initialForm,
+        EMPTY_FORM,
         kitForm("cargos", {
           code: "VOCERIA_CELDA",
           label: "Vocería",
@@ -115,7 +108,7 @@ describe("edición en línea por el admin kit", () => {
   });
 
   it("quien no es ADMIN no edita: vuelve a Mi OE sin tocar nada", async () => {
-    await seedAdminSession();
+    await signInAdmin("admin.celda@eafit.edu.co");
     const id = await seedTag("Junta");
     const memberId = await seedMember("miembro.celda@eafit.edu.co");
     session.actor = memberActor(memberId);

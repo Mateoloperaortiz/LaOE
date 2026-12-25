@@ -1,3 +1,5 @@
+import type { FormState } from "@/shared/admin-kit/types";
+
 // Lo que `tests/next.ts` pone en lugar de Next para llamar una pantalla o una action sin servidor.
 // knip no sigue esa carga: por eso llevan `@public`.
 
@@ -41,6 +43,9 @@ export function formData(values: Record<string, string | Blob | string[]>): Form
   }
   return data;
 }
+
+/** El estado de un formulario que todavía no se ha enviado. */
+export const EMPTY_FORM: FormState = { ok: false, message: null, errors: {}, values: {} };
 
 /** Lo que manda el formulario de un recurso del kit del admin: el recurso, a dónde vuelve y sus campos. */
 export function kitForm(resource: string, values: Record<string, string | string[]>): FormData {

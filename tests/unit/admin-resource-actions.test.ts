@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { rowActionAction, saveResourceAction } from "@/app/admin/_kit/actions";
-import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import { ADMIN_SESSION, IP } from "../helpers/admin-session";
-import { formData } from "../helpers/next";
+import { EMPTY_FORM, formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -25,7 +24,6 @@ vi.mock("@/shared/admin-kit", async () => {
 });
 vi.mock("@/app/admin/_kit/registry", () => ({ getResource: state.resource }));
 
-const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
 function form() {
   return formData({
     __resource: "ejemplo",
@@ -60,7 +58,7 @@ const kitActor = { personId: ADMIN_SESSION.personId, ip: IP };
 describe("edición de recursos y valores inmutables", () => {
   it("rechaza la escritura de un ADMIN en licencia antes de consultar sus datos", async () => {
     state.actor.mockResolvedValue({ ...ADMIN_SESSION, membershipStatus: "ON_LEAVE" });
-    await expect(saveResourceAction(initial, form())).rejects.toThrow("redirect:/app");
+    await expect(saveResourceAction(EMPTY_FORM, form())).rejects.toThrow("redirect:/app");
     expect(state.get).not.toHaveBeenCalled();
     expect(state.update).not.toHaveBeenCalled();
     expect(state.create).not.toHaveBeenCalled();
@@ -72,7 +70,7 @@ describe("edición de recursos y valores inmutables", () => {
   ])("guarda con el valor inmutable del servidor aunque el cliente envíe %s", async (kind) => {
     const data = form();
     if (kind) data.set("kind", kind);
-    await expect(saveResourceAction(initial, data)).rejects.toThrow(
+    await expect(saveResourceAction(EMPTY_FORM, data)).rejects.toThrow(
       "redirect:/admin/ejemplo?status=ACTIVE&guardado=1",
     );
     expect(state.update).toHaveBeenCalledWith(kitActor, "registro-sintetico", {
@@ -84,7 +82,7 @@ describe("edición de recursos y valores inmutables", () => {
 
   it("si el registro desapareció conserva el formulario y no crea otro", async () => {
     state.get.mockResolvedValue(null);
-    expect(await saveResourceAction(initial, form())).toMatchObject({
+    expect(await saveResourceAction(EMPTY_FORM, form())).toMatchObject({
       ok: false,
       message: t("T-032"),
       values: { name: "Nombre editado" },
@@ -99,7 +97,7 @@ describe("el actor que el kit le entrega a un recurso", () => {
     const data = form();
     data.delete("__id");
     data.set("kind", "ORIGINAL");
-    await expect(saveResourceAction(initial, data)).rejects.toThrow(
+    await expect(saveResourceAction(EMPTY_FORM, data)).rejects.toThrow(
       "redirect:/admin/ejemplo?status=ACTIVE&guardado=1",
     );
     expect(state.create).toHaveBeenCalledWith(kitActor, {
