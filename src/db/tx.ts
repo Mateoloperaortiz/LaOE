@@ -22,6 +22,14 @@ export interface Actor {
 
 export const SYSTEM_ACTOR: Actor = { personId: null, ip: null };
 
+/** El id de quien ejecuta un comando que el sistema no puede correr. */
+export function requirePersonId(actor: Actor): string {
+  if (!actor.personId) {
+    throw new Error("Sin persona");
+  }
+  return actor.personId;
+}
+
 interface AuditEntry {
   action: string;
   entityType: string;

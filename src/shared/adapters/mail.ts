@@ -39,7 +39,8 @@ export interface MailTransport {
  * Por qué el proveedor no aceptó un correo por cuota: una ráfaga que no cedió con los reintentos,
  * el cupo del día o el del mes.
  */
-export type QuotaReason = "BURST" | "DAILY" | "MONTHLY";
+export const QUOTA_REASONS = ["BURST", "DAILY", "MONTHLY"] as const;
+export type QuotaReason = (typeof QUOTA_REASONS)[number];
 
 /**
  * Resend agotó su cuota o los reintentos de ráfaga; comms decide si hay desbordamiento. Lleva su

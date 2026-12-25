@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
 import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, requirePersonId, runCommand } from "@/db/tx";
 import { getEnv } from "@/env";
 import { listCommitteesByIds, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
@@ -204,10 +204,7 @@ export async function sendTemplateTestAs(
   actor: Actor,
   templateId: string,
 ): Promise<{ to: string; sent: boolean } | null> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
+  const personId = requirePersonId(actor);
   const rendered = await previewTemplateFor(templateId, personId);
   const ref = (await listMailingRefs([personId])).get(personId);
   if (!rendered || !ref) {

@@ -20,11 +20,10 @@ describe("backoff del outbox", () => {
 });
 
 describe("enrutamiento del correo", () => {
-  it("usa Resend hasta el límite diario y luego SES; sin SES, siempre Resend", () => {
-    expect(chooseRoute(0, 95, true)).toBe("primary");
-    expect(chooseRoute(94, 95, true)).toBe("primary");
-    expect(chooseRoute(95, 95, true)).toBe("overflow");
-    expect(chooseRoute(500, 95, false)).toBe("primary");
+  it("usa Resend hasta el límite diario y luego SES", () => {
+    expect(chooseRoute(0, 95)).toBe("primary");
+    expect(chooseRoute(94, 95)).toBe("primary");
+    expect(chooseRoute(95, 95)).toBe("overflow");
   });
 });
 

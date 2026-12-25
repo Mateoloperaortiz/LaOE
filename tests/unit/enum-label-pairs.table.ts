@@ -28,6 +28,7 @@ import {
   SKIP_REASONS,
 } from "@/modules/comms/domain/campaigns";
 import { INBOX_FILTER_KEYS } from "@/modules/comms/domain/inbox";
+import { messageChannel, messageKind, messageStatus } from "@/modules/comms/schema";
 import { MARKET_STATUSES } from "@/modules/competition/domain/betting-pure";
 import { powerName } from "@/modules/competition/domain/labels";
 import { POWER_EFFECTS, POWER_TYPES } from "@/modules/competition/domain/powers-pure";
@@ -139,6 +140,8 @@ import {
   PREDICTION_MARKET_STATUSES,
   PREDICTION_TICKET_STATUSES,
 } from "@/modules/predictions/domain/predictions-pure";
+import { IMPORT_JOB_STATUSES } from "@/modules/system";
+import { QUOTA_REASONS } from "@/shared/adapters/mail";
 import { tLabels, type tList } from "@/shared/copy";
 
 const LABELS = {
@@ -570,14 +573,14 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-1145",
-    order: "CHANNELS",
+    order: "messageChannel.enumValues",
     positions: { EMAIL: 0, PUSH: 1 },
     label: LABELS.channel,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: messageChannel.enumValues,
   },
   {
     code: "T-1146",
-    order: "MESSAGE_KINDS",
+    order: "messageKind.enumValues",
     positions: {
       TRANSACTIONAL: 0,
       ANNOUNCEMENT: 1,
@@ -589,14 +592,14 @@ export const PAIRS: readonly LabelPair[] = [
       GAMER_STREAK: 7,
     },
     label: LABELS.messageKind,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: messageKind.enumValues,
   },
   {
     code: "T-1147",
-    order: "STATUSES",
+    order: "messageStatus.enumValues",
     positions: { SENT: 0, FAILED: 1 },
     label: LABELS.messageStatus,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: messageStatus.enumValues,
   },
   {
     code: "T-1150",
@@ -918,7 +921,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "QUOTA_REASONS",
     positions: { BURST: 0, DAILY: 1, MONTHLY: 2 },
     label: LABELS.quotaReason,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: QUOTA_REASONS,
   },
   {
     code: "T-3226",
@@ -1213,6 +1216,12 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     order: "IMPORT_GROUPS",
     positions: { NEW: 0, CHANGED: 1, UNCHANGED: 2, ERROR: 3 },
     copies: ["src/app/admin/sistema/importaciones/page.tsx"],
+  },
+  {
+    code: "T-493",
+    order: "IMPORT_JOB_STATUSES",
+    positions: { PREVIEW: 0, APPLIED: 1, DISCARDED: 2, FAILED: 3 },
+    canonical: IMPORT_JOB_STATUSES,
   },
   // El área de un comité: `areaLabel` buscaba la clave en `COMMITTEE_AREAS`, un arreglo de objetos,
   // con `findIndex`, y ninguna expresión de la spec lo veía. Ahora lee por valor con la tupla de
@@ -1753,17 +1762,6 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
     positions: { EN_PARCHE: 0, EXPLORADOR: 1, RELAMPAGO: 2, PALABRA_A_PALABRA: 3 },
     pieces: 5,
     reads: ['tList("T-2473")[FAMILY_INDEX[family.family]] ?? family.family'],
-    literal: false,
-  },
-  // T-493 no tiene otro par: el único orden de los estados de una importación es esta constante.
-  {
-    code: "T-493",
-    order: "STATUS_INDEX",
-    file: "src/app/admin/sistema/importaciones/page.tsx",
-    positions: { PREVIEW: 0, APPLIED: 1, DISCARDED: 2, FAILED: 3 },
-    pieces: 4,
-    list: 'const estados = tList("T-493");',
-    reads: ["estados[STATUS_INDEX[job.status]] ?? job.status"],
     literal: false,
   },
   // Los cuatro estados de una campaña leen las piezas 1 a 4 de los estados de un RETO: `ACTIVE`

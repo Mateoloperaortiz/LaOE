@@ -15,7 +15,14 @@ import {
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { advisoryLock } from "@/db/locks";
-import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
+import {
+  type Actor,
+  type CommandContext,
+  type Executor,
+  requirePersonId,
+  runCommand,
+  type Tx,
+} from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
@@ -127,10 +134,7 @@ export async function saveSubscriptionAs(
   userAgent: string | null,
   now = new Date(),
 ): Promise<{ id: string; created: boolean }> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
+  const personId = requirePersonId(actor);
   const { endpoint, keys } = subscriptionInputSchema.parse(input);
   const fields = { p256dh: keys.p256dh, auth: keys.auth, userAgent, lastSeenAt: now };
   return runCommand(actor, async (ctx) => {
@@ -160,10 +164,7 @@ export async function removeSubscriptionAs(
   actor: Actor,
   selector: { endpoint?: string; id?: string },
 ): Promise<boolean> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
+  const personId = requirePersonId(actor);
   return runCommand(actor, async (ctx) => {
     if (selector.id) {
       return removeDevices(ctx, personId, eq(pushSubscription.id, selector.id));

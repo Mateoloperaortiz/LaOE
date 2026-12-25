@@ -165,11 +165,7 @@ async function attemptWithOverflow(mail: MailMessage, now: Date): Promise<SendRe
   if (!overflow) {
     return attempt(primary, mail).catch((error) => failedReceipt(primary, error));
   }
-  const route = chooseRoute(
-    await sentTodayVia(primary.name, now),
-    getEnv().RESEND_DAILY_LIMIT,
-    true,
-  );
+  const route = chooseRoute(await sentTodayVia(primary.name, now), getEnv().RESEND_DAILY_LIMIT);
   if (route === "primary") {
     try {
       return await attempt(primary, mail);

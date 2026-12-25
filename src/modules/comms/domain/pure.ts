@@ -7,14 +7,7 @@ import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/
 type Route = "primary" | "overflow";
 
 /** Resend mientras el contador del día esté por debajo del límite; desde ahí, SES. */
-export function chooseRoute(
-  sentTodayViaPrimary: number,
-  dailyLimit: number,
-  overflowAvailable: boolean,
-): Route {
-  if (!overflowAvailable) {
-    return "primary";
-  }
+export function chooseRoute(sentTodayViaPrimary: number, dailyLimit: number): Route {
   return sentTodayViaPrimary >= dailyLimit ? "overflow" : "primary";
 }
 
