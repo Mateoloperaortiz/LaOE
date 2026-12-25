@@ -368,54 +368,54 @@ async function Upload() {
   );
 }
 
+type ProposalSelection = { stale: boolean; indexes: number[]; query: Record<string, string> };
+
 /**
- * El paso del trabajo que pide la URL. Las propuestas marcadas viajan en ella con la huella de la lista: si
- * el mapeo cambió mientras tanto, no se marca ninguna y se avisa. Confirmar pide step-up.
+ * Las propuestas marcadas viajan en la URL con la huella de la lista: si el mapeo cambió mientras tanto, no
+ * se marca ninguna. Sin selección en la URL, van todas.
  */
-async function jobStep(
-  jobId: string,
-  params: SearchParams,
+function proposalSelection({ proposals }: RosterPreview, params: SearchParams): ProposalSelection {
+  if (params.seleccion === undefined) {
+    return { stale: false, indexes: proposals.map((_, index) => index), query: {} };
+  }
+  const revision = proposalSelectionVersion(proposals);
+  const stale = single(params.revision) !== revision;
+  const indexes = stale ? [] : parseProposalIndexes(single(params.seleccion));
+  return { stale, indexes, query: { seleccion: indexes.join(","), revision } };
+}
+
+/** El paso del trabajo que pide la URL. Confirmar pide step-up. */
+function jobStep(
+  preview: RosterPreview,
+  requested: string,
+  selection: ProposalSelection,
   actor: Actor,
   policyReady: boolean,
-): Promise<{ step: number; content: ReactNode; stale?: boolean }> {
-  const preview = await getRosterPreview(jobId);
-  if (!preview) {
-    notFound();
-  }
-  const version = proposalSelectionVersion(preview.proposals);
-  const chosen = params.seleccion !== undefined;
-  const stale = chosen && single(params.revision) !== version;
+): { step: number; content: ReactNode } {
   if (preview.status === "APPLIED") {
-    return { step: 3, stale, content: <Aplicada preview={preview} /> };
+    return { step: 3, content: <Aplicada preview={preview} /> };
   }
   if (preview.status !== "PREVIEW") {
-    const discarded = <p className="text-tinta-suave">{tList("T-493")[2]}</p>;
-    return { step: 3, stale, content: discarded };
+    return { step: 3, content: <p className="text-tinta-suave">{tList("T-493")[2]}</p> };
   }
-  const requested = single(params.paso);
   if (requested === "revision") {
-    return { step: 2, stale, content: <Revision preview={preview} /> };
+    return { step: 2, content: <Revision preview={preview} /> };
   }
   if (requested !== "confirmacion") {
-    return { step: 1, stale, content: <Mapeo preview={preview} /> };
+    return { step: 1, content: <Mapeo preview={preview} /> };
   }
-  const marked = chosen
-    ? parseProposalIndexes(single(params.seleccion))
-    : preview.proposals.map((_, index) => index);
-  const selectedIndexes = stale ? [] : marked;
   if (!hasRecentStepUp(actor)) {
-    const returnTo = jobHref(
-      jobId,
-      "confirmacion",
-      chosen ? { seleccion: selectedIndexes.join(","), revision: version } : {},
-    );
+    const returnTo = jobHref(preview.jobId, "confirmacion", selection.query);
     redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
   }
   return {
     step: 3,
-    stale,
     content: (
-      <Confirmacion preview={preview} policyReady={policyReady} selectedIndexes={selectedIndexes} />
+      <Confirmacion
+        preview={preview}
+        policyReady={policyReady}
+        selectedIndexes={selection.indexes}
+      />
     ),
   };
 }
@@ -427,10 +427,16 @@ export default async function ImportarPage({
   const params: SearchParams = await searchParams;
   const jobId = single(params.job);
   const policy = await getPrivacyPolicyState();
-  const { step, content, stale } = jobId
-    ? await jobStep(jobId, params, actor, policy.ready)
-    : { step: 0, content: <Upload />, stale: false };
-  const error = stale ? t("T-1490") : single(params.error);
+  const preview = jobId ? await getRosterPreview(jobId) : null;
+  if (jobId && !preview) {
+    notFound();
+  }
+  const selection = preview && proposalSelection(preview, params);
+  const { step, content } =
+    preview && selection
+      ? jobStep(preview, single(params.paso), selection, actor, policy.ready)
+      : { step: 0, content: <Upload /> };
+  const error = selection?.stale ? t("T-1490") : single(params.error);
   const pasos = tList("T-1487");
 
   return (
