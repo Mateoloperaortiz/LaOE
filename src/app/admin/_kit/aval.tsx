@@ -7,10 +7,9 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 
-// Piezas del aval de evento que comparten «Avales», la página de finanzas del comité y la hoja para
-// imprimir (ADR-197): el semáforo, el aviso del rojo y la historia de versiones.
+// Piezas de los avales que comparten la Operación y Mi OE (ADR-197).
 
-/** El tono de `Badge` para el estado de un aval. */
+/** El estado de cualquier aval en `Badge`. */
 export const APPROVAL_TONE = {
   PENDING: "aviso",
   APPROVED: "exito",
@@ -18,16 +17,16 @@ export const APPROVAL_TONE = {
   RETURNED: "info",
 } as const;
 
-const EVENT_COLORS = {
+const APPROVAL_FILL = {
   PENDING: "paper",
   APPROVED: "azul",
   REJECTED: "naranja",
   RETURNED: "paper",
 } as const;
 
-/** El estado de un aval de evento en las finanzas del comité y en su presupuesto. */
-export function EventApprovalBadge({ status }: { status: keyof typeof EVENT_COLORS }) {
-  return <Insignia fondo={EVENT_COLORS[status]}>{approvalStatusLabel(status)}</Insignia>;
+/** El estado de un aval de evento en `Insignia`, que lleva otros colores que `APPROVAL_TONE`. */
+export function EventApprovalBadge({ status }: { status: keyof typeof APPROVAL_FILL }) {
+  return <Insignia fondo={APPROVAL_FILL[status]}>{approvalStatusLabel(status)}</Insignia>;
 }
 
 const RISK_TONE = { GREEN: "exito", YELLOW: "aviso", RED: "error" } as const;

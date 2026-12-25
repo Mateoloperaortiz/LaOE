@@ -1,4 +1,4 @@
-import { CALL_ENTRY_STATUSES, type listRequestsByPerson } from "@/modules/crm";
+import { CALL_ENTRY_STATUSES, type RequestView } from "@/modules/crm";
 import { Insignia } from "@/shared/brand";
 import { tLabels } from "@/shared/copy";
 
@@ -9,7 +9,7 @@ const ENTRY_COLORS = {
   ACCEPTED: "amarillo",
   WAITLISTED: "paper",
   REJECTED: "naranja",
-} as const;
+} as const satisfies Record<(typeof CALL_ENTRY_STATUSES)[number], string>;
 
 /** El estado de una inscripción a una convocatoria. */
 export function CallEntryBadge({ status }: { status: keyof typeof ENTRY_COLORS }) {
@@ -20,16 +20,18 @@ export function CallEntryBadge({ status }: { status: keyof typeof ENTRY_COLORS }
   );
 }
 
-type Request = Awaited<ReturnType<typeof listRequestsByPerson>>[number];
-
 const REQUEST_COLORS = {
   PENDING: "sky",
   APPROVED: "amarillo",
   REJECTED: "naranja",
   WITHDRAWN: "paper",
-} as const satisfies Record<Request["status"], string>;
+} as const satisfies Record<RequestView["status"], string>;
 
 /** El estado de una solicitud. */
-export function RequestBadge({ request }: { request: Pick<Request, "status" | "statusLabel"> }) {
+export function RequestBadge({
+  request,
+}: {
+  request: Pick<RequestView, "status" | "statusLabel">;
+}) {
   return <Insignia fondo={REQUEST_COLORS[request.status]}>{request.statusLabel}</Insignia>;
 }
