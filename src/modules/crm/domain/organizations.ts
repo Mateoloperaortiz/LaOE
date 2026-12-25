@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import {
   createPerson,
   getPeopleByIds,
@@ -70,6 +70,20 @@ const contactCount =
   sql<number>`(select count(*) from organization_contact oc where oc.organization_id = organization.id)`.mapWith(
     Number,
   );
+
+export async function organizationNames(
+  ids: string[],
+  exec: Executor = getDb(),
+): Promise<Map<string, string>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await exec
+    .select({ id: organization.id, name: organization.name })
+    .from(organization)
+    .where(inArray(organization.id, ids));
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
 
 async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();

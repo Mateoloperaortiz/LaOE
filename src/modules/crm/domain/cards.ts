@@ -16,11 +16,12 @@ import {
 import { t } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { card, organization, pipeline, pipelineStage } from "../schema";
+import { card, pipeline, pipelineStage } from "../schema";
 import { addNote, addOrganizationNote } from "./interactions";
+import { organizationNames } from "./organizations";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import { closedAtForStage } from "./pipelines-pure";
-import { createTask, openTaskForReason, organizationNames, taskInputSchema } from "./tasks";
+import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
 // Tarjetas (02-crm.md, ADR-037): una persona o una organización avanzando por un pipeline. Mover es
 // un comando con interacción en el sujeto; llegar a una etapa ganada o perdida cierra la tarjeta;
@@ -257,22 +258,11 @@ async function firstStage(
   return taken;
 }
 
-interface CreateCardOptions {
+interface SubmissionOrigin {
   /** La respuesta que originó la tarjeta (una por respuesta). */
-  submissionId?: string | null;
+  submissionId: string;
   /** Etapa de la persona ya conocida por quien llama (una creada en esta transacción no se relee). */
-  personStage?: string | null;
-}
-
-async function organizationName(
-  ctx: CommandContext,
-  organizationId: string,
-): Promise<string | undefined> {
-  const [row] = await ctx.tx
-    .select({ name: organization.name })
-    .from(organization)
-    .where(eq(organization.id, organizationId));
-  return row?.name;
+  personStage: string | null;
 }
 
 /** El nombre del sujeto y, si es una persona, su etapa. */
@@ -291,21 +281,31 @@ async function requireSubject(
       personStage: knownStage ?? who?.stage ?? null,
     };
   }
-  const name = input.organizationId ? await organizationName(ctx, input.organizationId) : "";
+  if (!input.organizationId) {
+    return { name: "", personStage: null };
+  }
+  const name = (await organizationNames([input.organizationId], ctx.tx)).get(input.organizationId);
   if (name === undefined) {
     throw new DomainError(t("T-032"), "organizationId");
   }
   return { name, personStage: null };
 }
 
-/** Sin título propio, la tarjeta se llama como su sujeto, con la edición si es de una. */
-async function cardTitle(input: CardInput, subjectName: string): Promise<string> {
+/**
+ * Sin título propio, la tarjeta se llama como su sujeto, con la edición si es de una, o como el
+ * pipeline si el sujeto no tiene nombre.
+ */
+async function cardTitle(
+  input: CardInput,
+  subjectName: string,
+  pipelineName: string,
+): Promise<string> {
   const title = input.title?.trim();
   if (title) {
     return title;
   }
   const edition = input.editionId ? await getEdition(input.editionId) : null;
-  return edition ? `${subjectName} · ${edition.name}` : subjectName;
+  return edition ? `${subjectName} · ${edition.name}` : subjectName || pipelineName;
 }
 
 async function insertCard(
@@ -313,19 +313,18 @@ async function insertCard(
   own: typeof pipeline.$inferSelect,
   stage: typeof pipelineStage.$inferSelect,
   input: CardInput,
-  options: CreateCardOptions,
+  origin: SubmissionOrigin | null,
 ): Promise<{ id: string; created: boolean }> {
-  const { name, personStage } = await requireSubject(ctx, input, options.personStage ?? null);
-  const title = await cardTitle(input, name);
+  const { name, personStage } = await requireSubject(ctx, input, origin?.personStage ?? null);
   const values = {
     pipelineId: own.id,
     stageId: stage.id,
     personId: input.personId ?? null,
     organizationId: input.organizationId ?? null,
     editionId: input.editionId ?? null,
-    submissionId: options.submissionId ?? null,
+    submissionId: origin?.submissionId ?? null,
     ownerId: input.ownerId ?? null,
-    title: title || own.name,
+    title: await cardTitle(input, name, own.name),
     dueAt: input.dueAt ?? null,
     closedAt: closedAtForStage(stage),
     createdById: ctx.actor.personId,
@@ -343,7 +342,7 @@ async function insertCard(
     const [existing] = await ctx.tx
       .select({ id: card.id })
       .from(card)
-      .where(eq(card.submissionId, options.submissionId ?? ""))
+      .where(eq(card.submissionId, origin?.submissionId ?? ""))
       .limit(1);
     return { id: existing?.id ?? "", created: false };
   }
@@ -383,7 +382,7 @@ export async function createCard(
 ): Promise<{ id: string }> {
   const own = await requirePipeline(ctx, pipelineId);
   const stage = await firstStage(ctx, pipelineId);
-  const created = await insertCard(ctx, own, stage, input, {});
+  const created = await insertCard(ctx, own, stage, input, null);
   return { id: created.id };
 }
 
@@ -455,7 +454,7 @@ export async function moveCard(
     .set({ stageId: target.id, enteredStageAt: now, closedAt: closedAtForStage(target, now) })
     .where(eq(card.id, cardId));
   if (own.kind === "SPONSORSHIP" && target.isWon && row.organizationId) {
-    const name = await organizationName(ctx, row.organizationId);
+    const name = (await organizationNames([row.organizationId], ctx.tx)).get(row.organizationId);
     await openTaskForReason(ctx, {
       reason: { type: "SPONSORSHIP_WON", cardId, organizationId: row.organizationId },
       title: t("T-994", { organización: name ?? row.title }),

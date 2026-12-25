@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { CommandContext, Executor } from "@/db/tx";
@@ -7,7 +7,8 @@ import { requireConfigIn } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { addBusinessDays, bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { organization, task } from "../schema";
+import { task } from "../schema";
+import { organizationNames } from "./organizations";
 import { type PersonScope, scopedPersonId } from "./person-scope";
 
 // Tareas (02-crm.md): sin responsable las ven todos los ADMIN. La aplicación inserta en `task` solo
@@ -65,17 +66,6 @@ interface TaskListParams {
   overdue?: boolean | undefined;
   page: number;
   pageSize: number;
-}
-
-export async function organizationNames(ids: string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) {
-    return new Map();
-  }
-  const rows = await getDb()
-    .select({ id: organization.id, name: organization.name })
-    .from(organization)
-    .where(inArray(organization.id, ids));
-  return new Map(rows.map((row) => [row.id, row.name]));
 }
 
 async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow[]> {
