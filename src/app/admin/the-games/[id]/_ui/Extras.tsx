@@ -1,6 +1,8 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { HeadCells } from "@/app/admin/_kit/table";
 import {
+  DAYS,
+  EXTRA_KINDS,
   type ExtraView,
   type listLedger,
   PODIUM_POINTS,
@@ -14,6 +16,7 @@ import {
 import { ImportJury } from "@/modules/competition/components/ImportJury";
 import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { importJuryAction } from "../actions";
@@ -270,8 +273,11 @@ function DirectPoints({
 function DaySelect({ id, className }: { id: string; className: string }) {
   return (
     <select id={id} name="day" className={className}>
-      <option value="1">1</option>
-      <option value="2">2</option>
+      {DAYS.map((day) => (
+        <option key={day} value={day}>
+          {day}
+        </option>
+      ))}
     </select>
   );
 }
@@ -320,10 +326,7 @@ export function Extras({
           id="extra-kind"
           label={t("T-2900")}
           name="kind"
-          options={[
-            { value: "DIRECT", label: tList("T-2894")[0] },
-            { value: "THE_CHALLENGE_RUBRIC", label: tList("T-2894")[1] },
-          ]}
+          options={optionsOf(EXTRA_KINDS, tLabels("T-2894", EXTRA_KINDS))}
         />
         <Submit variant="primario">{t("T-2854")}</Submit>
       </OperationForm>

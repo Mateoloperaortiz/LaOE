@@ -1,5 +1,6 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import {
+  BASE_KINDS,
   type BaseRow,
   COMPETITION_STATUSES,
   type CompetitionRow,
@@ -8,7 +9,7 @@ import {
   isClosedCompetition,
 } from "@/modules/competition";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { labeledOptions } from "@/shared/admin-kit/options";
+import { labeledOptions, optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { OperationForm, type PanelContext, Section, Submit } from "./shared";
@@ -150,7 +151,6 @@ function BaseForm({
   order: number;
 }) {
   const [orderLabel, nameLabel, kindLabel, locationLabel] = tList("T-2823");
-  const [normal, macro] = tList("T-2824");
   const fieldId = (field: string) => (base ? `${field}-${base.id}` : `new-${field}-${day}`);
   return (
     <OperationForm
@@ -179,10 +179,7 @@ function BaseForm({
         label={kindLabel}
         name="kind"
         defaultValue={base?.kind}
-        options={[
-          { value: "NORMAL", label: normal },
-          { value: "MACRO", label: macro },
-        ]}
+        options={optionsOf(BASE_KINDS, tLabels("T-2824", BASE_KINDS))}
       />
       <TextField
         id={fieldId("location")}

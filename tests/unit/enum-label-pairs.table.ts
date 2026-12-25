@@ -31,6 +31,7 @@ import {
 import { INBOX_FILTER_KEYS } from "@/modules/comms/domain/inbox";
 import { MARKET_STATUSES } from "@/modules/competition/domain/betting-pure";
 import { COMPETITION_STATUSES } from "@/modules/competition/domain/competition-status-pure";
+import { EXTRA_KINDS } from "@/modules/competition/domain/extras";
 import { powerName } from "@/modules/competition/domain/labels";
 import { GRANT_STATES, POWER_EFFECTS, POWER_TYPES } from "@/modules/competition/domain/powers-pure";
 import { RUBRIC_LEVELS } from "@/modules/competition/domain/rubric-pure";
@@ -38,6 +39,7 @@ import {
   ROTATION_STATUSES,
   SCHEDULE_ISSUE_KINDS,
 } from "@/modules/competition/domain/schedule-pure";
+import { BASE_KINDS } from "@/modules/competition/domain/scoring-pure";
 import { ANNOUNCEMENT_LEVELS } from "@/modules/competition/domain/showcase-pure";
 import { STAFF_SHEET_ROLES } from "@/modules/competition/domain/staff-import-pure";
 import { DOCUMENT_KINDS } from "@/modules/content/domain/documents-pure";
@@ -1381,6 +1383,18 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
       WITHDRAWN: 5,
     },
     copies: ["src/modules/participation/admin/attendance.ts"],
+  },
+  {
+    code: "T-2824",
+    order: "BASE_KINDS",
+    positions: { NORMAL: 0, MACRO: 1 },
+    canonical: BASE_KINDS,
+  },
+  {
+    code: "T-2894",
+    order: "EXTRA_KINDS",
+    positions: { DIRECT: 0, THE_CHALLENGE_RUBRIC: 1 },
+    canonical: EXTRA_KINDS,
   },
 ];
 
