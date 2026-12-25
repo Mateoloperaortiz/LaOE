@@ -12,7 +12,8 @@ import {
 } from "@/modules/availability";
 import type { Actor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
-import { civilNoon, todayKey } from "@/shared/lib/dates";
+import { todayKey } from "@/shared/lib/dates";
+import { civilNoon } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { link, type MobileCommand, type MobileScreen, rowsOr } from "./model";
 

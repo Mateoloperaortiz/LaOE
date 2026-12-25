@@ -8,13 +8,6 @@ import {
   zonedInputToUtc,
 } from "./dates-pure";
 
-export {
-  atHourIn,
-  civilNoon,
-  dateKeyIn,
-  LOCAL_INPUT,
-} from "./dates-pure";
-
 // Presentación en America/Bogota; la base y el proceso viven en UTC (ADR-020).
 
 function format(date: Date, options: Intl.DateTimeFormatOptions): string {

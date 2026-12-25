@@ -8,7 +8,8 @@ import { type Actor, type CommandContext, type Executor, runCommand } from "@/db
 import { getPeopleByIds } from "@/modules/people";
 import { requireConfigIn } from "@/modules/system";
 import { t } from "@/shared/copy";
-import { addBusinessDays, bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { addBusinessDays, bogotaInputToUtc } from "@/shared/lib/dates";
+import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { task } from "../schema";

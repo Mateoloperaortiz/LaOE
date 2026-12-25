@@ -14,7 +14,8 @@ import { cuidSchema, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { cancelCampaignAs, scheduleCampaignAs, sendTemplateTestAs } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaInputToUtc } from "@/shared/lib/dates";
+import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
 
 // Detalle de una campaña (ADR-038): programar y enviar ahora exigen ADMIN con step-up; cancelar y
 // la prueba al propio correo solo ADMIN.

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { t } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "./dates";
+import { bogotaInputToUtc } from "./dates";
+import { LOCAL_INPUT } from "./dates-pure";
 
 /** Lo que escribe un campo de fecha y hora, en hora de Bogotá; sale como instante. */
 export const bogotaDateTime = z

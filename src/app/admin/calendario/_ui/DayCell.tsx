@@ -1,5 +1,5 @@
 import { t, tList } from "@/shared/copy";
-import { civilNoon } from "@/shared/lib/dates";
+import { civilNoon } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import type { CalendarItem } from "./items";
 

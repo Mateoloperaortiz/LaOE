@@ -7,7 +7,7 @@ import { GroupComparison } from "@/modules/availability/components/GroupComparis
 import { CloseMeetingPoll } from "@/modules/availability/components/MeetingPollForm";
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { civilNoon } from "@/shared/lib/dates";
+import { civilNoon } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
 import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";

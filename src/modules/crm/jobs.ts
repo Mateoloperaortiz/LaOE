@@ -29,7 +29,8 @@ import {
 import { DECISION_KINDS, isOfficeDecorationGroup } from "@/modules/permanence";
 import { termCodesById } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
-import { atHourIn, bogotaHourToUtc, formatDate, todayKey } from "@/shared/lib/dates";
+import { bogotaHourToUtc, formatDay, todayKey } from "@/shared/lib/dates";
+import { civilNoon } from "@/shared/lib/dates-pure";
 import { CALL_ENTRY_STATUSES } from "./domain/calls-pure";
 import { createCardFromSubmission } from "./domain/cards";
 import { deleteCredentialsFor } from "./domain/credentials";
@@ -241,7 +242,7 @@ onEvent(termSuccessorMissing, async ({ next, endsOn }, ctx) => {
     reason: { type: "TERM_SUCCESSOR_MISSING", termCode: next },
     title: t("T-666", { codigo: next, fecha: endsOn }),
     assigneeId: null,
-    due: { at: atHourIn("UTC", endsOn, 12) },
+    due: { at: civilNoon(endsOn) },
     requestedById: null,
   });
   ctx.log.info({ next, ...opened }, "tarea del término siguiente");
@@ -283,7 +284,7 @@ registerHandler("membership.leave-check", async (_payload, ctx) => {
       reason: { type: "LEAVE_EXPIRED", personId: item.personId },
       title: t("T-2277", {
         nombre: item.fullName,
-        fecha: formatDate(atHourIn("UTC", item.leaveUntil, 12)),
+        fecha: formatDay(item.leaveUntil),
       }),
       assigneeId: null,
       due: { at: bogotaHourToUtc(today, 9) },

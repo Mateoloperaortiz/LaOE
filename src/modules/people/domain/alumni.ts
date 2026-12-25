@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getEnv } from "@/env";
 import { termCodesById } from "@/modules/terms";
-import { dateKeyIn } from "@/shared/lib/dates";
+import { dateKeyIn } from "@/shared/lib/dates-pure";
 import {
   appointment,
   committee,
