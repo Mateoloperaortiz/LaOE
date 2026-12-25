@@ -8,8 +8,10 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   notExists,
   or,
+  type SQL,
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
@@ -32,42 +34,37 @@ import {
 // Segmentos: filtros guardados que alimentan exportes y, después, campañas (02-crm.md). El filtro se
 // valida con Zod al leer; se evalúa en SQL sobre el término actual.
 
+const stageSchema = z.enum(["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"]);
+const statusSchema = z.enum(["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"]);
+const idSchema = z.string().min(1);
+
 export const segmentFilterSchema = z.object({
-  stages: z.array(z.enum(["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"])).default([]),
-  statuses: z.array(z.enum(["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"])).default([]),
+  stages: z.array(stageSchema).default([]),
+  statuses: z.array(statusSchema).default([]),
   entry: z.enum(["ANY", "NEW", "VETERAN"]).default("ANY"),
-  committeeIds: z.array(z.string().min(1)).default([]),
-  roleCodes: z.array(z.string().min(1)).default([]),
-  tagIds: z.array(z.string().min(1)).default([]),
+  committeeIds: z.array(idSchema).default([]),
+  roleCodes: z.array(idSchema).default([]),
+  tagIds: z.array(idSchema).default([]),
   consent: z.enum(["ANY", "COMMS_YES", "COMMS_NO", "PHOTO_YES", "MEMORIAL_YES"]).default("ANY"),
   program: z.string().trim().max(120).default(""),
 });
 
 type SegmentFilter = z.infer<typeof segmentFilterSchema>;
 
+// Solo la entrada nueva tiene cota: una lectura histórica no debe perder su filtro (ADR-146).
+const bounded = <Item extends z.ZodType>(item: Item) =>
+  z
+    .array(item)
+    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
+    .default([]);
+
 export const segmentInputSchema = segmentFilterSchema.extend({
   name: z.string().trim().min(2).max(80),
-  // Solo la entrada nueva tiene cota: una lectura histórica no debe perder su filtro (ADR-146).
-  stages: segmentFilterSchema.shape.stages
-    .unwrap()
-    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
-    .default([]),
-  statuses: segmentFilterSchema.shape.statuses
-    .unwrap()
-    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
-    .default([]),
-  committeeIds: segmentFilterSchema.shape.committeeIds
-    .unwrap()
-    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
-    .default([]),
-  roleCodes: segmentFilterSchema.shape.roleCodes
-    .unwrap()
-    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
-    .default([]),
-  tagIds: segmentFilterSchema.shape.tagIds
-    .unwrap()
-    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
-    .default([]),
+  stages: bounded(stageSchema),
+  statuses: bounded(statusSchema),
+  committeeIds: bounded(idSchema),
+  roleCodes: bounded(idSchema),
+  tagIds: bounded(idSchema),
 });
 
 export type SegmentInput = z.infer<typeof segmentInputSchema>;
@@ -80,108 +77,108 @@ export interface SegmentRow {
   createdAt: Date;
 }
 
+/** Los cargos vivos de la pertenencia (ADR-058); "Miembro" es no tener ninguno. */
+function holdsAnyRole(roleCodes: string[]): SQL | undefined {
+  const codes = roleCodes.filter((code) => code !== "MIEMBRO");
+  const byRole = getDb()
+    .select({ one: sql`1` })
+    .from(committeeRoleAssignment)
+    .where(
+      and(
+        eq(committeeRoleAssignment.membershipId, committeeMembership.id),
+        isNull(committeeRoleAssignment.endedAt),
+        inArray(committeeRoleAssignment.roleCode, codes),
+      ),
+    );
+  return or(
+    codes.length > 0 ? exists(byRole) : undefined,
+    roleCodes.includes("MIEMBRO") ? eq(committeeMembership.roleCode, "MIEMBRO") : undefined,
+  );
+}
+
+function belongsInTerm({ committeeIds, roleCodes }: SegmentFilter, termId: string): SQL {
+  return exists(
+    getDb()
+      .select({ one: sql`1` })
+      .from(committeeMembership)
+      .where(
+        and(
+          eq(committeeMembership.personId, person.id),
+          eq(committeeMembership.termId, termId),
+          isNull(committeeMembership.leftAt),
+          committeeIds.length > 0
+            ? inArray(committeeMembership.committeeId, committeeIds)
+            : undefined,
+          holdsAnyRole(roleCodes),
+        ),
+      ),
+  );
+}
+
+function hasAnyTag(tagIds: string[]): SQL {
+  return exists(
+    getDb()
+      .select({ one: sql`1` })
+      .from(personTag)
+      .where(and(eq(personTag.personId, person.id), inArray(personTag.tagId, tagIds))),
+  );
+}
+
+const CONSENT_PURPOSES = {
+  COMMS_YES: "COMMUNICATIONS",
+  COMMS_NO: "COMMUNICATIONS",
+  PHOTO_YES: "DIRECTORY_PHOTO",
+  MEMORIAL_YES: "MEMORIAL",
+} as const;
+
+function matchesConsent(wanted: keyof typeof CONSENT_PURPOSES): SQL {
+  const live = getDb()
+    .select({ one: sql`1` })
+    .from(consent)
+    .where(
+      and(
+        eq(consent.personId, person.id),
+        eq(consent.purpose, CONSENT_PURPOSES[wanted]),
+        isNull(consent.revokedAt),
+      ),
+    );
+  return wanted === "COMMS_NO" ? notExists(live) : exists(live);
+}
+
 /** Ids de las personas que cumplen el filtro (comités y cargos en el término actual). */
 export async function findPeopleByFilter(filter: SegmentFilter): Promise<string[]> {
-  const db = getDb();
   const current = await getCurrentTerm();
-  const conditions = [];
+  const conditions: Array<SQL | undefined> = [];
   if (filter.stages.length > 0) {
     conditions.push(inArray(person.stage, filter.stages));
   }
   if (filter.statuses.length > 0) {
     conditions.push(inArray(membership.status, filter.statuses));
   }
-  if (filter.entry === "NEW") {
-    conditions.push(current ? eq(membership.firstTermId, current.id) : sql`false`);
-  }
-  if (filter.entry === "VETERAN") {
-    conditions.push(current ? sql`${membership.firstTermId} <> ${current.id}` : sql`false`);
+  if (filter.entry !== "ANY") {
+    const matches = filter.entry === "NEW" ? eq : ne;
+    conditions.push(current ? matches(membership.firstTermId, current.id) : sql`false`);
   }
   if (filter.committeeIds.length > 0 || filter.roleCodes.length > 0) {
     if (!current) {
       return [];
     }
-    const inTerm = [
-      eq(committeeMembership.personId, person.id),
-      eq(committeeMembership.termId, current.id),
-      isNull(committeeMembership.leftAt),
-    ];
-    if (filter.committeeIds.length > 0) {
-      inTerm.push(inArray(committeeMembership.committeeId, filter.committeeIds));
-    }
-    if (filter.roleCodes.length > 0) {
-      // Cualquier cargo vivo de la pertenencia (ADR-058); "Miembro" es no tener ninguno.
-      const codes = filter.roleCodes.filter((code) => code !== "MIEMBRO");
-      const byRole =
-        codes.length > 0
-          ? exists(
-              db
-                .select({ one: sql`1` })
-                .from(committeeRoleAssignment)
-                .where(
-                  and(
-                    eq(committeeRoleAssignment.membershipId, committeeMembership.id),
-                    isNull(committeeRoleAssignment.endedAt),
-                    inArray(committeeRoleAssignment.roleCode, codes),
-                  ),
-                ),
-            )
-          : undefined;
-      const asMember = filter.roleCodes.includes("MIEMBRO")
-        ? eq(committeeMembership.roleCode, "MIEMBRO")
-        : undefined;
-      const anyRole = or(...[byRole, asMember].filter((item) => item !== undefined));
-      if (anyRole) {
-        inTerm.push(anyRole);
-      }
-    }
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(committeeMembership)
-          .where(and(...inTerm)),
-      ),
-    );
+    conditions.push(belongsInTerm(filter, current.id));
   }
   if (filter.tagIds.length > 0) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(personTag)
-          .where(and(eq(personTag.personId, person.id), inArray(personTag.tagId, filter.tagIds))),
-      ),
-    );
+    conditions.push(hasAnyTag(filter.tagIds));
   }
   if (filter.consent !== "ANY") {
-    const purpose =
-      filter.consent === "PHOTO_YES"
-        ? "DIRECTORY_PHOTO"
-        : filter.consent === "MEMORIAL_YES"
-          ? "MEMORIAL"
-          : "COMMUNICATIONS";
-    const live = db
-      .select({ one: sql`1` })
-      .from(consent)
-      .where(
-        and(
-          eq(consent.personId, person.id),
-          eq(consent.purpose, purpose),
-          isNull(consent.revokedAt),
-        ),
-      );
-    conditions.push(filter.consent === "COMMS_NO" ? notExists(live) : exists(live));
+    conditions.push(matchesConsent(filter.consent));
   }
   if (filter.program) {
     conditions.push(ilike(person.program, `%${filter.program}%`));
   }
-  conditions.push(isNull(person.anonymizedAt));
-  const rows = await db
+  const rows = await getDb()
     .select({ id: person.id })
     .from(person)
     .leftJoin(membership, eq(membership.personId, person.id))
-    .where(and(...conditions))
+    .where(and(...conditions, isNull(person.anonymizedAt)))
     .orderBy(asc(person.fullName));
   return rows.map((row) => row.id);
 }
