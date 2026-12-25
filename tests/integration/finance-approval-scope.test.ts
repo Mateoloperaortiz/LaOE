@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
 import { eventApproval } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
@@ -14,7 +15,6 @@ import { truncateAll } from "./db";
 // por la página de un presupuesto. Ni ADMIN ni otra VP lo deciden. Rechazar exige el motivo. A la
 // Presidencia le llega un aviso cuando se pide, y a quien lo pidió, otro cuando se decide.
 
-const admin = { personId: null, ip: null };
 const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
 
 async function setup(withPresident = true) {
@@ -55,7 +55,7 @@ describe("quién decide el aval de evento", () => {
     const f = await setup();
     const before = (await writtenRows()).audits;
 
-    for (const who of [admin, actor(f.financeId), actor(f.requesterId)]) {
+    for (const who of [SYSTEM_ACTOR, actor(f.financeId), actor(f.requesterId)]) {
       for (const decision of ["APPROVED", "REJECTED"] as const) {
         await expect(
           decideEventApprovalAs(who, f.approvalId, { decision, note: "Sin el cargo" }),

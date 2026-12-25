@@ -1,6 +1,7 @@
 import { inArray, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   getCampaign,
   listMessagesFor,
@@ -35,7 +36,6 @@ import { truncateAll } from "./db";
 // persona se la retiene solo para escribir el registro. El proveedor de correo es el de pruebas y
 // se deja retener; el lote, el pedido del código, la anonimización y el poller son los reales.
 
-const admin = { personId: null, ip: null };
 // La hora programada queda en el futuro del reloj real: así programar no encola el arranque inmediato
 // y el tick corre con el instante que le pasa la prueba.
 const DUE = new Date(Date.now() + 3_600_000);
@@ -133,7 +133,7 @@ describe("el correo de una campaña y el del código de ingreso mientras la pers
       await waitForHeldMail(sending);
       await requestDeletionAs({ personId: nora.id, ip: null });
       // La anonimización queda escrita y sin confirmar: tiene tomada la fila de la persona.
-      const pending = await holdCommand(admin, (ctx) => anonymizePerson(ctx, nora.id));
+      const pending = await holdCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, nora.id));
       anonymizing = pending;
       gate.release();
       // El proveedor ya respondió: el lote espera esa fila para registrar, o terminó sin esperarla.

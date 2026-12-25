@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   addMembersAs,
   applyMemberImportAs,
@@ -21,8 +22,6 @@ import { truncateAll } from "./db";
 // Grupos de trabajo (ADR-036): siembra idempotente con líderes por cargo, altas solo de activos,
 // roles derivados, importación por CSV y recompute por persona.
 
-const admin = { personId: null, ip: null };
-
 describe("grupos de trabajo", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -32,13 +31,13 @@ describe("grupos de trabajo", () => {
     const person = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
     const [cap, cgh, cml] = await seedWorkCommittees(termId);
     if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
-    expect((await addMembersAs(admin, cap, [person])).added).toBe(1);
-    expect((await addMembersAs(admin, cgh, [person])).added).toBe(1);
-    await expect(addMembersAs(admin, cml, [person])).rejects.toThrow(
+    expect((await addMembersAs(SYSTEM_ACTOR, cap, [person])).added).toBe(1);
+    expect((await addMembersAs(SYSTEM_ACTOR, cgh, [person])).added).toBe(1);
+    await expect(addMembersAs(SYSTEM_ACTOR, cml, [person])).rejects.toThrow(
       t("T-2284", { nombre: "Tere Tres" }),
     );
     // Repetir donde ya está no cuenta.
-    expect((await addMembersAs(admin, cap, [person])).added).toBe(0);
+    expect((await addMembersAs(SYSTEM_ACTOR, cap, [person])).added).toBe(0);
   });
 
   it("siembra los siete comités de trabajo con el líder de su cargo y no los repite", async () => {
@@ -47,8 +46,8 @@ describe("grupos de trabajo", () => {
     const vpGh = await seedMember("vpgh@eafit.edu.co");
     await seedAppointment(president, termId, "PRESIDENT");
     await seedAppointment(vpGh, termId, "VP_GH");
-    expect(await seedWorkCommitteesAs(admin, termId)).toBe(7);
-    expect(await seedWorkCommitteesAs(admin, termId)).toBe(0);
+    expect(await seedWorkCommitteesAs(SYSTEM_ACTOR, termId)).toBe(7);
+    expect(await seedWorkCommitteesAs(SYSTEM_ACTOR, termId)).toBe(0);
     const { rows, total } = await listGroups({
       q: "",
       termId,
@@ -71,24 +70,28 @@ describe("grupos de trabajo", () => {
     const onLeave = await seedPerson("l@eafit.edu.co");
     await seedMembership(onLeave, termId, "ON_LEAVE");
     const evaluator = await seedMember("e@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP", name: "GAP Días EAFIT" });
-    await createGroupAs(admin, { termId, kind: "WORK_COMMITTEE", name: "CAP", code: "CAP" });
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "GAP",
+      name: "GAP Días EAFIT",
+    });
+    await createGroupAs(SYSTEM_ACTOR, { termId, kind: "WORK_COMMITTEE", name: "CAP", code: "CAP" });
     await expect(
-      createGroupAs(admin, { termId, kind: "WORK_COMMITTEE", name: "Otro", code: "CAP" }),
+      createGroupAs(SYSTEM_ACTOR, { termId, kind: "WORK_COMMITTEE", name: "Otro", code: "CAP" }),
     ).rejects.toThrow(t("T-758"));
-    expect((await addMembersAs(admin, id, [active])).added).toBe(1);
-    expect((await addMembersAs(admin, id, [active])).added).toBe(0);
-    await expect(addMembersAs(admin, id, [onLeave])).rejects.toThrow(
+    expect((await addMembersAs(SYSTEM_ACTOR, id, [active])).added).toBe(1);
+    expect((await addMembersAs(SYSTEM_ACTOR, id, [active])).added).toBe(0);
+    await expect(addMembersAs(SYSTEM_ACTOR, id, [onLeave])).rejects.toThrow(
       t("T-752", { nombre: "Persona Sintética" }),
     );
-    await setEvaluatorsAs(admin, id, [evaluator]);
+    await setEvaluatorsAs(SYSTEM_ACTOR, id, [evaluator]);
     const detail = await getGroupDetail(id);
     expect(detail?.members.map((member) => member.personId)).toEqual([active]);
     expect(detail?.evaluators.map((item) => item.personId)).toEqual([evaluator]);
     expect((await listMyGroupRoles(evaluator, termId)).evaluates.map((g) => g.id)).toEqual([id]);
     expect(await pendingEvents("permanence.recompute")).toHaveLength(1);
-    expect(await removeMemberAs(admin, id, active)).toBe(true);
-    expect(await removeMemberAs(admin, id, active)).toBe(false);
+    expect(await removeMemberAs(SYSTEM_ACTOR, id, active)).toBe(true);
+    expect(await removeMemberAs(SYSTEM_ACTOR, id, active)).toBe(false);
     expect((await getGroupDetail(id))?.members[0]?.leftAt).toBeInstanceOf(Date);
   });
 
@@ -98,12 +101,12 @@ describe("grupos de trabajo", () => {
     await seedMember("dos@eafit.edu.co");
     const inactive = await seedPerson("baja@eafit.edu.co", { stage: "ALUMNI" });
     await seedMembership(inactive, termId, "INACTIVE");
-    const { id } = await createGroupAs(admin, {
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
       termId,
       kind: "GT_MACROEVENT",
       name: "GT Inventiva",
     });
-    await addMembersAs(admin, id, [one]);
+    await addMembersAs(SYSTEM_ACTOR, id, [one]);
     const csv =
       "CORREO\nuno@eafit.edu.co\nDos@eafit.edu.co\nbaja@eafit.edu.co\nnadie@eafit.edu.co\n";
     const preview = await previewMemberImport(id, csv);
@@ -114,7 +117,7 @@ describe("grupos de trabajo", () => {
       "INACTIVE",
       "UNKNOWN",
     ]);
-    const result = await applyMemberImportAs(admin, id, csv);
+    const result = await applyMemberImportAs(SYSTEM_ACTOR, id, csv);
     expect(result.added).toBe(1);
     expect((await getGroupDetail(id))?.members).toHaveLength(2);
     await expect(previewMemberImport(id, "NOMBRE\nAna")).rejects.toThrow(t("T-755"));

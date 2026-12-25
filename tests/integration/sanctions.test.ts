@@ -865,10 +865,7 @@ describe("las faltas por avalar", () => {
     const pending = await recordedSanction();
     const withoutPosition = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
 
-    for (const actor of [
-      { personId: null, ip: null },
-      { personId: pending.director, ip: null },
-    ]) {
+    for (const actor of [SYSTEM_ACTOR, { personId: pending.director, ip: null }]) {
       await expect(decideSanctionAs(actor, pending.id, { decision: "APPROVED" })).rejects.toThrow(
         withoutPosition,
       );
@@ -898,13 +895,13 @@ describe("las faltas por avalar", () => {
     } as const;
 
     await expect(
-      recordSanctionAs({ personId: null, ip: null }, personId, input, {
+      recordSanctionAs(SYSTEM_ACTOR, personId, input, {
         by: "ADMIN",
       } as unknown as SanctionScope),
     ).rejects.toMatchObject({ name: "DomainError", message: t("T-032") });
-    await expect(
-      recordSanctionAs({ personId: null, ip: null }, personId, input, asGh),
-    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH }));
+    await expect(recordSanctionAs(SYSTEM_ACTOR, personId, input, asGh)).rejects.toThrow(
+      t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH }),
+    );
     expect(await listSanctionsForPerson(personId)).toEqual([]);
   });
 });

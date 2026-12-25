@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { admitPersonAs, endMembershipAs } from "@/modules/people";
 import { committeeMembership, membership, membershipEvent } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
@@ -16,8 +17,6 @@ import { db, truncateAll } from "./db";
 // primeras pruebas llaman a cada comando dos veces a la vez sobre la misma persona. Entre dos bajas, el
 // consultivo de la persona y la fila de la membresía se cubren uno al otro: la tercera deja a la fila
 // sola, contra un escritor que no toma el consultivo.
-
-const admin = { personId: null, ip: null };
 
 function membershipsOf(personId: string) {
   return db().select().from(membership).where(eq(membership.personId, personId));
@@ -44,7 +43,7 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
       lastName: "Doble",
       stage: "APPLICANT",
     });
-    const admit = () => admitPersonAs(admin, personId, { termId, committeeIds: [a3] });
+    const admit = () => admitPersonAs(SYSTEM_ACTOR, personId, { termId, committeeIds: [a3] });
 
     await warmPool();
     const outcomes = await Promise.allSettled([admit(), admit()]);
@@ -73,7 +72,7 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
     const [before] = await membershipsOf(personId);
     if (!before) throw new Error("sin membresía");
     const end = () =>
-      endMembershipAs(admin, personId, {
+      endMembershipAs(SYSTEM_ACTOR, personId, {
         endReason: "OTHER",
         memorialConsent: false,
         contactConsent: false,
@@ -102,7 +101,7 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
       tx.update(membership).set({ status: "INACTIVE" }).where(eq(membership.id, before.id)),
     );
     const { during, after: ended } = await heldThenSettled(held, () =>
-      endMembershipAs(admin, personId, {
+      endMembershipAs(SYSTEM_ACTOR, personId, {
         endReason: "OTHER",
         memorialConsent: false,
         contactConsent: false,

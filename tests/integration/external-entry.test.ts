@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "@/app/api/v1/ediciones/[id]/inscripciones/route";
 import { GET } from "@/app/api/v1/ediciones/[id]/route";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { getEnv } from "@/env";
 import { getTicket, submitFormAs, ticketCounts } from "@/modules/forms";
 import { checkInTicketAs } from "@/modules/forms/domain/tickets";
@@ -16,7 +17,6 @@ import { truncateAll } from "./db";
 beforeEach(truncateAll);
 afterAll(() => closeDb());
 
-const admin = { personId: null, ip: null };
 const fields = [{ key: "colegio", label: "Colegio", type: "TEXT", required: true }];
 
 async function editionWithForm(publicationStatus: "PUBLISHED" | "DRAFT" = "PUBLISHED") {
@@ -68,14 +68,14 @@ describe("la entrada externa", () => {
     });
 
     const link = `${getEnv().APP_URL}/entrada/${result.ticket}`;
-    expect(await checkInTicketAs(admin, editionId, link)).toEqual({
+    expect(await checkInTicketAs(SYSTEM_ACTOR, editionId, link)).toEqual({
       ok: true,
       message: t("T-5028", { nombre: "Sara Visitante" }),
     });
-    const second = await checkInTicketAs(admin, editionId, result.ticket);
+    const second = await checkInTicketAs(SYSTEM_ACTOR, editionId, result.ticket);
     expect(second.ok).toBe(false);
     expect(second.message).toContain("Sara Visitante");
-    expect(await checkInTicketAs(admin, "otra-edicion-0000", result.ticket)).toEqual({
+    expect(await checkInTicketAs(SYSTEM_ACTOR, "otra-edicion-0000", result.ticket)).toEqual({
       ok: false,
       message: t("T-5026"),
     });

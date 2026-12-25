@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { requestDecided } from "@/domain-events/crm";
 import { personAdmitted } from "@/domain-events/people";
 import { listMessagesFor, setMailTransportsForTests, setPushSenderForTests } from "@/modules/comms";
@@ -33,7 +34,6 @@ import { truncateAll } from "./db";
 // en el payload, y la anonimización borra el registro que evitaba el reenvío (ADR-115). El poller
 // es el real; el reintento se alcanza adelantándole el reloj.
 
-const admin = { personId: null, ip: null };
 const DEVICE = fcmEndpoint("anonimizada");
 const until = leaveUntilSoon(60);
 
@@ -118,7 +118,7 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
       stage: "APPLICANT",
       firstName: "Nora",
     });
-    await admitPersonAs(admin, personId, { termId, committeeIds: [committeeId] });
+    await admitPersonAs(SYSTEM_ACTOR, personId, { termId, committeeIds: [committeeId] });
     neighbour.failures = 1;
     await drainOutbox({ expectFailures: [personAdmitted] });
     expect(mailsTo("bienvenida.sale@eafit.edu.co")).toHaveLength(1);
@@ -155,7 +155,7 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
     await warmPool(6);
     gate = mailGate();
     await whileMailHeld(gate, drainOutbox(), async () => {
-      await anonymizePersonAs(admin, personId);
+      await anonymizePersonAs(SYSTEM_ACTOR, personId);
       await drainOutbox();
     });
     await drainOutbox();

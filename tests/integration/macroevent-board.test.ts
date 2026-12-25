@@ -53,7 +53,6 @@ describe("mesa directiva de macroevento", () => {
     const inventiva = await editionOf();
     const enFemenino = await editionOf("enfemenino");
     const personId = await seedMember("directora.otra.mesa@example.com");
-    const admin = { personId: null, ip: null };
     const { id } = await addMacroeventDirectorAs(SYSTEM_ACTOR, {
       editionId: enFemenino,
       termId,
@@ -61,12 +60,12 @@ describe("mesa directiva de macroevento", () => {
       roleCode: "GENERAL",
     });
 
-    await expect(removeAppointmentAs(admin, id, { editionId: inventiva })).rejects.toThrow(
+    await expect(removeAppointmentAs(SYSTEM_ACTOR, id, { editionId: inventiva })).rejects.toThrow(
       t("T-032"),
     );
     expect(await listMacroeventBoard(enFemenino)).toHaveLength(1);
 
-    await removeAppointmentAs(admin, id, { editionId: enFemenino });
+    await removeAppointmentAs(SYSTEM_ACTOR, id, { editionId: enFemenino });
     expect(await listMacroeventBoard(enFemenino)).toEqual([]);
   });
 

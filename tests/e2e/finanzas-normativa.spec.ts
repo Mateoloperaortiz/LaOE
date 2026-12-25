@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideFinancialApprovalAs, requestBudgetApprovalAs } from "@/modules/finance";
 import { getBudgetSummary } from "@/modules/finance/domain/budget-reads";
 import {
@@ -34,25 +35,27 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
   if (!home) throw new Error("Falta comité sintético");
   const vp = await memberPerson();
   await seedAppointment(vp.id, await seedTerm(), "VP_FINANCE");
-  const actor = { personId: null, ip: null };
-  const { id } = await createBudgetAs(actor, {
+  const { id } = await createBudgetAs(SYSTEM_ACTOR, {
     committeeId: home.id,
     year: Number(E2E_CALENDAR.day.slice(0, 4)),
     submittedOn: E2E_CALENDAR.day,
   });
-  await setBudgetLinesAs(actor, id, {
+  await setBudgetLinesAs(SYSTEM_ACTOR, id, {
     lines: [
       { name: "Logística", assigned: 1000 },
       { name: "Alimentación", assigned: 500 },
     ],
   });
   // ADMIN anota Desarrollo Estudiantil y la VP Financiera decide su aval (ADR-208).
-  await approveBudgetAs(actor, id, { approver: "STUDENT_DEVELOPMENT", on: E2E_CALENDAR.day });
-  const ordinary = await requestBudgetApprovalAs(actor, id, { committeeId: home.id });
+  await approveBudgetAs(SYSTEM_ACTOR, id, {
+    approver: "STUDENT_DEVELOPMENT",
+    on: E2E_CALENDAR.day,
+  });
+  const ordinary = await requestBudgetApprovalAs(SYSTEM_ACTOR, id, { committeeId: home.id });
   await decideFinancialApprovalAs({ personId: vp.id, ip: null }, ordinary.id, {
     decision: "APPROVED",
   });
-  await openBudgetAs(actor, id);
+  await openBudgetAs(SYSTEM_ACTOR, id);
   await page.goto(`/admin/comites/${home.slug}?area=finanzas`);
   const expense = page
     .locator("form")

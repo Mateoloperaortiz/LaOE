@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { interaction } from "@/modules/crm/schema";
 import {
   createForm,
@@ -34,7 +34,6 @@ import { truncateAll } from "./db";
 // Formularios propios (ADR-013, ADR-037): envío público con vínculo por correo, consentimiento,
 // acciones, honeypot, rate limit, una por correo, tope y ventana; borrado al salir.
 
-const admin = { personId: null, ip: null };
 const identity = { firstName: "Lu", lastName: "Gómez", email: "lu.gomez@eafit.edu.co" };
 const fields = [
   { key: "motivo", label: "¿Por qué?", type: "TEXTAREA", required: true },
@@ -208,7 +207,7 @@ describe("envío de un formulario público", () => {
     const memberId = await seedMember("saliente@eafit.edu.co");
     const { view } = await publicForm("encuesta");
     await seedSubmission(view.id, "saliente@eafit.edu.co", { personId: memberId });
-    await endMembershipAs(admin, memberId, {
+    await endMembershipAs(SYSTEM_ACTOR, memberId, {
       endReason: "RESIGNATION",
       memorialConsent: false,
       contactConsent: false,
@@ -223,7 +222,7 @@ describe("constructor y apertura", () => {
   afterAll(() => closeDb());
 
   it("crea, guarda campos y acciones, y encuentra el formulario de prospecto abierto", async () => {
-    const created = await runCommand(admin, (ctx) =>
+    const created = await runCommand(SYSTEM_ACTOR, (ctx) =>
       createForm(ctx, {
         slug: "avisame",
         title: "Avisame",
@@ -235,7 +234,7 @@ describe("constructor y apertura", () => {
       }),
     );
     await expect(
-      runCommand(admin, (ctx) =>
+      runCommand(SYSTEM_ACTOR, (ctx) =>
         createForm(ctx, {
           slug: "avisame",
           title: "Repetido",
@@ -248,15 +247,15 @@ describe("constructor y apertura", () => {
       ),
     ).rejects.toThrow(t("T-915"));
     await expect(
-      runCommand(admin, (ctx) =>
+      runCommand(SYSTEM_ACTOR, (ctx) =>
         setFormFields(ctx, created.id, [
           { key: "a", label: "A", type: "TEXT" },
           { key: "a", label: "B", type: "TEXT" },
         ]),
       ),
     ).rejects.toThrow(t("T-926"));
-    await runCommand(admin, (ctx) => setFormFields(ctx, created.id, fields));
-    const actions = await runCommand(admin, (ctx) =>
+    await runCommand(SYSTEM_ACTOR, (ctx) => setFormFields(ctx, created.id, fields));
+    const actions = await runCommand(SYSTEM_ACTOR, (ctx) =>
       setFormActions(ctx, created.id, { createPerson: true }),
     );
     expect(actions).toEqual({ createPerson: true, tagIds: [] });

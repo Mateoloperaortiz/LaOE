@@ -20,8 +20,6 @@ import { truncateAll } from "./db";
 // (ADR-122). Lo comprueba el comando y no solo la pantalla del líder: si no, quien lo llame con el
 // comité A y una persona del B publica un anuncio con su nombre en la cartelera de A.
 
-const leader = { personId: null, ip: null };
-
 async function setup() {
   const termId = await seedTerm();
   const a3 = await seedCommittee("a3");
@@ -38,7 +36,7 @@ async function memberWithConsent(email: string): Promise<string> {
 
 /** A3 pide el destacado de agosto para esa persona. */
 function memberOfMonth(f: Awaited<ReturnType<typeof setup>>, personId: string) {
-  return grantRecognitionAs(leader, {
+  return grantRecognitionAs(SYSTEM_ACTOR, {
     personId,
     kind: "MEMBER_OF_MONTH",
     committeeId: f.a3,
@@ -123,7 +121,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const before = await written();
 
     await expect(
-      grantRecognitionAs(leader, {
+      grantRecognitionAs(SYSTEM_ACTOR, {
         personId: member,
         kind: "MEMBER_OF_MONTH",
         termId: f.termId,
@@ -139,7 +137,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const f = await setup();
     const personId = await seedMember("premio.oe@eafit.edu.co");
 
-    const granted = await grantRecognitionAs(leader, {
+    const granted = await grantRecognitionAs(SYSTEM_ACTOR, {
       personId,
       kind: "OE_AWARD",
       termId: f.termId,

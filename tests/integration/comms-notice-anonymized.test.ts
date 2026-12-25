@@ -1,7 +1,7 @@
 import { inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
+import { enqueueEvent, SYSTEM_ACTOR } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { checkinApproved } from "@/domain-events/participation";
@@ -30,8 +30,6 @@ import { truncateAll } from "./db";
 // anonimizado. El poller es el real: un worker entrega con el proveedor retenido y otro, desde otra
 // llamada, anonimiza y drena.
 
-const admin = { personId: null, ip: null };
-
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
 /** Si la prueba la pone, el proveedor retiene ahí lo que le llega hasta que se suelte. */
@@ -58,7 +56,7 @@ async function memberWithDevice(name: string): Promise<string> {
 async function anonymizeWhileSending(personId: string): Promise<void> {
   gate = mailGate();
   await whileMailHeld(gate, drainOutbox(), async () => {
-    await anonymizePersonAs(admin, personId);
+    await anonymizePersonAs(SYSTEM_ACTOR, personId);
     await drainOutbox();
   });
   await drainOutbox();
@@ -147,7 +145,7 @@ describe("avisos mientras la persona se anonimiza", () => {
     const personId = await memberWithDevice("puntos.tarde");
     await requestDeletionAs({ personId, ip: null });
     await enqueueEvent(getDb(), pointsApproved(personId, termId));
-    await anonymizePersonAs(admin, personId);
+    await anonymizePersonAs(SYSTEM_ACTOR, personId);
 
     await drainOutbox();
 

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   APPOINTMENT_KINDS,
   decideCandidacyAs,
@@ -43,7 +44,7 @@ describe("aval de postulación a la mesa", () => {
     expect(candidacy.id).toBe(repeated.id);
     const appoint = (committeeId: string, roleCode: string) =>
       setCommitteeMembershipsAs(
-        { personId: null, ip: null },
+        SYSTEM_ACTOR,
         actor.personId,
         input.termId,
         [{ committeeId, roles: [{ roleCode, coDirector: false }] }],
