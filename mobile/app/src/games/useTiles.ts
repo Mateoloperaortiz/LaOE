@@ -1,8 +1,8 @@
-import { game2048Finished } from "@domain/participation/components/game2048-resume";
 import { GAME2048_DENIAL_COPY } from "@domain/participation/denial-copy";
 import {
   applyGame2048Move,
   GAME2048_RULES_VERSION,
+  game2048Finished,
   newGame2048,
   replayGame2048,
 } from "@domain/participation/game2048-engine";

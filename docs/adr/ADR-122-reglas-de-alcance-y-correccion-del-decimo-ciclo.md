@@ -262,3 +262,7 @@ Nombre del candado: donde esta ADR dice `lockWalletMember`, `lockWalletMembers` 
 ## Enmienda (2026-11-13, ADR-195)
 
 Regla 1, para el aval de evento. El aval ya no se decide desde la página de un presupuesto: lo decide la Presidencia por su cargo, de cualquier comité, desde `/admin/avales`, y el alcance que se comprueba en el dominio es el cargo ([ADR-195](ADR-195-los-avales-de-la-junta.md)). Los gastos y traslados conservan su alcance de página.
+
+## Nota (2026-12-25)
+
+Regla 15 y sus pruebas: `game2048Finished` vive ahora en `src/modules/participation/game2048-engine.ts` y `applyGame2048Move` la usa, así que la condición ya no está escrita dos veces. La regla no cambia, ni las del juego.

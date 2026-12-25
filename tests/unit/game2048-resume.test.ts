@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  game2048Finished,
-  game2048ReleasedBy,
-} from "@/modules/participation/components/game2048-resume";
+import { game2048ReleasedBy } from "@/modules/participation/components/game2048-resume";
 import {
   applyGame2048Move,
   GAME2048_MAX_MOVES,
+  game2048Finished,
   newGame2048,
 } from "@/modules/participation/game2048-engine";
 import type {
@@ -31,9 +29,8 @@ describe("tablero del 2048 sin jugada", () => {
     expect(game2048Finished({ over: false, moves: GAME2048_MAX_MOVES })).toBe(true);
   });
 
-  // La condición está escrita también en el motor. Los casos de arriba la fijan con literales; este la
-  // compara con lo que el motor hace, así que si el motor cambia cuándo deja de aplicar jugadas, la
-  // copia de la pantalla queda en rojo.
+  // El motor y la pantalla usan la misma función: acá queda fijo que «terminó» coincide con que
+  // ninguna jugada se aplica, así que una razón nueva para no aplicarlas pasa también por ella.
   it("dice lo mismo que el motor en cada tablero de una partida: terminó cuando ninguna jugada se aplica", () => {
     const moves: Game2048Move[] = ["U", "L", "D", "R"];
     const next = (state: Game2048State) =>
