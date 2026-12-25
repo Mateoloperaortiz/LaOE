@@ -16,6 +16,13 @@ function uncapped(returned: number): OwnDataLimit {
   return { limit: null, returned, truncated: false };
 }
 
+/** El motivo de una entrega manual no sale: queda declarado en `REVIEW_REQUIRED`. */
+function boosterOrigin(origin: OwnRecords["boosters"][number]["origin"]) {
+  if (!origin) return null;
+  if (origin.kind === "MANUAL") return { kind: origin.kind };
+  return { kind: origin.kind, label: origin.label };
+}
+
 function ownDataBody(records: OwnRecords) {
   const { exportLimits: _limits, ...personData } = records.person;
   const { auditSubjects: _subjects, ...identityData } = records.identity;
@@ -154,15 +161,10 @@ function ownDataBody(records: OwnRecords) {
     boosters: records.boosters.map((item) => ({
       ...pick(item, "id", "kind", "state", "expiresAt"),
       target: item.target ? pick(item.target, "kind", "id", "title", "href") : null,
-      origin:
-        item.origin?.kind === "MANUAL"
-          ? pick(item.origin, "kind")
-          : item.origin
-            ? pick(item.origin, "kind", "label")
-            : null,
+      origin: boosterOrigin(item.origin),
     })),
     achievements: records.achievements.map((item) => ({
-      ...pick(item, "id"),
+      id: item.id,
       badge: pick(item.badge, "code", "name", "family", "level"),
       ...pick(
         item,
@@ -245,79 +247,88 @@ function collectionLimits(records: OwnRecords, body: object): Record<string, Own
   };
 }
 
+const REVIEW_REQUIRED = [
+  "timeline.otherAuthors.summary",
+  "timeline.otherAuthors.body",
+  "timeline.metadata",
+  "tasks.otherAuthors.title",
+  "cards.title",
+  "cards.fields",
+  "events.reason",
+  "probation.reason",
+  "membership.leaveCondition.invalidHistory",
+  "sanctions.cause",
+  "sanctions.revokeReason",
+  "requests.reason",
+  "requests.unrecognizedPayload",
+  "formSubmissions.unrecognizedAnswers",
+  "internalCallEntries.note",
+  "checkIns.reason",
+  "pointEntries.reason",
+  "assemblyRequirements.adjustedReason",
+  "permanenceSnapshots.internalDetails",
+  "permanenceDecisions.reason",
+  "leaderScores.note",
+  "manualCredits.reason",
+  "permanenceBonuses.reason",
+  "workGroupMemberships.note",
+  "challengeParticipations.reason",
+  "boosters.origin.reason",
+  "auditHistory.before",
+  "auditHistory.after",
+  "inventoryIncidents.note",
+  "inventoryIncidents.management",
+];
+
+const EXCLUDED = [
+  "credentials",
+  "accessTokens",
+  "pushSubscriptions.endpointAndKeys",
+  "messages.providerErrors",
+  "pushDeliveries.errorAndDevice",
+  "gameSolutionsAndSeeds",
+  "bucketObjectKeys",
+  "anonymousSurveyAnswers",
+];
+
+/** Las colecciones de donde salen las referencias del historial de auditoría. */
+const AUDITED_COLLECTIONS = [
+  "mediaFiles",
+  "sanctions",
+  "appointments",
+  "timeline",
+  "tasks",
+  "requests",
+  "recognitions",
+  "onboarding",
+  "cards",
+  "checkIns",
+  "pointEntries",
+  "assemblyRequirements",
+  "surveyInvitations",
+  "permanenceDecisions",
+  "leaderScores",
+  "manualCredits",
+  "permanenceBonuses",
+  "workGroupMemberships",
+];
+
 /** Los topes y lo que requiere revisión quedan declarados en el propio archivo (ADR-143). */
 function exportCoverage(collections: Record<string, OwnDataLimit>) {
   return {
     version: 1,
     collections,
     truncated: Object.values(collections).some((collection) => collection.truncated),
-    reviewRequired: [
-      "timeline.otherAuthors.summary",
-      "timeline.otherAuthors.body",
-      "timeline.metadata",
-      "tasks.otherAuthors.title",
-      "cards.title",
-      "cards.fields",
-      "events.reason",
-      "probation.reason",
-      "membership.leaveCondition.invalidHistory",
-      "sanctions.cause",
-      "sanctions.revokeReason",
-      "requests.reason",
-      "requests.unrecognizedPayload",
-      "formSubmissions.unrecognizedAnswers",
-      "internalCallEntries.note",
-      "checkIns.reason",
-      "pointEntries.reason",
-      "assemblyRequirements.adjustedReason",
-      "permanenceSnapshots.internalDetails",
-      "permanenceDecisions.reason",
-      "leaderScores.note",
-      "manualCredits.reason",
-      "permanenceBonuses.reason",
-      "workGroupMemberships.note",
-      "challengeParticipations.reason",
-      "boosters.origin.reason",
-      "auditHistory.before",
-      "auditHistory.after",
-      "inventoryIncidents.note",
-      "inventoryIncidents.management",
-    ],
-    excluded: [
-      "credentials",
-      "accessTokens",
-      "pushSubscriptions.endpointAndKeys",
-      "messages.providerErrors",
-      "pushDeliveries.errorAndDevice",
-      "gameSolutionsAndSeeds",
-      "bucketObjectKeys",
-      "anonymousSurveyAnswers",
-    ],
+    reviewRequired: REVIEW_REQUIRED,
+    excluded: EXCLUDED,
     scope: {
       formSubmissions: "linked-person-id",
       sessions: "unexpired",
       auditHistory: {
         references: "owned-entities-in-this-export-before-export-self",
-        sourceCollectionsTruncated: [
-          "mediaFiles",
-          "sanctions",
-          "appointments",
-          "timeline",
-          "tasks",
-          "requests",
-          "recognitions",
-          "onboarding",
-          "cards",
-          "checkIns",
-          "pointEntries",
-          "assemblyRequirements",
-          "surveyInvitations",
-          "permanenceDecisions",
-          "leaderScores",
-          "manualCredits",
-          "permanenceBonuses",
-          "workGroupMemberships",
-        ].filter((key) => collections[key]?.truncated),
+        sourceCollectionsTruncated: AUDITED_COLLECTIONS.filter(
+          (key) => collections[key]?.truncated,
+        ),
         deletedEntities: "not-attributed",
         permanenceDecisions: "one-person-term-operation-includes-all-committees",
       },

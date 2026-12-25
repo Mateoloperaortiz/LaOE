@@ -187,7 +187,7 @@ export async function setConfig<K extends ConfigKey>(
     after: parsed,
   });
   // Adelanta la invalidación, pero no alcanza: hasta el commit la base sigue mostrando el valor anterior
-  // y otra lectura lo vuelve a guardar. La que vale es la de `writeConfig`.
+  // y otra lectura lo vuelve a guardar. La que vale es la de `changeConfig`, al terminar el comando.
   cache.delete(key);
 }
 

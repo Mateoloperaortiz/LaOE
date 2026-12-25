@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { t, tList } from "@/shared/copy/client";
 import { PencilIcon } from "@/shared/ui/icons/PencilIcon";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import type { FieldDefinition } from "./types";
+import { type FieldDefinition, INPUT_TYPES } from "./types";
 
 // Edición en línea de una celda del kit (ADR-167): el lápiz abre un campo simple en la misma celda;
 // Enter guarda con el mismo `update` del recurso y Esc cancela. Lo que se ve fuera de edición es la
@@ -20,15 +20,6 @@ type Props = {
   returnTo: string;
   action: (state: InlineState, formData: FormData) => Promise<InlineState>;
   children: ReactNode;
-};
-
-const INPUT_TYPES: Partial<Record<FieldDefinition["type"], string>> = {
-  text: "text",
-  number: "number",
-  date: "date",
-  datetime: "datetime-local",
-  email: "email",
-  url: "url",
 };
 
 export function InlineEditCell({

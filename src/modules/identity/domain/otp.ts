@@ -139,32 +139,28 @@ export async function requestOtp(input: RequestOtpInput): Promise<void> {
     return;
   }
 
-  await sendCode(
-    { personId: member.personId, email, purpose },
-    member.preferredName ?? member.firstName,
-    code,
-  );
+  await sendCode(member, purpose, code);
 }
 
 /** Inline, no por outbox: la persona está esperando el código (ADR-012). */
 async function sendCode(
-  to: { personId: string; email: string; purpose: OtpPurpose },
-  nombre: string,
+  member: { personId: string; email: string; firstName: string; preferredName: string | null },
+  purpose: OtpPurpose,
   code: string,
 ): Promise<void> {
-  const cuerpo = t("T-054", { nombre, código: code });
+  const body = t("T-054", { nombre: member.preferredName ?? member.firstName, código: code });
   // Mismo envoltorio que el resto de los correos, con el pie transaccional T-2092 en vez del pie
   // legal de campañas: el lenguaje de lista de correo empuja la clasificación a masivo (ADR-050).
   const { html, text } = wrapEmail({
     siteName: t("T-001"),
-    bodyHtml: `<p>${renderHtml(cuerpo)}</p>`,
-    bodyText: renderPlain(cuerpo),
+    bodyHtml: `<p>${renderHtml(body)}</p>`,
+    bodyText: renderPlain(body),
     closing: t("T-002"),
     footer: t("T-2092"),
   });
   const receipt = await sendTransactionalEmail({
-    personId: to.personId,
-    to: to.email,
+    personId: member.personId,
+    to: member.email,
     // El asunto nunca lleva el código: se guarda en `message` y se ve en la administración.
     subject: t("T-053"),
     text,
@@ -174,8 +170,8 @@ async function sendCode(
   // Sin esta línea no hay forma de saber si a alguien se le intentó enviar algo; el código nunca se registra.
   logger.info(
     {
-      personId: to.personId,
-      purpose: to.purpose,
+      personId: member.personId,
+      purpose,
       status: receipt.status,
       provider: receipt.provider,
       providerId: receipt.providerId,

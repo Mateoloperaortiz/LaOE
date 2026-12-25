@@ -227,48 +227,49 @@ function platformIssues(env: RawEnv): EnvIssue[] {
   );
 }
 
+function isCertificate(pem: string): boolean {
+  return holds(() => Boolean(new X509Certificate(decodePem(pem))));
+}
+
 function isApnsKey(pem: string): boolean {
-  const key = createPrivateKey(decodePem(pem));
-  return key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === "prime256v1";
+  return holds(() => {
+    const key = createPrivateKey(decodePem(pem));
+    return key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === "prime256v1";
+  });
 }
 
 function isRsaKey(pem: string, passphrase?: string, certificate?: string): boolean {
-  const key = createPrivateKey({
-    key: decodePem(pem),
-    ...(passphrase ? { passphrase } : {}),
+  return holds(() => {
+    const key = createPrivateKey({
+      key: decodePem(pem),
+      ...(passphrase ? { passphrase } : {}),
+    });
+    return (
+      key.asymmetricKeyType === "rsa" &&
+      (!certificate || new X509Certificate(decodePem(certificate)).checkPrivateKey(key))
+    );
   });
-  return (
-    key.asymmetricKeyType === "rsa" &&
-    (!certificate || new X509Certificate(decodePem(certificate)).checkPrivateKey(key))
-  );
 }
 
 function credentialIssues(env: RawEnv): EnvIssue[] {
-  const {
-    APPLE_PASS_CERT_BASE64: appleCertificate,
-    APNS_KEY_BASE64: apnsKey,
-    APPLE_PASS_KEY_BASE64: appleKey,
-    GOOGLE_WALLET_SA_KEY_BASE64: googleKey,
-    FCM_KEY_BASE64: fcmKey,
-  } = env;
   const issues: EnvIssue[] = [];
   const invalidRsa = "Clave RSA PEM inválida, contraseña incorrecta o certificado distinto";
-  if (appleCertificate && !holds(() => Boolean(new X509Certificate(decodePem(appleCertificate))))) {
+  if (env.APPLE_PASS_CERT_BASE64 && !isCertificate(env.APPLE_PASS_CERT_BASE64)) {
     issues.push(["APPLE_PASS_CERT_BASE64", "Certificado PEM inválido"]);
   }
-  if (apnsKey && !holds(() => isApnsKey(apnsKey))) {
+  if (env.APNS_KEY_BASE64 && !isApnsKey(env.APNS_KEY_BASE64)) {
     issues.push(["APNS_KEY_BASE64", "Clave APNs P-256 inválida"]);
   }
   if (
-    appleKey &&
-    !holds(() => isRsaKey(appleKey, env.APPLE_PASS_KEY_PASSPHRASE, appleCertificate))
+    env.APPLE_PASS_KEY_BASE64 &&
+    !isRsaKey(env.APPLE_PASS_KEY_BASE64, env.APPLE_PASS_KEY_PASSPHRASE, env.APPLE_PASS_CERT_BASE64)
   ) {
     issues.push(["APPLE_PASS_KEY_BASE64", invalidRsa]);
   }
-  if (googleKey && !holds(() => isRsaKey(googleKey))) {
+  if (env.GOOGLE_WALLET_SA_KEY_BASE64 && !isRsaKey(env.GOOGLE_WALLET_SA_KEY_BASE64)) {
     issues.push(["GOOGLE_WALLET_SA_KEY_BASE64", invalidRsa]);
   }
-  if (fcmKey && !holds(() => isRsaKey(fcmKey))) {
+  if (env.FCM_KEY_BASE64 && !isRsaKey(env.FCM_KEY_BASE64)) {
     issues.push(["FCM_KEY_BASE64", invalidRsa]);
   }
   return issues;

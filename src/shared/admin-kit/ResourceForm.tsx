@@ -7,7 +7,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { adminInputClass } from "@/shared/ui/field-class";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { describedBy, type FieldProps, ResourceMultiSelect } from "./AdminMultiSelect";
-import type { FieldDefinition, FormState } from "./types";
+import { type FieldDefinition, type FormState, INPUT_TYPES } from "./types";
 
 type SaveAction = (previous: FormState, formData: FormData) => Promise<FormState>;
 
@@ -32,11 +32,6 @@ type ControlProps = Pick<FieldProps, "field" | "value" | "onChange"> & {
     "aria-invalid": boolean | undefined;
     "aria-describedby": string | undefined;
   };
-};
-
-const INPUT_TYPE: Partial<Record<FieldDefinition["type"], string>> = {
-  datetime: "datetime-local",
-  color: "text",
 };
 
 function FieldControl({ field, value, locked, onChange, attributes }: ControlProps) {
@@ -98,7 +93,7 @@ function FieldControl({ field, value, locked, onChange, attributes }: ControlPro
       return (
         <input
           {...attributes}
-          type={INPUT_TYPE[field.type] ?? field.type}
+          type={INPUT_TYPES[field.type] ?? "text"}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           readOnly={locked}

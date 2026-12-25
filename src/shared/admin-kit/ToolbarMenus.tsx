@@ -62,19 +62,12 @@ export function SavedViewsMenu({
   basePath: string;
   views: SavedViews;
 }) {
-  const [
-    vistasLabel,
-    guardarVista,
-    nombreVista,
-    compartirVista,
-    guardarLabel,
-    borrarLabel,
-    compartida,
-  ] = tList("T-4930");
+  const [viewsLabel, saveTitle, nameLabel, shareLabel, saveLabel, deleteLabel, sharedLabel] =
+    tList("T-4930");
   return (
     <details name={id} className="admin-views">
       <summary className={summaryClass}>
-        {vistasLabel}
+        {viewsLabel}
         {views.items.length ? ` (${views.items.length})` : ""}
       </summary>
       <div className="admin-columns-panel">
@@ -89,7 +82,7 @@ export function SavedViewsMenu({
                 >
                   {view.name}
                   {view.shared ? (
-                    <span className="text-xs text-tinta-secundaria"> · {compartida}</span>
+                    <span className="text-xs text-tinta-secundaria"> · {sharedLabel}</span>
                   ) : null}
                 </Link>
                 {view.mine ? (
@@ -99,8 +92,8 @@ export function SavedViewsMenu({
                     <button
                       type="submit"
                       className="admin-inline-trigger opacity-100"
-                      aria-label={`${borrarLabel}: ${view.name}`}
-                      title={`${borrarLabel}: ${view.name}`}
+                      aria-label={`${deleteLabel}: ${view.name}`}
+                      title={`${deleteLabel}: ${view.name}`}
                     >
                       <XIcon size={14} />
                     </button>
@@ -113,9 +106,9 @@ export function SavedViewsMenu({
         <form action={views.save} className="flex flex-col gap-2 border-t border-borde pt-2">
           <input type="hidden" name="__basePath" value={basePath} />
           <input type="hidden" name="__query" value={views.query} />
-          <p className="text-sm font-semibold">{guardarVista}</p>
+          <p className="text-sm font-semibold">{saveTitle}</p>
           <label htmlFor={`${id}-vista`} className="sr-only">
-            {nombreVista}
+            {nameLabel}
           </label>
           <input
             id={`${id}-vista`}
@@ -123,15 +116,15 @@ export function SavedViewsMenu({
             required
             minLength={2}
             maxLength={60}
-            placeholder={nombreVista}
+            placeholder={nameLabel}
             className="admin-input min-h-11 rounded-xl border border-borde bg-fondo px-3 py-2 text-sm"
           />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="shared" />
-            {compartirVista}
+            {shareLabel}
           </label>
           <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
-            {guardarLabel}
+            {saveLabel}
           </button>
         </form>
       </div>
@@ -149,19 +142,19 @@ type ColumnsMenuProps = {
 };
 
 export function ColumnsMenu({ id, basePath, query, columns, visibleColumns }: ColumnsMenuProps) {
-  const [columnasLabel, aplicarLabel] = tList("T-4905");
+  const [columnsLabel, applyLabel] = tList("T-4905");
   return (
     <details name={id} className="admin-columns">
       <summary className={summaryClass}>
         <LayoutColumnsIcon size={16} />
-        {columnasLabel}
+        {columnsLabel}
       </summary>
       <form action={basePath} method="get" className="admin-columns-panel">
         {Object.entries(query).map(([key, value]) =>
           value ? <input key={key} type="hidden" name={key} value={value} /> : null,
         )}
         <fieldset className="flex flex-col gap-2">
-          <legend className="sr-only">{columnasLabel}</legend>
+          <legend className="sr-only">{columnsLabel}</legend>
           {columns.map((column) => (
             <label key={column.key} className="flex items-center gap-2 text-sm">
               <input
@@ -175,7 +168,7 @@ export function ColumnsMenu({ id, basePath, query, columns, visibleColumns }: Co
           ))}
         </fieldset>
         <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
-          {aplicarLabel}
+          {applyLabel}
         </button>
       </form>
     </details>

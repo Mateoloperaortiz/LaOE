@@ -49,9 +49,10 @@ export function matchDestinations(destinations: PaletteResult[], query: string):
 
 /**
  * Busca en el servidor 150 ms después de la última tecla y descarta la respuesta de una búsqueda
- * vieja. `onResults` avisa que llegó una lista nueva.
+ * vieja. Una lista nueva vuelve a marcar su primer resultado.
  */
-function usePaletteSearch(endpoint: string, query: string, onResults: () => void) {
+function usePaletteSearch(endpoint: string, query: string) {
+  const [active, setActive] = useState(0);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [results, setResults] = useState<PaletteResult[]>([]);
@@ -78,7 +79,7 @@ function usePaletteSearch(endpoint: string, query: string, onResults: () => void
         const body = (await response.json()) as { results: PaletteResult[] };
         if (controller.signal.aborted) return;
         setResults(body.results);
-        onResults();
+        setActive(0);
       } catch {
         if (!controller.signal.aborted) {
           setFailed(true);
@@ -94,7 +95,7 @@ function usePaletteSearch(endpoint: string, query: string, onResults: () => void
     };
   }, [query, endpoint, retry]);
 
-  return { results, searching, failed, retry: () => setRetry(retry + 1) };
+  return { results, searching, failed, retry: () => setRetry(retry + 1), active, setActive };
 }
 
 function PaletteItem({
@@ -136,9 +137,9 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const base = useId();
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const { results, searching, failed, retry } = usePaletteSearch(endpoint, query, () =>
-    setActive(0),
+  const { results, searching, failed, retry, active, setActive } = usePaletteSearch(
+    endpoint,
+    query,
   );
   const shown = [...matchDestinations(destinations, query), ...results];
 
