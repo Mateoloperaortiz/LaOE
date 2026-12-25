@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { integrationFileOf } from "../../scripts/ci/integration-partition.mjs";
 import {
   verifyE2eReports,
   verifyIntegrationReports,
@@ -156,7 +157,6 @@ describe("integridad de informes unitarios y de integración", () => {
 });
 
 describe("integridad de los informes de integración por partición", () => {
-  const fileOf = (name: string) => name.replace(/^.*\/(tests\/integration\/)/, "$1");
   const vitest = (names: string[]) => ({
     success: true,
     numTotalTests: names.length,
@@ -171,10 +171,11 @@ describe("integridad de los informes de integración por partición", () => {
     { files: ["tests/integration/a.test.ts", "tests/integration/b.test.ts"] },
     { files: ["tests/integration/c.test.ts"] },
   ];
+  type Verify = Parameters<typeof verifyIntegrationReports>;
+  const verify = (reports: Verify[0], parts: Verify[1]) =>
+    verifyIntegrationReports(reports, parts, integrationFileOf);
   it("suma casos y archivos cuando cada máquina ejecutó exactamente su partición", () => {
-    expect(
-      verifyIntegrationReports([vitest(["a", "b"]), vitest(["c"])], partitions(), fileOf),
-    ).toEqual({
+    expect(verify([vitest(["a", "b"]), vitest(["c"])], partitions())).toEqual({
       cases: 3,
       files: 3,
       shards: [
@@ -185,24 +186,16 @@ describe("integridad de los informes de integración por partición", () => {
   });
   it("rechaza particiones cambiadas, archivos repetidos, informes ausentes y fallos", () => {
     const [first, second] = partitions();
-    expect(() =>
-      verifyIntegrationReports([vitest(["a", "b"]), vitest(["c"])], [second, first], fileOf),
-    ).toThrow("exactamente");
-    expect(() =>
-      verifyIntegrationReports([vitest(["a", "b"]), vitest(["a", "c"])], partitions(), fileOf),
-    ).toThrow("repetido");
-    expect(() => verifyIntegrationReports([vitest(["a", "b"])], partitions(), fileOf)).toThrow(
-      "2 informes",
+    expect(() => verify([vitest(["a", "b"]), vitest(["c"])], [second, first])).toThrow(
+      "exactamente",
     );
+    expect(() => verify([vitest(["a", "b"]), vitest(["a", "c"])], partitions())).toThrow(
+      "repetido",
+    );
+    expect(() => verify([vitest(["a", "b"])], partitions())).toThrow("2 informes");
     expect(() =>
-      verifyIntegrationReports(
-        [{ ...vitest(["a", "b"]), numFailedTests: 1 }, vitest(["c"])],
-        partitions(),
-        fileOf,
-      ),
+      verify([{ ...vitest(["a", "b"]), numFailedTests: 1 }, vitest(["c"])], partitions()),
     ).toThrow("fallos");
-    expect(() => verifyIntegrationReports([vitest(["a", "b"]), vitest(["c"])], [], fileOf)).toThrow(
-      "reparto",
-    );
+    expect(() => verify([vitest(["a", "b"]), vitest(["c"])], [])).toThrow("reparto");
   });
 });

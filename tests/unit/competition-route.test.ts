@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { teamRouteSchema, toRouteStops } from "@/modules/competition/domain/route-pure";
+import { DIAS } from "../helpers/hub";
 
 // El recorrido de un equipo (ADR-097): una parada por rotación, con base, rival y resultado desde el
 // punto de vista del equipo. Sin ids.
@@ -132,7 +133,7 @@ describe("recorrido de un equipo", () => {
 
 const competitionModule = vi.hoisted(() => ({ getTeamRoute: vi.fn() }));
 vi.mock("@/modules/competition", () => competitionModule);
-vi.mock("@/env", () => ({ getEnv: () => ({ PUBLIC_API_ORIGINS: ["https://dias.oeeafit.com"] }) }));
+vi.mock("@/env", () => import("../helpers/hub"));
 
 describe("ruta GET /api/v1/the-games/[slug]/equipos/[numero]", async () => {
   const { GET } = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
@@ -150,7 +151,7 @@ describe("ruta GET /api/v1/the-games/[slug]/equipos/[numero]", async () => {
     expect(ok.headers.get("cache-control")).toBe(
       "public, max-age=5, s-maxage=5, stale-while-revalidate=30",
     );
-    expect(ok.headers.get("access-control-allow-origin")).toBe("https://dias.oeeafit.com");
+    expect(ok.headers.get("access-control-allow-origin")).toBe(DIAS);
     expect(competitionModule.getTeamRoute).toHaveBeenCalledWith("the-games-2026", 7);
     expect((await call("the-games-2026", "0")).status).toBe(404);
     expect((await call("the-games-2026", "100")).status).toBe(404);

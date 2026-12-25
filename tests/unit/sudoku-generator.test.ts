@@ -17,6 +17,8 @@ import { sha256 } from "../../scripts/lib/sha256";
 // Generador y solver lógico del Sudoku (ADR-078). Sin azar: los tableros literales fijan el orden
 // de sorteos y las propiedades corren sobre semillas que salen de un contador.
 
+type SudokuTier = Parameters<typeof logicSolve>[1];
+
 const SAMPLES = 120;
 const FLOOR: Record<SudokuDifficulty, number> = { EASY: 36, MEDIUM: 28, HARD: 24 };
 
@@ -115,13 +117,13 @@ describe.each(DIFFICULTIES)("tableros de %s", (difficulty) => {
   it("exigen exactamente la técnica de su dificultad, y nunca adivinar", () => {
     const tier = DIFFICULTIES.indexOf(difficulty) + 1;
     for (const board of generated) {
-      const solved = logicSolve(board.givens, tier as 1 | 2 | 3);
+      const solved = logicSolve(board.givens, tier as SudokuTier);
       expect(solved.solved).toBe(true);
       expect(solved.grid).toBe(board.solution);
       expect(solved.maxTierUsed).toBe(tier);
       if (tier > 1) {
         // Con las técnicas del nivel anterior el tablero se traba: por eso es de este nivel.
-        expect(logicSolve(board.givens, (tier - 1) as 1 | 2).solved).toBe(false);
+        expect(logicSolve(board.givens, (tier - 1) as SudokuTier).solved).toBe(false);
       }
     }
   });
