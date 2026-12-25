@@ -271,7 +271,10 @@ function Question({ question, index, locked, onChange, onRemove }: QuestionProps
             disabled={locked}
             value={option}
             onChange={(event) =>
-              onChange({ ...question, options: options.with(position, event.target.value) })
+              onChange({
+                ...question,
+                options: options.map((text, i) => (i === position ? event.target.value : text)),
+              })
             }
             className={inputClass}
           />
@@ -329,7 +332,7 @@ function Questions({ questions, locked, onChange }: QuestionsProps) {
           question={question}
           index={index}
           locked={locked}
-          onChange={(next) => onChange(questions.with(index, next))}
+          onChange={(next) => onChange(questions.map((q, i) => (i === index ? next : q)))}
           onRemove={
             questions.length > 1 && !locked
               ? () => onChange(questions.filter((_, i) => i !== index))
