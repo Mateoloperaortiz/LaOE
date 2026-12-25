@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { getCampaignQuotaStatus, listActiveCampaigns } from "@/modules/comms";
 import { listOccasionsBetween, listPendingReviews } from "@/modules/participation";
@@ -15,24 +16,34 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 const DAY_MS = 86_400_000;
 
 type Term = { id: string; code: string };
+type Board = NonNullable<Awaited<ReturnType<typeof boardIndicators>>>;
+type Occasion = Awaited<ReturnType<typeof listOccasionsBetween>>[number];
+type Committee = AdminAreaRoles["committees"][number]["committee"];
 
-function panoramaRoles(roles: AdminAreaRoles) {
-  // Las campañas son de ADMIN: la vicepresidencia de comunicaciones es un cargo de la junta y todavía
-  // no tiene acceso propio a ellas.
-  const comms = roles.isAdmin;
-  const directed = roles.committees.filter((item) => item.capabilities.length > 0);
-  return {
-    board: roles.isAdmin || roles.isBoard,
-    gh: roles.isAdmin,
-    committees: roles.isAdmin ? [] : directed,
-    comms,
-  };
+const seesBoard = (roles: AdminAreaRoles) => roles.isAdmin || roles.isBoard;
+
+/** Los comités con bloque propio; ADMIN ya los ve todos en el de la junta. */
+function directedCommittees(roles: AdminAreaRoles): Committee[] {
+  if (roles.isAdmin) return [];
+  return roles.committees
+    .filter((item) => item.capabilities.length > 0)
+    .map((item) => item.committee);
 }
 
 /** Si el actor tiene algún bloque en el Panorama. */
 export function hasPanorama(roles: AdminAreaRoles): boolean {
-  const which = panoramaRoles(roles);
-  return which.board || which.gh || which.committees.length > 0 || which.comms;
+  return seesBoard(roles) || directedCommittees(roles).length > 0;
+}
+
+function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="panorama-bloque">
+      <h2 id={id} className="panorama-titulo">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
 }
 
 function Cifra({ label, value, href }: { label: string; value: number | string; href?: string }) {
@@ -62,215 +73,244 @@ function pct(value: number | null): string {
   return value === null ? "—" : `${value} %`;
 }
 
-export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: Term | null }) {
-  const which = panoramaRoles(roles);
-  const now = new Date();
-  const [board, missing, upcoming, reviews, evaluations, campaigns, quota] = await Promise.all([
-    term && (which.board || which.gh || which.committees.length > 0)
-      ? boardIndicators(term.id, now)
-      : null,
-    term && which.board ? listCommitteesMissingRequiredRoles(term.id) : [],
-    which.board || which.committees.length > 0
-      ? listOccasionsBetween(now, new Date(now.getTime() + 30 * DAY_MS))
-      : [],
-    term && which.gh ? listPendingReviews(term.id) : [],
-    term && which.gh ? countPendingFor(roles.actor.personId, term.id) : 0,
-    which.comms ? listActiveCampaigns() : [],
-    which.comms ? getCampaignQuotaStatus(now) : null,
-  ]);
-  const [juntaTitulo, ghTitulo, comiteTitulo, commsTitulo] = tList("T-4922");
-  const juntaCifras = tList("T-4923");
-  const [ghRiesgo, ghEvaluaciones, ghEvidencias] = tList("T-4924");
-  const [comiteMiembros, comiteAsistencia, comiteRiesgo, comiteProximas, comiteSinProximas] =
-    tList("T-4925");
-  const [commsCampanas, commsCupo, commsSinCupo, commsSinCampanas] = tList("T-4926");
-  const [salud, comiteCol, miembrosCol, asistenciaCol, riesgoCol, cargosCol, proximasAsambleas] =
-    tList("T-4927");
-  const missingBy = new Map(missing.map((row) => [row.committee.id, row.missing.length]));
-  const assemblies = upcoming.filter((row) => row.kind === "ASSEMBLY");
-  const atRisk = [...(board?.committees ?? [])]
-    .filter((row) => row.enRiesgo + row.noAlcanza > 0)
-    .sort((a, b) => b.enRiesgo + b.noAlcanza - (a.enRiesgo + a.noAlcanza))
+/** Las personas en riesgo de un comité o de toda la OE, contando a las que ya no alcanzan. */
+const atRisk = (row: { enRiesgo: number; noAlcanza: number }) => row.enRiesgo + row.noAlcanza;
+
+function OccasionList({ occasions }: { occasions: Occasion[] }) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      {occasions.map((row) => (
+        <li key={row.id}>
+          <Link href={`/admin/ocasiones/${row.id}`} className="font-semibold">
+            {row.title}
+          </Link>{" "}
+          <span className="text-sm text-tinta-secundaria">{formatDateTime(row.startsAt)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CommitteeHealth({
+  committees,
+  missingBy,
+}: {
+  committees: Board["committees"];
+  missingBy: Map<string, number>;
+}) {
+  const [caption, committee, members, attendance, risk, seats] = tList("T-4927");
+  return (
+    <div className="admin-table-region overflow-x-auto">
+      <table className="admin-data-table w-full text-sm">
+        <caption className="etiqueta-corta text-left text-tinta-secundaria">{caption}</caption>
+        <thead>
+          <tr className="text-left">
+            {[committee, members, attendance, risk, seats].map((label) => (
+              <th key={label} scope="col" className="py-2 pr-3 text-xs">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {committees.map((row) => (
+            <tr key={row.committeeId} className="border-t border-borde">
+              <td className="py-2 pr-3 font-semibold">{row.committeeName}</td>
+              <td className="py-2 pr-3 tabular-nums">{row.members}</td>
+              <td className="py-2 pr-3 tabular-nums">{pct(row.attendance)}</td>
+              <td className="py-2 pr-3 tabular-nums">{atRisk(row)}</td>
+              <td className="py-2 pr-3 tabular-nums">{missingBy.get(row.committeeId) ?? 0}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function BoardBlock({
+  board,
+  missingBy,
+  assemblies,
+}: {
+  board: Board;
+  /** Cuántos cargos obligatorios le faltan a cada comité. */
+  missingBy: Map<string, number>;
+  assemblies: Occasion[];
+}) {
+  const [active, newcomers, risk, attendance] = tList("T-4923");
+  return (
+    <Block id="panorama-junta" title={tList("T-4922")[0]}>
+      <ul className="panorama-cifras">
+        <Cifra label={active} value={board.cards.active} href="/admin/junta" />
+        <Cifra label={newcomers} value={board.cards.newcomers} />
+        <Cifra label={risk} value={atRisk(board.cards)} />
+        <Cifra label={attendance} value={pct(board.cards.meetingAttendance)} />
+      </ul>
+      {board.committees.length > 0 ? (
+        <CommitteeHealth committees={board.committees} missingBy={missingBy} />
+      ) : null}
+      {assemblies.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="etiqueta-corta text-tinta-secundaria">{tList("T-4927")[6]}</h3>
+          <OccasionList occasions={assemblies} />
+        </div>
+      ) : null}
+    </Block>
+  );
+}
+
+function PeopleBlock({
+  board,
+  evaluations,
+  reviews,
+}: {
+  board: Board | null;
+  evaluations: number;
+  reviews: number;
+}) {
+  const [risk, evaluationsLabel, evidence] = tList("T-4924");
+  const mostAtRisk = (board?.committees ?? [])
+    .filter((row) => atRisk(row) > 0)
+    .sort((a, b) => atRisk(b) - atRisk(a))
     .slice(0, 5);
+  return (
+    <Block id="panorama-gh" title={tList("T-4922")[1]}>
+      <ul className="panorama-cifras">
+        <Cifra
+          label={risk}
+          value={board ? atRisk(board.cards) : 0}
+          href="/admin/permanencia/cumplimiento"
+        />
+        <Cifra
+          label={evaluationsLabel}
+          value={evaluations}
+          href="/admin/permanencia/evaluaciones"
+        />
+        <Cifra label={evidence} value={reviews} href="/admin/gamificacion/revision" />
+      </ul>
+      {mostAtRisk.length > 0 ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+          {mostAtRisk.map((row) => (
+            <li key={row.committeeId} className="flex justify-between gap-3">
+              <span className="font-semibold">{row.committeeName}</span>
+              <span className="tabular-nums">{atRisk(row)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Block>
+  );
+}
+
+function CommitteeBlock({
+  committee,
+  board,
+  upcoming,
+}: {
+  committee: Committee;
+  board: Board | null;
+  upcoming: Occasion[];
+}) {
+  const [members, attendance, risk, next, noNext] = tList("T-4925");
+  const row = board?.committees.find((entry) => entry.committeeId === committee.id);
+  const href = `/admin/comites/${committee.slug}`;
+  return (
+    <Block
+      id={`panorama-comite-${committee.slug}`}
+      title={t("T-4928", { comité: committee.name, rol: tList("T-4922")[2] })}
+    >
+      <ul className="panorama-cifras">
+        <Cifra label={members} value={row?.members ?? 0} href={href} />
+        <Cifra label={attendance} value={pct(row?.attendance ?? null)} />
+        <Cifra label={risk} value={row ? atRisk(row) : 0} href={`${href}/permanencia`} />
+      </ul>
+      <div className="flex flex-col gap-2">
+        <h3 className="etiqueta-corta text-tinta-secundaria">{next}</h3>
+        {upcoming.length === 0 ? (
+          <p className="text-sm text-tinta-secundaria">{noNext}</p>
+        ) : (
+          <OccasionList occasions={upcoming} />
+        )}
+      </div>
+    </Block>
+  );
+}
+
+function CampaignsBlock({
+  campaigns,
+  quota,
+}: {
+  campaigns: Awaited<ReturnType<typeof listActiveCampaigns>>;
+  quota: Awaited<ReturnType<typeof getCampaignQuotaStatus>>;
+}) {
+  const [active, left, noQuota, none] = tList("T-4926");
+  const { daily } = quota;
+  return (
+    <Block id="panorama-comms" title={tList("T-4922")[3]}>
+      <ul className="panorama-cifras">
+        <Cifra label={active} value={campaigns.length} href="/admin/campanas" />
+        <Cifra
+          label={daily ? left : noQuota}
+          value={daily ? Math.max(0, daily.ceiling - daily.sentToday - daily.claimed) : "—"}
+        />
+      </ul>
+      {campaigns.length === 0 ? (
+        <p className="text-sm text-tinta-secundaria">{none}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {campaigns.map((row) => (
+            <li key={row.id}>
+              <Link href={`/admin/campanas/${row.id}`} className="font-semibold">
+                {row.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Block>
+  );
+}
+
+/** Solo para quien tiene algún bloque (`hasPanorama`). */
+export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: Term | null }) {
+  const showBoard = seesBoard(roles);
+  const now = new Date();
+  const within = (days: number) => new Date(now.getTime() + days * DAY_MS);
+  const [board, missing, upcoming, reviews, evaluations, campaigns, quota] = await Promise.all([
+    term ? boardIndicators(term.id, now) : null,
+    term && showBoard ? listCommitteesMissingRequiredRoles(term.id) : [],
+    listOccasionsBetween(now, within(30)),
+    term && roles.isAdmin ? listPendingReviews(term.id) : [],
+    term && roles.isAdmin ? countPendingFor(roles.actor.personId, term.id) : 0,
+    // Las campañas son de ADMIN: la VP de Comunicaciones todavía no tiene acceso propio a ellas.
+    roles.isAdmin ? listActiveCampaigns() : [],
+    roles.isAdmin ? getCampaignQuotaStatus(now) : null,
+  ]);
 
   return (
     <div className="panorama flex flex-col gap-6">
-      {which.board && board ? (
-        <section aria-labelledby="panorama-junta" className="panorama-bloque">
-          <h2 id="panorama-junta" className="panorama-titulo">
-            {juntaTitulo}
-          </h2>
-          <ul className="panorama-cifras">
-            <Cifra label={juntaCifras[0]} value={board.cards.active} href="/admin/junta" />
-            <Cifra label={juntaCifras[1]} value={board.cards.newcomers} />
-            <Cifra label={juntaCifras[2]} value={board.cards.enRiesgo + board.cards.noAlcanza} />
-            <Cifra label={juntaCifras[3]} value={pct(board.cards.meetingAttendance)} />
-          </ul>
-          {board.committees.length > 0 ? (
-            <div className="admin-table-region overflow-x-auto">
-              <table className="admin-data-table w-full text-sm">
-                <caption className="etiqueta-corta text-left text-tinta-secundaria">
-                  {salud}
-                </caption>
-                <thead>
-                  <tr className="text-left">
-                    {[comiteCol, miembrosCol, asistenciaCol, riesgoCol, cargosCol].map((label) => (
-                      <th key={label} scope="col" className="py-2 pr-3 text-xs">
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {board.committees.map((row) => (
-                    <tr key={row.committeeId} className="border-t border-borde">
-                      <td className="py-2 pr-3 font-semibold">{row.committeeName}</td>
-                      <td className="py-2 pr-3 tabular-nums">{row.members}</td>
-                      <td className="py-2 pr-3 tabular-nums">{pct(row.attendance)}</td>
-                      <td className="py-2 pr-3 tabular-nums">{row.enRiesgo + row.noAlcanza}</td>
-                      <td className="py-2 pr-3 tabular-nums">
-                        {missingBy.get(row.committeeId) ?? 0}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-          {assemblies.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              <h3 className="etiqueta-corta text-tinta-secundaria">{proximasAsambleas}</h3>
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                {assemblies.map((row) => (
-                  <li key={row.id}>
-                    <Link href={`/admin/ocasiones/${row.id}`} className="font-semibold">
-                      {row.title}
-                    </Link>{" "}
-                    <span className="text-sm text-tinta-secundaria">
-                      {formatDateTime(row.startsAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </section>
+      {showBoard && board ? (
+        <BoardBlock
+          board={board}
+          missingBy={new Map(missing.map((row) => [row.committee.id, row.missing.length]))}
+          assemblies={upcoming.filter((row) => row.kind === "ASSEMBLY")}
+        />
       ) : null}
-
-      {which.gh ? (
-        <section aria-labelledby="panorama-gh" className="panorama-bloque">
-          <h2 id="panorama-gh" className="panorama-titulo">
-            {ghTitulo}
-          </h2>
-          <ul className="panorama-cifras">
-            <Cifra
-              label={ghRiesgo}
-              value={board ? board.cards.enRiesgo + board.cards.noAlcanza : 0}
-              href="/admin/permanencia/cumplimiento"
-            />
-            <Cifra
-              label={ghEvaluaciones}
-              value={evaluations}
-              href="/admin/permanencia/evaluaciones"
-            />
-            <Cifra
-              label={ghEvidencias}
-              value={reviews.length}
-              href="/admin/gamificacion/revision"
-            />
-          </ul>
-          {atRisk.length > 0 ? (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-              {atRisk.map((row) => (
-                <li key={row.committeeId} className="flex justify-between gap-3">
-                  <span className="font-semibold">{row.committeeName}</span>
-                  <span className="tabular-nums">{row.enRiesgo + row.noAlcanza}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
+      {roles.isAdmin ? (
+        <PeopleBlock board={board} evaluations={evaluations} reviews={reviews.length} />
       ) : null}
-
-      {which.committees.map((item) => {
-        const row = board?.committees.find((entry) => entry.committeeId === item.committee.id);
-        const next = upcoming
-          .filter((entry) => entry.committeeId === item.committee.id)
-          .filter((entry) => entry.startsAt.getTime() - now.getTime() < 14 * DAY_MS)
-          .slice(0, 5);
-        const id = `panorama-comite-${item.committee.slug}`;
-        return (
-          <section key={item.committee.id} aria-labelledby={id} className="panorama-bloque">
-            <h2 id={id} className="panorama-titulo">
-              {t("T-4928", { comité: item.committee.name, rol: comiteTitulo })}
-            </h2>
-            <ul className="panorama-cifras">
-              <Cifra
-                label={comiteMiembros}
-                value={row?.members ?? 0}
-                href={`/admin/comites/${item.committee.slug}`}
-              />
-              <Cifra label={comiteAsistencia} value={pct(row?.attendance ?? null)} />
-              <Cifra
-                label={comiteRiesgo}
-                value={row ? row.enRiesgo + row.noAlcanza : 0}
-                href={`/admin/comites/${item.committee.slug}/permanencia`}
-              />
-            </ul>
-            <div className="flex flex-col gap-2">
-              <h3 className="etiqueta-corta text-tinta-secundaria">{comiteProximas}</h3>
-              {next.length === 0 ? (
-                <p className="text-sm text-tinta-secundaria">{comiteSinProximas}</p>
-              ) : (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                  {next.map((entry) => (
-                    <li key={entry.id}>
-                      <Link href={`/admin/ocasiones/${entry.id}`} className="font-semibold">
-                        {entry.title}
-                      </Link>{" "}
-                      <span className="text-sm text-tinta-secundaria">
-                        {formatDateTime(entry.startsAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-        );
-      })}
-
-      {which.comms ? (
-        <section aria-labelledby="panorama-comms" className="panorama-bloque">
-          <h2 id="panorama-comms" className="panorama-titulo">
-            {commsTitulo}
-          </h2>
-          <ul className="panorama-cifras">
-            <Cifra label={commsCampanas} value={campaigns.length} href="/admin/campanas" />
-            <Cifra
-              label={quota?.daily ? commsCupo : commsSinCupo}
-              value={
-                quota?.daily
-                  ? Math.max(0, quota.daily.ceiling - quota.daily.sentToday - quota.daily.claimed)
-                  : "—"
-              }
-            />
-          </ul>
-          {campaigns.length === 0 ? (
-            <p className="text-sm text-tinta-secundaria">{commsSinCampanas}</p>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
-              {campaigns.map((row) => (
-                <li key={row.id}>
-                  <Link href={`/admin/campanas/${row.id}`} className="font-semibold">
-                    {row.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
+      {directedCommittees(roles).map((committee) => (
+        <CommitteeBlock
+          key={committee.id}
+          committee={committee}
+          board={board}
+          upcoming={upcoming
+            .filter((row) => row.committeeId === committee.id && row.startsAt < within(14))
+            .slice(0, 5)}
+        />
+      ))}
+      {quota ? <CampaignsBlock campaigns={campaigns} quota={quota} /> : null}
     </div>
   );
 }

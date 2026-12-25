@@ -53,7 +53,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/admin/ocasiones/[id]/_ui/CheckInsTable.tsx": [2, 0, 0, 0],
   "src/app/admin/ocasiones/[id]/_ui/ManualCheckIn.tsx": [0, 0, 0, 1],
   "src/app/admin/organizaciones/[id]/page.tsx": [1, 0, 0, 0],
-  "src/app/admin/page.tsx": [1, 0, 0, 0],
+  "src/app/admin/_components/Dashboard.tsx": [1, 0, 0, 0],
   "src/app/admin/permanencia/_ui/reglas.ts": [1, 1, 0, 0],
   "src/app/admin/permanencia/cierre/page.tsx": [2, 1, 0, 0],
   "src/app/admin/permanencia/cumplimiento/page.tsx": [2, 1, 0, 0],
