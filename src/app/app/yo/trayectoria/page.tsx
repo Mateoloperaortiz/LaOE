@@ -20,9 +20,6 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/
   const error = single((await searchParams).error);
   const items = await listTrajectory(actor.personId);
   const [titulo, intro, vacio] = tList("T-4947");
-  const [publicar, despublicar, verPagina, linkedin, publicada] = tList("T-4948");
-  const appUrl = getEnv().APP_URL;
-  const organization = t("T-001");
   const terms = [...new Set(items.map((item) => item.termCode))];
   return (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -40,73 +37,81 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {items
               .filter((item) => item.termCode === term)
-              .map((item) => {
-                const url = item.credential
-                  ? `${appUrl}/verificar/${item.credential.publicId}`
-                  : "";
-                return (
-                  <li
-                    key={`${item.kind}-${item.sourceId}`}
-                    className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="font-semibold">{item.title}</span>
-                      {item.credential ? (
-                        <span className="etiqueta-corta text-tinta-secundaria">{publicada}</span>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {item.credential ? (
-                        <>
-                          <Link
-                            href={`/verificar/${item.credential.publicId}`}
-                            className="boton-secundario min-h-11 px-4 py-2 text-sm"
-                          >
-                            {verPagina}
-                          </Link>
-                          <a
-                            href={linkedInAddUrl({
-                              title: item.title,
-                              organization,
-                              publishedAt: item.credential.publishedAt,
-                              url,
-                              certId: item.credential.publicId,
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="boton-primario min-h-11 px-4 py-2 text-sm"
-                          >
-                            {linkedin}
-                          </a>
-                          <ActionForm action={revokeAction}>
-                            <input type="hidden" name="publicId" value={item.credential.publicId} />
-                            <AdminSubmitButton
-                              type="submit"
-                              className="boton-secundario min-h-11 px-4 py-2 text-sm"
-                            >
-                              {despublicar}
-                            </AdminSubmitButton>
-                          </ActionForm>
-                        </>
-                      ) : (
-                        <ActionForm action={publishAction}>
-                          <input type="hidden" name="kind" value={item.kind} />
-                          <input type="hidden" name="sourceId" value={item.sourceId} />
-                          <AdminSubmitButton
-                            type="submit"
-                            className="boton-primario min-h-11 px-4 py-2 text-sm"
-                          >
-                            {publicar}
-                          </AdminSubmitButton>
-                        </ActionForm>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
+              .map((item) => (
+                <TrajectoryEntry key={`${item.kind}-${item.sourceId}`} item={item} />
+              ))}
           </ul>
         </section>
       ))}
     </div>
+  );
+}
+
+type Trajectory = Awaited<ReturnType<typeof listTrajectory>>[number];
+
+function TrajectoryEntry({ item }: { item: Trajectory }) {
+  const [publicar, , , , publicada] = tList("T-4948");
+  return (
+    <li className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold">{item.title}</span>
+        {item.credential ? (
+          <span className="etiqueta-corta text-tinta-secundaria">{publicada}</span>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {item.credential ? (
+          <PublishedActions title={item.title} credential={item.credential} />
+        ) : (
+          <ActionForm action={publishAction}>
+            <input type="hidden" name="kind" value={item.kind} />
+            <input type="hidden" name="sourceId" value={item.sourceId} />
+            <AdminSubmitButton type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
+              {publicar}
+            </AdminSubmitButton>
+          </ActionForm>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function PublishedActions({
+  title,
+  credential,
+}: {
+  title: string;
+  credential: NonNullable<Trajectory["credential"]>;
+}) {
+  const [, despublicar, verPagina, linkedin] = tList("T-4948");
+  return (
+    <>
+      <Link
+        href={`/verificar/${credential.publicId}`}
+        className="boton-secundario min-h-11 px-4 py-2 text-sm"
+      >
+        {verPagina}
+      </Link>
+      <a
+        href={linkedInAddUrl({
+          title,
+          organization: t("T-001"),
+          publishedAt: credential.publishedAt,
+          url: `${getEnv().APP_URL}/verificar/${credential.publicId}`,
+          certId: credential.publicId,
+        })}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="boton-primario min-h-11 px-4 py-2 text-sm"
+      >
+        {linkedin}
+      </a>
+      <ActionForm action={revokeAction}>
+        <input type="hidden" name="publicId" value={credential.publicId} />
+        <AdminSubmitButton type="submit" className="boton-secundario min-h-11 px-4 py-2 text-sm">
+          {despublicar}
+        </AdminSubmitButton>
+      </ActionForm>
+    </>
   );
 }

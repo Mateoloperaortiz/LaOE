@@ -2,15 +2,13 @@ import type { Metadata } from "next";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
-import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
-import { AppLink as Link } from "@/shared/ui/AppLink";
-import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { Vacio } from "../_ui/Vacio";
+import { RequestCard } from "./_ui/RequestCard";
+import { RequestMenu } from "./_ui/RequestMenu";
 import { requestTypes } from "./form-state";
 import { requestOptions } from "./options";
-import { RequestForm, RequestResult, WithdrawRequest } from "./RequestForm";
+import { RequestForm, RequestResult } from "./RequestForm";
 
 export const metadata: Metadata = { title: t("T-138") };
 
@@ -25,8 +23,11 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
   const kindLabels = tList("T-894");
   const isActive = membership?.status === "ACTIVE";
   const mineIds = new Set(mine.committees.map((row) => row.committeeId));
+  // Se puede tener más de una excusa en revisión; de los demás trámites, uno a la vez.
   const pending = new Set(
-    requests.filter((row) => row.status === "PENDING").map((row) => row.kind),
+    requests
+      .filter((row) => row.status === "PENDING" && row.kind !== "EXCUSE")
+      .map((row) => row.kind),
   );
   // Conservar el contexto del historial al abrir, cambiar y cerrar el trámite.
   function href(extra: Record<string, string> = {}, section = ""): string {
@@ -95,57 +96,31 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
 
       {!isActive ? (
         <Vacio texto={t("T-892")} />
-      ) : activeOption && selected ? (
+      ) : activeOption ? (
         <RequestForm
-          key={selected}
-          kind={selected}
+          key={activeOption.kind}
+          kind={activeOption.kind}
           title={activeOption.title}
           explanation={activeOption.explanation}
-          currentCommittees={mine.committees.map((row) => ({
-            id: row.committeeId,
-            name: row.committeeName,
-          }))}
-          otherCommittees={committees
-            .filter((committee) => !mineIds.has(committee.id))
-            .map((committee) => ({ id: committee.id, name: committee.name }))}
-          occasions={occasionOptions}
-          initialOccasionId={initialOccasionId}
-          causes={causeOptions}
-          policyReady={policy.ready}
-          policyNotice={!policy.ready ? <PrivacyPolicyNotice /> : null}
-          existingPending={selected !== "EXCUSE" && pending.has(selected)}
-          pendingLabel={t("T-891", { tipo: activeOption.label })}
+          committees={{
+            current: mine.committees.map((row) => ({
+              id: row.committeeId,
+              name: row.committeeName,
+            })),
+            other: committees
+              .filter((committee) => !mineIds.has(committee.id))
+              .map((committee) => ({ id: committee.id, name: committee.name })),
+          }}
+          excuse={{ occasions: occasionOptions, initialOccasionId, causes: causeOptions }}
+          policyNotice={policy.ready ? null : <PrivacyPolicyNotice />}
+          pendingNotice={
+            pending.has(activeOption.kind) ? t("T-891", { tipo: activeOption.label }) : null
+          }
           closeHref={href()}
           successHref={href({ enviada: "1" }, "solicitudes")}
         />
       ) : (
-        <section aria-labelledby="new-request" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <h2 id="new-request" className="text-2xl">
-              {t("T-1580")}
-            </h2>
-          </div>
-          <ul className="member-row-list list-none rounded-tarjeta bg-superficie p-1 sombra-flota">
-            {options.map((option) => (
-              <li key={option.type} className="min-w-0">
-                <Link
-                  href={href({ tipo: option.type })}
-                  className="flex min-h-14 items-center justify-between gap-3 rounded-control px-4 py-3 text-titulo no-underline hover:bg-relleno"
-                >
-                  <span className="flex flex-col gap-1">
-                    <span className="font-semibold">{option.title}</span>
-                    {option.kind !== "EXCUSE" && pending.has(option.kind) ? (
-                      <span className="text-sm text-tinta-suave">
-                        {t("T-891", { tipo: option.label })}
-                      </span>
-                    ) : null}
-                  </span>
-                  <ChevronRightIcon size={18} className="shrink-0 text-tinta-secundaria" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <RequestMenu options={options} pending={pending} href={href} />
       )}
 
       <section id="solicitudes" aria-labelledby="mis-solicitudes" className="flex flex-col gap-4">
@@ -160,55 +135,11 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
         ) : (
           <ul className="flex list-none flex-col gap-3 p-0">
             {requests.map((row) => (
-              <li
+              <RequestCard
                 key={row.id}
-                className="flex flex-col gap-3 rounded-2xl border border-borde bg-fondo p-4"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{row.kindLabel}</span>
-                  <Insignia
-                    fondo={
-                      row.status === "APPROVED"
-                        ? "amarillo"
-                        : row.status === "REJECTED"
-                          ? "naranja"
-                          : row.status === "PENDING"
-                            ? "sky"
-                            : "paper"
-                    }
-                  >
-                    {row.statusLabel}
-                  </Insignia>
-                  <time dateTime={row.createdAt.toISOString()} className="text-sm text-tinta-suave">
-                    {formatDateTime(row.createdAt)}
-                  </time>
-                </div>
-                <p className="whitespace-pre-wrap break-words text-sm">{row.detail}</p>
-                {typeof row.payload.reason === "string" ? (
-                  <p className="whitespace-pre-wrap break-words text-sm">
-                    <span className="font-semibold">{t("T-434")}: </span>
-                    {row.payload.reason}
-                  </p>
-                ) : null}
-                {row.status === "APPROVED" ? (
-                  <p className="text-sm font-semibold">
-                    <span className="text-tinta-suave">{t("T-895")}: </span>
-                    {t("T-141", { tipo: row.kindLabel })}
-                  </p>
-                ) : null}
-                {row.status === "REJECTED" ? (
-                  <p className="break-words text-sm font-semibold">
-                    <span className="text-tinta-suave">{t("T-895")}: </span>
-                    {t("T-142", { tipo: row.kindLabel, motivo: row.reason ?? "" })}
-                  </p>
-                ) : null}
-                {row.status === "PENDING" ? (
-                  <WithdrawRequest
-                    requestId={row.id}
-                    successHref={href({ retirada: "1" }, "solicitudes")}
-                  />
-                ) : null}
-              </li>
+                request={row}
+                withdrawnHref={href({ retirada: "1" }, "solicitudes")}
+              />
             ))}
           </ul>
         )}

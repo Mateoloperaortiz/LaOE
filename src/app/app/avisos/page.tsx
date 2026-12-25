@@ -25,7 +25,7 @@ export default async function InboxPage({ searchParams }: PageProps<"/app/avisos
   const items = await listInbox(actor.personId, filter);
   const [title, description] = tList("T-4884");
   const filters = tLabels("T-4886", INBOX_FILTER_KEYS);
-  const [allLabel, markAll, unreadLabel] = tList("T-4887");
+  const [allLabel, markAll] = tList("T-4887");
   const [emptyTitle, emptyText] = tList("T-4888");
   return (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -68,38 +68,46 @@ export default async function InboxPage({ searchParams }: PageProps<"/app/avisos
         <ul className="flex list-none flex-col gap-2 p-0">
           {items.map((item) => (
             <li key={item.id} id={`aviso-${item.id}`}>
-              <ActionForm action={openInboxItemAction}>
-                <input type="hidden" name="id" value={item.id} />
-                <button
-                  type="submit"
-                  className="flex w-full flex-col items-start gap-1 rounded-tarjeta border border-superficie-borde bg-superficie p-4 text-left sombra-flota hover:bg-relleno"
-                >
-                  <span className="flex w-full items-start justify-between gap-3">
-                    <span className={item.readAt ? "text-titulo" : "font-semibold text-titulo"}>
-                      {item.readAt ? null : <span className="sr-only">{unreadLabel}: </span>}
-                      {item.title}
-                    </span>
-                    {item.readAt ? null : (
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 size-2 shrink-0 rounded-full bg-accion"
-                      />
-                    )}
-                  </span>
-                  {item.body ? (
-                    <span className="line-clamp-3 text-secundario text-tinta-secundaria">
-                      {item.body}
-                    </span>
-                  ) : null}
-                  <span className="text-[0.75rem] text-tinta-secundaria">
-                    {filters[kindFilter(item.kind)]} · {formatDateTime(item.createdAt)}
-                  </span>
-                </button>
-              </ActionForm>
+              <InboxEntry item={item} kindLabel={filters[kindFilter(item.kind)]} />
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+function InboxEntry({
+  item,
+  kindLabel,
+}: {
+  item: Awaited<ReturnType<typeof listInbox>>[number];
+  kindLabel: string;
+}) {
+  const [, , unreadLabel] = tList("T-4887");
+  return (
+    <ActionForm action={openInboxItemAction}>
+      <input type="hidden" name="id" value={item.id} />
+      <button
+        type="submit"
+        className="flex w-full flex-col items-start gap-1 rounded-tarjeta border border-superficie-borde bg-superficie p-4 text-left sombra-flota hover:bg-relleno"
+      >
+        <span className="flex w-full items-start justify-between gap-3">
+          <span className={item.readAt ? "text-titulo" : "font-semibold text-titulo"}>
+            {item.readAt ? null : <span className="sr-only">{unreadLabel}: </span>}
+            {item.title}
+          </span>
+          {item.readAt ? null : (
+            <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-accion" />
+          )}
+        </span>
+        {item.body ? (
+          <span className="line-clamp-3 text-secundario text-tinta-secundaria">{item.body}</span>
+        ) : null}
+        <span className="text-[0.75rem] text-tinta-secundaria">
+          {kindLabel} · {formatDateTime(item.createdAt)}
+        </span>
+      </button>
+    </ActionForm>
   );
 }

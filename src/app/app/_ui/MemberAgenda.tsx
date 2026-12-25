@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { MemberEdition } from "@/modules/events";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
 import { OCCASION_CATEGORIES, type OccasionRow, windowState } from "@/modules/participation";
@@ -47,7 +48,7 @@ export function agendaItems(occasions: OccasionRow[], editions: MemberEdition[])
   ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 }
 
-export async function MemberAgenda({
+export function MemberAgenda({
   items,
   personId,
   preview = false,
@@ -69,128 +70,174 @@ export async function MemberAgenda({
         </Link>
       </div>
     );
-  const now = new Date();
   return (
     <ul className="member-agenda-list">
-      {
-        await Promise.all(
-          items.map(async (item) => {
-            const open = item.occasion && windowState(item.occasion, now) === "OPEN";
-            const registration =
-              !preview && participationAllowed && item.edition
-                ? await findOpenRegistrationForm(item.edition.id, now)
-                : null;
-            const registered =
-              registration && item.edition ? await isRegistered(item.edition.id, personId) : false;
-            const summary = (
-              <>
-                <span>
-                  <small>{item.label}</small>
-                  {item.occasion ? (
-                    <span>
-                      <Insignia fondo={open ? "amarillo" : "sky"}>
-                        {open ? t("T-553") : t("T-554")}
-                      </Insignia>
-                    </span>
-                  ) : null}
-                  <strong>{item.title}</strong>
-                  <small>
-                    {formatDateRange(item.startsAt, item.endsAt)}
-                    {item.location ? ` · ${item.location}` : ""}
-                  </small>
-                </span>
-                {preview ? <ArrowUpRightIcon /> : <PlusIcon />}
-              </>
-            );
-            return (
-              <li key={item.key} className="member-agenda-item">
-                {preview ? (
-                  <>
-                    <Link
-                      href={`/app/agenda?actividad=${item.key}#${item.key}`}
-                      className="member-agenda-summary"
-                    >
-                      {summary}
-                    </Link>
-                    {open && participationAllowed ? (
-                      <div className="member-agenda-preview-action">
-                        <Link href={`/a/${item.occasion.publicId}`} className="boton-calido">
-                          {t("T-1670")}
-                        </Link>
-                      </div>
-                    ) : null}
-                  </>
+      {items.map((item) => (
+        <li key={item.key} className="member-agenda-item">
+          {preview ? (
+            <Preview item={item} participationAllowed={participationAllowed} />
+          ) : (
+            <details id={item.key} open={selected === item.key}>
+              <summary className="member-agenda-summary">
+                <Summary item={item} icon={<PlusIcon />} />
+              </summary>
+              <div className="member-agenda-details">
+                {item.occasion ? (
+                  <OccasionDetails
+                    occasion={item.occasion}
+                    participationAllowed={participationAllowed}
+                  />
                 ) : (
-                  <details id={item.key} open={selected === item.key}>
-                    <summary className="member-agenda-summary">{summary}</summary>
-                    <div className="member-agenda-details">
-                      {item.occasion?.kind === "ASSEMBLY" ? (
-                        <span>
-                          <Insignia fondo="naranja">{t("T-556")}</Insignia>
-                        </span>
-                      ) : null}
-                      {item.edition?.audience === "MEMBERS" ? (
-                        <span>
-                          <Insignia fondo="sky">{t("T-380")}</Insignia>
-                        </span>
-                      ) : null}
-                      {item.description.trim() ? <Markdown source={item.description} /> : null}
-                      {item.occasion ? (
-                        <p className="text-sm text-tinta-suave">
-                          {t("T-1684")}:{" "}
-                          {formatDateRange(
-                            item.occasion.checkInOpensAt,
-                            item.occasion.checkInClosesAt,
-                          )}
-                        </p>
-                      ) : null}
-                      {item.occasion && !open ? (
-                        <p className="text-sm">
-                          {t("T-1671", { fecha: formatDateTime(item.occasion.checkInOpensAt) })}
-                        </p>
-                      ) : null}
-                      <div className="member-agenda-actions">
-                        {open && participationAllowed ? (
-                          <Link href={`/a/${item.occasion.publicId}`} className="boton-calido">
-                            {t("T-1670")}
-                          </Link>
-                        ) : null}
-                        {registration ? (
-                          registered ? (
-                            <p className="font-semibold">{t("T-869")}</p>
-                          ) : (
-                            <Link href={`/f/${registration.slug}`} className="boton-calido">
-                              {t("T-019")}
-                            </Link>
-                          )
-                        ) : null}
-                        {participationAllowed && item.edition?.registrationUrl ? (
-                          <a
-                            href={item.edition.registrationUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="boton-calido"
-                          >
-                            {t("T-020")}
-                          </a>
-                        ) : null}
-                        {item.edition?.audience === "PUBLIC" ? (
-                          <Link
-                            href={`/eventos/${item.edition.event.slug}/${item.edition.slug}`}
-                            className="boton-secundario"
-                          >
-                            {t("T-1685")}
-                          </Link>
-                        ) : null}
-                      </div>
-                    </div>
-                  </details>
+                  <EditionDetails
+                    edition={item.edition}
+                    personId={personId}
+                    participationAllowed={participationAllowed}
+                  />
                 )}
-              </li>
-            );
-          }),
-        )
-      }
+              </div>
+            </details>
+          )}
+        </li>
+      ))}
     </ul>
+  );
+}
+
+const isOpen = (occasion: OccasionRow) => windowState(occasion, new Date()) === "OPEN";
+
+function Summary({ item, icon }: { item: AgendaItem; icon: ReactNode }) {
+  const open = item.occasion && isOpen(item.occasion);
+  return (
+    <>
+      <span>
+        <small>{item.label}</small>
+        {item.occasion ? (
+          <span>
+            <Insignia fondo={open ? "amarillo" : "sky"}>{open ? t("T-553") : t("T-554")}</Insignia>
+          </span>
+        ) : null}
+        <strong>{item.title}</strong>
+        <small>
+          {formatDateRange(item.startsAt, item.endsAt)}
+          {item.location ? ` · ${item.location}` : ""}
+        </small>
+      </span>
+      {icon}
+    </>
+  );
+}
+
+function CheckInLink({ occasion }: { occasion: OccasionRow }) {
+  return (
+    <Link href={`/a/${occasion.publicId}`} className="boton-calido">
+      {t("T-1670")}
+    </Link>
+  );
+}
+
+function Preview({
+  item,
+  participationAllowed,
+}: {
+  item: AgendaItem;
+  participationAllowed: boolean;
+}) {
+  return (
+    <>
+      <Link
+        href={`/app/agenda?actividad=${item.key}#${item.key}`}
+        className="member-agenda-summary"
+      >
+        <Summary item={item} icon={<ArrowUpRightIcon />} />
+      </Link>
+      {item.occasion && participationAllowed && isOpen(item.occasion) ? (
+        <div className="member-agenda-preview-action">
+          <CheckInLink occasion={item.occasion} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function OccasionDetails({
+  occasion,
+  participationAllowed,
+}: {
+  occasion: OccasionRow;
+  participationAllowed: boolean;
+}) {
+  const open = isOpen(occasion);
+  return (
+    <>
+      {occasion.kind === "ASSEMBLY" ? (
+        <span>
+          <Insignia fondo="naranja">{t("T-556")}</Insignia>
+        </span>
+      ) : null}
+      {occasion.description.trim() ? <Markdown source={occasion.description} /> : null}
+      <p className="text-sm text-tinta-suave">
+        {t("T-1684")}: {formatDateRange(occasion.checkInOpensAt, occasion.checkInClosesAt)}
+      </p>
+      {open ? null : (
+        <p className="text-sm">{t("T-1671", { fecha: formatDateTime(occasion.checkInOpensAt) })}</p>
+      )}
+      <div className="member-agenda-actions">
+        {open && participationAllowed ? <CheckInLink occasion={occasion} /> : null}
+      </div>
+    </>
+  );
+}
+
+function EditionDetails({
+  edition,
+  personId,
+  participationAllowed,
+}: {
+  edition: MemberEdition;
+  personId: string;
+  participationAllowed: boolean;
+}) {
+  return (
+    <>
+      {edition.audience === "MEMBERS" ? (
+        <span>
+          <Insignia fondo="sky">{t("T-380")}</Insignia>
+        </span>
+      ) : null}
+      {edition.description.trim() ? <Markdown source={edition.description} /> : null}
+      <div className="member-agenda-actions">
+        {participationAllowed ? <Registration editionId={edition.id} personId={personId} /> : null}
+        {participationAllowed && edition.registrationUrl ? (
+          <a
+            href={edition.registrationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="boton-calido"
+          >
+            {t("T-020")}
+          </a>
+        ) : null}
+        {edition.audience === "PUBLIC" ? (
+          <Link
+            href={`/eventos/${edition.event.slug}/${edition.slug}`}
+            className="boton-secundario"
+          >
+            {t("T-1685")}
+          </Link>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+async function Registration({ editionId, personId }: { editionId: string; personId: string }) {
+  const form = await findOpenRegistrationForm(editionId, new Date());
+  if (!form) return null;
+  return (await isRegistered(editionId, personId)) ? (
+    <p className="font-semibold">{t("T-869")}</p>
+  ) : (
+    <Link href={`/f/${form.slug}`} className="boton-calido">
+      {t("T-019")}
+    </Link>
   );
 }

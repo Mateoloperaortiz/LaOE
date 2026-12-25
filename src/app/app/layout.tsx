@@ -18,7 +18,7 @@ import { QrcodeIcon } from "@/shared/ui/icons/QrcodeIcon";
 import { UserFilledIcon } from "@/shared/ui/icons/UserFilledIcon";
 import { UserIcon } from "@/shared/ui/icons/UserIcon";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
-import { MemberShell } from "./_ui/MemberShell";
+import { MemberShell, type Tab } from "./_ui/MemberShell";
 import "./member.css";
 
 // Lo que «Yo» recoge (ADR-160): en esas rutas, la pestaña activa es «Yo».
@@ -50,35 +50,45 @@ const YO_ROUTES = [
 // Lado de los iconos de la barra: no acompañan a una línea de texto, van sobre ella (ADR-076).
 const TAB_ICON = 22;
 
-/** La barra de un egresado (ADR-184): su red, sus oportunidades, sus ahijados y lo suyo. */
-function alumniTabs() {
-  const [red, oportunidades, padrinos, tu] = tList("T-5008");
+function tab(
+  href: string,
+  label: string,
+  [Icon, IconActive]: [typeof HomeIcon, typeof HomeIcon],
+  extra: Pick<Tab, "also" | "central"> = {},
+): Tab {
+  return {
+    href,
+    label,
+    icon: <Icon size={TAB_ICON} />,
+    iconActive: <IconActive size={TAB_ICON} />,
+    ...extra,
+  };
+}
+
+function memberTabs(): Tab[] {
+  const [today, agenda, attendance, games, me] = tList("T-5052");
   return [
-    {
-      href: "/app/egresados",
-      label: red,
-      icon: <UsersGroupIcon size={TAB_ICON} />,
-      iconActive: <UsersGroupIcon size={TAB_ICON} />,
-    },
-    {
-      href: "/app/oportunidades",
-      label: oportunidades,
-      icon: <BriefcaseIcon size={TAB_ICON} />,
-      iconActive: <BriefcaseIcon size={TAB_ICON} />,
-    },
-    {
-      href: "/app/padrinos",
-      label: padrinos,
-      icon: <HeartHandshakeIcon size={TAB_ICON} />,
-      iconActive: <HeartHandshakeIcon size={TAB_ICON} />,
-    },
-    {
-      href: "/app/ajustes",
-      label: tu,
-      icon: <UserIcon size={TAB_ICON} />,
-      iconActive: <UserFilledIcon size={TAB_ICON} />,
+    tab("/app", today, [HomeIcon, HomeFilledIcon], { also: ["/app/cartelera", "/app/avisos"] }),
+    tab("/app/agenda", agenda, [CalendarEventIcon, CalendarEventFilledIcon]),
+    tab("/app/asistencia", attendance, [QrcodeIcon, QrcodeIcon], {
+      also: ["/app/carnet"],
+      central: true,
+    }),
+    tab("/app/juegos", games, [DeviceGamepad2Icon, DeviceGamepad2FilledIcon]),
+    tab("/app/yo", me, [UserIcon, UserFilledIcon], { also: YO_ROUTES }),
+  ];
+}
+
+/** La barra de un egresado (ADR-184): su red, sus oportunidades, sus ahijados y lo suyo. */
+function alumniTabs(): Tab[] {
+  const [network, opportunities, mentees, me] = tList("T-5008");
+  return [
+    tab("/app/egresados", network, [UsersGroupIcon, UsersGroupIcon]),
+    tab("/app/oportunidades", opportunities, [BriefcaseIcon, BriefcaseIcon]),
+    tab("/app/padrinos", mentees, [HeartHandshakeIcon, HeartHandshakeIcon]),
+    tab("/app/ajustes", me, [UserIcon, UserFilledIcon], {
       also: ["/app/yo/trayectoria", "/app/avisos"],
-    },
+    }),
   ];
 }
 
@@ -94,56 +104,15 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     listSubscriptionsFor(actor.personId),
     adminAreaRoles(actor),
   ]);
-  const [temaOscuro, temaClaro] = tList("T-034");
-  const [hoy, agenda, asistencia, juegos, yo] = tList("T-5052");
   const [welcomeTitle, welcomeText, welcomeButton] = tList("T-5058");
   return (
     <>
       <PwaRegistrar endpointsKey={devices.map((item) => item.endpoint).join("\n")} />
       <MemberShell
         canAccessAdmin={actor.access === "MEMBER" && roles.any}
-        tabs={
-          actor.access === "ALUMNI"
-            ? alumniTabs()
-            : [
-                {
-                  href: "/app",
-                  label: hoy,
-                  also: ["/app/cartelera", "/app/avisos"],
-                  icon: <HomeIcon size={TAB_ICON} />,
-                  iconActive: <HomeFilledIcon size={TAB_ICON} />,
-                },
-                {
-                  href: "/app/agenda",
-                  label: agenda,
-                  icon: <CalendarEventIcon size={TAB_ICON} />,
-                  iconActive: <CalendarEventFilledIcon size={TAB_ICON} />,
-                },
-                {
-                  href: "/app/asistencia",
-                  label: asistencia,
-                  icon: <QrcodeIcon size={TAB_ICON} />,
-                  iconActive: <QrcodeIcon size={TAB_ICON} />,
-                  also: ["/app/carnet"],
-                  central: true,
-                },
-                {
-                  href: "/app/juegos",
-                  label: juegos,
-                  icon: <DeviceGamepad2Icon size={TAB_ICON} />,
-                  iconActive: <DeviceGamepad2FilledIcon size={TAB_ICON} />,
-                },
-                {
-                  href: "/app/yo",
-                  label: yo,
-                  icon: <UserIcon size={TAB_ICON} />,
-                  iconActive: <UserFilledIcon size={TAB_ICON} />,
-                  also: YO_ROUTES,
-                },
-              ]
-        }
+        tabs={actor.access === "ALUMNI" ? alumniTabs() : memberTabs()}
         welcome={{ title: welcomeTitle, text: welcomeText, button: welcomeButton }}
-        theme={<ThemeToggle etiquetas={[temaOscuro, temaClaro]} />}
+        theme={<ThemeToggle etiquetas={tList("T-034")} />}
       >
         {actor.membershipStatus === "ON_LEAVE" ? (
           <output className="mb-6 block rounded-xl border border-borde bg-fondo-suave p-4">

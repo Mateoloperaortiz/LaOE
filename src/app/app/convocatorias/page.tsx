@@ -4,16 +4,32 @@ import { CALL_ENTRY_STATUSES, getCall, listMyEntries, listOpenCalls } from "@/mo
 import { requireActor } from "@/modules/identity";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
-import { BarraTitulo, Cartel, Insignia, SelloOE } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
-import { AppLink as Link } from "@/shared/ui/AppLink";
+import { BarraTitulo, Insignia, SelloOE } from "@/shared/brand";
+import { t, tLabels } from "@/shared/copy";
 import { Vacio } from "../_ui/Vacio";
-
-// Convocatorias en Mi OE (06-mapa-del-sitio.md, ADR-037): las abiertas del semestre con cupo y
-// cierre, "Me apunto" y mis inscripciones con su estado.
+import { OpenCall } from "./_ui/OpenCall";
 
 export const metadata: Metadata = { title: t("T-144") };
+
+const STATUS_BACKGROUND = {
+  APPLIED: "sky",
+  ACCEPTED: "amarillo",
+  WAITLISTED: "paper",
+  REJECTED: "naranja",
+} as const satisfies Record<(typeof CALL_ENTRY_STATUSES)[number], string>;
+
+function appliedMessage(status: string, group: string): string | null {
+  switch (status) {
+    case "ACCEPTED":
+      return t("T-148", { grupo: group });
+    case "WAITLISTED":
+      return t("T-147");
+    case "APPLIED":
+      return t("T-901", { grupo: group });
+    default:
+      return null;
+  }
+}
 
 export default async function ConvocatoriasPage({ searchParams }: PageProps<"/app/convocatorias">) {
   const actor = await requireActor("/app/convocatorias");
@@ -32,26 +48,18 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
   ]);
   const justApplied = inscrita && convocatoriaId ? await getCall(convocatoriaId) : null;
   const entryLabels = tLabels("T-899", CALL_ENTRY_STATUSES);
-  const [porOrden, manual] = tList("T-905");
   const appliedIds = new Set(mine.map((entry) => entry.callId));
   const groupName = (id: string) => groups.get(id)?.name ?? "";
-  const mensaje =
-    justApplied && inscrita === "ACCEPTED"
-      ? t("T-148", { grupo: groupName(justApplied.groupId) })
-      : justApplied && inscrita === "WAITLISTED"
-        ? t("T-147")
-        : justApplied && inscrita === "APPLIED"
-          ? t("T-901", { grupo: groupName(justApplied.groupId) })
-          : null;
+  const message = justApplied ? appliedMessage(inscrita, groupName(justApplied.groupId)) : null;
 
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-144")}</h1>
         <p className="max-w-prose text-lg">{t("T-145")}</p>
-        {mensaje ? (
+        {message ? (
           <output className="flex flex-wrap items-center gap-3 rounded-xl border border-borde bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
-            {mensaje}
+            {message}
             {inscrita === "ACCEPTED" ? <SelloOE tamano="sm" /> : null}
           </output>
         ) : null}
@@ -65,43 +73,19 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
           <Vacio texto={t("T-896")} />
         ) : (
           <ul className="grid list-none gap-4 p-0 md:grid-cols-2">
-            {open.map((call) => {
-              const already = appliedIds.has(call.id);
-              const inGroup = myGroups.includes(call.groupId);
-              return (
-                <li key={call.id}>
-                  <Cartel
-                    variante="navy"
-                    titulo={call.title}
-                    eyebrow={groupName(call.groupId)}
-                    nivel="h3"
-                  >
-                    <p className="text-sm">
-                      {call.capacity !== null
-                        ? t("T-897", { cupo: call.capacity, fecha: formatDate(call.closesAt) })
-                        : t("T-898", { fecha: formatDate(call.closesAt) })}
-                    </p>
-                    <p className="text-sm">{call.selection === "FIRST_COME" ? porOrden : manual}</p>
-                    {actor.membershipStatus === "ON_LEAVE" ? (
-                      <p className="text-sm">{t("T-2041")}</p>
-                    ) : inGroup ? (
-                      <p className="text-sm font-semibold">
-                        {t("T-900", { grupo: groupName(call.groupId) })}
-                      </p>
-                    ) : already ? (
-                      <p className="text-sm font-semibold">{t("T-903")}</p>
-                    ) : (
-                      <Link
-                        href={`/app/convocatorias/${call.id}`}
-                        className="boton-calido mt-2 self-start"
-                      >
-                        {t("T-146")}
-                      </Link>
-                    )}
-                  </Cartel>
-                </li>
-              );
-            })}
+            {open.map((call) => (
+              <li key={call.id}>
+                <OpenCall
+                  call={call}
+                  group={groupName(call.groupId)}
+                  standing={{
+                    onLeave: actor.membershipStatus === "ON_LEAVE",
+                    inGroup: myGroups.includes(call.groupId),
+                    applied: appliedIds.has(call.id),
+                  }}
+                />
+              </li>
+            ))}
           </ul>
         )}
       </section>
@@ -118,17 +102,7 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
               <li key={entry.id} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="font-semibold">{entry.callTitle}</span>
                 <span className="text-tinta-suave">{groupName(entry.groupId)}</span>
-                <Insignia
-                  fondo={
-                    entry.status === "ACCEPTED"
-                      ? "amarillo"
-                      : entry.status === "REJECTED"
-                        ? "naranja"
-                        : entry.status === "WAITLISTED"
-                          ? "paper"
-                          : "sky"
-                  }
-                >
+                <Insignia fondo={STATUS_BACKGROUND[entry.status]}>
                   {entryLabels[entry.status] ?? entry.status}
                 </Insignia>
                 {entry.status === "REJECTED" ? (

@@ -8,13 +8,10 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
 import { NewBarWelcome } from "./NewBarWelcome";
 
-// El marco de Mi OE (ADR-160, con el aspecto de ADR-163; rama feat/rediseno): la barra es Hoy ·
-// Agenda · Asistencia · Juegos · Yo. Asistencia es el botón central y el único naranja del área.
-// Desde 1024 px la barra va arriba; por debajo, abajo, al alcance del pulgar. «Más» se fue: lo suyo
-// vive en «Yo». El layout de servidor entrega cada pestaña con sus iconos ya renderizados (ADR-076)
-// y las rutas que la marcan activa.
+// El marco de Mi OE (ADR-160). Desde 1024 px la barra va arriba; por debajo, abajo, al alcance del
+// pulgar. El layout de servidor entrega cada pestaña con sus iconos ya renderizados (ADR-076).
 
-type Tab = {
+export type Tab = {
   href: string;
   label: string;
   icon: ReactNode;

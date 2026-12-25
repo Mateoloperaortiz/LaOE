@@ -17,54 +17,55 @@ import { saveEditionHandoverAs } from "@/modules/permanence";
 const BACK = "/app/yo/empalme";
 const ref = z.object({ committeeId: z.string().min(1), roleCode: z.string().min(1) });
 
+type ActorContext = Awaited<ReturnType<typeof actorContext>>;
+
 async function run(
-  formData: FormData,
-  command: (actor: Awaited<ReturnType<typeof actorContext>>) => Promise<void>,
-) {
+  command: (actor: ActorContext) => Promise<unknown>,
+  { errorAnchor, done }: { errorAnchor: string; done: string },
+): Promise<never> {
   const actor = await getMemberActor();
   if (!actor) redirect(`/ingresar?next=${encodeURIComponent(BACK)}`);
   try {
     await command(await actorContext(actor));
   } catch (error) {
-    redirect(
-      `${BACK}?error=${encodeURIComponent(rejectionMessage(error))}#${formData.get("committeeId")}`,
-    );
+    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}#${errorAnchor}`);
   }
   revalidatePath(BACK);
-  redirect(`${BACK}?guardado=1`);
+  redirect(`${BACK}?${done}`);
+}
+
+function handoverRef(formData: FormData) {
+  return ref.parse({
+    committeeId: formData.get("committeeId"),
+    roleCode: formData.get("roleCode"),
+  });
 }
 
 export async function saveHandoverAction(formData: FormData): Promise<void> {
-  const input = ref.parse({
-    committeeId: formData.get("committeeId"),
-    roleCode: formData.get("roleCode"),
+  const input = { ...handoverRef(formData), body: formRaw(formData, "body") };
+  await run((actor) => saveHandoverAs(actor, input), {
+    errorAnchor: input.committeeId,
+    done: "guardado=1",
   });
-  const body = formRaw(formData, "body");
-  await run(formData, (actor) => saveHandoverAs(actor, { ...input, body }));
 }
 
 export async function verifyHandoverAction(formData: FormData): Promise<void> {
-  const input = ref.parse({
-    committeeId: formData.get("committeeId"),
-    roleCode: formData.get("roleCode"),
+  const input = handoverRef(formData);
+  await run((actor) => verifyHandoverAs(actor, input), {
+    errorAnchor: input.committeeId,
+    done: "guardado=1",
   });
-  await run(formData, (actor) => verifyHandoverAs(actor, input));
 }
 
 /** El empalme de un cargo en la mesa de un macroevento (ADR-197). */
 export async function saveEditionHandoverAction(formData: FormData): Promise<void> {
-  const actor = await getMemberActor();
-  if (!actor) redirect(`/ingresar?next=${encodeURIComponent(BACK)}`);
-  const editionId = String(formData.get("editionId") ?? "");
-  try {
-    await saveEditionHandoverAs(await actorContext(actor), {
-      editionId,
-      roleCode: String(formData.get("roleCode") ?? ""),
-      answers: formData.getAll("answers").map((value) => String(value)),
-    });
-  } catch (error) {
-    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}#empalme-macro`);
-  }
-  revalidatePath(BACK);
-  redirect(`${BACK}?entregado=1#empalme-macro`);
+  await run(
+    (actor) =>
+      saveEditionHandoverAs(actor, {
+        editionId: formRaw(formData, "editionId"),
+        roleCode: formRaw(formData, "roleCode"),
+        answers: formData.getAll("answers").map(String),
+      }),
+    { errorAnchor: "empalme-macro", done: "entregado=1#empalme-macro" },
+  );
 }

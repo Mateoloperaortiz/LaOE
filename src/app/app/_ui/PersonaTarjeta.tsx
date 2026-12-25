@@ -47,6 +47,27 @@ function iniciales(nombre: string): string {
     .join("");
 }
 
+function BadgeList({
+  items,
+  color,
+  label,
+}: {
+  items: string[];
+  color: "sky" | "naranja" | "azul" | "amarillo";
+  label?: string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <ul aria-label={label} className="flex list-none flex-wrap gap-2 p-0">
+      {items.map((item) => (
+        <li key={item}>
+          <Insignia fondo={color}>{item}</Insignia>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type Props = {
   nombre: string;
   fotoId: string | null;
@@ -101,33 +122,9 @@ export function PersonaTarjeta({
           ) : null}
         </div>
       </div>
-      {comites.length > 0 ? (
-        <ul className="flex list-none flex-wrap gap-2 p-0">
-          {comites.map((linea) => (
-            <li key={linea}>
-              <Insignia fondo="sky">{linea}</Insignia>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {insignias.length > 0 ? (
-        <ul className="flex list-none flex-wrap gap-2 p-0">
-          {insignias.map((insignia) => (
-            <li key={insignia}>
-              <Insignia fondo="naranja">{insignia}</Insignia>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {destacadas.length > 0 ? (
-        <ul aria-label={t("T-2502")} className="flex list-none flex-wrap gap-2 p-0">
-          {destacadas.map((destacada) => (
-            <li key={destacada}>
-              <Insignia fondo="azul">{destacada}</Insignia>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <BadgeList items={comites} color="sky" />
+      <BadgeList items={insignias} color="naranja" />
+      <BadgeList items={destacadas} color="azul" label={t("T-2502")} />
       {equipos.length ? (
         <div className="flex flex-col gap-1">
           <p className="eyebrow text-xs text-tinta-suave">{t("T-2383")}</p>
@@ -141,13 +138,7 @@ export function PersonaTarjeta({
       {cargos.length > 0 ? (
         <div className="flex flex-col gap-1">
           <p className="eyebrow text-xs text-tinta-suave">{t("T-374")}</p>
-          <ul className="flex list-none flex-wrap gap-2 p-0">
-            {cargos.map((cargo) => (
-              <li key={cargo}>
-                <Insignia fondo="amarillo">{cargo}</Insignia>
-              </li>
-            ))}
-          </ul>
+          <BadgeList items={cargos} color="amarillo" />
         </div>
       ) : null}
     </article>
