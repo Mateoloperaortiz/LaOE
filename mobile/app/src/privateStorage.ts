@@ -23,10 +23,7 @@ function fromBytes(bytes: Uint8Array) {
     Array.from(bytes, (b) => `%${b.toString(16).padStart(2, "0")}`).join(""),
   );
 }
-export async function privateStorage(
-  scope: string,
-  namespace: "inventory" | "field" = "inventory",
-) {
+export async function privateStorage(scope: string, namespace: "inventory" | "field") {
   const hash = await digestStringAsync(CryptoDigestAlgorithm.SHA256, scope);
   const id = namespace === "field" ? `oe.field.queue.${hash}` : `oe.inventory.draft.${hash}`;
   const keyId = `oe.${namespace}.key.${hash}`;

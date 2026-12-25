@@ -41,7 +41,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
     let alive = true;
     mounted.current = true;
     (async () => {
-      const storage = await privateStorage(scope);
+      const storage = await privateStorage(scope, "inventory");
       const value = await storage.read();
       if (!alive) return;
       const saved = readDraft(value);
