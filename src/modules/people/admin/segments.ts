@@ -14,6 +14,8 @@ import {
   createSegment,
   getSegment,
   listSegments,
+  SEGMENT_CONSENTS,
+  SEGMENT_ENTRIES,
   type SegmentInput,
   type SegmentRow,
   segmentInputSchema,
@@ -63,10 +65,8 @@ export const tagsResource: ResourceDefinition<TagRow, TagInput> = {
 
 const [segmentsPlural, segmentSingular] = tList("T-424");
 const segmentFieldLabels = tList("T-468");
-const ENTRY_CODES = ["ANY", "NEW", "VETERAN"] as const;
-const CONSENT_CODES = ["ANY", "COMMS_YES", "COMMS_NO", "PHOTO_YES", "MEMORIAL_YES"] as const;
-const entryOptions = optionsOf(ENTRY_CODES, tLabels("T-469", ENTRY_CODES));
-const consentOptions = optionsOf(CONSENT_CODES, tLabels("T-470", CONSENT_CODES));
+const entryOptions = optionsOf(SEGMENT_ENTRIES, tLabels("T-469", SEGMENT_ENTRIES));
+const consentOptions = optionsOf(SEGMENT_CONSENTS, tLabels("T-470", SEGMENT_CONSENTS));
 
 async function segmentFields(): Promise<FieldDefinition[]> {
   const [committees, roles, tags] = await Promise.all([

@@ -130,6 +130,7 @@ export {
 } from "./domain/committee-memberships";
 export {
   type CommitteeRef,
+  type CommitteeStatus,
   committeeProfileSchema,
   createCommittee,
   getPublishedCommittee,
@@ -144,11 +145,13 @@ export {
 } from "./domain/committees";
 export {
   CONSENT_PURPOSES,
+  type ConsentState,
   consentText,
   hasLiveConsent,
   isSelfManagedPurpose,
   listConsents,
   listLiveConsentHolders,
+  OPTIONAL_PURPOSES,
   recordConsent,
   SELF_MANAGED_PURPOSES,
 } from "./domain/consents";

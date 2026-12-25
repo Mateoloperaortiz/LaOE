@@ -7,7 +7,10 @@ const mocks = vi.hoisted(() => ({
   album: vi.fn(),
 }));
 vi.mock("@/modules/identity", () => ({ getActor: mocks.actor }));
-vi.mock("@/modules/people", () => ({ hasLiveConsent: mocks.consent }));
+vi.mock("@/modules/people", async () => {
+  const { SIGN_IN_STATUSES } = await import("@/modules/people/domain/access-pure");
+  return { hasLiveConsent: mocks.consent, SIGN_IN_STATUSES };
+});
 vi.mock("@/modules/content", () => ({
   openGalleryPhoto: mocks.photo,
   getGalleryAlbum: mocks.album,

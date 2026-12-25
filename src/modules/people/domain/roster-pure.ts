@@ -1,8 +1,8 @@
 import { t, tList } from "@/shared/copy";
 import { type CopyValues, fillCopy } from "@/shared/copy/format";
-import type { committee } from "../schema";
 import type { MembershipStatus } from "./access-pure";
 import { MEMBER_ROLE } from "./committee-direction-pure";
+import type { CommitteeStatus } from "./committees";
 import {
   documentTypeSchema,
   hasInstitutionalDomain,
@@ -63,7 +63,7 @@ export interface RosterCommittee {
   slug: string;
   name: string;
   /** Un comité desactivado se reconoce por su sigla, pero no recibe gente (ADR-073). */
-  status: (typeof committee.$inferSelect)["status"];
+  status: CommitteeStatus;
 }
 
 interface RosterRole {

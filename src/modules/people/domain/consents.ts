@@ -30,13 +30,15 @@ export function consentText(purpose: ConsentPurpose, version: string | null | un
   return t(CONSENT_TEXTS[purpose], { v: version ?? "—" });
 }
 
-/** Los que la persona gestiona desde Ajustes; el tratamiento de datos de un formulario público no se revoca desde ahí (ADR-037). */
-export const SELF_MANAGED_PURPOSES = [
-  "MEMBERSHIP",
+/** Los que la persona da y quita desde Ajustes. */
+export const OPTIONAL_PURPOSES = [
   "COMMUNICATIONS",
   "DIRECTORY_PHOTO",
   "MEMORIAL",
 ] as const satisfies readonly ConsentPurpose[];
+
+/** Los que muestra Ajustes: el de membresía se ve pero no se quita ahí; el de un formulario público no aparece (ADR-037). */
+export const SELF_MANAGED_PURPOSES = ["MEMBERSHIP", ...OPTIONAL_PURPOSES] as const;
 
 export function isSelfManagedPurpose(purpose: ConsentPurpose): boolean {
   return SELF_MANAGED_PURPOSES.some((managed) => managed === purpose);

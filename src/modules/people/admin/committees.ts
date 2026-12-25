@@ -14,6 +14,7 @@ import { t, tList } from "@/shared/copy";
 import {
   type CommitteeInput,
   type CommitteeRow,
+  type CommitteeStatus,
   committeeInputSchema,
   createCommittee,
   getCommittee,
@@ -31,7 +32,7 @@ const statusOptions: FilterOption[] = [
   { value: "ON_TRIAL", label: onTrialLabel },
 ];
 
-const committeeStatusCells: Record<CommitteeRow["status"], { text: string; badge: Badge }> = {
+const committeeStatusCells: Record<CommitteeStatus, { text: string; badge: Badge }> = {
   ACTIVE: { text: activeLabel, badge: "amarillo" },
   INACTIVE: { text: inactiveLabel, badge: "paper" },
   ON_TRIAL: { text: onTrialLabel, badge: "sky" },

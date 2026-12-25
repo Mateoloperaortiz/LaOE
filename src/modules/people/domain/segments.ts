@@ -38,6 +38,16 @@ import { PERSON_STAGES } from "./persons";
 // Segmentos: filtros guardados que alimentan exportes y campañas (02-crm.md). El filtro se valida con
 // Zod al leer; se evalúa en SQL sobre el término actual.
 
+/** Los valores de los filtros de ingreso y de consentimiento, en el orden de sus etiquetas (T-469 y T-470). */
+export const SEGMENT_ENTRIES = ["ANY", "NEW", "VETERAN"] as const;
+export const SEGMENT_CONSENTS = [
+  "ANY",
+  "COMMS_YES",
+  "COMMS_NO",
+  "PHOTO_YES",
+  "MEMORIAL_YES",
+] as const;
+
 const stageSchema = z.enum(PERSON_STAGES);
 const statusSchema = z.enum(MEMBERSHIP_STATUSES);
 const idSchema = z.string().min(1);
@@ -45,11 +55,11 @@ const idSchema = z.string().min(1);
 export const segmentFilterSchema = z.object({
   stages: z.array(stageSchema).default([]),
   statuses: z.array(statusSchema).default([]),
-  entry: z.enum(["ANY", "NEW", "VETERAN"]).default("ANY"),
+  entry: z.enum(SEGMENT_ENTRIES).default("ANY"),
   committeeIds: z.array(idSchema).default([]),
   roleCodes: z.array(idSchema).default([]),
   tagIds: z.array(idSchema).default([]),
-  consent: z.enum(["ANY", "COMMS_YES", "COMMS_NO", "PHOTO_YES", "MEMORIAL_YES"]).default("ANY"),
+  consent: z.enum(SEGMENT_CONSENTS).default("ANY"),
   program: z.string().trim().max(120).default(""),
 });
 
@@ -127,21 +137,21 @@ function hasAnyTag(tagIds: string[]): SQL {
   );
 }
 
-const CONSENT_PURPOSES = {
+const PURPOSE_OF_FILTER = {
   COMMS_YES: "COMMUNICATIONS",
   COMMS_NO: "COMMUNICATIONS",
   PHOTO_YES: "DIRECTORY_PHOTO",
   MEMORIAL_YES: "MEMORIAL",
 } as const;
 
-function matchesConsent(wanted: keyof typeof CONSENT_PURPOSES): SQL {
+function matchesConsent(wanted: keyof typeof PURPOSE_OF_FILTER): SQL {
   const live = getDb()
     .select({ one: sql`1` })
     .from(consent)
     .where(
       and(
         eq(consent.personId, person.id),
-        eq(consent.purpose, CONSENT_PURPOSES[wanted]),
+        eq(consent.purpose, PURPOSE_OF_FILTER[wanted]),
         isNull(consent.revokedAt),
       ),
     );

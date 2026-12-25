@@ -125,6 +125,7 @@ import { MEMBERSHIP_END_REASONS } from "@/modules/people/domain/membership";
 import { PERSON_STAGES } from "@/modules/people/domain/persons";
 import { SANCTION_KINDS, SANCTION_STATES } from "@/modules/people/domain/sanction-pure";
 import { sanctionKindLabel } from "@/modules/people/domain/sanctions";
+import { SEGMENT_CONSENTS, SEGMENT_ENTRIES } from "@/modules/people/domain/segments";
 import { BOARD_COMMITTEE_STATES } from "@/modules/permanence/domain/board-composition";
 import { CLOSING_FILTERS } from "@/modules/permanence/domain/closing";
 import { COMPLIANCE_FILTERS } from "@/modules/permanence/domain/compliance";
@@ -307,15 +308,15 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-469",
-    order: "ENTRY_CODES",
+    order: "SEGMENT_ENTRIES",
     positions: { ANY: 0, NEW: 1, VETERAN: 2 },
-    copies: ["src/modules/people/admin/segments.ts"],
+    canonical: SEGMENT_ENTRIES,
   },
   {
     code: "T-470",
-    order: "CONSENT_CODES",
+    order: "SEGMENT_CONSENTS",
     positions: { ANY: 0, COMMS_YES: 1, COMMS_NO: 2, PHOTO_YES: 3, MEMORIAL_YES: 4 },
-    copies: ["src/modules/people/admin/segments.ts"],
+    canonical: SEGMENT_CONSENTS,
   },
   {
     code: "T-516",
@@ -1214,9 +1215,6 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     positions: { NEW: 0, CHANGED: 1, UNCHANGED: 2, ERROR: 3 },
     copies: ["src/app/admin/sistema/importaciones/page.tsx"],
   },
-  // El área de un comité: `areaLabel` buscaba la clave en `COMMITTEE_AREAS`, un arreglo de objetos,
-  // con `findIndex`, y ninguna expresión de la spec lo veía. Ahora lee por valor con la tupla de
-  // las claves, que `people` declara junto a ese arreglo y en su mismo orden.
   {
     code: "T-2174",
     order: "COMMITTEE_AREA_KEYS",

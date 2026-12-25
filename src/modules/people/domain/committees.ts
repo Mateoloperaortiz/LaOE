@@ -17,6 +17,7 @@ import { committeeLifecycleError } from "./committee-lifecycle-pure";
 // Comités: ficha editorial con logo, presentación y contacto (03-modelo-de-datos.md).
 
 export type CommitteeRow = typeof committee.$inferSelect;
+export type CommitteeStatus = CommitteeRow["status"];
 
 const COMMITTEE_STATUSES = committeeStatus.enumValues;
 const PUBLICATION_STATUSES = publicationStatus.enumValues;
