@@ -12,7 +12,9 @@ import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { ItemPanel, modeLabel, NewItemPanel } from "./_ui/ItemPanels";
 import { InventarioMarco } from "./_ui/Marco";
+import { RecordLink } from "./_ui/RecordLink";
 import { ReferredIncident } from "./_ui/ReferredIncident";
+import { INVENTORY_PATHS } from "./_ui/tabs";
 
 // Los materiales de la OE (ADR-150, ADR-191): la tabla de trabajo a la izquierda y el material
 // abierto, o el alta de uno nuevo, a la derecha. Solo la VP administrativa vigente entra. ADMIN
@@ -65,13 +67,9 @@ export default async function InventarioMaterialesPage({
               current: item.id === selected?.id,
               cells: {
                 material: (
-                  <Link
-                    href={withQuery("/admin/inventario", { material: item.id })}
-                    scroll={false}
-                    className="font-semibold text-tinta no-underline hover:underline"
-                  >
+                  <RecordLink href={withQuery(INVENTORY_PATHS.materiales, { material: item.id })}>
                     {item.name}
-                  </Link>
+                  </RecordLink>
                 ),
                 seguimiento: modeLabel(item.mode),
                 existencias: item.total,

@@ -3,7 +3,6 @@ import { single, withQuery } from "@/app/_lib/search";
 import { listLoanApprovals, listReservations, readCatalog } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, formatDateTime, todayKey } from "@/shared/lib/dates";
-import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
@@ -11,6 +10,8 @@ import { WorkTable } from "@/shared/ui/WorkTable";
 import { reservationTone, statusLabel } from "../_ui/estado";
 import { LineaDeTiempo } from "../_ui/LineaDeTiempo";
 import { InventarioMarco } from "../_ui/Marco";
+import { RecordLink } from "../_ui/RecordLink";
+import { INVENTORY_PATHS } from "../_ui/tabs";
 import { buildTimeline, timelineDays } from "../_ui/timeline";
 import { LoanRequest } from "./_ui/LoanRequest";
 import { ReservationPanel } from "./_ui/ReservationPanel";
@@ -41,7 +42,6 @@ export default async function InventarioPrestamosPage({
     APP_TIME_ZONE,
   );
   const selected = reservations.find((row) => row.id === single(query.reserva));
-  const close = "/admin/inventario/prestamos";
 
   return (
     <InventarioMarco active="prestamos" managerRole={context.managerRole} query={query}>
@@ -56,7 +56,7 @@ export default async function InventarioPrestamosPage({
         days={days}
         today={today}
         timeZone={APP_TIME_ZONE}
-        basePath={close}
+        basePath={INVENTORY_PATHS.prestamos}
       />
       <SplitView
         list={
@@ -75,13 +75,9 @@ export default async function InventarioPrestamosPage({
               current: row.id === selected?.id,
               cells: {
                 frente: (
-                  <Link
-                    href={withQuery(close, { reserva: row.id })}
-                    scroll={false}
-                    className="font-semibold text-tinta no-underline hover:underline"
-                  >
+                  <RecordLink href={withQuery(INVENTORY_PATHS.prestamos, { reserva: row.id })}>
                     {row.scopeLabel}
-                  </Link>
+                  </RecordLink>
                 ),
                 reservo: row.requesterName,
                 recoge: row.collectorName,
