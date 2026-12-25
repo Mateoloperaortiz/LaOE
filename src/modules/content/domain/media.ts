@@ -54,11 +54,23 @@ type PrepareUploadInput = Omit<z.infer<typeof prepareUploadSchema>, "purpose"> &
   purpose?: "media" | "photo";
 };
 
-interface PreparedUpload {
+export interface PreparedUpload {
   key: string;
   url: string;
   fields: Record<string, string>;
   expiresAt: string;
+}
+
+export async function signUpload(
+  input: Omit<Parameters<typeof presignUpload>[0], "expiresInSeconds">,
+): Promise<PreparedUpload> {
+  const upload = await presignUpload({ ...input, expiresInSeconds: UPLOAD_EXPIRY_SECONDS });
+  return {
+    key: input.key,
+    url: upload.url,
+    fields: upload.fields,
+    expiresAt: upload.expiresAt.toISOString(),
+  };
 }
 
 const maxBytesFor = (photo: boolean) => (photo ? PHOTO_MAX_BYTES : MEDIA_MAX_BYTES);
@@ -97,14 +109,12 @@ export async function prepareUpload(
     photo && owner
       ? photoKey(owner.personId, input.contentType, createId())
       : uploadKey(input.contentType, createId());
-  const upload = await presignUpload({
+  return signUpload({
     key,
     contentType: input.contentType,
     minBytes: MEDIA_MIN_BYTES,
     maxBytes: maxBytesFor(photo),
-    expiresInSeconds: UPLOAD_EXPIRY_SECONDS,
   });
-  return { key, url: upload.url, fields: upload.fields, expiresAt: upload.expiresAt.toISOString() };
 }
 
 export const confirmUploadSchema = z.object({
@@ -358,7 +368,7 @@ export async function listPhotoOwners(): Promise<string[]> {
   return rows.map((row) => row.personId);
 }
 
-type MediaRedirect =
+export type SignedRedirect =
   | { status: 404 }
   | { status: 403 }
   | { status: 302; url: string; cacheControl: string };
@@ -371,7 +381,7 @@ export async function resolveMediaRedirect(
   id: string,
   requestedWidth: number | null,
   viewer: { authenticated: boolean },
-): Promise<MediaRedirect> {
+): Promise<SignedRedirect> {
   const asset = await getMedia(id);
   if (!asset || asset.status !== "READY") {
     return { status: 404 };

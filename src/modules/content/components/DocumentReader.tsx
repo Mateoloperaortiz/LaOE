@@ -184,7 +184,7 @@ export async function DocumentReader({
   const imageIds = [
     ...new Set(
       detail.articles.flatMap((unit) =>
-        blocksOf(unit).flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
+        unit.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
       ),
     ),
   ];

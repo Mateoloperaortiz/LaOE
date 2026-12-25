@@ -133,3 +133,16 @@ export function UploadForm({ upload, labels, helpId, fieldsClass, children }: Pr
     </ActionForm>
   );
 }
+
+type UploadFieldProps = { id: string; label: string | undefined; children: ReactNode };
+
+export function UploadField({ id, label, children }: UploadFieldProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="eyebrow text-xs">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
