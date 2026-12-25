@@ -46,11 +46,13 @@ export function giveApplauseAs(
       throw new DomainError(t("T-4968", { n: APPLAUSE_MAX }), "message");
     }
     if (input.toPersonId === fromPersonId) throw new DomainError(t("T-4969"), "toPersonId");
-    const term = requireFound(await getCurrentTerm(now), t("T-548"));
-    const members = await committeeMembersAmong(input.committeeId, term.id, [
-      fromPersonId,
-      input.toPersonId,
-    ]);
+    const term = requireFound(await getCurrentTerm(now, ctx.tx), t("T-548"));
+    const members = await committeeMembersAmong(
+      input.committeeId,
+      term.id,
+      [fromPersonId, input.toPersonId],
+      ctx.tx,
+    );
     if (!members.has(fromPersonId) || !members.has(input.toPersonId)) {
       throw new DomainError(t("T-4969"), "toPersonId");
     }

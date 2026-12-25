@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, runCommand } from "@/db/tx";
+import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { committeeMembership, person } from "../schema";
 import { liveCommitteeMembershipIn } from "./committees";
 
@@ -47,10 +47,11 @@ export async function committeeMembersAmong(
   committeeId: string,
   termId: string,
   personIds: string[],
+  exec: Executor = getDb(),
 ): Promise<Set<string>> {
   const ids = [...new Set(personIds)];
   if (ids.length === 0) return new Set();
-  const rows = await getDb()
+  const rows = await exec
     .select({ id: committeeMembership.personId })
     .from(committeeMembership)
     .where(

@@ -20,6 +20,7 @@ import { predictionMarket, predictionOption, predictionTicket } from "@/modules/
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWorkGroup } from "../factories";
 import { seedAppointee } from "../factories/appointee";
+import { allAtOnce, seedCrowd } from "../helpers/crowd";
 import { firstThenSecond, holdTerm, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -45,12 +46,8 @@ async function setup() {
     category: "ATHLETIC_MATCH",
     startsAt: new Date(Date.now() + 2 * HOUR),
   });
-  const attendee = async (name: string) => {
-    const id = await seedMember(`${name}.pronostico@eafit.edu.co`);
-    await giveGh(id, termId, 50);
-    await seedCheckIn(match.id, id, "PENDING");
-    return { id, actor: { personId: id, ip: null } };
-  };
+  const attendee = async (name: string) =>
+    attends(await seedMember(`${name}.pronostico@eafit.edu.co`), termId, match.id);
   return {
     termId,
     match: match.id,
@@ -63,6 +60,13 @@ async function setup() {
       attendee("dani"),
     ]),
   };
+}
+
+/** Con asistencia al partido y 50 GH Points. */
+async function attends(id: string, termId: string, matchId: string) {
+  await giveGh(id, termId, 50);
+  await seedCheckIn(matchId, id, "PENDING");
+  return { id, actor: { personId: id, ip: null } };
 }
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
@@ -395,6 +399,34 @@ describe("los pronósticos de un partido no se cruzan", () => {
       expect(await ledgerTotal(f.termId)).toBe(before);
     });
   }
+
+  it("pronostican todos a la vez, más gente que conexiones: entran todos, y el cierre liquida con apuestas en cola", async () => {
+    const f = await setup();
+    await setMatchCapAs(f.gh, 30);
+    const { result, goals } = await openResultAndGoals(f);
+    const crowd = [];
+    for (const { id } of await seedCrowd("tribuna.pronostico")) {
+      crowd.push(await attends(id, f.termId, f.match));
+    }
+    const before = await ledgerTotal(f.termId);
+
+    await allAtOnce(crowd, (person, index) => bet(f, person.actor, 10, [result, index % 2]));
+
+    expect(await ledgerTotal(f.termId)).toBe(before - 10 * crowd.length);
+
+    // El cierre va de primero para tomar el partido con las demás conexiones en manos de las apuestas del
+    // otro pronóstico, que esperan detrás: liquidar tampoco puede pedir otra.
+    await allAtOnce(
+      [
+        () => resolveAfterKickoff(f, result),
+        ...crowd.map((person) => () => bet(f, person.actor, 10, [goals, 0])),
+      ],
+      async (run) => void (await run()),
+    );
+    await cancelMarketAs(f.leader, goals.id);
+
+    expect(await ledgerTotal(f.termId)).toBe(before);
+  });
 
   it("dos resultados del mismo partido van de a uno, y el parley que incluye los dos se liquida", async () => {
     const f = await setup();

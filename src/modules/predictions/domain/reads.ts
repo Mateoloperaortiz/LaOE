@@ -19,8 +19,12 @@ type TicketRow = typeof predictionTicket.$inferSelect;
 export const SETTINGS_ID = "ATHLETIC";
 
 /** Pronostica y cobra quien registró su asistencia al partido y no se la rechazaron. */
-export async function hasCheckedIn(occasionId: string, personId: string): Promise<boolean> {
-  const checkIn = await findCheckIn(occasionId, personId);
+export async function hasCheckedIn(
+  occasionId: string,
+  personId: string,
+  exec: Executor = getDb(),
+): Promise<boolean> {
+  const checkIn = await findCheckIn(occasionId, personId, exec);
   return checkIn?.status === "PENDING" || checkIn?.status === "APPROVED";
 }
 

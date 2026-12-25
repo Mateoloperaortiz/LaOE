@@ -38,6 +38,7 @@ import {
 import { tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
 import { seedAccount } from "../helpers/accounts";
+import { allAtOnce, seedCrowd } from "../helpers/crowd";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
@@ -254,6 +255,28 @@ describe("verifyOtp y sesiones", () => {
     expect(actor?.permissions).toEqual([{ code: "ADMIN", committeeId: null }]);
 
     expect(await resolveActor("token-inventado")).toBeNull();
+  });
+
+  it("confirman su código todos a la vez, más gente que conexiones: entran todos, y también en el paso de seguridad", async () => {
+    const people = await seedCrowd("codigo.ingreso");
+    for (const { email } of people) await requestOtp({ email, ip: null });
+
+    const entered = await allAtOnce(people, ({ email }) => attempt(email, CODE));
+
+    expect(entered.map((result) => result.ok && result.personId)).toEqual(
+      people.map((person) => person.id),
+    );
+
+    const later = new Date(Date.now() + MINUTE);
+    for (const { email } of people) await requestOtp({ email, ip: null, purpose: "STEP_UP" });
+    const confirmed = await allAtOnce(people, ({ email }, index) => {
+      const login = entered[index];
+      const sessionId = login?.ok ? login.sessionId : "";
+      return verifyStepUp({ email, code: CODE, sessionId, now: later });
+    });
+
+    expect(confirmed.filter((result) => !result.ok)).toEqual([]);
+    expect(await db().$count(session, eq(session.otpVerifiedAt, later))).toBe(people.length);
   });
 
   it("cambiar el estado de la membresía deja el actor sin acceso y destruir sesiones las borra", async () => {

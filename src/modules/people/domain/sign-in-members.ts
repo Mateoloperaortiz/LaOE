@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { Executor } from "@/db/tx";
 import { membership, person } from "../schema";
 import {
   type MembershipStatus,
@@ -46,8 +47,11 @@ function withAccess({ endReason, anonymizedAt, ...row }: SummaryRow): MemberSumm
 }
 
 /** Persona del roster que puede entrar, por su correo institucional en minúsculas. */
-export async function findEligibleMemberByEmail(email: string): Promise<MemberSummary | null> {
-  const [row] = await getDb()
+export async function findEligibleMemberByEmail(
+  email: string,
+  exec: Executor = getDb(),
+): Promise<MemberSummary | null> {
+  const [row] = await exec
     .select(summaryColumns)
     .from(person)
     .innerJoin(membership, eq(membership.personId, person.id))

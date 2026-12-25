@@ -121,11 +121,13 @@ function testTitles(source: ts.SourceFile): string[] {
 }
 
 // Lo que fuerza un cruce, por el módulo de `tests/helpers` que lo exporta: `warmPool` abre las
-// conexiones antes de lanzar, y los de candados retienen, ponen el orden o le preguntan a PostgreSQL
-// quién hace cola. `deferred`, `backendPid`, `outcome` y el tipo `Held` salen del mismo módulo y no
-// fuerzan nada. Un ayudante nuevo se suma acá: mientras no esté, el archivo que solo lo usa a él cae.
+// conexiones antes de lanzar, `allAtOnce` lo llama y lanza a todos, y los de candados retienen, ponen
+// el orden o le preguntan a PostgreSQL quién hace cola. `deferred`, `backendPid`, `outcome` y el tipo
+// `Held` salen de ese último módulo y no fuerzan nada. Un ayudante nuevo se suma acá: mientras no
+// esté, el archivo que solo lo usa a él cae.
 const CROSSING_HELPERS: [module: RegExp, names: ReadonlySet<string>][] = [
   [/(^|\/)helpers\/pool$/, new Set(["warmPool"])],
+  [/(^|\/)helpers\/crowd$/, new Set(["allAtOnce"])],
   [
     /(^|\/)helpers\/locks$/,
     new Set([

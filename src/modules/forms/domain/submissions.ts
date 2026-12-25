@@ -5,7 +5,7 @@ import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { registrationCreated, submissionReceived } from "@/domain-events/forms";
-import { getEdition } from "@/modules/events";
+import { getEditionRef } from "@/modules/events";
 import {
   addPersonTags,
   canParticipate,
@@ -72,7 +72,7 @@ async function registerInEdition(
   if (inserted.length === 0) {
     return null;
   }
-  const edition = await getEdition(target.editionId);
+  const edition = await getEditionRef(target.editionId, ctx.tx);
   await ctx.emit(
     eventOf(registrationCreated, {
       actorId: ctx.actor.personId,
@@ -273,7 +273,7 @@ async function resolvePerson(
   answers: Record<string, AnswerValue>,
 ): Promise<string | null> {
   if (!target.parsedActions.createPerson) {
-    return (await findPersonByEmail(identity.email))?.id ?? null;
+    return (await findPersonByEmail(identity.email, ctx.tx))?.id ?? null;
   }
   const person = await findOrCreatePersonFromForm(ctx, {
     email: identity.email,

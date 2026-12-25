@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb } from "@/db/client";
+import { closeDb, getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
 import { runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -21,6 +22,7 @@ import {
   listThresholdRewardClaims,
   markThresholdRewardDelivered,
 } from "@/modules/participation/domain/threshold-rewards";
+import { applause } from "@/modules/participation/schema";
 import { setSocialVisibleAs } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { dayKeyFor, mondayOf } from "@/shared/lib/dates-pure";
@@ -34,6 +36,7 @@ import {
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { allAtOnce, seedCrowd } from "../helpers/crowd";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { deliver } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -95,6 +98,25 @@ describe("aplausos y muro (ADR-176)", () => {
     await expect(
       giveApplauseAs(actor(ana), { toPersonId: beto, committeeId, message: "Una más" }),
     ).rejects.toThrow(t("T-4970", { n: 5 }));
+  });
+
+  it("aplauden todos a la vez, más gente que conexiones: llegan todos los aplausos", async () => {
+    const termId = await seedTerm();
+    const committeeId = await seedCommittee("aplauso-comite", "Comité del aplauso");
+    const people = await seedCrowd("aplauso.comite");
+    for (const { id } of people) await seedCommitteeMembership(id, committeeId, termId);
+
+    await allAtOnce(people, ({ id }, index) =>
+      giveApplauseAs(actor(id), {
+        toPersonId: people[(index + 1) % people.length]?.id ?? "",
+        committeeId,
+        message: "Qué buen trabajo",
+      }),
+    );
+
+    expect(await getDb().$count(applause, eq(applause.committeeId, committeeId))).toBe(
+      people.length,
+    );
   });
 
   it("al anonimizar se borran los aplausos que dio y recibió, y los ajenos quedan", async () => {
@@ -179,6 +201,23 @@ describe("metas colectivas y recompensas (ADR-177)", () => {
     if (!claim) throw new Error("no quedó la entrega");
     await runCommand(actor(ana), (ctx) => markThresholdRewardDelivered(ctx, claim.id));
     expect((await listThresholdRewardsFor(ana, termId))[0]?.deliveredAt).toBeInstanceOf(Date);
+  });
+
+  it("la reclaman todos a la vez, más gente que conexiones: queda una entrega por persona", async () => {
+    const termId = await seedTerm();
+    const people = await seedCrowd("reclamo.recompensa");
+    const admin = actor(people[0]?.id ?? "");
+    for (const { id: personId } of people) {
+      await adjustPointsAs(admin, { personId, termId, points: 10, reason: "Sintético" });
+    }
+    const { id: rewardId } = await runCommand(admin, (ctx) =>
+      createThresholdReward(ctx, { termId, points: 10, title: "Camiseta de la OE" }),
+    );
+
+    await allAtOnce(people, ({ id }) => claimThresholdRewardAs(actor(id), rewardId));
+
+    const { rows } = await listThresholdRewardClaims({ pending: true, page: 1, pageSize: 100 });
+    expect(rows.map((row) => row.personId).sort()).toEqual(people.map((row) => row.id).sort());
   });
 });
 

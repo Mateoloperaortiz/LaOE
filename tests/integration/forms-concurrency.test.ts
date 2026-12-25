@@ -2,8 +2,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { submitFormAs } from "@/modules/forms";
-import { formSubmission } from "@/modules/forms/schema";
-import { seedSubmission } from "../factories";
+import { editionRegistration, formSubmission } from "@/modules/forms/schema";
+import { seedEdition, seedEvent, seedSubmission } from "../factories";
+import { allAtOnce, seedCrowd } from "../helpers/crowd";
 import { openForm } from "../helpers/forms";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -68,5 +69,28 @@ describe("envíos a la vez al mismo formulario", () => {
       { ok: false, code: "DUPLICATE", errors: { email: "T-862" } },
     ]);
     expect(await submissionsOf(id)).toHaveLength(1);
+  });
+
+  it("se inscriben todos a la vez, más gente que conexiones: entran todos, cada uno con su entrada", async () => {
+    const editionId = await seedEdition(
+      await seedEvent("cupo-abierto", "Cupo abierto"),
+      "2026",
+      "Cupo abierto 2026",
+    );
+    const { id, view } = await openForm("inscripcion-abierta", { fields, actions: { editionId } });
+    const people = await seedCrowd("inscribe.formulario");
+
+    const results = await allAtOnce(people, (person) => send(view, person.email));
+
+    expect(results.filter((result) => !result.ok)).toEqual([]);
+    const submissions = await submissionsOf(id);
+    expect(submissions.map((row) => row.personId).sort()).toEqual(
+      people.map((person) => person.id).sort(),
+    );
+    const tickets = results.map((result) => (result.ok ? result.ticket : null));
+    expect(new Set(tickets.filter(Boolean)).size).toBe(people.length);
+    expect(
+      await getDb().$count(editionRegistration, eq(editionRegistration.editionId, editionId)),
+    ).toBe(people.length);
   });
 });

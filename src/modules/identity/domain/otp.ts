@@ -258,7 +258,7 @@ export async function verifyOtp(input: VerifyOtpInput): Promise<VerifyOtpResult>
     if (!check.ok) {
       return check;
     }
-    const member = await findEligibleMemberByEmail(email);
+    const member = await findEligibleMemberByEmail(email, tx);
     if (!member) {
       return { ok: false, reason: "EXPIRED", attemptsLeft: 0 };
     }
@@ -288,7 +288,7 @@ export async function verifyStepUp(input: VerifyStepUpInput): Promise<CheckResul
   return getDb().transaction(async (tx) => {
     const check = await checkChallenge(tx, email, input.code, "STEP_UP", now);
     if (check.ok) {
-      await markStepUp(input.sessionId, now);
+      await markStepUp(input.sessionId, now, tx);
     }
     return check;
   });

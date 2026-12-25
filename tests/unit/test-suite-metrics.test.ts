@@ -106,7 +106,7 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
     expect(countIn(text)).toEqual({ tests: 4, files: 1 });
   });
 
-  it("no cuenta el archivo que llama a warmPool ni el que llama a un ayudante de candados", () => {
+  it("no cuenta el archivo que llama a warmPool, a allAtOnce ni a un ayudante de candados", () => {
     const files = [
       {
         path: "a.test.ts",
@@ -116,7 +116,14 @@ describe("las pruebas de simultaneidad sin ayudante", () => {
         path: "b.test.ts",
         text: `import { holdCommand } from "../helpers/locks";\n${racing("dos altas a la vez", "await holdCommand(actor, command);")}`,
       },
-      { path: "c.test.ts", text: racing("dos altas a la vez") },
+      {
+        path: "c.test.ts",
+        text: `import { allAtOnce } from "../helpers/crowd";\n${racing("dos altas a la vez", "await allAtOnce(people, join);")}`,
+      },
+      {
+        path: "d.test.ts",
+        text: `import { seedCrowd } from "../helpers/crowd";\n${racing("dos altas a la vez", "await seedCrowd(name);")}`,
+      },
     ];
 
     expect(unguardedConcurrencyTests(files)).toEqual({ tests: 1, files: 1 });

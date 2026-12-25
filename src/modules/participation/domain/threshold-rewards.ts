@@ -52,7 +52,7 @@ async function claimReward(ctx: CommandContext, rewardId: string): Promise<void>
   const reward = await requireRow(
     ctx.tx.select().from(thresholdReward).where(eq(thresholdReward.id, rewardId)),
   );
-  if ((await balanceFor(personId, reward.termId)) < reward.points) {
+  if ((await balanceFor(personId, reward.termId, ctx.tx)) < reward.points) {
     throw new DomainError(t("T-4980"));
   }
   const inserted = await ctx.tx

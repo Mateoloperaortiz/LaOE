@@ -37,7 +37,8 @@ async function settle(
 ): Promise<void> {
   const eligible: Settling[] = [];
   for (const item of group) {
-    if (await hasCheckedIn(item.ticket.occasionId, item.ticket.personId)) eligible.push(item);
+    const { occasionId, personId } = item.ticket;
+    if (await hasCheckedIn(occasionId, personId, ctx.tx)) eligible.push(item);
     else refunds.push(item.ticket);
   }
   const outcome = distributePool(eligible.map(({ ticket, won }) => ({ ...ticket, won })));

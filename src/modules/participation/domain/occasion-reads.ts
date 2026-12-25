@@ -59,8 +59,11 @@ export async function listOccasions(params: OccasionListParams): Promise<Page<Oc
   };
 }
 
-export async function getOccasion(id: string): Promise<OccasionListRow | null> {
-  const [item] = await getDb()
+export async function getOccasion(
+  id: string,
+  exec: Executor = getDb(),
+): Promise<OccasionListRow | null> {
+  const [item] = await exec
     .select({ row: occasion, approvedCount })
     .from(occasion)
     .where(eq(occasion.id, id))

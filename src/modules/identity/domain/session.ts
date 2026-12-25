@@ -90,8 +90,12 @@ export async function touchSession(record: SessionRecord, now = new Date()): Pro
     .where(eq(session.id, record.id));
 }
 
-export async function markStepUp(sessionId: string, at = new Date()): Promise<void> {
-  await getDb().update(session).set({ otpVerifiedAt: at }).where(eq(session.id, sessionId));
+export async function markStepUp(
+  sessionId: string,
+  at: Date,
+  exec: Executor = getDb(),
+): Promise<void> {
+  await exec.update(session).set({ otpVerifiedAt: at }).where(eq(session.id, sessionId));
 }
 
 /**

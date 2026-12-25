@@ -57,8 +57,9 @@ export async function findMemberByEmail(email: string): Promise<PersonRef | null
 /** Cualquier persona por correo normalizado (prospectos incluidos); para vincular respuestas de formularios. */
 export async function findPersonByEmail(
   email: string,
+  exec: Executor = getDb(),
 ): Promise<(PersonRef & { stage: string; kind: string }) | null> {
-  const [row] = await getDb()
+  const [row] = await exec
     .select({ ...refColumns, stage: person.stage, kind: person.kind })
     .from(person)
     .where(eq(person.email, email))
