@@ -42,7 +42,7 @@ flowchart LR
 
 ## Módulos
 
-Cada módulo vive en `src/modules/<módulo>/` con `schema.ts` (sus tablas Drizzle; `drizzle.config.ts` las recoge), `domain/` (comandos, lecturas y `*-pure.ts` sin I/O), `index.ts` (su API pública), `admin.ts` (los recursos que aporta al admin kit, segundo punto de entrada público), `jobs.ts` (handlers de outbox y programados) y `components/`. El `index.ts` exporta solo lo que se usa afuera: lo que importa por nombre un archivo de `src`, `scripts` o `.railway` de fuera del módulo, o un componente del propio módulo, que no puede importar `domain/`; lo que nadie de afuera usa se importa de `domain/` dentro del módulo y no se exporta. Lo vigilan `tests/unit/module-public-interface.test.ts`, que lee el código y solo admite como excepción lo que espera una decisión (lo que solo importan las pruebas y lo de `competition`, que está quieto), y `npm run deadcode`, que analiza los exports de los demás `index.ts` porque knip no los toma de entrada ([ADR-125](adr/ADR-125-reglas-de-la-interfaz-de-los-modulos-del-decimotercer-ciclo.md) regla 5). Las server actions no viven en el módulo sino en `src/app/**/actions.ts`, junto a su ruta, porque componen los guards de `identity` con comandos de uno o varios módulos; solo `identity` tiene `actions.ts` propio ([ADR-110](adr/ADR-110-el-grafo-de-modulos-de-dominio-no-tiene-ciclos.md)). Los eventos de dominio tienen contrato en `src/domain-events/`, una capa neutral con un archivo por módulo productor: el productor emite con `eventOf(contrato, payload)` y el consumidor escucha con `onEvent(contrato, handler)`; no viven en el `index.ts` del productor porque quien escucha casi nunca puede importar a quien emite. La migración al catálogo va por familias ([ADR-084](adr/ADR-084-catalogo-tipado-de-eventos-de-dominio.md)). Los módulos no se importan entre sí por dentro: se hablan por lecturas explícitas exportadas desde `index.ts` y por eventos de dominio. **El grafo permitido entre módulos es la tabla `MODULE_DEPS` de `.dependency-cruiser.cjs`**, la única fuente: `npm run deps:check` falla ante un import fuera de ella, un módulo sin declarar o un ciclo entre módulos; las dependencias que menciona la tabla siguiente son contexto histórico de cada ADR, no la lista vigente. La única excepción es `schema.ts`: puede importar el `schema.ts` de otro módulo para declarar claves foráneas (referencias perezosas que Drizzle resuelve); los enums que comparten varios módulos viven en `src/db/enums.ts`.
+Cada módulo vive en `src/modules/<módulo>/` con `schema.ts` (sus tablas Drizzle; `drizzle.config.ts` las recoge), `domain/` (comandos, lecturas y `*-pure.ts` sin I/O), `index.ts` (su API pública), `admin.ts` (los recursos que aporta al admin kit, segundo punto de entrada público; en `participation`, `people` y `crm` es el barril de una carpeta `admin/`), `jobs.ts` (handlers de outbox y programados) y `components/`. El `index.ts` exporta solo lo que se usa afuera: lo que importa por nombre un archivo de `src`, `scripts` o `.railway` de fuera del módulo, o un componente del propio módulo, que no puede importar `domain/`; lo que nadie de afuera usa se importa de `domain/` dentro del módulo y no se exporta. Lo vigilan `tests/unit/module-public-interface.test.ts`, que lee el código y solo admite como excepción lo que espera una decisión (lo que solo importan las pruebas y lo de `competition`, que está quieto), y `npm run deadcode`, que analiza los exports de los demás `index.ts` porque knip no los toma de entrada ([ADR-125](adr/ADR-125-reglas-de-la-interfaz-de-los-modulos-del-decimotercer-ciclo.md) regla 5). Las server actions no viven en el módulo sino en `src/app/**/actions.ts`, junto a su ruta, porque componen los guards de `identity` con comandos de uno o varios módulos; solo `identity` tiene `actions.ts` propio ([ADR-110](adr/ADR-110-el-grafo-de-modulos-de-dominio-no-tiene-ciclos.md)). Los eventos de dominio tienen contrato en `src/domain-events/`, una capa neutral con un archivo por módulo productor: el productor emite con `eventOf(contrato, payload)` y el consumidor escucha con `onEvent(contrato, handler)`; no viven en el `index.ts` del productor porque quien escucha casi nunca puede importar a quien emite. La migración al catálogo va por familias ([ADR-084](adr/ADR-084-catalogo-tipado-de-eventos-de-dominio.md)). Los módulos no se importan entre sí por dentro: se hablan por lecturas explícitas exportadas desde `index.ts` y por eventos de dominio. **El grafo permitido entre módulos es la tabla `MODULE_DEPS` de `.dependency-cruiser.cjs`**, la única fuente: `npm run deps:check` falla ante un import fuera de ella, un módulo sin declarar o un ciclo entre módulos; las dependencias que menciona la tabla siguiente son contexto histórico de cada ADR, no la lista vigente. La única excepción es `schema.ts`: puede importar el `schema.ts` de otro módulo para declarar claves foráneas (referencias perezosas que Drizzle resuelve); los enums que comparten varios módulos viven en `src/db/enums.ts`.
 
 | Módulo | Responsabilidad | Modelos principales |
 | --- | --- | --- |
@@ -70,10 +70,28 @@ Cada módulo vive en `src/modules/<módulo>/` con `schema.ts` (sus tablas Drizzl
 | Páginas RSC | `src/app/**` | Leer por las lecturas exportadas de cada módulo y renderizar | Consultar la base directamente |
 | Componentes client | `src/modules/*/components`, `src/shared/ui` | Enviar `FormData` a server actions, transiciones de UI | Autorizar o calcular puntos |
 | Proxy | `src/proxy.ts` | Redirigir rutas protegidas sin cookie, emitir CSP con nonce | Decidir roles o estados |
-| Server actions | `src/app/**/actions.ts` (y `actions.ts` de `identity`), con el kit de `src/app/_lib/` ([ADR-082](adr/ADR-082-un-kit-para-las-server-actions-y-auditoria-con-ip.md)) | Parsear con Zod, resolver el actor, llamar a comandos `*As` de los módulos con `actorContext(actor)`, revalidar | Reimplementar reglas; armar el actor a mano (deja la auditoría sin IP) |
+| Server actions | `src/app/**/actions.ts` (y `actions.ts` de `identity`), con el kit de `src/app/_lib/` ([ADR-082](adr/ADR-082-un-kit-para-las-server-actions-y-auditoria-con-ip.md)) | Parsear con Zod, pedir la sesión y el actor con su IP (`requireMemberContext`, `requireAdminContext`), llamar a comandos `*As` de los módulos, revalidar | Reimplementar reglas; armar el actor a mano (deja la auditoría sin IP) |
 | Dominio | `src/modules/*/domain` | Invariantes, transacciones, auditoría, outbox | Conocer cookies o Tailwind |
 | Jobs | `src/modules/*/jobs.ts`, `src/jobs/` | Handlers idempotentes de outbox y programados | Tocar la base sin transacción o sin lock |
 | Compartido | `src/shared/**`, `src/db/**` | Marca, UI base, admin kit, cliente de base de datos, helpers puros | Lógica de negocio |
+
+### Dónde va cada pieza compartida
+
+Lo que usa una sola ruta vive junto a ella. Lo que comparten varias tiene un solo lugar según lo que hace ([ADR-083](adr/ADR-083-lo-compartido-no-vive-en-la-carpeta-de-una-pantalla.md) regla 7, [ADR-224](adr/ADR-224-un-solo-lugar-para-cada-cosa.md)):
+
+| Qué es | Dónde |
+| --- | --- |
+| Leer un formulario o un parámetro, armar una vuelta, correr un comando y volver con el error, pedir la sesión con su actor | `src/app/_lib/` (`form.ts`, `search.ts`, `action.ts`, `actor.ts`) |
+| Una etiqueta, un cálculo de pantalla o una ruta que usan varias pantallas o la API móvil, sin JSX | `src/app/_lib/` |
+| Una lectura que junta varios módulos y sirve a la web y a la API móvil | `src/app/_reads/` |
+| Un permiso que junta varios módulos | `src/app/_authz/` |
+| Un componente que usan varias pantallas | `src/app/_ui/`; si es solo del admin, `src/app/admin/_kit/`; si es solo de Mi OE, `src/app/app/_ui/` |
+| La respuesta de una ruta del API | `src/app/api/_lib/` y `src/app/api/mobile/_lib/` |
+| Encontrar una fila o fallar, paginar, buscar por texto, tomar un candado | `src/db/` (`rows.ts`, `filters.ts`, `locks.ts`) |
+| Fechas, dinero, texto, identificadores y la dirección del sitio | `src/shared/lib/` |
+| Un componente sin negocio | `src/shared/ui/` |
+
+Nada de esto importa de la carpeta de una pantalla: lo impide la regla `lo-comun-no-entra-a-pantallas` de `.dependency-cruiser.cjs`.
 
 ## Piezas transversales
 
@@ -165,6 +183,7 @@ casa-digital/
   instrumentation.ts            arranca poller y scheduler cuando JOBS_ENABLED=true; registra el error de consulta sin capturar (ADR-120 regla 12)
   src/env.ts                    variables de entorno validadas con Zod al arrancar
   src/app/
+    _lib/  _reads/  _ui/  _authz/   lo que comparten varias rutas (arriba, «Dónde va cada pieza compartida»)
     (public)/                   /  /la-oe  /cartelera  /eventos/[slug]/[edicion]  /comites/[slug]  /unirse  /f/[slug]  /privacidad
     app/                        inicio, cartelera/[id], comites, personas, egresados, gh-points (resumen, retos, boosters, coleccion), permanencia, solicitudes, convocatorias, encuesta/[token], normativa, carnet, ajustes
     admin/                      personas, organizaciones, pipelines, solicitudes, convocatorias, formularios, comunidad, contenido, participacion, gamificacion, permanencia, junta, plantillas, campanas, mensajes, sistema
@@ -177,7 +196,7 @@ casa-digital/
   src/modules/<módulo>/         schema.ts, domain, index.ts y admin.ts (API pública), jobs, components
   src/shared/                   brand, ui (AreaSwitch, Markdown, icons/), admin-kit, adapters, copy, log, lib
   src/domain-events/            contratos de los eventos de dominio: nombre y esquema Zod, un archivo por productor
-  src/db/                       cliente Drizzle sobre pg, tx + auditoría + outbox, errores unique
+  src/db/                       cliente Drizzle sobre pg, tx + auditoría + outbox, filas, filtros, candados y errores
   src/jobs/                     poller, scheduler, registro de handlers
   public/logos/                 oe.svg + 21 comités
   public/icons/                 iconos PNG de la PWA generados desde el isotipo
