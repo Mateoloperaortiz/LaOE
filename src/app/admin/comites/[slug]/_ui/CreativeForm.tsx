@@ -8,6 +8,7 @@ import { uploadReviewFile } from "@/shared/ui/bucket-upload";
 import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
 import { UploadError } from "@/shared/ui/upload-error";
 import { submitCreativeAction } from "../actions";
+import { areaHref } from "./href";
 import { pickedFile, useReviewSubmit } from "./use-review-submit";
 
 type Owner =
@@ -57,7 +58,7 @@ export function CreativeForm(props: Owner & { id: string; maxBytes: number }) {
       if (response.error) throw new UploadError(response.error);
       const next = edition
         ? `/app/macroeventos/${props.editionId}/piezas?guardado=pieza`
-        : `/admin/comites/${props.slug}?area=comunicacion&guardado=pieza`;
+        : areaHref(props.slug, "comunicacion", { guardado: "pieza" });
       router.replace(next, { scroll: edition });
       router.refresh();
     });

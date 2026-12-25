@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
+import { RiesgoBadge } from "@/app/admin/_kit/aval";
+import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { RequiredSelect } from "@/app/admin/cotizaciones/RequiredSelect";
 import { listEditionsByCommittee } from "@/modules/events";
 import {
   approvalStatusLabel,
@@ -9,14 +12,11 @@ import {
   riskLevelLabel,
 } from "@/modules/finance";
 import type { InternalCommittee } from "@/modules/people";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { RiesgoBadge } from "../../../_kit/aval";
-import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import { requestApprovalAction, resubmitApprovalAction } from "../actions";
 
 /**
@@ -169,24 +169,13 @@ function RiskFields({ prefix, item }: { prefix: string; item: EventApprovalListR
   const [riesgo, porQue] = tList("T-5103");
   return (
     <>
-      <Campo id={`${prefix}-riskLevel`} label={riesgo}>
-        <select
-          id={`${prefix}-riskLevel`}
-          name="riskLevel"
-          required
-          className={inputClass}
-          defaultValue={item?.riskLevel ?? ""}
-        >
-          <option value="" disabled>
-            —
-          </option>
-          {RISK_LEVELS.map((level) => (
-            <option key={level} value={level}>
-              {riskLevelLabel(level)}
-            </option>
-          ))}
-        </select>
-      </Campo>
+      <RequiredSelect
+        id={`${prefix}-riskLevel`}
+        label={riesgo}
+        name="riskLevel"
+        defaultValue={item?.riskLevel ?? ""}
+        options={RISK_LEVELS.map((level) => ({ value: level, label: riskLevelLabel(level) }))}
+      />
       <TextAreaField
         id={`${prefix}-riskJustification`}
         label={porQue}

@@ -1,11 +1,7 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { listEditions, listMacroevents } from "@/modules/events";
-import {
-  type ActiveMemberRef,
-  getPeopleByIds,
-  listActiveMemberRefs,
-  listAllCommittees,
-} from "@/modules/people";
+import { type ActiveMemberRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, dateKeyIn, todayKey } from "@/shared/lib/dates";
@@ -26,14 +22,14 @@ export default async function InventarioLogisticaPage({
   searchParams,
 }: PageProps<"/admin/inventario/logistica">) {
   const { context } = await requireInventoryAccess("/admin/inventario/logistica", "MANAGE");
-  const [query, members, committees, editions, macroevents, terms, people] = await Promise.all([
+  const [query, members, committees, editions, macroevents, terms, names] = await Promise.all([
     searchParams,
     listActiveMemberRefs(),
     listAllCommittees(),
     listEditions({ q: "", page: 1, pageSize: 200 }),
     listMacroevents(),
     listAllTerms(),
-    getPeopleByIds(context.sources.map((source) => source.personId)),
+    personNames(context.sources.map((source) => source.personId)),
   ]);
   const macroIds = new Set(macroevents.map((event) => event.id));
   // Una edición de macroevento cuenta si cae en un semestre actual o futuro.
@@ -63,19 +59,14 @@ export default async function InventarioLogisticaPage({
           rows={context.sources.map((source) => ({
             id: `${source.kind}:${source.id}`,
             cells: {
-              persona: people.get(source.personId)?.fullName ?? "",
+              persona: names.get(source.personId) ?? "",
               frente: source.label,
               estado: (
                 <Badge tone={source.granted ? "exito" : "neutral"} className="whitespace-nowrap">
                   {t(source.granted ? "T-4359" : "T-4360")}
                 </Badge>
               ),
-              accion: (
-                <GrantForm
-                  source={source}
-                  personName={people.get(source.personId)?.fullName ?? ""}
-                />
-              ),
+              accion: <GrantForm source={source} personName={names.get(source.personId) ?? ""} />,
             },
           }))}
           empty={<EmptyState title={t("T-4394")} />}
