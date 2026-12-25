@@ -24,6 +24,7 @@ import { getPeopleByIds } from "@/modules/people";
 import { denied, invalid } from "./commands";
 import { fieldOccasion } from "./field";
 import type { MobileCommand } from "./model";
+
 export const consolePath = (id: string) => `/admin/ocasiones/${id}`;
 
 /** A dónde va ADMIN antes de cancelar una actividad con puntos ya entregados; null si puede seguir. */

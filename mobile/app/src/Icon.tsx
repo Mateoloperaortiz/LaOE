@@ -1,5 +1,6 @@
 import Svg, { Path } from "react-native-svg";
 import shapes from "./icons.json";
+
 export type IconName = keyof typeof shapes;
 export function Icon({ name, color, size = 22 }: { name: IconName; color: string; size?: number }) {
   return (

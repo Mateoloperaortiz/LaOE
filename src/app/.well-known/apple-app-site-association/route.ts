@@ -1,4 +1,5 @@
 import { getEnv } from "@/env";
+
 export const dynamic = "force-dynamic";
 export function GET() {
   const prefix = getEnv().MOBILE_IOS_APP_PREFIX;

@@ -1,4 +1,5 @@
 import { getEnv } from "@/env";
+
 export const dynamic = "force-dynamic";
 export function GET() {
   const fingerprints = getEnv().MOBILE_ANDROID_CERT_SHA256;
