@@ -7,9 +7,9 @@ import { Elemento } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { AdmisionAbierta } from "../_ui/AdmisionAbierta";
 import { Afiche } from "../_ui/Afiche";
-import { Contacto, contactos } from "../_ui/Contacto";
+import { ContactItem, publicContacts } from "../_ui/ContactItem";
+import { OpenAdmissionLabel } from "../_ui/OpenAdmissionLabel";
 import { PaginaEditable } from "../_ui/PaginaEditable";
 import { findOpenAdmission } from "../_ui/PortalCierre";
 import { isSlug } from "../_ui/slug";
@@ -41,9 +41,9 @@ function ContactoOE() {
   return (
     <BarSection id="contacto" color="amarillo" title={t("T-321")} gap={5}>
       <ul className="flex list-none flex-col gap-1 p-0 text-lg">
-        {contactos().map((item) => (
+        {publicContacts().map((item) => (
           <li key={item}>
-            <Contacto valor={item} />
+            <ContactItem value={item} />
           </li>
         ))}
       </ul>
@@ -64,7 +64,7 @@ async function Unirse({ title }: { title: string }) {
       titulo={title}
       eyebrow={
         admision ? (
-          <AdmisionAbierta closesAt={admision.closesAt} />
+          <OpenAdmissionLabel closesAt={admision.closesAt} />
         ) : (
           <span className="portal-afiche-etiqueta">{t("T-5550")}</span>
         )

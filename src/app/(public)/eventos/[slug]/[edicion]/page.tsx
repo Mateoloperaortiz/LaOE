@@ -14,8 +14,8 @@ import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../../_ui/Afiche";
-import { CuandoDonde } from "../../../_ui/CuandoDonde";
-import { EstadoEdicion } from "../../../_ui/EdicionTarjeta";
+import { EditionStatus } from "../../../_ui/EdicionTarjeta";
+import { EditionWhenWhere } from "../../../_ui/EditionWhenWhere";
 import { edicionPasada, portadaDe, rutaEdicion } from "../../../_ui/eventos";
 import { PanelPortada } from "../../../_ui/PanelPortada";
 import { isSlug } from "../../../_ui/slug";
@@ -74,7 +74,7 @@ function Organizador({ comite }: { comite: CommitteeRef }) {
   );
 }
 
-function Ficha({
+function EditionFacts({
   edicion,
   organizadores,
 }: {
@@ -84,11 +84,11 @@ function Ficha({
   const [, , organizan] = tList("T-307");
   return (
     <dl className="grid gap-x-8 gap-y-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito sm:grid-cols-[auto_1fr]">
-      <CuandoDonde
-        edicion={edicion}
-        rotulo="eyebrow text-xs text-tinta-suave"
-        fecha="text-lg font-semibold"
-        lugar="text-lg"
+      <EditionWhenWhere
+        edition={edicion}
+        labelClass="eyebrow text-xs text-tinta-suave"
+        dateClass="text-lg font-semibold"
+        placeClass="text-lg"
       />
       {organizadores.length > 0 ? (
         <>
@@ -109,7 +109,7 @@ function Ficha({
 }
 
 /** Inscripción propia (ADR-037), con el formulario abierto de esta edición, y la externa. */
-async function Inscripcion({ edicion, now }: { edicion: PublicEdition; now: Date }) {
+async function Registration({ edicion, now }: { edicion: PublicEdition; now: Date }) {
   const formularioInscripcion = await findOpenRegistrationForm(edicion.id, now);
   const actor = formularioInscripcion ? await getActor() : null;
   const yaInscrito = actor ? await isRegistered(edicion.id, actor.personId) : false;
@@ -171,7 +171,7 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
             <Link href={`/eventos/${edicion.event.slug}`}>
               {t("T-318", { evento: edicion.event.name })}
             </Link>
-            <EstadoEdicion pasada={pasada} />
+            <EditionStatus past={pasada} />
           </>
         }
         titulo={edicion.name}
@@ -180,11 +180,11 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
         <div className="grid gap-10 lg:grid-cols-[2fr_1fr]">
           <div className="flex flex-col gap-8">
-            <Ficha edicion={edicion} organizadores={organizadores} />
+            <EditionFacts edicion={edicion} organizadores={organizadores} />
             {edicion.description.trim() ? <Markdown source={edicion.description} /> : null}
           </div>
           <aside className="flex flex-col items-start gap-4">
-            {pasada ? null : <Inscripcion edicion={edicion} now={now} />}
+            {pasada ? null : <Registration edicion={edicion} now={now} />}
             <a href="/api/ics/publico.ics" className="boton-secundario">
               {t("T-308")}
             </a>

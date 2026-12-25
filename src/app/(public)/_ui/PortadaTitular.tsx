@@ -4,11 +4,11 @@ import { TituloAcentuado } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDayMonth } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { AdmisionAbierta } from "./AdmisionAbierta";
 import { Afiche, PanelGrafico, SelloRedondo } from "./Afiche";
-import { CuandoDonde } from "./CuandoDonde";
+import { EditionWhenWhere } from "./EditionWhenWhere";
 import { rutaEdicion } from "./eventos";
 import type { PortadaMomento } from "./momento";
+import { OpenAdmissionLabel } from "./OpenAdmissionLabel";
 import { PanelPortada } from "./PanelPortada";
 
 type Props = {
@@ -41,12 +41,12 @@ function selloCuenta(dias: number) {
   );
 }
 
-function Convocatoria({ admision }: { admision: NonNullable<Props["admision"]> }) {
+function AdmissionHero({ admision }: { admision: NonNullable<Props["admision"]> }) {
   return (
     <Afiche
       variante="navy"
       tamano="portada"
-      eyebrow={<AdmisionAbierta closesAt={admision.closesAt} />}
+      eyebrow={<OpenAdmissionLabel closesAt={admision.closesAt} />}
       titulo={<TituloAcentuado texto={t("T-025")} acento={2} claseAcento="portal-afiche-acento" />}
       bajada={t("T-5556")}
       visual={<PanelGrafico elemento="asterisco">{selloDesde()}</PanelGrafico>}
@@ -63,7 +63,7 @@ function Convocatoria({ admision }: { admision: NonNullable<Props["admision"]> }
   );
 }
 
-function EventoDeLaSemana({
+function WeekEventHero({
   proximo,
   portada,
   dias,
@@ -92,7 +92,7 @@ function EventoDeLaSemana({
     >
       <p className="portal-afiche-fecha">{formatDayMonth(proximo.startsAt)}</p>
       <dl className="portal-afiche-ficha">
-        <CuandoDonde edicion={proximo} />
+        <EditionWhenWhere edition={proximo} />
       </dl>
       <div className="portal-afiche-acciones">
         <Link href={rutaEdicion(proximo)} className="boton-primario">
@@ -110,10 +110,10 @@ function EventoDeLaSemana({
 // El momento lo decide `portadaMomento`; aquí solo se dibuja.
 export function PortadaTitular({ momento, admision, proximo, portadaProximo }: Props) {
   if (momento.tipo === "convocatoria" && admision) {
-    return <Convocatoria admision={admision} />;
+    return <AdmissionHero admision={admision} />;
   }
   if (momento.tipo === "evento" && proximo) {
-    return <EventoDeLaSemana proximo={proximo} portada={portadaProximo} dias={momento.dias} />;
+    return <WeekEventHero proximo={proximo} portada={portadaProximo} dias={momento.dias} />;
   }
   return (
     <Afiche

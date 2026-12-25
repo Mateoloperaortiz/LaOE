@@ -12,7 +12,7 @@ import { t, tList } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
-import { Anuncios } from "./_ui/AnuncioCartel";
+import { AnnouncementGrid } from "./_ui/AnnouncementGrid";
 import { EventosLista } from "./_ui/EventosLista";
 import { conPortadas, portadaDe, rutaEdicion } from "./_ui/eventos";
 import { portadaMomento } from "./_ui/momento";
@@ -118,7 +118,7 @@ export default async function HomePage() {
         </BarSection>
 
         <BarSection id="cartelera" color="amarillo" title={t("T-007")} gap={8}>
-          <Anuncios anuncios={anuncios} desde={1} />
+          <AnnouncementGrid anuncios={anuncios} colorOffset={1} />
           {anuncios.length > 0 ? (
             <Link href="/cartelera" className="boton-secundario self-start">
               {t("T-316")}

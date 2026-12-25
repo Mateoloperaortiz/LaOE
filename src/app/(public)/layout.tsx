@@ -1,7 +1,7 @@
 import { LogoOE } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Contacto, contactos } from "./_ui/Contacto";
+import { ContactItem, publicContacts } from "./_ui/ContactItem";
 import { PublicHeader } from "./_ui/PublicHeader";
 import "./portal.css";
 
@@ -38,10 +38,10 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
           <div className="flex flex-col gap-2 text-sm text-tinta-suave">
             <p className="eyebrow text-titulo">{t("T-031")}</p>
             <p>
-              {contactos().map((item, index) => (
+              {publicContacts().map((item, index) => (
                 <span key={item}>
                   {index > 0 ? " · " : null}
-                  <Contacto valor={item} />
+                  <ContactItem value={item} />
                 </span>
               ))}
             </p>

@@ -4,7 +4,7 @@ import type { PublicEdition } from "@/modules/events";
 import { Cartel } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
-import { CuandoDonde } from "./CuandoDonde";
+import { EditionWhenWhere } from "./EditionWhenWhere";
 import { EnlaceTarjeta } from "./EnlaceTarjeta";
 import { rutaEdicion } from "./eventos";
 
@@ -44,7 +44,11 @@ export function ProximoEncuentro({
           isotipo={false}
         >
           <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
-            <CuandoDonde edicion={edicion} rotulo="eyebrow text-xs" fecha="font-semibold" />
+            <EditionWhenWhere
+              edition={edicion}
+              labelClass="eyebrow text-xs"
+              dateClass="font-semibold"
+            />
           </dl>
         </Cartel>
       )}

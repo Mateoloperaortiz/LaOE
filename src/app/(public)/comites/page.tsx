@@ -16,7 +16,7 @@ export const metadata: Metadata = paginaMetadata({
   path: "/comites",
 });
 
-function Buscador({ q }: { q: string }) {
+function CommitteeSearch({ q }: { q: string }) {
   return (
     <search aria-label={t("T-1544")}>
       <ActionForm key={q} action="/comites" method="get" className="portal-committee-search">
@@ -66,7 +66,7 @@ export default async function ComitesPage({ searchParams }: PageProps<"/comites"
         titulo={t("T-309")}
         bajada={t("T-022")}
         className="portal-directory"
-        visual={<Buscador q={q} />}
+        visual={<CommitteeSearch q={q} />}
       />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <output className="text-sm font-semibold">

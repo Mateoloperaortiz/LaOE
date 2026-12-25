@@ -11,7 +11,7 @@ type Props = {
 };
 
 // Tarjeta de la cartelera: cartel tipográfico con fecha, marca de fijado, título enlazado y resumen.
-function AnuncioCartel({ anuncio, variante, nivel }: Props) {
+function AnnouncementCard({ anuncio, variante, nivel }: Props) {
   const resumen = excerpt(anuncio.body, 180);
   return (
     <Cartel
@@ -31,14 +31,14 @@ function AnuncioCartel({ anuncio, variante, nivel }: Props) {
   );
 }
 
-/** Los anuncios como carteles; `desde` corre el turno de colores cuando otra franja ya usó el primero. */
-export function Anuncios({
+/** Los anuncios como carteles; `colorOffset` corre el turno de colores cuando otra franja ya usó el primero. */
+export function AnnouncementGrid({
   anuncios,
-  desde = 0,
+  colorOffset = 0,
   nivel = "h3",
 }: {
   anuncios: PublicAnnouncement[];
-  desde?: number;
+  colorOffset?: number;
   nivel?: "h2" | "h3";
 }) {
   if (anuncios.length === 0) {
@@ -53,7 +53,11 @@ export function Anuncios({
     <ul className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
       {anuncios.map((anuncio, index) => (
         <li key={anuncio.id}>
-          <AnuncioCartel anuncio={anuncio} variante={feedVariant(index + desde)} nivel={nivel} />
+          <AnnouncementCard
+            anuncio={anuncio}
+            variante={feedVariant(index + colorOffset)}
+            nivel={nivel}
+          />
         </li>
       ))}
     </ul>
