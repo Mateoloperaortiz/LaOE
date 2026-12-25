@@ -1,4 +1,3 @@
-import type { Actor } from "@/modules/identity";
 import {
   ATTENDANCE_EXTENTS,
   ATTENDANCE_LISTS,
@@ -12,14 +11,6 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "../../../_kit/PanelForm";
 import { registerAction } from "../actions";
-
-/** Se registra a mano con la ocasión abierta; ADMIN, también ya cerrada. */
-export function canRegisterByHand(
-  actor: Pick<Actor, "isAdmin">,
-  occasion: Pick<OccasionListRow, "status">,
-): boolean {
-  return occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
-}
 
 /** En una asamblea se firman todas las listas o solo una. */
 function AttendanceChoice() {
