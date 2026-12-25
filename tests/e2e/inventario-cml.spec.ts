@@ -2,24 +2,17 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { createItemAs, readCatalog, setReservationGrantAs } from "@/modules/inventory";
+import { createItemAs, readCatalog } from "@/modules/inventory";
 import {
   inventoryIncident,
   inventoryItem,
   inventoryReservation,
   inventoryReservationLine,
 } from "@/modules/inventory/schema";
-import { listLogisticsSources } from "@/modules/people";
 import { person, sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedCommittee,
-  seedCommitteeMembership,
-  seedMember,
-  seedWorkGroupMembership,
-} from "../factories";
-import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { seedMember, seedWorkGroupMembership } from "../factories";
+import { reserveFromApprovedList, seedReservationGrant } from "../factories/inventory-loan";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
@@ -38,12 +31,6 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
 }) => {
   const member = await memberPerson();
   const current = await currentTerm();
-  const vp = await seedMember(`e2e-vp-cml-${stamp}@eafit.edu.co`, {
-    firstName: "Vicepresidencia",
-    lastName: `CML ${stamp}`,
-    source: "E2E",
-  });
-  await seedAppointment(vp, current.id, "VP_ADMIN");
   const director = await seedMember(`e2e-director-cml-${stamp}@eafit.edu.co`, {
     firstName: "Dirección",
     lastName: `Logística ${stamp}`,
@@ -53,16 +40,7 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
     .update(person)
     .set({ cardUid: `CC ${stamp.slice(0, 2).toUpperCase()} 0D 0E` })
     .where(eq(person.id, director));
-  const committee = await seedCommittee(`e2e-cml-${stamp}`, `Comité CML ${stamp}`);
-  await seedCommitteeMembership(director, committee, current.id, "LOGISTICA");
-  const source = (await listLogisticsSources(director)).find(
-    (row) => row.committeeId === committee,
-  );
-  if (!source) throw new Error("Falta el cargo logístico sintético");
-  await setReservationGrantAs(
-    { personId: vp, ip: null },
-    { sourceKind: source.kind, sourceId: source.id, enabled: true },
-  );
+  const { vp, source } = await seedReservationGrant(director, current.id, `e2e-cml-${stamp}`);
   const created = await createItemAs(
     { personId: vp, ip: null },
     {

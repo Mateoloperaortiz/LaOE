@@ -1,15 +1,13 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { event } from "@/modules/events/schema";
 import { getMacroeventGovernance } from "@/modules/people/domain/macroevent-governance";
 import { addMacroeventDirector } from "@/modules/people/domain/macroevent-seats";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { seedEdition, seedMember, seedTerm } from "../factories";
+import { macroeventId, seedEdition, seedMember, seedTerm } from "../factories";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -18,19 +16,13 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
   page,
   browser,
 }) => {
-  const [macroevent] = await getDb().select().from(event).where(eq(event.slug, "inventiva"));
-  if (!macroevent) throw new Error("Falta el evento sintético");
+  const eventId = await macroeventId("inventiva");
   const day = todayKey();
   const year = Number(day.slice(0, 4));
   const termId = await seedTerm();
-  const editionId = await seedEdition(
-    macroevent.id,
-    "normativa-prueba",
-    "Edición normativa de prueba",
-    {
-      startsAt: new Date(`${day}T15:00:00Z`),
-    },
-  );
+  const editionId = await seedEdition(eventId, "normativa-prueba", "Edición normativa de prueba", {
+    startsAt: new Date(`${day}T15:00:00Z`),
+  });
   const appointmentIds = [];
   for (const [index, roleCode] of (["GENERAL", "LOGISTICA"] as const).entries()) {
     const personId = await seedMember(`normativa-cargo-${index}@example.com`, {
@@ -107,15 +99,13 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
   await page.getByLabel(t("T-4832"), { exact: true }).check();
   await page.getByRole("button", { name: t("T-4830"), exact: true }).click();
   await expect(page.getByRole("heading", { name: "Habilitado", exact: true })).toBeVisible();
-  expect((await getMacroeventGovernance(macroevent.id, year)).review?.electedRoles).toEqual([
+  expect((await getMacroeventGovernance(eventId, year)).review?.electedRoles).toEqual([
     "GENERAL",
     "LOGISTICA",
   ]);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    );
+    await expectNoOverflow(page);
     await expectNoViolations(page);
   }
 });

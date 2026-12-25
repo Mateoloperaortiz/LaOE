@@ -1,6 +1,4 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
 import {
   advanceRotationAs,
   assignStaffAs,
@@ -23,9 +21,8 @@ import {
 } from "@/modules/competition";
 import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
-import { event } from "@/modules/events/schema";
 import { t, tList } from "@/shared/copy";
-import { seedEdition, seedMember } from "../factories";
+import { macroeventId, seedEdition, seedMember } from "../factories";
 import { expectNoViolations } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
@@ -42,10 +39,8 @@ const fromDias = { headers: { origin: DIAS_ORIGIN } };
 
 /** Una competencia de 6 equipos y 3 bases por jornada, sembrada con los comandos del dominio. */
 async function seedCompetition(slug: string) {
-  const db = getDb();
-  const [diasEafit] = await db.select().from(event).where(eq(event.slug, "dias-eafit"));
-  if (!diasEafit) throw new Error("Falta el evento dias-eafit");
-  const editionId = await seedEdition(diasEafit.id, `edicion-${slug}`, `Edición ${slug}`, {
+  const eventId = await macroeventId("dias-eafit");
+  const editionId = await seedEdition(eventId, `edicion-${slug}`, `Edición ${slug}`, {
     startsAt: new Date(`${withinTermInput()}-05:00`),
   });
   const admin: CompetitionActor = { personId: (await adminPerson()).id, isAdmin: true, ip: null };

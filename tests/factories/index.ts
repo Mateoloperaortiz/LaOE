@@ -1410,6 +1410,13 @@ export async function seedEvent(
   return row.id;
 }
 
+/** Uno de los macroeventos que crea la migración (`dias-eafit`, `inventiva`, `enfemenino`). */
+export async function macroeventId(slug: string): Promise<string> {
+  const [row] = await db().select({ id: event.id }).from(event).where(eq(event.slug, slug));
+  if (!row) throw new Error(`Falta el macroevento ${slug}`);
+  return row.id;
+}
+
 type EditionOverrides = Partial<
   Omit<typeof eventEdition.$inferInsert, "eventId" | "slug" | "name">
 >;

@@ -2,16 +2,16 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { createItemAs, setReservationGrantAs } from "@/modules/inventory";
+import { createItemAs } from "@/modules/inventory";
 import { inventoryReservation } from "@/modules/inventory/schema";
-import { listLogisticsSources } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
-import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { seedAppointment } from "../factories";
+import { reserveFromApprovedList, seedReservationGrant } from "../factories/inventory-loan";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
+import { expectNoOverflow } from "./overflow";
 import { openAs } from "./sessions";
 
 // Reservar desde Mi OE (ADR-191) y verlo en la Operación: el miembro de pruebas es dirección
@@ -27,22 +27,7 @@ async function prepare() {
   const member = await memberPerson();
   const current = await currentTerm();
   await getDb().update(person).set({ cardUid: "AB CD EF 12" }).where(eq(person.id, member.id));
-  const vp = await seedMember(`e2e-vp-reservas-${stamp}@eafit.edu.co`, {
-    firstName: "Vicepresidencia",
-    lastName: `Sintética ${stamp}`,
-    source: "E2E",
-  });
-  await seedAppointment(vp, current.id, "VP_ADMIN");
-  const committee = await seedCommittee(`e2e-reservas-${stamp}`, `Comité de reservas ${stamp}`);
-  await seedCommitteeMembership(member.id, committee, current.id, "LOGISTICA");
-  const source = (await listLogisticsSources(member.id)).find(
-    (entry) => entry.committeeId === committee,
-  );
-  if (!source) throw new Error("Falta el cargo logístico sintético");
-  await setReservationGrantAs(
-    { personId: vp, ip: null },
-    { sourceKind: source.kind, sourceId: source.id, enabled: true },
-  );
+  const { vp, source } = await seedReservationGrant(member.id, current.id, `e2e-reservas-${stamp}`);
   const material = `Micrófono sintético ${stamp}`;
   const item = await createItemAs(
     { personId: vp, ip: null },
@@ -67,7 +52,7 @@ test("la dirección logística reserva con el carrito y «Hoy» le recuerda reco
   await expect(page.getByText(several.replace("{n}", "2"))).toBeVisible();
   await expectNoViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoOverflow(page);
   const labels = tList("T-5189");
   await page.getByLabel(labels[6]).selectOption("OTHER");
   await page.getByLabel(labels[13]).fill("Acta logística de la jornada de prueba");
