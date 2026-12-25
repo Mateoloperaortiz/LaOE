@@ -100,6 +100,12 @@ function createCampaigns(adminId: string, input: z.input<typeof campaignInputSch
   return createCampaignsAs({ personId: adminId, ip: null }, campaignInputSchema.parse(input));
 }
 
+/**
+ * El término de hoy con fechas anchas: el de una campaña sale del día en que empieza, y en el cambio de
+ * semestre la de ayer o la de mañana caería en otro.
+ */
+const seedWideTerm = () => seedTerm(undefined, { startsOn: "2000-01-01", endsOn: "2098-12-31" });
+
 /** Una campaña ya corriendo que impulsa ese reto. */
 function seedRunningCampaign(adminId: string, challengeId: string, percent: number) {
   return createCampaigns(adminId, {
@@ -266,7 +272,7 @@ describe("boosters: economía del impulso en retos", () => {
   });
 
   it("campaña +50 con booster +50: extra 5, campaña y booster registrados", async () => {
-    const termId = await seedTerm();
+    const termId = await seedWideTerm();
     const adminId = await seedMember("boost.camp.admin@eafit.edu.co");
     const personId = await seedMember("boost.camp50@eafit.edu.co");
     await enableGamification(adminId);
@@ -290,7 +296,7 @@ describe("boosters: economía del impulso en retos", () => {
   });
 
   it("campaña +100 con booster: el booster no se consume y se guarda lo pedido", async () => {
-    const termId = await seedTerm();
+    const termId = await seedWideTerm();
     const adminId = await seedMember("boost.camp100.admin@eafit.edu.co");
     const personId = await seedMember("boost.camp100@eafit.edu.co");
     await enableGamification(adminId);
@@ -309,8 +315,11 @@ describe("boosters: economía del impulso en retos", () => {
       boosterItemId: null,
     });
     const kept = await boosterOf(boosterId);
-    expect(kept?.status).toBe("AVAILABLE");
-    expect(kept?.consumedRewardId).toBeNull();
+    expect(kept).toMatchObject({
+      status: "AVAILABLE",
+      consumedRewardId: null,
+      targetChallengeId: challengeId,
+    });
   });
 
   it("doble uso concurrente: el mismo booster solo se consume una vez", async () => {
@@ -639,7 +648,7 @@ describe("campañas de impulso", () => {
 
   it("createCampaigns valida objetivos, ventana y término; una fila por objetivo", async () => {
     const errors = tList("T-2539");
-    const termId = await seedTerm();
+    const termId = await seedWideTerm();
     const adminId = await seedMember("camp.valida@eafit.edu.co");
     await enableGamification(adminId);
     const challengeId = await seedChallenge(termId);
@@ -698,9 +707,10 @@ describe("campañas de impulso", () => {
   });
 
   it("la campaña activa más alta gana, respeta la ventana y se cancela", async () => {
-    const termId = await seedTerm();
+    const termId = await seedWideTerm();
     const adminId = await seedMember("camp.activa@eafit.edu.co");
     const personId = await seedMember("camp.activa.miembro@eafit.edu.co");
+    const latecomerId = await seedMember("camp.activa.despues@eafit.edu.co");
     await enableGamification(adminId);
     const challengeId = await seedTrivia(termId);
     const now = Date.now();
@@ -753,6 +763,10 @@ describe("campañas de impulso", () => {
     expect(cancelled.status).toBe("CANCELLED");
     expect(cancelled.cancelledAt).not.toBeNull();
 
+    // Cancelada la mayor, a quien participa después le aplica la menor, que sigue vigente.
+    await answerTrivia(latecomerId, challengeId);
+    expect((await rewardOfParticipation(challengeId, latecomerId))?.campaignPercent).toBe(25);
+
     const list = await listCampaignsAdmin(termId, new Date());
     const byName = Object.fromEntries(list.map((c) => [c.name, c.state]));
     expect(byName.Pasada).toBe("ENDED");
@@ -778,7 +792,7 @@ describe("boosters: administración", () => {
         { personId: adminId, ip: null },
         { personId, termId, kind: "PLUS_50", reason: "   " },
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-2564"));
 
     const granted = await grantBoosterAs(
       { personId: adminId, ip: null },
@@ -815,7 +829,9 @@ describe("boosters: administración", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("revocar solo aplica a AVAILABLE", async () => {
+  // El error nombra el estado con la palabra de T-2455, por su posición literal en la lista (el
+  // orden lo fija tests/unit/enum-label-pairs.test.ts).
+  it("revocar solo aplica a AVAILABLE, y a uno consumido le responde con su estado como lo nombra T-2455", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("boost.revoca@eafit.edu.co");
     const personId = await seedMember("boost.revoca.miembro@eafit.edu.co");
@@ -824,7 +840,7 @@ describe("boosters: administración", () => {
 
     await expect(
       revokeBoosterAs({ personId: adminId, ip: null }, { boosterId: consumed, reason: "Prueba" }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-676", { estado: tList("T-2455")[2].toLowerCase() }));
 
     await revokeBoosterAs(
       { personId: adminId, ip: null },
@@ -834,18 +850,5 @@ describe("boosters: administración", () => {
     expect(revoked?.status).toBe("REVOKED");
     expect(revoked?.revokedById).toBe(adminId);
     expect(revoked?.revokeReason).toBe("Otorgado por error");
-  });
-
-  // El error nombra el estado con la palabra de T-2455, por su posición literal en la lista (el
-  // orden lo fija tests/unit/enum-label-pairs.test.ts).
-  it("revocar un booster consumido responde con su estado como lo nombra T-2455", async () => {
-    const termId = await seedTerm();
-    const adminId = await seedMember("boost.revoca.estado@eafit.edu.co");
-    const personId = await seedMember("boost.revoca.estado.miembro@eafit.edu.co");
-    const consumed = await seedBooster(personId, termId, "PLUS_50", { status: "CONSUMED" });
-
-    await expect(
-      revokeBoosterAs({ personId: adminId, ip: null }, { boosterId: consumed, reason: "Prueba" }),
-    ).rejects.toThrow(t("T-676", { estado: tList("T-2455")[2].toLowerCase() }));
   });
 });
