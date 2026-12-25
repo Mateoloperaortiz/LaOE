@@ -1,4 +1,10 @@
 import { runCommand } from "@/db/tx";
+import {
+  audienceCell,
+  audienceOptions,
+  statusCell,
+  statusOptions,
+} from "@/shared/admin-kit/publication";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -26,24 +32,6 @@ import {
 } from "./domain/pages";
 
 // Recursos del admin de Contenido (ADR-017, ADR-033).
-
-const [borrador, publicado] = tList("T-288");
-const [publico, soloMiembros] = tList("T-339");
-
-const statusOptions = [
-  { value: "DRAFT", label: borrador },
-  { value: "PUBLISHED", label: publicado },
-];
-const audienceOptions = [
-  { value: "PUBLIC", label: publico },
-  { value: "MEMBERS", label: soloMiembros },
-];
-
-function audienceCell(audience: "PUBLIC" | "MEMBERS") {
-  return audience === "PUBLIC"
-    ? { text: publico, badge: "amarillo" as const }
-    : { text: soloMiembros, badge: "navy" as const };
-}
 
 // Páginas fijas (La OE, Unirse, Privacidad y las que se creen).
 
@@ -87,10 +75,7 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
     {
       key: "status",
       label: t("T-279"),
-      render: (row) =>
-        row.status === "PUBLISHED"
-          ? { text: publicado, badge: "azul" }
-          : { text: borrador, badge: "sky" },
+      render: (row) => statusCell(row.status),
     },
     { key: "audience", label: t("T-338"), render: (row) => audienceCell(row.audience) },
   ],
@@ -166,7 +151,7 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
       render: (row) =>
         row.publishedAt
           ? { text: formatDateTime(row.publishedAt), badge: "azul" }
-          : { text: borrador, badge: "sky" },
+          : statusCell("DRAFT"),
     },
     {
       key: "pinned",

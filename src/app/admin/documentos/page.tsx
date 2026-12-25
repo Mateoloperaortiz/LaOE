@@ -41,7 +41,6 @@ export default async function DocumentosPage({ searchParams }: PageProps<"/admin
   const [borrador, publicado] = tList("T-288");
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
   const [publico, soloMiembros] = tList("T-339");
-  const [previous, next] = tList("T-258");
   return (
     <div className="admin-page flex min-w-0 flex-col gap-6">
       <div className="admin-page-header flex flex-wrap items-start justify-between gap-4">
@@ -141,12 +140,7 @@ export default async function DocumentosPage({ searchParams }: PageProps<"/admin
           </tbody>
         </table>
       </div>
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        hrefFor={hrefFor}
-        labels={{ summary: t("T-257", { n: page, total: totalPages }), previous, next }}
-      />
+      <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
       {params.nuevo === "1" ? (
         <ResourcePanel title={t("T-1460")} closeHref={hrefFor(page)} closeLabel={t("T-291")}>
           <DocumentUploader

@@ -108,7 +108,6 @@ export async function ResourcePage({
   };
   const listHref = buildHref(basePath, listParams);
   const createHref = buildHref(basePath, { ...listParams, nuevo: "1" });
-  const [previous, next] = tList("T-258");
   const filtered = Boolean(q || Object.keys(filters).length);
 
   // Edición en línea (ADR-167 regla 5): solo ADMIN, que es quien guarda por el kit.
@@ -418,7 +417,6 @@ export async function ResourcePage({
         hrefFor={(target) =>
           buildHref(basePath, { ...listParams, pagina: target > 1 ? String(target) : "" })
         }
-        labels={{ summary: t("T-257", { n: page, total: totalPages }), previous, next }}
       />
       {panel}
     </div>

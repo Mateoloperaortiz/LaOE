@@ -4,23 +4,20 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { FilePicker, type FilePickerLabels } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 
 // Paso 1 del asistente del roster (ADR-034): el archivo va al servidor, que lo guarda en el bucket y
 // deja la vista previa en un ImportJob; después se navega a la revisión.
 
-type Labels = {
+type Labels = FilePickerLabels & {
   file: string;
   term: string;
   help: string;
   button: string;
   uploading: string; // con {nombre}
   error: string;
-  chooseFile: string;
-  noFile: string;
-  replaceFile: string;
-  removeFile: string;
 };
 
 type Props = {
@@ -96,46 +93,21 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
           </select>
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <label htmlFor={fileId} className="eyebrow text-xs">
-            {labels.file}
-          </label>
-          <input
-            ref={input}
+          <FilePicker
             id={fileId}
+            label={labels.file}
+            labels={labels}
+            file={file}
+            onChange={(next) => {
+              setFile(next);
+              if (!next) setState({ kind: "idle" });
+            }}
+            inputRef={input}
             name="file"
-            type="file"
             accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             required
             disabled={state.kind === "uploading"}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            className="peer sr-only"
           />
-          <label
-            htmlFor={fileId}
-            className="admin-file-picker flex min-w-0 cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-dashed border-borde p-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-titulo"
-          >
-            <span className="font-semibold text-titulo">
-              {file ? labels.replaceFile : labels.chooseFile}
-            </span>
-            <span className="min-w-0 break-all text-sm text-tinta-suave">
-              {file
-                ? `${file.name} · ${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 }).format(file.size / (file.size >= 1024 * 1024 ? 1024 * 1024 : 1024))} ${file.size >= 1024 * 1024 ? "MB" : "KB"}`
-                : labels.noFile}
-            </span>
-          </label>
-          {file ? (
-            <button
-              type="button"
-              className="self-start text-sm font-semibold underline"
-              onClick={() => {
-                setFile(null);
-                setState({ kind: "idle" });
-                if (input.current) input.current.value = "";
-              }}
-            >
-              {labels.removeFile}
-            </button>
-          ) : null}
         </div>
         <button type="submit" disabled={state.kind === "uploading"} className="boton-calido">
           {labels.button}

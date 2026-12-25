@@ -5,7 +5,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { findMacroeventGroup, getGroupDetail } from "@/modules/permanence";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSectionSelect } from "@/shared/admin-kit/AdminSectionSelect";
+import { SectionNav } from "@/shared/admin-kit/SectionNav";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -125,22 +125,7 @@ export default async function MacroeventPage({
         <output className="rounded-xl border border-borde px-4 py-3">{t("T-259")}</output>
       ) : null}
       <ErrorNotice look="small">{single(search.error)}</ErrorNotice>
-      <nav aria-label={t("T-2344")}>
-        <AdminSectionSelect label={t("T-2344")} value={area} options={options} />
-        <ul className="m-0 hidden list-none flex-wrap gap-1 border-b border-borde p-0 md:flex">
-          {options.map((option) => (
-            <li key={option.value}>
-              <Link
-                href={option.href}
-                aria-current={area === option.value ? "page" : undefined}
-                className={`inline-block whitespace-nowrap rounded-t-xl px-3 py-2 text-sm font-semibold ${area === option.value ? "bg-accion text-accion-tinta" : "text-titulo hover:bg-relleno"}`}
-              >
-                {option.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <SectionNav label={t("T-2344")} active={area} options={options} />
       {area === "mesa" ? (
         <Board
           context={context}

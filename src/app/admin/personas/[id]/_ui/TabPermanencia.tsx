@@ -1,9 +1,11 @@
+import { TermFilter } from "@/app/admin/_kit/terms";
 import { getPeopleByIds, listCommitteesByIds } from "@/modules/people";
 import {
   getPersonPermanence,
   listManualCredits,
   listPersonDecisions,
   loadRules,
+  resultEvaluatorIds,
 } from "@/modules/permanence";
 import { Desglose } from "@/modules/permanence/components/Desglose";
 import { ResourcePanel } from "@/shared/admin-kit";
@@ -43,22 +45,10 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
   if (!view) {
     return <p className="text-tinta-suave">{t("T-548")}</p>;
   }
-  const evaluatorIds = new Set<string>();
-  for (const criterion of [
-    ...view.result.general,
-    ...view.result.results.flatMap((item) => item.criteria),
-  ]) {
-    const detail = criterion.detail;
-    if (detail.type === "GROUP_EVALUATED") {
-      for (const group of detail.groups) for (const id of group.evaluatorIds) evaluatorIds.add(id);
-    } else if (detail.type === "COMPOSITE" && detail.group) {
-      for (const id of detail.group.evaluatorIds) evaluatorIds.add(id);
-    }
-  }
   const committeeIds = view.result.results.map((item) => item.committeeId);
   const [committees, people, credits, rules, decisions] = await Promise.all([
     listCommitteesByIds(committeeIds),
-    getPeopleByIds([...evaluatorIds]),
+    getPeopleByIds(resultEvaluatorIds(view.result)),
     listManualCredits(termId, personId),
     loadRules(termId),
     listPersonDecisions(personId, termId, view),
@@ -72,32 +62,16 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
   const closed = view.term.permanenceClosedAt !== null;
   return (
     <div className="flex flex-col gap-6">
-      <ActionForm
-        key={termId}
+      <TermFilter
         action={`/admin/personas/${personId}`}
-        method="get"
-        className="flex items-center gap-2 self-end text-sm"
+        label={tList("T-570")[0]}
+        name="semestre"
+        term={{ id: termId }}
+        terms={terms}
+        className="self-end"
       >
         <input type="hidden" name="pestana" value="permanencia" />
-        <label htmlFor="semestre" className="eyebrow text-xs">
-          {tList("T-570")[0]}
-        </label>
-        <select
-          id="semestre"
-          name="semestre"
-          defaultValue={termId}
-          className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-        >
-          {terms.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.code}
-            </option>
-          ))}
-        </select>
-        <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-          {t("T-250")}
-        </AdminSubmitButton>
-      </ActionForm>
+      </TermFilter>
       <Bloque titulo={resultado}>
         <Desglose
           result={view.result}

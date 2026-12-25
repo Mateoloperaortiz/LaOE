@@ -5,13 +5,14 @@ import { useId, useRef, useState } from "react";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
+import { FilePicker, type FilePickerLabels } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
 import { uploadErrorMessage } from "@/shared/ui/upload-error";
 
 // Subida directa al bucket (ADR-022) por `uploadToBucket` (ADR-121 regla 14): presign → POST al
 // bucket → confirm. Los bytes no pasan por la app.
 
-type Labels = {
+type Labels = FilePickerLabels & {
   button: string;
   help: string;
   uploading: string; // con {nombre}
@@ -22,10 +23,6 @@ type Labels = {
   visibility: string;
   visibilityOptions: [string, string]; // [pública, privada]
   errorFile: string;
-  chooseFile: string;
-  noFile: string;
-  replaceFile: string;
-  removeFile: string;
 };
 
 type Props = {
@@ -51,6 +48,11 @@ export function MediaUploader({ allowedTypes, minBytes, maxBytes, labels, succes
   const [file, setFile] = useState<File | null>(null);
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
   const [state, setState] = useState<State>({ kind: "idle" });
+
+  function choose(next: File | null) {
+    setFile(next);
+    setState({ kind: "idle" });
+  }
 
   async function upload(file: File) {
     if (uploading.current) return;
@@ -114,47 +116,16 @@ export function MediaUploader({ allowedTypes, minBytes, maxBytes, labels, succes
         className="flex min-w-0 flex-col gap-4"
       >
         <div className="flex min-w-0 flex-col gap-2">
-          <label htmlFor={inputId} className="eyebrow text-xs">
-            {labels.button}
-          </label>
-          <input
-            ref={input}
+          <FilePicker
             id={inputId}
-            type="file"
+            label={labels.button}
+            labels={labels}
+            file={file}
+            onChange={choose}
+            inputRef={input}
             accept={allowedTypes.join(",")}
             aria-describedby={`${inputId}-help`}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
-              setState({ kind: "idle" });
-            }}
-            className="peer sr-only"
           />
-          <label
-            htmlFor={inputId}
-            className="admin-file-picker flex min-w-0 cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-dashed border-borde p-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-titulo"
-          >
-            <span className="font-semibold text-titulo">
-              {file ? labels.replaceFile : labels.chooseFile}
-            </span>
-            <span className="min-w-0 break-all text-sm text-tinta-suave">
-              {file
-                ? `${file.name} · ${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 }).format(file.size / (file.size >= 1024 * 1024 ? 1024 * 1024 : 1024))} ${file.size >= 1024 * 1024 ? "MB" : "KB"}`
-                : labels.noFile}
-            </span>
-          </label>
-          {file ? (
-            <button
-              type="button"
-              className="self-start text-sm font-semibold underline"
-              onClick={() => {
-                setFile(null);
-                setState({ kind: "idle" });
-                if (input.current) input.current.value = "";
-              }}
-            >
-              {labels.removeFile}
-            </button>
-          ) : null}
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={visibilityId} className="eyebrow text-xs">

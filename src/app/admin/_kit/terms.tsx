@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { getCurrentTerm, listAllTerms, type TermRow } from "@/modules/terms";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -16,27 +17,36 @@ export async function resolveTerm(
 export function TermFilter({
   action,
   label,
+  name = "termId",
   term,
   terms,
+  className = "",
+  children,
 }: {
   action: string;
   label: string;
-  term: TermRow;
-  terms: TermRow[];
+  /** El parámetro de la URL, que también es el id del selector. */
+  name?: string;
+  term: Pick<TermRow, "id">;
+  terms: ReadonlyArray<Pick<TermRow, "id" | "code">>;
+  className?: string;
+  /** Campos ocultos que el filtro conserva al recargar. */
+  children?: ReactNode;
 }) {
   return (
     <ActionForm
       key={term.id}
       action={action}
       method="get"
-      className="flex items-center gap-2 text-sm"
+      className={`flex items-center gap-2 text-sm ${className}`.trim()}
     >
-      <label htmlFor="termId" className="eyebrow text-xs">
+      {children}
+      <label htmlFor={name} className="eyebrow text-xs">
         {label}
       </label>
       <select
-        id="termId"
-        name="termId"
+        id={name}
+        name={name}
         defaultValue={term.id}
         className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
       >

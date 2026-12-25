@@ -124,6 +124,7 @@ export {
   type MandatoryView,
   type Notice,
   type PersonPermanence,
+  resultEvaluatorIds,
 } from "./domain/permanence-pure";
 export {
   applyTemplateAs,

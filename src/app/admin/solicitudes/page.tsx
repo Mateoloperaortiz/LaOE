@@ -80,7 +80,6 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   const statusValues = [...REQUEST_STATUSES, "ALL"] as const;
   const statusFilters = tLabels("T-999", statusValues);
   const kindFilters = tLabels("T-1057", REQUEST_KINDS);
-  const [previous, next] = tList("T-258");
   const decidedLabel = decidida
     ? t("T-1008", { estado: tList("T-876")[decidida === "APPROVED" ? 1 : 2].toLowerCase() })
     : null;
@@ -185,7 +184,6 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
         page={page}
         totalPages={totalPages}
         hrefFor={(target) => buildHref({ ...listParams, pagina: String(target) })}
-        labels={{ summary: t("T-257", { n: page, total: totalPages }), previous, next }}
       />
       {selected ? (
         <PanelSolicitud

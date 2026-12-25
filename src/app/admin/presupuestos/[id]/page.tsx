@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
 import {
   APPROVERS,
   approvalStatusLabel,
@@ -14,7 +15,6 @@ import { APPOINTMENT_KINDS } from "@/modules/people";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, todayKey } from "@/shared/lib/dates";
@@ -70,7 +70,6 @@ export default async function Page({
   const guardado = single(search.guardado) === "1";
   const { budget, lines, rawLines, totals, prerequests, approvals, expenses, transfers } = summary;
   const [plural] = tList("T-2200");
-  const [rubro, asignado, gastado, trasladado, comprometido, disponible] = tList("T-2191");
   const [nombre, asignadoCampo, orden] = tList("T-2203");
   const [aprobaciones, sancionTitulo, presolicitudes, avales, movimientos] = tList("T-2302");
   const [registrarAprobacion, abrir, cerrar, aplicarSancion, guardarRubros] = tList("T-2303");
@@ -135,36 +134,7 @@ export default async function Page({
         <h2 id="rubros" className="text-display-md">
           {tList("T-2190")[1]}
         </h2>
-        <AdminTableRegion
-          label={tList("T-2190")[1]}
-          className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
-        >
-          <table className="admin-data-table w-full text-left text-sm">
-            <thead className="eyebrow bg-fondo-suave text-xs">
-              <tr>
-                {[rubro, asignado, gastado, trasladado, comprometido, disponible].map((label) => (
-                  <th scope="col" key={label} className="px-3 py-2">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line) => (
-                <tr key={line.id} className="border-t border-borde">
-                  <td className="px-3 py-2">{line.name}</td>
-                  <td className="px-3 py-2">{formatExactMoney(line.assigned)}</td>
-                  <td className="px-3 py-2">{formatExactMoney(line.spent)}</td>
-                  <td className="px-3 py-2">
-                    {formatExactMoney(line.transferredIn - line.transferredOut)}
-                  </td>
-                  <td className="px-3 py-2">{formatExactMoney(line.committed)}</td>
-                  <td className="px-3 py-2 font-semibold">{formatExactMoney(line.available)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdminTableRegion>
+        <BudgetLinesTable label={tList("T-2190")[1]} lines={lines} />
         {budget.status === "OPEN" ? (
           <p className="max-w-prose text-sm text-tinta-suave">{t("T-5164")}</p>
         ) : null}

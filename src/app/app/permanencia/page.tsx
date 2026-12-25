@@ -8,7 +8,7 @@ import {
   listSanctionsForPerson,
   sanctionStateFor,
 } from "@/modules/people";
-import { getPersonPermanence } from "@/modules/permanence";
+import { getPersonPermanence, resultEvaluatorIds } from "@/modules/permanence";
 import { Desglose } from "@/modules/permanence/components/Desglose";
 import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
@@ -44,24 +44,12 @@ export default async function PermanenciaPage({ searchParams }: PageProps<"/app/
   const notices = actor.membershipStatus === "ON_LEAVE" || !view ? [] : visibleNotices(view);
   const result = view?.result;
   const committeeIds = result?.results.map((item) => item.committeeId) ?? [];
-  const evaluatorIds = new Set<string>();
-  for (const criterion of [
-    ...(result?.general ?? []),
-    ...(result?.results.flatMap((item) => item.criteria) ?? []),
-  ]) {
-    const detail = criterion.detail;
-    if (detail.type === "GROUP_EVALUATED") {
-      for (const group of detail.groups) for (const id of group.evaluatorIds) evaluatorIds.add(id);
-    } else if (detail.type === "COMPOSITE" && detail.group) {
-      for (const id of detail.group.evaluatorIds) evaluatorIds.add(id);
-    }
-  }
   // La suspensión de derechos se lee de people, que es quien la decide (ADR-060 regla 6): la página
   // no la recalcula a partir de la lista de sanciones.
   const [committees, people, onboarding, history, sanctions, { suspendedUntil }] =
     await Promise.all([
       listCommitteesByIds(committeeIds),
-      getPeopleByIds([...evaluatorIds]),
+      getPeopleByIds(result ? resultEvaluatorIds(result) : []),
       result?.isNew && term.id === current?.id
         ? getOnboarding(actor.personId, term.id)
         : Promise.resolve(null),

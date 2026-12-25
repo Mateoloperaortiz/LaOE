@@ -73,7 +73,6 @@ export default async function MediosPage({ searchParams }: PageProps<"/admin/med
     return `${BASE}${query.size ? `?${query}` : ""}`;
   };
   if (page > totalPages) redirect(hrefFor(totalPages, params.nuevo === "1" ? { nuevo: "1" } : {}));
-  const [previous, next] = tList("T-258");
   const [publica, privada] = tList("T-366");
   return (
     <div className="admin-page flex min-w-0 flex-col gap-6">
@@ -122,12 +121,7 @@ export default async function MediosPage({ searchParams }: PageProps<"/admin/med
         rows={rows}
         labels={{ edit: t("T-252"), empty: q ? t("T-256") : t("T-1471") }}
       />
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        hrefFor={hrefFor}
-        labels={{ summary: t("T-257", { n: page, total: totalPages }), previous, next }}
-      />
+      <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
       {params.nuevo === "1" ? (
         <ResourcePanel title={t("T-356")} closeHref={hrefFor(page)} closeLabel={t("T-291")}>
           <MediaUploader

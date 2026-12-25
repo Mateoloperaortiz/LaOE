@@ -172,11 +172,6 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
         page={page}
         totalPages={totalPages}
         hrefFor={(n) => hrefFor({ pagina: String(n) })}
-        labels={{
-          summary: t("T-257", { n: page, total: totalPages }),
-          previous: tList("T-258")[0],
-          next: tList("T-258")[1],
-        }}
       />
     </div>
   );

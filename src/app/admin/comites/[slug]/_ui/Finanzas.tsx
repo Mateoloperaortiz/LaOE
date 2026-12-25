@@ -1,4 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
+import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
 import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
 import {
   approvalStatusLabel,
@@ -13,7 +14,6 @@ import {
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
@@ -118,7 +118,6 @@ export function Finanzas({
 }: Props) {
   const contractFormId = createId();
   const [tituloPresupuesto, rubrosTitulo] = tList("T-2190");
-  const [rubro, asignado, gastado, trasladado, comprometido, disponible] = tList("T-2191");
   const [fecha, rubroCampo, monto, descripcion] = tList("T-2194");
   const [desde, hacia, montoTraslado, motivo] = tList("T-2195");
   const [presolTitulo, mes, notas, registrarPresol, presolOk] = tList("T-2298");
@@ -190,36 +189,7 @@ export function Finanzas({
             desistAction={desistPurchaseAction}
             slug={slug}
           />
-          <AdminTableRegion
-            label={`${rubrosTitulo} ${tituloPresupuesto}`.trim()}
-            className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
-          >
-            <table className="admin-data-table w-full text-left text-sm">
-              <thead className="eyebrow bg-fondo-suave text-xs">
-                <tr>
-                  {[rubro, asignado, gastado, trasladado, comprometido, disponible].map((label) => (
-                    <th scope="col" key={label} className="px-3 py-2">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((line) => (
-                  <tr key={line.id} className="border-t border-borde">
-                    <td className="px-3 py-2">{line.name}</td>
-                    <td className="px-3 py-2">{formatExactMoney(line.assigned)}</td>
-                    <td className="px-3 py-2">{formatExactMoney(line.spent)}</td>
-                    <td className="px-3 py-2">
-                      {formatExactMoney(line.transferredIn - line.transferredOut)}
-                    </td>
-                    <td className="px-3 py-2">{formatExactMoney(line.committed)}</td>
-                    <td className="px-3 py-2 font-semibold">{formatExactMoney(line.available)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </AdminTableRegion>
+          <BudgetLinesTable label={`${rubrosTitulo} ${tituloPresupuesto}`.trim()} lines={lines} />
           {budget.status === "OPEN" ? (
             <div className="grid gap-6 lg:grid-cols-3">
               <ActionForm action={submitPrerequestAction} className="flex flex-col gap-3">

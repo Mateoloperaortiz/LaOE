@@ -1,6 +1,7 @@
 import { runCommand } from "@/db/tx";
 import { listReadyPublicMedia } from "@/modules/content";
 import { MULTI_SEPARATOR } from "@/shared/admin-kit";
+import { audienceOptions, statusCell, statusOptions } from "@/shared/admin-kit/publication";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
@@ -25,24 +26,6 @@ import {
 } from "./domain/events";
 
 // Recursos del admin de eventos y ediciones (ADR-017, ADR-033).
-
-const [borrador, publicado] = tList("T-288");
-const [publico, soloMiembros] = tList("T-339");
-
-const statusOptions = [
-  { value: "DRAFT", label: borrador },
-  { value: "PUBLISHED", label: publicado },
-];
-const audienceOptions = [
-  { value: "PUBLIC", label: publico },
-  { value: "MEMBERS", label: soloMiembros },
-];
-
-function publicationCell(status: "DRAFT" | "PUBLISHED") {
-  return status === "PUBLISHED"
-    ? { text: publicado, badge: "azul" as const }
-    : { text: borrador, badge: "sky" as const };
-}
 
 async function coverField(): Promise<FieldDefinition> {
   const media = await listReadyPublicMedia();
@@ -108,7 +91,7 @@ export const eventsResource: ResourceDefinition<EventListRow, EventInput> = {
     {
       key: "publicationStatus",
       label: t("T-279"),
-      render: (row) => publicationCell(row.publicationStatus),
+      render: (row) => statusCell(row.publicationStatus),
     },
     { key: "sortOrder", label: t("T-355"), render: (row) => row.sortOrder },
     {
@@ -216,7 +199,7 @@ export const editionsResource: ResourceDefinition<EditionListRow, EditionInput> 
     {
       key: "publicationStatus",
       label: t("T-279"),
-      render: (row) => publicationCell(row.publicationStatus),
+      render: (row) => statusCell(row.publicationStatus),
     },
     {
       key: "board",

@@ -29,7 +29,7 @@ import { TablaEnVivo } from "@/modules/competition/components/TablaEnVivo";
 import { listFormOptions } from "@/modules/forms";
 import { listPeopleWithPassword } from "@/modules/identity";
 import { isMacroeventDirector, listActiveMemberRefs } from "@/modules/people";
-import { AdminSectionSelect } from "@/shared/admin-kit/AdminSectionSelect";
+import { SectionNav } from "@/shared/admin-kit/SectionNav";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
@@ -272,22 +272,7 @@ export default async function CompetitionPage({
         </output>
       ) : null}
       <ErrorNotice look="small">{single(search.error)}</ErrorNotice>
-      <nav aria-label={t("T-2763")}>
-        <AdminSectionSelect label={t("T-2763")} value={area} options={options} />
-        <ul className="m-0 hidden list-none flex-wrap gap-1 border-b border-borde p-0 md:flex">
-          {options.map((option) => (
-            <li key={option.value}>
-              <Link
-                href={option.href}
-                aria-current={area === option.value ? "page" : undefined}
-                className={`inline-block whitespace-nowrap rounded-t-xl px-3 py-2 text-sm font-semibold ${area === option.value ? "bg-accion text-accion-tinta" : "text-titulo hover:bg-relleno"}`}
-              >
-                {option.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <SectionNav label={t("T-2763")} active={area} options={options} />
       {body}
     </div>
   );

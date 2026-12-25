@@ -220,6 +220,19 @@ export interface CommitteeResult {
   criteria: CriterionResult[];
 }
 
+/** Quiénes evaluaron los grupos que aparecen en un resultado, sin repetir. */
+export function resultEvaluatorIds(result: {
+  general: readonly CriterionResult[];
+  results: readonly Pick<CommitteeResult, "criteria">[];
+}): string[] {
+  const criteria = [...result.general, ...result.results.flatMap((item) => item.criteria)];
+  const ids = criteria.flatMap(({ detail }) => {
+    if (detail.type === "GROUP_EVALUATED") return detail.groups.flatMap((g) => g.evaluatorIds);
+    return detail.type === "COMPOSITE" ? (detail.group?.evaluatorIds ?? []) : [];
+  });
+  return [...new Set(ids)];
+}
+
 export interface MandatoryView {
   required: {
     ordinary: number;
