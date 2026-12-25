@@ -4,12 +4,13 @@ import { closeDb } from "@/db/client";
 import {
   anonymizePersonAs,
   applyRosterImportAs,
-  createRosterPreviewAs,
   endMembershipAs,
   requestDeletionAs,
 } from "@/modules/people";
 import { membership, membershipTerm, sanction } from "@/modules/people/schema";
-import { seedAppointment, seedMember, seedTerm } from "../factories";
+import { seedMember, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
@@ -19,6 +20,8 @@ import {
   waitingForLock,
   waitingOn,
 } from "../helpers/locks";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
 // ADR-127: registrar una sanción y fijar el periodo de prueba toman el consultivo del ciclo de
@@ -37,19 +40,14 @@ interface Admin {
 /** Dos personas activas y un archivo que deja a la primera como está y pasa a la segunda a honoraria. */
 async function scenario() {
   const termId = await seedTerm();
-  const admin: Admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  await seedAppointment(admin.personId, termId, "VP_GH");
+  const admin: Admin = actor(await seedAppointee("admin.roster@eafit.edu.co", termId, "VP_GH"));
   const stays = await seedMember(STAYS);
   const honorary = await seedMember(HONORARY);
-  const bytes = new TextEncoder().encode(
-    `${["CORREO;ESTADO", `${STAYS};Activo`, `${HONORARY};Honorario`].join("\r\n")}\r\n`,
-  );
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "estados.csv",
-    contentType: "text/csv",
-    bytes,
+  const { jobId } = await previewRoster(
+    admin.personId,
     termId,
-  });
+    rosterCsv([`${STAYS};Activo`, `${HONORARY};Honorario`], "CORREO;ESTADO"),
+  );
   return { termId, admin, stays, honorary, jobId };
 }
 

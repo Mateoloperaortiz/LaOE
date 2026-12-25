@@ -94,7 +94,7 @@ describe("snapshot de permanencia", () => {
     await seedCommitteeMembership(other, await seedCommittee("pixel"), termId);
     await seedMembershipTerm(other, termId, true);
     await createRuleAs(
-      { personId: null, ip: null },
+      SYSTEM_ACTOR,
       { termId, scope: "GENERAL", committeeId: null },
       ruleInputSchema.parse({
         key: "asambleas",

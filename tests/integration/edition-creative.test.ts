@@ -18,7 +18,6 @@ import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { sha256 } from "../../scripts/lib/sha256";
 import {
-  seedAppointment,
   seedCommittee,
   seedEdition,
   seedEvent,
@@ -27,6 +26,7 @@ import {
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { seedCreativePiece } from "../factories/creative";
 import { truncateAll } from "./db";
 
@@ -42,8 +42,7 @@ async function setup() {
   const author = await seedMember("edicion-mercadeo@eafit.edu.co");
   const finance = await seedMember("edicion-finanzas@eafit.edu.co");
   const outside = await seedMember("edicion-otro@eafit.edu.co");
-  const vp = await seedMember("edicion-vp@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_COMMUNICATIONS");
+  const vp = await seedAppointee("edicion-vp@eafit.edu.co", term, "VP_COMMUNICATIONS");
   const seat = await seedMacroeventDirector(author, term, editionId, "MERCADEO");
   await seedMacroeventDirector(finance, term, editionId, "FINANZAS");
   await seedMacroeventDirector(outside, term, other, "MERCADEO");

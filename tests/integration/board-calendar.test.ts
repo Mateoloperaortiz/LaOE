@@ -15,7 +15,8 @@ import { boardCalendarEvent } from "@/modules/people/schema";
 import type { GoogleCalendarEvent } from "@/shared/adapters/google-calendar";
 import { setGoogleCalendarTransport } from "@/shared/adapters/google-calendar";
 import { tList } from "@/shared/copy";
-import { seedAppointment, seedMember, seedTerm } from "../factories";
+import { seedMember, seedTerm } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -88,10 +89,12 @@ const week = {
 
 async function setup() {
   const termId = await seedTerm();
-  const presidentId = await seedMember("presidencia.calendario@eafit.edu.co");
-  await seedAppointment(presidentId, termId, "PRESIDENT");
-  const ghId = await seedMember("gh.calendario@eafit.edu.co");
-  await seedAppointment(ghId, termId, "VP_GH");
+  const presidentId = await seedAppointee(
+    "presidencia.calendario@eafit.edu.co",
+    termId,
+    "PRESIDENT",
+  );
+  const ghId = await seedAppointee("gh.calendario@eafit.edu.co", termId, "VP_GH");
   const memberId = await seedMember("miembro.calendario@eafit.edu.co");
   return {
     president: { personId: presidentId, ip: null },

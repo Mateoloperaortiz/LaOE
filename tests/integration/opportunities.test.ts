@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { listOpenOpportunitiesFor } from "@/modules/crm";
 import {
   createOpportunity,
@@ -17,11 +17,10 @@ import { truncateAll } from "./db";
 beforeEach(truncateAll);
 afterAll(() => closeDb());
 
-const admin = { personId: null, ip: null };
 const TODAY = "2026-11-13";
 
 function create(input: Partial<OpportunityInput> & { organizationId: string; title: string }) {
-  return runCommand(admin, (ctx) =>
+  return runCommand(SYSTEM_ACTOR, (ctx) =>
     createOpportunity(ctx, {
       kind: "INTERNSHIP",
       audience: "BOTH",
@@ -62,7 +61,7 @@ describe("oportunidades de los aliados", () => {
     );
     const { id } = await create({ organizationId: ally, title: "Práctica de verano" });
     await expect(
-      runCommand(admin, (ctx) =>
+      runCommand(SYSTEM_ACTOR, (ctx) =>
         updateOpportunity(ctx, id, {
           organizationId: "no-existe-0000",
           kind: "JOB",

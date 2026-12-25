@@ -12,13 +12,12 @@ import {
 } from "@/modules/content/domain/media";
 import { processMedia } from "@/modules/content/domain/media-process";
 import { mediaAsset } from "@/modules/content/schema";
-import { lockPersonAnonymization } from "@/modules/people";
 import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { IMAGE_MAX_OUTPUT_PIXELS } from "@/shared/lib/image-decoder";
-import { uploadAsBrowser } from "../helpers/media";
+import { ownerCheck, uploadAsBrowser } from "../helpers/media";
 import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -40,9 +39,6 @@ async function uploadDirect(bytes: Buffer | string, filename: string) {
   await uploadAsBrowser(prepared, { bytes, contentType, filename });
   return prepared.key;
 }
-
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 
 /** Confirma como ADMIN un medio ya subido. */
 function confirmMedia(key: string, filename: string, visibility: "PUBLIC" | "PRIVATE") {

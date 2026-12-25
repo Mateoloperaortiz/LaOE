@@ -4,12 +4,12 @@ import { eq } from "drizzle-orm";
 import { DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { getDb } from "@/db/client";
 import { requestEventApprovalAs, returnEventApprovalAs } from "@/modules/finance";
-import { eventApproval } from "@/modules/finance/schema";
 import { recordSanctionAs } from "@/modules/people";
 import { sanction } from "@/modules/people/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { dateIn } from "../helpers/date-in";
+import { approvalOf } from "../helpers/event-approvals";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
@@ -44,11 +44,6 @@ async function requestedApproval(title: string) {
     },
   );
   return { id, termId: current.id, slug };
-}
-
-async function approvalOf(id: string) {
-  const [row] = await getDb().select().from(eventApproval).where(eq(eventApproval.id, id));
-  return row;
 }
 
 test.describe("la Presidencia", () => {

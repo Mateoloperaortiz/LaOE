@@ -13,9 +13,6 @@ import {
   rotateCarnetTokenAs,
 } from "@/modules/identity/domain/carnet-token";
 import { ForbiddenError } from "@/modules/identity/domain/errors";
-import { getOrCreateCarnetToken } from "../helpers/carnet-token";
-import { drainOutbox } from "../helpers/outbox";
-import "@/modules/identity/jobs";
 import { carnetToken } from "@/modules/identity/schema";
 import {
   anonymizePerson,
@@ -28,7 +25,9 @@ import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { leaveUntilSoon, seedMember, seedPerson } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
+import { getOrCreateCarnetToken } from "../helpers/carnet-token";
 import { deferred, holdCommand } from "../helpers/locks";
+import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";

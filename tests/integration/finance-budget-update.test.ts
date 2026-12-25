@@ -1,13 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import { approveBudgetAs, closeBudgetAs, openBudgetAs, setBudgetLinesAs } from "@/modules/finance";
+import { closeBudgetAs } from "@/modules/finance";
 import { budgetsResource } from "@/modules/finance/admin";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
+import { seedCommittee, seedMember } from "../factories";
 import { actor } from "../factories/actor";
+import { openDraftBudget } from "../factories/open-budget";
 import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
@@ -69,13 +70,8 @@ async function draft(f: Fixture, overrides: Partial<BudgetInput> = {}): Promise<
 
 async function opened(f: Fixture, overrides: Partial<BudgetInput> = {}): Promise<string> {
   const id = await draft(f, overrides);
-  await setBudgetLinesAs(actor(f.admin), id, {
-    lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
-  });
-  await approveBudgetAs(actor(f.admin), id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
   // Un expediente de antes de ADR-208, que conserva registrada la aprobación de la VP.
-  await recordVpFinanceApprovalDate(id, "2026-01-10");
-  await openBudgetAs(actor(f.admin), id);
+  await openDraftBudget(id, [{ name: "Logística", assigned: 1000, sortOrder: 1 }], actor(f.admin));
   return id;
 }
 

@@ -11,13 +11,13 @@ import {
   seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
-  seedMember,
   seedMembership,
   seedPerson,
   seedTerm,
   seedVeteran,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { manager } from "../helpers/inventory";
 import { truncateAll } from "./db";
 
@@ -42,8 +42,7 @@ afterAll(closeDb);
 
 async function presidency() {
   const termId = await seedTerm("2026-2");
-  const president = await seedMember("presidencia.sintetica@eafit.edu.co");
-  await seedAppointment(president, termId, "PRESIDENT");
+  const president = await seedAppointee("presidencia.sintetica@eafit.edu.co", termId, "PRESIDENT");
   return { termId, president };
 }
 
@@ -71,8 +70,7 @@ describe("la Presidencia suple a la VP en el inventario", () => {
 
   it("con una VP activa en el término, la Presidencia no administra", async () => {
     const { termId, president } = await presidency();
-    const vp = await seedMember("vp.suplencia.sintetica@eafit.edu.co");
-    await seedAppointment(vp, termId, "VP_ADMIN");
+    const vp = await seedAppointee("vp.suplencia.sintetica@eafit.edu.co", termId, "VP_ADMIN");
     expect(await currentInventoryManagerRole(vp)).toBe("VP");
     expect(await currentInventoryManagerRole(president)).toBeNull();
     expect(await getInventoryContext(president)).toMatchObject({
@@ -93,8 +91,11 @@ describe("la Presidencia suple a la VP en el inventario", () => {
 
   it("otro cargo de la Junta no suple a la VP", async () => {
     const { termId } = await presidency();
-    const finance = await seedMember("finanzas.suplencia.sintetica@eafit.edu.co");
-    await seedAppointment(finance, termId, "VP_FINANCE");
+    const finance = await seedAppointee(
+      "finanzas.suplencia.sintetica@eafit.edu.co",
+      termId,
+      "VP_FINANCE",
+    );
     expect(await currentInventoryManagerRole(finance)).toBeNull();
     expect((await getInventoryContext(finance)).canManage).toBe(false);
   });

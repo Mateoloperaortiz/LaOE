@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   decideFinancialApprovalAs,
   getBudgetSummary,
@@ -16,13 +17,15 @@ import {
 } from "@/modules/finance/domain/commands";
 import { t } from "@/shared/copy";
 import {
-  recordVpFinanceApprovalDate,
   seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
   seedMember,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
+import { openDraftBudget } from "../factories/open-budget";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -32,19 +35,17 @@ import { truncateAll } from "./db";
 // el ordinario conserva los montos aprobados.
 
 const now = new Date("2026-09-13T15:00:00Z");
-const admin: { personId: string | null; ip: null } = { personId: null, ip: null };
 
 async function fixture({ withVp = true } = {}) {
   const termId = await seedTerm("2026-2");
   const committeeId = await seedCommittee("teatro", "Teatro");
   const vp = { personId: await seedMember("vpfin@eafit.edu.co"), ip: null };
-  const president = { personId: await seedMember("presi@eafit.edu.co"), ip: null };
+  const president = actor(await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT"));
   const finance = { personId: await seedMember("finanzas@eafit.edu.co"), ip: null };
-  await seedAppointment(president.personId, termId, "PRESIDENT");
   if (withVp) await seedAppointment(vp.personId, termId, "VP_FINANCE");
   const scope = { committeeId };
   const values = { committeeId, year: 2026, submittedOn: "2025-12-10", notes: "Base cero" };
-  const { id } = await createBudgetAs(admin, values);
+  const { id } = await createBudgetAs(SYSTEM_ACTOR, values);
   return { committeeId, vp, president, finance, scope, values, id };
 }
 
@@ -65,25 +66,28 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
   it("ADMIN ya no registra la aprobación de la VP en ningún presupuesto; sí la de Desarrollo Estudiantil", async () => {
     const f = await fixture();
     await expect(
-      approveBudgetAs(admin, f.id, { approver: "VP_FINANCE", on: "2026-01-10" }),
+      approveBudgetAs(SYSTEM_ACTOR, f.id, { approver: "VP_FINANCE", on: "2026-01-10" }),
     ).rejects.toThrow(t("T-5163"));
-    await approveBudgetAs(admin, f.id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
+    await approveBudgetAs(SYSTEM_ACTOR, f.id, {
+      approver: "STUDENT_DEVELOPMENT",
+      on: "2026-01-09",
+    });
     expect((await getBudgetSummary(f.id))?.budget).toMatchObject({
       studentDevelopmentApprovedOn: "2026-01-09",
       vpFinanceApprovedOn: null,
     });
-    await setBudgetLinesAs(admin, f.id, { lines });
-    await expect(openBudgetAs(admin, f.id)).rejects.toThrow(t("T-2290"));
+    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines });
+    await expect(openBudgetAs(SYSTEM_ACTOR, f.id)).rejects.toThrow(t("T-2290"));
   });
 
   it("el borrador pide el aval con la misma acción que el extraordinario y la VP lo decide con fecha, persona y cargo", async () => {
     const f = await fixture();
-    const ask = (who = admin) => requestBudgetApprovalAs(who, f.id, f.scope, now);
+    const ask = (who = SYSTEM_ACTOR) => requestBudgetApprovalAs(who, f.id, f.scope, now);
     await expect(ask()).rejects.toThrow(t("T-2291"));
-    await setBudgetLinesAs(admin, f.id, { lines });
-    await updateBudgetAs(admin, f.id, { ...f.values, submittedOn: "" });
+    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines });
+    await updateBudgetAs(SYSTEM_ACTOR, f.id, { ...f.values, submittedOn: "" });
     await expect(ask()).rejects.toThrow(t("T-5160"));
-    await updateBudgetAs(admin, f.id, f.values);
+    await updateBudgetAs(SYSTEM_ACTOR, f.id, f.values);
     // ADMIN lo pide desde el detalle y el comité desde su área: es la misma solicitud.
     const [a, b] = await Promise.all([ask(), ask(f.finance)]);
     expect(b.id).toBe(a.id);
@@ -104,10 +108,10 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     });
     // Mientras la VP decide, los rubros no cambian.
     await expect(
-      setBudgetLinesAs(admin, f.id, { lines: [{ name: "Logística", assigned: 900 }] }),
+      setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines: [{ name: "Logística", assigned: 900 }] }),
     ).rejects.toThrow(t("T-5161"));
     const vpOnly = t("T-5088", { cargo: "Vicepresidencia Financiera" });
-    for (const who of [admin, f.president, f.finance])
+    for (const who of [SYSTEM_ACTOR, f.president, f.finance])
       await expect(
         decideFinancialApprovalAs(who, a.id, { decision: "APPROVED" }, now),
       ).rejects.toThrow(vpOnly);
@@ -137,16 +141,19 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
     const [approved] = await auditRows("budget.approved", f.id);
     expect(approved?.after).toMatchObject({ approver: "VP_FINANCE", approvalRequestId: again.id });
     // Abrir sigue exigiendo las dos aprobaciones.
-    await expect(openBudgetAs(admin, f.id)).rejects.toThrow(t("T-2290"));
-    await approveBudgetAs(admin, f.id, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-14" });
-    await openBudgetAs(admin, f.id);
+    await expect(openBudgetAs(SYSTEM_ACTOR, f.id)).rejects.toThrow(t("T-2290"));
+    await approveBudgetAs(SYSTEM_ACTOR, f.id, {
+      approver: "STUDENT_DEVELOPMENT",
+      on: "2026-09-14",
+    });
+    await openBudgetAs(SYSTEM_ACTOR, f.id);
     expect((await getBudgetSummary(f.id))?.budget.status).toBe("OPEN");
   });
 
   it("sin VP en funciones la Presidencia decide el aval del ordinario y queda que lo hizo supliendo", async () => {
     const f = await fixture({ withVp: false });
-    await setBudgetLinesAs(admin, f.id, { lines });
-    const { id } = await requestBudgetApprovalAs(admin, f.id, f.scope, now);
+    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines });
+    const { id } = await requestBudgetApprovalAs(SYSTEM_ACTOR, f.id, f.scope, now);
     await decideFinancialApprovalAs(f.president, id, { decision: "APPROVED" }, now);
     expect(
       (await getBudgetSummary(f.id))?.financialApprovals.find((row) => row.id === id),
@@ -155,18 +162,18 @@ describe("el aval de la VP Financiera para el presupuesto ordinario", () => {
 
   it("si el borrador aprobado cambia sus rubros hay que pedir el aval de nuevo; guardarlos igual lo conserva", async () => {
     const f = await fixture();
-    await setBudgetLinesAs(admin, f.id, { lines });
-    const { id } = await requestBudgetApprovalAs(admin, f.id, f.scope, now);
+    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines });
+    const { id } = await requestBudgetApprovalAs(SYSTEM_ACTOR, f.id, f.scope, now);
     await decideFinancialApprovalAs(f.vp, id, { decision: "APPROVED" }, now);
     const same = await rawLines(f.id);
-    await setBudgetLinesAs(admin, f.id, { lines: same });
+    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines: same });
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBe("2026-09-13");
-    await setBudgetLinesAs(admin, f.id, {
+    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, {
       lines: same.map((line) => (line.name === "Logística" ? { ...line, assigned: 1200 } : line)),
     });
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBeNull();
     // Se pide otra vez con los rubros nuevos.
-    const again = await requestBudgetApprovalAs(admin, f.id, f.scope, now);
+    const again = await requestBudgetApprovalAs(SYSTEM_ACTOR, f.id, f.scope, now);
     expect(again.id).not.toBe(id);
   });
 });
@@ -177,11 +184,8 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
 
   async function opened() {
     const f = await fixture();
-    await setBudgetLinesAs(admin, f.id, { lines });
-    await approveBudgetAs(admin, f.id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-    // Una fecha que ADMIN anotó antes de ADR-208: se conserva y sirve para abrir.
-    await recordVpFinanceApprovalDate(f.id, "2026-01-10");
-    await openBudgetAs(admin, f.id);
+    // La fecha de la VP que ADMIN anotó antes de ADR-208 se conserva y sirve para abrir.
+    await openDraftBudget(f.id, lines);
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBe("2026-01-10");
     return { ...f, current: await rawLines(f.id) };
   }
@@ -192,13 +196,15 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
     if (!logistics || !catering) throw new Error("Faltan rubros");
     const blocked = t("T-5164");
     await expect(
-      setBudgetLinesAs(admin, f.id, {
+      setBudgetLinesAs(SYSTEM_ACTOR, f.id, {
         lines: [{ ...logistics, assigned: 1500 }, catering],
       }),
     ).rejects.toThrow(blocked);
-    await expect(setBudgetLinesAs(admin, f.id, { lines: [logistics] })).rejects.toThrow(blocked);
+    await expect(setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines: [logistics] })).rejects.toThrow(
+      blocked,
+    );
     await expect(
-      setBudgetLinesAs(admin, f.id, {
+      setBudgetLinesAs(SYSTEM_ACTOR, f.id, {
         lines: [...f.current, { name: "Sonido", assigned: 100, sortOrder: 3 }],
       }),
     ).rejects.toThrow(blocked);
@@ -209,7 +215,7 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
     const f = await opened();
     const [logistics, catering] = f.current;
     if (!logistics || !catering) throw new Error("Faltan rubros");
-    await setBudgetLinesAs(admin, f.id, {
+    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, {
       lines: [
         { ...catering, name: "Refrigerios", sortOrder: 1 },
         { ...logistics, sortOrder: 2 },

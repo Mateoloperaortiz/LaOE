@@ -1,15 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import {
-  approveBudgetAs,
-  closeBudgetAs,
-  createBudgetAs,
-  openBudgetAs,
-  setBudgetLinesAs,
-} from "@/modules/finance/domain/commands";
+import { SYSTEM_ACTOR } from "@/db/tx";
+import { closeBudgetAs, createBudgetAs } from "@/modules/finance/domain/commands";
 import { tList } from "@/shared/copy";
-import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
+import { seedCommittee, seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
+import { seedOpenBudget } from "../factories/open-budget";
 import { requestExport } from "../helpers/admin-export";
 import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
@@ -18,8 +14,6 @@ import { truncateAll } from "./db";
 // su etiqueta (T-2286 y T-2202), y no con el código (ADR-126).
 
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
-
-const admin = { personId: null, ip: null };
 
 /** Las filas del CSV, sin el BOM ni la cabecera, como un objeto por fila con las columnas del archivo. */
 async function exportedBudgets(): Promise<Record<string, string>[]> {
@@ -48,21 +42,15 @@ describe("el CSV de presupuestos", () => {
     ]);
     // Uno por estado: en borrador, abierto con sus dos aprobaciones y cerrado. El cerrado es además
     // el extraordinario, para que las dos piezas de los tipos salgan en el archivo.
-    await createBudgetAs(admin, { committeeId: draftCommittee, year: 2026 });
-    const open = await createBudgetAs(admin, { committeeId: openCommittee, year: 2026 });
-    await setBudgetLinesAs(admin, open.id, {
-      lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
-    });
-    await approveBudgetAs(admin, open.id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-    await recordVpFinanceApprovalDate(open.id, "2026-01-10");
-    await openBudgetAs(admin, open.id);
-    const closed = await createBudgetAs(admin, {
+    await createBudgetAs(SYSTEM_ACTOR, { committeeId: draftCommittee, year: 2026 });
+    await seedOpenBudget(openCommittee);
+    const closed = await createBudgetAs(SYSTEM_ACTOR, {
       committeeId: closedCommittee,
       year: 2026,
       kind: "EXTRAORDINARY",
       title: "Semana de la carrera",
     });
-    await closeBudgetAs(admin, closed.id);
+    await closeBudgetAs(SYSTEM_ACTOR, closed.id);
 
     const rows = await exportedBudgets();
 

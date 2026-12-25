@@ -6,7 +6,6 @@ import {
   recordTrainingAs,
 } from "@/modules/comms";
 import {
-  seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
   seedEdition,
@@ -17,6 +16,7 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -24,8 +24,7 @@ afterAll(closeDb);
 const now = new Date("2026-09-13T15:00:00Z");
 async function participants() {
   const term = await seedTerm("2026-2");
-  const vp = await seedMember("vp-com@junta.example");
-  await seedAppointment(vp, term, "VP_COMMUNICATIONS");
+  const vp = await seedAppointee("vp-com@junta.example", term, "VP_COMMUNICATIONS");
   const member = await seedMember("mentor-ccm@junta.example");
   const committee = await seedCommittee("formacion", "Comité");
   const marketing = await seedMember("mercadeo@junta.example");

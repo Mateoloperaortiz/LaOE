@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   decideFinancialApprovalAs,
   desistPurchaseAs,
@@ -14,25 +15,21 @@ import {
   unpaidPurchases,
   withdrawPurchaseAs,
 } from "@/modules/finance";
-import {
-  approveBudgetAs,
-  createBudgetAs,
-  openBudgetAs,
-  setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
+import { submitPrerequestAs } from "@/modules/finance/domain/commands";
 import { budgetApproval } from "@/modules/finance/schema";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
 import {
-  recordVpFinanceApprovalDate,
   seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
   seedMember,
+  seedPermission,
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
+import { seedOpenBudget } from "../factories/open-budget";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -50,25 +47,13 @@ async function fixture({ withVp = true } = {}) {
   const other = await seedCommittee("pixel", "Pixel");
   const finance = actor(await seedMember("finanzas@eafit.edu.co"));
   const vp = actor(await seedMember("vpfin@eafit.edu.co"));
-  const president = actor(await seedMember("presi@eafit.edu.co"));
+  const president = actor(await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT"));
   const adminMember = actor(await seedMember("admin@eafit.edu.co"));
-  await seedAppointment(president.personId, termId, "PRESIDENT");
+  await seedPermission(adminMember.personId, "ADMIN");
   if (withVp) await seedAppointment(vp.personId, termId, "VP_FINANCE");
   const scope = { committeeId };
-  const { id: budgetId } = await createBudgetAs(finance, { committeeId, year: 2026 });
-  await setBudgetLinesAs(finance, budgetId, {
-    lines: [
-      { name: "Logística", assigned: 1000, sortOrder: 1 },
-      { name: "Alimentación", assigned: 500, sortOrder: 2 },
-    ],
-  });
-  await approveBudgetAs(finance, budgetId, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
-  await recordVpFinanceApprovalDate(budgetId, "2026-09-01");
-  await openBudgetAs(finance, budgetId);
+  const { id: budgetId, logistics, catering } = await seedOpenBudget(committeeId, finance);
   await submitPrerequestAs(finance, { budgetId, month: "2026-09" }, scope);
-  const summary = await getBudgetSummary(budgetId);
-  const logistics = summary?.rawLines.find((line) => line.name === "Logística")?.id ?? "";
-  const catering = summary?.rawLines.find((line) => line.name === "Alimentación")?.id ?? "";
   const purchase = (amount: number, description: string) =>
     requestPurchaseAs(
       finance,
@@ -290,7 +275,7 @@ describe("anular una compra", () => {
     await f.approve(purchase.id);
     expect((await unpaidPurchases()).map((row) => row.id)).toContain(purchase.id);
     const vpOnly = t("T-5088", { cargo: "Vicepresidencia Financiera" });
-    for (const who of [{ personId: null, ip: null }, f.adminMember, f.president, f.finance])
+    for (const who of [SYSTEM_ACTOR, f.adminMember, f.president, f.finance])
       await expect(
         revokePurchaseAs(who, purchase.id, { note: "Error de digitación" }, now),
       ).rejects.toThrow(vpOnly);

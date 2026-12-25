@@ -4,7 +4,6 @@ import { closeDb } from "@/db/client";
 import {
   anonymizePersonAs,
   applyRosterImportAs,
-  createRosterPreviewAs,
   endMembershipAs,
   lockMembershipCycle,
   requestDeletionAs,
@@ -21,6 +20,8 @@ import {
   queuedWhile,
   waitingOn,
 } from "../helpers/locks";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
 // ADR-120: el roster toma a cada persona en el orden del ciclo de membresía, primero el consultivo
@@ -36,13 +37,7 @@ async function scenario(lines: string[]) {
   const leaving = await seedMember(EMAIL);
   const staying = await seedMember(OTHER);
   await requestDeletionAs({ personId: leaving, ip: null });
-  const bytes = new TextEncoder().encode(`${["CORREO;ESTADO", ...lines].join("\r\n")}\r\n`);
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "estados.csv",
-    contentType: "text/csv",
-    bytes,
-    termId,
-  });
+  const { jobId } = await previewRoster(admin.personId, termId, rosterCsv(lines, "CORREO;ESTADO"));
   return { admin, leaving, staying, jobId };
 }
 
@@ -163,13 +158,7 @@ describe("importar el roster mientras actúa alguien que figura antes en el arch
     const leaving = await seedMember(EMAIL);
     await requestDeletionAs({ personId: leaving, ip: null });
     const lines = [IMPORTING_EMAIL, ACTING_EMAIL, EMAIL].map((email) => `${email};${cell(email)}`);
-    const bytes = new TextEncoder().encode(`${[header, ...lines].join("\r\n")}\r\n`);
-    const { jobId } = await createRosterPreviewAs(importer, {
-      filename: "todos.csv",
-      contentType: "text/csv",
-      bytes,
-      termId,
-    });
+    const { jobId } = await previewRoster(importer.personId, termId, rosterCsv(lines, header));
     return { importer, acting, leaving, jobId };
   }
 

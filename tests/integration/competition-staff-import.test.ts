@@ -1,12 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   assignStaffAs,
   type CompetitionActor,
   competitionRoles,
-  createTeamAs,
   declarePowerAs,
   generateDayScheduleAs,
   getLiveRotations,
@@ -20,16 +18,20 @@ import {
   listSupport,
   recordResultAs,
   removeSupportAs,
-  saveBaseAs,
   setCompetitionStatusAs,
   startMatchupAs,
   startRotationAs,
 } from "@/modules/competition";
-import { addMacroeventDirector } from "@/modules/people/domain/macroevent-seats";
 import { membership } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
-import { seedMember, seedTerm, seedVeteran } from "../factories";
-import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
+import { seedMember, seedTerm } from "../factories";
+import {
+  gamesAdmin,
+  gamesMember,
+  seedDirector,
+  seedField,
+  seedTheGames,
+} from "../factories/competition";
 import { first } from "../helpers/first";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -38,27 +40,12 @@ import { truncateAll } from "./db";
 // jornada, la huella de la revisión, los permisos y, sobre todo, que el apoyo de una base no dé
 // ningún acceso. Todos los nombres son inventados.
 
-/** Una competencia con 30 equipos y 15 bases por jornada: «Base 1» a «Base 15» el jueves y
- *  «Base 16» a «Base 30» el viernes, como en producción. */
+/** Una competencia con sus 30 equipos y sus 30 bases, y seis personas para la hoja del personal. */
 async function seedGames() {
   const termId = await seedTerm();
   const admin = gamesAdmin(await seedMember("admin-personal@example.com"));
   const { id, editionId } = await seedTheGames(admin);
-  for (let n = 1; n <= 30; n++) {
-    await createTeamAs(admin, id, { number: n, name: `Equipo ${n}` });
-  }
-  const bases: Record<1 | 2, string[]> = { 1: [], 2: [] };
-  for (const day of [1, 2] as const) {
-    for (let i = 0; i < 15; i++) {
-      const { id: baseId } = await saveBaseAs(admin, id, null, {
-        day,
-        orderIndex: i,
-        name: `Base ${(day - 1) * 15 + i + 1}`,
-        kind: "NORMAL",
-      });
-      bases[day].push(baseId);
-    }
-  }
+  const { bases } = await seedField(admin, id);
   const people = {
     ana: await seedMember("ana.ensayo@example.com", {
       firstName: "Ana María",
@@ -249,15 +236,7 @@ describe("personal desde la hoja del GAP", () => {
       importStaffSheetAs(gamesMember(operatorId), id, { day: 1, text: THURSDAY }),
     ).rejects.toThrow(t("T-2765"));
 
-    const directorId = await seedVeteran("direccion-personal@example.com");
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      addMacroeventDirector(ctx, {
-        editionId,
-        termId,
-        personId: directorId,
-        roleCode: "THE_GAMES",
-      }),
-    );
+    const directorId = await seedDirector("direccion-personal@example.com", editionId, termId);
     const byDirector = await load(gamesMember(directorId), id, 1, THURSDAY);
     expect(byDirector.saved).toBe(true);
 

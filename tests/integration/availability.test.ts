@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   closeMeetingPollAs,
   createMeetingPollAs,
@@ -76,7 +77,7 @@ describe("disponibilidad privada", () => {
     await expect(
       getAvailabilityAs({ personId: stranger, ip: null }, { group: { type: "COMMITTEE", id } }),
     ).rejects.toThrow();
-    await expect(getAvailabilityAs({ personId: null, ip: null })).rejects.toThrow();
+    await expect(getAvailabilityAs(SYSTEM_ACTOR)).rejects.toThrow();
   });
 
   it.each(

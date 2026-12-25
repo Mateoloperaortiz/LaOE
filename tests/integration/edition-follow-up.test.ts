@@ -12,15 +12,9 @@ import {
   saveTemplateAs,
 } from "@/modules/permanence";
 import { tList } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedEdition,
-  seedEvent,
-  seedMacroeventDirector,
-  seedMember,
-  seedTerm,
-} from "../factories";
+import { seedEdition, seedEvent, seedMacroeventDirector, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 // El seguimiento de un macroevento (ADR-197): la Presidencia guarda el plan del mes y las reuniones
@@ -33,8 +27,7 @@ const DAY = 86_400_000;
 
 async function setup() {
   const termId = await seedTerm();
-  const presidentId = await seedMember("presidencia.macro@eafit.edu.co");
-  await seedAppointment(presidentId, termId, "PRESIDENT");
+  const presidentId = await seedAppointee("presidencia.macro@eafit.edu.co", termId, "PRESIDENT");
   const eventId = await seedEvent("dias", "DÍAS");
   const past = await seedEdition(eventId, "dias-pasada", "Edición pasada", {
     startsAt: new Date(Date.now() - 40 * DAY),

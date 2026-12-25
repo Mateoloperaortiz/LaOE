@@ -45,6 +45,7 @@ import {
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -72,10 +73,9 @@ afterAll(closeDb);
 it("Logística pide sin concesión de bodega y la VP serializa el uso de un mismo espacio", async () => {
   const term = await seedTerm("2026-2");
   const committee = await seedCommittee("a8-sala");
-  const vp = await seedMember("a8-vp@eafit.edu.co");
+  const vp = await seedAppointee("a8-vp@eafit.edu.co", term, "VP_ADMIN");
   const director = await seedMember("a8-log@eafit.edu.co");
   const other = await seedMember("a8-otro@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_ADMIN");
   await seedCommitteeMembership(director, committee, term, "LOGISTICA");
   const [source] = await listLogisticsSources(director);
   if (!source) throw new Error("Falta Logística");
@@ -129,13 +129,11 @@ it("Logística pide sin concesión de bodega y la VP serializa el uso de un mism
 
 it("los cruces sin acuerdo van a GH entre macroeventos y a Administrativa con un comité", async () => {
   const term = await seedTerm("2026-2");
-  const vp = await seedMember("agenda-adm@eafit.edu.co");
-  const gh = await seedMember("agenda-gh@eafit.edu.co");
+  const vp = await seedAppointee("agenda-adm@eafit.edu.co", term, "VP_ADMIN");
+  const gh = await seedAppointee("agenda-gh@eafit.edu.co", term, "VP_GH");
   const director = await seedMember("agenda-direccion@eafit.edu.co");
   const peer = await seedMember("agenda-par@eafit.edu.co");
   const outsider = await seedMember("agenda-otra@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_ADMIN");
-  await seedAppointment(gh, term, "VP_GH");
   const editions = await Promise.all(
     ["inventiva", "dias-eafit"].map(async (slug) =>
       seedEdition(await seedEvent(slug, slug), `${slug}-26`, slug),
@@ -212,11 +210,9 @@ const recipientsOf = async (dedupeKey: string) =>
 it("el espacio de una edición del semestre siguiente lo avisa y lo decide la VP del semestre vigente", async () => {
   const term = await seedTerm("2026-2");
   const next = await seedTerm("2027-1");
-  const vp = await seedMember("a8-vp-vigente@eafit.edu.co");
-  const nextVp = await seedMember("a8-vp-siguiente@eafit.edu.co");
+  const vp = await seedAppointee("a8-vp-vigente@eafit.edu.co", term, "VP_ADMIN");
+  const nextVp = await seedAppointee("a8-vp-siguiente@eafit.edu.co", next, "VP_ADMIN");
   const director = await seedMember("a8-logistica-siguiente@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_ADMIN");
-  await seedAppointment(nextVp, next, "VP_ADMIN");
   const startsAt = new Date("2027-03-10T15:00:00Z");
   const edition = await seedEdition(
     await seedEvent("inventiva", "Inventiva"),
@@ -254,12 +250,11 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
   const term = await seedTerm("2026-2");
   const committee = await seedCommittee("a8-libera");
   const vp = await seedMember("libera-vp@eafit.edu.co");
-  const president = await seedMember("libera-presidencia@eafit.edu.co");
+  const president = await seedAppointee("libera-presidencia@eafit.edu.co", term, "PRESIDENT");
   const admin = await seedMember("libera-admin@eafit.edu.co");
   const director = await seedMember("libera-logistica@eafit.edu.co");
   const other = await seedMember("libera-otra@eafit.edu.co");
   const vpSeat = await seedAppointment(vp, term, "VP_ADMIN");
-  await seedAppointment(president, term, "PRESIDENT");
   await seedPermission(admin, "ADMIN");
   await seedCommitteeMembership(director, committee, term, "LOGISTICA");
   const [source] = await listLogisticsSources(director);
@@ -368,10 +363,9 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
 /** Dos comités con su dirección y una actividad de cada uno a la misma hora. */
 async function twoCommittees() {
   const term = await seedTerm("2026-2");
-  const vp = await seedMember("cruce-vp@eafit.edu.co");
+  const vp = await seedAppointee("cruce-vp@eafit.edu.co", term, "VP_ADMIN");
   const directorX = await seedMember("cruce-x@eafit.edu.co");
   const directorY = await seedMember("cruce-y@eafit.edu.co");
-  await seedAppointment(vp, term, "VP_ADMIN");
   const committeeX = await seedCommittee("cruce-x");
   const committeeY = await seedCommittee("cruce-y");
   await seedCommitteeMembership(directorX, committeeX, term, "GENERAL");

@@ -22,7 +22,7 @@ export async function uploadAsBrowser(
 }
 
 /** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
+export const ownerCheck = { lockOwner: lockPersonAnonymization };
 
 /**
  * Sube una foto de perfil o un medio público como hace el navegador, lo confirma y lo procesa por el

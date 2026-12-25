@@ -15,7 +15,6 @@ import {
   stageChanged,
 } from "@/domain-events/people";
 import { permanenceDecided } from "@/domain-events/permanence";
-import "@/modules/crm/jobs";
 import { interaction } from "@/modules/crm/schema";
 import { outbox } from "@/modules/system/schema";
 import { tList } from "@/shared/copy";
@@ -218,7 +217,7 @@ async function storedSummaries(key: string, values: readonly string[]) {
   return Object.fromEntries(rows.map((row) => [item.read(row.payload), row.summary]));
 }
 
-describe("las etiquetas que labels() de crm/jobs.ts le da a la línea de tiempo", () => {
+describe("las etiquetas que timelineLabels() de crm/jobs.ts le da a la línea de tiempo", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 

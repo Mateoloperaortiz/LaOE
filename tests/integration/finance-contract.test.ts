@@ -11,8 +11,9 @@ import {
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { sha256 } from "../../scripts/lib/sha256";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedCommittee, seedMember, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -27,11 +28,9 @@ it("la Presidencia puede registrar la firma con la VP titular presente, solo des
   const committeeId = await seedCommittee("musica", "Música");
   const scope = { committeeId };
   const requester = actor(await seedMember("fin-contrato@eafit.edu.co"));
-  const president = actor(await seedMember("presi-contrato@eafit.edu.co"));
-  const vp = actor(await seedMember("vp-contrato@eafit.edu.co"));
   const termId = await seedTerm("2026-2");
-  await seedAppointment(president.personId, termId, "PRESIDENT");
-  await seedAppointment(vp.personId, termId, "VP_FINANCE");
+  const president = actor(await seedAppointee("presi-contrato@eafit.edu.co", termId, "PRESIDENT"));
+  const vp = actor(await seedAppointee("vp-contrato@eafit.edu.co", termId, "VP_FINANCE"));
   const file = (name: string) => ({
     name,
     digest: sha256(name),
@@ -108,8 +107,7 @@ it("si el cierre de la transacción falla, el expediente no deja archivos sin fi
   const committeeId = await seedCommittee("teatro", "Teatro");
   const scope = { committeeId };
   const requester = actor(await seedMember("fin-cierre@eafit.edu.co"));
-  const vp = await seedMember("vp-cierre@eafit.edu.co");
-  await seedAppointment(vp, await seedTerm("2026-2"), "VP_FINANCE");
+  await seedAppointee("vp-cierre@eafit.edu.co", await seedTerm("2026-2"), "VP_FINANCE");
   const files = Object.fromEntries(
     SLOTS.map((slot) => [slot, { name: `${slot}.pdf`, digest: sha256(slot), key: "" }]),
   ) as Record<(typeof SLOTS)[number], { name: string; digest: string; key: string }>;

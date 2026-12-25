@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   decideCandidacyAs,
   myCandidacies,
@@ -31,7 +32,6 @@ import { truncateAll } from "./db";
 // quien ingresó en el semestre o retoma como nuevo, aunque GH lo reporte como activo. Para la
 // permanencia la marca sí vale.
 
-const admin = { personId: null, ip: null };
 const newMemberReason = tList("T-2281")[2];
 
 async function preview(actorId: string, termId: string, bytes: Uint8Array) {
@@ -62,7 +62,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     await seedMembershipTerm(personId, termId, false, { reportAsVeteran: true });
     const appoint = (override?: { reason: string }) =>
       setCommitteeMembershipsAs(
-        admin,
+        SYSTEM_ACTOR,
         personId,
         termId,
         [{ committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] }],
@@ -100,11 +100,11 @@ describe("«reportar como activo» frente al aval de postulación", () => {
     const personId = await seedMember("mesa@eafit.edu.co");
     await seedMembershipTerm(personId, termId, false, { reportAsVeteran: true });
     await seedCommitteeMembership(personId, a3, termId, "LOGISTICA");
-    await setCommitteeMembershipsAs(admin, personId, termId, [
+    await setCommitteeMembershipsAs(SYSTEM_ACTOR, personId, termId, [
       { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
     ]);
     await expect(
-      setCommitteeMembershipsAs(admin, personId, termId, [
+      setCommitteeMembershipsAs(SYSTEM_ACTOR, personId, termId, [
         {
           committeeId: a3,
           roles: [

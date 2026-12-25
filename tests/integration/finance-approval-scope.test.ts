@@ -1,12 +1,13 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
-import { eventApproval } from "@/modules/finance/schema";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedAppointment, seedCommittee, seedMember, seedPermission, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
+import { approvalOf } from "../helpers/event-approvals";
 import { requestedNotices, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -14,7 +15,6 @@ import { truncateAll } from "./db";
 // por la página de un presupuesto. Ni ADMIN ni otra VP lo deciden. Rechazar exige el motivo. A la
 // Presidencia le llega un aviso cuando se pide, y a quien lo pidió, otro cuando se decide.
 
-const admin = { personId: null, ip: null };
 const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
 
 async function setup(withPresident = true) {
@@ -23,8 +23,7 @@ async function setup(withPresident = true) {
   const requesterId = await seedMember("fin.alcance@eafit.edu.co");
   const presidentId = await seedMember("presidencia.avales@eafit.edu.co");
   if (withPresident) await seedAppointment(presidentId, termId, "PRESIDENT");
-  const financeId = await seedMember("financiera.avales@eafit.edu.co");
-  await seedAppointment(financeId, termId, "VP_FINANCE");
+  const financeId = await seedAppointee("financiera.avales@eafit.edu.co", termId, "VP_FINANCE");
   const { id: approvalId } = await requestEventApprovalAs(actor(requesterId), {
     committeeId: pixel,
     title: "Evento sintético",
@@ -35,27 +34,17 @@ async function setup(withPresident = true) {
   return { requesterId, presidentId, financeId, approvalId };
 }
 
-async function approvalOf(id: string) {
-  const [row] = await getDb()
-    .select({
-      status: eventApproval.status,
-      decidedById: eventApproval.decidedById,
-      decisionNote: eventApproval.decisionNote,
-    })
-    .from(eventApproval)
-    .where(eq(eventApproval.id, id));
-  return row;
-}
-
 describe("quién decide el aval de evento", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("ni ADMIN, ni otra VP, ni quien lo pidió lo deciden: lo decide la Presidencia, y no escribe nada", async () => {
     const f = await setup();
+    const adminId = await seedMember("admin.avales@eafit.edu.co");
+    await seedPermission(adminId, "ADMIN");
     const before = (await writtenRows()).audits;
 
-    for (const who of [admin, actor(f.financeId), actor(f.requesterId)]) {
+    for (const who of [SYSTEM_ACTOR, ...[adminId, f.financeId, f.requesterId].map(actor)]) {
       for (const decision of ["APPROVED", "REJECTED"] as const) {
         await expect(
           decideEventApprovalAs(who, f.approvalId, { decision, note: "Sin el cargo" }),

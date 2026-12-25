@@ -27,7 +27,6 @@ import { workGroupMembership } from "@/modules/permanence/schema";
 import { auditLog } from "@/modules/system/schema";
 import { DomainError } from "@/shared/lib/errors";
 import {
-  seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
   seedEdition,
@@ -39,6 +38,7 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { first } from "../helpers/first";
 import { manager } from "../helpers/inventory";
@@ -47,8 +47,7 @@ import { truncateAll } from "./db";
 
 async function fixture() {
   const termId = await seedTerm("2026-2");
-  const vp = await seedMember("vp.admin.sintetica@eafit.edu.co");
-  await seedAppointment(vp, termId, "VP_ADMIN");
+  const vp = await seedAppointee("vp.admin.sintetica@eafit.edu.co", termId, "VP_ADMIN");
   const committeeId = await seedCommittee("inventario-sintetico");
   const candidate = await seedVeteran("logistica.sintetica@eafit.edu.co");
   await seedCommitteeMembership(candidate, committeeId, termId, "MERCADEO", { coDirector: true });
@@ -109,8 +108,7 @@ describe("dirección logística con alcance limitado", () => {
   it("rechaza una VP de otro semestre y una asignación sin pertenencia al comité", async () => {
     const world = await fixture();
     const past = await seedTerm("2026-1");
-    const oldVp = await seedMember("vp.anterior.sintetica@eafit.edu.co");
-    await seedAppointment(oldVp, past, "VP_ADMIN");
+    const oldVp = await seedAppointee("vp.anterior.sintetica@eafit.edu.co", past, "VP_ADMIN");
     expect(await currentInventoryManagerRole(oldVp)).toBeNull();
     const scope = {
       kind: "COMMITTEE" as const,

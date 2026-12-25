@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { requestDecided } from "@/domain-events/crm";
 import { accessGrantIssued } from "@/domain-events/identity";
 import { personAdmitted } from "@/domain-events/people";
@@ -38,7 +39,6 @@ import { truncateAll } from "./db";
 // evento y, si uno falla, lo reintenta completo, con comms incluido. Y el aviso del enlace de
 // acceso (T-2132), que lleva la misma clave del evento (ADR-116).
 
-const admin = { personId: null, ip: null };
 const DEVICE = fcmEndpoint("reintento");
 const until = leaveUntilSoon(60);
 const leaveKind = tList("T-894")[0];
@@ -69,7 +69,7 @@ async function admitApplicant(email: string, name: { firstName?: string } = {}):
   const termId = await seedTerm();
   const committeeId = await seedCommittee("a3", "A3");
   const personId = await seedPerson(email, { stage: "APPLICANT", ...name });
-  await admitPersonAs(admin, personId, { termId, committeeIds: [committeeId] });
+  await admitPersonAs(SYSTEM_ACTOR, personId, { termId, committeeIds: [committeeId] });
   return personId;
 }
 

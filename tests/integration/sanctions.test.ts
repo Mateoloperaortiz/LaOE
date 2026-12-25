@@ -37,6 +37,7 @@ import {
   seedManualCredit,
   seedMembership,
   seedOccasion,
+  seedPermission,
   seedPerson,
   seedRule,
   seedTerm,
@@ -864,14 +865,13 @@ describe("las faltas por avalar", () => {
   it("ni ADMIN ni la dirección del comité la avalan; sin VP de GH, la avala la Presidencia", async () => {
     const pending = await recordedSanction();
     const withoutPosition = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
+    const adminId = await seedPerson("admin.faltas@eafit.edu.co");
+    await seedPermission(adminId, "ADMIN");
 
-    for (const actor of [
-      { personId: null, ip: null },
-      { personId: pending.director, ip: null },
-    ]) {
-      await expect(decideSanctionAs(actor, pending.id, { decision: "APPROVED" })).rejects.toThrow(
-        withoutPosition,
-      );
+    for (const personId of [null, adminId, pending.director]) {
+      await expect(
+        decideSanctionAs({ personId, ip: null }, pending.id, { decision: "APPROVED" }),
+      ).rejects.toThrow(withoutPosition);
     }
     const presidency = await seedPerson("presidencia.faltas@eafit.edu.co");
     await seedMembership(presidency, pending.termId);
@@ -898,13 +898,13 @@ describe("las faltas por avalar", () => {
     } as const;
 
     await expect(
-      recordSanctionAs({ personId: null, ip: null }, personId, input, {
+      recordSanctionAs(SYSTEM_ACTOR, personId, input, {
         by: "ADMIN",
       } as unknown as SanctionScope),
     ).rejects.toMatchObject({ name: "DomainError", message: t("T-032") });
-    await expect(
-      recordSanctionAs({ personId: null, ip: null }, personId, input, asGh),
-    ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH }));
+    await expect(recordSanctionAs(SYSTEM_ACTOR, personId, input, asGh)).rejects.toThrow(
+      t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH }),
+    );
     expect(await listSanctionsForPerson(personId)).toEqual([]);
   });
 });

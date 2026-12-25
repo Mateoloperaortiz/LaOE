@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
 import { personAnonymized } from "@/domain-events/people";
 import { confirmUploadAs, getMedia, prepareUpload } from "@/modules/content";
@@ -13,7 +14,6 @@ import {
   endMembershipAs,
   getPersonRecord,
   listAlumniByYear,
-  lockPersonAnonymization,
   recordConsentAs,
   requestDeletionAs,
   setOwnPhotoAs,
@@ -27,7 +27,7 @@ import { memberActor } from "../factories/actor";
 import { session } from "../helpers/current-actor";
 import { anonymize } from "../helpers/gh";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
-import { uploadAsBrowser } from "../helpers/media";
+import { ownerCheck, uploadAsBrowser } from "../helpers/media";
 import { noisePng } from "../helpers/noise-png";
 import { afterBackoff, deliver, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
@@ -38,9 +38,6 @@ import { truncateAll } from "./db";
 // bucket solo se simula que falle: rechaza el borrado de una clave o la lectura mientras la prueba
 // lo pida.
 
-const admin = { personId: null, ip: null };
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 const keys: string[] = [];
 const bucket = vi.hoisted(() => ({
   /** La clave cuyo borrado rechaza el bucket. */
@@ -227,7 +224,7 @@ describe("la foto propia al anonimizar", () => {
     const input = await uploadUnconfirmed(leaving);
     await requestDeletionAs({ personId: leaving, ip: null });
     // La anonimización queda escrita y sin confirmar: quien confirma todavía lee a la persona viva.
-    const held = await holdCommand(admin, (ctx) => anonymizePerson(ctx, leaving));
+    const held = await holdCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, leaving));
     const { during, after } = await heldThenSettled(held, () =>
       confirmUploadAs({ personId: leaving, ip: null }, input, { by: "SELF" }, ownerCheck),
     );
@@ -246,7 +243,9 @@ describe("la foto propia al anonimizar", () => {
     const held = await holdCommand({ personId: leaving, ip: null }, (ctx) =>
       confirmUpload(ctx, input, { by: "SELF" }, ownerCheck),
     );
-    const { during, after } = await heldThenSettled(held, () => anonymizePersonAs(admin, leaving));
+    const { during, after } = await heldThenSettled(held, () =>
+      anonymizePersonAs(SYSTEM_ACTOR, leaving),
+    );
     expect(during).toBe("hizo cola");
     expect(outcome(after)).toBe("ok");
     expect(await registered(input.key)).toBe(1);
@@ -464,9 +463,9 @@ describe("la foto propia al anonimizar", () => {
     const other = await seedMember("mira.galeria@eafit.edu.co");
     const photo = await upload(leaving, "photo");
     await setOwnPhotoAs({ personId: leaving, ip: null }, photo.id);
-    await recordConsentAs(admin, leaving, "DIRECTORY_PHOTO", "SELF");
+    await recordConsentAs(SYSTEM_ACTOR, leaving, "DIRECTORY_PHOTO", "SELF");
 
-    await endMembershipAs(admin, leaving, {
+    await endMembershipAs(SYSTEM_ACTOR, leaving, {
       endReason: "GRADUATION",
       memorialConsent: true,
       contactConsent: false,
@@ -488,7 +487,7 @@ describe("la foto propia al anonimizar", () => {
     const photo = await upload(leaving, "photo");
     await setOwnPhotoAs({ personId: leaving, ip: null }, photo.id);
 
-    await endMembershipAs(admin, leaving, {
+    await endMembershipAs(SYSTEM_ACTOR, leaving, {
       endReason: "RESIGNATION",
       memorialConsent: false,
       contactConsent: false,

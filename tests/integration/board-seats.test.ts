@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { currentSeatAuthority, seatDeciders, seatsDecidedBy } from "@/modules/people";
-import { seedAppointment, seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedAppointment, seedMembership, seedPerson, seedTerm } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 // Quién decide por un cargo de la junta (ADR-195, que generaliza la ADR-193): la titular con
@@ -13,10 +14,8 @@ afterAll(closeDb);
 describe("quién decide por un cargo de la junta", () => {
   it("la titular decide su cargo y la Presidencia suple a las VP vacantes, nunca al revés", async () => {
     const termId = await seedTerm();
-    const president = await seedMember("presidencia.cargos@eafit.edu.co");
-    await seedAppointment(president, termId, "PRESIDENT");
-    const gh = await seedMember("gestion.cargos@eafit.edu.co");
-    await seedAppointment(gh, termId, "VP_GH");
+    const president = await seedAppointee("presidencia.cargos@eafit.edu.co", termId, "PRESIDENT");
+    const gh = await seedAppointee("gestion.cargos@eafit.edu.co", termId, "VP_GH");
 
     expect(await currentSeatAuthority(gh, "VP_GH")).toBe("HOLDER");
     expect(await currentSeatAuthority(president, "PRESIDENT")).toBe("HOLDER");
@@ -47,8 +46,7 @@ describe("quién decide por un cargo de la junta", () => {
     expect(await seatDeciders("VP_ADMIN", termId)).toEqual([]);
     expect(await seatDeciders("PRESIDENT", termId)).toEqual([]);
 
-    const president = await seedMember("presidencia.suple@eafit.edu.co");
-    await seedAppointment(president, termId, "PRESIDENT");
+    const president = await seedAppointee("presidencia.suple@eafit.edu.co", termId, "PRESIDENT");
     expect(await currentSeatAuthority(president, "VP_ADMIN")).toBe("PRESIDENCY");
     expect(await seatDeciders("VP_ADMIN", termId)).toEqual([president]);
   });

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import { hostNotFound } from "../helpers/log-fixtures";
-import { errOf, type LoggedLine, written } from "../helpers/logs";
+import { loggedAloneAndAsCause } from "../helpers/logged-error";
+import { errOf, written } from "../helpers/logs";
 
 // A dónde iba una conexión que no abrió no sale en el registro (ADR-120). Los errores tienen la forma
 // que les da Node: el destino en el mensaje y, aparte, en `address`, `port` y `hostname`. Con el
@@ -35,19 +36,6 @@ function certificateMismatch(host: string, certificateName: string): Error {
   return error;
 }
 
-/** `error` como lo registran el poller y el programador, suelto y como causa de una consulta. */
-async function logged(error: Error): Promise<LoggedLine[]> {
-  const lines = await written(() => {
-    logger.error({ err: error }, "el poller falló");
-    logger.error(
-      { err: new DrizzleQueryError("select 1", [], error), schedule: "permanencia" },
-      "no se pudo encolar el programado",
-    );
-  });
-  expect(lines).toHaveLength(2);
-  return lines;
-}
-
 /** Lo que el poller guarda en `outbox.last_error` de `error`, suelto y como causa de una consulta. */
 function stored(error: Error): string[] {
   const wrapped = new DrizzleQueryError("select 1", [], error);
@@ -57,7 +45,7 @@ function stored(error: Error): string[] {
 describe("a dónde iba una conexión que no abrió", () => {
   it("el nombre que no resolvió no sale, ni suelto ni como causa de una consulta, y el código sigue legible", async () => {
     const host = "base-sintetica.internal";
-    const lines = await logged(hostNotFound(host));
+    const lines = await loggedAloneAndAsCause(hostNotFound(host));
     for (const entry of lines) {
       expect(entry.line).not.toContain(host);
       expect(errOf(entry).code).toBe("ENOTFOUND");
@@ -109,7 +97,7 @@ describe("a dónde iba una conexión que no abrió", () => {
     const host = "base-sintetica.internal";
     const error = certificateMismatch(host, "otro-sintetico.example");
     expect(error.message).toContain(host);
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
     for (const entry of lines) {
       expect(entry.line).not.toContain(host);
       expect(entry.line).not.toContain("otro-sintetico");
@@ -180,7 +168,7 @@ describe("con quién iba la conexión configurada", () => {
   ])("si %s, ni el usuario ni la base salen en la línea ni en lo que se guarda, y el código sigue legible", async (_name, code, message) => {
     const error = fromPostgres(message, code);
     const rest = message.replace(/"[^"]*"/, '"[oculto]"');
-    for (const entry of await logged(error)) {
+    for (const entry of await loggedAloneAndAsCause(error)) {
       expect(entry.line).not.toContain(USER);
       expect(entry.line).not.toContain(DATABASE);
       expect(errOf(entry).code).toBe(code);
@@ -196,7 +184,7 @@ describe("con quién iba la conexión configurada", () => {
 
   it("el tope de conexiones oculta lo que cita aunque no sea de la conexión configurada", async () => {
     const error = fromPostgres('too many connections for role "otro_rol_sintetico"', "53300");
-    for (const entry of await logged(error)) {
+    for (const entry of await loggedAloneAndAsCause(error)) {
       expect(entry.line).not.toContain("otro_rol_sintetico");
       expect(errOf(entry).code).toBe("53300");
     }
@@ -209,7 +197,7 @@ describe("con quién iba la conexión configurada", () => {
     ["23505", 'duplicate key value violates unique constraint "person_email_key"'],
   ])("lo que un %s cita y no es de la conexión se queda: es lo que sirve para depurar", async (code, message) => {
     const error = fromPostgres(message, code);
-    const [raw, wrapped] = await logged(error);
+    const [raw, wrapped] = await loggedAloneAndAsCause(error);
     expect(errOf(raw).message).toBe(message);
     expect(String(errOf(wrapped).message)).toContain(message);
     expect(stored(error)[0]).toBe(message);
@@ -220,7 +208,7 @@ describe("con quién iba la conexión configurada", () => {
     const frame = "    at query (/casa/node_modules/drizzle-orm/node-postgres/session.js:10:5)";
     const error = fromPostgres('permission denied for database "casa"', "42501");
     error.stack = `Error: ${error.message}\n${frame}`;
-    const [raw] = await logged(error);
+    const [raw] = await loggedAloneAndAsCause(error);
     expect(errOf(raw).message).toBe('permission denied for database "[oculto]"');
     expect(errOf(raw).stack).toBe(`Error: permission denied for database "[oculto]"\n${frame}`);
   });
@@ -228,7 +216,7 @@ describe("con quién iba la conexión configurada", () => {
   it("sin una conexión configurada que se pueda leer, el registro escribe igual", async () => {
     vi.stubEnv("DATABASE_URL", "esto no es una dirección");
     const error = fromPostgres(`permission denied for database "${DATABASE}"`, "42501");
-    const [raw] = await logged(error);
+    const [raw] = await loggedAloneAndAsCause(error);
     expect(errOf(raw)).toMatchObject({ code: "42501", message: error.message });
   });
 });

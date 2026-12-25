@@ -18,14 +18,8 @@ import {
 import { cancelMarket, resolveMarket } from "@/modules/predictions/domain/predictions";
 import { predictionMarket, predictionOption, predictionTicket } from "@/modules/predictions/schema";
 import { t, tList } from "@/shared/copy";
-import {
-  seedAppointment,
-  seedCheckIn,
-  seedMember,
-  seedOccasion,
-  seedTerm,
-  seedWorkGroup,
-} from "../factories";
+import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWorkGroup } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { firstThenSecond, holdTerm, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -45,8 +39,7 @@ async function setup() {
     code: "ATHLETIC",
     leaderPersonId: leaderId,
   });
-  const ghId = await seedMember("vp.gh.pronosticos@eafit.edu.co");
-  await seedAppointment(ghId, termId, "VP_GH");
+  const ghId = await seedAppointee("vp.gh.pronosticos@eafit.edu.co", termId, "VP_GH");
   const match = await seedOccasion(termId, {
     title: "Final de fútbol",
     category: "ATHLETIC_MATCH",

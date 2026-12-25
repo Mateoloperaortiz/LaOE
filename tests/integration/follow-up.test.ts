@@ -13,13 +13,13 @@ import { followUpEntry } from "@/modules/permanence/schema";
 import { tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import {
-  seedAppointment,
   seedCommittee,
   seedMember,
   seedTerm,
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 // La bitácora del CAP (ADR-197): la Presidencia asigna un acompañante del CAP a cada comité; el
@@ -31,8 +31,7 @@ const rejections = tList("T-5129");
 async function setup() {
   const termId = await seedTerm();
   const committeeId = await seedCommittee("pixel", "PIXEL");
-  const presidentId = await seedMember("presidencia.cap@eafit.edu.co");
-  await seedAppointment(presidentId, termId, "PRESIDENT");
+  const presidentId = await seedAppointee("presidencia.cap@eafit.edu.co", termId, "PRESIDENT");
   const capGroupId = await seedWorkGroup(termId, "CAP", {
     kind: "WORK_COMMITTEE",
     code: "CAP",

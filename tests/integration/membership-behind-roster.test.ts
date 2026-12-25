@@ -4,7 +4,6 @@ import { closeDb, getDb } from "@/db/client";
 import {
   applyRosterImportAs,
   changeMembershipStatusAs,
-  createRosterPreviewAs,
   reactivateMembershipAs,
 } from "@/modules/people";
 import { membership } from "@/modules/people/schema";
@@ -12,6 +11,8 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMember, seedTerm } from "../factories";
 import { firstThenSecond, holdPerson, outcome, rejectionsOf } from "../helpers/locks";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { truncateAll } from "./db";
 
 // ADR-120, los otros dos caminos del ciclo de membresía: cambiar el estado y reactivar hacen cola
@@ -38,15 +39,11 @@ async function behindTheImport(
   const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
   const leaving = await seedMember(LEAVING_EMAIL);
   const staying = await seedMember(STAYING_EMAIL);
-  const bytes = new TextEncoder().encode(
-    `${["CORREO;ESTADO", `${LEAVING_EMAIL};Retirado`, `${STAYING_EMAIL};Activo`].join("\r\n")}\r\n`,
-  );
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "estados.csv",
-    contentType: "text/csv",
-    bytes,
+  const { jobId } = await previewRoster(
+    admin.personId,
     termId,
-  });
+    rosterCsv([`${LEAVING_EMAIL};Retirado`, `${STAYING_EMAIL};Activo`], "CORREO;ESTADO"),
+  );
   // La importación es una sola transacción: da de baja a la primera persona y se queda esperando la
   // fila de la segunda, que alguien retiene, con el candado del ciclo de la primera todavía tomado.
   const results = await firstThenSecond(

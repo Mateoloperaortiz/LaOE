@@ -3,12 +3,17 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { eventOf } from "@/domain-events/define";
+import {
+  committeeMembershipChanged,
+  membershipChanged,
+  personUpdated,
+} from "@/domain-events/people";
+import { walletReconcile, walletSync } from "@/domain-events/wallet";
 import { type Env, getEnv } from "@/env";
 import { processOne } from "@/jobs/poller";
 import { SCHEDULE } from "@/jobs/schedule";
 import { getCarnetCredential, readCarnet } from "@/modules/identity";
-import { deliver, drainOutbox } from "../helpers/outbox";
-import "@/modules/identity/jobs";
 import { setCommitteeMembershipsAs, updatePersonAs } from "@/modules/people";
 import {
   anonymizePerson,
@@ -20,14 +25,6 @@ import { outbox } from "@/modules/system/schema";
 import { loadCarnetData } from "@/modules/wallet/domain/carnet-data";
 import { issueGoogleSaveUrl, resetGoogleWalletForTests } from "@/modules/wallet/domain/google";
 import { listPassesFor, recordPassIssued } from "@/modules/wallet/domain/passes";
-import "@/modules/wallet/jobs";
-import { eventOf } from "@/domain-events/define";
-import {
-  committeeMembershipChanged,
-  membershipChanged,
-  personUpdated,
-} from "@/domain-events/people";
-import { walletReconcile, walletSync } from "@/domain-events/wallet";
 import { t } from "@/shared/copy";
 import {
   seedCarnetTokens,
@@ -39,6 +36,7 @@ import {
   seedTerm,
   seedWalletPasses,
 } from "../factories";
+import { deliver, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 import { FakeGoogleWallet } from "./wallet-fixtures";

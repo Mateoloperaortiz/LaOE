@@ -1,9 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { DrizzleQueryError } from "drizzle-orm/errors";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Client, Pool } from "pg";
+import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { connectionFailure, PRIVATE_VALUE } from "../helpers/broken-db";
+import { connectionFailure, failureAt, house, PRIVATE_VALUE } from "../helpers/broken-db";
 
 // Cuatro rechazos de PostgreSQL a una conexión que ya se autenticó, provocados contra el servidor de
 // las pruebas y registrados como lo hacen el poller y el programador (ADR-120): un rol en su tope de
@@ -137,7 +136,6 @@ async function remaining(connectionString: string): Promise<string[]> {
 }
 
 describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor", () => {
-  const house = globalThis as typeof globalThis & { __casaDigitalDb?: unknown };
   // La de las pruebas, leída antes de que un caso apunte la casa a otra parte.
   const testDatabase = process.env.DATABASE_URL ?? "";
   let original: unknown;
@@ -266,13 +264,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
       hiddenByCode,
     }) => {
       const { logger, withoutQueryValues, captureLogs } = await freshHouse();
-      const pool = new Pool({
-        connectionString: connectionOf(role, database),
-        connectionTimeoutMillis: 5_000,
-      });
-      const error = await connectionFailure(drizzle({ client: pool }), "transacción").finally(() =>
-        pool.end(),
-      );
+      const error = await failureAt(connectionOf(role, database), "transacción");
 
       const { lines } = await captureLogs(async () => {
         logger.error({ err: error }, "falló");

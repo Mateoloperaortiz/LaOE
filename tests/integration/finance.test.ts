@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   decideFinancialApprovalAs,
   recordPurchasePaymentAs,
@@ -32,6 +32,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { seedOpenBudget } from "../factories/open-budget";
 import { copyPattern } from "../helpers/copy";
 import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
@@ -41,8 +42,6 @@ import { truncateAll } from "./db";
 // Presupuesto del comité (ADR-059, ADR-060): ordinario y extraordinario, aprobaciones antes de
 // abrir, rubros, presolicitud mensual, gastos y traslados con disponible, aval de evento y sanción.
 
-const admin = { personId: null, ip: null };
-
 /** La Presidencia decide los avales por su cargo (ADR-195); aquí la tiene en los dos semestres del año. */
 async function presidency(): Promise<{ personId: string; ip: null }> {
   const personId = await seedMember("presidencia.finanzas@eafit.edu.co");
@@ -50,20 +49,6 @@ async function presidency(): Promise<{ personId: string; ip: null }> {
     await seedAppointment(personId, await seedTerm(code), "PRESIDENT");
   }
   return { personId, ip: null };
-}
-
-async function openBudgetFor(committeeId: string): Promise<string> {
-  const { id } = await createBudgetAs(admin, { committeeId, year: 2026 });
-  await setBudgetLinesAs(admin, id, {
-    lines: [
-      { name: "Logística", assigned: 1000, sortOrder: 1 },
-      { name: "Alimentación", assigned: 500, sortOrder: 2 },
-    ],
-  });
-  await approveBudgetAs(admin, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  await recordVpFinanceApprovalDate(id, "2026-01-10");
-  await openBudgetAs(admin, id);
-  return id;
 }
 
 /** Un evento de rutina en noviembre: lo que pide su aval, salvo el comité y el título. */
@@ -83,10 +68,7 @@ type Transfer = Parameters<typeof requestTransferAs>[1];
 async function openDesk() {
   const a3 = await seedCommittee("a3", "A3");
   const actor = { personId: await seedMember("fin@eafit.edu.co"), ip: null };
-  const id = await openBudgetFor(a3);
-  const lines = (await getBudgetSummary(id))?.rawLines ?? [];
-  const logistics = lines.find((line) => line.name === "Logística")?.id ?? "";
-  const catering = lines.find((line) => line.name === "Alimentación")?.id ?? "";
+  const { id, logistics, catering } = await seedOpenBudget(a3);
   const page = { committeeId: a3 };
   const buy = (purchase: Omit<Purchase, "budgetId" | "lineId" | "plannedOn"> & Partial<Purchase>) =>
     requestPurchaseAs(
@@ -131,14 +113,14 @@ describe("presupuesto del comité", () => {
 
   it("un ordinario por comité y año, extraordinarios con actividad, y se abre solo aprobado y con rubros", async () => {
     const a3 = await seedCommittee("a3", "A3");
-    const { id } = await createBudgetAs(admin, { committeeId: a3, year: 2026 });
-    await expect(createBudgetAs(admin, { committeeId: a3, year: 2026 })).rejects.toThrow(
+    const { id } = await createBudgetAs(SYSTEM_ACTOR, { committeeId: a3, year: 2026 });
+    await expect(createBudgetAs(SYSTEM_ACTOR, { committeeId: a3, year: 2026 })).rejects.toThrow(
       t("T-2287", { año: 2026 }),
     );
     await expect(
-      createBudgetAs(admin, { committeeId: a3, year: 2026, kind: "EXTRAORDINARY" }),
+      createBudgetAs(SYSTEM_ACTOR, { committeeId: a3, year: 2026, kind: "EXTRAORDINARY" }),
     ).rejects.toThrow();
-    await createBudgetAs(admin, {
+    await createBudgetAs(SYSTEM_ACTOR, {
       committeeId: a3,
       year: 2026,
       kind: "EXTRAORDINARY",
@@ -149,19 +131,19 @@ describe("presupuesto del comité", () => {
       "EXTRAORDINARY",
     ]);
 
-    await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2290"));
-    await approveBudgetAs(admin, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
+    await expect(openBudgetAs(SYSTEM_ACTOR, id)).rejects.toThrow(t("T-2290"));
+    await approveBudgetAs(SYSTEM_ACTOR, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
     // La aprobación de la VP no la anota ADMIN: se pide como aval (ADR-208).
     await expect(
-      approveBudgetAs(admin, id, { approver: "VP_FINANCE", on: "2026-01-10" }),
+      approveBudgetAs(SYSTEM_ACTOR, id, { approver: "VP_FINANCE", on: "2026-01-10" }),
     ).rejects.toThrow(t("T-5163"));
     await recordVpFinanceApprovalDate(id, "2026-01-10");
-    await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2291"));
-    await setBudgetLinesAs(admin, id, { lines: [{ name: "Logística", assigned: 1000 }] });
+    await expect(openBudgetAs(SYSTEM_ACTOR, id)).rejects.toThrow(t("T-2291"));
+    await setBudgetLinesAs(SYSTEM_ACTOR, id, { lines: [{ name: "Logística", assigned: 1000 }] });
     // Cambiar los rubros del borrador aprobado lo deja sin el aval de la VP.
-    await expect(openBudgetAs(admin, id)).rejects.toThrow(t("T-2290"));
+    await expect(openBudgetAs(SYSTEM_ACTOR, id)).rejects.toThrow(t("T-2290"));
     await recordVpFinanceApprovalDate(id, "2026-01-10");
-    await openBudgetAs(admin, id);
+    await openBudgetAs(SYSTEM_ACTOR, id);
     expect((await getBudgetSummary(id))?.budget.status).toBe("OPEN");
   });
 
@@ -212,15 +194,15 @@ describe("presupuesto del comité", () => {
 
     // Un rubro con movimientos no se borra.
     await expect(
-      setBudgetLinesAs(admin, id, {
+      setBudgetLinesAs(SYSTEM_ACTOR, id, {
         lines: [{ id: logistics, name: "Logística", assigned: 1000 }],
       }),
     ).rejects.toThrow(t("T-2289", { rubro: "Alimentación" }));
 
     // La sanción del 10 % ajusta lo asignado (Regl. art. 67) y cerrar bloquea los movimientos.
-    await sanctionBudgetAs(admin, id, { percent: 10, reason: "Presentado tarde" });
+    await sanctionBudgetAs(SYSTEM_ACTOR, id, { percent: 10, reason: "Presentado tarde" });
     expect((await getBudgetSummary(id))?.totals.assigned).toBe(1350);
-    await closeBudgetAs(admin, id);
+    await closeBudgetAs(SYSTEM_ACTOR, id);
     await expect(prerequest("2026-10")).rejects.toThrow(t("T-2204", { año: 2026 }));
     const actions = (await getDb().select().from(auditLog).where(eq(auditLog.entityId, id))).map(
       (row) => row.action,

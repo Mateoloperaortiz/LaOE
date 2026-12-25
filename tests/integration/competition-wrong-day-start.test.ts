@@ -5,7 +5,6 @@ import {
   advanceRotationAs,
   clearShowcaseMemo,
   closeRotationAs,
-  createTeamAs,
   declarePowerAs,
   deleteDayScheduleAs,
   deliverPowerGrantsAs,
@@ -14,7 +13,6 @@ import {
   getShowcase,
   importPowerGrantsAs,
   listPowerBoard,
-  saveBaseAs,
   setCompetitionStatusAs,
   startRotationAs,
 } from "@/modules/competition";
@@ -25,7 +23,7 @@ import {
 } from "@/modules/competition/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { gamesAdmin, seedTheGames } from "../factories/competition";
+import { gamesAdmin, powerSheet, seedField, seedTheGames } from "../factories/competition";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -38,8 +36,6 @@ const SLUG = "the-games-2026";
 
 type Place = "J1-R1" | "J1-R2" | "J1-R3" | "J2-R1" | "J2-R2";
 
-const TEAMS = 30;
-const BASES_PER_DAY = 15;
 /** Las tarjetas del jueves: tres a cada equipo impar y dos a cada par. */
 const DAY_ONE_CARDS = 75;
 
@@ -52,31 +48,10 @@ async function seedMidDayOne() {
   const adminId = await seedMember("operador-jornadas@example.com");
   const actor = gamesAdmin(adminId);
   const { id } = await seedTheGames(actor);
-  for (let n = 1; n <= TEAMS; n++) {
-    await createTeamAs(actor, id, { number: n, name: `Equipo ${n}` });
-  }
-  for (const day of [1, 2] as const) {
-    for (let i = 0; i < BASES_PER_DAY; i++) {
-      await saveBaseAs(actor, id, null, {
-        day,
-        orderIndex: i,
-        name: `Base ${day}-${i + 1}`,
-        kind: i === 4 || i === 9 ? "MACRO" : "NORMAL",
-      });
-    }
-  }
+  const { teams } = await seedField(actor, id);
   await generateDayScheduleAs(actor, id, { day: 1, rotations: 3, plannedMinutes: 20 });
   await generateDayScheduleAs(actor, id, { day: 2, rotations: 2, plannedMinutes: 20 });
-  const sheet = Array.from({ length: TEAMS }, (_, index) => index + 1)
-    .flatMap((n) => [
-      `${n}\tMultiplicador x2\tjueves`,
-      `${n}\tCambio de resultados\tjueves`,
-      n % 2 === 1 ? `${n}\tCancelar poder\tjueves` : `${n}\tx2\tviernes`,
-      `${n}\t1 min tarde\tviernes`,
-      `${n}\tUn jugador menos\tviernes`,
-    ])
-    .join("\n");
-  await importPowerGrantsAs(actor, id, { text: sheet });
+  await importPowerGrantsAs(actor, id, { text: powerSheet(teams.length) });
   await deliverPowerGrantsAs(actor, id, { day: 1 });
   await setCompetitionStatusAs(actor, id, "LIVE");
 
