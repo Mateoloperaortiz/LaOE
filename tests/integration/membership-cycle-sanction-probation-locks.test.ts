@@ -4,7 +4,6 @@ import { closeDb } from "@/db/client";
 import {
   anonymizePersonAs,
   applyRosterImportAs,
-  createRosterPreviewAs,
   endMembershipAs,
   requestDeletionAs,
 } from "@/modules/people";
@@ -19,6 +18,8 @@ import {
   waitingForLock,
   waitingOn,
 } from "../helpers/locks";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
 // ADR-127: registrar una sanción y fijar el periodo de prueba toman el consultivo del ciclo de
@@ -41,15 +42,11 @@ async function scenario() {
   await seedAppointment(admin.personId, termId, "VP_GH");
   const stays = await seedMember(STAYS);
   const honorary = await seedMember(HONORARY);
-  const bytes = new TextEncoder().encode(
-    `${["CORREO;ESTADO", `${STAYS};Activo`, `${HONORARY};Honorario`].join("\r\n")}\r\n`,
-  );
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "estados.csv",
-    contentType: "text/csv",
-    bytes,
+  const { jobId } = await previewRoster(
+    admin.personId,
     termId,
-  });
+    rosterCsv([`${STAYS};Activo`, `${HONORARY};Honorario`], "CORREO;ESTADO"),
+  );
   return { termId, admin, stays, honorary, jobId };
 }
 

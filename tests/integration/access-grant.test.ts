@@ -13,12 +13,7 @@ import { findPasswordHash, signInWithPassword } from "@/modules/identity/domain/
 import { hashToken, verifyPassword } from "@/modules/identity/domain/pure";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { accessGrant, credential, permission, session } from "@/modules/identity/schema";
-import {
-  applyRosterImportAs,
-  changeMembershipStatus,
-  createRosterPreviewAs,
-  endMembershipAs,
-} from "@/modules/people";
+import { applyRosterImportAs, changeMembershipStatus, endMembershipAs } from "@/modules/people";
 import { endMembership } from "@/modules/people/domain/membership";
 import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
@@ -39,6 +34,8 @@ import {
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
 // Enlace de un solo uso que emite la junta (ADR-051).
@@ -633,13 +630,11 @@ describe("enlace de acceso", () => {
       if (!low || !high) throw new Error("seed");
       const [current] = await db().select({ id: term.id }).from(term);
       if (!current) throw new Error("término");
-      const lines = ["CORREO;ESTADO", `${emails.get(high)};Activo`, `${emails.get(low)};Activo`];
-      const { jobId } = await createRosterPreviewAs(admin, {
-        filename: "estados.csv",
-        contentType: "text/csv",
-        bytes: new TextEncoder().encode(`${lines.join("\r\n")}\r\n`),
-        termId: current.id,
-      });
+      const { jobId } = await previewRoster(
+        admin.personId,
+        current.id,
+        rosterCsv([`${emails.get(high)};Activo`, `${emails.get(low)};Activo`], "CORREO;ESTADO"),
+      );
       // Alguien retiene la fila de la primera persona del archivo: la importación se detiene ahí,
       // con lo que ya tomó, y la emisión llega en ese momento.
       const results = await firstThenSecond(
