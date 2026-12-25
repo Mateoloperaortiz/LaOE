@@ -5,9 +5,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competitionExtra, competitionExtraJuryScore } from "../schema";
 import type { CompetitionActor } from "./access";
+import { idField, openCompetition, sheetTeams } from "./command-scope";
 import { type JuryProblem, MAX_JUDGE_NAME, MAX_JURY_TEXT, parseJurySheet } from "./jury-pure";
 import { THE_CHALLENGE_RUBRIC } from "./rubric-pure";
-import { idField, openCompetition, sheetTeams } from "./setup";
 
 // Las notas de los jurados de The Challenge (ADR-103). Cualquier operador carga la tabla de un
 // jurado junto a una extra de puntos directos; volver a cargarlo reemplaza solo sus notas. Nada de

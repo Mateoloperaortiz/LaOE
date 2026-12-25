@@ -18,7 +18,6 @@ import {
   delayRanking,
   rotationChecklist,
   type TrackingBase,
-  type TrackingMatchup,
 } from "./tracking-pure";
 
 // Lecturas del seguimiento del registro de resultados (ADR-105). Solo leen: el panel de la operación
@@ -194,31 +193,27 @@ async function trackerBases({
 }
 
 /** Cada enfrentamiento con su primer registro y si tiene un resultado vigente. */
-function trackingMatchups({ matchups, results }: TrackerRows): TrackingMatchup[] {
+function trackingMatchups({ matchups, results }: TrackerRows) {
   const first = new Map<string, TrackerRows["results"][number]>();
   const recorded = new Set<string>();
   for (const row of results) {
     if (!first.has(row.matchupId)) first.set(row.matchupId, row);
     if (row.supersededAt === null) recorded.add(row.matchupId);
   }
-  return matchups.map(({ id, rotationId, baseId, startedAt }) => ({
-    id,
-    rotationId,
-    baseId,
-    startedAt,
-    recorded: recorded.has(id),
-    firstRecordedAt: first.get(id)?.createdAt ?? null,
-    firstRecordedById: first.get(id)?.recordedById ?? null,
+  return matchups.map((matchup) => ({
+    ...matchup,
+    recorded: recorded.has(matchup.id),
+    firstRecordedAt: first.get(matchup.id)?.createdAt ?? null,
+    firstRecordedById: first.get(matchup.id)?.recordedById ?? null,
   }));
 }
 
 /** Los enfrentamientos de rotaciones cerradas sin resultado, por rotación y base. */
 function listDebts(
-  { rotations, teams, matchups }: TrackerRows,
-  tracking: readonly TrackingMatchup[],
+  { rotations, teams }: TrackerRows,
+  matchups: ReturnType<typeof trackingMatchups>,
   baseOf: (id: string) => TrackerBase,
 ): RecordingTracker["debts"] {
-  const recorded = new Set(tracking.filter((item) => item.recorded).map((item) => item.id));
   const rotationById = new Map(rotations.map((rotation) => [rotation.id, rotation]));
   const teamById = new Map(teams.map((team) => [team.id, team]));
   const teamOf = (id: string): TrackerTeam => ({
@@ -228,7 +223,7 @@ function listDebts(
   return matchups
     .flatMap((row) => {
       const rotation = rotationById.get(row.rotationId);
-      if (rotation?.status !== "CLOSED" || recorded.has(row.id)) return [];
+      if (rotation?.status !== "CLOSED" || row.recorded) return [];
       return [
         {
           matchupId: row.id,

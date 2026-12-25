@@ -12,6 +12,13 @@ import {
   competitionTeam,
 } from "../schema";
 import { assertCanRecordAt, type CompetitionActor } from "./access";
+import {
+  dayField,
+  idField,
+  openCompetition,
+  sheetTeams,
+  writableCompetition,
+} from "./command-scope";
 import { dayName, powerName } from "./labels";
 import { lockedMatchup, rescoreMatchup } from "./play";
 import {
@@ -22,7 +29,6 @@ import {
   type PowerSheetProblem,
   parsePowerSheet,
 } from "./powers-pure";
-import { dayField, idField, openCompetition, sheetTeams, writableCompetition } from "./setup";
 
 // Los poderes de The Games (ADR-098). La operación carga el reparto y marca las entregas; el líder de
 // base registra la tarjeta que recibe antes de empezar; revertir después de empezar es de la operación

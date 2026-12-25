@@ -6,7 +6,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { competition, competitionTeamCaptain } from "../schema";
 import type { CompetitionActor } from "./access";
 import { type CaptainsProblem, MAX_CAPTAINS_TEXT, parseCaptainsSheet } from "./captains-pure";
-import { lockedCompetition, openCompetition, purgeCaptains, sheetTeams } from "./setup";
+import { lockedCompetition, openCompetition, purgeCaptains, sheetTeams } from "./command-scope";
 
 // Los capitanes de The Games (ADR-095): el ADMIN los carga pegando tres columnas de la hoja de la OE,
 // decide si la vitrina muestra sus nombres y los puede borrar. La auditoría solo lleva conteos:
