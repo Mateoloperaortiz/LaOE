@@ -22,6 +22,7 @@ import { card, pipeline, pipelineStage } from "../schema";
 import { addNote, addOrganizationNote } from "./interactions";
 import { organizationNames } from "./organizations";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
+import { listStages } from "./pipelines";
 import { closedAtForStage } from "./pipelines-pure";
 import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
@@ -136,11 +137,7 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
 /** El tablero completo: etapas en orden con sus tarjetas, las abiertas primero por antigüedad. */
 export async function getBoard(pipelineId: string): Promise<BoardColumn[]> {
   const [stages, rows] = await Promise.all([
-    getDb()
-      .select()
-      .from(pipelineStage)
-      .where(eq(pipelineStage.pipelineId, pipelineId))
-      .orderBy(asc(pipelineStage.sortOrder), asc(pipelineStage.createdAt)),
+    listStages(pipelineId),
     getDb()
       .select()
       .from(card)
@@ -229,11 +226,7 @@ async function firstStage(
   ctx: CommandContext,
   pipelineId: string,
 ): Promise<typeof pipelineStage.$inferSelect> {
-  const stages = await ctx.tx
-    .select()
-    .from(pipelineStage)
-    .where(eq(pipelineStage.pipelineId, pipelineId))
-    .orderBy(asc(pipelineStage.sortOrder), asc(pipelineStage.createdAt));
+  const stages = await listStages(pipelineId, ctx.tx);
   const chosen = stages.find(isOpenStage) ?? stages[0];
   if (!chosen) {
     throw new DomainError(t("T-032"));

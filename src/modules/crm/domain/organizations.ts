@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
@@ -78,6 +78,7 @@ const contactCount =
   sql<number>`(select count(*) from organization_contact oc where oc.organization_id = organization.id)`.mapWith(
     Number,
   );
+const listColumns = { ...getTableColumns(organization), contactCount };
 
 export async function organizationNames(
   ids: string[],
@@ -128,27 +129,16 @@ export async function listOrganizations(
   const db = getDb();
   const { rows, total } = await readPage(
     params,
-    db
-      .select({ row: organization, contactCount })
-      .from(organization)
-      .where(where)
-      .orderBy(asc(organization.name)),
+    db.select(listColumns).from(organization).where(where).orderBy(asc(organization.name)),
     db.$count(organization, where),
   );
-  const tags = await tagsFor(rows.map((item) => item.row.id));
-  return {
-    rows: rows.map((item) => ({
-      ...item.row,
-      contactCount: item.contactCount,
-      tagNames: tags.get(item.row.id) ?? [],
-    })),
-    total,
-  };
+  const tags = await tagsFor(rows.map((row) => row.id));
+  return { rows: rows.map((row) => ({ ...row, tagNames: tags.get(row.id) ?? [] })), total };
 }
 
 export async function getOrganization(id: string): Promise<OrganizationListRow | null> {
   const [row] = await getDb()
-    .select({ row: organization, contactCount })
+    .select(listColumns)
     .from(organization)
     .where(eq(organization.id, id))
     .limit(1);
@@ -156,7 +146,7 @@ export async function getOrganization(id: string): Promise<OrganizationListRow |
     return null;
   }
   const tags = await tagsFor([id]);
-  return { ...row.row, contactCount: row.contactCount, tagNames: tags.get(id) ?? [] };
+  return { ...row, tagNames: tags.get(id) ?? [] };
 }
 
 interface ContactView {

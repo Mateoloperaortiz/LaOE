@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
@@ -16,7 +16,6 @@ import { callEntryChanged, callOpened } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import {
   createSubmission,
-  type FormView,
   getFormsByIds,
   getFormView,
   getSubmissionsByIds,
@@ -83,15 +82,12 @@ const accepted =
     Number,
   );
 
-const withCounts = { row: internalCall, entries, accepted };
+const listColumns = { ...getTableColumns(internalCall), entries, accepted };
 
-async function toListRows(
-  rows: Array<{ row: CallRecord; entries: number; accepted: number }>,
-): Promise<CallListRow[]> {
-  const forms = await getFormsByIds(uniqueIds(rows.map(({ row }) => row.formId)));
-  return rows.map(({ row, ...counts }) => ({
+async function withFormTitles(rows: Omit<CallListRow, "formTitle">[]): Promise<CallListRow[]> {
+  const forms = await getFormsByIds(uniqueIds(rows.map((row) => row.formId)));
+  return rows.map((row) => ({
     ...row,
-    ...counts,
     formTitle: row.formId ? (forms.get(row.formId)?.title ?? null) : null,
   }));
 }
@@ -106,29 +102,29 @@ export async function listCalls(params: CallListParams): Promise<Page<CallListRo
   const db = getDb();
   const { rows, total } = await readPage(
     params,
-    db.select(withCounts).from(internalCall).where(where).orderBy(desc(internalCall.opensAt)),
+    db.select(listColumns).from(internalCall).where(where).orderBy(desc(internalCall.opensAt)),
     db.$count(internalCall, where),
   );
-  return { rows: await toListRows(rows), total };
+  return { rows: await withFormTitles(rows), total };
 }
 
 export async function getCall(id: string): Promise<CallListRow | null> {
   const rows = await getDb()
-    .select(withCounts)
+    .select(listColumns)
     .from(internalCall)
     .where(eq(internalCall.id, id))
     .limit(1);
-  return (await toListRows(rows))[0] ?? null;
+  return (await withFormTitles(rows))[0] ?? null;
 }
 
 /** Convocatorias abiertas del término (Mi OE): OPEN y dentro de la ventana, las que cierran antes primero. */
 export async function listOpenCalls(termId: string, now = new Date()): Promise<CallListRow[]> {
   const rows = await getDb()
-    .select(withCounts)
+    .select(listColumns)
     .from(internalCall)
     .where(and(eq(internalCall.termId, termId), eq(internalCall.status, "OPEN")))
     .orderBy(asc(internalCall.closesAt));
-  return toListRows(rows.filter((item) => isCallOpen(item.row, now)));
+  return withFormTitles(rows.filter((item) => isCallOpen(item, now)));
 }
 
 interface CallEntryView extends CallEntryRecord {
@@ -332,7 +328,7 @@ function emitEntryChanged(
 
 /** Las respuestas ya validadas, o `null` si la convocatoria no tiene formulario. */
 async function answerCallForm(formId: string | null, raw: Record<string, unknown>) {
-  const form: FormView | null = formId ? await getFormView(formId) : null;
+  const form = formId ? await getFormView(formId) : null;
   if (!form) {
     return null;
   }

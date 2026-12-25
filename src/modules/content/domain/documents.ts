@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { containsText } from "@/db/filters";
@@ -135,25 +135,18 @@ const articleCount = sql<number>`(
 const unitCount = sql<number>`(
   select count(*)::int from document_article da where da.document_id = document.id
 )`;
+const listColumns = { ...getTableColumns(document), articleCount, unitCount };
 
 export async function listDocuments(
   params: PageRequest & { q: string },
 ): Promise<Page<DocumentListRow>> {
   const db = getDb();
   const where = containsText(params.q, document.title);
-  const { rows, total } = await readPage(
+  return readPage(
     params,
-    db
-      .select({ row: document, articleCount, unitCount })
-      .from(document)
-      .where(where)
-      .orderBy(desc(document.createdAt)),
+    db.select(listColumns).from(document).where(where).orderBy(desc(document.createdAt)),
     db.$count(document, where),
   );
-  return {
-    rows: rows.map(({ row, ...counts }) => ({ ...row, ...counts })),
-    total,
-  };
 }
 
 async function getDocument(id: string): Promise<DocumentRow | null> {
@@ -382,13 +375,11 @@ export async function getDocumentWithArticles(
   id: string,
 ): Promise<{ document: DocumentListRow; articles: ArticleRow[] } | null> {
   const [found] = await getDb()
-    .select({ row: document, articleCount, unitCount })
+    .select(listColumns)
     .from(document)
     .where(eq(document.id, id))
     .limit(1);
-  if (!found) return null;
-  const { row, ...counts } = found;
-  return { document: { ...row, ...counts }, articles: await listArticles(id) };
+  return found ? { document: found, articles: await listArticles(id) } : null;
 }
 
 export async function getPublishedDocumentWithArticles(
