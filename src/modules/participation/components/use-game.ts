@@ -6,7 +6,8 @@ import { type ClientCopyCode, t } from "@/shared/copy/client";
 
 /**
  * Los pedidos de un juego a la casa, de a uno. Si la respuesta se pierde conserva en `retry` la
- * solicitud exacta: repetir el mismo `requestId` no acredita dos veces.
+ * solicitud exacta, y la suelta cuando la casa contesta: repetir el mismo `requestId` no acredita dos
+ * veces.
  */
 export function useGameRequest<Request>(lostCopy: ClientCopyCode) {
   const busy = useRef(false);
@@ -23,6 +24,7 @@ export function useGameRequest<Request>(lostCopy: ClientCopyCode) {
     startTransition(async () => {
       try {
         await work();
+        if (request) setRetry(null);
       } catch {
         if (request) setRetry(request);
         setMessage(t(lostCopy));

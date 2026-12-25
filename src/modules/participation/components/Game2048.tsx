@@ -205,7 +205,6 @@ function useGame2048({ initial, onStart, onFinish }: Props) {
   function send(request: FinishGame2048Input) {
     ask(async () => {
       const result = await onFinish(request);
-      board.setRetry(null);
       if (!result.ok) return fail(result.reason);
       clearStoredRun(STORAGE_KEY);
       board.finishRun(result.run);

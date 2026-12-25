@@ -86,9 +86,6 @@ export function useAdminFormDraft() {
       }
       drafts?.delete(key);
     },
-    clear(form: HTMLFormElement) {
-      drafts?.delete(draftKey(form));
-    },
   };
 }
 

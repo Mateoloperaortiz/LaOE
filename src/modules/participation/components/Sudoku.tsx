@@ -207,7 +207,6 @@ function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
   function send(request: FinishSudokuInput) {
     ask(async () => {
       const result = await onFinish(request);
-      board.setRetry(null);
       if (!result.ok) return fail(result.reason);
       leave();
       board.finishRun(result.run);

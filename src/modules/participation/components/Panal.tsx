@@ -296,7 +296,8 @@ function usePanalGame({ initial, onStart, onWord }: Props) {
   function act(request?: SubmitPanalInput) {
     ask(async () => {
       const result = request ? await onWord(request) : await onStart(initial.day);
-      setRetry(null);
+      // Reclamar un premio trae la partida al día: el reintento que quedara ya no hace falta.
+      if (!request) setRetry(null);
       if (result.game) today.setGame(result.game);
       if (!result.ok) {
         setMessage(t(PANAL_DENIAL_COPY[result.reason]));

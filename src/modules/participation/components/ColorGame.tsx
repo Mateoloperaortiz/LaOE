@@ -146,7 +146,6 @@ function useColorGame({ initial, onStart, onNextRound, onSubmit }: Props) {
   function act(action: Request) {
     ask(async () => {
       const result = await request(action);
-      setRetry(null);
       if (!result.ok) {
         setMessage(t(COLOR_DENIAL_COPY[result.reason]));
         if (result.reason !== "TOO_EARLY") setBlocked(true);
