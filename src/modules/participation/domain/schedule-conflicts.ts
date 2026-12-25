@@ -28,8 +28,10 @@ import { occasion, scheduleConflict } from "../schema";
 
 const coordinationPath = "/app/coordinacion";
 type Seat = "VP_ADMIN" | "VP_GH";
+/** Una actividad de un cruce: una ocasión (`o:`) o una reunión de la Junta (`j:`). */
+type ConflictRef = `o:${string}` | `j:${string}`;
 type Activity = {
-  ref: string;
+  ref: ConflictRef;
   title: string;
   startsAt: Date;
   endsAt: Date;
@@ -258,7 +260,11 @@ async function notifyInvolved(
  * Vuelve a mirar los cruces pendientes de una actividad que cambió de hora o se canceló, en la
  * transacción del cambio. Los que ya no se cruzan se cierran solos y avisan.
  */
-export async function settleScheduleConflicts(ctx: CommandContext, ref: string, now = new Date()) {
+export async function settleScheduleConflicts(
+  ctx: CommandContext,
+  ref: ConflictRef,
+  now = new Date(),
+) {
   const pending = await ctx.tx
     .select()
     .from(scheduleConflict)
@@ -293,7 +299,7 @@ export async function settleScheduleConflicts(ctx: CommandContext, ref: string, 
   }
 }
 
-export function settleScheduleConflictsAs(actor: Actor, ref: string, now = new Date()) {
+export function settleScheduleConflictsAs(actor: Actor, ref: ConflictRef, now = new Date()) {
   return runCommand(actor, (ctx) => settleScheduleConflicts(ctx, ref, now));
 }
 
