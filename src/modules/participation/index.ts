@@ -46,12 +46,11 @@ export {
   listRevokedWithUsedBooster,
 } from "./domain/badges";
 export {
-  campaignInputSchema,
-  listActiveCampaignsForMember,
-  listCampaignsAdmin,
+  boostCampaignInputSchema,
+  listActiveBoostCampaignsForMember,
+  listBoostCampaignsAdmin,
 } from "./domain/boost-campaigns";
 export {
-  type BoosterTarget,
   type BoosterView,
   boosterName,
   boosterOptions,
@@ -143,7 +142,7 @@ export {
   prepareEvidenceUpload,
   resolveEvidenceRedirect,
 } from "./domain/evidence";
-export { listCheckInsForExport, listPresenceHistoryFor } from "./domain/exports";
+export { listCheckInsForExport } from "./domain/exports";
 export {
   finishGame2048As,
   getTodayGame2048,
@@ -153,9 +152,9 @@ export {
 export { getGamerLeaderboard, getGamerProfile, listGamerHistoryFor } from "./domain/gamer";
 export {
   annulParticipationAs,
-  cancelCampaignAs,
+  cancelBoostCampaignAs,
   cancelChallengeAs,
-  createCampaignsAs,
+  createBoostCampaignsAs,
   createChallengeAs,
   createSpecialBadgeAs,
   discardEvidenceUploadAs,
@@ -175,13 +174,21 @@ export {
 } from "./domain/gamification-commands";
 export { getGamificationLaunch, setGamificationEnabledAs } from "./domain/gamification-launch";
 export { gamificationOverview } from "./domain/gamification-metrics";
-export { dayKeyFor, gameEditionFor, isVoluntaryOccasion } from "./domain/gamification-pure";
 export {
-  COLLECTIVE_GOAL_METRICS,
-  claimRewardAs,
-  listActiveGoals,
-  listRewardsFor,
-} from "./domain/goals";
+  challengeTakesBooster,
+  dayKeyFor,
+  gameEditionFor,
+  occasionTakesBoost,
+} from "./domain/gamification-pure";
+export { COLLECTIVE_GOAL_METRICS, listActiveGoals } from "./domain/goals";
+export {
+  attendanceCell,
+  attendanceChoices,
+  excuseCell,
+  occasionEnding,
+  occasionKindLabel,
+  occasionPointsText,
+} from "./domain/labels";
 export { LEAGUE_TIERS } from "./domain/league-pure";
 export { myLeague } from "./domain/leagues";
 export {
@@ -231,7 +238,7 @@ export {
   searchOccasions,
 } from "./domain/occasion-reads";
 export { occasionInputSchema } from "./domain/occasions";
-export { collectOwnParticipationData } from "./domain/own-data";
+export { collectOwnParticipationData, listPresenceHistoryFor } from "./domain/own-data";
 export { getTodayPanal, listPanalGamesFor, startPanalAs, submitPanalWordAs } from "./domain/panal";
 export { activatePresenceNotice24hAs } from "./domain/presence-notice-policy";
 export { getPresenceStreak } from "./domain/presence-streak";
@@ -287,6 +294,7 @@ export {
   surveySummaryForCommittee,
 } from "./domain/surveys";
 export { SURVEY_TEXT_MIN } from "./domain/surveys-pure";
+export { claimThresholdRewardAs, listThresholdRewardsFor } from "./domain/threshold-rewards";
 export { getTodayGames, type TodayGame } from "./domain/today-games";
 export {
   getTodayWordle,
@@ -299,6 +307,7 @@ export type { Game2048Result, Game2048StartResult } from "./game2048-types";
 export type { GamerGame, GamerProfile, GamerStanding } from "./gamer-types";
 export type {
   BoosterState,
+  BoosterTarget,
   ChallengeState,
   ChallengeSubmitReply,
 } from "./gamification-types";

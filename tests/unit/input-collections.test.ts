@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { transferPayloadSchema } from "@/modules/crm/domain/requests-pure";
 import { editionInputSchema } from "@/modules/events/domain/editions";
-import { campaignInputSchema } from "@/modules/participation/domain/boost-campaigns";
+import { boostCampaignInputSchema } from "@/modules/participation/domain/boost-campaigns";
 import { admitInputSchema } from "@/modules/people/domain/admission";
 import { committeeRoleInputSchema } from "@/modules/people/domain/roles";
 import { segmentInputSchema } from "@/modules/people/domain/segments";
@@ -58,7 +58,7 @@ describe("colecciones recibidas del usuario", () => {
     },
     ...["challengeIds", "occasionIds"].map((field) => ({
       name: `campaña de puntos: ${field}`,
-      schema: campaignInputSchema,
+      schema: boostCampaignInputSchema,
       input: {
         name: "Campaña de prueba",
         percent: 25,

@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
@@ -16,6 +16,7 @@ import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { storedCommitteeRanking } from "./committee-snapshot";
 import { rankGamerFromMembers } from "./gamer";
 import { gamerSnapshotStats, standingGamer, storedGamerMetric } from "./gamer-snapshot";
+import { sumPoints } from "./ledger";
 import { ghPointCondition } from "./ledger-classification";
 import { countOpenOccasions } from "./occasion-reads";
 import { rankCurrentCommittees, rankPeopleFromMembers } from "./rankings";
@@ -62,14 +63,6 @@ interface TermStandingView {
 
 const TOP_SIZE = 10;
 
-async function sumPoints(exec: Executor, termId: string, condition: SQL | undefined) {
-  const [row] = await exec
-    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
-    .from(pointEntry)
-    .where(and(eq(pointEntry.termId, termId), condition));
-  return row?.total ?? 0;
-}
-
 function termOccasionIds(exec: Executor, termId: string) {
   return exec.select({ id: occasion.id }).from(occasion).where(eq(occasion.termId, termId));
 }
@@ -89,9 +82,12 @@ async function termTotals(exec: Executor, termId: string) {
   return {
     occasions,
     checkIns: approved,
-    pointsAwarded: await sumPoints(exec, termId, ghPointCondition),
+    pointsAwarded: await sumPoints(exec, and(eq(pointEntry.termId, termId), ghPointCondition)),
     challengesCompleted: await countTermParticipations(exec, termId, "COMPLETED"),
-    boostPoints: await sumPoints(exec, termId, eq(pointEntry.kind, "BOOST")),
+    boostPoints: await sumPoints(
+      exec,
+      and(eq(pointEntry.termId, termId), eq(pointEntry.kind, "BOOST")),
+    ),
   };
 }
 
@@ -280,11 +276,12 @@ export async function closingSummary(termId: string): Promise<{
     checkIn,
     and(inArray(checkIn.occasionId, termOccasionIds(db, termId)), eq(checkIn.status, "PENDING")),
   );
+  const ghPoints = and(eq(pointEntry.termId, termId), ghPointCondition);
   const [members] = await db
     .select({ n: sql<number>`count(distinct ${pointEntry.personId})::int` })
     .from(pointEntry)
-    .where(and(eq(pointEntry.termId, termId), ghPointCondition));
-  const pointsAwarded = await sumPoints(db, termId, ghPointCondition);
+    .where(ghPoints);
+  const pointsAwarded = await sumPoints(db, ghPoints);
   return {
     openOccasions,
     pendingCheckIns: pending,

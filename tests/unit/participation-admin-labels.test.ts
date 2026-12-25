@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ledgerResource, occasionKindLabel } from "@/modules/participation/admin";
+import { occasionKindLabel } from "@/modules/participation";
+import { ledgerResource } from "@/modules/participation/admin";
 import { tList } from "@/shared/copy";
 import { STRANGERS } from "../helpers/strangers";
 

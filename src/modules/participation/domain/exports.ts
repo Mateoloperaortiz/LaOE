@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { getPeopleByIds, personContactOf, personNameOf } from "@/modules/people";
-import { listAllTerms, termCodesById } from "@/modules/terms";
+import { termCodesById } from "@/modules/terms";
 import type { ChallengeKind, ParticipationStatus } from "../gamification-types";
 import {
   achievement,
@@ -12,28 +12,9 @@ import {
   challengeParticipation,
   checkIn,
   occasion,
-  presenceBonus,
   reward,
 } from "../schema";
 import type { CheckInRow } from "./check-in-reads";
-import { getPresenceStreak } from "./presence-streak";
-
-/** Reconocimientos propios: no incluye clasificaciones ni nombres de otras personas. */
-export async function listPresenceHistoryFor(personId: string) {
-  const terms = await listAllTerms();
-  const bonuses = await getDb()
-    .select()
-    .from(presenceBonus)
-    .where(eq(presenceBonus.personId, personId))
-    .orderBy(asc(presenceBonus.weekKey), asc(presenceBonus.version));
-  const seasons = await Promise.all(
-    terms.map(async (term) => ({
-      termId: term.id,
-      ...(await getPresenceStreak(personId, term.id)),
-    })),
-  );
-  return { seasons, bonuses };
-}
 
 // Lecturas planas para los exportes CSV (ADR-035): con nombre y correo, solo para ADMIN.
 

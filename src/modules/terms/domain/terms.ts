@@ -242,6 +242,13 @@ export async function lockTermPoints(
   );
 }
 
+/** Los puntos del término ya se cerraron. Se reconoce por el tipo, nunca por el texto. */
+export class TermPointsClosedError extends DomainError {
+  constructor() {
+    super(t("T-629"));
+  }
+}
+
 /**
  * Los escritores de una persona corren juntos. Un lote de personas y el cierre toman exclusividad
  * desde su primer candado: nunca ascienden después de retener un reward de su subconjunto.
@@ -253,7 +260,7 @@ export async function lockOpenTermPoints(
 ): Promise<TermRow> {
   const row = await lockTermPoints(tx, termId, mode);
   if (row.pointsClosedAt) {
-    throw new DomainError(t("T-629"));
+    throw new TermPointsClosedError();
   }
   return row;
 }

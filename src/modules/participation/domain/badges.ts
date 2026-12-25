@@ -12,6 +12,7 @@ import type { BadgeFamily, BoosterKind } from "../gamification-types";
 import { achievement, badgeDefinition, boosterItem } from "../schema";
 import { type BadgeFact, badgeFactsFor, FACT_FAMILIES, type FactFamily } from "./badge-facts";
 import { grantBoosterForAchievement } from "./boosters";
+import { badgeBoosterKind } from "./gamification-pure";
 
 // Colección de insignias (ADR-067): cada familia se sostiene sobre hechos del historial, y el nivel N
 // se desbloquea con el hecho número `threshold` y guarda su fecha y su término. `recomputeBadgesFor`
@@ -120,14 +121,6 @@ export async function emitUnlocked(
   );
 }
 
-/** El booster que daría el nivel, sin otorgarlo; el Wordle no da. */
-function expectedBoosterKind(badge: BadgeRow): BoosterKind | null {
-  if (badge.family === "PALABRA_A_PALABRA") {
-    return null;
-  }
-  return badge.level >= 3 ? "PLUS_100" : "PLUS_50";
-}
-
 async function unlockBadge(
   ctx: CommandContext,
   personId: string,
@@ -149,15 +142,13 @@ async function unlockBadge(
   }
   let boosterKind: BoosterKind | null = null;
   if (!historical) {
-    if (definition.family !== "PALABRA_A_PALABRA") {
-      const booster = await grantBoosterForAchievement(ctx, {
-        personId,
-        termId: options.boosterTermId,
-        achievementId: inserted.id,
-        level: definition.level,
-      });
-      boosterKind = booster?.kind ?? null;
-    }
+    const booster = await grantBoosterForAchievement(ctx, {
+      personId,
+      termId: options.boosterTermId,
+      achievementId: inserted.id,
+      badge: definition,
+    });
+    boosterKind = booster?.kind ?? null;
     await emitUnlocked(ctx, inserted, definition, boosterKind);
   }
   await ctx.audit({
@@ -242,7 +233,7 @@ export async function recomputeBadgesFor(
         unlocked: allowed.map(({ definition }) => ({
           achievementId: "",
           ...badgeFields(definition),
-          boosterKind: historical ? null : expectedBoosterKind(definition),
+          boosterKind: historical ? null : badgeBoosterKind(definition),
         })),
         revoked: revokes.map(({ id, badge }) => ({
           achievementId: id,

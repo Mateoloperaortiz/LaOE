@@ -1,5 +1,5 @@
 // Reglas compartidas sin diccionario ni I/O. Las palabras válidas viven solo en el servidor.
-import type { PanalCheckpointId } from "./panal-types";
+import type { PanalCheckpointId, PanalGameView } from "./panal-types";
 
 /** Las reglas de antes de las metas. */
 export const PANAL_LEGACY_RULES_VERSION = "es-7-v1";
@@ -36,6 +36,27 @@ export function reachedPanalCheckpoints(words: number, score: number, geniusScor
   return panalCheckpoints(geniusScore).filter(
     (checkpoint) => words >= checkpoint.words && score >= checkpoint.score,
   );
+}
+
+/** Las metas alcanzadas que todavía no se pagan. */
+export function owedPanalCheckpoints(
+  game: Pick<PanalGameView, "words" | "score" | "awardedCheckpoints">,
+  geniusScore: number,
+) {
+  return reachedPanalCheckpoints(game.words.length, game.score, geniusScore).filter(
+    (checkpoint) => !game.awardedCheckpoints.includes(checkpoint.id),
+  );
+}
+
+/** Mezcla las letras de afuera; si quedaron igual, las corre un puesto para que se note. */
+export function shufflePanalLetters(letters: readonly string[]): string[] {
+  const next = [...letters];
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j] as string, next[i] as string];
+  }
+  if (next.join("") === letters.join("")) next.push(...next.splice(0, 1));
+  return next;
 }
 
 /** El tope de letras del patrón de `panalWordError`, para cortar lo tecleado. */

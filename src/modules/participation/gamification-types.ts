@@ -62,6 +62,8 @@ export const BOOSTER_STATES = [
   "REVOKED",
 ] as const satisfies readonly (BoosterStoredStatus | "EXPIRED")[];
 export type BoosterState = (typeof BOOSTER_STATES)[number];
+/** A qué se apunta un booster o una campaña: un reto o una ocasión. */
+export type BoosterTarget = { challengeId: string } | { occasionId: string };
 export type RewardSource = "CHALLENGE" | "CHECKIN";
 /** Orden de la lista T-2534. */
 export const CAMPAIGN_PERCENTS = [25, 50, 100] as const;

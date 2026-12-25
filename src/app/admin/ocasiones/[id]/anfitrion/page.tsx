@@ -45,17 +45,21 @@ function Scanner({ occasionId }: { occasionId: string }) {
           cameraError: t("T-617"),
           photoError: t("T-3256"),
           scanError: t("T-3251"),
-          queued,
-          pending,
-          retry,
-          retrying,
-          uploaded,
-          rejectedTitle,
-          dismissRejected,
-          scannedAt,
         }}
         onScan={scanAction.bind(null, occasionId)}
-        offlineKey={`oe.sin-senal.${occasionId}`}
+        offline={{
+          key: `oe.sin-senal.${occasionId}`,
+          labels: {
+            queued,
+            pending,
+            retry,
+            retrying,
+            uploaded,
+            rejectedTitle,
+            dismissRejected,
+            scannedAt,
+          },
+        }}
       />
     </section>
   );

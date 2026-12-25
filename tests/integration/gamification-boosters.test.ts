@@ -5,14 +5,14 @@ import type { z } from "zod";
 import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import {
-  campaignInputSchema,
-  listCampaignsAdmin,
+  boostCampaignInputSchema,
+  listBoostCampaignsAdmin,
 } from "@/modules/participation/domain/boost-campaigns";
 import { grantBoosterForAchievement } from "@/modules/participation/domain/boosters";
 import { checkInSelfAs, hostCheckInAs } from "@/modules/participation/domain/commands";
 import {
-  cancelCampaignAs,
-  createCampaignsAs,
+  cancelBoostCampaignAs,
+  createBoostCampaignsAs,
   grantBoosterAs,
   revokeBoosterAs,
   setBoosterTargetAs,
@@ -96,13 +96,16 @@ function aim(personId: string, boosterId: string, target: BoosterTarget) {
 }
 
 /** Crea las campañas como las manda el formulario: pasadas por su esquema. */
-function createCampaigns(adminId: string, input: z.input<typeof campaignInputSchema>) {
-  return createCampaignsAs({ personId: adminId, ip: null }, campaignInputSchema.parse(input));
+function createBoostCampaigns(adminId: string, input: z.input<typeof boostCampaignInputSchema>) {
+  return createBoostCampaignsAs(
+    { personId: adminId, ip: null },
+    boostCampaignInputSchema.parse(input),
+  );
 }
 
 /** Una campaña ya corriendo que impulsa ese reto. */
 function seedRunningCampaign(adminId: string, challengeId: string, percent: number) {
-  return createCampaigns(adminId, {
+  return createBoostCampaigns(adminId, {
     name: "Campaña sintética",
     percent,
     challengeIds: [challengeId],
@@ -637,7 +640,7 @@ describe("campañas de impulso", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
-  it("createCampaigns valida objetivos, ventana y término; una fila por objetivo", async () => {
+  it("createBoostCampaigns valida objetivos, ventana y término; una fila por objetivo", async () => {
     const errors = tList("T-2539");
     const termId = await seedTerm();
     const adminId = await seedMember("camp.valida@eafit.edu.co");
@@ -651,7 +654,7 @@ describe("campañas de impulso", () => {
     };
 
     await expect(
-      createCampaigns(adminId, {
+      createBoostCampaigns(adminId, {
         name: "Vacía",
         percent: 50,
         challengeIds: [],
@@ -661,7 +664,7 @@ describe("campañas de impulso", () => {
     ).rejects.toThrow(errors[0]);
 
     await expect(
-      createCampaigns(adminId, {
+      createBoostCampaigns(adminId, {
         name: "Invertida",
         percent: 50,
         challengeIds: [challengeId],
@@ -674,7 +677,7 @@ describe("campañas de impulso", () => {
     const otherTerm = await seedTerm("2099-1");
     const foreign = await seedChallenge(otherTerm);
     await expect(
-      createCampaigns(adminId, {
+      createBoostCampaigns(adminId, {
         name: "Ajena",
         percent: 50,
         challengeIds: [foreign],
@@ -683,7 +686,7 @@ describe("campañas de impulso", () => {
       }),
     ).rejects.toThrow(errors[2]);
 
-    const { ids } = await createCampaigns(adminId, {
+    const { ids } = await createBoostCampaigns(adminId, {
       name: "Doble objetivo",
       percent: 25,
       challengeIds: [challengeId],
@@ -707,21 +710,21 @@ describe("campañas de impulso", () => {
 
     // Campaña pasada (+100) no aplica; la vigente +50 sí; una futura +25 espera.
     const base = { challengeIds: [challengeId], occasionIds: [] };
-    await createCampaigns(adminId, {
+    await createBoostCampaigns(adminId, {
       ...base,
       name: "Pasada",
       percent: 100,
       startsAt: new Date(now - 172_800_000),
       endsAt: new Date(now - 86_400_000),
     });
-    const { ids } = await createCampaigns(adminId, {
+    const { ids } = await createBoostCampaigns(adminId, {
       ...base,
       name: "Vigente",
       percent: 50,
       startsAt: new Date(now - 3_600_000),
       endsAt: new Date(now + 86_400_000),
     });
-    await createCampaigns(adminId, {
+    await createBoostCampaigns(adminId, {
       ...base,
       name: "Futura",
       percent: 25,
@@ -730,7 +733,7 @@ describe("campañas de impulso", () => {
     });
 
     // Vigente +25 y +50 solapadas → gana la mayor.
-    await createCampaigns(adminId, {
+    await createBoostCampaigns(adminId, {
       ...base,
       name: "Vigente menor",
       percent: 25,
@@ -744,7 +747,7 @@ describe("campañas de impulso", () => {
     expect(row?.campaignPercent).toBe(50);
     expect(row?.campaignId).toBe(campaignId);
 
-    await cancelCampaignAs({ personId: adminId, ip: null }, campaignId);
+    await cancelBoostCampaignAs({ personId: adminId, ip: null }, campaignId);
     const [cancelled] = await db()
       .select()
       .from(boostCampaign)
@@ -753,7 +756,7 @@ describe("campañas de impulso", () => {
     expect(cancelled.status).toBe("CANCELLED");
     expect(cancelled.cancelledAt).not.toBeNull();
 
-    const list = await listCampaignsAdmin(termId, new Date());
+    const list = await listBoostCampaignsAdmin(termId, new Date());
     const byName = Object.fromEntries(list.map((c) => [c.name, c.state]));
     expect(byName.Pasada).toBe("ENDED");
     expect(byName.Vigente).toBe("CANCELLED");
@@ -803,7 +806,12 @@ describe("boosters: administración", () => {
     const achievementId = await seedAchievement(personId, badge.id, termId);
     const grant = () =>
       runCommand({ personId, ip: null }, (ctx) =>
-        grantBoosterForAchievement(ctx, { personId, termId, achievementId, level: 2 }),
+        grantBoosterForAchievement(ctx, {
+          personId,
+          termId,
+          achievementId,
+          badge: { family: "EN_PARCHE", level: 2 },
+        }),
       );
 
     const first = await grant();

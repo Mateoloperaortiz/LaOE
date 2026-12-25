@@ -3,26 +3,24 @@ import { surveyAnswerLabel } from "@/app/_lib/survey-answer";
 import { loadOccasionConsole, type OccasionConsole } from "@/app/_reads/occasion-console";
 import type { Actor } from "@/modules/identity";
 import {
+  attendanceCell,
+  attendanceChoices,
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
   type CheckInDecision,
   type CheckInRow,
   canExcuseMissedList,
   canOpenOccasion,
+  excuseCell,
   type OccasionListRow,
   type OccasionSurveySummary,
-  SURVEY_TEXT_MIN,
-  surveySummary,
-} from "@/modules/participation";
-import {
-  attendanceCell,
-  attendanceChoices,
-  excuseCell,
   occasionEnding,
   occasionKindLabel,
   occasionPointsText,
-  occasionStatusCell,
-} from "@/modules/participation/admin";
+  SURVEY_TEXT_MIN,
+  surveySummary,
+} from "@/modules/participation";
+import { occasionStatusCell } from "@/modules/participation/admin";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
 import { fieldOccasion } from "./field";

@@ -9,6 +9,7 @@ import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type {
   BoosterKind,
+  BoosterTarget,
   CampaignPercent,
   PersonalPercent,
   RewardBreakdown,
@@ -43,7 +44,7 @@ export interface ReserveRewardInput {
   /** Booster propio validado por el llamador; el lock revalida estado, vigencia y objetivo. */
   boosterItemId?: string | null;
   /** Objetivo que el llamador espera del booster: si se re-apuntó a otra cosa, no se consume. */
-  expectedTarget?: { challengeId?: string | null; occasionId?: string | null } | undefined;
+  expectedTarget: BoosterTarget;
   /** 0 si no hay booster personal. */
   personalPercent: PersonalPercent;
   campaignId?: string | null;
@@ -230,7 +231,7 @@ export async function rereserveReward(
 async function lockConsumableBooster(
   ctx: CommandContext,
   boosterId: string,
-  expected: ReserveRewardInput["expectedTarget"],
+  expected: BoosterTarget,
   now: Date,
 ): Promise<typeof boosterItem.$inferSelect | null> {
   const [row] = await ctx.tx
@@ -242,9 +243,9 @@ async function lockConsumableBooster(
     return null;
   }
   const matches =
-    !expected ||
-    (expected.challengeId != null && row.targetChallengeId === expected.challengeId) ||
-    (expected.occasionId != null && row.targetOccasionId === expected.occasionId);
+    "challengeId" in expected
+      ? row.targetChallengeId === expected.challengeId
+      : row.targetOccasionId === expected.occasionId;
   return matches ? row : null;
 }
 

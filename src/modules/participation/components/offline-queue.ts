@@ -28,13 +28,11 @@ interface SubmitScanOptions {
   token: string;
   now: number;
   isOnline: boolean;
-  storage: QueueStorage | null;
   send: (token: string) => Promise<ScanResult>;
   rethrow: (error: unknown) => void;
-  messages: {
-    scanError: string;
-    queued?: string | undefined;
-  };
+  scanError: string;
+  /** Sin cola, lo que no llegó a la casa es un error. */
+  queue: { storage: QueueStorage; queuedText: string } | null;
 }
 
 interface SubmitScanOutcome {
@@ -95,26 +93,26 @@ const QUIET = { shouldRefresh: false, shouldScheduleRetry: false, shouldFlush: f
  * como registrado) y pide su reintento; si el navegador no pudo guardarlo, responde el error real.
  */
 export async function submitScan(options: SubmitScanOptions): Promise<SubmitScanOutcome> {
-  const { token, now, isOnline, storage, send, rethrow, messages } = options;
+  const { token, now, isOnline, send, rethrow, scanError, queue } = options;
 
-  function keep(queueStorage: QueueStorage, message: string): SubmitScanOutcome {
-    const queue = enqueueScan(queueStorage.read(), token, now);
-    if (!queueStorage.write(queue)) {
-      const pending = queueStorage.read().length;
-      return { ...QUIET, state: { kind: "error", message }, pending };
+  function keep({ storage, queuedText }: NonNullable<typeof queue>): SubmitScanOutcome {
+    const scans = enqueueScan(storage.read(), token, now);
+    if (!storage.write(scans)) {
+      const pending = storage.read().length;
+      return { ...QUIET, state: { kind: "error", message: scanError }, pending };
     }
     return {
       ...QUIET,
-      state: { kind: "queued", message: messages.queued ?? message },
-      pending: queue.length,
+      state: { kind: "queued", message: queuedText },
+      pending: scans.length,
       shouldScheduleRetry: true,
     };
   }
 
-  if (storage && !isOnline) return keep(storage, messages.scanError);
-  const state = await sendScan(send, token, messages.scanError, rethrow);
-  if (storage && state.kind === "error") return keep(storage, state.message);
-  const pending = storage ? storage.read().length : 0;
+  if (queue && !isOnline) return keep(queue);
+  const state = await sendScan(send, token, scanError, rethrow);
+  if (queue && state.kind === "error") return keep(queue);
+  const pending = queue ? queue.storage.read().length : 0;
   const answered = state.kind === "result";
   return {
     ...QUIET,

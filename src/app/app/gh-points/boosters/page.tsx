@@ -7,7 +7,7 @@ import {
   type BoosterState,
   type BoosterView,
   boosterName,
-  listActiveCampaignsForMember,
+  listActiveBoostCampaignsForMember,
   listBoostersFor,
   listBoosterTargetsForMember,
 } from "@/modules/participation";
@@ -164,7 +164,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
   const [boosters, targets, campaigns] = await Promise.all([
     listBoostersFor(actor.personId),
     listBoosterTargetsForMember(actor.personId, term.id),
-    listActiveCampaignsForMember(term.id),
+    listActiveBoostCampaignsForMember(term.id),
   ]);
 
   return (

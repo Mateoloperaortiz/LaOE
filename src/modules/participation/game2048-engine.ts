@@ -165,9 +165,14 @@ export function newGame2048(seed: string): Game2048State {
   return { board, score: 0, maxTile: Math.max(...board), moves: 0, over: isOver(board), rng };
 }
 
+/** ¿Ya no le queda jugada? La pantalla cierra ese tablero: «en juego» no tendría salida (ADR-122). */
+export function game2048Finished(state: Pick<Game2048State, "over" | "moves">): boolean {
+  return state.over || state.moves >= GAME2048_MAX_MOVES;
+}
+
 /** `null` si el movimiento no mueve nada: un movimiento inerte no es un movimiento. */
 export function applyGame2048Move(state: Game2048State, move: Game2048Move): Game2048State | null {
-  if (state.over || state.moves >= GAME2048_MAX_MOVES) {
+  if (game2048Finished(state)) {
     return null;
   }
   const slid = slide(state.board, move);

@@ -85,7 +85,8 @@ vi.mock("@/modules/permanence", () => ({
     assemblies: [],
   }),
 }));
-vi.mock("@/modules/participation", () => {
+vi.mock("@/modules/participation", async () => {
+  const { MEMBER_CHALLENGE_STATES } = await import("@/modules/participation/gamification-types");
   const at = new Date("2026-09-01T15:00:00.000Z");
   const challenge = {
     id: "retosintetico",
@@ -130,6 +131,7 @@ vi.mock("@/modules/participation", () => {
     ],
   };
   return {
+    MEMBER_CHALLENGE_STATES,
     listPendingReviews: async () => [row],
     getChallengeAdmin: async () => ({
       challenge,

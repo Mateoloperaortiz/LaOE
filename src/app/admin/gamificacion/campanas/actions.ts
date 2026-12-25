@@ -8,7 +8,11 @@ import { attempt, firstIssue, validInput } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { campaignInputSchema, cancelCampaignAs, createCampaignsAs } from "@/modules/participation";
+import {
+  boostCampaignInputSchema,
+  cancelBoostCampaignAs,
+  createBoostCampaignsAs,
+} from "@/modules/participation";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 
 // Campañas de puntos (ADR-067): una fila por objetivo, ventana en hora de Bogotá.
@@ -30,7 +34,7 @@ export async function createCampaignAction(formData: FormData): Promise<void> {
   const endsRaw = formText(formData, "endsAt");
   const input = validInput(
     back,
-    campaignInputSchema.safeParse({
+    boostCampaignInputSchema.safeParse({
       name: formText(formData, "name"),
       percent: formText(formData, "percent"),
       challengeIds: formData.getAll("challengeIds"),
@@ -40,7 +44,7 @@ export async function createCampaignAction(formData: FormData): Promise<void> {
     }),
     firstIssue,
   );
-  await attempt(back, () => createCampaignsAs(actor, input));
+  await attempt(back, () => createBoostCampaignsAs(actor, input));
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
 }
@@ -49,7 +53,7 @@ export async function cancelCampaignAction(formData: FormData): Promise<void> {
   const id = z.string().regex(ID).parse(formData.get("id"));
   const back = termBack(formData);
   const actor = await requireAdminContext(back);
-  await attempt(back, () => cancelCampaignAs(actor, id));
+  await attempt(back, () => cancelBoostCampaignAs(actor, id));
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
 }

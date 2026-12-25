@@ -1,10 +1,10 @@
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
-import { game2048Finished } from "@/modules/participation/components/game2048-resume";
 import { GAME2048_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
   applyGame2048Move,
   GAME2048_RULES_VERSION,
+  game2048Finished,
   newGame2048,
   replayGame2048,
 } from "@/modules/participation/game2048-engine";

@@ -11,6 +11,7 @@ import { normalizeGameWord } from "@/modules/participation/game-word";
 import {
   hasPanalCheckpoints,
   isPanalPangram,
+  owedPanalCheckpoints,
   panalGeniusScore,
   panalRank,
   panalWordError,
@@ -93,5 +94,14 @@ describe("Panal en español", () => {
     expect(reachedPanalCheckpoints(9, 60, 70).map((c) => c.points)).toEqual([1]);
     expect(reachedPanalCheckpoints(10, 69, 70).map((c) => c.points)).toEqual([1, 2]);
     expect(reachedPanalCheckpoints(10, 70, 70).map((c) => c.points)).toEqual([1, 2, 3]);
+  });
+  it("solo debe las metas alcanzadas que no se han pagado", () => {
+    const game = {
+      words: new Array<string>(10).fill("LATA"),
+      score: 70,
+      awardedCheckpoints: [1 as const],
+    };
+    expect(owedPanalCheckpoints(game, 70).map((c) => c.id)).toEqual([2, 3]);
+    expect(owedPanalCheckpoints({ ...game, awardedCheckpoints: [1, 2, 3] }, 70)).toEqual([]);
   });
 });

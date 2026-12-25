@@ -44,8 +44,6 @@ type Props = {
   occasionId: string;
   initial: LiveData;
   labels: Labels;
-  intervalMs?: number;
-  locale: string;
   timeZone: string;
 };
 
@@ -55,6 +53,9 @@ const COUNTER_ORDER = ["APPROVED", "PENDING", "REJECTED", "CANCELLED"] as const;
 const COUNTER_LABELS = tLabels("T-585", COUNTER_ORDER);
 const ATTENDANCE_LABELS = tLabels("T-3578", ["FULL", "PARTIAL"] as const);
 const LIST_LABELS = tLabels("T-3579", ["FIRST", "SECOND"] as const);
+
+/** Cada cuánto pregunta el sondeo. */
+const POLL_MS = 4_000;
 
 /** Cada cuánto pregunta el sondeo mientras el flujo en vivo está abierto (ADR-179). */
 const STREAMING_POLL_MS = 10_000;
@@ -76,7 +77,7 @@ const oneSecondLater = (live: Live): Live =>
   live.secondsLeft > 0 ? { ...live, secondsLeft: live.secondsLeft - 1 } : live;
 
 /** La ocasión al día, por el flujo y por el sondeo. */
-function useLiveOccasion(occasionId: string, initial: LiveData, intervalMs: number): Live {
+function useLiveOccasion(occasionId: string, initial: LiveData): Live {
   const [live, setLive] = useState(() => toLive(initial, "live"));
 
   // Con el flujo SSE abierto el sondeo baja a cada 10 segundos, pero sigue: es el que comprueba la
@@ -140,7 +141,7 @@ function useLiveOccasion(occasionId: string, initial: LiveData, intervalMs: numb
         if (!cancelled && !request.signal.aborted) fail("unreachable");
       }
     }
-    const poll = setInterval(refresh, intervalMs);
+    const poll = setInterval(refresh, POLL_MS);
     const tick = setInterval(() => setLive(oneSecondLater), 1000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
@@ -150,7 +151,7 @@ function useLiveOccasion(occasionId: string, initial: LiveData, intervalMs: numb
       clearInterval(tick);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [occasionId, intervalMs]);
+  }, [occasionId]);
 
   return live;
 }
@@ -214,13 +215,13 @@ function Counters({ counts }: { counts: LiveData["counts"] }) {
   );
 }
 
-type RecentProps = Pick<Props, "labels" | "locale" | "timeZone"> & { recent: LiveData["recent"] };
+type RecentProps = Pick<Props, "labels" | "timeZone"> & { recent: LiveData["recent"] };
 
-function Recent({ recent, labels, locale, timeZone }: RecentProps) {
+function Recent({ recent, labels, timeZone }: RecentProps) {
   // Llegaron por props como objetos llanos: sin prototipo, un valor ajeno cae al respaldo.
   const sources = labelsFromProps(labels.sources);
   const statuses = labelsFromProps(labels.statuses);
-  const time = new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" });
+  const time = new Intl.DateTimeFormat("es-CO", { timeZone, timeStyle: "short" });
   return (
     <section aria-label={labels.recentTitle} className="flex flex-col gap-2">
       <h2 className="eyebrow text-xs">{labels.recentTitle}</h2>
@@ -248,21 +249,14 @@ function Recent({ recent, labels, locale, timeZone }: RecentProps) {
   );
 }
 
-export function LiveConsole({
-  occasionId,
-  initial,
-  labels,
-  intervalMs = 4000,
-  locale,
-  timeZone,
-}: Props) {
-  const live = useLiveOccasion(occasionId, initial, intervalMs);
+export function LiveConsole({ occasionId, initial, labels, timeZone }: Props) {
+  const live = useLiveOccasion(occasionId, initial);
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <CodePanel live={live} labels={labels} />
       <div className="flex flex-col gap-6">
         <Counters counts={live.data.counts} />
-        <Recent recent={live.data.recent} labels={labels} locale={locale} timeZone={timeZone} />
+        <Recent recent={live.data.recent} labels={labels} timeZone={timeZone} />
       </div>
     </div>
   );

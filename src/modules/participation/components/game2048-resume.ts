@@ -1,15 +1,4 @@
-import { GAME2048_MAX_MOVES } from "../game2048-engine";
-import type { Game2048Denial, Game2048State } from "../game2048-types";
-
-// Lo que el tablero del 2048 decide sin tocar el DOM (ADR-075, ADR-122).
-
-/**
- * ¿Al tablero ya no le queda jugada? Es la misma condición con la que el motor deja de aplicarlas:
- * la pantalla cierra ese tablero, porque dejarlo «en juego» no ofrece ninguna salida.
- */
-export function game2048Finished(state: Pick<Game2048State, "over" | "moves">): boolean {
-  return state.over || state.moves >= GAME2048_MAX_MOVES;
-}
+import type { Game2048Denial } from "../game2048-types";
 
 // Por negativa, para que una nueva no compile sin decidirse acá.
 const RELEASES: Record<Game2048Denial, boolean> = {

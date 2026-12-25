@@ -1,19 +1,16 @@
-import { and, count, eq, isNotNull, type SQL, sql } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import { and, count, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   achievement,
   challenge,
   challengeParticipation,
   checkIn,
-  colorRun,
   occasion,
-  panalGame,
   pointEntry,
-  sudokuRun,
-  wordleGame,
 } from "../schema";
+import { sumPoints } from "./ledger";
 import { ghPointCondition } from "./ledger-classification";
+import { countPlayedGames } from "./played-games";
 
 // «Tu semestre en la OE» (ADR-173): lo que una persona hizo en un semestre, contado desde lo que ya
 // guarda la casa. Solo números de ella: nada se compara con nadie.
@@ -32,14 +29,7 @@ export async function semesterSummaryFor(
 ): Promise<SemesterSummary> {
   const db = getDb();
   const readNumber = async (query: Promise<Array<{ n: number }>>) => (await query)[0]?.n ?? 0;
-  const countWhere = (table: PgTable, ...conditions: SQL[]) =>
-    readNumber(
-      db
-        .select({ n: count() })
-        .from(table)
-        .where(and(...conditions)),
-    );
-  const [attended, points, challenges, badges, wordle, sudoku, color, panal] = await Promise.all([
+  const [attended, points, challenges, badges, games] = await Promise.all([
     readNumber(
       db
         .select({ n: count() })
@@ -53,18 +43,14 @@ export async function semesterSummaryFor(
           ),
         ),
     ),
-    readNumber(
-      db
-        .select({ n: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
-        .from(pointEntry)
-        .where(
-          and(
-            eq(pointEntry.personId, personId),
-            eq(pointEntry.termId, termId),
-            ghPointCondition,
-            sql`${pointEntry.points} > 0`,
-          ),
-        ),
+    sumPoints(
+      db,
+      and(
+        eq(pointEntry.personId, personId),
+        eq(pointEntry.termId, termId),
+        ghPointCondition,
+        sql`${pointEntry.points} > 0`,
+      ),
     ),
     readNumber(
       db
@@ -79,26 +65,8 @@ export async function semesterSummaryFor(
           ),
         ),
     ),
-    countWhere(achievement, eq(achievement.personId, personId), eq(achievement.termId, termId)),
-    countWhere(
-      wordleGame,
-      eq(wordleGame.personId, personId),
-      eq(wordleGame.termId, termId),
-      isNotNull(wordleGame.completedAt),
-    ),
-    countWhere(
-      sudokuRun,
-      eq(sudokuRun.personId, personId),
-      eq(sudokuRun.termId, termId),
-      isNotNull(sudokuRun.finishedAt),
-    ),
-    countWhere(
-      colorRun,
-      eq(colorRun.personId, personId),
-      eq(colorRun.termId, termId),
-      isNotNull(colorRun.finishedAt),
-    ),
-    countWhere(panalGame, eq(panalGame.personId, personId), eq(panalGame.termId, termId)),
+    db.$count(achievement, and(eq(achievement.personId, personId), eq(achievement.termId, termId))),
+    countPlayedGames((game) => and(eq(game.personId, personId), eq(game.termId, termId))),
   ]);
-  return { attended, points, challenges, badges, games: wordle + sudoku + color + panal };
+  return { attended, points, challenges, badges, games };
 }

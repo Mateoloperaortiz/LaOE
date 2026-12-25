@@ -25,9 +25,13 @@ import {
   onMembershipEnded,
 } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
-import { findTermByCode, getCurrentTerm, getTerm, nextTermCode } from "@/modules/terms";
-import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import {
+  findTermByCode,
+  getCurrentTerm,
+  getTerm,
+  nextTermCode,
+  TermPointsClosedError,
+} from "@/modules/terms";
 import { deleteApplauseFor } from "./domain/applause";
 import { clearFeaturedBadges } from "./domain/badge-collection";
 import { recomputeBadgesFor } from "./domain/badges";
@@ -66,7 +70,7 @@ async function unlessTermClosed(run: (ctx: CommandContext) => Promise<void>): Pr
   try {
     await runCommand(SYSTEM_ACTOR, run);
   } catch (error) {
-    if (!(error instanceof DomainError) || error.message !== t("T-629")) throw error;
+    if (!(error instanceof TermPointsClosedError)) throw error;
   }
 }
 
@@ -94,9 +98,8 @@ onEvent(checkinExcused, async ({ personId, termId }, ctx) => {
   });
 });
 
-// Handlers del outbox de participación (ADR-012, ADR-035): el recompute del score corre fuera del
-// request, una vez por ráfaga (clave por ocasión) y bajo advisory lock.
-
+// El recompute del score corre fuera del request (ADR-012, ADR-035), una vez por ráfaga (clave por
+// ocasión) y bajo advisory lock.
 onEvent(scoreRecompute, async ({ occasionId }, ctx) => {
   const row = await getOccasion(occasionId);
   if (!row) {

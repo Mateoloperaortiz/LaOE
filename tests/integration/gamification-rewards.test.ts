@@ -32,17 +32,22 @@ const CAPS = { daily: 20, weekly: 60 };
 const REASONS = { base: "Reto sintético", extra: "Impulso sintético" };
 
 /** Una entrega PENDING distinta por premio: el unique de reward exige una participación cada vez. */
-async function rewardTarget(personId: string, termId: string): Promise<string> {
+async function rewardTarget(personId: string, termId: string) {
   const challengeId = await seedChallenge(termId);
-  return seedParticipation(challengeId, personId);
+  return { challengeId, participationId: await seedParticipation(challengeId, personId) };
 }
+
+const aimAt = (boosterId: string, targetChallengeId: string) =>
+  db().update(boosterItem).set({ targetChallengeId }).where(eq(boosterItem.id, boosterId));
 
 async function reserve(
   personId: string,
   termId: string,
   input: Partial<Parameters<typeof reserveReward>[1]> = {},
+  target?: Awaited<ReturnType<typeof rewardTarget>>,
 ) {
-  const participationId = input.participationId ?? (await rewardTarget(personId, termId));
+  const { challengeId, participationId } = target ?? (await rewardTarget(personId, termId));
+  if (input.boosterItemId) await aimAt(input.boosterItemId, challengeId);
   return runCommand({ personId, ip: null }, (ctx) =>
     reserveReward(
       ctx,
@@ -51,6 +56,7 @@ async function reserve(
         termId,
         source: "CHALLENGE",
         participationId,
+        expectedTarget: { challengeId },
         base: 10,
         personalPercent: 0,
         campaignPercent: 0,
@@ -112,7 +118,8 @@ describe("premios de la gamificación", () => {
     const termId = await seedTerm();
     const personId = await seedMember("gamificacion.ciclo@eafit.edu.co");
     const boosterId = await seedBooster(personId, termId, "PLUS_50");
-    const participationId = await rewardTarget(personId, termId);
+    const { challengeId, participationId } = await rewardTarget(personId, termId);
+    await aimAt(boosterId, challengeId);
     const { reward: granted, breakdown } = await runCommand({ personId, ip: null }, (ctx) =>
       reserveAndGrantReward(
         ctx,
@@ -121,6 +128,7 @@ describe("premios de la gamificación", () => {
           termId,
           source: "CHALLENGE",
           participationId,
+          expectedTarget: { challengeId },
           base: 10,
           personalPercent: 50,
           campaignPercent: 0,
@@ -209,10 +217,7 @@ describe("premios de la gamificación", () => {
   it("liberar devuelve el booster con objetivos en nulo y revertir lo devuelve solo si sigue vigente", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("gamificacion.devolver@eafit.edu.co");
-    const challengeId = await seedChallenge(termId);
-    const boosterId = await seedBooster(personId, termId, "PLUS_50", {
-      targetChallengeId: challengeId,
-    });
+    const boosterId = await seedBooster(personId, termId, "PLUS_50");
     const held = await reserve(personId, termId, {
       base: 10,
       personalPercent: 50,
@@ -285,13 +290,12 @@ describe("premios de la gamificación", () => {
   it("el cierre del término se bloquea con entregas pendientes o premios reservados", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("gamificacion.cierre@eafit.edu.co");
-    const challengeId = await seedChallenge(termId);
-    const participationId = await seedParticipation(challengeId, personId);
+    const target = await rewardTarget(personId, termId);
     await expect(closeTermPointsAs({ personId, ip: null }, termId)).rejects.toThrow(
       t("T-2562", { n: 1, m: 0 }),
     );
 
-    const held = await reserve(personId, termId, { participationId });
+    const held = await reserve(personId, termId, {}, target);
     await expect(closeTermPointsAs({ personId, ip: null }, termId)).rejects.toThrow(
       t("T-2562", { n: 1, m: 1 }),
     );
@@ -303,7 +307,7 @@ describe("premios de la gamificación", () => {
     await db()
       .update(challengeParticipation)
       .set({ status: "COMPLETED", decidedAt: new Date() })
-      .where(eq(challengeParticipation.id, participationId));
+      .where(eq(challengeParticipation.id, target.participationId));
     await closeTermPointsAs({ personId, ip: null }, termId);
     expect((await getTerm(termId))?.pointsClosedAt).toBeInstanceOf(Date);
   });
@@ -317,8 +321,8 @@ describe("premios de la gamificación", () => {
     ]);
     await warmPool();
     const results = await Promise.all([
-      reserve(personId, termId, { participationId: firstTarget, base: 15 }),
-      reserve(personId, termId, { participationId: secondTarget, base: 15 }),
+      reserve(personId, termId, { base: 15 }, firstTarget),
+      reserve(personId, termId, { base: 15 }, secondTarget),
     ]);
     const granted = results.map((result) => result.breakdown.baseGranted).sort((a, b) => a - b);
     expect(granted).toEqual([5, 15]);

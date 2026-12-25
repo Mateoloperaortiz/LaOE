@@ -87,7 +87,8 @@ function memoryStorage(initial: QueuedScan[] = [], writable = true): QueueStorag
   };
 }
 
-const MESSAGES = { scanError: "No llegó.", queued: "Pendiente de subir." };
+const SCAN_ERROR = "No llegó.";
+const QUEUED_TEXT = "Pendiente de subir.";
 
 describe("la cola sin señal", () => {
   afterEach(() => {
@@ -120,12 +121,12 @@ describe("la cola sin señal", () => {
       token: "oe1-mala-senal",
       now: 1_000,
       isOnline: true,
-      storage,
       send: async () => {
         throw new TypeError("Failed to fetch");
       },
       rethrow: () => {},
-      messages: MESSAGES,
+      scanError: SCAN_ERROR,
+      queue: { storage, queuedText: QUEUED_TEXT },
     });
 
     expect(outcome.state).toEqual({ kind: "queued", message: "Pendiente de subir." });
@@ -140,10 +141,10 @@ describe("la cola sin señal", () => {
       token: "oe1-sin-red",
       now: 2_000,
       isOnline: false,
-      storage: memoryStorage(),
       send: async () => ({ ok: true, message: "No debería correr" }),
       rethrow: () => {},
-      messages: MESSAGES,
+      scanError: SCAN_ERROR,
+      queue: { storage: memoryStorage(), queuedText: QUEUED_TEXT },
     });
     expect(queued.state).toEqual({ kind: "queued", message: "Pendiente de subir." });
     expect(queued.pending).toBe(1);
@@ -154,12 +155,12 @@ describe("la cola sin señal", () => {
       token: "oe1-sin-espacio",
       now: 3_000,
       isOnline: true,
-      storage: brokenStorage,
       send: async () => {
         throw new TypeError("Failed to fetch");
       },
       rethrow: () => {},
-      messages: MESSAGES,
+      scanError: SCAN_ERROR,
+      queue: { storage: brokenStorage, queuedText: QUEUED_TEXT },
     });
     expect(failed.state).toEqual({ kind: "error", message: "No llegó." });
     expect(failed.pending).toBe(0);
@@ -172,10 +173,10 @@ describe("la cola sin señal", () => {
       token: "oe1-en-vivo",
       now: 2_000,
       isOnline: true,
-      storage,
       send: async () => ({ ok: true, message: "Ana quedó registrada." }),
       rethrow: () => {},
-      messages: MESSAGES,
+      scanError: SCAN_ERROR,
+      queue: { storage, queuedText: QUEUED_TEXT },
     });
 
     expect(outcome.state).toEqual({ kind: "result", ok: true, message: "Ana quedó registrada." });

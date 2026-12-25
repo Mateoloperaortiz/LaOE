@@ -10,21 +10,23 @@ import {
   COLLECTIVE_GOAL_METRICS,
   type CollectiveGoalRow,
   createGoal,
-  createReward,
   type GoalInput,
   getGoal,
-  getReward,
-  getRewardClaim,
   listGoals,
-  listRewardClaims,
-  listRewards,
-  markRewardDelivered,
-  type RewardClaimRow,
-  type RewardInput,
-  type ThresholdRewardRow,
   updateGoal,
-  updateReward,
 } from "../domain/goals";
+import {
+  createThresholdReward,
+  getThresholdReward,
+  getThresholdRewardClaim,
+  listThresholdRewardClaims,
+  listThresholdRewards,
+  markThresholdRewardDelivered,
+  type ThresholdRewardClaimRow,
+  type ThresholdRewardInput,
+  type ThresholdRewardRow,
+  updateThresholdReward,
+} from "../domain/threshold-rewards";
 import { type Empty, readOnly } from "./shared";
 
 // La capa social en la Operación (ADR-177): metas colectivas, recompensas por umbral y sus entregas.
@@ -120,7 +122,10 @@ const rewardInputSchema = z.object({
   description: z.string().trim().max(500).optional(),
 });
 
-export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, RewardInput> = {
+export const thresholdRewardsResource: ResourceDefinition<
+  ThresholdRewardRow,
+  ThresholdRewardInput
+> = {
   key: "recompensas",
   names: { plural: rewardsPlural, singular: rewardsSingular },
   basePath: "/admin/gamificacion/recompensas",
@@ -141,16 +146,16 @@ export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, Re
     { name: "title", label: rewardLabels[2], type: "text", required: true },
     { name: "description", label: rewardLabels[3], type: "textarea" },
   ],
-  list: listRewards,
-  get: getReward,
+  list: listThresholdRewards,
+  get: getThresholdReward,
   toFormValues: (row) => ({
     termId: row.termId,
     points: String(row.points),
     title: row.title,
     description: row.description,
   }),
-  create: (actor, input) => runCommand(actor, (ctx) => createReward(ctx, input)),
-  update: (actor, id, input) => runCommand(actor, (ctx) => updateReward(ctx, id, input)),
+  create: (actor, input) => runCommand(actor, (ctx) => createThresholdReward(ctx, input)),
+  update: (actor, id, input) => runCommand(actor, (ctx) => updateThresholdReward(ctx, id, input)),
   inlineEdit: { title: "title", points: "points" },
   personalData: false,
   exportRow: (row) => ({ titulo: row.title, puntos: row.points, semestre: row.termId }),
@@ -167,11 +172,11 @@ const [
   pendingLabel,
 ] = tList("T-4990");
 
-interface RewardClaimView extends RewardClaimRow {
+interface RewardClaimView extends ThresholdRewardClaimRow {
   personName: string;
 }
 
-async function claimViews(rows: RewardClaimRow[]): Promise<RewardClaimView[]> {
+async function claimViews(rows: ThresholdRewardClaimRow[]): Promise<RewardClaimView[]> {
   const people = await getPeopleByIds(rows.map((row) => row.personId));
   return rows.map((row) => ({
     ...row,
@@ -212,7 +217,7 @@ export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Empty> = 
   ],
   list: async (params) => {
     const state = params.filters.estado;
-    const result = await listRewardClaims({
+    const result = await listThresholdRewardClaims({
       ...params,
       pending: state === "pendiente" ? true : state === "entregada" ? false : null,
     });
@@ -220,7 +225,7 @@ export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Empty> = 
   },
   ...readOnly,
   get: async (id) => {
-    const row = await getRewardClaim(id);
+    const row = await getThresholdRewardClaim(id);
     return row ? ((await claimViews([row]))[0] ?? null) : null;
   },
   rowActions: [
@@ -229,7 +234,7 @@ export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Empty> = 
   batchActions: ["deliver"],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "deliver") {
-      await runCommand(actor, (ctx) => markRewardDelivered(ctx, id));
+      await runCommand(actor, (ctx) => markThresholdRewardDelivered(ctx, id));
     }
   },
   personalData: true,

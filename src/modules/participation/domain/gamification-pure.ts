@@ -9,6 +9,7 @@ import {
   zonedInputToUtc,
 } from "@/shared/lib/dates-pure";
 import type {
+  BadgeFamily,
   BoosterKind,
   BoosterState,
   BoosterStoredStatus,
@@ -69,6 +70,15 @@ export function computeReward(input: {
 
 export function boosterPercent(kind: BoosterKind): 50 | 100 {
   return kind === "PLUS_100" ? 100 : 50;
+}
+
+/** El booster que da una insignia; las del Wordle no dan. */
+export function badgeBoosterKind(badge: {
+  family: BadgeFamily;
+  level: number;
+}): BoosterKind | null {
+  if (badge.family === "PALABRA_A_PALABRA") return null;
+  return badge.level >= 3 ? "PLUS_100" : "PLUS_50";
 }
 
 /**
@@ -165,7 +175,7 @@ export function gradeTrivia(
   return { score, total, passed: score * 100 >= passPercent * total };
 }
 
-/** Ocasión que cuenta para "En parche" y admite boosters (ADR-067: actividad voluntaria). */
+/** Actividad voluntaria: cuenta para "En parche" aunque no dé puntos (ADR-067). */
 export function isVoluntaryOccasion(row: {
   kind: OccasionKind;
   category: OccasionCategory;
@@ -175,6 +185,25 @@ export function isVoluntaryOccasion(row: {
     row.category !== "COMMITTEE_MEETING" &&
     row.category !== "INDUCTION"
   );
+}
+
+/** Si un reto admite un booster: por abrir o abierto, y con puntos. */
+export function challengeTakesBooster(challenge: {
+  state: ChallengeState;
+  basePoints: number;
+}): boolean {
+  return (
+    (challenge.state === "OPEN" || challenge.state === "SCHEDULED") && challenge.basePoints > 0
+  );
+}
+
+/** Si una ocasión admite un booster o una campaña: voluntaria y con puntos. */
+export function occasionTakesBoost(row: {
+  kind: OccasionKind;
+  category: OccasionCategory;
+  points: number;
+}): boolean {
+  return isVoluntaryOccasion(row) && row.points > 0;
 }
 
 /** Los boosters emitidos en un término vencen a las 23:59:59.999 de su `endsOn` en Colombia. */

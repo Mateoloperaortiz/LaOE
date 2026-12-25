@@ -11,7 +11,7 @@ import {
   type ScanState,
   startScanLoop,
 } from "./scan-loop";
-import { useScanSubmission } from "./use-scan-submission";
+import { type OfflineQueue, type QueueLabels, useScanSubmission } from "./use-scan-submission";
 
 // Lector del QR del carnet en modo anfitrión (ADR-035): BarcodeDetector nativo si existe, jsQR
 // sobre un canvas si no; foto como respaldo. El token solo lo valida el servidor. Acá quedan los
@@ -26,29 +26,13 @@ type Labels = {
   photoError: string;
   /** La acción no respondió: se cayó la red o el servidor falló. */
   scanError: string;
-  /** Sin señal o con mala señal (ADR-182): la lectura quedó pendiente en la cola de este teléfono. */
-  queued?: string;
-  /** Cuántos esperan para subir, con `{n}`. */
-  pending?: string;
-  /** Botón para reintentar la subida de la cola ahora mismo. */
-  retry?: string;
-  /** Etiqueta mientras la cola se está subiendo. */
-  retrying?: string;
-  /** Confirmación cuando suben varias lecturas pendientes, con `{n}`. */
-  uploaded?: string;
-  /** Título del aviso cuando la casa rechaza lecturas que venían en la cola. */
-  rejectedTitle?: string;
-  /** Botón para cerrar el aviso de rechazos de la cola. */
-  dismissRejected?: string;
-  /** Hora en que se escaneó una lectura rechazada de la cola, con `{hora}`. */
-  scannedAt?: string;
 };
 
 type Props = {
   labels: Labels;
   onScan: (token: string) => Promise<ScanResult>;
-  /** Dónde guardar lo escaneado sin señal; sin clave, el lector no guarda nada. */
-  offlineKey?: string;
+  /** Sin cola, el lector no guarda lo que escaneó sin señal. */
+  offline?: OfflineQueue;
 };
 
 interface DetectedBarcode {
@@ -81,31 +65,34 @@ function decodeImage(
   return jsQR(data, width, height)?.data ?? null;
 }
 
-type QueueBannerProps = { labels: Labels; pending: number; syncing: boolean; onRetry: () => void };
+type QueueBannerProps = {
+  labels: QueueLabels;
+  pending: number;
+  syncing: boolean;
+  onRetry: () => void;
+};
 
 function QueueBanner({ labels, pending, syncing, onRetry }: QueueBannerProps) {
-  if (pending === 0 || !labels.pending) return null;
+  if (pending === 0) return null;
   return (
     <div
       data-cola-pendiente={pending}
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-oe-yellow-soft px-4 py-2 font-semibold text-oe-navy"
     >
       <output>{labels.pending.replace("{n}", String(pending))}</output>
-      {labels.retry ? (
-        <button
-          type="button"
-          className="boton-secundario min-h-11 px-3 py-1 text-sm"
-          disabled={syncing}
-          onClick={onRetry}
-        >
-          {syncing && labels.retrying ? labels.retrying : labels.retry}
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="boton-secundario min-h-11 px-3 py-1 text-sm"
+        disabled={syncing}
+        onClick={onRetry}
+      >
+        {syncing ? labels.retrying : labels.retry}
+      </button>
     </div>
   );
 }
 
-type RejectionsProps = { labels: Labels; rejections: RejectedScan[]; onDismiss: () => void };
+type RejectionsProps = { labels: QueueLabels; rejections: RejectedScan[]; onDismiss: () => void };
 
 function Rejections({ labels, rejections, onDismiss }: RejectionsProps) {
   if (rejections.length === 0) return null;
@@ -116,25 +103,21 @@ function Rejections({ labels, rejections, onDismiss }: RejectionsProps) {
       className="flex flex-col gap-2 rounded-xl border-2 border-borde bg-fondo px-4 py-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {labels.rejectedTitle ? (
-          <p className="font-semibold text-oe-orange">{labels.rejectedTitle}</p>
-        ) : null}
-        {labels.dismissRejected ? (
-          <button
-            type="button"
-            className="boton-secundario min-h-11 px-3 py-1 text-sm"
-            onClick={onDismiss}
-          >
-            {labels.dismissRejected}
-          </button>
-        ) : null}
+        <p className="font-semibold text-oe-orange">{labels.rejectedTitle}</p>
+        <button
+          type="button"
+          className="boton-secundario min-h-11 px-3 py-1 text-sm"
+          onClick={onDismiss}
+        >
+          {labels.dismissRejected}
+        </button>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
         {rejections.map((item, index) => {
           const time = formatQueuedScanTime(item.at);
           return (
             <li key={`${item.token}-${item.at}-${index}`} className="flex flex-wrap gap-x-2">
-              {time && labels.scannedAt ? (
+              {time ? (
                 <span className="text-tinta-suave">
                   {labels.scannedAt.replace("{hora}", time)}:
                 </span>
@@ -177,12 +160,12 @@ function Outcome({ state }: { state: ScanState }) {
 }
 
 /** La cámara, la foto y el envío de lo leído. */
-function useQrReader({ labels, onScan, offlineKey }: Props) {
+function useQrReader({ labels, onScan, offline }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [camera] = useState(() => createCamera<MediaStream>());
   const [startOnce] = useState(createStartGate);
-  const queue = useScanSubmission({ onScan, offlineKey, messages: labels });
+  const queue = useScanSubmission({ onScan, scanError: labels.scanError, offline });
   const { setState } = queue;
 
   // Salir de la pantalla detiene el lector, como «Detener» (ADR-127).
@@ -261,22 +244,26 @@ function useQrReader({ labels, onScan, offlineKey }: Props) {
 }
 
 export function QrReader(props: Props) {
-  const { labels } = props;
+  const { labels, offline } = props;
   const { queue, video, canvas, fromFile, start, stop } = useQrReader(props);
   const { state } = queue;
   return (
     <div className="flex flex-col gap-4">
-      <QueueBanner
-        labels={labels}
-        pending={queue.pending}
-        syncing={queue.syncing}
-        onRetry={queue.retry}
-      />
-      <Rejections
-        labels={labels}
-        rejections={queue.rejections}
-        onDismiss={queue.dismissRejections}
-      />
+      {offline ? (
+        <>
+          <QueueBanner
+            labels={offline.labels}
+            pending={queue.pending}
+            syncing={queue.syncing}
+            onRetry={queue.retry}
+          />
+          <Rejections
+            labels={offline.labels}
+            rejections={queue.rejections}
+            onDismiss={queue.dismissRejections}
+          />
+        </>
+      ) : null}
       <div className="flex flex-wrap gap-3">
         {state.kind === "scanning" ? (
           <button type="button" className="boton-secundario" onClick={stop}>

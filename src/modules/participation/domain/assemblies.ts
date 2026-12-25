@@ -43,15 +43,13 @@ export async function listTermAssemblies(termId: string): Promise<OccasionRow[]>
 
 function toView(
   row: AssemblyRequirementRow,
-  fallback?: AssemblyRequirementView,
+  termRequirement: AssemblyRequirementView,
 ): AssemblyRequirementView {
   return {
     requiredOrdinary: row.requiredOrdinary,
     requiresBoardElection: row.requiresBoardElection,
     requiresRunoff: row.requiresRunoff,
-    ...(fallback
-      ? { requiredRunoffs: row.requiresRunoff ? Math.max(1, fallback.requiredRunoffs ?? 0) : 0 }
-      : {}),
+    requiredRunoffs: row.requiresRunoff ? Math.max(1, termRequirement.requiredRunoffs) : 0,
     adjusted: true,
     reason: row.adjustedReason,
   };
@@ -79,8 +77,8 @@ export async function assemblyStatusFor(
     .from(assemblyRequirement)
     .where(and(eq(assemblyRequirement.termId, term.id), eq(assemblyRequirement.personId, personId)))
     .limit(1);
-  const fallback = termAssemblyRequirement(term, assemblies);
-  const requirement = adjustment ? toView(adjustment, fallback) : fallback;
+  const termRequirement = termAssemblyRequirement(term, assemblies);
+  const requirement = adjustment ? toView(adjustment, termRequirement) : termRequirement;
   const checkIns =
     assemblies.length === 0
       ? []
@@ -122,12 +120,14 @@ export async function assemblyStatusFor(
 }
 
 /**
- * El ajuste del requisito de asambleas de cada persona pedida que tenga uno en el término. Quien no
- * aparece va con `termAssemblyRequirement` (ADR-123). No mira si la persona es miembro activo.
+ * El ajuste del requisito de asambleas de cada persona pedida que tenga uno en el término, ya con las
+ * vueltas que exige. Quien no aparece va con `termRequirement` (ADR-123). No mira si la persona es
+ * miembro activo.
  */
 export async function assemblyAdjustmentsFor(
   termId: string,
   personIds: readonly string[],
+  termRequirement: AssemblyRequirementView,
   exec: Executor = getDb(),
 ): Promise<Map<string, AssemblyRequirementView>> {
   if (personIds.length === 0) {
@@ -142,7 +142,7 @@ export async function assemblyAdjustmentsFor(
         inArray(assemblyRequirement.personId, [...personIds]),
       ),
     );
-  return new Map(adjustments.map((row) => [row.personId, toView(row)]));
+  return new Map(adjustments.map((row) => [row.personId, toView(row, termRequirement)]));
 }
 
 export interface AssemblyOverviewRow {
@@ -160,7 +160,7 @@ export async function assemblyOverview(term: TermLike): Promise<AssemblyOverview
     listTermAssemblies(term.id),
     getDb().select().from(assemblyRequirement).where(eq(assemblyRequirement.termId, term.id)),
   ]);
-  const fallback = termAssemblyRequirement(term, assemblies);
+  const termRequirement = termAssemblyRequirement(term, assemblies);
   const kindByOccasion = new Map(assemblies.map((item) => [item.id, item.assemblyKind]));
   const checkIns =
     assemblies.length === 0
@@ -191,7 +191,7 @@ export async function assemblyOverview(term: TermLike): Promise<AssemblyOverview
   return members
     .map((member) => {
       const adjustment = adjustmentByPerson.get(member.personId);
-      const requirement = adjustment ? toView(adjustment, fallback) : fallback;
+      const requirement = adjustment ? toView(adjustment, termRequirement) : termRequirement;
       return {
         personId: member.personId,
         name: member.fullName.trim(),

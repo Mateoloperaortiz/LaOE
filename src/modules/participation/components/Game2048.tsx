@@ -11,6 +11,7 @@ import { GAME2048_DENIAL_COPY } from "../denial-copy";
 import {
   applyGame2048Move,
   GAME2048_REWARDS,
+  game2048Finished,
   game2048Reward,
   newGame2048,
   replayGame2048,
@@ -28,7 +29,7 @@ import type {
 } from "../game2048-types";
 import { GameHeader, GameQuestion, GameRules, Unavailable } from "./GameParts";
 import { prizeLabel } from "./game-copy";
-import { game2048Finished, game2048ReleasedBy } from "./game2048-resume";
+import { game2048ReleasedBy } from "./game2048-resume";
 import { clearStoredRun, readStoredRun, writeStoredRun } from "./stored-run";
 import { useBoardGame } from "./use-game";
 

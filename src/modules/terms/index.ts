@@ -17,6 +17,7 @@ export {
   previousTermCode,
   semesterFromCode,
   TERM_CODE,
+  TermPointsClosedError,
   type TermRow,
   termCodesById,
   updateTerm,

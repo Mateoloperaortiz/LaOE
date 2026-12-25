@@ -1,34 +1,14 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import {
-  type Page,
-  type PageRequest,
-  readPage,
-  requireFound,
-  requireRow,
-  writtenRow,
-} from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
-import {
-  challengeParticipation,
-  checkIn,
-  collectiveGoal,
-  colorRun,
-  occasion,
-  panalGame,
-  sudokuRun,
-  thresholdReward,
-  thresholdRewardClaim,
-  wordleGame,
-} from "../schema";
-import { balanceFor } from "./ledger";
+import { challengeParticipation, checkIn, collectiveGoal, occasion } from "../schema";
+import { countPlayedGames } from "./played-games";
 
-// Metas colectivas y recompensas por umbral (ADR-177). Una meta suma lo de todos, sin nombres, y
-// celebra al cumplirse sin dar puntos. Reclamar una recompensa no gasta ni toca el libro de puntos.
+// Metas colectivas (ADR-177): suman lo de todos, sin nombres, y celebran al cumplirse sin dar puntos.
 
 export const COLLECTIVE_GOAL_METRICS = ["CHECKINS", "CHALLENGES", "GAMES"] as const;
 type CollectiveGoalMetric = (typeof COLLECTIVE_GOAL_METRICS)[number];
@@ -70,14 +50,7 @@ async function progressOf(goal: CollectiveGoalRow): Promise<number> {
       ),
     );
   }
-  const inDays = (day: AnyPgColumn) => and(gte(day, goal.startsOn), lte(day, goal.endsOn));
-  const played = await Promise.all([
-    db.$count(wordleGame, and(inDays(wordleGame.day), isNotNull(wordleGame.completedAt))),
-    db.$count(sudokuRun, and(inDays(sudokuRun.day), isNotNull(sudokuRun.finishedAt))),
-    db.$count(colorRun, and(inDays(colorRun.day), isNotNull(colorRun.finishedAt))),
-    db.$count(panalGame, inDays(panalGame.day)),
-  ]);
-  return played.reduce((sum, n) => sum + n, 0);
+  return countPlayedGames((game) => and(gte(game.day, goal.startsOn), lte(game.day, goal.endsOn)));
 }
 
 /**
@@ -112,119 +85,6 @@ export async function listActiveGoals(
   return withProgress.sort(
     (a, b) => Number(a.done) - Number(b.done) || b.progress / b.target - a.progress / a.target,
   );
-}
-
-export type ThresholdRewardRow = typeof thresholdReward.$inferSelect;
-
-interface RewardView extends ThresholdRewardRow {
-  claimedAt: Date | null;
-  deliveredAt: Date | null;
-}
-
-/** Las recompensas del semestre, de la de menos puntos a la de más, con lo que la persona reclamó. */
-export async function listRewardsFor(personId: string, termId: string): Promise<RewardView[]> {
-  const rows = await getDb()
-    .select({ reward: thresholdReward, claim: thresholdRewardClaim })
-    .from(thresholdReward)
-    .leftJoin(
-      thresholdRewardClaim,
-      and(
-        eq(thresholdRewardClaim.rewardId, thresholdReward.id),
-        eq(thresholdRewardClaim.personId, personId),
-      ),
-    )
-    .where(eq(thresholdReward.termId, termId))
-    .orderBy(thresholdReward.points);
-  return rows.map((row) => ({
-    ...row.reward,
-    claimedAt: row.claim?.claimedAt ?? null,
-    deliveredAt: row.claim?.deliveredAt ?? null,
-  }));
-}
-
-async function claimReward(ctx: CommandContext, rewardId: string): Promise<void> {
-  const personId = requireFound(ctx.actor.personId);
-  const reward = await requireRow(
-    ctx.tx.select().from(thresholdReward).where(eq(thresholdReward.id, rewardId)),
-  );
-  if ((await balanceFor(personId, reward.termId)) < reward.points) {
-    throw new DomainError(t("T-4980"));
-  }
-  const inserted = await ctx.tx
-    .insert(thresholdRewardClaim)
-    .values({ rewardId, personId })
-    .onConflictDoNothing()
-    .returning({ id: thresholdRewardClaim.id });
-  if (inserted.length === 0) throw new DomainError(t("T-4981"));
-  await ctx.audit({
-    action: "threshold-reward.claimed",
-    entityType: "threshold_reward",
-    entityId: rewardId,
-    after: { points: reward.points },
-  });
-}
-
-/** Reclamar una recompensa alcanzada: deja la entrega pendiente, sin gastar puntos. */
-export function claimRewardAs(actor: Actor, rewardId: string): Promise<void> {
-  return runCommand(actor, (ctx) => claimReward(ctx, rewardId));
-}
-
-/** Marcar una entrega como hecha, desde la Operación. */
-export async function markRewardDelivered(ctx: CommandContext, claimId: string): Promise<void> {
-  await requireRow(
-    ctx.tx
-      .update(thresholdRewardClaim)
-      .set({ deliveredAt: new Date() })
-      .where(and(eq(thresholdRewardClaim.id, claimId), isNull(thresholdRewardClaim.deliveredAt)))
-      .returning({ id: thresholdRewardClaim.id }),
-  );
-  await ctx.audit({
-    action: "threshold-reward.delivered",
-    entityType: "threshold_reward_claim",
-    entityId: claimId,
-  });
-}
-
-export interface RewardClaimRow {
-  id: string;
-  personId: string;
-  rewardTitle: string;
-  points: number;
-  claimedAt: Date;
-  deliveredAt: Date | null;
-}
-
-function claimRows() {
-  return getDb()
-    .select({
-      id: thresholdRewardClaim.id,
-      personId: thresholdRewardClaim.personId,
-      rewardTitle: thresholdReward.title,
-      points: thresholdReward.points,
-      claimedAt: thresholdRewardClaim.claimedAt,
-      deliveredAt: thresholdRewardClaim.deliveredAt,
-    })
-    .from(thresholdRewardClaim)
-    .innerJoin(thresholdReward, eq(thresholdReward.id, thresholdRewardClaim.rewardId));
-}
-
-/** Las entregas por hacer y hechas, para el kit del admin. */
-export async function listRewardClaims(
-  params: PageRequest & { pending: boolean | null },
-): Promise<Page<RewardClaimRow>> {
-  const { deliveredAt } = thresholdRewardClaim;
-  const byPending = params.pending ? isNull(deliveredAt) : isNotNull(deliveredAt);
-  const where = params.pending === null ? undefined : byPending;
-  return readPage(
-    params,
-    claimRows().where(where).orderBy(desc(thresholdRewardClaim.claimedAt)),
-    getDb().$count(thresholdRewardClaim, where),
-  );
-}
-
-export async function getRewardClaim(id: string): Promise<RewardClaimRow | null> {
-  const [row] = await claimRows().where(eq(thresholdRewardClaim.id, id));
-  return row ?? null;
 }
 
 export interface GoalInput {
@@ -287,64 +147,5 @@ export async function listGoals(params: PageRequest): Promise<Page<CollectiveGoa
 
 export async function getGoal(id: string): Promise<CollectiveGoalRow | null> {
   const [row] = await getDb().select().from(collectiveGoal).where(eq(collectiveGoal.id, id));
-  return row ?? null;
-}
-
-export interface RewardInput {
-  termId: string;
-  points: number;
-  title: string;
-  description?: string | undefined;
-}
-
-export async function createReward(
-  ctx: CommandContext,
-  input: RewardInput,
-): Promise<{ id: string }> {
-  const row = await writtenRow(
-    ctx.tx
-      .insert(thresholdReward)
-      .values({ ...input, description: input.description ?? "" })
-      .returning({ id: thresholdReward.id }),
-  );
-  await ctx.audit({
-    action: "threshold-reward.created",
-    entityType: "threshold_reward",
-    entityId: row.id,
-    after: input,
-  });
-  return row;
-}
-
-export async function updateReward(
-  ctx: CommandContext,
-  id: string,
-  input: RewardInput,
-): Promise<void> {
-  await requireRow(
-    ctx.tx
-      .update(thresholdReward)
-      .set({ ...input, description: input.description ?? "", updatedAt: new Date() })
-      .where(eq(thresholdReward.id, id))
-      .returning({ id: thresholdReward.id }),
-  );
-  await ctx.audit({
-    action: "threshold-reward.updated",
-    entityType: "threshold_reward",
-    entityId: id,
-    after: input,
-  });
-}
-
-export async function listRewards(params: PageRequest): Promise<Page<ThresholdRewardRow>> {
-  return readPage(
-    params,
-    getDb().select().from(thresholdReward).orderBy(desc(thresholdReward.createdAt)),
-    getDb().$count(thresholdReward),
-  );
-}
-
-export async function getReward(id: string): Promise<ThresholdRewardRow | null> {
-  const [row] = await getDb().select().from(thresholdReward).where(eq(thresholdReward.id, id));
   return row ?? null;
 }

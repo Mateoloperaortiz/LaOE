@@ -1,8 +1,6 @@
 import { advisoryLock } from "@/db/locks";
 import type { Tx } from "@/db/tx";
-import { lockOpenTermPoints } from "@/modules/terms";
-import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { lockTermPoints } from "@/modules/terms";
 
 /**
  * Los rewards pertenecen a la persona, no al término. Un escritor de varias personas toma esta
@@ -23,13 +21,5 @@ export async function lockPersonRewards(tx: Tx, personId: string): Promise<void>
  * dato de la respuesta, no un error, y el candado queda tomado igual.
  */
 export async function lockTermIfOpen(tx: Tx, termId: string): Promise<boolean> {
-  try {
-    await lockOpenTermPoints(tx, termId);
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError && error.message === t("T-629")) {
-      return false;
-    }
-    throw error;
-  }
+  return !(await lockTermPoints(tx, termId)).pointsClosedAt;
 }

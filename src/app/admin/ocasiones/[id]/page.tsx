@@ -12,15 +12,12 @@ import {
   cancelRevokesPoints,
   getOccasion,
   type OccasionListRow,
-  surveySummary,
-} from "@/modules/participation";
-import {
-  liveConsoleLabels,
   occasionEnding,
   occasionKindLabel,
   occasionPointsText,
-  occasionStatusCell,
-} from "@/modules/participation/admin";
+  surveySummary,
+} from "@/modules/participation";
+import { liveConsoleLabels, occasionStatusCell } from "@/modules/participation/admin";
 import { LiveConsole } from "@/modules/participation/components/LiveConsole";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
@@ -129,7 +126,6 @@ export default async function OccasionConsolePage({
       <LiveConsole
         occasionId={id}
         initial={snapshot}
-        locale="es-CO"
         timeZone={getEnv().APP_TIMEZONE}
         labels={consoleLabels()}
       />

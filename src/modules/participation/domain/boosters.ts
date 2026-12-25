@@ -11,10 +11,12 @@ import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import {
+  type BadgeFamily,
   BOOSTER_KINDS,
   BOOSTER_STATES,
   type BoosterKind,
   type BoosterState,
+  type BoosterTarget,
 } from "../gamification-types";
 import {
   achievement,
@@ -28,10 +30,12 @@ import {
 import { completeAttendanceCondition } from "./attendance-query";
 import {
   audienceIncludes,
+  badgeBoosterKind,
   boosterExpiresAt,
   boosterState,
   challengeState,
-  isVoluntaryOccasion,
+  challengeTakesBooster,
+  occasionTakesBoost,
 } from "./gamification-pure";
 import { listChallengesForMember, type MemberChallengeCard } from "./member-challenges";
 import type { GamificationSettings, MemberContext } from "./member-context";
@@ -184,12 +188,7 @@ export async function listBoostersForTerm(
 
 // Apuntar un booster: un objetivo por booster y un booster por objetivo.
 
-export interface BoosterTarget {
-  challengeId?: string;
-  occasionId?: string;
-}
-
-/** Un reto publicado, por abrir o abierto, con puntos, de su audiencia y en el que no participa. */
+/** Un reto que admite booster, de su audiencia y en el que no participa. */
 async function assertChallengeTargetable(
   tx: Tx,
   challengeId: string,
@@ -199,9 +198,11 @@ async function assertChallengeTargetable(
 ): Promise<void> {
   const [target] = await tx.select().from(challenge).where(eq(challenge.id, challengeId)).limit(1);
   if (
-    target?.status !== "PUBLISHED" ||
-    !["SCHEDULED", "OPEN"].includes(challengeState(target, now)) ||
-    target.basePoints <= 0 ||
+    !target ||
+    !challengeTakesBooster({
+      state: challengeState(target, now),
+      basePoints: target.basePoints,
+    }) ||
     !audienceIncludes(target, member)
   ) {
     throw new DomainError(boosterErrors().notApplicable);
@@ -221,7 +222,7 @@ async function assertChallengeTargetable(
   }
 }
 
-/** Una actividad voluntaria con puntos, con el check-in sin cerrar y sin asistencia propia. */
+/** Una ocasión que admite booster, con el check-in sin cerrar y sin asistencia propia. */
 async function assertOccasionTargetable(
   tx: Tx,
   occasionId: string,
@@ -233,8 +234,7 @@ async function assertOccasionTargetable(
   if (
     !target ||
     (target.status !== "DRAFT" && target.status !== "OPEN") ||
-    !isVoluntaryOccasion(target) ||
-    target.points <= 0 ||
+    !occasionTakesBoost(target) ||
     target.checkInClosesAt <= now
   ) {
     throw new DomainError(boosterErrors().notApplicable);
@@ -260,11 +260,7 @@ async function assertOccasionTargetable(
 }
 
 /** Un booster por objetivo: no puede haber otro propio apuntado ahí (el índice único es el respaldo). */
-async function assertTargetFree(
-  tx: Tx,
-  row: BoosterRow,
-  { challengeId, occasionId }: BoosterTarget,
-): Promise<void> {
+async function assertTargetFree(tx: Tx, row: BoosterRow, target: BoosterTarget): Promise<void> {
   const [conflict] = await tx
     .select({ id: boosterItem.id })
     .from(boosterItem)
@@ -273,9 +269,9 @@ async function assertTargetFree(
         eq(boosterItem.personId, row.personId),
         ne(boosterItem.status, "REVOKED"),
         ne(boosterItem.id, row.id),
-        challengeId
-          ? eq(boosterItem.targetChallengeId, challengeId)
-          : eq(boosterItem.targetOccasionId, occasionId ?? ""),
+        "challengeId" in target
+          ? eq(boosterItem.targetChallengeId, target.challengeId)
+          : eq(boosterItem.targetOccasionId, target.occasionId),
       ),
     )
     .limit(1);
@@ -287,17 +283,21 @@ async function assertTargetFree(
 async function saveBoosterTarget(
   ctx: CommandContext,
   row: BoosterRow,
-  target: Pick<BoosterRow, "targetChallengeId" | "targetOccasionId">,
+  target: BoosterTarget | null,
 ): Promise<BoosterRow> {
-  await ctx.tx.update(boosterItem).set(target).where(eq(boosterItem.id, row.id));
+  const columns = {
+    targetChallengeId: target && "challengeId" in target ? target.challengeId : null,
+    targetOccasionId: target && "occasionId" in target ? target.occasionId : null,
+  };
+  await ctx.tx.update(boosterItem).set(columns).where(eq(boosterItem.id, row.id));
   await ctx.audit({
     action: "booster.targeted",
     entityType: "booster_item",
     entityId: row.id,
     before: { targetChallengeId: row.targetChallengeId, targetOccasionId: row.targetOccasionId },
-    after: target,
+    after: columns,
   });
-  return { ...row, ...target };
+  return { ...row, ...columns };
 }
 
 export async function setBoosterTarget(
@@ -334,25 +334,21 @@ export async function setBoosterTarget(
   if (state !== "AVAILABLE") {
     throw new DomainError(state === "EXPIRED" ? errors.expired : errors.alreadyUsed);
   }
-  if (input.target === null) {
-    return saveBoosterTarget(ctx, row, { targetChallengeId: null, targetOccasionId: null });
+  const { target } = input;
+  if (target === null) {
+    return saveBoosterTarget(ctx, row, null);
   }
 
-  const { challengeId, occasionId } = input.target;
-  if (challengeId && !occasionId) {
+  if ("challengeId" in target) {
+    const { challengeId } = target;
     await assertChallengeTargetable(ctx.tx, challengeId, input.personId, context.member, now);
-  } else if (occasionId && !challengeId) {
-    await assertOccasionTargetable(ctx.tx, occasionId, input.personId, input.forCheckInId, now);
   } else {
-    throw new DomainError(errors.notApplicable);
+    const { occasionId } = target;
+    await assertOccasionTargetable(ctx.tx, occasionId, input.personId, input.forCheckInId, now);
   }
-
-  await assertTargetFree(ctx.tx, row, input.target);
+  await assertTargetFree(ctx.tx, row, target);
   try {
-    return await saveBoosterTarget(ctx, row, {
-      targetChallengeId: challengeId ?? null,
-      targetOccasionId: occasionId ?? null,
-    });
+    return await saveBoosterTarget(ctx, row, target);
   } catch (error) {
     throw isUniqueViolation(error) ? new DomainError(errors.targetTaken) : error;
   }
@@ -369,14 +365,11 @@ export async function listBoosterTargetsForMember(
 }> {
   const cards = await listChallengesForMember(personId, termId, now);
   const challenges = cards.filter(
-    (card) =>
-      (card.state === "OPEN" || card.state === "SCHEDULED") &&
-      card.basePoints > 0 &&
-      card.status === "AVAILABLE",
+    (card) => challengeTakesBooster(card) && card.status === "AVAILABLE",
   );
   const agenda = await listMemberAgenda(termId, now, 50);
-  const voluntary = agenda.filter((row) => isVoluntaryOccasion(row) && row.points > 0);
-  const occasionIds = voluntary.map((row) => row.id);
+  const boostable = agenda.filter(occasionTakesBoost);
+  const occasionIds = boostable.map((row) => row.id);
   const checked = occasionIds.length
     ? await getDb()
         .select({ occasionId: checkIn.occasionId })
@@ -393,7 +386,7 @@ export async function listBoosterTargetsForMember(
   const used = new Set(checked.map((row) => row.occasionId));
   return {
     challenges,
-    occasions: voluntary
+    occasions: boostable
       .filter((row) => !used.has(row.id))
       .map((row) => ({
         id: row.id,
@@ -444,12 +437,18 @@ export async function grantBoosterManually(
   return row;
 }
 
-/** Booster que nace de una insignia (G-T5): idempotente por `sourceAchievementId`. */
+/** Otorga el booster de una insignia, o `null` si su familia no da; idempotente por `sourceAchievementId`. */
 export async function grantBoosterForAchievement(
   ctx: CommandContext,
-  input: { personId: string; termId: string; achievementId: string; level: number },
+  input: {
+    personId: string;
+    termId: string;
+    achievementId: string;
+    badge: { family: BadgeFamily; level: number };
+  },
 ): Promise<BoosterRow | null> {
-  const kind: BoosterKind = input.level >= 3 ? "PLUS_100" : "PLUS_50";
+  const kind = badgeBoosterKind(input.badge);
+  if (!kind) return null;
   const term = requireFound(await getTerm(input.termId, ctx.tx));
   const [row] = await ctx.tx
     .insert(boosterItem)

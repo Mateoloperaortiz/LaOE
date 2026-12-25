@@ -59,18 +59,22 @@ vi.mock("@/modules/terms", () => {
   const term = { id: "terminosintetico", code: "2026-2" };
   return { getCurrentTerm: async () => term, listAllTerms: async () => [term] };
 });
-vi.mock("@/modules/participation", () => ({
-  listPendingReviews: async () => deliveries,
-  getChallengeAdmin: async () => ({
-    challenge,
-    questions: [],
-    occasion: null,
-    participants: deliveries,
-  }),
-  hasGrantedRewards: async () => false,
-  listOccasionsForTerm: async () => [],
-  loadGamificationSettings: async () => ({ defaults: {} }),
-}));
+vi.mock("@/modules/participation", async () => {
+  const { MEMBER_CHALLENGE_STATES } = await import("@/modules/participation/gamification-types");
+  return {
+    MEMBER_CHALLENGE_STATES,
+    listPendingReviews: async () => deliveries,
+    getChallengeAdmin: async () => ({
+      challenge,
+      questions: [],
+      occasion: null,
+      participants: deliveries,
+    }),
+    hasGrantedRewards: async () => false,
+    listOccasionsForTerm: async () => [],
+    loadGamificationSettings: async () => ({ defaults: {} }),
+  };
+});
 vi.mock("@/modules/people", () => ({
   getPeopleByIds: async () => new Map(),
   listCommitteesForSelection: async () => [],

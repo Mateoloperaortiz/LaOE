@@ -178,6 +178,7 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
             termId,
             source: "CHALLENGE",
             participationId,
+            expectedTarget: { challengeId },
             base: 10,
             personalPercent: 0,
             campaignPercent: 0,

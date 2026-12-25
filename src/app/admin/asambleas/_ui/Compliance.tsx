@@ -55,7 +55,7 @@ function ComplianceRow({ row, base }: { row: AssemblyOverviewRow; base: string }
       <td className="py-2 pr-4">{requirement.requiresBoardElection ? election : "—"}</td>
       <td className="py-2 pr-4 tabular-nums">
         {requirement.requiresRunoff
-          ? `${compliance.runoffAttendedCount ?? Number(compliance.runoffAttended)} / ${requirement.requiredRunoffs ?? 1}`
+          ? `${compliance.runoffAttendedCount} / ${requirement.requiredRunoffs}`
           : "—"}
       </td>
       <td className="py-2 pr-4">

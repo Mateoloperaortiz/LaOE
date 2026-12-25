@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireMemberContext } from "@/app/_lib/actor";
 import { boundedIdSchema } from "@/app/_lib/form";
-import { claimRewardAs } from "@/modules/participation";
+import { claimThresholdRewardAs } from "@/modules/participation";
 
 const BACK = "/app/gh-points";
 
@@ -14,7 +14,7 @@ export async function claimRewardAction(formData: FormData): Promise<void> {
   const actor = await requireMemberContext(BACK);
   const rewardId = boundedIdSchema.parse(formData.get("rewardId"));
   try {
-    await claimRewardAs(actor, rewardId);
+    await claimThresholdRewardAs(actor, rewardId);
   } catch (error) {
     redirect(`${BACK}?recompensa_error=${encodeURIComponent(rejectionMessage(error))}#recompensas`);
   }

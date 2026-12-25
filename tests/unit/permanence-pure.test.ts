@@ -201,6 +201,7 @@ function person(overrides: Partial<PersonFacts> = {}): PersonFacts {
       requiredOrdinary: 1,
       requiresBoardElection: true,
       requiresRunoff: false,
+      requiredRunoffs: 0,
     },
     ...overrides,
   };
@@ -254,6 +255,7 @@ describe("inducción de nuevos (ADR-060 regla 13)", () => {
     requiredOrdinary: 0,
     requiresBoardElection: false,
     requiresRunoff: false,
+    requiredRunoffs: 0,
   };
 
   it("es obligatoria solo para nuevos y no expulsa", () => {
@@ -1393,6 +1395,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
           requiredOrdinary: 1,
           requiresBoardElection: false,
           requiresRunoff: false,
+          requiredRunoffs: 0,
         },
       }),
       NOW,
@@ -1690,17 +1693,20 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
     startsAt: past(20),
   });
   const runoff = occ({ id: "sv", kind: "ASSEMBLY", assemblyKind: "RUNOFF", startsAt: past(5) });
+  const requirement = {
+    requiredOrdinary: 1,
+    requiresBoardElection: true,
+    requiresRunoff: true,
+    requiredRunoffs: 1,
+  };
+  const twoRunoffs = { ...requirement, requiredRunoffs: 2 };
   /** Quien debe la segunda vuelta y ya fue a la ordinaria y a la elección. */
   const voter = (overrides: Partial<PersonFacts> = {}) =>
     person({
       committees: [committee("a3")],
       attended: new Set(["ord-sv", "elec-sv"]),
       credits: [{ ruleId: events.id, value: 60, reason: "" }],
-      assemblyRequirement: {
-        requiredOrdinary: 1,
-        requiresBoardElection: true,
-        requiresRunoff: true,
-      },
+      assemblyRequirement: requirement,
       ...overrides,
     });
   const resultWith = (occasions: OccasionFact[], who: PersonFacts) =>
@@ -1752,7 +1758,10 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
       assemblyKind: "RUNOFF",
       startsAt: future(7),
     });
-    const result = resultWith([ordinary, election, runoff, replacement], voter());
+    const result = resultWith(
+      [ordinary, election, runoff, replacement],
+      voter({ assemblyRequirement: twoRunoffs }),
+    );
     expect(result.mandatory).toMatchObject({ met: false, missing: ["RUNOFF"], lost: ["RUNOFF"] });
     expect(result.mandatory.upcoming.map((item) => item.occasionId)).toEqual(["sv-2"]);
     expect(proposeDecisions(result).person.proposed).toBe("EXIT_OE");
@@ -1762,7 +1771,7 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
     const later = { ...runoff, id: "sv-3", startsAt: past(2) };
     const result = resultWith(
       [ordinary, election, runoff, later],
-      voter({ attended: new Set(["ord-sv", "elec-sv", "sv-3"]) }),
+      voter({ assemblyRequirement: twoRunoffs, attended: new Set(["ord-sv", "elec-sv", "sv-3"]) }),
     );
     expect(result.mandatory).toMatchObject({
       required: { runoff: true, runoffCount: 2 },
@@ -1778,12 +1787,16 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
     const later = { ...runoff, id: "sv-3", startsAt: past(2) };
     const absent = resultWith(
       [ordinary, election, runoff, later],
-      voter({ excused: new Set(["sv"]) }),
+      voter({ assemblyRequirement: twoRunoffs, excused: new Set(["sv"]) }),
     );
     expect(absent.mandatory).toMatchObject({ met: false, missing: ["RUNOFF"], lost: ["RUNOFF"] });
     const satisfied = resultWith(
       [ordinary, election, runoff, later],
-      voter({ attended: new Set(["ord-sv", "elec-sv", "sv-3"]), excused: new Set(["sv"]) }),
+      voter({
+        assemblyRequirement: twoRunoffs,
+        attended: new Set(["ord-sv", "elec-sv", "sv-3"]),
+        excused: new Set(["sv"]),
+      }),
     );
     expect(satisfied.mandatory).toMatchObject({
       attended: { runoff: false, runoffCount: 1 },
@@ -1797,7 +1810,7 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
     const later = { ...runoff, id: "sv-3", startsAt: future(2) };
     const result = resultWith(
       [ordinary, election, runoff, later],
-      voter({ excused: new Set(["sv"]) }),
+      voter({ assemblyRequirement: twoRunoffs, excused: new Set(["sv"]) }),
     );
     expect(result.mandatory).toMatchObject({ met: false, missing: ["RUNOFF"], lost: [] });
   });
@@ -1821,6 +1834,7 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
           requiredOrdinary: 1,
           requiresBoardElection: true,
           requiresRunoff: false,
+          requiredRunoffs: 0,
         },
       }),
     );

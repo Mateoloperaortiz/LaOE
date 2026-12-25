@@ -8,7 +8,7 @@ import { STOP_STATES } from "@/app/_lib/permanence-stops";
 import { BOARDS, HREFS } from "@/app/_lib/point-routes";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
-import { TODO_KINDS } from "@/app/_lib/today-items";
+import { TODO_KINDS } from "@/app/_lib/todo-items";
 import { APPROVAL_KINDS } from "@/app/admin/_kit/approval-kinds";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
@@ -798,7 +798,6 @@ export const PAIRS: readonly LabelPair[] = [
     order: "MEMBER_CHALLENGE_STATES",
     positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
     canonical: MEMBER_CHALLENGE_STATES,
-    copies: ["src/app/admin/gamificacion/_ui/delivery-labels.ts"],
   },
   {
     code: "T-2411",
@@ -1415,7 +1414,7 @@ export const PAIRS: readonly LabelPair[] = [
       REJECTED: 4,
       WITHDRAWN: 5,
     },
-    copies: ["src/modules/participation/admin/attendance.ts"],
+    copies: ["src/modules/participation/domain/labels.ts"],
   },
   {
     code: "T-2824",
@@ -1691,9 +1690,9 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/admin/gamificacion/_ui/delivery-labels.ts",
-      order: "MEMBER_STATES",
+      order: "MEMBER_CHALLENGE_STATES",
       code: "T-2410",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/gamificacion/retos/page.tsx",

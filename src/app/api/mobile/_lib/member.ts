@@ -1,7 +1,7 @@
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { asksForEvaluation, isUrgentNotice, noticeText } from "@/app/_lib/notices";
 import { roleInCommittee } from "@/app/_lib/person-labels";
-import { TODO_KINDS } from "@/app/_lib/today-items";
+import { TODO_KINDS } from "@/app/_lib/todo-items";
 import { loadAgenda } from "@/app/_reads/agenda";
 import { loadMemberHome, type MemberHome } from "@/app/_reads/member-home";
 import { getEnv } from "@/env";

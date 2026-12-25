@@ -2,9 +2,9 @@ import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Polygon } from "react-native-svg";
 import { PANAL_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
+  owedPanalCheckpoints,
   panalCheckpoints,
   panalRank,
-  reachedPanalCheckpoints,
 } from "@/modules/participation/panal-engine";
 import type {
   PanalGameView,
@@ -160,11 +160,7 @@ function Checkpoints({
   game: PanalGame;
 }) {
   const awarded = played?.awardedCheckpoints ?? [];
-  const claimable =
-    !!played &&
-    reachedPanalCheckpoints(played.words.length, played.score, geniusScore).some(
-      (checkpoint) => !awarded.includes(checkpoint.id),
-    );
+  const claimable = !!played && owedPanalCheckpoints(played, geniusScore).length > 0;
   return (
     <View style={{ gap: 6 }}>
       <Label kind="section">{t("T-3000")}</Label>

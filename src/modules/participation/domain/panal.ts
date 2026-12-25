@@ -10,13 +10,13 @@ import { normalizeGameWord } from "../game-word";
 import {
   hasPanalCheckpoints,
   isSupportedPanalRules,
+  owedPanalCheckpoints,
   PANAL_CHECKPOINT_WORDS,
   PANAL_LEGACY_RULES_VERSION,
   PANAL_REWARD,
   PANAL_RULES_VERSION,
   panalWordError,
   panalWordScore,
-  reachedPanalCheckpoints,
 } from "../panal-engine";
 import type { PanalCheckpointId, PanalGameView, PanalResult, TodayPanal } from "../panal-types";
 import { panalGame, panalWord, pointEntry } from "../schema";
@@ -128,9 +128,7 @@ function pendingRewards(
   if (!hasPanalCheckpoints(day)) {
     return game.score >= geniusScore ? [{ id: null, points: PANAL_REWARD }] : [];
   }
-  return reachedPanalCheckpoints(game.words.length, game.score, geniusScore).filter(
-    (checkpoint) => !game.awardedCheckpoints.includes(checkpoint.id),
-  );
+  return owedPanalCheckpoints(game, geniusScore);
 }
 
 function rewardReason(day: string, checkpoint: PanalCheckpointId | null): string {

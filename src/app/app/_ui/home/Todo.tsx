@@ -1,4 +1,4 @@
-import { TODO_KINDS, type TodoItem } from "@/app/_lib/today-items";
+import { TODO_KINDS, type TodoItem } from "@/app/_lib/todo-items";
 import type { MemberHome } from "@/app/_reads/member-home";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";

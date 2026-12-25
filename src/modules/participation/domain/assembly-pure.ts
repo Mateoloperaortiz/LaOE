@@ -8,8 +8,7 @@ export interface AssemblyRequirementView {
   requiredOrdinary: number;
   requiresBoardElection: boolean;
   requiresRunoff: boolean;
-  /** Número de vueltas exigidas; si falta, conserva el requisito histórico de una sola. */
-  requiredRunoffs?: number | undefined;
+  requiredRunoffs: number;
   /** Viene de un ajuste de ADMIN con motivo. */
   adjusted: boolean;
   reason: string | null;
@@ -48,7 +47,7 @@ export interface AssemblyCompliance {
   boardElectionAttended: boolean;
   runoffAttended: boolean;
   /** Asistencias completas a vueltas distintas; no incluye excusas. */
-  runoffAttendedCount?: number | undefined;
+  runoffAttendedCount: number;
   compliant: boolean;
   /** Qué falta, en el orden de T-546: ORDINARY, BOARD_ELECTION, RUNOFF. */
   missing: AssemblyKind[];
@@ -97,12 +96,15 @@ export function assemblyCompliance(
 /** Lo mínimo que leen las dos cuentas de «{n} de {total}»: `permanence` las llama con su snapshot (ADR-129). */
 type RequiredAssemblies = Pick<
   AssemblyRequirementView,
-  "requiredOrdinary" | "requiresBoardElection" | "requiresRunoff" | "requiredRunoffs"
->;
+  "requiredOrdinary" | "requiresBoardElection" | "requiresRunoff"
+> & {
+  /** Una foto vieja no lo trae: conserva el requisito histórico de una sola vuelta (ADR-147). */
+  requiredRunoffs?: number | undefined;
+};
 type AttendedAssemblies = Pick<
   AssemblyCompliance,
-  "ordinaryAttended" | "boardElectionAttended" | "runoffAttended" | "runoffAttendedCount"
->;
+  "ordinaryAttended" | "boardElectionAttended" | "runoffAttended"
+> & { runoffAttendedCount?: number | undefined };
 
 function requiredRunoffs(requirement: RequiredAssemblies): number {
   return requirement.requiresRunoff ? (requirement.requiredRunoffs ?? 1) : 0;

@@ -3,10 +3,11 @@ import { editionLabel, listEditionsByCommittee } from "@/modules/events";
 import {
   listCommitteeScores,
   listOccasions,
+  occasionKindLabel,
   rankCommittees,
   surveySummaryForCommittee,
 } from "@/modules/participation";
-import { occasionKindLabel, occasionStatusCell } from "@/modules/participation/admin";
+import { occasionStatusCell } from "@/modules/participation/admin";
 import type { InternalCommittee } from "@/modules/people";
 import type { TermRow } from "@/modules/terms";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";

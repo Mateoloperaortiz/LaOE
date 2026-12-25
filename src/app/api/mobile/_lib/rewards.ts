@@ -13,7 +13,7 @@ import {
   ASSEMBLY_KINDS,
   attendedRequired,
   BADGE_FAMILIES,
-  claimRewardAs,
+  claimThresholdRewardAs,
   collectionFor,
   loadGamificationSettings,
   markSeenAs,
@@ -386,7 +386,7 @@ export const rewardsCommands: Record<string, MobileCommand> = {
   ...challengeCommands,
   "rewards.claim": commandAt(base, async (who, v) => {
     if (!v.rewardId || v.rewardId.length > 64) throw new DomainError(t("T-032"));
-    await claimRewardAs(who, v.rewardId);
+    await claimThresholdRewardAs(who, v.rewardId);
   }),
   "rewards.feature": {
     path: collection,
