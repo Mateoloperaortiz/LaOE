@@ -10,10 +10,24 @@ import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { committeeRole } from "../schema";
 import { capabilitySchema, parseCapabilities } from "./capabilities";
-import type { CommitteeRoleRow } from "./committee-memberships";
 
 // Catálogo editable de cargos dentro del comité, con cargos obligatorios y capacidades por cargo
 // (ADR-058).
+
+export interface CommitteeRoleRow {
+  id: string;
+  code: string;
+  label: string;
+  isLeadership: boolean;
+  /** No puede faltar en ningún comité: General y Financiero. */
+  required: boolean;
+  /** Capacidades que el cargo habilita sobre su comité (domain/capabilities.ts). */
+  capabilities: string[];
+  sortOrder: number;
+  /** Retirado del catálogo de comités y su reemplazo. */
+  retired: boolean;
+  replacedByCode: string | null;
+}
 
 export const committeeRoleInputSchema = z.object({
   code: z
@@ -65,6 +79,14 @@ async function assertReplacement(
   if (!row) {
     throw new DomainError(t("T-2211"), "replacedByCode");
   }
+}
+
+export async function listCommitteeRoles(): Promise<CommitteeRoleRow[]> {
+  const rows = await getDb()
+    .select()
+    .from(committeeRole)
+    .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label));
+  return rows.map((row) => ({ ...row, id: row.code }));
 }
 
 export async function listRoles(

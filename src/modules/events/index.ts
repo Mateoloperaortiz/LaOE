@@ -6,6 +6,7 @@ export {
   findNextPublicEditions,
   findUpcomingEditionsForMembers,
   getEdition,
+  getEditionRef,
   getPublishedEdition,
   listEditionOptions,
   listEditionRefs,
@@ -26,10 +27,5 @@ export {
   type PublicEvent,
 } from "./domain/events";
 export { buildIcs } from "./domain/ics-pure";
-export {
-  getEventRef,
-  getMacroevent,
-  getMacroeventEdition,
-  listMacroevents,
-} from "./domain/macroevents";
+export { getEventRef, getMacroevent, listMacroevents } from "./domain/macroevents";
 export { isMacroeventSlug, MACROEVENT_SLUGS, macroeventRoleCodes } from "./domain/macroevents-pure";

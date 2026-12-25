@@ -2,9 +2,9 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
 import { committee, committeeMembership, membership, person } from "../schema";
 import { SIGN_IN_STATUSES } from "./access-pure";
-import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
+import { LIVE_COMMITTEE_STATUSES, liveCommitteeMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
-import { listCommitteeIdsForPersonInTerm } from "./people-reads";
+import { listCommitteeIdsForPersonInTerm } from "./term-members";
 
 /** Proyección mínima para disponibilidad: nunca entrega correo, foto ni datos de contacto. */
 export async function listAvailabilityPeople(exec: Executor, personIds: string[]) {
@@ -36,7 +36,7 @@ export async function listAvailabilityCommittees(exec: Executor, personId: strin
       and(
         inArray(committee.id, ids),
         inArray(committee.status, LIVE_COMMITTEE_STATUSES),
-        liveMembershipIn(termId),
+        liveCommitteeMembershipIn(termId),
       ),
     )
     .orderBy(asc(committee.name));

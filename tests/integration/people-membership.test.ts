@@ -13,7 +13,7 @@ import {
   updatePersonAs,
 } from "@/modules/people/domain/commands";
 import {
-  getCurrentMembership,
+  getCurrentCommittees,
   setCommitteeMemberships,
 } from "@/modules/people/domain/committee-memberships";
 import { listConsents } from "@/modules/people/domain/consents";
@@ -496,28 +496,28 @@ describe("comités del término", () => {
           ctx,
           personId,
           termId,
-          ids.map((committeeId) => ({ committeeId, roleCode: "MIEMBRO", transferredIn: false })),
+          ids.map((committeeId) => ({ committeeId, transferredIn: false })),
         ),
       ),
     ).rejects.toBeInstanceOf(DomainError);
 
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       setCommitteeMemberships(ctx, personId, termId, [
-        { committeeId: a3, roleCode: "GENERAL", transferredIn: false },
-        { committeeId: pixel, roleCode: "MIEMBRO", transferredIn: true },
+        { committeeId: a3, roles: [{ roleCode: "GENERAL" }], transferredIn: false },
+        { committeeId: pixel, transferredIn: true },
       ]),
     );
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
         setCommitteeMemberships(ctx, other, termId, [
-          { committeeId: a3, roleCode: "GENERAL", transferredIn: false },
+          { committeeId: a3, roles: [{ roleCode: "GENERAL" }], transferredIn: false },
         ]),
       ),
     ).rejects.toMatchObject({ message: expect.stringContaining("A3") });
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
         setCommitteeMemberships(ctx, other, termId, [
-          { committeeId: a3, roleCode: "INVENTADO", transferredIn: false },
+          { committeeId: a3, roles: [{ roleCode: "INVENTADO" }], transferredIn: false },
         ]),
       ),
     ).rejects.toBeInstanceOf(DomainError);
@@ -525,17 +525,17 @@ describe("comités del término", () => {
     // El General deja A3 y pasa a IUS; A3 queda cerrada y otra persona puede ser General.
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       setCommitteeMemberships(ctx, personId, termId, [
-        { committeeId: pixel, roleCode: "MIEMBRO", transferredIn: true },
-        { committeeId: ius, roleCode: "LOGISTICA", transferredIn: false },
+        { committeeId: pixel, transferredIn: true },
+        { committeeId: ius, roles: [{ roleCode: "LOGISTICA" }], transferredIn: false },
       ]),
     );
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       setCommitteeMemberships(ctx, other, termId, [
-        { committeeId: a3, roleCode: "GENERAL", transferredIn: false },
-        { committeeId: eco, roleCode: "MIEMBRO", transferredIn: false },
+        { committeeId: a3, roles: [{ roleCode: "GENERAL" }], transferredIn: false },
+        { committeeId: eco, transferredIn: false },
       ]),
     );
-    const mine = await getCurrentMembership(personId);
+    const mine = await getCurrentCommittees(personId);
     expect(mine.term?.id).toBe(termId);
     expect(mine.committees.map((item) => `${item.committeeName}:${item.roleCode}`)).toEqual([
       "IUS:LOGISTICA",

@@ -24,7 +24,7 @@ import {
   OPERATING_STATUSES,
   signInAccess,
 } from "./access-pure";
-import { liveMembershipIn } from "./committees";
+import { liveCommitteeMembershipIn } from "./committees";
 
 // Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
 // participa o un egresado con acceso (ADR-184). Lo asigna ADMIN desde la Operación; cada uno ve al otro
@@ -307,7 +307,9 @@ async function peopleViews(personIds: string[], termId: string): Promise<Mentors
       .select({ personId: committeeMembership.personId, name: committee.name })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(and(inArray(committeeMembership.personId, personIds), liveMembershipIn(termId)))
+      .where(
+        and(inArray(committeeMembership.personId, personIds), liveCommitteeMembershipIn(termId)),
+      )
       .orderBy(asc(committee.name)),
   ]);
   return personIds.flatMap((id) => {

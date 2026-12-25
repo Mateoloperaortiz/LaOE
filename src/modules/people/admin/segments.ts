@@ -8,8 +8,8 @@ import {
 } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { listCommitteeRoles } from "../domain/committee-memberships";
 import { listAllCommittees } from "../domain/committees";
+import { listCommitteeRoles } from "../domain/roles";
 import {
   createSegment,
   getSegment,

@@ -6,7 +6,7 @@ import { CreativeDetails } from "@/app/_ui/CreativeDetails";
 import { APPROVAL_TONE } from "@/app/_ui/event-approval";
 import { CreativeForm } from "@/app/admin/_kit/CreativeForm";
 import { type CreativeApprovalView, listCreativeApprovals } from "@/modules/comms";
-import { getMacroeventEdition } from "@/modules/events";
+import { getEditionRef } from "@/modules/events";
 import { requireActor } from "@/modules/identity";
 import { boardApprovalLabel } from "@/modules/people";
 import { REVIEW_FILE_MAX_BYTES, reviewId } from "@/shared/adapters/review-file";
@@ -57,7 +57,7 @@ export default async function EditionPieces({
   const rows = await listCreativeApprovals({ personId: actor.personId, editionId }).catch(
     notFoundOnRefusal,
   );
-  const edition = await getMacroeventEdition(editionId);
+  const edition = await getEditionRef(editionId);
   if (!edition) notFound();
   const query = await searchParams;
   const [request, sent, empty, back] = tList("T-5903");

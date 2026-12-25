@@ -5,7 +5,7 @@ import { loadPermanence } from "@/app/_reads/permanence";
 import { loadSemester } from "@/app/_reads/semester";
 import type { Actor } from "@/modules/identity";
 import { ASSEMBLY_KINDS } from "@/modules/participation";
-import { membershipStatusLabel, membershipTitle } from "@/modules/people";
+import { committeeMembershipTitle, membershipStatusLabel } from "@/modules/people";
 import { type CriterionResult, type GroupStanding, mandatoryCounts } from "@/modules/permanence";
 import {
   groupTexts,
@@ -45,7 +45,7 @@ export async function semesterScreen(actor: Actor, url: URL): Promise<MobileScre
       ...filledSection(
         "committees",
         t("T-4963"),
-        summary.committees.map((item) => textRow(item.id, membershipTitle(item))),
+        summary.committees.map((item) => textRow(item.id, committeeMembershipTitle(item))),
       ),
       ...termsSection(
         "terms",

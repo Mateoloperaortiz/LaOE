@@ -19,10 +19,7 @@ export const roleAssignmentInputSchema = z.object({
 
 export type RoleAssignmentInput = z.infer<typeof roleAssignmentInputSchema>;
 
-/** Un cargo como llega de un formulario o de un lector viejo: la codirección puede faltar. */
-type RoleAssignmentLike = { roleCode: string; coDirector?: boolean | undefined };
-
-export interface LiveRole extends RoleAssignmentInput {
+interface LiveRole extends RoleAssignmentInput {
   roleLabel: string;
   isLeadership: boolean;
   required: boolean;
@@ -30,7 +27,7 @@ export interface LiveRole extends RoleAssignmentInput {
   sortOrder: number;
 }
 
-export interface MembershipRef {
+export interface CommitteeMembershipRef {
   id: string;
   personId: string;
   committeeId: string;
@@ -75,7 +72,9 @@ export async function listLiveRolesByMembership(
 }
 
 /** Sin MIEMBRO (no es un cargo) y sin repetir código: el último gana. */
-export function normalizeRoles(roles: RoleAssignmentLike[]): RoleAssignmentInput[] {
+export function normalizeRoles(
+  roles: z.input<typeof roleAssignmentInputSchema>[],
+): RoleAssignmentInput[] {
   const byCode = new Map<string, RoleAssignmentInput>();
   for (const { roleCode, coDirector = false } of roles) {
     if (roleCode !== MEMBER_ROLE) {
@@ -83,17 +82,6 @@ export function normalizeRoles(roles: RoleAssignmentLike[]): RoleAssignmentInput
     }
   }
   return [...byCode.values()];
-}
-
-/** Compatibilidad con el cargo suelto de ADR-029: si viene la lista, manda la lista. */
-export function rolesFromInput(
-  roleCode: string | undefined,
-  roles: RoleAssignmentLike[] | undefined,
-): RoleAssignmentInput[] {
-  if (roles && roles.length > 0) {
-    return normalizeRoles(roles);
-  }
-  return roleCode ? normalizeRoles([{ roleCode }]) : [];
 }
 
 interface RolesChange {
@@ -163,7 +151,7 @@ function isRoleTaken(error: unknown): boolean {
 /** Abre los cargos; una violación de los índices únicos (un titular y una codirección) es T-452. */
 async function openRoles(
   exec: Executor,
-  membership: MembershipRef,
+  membership: CommitteeMembershipRef,
   roles: RoleAssignmentInput[],
   catalog: RoleCatalog,
   now: Date,
@@ -200,7 +188,7 @@ async function openRoles(
 /** Deja los cargos vivos de la pertenencia como dice la lista: cierra los que sobran y abre los nuevos. */
 export async function replaceRoles(
   exec: Executor,
-  membership: MembershipRef,
+  membership: CommitteeMembershipRef,
   roles: RoleAssignmentInput[],
   now: Date,
 ): Promise<RolesChange> {

@@ -5,7 +5,7 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { checkoutAs, createItemAs, setReservationGrantAs } from "@/modules/inventory";
 import { inventoryItem, inventoryReservation } from "@/modules/inventory/schema";
 import {
-  currentInventoryManagerRole,
+  currentSeatAuthority,
   listLogisticsSources,
   removeAppointmentAs,
   resolveLogisticsSource,
@@ -77,7 +77,7 @@ afterAll(closeDb);
 describe("dirección logística con alcance limitado", () => {
   it("la VP vigente asigna y retira solo Logística conservando Mercadeo y la historia del origen", async () => {
     const world = await fixture();
-    expect(await currentInventoryManagerRole(world.vp)).toBe("VP");
+    expect(await currentSeatAuthority(world.vp, "VP_ADMIN")).toBe("HOLDER");
     await setLogistics(world, { personId: world.candidate, assigned: true });
     const sources = await listLogisticsSources(world.candidate);
     expect(sources).toHaveLength(1);
@@ -109,7 +109,7 @@ describe("dirección logística con alcance limitado", () => {
     const world = await fixture();
     const past = await seedTerm("2026-1");
     const oldVp = await seedAppointee("vp.anterior.sintetica@eafit.edu.co", past, "VP_ADMIN");
-    expect(await currentInventoryManagerRole(oldVp)).toBeNull();
+    expect(await currentSeatAuthority(oldVp, "VP_ADMIN")).toBeNull();
     const scope = {
       kind: "COMMITTEE" as const,
       committeeId: world.committeeId,
@@ -181,7 +181,7 @@ describe("dirección logística con alcance limitado", () => {
       .where(eq(membership.personId, world.candidate));
     expect(await resolveLogisticsSource(source)).toMatchObject({ live: false });
     vi.setSystemTime(new Date("2027-02-01T17:00:00Z"));
-    expect(await currentInventoryManagerRole(world.vp)).toBeNull();
+    expect(await currentSeatAuthority(world.vp, "VP_ADMIN")).toBeNull();
     expect(await listLogisticsSources(world.candidate)).toEqual([]);
   });
 

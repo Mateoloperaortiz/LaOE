@@ -3,10 +3,9 @@ import {
   APPOINTMENT_KINDS,
   BOARD_APPOINTMENT_KINDS,
   type CommitteeRoleRow,
-  type CurrentMembership,
+  type CurrentCommittees,
   listCommitteeRoles,
   listCommitteesForSelection,
-  MEMBER_ROLE,
   MEMBERSHIP_END_REASONS,
   MEMBERSHIP_STATUSES,
   membershipStatusLabel,
@@ -21,6 +20,7 @@ import { namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
+import { RoleCheckboxes } from "../../../_kit/role-checkboxes";
 import {
   addAppointmentAction,
   admitAction,
@@ -37,8 +37,8 @@ import { fullName, MAX_COMMITTEES, type Person } from "./person";
 type Membership = NonNullable<Person360["membership"]>;
 
 /** Para elegir, los comités vivos más los que la persona ya tiene (ADR-073). */
-function selectableCommittees(currentMembership: CurrentMembership) {
-  return listCommitteesForSelection(currentMembership.committees.map((item) => item.committeeId));
+function selectableCommittees(currentCommittees: CurrentCommittees) {
+  return listCommitteesForSelection(currentCommittees.committees.map((item) => item.committeeId));
 }
 
 /** El motivo de una excepción de la junta a las inhabilidades. */
@@ -157,16 +157,16 @@ export function ReactivatePanel({ frame, person }: { frame: PanelFrame; person: 
 export async function AdmitPanel({
   frame,
   person,
-  currentMembership,
+  currentCommittees,
   policyReady,
 }: {
   frame: PanelFrame;
   person: Person;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
   policyReady: boolean;
 }) {
-  const committees = await selectableCommittees(currentMembership);
-  const { term } = currentMembership;
+  const committees = await selectableCommittees(currentCommittees);
+  const { term } = currentCommittees;
   return (
     <PersonPanel
       frame={frame}
@@ -200,21 +200,21 @@ export async function AdmitPanel({
 
 export async function CommitteesPanel({
   frame,
-  currentMembership,
+  currentCommittees,
   term,
 }: {
   frame: PanelFrame;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
   term: TermRow;
 }) {
   const [committees, roles] = await Promise.all([
-    selectableCommittees(currentMembership),
+    selectableCommittees(currentCommittees),
     listCommitteeRoles(),
   ]);
   const committeeOptions = namedOptions(committees);
   const rows = Array.from(
     { length: MAX_COMMITTEES },
-    (_, index) => currentMembership.committees[index] ?? null,
+    (_, index) => currentCommittees.committees[index] ?? null,
   );
   return (
     <PersonPanel
@@ -240,7 +240,7 @@ export async function CommitteesPanel({
   );
 }
 
-/** Un puesto del formulario de comités. Los nombres `role{n}-CODIGO` y `co{n}-CODIGO` los lee la action. */
+/** Un puesto del formulario de comités. */
 function CommitteeFields({
   position,
   row,
@@ -248,15 +248,11 @@ function CommitteeFields({
   roles,
 }: {
   position: number;
-  row: CurrentMembership["committees"][number] | null;
+  row: CurrentCommittees["committees"][number] | null;
   committees: FilterOption[];
   roles: CommitteeRoleRow[];
 }) {
   const [committeeLabel, roleLabel, transferLabel] = tList("T-450");
-  const held = new Map(row?.roles.map((role) => [role.roleCode, role]));
-  const offered = roles.filter(
-    (role) => role.code !== MEMBER_ROLE && (!role.retired || held.has(role.code)),
-  );
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-borde p-3">
       <legend className="eyebrow px-1 text-xs">{position}</legend>
@@ -270,24 +266,7 @@ function CommitteeFields({
       />
       <fieldset className="flex flex-col gap-2">
         <legend className="eyebrow px-1 text-xs">{roleLabel}</legend>
-        {offered.map((role) => (
-          <div key={role.code} className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <AdminCheckbox
-              id={`campo-role${position}-${role.code}`}
-              name={`role${position}-${role.code}`}
-              label={role.label}
-              defaultChecked={held.has(role.code)}
-            />
-            {role.isLeadership ? (
-              <AdminCheckbox
-                id={`campo-co${position}-${role.code}`}
-                name={`co${position}-${role.code}`}
-                label={t("T-2153")}
-                defaultChecked={held.get(role.code)?.coDirector ?? false}
-              />
-            ) : null}
-          </div>
-        ))}
+        <RoleCheckboxes idPrefix="campo" slot={position} roles={roles} held={row?.roles ?? []} />
       </fieldset>
       <AdminCheckbox
         id={`campo-transferredIn${position}`}
@@ -375,14 +354,14 @@ export function ProbationPanel({
 
 export async function AppointmentPanel({
   frame,
-  currentMembership,
+  currentCommittees,
   terms,
 }: {
   frame: PanelFrame;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
   terms: TermRow[];
 }) {
-  const committees = await selectableCommittees(currentMembership);
+  const committees = await selectableCommittees(currentCommittees);
   const kinds = tLabels("T-444", APPOINTMENT_KINDS);
   const [add] = tList("T-447");
   return (
@@ -407,7 +386,7 @@ export async function AppointmentPanel({
         label={tList("T-262")[1]}
         name="termId"
         required
-        defaultValue={currentMembership.term?.id ?? ""}
+        defaultValue={currentCommittees.term?.id ?? ""}
         blank="—"
         options={termOptions(terms)}
       />
@@ -429,11 +408,11 @@ export async function AppointmentPanel({
 /** Premios OE (Regl. art. 72): ADMIN registra la categoría del año. */
 export function AwardPanel({
   frame,
-  currentMembership,
+  currentCommittees,
   terms,
 }: {
   frame: PanelFrame;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
   terms: TermRow[];
 }) {
   const [title, category, grant] = tList("T-2321");
@@ -454,7 +433,7 @@ export function AwardPanel({
         label={tList("T-262")[1]}
         name="termId"
         required
-        defaultValue={currentMembership.term?.id ?? ""}
+        defaultValue={currentCommittees.term?.id ?? ""}
         options={termOptions(terms)}
       />
     </PersonPanel>

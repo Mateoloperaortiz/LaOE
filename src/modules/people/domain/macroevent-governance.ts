@@ -4,8 +4,8 @@ import { getDb } from "@/db/client";
 import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type Executor, runCommand } from "@/db/tx";
 import {
+  getEditionRef,
   getEventRef,
-  getMacroeventEdition,
   isMacroeventSlug,
   listEditionRefs,
   macroeventRoleCodes,
@@ -152,7 +152,7 @@ export function recordMacroeventElectionAs(
       .from(appointment)
       .where(eq(appointment.id, appointmentId))
       .for("update");
-    const edition = row?.editionId ? await getMacroeventEdition(row.editionId, ctx.tx) : null;
+    const edition = row?.editionId ? await getEditionRef(row.editionId, ctx.tx) : null;
     if (!row?.roleCode || edition?.eventId !== eventId) throw new DomainError(t("T-2353"));
     if (!electionRecordValid(event.slug, row.roleCode, input)) throw new DomainError(t("T-4802"));
     const [before] = await ctx.tx

@@ -3,7 +3,7 @@ import { single } from "@/app/_lib/search";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { loadSemester } from "@/app/_reads/semester";
 import { requireActor } from "@/modules/identity";
-import { membershipTitle } from "@/modules/people";
+import { committeeMembershipTitle } from "@/modules/people";
 import { Cartel, Numeral, SelloOE } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { Section } from "../_ui/Section";
@@ -57,7 +57,7 @@ export default async function SemesterPage({ searchParams }: PageProps<"/app/sem
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {committees.map((item) => (
               <li key={item.id} className="font-semibold">
-                {membershipTitle(item)}
+                {committeeMembershipTitle(item)}
               </li>
             ))}
           </ul>

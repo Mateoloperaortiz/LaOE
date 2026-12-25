@@ -18,7 +18,7 @@ import { interaction, task } from "@/modules/crm/schema";
 import {
   changeMembershipStatusAs,
   endMembershipAs,
-  getCurrentMembership,
+  getCurrentCommittees,
   getMembershipRef,
   hasLiveConsent,
   listConsents,
@@ -274,7 +274,7 @@ describe("solicitudes", () => {
     );
     // El término actual no cambia.
     expect(
-      (await getCurrentMembership(personId)).committees.map((row) => row.committeeSlug).sort(),
+      (await getCurrentCommittees(personId)).committees.map((row) => row.committeeSlug).sort(),
     ).toEqual(["a3", "pixel"]);
   });
 
@@ -329,7 +329,7 @@ describe("solicitudes", () => {
     expect((await getRequest(created.id))?.status).toBe("PENDING");
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
     expect(
-      (await getCurrentMembership(personId)).committees.map((row) => row.committeeSlug),
+      (await getCurrentCommittees(personId)).committees.map((row) => row.committeeSlug),
     ).toEqual(["a3"]);
   });
 

@@ -5,7 +5,7 @@ import { single } from "@/app/_lib/search";
 import { ContractDetails } from "@/app/_ui/ContractDetails";
 import { APPROVAL_TONE } from "@/app/_ui/event-approval";
 import { ContractForm } from "@/app/admin/_kit/ContractForm";
-import { getMacroeventEdition } from "@/modules/events";
+import { getEditionRef } from "@/modules/events";
 import {
   CONTRACT_FILE_MAX_BYTES,
   CONTRACT_FILE_SLOTS,
@@ -36,7 +36,7 @@ export default async function EditionContractsPage({
   const contracts = await listContracts({ editionId, personId: actor.personId }).catch(
     notFoundOnRefusal,
   );
-  const edition = await getMacroeventEdition(editionId);
+  const edition = await getEditionRef(editionId);
   if (!edition) notFound();
   const query = await searchParams;
   const saved = single(query.guardado) === "contrato";

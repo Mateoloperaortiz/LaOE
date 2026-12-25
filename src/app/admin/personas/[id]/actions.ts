@@ -42,7 +42,6 @@ import {
   endMembershipSchema,
   getPersonRecord,
   listCommitteeRoles,
-  MEMBER_ROLE,
   personInputSchema,
   probationInputSchema,
   reactivateMembershipAs,
@@ -60,6 +59,7 @@ import { grantManualCreditAs, manualCreditInputSchema } from "@/modules/permanen
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { rolesFromForm } from "../../_kit/role-checkboxes";
 import { MAX_COMMITTEES, personHref } from "./_ui/person";
 import type { Tab } from "./_ui/person-tabs";
 
@@ -191,20 +191,11 @@ export async function setCommitteesAction(formData: FormData): Promise<void> {
     if (!committeeId) {
       continue;
     }
-    // Varios cargos por comité (ADR-058): casillas `role{n}-CODIGO` y `co{n}-CODIGO`.
     const row = validInput(
       panel.back,
       committeeMembershipInputSchema.safeParse({
         committeeId,
-        roles: catalog
-          .filter(
-            (role) =>
-              role.code !== MEMBER_ROLE && formChecked(formData, `role${index}-${role.code}`),
-          )
-          .map((role) => ({
-            roleCode: role.code,
-            coDirector: formChecked(formData, `co${index}-${role.code}`),
-          })),
+        roles: rolesFromForm(formData, catalog, { slot: index }),
         transferredIn: formChecked(formData, `transferredIn${index}`),
       }),
     );

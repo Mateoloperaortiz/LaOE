@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import { getCurrentMembership, isOperative } from "@/modules/people";
+import { getCurrentCommittees, isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -102,13 +102,13 @@ export async function recordOnboardingEvidence(
   auto: OnboardingEvidence,
   ip: string | null,
 ): Promise<number> {
-  const [term, membership, steps] = await Promise.all([
+  const [term, mine, steps] = await Promise.all([
     getCurrentTerm(),
-    getCurrentMembership(personId),
+    getCurrentCommittees(personId),
     requireConfig("onboarding.steps"),
   ]);
   const matching = steps.filter((step) => step.auto === auto);
-  if (!term || !membership.isNew || matching.length === 0) {
+  if (!term || !mine.isNew || matching.length === 0) {
     return 0;
   }
   let changed = 0;

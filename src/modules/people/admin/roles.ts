@@ -7,9 +7,9 @@ import {
 } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { COMMITTEE_CAPABILITIES } from "../domain/capabilities";
-import type { CommitteeRoleRow } from "../domain/committee-memberships";
 import {
   type CommitteeRoleInput,
+  type CommitteeRoleRow,
   committeeRoleInputSchema,
   createCommitteeRole,
   getRole,

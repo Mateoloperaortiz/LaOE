@@ -16,7 +16,7 @@ import { committeeMembership, membership, person, personKind, personStage } from
 import { MEMBERSHIP_STATUSES, type MembershipStatus } from "./access-pure";
 import { committeeRolesLabel } from "./committee-direction-pure";
 import { listLiveCommitteesOf } from "./committee-memberships";
-import { liveMembershipIn } from "./committees";
+import { liveCommitteeMembershipIn } from "./committees";
 import { birthDateSchema, cardUidSchema, documentTypeSchema, normalizePhone } from "./person-pure";
 
 // La persona como eje del CRM (ADR-002): alta manual, edición por ADMIN y listado del admin.
@@ -262,7 +262,7 @@ export function inCommittee(committeeId: string, termId: string): SQL {
         and(
           eq(committeeMembership.personId, person.id),
           eq(committeeMembership.committeeId, committeeId),
-          liveMembershipIn(termId),
+          liveCommitteeMembershipIn(termId),
         ),
       ),
   );

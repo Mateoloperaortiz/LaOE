@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { resembles } from "@/db/filters";
 import { committeeMembership, membership, person } from "../schema";
-import { liveMembershipIn } from "./committees";
+import { liveCommitteeMembershipIn } from "./committees";
 import { inCommittee } from "./persons";
 
 /** Del más parecido al menos, y por nombre entre iguales. */
@@ -86,7 +86,7 @@ export async function searchCommitteeMembers(
     .where(
       and(
         inArray(committeeMembership.committeeId, committeeIds),
-        liveMembershipIn(termId),
+        liveCommitteeMembershipIn(termId),
         isNull(person.anonymizedAt),
         resembles(person.fullName, q),
       ),

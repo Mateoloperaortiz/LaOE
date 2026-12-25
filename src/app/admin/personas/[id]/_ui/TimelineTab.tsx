@@ -1,60 +1,33 @@
-import type { InteractionView } from "@/modules/crm";
-import type { ActorPermission } from "@/modules/identity";
-import type { Person360 } from "@/modules/people";
-import { AdminFact } from "@/shared/admin-kit/AdminFields";
+import type { InteractionKind, InteractionView, TimelineFilter } from "@/modules/crm";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { personHref } from "./person";
-import { permissionLabel, TIMELINE_FILTERS, type TimelineFilterKey } from "./person-tabs";
 
-/** Las propiedades de la ficha (ADR-169), un dato debajo del otro. */
-export function SummaryTab({
-  data,
-  permissions,
-  committeeNames,
-  lastContact,
-  openTasks,
-  balance,
-  assemblies,
-}: {
-  data: Person360;
-  permissions: ActorPermission[];
-  committeeNames: Map<string, string>;
-  lastContact: Date | null;
-  openTasks: number;
-  /** Saldo del término actual, o null sin término. */
-  balance: number | null;
-  /** Asambleas obligatorias firmadas ("n de total"), o null sin término. */
-  assemblies: string | null;
-}) {
-  const [
-    lastContactLabel,
-    tasksLabel,
-    consentsLabel,
-    permissionsLabel,
-    pointsLabel,
-    assembliesLabel,
-  ] = tList("T-453");
-  const liveConsents = data.consents.filter((item) => item.live !== null).length;
-  return (
-    <dl className="flex flex-col gap-4">
-      <AdminFact
-        label={lastContactLabel}
-        value={lastContact ? formatDateTime(lastContact) : null}
-      />
-      <AdminFact label={tasksLabel} value={openTasks} />
-      <AdminFact label={consentsLabel} value={`${liveConsents} / ${data.consents.length}`} />
-      <AdminFact
-        label={permissionsLabel}
-        value={permissions.map((item) => permissionLabel(item, committeeNames)).join(", ") || null}
-      />
-      <AdminFact label={pointsLabel} value={balance} />
-      <AdminFact label={assembliesLabel} value={assemblies} />
-    </dl>
-  );
-}
+/** Filtros de la línea de tiempo en el orden de T-454. */
+export const TIMELINE_FILTERS = [
+  "ALL",
+  "NOTE",
+  "MEMBERSHIP",
+  "COMMITTEES",
+  "CONSENT",
+  "DATA",
+  "IMPORTED",
+  "OTHER",
+  "PARTICIPATION",
+  "FORM",
+  "PIPELINE",
+  "REQUEST",
+  "CALL",
+] as const satisfies readonly TimelineFilter[];
+
+/** Los tipos con filtro propio; «Otros» es todo lo demás. */
+export const MAIN_KINDS: InteractionKind[] = TIMELINE_FILTERS.filter(
+  (key) => key !== "ALL" && key !== "OTHER",
+);
+
+type TimelineFilterKey = (typeof TIMELINE_FILTERS)[number];
 
 type TimelineProps = { personId: string; interactions: InteractionView[]; actorId: string };
 

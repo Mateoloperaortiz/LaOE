@@ -8,7 +8,7 @@ import {
   signInAccess,
 } from "./access-pure";
 
-// Lecturas explícitas que otros módulos pueden usar (ADR-001).
+// Quién puede entrar a la casa y con qué acceso.
 
 interface MemberSummary {
   personId: string;
@@ -78,4 +78,17 @@ export async function getMemberSummary(personId: string): Promise<MemberSummary 
     .where(eq(person.id, personId))
     .limit(1);
   return row ? withAccess(row) : null;
+}
+
+/**
+ * Quiénes pueden entrar hoy: la lista de quien necesita contraseña (ADR-051). No sale del roster del
+ * término: un honorario o alguien en licencia puede no tener comité este semestre y entra igual.
+ */
+export async function listSignInMemberIds(): Promise<string[]> {
+  const rows = await getDb()
+    .select({ personId: person.id })
+    .from(membership)
+    .innerJoin(person, eq(person.id, membership.personId))
+    .where(and(inArray(membership.status, SIGN_IN_STATUSES), isNull(person.anonymizedAt)));
+  return rows.map((row) => row.personId);
 }

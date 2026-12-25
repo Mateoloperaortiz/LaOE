@@ -147,14 +147,14 @@ describe("etiquetas y segmentos", () => {
       lastName: "Cadavid",
     });
     // Ana es veterana: a alguien nuevo un cargo de mesa le pide aval (ADR-060).
-    for (const [personId, committeeId, roleCode] of [
-      [ana, a3, "GENERAL"],
-      [bruno, a3, "MIEMBRO"],
-      [cami, pixel, "MIEMBRO"],
+    for (const [personId, committeeId, roleCodes] of [
+      [ana, a3, ["GENERAL"]],
+      [bruno, a3, []],
+      [cami, pixel, []],
     ] as const) {
       await runCommand(SYSTEM_ACTOR, (ctx) =>
         setCommitteeMemberships(ctx, personId, termId, [
-          { committeeId, roleCode, transferredIn: false },
+          { committeeId, roles: roleCodes.map((roleCode) => ({ roleCode })), transferredIn: false },
         ]),
       );
     }

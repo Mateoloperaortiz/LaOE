@@ -32,7 +32,7 @@ import {
 } from "../schema";
 import { MEMBERSHIP_STATUSES } from "./access-pure";
 import { MEMBER_ROLE } from "./committee-direction-pure";
-import { liveMembershipIn } from "./committees";
+import { liveCommitteeMembershipIn } from "./committees";
 import { PERSON_STAGES } from "./persons";
 
 // Segmentos: filtros guardados que alimentan exportes y campañas (02-crm.md). El filtro se valida con
@@ -118,7 +118,7 @@ function belongsInTerm({ committeeIds, roleCodes }: SegmentFilter, termId: strin
       .where(
         and(
           eq(committeeMembership.personId, person.id),
-          liveMembershipIn(termId),
+          liveCommitteeMembershipIn(termId),
           committeeIds.length > 0
             ? inArray(committeeMembership.committeeId, committeeIds)
             : undefined,

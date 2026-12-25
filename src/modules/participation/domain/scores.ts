@@ -1,22 +1,14 @@
 import { and, eq, getTableColumns, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
+import type { TermCommitteeMember } from "@/modules/people";
 import { checkIn, committeeParticipation, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
-import type { MembershipRef } from "./check-in-pure";
 import { meanRate, rawRate, round4, smoothedRate } from "./ledger-pure";
 import type { OccasionStatus } from "./occasion-pure";
 
 // Score de comité por ocasión (ADR-009, ADR-024, ADR-035). Corre por outbox con clave por ocasión y
 // advisory lock, en su propia transacción; los elegibles llegan de `people` ya leídos.
-
-interface TermCommitteeMember {
-  personId: string;
-  committeeId: string;
-  status: MembershipRef["status"];
-  joinedAt: Date | null;
-  leftAt: Date | null;
-}
 
 type CommitteeParticipationRow = typeof committeeParticipation.$inferSelect;
 

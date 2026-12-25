@@ -3,7 +3,7 @@ import { z } from "zod";
 import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, readSnapshot } from "@/db/tx";
 import { isOperative } from "@/modules/people";
-import { findTermContaining } from "@/modules/terms";
+import { findTermContaining, type TermRow } from "@/modules/terms";
 import type { DailyGameRefusal, DailyGameToday } from "../daily-game-types";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
 import { dayKeyFor, nextDayAt } from "./gamification-pure";
@@ -17,8 +17,6 @@ export type MemberActor = Actor & { personId: string };
 
 /** El identificador de reintento que manda la pantalla. */
 export const gameRequestId = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
-
-type TermRow = NonNullable<Awaited<ReturnType<typeof findTermContaining>>>;
 
 type ContinueRefusal = Exclude<DailyGameRefusal, "NO_TERM">;
 

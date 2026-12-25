@@ -5,7 +5,7 @@ import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import {
   type BoardDecision,
-  currentInventoryManagerRole,
+  currentSeatAuthority,
   getPeopleByIds,
   listLogisticsSources,
   notifyApproval,
@@ -316,7 +316,7 @@ function bookingActions(booking: Booking, personId: string, manages: boolean, no
 }
 
 export async function spaceBookingsFor(personId: string, { pendingOnly = false } = {}) {
-  const manager = await currentInventoryManagerRole(personId);
+  const manager = await currentSeatAuthority(personId, "VP_ADMIN");
   const rows = await getDb()
     .select({ booking: spaceBooking, name: inventorySpace.name })
     .from(spaceBooking)
@@ -346,7 +346,7 @@ export type SpaceBookingView = Awaited<ReturnType<typeof spaceBookingsFor>>[numb
 
 export async function spaceCatalogFor(personId: string, from: Date, to: Date) {
   const [manager, sources] = await Promise.all([
-    currentInventoryManagerRole(personId),
+    currentSeatAuthority(personId, "VP_ADMIN"),
     listLogisticsSources(personId),
   ]);
   if (!manager && sources.length === 0) return { manager, sources, spaces: [], booked: [] };

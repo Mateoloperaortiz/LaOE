@@ -19,9 +19,8 @@ import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { committee, committeeMembership, membership, membershipTerm, person } from "../schema";
 import { MEMBERSHIP_STATUSES } from "./access-pure";
-import { type CommitteeRoleRow, listCommitteeRoles } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
-import { listAllCommittees, liveMembershipIn } from "./committees";
+import { listAllCommittees, liveCommitteeMembershipIn } from "./committees";
 import { isNewAfterReturn, lacksCandidacyApproval, leadershipContext } from "./inhabilities";
 import {
   type HeldRole,
@@ -31,6 +30,7 @@ import {
   inhabilityLabels,
 } from "./inhabilities-pure";
 import { honoraryBlockedAmong } from "./membership";
+import { type CommitteeRoleRow, listCommitteeRoles } from "./roles";
 import { committeesToWrite, DIFF_GROUPS, type DiffGroup, diffRoster } from "./roster-diff-pure";
 import {
   ROSTER_FORMATS,
@@ -81,7 +81,6 @@ const previewRowSchema = z.object({
         committeeId: z.string(),
         slug: z.string(),
         name: z.string(),
-        roleCode: z.string(),
         roles: z
           .array(
             z.object({
@@ -91,7 +90,6 @@ const previewRowSchema = z.object({
             }),
           )
           .default([]),
-        newRoleLabel: z.string().optional(),
       }),
     )
     .optional(),
@@ -187,7 +185,7 @@ async function existingByEmail(
       })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-      .where(and(inArray(committeeMembership.personId, ids), liveMembershipIn(termId))),
+      .where(and(inArray(committeeMembership.personId, ids), liveCommitteeMembershipIn(termId))),
     db
       .select({ personId: membershipTerm.personId, probation: membershipTerm.probation })
       .from(membershipTerm)

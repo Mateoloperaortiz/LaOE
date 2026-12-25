@@ -82,7 +82,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     const committeeId = await seedCommittee("nuevo-wallet", "Comité nuevo");
     server.calls.length = 0;
     await setCommitteeMembershipsAs({ personId, ip: null }, personId, termId, [
-      { committeeId, roleCode: "MIEMBRO", transferredIn: false },
+      { committeeId, transferredIn: false },
     ]);
     expect(server.calls).toEqual([]);
     expect(await processOne(() => new Date(Date.now() + 1000))).toBe("processed");
@@ -264,7 +264,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     await seedCommitteeMembership(personId, oldCommittee, firstTerm);
     await issueGoogleSaveUrl(personId);
     await setCommitteeMembershipsAs({ personId, ip: null }, personId, nextTerm, [
-      { committeeId: futureCommittee, roleCode: "MIEMBRO", transferredIn: false },
+      { committeeId: futureCommittee, transferredIn: false },
     ]);
     await drainOutbox();
     expect((await listPassesFor(personId))[0]?.renderedTermId).toBe(firstTerm);

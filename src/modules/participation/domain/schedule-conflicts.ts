@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
-import { getMacroeventEdition, isMacroeventSlug } from "@/modules/events";
+import { getEditionRef, isMacroeventSlug } from "@/modules/events";
 import {
   getBoardEvent,
   getPeopleByIds,
@@ -69,7 +69,7 @@ async function macroeventsOf(editionIds: (string | null)[], exec: Executor) {
   return new Map(
     await Promise.all(
       uniqueIds(editionIds).map(async (id) => {
-        const slug = (await getMacroeventEdition(id, exec))?.eventSlug;
+        const slug = (await getEditionRef(id, exec))?.eventSlug;
         return [id, slug && isMacroeventSlug(slug) ? slug : null] as const;
       }),
     ),

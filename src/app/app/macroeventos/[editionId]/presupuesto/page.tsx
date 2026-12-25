@@ -1,7 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
-import { getMacroeventEdition } from "@/modules/events";
+import { getEditionRef } from "@/modules/events";
 import { editionBudgetsFor } from "@/modules/finance";
 import { requireActor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
@@ -17,7 +17,7 @@ export default async function EditionBudgetPage({
   const { editionId } = await params;
   const actor = await requireActor(`/app/macroeventos/${editionId}/presupuesto`);
   const budgets = await editionBudgetsFor(actor.personId, editionId).catch(notFoundOnRefusal);
-  const edition = await getMacroeventEdition(editionId);
+  const edition = await getEditionRef(editionId);
   if (!edition) notFound();
   const query = await searchParams;
   const error = single(query.error);

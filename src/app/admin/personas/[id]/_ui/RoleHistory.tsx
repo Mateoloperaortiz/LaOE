@@ -1,5 +1,5 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { CurrentMembership, Person360, RoleHistoryEntry } from "@/modules/people";
+import type { CurrentCommittees, Person360, RoleHistoryEntry } from "@/modules/people";
 import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -10,12 +10,12 @@ import { personHref, roleHistoryOf } from "./person";
 
 export function RoleHistory({
   data,
-  currentMembership,
+  currentCommittees,
 }: {
   data: Person360;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
 }) {
-  const { current, past, upcoming } = roleHistoryOf(data, currentMembership);
+  const { current, past, upcoming } = roleHistoryOf(data, currentCommittees);
   const [add, remove] = tList("T-447");
   const actions = (entry: RoleHistoryEntry) =>
     entry.appointmentId ? (

@@ -16,7 +16,7 @@ import {
   type CommitteeRef,
   committeeRefColumns,
   LIVE_COMMITTEE_STATUSES,
-  liveMembershipIn,
+  liveCommitteeMembershipIn,
   toCommitteeRef,
 } from "./committees";
 
@@ -166,7 +166,9 @@ export async function listCommitteesMissingRequiredRoles(
       .selectDistinct(committeeRefColumns)
       .from(committee)
       .innerJoin(committeeMembership, eq(committeeMembership.committeeId, committee.id))
-      .where(and(inArray(committee.status, LIVE_COMMITTEE_STATUSES), liveMembershipIn(termId)))
+      .where(
+        and(inArray(committee.status, LIVE_COMMITTEE_STATUSES), liveCommitteeMembershipIn(termId)),
+      )
       .orderBy(asc(committee.name)),
     db
       .select({

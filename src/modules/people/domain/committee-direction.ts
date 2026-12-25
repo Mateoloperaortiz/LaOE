@@ -30,7 +30,7 @@ import {
   emitCommitteesChanged,
   findCommitteeMembership,
   lockCommitteeChanges,
-  requireLiveMembership,
+  requireLiveCommitteeMembership,
 } from "./committee-memberships";
 import {
   listLiveRolesByMembership,
@@ -39,7 +39,7 @@ import {
   replaceRoles,
   roleAssignmentInputSchema,
 } from "./committee-role-assignments";
-import { liveMembershipIn } from "./committees";
+import { liveCommitteeMembershipIn } from "./committees";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
 
 // La dirección del comité (ADR-058). Las guardas releen la dirección de los datos aunque la página ya
@@ -68,7 +68,7 @@ export interface RosterScope {
 
 export interface RosterActorContext {
   isAdmin: boolean;
-  /** Líder técnico del comité (`COMMITTEE_LEADER`): todas las capacidades sin depender del roster. */
+  /** ADMIN o líder técnico del comité (`COMMITTEE_LEADER`): todas las capacidades sin depender del roster. */
   allCapabilities: boolean;
 }
 
@@ -77,7 +77,7 @@ async function capabilitiesOn(
   scope: RosterScope,
   actor: RosterActorContext,
 ): Promise<Set<string>> {
-  if (actor.isAdmin || actor.allCapabilities) {
+  if (actor.allCapabilities) {
     return new Set(COMMITTEE_CAPABILITIES);
   }
   if (!ctx.actor.personId) {
@@ -227,7 +227,7 @@ export async function addCommitteeMember(
   }
   const committeeCount = await ctx.tx.$count(
     committeeMembership,
-    and(eq(committeeMembership.personId, who.id), liveMembershipIn(scope.termId)),
+    and(eq(committeeMembership.personId, who.id), liveCommitteeMembershipIn(scope.termId)),
   );
   const max = await requireConfig("committees.max");
   if (committeeCount >= max) {
@@ -285,7 +285,7 @@ export async function setMemberRoles(
   // (ADR-121): una espera a la otra.
   await lockCommitteeChanges(ctx.tx, input.personId);
   const who = await targetPerson(ctx.tx, input.personId);
-  const member = await requireLiveMembership(ctx.tx, who.id, scope);
+  const member = await requireLiveCommitteeMembership(ctx.tx, who.id, scope);
   const current = (await listLiveRolesByMembership(ctx.tx, [member.id])).get(member.id) ?? [];
   await assertRolesAllowed(
     ctx,
@@ -312,7 +312,7 @@ export async function requestCommitteeRemoval(
   if (who.id === ctx.actor.personId && !actor.isAdmin) {
     throw new DomainError(t("T-2163"), "personId");
   }
-  await requireLiveMembership(ctx.tx, who.id, scope);
+  await requireLiveCommitteeMembership(ctx.tx, who.id, scope);
   await ctx.audit({
     action: "committee-membership.removal-requested",
     entityType: "person",

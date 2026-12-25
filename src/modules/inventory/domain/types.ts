@@ -1,4 +1,4 @@
-import type { InventoryManagerRole, LogisticsSourceView } from "@/modules/people";
+import type { LogisticsSourceView, SeatAuthority } from "@/modules/people";
 import type {
   inventoryIncident,
   inventoryItem,
@@ -27,8 +27,8 @@ export interface InventoryItemView extends Omit<Item, "active" | "createdAt" | "
 }
 export interface InventoryContext {
   canManage: boolean;
-  /** Por qué administra (ADR-193): la VP, o la Presidencia porque no hay VP activa. */
-  managerRole: InventoryManagerRole | null;
+  /** Quién administra (ADR-193): la VP administrativa o, si no hay una activa, la Presidencia (Regl. art. 54). */
+  managerRole: SeatAuthority | null;
   canOperate: boolean;
   canReserve: boolean;
   termId: string | null;

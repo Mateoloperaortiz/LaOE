@@ -20,9 +20,13 @@ import {
   withEditionLabels,
 } from "./appointments";
 import type { RoleView } from "./committee-direction-pure";
-import { listLiveCommitteesOf, rolesOf } from "./committee-memberships";
-import { listLiveRolesByMembership } from "./committee-role-assignments";
-import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
+import { listLiveCommitteesOf, withRoles } from "./committee-memberships";
+import {
+  LIVE_COMMITTEE_STATUSES,
+  liveCommitteeMembershipIn,
+  type PublicCommittee,
+  publicCommitteeColumns,
+} from "./committees";
 import { liveConsentExists } from "./consents";
 import { countPeople, inCommittee } from "./persons";
 
@@ -154,22 +158,7 @@ export async function listDirectory(params: DirectoryParams): Promise<DirectoryP
   return { rows: await toDirectoryEntries(rows, term), total, term };
 }
 
-const internalCommitteeColumns = {
-  id: committee.id,
-  slug: committee.slug,
-  name: committee.name,
-  logoKey: committee.logoKey,
-  presentation: committee.presentation,
-  contactUrl: committee.contactUrl,
-};
-
-export interface InternalCommittee {
-  id: string;
-  slug: string;
-  name: string;
-  logoKey: string | null;
-  presentation: string | null;
-  contactUrl: string | null;
+export interface InternalCommittee extends PublicCommittee {
   memberCount: number;
 }
 
@@ -179,7 +168,7 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
   const term = await getCurrentTerm();
   const [rows, counts] = await Promise.all([
     db
-      .select(internalCommitteeColumns)
+      .select(publicCommitteeColumns)
       .from(committee)
       .where(inArray(committee.status, LIVE_COMMITTEE_STATUSES))
       .orderBy(asc(committee.name)),
@@ -187,7 +176,7 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
       ? db
           .select({ committeeId: committeeMembership.committeeId, n: count() })
           .from(committeeMembership)
-          .where(liveMembershipIn(term.id))
+          .where(liveCommitteeMembershipIn(term.id))
           .groupBy(committeeMembership.committeeId)
       : [],
   ]);
@@ -218,7 +207,7 @@ export interface InternalRoster {
 export async function listInternalRoster(slug: string): Promise<InternalRoster | null> {
   const db = getDb();
   const [found] = await db
-    .select(internalCommitteeColumns)
+    .select(publicCommitteeColumns)
     .from(committee)
     .where(and(eq(committee.slug, slug), inArray(committee.status, LIVE_COMMITTEE_STATUSES)))
     .limit(1);
@@ -232,7 +221,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
   const rows = await db
     .select({
       ...baseColumns,
-      membershipId: committeeMembership.id,
+      id: committeeMembership.id,
       photoAllowed: liveConsentExists("DIRECTORY_PHOTO"),
       roleCode: committeeMembership.roleCode,
       roleLabel: committeeRole.label,
@@ -244,17 +233,13 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
     .where(inRosterOf(found.id, term.id))
     .orderBy(asc(person.fullName));
-  const roles = await listLiveRolesByMembership(
-    db,
-    rows.map((row) => row.membershipId),
-  );
-  const members: RosterMember[] = rows
+  const members: RosterMember[] = (await withRoles(db, rows))
     .map((row) => ({
       ...publicProfile(row),
       roleCode: row.roleCode,
       roleLabel: row.roleLabel,
       isLeadership: row.isLeadership,
-      roles: rolesOf(roles, row.membershipId),
+      roles: row.roles,
     }))
     .sort((a, b) => Number(b.isLeadership) - Number(a.isLeadership));
   return { committee: { ...found, memberCount: members.length }, term, members };
@@ -267,7 +252,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
 function inRosterOf(committeeId: string, termId: string) {
   return and(
     eq(committeeMembership.committeeId, committeeId),
-    liveMembershipIn(termId),
+    liveCommitteeMembershipIn(termId),
     isNull(person.anonymizedAt),
     inArray(membership.status, DIRECTORY_STATUSES),
   );

@@ -18,7 +18,7 @@ import {
   setMemberRolesAs,
 } from "@/modules/people";
 import { addCommitteeMember } from "@/modules/people/domain/committee-direction";
-import { getCurrentMembership } from "@/modules/people/domain/committee-memberships";
+import { getCurrentCommittees } from "@/modules/people/domain/committee-memberships";
 import { endMembership } from "@/modules/people/domain/membership";
 import { committeeMembership, committeeRoleAssignment } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
@@ -212,7 +212,7 @@ describe("agregar, cargos y pedido de retiro", () => {
         { roleCode: "GENERAL", coDirector: true },
       ],
     });
-    const mine = await getCurrentMembership(co);
+    const mine = await getCurrentCommittees(co);
     expect(mine.committees.map((item) => item.roleCode)).toEqual(["GENERAL"]);
     // Publicidad quedó retirado del catálogo de comités: no se nombra nuevo.
     await expect(

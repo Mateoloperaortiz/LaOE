@@ -220,6 +220,14 @@ export async function listEditionRefs(
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/** La edición con el slug de su evento, sea o no un macroevento. */
+export async function getEditionRef(id: string, exec: Executor = getDb()) {
+  const [row] = await selectEditions({ ...refColumns, eventSlug: event.slug }, exec).where(
+    eq(eventEdition.id, id),
+  );
+  return row ?? null;
+}
+
 export async function getEdition(id: string): Promise<EditionListRow | null> {
   const [row] = await selectEditions(listColumns).where(eq(eventEdition.id, id)).limit(1);
   if (!row) {

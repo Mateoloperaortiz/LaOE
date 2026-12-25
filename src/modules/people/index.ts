@@ -59,6 +59,7 @@ export {
 export {
   currentSeatAuthority,
   currentSeatDeciders,
+  seatAuthorityInTerm,
   seatDeciders,
   seatsDecidedBy,
 } from "./domain/board-seats";
@@ -124,14 +125,12 @@ export {
 } from "./domain/committee-direction-pure";
 export {
   type CommitteeMembershipInput,
-  type CommitteeRoleRow,
-  type CurrentMembership,
+  type CurrentCommittees,
   committeeMembershipInputSchema,
-  getCurrentMembership,
-  getCurrentMembershipForUpdate,
+  committeeMembershipTitle,
+  getCurrentCommittees,
+  getCurrentCommitteesForUpdate,
   listCommitteeMembershipsByTerm,
-  listCommitteeRoles,
-  membershipTitle,
   setCommitteeMemberships,
 } from "./domain/committee-memberships";
 export {
@@ -189,9 +188,6 @@ export {
 } from "./domain/honorary-pure";
 export { leaveUntilError, leaveWindow } from "./domain/leave-pure";
 export {
-  currentInventoryManagerRole,
-  type InventoryManagerRole,
-  inventoryManagerRoleInTerm,
   type LogisticsSourceView,
   listLogisticsSources,
   resolveLogisticsSource,
@@ -255,19 +251,14 @@ export {
   getPresenceMembershipHistory,
   isOperative,
   listActiveMemberRefs,
-  listAppointmentsForTerm,
-  listCommitteeIdsForPersonInTerm,
   listMailingRefs,
   listMemberAgendaScopes,
   listMemberRefsByStatus,
   listMembershipPersonIds,
   listMembershipStatuses,
-  listSignInMemberIds,
-  listTermCommitteeMembers,
-  listTermRoster,
+  type MembershipRef,
   searchMembersByName,
   searchPeople,
-  type TermRosterRow,
 } from "./domain/people-reads";
 export { getPerson360, type Person360 } from "./domain/person-360";
 export { personContactOf, personNameOf } from "./domain/person-names";
@@ -285,10 +276,6 @@ export {
   personInputSchema,
 } from "./domain/persons";
 export {
-  findEligibleMemberByEmail,
-  getMemberSummary,
-} from "./domain/reads";
-export {
   listLiveDirectionForTerm,
   listRepresentatives,
   REPRESENTATIVE_ROLES,
@@ -299,6 +286,7 @@ export {
   partitionRoleHistory,
   type RoleHistoryEntry,
 } from "./domain/role-history";
+export { type CommitteeRoleRow, listCommitteeRoles } from "./domain/roles";
 export {
   applyRosterImportAs,
   discardRosterImportAs,
@@ -335,6 +323,11 @@ export {
   listAllSegments,
 } from "./domain/segments";
 export {
+  findEligibleMemberByEmail,
+  getMemberSummary,
+  listSignInMemberIds,
+} from "./domain/sign-in-members";
+export {
   committeeMembersAmong,
   getSocialVisible,
   listCommitteeMates,
@@ -343,6 +336,14 @@ export {
 } from "./domain/social";
 export { markApplicant } from "./domain/stage";
 export { addPersonTags, listAllTags, listPersonTags, type TagRow } from "./domain/tags";
+export {
+  listAppointmentsForTerm,
+  listCommitteeIdsForPersonInTerm,
+  listTermCommitteeMembers,
+  listTermRoster,
+  type TermCommitteeMember,
+  type TermRosterRow,
+} from "./domain/term-members";
 export { probationInputSchema } from "./domain/term-outcomes";
 export {
   getWalletMemberState,

@@ -7,7 +7,7 @@ import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { workGroupMembershipChanged } from "@/domain-events/permanence";
-import { getEventRef, getMacroeventEdition } from "@/modules/events";
+import { getEditionRef, getEventRef } from "@/modules/events";
 import { listMembershipStatuses, lockMembershipCycles } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -65,7 +65,7 @@ async function resolveGroupEvent(
   input: { kind: string; eventId?: string | undefined; editionId?: string | undefined },
 ): Promise<string | undefined> {
   if (!isMacroeventGroup(input.kind)) return input.eventId;
-  const edition = input.editionId ? await getMacroeventEdition(input.editionId, ctx.tx) : null;
+  const edition = input.editionId ? await getEditionRef(input.editionId, ctx.tx) : null;
   if (input.editionId && !edition) throw new DomainError(t("T-2353"));
   if (edition && input.eventId && input.eventId !== edition.eventId)
     throw new DomainError(t("T-2353"));

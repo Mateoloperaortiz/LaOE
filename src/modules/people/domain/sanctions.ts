@@ -18,7 +18,7 @@ import {
   requireApprovalAuthority,
 } from "./board-approval";
 import { currentSeatDeciders } from "./board-seats";
-import { liveMembershipIn } from "./committees";
+import { liveCommitteeMembershipIn } from "./committees";
 import { getMembershipRef, getPeopleByIds } from "./people-reads";
 import {
   COMMITTEE_SANCTION_KINDS,
@@ -115,7 +115,7 @@ async function assertCommitteeScope(
         and(
           eq(committeeMembership.personId, personId),
           eq(committeeMembership.committeeId, scope.committeeId),
-          liveMembershipIn(scope.termId),
+          liveCommitteeMembershipIn(scope.termId),
         ),
       ),
   );

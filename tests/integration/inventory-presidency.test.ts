@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb } from "@/db/client";
 import { createItemAs, getInventoryContext } from "@/modules/inventory";
 import {
-  currentInventoryManagerRole,
+  currentSeatAuthority,
   listLogisticsSources,
   setLogisticsDirectorAs,
 } from "@/modules/people";
@@ -49,7 +49,7 @@ async function presidency() {
 describe("la Presidencia suple a la VP en el inventario", () => {
   it("sin VP en el término, la Presidencia administra y registra direcciones logísticas", async () => {
     const { termId, president } = await presidency();
-    expect(await currentInventoryManagerRole(president)).toBe("PRESIDENCY");
+    expect(await currentSeatAuthority(president, "VP_ADMIN")).toBe("PRESIDENCY");
     expect(await getInventoryContext(president)).toMatchObject({
       canManage: true,
       managerRole: "PRESIDENCY",
@@ -71,8 +71,8 @@ describe("la Presidencia suple a la VP en el inventario", () => {
   it("con una VP activa en el término, la Presidencia no administra", async () => {
     const { termId, president } = await presidency();
     const vp = await seedAppointee("vp.suplencia.sintetica@eafit.edu.co", termId, "VP_ADMIN");
-    expect(await currentInventoryManagerRole(vp)).toBe("VP");
-    expect(await currentInventoryManagerRole(president)).toBeNull();
+    expect(await currentSeatAuthority(vp, "VP_ADMIN")).toBe("HOLDER");
+    expect(await currentSeatAuthority(president, "VP_ADMIN")).toBeNull();
     expect(await getInventoryContext(president)).toMatchObject({
       canManage: false,
       managerRole: null,
@@ -85,8 +85,8 @@ describe("la Presidencia suple a la VP en el inventario", () => {
     const vp = await seedPerson("vp.licencia.sintetica@eafit.edu.co");
     await seedMembership(vp, termId, "ON_LEAVE");
     await seedAppointment(vp, termId, "VP_ADMIN");
-    expect(await currentInventoryManagerRole(vp)).toBeNull();
-    expect(await currentInventoryManagerRole(president)).toBe("PRESIDENCY");
+    expect(await currentSeatAuthority(vp, "VP_ADMIN")).toBeNull();
+    expect(await currentSeatAuthority(president, "VP_ADMIN")).toBe("PRESIDENCY");
   });
 
   it("otro cargo de la Junta no suple a la VP", async () => {
@@ -96,7 +96,7 @@ describe("la Presidencia suple a la VP en el inventario", () => {
       termId,
       "VP_FINANCE",
     );
-    expect(await currentInventoryManagerRole(finance)).toBeNull();
+    expect(await currentSeatAuthority(finance, "VP_ADMIN")).toBeNull();
     expect((await getInventoryContext(finance)).canManage).toBe(false);
   });
 });

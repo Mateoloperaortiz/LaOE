@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { requireStepUp } from "@/app/_lib/actor";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { countOpenTasksFor, latestContact, listInteractions } from "@/modules/crm";
+import { listInteractions } from "@/modules/crm";
 import {
   type Actor,
   type ActorPermission,
@@ -11,44 +11,34 @@ import {
   requireAdminActor,
 } from "@/modules/identity";
 import {
-  assemblyStatusFor,
-  attendedRequired,
-  balanceFor,
-  requiredTotal,
-} from "@/modules/participation";
-import {
-  type CurrentMembership,
-  getCurrentMembership,
+  type CurrentCommittees,
+  getCurrentCommittees,
   getPerson360,
   listAllCommittees,
   listPersonTags,
   type Person360,
 } from "@/modules/people";
-import { listTeamParticipations } from "@/modules/permanence";
-import { TeamParticipations } from "@/modules/permanence/components/TeamParticipations";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { listAllTerms, type TermRow } from "@/modules/terms";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { ActivePanel } from "./_ui/ActivePanel";
 import { CommunicationsTab } from "./_ui/CommunicationsTab";
-import { PersonalDataTab } from "./_ui/DetailsTab";
 import { FormsTab } from "./_ui/FormsTab";
 import { MembershipTab } from "./_ui/MembershipTab";
 import { ParticipationTab } from "./_ui/ParticipationTab";
 import { PermanenceTab } from "./_ui/PermanenceTab";
+import { PersonalDataTab } from "./_ui/PersonalDataTab";
 import { PersonHeader } from "./_ui/PersonHeader";
 import { PersonTabs } from "./_ui/PersonTabs";
 import { fullName, personHref } from "./_ui/person";
-import { MAIN_KINDS, TABS, type Tab, TIMELINE_FILTERS, tabLabels } from "./_ui/person-tabs";
+import { TABS, type Tab, tabLabels } from "./_ui/person-tabs";
 import { RequestsTab } from "./_ui/RequestsTab";
-import { RecentActivity, SummaryTab, TimelineTab } from "./_ui/Tabs";
+import { SummaryTab } from "./_ui/SummaryTab";
 import { TasksTab } from "./_ui/TasksTab";
+import { MAIN_KINDS, TIMELINE_FILTERS, TimelineTab } from "./_ui/TimelineTab";
 
 // Persona 360 (02-crm.md, ADR-034): UI a medida con pestañas por URL y acciones en panel lateral.
-
-/** Cuántas entradas de la línea muestra la ficha como actividad reciente. */
-const RECENT_ACTIVITY = 8;
 
 export async function generateMetadata({
   params,
@@ -75,8 +65,8 @@ export default async function PersonPage({
   if (action === "anonimizar") {
     requireStepUp(actor, personHref(id, tab, { accion: action }));
   }
-  const [currentMembership, permissions, committees, terms, tags, policy] = await Promise.all([
-    getCurrentMembership(id),
+  const [currentCommittees, permissions, committees, terms, tags, policy] = await Promise.all([
+    getCurrentCommittees(id),
     listPermissionsFor(id),
     listAllCommittees(),
     listAllTerms(),
@@ -89,7 +79,7 @@ export default async function PersonPage({
     search,
     actor,
     data,
-    currentMembership,
+    currentCommittees,
     permissions,
     committeeNames,
     terms,
@@ -100,7 +90,7 @@ export default async function PersonPage({
     <div className="flex flex-col gap-8">
       <PersonHeader
         data={data}
-        currentMembership={currentMembership}
+        currentCommittees={currentCommittees}
         permissions={permissions}
         committeeNames={committeeNames}
         tags={tags}
@@ -114,7 +104,7 @@ export default async function PersonPage({
           action={action}
           frame={{ personId: id, closeHref: personHref(id, tab), error }}
           data={data}
-          currentMembership={currentMembership}
+          currentCommittees={currentCommittees}
           terms={terms}
           term={requestedTerm(terms, search)}
           tags={tags}
@@ -140,7 +130,7 @@ type PersonView = {
   search: SearchParams;
   actor: Actor;
   data: Person360;
-  currentMembership: CurrentMembership;
+  currentCommittees: CurrentCommittees;
   permissions: ActorPermission[];
   committeeNames: Map<string, string>;
   terms: TermRow[];
@@ -148,11 +138,19 @@ type PersonView = {
 };
 
 async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
-  const { search, actor, data, currentMembership, terms } = view;
+  const { search, actor, data, currentCommittees, terms } = view;
   const personId = data.person.id;
   switch (tab) {
     case "resumen":
-      return summary(view);
+      return (
+        <SummaryTab
+          data={data}
+          term={currentCommittees.term}
+          permissions={view.permissions}
+          committeeNames={view.committeeNames}
+          actorId={actor.personId}
+        />
+      );
     case "participacion":
       return (
         <ParticipationTab
@@ -164,7 +162,7 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       return (
         <PermanenceTab
           personId={personId}
-          termId={(requestedTerm(terms, search) ?? currentMembership.term)?.id ?? null}
+          termId={(requestedTerm(terms, search) ?? currentCommittees.term)?.id ?? null}
           terms={terms}
           action={single(search.accion)}
           error={single(search.error)}
@@ -189,7 +187,7 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       );
     }
     case "membresia":
-      return <MembershipTab data={data} currentMembership={currentMembership} />;
+      return <MembershipTab data={data} currentCommittees={currentCommittees} />;
     case "comunicaciones":
       return <CommunicationsTab data={data} viewerId={actor.personId} />;
     case "tareas":
@@ -197,58 +195,4 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
     case "datos":
       return <PersonalDataTab data={data} policyReady={view.policyReady} />;
   }
-}
-
-/** La ficha abre con la actividad reciente y, al lado, las propiedades (ADR-169). */
-async function summary({
-  actor,
-  data,
-  currentMembership: { term },
-  permissions,
-  committeeNames,
-}: PersonView) {
-  const personId = data.person.id;
-  const [interactions, openTasks, lastContact, balance, assemblies, teams] = await Promise.all([
-    listInteractions(personId, "ALL"),
-    countOpenTasksFor(personId),
-    latestContact(personId),
-    term && balanceFor(personId, term.id),
-    term && assemblyStatusFor(personId, term),
-    term && listTeamParticipations([personId], term.id),
-  ]);
-  const [activityTitle, propertiesTitle] = tList("T-4917");
-  return (
-    <div className="persona-ficha">
-      <div className="flex min-w-0 flex-col gap-6">
-        {term ? <TeamParticipations items={teams?.get(personId) ?? []} term={term.code} /> : null}
-        <section aria-labelledby="ficha-actividad" className="flex flex-col gap-3">
-          <h2 id="ficha-actividad" className="text-titulo-md">
-            {activityTitle}
-          </h2>
-          <RecentActivity
-            personId={personId}
-            interactions={interactions.slice(0, RECENT_ACTIVITY)}
-            actorId={actor.personId}
-          />
-        </section>
-      </div>
-      <aside aria-label={propertiesTitle} className="persona-ficha-propiedades">
-        <SummaryTab
-          data={data}
-          permissions={permissions}
-          committeeNames={committeeNames}
-          lastContact={lastContact}
-          openTasks={openTasks}
-          balance={balance}
-          assemblies={
-            assemblies &&
-            t("T-670", {
-              n: attendedRequired(assemblies.requirement, assemblies.compliance),
-              total: requiredTotal(assemblies.requirement),
-            })
-          }
-        />
-      </aside>
-    </div>
-  );
 }
