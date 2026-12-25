@@ -98,7 +98,7 @@ export async function applyTemplateAction(formData: FormData): Promise<void> {
 
 export async function lockTableAction(formData: FormData): Promise<void> {
   await changeTable(formData, (actor, ref) =>
-    setTableLockAs(actor, ref, formText(formData, "locked") === "1"),
+    setTableLockAs(actor, ref, { locked: formText(formData, "locked") === "1" }),
   );
 }
 

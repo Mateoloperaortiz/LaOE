@@ -464,8 +464,8 @@ export async function applyTemplateAs(actor: Actor, ref: TableRef, editor: Edito
   return runCommand(actor, (ctx) => applyTemplate(ctx, ref, { ...context, assembliesForCredit }));
 }
 
-export function setTableLockAs(actor: Actor, ref: TableRef, locked: boolean) {
-  return runCommand(actor, (ctx) => setTableLock(ctx, ref, { locked }));
+export function setTableLockAs(actor: Actor, ref: TableRef, lock: { locked: boolean }) {
+  return runCommand(actor, (ctx) => setTableLock(ctx, ref, lock));
 }
 
 export function commentTableAs(actor: Actor, ref: TableRef, comment: string) {

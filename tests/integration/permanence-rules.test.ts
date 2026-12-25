@@ -113,7 +113,7 @@ describe("reglas de permanencia", () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3");
     const ref = { termId, scope: "COMMITTEE" as const, committeeId };
-    await setTableLockAs(admin, ref, true);
+    await setTableLockAs(admin, ref, { locked: true });
     await commentTableAs(admin, ref, "Falta el evento 2");
     const locked = await getTableView(ref);
     expect(locked.lockedAt).not.toBeNull();
@@ -122,7 +122,7 @@ describe("reglas de permanencia", () => {
       createRuleAs(admin, ref, manual("reuniones"), { bypassLock: false }),
     ).rejects.toThrow(t("T-731", { comité: committeeId }));
     const { id } = await createRuleAs(admin, ref, manual("reuniones"), { bypassLock: true });
-    await setTableLockAs(admin, ref, false);
+    await setTableLockAs(admin, ref, { locked: false });
     expect((await getTableView(ref)).lockedAt).toBeNull();
     const personId = await seedMember("l@eafit.edu.co");
     await seedLeaderScore(termId, id, personId, 5);
