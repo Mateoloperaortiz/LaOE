@@ -245,7 +245,7 @@ function GamesSection({ section, open, width }: { section: Section; open: Open; 
               opacity: pressed ? 0.72 : 1,
             })}
           >
-            <GamePreview slug={row.href?.split("/").at(-1) ?? ""} tablet />
+            <GamePreview href={row.href} tablet />
             <View style={{ flex: 1, gap: 6 }}>
               <Label kind="section" style={{ fontSize: 19 }}>
                 {row.title}

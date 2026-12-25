@@ -114,7 +114,14 @@ function BoardTiles({ slug, tablet }: { slug: string; tablet: boolean }) {
   });
 }
 
-export function GamePreview({ slug, tablet = false }: { slug: string; tablet?: boolean }) {
+export function GamePreview({
+  href,
+  tablet = false,
+}: {
+  href: string | undefined;
+  tablet?: boolean;
+}) {
+  const slug = href?.split("/").at(-1) ?? "";
   return (
     <Svg
       width={tablet ? 80 : 64}
@@ -238,7 +245,7 @@ export function GameRow({ row, open }: GameProps) {
         paddingVertical: 14,
       }}
     >
-      <GamePreview slug={row.href?.split("/").at(-1) ?? ""} />
+      <GamePreview href={row.href} />
       <View style={{ flex: 1, gap: 5 }}>
         <Label kind="section">{row.title}</Label>
         {row.detail && <Label kind="secondary">{row.detail}</Label>}
