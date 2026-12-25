@@ -69,15 +69,12 @@ export function useTiles(onSessionExpired: () => void) {
       (result) => {
         clearGame("2048");
         setLive(null);
-        c.setDay(
-          (day) =>
-            day && {
-              ...day,
-              open: null,
-              best: result.ok ? Math.max(day.best, result.run.score) : day.best,
-              credited: result.ok && result.run.points > 0 ? result.run : day.credited,
-            },
-        );
+        c.updateDay((day) => ({
+          ...day,
+          open: null,
+          best: result.ok ? Math.max(day.best, result.run.score) : day.best,
+          credited: result.ok && result.run.points > 0 ? result.run : day.credited,
+        }));
         if (result.ok) setFinished(result.run);
         else c.setMessage(t(tilesError[result.reason]));
       },
@@ -90,7 +87,7 @@ export function useTiles(onSessionExpired: () => void) {
         return;
       }
       setFinished(null);
-      c.setDay((day) => day && { ...day, open: result.run });
+      c.updateDay((day) => ({ ...day, open: result.run }));
       if (result.run.rulesVersion === GAME2048_RULES_VERSION) {
         setLive({
           run: result.run,

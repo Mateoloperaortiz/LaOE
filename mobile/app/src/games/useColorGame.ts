@@ -100,16 +100,13 @@ export function useColorGame(onSessionExpired: () => void) {
       const next = result.run;
       const finished = next.status === "FINISHED";
       setDone(finished ? next : null);
-      c.setDay(
-        (day) =>
-          day && {
-            ...day,
-            serverNow: result.serverNow,
-            open: finished ? null : next,
-            best: finished ? Math.max(day.best, next.average ?? 0) : day.best,
-            credited: finished && next.points > 0 ? next : day.credited,
-          },
-      );
+      c.updateDay((day) => ({
+        ...day,
+        serverNow: result.serverNow,
+        open: finished ? null : next,
+        best: finished ? Math.max(day.best, next.average ?? 0) : day.best,
+        credited: finished && next.points > 0 ? next : day.credited,
+      }));
       if (!next.target && next.watchUntil && next.results.length < next.round)
         c.setMessage(t("T-3547"));
     });

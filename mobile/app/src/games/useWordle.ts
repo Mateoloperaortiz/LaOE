@@ -26,7 +26,7 @@ export function useWordle(onSessionExpired: () => void) {
   function apply(result: WordleResult) {
     if (result.game) {
       const next = result.game;
-      c.setDay((previous) => previous && { ...previous, game: next });
+      c.updateDay((day) => ({ ...day, game: next }));
     }
     if (!result.ok) c.setMessage(t(wordleError[result.reason]));
   }

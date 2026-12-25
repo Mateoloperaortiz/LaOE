@@ -123,9 +123,11 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
         if (alive.current) setBusy(false);
       });
   }
+  const updateDay = (change: (day: GameDays[G]) => GameDays[G]) =>
+    setDay((previous) => previous && change(previous));
   return {
     day,
-    setDay,
+    updateDay,
     busy,
     locked: busy || !!retry,
     loading,

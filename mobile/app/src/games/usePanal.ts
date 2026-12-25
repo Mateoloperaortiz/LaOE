@@ -36,7 +36,7 @@ export function usePanal(onSessionExpired: () => void) {
   function apply(result: PanalResult, word?: string) {
     if (result.game) {
       const next = result.game;
-      c.setDay((previous) => previous && { ...previous, game: next });
+      c.updateDay((day) => ({ ...day, game: next }));
     }
     if (!result.ok) {
       c.setMessage(t(panalError[result.reason]));
