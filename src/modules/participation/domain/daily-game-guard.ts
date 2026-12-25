@@ -1,7 +1,6 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
-import type { Actor, CommandContext, Executor } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, readSnapshot } from "@/db/tx";
 import { canParticipate, getMembershipRef } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
@@ -67,14 +66,6 @@ interface TodayInGame {
     termId: string | null;
     availability: "NOT_ELIGIBLE" | "NO_TERM" | "TERM_CLOSED" | "AVAILABLE";
   };
-}
-
-/** Varias lecturas sobre el mismo snapshot, aunque otro dispositivo termine la partida al leer. */
-export function readSnapshot<T>(read: (db: Executor) => Promise<T>): Promise<T> {
-  return getDb().transaction(read, {
-    isolationLevel: "repeatable read",
-    accessMode: "read only",
-  });
 }
 
 /** Lectura de la pantalla de hoy, sin crear partidas. */

@@ -2,7 +2,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { writtenRow } from "@/db/rows";
-import { type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type CommandContext, type Executor, readSnapshot, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { panalCheckpointReached, panalCompleted } from "@/domain-events/participation";
 import { t } from "@/shared/copy";
@@ -22,7 +22,6 @@ import {
   type DailyGameRules,
   lockDailyGame,
   type MemberActor,
-  readSnapshot,
   readToday,
   refusalToContinue,
   startDailyGame,

@@ -1,8 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
 import { requireFound, writtenRow } from "@/db/rows";
-import type { CommandContext, Executor } from "@/db/tx";
+import { type CommandContext, type Executor, readSnapshot } from "@/db/tx";
 import { getPresenceMembershipHistory, listMembershipPersonIds } from "@/modules/people";
 import { requireConfigIn } from "@/modules/system";
 import { getTerm, lockOpenTermPoints } from "@/modules/terms";
@@ -99,24 +98,21 @@ async function readPresenceStreak(
 export async function getPresenceStreak(personId: string, termId: string): Promise<PresenceStreak> {
   const launch = await getGamificationLaunch();
   const launchedAt = launch.launchedAt ? new Date(launch.launchedAt) : null;
-  return getDb().transaction(
-    async (exec) => {
-      const term = requireFound(await getTerm(termId, exec));
-      if (term.pointsClosedAt) {
-        const [standing] = await exec
-          .select({ stats: termStanding.stats })
-          .from(termStanding)
-          .where(eq(termStanding.termId, termId));
-        const frozen = presenceStandingStats.parse(standing?.stats ?? {});
-        return (
-          frozen.presenceRecognitions?.find((row) => row.personId === personId)?.recognition ??
-          unavailableRecognition(term.pointsClosedAt)
-        );
-      }
-      return readPresenceStreak(exec, personId, termId, launchedAt, new Date());
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return readSnapshot(async (exec) => {
+    const term = requireFound(await getTerm(termId, exec));
+    if (term.pointsClosedAt) {
+      const [standing] = await exec
+        .select({ stats: termStanding.stats })
+        .from(termStanding)
+        .where(eq(termStanding.termId, termId));
+      const frozen = presenceStandingStats.parse(standing?.stats ?? {});
+      return (
+        frozen.presenceRecognitions?.find((row) => row.personId === personId)?.recognition ??
+        unavailableRecognition(term.pointsClosedAt)
+      );
+    }
+    return readPresenceStreak(exec, personId, termId, launchedAt, new Date());
+  });
 }
 
 interface WeekHistory {

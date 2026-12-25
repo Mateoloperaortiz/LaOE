@@ -69,6 +69,14 @@ export async function enqueueEvent(
   });
 }
 
+/** Varias lecturas sobre la misma foto de la base, aunque otra conexión escriba en el medio. */
+export function readSnapshot<T>(read: (tx: Tx) => Promise<T>): Promise<T> {
+  return getDb().transaction(read, {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
 export async function runCommand<T>(
   actor: Actor,
   command: (ctx: CommandContext) => Promise<T>,

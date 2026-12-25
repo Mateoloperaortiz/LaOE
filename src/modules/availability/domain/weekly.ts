@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, runCommand } from "@/db/tx";
+import { type Actor, readSnapshot, runCommand } from "@/db/tx";
 import { listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -30,49 +30,46 @@ export async function getAvailabilityAs(
   actor: Actor,
   selection: { group?: Pick<AvailabilityGroup, "type" | "id"> } = {},
 ) {
-  return getDb().transaction(
-    async (tx) => {
-      const { member, term } = await availabilityContext(tx, actor);
-      const [own] = term
+  return readSnapshot(async (tx) => {
+    const { member, term } = await availabilityContext(tx, actor);
+    const [own] = term
+      ? await tx
+          .select()
+          .from(weeklyAvailability)
+          .where(
+            and(
+              eq(weeklyAvailability.personId, member.personId),
+              eq(weeklyAvailability.termId, term.id),
+            ),
+          )
+      : [];
+    const groups = term ? await availabilityGroups(tx, member.personId, term.id) : [];
+    const selected = selection.group ? requireAvailabilityGroup(groups, selection.group) : null;
+    const people = selected ? await listAvailabilityPeople(tx, selected.personIds) : [];
+    const responses =
+      selected && term && people.length > 0
         ? await tx
-            .select()
+            .select({ personId: weeklyAvailability.personId, slots: weeklyAvailability.slots })
             .from(weeklyAvailability)
             .where(
               and(
-                eq(weeklyAvailability.personId, member.personId),
                 eq(weeklyAvailability.termId, term.id),
+                inArray(
+                  weeklyAvailability.personId,
+                  people.map((person) => person.personId),
+                ),
               ),
             )
         : [];
-      const groups = term ? await availabilityGroups(tx, member.personId, term.id) : [];
-      const selected = selection.group ? requireAvailabilityGroup(groups, selection.group) : null;
-      const people = selected ? await listAvailabilityPeople(tx, selected.personIds) : [];
-      const responses =
-        selected && term && people.length > 0
-          ? await tx
-              .select({ personId: weeklyAvailability.personId, slots: weeklyAvailability.slots })
-              .from(weeklyAvailability)
-              .where(
-                and(
-                  eq(weeklyAvailability.termId, term.id),
-                  inArray(
-                    weeklyAvailability.personId,
-                    people.map((person) => person.personId),
-                  ),
-                ),
-              )
-          : [];
-      return {
-        term: term ? { id: term.id, code: term.code, endsOn: term.endsOn } : null,
-        own: own ?? null,
-        groups: groups.map(({ personIds: _personIds, ...group }) => group),
-        comparison: selected ? compareAvailability(people, responses, WEEK_SLOTS) : null,
-        polls: selected && term ? await listMeetingPolls(tx, term.id, selected) : [],
-        canCreate: member.status !== "ON_LEAVE",
-      };
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+    return {
+      term: term ? { id: term.id, code: term.code, endsOn: term.endsOn } : null,
+      own: own ?? null,
+      groups: groups.map(({ personIds: _personIds, ...group }) => group),
+      comparison: selected ? compareAvailability(people, responses, WEEK_SLOTS) : null,
+      polls: selected && term ? await listMeetingPolls(tx, term.id, selected) : [],
+      canCreate: member.status !== "ON_LEAVE",
+    };
+  });
 }
 
 export async function saveAvailabilityAs(actor: Actor, input: unknown) {
