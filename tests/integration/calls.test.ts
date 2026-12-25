@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   applyToCallAs,
   decideEntryAs,
@@ -33,7 +34,6 @@ import { truncateAll } from "./db";
 // estén en el grupo, orden de llegada con cupo bajo concurrencia y lista de espera, selección
 // manual, respuesta con formulario y la pertenencia al grupo al drenar.
 
-const admin = { personId: null, ip: null };
 /** Lo que compone la capa de la app: crm pregunta y permanence responde (ADR-116). */
 const admission = { joinBlocker: groupJoinBlocker };
 const notInGroup = { inGroup: false, ...admission };
@@ -95,10 +95,17 @@ describe("convocatorias internas", () => {
     const accepted = entries.find((entry) => entry.status === "ACCEPTED");
     if (!waiting || !accepted) throw new Error("entries");
     await expect(
-      decideEntryAs(admin, callId, waiting.id, "ACCEPTED", undefined, admission),
+      decideEntryAs(SYSTEM_ACTOR, callId, waiting.id, "ACCEPTED", undefined, admission),
     ).rejects.toThrow(t("T-1024"));
-    await decideEntryAs(admin, callId, accepted.id, "REJECTED", "No cumple el horario", admission);
-    await decideEntryAs(admin, callId, waiting.id, "ACCEPTED", undefined, admission);
+    await decideEntryAs(
+      SYSTEM_ACTOR,
+      callId,
+      accepted.id,
+      "REJECTED",
+      "No cumple el horario",
+      admission,
+    );
+    await decideEntryAs(SYSTEM_ACTOR, callId, waiting.id, "ACCEPTED", undefined, admission);
     expect((await getCall(callId))?.accepted).toBe(3);
     expect((await listCallEntries(callId)).find((entry) => entry.id === accepted.id)?.note).toBe(
       "No cumple el horario",
@@ -127,7 +134,7 @@ describe("convocatorias internas", () => {
     ).toHaveLength(1);
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).toEqual([]);
-    await decideEntryAs(admin, callId, entry?.id ?? "", "ACCEPTED", undefined, admission);
+    await decideEntryAs(SYSTEM_ACTOR, callId, entry?.id ?? "", "ACCEPTED", undefined, admission);
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).toEqual([groupId]);
     const [membershipRow] = await getDb()
@@ -162,12 +169,12 @@ describe("convocatorias internas", () => {
     const entryB = await seedCallEntry(callB, personId, "APPLIED");
     // Operar la convocatoria A no alcanza para decidir una inscripción de B (ADR-072).
     await expect(
-      decideEntryAs(admin, callA, entryB, "ACCEPTED", undefined, admission),
+      decideEntryAs(SYSTEM_ACTOR, callA, entryB, "ACCEPTED", undefined, admission),
     ).rejects.toThrow(t("T-032"));
     await drainOutbox();
     expect((await listCallEntries(callB)).map((entry) => entry.status)).toEqual(["APPLIED"]);
     expect(await listGroupIdsOf(personId)).toEqual([]);
-    await decideEntryAs(admin, callB, entryB, "ACCEPTED", undefined, admission);
+    await decideEntryAs(SYSTEM_ACTOR, callB, entryB, "ACCEPTED", undefined, admission);
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).toEqual([groupB]);
   });

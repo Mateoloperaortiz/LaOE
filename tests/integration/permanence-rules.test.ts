@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   applyTemplateAs,
   commentTableAs,
@@ -32,8 +33,6 @@ import { truncateAll } from "./db";
 // sobre tabla vacía, referencia, borrado restringido, recompute encolado una vez y edición acotada
 // a la tabla autorizada (ADR-072).
 
-const admin = { personId: null, ip: null };
-
 function manual(key: string, weight = 10) {
   return ruleInputSchema.parse({ key, label: key, weight, computation: "MANUAL", params: {} });
 }
@@ -45,16 +44,18 @@ describe("reglas de permanencia", () => {
   it("crea, edita y borra criterios con clave única y encola un solo recompute", async () => {
     const termId = await seedTerm();
     const ref = { termId, scope: "GENERAL" as const, committeeId: null };
-    const { id } = await createRuleAs(admin, ref, manual("integraciones"), { bypassLock: true });
+    const { id } = await createRuleAs(SYSTEM_ACTOR, ref, manual("integraciones"), {
+      bypassLock: true,
+    });
     await expect(
-      createRuleAs(admin, ref, manual("integraciones"), { bypassLock: true }),
+      createRuleAs(SYSTEM_ACTOR, ref, manual("integraciones"), { bypassLock: true }),
     ).rejects.toThrow(t("T-729"));
-    await updateRuleAs(admin, ref, id, manual("integraciones", 12), { bypassLock: true });
+    await updateRuleAs(SYSTEM_ACTOR, ref, id, manual("integraciones", 12), { bypassLock: true });
     const view = await getTableView(ref);
     expect(view.rules.map((rule) => [rule.key, rule.weight])).toEqual([["integraciones", 12]]);
     expect(view.sums).toEqual({ veterans: 12, newcomers: 12 });
     expect(await pendingEvents("permanence.recompute", `permanence:${termId}:*`)).toHaveLength(1);
-    await deleteRuleAs(admin, ref, id, { bypassLock: true });
+    await deleteRuleAs(SYSTEM_ACTOR, ref, id, { bypassLock: true });
     expect((await getTableView(ref)).rules).toEqual([]);
   });
 
@@ -74,14 +75,14 @@ describe("reglas de permanencia", () => {
     await seedLeaderScore(termId, foreign, personId, 5);
     for (const id of [foreign, general, old]) {
       for (const editor of [{ bypassLock: false }, { bypassLock: true }]) {
-        await expect(updateRuleAs(admin, ref, id, manual("cambiada", 1), editor)).rejects.toThrow(
-          t("T-032"),
-        );
-        await expect(deleteRuleAs(admin, ref, id, editor)).rejects.toThrow(t("T-032"));
+        await expect(
+          updateRuleAs(SYSTEM_ACTOR, ref, id, manual("cambiada", 1), editor),
+        ).rejects.toThrow(t("T-032"));
+        await expect(deleteRuleAs(SYSTEM_ACTOR, ref, id, editor)).rejects.toThrow(t("T-032"));
       }
     }
     await expect(
-      updateRuleAs(admin, generalRef, own, manual("cambiada", 1), { bypassLock: true }),
+      updateRuleAs(SYSTEM_ACTOR, generalRef, own, manual("cambiada", 1), { bypassLock: true }),
     ).rejects.toThrow(t("T-032"));
     expect(await pendingEvents("permanence.recompute", `permanence:${termId}:*`)).toHaveLength(0);
     const weights = async (tableRef: Parameters<typeof getTableView>[0]) =>
@@ -94,9 +95,9 @@ describe("reglas de permanencia", () => {
       ["reuniones", 30],
     ]);
     // El propio sí: se edita, se borra y la auditoría del borrado guarda su tabla.
-    await updateRuleAs(admin, ref, own, manual("reuniones", 14), { bypassLock: false });
+    await updateRuleAs(SYSTEM_ACTOR, ref, own, manual("reuniones", 14), { bypassLock: false });
     expect(await weights(ref)).toEqual([["reuniones", 14]]);
-    await deleteRuleAs(admin, ref, own, { bypassLock: false });
+    await deleteRuleAs(SYSTEM_ACTOR, ref, own, { bypassLock: false });
     expect(await weights(ref)).toEqual([]);
     const [deleted] = await auditRows("permanence-rule.deleted", own);
     expect(deleted?.before).toEqual({
@@ -112,22 +113,27 @@ describe("reglas de permanencia", () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3");
     const ref = { termId, scope: "COMMITTEE" as const, committeeId };
-    await setTableLockAs(admin, ref, { locked: true });
-    await commentTableAs(admin, ref, "Falta el evento 2");
+    await setTableLockAs(SYSTEM_ACTOR, ref, { locked: true });
+    await commentTableAs(SYSTEM_ACTOR, ref, "Falta el evento 2");
     const locked = await getTableView(ref);
     expect(locked.lockedAt).not.toBeNull();
     expect(locked.comment).toBe("Falta el evento 2");
     await expect(
-      createRuleAs(admin, ref, manual("reuniones"), { bypassLock: false }),
+      createRuleAs(SYSTEM_ACTOR, ref, manual("reuniones"), { bypassLock: false }),
     ).rejects.toThrow(t("T-731", { comité: committeeId }));
-    const { id } = await createRuleAs(admin, ref, manual("reuniones"), { bypassLock: true });
-    await setTableLockAs(admin, ref, { locked: false });
+    const { id } = await createRuleAs(SYSTEM_ACTOR, ref, manual("reuniones"), { bypassLock: true });
+    await setTableLockAs(SYSTEM_ACTOR, ref, { locked: false });
     expect((await getTableView(ref)).lockedAt).toBeNull();
     const personId = await seedMember("l@eafit.edu.co");
     await seedLeaderScore(termId, id, personId, 5);
-    await expect(deleteRuleAs(admin, ref, id, { bypassLock: false })).rejects.toThrow(t("T-732"));
+    await expect(deleteRuleAs(SYSTEM_ACTOR, ref, id, { bypassLock: false })).rejects.toThrow(
+      t("T-732"),
+    );
     expect(
-      await lockAllCommitteeTablesAs(admin, termId, [committeeId, await seedCommittee("pixel")]),
+      await lockAllCommitteeTablesAs(SYSTEM_ACTOR, termId, [
+        committeeId,
+        await seedCommittee("pixel"),
+      ]),
     ).toBe(2);
     expect((await listTableViews(termId)).filter((view) => view.lockedAt !== null)).toHaveLength(2);
   });
@@ -136,23 +142,23 @@ describe("reglas de permanencia", () => {
     const previous = await seedTerm("2026-1");
     const termId = await seedTerm("2026-2");
     const ref = { termId, scope: "GENERAL" as const, committeeId: null };
-    await expect(copyFromPreviousTermAs(admin, ref, { bypassLock: true })).rejects.toThrow(
+    await expect(copyFromPreviousTermAs(SYSTEM_ACTOR, ref, { bypassLock: true })).rejects.toThrow(
       t("T-734"),
     );
     await seedRule(previous, "integraciones", { weight: 10 });
     await seedRule(previous, "asambleas", { weight: 10, sortOrder: 1 });
-    expect(await copyFromPreviousTermAs(admin, ref, { bypassLock: true })).toBe(2);
+    expect(await copyFromPreviousTermAs(SYSTEM_ACTOR, ref, { bypassLock: true })).toBe(2);
     expect((await getTableView(ref)).rules.map((rule) => rule.key)).toEqual([
       "integraciones",
       "asambleas",
     ]);
-    await expect(copyFromPreviousTermAs(admin, ref, { bypassLock: true })).rejects.toThrow(
+    await expect(copyFromPreviousTermAs(SYSTEM_ACTOR, ref, { bypassLock: true })).rejects.toThrow(
       t("T-733"),
     );
     const committeeId = await seedCommittee("a3");
     const committeeRef = { termId, scope: "COMMITTEE" as const, committeeId };
-    expect(await applyTemplateAs(admin, committeeRef, { bypassLock: true })).toBe(3);
-    await expect(applyTemplateAs(admin, committeeRef, { bypassLock: true })).rejects.toThrow(
+    expect(await applyTemplateAs(SYSTEM_ACTOR, committeeRef, { bypassLock: true })).toBe(3);
+    await expect(applyTemplateAs(SYSTEM_ACTOR, committeeRef, { bypassLock: true })).rejects.toThrow(
       t("T-733"),
     );
     const generalRef = {
@@ -160,7 +166,7 @@ describe("reglas de permanencia", () => {
       scope: "GENERAL" as const,
       committeeId: null,
     };
-    expect(await applyTemplateAs(admin, generalRef, { bypassLock: true })).toBe(9);
+    expect(await applyTemplateAs(SYSTEM_ACTOR, generalRef, { bypassLock: true })).toBe(9);
     expect((await getTableView(generalRef)).sums).toEqual({ veterans: 50, newcomers: 45 });
   });
 

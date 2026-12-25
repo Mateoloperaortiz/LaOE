@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
-import { runCommand } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { card, internalCallEntry, request } from "@/modules/crm/schema";
 import { editionRegistration } from "@/modules/forms/schema";
 import {
@@ -37,8 +37,6 @@ import {
 import { copyPattern } from "../helpers/copy";
 import { outboxRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
-
-const admin = { personId: null, ip: null };
 
 beforeEach(truncateAll);
 afterAll(closeDb);
@@ -110,7 +108,10 @@ describe("dar de alta", () => {
     const a3 = await seedCommittee("a3", "A3");
     const pixel = await seedCommittee("pixel", "PIXEL");
     const personId = await seedPerson("nueva@eafit.edu.co", { stage: "APPLICANT" });
-    const result = await admitPersonAs(admin, personId, { termId, committeeIds: [a3, pixel] });
+    const result = await admitPersonAs(SYSTEM_ACTOR, personId, {
+      termId,
+      committeeIds: [a3, pixel],
+    });
     expect(result.membershipId).toBeTruthy();
     const ref = await getMembershipRef(personId);
     expect(ref).toMatchObject({ status: "ACTIVE", firstTermId: termId });
@@ -135,26 +136,26 @@ describe("dar de alta", () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
     const member = await seedMember("activa@eafit.edu.co");
-    await expect(admitPersonAs(admin, member, { termId, committeeIds: [a3] })).rejects.toThrow(
-      copyPattern("T-986"),
-    );
+    await expect(
+      admitPersonAs(SYSTEM_ACTOR, member, { termId, committeeIds: [a3] }),
+    ).rejects.toThrow(copyPattern("T-986"));
     const external = await seedPerson("contacto@empresa.com", { kind: "EXTERNAL" });
-    await expect(admitPersonAs(admin, external, { termId, committeeIds: [a3] })).rejects.toThrow(
-      t("T-988"),
-    );
+    await expect(
+      admitPersonAs(SYSTEM_ACTOR, external, { termId, committeeIds: [a3] }),
+    ).rejects.toThrow(t("T-988"));
     const gmail = await seedPerson("alguien@gmail.com");
-    await expect(admitPersonAs(admin, gmail, { termId, committeeIds: [a3] })).rejects.toThrow(
-      t("T-987"),
-    );
+    await expect(
+      admitPersonAs(SYSTEM_ACTOR, gmail, { termId, committeeIds: [a3] }),
+    ).rejects.toThrow(t("T-987"));
     const retired = await seedMember("retirada@eafit.edu.co");
-    await endMembershipAs(admin, retired, {
+    await endMembershipAs(SYSTEM_ACTOR, retired, {
       endReason: "OTHER",
       memorialConsent: false,
       contactConsent: false,
     });
-    await expect(admitPersonAs(admin, retired, { termId, committeeIds: [a3] })).rejects.toThrow(
-      copyPattern("T-986"),
-    );
+    await expect(
+      admitPersonAs(SYSTEM_ACTOR, retired, { termId, committeeIds: [a3] }),
+    ).rejects.toThrow(copyPattern("T-986"));
     const memberships = await getDb().select().from(membership);
     expect(memberships).toHaveLength(2);
   });
@@ -162,7 +163,7 @@ describe("dar de alta", () => {
 
 describe("vínculo por correo y etiquetas aditivas", () => {
   it("crea la persona como prospecto con fuente FORM una sola vez y no toca a la existente", async () => {
-    const first = await runCommand(admin, (ctx) =>
+    const first = await runCommand(SYSTEM_ACTOR, (ctx) =>
       findOrCreatePersonFromForm(ctx, {
         email: "prospecto@gmail.com",
         firstName: "Lu",
@@ -173,7 +174,7 @@ describe("vínculo por correo y etiquetas aditivas", () => {
     );
     expect(first.created).toBe(true);
     expect(first.stage).toBe("PROSPECT");
-    const again = await runCommand(admin, (ctx) =>
+    const again = await runCommand(SYSTEM_ACTOR, (ctx) =>
       findOrCreatePersonFromForm(ctx, {
         email: "prospecto@gmail.com",
         firstName: "Otro",
@@ -189,7 +190,7 @@ describe("vínculo por correo y etiquetas aditivas", () => {
       program: "Diseño",
     });
     const memberId = await seedMember("miembro@eafit.edu.co");
-    const linked = await runCommand(admin, (ctx) =>
+    const linked = await runCommand(SYSTEM_ACTOR, (ctx) =>
       findOrCreatePersonFromForm(ctx, {
         email: "miembro@eafit.edu.co",
         firstName: "X",
@@ -204,8 +205,8 @@ describe("vínculo por correo y etiquetas aditivas", () => {
     const personId = await seedPerson("etiquetada@eafit.edu.co");
     const a = await seedTag("Convocatoria 2026-2");
     const b = await seedTag("Diseño");
-    await runCommand(admin, (ctx) => addPersonTags(ctx, personId, [a]));
-    const added = await runCommand(admin, (ctx) => addPersonTags(ctx, personId, [a, b]));
+    await runCommand(SYSTEM_ACTOR, (ctx) => addPersonTags(ctx, personId, [a]));
+    const added = await runCommand(SYSTEM_ACTOR, (ctx) => addPersonTags(ctx, personId, [a, b]));
     expect(added).toBe(1);
     expect(
       await getDb().select().from(personTag).where(eq(personTag.personId, personId)),
@@ -226,9 +227,9 @@ describe("término siguiente", () => {
     const termId = await seedTerm("2030-1");
     const current = await getTerm(termId);
     if (!current) throw new Error("term");
-    const first = await runCommand(admin, (ctx) => ensureNextTerm(ctx, current));
+    const first = await runCommand(SYSTEM_ACTOR, (ctx) => ensureNextTerm(ctx, current));
     expect(first).toMatchObject({ code: "2030-2", created: true });
-    const second = await runCommand(admin, (ctx) => ensureNextTerm(ctx, current));
+    const second = await runCommand(SYSTEM_ACTOR, (ctx) => ensureNextTerm(ctx, current));
     expect(second).toMatchObject({ id: first.id, created: false });
     expect(nextTermCode("2030-2")).toBe("2031-1");
     expect((await findTermByCode("2030-2"))?.id).toBe(first.id);

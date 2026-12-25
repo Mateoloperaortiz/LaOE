@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   APPROVERS,
   decideFinancialApprovalAs,
@@ -89,7 +90,6 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
 });
 
 const year = Number(E2E_CALENDAR.day.slice(0, 4));
-const operator = { personId: null, ip: null };
 const vpLabel = tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE;
 
 async function appointVp() {
@@ -103,18 +103,21 @@ async function openOrdinary(
   vpId: string,
   lines: { name: string; assigned: number }[],
 ) {
-  const { id } = await createBudgetAs(operator, {
+  const { id } = await createBudgetAs(SYSTEM_ACTOR, {
     committeeId,
     year,
     submittedOn: E2E_CALENDAR.day,
   });
-  await setBudgetLinesAs(operator, id, { lines });
-  await approveBudgetAs(operator, id, { approver: "STUDENT_DEVELOPMENT", on: E2E_CALENDAR.day });
-  const ordinary = await requestBudgetApprovalAs(operator, id, { committeeId });
+  await setBudgetLinesAs(SYSTEM_ACTOR, id, { lines });
+  await approveBudgetAs(SYSTEM_ACTOR, id, {
+    approver: "STUDENT_DEVELOPMENT",
+    on: E2E_CALENDAR.day,
+  });
+  const ordinary = await requestBudgetApprovalAs(SYSTEM_ACTOR, id, { committeeId });
   await decideFinancialApprovalAs({ personId: vpId, ip: null }, ordinary.id, {
     decision: "APPROVED",
   });
-  await openBudgetAs(operator, id);
+  await openBudgetAs(SYSTEM_ACTOR, id);
   return id;
 }
 async function approveFromDesk(vp: Page, origin: string, name: string) {
@@ -176,14 +179,14 @@ test("el presupuesto extraordinario recibe el aval de la VP y la aprobación de 
 }) => {
   await appointVp();
   const committeeId = await seedCommittee("musica-finanzas", "Música");
-  const { id } = await createBudgetAs(operator, {
+  const { id } = await createBudgetAs(SYSTEM_ACTOR, {
     committeeId,
     year,
     kind: "EXTRAORDINARY",
     title: "Función adicional",
     submittedOn: E2E_CALENDAR.day,
   });
-  await setBudgetLinesAs(operator, id, { lines: [{ name: "Escenario", assigned: 800 }] });
+  await setBudgetLinesAs(SYSTEM_ACTOR, id, { lines: [{ name: "Escenario", assigned: 800 }] });
   await page.goto(`/admin/presupuestos/${id}`);
   const [heading, ask] = tList("T-5159");
   await page.getByRole("button", { name: ask, exact: true }).click();
@@ -209,11 +212,15 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   const committeeId = await seedCommittee("teatro-compras", "Teatro de compras");
   const scope = { committeeId };
   const id = await openOrdinary(committeeId, vp.id, [{ name: "Logística", assigned: 1000 }]);
-  await submitPrerequestAs(operator, { budgetId: id, month: E2E_CALENDAR.day.slice(0, 7) }, scope);
+  await submitPrerequestAs(
+    SYSTEM_ACTOR,
+    { budgetId: id, month: E2E_CALENDAR.day.slice(0, 7) },
+    scope,
+  );
   const [line] = (await getBudgetSummary(id))?.rawLines ?? [];
   if (!line) throw new Error("Falta el rubro");
   const purchase = await requestPurchaseAs(
-    operator,
+    SYSTEM_ACTOR,
     {
       budgetId: id,
       lineId: line.id,
@@ -292,12 +299,12 @@ test("ADMIN prepara el presupuesto ordinario y la VP Financiera decide su aval; 
 }) => {
   const vp = await appointVp();
   const committeeId = await seedCommittee("danza-finanzas", "Danza financiera");
-  const { id } = await createBudgetAs(operator, {
+  const { id } = await createBudgetAs(SYSTEM_ACTOR, {
     committeeId,
     year,
     submittedOn: E2E_CALENDAR.day,
   });
-  await setBudgetLinesAs(operator, id, { lines: [{ name: "Vestuario", assigned: 700 }] });
+  await setBudgetLinesAs(SYSTEM_ACTOR, id, { lines: [{ name: "Vestuario", assigned: 700 }] });
   await page.goto(`/admin/presupuestos/${id}`);
   // ADMIN solo anota Desarrollo Estudiantil: la aprobación de la VP no se registra aquí.
   const [register, open, close, , saveLines] = tList("T-2303");

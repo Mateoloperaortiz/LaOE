@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideEntryAs } from "@/modules/crm";
 import {
   addMembersAs,
@@ -38,7 +39,6 @@ import { truncateAll } from "./db";
 // tres caminos (a mano, por archivo y por una convocatoria aceptada), queda pendiente de una
 // evaluación nueva, y mientras está afuera no se le puede evaluar.
 
-const admin = { personId: null, ip: null };
 const asAdmin = { isAdmin: true };
 /** Cuántas veces se repite una carrera: una sola ronda puede caer en el orden que no la muestra. */
 const RACE_ROUNDS = 5;
@@ -64,13 +64,17 @@ describe("volver a un grupo de trabajo", () => {
   it("a mano: quien fue retirado vuelve a su misma pertenencia y aparece en la bandeja del evaluador", async () => {
     const termId = await seedTerm();
     const person = await seedMember("vuelve@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP_OE", name: "GAP OE VTG" });
-    await addMembersAs(admin, id, [person]);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "GAP_OE",
+      name: "GAP OE VTG",
+    });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
     const first = await memberOf(id, person);
-    await removeMemberAs(admin, id, person);
+    await removeMemberAs(SYSTEM_ACTOR, id, person);
     expect(await trayOf(termId, id)).toEqual([]);
 
-    const result = await addMembersAs(admin, id, [person]);
+    const result = await addMembersAs(SYSTEM_ACTOR, id, [person]);
 
     const back = await memberOf(id, person);
     expect(back).toMatchObject({ leftAt: null, evaluation: "PENDING" });
@@ -84,7 +88,7 @@ describe("volver a un grupo de trabajo", () => {
     expect(rows[0]).toMatchObject({ members: 1, pending: 1 });
     // Y su evaluación vuelve a contar: el evaluador la puede calificar.
     await evaluateAs(
-      admin,
+      SYSTEM_ACTOR,
       { groupId: id, personId: person, evaluation: "GOOD", note: "" },
       asAdmin,
     );
@@ -95,16 +99,20 @@ describe("volver a un grupo de trabajo", () => {
   it("quien vuelve queda pendiente de una evaluación nueva y la anterior queda en la auditoría", async () => {
     const termId = await seedTerm();
     const person = await seedMember("evaluada@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "BARRA_BRAVA", name: "Barra brava" });
-    await addMembersAs(admin, id, [person]);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "BARRA_BRAVA",
+      name: "Barra brava",
+    });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
     await evaluateAs(
-      admin,
+      SYSTEM_ACTOR,
       { groupId: id, personId: person, evaluation: "GOOD", note: "" },
       asAdmin,
     );
-    await removeMemberAs(admin, id, person);
+    await removeMemberAs(SYSTEM_ACTOR, id, person);
 
-    await addMembersAs(admin, id, [person]);
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
 
     expect(await memberOf(id, person)).toMatchObject({
       leftAt: null,
@@ -136,20 +144,24 @@ describe("volver a un grupo de trabajo", () => {
       await recomputeSnapshots(termId);
       return (await getSnapshot(person, termId))?.general.find((item) => item.key === "gap-oe");
     };
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP_OE", name: "GAP OE VTG" });
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "GAP_OE",
+      name: "GAP OE VTG",
+    });
     const good = { groupId: id, personId: person, evaluation: "GOOD" as const, note: "" };
     const counted = {
       achieved: 5,
       detail: { type: "GROUP_EVALUATED", goodCount: 1, pendingCount: 0 },
     };
-    await addMembersAs(admin, id, [person]);
-    await evaluateAs(admin, good, asAdmin);
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
+    await evaluateAs(SYSTEM_ACTOR, good, asAdmin);
     expect(await criterion()).toMatchObject(counted);
     // A quien salió ya evaluada el cómputo le sigue contando su evaluación.
-    await removeMemberAs(admin, id, person);
+    await removeMemberAs(SYSTEM_ACTOR, id, person);
     expect(await criterion()).toMatchObject(counted);
 
-    await addMembersAs(admin, id, [person]);
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
 
     // Volvió pendiente: la evaluación de antes ya no suma.
     expect(await criterion()).toMatchObject({
@@ -157,7 +169,7 @@ describe("volver a un grupo de trabajo", () => {
       detail: { goodCount: 0, pendingCount: 1, groups: [{ groupId: id, evaluation: "PENDING" }] },
     });
     // Y la nueva sí cuenta.
-    await evaluateAs(admin, good, asAdmin);
+    await evaluateAs(SYSTEM_ACTOR, good, asAdmin);
     expect(await criterion()).toMatchObject({
       ...counted,
       remaining: 0,
@@ -168,13 +180,17 @@ describe("volver a un grupo de trabajo", () => {
   it("por archivo: la vista previa la ofrece para agregar y al aplicar entra", async () => {
     const termId = await seedTerm();
     const person = await seedMember("archivo@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP", name: "GAP Días EAFIT" });
-    await addMembersAs(admin, id, [person]);
-    await removeMemberAs(admin, id, person);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "GAP",
+      name: "GAP Días EAFIT",
+    });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
+    await removeMemberAs(SYSTEM_ACTOR, id, person);
     const csv = "CORREO\narchivo@eafit.edu.co\n";
     expect(await previewMemberImport(id, csv)).toMatchObject({ add: 1, already: 0 });
 
-    const result = await applyMemberImportAs(admin, id, csv);
+    const result = await applyMemberImportAs(SYSTEM_ACTOR, id, csv);
 
     expect(await memberOf(id, person)).toMatchObject({ leftAt: null });
     expect(result).toMatchObject({ added: 1, add: 1, already: 0 });
@@ -183,15 +199,21 @@ describe("volver a un grupo de trabajo", () => {
   it("por archivo: quien entra por otro lado entre la vista previa y el clic sale como que ya estaba", async () => {
     const termId = await seedTerm();
     const person = await seedMember("cruce@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP", name: "GAP Días EAFIT" });
-    await addMembersAs(admin, id, [person]);
-    await removeMemberAs(admin, id, person);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "GAP",
+      name: "GAP Días EAFIT",
+    });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
+    await removeMemberAs(SYSTEM_ACTOR, id, person);
     const csv = "CORREO\ncruce@eafit.edu.co\n";
     // El alta a mano queda escrita y sin confirmar: la vista previa del archivo todavía la ofrece.
     const statuses = new Map([[person, { name: "", status: "ACTIVE" }]]);
-    const held = await holdCommand(admin, (ctx) => addMembers(ctx, id, [person], { statuses }));
+    const held = await holdCommand(SYSTEM_ACTOR, (ctx) =>
+      addMembers(ctx, id, [person], { statuses }),
+    );
     const { during, after } = await heldThenSettled(held, () =>
-      applyMemberImportAs(admin, id, csv),
+      applyMemberImportAs(SYSTEM_ACTOR, id, csv),
     );
     // El archivo hace cola por la fila de la pertenencia y la encuentra viva.
     expect(during).toBe("hizo cola");
@@ -207,13 +229,17 @@ describe("volver a un grupo de trabajo", () => {
   it("por convocatoria aceptada: el trabajo que agrega la devuelve al grupo", async () => {
     const termId = await seedTerm();
     const person = await seedMember("convocada@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP", name: "GAP Inventiva" });
-    await addMembersAs(admin, id, [person]);
-    await removeMemberAs(admin, id, person);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "GAP",
+      name: "GAP Inventiva",
+    });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
+    await removeMemberAs(SYSTEM_ACTOR, id, person);
     const callId = await seedCall(termId, id, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, person, "APPLIED");
 
-    await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, {
+    await decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, {
       joinBlocker: groupJoinBlocker,
     });
     await drainOutbox();
@@ -227,12 +253,12 @@ describe("volver a un grupo de trabajo", () => {
     const person = await seedMember("tope@eafit.edu.co", { firstName: "Tere", lastName: "Tope" });
     const [cap, cgh, cml] = await seedWorkCommittees(termId);
     if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
-    await addMembersAs(admin, cap, [person]);
-    await removeMemberAs(admin, cap, person);
-    await addMembersAs(admin, cgh, [person]);
-    await addMembersAs(admin, cml, [person]);
+    await addMembersAs(SYSTEM_ACTOR, cap, [person]);
+    await removeMemberAs(SYSTEM_ACTOR, cap, person);
+    await addMembersAs(SYSTEM_ACTOR, cgh, [person]);
+    await addMembersAs(SYSTEM_ACTOR, cml, [person]);
 
-    await expect(addMembersAs(admin, cap, [person])).rejects.toThrow(
+    await expect(addMembersAs(SYSTEM_ACTOR, cap, [person])).rejects.toThrow(
       t("T-2284", { nombre: "Tere Tope" }),
     );
 
@@ -242,18 +268,18 @@ describe("volver a un grupo de trabajo", () => {
   it("dos altas simultáneas de quien vuelve dejan una sola entrada", async () => {
     const termId = await seedTerm();
     const person = await seedMember("doble@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP_OE", name: "GAP OE" });
-    await addMembersAs(admin, id, [person]);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, { termId, kind: "GAP_OE", name: "GAP OE" });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
     // Las dos altas arrancan con su conexión ya abierta: si no, la primera confirma antes de que la
     // otra lea y la prueba pasa aunque nadie espere la fila.
     await warmPool();
 
     for (let round = 1; round <= RACE_ROUNDS; round += 1) {
-      await removeMemberAs(admin, id, person);
+      await removeMemberAs(SYSTEM_ACTOR, id, person);
 
       const results = await Promise.all([
-        addMembersAs(admin, id, [person]),
-        addMembersAs(admin, id, [person]),
+        addMembersAs(SYSTEM_ACTOR, id, [person]),
+        addMembersAs(SYSTEM_ACTOR, id, [person]),
       ]);
 
       // Una la devuelve y la otra espera la fila y la encuentra viva: no vuelve dos veces.
@@ -277,11 +303,11 @@ describe("volver a un grupo de trabajo", () => {
         firstName: "Caro",
         lastName: "Carrera",
       });
-      await addMembersAs(admin, cap, [person]);
+      await addMembersAs(SYSTEM_ACTOR, cap, [person]);
 
       const settled = await Promise.allSettled([
-        addMembersAs(admin, cgh, [person]),
-        addMembersAs(admin, cml, [person]),
+        addMembersAs(SYSTEM_ACTOR, cgh, [person]),
+        addMembersAs(SYSTEM_ACTOR, cml, [person]),
       ]);
 
       // Cuentan y escriben bajo el mismo candado: la segunda ya ve dos comités y recibe el motivo.
@@ -295,12 +321,16 @@ describe("volver a un grupo de trabajo", () => {
   it("no se puede evaluar a quien ya salió del grupo", async () => {
     const termId = await seedTerm();
     const person = await seedMember("salio@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP_OE", name: "GAP OE" });
-    await addMembersAs(admin, id, [person]);
-    await removeMemberAs(admin, id, person);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, { termId, kind: "GAP_OE", name: "GAP OE" });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
+    await removeMemberAs(SYSTEM_ACTOR, id, person);
 
     await expect(
-      evaluateAs(admin, { groupId: id, personId: person, evaluation: "GOOD", note: "" }, asAdmin),
+      evaluateAs(
+        SYSTEM_ACTOR,
+        { groupId: id, personId: person, evaluation: "GOOD", note: "" },
+        asAdmin,
+      ),
     ).rejects.toThrow(t("T-3213"));
 
     expect(await memberOf(id, person)).toMatchObject({ evaluation: "PENDING" });
@@ -309,12 +339,16 @@ describe("volver a un grupo de trabajo", () => {
   it("evaluar a quien otro está retirando espera el retiro y recibe que ya salió", async () => {
     const termId = await seedTerm();
     const person = await seedMember("saliendo@eafit.edu.co");
-    const { id } = await createGroupAs(admin, { termId, kind: "GAP_OE", name: "GAP OE" });
-    await addMembersAs(admin, id, [person]);
+    const { id } = await createGroupAs(SYSTEM_ACTOR, { termId, kind: "GAP_OE", name: "GAP OE" });
+    await addMembersAs(SYSTEM_ACTOR, id, [person]);
     // El retiro queda escrito y sin confirmar: quien evalúa todavía lee a la persona en el grupo.
-    const held = await holdCommand(admin, (ctx) => removeMember(ctx, id, person));
+    const held = await holdCommand(SYSTEM_ACTOR, (ctx) => removeMember(ctx, id, person));
     const { during, after } = await heldThenSettled(held, () =>
-      evaluateAs(admin, { groupId: id, personId: person, evaluation: "GOOD", note: "" }, asAdmin),
+      evaluateAs(
+        SYSTEM_ACTOR,
+        { groupId: id, personId: person, evaluation: "GOOD", note: "" },
+        asAdmin,
+      ),
     );
     expect(during).toBe("hizo cola");
     expect(outcome(after)).toBe(t("T-3213"));

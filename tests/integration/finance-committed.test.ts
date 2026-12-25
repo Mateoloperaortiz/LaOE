@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   decideFinancialApprovalAs,
   desistPurchaseAs,
@@ -290,7 +291,7 @@ describe("anular una compra", () => {
     await f.approve(purchase.id);
     expect((await unpaidPurchases()).map((row) => row.id)).toContain(purchase.id);
     const vpOnly = t("T-5088", { cargo: "Vicepresidencia Financiera" });
-    for (const who of [{ personId: null, ip: null }, f.adminMember, f.president, f.finance])
+    for (const who of [SYSTEM_ACTOR, f.adminMember, f.president, f.finance])
       await expect(
         revokePurchaseAs(who, purchase.id, { note: "Error de digitación" }, now),
       ).rejects.toThrow(vpOnly);

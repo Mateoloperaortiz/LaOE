@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { removeAppointmentAs } from "@/modules/people";
 import { appointment } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
@@ -12,8 +13,6 @@ import { truncateAll } from "./db";
 // recibe ese dueño y lo comprueba: el cargo de otra persona, o uno que no es de esa mesa, responde
 // como uno que no existe (T-032) y sigue en su sitio. Quitarlo desde su mesa está en
 // macroevent-board.test.ts.
-
-const admin = { personId: null, ip: null };
 
 async function setup() {
   const termId = await seedTerm();
@@ -40,7 +39,7 @@ describe("quitar un cargo desde la página de su dueño", () => {
     const before = await writtenRows();
 
     await expect(
-      removeAppointmentAs(admin, f.appointmentId, { personId: f.otherPersonId }),
+      removeAppointmentAs(SYSTEM_ACTOR, f.appointmentId, { personId: f.otherPersonId }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await stillThere(f.appointmentId)).toBe(true);
@@ -52,7 +51,7 @@ describe("quitar un cargo desde la página de su dueño", () => {
     const before = await writtenRows();
 
     await expect(
-      removeAppointmentAs(admin, f.appointmentId, { editionId: "edicion-de-otra-mesa" }),
+      removeAppointmentAs(SYSTEM_ACTOR, f.appointmentId, { editionId: "edicion-de-otra-mesa" }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await stillThere(f.appointmentId)).toBe(true);
@@ -72,9 +71,9 @@ describe("quitar un cargo desde la página de su dueño", () => {
     ];
 
     for (const owner of unrecognized) {
-      await expect(removeAppointmentAs(admin, f.appointmentId, owner as never)).rejects.toThrow(
-        t("T-032"),
-      );
+      await expect(
+        removeAppointmentAs(SYSTEM_ACTOR, f.appointmentId, owner as never),
+      ).rejects.toThrow(t("T-032"));
     }
 
     expect(await stillThere(f.appointmentId)).toBe(true);
@@ -83,7 +82,7 @@ describe("quitar un cargo desde la página de su dueño", () => {
   it("desde la ficha de su persona, el cargo se quita", async () => {
     const f = await setup();
 
-    await removeAppointmentAs(admin, f.appointmentId, { personId: f.presidentId });
+    await removeAppointmentAs(SYSTEM_ACTOR, f.appointmentId, { personId: f.presidentId });
 
     expect(await stillThere(f.appointmentId)).toBe(false);
   });

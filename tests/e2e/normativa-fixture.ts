@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   confirmDocumentAs,
   prepareDocumentUpload,
@@ -41,8 +42,7 @@ export async function prepareReaderDocument(title: string, version: 1 | 2): Prom
   const filename = "e2e-normativa.pdf";
   const upload = await prepareDocumentUpload({ filename, byteSize: bytes.length });
   await putObject(upload.key, bytes, "application/pdf");
-  const actor = { personId: null, ip: null };
-  const document = await confirmDocumentAs(actor, {
+  const document = await confirmDocumentAs(SYSTEM_ACTOR, {
     key: upload.key,
     filename,
     title,
@@ -54,6 +54,6 @@ export async function prepareReaderDocument(title: string, version: 1 | 2): Prom
     version === 1 ? sampleArticlesJson() : sampleDocumentV2Json(assetId),
   );
   if (!parsed.ok) throw new Error("Contenido sintético inválido");
-  await replaceArticlesAs(actor, document.id, parsed.data);
-  await publishDocumentAs(actor, document.id);
+  await replaceArticlesAs(SYSTEM_ACTOR, document.id, parsed.data);
+  await publishDocumentAs(SYSTEM_ACTOR, document.id);
 }

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { getBudgetSummary, requestPurchaseAs, requestTransferAs } from "@/modules/finance";
 import {
   approveBudgetAs,
@@ -36,19 +37,17 @@ import { truncateAll } from "./db";
 // lo comprueban: el presupuesto de otro comité responde como uno que no existe (T-032), no se toma y
 // no deja movimiento ni auditoría.
 
-const admin = { personId: null, ip: null };
-
 async function openBudgetFor(committeeId: string) {
-  const { id } = await createBudgetAs(admin, { committeeId, year: 2026 });
-  await setBudgetLinesAs(admin, id, {
+  const { id } = await createBudgetAs(SYSTEM_ACTOR, { committeeId, year: 2026 });
+  await setBudgetLinesAs(SYSTEM_ACTOR, id, {
     lines: [
       { name: "Logística", assigned: 1000, sortOrder: 1 },
       { name: "Alimentación", assigned: 500, sortOrder: 2 },
     ],
   });
-  await approveBudgetAs(admin, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
+  await approveBudgetAs(SYSTEM_ACTOR, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
   await recordVpFinanceApprovalDate(id, "2026-01-10");
-  await openBudgetAs(admin, id);
+  await openBudgetAs(SYSTEM_ACTOR, id);
   const lines = (await getBudgetSummary(id))?.rawLines ?? [];
   return {
     id,

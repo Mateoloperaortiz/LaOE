@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDirectorAction } from "@/app/admin/eventos/[id]/ediciones/[edicionId]/mesa/actions";
 import { macroeventAction } from "@/app/admin/macroeventos/[slug]/actions";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { appointment } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { seedEdition, seedEvent, seedTerm, seedVeteran } from "../factories";
@@ -13,8 +14,8 @@ import { truncateAll } from "./db";
 // `/admin/eventos/[id]/ediciones/[edicionId]/mesa` y `/admin/macroeventos/[slug]`.
 
 vi.mock("@/app/_lib/actor", () => ({
-  requireAdminContext: async () => ({ personId: null, ip: null }),
-  actorContext: async () => ({ personId: null, ip: null }),
+  requireAdminContext: async () => SYSTEM_ACTOR,
+  actorContext: async () => SYSTEM_ACTOR,
 }));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { callEntryChanged } from "@/domain-events/crm";
 import { applyToCallAs, decideEntryAs, listCallEntries, listTasks } from "@/modules/crm";
 import {
@@ -27,7 +28,6 @@ import { truncateAll } from "./db";
 // condición cambia entre aceptar y el trabajo que agrega, el evento no muere: queda una tarea para
 // GH.
 
-const admin = { personId: null, ip: null };
 /** Lo que compone la capa de la app: crm pregunta y permanence responde. */
 const admission = { joinBlocker: groupJoinBlocker };
 
@@ -42,11 +42,11 @@ async function setup() {
 /** Aceptada cuando el grupo la admitía, y con dos comités de trabajo antes de que corra el trabajo que la agrega. */
 async function acceptedThenOverbooked() {
   const { termId, cap, cgh, cml, personId } = await setup();
-  await addMembersAs(admin, cap, [personId]);
+  await addMembersAs(SYSTEM_ACTOR, cap, [personId]);
   const callId = await seedCall(termId, cml, { selection: "MANUAL", title: "Logística 2026" });
   const entryId = await seedCallEntry(callId, personId, "APPLIED");
-  await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
-  await addMembersAs(admin, cgh, [personId]);
+  await decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, admission);
+  await addMembersAs(SYSTEM_ACTOR, cgh, [personId]);
   return { cml, personId, callId };
 }
 
@@ -79,13 +79,13 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
 
   it("aceptar a quien ya está en dos comités de trabajo responde el motivo y no acepta", async () => {
     const { termId, cap, cgh, cml, personId } = await setup();
-    await addMembersAs(admin, cap, [personId]);
-    await addMembersAs(admin, cgh, [personId]);
+    await addMembersAs(SYSTEM_ACTOR, cap, [personId]);
+    await addMembersAs(SYSTEM_ACTOR, cgh, [personId]);
     const callId = await seedCall(termId, cml, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, personId, "APPLIED");
 
     await expect(
-      decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission),
+      decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, admission),
     ).rejects.toThrow(twoCommittees);
 
     expect(await statusesOf(callId)).toEqual(["APPLIED"]);
@@ -93,20 +93,31 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     await drainOutbox();
     expect(await listGroupIdsOf(personId)).not.toContain(cml);
     // Rechazar no pregunta por el grupo.
-    await decideEntryAs(admin, callId, entryId, "REJECTED", "Ya está en dos comités", admission);
+    await decideEntryAs(
+      SYSTEM_ACTOR,
+      callId,
+      entryId,
+      "REJECTED",
+      "Ya está en dos comités",
+      admission,
+    );
     expect(await statusesOf(callId)).toEqual(["REJECTED"]);
   });
 
   it("aceptar a quien ya no está activo responde el motivo y no acepta", async () => {
     const termId = await seedTerm();
-    const { id: groupId } = await createGroupAs(admin, { termId, kind: "GAP", name: "GAP Días" });
+    const { id: groupId } = await createGroupAs(SYSTEM_ACTOR, {
+      termId,
+      kind: "GAP",
+      name: "GAP Días",
+    });
     const onLeave = await seedPerson("licencia@eafit.edu.co");
     await seedMembership(onLeave, termId, "ON_LEAVE");
     const callId = await seedCall(termId, groupId, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, onLeave, "APPLIED");
 
     await expect(
-      decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission),
+      decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, admission),
     ).rejects.toThrow(t("T-752", { nombre: "Persona Sintética" }));
 
     expect(await statusesOf(callId)).toEqual(["APPLIED"]);
@@ -115,8 +126,8 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
 
   it("por orden de llegada, quien ya está en dos comités de trabajo recibe el motivo en vez de quedar aceptado", async () => {
     const { termId, cap, cgh, cml, personId } = await setup();
-    await addMembersAs(admin, cap, [personId]);
-    await addMembersAs(admin, cgh, [personId]);
+    await addMembersAs(SYSTEM_ACTOR, cap, [personId]);
+    await addMembersAs(SYSTEM_ACTOR, cgh, [personId]);
     const callId = await seedCall(termId, cml, { selection: "FIRST_COME", capacity: 5 });
 
     await expect(
@@ -129,8 +140,8 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
 
   it("sin cupo, quien ya está en dos comités de trabajo queda en lista de espera: el grupo se comprueba al aceptar", async () => {
     const { termId, cap, cgh, cml, personId } = await setup();
-    await addMembersAs(admin, cap, [personId]);
-    await addMembersAs(admin, cgh, [personId]);
+    await addMembersAs(SYSTEM_ACTOR, cap, [personId]);
+    await addMembersAs(SYSTEM_ACTOR, cgh, [personId]);
     const other = await seedMember("otra@eafit.edu.co");
     const callId = await seedCall(termId, cml, { selection: "FIRST_COME", capacity: 1 });
     await seedCallEntry(callId, other, "ACCEPTED");
@@ -189,11 +200,11 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
 
   it("una inscripción aceptada que el grupo admite entra al grupo y no abre ninguna tarea", async () => {
     const { termId, cap, cml, personId } = await setup();
-    await addMembersAs(admin, cap, [personId]);
+    await addMembersAs(SYSTEM_ACTOR, cap, [personId]);
     const callId = await seedCall(termId, cml, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, personId, "APPLIED");
 
-    await decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, admission);
+    await decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, admission);
     await drainOutbox();
 
     expect(await listGroupIdsOf(personId)).toContain(cml);
@@ -210,7 +221,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
     const missing = {} as typeof admission;
 
     await expect(
-      decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, missing),
+      decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, missing),
     ).rejects.toThrow(MISSING_CHECK);
     await expect(
       applyToCallAs({ personId, ip: null }, openCallId, {}, { inGroup: false, ...missing }),
@@ -230,7 +241,7 @@ describe("una inscripción aceptada entra al grupo o quien acepta recibe el moti
       const broken = { joinBlocker: async () => answer } as unknown as typeof admission;
 
       await expect(
-        decideEntryAs(admin, callId, entryId, "ACCEPTED", undefined, broken),
+        decideEntryAs(SYSTEM_ACTOR, callId, entryId, "ACCEPTED", undefined, broken),
       ).rejects.toThrow(NOT_A_REASON);
       await expect(
         applyToCallAs({ personId, ip: null }, openCallId, {}, { inGroup: false, ...broken }),

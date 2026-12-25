@@ -32,7 +32,6 @@ import { truncateAll } from "./db";
 // macroeventos y junta; nuevos sin aval; inhabilidad viva; ADMIN fuerza con motivo y queda
 // auditado.
 
-const admin = { personId: null, ip: null };
 const allCapabilities = { isAdmin: true, allCapabilities: true };
 const [
   officeBan,
@@ -75,7 +74,7 @@ describe("inhabilidades y topes de cargos", () => {
     ];
     await expect(
       setCommitteeMembershipsAs(
-        admin,
+        SYSTEM_ACTOR,
         gala,
         termId,
         rows({ roleCode: "GENERAL", coDirector: true }),
@@ -83,7 +82,7 @@ describe("inhabilidades y topes de cargos", () => {
     ).rejects.toThrow(twoGenerals);
     await expect(
       setCommitteeMembershipsAs(
-        admin,
+        SYSTEM_ACTOR,
         gala,
         termId,
         rows({ roleCode: "LOGISTICA", coDirector: false }),
@@ -91,7 +90,7 @@ describe("inhabilidades y topes de cargos", () => {
     ).rejects.toThrow(needsCoDirection);
     // Con codirección sí; y la dirección del comité pasa por la misma guarda.
     await setCommitteeMembershipsAs(
-      admin,
+      SYSTEM_ACTOR,
       gala,
       termId,
       rows({ roleCode: "LOGISTICA", coDirector: true }),
@@ -105,7 +104,7 @@ describe("inhabilidades y topes de cargos", () => {
 
     // Forzado con motivo: se nombra y queda la excepción auditada.
     await setCommitteeMembershipsAs(
-      admin,
+      SYSTEM_ACTOR,
       gala,
       termId,
       rows({ roleCode: "GENERAL", coDirector: true }),
@@ -125,12 +124,12 @@ describe("inhabilidades y topes de cargos", () => {
     const presidency = await veteran("presi@eafit.edu.co");
     await seedCommitteeMembership(presidency, a3, termId, "GENERAL");
     await expect(
-      addAppointmentAs(admin, presidency, { kind: "PRESIDENT", termId }),
+      addAppointmentAs(SYSTEM_ACTOR, presidency, { kind: "PRESIDENT", termId }),
     ).rejects.toThrow(boardSeat);
     // GH no es junta: se puede.
-    await addAppointmentAs(admin, presidency, { kind: "GH_DIRECTOR", termId });
+    await addAppointmentAs(SYSTEM_ACTOR, presidency, { kind: "GH_DIRECTOR", termId });
     await addAppointmentAs(
-      admin,
+      SYSTEM_ACTOR,
       presidency,
       { kind: "PRESIDENT", termId },
       { reason: "Transición" },
@@ -138,14 +137,14 @@ describe("inhabilidades y topes de cargos", () => {
 
     const newcomer = await seedMember("nuevo@eafit.edu.co");
     await expect(
-      setCommitteeMembershipsAs(admin, newcomer, termId, [
+      setCommitteeMembershipsAs(SYSTEM_ACTOR, newcomer, termId, [
         { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
       ]),
     ).rejects.toThrow(newMember);
     // La mesa de un comité nuevo se reporta como activa, y eso no la exime del aval (ADR-209).
     await seedMembershipTerm(newcomer, termId, false, { reportAsVeteran: true });
     await expect(
-      setCommitteeMembershipsAs(admin, newcomer, termId, [
+      setCommitteeMembershipsAs(SYSTEM_ACTOR, newcomer, termId, [
         { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
       ]),
     ).rejects.toThrow(newMember);
@@ -163,15 +162,15 @@ describe("inhabilidades y topes de cargos", () => {
       { by: "GH" },
     );
     await expect(
-      addAppointmentAs(admin, sanctioned, { kind: "VP_FINANCE", termId }),
+      addAppointmentAs(SYSTEM_ACTOR, sanctioned, { kind: "VP_FINANCE", termId }),
     ).rejects.toThrow(officeBan);
     await expect(
-      setCommitteeMembershipsAs(admin, sanctioned, termId, [
+      setCommitteeMembershipsAs(SYSTEM_ACTOR, sanctioned, termId, [
         { committeeId: a3, roles: [{ roleCode: "FINANCIERO", coDirector: false }] },
       ]),
     ).rejects.toThrow(officeBan);
     // Como Miembro sí entra.
-    await setCommitteeMembershipsAs(admin, sanctioned, termId, [{ committeeId: a3 }]);
+    await setCommitteeMembershipsAs(SYSTEM_ACTOR, sanctioned, termId, [{ committeeId: a3 }]);
   });
 
   it("cuenta los cargos de macroevento: dos cargos exigen codirección y nadie dirige dos macroeventos", async () => {
@@ -183,21 +182,21 @@ describe("inhabilidades y topes de cargos", () => {
     await seedCommitteeMembership(gala, a3, termId, "GENERAL");
 
     await expect(
-      addMacroeventDirectorAs(admin, {
+      addMacroeventDirectorAs(SYSTEM_ACTOR, {
         editionId: inventiva,
         termId,
         personId: gala,
         roleCode: "LOGISTICA",
       }),
     ).rejects.toThrow(needsCoDirection);
-    await addMacroeventDirectorAs(admin, {
+    await addMacroeventDirectorAs(SYSTEM_ACTOR, {
       editionId: inventiva,
       termId,
       personId: gala,
       roleCode: "LOGISTICA",
       coDirector: true,
     });
-    const error = await addMacroeventDirectorAs(admin, {
+    const error = await addMacroeventDirectorAs(SYSTEM_ACTOR, {
       editionId: diasEafit,
       termId,
       personId: gala,
@@ -288,7 +287,7 @@ describe("quién es nuevo en el término, para la guarda de cargos y para la per
     // La guarda de cargos: lo que lee, y lo que hace el comando con eso. Un nuevo no recibe cargo de
     // mesa sin aval.
     expect((await leadershipContext(getDb(), personId, termId)).isNew).toBe(scene.isNewForSeat);
-    const verdict = await setCommitteeMembershipsAs(admin, personId, termId, [
+    const verdict = await setCommitteeMembershipsAs(SYSTEM_ACTOR, personId, termId, [
       { committeeId: a3, roles: [{ roleCode: "LOGISTICA", coDirector: false }] },
     ]).then(
       () => "nombrado",

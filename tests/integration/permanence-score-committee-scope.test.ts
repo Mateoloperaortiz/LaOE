@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { committeeMembership, person } from "@/modules/people/schema";
 import { listLeaderScores, scoreCriterionAs } from "@/modules/permanence";
 import { leaderScore } from "@/modules/permanence/schema";
@@ -37,7 +38,7 @@ async function setup() {
   /** El líder le pone 5 en ese criterio a la persona. */
   const score = (personId: string, context = names) =>
     scoreCriterionAs(
-      { personId: null, ip: null },
+      SYSTEM_ACTOR,
       { termId, scope: "COMMITTEE", committeeId: a3 },
       { ruleId, personId, value: 5, note: "" },
       context,
