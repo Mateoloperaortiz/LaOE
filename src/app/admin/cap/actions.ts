@@ -4,8 +4,8 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireAreaContext } from "@/app/_authz/admin-area";
 import { attempt } from "@/app/_lib/action";
-import { requireAreaContext } from "@/app/_lib/area-actor";
 import { formRaw, formRecordId, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {

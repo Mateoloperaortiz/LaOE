@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { listMyCompetitionRoles, type MyCompetitionRole } from "@/modules/competition";
 import { type Actor, hasPermission, requireActor } from "@/modules/identity";
 import {
@@ -178,4 +179,12 @@ export async function requireAdminAreaRoles(nextPath: string): Promise<AdminArea
     redirect("/app");
   }
   return roles;
+}
+
+/**
+ * Cualquier rol del admin y el actor del comando en un paso: para las actions donde quién puede lo
+ * decide el dominio, por el cargo.
+ */
+export async function requireAreaContext(returnTo: string): Promise<CommandActor> {
+  return actorContext((await requireAdminAreaRoles(returnTo)).actor);
 }

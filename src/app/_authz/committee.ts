@@ -13,7 +13,7 @@ import { getCurrentTerm } from "@/modules/terms";
 
 // Capacidades del actor sobre un comité (ADR-058): ADMIN y el líder técnico (`COMMITTEE_LEADER`) las
 // tienen todas; el resto sale de los cargos vivos de dirección en el término. Vive en src/app porque
-// compone `identity` (permisos) con `people` (cargos), que no se conocen entre sí.
+// compone los permisos de `identity` con los cargos de `people`.
 
 interface CommitteeCapabilities {
   capabilities: Set<CommitteeCapability>;
