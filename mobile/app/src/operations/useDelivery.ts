@@ -1,7 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
-import { ApiError, origin, request } from "../api";
+import { ApiError, errorMessage, origin, request } from "../api";
 import { t } from "../copy";
 import { privateStorage } from "../logistics/privateStorage";
 import { type Draft, emptyDraft, movement, readDraft, review } from "./delivery";
@@ -51,7 +51,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
       setDraft(current.current);
       if (saved) setNotice(t(saved.pending ? "T-5073" : "T-5072"));
     })().catch((e) => {
-      if (alive) setError(e instanceof Error ? e.message : t("T-033"));
+      if (alive) setError(errorMessage(e));
     });
     return () => {
       alive = false;

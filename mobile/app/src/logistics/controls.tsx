@@ -1,7 +1,7 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
-import { request } from "../api";
+import { errorMessage, runCommand } from "../api";
 import { t } from "../copy";
 import { Button, Label, useColors } from "../theme";
 
@@ -16,13 +16,10 @@ export function useSubmit() {
     setBusy(true);
     setMessage("");
     try {
-      const { href } = await request<{ href: string }>("/api/mobile/action", {
-        method: "POST",
-        body: { id, values },
-      });
+      const { href } = await runCommand(id, values);
       success(href);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("T-033"));
+      setMessage(errorMessage(error));
     } finally {
       lock.current = false;
       setBusy(false);

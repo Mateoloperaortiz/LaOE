@@ -1,5 +1,6 @@
 import { fetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
+import type { MobileScreen } from "../../../src/shared/mobile-screen";
 import { t } from "./copy";
 import { casaOrigin, localRoute, signedStorageUrl } from "./routes";
 
@@ -27,6 +28,7 @@ function restore() {
     });
   return restoration;
 }
+const sessionHeader = () => (cookie ? { Cookie: "oe_sesion=" + cookie } : undefined);
 async function forget() {
   cookie = null;
   await SecureStore.deleteItemAsync(sessionKey, options);
@@ -79,9 +81,6 @@ export async function request<T>(
     throw new Error(t("T-032"));
   await restore();
   const sentCookie = cookie;
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (sentCookie) headers.Cookie = "oe_sesion=" + sentCookie;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
   // Both native transports disable their cookie jar for "omit". Only our Keychain/Keystore cookie travels.
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -91,7 +90,11 @@ export async function request<T>(
   try {
     const res = await fetch(origin + path, {
       method,
-      headers,
+      headers: {
+        Accept: "application/json",
+        ...sessionHeader(),
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "error",
       credentials: "omit",
@@ -110,6 +113,12 @@ export async function request<T>(
     signal?.removeEventListener("abort", cancel);
   }
 }
+/** Pide una pantalla de la casa. */
+export const loadScreen = (path: string, signal: AbortSignal) =>
+  request<MobileScreen>(`/api/mobile/screen?path=${encodeURIComponent(path)}`, { signal });
+/** Corre un comando de la casa, que responde a dónde seguir. */
+export const runCommand = (id: string, values: Record<string, string>) =>
+  request<{ href: string }>("/api/mobile/action", { method: "POST", body: { id, values } });
 
 /** Los votos llegan por el mismo flujo que consume la asamblea en la web. */
 export async function watchAssembly(
@@ -124,7 +133,7 @@ export async function watchAssembly(
     credentials: "omit",
     redirect: "error",
     signal,
-    headers: { Cookie: "oe_sesion=" + cookie, Accept: "text/event-stream" },
+    headers: { ...sessionHeader(), Accept: "text/event-stream" },
   });
   if (!res.ok || !res.body) throw new ApiError(res.status, t("T-033"));
   const reader = res.body.getReader();
@@ -224,7 +233,7 @@ export async function openFile(path: string) {
   const res = await fetch(origin + path, {
     credentials: "omit",
     redirect: "manual",
-    headers: cookie ? { Cookie: "oe_sesion=" + cookie } : {},
+    headers: sessionHeader(),
   });
   if (res.status >= 300 && res.status < 400) {
     const { Linking } = await import("react-native");
@@ -279,8 +288,7 @@ export async function imageSource(
   const match = /^\/api\/(fotos|media)\/[a-z0-9]{10,40}(?:\?w=[1-9]\d{0,3})?$/.exec(path);
   if (!match) throw new Error(t("T-032"));
   await restore();
-  const headers: Record<string, string> = { Accept: "image/*" };
-  if (cookie) headers.Cookie = "oe_sesion=" + cookie;
+  const headers = { Accept: "image/*", ...sessionHeader() };
   // La galería privada transmite un WebP y vuelve a autorizar cada lectura.
   if (match[1] === "fotos") return { uri: origin + path, headers };
   const result = await fetch(origin + path, {

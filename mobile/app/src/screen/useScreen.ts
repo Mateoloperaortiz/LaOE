@@ -1,6 +1,6 @@
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { ApiError, errorMessage, request, type Screen } from "../api";
+import { ApiError, errorMessage, loadScreen, type Screen } from "../api";
 import { refreshLoanReminders } from "../logistics/loanReminders";
 import { useJudgeUpdates } from "../operations/FieldTimer";
 import { useAssemblyUpdates } from "../useAssemblyUpdates";
@@ -32,9 +32,7 @@ export function useScreen({ path, requestPath, focused, open, refreshRef }: Opti
     activeRequest.current = controller;
     setLoading(true);
     setError(null);
-    request<Screen>(`/api/mobile/screen?path=${encodeURIComponent(requestPath)}`, {
-      signal: controller.signal,
-    })
+    loadScreen(requestPath, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setScreen(data);

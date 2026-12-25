@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Linking } from "react-native";
-import { type Command, errorMessage, openFile, origin, type Row, request } from "../api";
+import { type Command, errorMessage, openFile, origin, type Row, runCommand } from "../api";
 import { t } from "../copy";
 import { localRoute } from "../routes";
 import type { LineScroll } from "./useLineScroll";
@@ -77,10 +77,7 @@ export function useScreenActions(options: Options) {
   function execute(action: Command, fields: Record<string, string>) {
     return runLocked(action.id, async () => {
       setError(null);
-      const { href } = await request<{ href: string }>("/api/mobile/action", {
-        method: "POST",
-        body: { id: action.id, values: { ...action.values, ...fields } },
-      });
+      const { href } = await runCommand(action.id, { ...action.values, ...fields });
       if (action.id === "consent") {
         await options.afterConsent();
         setForm(null);

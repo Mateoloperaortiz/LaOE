@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { errorMessage, type Row, request, type Screen } from "./api";
+import { errorMessage, loadScreen, type Row, type Screen } from "./api";
 import { t } from "./copy";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
@@ -154,9 +154,7 @@ function useActivityDetail(row: Row | undefined, focused: boolean) {
     const settle = (result: Pick<DetailResult, "data" | "error">) => {
       if (!controller.signal.aborted) setResponse({ attempt, row, ...result });
     };
-    request<Screen>(`/api/mobile/screen?path=${encodeURIComponent(href)}`, {
-      signal: controller.signal,
-    })
+    loadScreen(href, controller.signal)
       .then((data) => settle({ data, error: null }))
       .catch((err) => settle({ data: null, error: errorMessage(err) }));
     return () => controller.abort();
