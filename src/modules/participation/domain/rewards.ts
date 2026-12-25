@@ -1,5 +1,6 @@
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { challengeRewardReversed } from "@/domain-events/participation";
@@ -138,20 +139,19 @@ export async function reserveReward(
   await lockOpenTermPoints(ctx.tx, input.termId);
   await lockPersonRewards(ctx.tx, input.personId);
   const { breakdown, values } = await priceReward(ctx, input, caps, input.now ?? new Date());
-  const [row] = await ctx.tx
-    .insert(reward)
-    .values({
-      ...values,
-      personId: input.personId,
-      termId: input.termId,
-      source: input.source,
-      participationId: input.participationId ?? null,
-      checkInId: input.checkInId ?? null,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("No se pudo reservar el premio");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(reward)
+      .values({
+        ...values,
+        personId: input.personId,
+        termId: input.termId,
+        source: input.source,
+        participationId: input.participationId ?? null,
+        checkInId: input.checkInId ?? null,
+      })
+      .returning(),
+  );
   await markBoosterReserved(ctx, values.boosterItemId);
   await ctx.audit({
     action: "reward.reserved",
@@ -217,16 +217,9 @@ async function lockConsumableBooster(
 }
 
 async function rewardForUpdate(ctx: CommandContext, rewardId: string): Promise<RewardRow> {
-  const [row] = await ctx.tx
-    .select()
-    .from(reward)
-    .where(eq(reward.id, rewardId))
-    .for("update")
-    .limit(1);
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(
+    ctx.tx.select().from(reward).where(eq(reward.id, rewardId)).for("update").limit(1),
+  );
 }
 
 /**
@@ -406,16 +399,13 @@ export async function countTermParticipations(
     .select({ id: challenge.id })
     .from(challenge)
     .where(eq(challenge.termId, termId));
-  const [row] = await exec
-    .select({ n: count() })
-    .from(challengeParticipation)
-    .where(
-      and(
-        inArray(challengeParticipation.challengeId, termChallenges),
-        eq(challengeParticipation.status, status),
-      ),
-    );
-  return row?.n ?? 0;
+  return exec.$count(
+    challengeParticipation,
+    and(
+      inArray(challengeParticipation.challengeId, termChallenges),
+      eq(challengeParticipation.status, status),
+    ),
+  );
 }
 
 /** Lo que bloquea el cierre de puntos del término: entregas y reservas vivas. */
@@ -424,11 +414,11 @@ export async function countPendingGamification(
   exec: Executor,
 ): Promise<{ pendingParticipations: number; reservedRewards: number }> {
   const pendingParticipations = await countTermParticipations(exec, termId, "PENDING");
-  const [reserved] = await exec
-    .select({ n: count() })
-    .from(reward)
-    .where(and(eq(reward.termId, termId), eq(reward.status, "RESERVED")));
-  return { pendingParticipations, reservedRewards: reserved?.n ?? 0 };
+  const reserved = await exec.$count(
+    reward,
+    and(eq(reward.termId, termId), eq(reward.status, "RESERVED")),
+  );
+  return { pendingParticipations, reservedRewards: reserved };
 }
 
 /** Premios de la persona para "Mis datos" (ADR-034), del más reciente al más viejo. */

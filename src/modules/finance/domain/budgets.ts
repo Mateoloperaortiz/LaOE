@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { listCommitteesByIds } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
@@ -91,13 +92,11 @@ export interface BudgetListRow extends BudgetRow {
   assignedTotal: number;
 }
 
-interface BudgetListParams {
+interface BudgetListParams extends PageRequest {
   q: string;
   committeeId?: string | undefined;
   status?: string | undefined;
   kind?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 const assignedTotal = sql<number>`coalesce((select sum(${budgetLine.assigned}) from ${budgetLine} where ${budgetLine.budgetId} = ${committeeBudget.id}), 0)`;
@@ -107,9 +106,7 @@ const listColumns = {
   assignedTotal: assignedTotal.mapWith(Number),
 };
 
-export async function listBudgets(
-  params: BudgetListParams,
-): Promise<{ rows: BudgetListRow[]; total: number }> {
+export async function listBudgets(params: BudgetListParams): Promise<Page<BudgetListRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(
@@ -132,7 +129,8 @@ export async function listBudgets(
   }
   const where = and(...conditions);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select(listColumns)
       .from(committeeBudget)
@@ -141,12 +139,10 @@ export async function listBudgets(
         desc(committeeBudget.year),
         asc(committeeBudget.committeeId),
         asc(committeeBudget.kind),
-      )
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(committeeBudget).where(where),
-  ]);
-  return { rows: await withCommittees(rows), total: total?.n ?? 0 };
+      ),
+    db.$count(committeeBudget, where),
+  );
+  return { rows: await withCommittees(rows), total };
 }
 
 export async function getBudget(id: string): Promise<BudgetListRow | null> {
@@ -186,9 +182,12 @@ function toValues(input: z.output<typeof budgetInputSchema>) {
 
 /** Un comité tiene un solo ordinario por año. */
 function duplicateRejection(error: unknown, year: number): unknown {
-  return isUniqueViolation(error, "committee_budget_ordinary_unique")
-    ? new DomainError(t("T-2287", { año: year }), "year")
-    : error;
+  return duplicateError(
+    error,
+    "committee_budget_ordinary_unique",
+    t("T-2287", { año: year }),
+    "year",
+  );
 }
 
 export async function createBudget(ctx: CommandContext, raw: BudgetInput): Promise<{ id: string }> {
@@ -198,13 +197,9 @@ export async function createBudget(ctx: CommandContext, raw: BudgetInput): Promi
     throw new DomainError(t("T-032"), "committeeId");
   }
   try {
-    const [row] = await ctx.tx
-      .insert(committeeBudget)
-      .values(values)
-      .returning({ id: committeeBudget.id });
-    if (!row) {
-      throw new Error("No se pudo crear el presupuesto");
-    }
+    const row = await writtenRow(
+      ctx.tx.insert(committeeBudget).values(values).returning({ id: committeeBudget.id }),
+    );
     await ctx.audit({
       action: "budget.created",
       entityType: "committee_budget",
@@ -302,15 +297,12 @@ function keepsApprovedAmounts(current: readonly BudgetLineRow[], lines: LinesInp
 /** Un rubro con gastos o reasignaciones no se borra. */
 async function assertUnused(ctx: CommandContext, removed: readonly BudgetLineRow[]): Promise<void> {
   const ids = removed.map((line) => line.id);
-  const [used] = await ctx.tx
-    .select({ n: count() })
-    .from(budgetExpense)
-    .where(inArray(budgetExpense.lineId, ids));
-  const [moved] = await ctx.tx
-    .select({ n: count() })
-    .from(budgetTransfer)
-    .where(or(inArray(budgetTransfer.fromLineId, ids), inArray(budgetTransfer.toLineId, ids)));
-  if ((used?.n ?? 0) > 0 || (moved?.n ?? 0) > 0) {
+  const used = await ctx.tx.$count(budgetExpense, inArray(budgetExpense.lineId, ids));
+  const moved = await ctx.tx.$count(
+    budgetTransfer,
+    or(inArray(budgetTransfer.fromLineId, ids), inArray(budgetTransfer.toLineId, ids)),
+  );
+  if (used > 0 || moved > 0) {
     throw new DomainError(t("T-2289", { rubro: removed[0]?.name ?? "" }), "lines");
   }
 }
@@ -395,11 +387,8 @@ export async function openBudget(ctx: CommandContext, id: string): Promise<void>
   if (budget.status === "OPEN") {
     return;
   }
-  const [lines] = await ctx.tx
-    .select({ n: count() })
-    .from(budgetLine)
-    .where(eq(budgetLine.budgetId, id));
-  const error = canOpen({ ...budget, lines: lines?.n ?? 0 });
+  const lines = await ctx.tx.$count(budgetLine, eq(budgetLine.budgetId, id));
+  const error = canOpen({ ...budget, lines });
   if (error) {
     throw new DomainError(t(error));
   }

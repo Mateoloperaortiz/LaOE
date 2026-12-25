@@ -1,10 +1,11 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { currentSeatAuthority } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
-import { t, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -78,8 +79,7 @@ async function isPresidency(ctx: CommandContext): Promise<boolean> {
 }
 
 export async function currentTermId(): Promise<string> {
-  const term = await getCurrentTerm();
-  if (!term) throw new DomainError(t("T-032"));
+  const term = requireFound(await getCurrentTerm());
   return term.id;
 }
 
@@ -216,11 +216,12 @@ export async function insertEntry(
   ctx: CommandContext,
   values: FollowUpEntryValues,
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(followUpEntry)
-    .values({ ...values, authorId: ctx.actor.personId })
-    .returning({ id: followUpEntry.id });
-  if (!row) throw new Error("No se pudo guardar la bitácora");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(followUpEntry)
+      .values({ ...values, authorId: ctx.actor.personId })
+      .returning({ id: followUpEntry.id }),
+  );
   await ctx.audit({
     action: "follow-up.entry-created",
     entityType: "follow_up_entry",

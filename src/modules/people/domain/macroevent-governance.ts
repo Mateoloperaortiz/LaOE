@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type Executor, runCommand } from "@/db/tx";
 import {
   getEventRef,
@@ -208,17 +209,19 @@ export function reviewMacroeventAs(
       throw new DomainError(t("T-4803"));
     const previous = await reviewBefore(event.id, input.year, ctx.tx);
     if (previous?.status === "DISABLED") {
-      const [approved] = await ctx.tx
-        .select({ id: macroeventReactivation.id })
-        .from(macroeventReactivation)
-        .where(
-          and(
-            eq(macroeventReactivation.eventId, event.id),
-            eq(macroeventReactivation.year, input.year),
-            eq(macroeventReactivation.status, "APPROVED"),
+      await requireRow(
+        ctx.tx
+          .select({ id: macroeventReactivation.id })
+          .from(macroeventReactivation)
+          .where(
+            and(
+              eq(macroeventReactivation.eventId, event.id),
+              eq(macroeventReactivation.year, input.year),
+              eq(macroeventReactivation.status, "APPROVED"),
+            ),
           ),
-        );
-      if (!approved) throw new DomainError(t("T-4855"));
+        t("T-4855"),
+      );
     }
     const board = await annualBoard(event.id, input.year, ctx.tx);
     const viability = macroeventViability(event.slug, board, macroeventRoleCodes(event.slug));
@@ -229,19 +232,20 @@ export function reviewMacroeventAs(
       .where(and(eq(macroeventReview.eventId, event.id), eq(macroeventReview.year, input.year)));
     // Un corte ya registrado conserva su mesa; corregirlo requiere una decisión nueva documentada.
     if (before) throw new DomainError(t("T-4805"));
-    const [row] = await ctx.tx
-      .insert(macroeventReview)
-      .values({
-        eventId: event.id,
-        year: input.year,
-        assemblyOn: input.assemblyOn,
-        minutes: input.minutes,
-        electedRoles: viability.elected,
-        status: viability.status,
-        reviewedBy: actor.personId,
-      })
-      .returning();
-    if (!row) throw new Error("No se pudo registrar el corte del macroevento");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(macroeventReview)
+        .values({
+          eventId: event.id,
+          year: input.year,
+          assemblyOn: input.assemblyOn,
+          minutes: input.minutes,
+          electedRoles: viability.elected,
+          status: viability.status,
+          reviewedBy: actor.personId,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "macroevent.reviewed",
       entityType: "macroevent_review",
@@ -274,11 +278,12 @@ export function proposeMacroeventReactivationAs(actor: Actor, raw: ReactivationI
       );
     if (existing) throw new DomainError(t("T-4808"));
     await assertActiveRoster(input.roster, ctx.tx);
-    const [row] = await ctx.tx
-      .insert(macroeventReactivation)
-      .values({ ...input, recordedBy: actor.personId })
-      .returning();
-    if (!row) throw new Error("No se pudo registrar la propuesta");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(macroeventReactivation)
+        .values({ ...input, recordedBy: actor.personId })
+        .returning(),
+    );
     await ctx.audit({
       action: "macroevent.reactivation_proposed",
       entityType: "macroevent_reactivation",

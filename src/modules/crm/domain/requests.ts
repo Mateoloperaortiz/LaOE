@@ -1,7 +1,8 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { requestCreated, requestDecided, requestWithdrawn } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
@@ -150,19 +151,15 @@ async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
   );
 }
 
-interface RequestListParams {
+interface RequestListParams extends PageRequest {
   status?: string | undefined;
   kind?: string | undefined;
   personId?: string | undefined;
   /** La Mesa lee primero las más viejas (ADR-159); la bandeja, las más recientes. */
   order?: "newest" | "oldest" | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listRequests(
-  params: RequestListParams,
-): Promise<{ rows: RequestView[]; total: number }> {
+export async function listRequests(params: RequestListParams): Promise<Page<RequestView>> {
   const status = REQUEST_STATUSES.find((item) => item === params.status);
   const kind = REQUEST_KINDS.find((item) => item === params.kind);
   const where = and(
@@ -171,17 +168,16 @@ export async function listRequests(
     params.personId ? eq(request.personId, params.personId) : undefined,
   );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select()
       .from(request)
       .where(where)
-      .orderBy(params.order === "oldest" ? asc(request.createdAt) : desc(request.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(request).where(where),
-  ]);
-  return { rows: await toViews(rows), total: total?.n ?? 0 };
+      .orderBy(params.order === "oldest" ? asc(request.createdAt) : desc(request.createdAt)),
+    db.$count(request, where),
+  );
+  return { rows: await toViews(rows), total };
 }
 
 export async function getRequest(id: string): Promise<RequestView | null> {
@@ -205,11 +201,7 @@ export async function listRequestsByPerson(personId: string): Promise<RequestVie
 }
 
 export async function countPendingRequests(): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(request)
-    .where(eq(request.status, "PENDING"));
-  return row?.n ?? 0;
+  return getDb().$count(request, eq(request.status, "PENDING"));
 }
 
 async function committeeLimits(): Promise<{ min: number; max: number }> {
@@ -330,14 +322,13 @@ export async function createRequestAs(
     if (givesConsent) {
       await requirePrivacyPolicyVersion(ctx);
     }
-    const [created] = await ctx.tx
-      .insert(request)
-      .values({ personId: actor.personId, kind, termId: term.id, occasionId, payload })
-      .returning({ id: request.id })
-      .catch((error: unknown) => rethrowPendingDuplicate(error, kindLabel));
-    if (!created) {
-      throw new Error("No se pudo crear la solicitud");
-    }
+    const created = await writtenRow(
+      ctx.tx
+        .insert(request)
+        .values({ personId: actor.personId, kind, termId: term.id, occasionId, payload })
+        .returning({ id: request.id })
+        .catch((error: unknown) => rethrowPendingDuplicate(error, kindLabel)),
+    );
     const opened = await openTaskForReason(ctx, {
       reason: { type: "REQUEST", requestId: created.id, personId: actor.personId },
       title: t("T-1009", { nombre: `${who.firstName} ${who.lastName}`.trim(), tipo: kindLabel }),
@@ -428,10 +419,7 @@ async function requireDecidable(
   if (!approved && lacksReason) {
     throw new DomainError(t("T-1003"), "reason");
   }
-  const current = await getRequest(requestId);
-  if (!current) {
-    throw new DomainError(t("T-032"));
-  }
+  const current = requireFound(await getRequest(requestId));
   if (current.status !== "PENDING") {
     throw new DomainError(t("T-1007"));
   }

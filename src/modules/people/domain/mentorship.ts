@@ -1,7 +1,15 @@
-import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -70,8 +78,7 @@ function canMentor(standing: Standing | null, termId: string): boolean {
 }
 
 async function requireTermId(): Promise<string> {
-  const current = await getCurrentTerm();
-  if (!current) throw new DomainError(t("T-5013"));
+  const current = requireFound(await getCurrentTerm(), t("T-5013"));
   return current.id;
 }
 
@@ -132,17 +139,15 @@ export async function assignMentor(
   if (!canMentor(await standingOf(ctx.tx, input.mentorId), termId)) {
     throw new DomainError(t("T-5011"));
   }
-  const [taken] = await ctx.tx
-    .select({ n: count() })
-    .from(mentorship)
-    .where(
-      and(
-        eq(mentorship.termId, termId),
-        eq(mentorship.mentorId, input.mentorId),
-        ne(mentorship.menteeId, input.menteeId),
-      ),
-    );
-  if ((taken?.n ?? 0) >= MENTEES_PER_MENTOR) {
+  const taken = await ctx.tx.$count(
+    mentorship,
+    and(
+      eq(mentorship.termId, termId),
+      eq(mentorship.mentorId, input.mentorId),
+      ne(mentorship.menteeId, input.menteeId),
+    ),
+  );
+  if (taken >= MENTEES_PER_MENTOR) {
     throw new DomainError(t("T-5012", { n: MENTEES_PER_MENTOR }));
   }
   const [previous] = await ctx.tx
@@ -150,20 +155,21 @@ export async function assignMentor(
     .from(mentorship)
     .where(and(eq(mentorship.termId, termId), eq(mentorship.menteeId, input.menteeId)));
   if (previous?.mentorId === input.mentorId) return { id: previous.id };
-  const [row] = await ctx.tx
-    .insert(mentorship)
-    .values({
-      termId,
-      menteeId: input.menteeId,
-      mentorId: input.mentorId,
-      assignedById: ctx.actor.personId,
-    })
-    .onConflictDoUpdate({
-      target: [mentorship.termId, mentorship.menteeId],
-      set: { mentorId: input.mentorId, assignedById: ctx.actor.personId, updatedAt: new Date() },
-    })
-    .returning({ id: mentorship.id });
-  if (!row) throw new Error("No se pudo asignar el padrino");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(mentorship)
+      .values({
+        termId,
+        menteeId: input.menteeId,
+        mentorId: input.mentorId,
+        assignedById: ctx.actor.personId,
+      })
+      .onConflictDoUpdate({
+        target: [mentorship.termId, mentorship.menteeId],
+        set: { mentorId: input.mentorId, assignedById: ctx.actor.personId, updatedAt: new Date() },
+      })
+      .returning({ id: mentorship.id }),
+  );
   await ctx.audit({
     action: previous ? "mentorship.changed" : "mentorship.assigned",
     entityType: "mentorship",
@@ -185,11 +191,10 @@ export async function reassignMentor(
   id: string,
   input: MentorshipInput,
 ): Promise<void> {
-  const [row] = await ctx.tx
-    .select({ menteeId: mentorship.menteeId })
-    .from(mentorship)
-    .where(eq(mentorship.id, id));
-  if (!row) throw new DomainError(t("T-5010"));
+  const row = await requireRow(
+    ctx.tx.select({ menteeId: mentorship.menteeId }).from(mentorship).where(eq(mentorship.id, id)),
+    t("T-5010"),
+  );
   await assignMentor(ctx, { menteeId: row.menteeId, mentorId: input.mentorId });
 }
 
@@ -237,18 +242,17 @@ async function withTermCodes(
   }));
 }
 
-export async function listMentorships(params: {
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: MentorshipRow[]; total: number }> {
-  const [rows, [total]] = await Promise.all([
-    selectMentorships()
-      .orderBy(desc(mentorship.createdAt), asc(mentee.fullName), asc(mentorship.id))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    getDb().select({ n: count() }).from(mentorship),
-  ]);
-  return { rows: await withTermCodes(rows), total: total?.n ?? 0 };
+export async function listMentorships(params: PageRequest): Promise<Page<MentorshipRow>> {
+  const { rows, total } = await readPage(
+    params,
+    selectMentorships().orderBy(
+      desc(mentorship.createdAt),
+      asc(mentee.fullName),
+      asc(mentorship.id),
+    ),
+    getDb().$count(mentorship),
+  );
+  return { rows: await withTermCodes(rows), total };
 }
 
 export async function getMentorship(id: string): Promise<MentorshipRow | null> {

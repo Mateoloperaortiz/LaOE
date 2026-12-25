@@ -1,5 +1,6 @@
-import { and, count, desc, eq, gte, or } from "drizzle-orm";
+import { and, desc, eq, gte, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, runCommand } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -42,8 +43,7 @@ export function giveApplauseAs(
       throw new DomainError(t("T-4968", { n: APPLAUSE_MAX }), "message");
     }
     if (input.toPersonId === fromPersonId) throw new DomainError(t("T-4969"), "toPersonId");
-    const term = await getCurrentTerm(now);
-    if (!term) throw new DomainError(t("T-548"));
+    const term = requireFound(await getCurrentTerm(now), t("T-548"));
     const members = await committeeMembersAmong(input.committeeId, term.id, [
       fromPersonId,
       input.toPersonId,
@@ -52,24 +52,25 @@ export function giveApplauseAs(
       throw new DomainError(t("T-4969"), "toPersonId");
     }
     const startOfDay = atHourIn(GAMIFICATION_TIMEZONE, dayKeyFor(now), 0);
-    const [today] = await ctx.tx
-      .select({ n: count() })
-      .from(applause)
-      .where(and(eq(applause.fromPersonId, fromPersonId), gte(applause.createdAt, startOfDay)));
-    if ((today?.n ?? 0) >= APPLAUSE_PER_DAY) {
+    const today = await ctx.tx.$count(
+      applause,
+      and(eq(applause.fromPersonId, fromPersonId), gte(applause.createdAt, startOfDay)),
+    );
+    if (today >= APPLAUSE_PER_DAY) {
       throw new DomainError(t("T-4970", { n: APPLAUSE_PER_DAY }));
     }
-    const [row] = await ctx.tx
-      .insert(applause)
-      .values({
-        fromPersonId,
-        toPersonId: input.toPersonId,
-        committeeId: input.committeeId,
-        termId: term.id,
-        message,
-      })
-      .returning({ id: applause.id });
-    if (!row) throw new Error("No se pudo guardar el aplauso");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(applause)
+        .values({
+          fromPersonId,
+          toPersonId: input.toPersonId,
+          committeeId: input.committeeId,
+          termId: term.id,
+          message,
+        })
+        .returning({ id: applause.id }),
+    );
     await ctx.audit({
       action: "applause.given",
       entityType: "applause",
@@ -97,11 +98,12 @@ export function deleteApplauseAs(actor: Actor, id: string): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const personId = ctx.actor.personId;
     if (!personId) throw new DomainError(t("T-032"));
-    const [row] = await ctx.tx
-      .delete(applause)
-      .where(and(eq(applause.id, id), eq(applause.fromPersonId, personId)))
-      .returning({ id: applause.id });
-    if (!row) throw new DomainError(t("T-032"));
+    await requireRow(
+      ctx.tx
+        .delete(applause)
+        .where(and(eq(applause.id, id), eq(applause.fromPersonId, personId)))
+        .returning({ id: applause.id }),
+    );
     await ctx.audit({ action: "applause.deleted", entityType: "applause", entityId: id });
   });
 }

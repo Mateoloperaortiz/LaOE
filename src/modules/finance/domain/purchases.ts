@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { notifyApproval, requireApprovalAuthority } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
@@ -127,11 +128,9 @@ export function recordPurchasePaymentAs(
       supplier: p.supplier,
       registeredById: actor.personId,
     };
-    const [expense] = await ctx.tx
-      .insert(budgetExpense)
-      .values(values)
-      .returning({ id: budgetExpense.id });
-    if (!expense) throw new Error("No se pudo registrar el pago de la compra");
+    const expense = await writtenRow(
+      ctx.tx.insert(budgetExpense).values(values).returning({ id: budgetExpense.id }),
+    );
     await ctx.tx
       .update(budgetApproval)
       .set({ expenseId: expense.id })

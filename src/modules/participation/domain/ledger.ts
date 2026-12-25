@@ -1,5 +1,6 @@
-import { and, count, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { pointsAdjusted, pointsReversed } from "@/domain-events/participation";
@@ -49,23 +50,21 @@ async function insertReversal(
   entry: PointEntryRow,
   reason: string,
 ): Promise<PointEntryRow> {
-  const [row] = await ctx.tx
-    .insert(pointEntry)
-    .values({
-      personId: entry.personId,
-      termId: entry.termId,
-      checkInId: entry.checkInId,
-      kind: "REVERSAL",
-      points: -entry.points,
-      reason,
-      reversalOfId: entry.id,
-      createdById: ctx.actor.personId,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("No se pudo revertir");
-  }
-  return row;
+  return writtenRow(
+    ctx.tx
+      .insert(pointEntry)
+      .values({
+        personId: entry.personId,
+        termId: entry.termId,
+        checkInId: entry.checkInId,
+        kind: "REVERSAL",
+        points: -entry.points,
+        reason,
+        reversalOfId: entry.id,
+        createdById: ctx.actor.personId,
+      })
+      .returning(),
+  );
 }
 
 /** Acredita un check-in aprobado; si ya tiene su entrada, no duplica. Devuelve la entrada viva. */
@@ -330,20 +329,19 @@ export async function adjustPoints(
   if (!reason) {
     throw new DomainError(t("T-628"), "reason");
   }
-  const [row] = await ctx.tx
-    .insert(pointEntry)
-    .values({
-      personId: input.personId,
-      termId: input.termId,
-      kind: "ADJUSTMENT",
-      points: input.points,
-      reason,
-      createdById: ctx.actor.personId,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("No se pudo registrar el ajuste");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(pointEntry)
+      .values({
+        personId: input.personId,
+        termId: input.termId,
+        kind: "ADJUSTMENT",
+        points: input.points,
+        reason,
+        createdById: ctx.actor.personId,
+      })
+      .returning(),
+  );
   await ctx.audit({
     action: "points.adjusted",
     entityType: "point_entry",
@@ -366,10 +364,9 @@ export async function reverseEntry(
   entryId: string,
   reason: string,
 ): Promise<PointEntryRow> {
-  const [entry] = await ctx.tx.select().from(pointEntry).where(eq(pointEntry.id, entryId)).limit(1);
-  if (!entry) {
-    throw new DomainError(t("T-032"));
-  }
+  const entry = await requireRow(
+    ctx.tx.select().from(pointEntry).where(eq(pointEntry.id, entryId)).limit(1),
+  );
   if (entry.kind !== "ADJUSTMENT" && entry.kind !== "LEGACY") {
     throw new DomainError(t("T-632"));
   }
@@ -400,12 +397,10 @@ export async function reverseEntry(
   return row;
 }
 
-export interface LedgerListParams {
+export interface LedgerListParams extends PageRequest {
   personId?: string | undefined;
   termId?: string | undefined;
   kind?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 export interface LedgerListRow extends PointEntryRow {
@@ -424,9 +419,7 @@ const ledgerColumns = {
   account: sql<"GH" | "GAMER">`case when ${ghPointCondition} then 'GH' else 'GAMER' end`,
 };
 
-export async function listLedger(
-  params: LedgerListParams,
-): Promise<{ rows: LedgerListRow[]; total: number }> {
+export async function listLedger(params: LedgerListParams): Promise<Page<LedgerListRow>> {
   const kind = POINT_ENTRY_KINDS.find((value) => value === params.kind);
   const where = and(
     params.personId ? eq(pointEntry.personId, params.personId) : undefined,
@@ -434,17 +427,11 @@ export async function listLedger(
     kind ? eq(pointEntry.kind, kind) : undefined,
   );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select(ledgerColumns)
-      .from(pointEntry)
-      .where(where)
-      .orderBy(desc(pointEntry.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(pointEntry).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select(ledgerColumns).from(pointEntry).where(where).orderBy(desc(pointEntry.createdAt)),
+    db.$count(pointEntry, where),
+  );
 }
 
 /** Todas las entradas de una persona (todos los términos), para la Persona 360. */

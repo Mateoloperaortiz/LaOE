@@ -1,3 +1,5 @@
+import { DomainError } from "@/shared/lib/errors";
+
 // Traduce los errores de PostgreSQL que el dominio necesita distinguir.
 
 const UNIQUE_VIOLATION = "23505";
@@ -29,6 +31,19 @@ function uniqueViolationConstraint(error: unknown): string | null {
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
   const violated = uniqueViolationConstraint(error);
   return violated !== null && (constraint === undefined || violated === constraint);
+}
+
+/**
+ * Lo que lanza el `catch` de una escritura: el rechazo con `message` si chocó con el índice único
+ * `constraint`, o el mismo error si fue otra cosa.
+ */
+export function duplicateError(
+  error: unknown,
+  constraint: string,
+  message: string,
+  field?: string,
+): unknown {
+  return isUniqueViolation(error, constraint) ? new DomainError(message, field) : error;
 }
 
 export function isCheckViolation(error: unknown, constraint?: string): boolean {

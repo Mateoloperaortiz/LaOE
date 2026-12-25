@@ -1,7 +1,6 @@
 import {
   and,
   asc,
-  count,
   desc,
   eq,
   getTableColumns,
@@ -16,11 +15,12 @@ import {
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { editionCommittee, event, eventEdition } from "../schema";
 import { SLUG_PATTERN } from "./events";
@@ -68,27 +68,25 @@ export interface EditionListRow extends EditionRow {
   committeeIds: string[];
 }
 
-interface EditionListParams {
+interface EditionListParams extends PageRequest {
   q: string;
   eventId?: string | undefined;
   publicationStatus?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 async function organizersFor(editionIds: string[]): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
   if (editionIds.length === 0) {
-    return map;
+    return new Map();
   }
   const rows = await getDb()
     .select({ editionId: editionCommittee.editionId, committeeId: editionCommittee.committeeId })
     .from(editionCommittee)
     .where(inArray(editionCommittee.editionId, editionIds));
-  for (const row of rows) {
-    map.set(row.editionId, [...(map.get(row.editionId) ?? []), row.committeeId]);
-  }
-  return map;
+  return groupBy(
+    rows,
+    (row) => row.editionId,
+    (row) => row.committeeId,
+  );
 }
 
 const listColumns = {
@@ -97,9 +95,7 @@ const listColumns = {
   eventSlug: event.slug,
 };
 
-export async function listEditions(
-  params: EditionListParams,
-): Promise<{ rows: EditionListRow[]; total: number }> {
+export async function listEditions(params: EditionListParams): Promise<Page<EditionListRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(ilike(eventEdition.name, `%${params.q}%`));
@@ -112,21 +108,20 @@ export async function listEditions(
   }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select(listColumns)
       .from(eventEdition)
       .innerJoin(event, eq(event.id, eventEdition.eventId))
       .where(where)
-      .orderBy(desc(eventEdition.startsAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(eventEdition).where(where),
-  ]);
+      .orderBy(desc(eventEdition.startsAt)),
+    db.$count(eventEdition, where),
+  );
   const organizers = await organizersFor(rows.map((row) => row.id));
   return {
     rows: rows.map((row) => ({ ...row, committeeIds: organizers.get(row.id) ?? [] })),
-    total: total?.n ?? 0,
+    total,
   };
 }
 
@@ -303,13 +298,9 @@ export async function createEdition(
   input: EditionInput,
 ): Promise<{ id: string }> {
   try {
-    const [row] = await ctx.tx
-      .insert(eventEdition)
-      .values(toValues(input))
-      .returning({ id: eventEdition.id });
-    if (!row) {
-      throw new Error("No se pudo crear la edición");
-    }
+    const row = await writtenRow(
+      ctx.tx.insert(eventEdition).values(toValues(input)).returning({ id: eventEdition.id }),
+    );
     await replaceOrganizers(ctx, row.id, input.committeeIds);
     await ctx.audit({
       action: "edition.created",
@@ -319,10 +310,7 @@ export async function createEdition(
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "event_edition_event_slug_unique")) {
-      throw new DomainError(t("T-367"), "slug");
-    }
-    throw error;
+    throw duplicateError(error, "event_edition_event_slug_unique", t("T-367"), "slug");
   }
 }
 
@@ -331,10 +319,9 @@ export async function updateEdition(
   id: string,
   input: EditionInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(eventEdition).where(eq(eventEdition.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(eventEdition).where(eq(eventEdition.id, id)),
+  );
   // El identificador es la URL y el evento es su dueño: ninguno cambia al editar.
   const values = { ...toValues(input), slug: before.slug, eventId: before.eventId };
   await ctx.tx.update(eventEdition).set(values).where(eq(eventEdition.id, id));

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, runCommand, type Tx } from "@/db/tx";
 import { getEventRef, isMacroeventSlug, listMacroevents } from "@/modules/events";
 import { getTerm } from "@/modules/terms";
@@ -64,12 +65,13 @@ export async function saveMacroeventMemberAs(
     if (!before || before.leftAt) {
       await addMembers(ctx, groupId, [input.personId], joining);
     }
-    const [saved] = await ctx.tx
-      .update(workGroupMembership)
-      .set({ areas: input.areas })
-      .where(match)
-      .returning({ id: workGroupMembership.id });
-    if (!saved) throw new DomainError(t("T-032"));
+    const saved = await requireRow(
+      ctx.tx
+        .update(workGroupMembership)
+        .set({ areas: input.areas })
+        .where(match)
+        .returning({ id: workGroupMembership.id }),
+    );
     await ctx.audit({
       action: "work-group.member-areas-set",
       entityType: "work_group_membership",

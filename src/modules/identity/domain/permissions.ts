@@ -1,7 +1,8 @@
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permissionGranted, permissionRevoked } from "@/domain-events/identity";
@@ -46,16 +47,12 @@ export interface PermissionRow {
   grantedAt: Date;
 }
 
-interface PermissionListParams {
+interface PermissionListParams extends PageRequest {
   q: string;
   code?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listPermissions(
-  params: PermissionListParams,
-): Promise<{ rows: PermissionRow[]; total: number }> {
+export async function listPermissions(params: PermissionListParams): Promise<Page<PermissionRow>> {
   const conditions = [];
   if (params.q) {
     const people = await searchPeople(params.q, 50);
@@ -74,18 +71,15 @@ export async function listPermissions(
   }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
   const db = getDb();
-  const [rows, [total], committees] = await Promise.all([
-    db
-      .select()
-      .from(permission)
-      .where(where)
-      .orderBy(desc(permission.grantedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(permission).where(where),
+  const [{ rows, total }, committees] = await Promise.all([
+    readPage(
+      params,
+      db.select().from(permission).where(where).orderBy(desc(permission.grantedAt)),
+      db.$count(permission, where),
+    ),
     listAllCommittees(),
   ]);
-  return { total: total?.n ?? 0, rows: await describePermissions(rows, committees) };
+  return { total, rows: await describePermissions(rows, committees) };
 }
 
 /** Le pone a cada permiso el nombre de la persona, el de quien lo concedió y el del comité. */
@@ -124,25 +118,25 @@ export async function grantPermission(
   ctx: CommandContext,
   input: PermissionInput,
 ): Promise<{ id: string }> {
-  const member = await findMemberByEmail(normalizeEmail(input.email));
-  if (!member) {
-    throw new DomainError(t("T-267"), "email");
-  }
+  const member = requireFound(
+    await findMemberByEmail(normalizeEmail(input.email)),
+    t("T-267"),
+    "email",
+  );
   // De a uno con la emisión de un enlace para esta persona (ADR-119).
   await lockAccessGrantsOf(ctx.tx, member.id);
   try {
-    const [row] = await ctx.tx
-      .insert(permission)
-      .values({
-        personId: member.id,
-        code: input.code,
-        committeeId: input.committeeId ?? null,
-        grantedById: ctx.actor.personId,
-      })
-      .returning({ id: permission.id });
-    if (!row) {
-      throw new Error("No se pudo otorgar el permiso");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(permission)
+        .values({
+          personId: member.id,
+          code: input.code,
+          committeeId: input.committeeId ?? null,
+          grantedById: ctx.actor.personId,
+        })
+        .returning({ id: permission.id }),
+    );
     // Un enlace emitido antes pasó la regla de privilegio sin este permiso (ADR-113): deja de
     // servir en la misma transacción que lo concede.
     await deleteAccessGrantsFor(ctx.tx, member.id);
@@ -181,11 +175,7 @@ export function grantPermissionAs(actor: Actor, input: PermissionInput): Promise
  */
 async function countAdminsToRevoke(tx: Tx): Promise<number> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('permission:last-admin', 0))`);
-  const [admins] = await tx
-    .select({ n: count() })
-    .from(permission)
-    .where(eq(permission.code, "ADMIN"));
-  return admins?.n ?? 0;
+  return tx.$count(permission, eq(permission.code, "ADMIN"));
 }
 
 /** No se puede retirar el último ADMIN (05-acceso.md). */

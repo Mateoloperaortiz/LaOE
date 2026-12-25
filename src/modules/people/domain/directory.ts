@@ -1,5 +1,6 @@
 import { and, asc, count, eq, ilike, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { PageRequest } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm, type TermRow } from "@/modules/terms";
 import {
@@ -46,11 +47,9 @@ interface DirectoryEntry {
   appointments: AppointmentLabelInput[];
 }
 
-interface DirectoryParams {
+interface DirectoryParams extends PageRequest {
   q: string;
   committeeId: string | null;
-  page: number;
-  pageSize: number;
 }
 
 interface DirectoryPage {

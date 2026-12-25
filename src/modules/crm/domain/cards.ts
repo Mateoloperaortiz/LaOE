@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { cardCreated, cardMoved } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
@@ -217,10 +218,7 @@ export async function listBoardSummaries(): Promise<BoardSummary[]> {
 }
 
 async function requirePipeline(ctx: CommandContext, pipelineId: string) {
-  const [own] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, pipelineId));
-  if (!own) {
-    throw new DomainError(t("T-032"));
-  }
+  const own = await requireRow(ctx.tx.select().from(pipeline).where(eq(pipeline.id, pipelineId)));
   if (own.isArchived) {
     throw new DomainError(t("T-995"));
   }
@@ -409,11 +407,7 @@ export async function createCardFromSubmission(
 }
 
 async function requireCard(ctx: CommandContext, cardId: string): Promise<CardRecord> {
-  const [row] = await ctx.tx.select().from(card).where(eq(card.id, cardId)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(ctx.tx.select().from(card).where(eq(card.id, cardId)).for("update"));
 }
 
 /**
@@ -443,10 +437,11 @@ export async function moveCard(
     return;
   }
   if (own.kind === "ADMISSION" && target.isWon && row.personId && !options.knownMember) {
-    const membership = await getMembershipRef(row.personId);
-    if (!membership) {
-      throw new DomainError(t("T-991", { etapa: target.name }), "stageId");
-    }
+    requireFound(
+      await getMembershipRef(row.personId),
+      t("T-991", { etapa: target.name }),
+      "stageId",
+    );
   }
   const now = new Date();
   await ctx.tx
@@ -560,10 +555,7 @@ async function cardOfPage(
   cardId: string,
   scope: PipelineScope,
 ): Promise<CardRecord> {
-  const [row] = await ctx.tx.select().from(card).where(eq(card.id, cardId));
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(ctx.tx.select().from(card).where(eq(card.id, cardId)));
   assertInPipeline(row, scope);
   return row;
 }

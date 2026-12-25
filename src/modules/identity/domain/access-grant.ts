@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { accessGrantIssued } from "@/domain-events/identity";
@@ -87,19 +88,18 @@ export async function issueAccessGrant(
     .where(and(eq(accessGrant.personId, input.personId), ...alive(now)));
   const token = generateAccessToken();
   const expiresAt = new Date(now.getTime() + ACCESS_GRANT_TTL_MS);
-  const [row] = await ctx.tx
-    .insert(accessGrant)
-    .values({
-      personId: input.personId,
-      kind: input.kind,
-      tokenHash: hashToken(token),
-      issuedById: ctx.actor.personId,
-      expiresAt,
-    })
-    .returning({ id: accessGrant.id });
-  if (!row) {
-    throw new Error("No se pudo emitir el enlace de acceso");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(accessGrant)
+      .values({
+        personId: input.personId,
+        kind: input.kind,
+        tokenHash: hashToken(token),
+        issuedById: ctx.actor.personId,
+        expiresAt,
+      })
+      .returning({ id: accessGrant.id }),
+  );
   await ctx.audit({
     action: "access-grant.issued",
     entityType: "access_grant",

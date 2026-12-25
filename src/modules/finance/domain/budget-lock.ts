@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { requireRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -9,18 +10,18 @@ import { committeeBudget } from "../schema";
 export async function lockBudget(ctx: CommandContext, id: string, scope?: { committeeId: string }) {
   const committeeId = scope === undefined ? undefined : scopeId(scope, "committeeId");
   if (committeeId === null) throw new DomainError(t("T-032"));
-  const [budget] = await ctx.tx
-    .select()
-    .from(committeeBudget)
-    .where(
-      and(
-        eq(committeeBudget.id, id),
-        committeeId === undefined ? undefined : eq(committeeBudget.committeeId, committeeId),
-      ),
-    )
-    .for("update");
-  if (!budget) throw new DomainError(t("T-032"));
-  return budget;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(committeeBudget)
+      .where(
+        and(
+          eq(committeeBudget.id, id),
+          committeeId === undefined ? undefined : eq(committeeBudget.committeeId, committeeId),
+        ),
+      )
+      .for("update"),
+  );
 }
 
 export function lockCommitteeBudget(

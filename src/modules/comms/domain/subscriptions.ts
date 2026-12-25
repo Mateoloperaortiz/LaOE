@@ -18,6 +18,7 @@ import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import { nativePushValidity, pushSubscription } from "../schema";
 import { isKnownPushEndpoint, MAX_DEVICES_PER_PERSON } from "./push-endpoint-pure";
 
@@ -202,11 +203,7 @@ export async function listSubscriptionsFor(personId: string): Promise<Subscripti
 }
 
 export async function countSubscriptionsFor(personId: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(pushSubscription)
-    .where(eq(pushSubscription.personId, personId));
-  return row?.n ?? 0;
+  return getDb().$count(pushSubscription, eq(pushSubscription.personId, personId));
 }
 
 /** Cantidad de dispositivos y último uso, para la Persona 360. */
@@ -243,9 +240,8 @@ export async function listSubscriptionsForPeople(
   personIds: string[],
   now: Date,
 ): Promise<Map<string, SubscriptionRef[]>> {
-  const result = new Map<string, SubscriptionRef[]>();
   if (personIds.length === 0) {
-    return result;
+    return new Map();
   }
   const rows = await getDb()
     .select({
@@ -256,12 +252,7 @@ export async function listSubscriptionsForPeople(
     })
     .from(pushSubscription)
     .where(and(inArray(pushSubscription.personId, personIds), activeDeviceSession(getDb(), now)));
-  for (const row of rows) {
-    const list = result.get(row.personId) ?? [];
-    list.push(row);
-    result.set(row.personId, list);
-  }
-  return result;
+  return groupBy(rows, (row) => row.personId);
 }
 
 /** Al salir de la OE o anonimizarse (ADR-030). */

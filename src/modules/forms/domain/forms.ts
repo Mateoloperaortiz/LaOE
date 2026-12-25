@@ -14,7 +14,8 @@ import {
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
@@ -77,12 +78,10 @@ export interface FormListRow extends FormRecord {
   submissionCount: number;
 }
 
-interface FormListParams {
+interface FormListParams extends PageRequest {
   q: string;
   audience?: string | undefined;
   status?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 /** Vista de un formulario con campos y acciones ya validados. */
@@ -105,9 +104,7 @@ const submissionCount =
 
 const listColumns = { ...getTableColumns(form), submissionCount };
 
-export async function listForms(
-  params: FormListParams,
-): Promise<{ rows: FormListRow[]; total: number }> {
+export async function listForms(params: FormListParams): Promise<Page<FormListRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(or(ilike(form.title, `%${params.q}%`), ilike(form.slug, `%${params.q}%`)));
@@ -120,17 +117,11 @@ export async function listForms(
   }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select(listColumns)
-      .from(form)
-      .where(where)
-      .orderBy(desc(form.updatedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(form).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select(listColumns).from(form).where(where).orderBy(desc(form.updatedAt)),
+    db.$count(form, where),
+  );
 }
 
 export async function getForm(id: string): Promise<FormListRow | null> {
@@ -254,24 +245,20 @@ async function rejectTakenSlug<Result>(write: PromiseLike<Result>): Promise<Resu
   try {
     return await write;
   } catch (error) {
-    if (isUniqueViolation(error, "form_slug_unique")) {
-      throw new DomainError(t("T-915"), "slug");
-    }
-    throw error;
+    throw duplicateError(error, "form_slug_unique", t("T-915"), "slug");
   }
 }
 
 export async function createForm(ctx: CommandContext, input: FormInput): Promise<{ id: string }> {
   const values = toValues(input);
-  const [row] = await rejectTakenSlug(
-    ctx.tx
-      .insert(form)
-      .values({ ...values, createdById: ctx.actor.personId })
-      .returning({ id: form.id }),
+  const row = await writtenRow(
+    rejectTakenSlug(
+      ctx.tx
+        .insert(form)
+        .values({ ...values, createdById: ctx.actor.personId })
+        .returning({ id: form.id }),
+    ),
   );
-  if (!row) {
-    throw new Error("No se pudo crear el formulario");
-  }
   await ctx.audit({
     action: "form.created",
     entityType: "form",
@@ -282,10 +269,7 @@ export async function createForm(ctx: CommandContext, input: FormInput): Promise
 }
 
 export async function updateForm(ctx: CommandContext, id: string, input: FormInput): Promise<void> {
-  const [before] = await ctx.tx.select().from(form).where(eq(form.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(form).where(eq(form.id, id)));
   const values = toValues(input);
   await rejectTakenSlug(ctx.tx.update(form).set(values).where(eq(form.id, id)));
   await ctx.audit({
@@ -302,10 +286,9 @@ export async function setFormStatus(
   id: string,
   status: "OPEN" | "CLOSED",
 ): Promise<void> {
-  const [before] = await ctx.tx.select({ status: form.status }).from(form).where(eq(form.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select({ status: form.status }).from(form).where(eq(form.id, id)),
+  );
   if (before.status === status) {
     return;
   }
@@ -326,10 +309,9 @@ async function replaceDefinition<Column extends "fields" | "actions">(
   after: { fields: FormField[]; actions: FormActions }[Column],
   action: `form.${Column}-set`,
 ): Promise<void> {
-  const [before] = await ctx.tx.select({ value: form[column] }).from(form).where(eq(form.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select({ value: form[column] }).from(form).where(eq(form.id, id)),
+  );
   await ctx.tx
     .update(form)
     .set({ [column]: after })

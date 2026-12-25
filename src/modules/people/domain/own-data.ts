@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { personDeletionRequested } from "@/domain-events/people";
@@ -75,13 +76,12 @@ export async function updateOwnContact(
     }
     personalEmail = candidate;
   }
-  const [before] = await ctx.tx
-    .select({ phone: person.phone, personalEmail: person.personalEmail, cardUid: person.cardUid })
-    .from(person)
-    .where(eq(person.id, personId));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx
+      .select({ phone: person.phone, personalEmail: person.personalEmail, cardUid: person.cardUid })
+      .from(person)
+      .where(eq(person.id, personId)),
+  );
   const after = { phone, personalEmail, cardUid: uid.data };
   const changed = CONTACT_FIELDS.filter((field) => before[field] !== after[field]);
   if (changed.length === 0) {
@@ -127,13 +127,12 @@ export async function requestDeletion(
   personId: string,
   now = new Date(),
 ): Promise<{ created: boolean; requestedAt: Date }> {
-  const [row] = await ctx.tx
-    .select({ requestedAt: person.deletionRequestedAt })
-    .from(person)
-    .where(eq(person.id, personId));
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx
+      .select({ requestedAt: person.deletionRequestedAt })
+      .from(person)
+      .where(eq(person.id, personId)),
+  );
   if (row.requestedAt) {
     return { created: false, requestedAt: row.requestedAt };
   }

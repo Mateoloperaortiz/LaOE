@@ -1,3 +1,4 @@
+import { requireFound } from "@/db/rows";
 import { type Actor, runCommand } from "@/db/tx";
 import { getMembershipRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { getConfig, requireConfig } from "@/modules/system";
@@ -52,10 +53,7 @@ import { countPendingGamification } from "./rewards";
 
 /** El término que contiene la fecha de inicio (en Bogotá) y la ventana por defecto. */
 async function resolveOccasionContext(startsAt: Date): Promise<OccasionContext> {
-  const term = await findTermContaining(todayKey(startsAt));
-  if (!term) {
-    throw new DomainError(t("T-675"), "startsAt");
-  }
+  const term = requireFound(await findTermContaining(todayKey(startsAt)), t("T-675"), "startsAt");
   const window = await requireConfig("checkin.defaultWindow");
   return { termId: term.id, window };
 }
@@ -274,10 +272,7 @@ export async function createOccasionSeriesAs(
   input: SeriesInput,
 ): Promise<{ created: number; skipped: number; lastStartsAt: Date | null }> {
   const context = await resolveOccasionContext(input.firstStartsAt);
-  const term = await getTerm(context.termId);
-  if (!term) {
-    throw new DomainError(t("T-675"), "firstStartsAt");
-  }
+  const term = requireFound(await getTerm(context.termId), t("T-675"), "firstStartsAt");
   if (term.pointsClosedAt) {
     throw new DomainError(t("T-579"));
   }

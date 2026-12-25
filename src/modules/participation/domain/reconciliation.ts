@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { gamificationReconcile } from "@/domain-events/participation";
@@ -50,11 +51,12 @@ export async function startReconciliation(
   if (running) {
     throw new DomainError(t("T-2561"));
   }
-  const [row] = await ctx.tx
-    .insert(badgeReconciliationRun)
-    .values({ mode: input.mode, startedById: ctx.actor.personId })
-    .returning({ id: badgeReconciliationRun.id });
-  if (!row) throw new Error("badge_reconciliation_run: insert sin fila");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(badgeReconciliationRun)
+      .values({ mode: input.mode, startedById: ctx.actor.personId })
+      .returning({ id: badgeReconciliationRun.id }),
+  );
   await ctx.audit({
     action: "reconciliation.started",
     entityType: "badge_reconciliation_run",
@@ -73,14 +75,13 @@ export async function startReconciliation(
 }
 
 export async function resumeReconciliation(ctx: CommandContext, runId: string): Promise<void> {
-  const [row] = await ctx.tx
-    .select()
-    .from(badgeReconciliationRun)
-    .where(eq(badgeReconciliationRun.id, runId))
-    .limit(1);
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx
+      .select()
+      .from(badgeReconciliationRun)
+      .where(eq(badgeReconciliationRun.id, runId))
+      .limit(1),
+  );
   if (row.status !== "FAILED") {
     const label = tLabels("T-2559", reconciliationStatus.enumValues)[row.status] ?? row.status;
     throw new DomainError(t("T-3268", { estado: label.toLowerCase() }));

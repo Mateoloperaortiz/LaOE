@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getCurrentTerm, listAllTerms, nextTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -155,14 +156,19 @@ async function saveHandover(
 
 async function verifyHandover(ctx: CommandContext, input: HandoverKey): Promise<void> {
   const personId = await requireHolder(ctx, input);
-  const [row] = await ctx.tx
-    .update(handoverDoc)
-    .set({ verifiedAt: new Date(), verifiedById: personId })
-    .where(
-      and(eq(handoverDoc.committeeId, input.committeeId), eq(handoverDoc.roleCode, input.roleCode)),
-    )
-    .returning({ id: handoverDoc.id });
-  if (!row) throw new DomainError(t("T-4958"));
+  await requireRow(
+    ctx.tx
+      .update(handoverDoc)
+      .set({ verifiedAt: new Date(), verifiedById: personId })
+      .where(
+        and(
+          eq(handoverDoc.committeeId, input.committeeId),
+          eq(handoverDoc.roleCode, input.roleCode),
+        ),
+      )
+      .returning({ id: handoverDoc.id }),
+    t("T-4958"),
+  );
   await ctx.audit({
     action: "handover-doc.verified",
     entityType: "handover_doc",

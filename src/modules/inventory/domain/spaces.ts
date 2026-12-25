@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import {
   type BoardDecision,
@@ -54,11 +55,13 @@ export function addSpaceAs(actor: Actor, rawName: string) {
       });
       return added.id;
     }
-    const [existing] = await ctx.tx
-      .select()
-      .from(inventorySpace)
-      .where(sql`lower(${inventorySpace.name}) = lower(${name})`);
-    if (!existing) throw new DomainError(t("T-5200"));
+    const existing = await requireRow(
+      ctx.tx
+        .select()
+        .from(inventorySpace)
+        .where(sql`lower(${inventorySpace.name}) = lower(${name})`),
+      t("T-5200"),
+    );
     return existing.id;
   });
 }
@@ -133,20 +136,15 @@ export function requestSpaceAs(actor: Actor, raw: z.input<typeof bookingInput>, 
 }
 
 async function lockBooking(tx: Tx, id: string): Promise<Booking> {
-  const [row] = await tx.select().from(spaceBooking).where(eq(spaceBooking.id, id)).for("update");
-  if (!row) throw new DomainError(t("T-032"));
-  return row;
+  return requireRow(tx.select().from(spaceBooking).where(eq(spaceBooking.id, id)).for("update"));
 }
 
 /** Quien decide o libera toma primero la solicitud y después su espacio. */
 async function lockSpace(tx: Tx, id: string) {
-  const [space] = await tx
-    .select()
-    .from(inventorySpace)
-    .where(eq(inventorySpace.id, id))
-    .for("update");
-  if (!space) throw new DomainError(t("T-5200"));
-  return space;
+  return requireRow(
+    tx.select().from(inventorySpace).where(eq(inventorySpace.id, id)).for("update"),
+    t("T-5200"),
+  );
 }
 
 export function decideSpaceAs(actor: Actor, id: string, raw: BoardDecision, now = new Date()) {

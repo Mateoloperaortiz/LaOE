@@ -5,6 +5,7 @@ import { getEnv } from "@/env";
 import { listLiveConsentHolders, listMailingRefs } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
+import { groupBy } from "@/shared/lib/group-by";
 import { logger } from "@/shared/log";
 import { campaign, campaignRecipient } from "../schema";
 import { type CampaignRow, lockCampaignRow, resolveAudience } from "./campaigns";
@@ -112,20 +113,17 @@ interface QuotaRoom {
 
 /** Destinatarios reclamados y sin resultado de las campañas en curso, según la condición del reclamo. */
 export async function countClaimed(db: Executor, claim: SQL): Promise<number> {
-  const [row] = await db
-    .select({ n: count() })
-    .from(campaignRecipient)
-    .where(
-      and(
-        eq(campaignRecipient.status, "PENDING"),
-        claim,
-        inArray(
-          campaignRecipient.campaignId,
-          db.select({ id: campaign.id }).from(campaign).where(eq(campaign.status, "SENDING")),
-        ),
+  return db.$count(
+    campaignRecipient,
+    and(
+      eq(campaignRecipient.status, "PENDING"),
+      claim,
+      inArray(
+        campaignRecipient.campaignId,
+        db.select({ id: campaign.id }).from(campaign).where(eq(campaign.status, "SENDING")),
       ),
-    );
-  return row?.n ?? 0;
+    ),
+  );
 }
 
 /**
@@ -297,10 +295,11 @@ async function cutBatch(
   deferral: CampaignDeferral,
 ): Promise<void> {
   await markCampaignQuotaExhausted(deferral, claimedAt);
-  const byCampaign = new Map<string, string[]>();
-  for (const item of rest) {
-    byCampaign.set(item.campaignId, [...(byCampaign.get(item.campaignId) ?? []), item.recipientId]);
-  }
+  const byCampaign = groupBy(
+    rest,
+    (item) => item.campaignId,
+    (item) => item.recipientId,
+  );
   for (const [campaignId, recipientIds] of byCampaign) {
     await getDb().transaction(async (tx) => {
       await lockCampaignRow(tx, campaignId);

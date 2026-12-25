@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -130,14 +131,16 @@ export async function addPowerGrant(
 ): Promise<{ id: string }> {
   await openCompetition(ctx, actor, competitionId);
   const input = addPowerInputSchema.parse(raw);
-  const [team] = await ctx.tx
-    .select({ number: competitionTeam.number, name: competitionTeam.name })
-    .from(competitionTeam)
-    .where(
-      and(eq(competitionTeam.id, input.teamId), eq(competitionTeam.competitionId, competitionId)),
-    )
-    .limit(1);
-  if (!team) throw new DomainError(t("T-2764"));
+  const team = await requireRow(
+    ctx.tx
+      .select({ number: competitionTeam.number, name: competitionTeam.name })
+      .from(competitionTeam)
+      .where(
+        and(eq(competitionTeam.id, input.teamId), eq(competitionTeam.competitionId, competitionId)),
+      )
+      .limit(1),
+    t("T-2764"),
+  );
   const label = `${team.number} ${team.name}`;
   const [problem] = checkGrantLimits(await activeGrants(ctx, competitionId, input.teamId), [
     { teamId: input.teamId, day: input.day },
@@ -149,20 +152,21 @@ export async function addPowerGrant(
         : t("T-3074", { equipo: label, dia: dayName(problem.day) }),
     );
   }
-  const [row] = await ctx.tx
-    .insert(competitionPowerGrant)
-    .values({
-      competitionId,
-      teamId: input.teamId,
-      power: input.power,
-      day: input.day,
-      createdById: actor.personId,
-      ...(input.delivered
-        ? { status: "DELIVERED" as const, deliveredAt: now, deliveredById: actor.personId }
-        : {}),
-    })
-    .returning({ id: competitionPowerGrant.id });
-  if (!row) throw new Error("power grant insert");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(competitionPowerGrant)
+      .values({
+        competitionId,
+        teamId: input.teamId,
+        power: input.power,
+        day: input.day,
+        createdById: actor.personId,
+        ...(input.delivered
+          ? { status: "DELIVERED" as const, deliveredAt: now, deliveredById: actor.personId }
+          : {}),
+      })
+      .returning({ id: competitionPowerGrant.id }),
+  );
   await ctx.audit({
     action: "competition.power.add",
     entityType: "competition_power_grant",
@@ -234,17 +238,19 @@ export async function voidPowerGrant(
   const parsed = voidPowerInputSchema.safeParse(raw);
   if (!parsed.success) throw new DomainError(t("T-3057"), "reason");
   const input = parsed.data;
-  const [grant] = await ctx.tx
-    .select()
-    .from(competitionPowerGrant)
-    .where(
-      and(
-        eq(competitionPowerGrant.id, input.grantId),
-        eq(competitionPowerGrant.competitionId, competitionId),
-      ),
-    )
-    .for("update");
-  if (!grant) throw new DomainError(t("T-2764"));
+  const grant = await requireRow(
+    ctx.tx
+      .select()
+      .from(competitionPowerGrant)
+      .where(
+        and(
+          eq(competitionPowerGrant.id, input.grantId),
+          eq(competitionPowerGrant.competitionId, competitionId),
+        ),
+      )
+      .for("update"),
+    t("T-2764"),
+  );
   if (grant.status === "VOIDED") return { changed: false };
   const [use] = await ctx.tx
     .select({ id: competitionPowerUse.id })
@@ -327,11 +333,9 @@ async function insertPowerUse(
   names: { equipo: string; poder: string },
 ): Promise<string> {
   try {
-    const [use] = await ctx.tx
-      .insert(competitionPowerUse)
-      .values(values)
-      .returning({ id: competitionPowerUse.id });
-    if (!use) throw new Error("power use insert");
+    const use = await writtenRow(
+      ctx.tx.insert(competitionPowerUse).values(values).returning({ id: competitionPowerUse.id }),
+    );
     return use.id;
   } catch (error) {
     if (isUniqueViolation(error, "competition_power_use_team_unique")) {
@@ -360,12 +364,14 @@ export async function declarePower(
   if (input.teamId !== matchup.teamAId && input.teamId !== matchup.teamBId) {
     throw new DomainError(t("T-2764"));
   }
-  const [team] = await ctx.tx
-    .select({ name: competitionTeam.name, status: competitionTeam.status })
-    .from(competitionTeam)
-    .where(eq(competitionTeam.id, input.teamId))
-    .limit(1);
-  if (!team) throw new DomainError(t("T-2764"));
+  const team = await requireRow(
+    ctx.tx
+      .select({ name: competitionTeam.name, status: competitionTeam.status })
+      .from(competitionTeam)
+      .where(eq(competitionTeam.id, input.teamId))
+      .limit(1),
+    t("T-2764"),
+  );
   const [existing] = await ctx.tx
     .select({ id: competitionPowerUse.id, power: competitionPowerGrant.power })
     .from(competitionPowerUse)
@@ -391,12 +397,14 @@ export async function declarePower(
   if (matchup.startedAt || (await hasResult(ctx, matchup.id))) {
     throw new DomainError(t("T-3050"));
   }
-  const grant = await lockAvailableGrant(ctx, competitionId, {
-    teamId: input.teamId,
-    power: input.power,
-    day: rotation.day,
-  });
-  if (!grant) throw new DomainError(t("T-3053", { equipo: team.name }));
+  const grant = requireFound(
+    await lockAvailableGrant(ctx, competitionId, {
+      teamId: input.teamId,
+      power: input.power,
+      day: rotation.day,
+    }),
+    t("T-3053", { equipo: team.name }),
+  );
   const useId = await insertPowerUse(
     ctx,
     {
@@ -445,30 +453,37 @@ export async function revertPowerUse(
 ): Promise<{ changed: boolean; rescored: boolean }> {
   const input = revertPowerInputSchema.parse(raw);
   await writableCompetition(ctx, competitionId);
-  const [use] = await ctx.tx
-    .select()
-    .from(competitionPowerUse)
-    .where(
-      and(
-        eq(competitionPowerUse.id, input.useId),
-        eq(competitionPowerUse.competitionId, competitionId),
-      ),
-    )
-    .limit(1);
-  if (!use) throw new DomainError(t("T-2764"));
+  const use = await requireRow(
+    ctx.tx
+      .select()
+      .from(competitionPowerUse)
+      .where(
+        and(
+          eq(competitionPowerUse.id, input.useId),
+          eq(competitionPowerUse.competitionId, competitionId),
+        ),
+      )
+      .limit(1),
+    t("T-2764"),
+  );
   const { operator } = await assertCanRecordAt(actor, competitionId, use.baseId, ctx.tx);
   if (use.status === "REVERTED") return { changed: false, rescored: false };
-  const [found] = await ctx.tx
-    .select({ id: competitionMatchup.id })
-    .from(competitionMatchup)
-    .where(
-      and(
-        eq(competitionMatchup.rotationId, use.rotationId),
-        or(eq(competitionMatchup.teamAId, use.teamId), eq(competitionMatchup.teamBId, use.teamId)),
-      ),
-    )
-    .limit(1);
-  if (!found) throw new DomainError(t("T-2764"));
+  const found = await requireRow(
+    ctx.tx
+      .select({ id: competitionMatchup.id })
+      .from(competitionMatchup)
+      .where(
+        and(
+          eq(competitionMatchup.rotationId, use.rotationId),
+          or(
+            eq(competitionMatchup.teamAId, use.teamId),
+            eq(competitionMatchup.teamBId, use.teamId),
+          ),
+        ),
+      )
+      .limit(1),
+    t("T-2764"),
+  );
   const { matchup } = await lockedMatchup(ctx, competitionId, found.id);
   const withResult = await hasResult(ctx, matchup.id);
   const started = matchup.startedAt !== null || withResult;

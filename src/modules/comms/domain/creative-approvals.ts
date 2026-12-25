@@ -1,6 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound } from "@/db/rows";
 import { type Actor, type Executor, enqueueEvent, runCommand, type Tx } from "@/db/tx";
 import { creativeUploadExpires } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -342,8 +343,7 @@ export function decideCreativeAs(actor: Actor, id: string, raw: BoardDecision, n
   return runCommand(actor, async (ctx) => {
     const input = readBoardDecision(raw);
     const authority = await requireApprovalAuthority(ctx, "VP_COMMUNICATIONS", now);
-    const row = await lockCreativeRow(ctx.tx, id);
-    if (!row) throw new DomainError(t("T-032"));
+    const row = requireFound(await lockCreativeRow(ctx.tx, id));
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
     const decision = {
       status: input.decision,

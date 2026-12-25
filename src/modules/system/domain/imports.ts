@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -31,13 +32,12 @@ export async function createImportJob(
   ctx: CommandContext,
   input: CreateImportJobInput,
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(importJob)
-    .values({ ...input, createdById: ctx.actor.personId })
-    .returning({ id: importJob.id });
-  if (!row) {
-    throw new Error("No se pudo registrar la importación");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(importJob)
+      .values({ ...input, createdById: ctx.actor.personId })
+      .returning({ id: importJob.id }),
+  );
   await ctx.audit({
     action: "import.created",
     entityType: "import_job",
@@ -77,14 +77,13 @@ async function takeImportJob(
   if (!IMPORT_JOB_TYPES.includes(type)) {
     throw new DomainError(t("T-032"));
   }
-  const [row] = await ctx.tx
-    .select()
-    .from(importJob)
-    .where(and(eq(importJob.id, id), eq(importJob.type, type)))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx
+      .select()
+      .from(importJob)
+      .where(and(eq(importJob.id, id), eq(importJob.type, type)))
+      .for("update"),
+  );
   if (row.status !== status) {
     throw new DomainError(rejection);
   }

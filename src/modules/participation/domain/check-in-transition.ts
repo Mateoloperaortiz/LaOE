@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { isUniqueViolation } from "@/db/errors";
+import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import {
@@ -385,27 +386,25 @@ async function insert(
 ): Promise<CheckInRow> {
   const { occasion, personId, to, now } = change;
   try {
-    const [created] = await ctx.tx
-      .insert(checkIn)
-      .values({
-        occasionId: occasion.id,
-        personId,
-        status: to,
-        source,
-        at: now,
-        // El registro propio lo decide la regla de la ocasión, no una persona; el organizador y la
-        // excusa los decide quien actúa. Una pendiente todavía no tiene decisión.
-        decidedById: source === "SELF_QR" ? null : ctx.actor.personId,
-        decidedAt: to === "PENDING" ? null : now,
-        reason: change.reason ?? null,
-        attendanceExtent: to === "EXCUSED" ? null : (change.attendanceExtent ?? "FULL"),
-        attendanceList: change.attendanceList ?? null,
-      })
-      .returning();
-    if (!created) {
-      throw new Error("No se pudo registrar el check-in");
-    }
-    return created;
+    return await writtenRow(
+      ctx.tx
+        .insert(checkIn)
+        .values({
+          occasionId: occasion.id,
+          personId,
+          status: to,
+          source,
+          at: now,
+          // El registro propio lo decide la regla de la ocasión, no una persona; el organizador y la
+          // excusa los decide quien actúa. Una pendiente todavía no tiene decisión.
+          decidedById: source === "SELF_QR" ? null : ctx.actor.personId,
+          decidedAt: to === "PENDING" ? null : now,
+          reason: change.reason ?? null,
+          attendanceExtent: to === "EXCUSED" ? null : (change.attendanceExtent ?? "FULL"),
+          attendanceList: change.attendanceList ?? null,
+        })
+        .returning(),
+    );
   } catch (error) {
     if (isUniqueViolation(error, "check_in_occasion_person_unique")) {
       // La transacción quedó abortada: quien llama decide qué responder afuera.

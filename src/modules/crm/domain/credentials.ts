@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getPeopleByIds, listCommitteeMembershipsByTerm } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
@@ -153,12 +154,13 @@ export function revokeCredentialAs(
   return runCommand(actor, async (ctx) => {
     const personId = ctx.actor.personId;
     if (!personId) throw new DomainError(t("T-032"));
-    const [row] = await ctx.tx
-      .update(credential)
-      .set({ revokedAt: now })
-      .where(and(eq(credential.publicId, publicId), eq(credential.personId, personId)))
-      .returning({ id: credential.id });
-    if (!row) throw new DomainError(t("T-032"));
+    await requireRow(
+      ctx.tx
+        .update(credential)
+        .set({ revokedAt: now })
+        .where(and(eq(credential.publicId, publicId), eq(credential.personId, personId)))
+        .returning({ id: credential.id }),
+    );
     await ctx.audit({
       action: "credential.revoked",
       entityType: "credential",

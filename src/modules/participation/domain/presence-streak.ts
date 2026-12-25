@@ -1,12 +1,12 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { getPresenceMembershipHistory, listMembershipPersonIds } from "@/modules/people";
 import { requireConfigIn } from "@/modules/system";
 import { getTerm, lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import {
   PRESENCE_PAUSE_REASONS,
   type PresenceRecognitionSnapshot,
@@ -69,8 +69,7 @@ async function readPresenceStreak(
   launchedAt: Date | null,
   now: Date,
 ): Promise<PresenceStreak> {
-  const term = await getTerm(termId, exec);
-  if (!term) throw new DomainError(t("T-032"));
+  const term = requireFound(await getTerm(termId, exec));
   const member = await getPresenceMembershipHistory(personId, termId, exec);
   const occasions = await exec
     .select({
@@ -102,8 +101,7 @@ export async function getPresenceStreak(personId: string, termId: string): Promi
   const launchedAt = launch.launchedAt ? new Date(launch.launchedAt) : null;
   return getDb().transaction(
     async (exec) => {
-      const term = await getTerm(termId, exec);
-      if (!term) throw new DomainError(t("T-032"));
+      const term = requireFound(await getTerm(termId, exec));
       if (term.pointsClosedAt) {
         const [standing] = await exec
           .select({ stats: termStanding.stats })
@@ -146,18 +144,19 @@ async function settleWeek(
   const reason = t("T-3460", { semana: weekKey });
   if (current) await reversePresenceBonus(ctx, current.entry, reason);
   if (points > 0 && desired) {
-    const [award] = await ctx.tx
-      .insert(presenceBonus)
-      .values({
-        personId,
-        termId,
-        weekKey,
-        version: (history.at(-1)?.bonus.version ?? 0) + 1,
-        streakWeeks: desired.streak,
-        points,
-      })
-      .returning({ id: presenceBonus.id });
-    if (!award) throw new Error("No se pudo registrar el bono presencial");
+    const award = await writtenRow(
+      ctx.tx
+        .insert(presenceBonus)
+        .values({
+          personId,
+          termId,
+          weekKey,
+          version: (history.at(-1)?.bonus.version ?? 0) + 1,
+          streakWeeks: desired.streak,
+          points,
+        })
+        .returning({ id: presenceBonus.id }),
+    );
     await creditPresenceBonus(ctx, { personId, termId, bonusId: award.id, points, reason });
   }
   await ctx.audit({

@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -38,12 +39,10 @@ export interface PipelineListRow extends PipelineRecord {
   openCards: number;
 }
 
-interface PipelineListParams {
+interface PipelineListParams extends PageRequest {
   q: string;
   kind?: string | undefined;
   archived?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 // La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
@@ -72,9 +71,7 @@ export async function listPipelineOptions(): Promise<
     .orderBy(asc(pipeline.name));
 }
 
-export async function listPipelines(
-  params: PipelineListParams,
-): Promise<{ rows: PipelineListRow[]; total: number }> {
+export async function listPipelines(params: PipelineListParams): Promise<Page<PipelineListRow>> {
   const kind = PIPELINE_KINDS.find((item) => item === params.kind);
   const where = and(
     params.q ? ilike(pipeline.name, `%${params.q}%`) : undefined,
@@ -84,19 +81,18 @@ export async function listPipelines(
       : undefined,
   );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({ row: pipeline, openCards })
       .from(pipeline)
       .where(where)
-      .orderBy(asc(pipeline.isArchived), desc(pipeline.updatedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(pipeline).where(where),
-  ]);
+      .orderBy(asc(pipeline.isArchived), desc(pipeline.updatedAt)),
+    db.$count(pipeline, where),
+  );
   return {
     rows: rows.map((item) => ({ ...item.row, openCards: item.openCards })),
-    total: total?.n ?? 0,
+    total,
   };
 }
 
@@ -126,13 +122,12 @@ export async function createPipeline(
   ctx: CommandContext,
   input: PipelineInput,
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(pipeline)
-    .values({ name: input.name, kind: input.kind, createdById: ctx.actor.personId })
-    .returning({ id: pipeline.id });
-  if (!row) {
-    throw new Error("No se pudo crear el pipeline");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(pipeline)
+      .values({ name: input.name, kind: input.kind, createdById: ctx.actor.personId })
+      .returning({ id: pipeline.id }),
+  );
   const stages = templateStages(input.kind, templateNames(input.kind));
   await ctx.tx
     .insert(pipelineStage)
@@ -151,10 +146,7 @@ export async function updatePipeline(
   id: string,
   input: Pick<PipelineInput, "name">,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(pipeline).where(eq(pipeline.id, id)));
   await ctx.tx.update(pipeline).set({ name: input.name }).where(eq(pipeline.id, id));
   await ctx.audit({
     action: "pipeline.updated",
@@ -170,10 +162,7 @@ export async function setPipelineArchived(
   id: string,
   isArchived: boolean,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(pipeline).where(eq(pipeline.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(pipeline).where(eq(pipeline.id, id)));
   if (before.isArchived === isArchived) {
     return;
   }
@@ -193,10 +182,9 @@ async function requireStage(
   stageId: string,
   scope: PipelineScope,
 ): Promise<StageRecord> {
-  const [stage] = await ctx.tx.select().from(pipelineStage).where(eq(pipelineStage.id, stageId));
-  if (!stage) {
-    throw new DomainError(t("T-032"));
-  }
+  const stage = await requireRow(
+    ctx.tx.select().from(pipelineStage).where(eq(pipelineStage.id, stageId)),
+  );
   assertInPipeline(stage, scope);
   return stage;
 }
@@ -256,19 +244,18 @@ async function createStage(
     .select({ max: sql<number>`coalesce(max(${pipelineStage.sortOrder}), -1)`.mapWith(Number) })
     .from(pipelineStage)
     .where(eq(pipelineStage.pipelineId, pipelineId));
-  const [row] = await ctx.tx
-    .insert(pipelineStage)
-    .values({
-      pipelineId,
-      name: input.name,
-      isWon: input.isWon,
-      isLost: input.isLost,
-      sortOrder: (last?.max ?? -1) + 1,
-    })
-    .returning({ id: pipelineStage.id });
-  if (!row) {
-    throw new Error("No se pudo crear la etapa");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(pipelineStage)
+      .values({
+        pipelineId,
+        name: input.name,
+        isWon: input.isWon,
+        isLost: input.isLost,
+        sortOrder: (last?.max ?? -1) + 1,
+      })
+      .returning({ id: pipelineStage.id }),
+  );
   await ctx.audit({
     action: "pipeline.stage-created",
     entityType: "pipeline",
@@ -339,23 +326,19 @@ export async function deleteStage(
   const stage = await requireStage(ctx, stageId, scope);
   // La etapa se toma antes de contar sus tarjetas: crear una tarjeta y moverla hacia acá la toman
   // compartida, así que el borrado espera a la que va en vuelo y la cuenta.
-  const [taken] = await ctx.tx
-    .select({ id: pipelineStage.id })
-    .from(pipelineStage)
-    .where(eq(pipelineStage.id, stageId))
-    .for("update");
-  if (!taken) {
-    throw new DomainError(t("T-032"));
-  }
-  const [cards] = await ctx.tx.select({ n: count() }).from(card).where(eq(card.stageId, stageId));
-  if ((cards?.n ?? 0) > 0) {
+  await requireRow(
+    ctx.tx
+      .select({ id: pipelineStage.id })
+      .from(pipelineStage)
+      .where(eq(pipelineStage.id, stageId))
+      .for("update"),
+  );
+  const cards = await ctx.tx.$count(card, eq(card.stageId, stageId));
+  if (cards > 0) {
     throw new DomainError(t("T-980"));
   }
-  const [total] = await ctx.tx
-    .select({ n: count() })
-    .from(pipelineStage)
-    .where(eq(pipelineStage.pipelineId, stage.pipelineId));
-  if ((total?.n ?? 0) <= 1) {
+  const total = await ctx.tx.$count(pipelineStage, eq(pipelineStage.pipelineId, stage.pipelineId));
+  if (total <= 1) {
     throw new DomainError(t("T-980"));
   }
   await ctx.tx.delete(pipelineStage).where(eq(pipelineStage.id, stageId));

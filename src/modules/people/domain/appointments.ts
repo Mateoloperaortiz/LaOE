@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { appointmentChanged } from "@/domain-events/people";
@@ -168,13 +169,12 @@ async function insertAppointment(
   values: typeof appointment.$inferInsert,
   seat?: { editionId: string; roleCode: string; coDirector: boolean },
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(appointment)
-    .values({ ...values, ...seat })
-    .returning({ id: appointment.id });
-  if (!row) {
-    throw new Error("No se pudo crear el cargo");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(appointment)
+      .values({ ...values, ...seat })
+      .returning({ id: appointment.id }),
+  );
   await ctx.audit({
     action: "appointment.added",
     entityType: "appointment",
@@ -376,11 +376,7 @@ export async function listDirectedEditionIds(
  * cae al vigente, donde las inhabilidades y el directorio de la edición no la verían (ADR-118).
  */
 export async function requireEditionTerm(startsAt: Date): Promise<TermRow> {
-  const term = await findTermContaining(dateKeyIn(APP_TIME_ZONE, startsAt));
-  if (!term) {
-    throw new DomainError(t("T-3244"));
-  }
-  return term;
+  return requireFound(await findTermContaining(dateKeyIn(APP_TIME_ZONE, startsAt)), t("T-3244"));
 }
 
 /** Nombra a un miembro activo en la mesa de una edición, con un solo cargo en ella (Regl. art. 27 par. 3). */

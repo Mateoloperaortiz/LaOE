@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -34,13 +35,7 @@ export type AdjustStockInput = z.input<typeof adjustSchema>;
 export type Item = typeof inventoryItem.$inferSelect;
 
 export async function lockItem(tx: Tx, id: string): Promise<Item> {
-  const [item] = await tx
-    .select()
-    .from(inventoryItem)
-    .where(eq(inventoryItem.id, id))
-    .for("update");
-  if (!item) throw new DomainError(t("T-032"));
-  return item;
+  return requireRow(tx.select().from(inventoryItem).where(eq(inventoryItem.id, id)).for("update"));
 }
 
 /** Bloquea los materiales de a uno y siempre en el mismo orden, para que dos comandos no se traben. */
@@ -67,11 +62,12 @@ export async function createItem(
   const input = createSchema.parse(raw);
   await lockManager(ctx);
   const code = `OE-I-${createId().toUpperCase()}`;
-  const [item] = await ctx.tx
-    .insert(inventoryItem)
-    .values({ ...input, code, barcode: code })
-    .returning();
-  if (!item) throw new Error("No se pudo crear el implemento");
+  const item = await writtenRow(
+    ctx.tx
+      .insert(inventoryItem)
+      .values({ ...input, code, barcode: code })
+      .returning(),
+  );
   if (input.mode === "UNIT") await addUnits(ctx, item.id, input.total);
   await ctx.audit({
     action: "inventory.item-created",

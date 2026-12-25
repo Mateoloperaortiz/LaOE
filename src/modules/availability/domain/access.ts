@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireRow } from "@/db/rows";
 import type { Actor, CommandContext, Executor } from "@/db/tx";
 import {
   listAvailabilityCommittees,
@@ -24,8 +25,7 @@ export async function lockOwnMembership({ tx, actor }: CommandContext): Promise<
 
 export async function availabilityContext(exec: Executor, actor: Actor) {
   if (!actor.personId) throw new DomainError(t("T-4609"));
-  const [member] = await listAvailabilityPeople(exec, [actor.personId]);
-  if (!member) throw new DomainError(t("T-4609"));
+  const member = await requireRow(listAvailabilityPeople(exec, [actor.personId]), t("T-4609"));
   const term = await getCurrentTerm(new Date(), exec);
   return { member, term };
 }

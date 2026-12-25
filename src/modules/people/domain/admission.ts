@@ -1,5 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { membershipChanged, personAdmitted, stageChanged } from "@/domain-events/people";
@@ -39,10 +40,9 @@ export async function admitPerson(
   input: AdmitInput,
 ): Promise<{ membershipId: string }> {
   await requirePrivacyPolicyVersion(ctx, "admin");
-  const [who] = await ctx.tx.select().from(person).where(eq(person.id, personId)).for("update");
-  if (!who) {
-    throw new DomainError(t("T-032"));
-  }
+  const who = await requireRow(
+    ctx.tx.select().from(person).where(eq(person.id, personId)).for("update"),
+  );
   if (who.kind !== "STUDENT") {
     throw new DomainError(t("T-988"));
   }
@@ -57,10 +57,7 @@ export async function admitPerson(
   if (existing) {
     throw new DomainError(t("T-986", { nombre: `${who.firstName} ${who.lastName}`.trim() }));
   }
-  const when = await getTerm(input.termId);
-  if (!when) {
-    throw new DomainError(t("T-989"), "termId");
-  }
+  const when = requireFound(await getTerm(input.termId), t("T-989"), "termId");
   const committeeIds = [...new Set(input.committeeIds)];
   const committees = await ctx.tx
     .select({ id: committee.id, name: committee.name })
@@ -69,13 +66,12 @@ export async function admitPerson(
   if (committees.length !== committeeIds.length) {
     throw new DomainError(t("T-032"), "committeeIds");
   }
-  const [created] = await ctx.tx
-    .insert(membership)
-    .values({ personId, status: "ACTIVE", firstTermId: when.id })
-    .returning({ id: membership.id });
-  if (!created) {
-    throw new Error("No se pudo crear la membresía");
-  }
+  const created = await writtenRow(
+    ctx.tx
+      .insert(membership)
+      .values({ personId, status: "ACTIVE", firstTermId: when.id })
+      .returning({ id: membership.id }),
+  );
   await ctx.tx.insert(membershipEvent).values({
     membershipId: created.id,
     fromStatus: null,
