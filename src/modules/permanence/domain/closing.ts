@@ -16,6 +16,7 @@ import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceDecision } from "../schema";
+import { groupBy } from "./group-by-pure";
 import {
   type CommitteeDecision,
   exitEndReason,
@@ -258,16 +259,6 @@ function summarize(rows: ClosingPersonRow[], decisions: DecisionRow[]): ClosingS
   };
 }
 
-function decisionsByPerson(decisions: DecisionRow[]): Map<string, DecisionRow[]> {
-  const byPerson = new Map<string, DecisionRow[]>();
-  for (const decision of decisions) {
-    const own = byPerson.get(decision.personId);
-    if (own) own.push(decision);
-    else byPerson.set(decision.personId, [decision]);
-  }
-  return byPerson;
-}
-
 /**
  * Las filas del cierre. Los snapshots y las decisiones se leen por `exec`: el cierre pasa su
  * transacción (ADR-121). Los nombres, que no deciden nada, van siempre por el pool.
@@ -293,7 +284,7 @@ export async function listClosingRows(
     person: (id: string) => people.get(id)?.fullName ?? "",
     committee: (id: string) => committeeNames.get(id) ?? "",
   };
-  const byPerson = decisionsByPerson(decisions);
+  const byPerson = groupBy(decisions, (item) => item.personId);
   const rows = evaluated
     .map((snapshot) => closingRow(snapshot, byPerson.get(snapshot.personId) ?? [], names))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -580,7 +571,7 @@ async function markApplied(
  */
 export async function applyDecisions(termId: string, nextTermId: string): Promise<number> {
   let applied = 0;
-  for (const [personId, rows] of decisionsByPerson(await listDecisions(termId))) {
+  for (const [personId, rows] of groupBy(await listDecisions(termId), (item) => item.personId)) {
     const pending = rows.filter((row) => row.appliedAt === null);
     if (pending.length === 0) {
       continue;
