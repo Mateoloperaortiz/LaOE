@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { formChecked, formOptional, formText } from "@/app/_lib/form";
+import { formChecked, formOptional, formText, recordIdSchema } from "@/app/_lib/form";
 import { getMacroeventEdition, listMacroevents } from "@/modules/events";
 import { assertAdmin, requireAdminActor } from "@/modules/identity";
 import {
@@ -31,7 +31,6 @@ import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
-const id = z.string().regex(/^[a-z0-9-]{10,40}$/);
 const BOARD_OPERATIONS = ["add-director", "remove-director"] as const;
 const GROUP_OPERATIONS = [
   "add-member",
@@ -42,7 +41,7 @@ const GROUP_OPERATIONS = [
 ] as const;
 const inputSchema = z.object({
   slug: z.enum(["inventiva", "enfemenino", "dias-eafit"]),
-  termId: id,
+  termId: recordIdSchema,
   area: z.enum(["mesa", "equipo", "gap", "ediciones"]),
   operation: z.enum(["prepare", ...BOARD_OPERATIONS, ...GROUP_OPERATIONS]),
 });
@@ -57,10 +56,10 @@ async function changeBoard(
   operation: BoardOperation,
   form: FormData,
 ): Promise<void> {
-  const edition = await getMacroeventEdition(id.parse(formText(form, "editionId")));
+  const edition = await getMacroeventEdition(recordIdSchema.parse(formText(form, "editionId")));
   if (!edition || edition.eventId !== eventId) throw new DomainError(t("T-2353"));
   if (operation === "remove-director") {
-    const appointmentId = id.parse(formText(form, "appointmentId"));
+    const appointmentId = recordIdSchema.parse(formText(form, "appointmentId"));
     const board = await listMacroeventBoard(edition.id);
     if (!board.some((row) => row.id === appointmentId)) throw new DomainError(t("T-2353"));
     await removeAppointmentAs(actor, appointmentId, { editionId: edition.id });
@@ -73,7 +72,7 @@ async function changeBoard(
       {
         editionId: edition.id,
         termId: editionTerm.id,
-        personId: id.parse(formText(form, "personId")),
+        personId: recordIdSchema.parse(formText(form, "personId")),
         roleCode,
         coDirector: formChecked(form, "coDirector"),
       },
@@ -112,7 +111,7 @@ async function changeGroup(
         actor,
         groupId,
         teamMemberInputSchema.parse({
-          personId: id.parse(formText(form, "personId")),
+          personId: recordIdSchema.parse(formText(form, "personId")),
           areas: form.getAll("areas"),
           credit: operation === "add-member" && formChecked(form, "credit"),
         }),
@@ -120,14 +119,14 @@ async function changeGroup(
       );
       return;
     case "remove-member":
-      await removeMemberAs(actor, groupId, id.parse(formText(form, "personId")));
+      await removeMemberAs(actor, groupId, recordIdSchema.parse(formText(form, "personId")));
       return;
     case "evaluate":
       await evaluateAs(
         actor,
         evaluationInputSchema.parse({
           groupId,
-          personId: id.parse(formText(form, "personId")),
+          personId: recordIdSchema.parse(formText(form, "personId")),
           evaluation: formText(form, "evaluation"),
           note: formText(form, "note"),
         }),
@@ -151,7 +150,7 @@ export async function macroeventAction(form: FormData): Promise<void> {
   if (!event || !term) redirect("/admin/macroeventos");
   const editionId = formText(form, "editionId");
   const query = new URLSearchParams({ termId: term.id, area: input.area });
-  if (id.safeParse(editionId).success) query.set("editionId", editionId);
+  if (recordIdSchema.safeParse(editionId).success) query.set("editionId", editionId);
   const base = `/admin/macroeventos/${event.slug}`;
   const back = `${base}?${query}`;
   const actor = await actorContext(identity);

@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireGroupOperator } from "@/app/_authz/group";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { decideEntryAs, getCall, setCallStatusAs } from "@/modules/crm";
@@ -18,28 +18,25 @@ function back(callId: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/convocatorias/${callId}`, extra);
 }
 
-async function operator(callId: string) {
+async function operatorOf(callId: string) {
   const call = await getCall(callId);
   if (!call) {
     redirect("/admin/convocatorias");
   }
-  const { actor } = await requireGroupOperator(call.groupId, back(callId));
-  return { call, actor };
+  return (await requireGroupOperator(call.groupId, back(callId))).actor;
 }
 
 export async function decideEntryAction(formData: FormData): Promise<void> {
   const callId = idSchema.parse(formData.get("callId"));
   const entryId = idSchema.parse(formData.get("entryId"));
   const status = formText(formData, "status") === "ACCEPTED" ? "ACCEPTED" : "REJECTED";
-  const { actor } = await operator(callId);
-  try {
-    // crm pregunta y permanence responde si el grupo admite a la persona (ADR-116).
-    await decideEntryAs(actor, callId, entryId, status, formText(formData, "note") || undefined, {
+  const actor = await operatorOf(callId);
+  // crm pregunta y permanence responde si el grupo admite a la persona (ADR-116).
+  await attempt(back(callId), () =>
+    decideEntryAs(actor, callId, entryId, status, formText(formData, "note") || undefined, {
       joinBlocker: groupJoinBlocker,
-    });
-  } catch (error) {
-    redirect(back(callId, { error: rejectionMessage(error) }));
-  }
+    }),
+  );
   revalidatePath(`/admin/convocatorias/${callId}`);
   redirect(back(callId, { decidida: status }));
 }
@@ -47,7 +44,7 @@ export async function decideEntryAction(formData: FormData): Promise<void> {
 export async function setStatusAction(formData: FormData): Promise<void> {
   const callId = idSchema.parse(formData.get("callId"));
   const status = formText(formData, "status") === "OPEN" ? "OPEN" : "CLOSED";
-  const { actor } = await operator(callId);
+  const actor = await operatorOf(callId);
   await setCallStatusAs(actor, callId, status);
   revalidatePath(`/admin/convocatorias/${callId}`);
   redirect(back(callId, { guardado: "1" }));

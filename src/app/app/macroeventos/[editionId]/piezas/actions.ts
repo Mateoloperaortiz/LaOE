@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { attempt } from "@/app/_lib/action";
+import { requireActorContext } from "@/app/_lib/actor";
+import { requestApproval } from "@/app/_lib/approval-request";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { creativeRequestSchema, publishCreativeAs, requestCreativeAs } from "@/modules/comms";
-import { requireActor } from "@/modules/identity";
 import { reviewId } from "@/shared/adapters/review-file";
 import { t } from "@/shared/copy";
 
@@ -21,31 +21,19 @@ export async function submitEditionPieceAction(
   raw: unknown,
 ): Promise<{ error?: string }> {
   const path = pathFor(editionId);
-  const actor = await requireActor(path);
+  const actor = await requireActorContext(path);
   const input = creativeRequestSchema.safeParse(raw);
   if (!input.success) return { error: t("T-260") };
-  try {
-    await requestCreativeAs(await actorContext(actor), { editionId }, input.data);
-  } catch (error) {
-    return { error: rejectionMessage(error) };
-  }
-  revalidatePath(path);
-  revalidatePath("/admin/avales");
-  revalidatePath("/admin/mesa");
-  return {};
+  return requestApproval(path, () => requestCreativeAs(actor, { editionId }, input.data));
 }
 
 export async function publishEditionPieceAction(data: FormData) {
   const editionId = formText(data, "editionId");
   const path = pathFor(editionId);
-  const actor = await requireActor(path);
+  const actor = await requireActorContext(path);
   const piece = reviewId.safeParse(formText(data, "pieceId"));
   if (!piece.success) notFound();
-  try {
-    await publishCreativeAs(await actorContext(actor), { editionId }, piece.data);
-  } catch (error) {
-    redirect(withQuery(path, { error: rejectionMessage(error) }));
-  }
+  await attempt(path, () => publishCreativeAs(actor, { editionId }, piece.data));
   revalidatePath(path);
   revalidatePath("/admin/avales");
   redirect(withQuery(path, { guardado: "difusion" }));

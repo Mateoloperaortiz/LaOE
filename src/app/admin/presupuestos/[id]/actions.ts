@@ -3,9 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, validInput } from "@/app/_lib/action";
 import { type CommandActor, requireAdminContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formRecordId, formText } from "@/app/_lib/form";
 import {
   approveBudgetAs,
   approveBudgetSchema,
@@ -22,31 +22,19 @@ import {
 // Desarrollo Estudiantil, pide el aval de la VP Financiera, abre, cierra y anota la sanción. Los
 // avales los decide el cargo de la junta, no ADMIN (ADR-195, ADR-208).
 
-const ID = /^[a-z0-9-]{10,40}$/;
 const MAX_LINES = 40;
 
 function base(id: string): string {
   return `/admin/presupuestos/${id}`;
 }
 
-function rejectInput(id: string): never {
-  redirect(`${base(id)}?error=T-260`);
-}
-
 async function budgetForm(formData: FormData): Promise<[string, CommandActor]> {
-  const id = formText(formData, "budgetId");
-  if (!ID.test(id)) {
-    redirect("/admin/presupuestos");
-  }
+  const id = formRecordId(formData, "budgetId", "/admin/presupuestos");
   return [id, await requireAdminContext(base(id))];
 }
 
 async function run(id: string, work: () => Promise<unknown>): Promise<void> {
-  try {
-    await work();
-  } catch (error) {
-    redirect(`${base(id)}?error=${encodeURIComponent(rejectionMessage(error))}`);
-  }
+  await attempt(base(id), work);
   revalidatePath(base(id));
   revalidatePath("/admin/presupuestos");
   redirect(`${base(id)}?guardado=1`);
@@ -67,23 +55,21 @@ export async function setLinesAction(formData: FormData): Promise<void> {
       sortOrder: formText(formData, `line-${index}-sortOrder`) || String(index),
     });
   }
-  const parsed = budgetLinesInputSchema.safeParse({ lines });
-  if (!parsed.success) {
-    rejectInput(id);
-  }
-  await run(id, () => setBudgetLinesAs(actor, id, parsed.data));
+  const input = validInput(base(id), budgetLinesInputSchema.safeParse({ lines }), "T-260");
+  await run(id, () => setBudgetLinesAs(actor, id, input));
 }
 
 export async function approveAction(formData: FormData): Promise<void> {
   const [id, actor] = await budgetForm(formData);
-  const parsed = approveBudgetSchema.safeParse({
-    approver: formText(formData, "approver"),
-    on: formText(formData, "on"),
-  });
-  if (!parsed.success) {
-    rejectInput(id);
-  }
-  await run(id, () => approveBudgetAs(actor, id, parsed.data));
+  const input = validInput(
+    base(id),
+    approveBudgetSchema.safeParse({
+      approver: formText(formData, "approver"),
+      on: formText(formData, "on"),
+    }),
+    "T-260",
+  );
+  await run(id, () => approveBudgetAs(actor, id, input));
 }
 
 export async function requestBudgetApprovalAction(formData: FormData): Promise<void> {
@@ -105,12 +91,13 @@ export async function closeAction(formData: FormData): Promise<void> {
 
 export async function sanctionAction(formData: FormData): Promise<void> {
   const [id, actor] = await budgetForm(formData);
-  const parsed = sanctionBudgetSchema.safeParse({
-    percent: formText(formData, "percent"),
-    reason: formText(formData, "reason"),
-  });
-  if (!parsed.success) {
-    rejectInput(id);
-  }
-  await run(id, () => sanctionBudgetAs(actor, id, parsed.data));
+  const input = validInput(
+    base(id),
+    sanctionBudgetSchema.safeParse({
+      percent: formText(formData, "percent"),
+      reason: formText(formData, "reason"),
+    }),
+    "T-260",
+  );
+  await run(id, () => sanctionBudgetAs(actor, id, input));
 }

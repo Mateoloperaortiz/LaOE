@@ -3,9 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext, requireStepUp } from "@/app/_lib/actor";
-import { idSchema } from "@/app/_lib/form";
+import { attempt, rejectionMessage, validInput } from "@/app/_lib/action";
+import { actorContext, requireAdminContext, requireStepUp } from "@/app/_lib/actor";
+import { formRaw, idSchema } from "@/app/_lib/form";
 import { grantPermissionAs, requireAdminActor } from "@/modules/identity";
 import {
   applyRosterImportAs,
@@ -34,33 +34,23 @@ function isColumn(value: string): value is RosterColumn {
 
 export async function remapAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));
-  const actor = await requireAdminActor(jobUrl(jobId));
-  const count = rosterColumnCountSchema.safeParse(formData.get("columns") ?? 0);
-  if (!count.success) {
-    redirect(jobUrl(jobId, { paso: "columnas", error: t("T-260") }));
-  }
+  const actor = await requireAdminContext(jobUrl(jobId));
+  const step = jobUrl(jobId, { paso: "columnas" });
+  const count = validInput(step, rosterColumnCountSchema.safeParse(formData.get("columns") ?? 0));
   const mapping: Array<RosterColumn | null> = [];
-  for (let index = 0; index < count.data; index += 1) {
-    const value = String(formData.get(`col_${index}`) ?? "");
+  for (let index = 0; index < count; index += 1) {
+    const value = formRaw(formData, `col_${index}`);
     mapping.push(isColumn(value) ? value : null);
   }
-  try {
-    await remapRosterPreviewAs(await actorContext(actor), jobId, mapping);
-  } catch (error) {
-    redirect(jobUrl(jobId, { paso: "columnas", error: rejectionMessage(error) }));
-  }
+  await attempt(step, () => remapRosterPreviewAs(actor, jobId, mapping));
   revalidatePath("/admin/personas/importar");
   redirect(jobUrl(jobId, { paso: "revision" }));
 }
 
 export async function discardAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));
-  const actor = await requireAdminActor(jobUrl(jobId));
-  try {
-    await discardRosterImportAs(await actorContext(actor), jobId);
-  } catch (error) {
-    redirect(jobUrl(jobId, { error: rejectionMessage(error) }));
-  }
+  const actor = await requireAdminContext(jobUrl(jobId));
+  await attempt(jobUrl(jobId), () => discardRosterImportAs(actor, jobId));
   revalidatePath("/admin/sistema/importaciones");
   redirect("/admin/sistema/importaciones");
 }
@@ -69,7 +59,7 @@ export async function discardAction(formData: FormData): Promise<void> {
 export async function applyAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));
   const selectedIndexes = parseProposalIndexes(formData.getAll("proposal").join(","));
-  const submittedVersion = String(formData.get("proposalVersion") ?? "");
+  const submittedVersion = formRaw(formData, "proposalVersion");
   const selectionParams = {
     paso: "confirmacion",
     seleccion: selectedIndexes.join(","),
@@ -88,12 +78,9 @@ export async function applyAction(formData: FormData): Promise<void> {
       return proposal ? [`${proposal.email}|${proposal.committeeId}`] : [];
     }),
   );
-  let summary: Awaited<ReturnType<typeof applyRosterImportAs>>;
-  try {
-    summary = await applyRosterImportAs(await actorContext(actor), jobId);
-  } catch (error) {
-    redirect(jobUrl(jobId, { ...selectionParams, error: rejectionMessage(error) }));
-  }
+  const summary = await attempt(returnTo, async () =>
+    applyRosterImportAs(await actorContext(actor), jobId),
+  );
   const granted: string[] = [];
   const failed: string[] = [];
   for (const proposal of summary.proposals) {

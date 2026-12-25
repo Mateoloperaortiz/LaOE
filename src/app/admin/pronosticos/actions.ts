@@ -3,10 +3,10 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { attempt } from "@/app/_lib/action";
+import type { CommandActor } from "@/app/_lib/actor";
+import { requireAreaContext } from "@/app/_lib/area-actor";
+import { formLines, formRecordId, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   cancelMarketAs,
@@ -21,25 +21,13 @@ import { t } from "@/shared/copy";
 // lidera el Athletic y quién decide por Gestión Humana; la acción lee el formulario.
 
 const PAGE = "/admin/pronosticos";
-const ID = /^[a-z0-9-]{10,40}$/;
 
-async function run(work: (actor: Awaited<ReturnType<typeof actorContext>>) => Promise<unknown>) {
-  const roles = await requireAdminAreaRoles(PAGE);
-  const actor = await actorContext(roles.actor);
-  try {
-    await work(actor);
-  } catch (error) {
-    redirect(withQuery(PAGE, { error: rejectionMessage(error, t("T-260")) }));
-  }
+async function run(work: (actor: CommandActor) => Promise<unknown>) {
+  const actor = await requireAreaContext(PAGE);
+  await attempt(PAGE, () => work(actor), t("T-260"));
   revalidatePath(PAGE);
   revalidatePath("/app/pronosticos");
   redirect(withQuery(PAGE, { guardado: "1" }));
-}
-
-function id(formData: FormData, name: string): string {
-  const value = formText(formData, name);
-  if (!ID.test(value)) redirect(PAGE);
-  return value;
 }
 
 export async function setCapAction(formData: FormData): Promise<void> {
@@ -47,31 +35,28 @@ export async function setCapAction(formData: FormData): Promise<void> {
 }
 
 export async function createMarketAction(formData: FormData): Promise<void> {
-  const occasionId = id(formData, "occasionId");
+  const occasionId = formRecordId(formData, "occasionId", PAGE);
   await run((actor) =>
     createMarketAs(actor, {
       occasionId,
       title: formText(formData, "title"),
-      options: String(formData.get("options") ?? "")
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean),
+      options: formLines(formData, "options"),
     }),
   );
 }
 
 export async function openMarketAction(formData: FormData): Promise<void> {
-  const marketId = id(formData, "marketId");
+  const marketId = formRecordId(formData, "marketId", PAGE);
   await run((actor) => openMarketAs(actor, marketId));
 }
 
 export async function cancelMarketAction(formData: FormData): Promise<void> {
-  const marketId = id(formData, "marketId");
+  const marketId = formRecordId(formData, "marketId", PAGE);
   await run((actor) => cancelMarketAs(actor, marketId));
 }
 
 export async function resolveMarketAction(formData: FormData): Promise<void> {
-  const marketId = id(formData, "marketId");
-  const optionId = id(formData, "optionId");
+  const marketId = formRecordId(formData, "marketId", PAGE);
+  const optionId = formRecordId(formData, "optionId", PAGE);
   await run((actor) => resolveMarketAs(actor, marketId, optionId));
 }

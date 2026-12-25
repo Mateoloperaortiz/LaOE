@@ -2,8 +2,7 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { actorContext } from "@/app/_lib/actor";
-import { requireActor } from "@/modules/identity";
+import { requireActorContext } from "@/app/_lib/actor";
 import {
   type ColorResult,
   nextColorRoundAs,
@@ -11,9 +10,9 @@ import {
   submitColorRoundAs,
 } from "@/modules/participation";
 
-async function ownActor() {
-  return actorContext(await requireActor("/app/juegos/color"));
-}
+const PAGE = "/app/juegos/color";
+
+const ownActor = () => requireActorContext(PAGE);
 
 export async function startColorAction(input: unknown): Promise<ColorResult> {
   return startColorAs(await ownActor(), input);
@@ -26,7 +25,7 @@ export async function nextColorRoundAction(input: unknown): Promise<ColorResult>
 export async function submitColorRoundAction(input: unknown): Promise<ColorResult> {
   const result = await submitColorRoundAs(await ownActor(), input);
   if (result.ok) {
-    revalidatePath("/app/juegos/color");
+    revalidatePath(PAGE);
     if (result.run.status === "FINISHED") revalidatePath("/app/juegos");
   }
   return result;

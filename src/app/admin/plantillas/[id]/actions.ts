@@ -2,21 +2,19 @@
 
 import "server-only";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
+import { cuidSchema } from "@/app/_lib/form";
 import { sendTemplateTestAs } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
 
 // Vista previa de una plantilla (ADR-038): "Enviarme una prueba" manda la plantilla al correo del
 // actor por el mailer transaccional y vuelve con lo que contestó el proveedor.
 
-const idSchema = z.string().regex(/^[a-z0-9]+$/);
-
 export async function sendTestAction(formData: FormData): Promise<void> {
-  const templateId = idSchema.parse(formData.get("templateId"));
+  const templateId = cuidSchema.parse(formData.get("templateId"));
   const back = `/admin/plantillas/${templateId}`;
-  const actor = await requireAdminActor(back);
-  const result = await sendTemplateTestAs(await actorContext(actor), templateId);
+  const actor = await actorContext(await requireAdminActor(back));
+  const result = await sendTemplateTestAs(actor, templateId);
   if (!result) {
     redirect(back);
   }

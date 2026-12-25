@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { requireActorContext } from "@/app/_lib/actor";
 import { formOptional, formText } from "@/app/_lib/form";
 import {
   type AvailabilitySaveState,
@@ -15,7 +15,6 @@ import {
   saveMeetingAvailabilityAs,
   withdrawAvailabilityAs,
 } from "@/modules/availability";
-import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 
@@ -24,15 +23,14 @@ export async function saveAvailabilityAction(
   previous: AvailabilitySaveState,
   data: FormData,
 ): Promise<AvailabilitySaveState> {
-  const actor = await requireActor("/app/disponibilidad");
-  const context = await actorContext(actor);
+  const actor = await requireActorContext("/app/disponibilidad");
   const termId = formText(data, "termId");
   const pollId = formOptional(data, "pollId");
   const rawRevision = formText(data, "revision");
   const revision = rawRevision === "0" ? 0 : rawRevision;
   try {
     if (formText(data, "intent") === "withdraw") {
-      await withdrawAvailabilityAs(context, { termId, pollId, revision });
+      await withdrawAvailabilityAs(actor, { termId, pollId, revision });
       revalidatePath("/app/disponibilidad", "layout");
       return { status: "done", revision: 0, slots: [], withdrawn: true, message: t("T-4643") };
     }
@@ -45,8 +43,8 @@ export async function saveAvailabilityAction(
       throw new DomainError(t("T-4608"));
     }
     const saved = pollId
-      ? await saveMeetingAvailabilityAs(context, { pollId, slots, revision })
-      : await saveAvailabilityAs(context, { termId, slots, revision });
+      ? await saveMeetingAvailabilityAs(actor, { pollId, slots, revision })
+      : await saveAvailabilityAs(actor, { termId, slots, revision });
     revalidatePath("/app/disponibilidad", "layout");
     return { status: "done", revision: saved.revision, slots: saved.slots, message: t("T-4607") };
   } catch (error) {
@@ -58,10 +56,10 @@ export async function createMeetingPollAction(
   _previous: PollActionState,
   data: FormData,
 ): Promise<PollActionState> {
-  const actor = await requireActor("/app/disponibilidad");
+  const actor = await requireActorContext("/app/disponibilidad");
   let pollId: string;
   try {
-    const poll = await createMeetingPollAs(await actorContext(actor), {
+    const poll = await createMeetingPollAs(actor, {
       termId: formText(data, "termId"),
       group: { type: formText(data, "groupType"), id: formText(data, "groupId") },
       title: formText(data, "title"),
@@ -81,11 +79,11 @@ export async function closeMeetingPollAction(
   _previous: PollActionState,
   data: FormData,
 ): Promise<PollActionState> {
-  const actor = await requireActor("/app/disponibilidad");
+  const actor = await requireActorContext("/app/disponibilidad");
   const id = formText(data, "pollId");
   if (!id || id.length > 100) return { status: "error", message: t("T-4609") };
   try {
-    await closeMeetingPollAs(await actorContext(actor), id);
+    await closeMeetingPollAs(actor, id);
   } catch (error) {
     return { status: "error", message: rejectionMessage(error) };
   }

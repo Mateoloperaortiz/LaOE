@@ -4,8 +4,8 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { attempt, validInput } from "@/app/_lib/action";
+import { actorContext, requireAdminContext, requireStepUp } from "@/app/_lib/actor";
 import { withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import { resumeReconciliationAs, startReconciliationAs } from "@/modules/participation";
@@ -20,34 +20,23 @@ const modeSchema = z.enum(["DRY_RUN", "APPLY"]);
 
 export async function startReconciliationAction(formData: FormData): Promise<void> {
   const actor = await requireAdminActor(BACK);
-  const parsed = modeSchema.safeParse(formData.get("mode"));
-  if (!parsed.success) {
-    redirect(withQuery(BACK, { error: "T-260" }));
-  }
-  const mode = parsed.data;
+  const mode = validInput(BACK, modeSchema.safeParse(formData.get("mode")), "T-260");
   if (mode === "APPLY") {
     requireStepUp(actor, withQuery(BACK, { accion: "aplicar" }));
   }
-  try {
-    await startReconciliationAs(await actorContext(actor), mode);
-  } catch (error) {
-    redirect(withQuery(BACK, { error: rejectionMessage(error) }));
-  }
+  await attempt(BACK, async () => startReconciliationAs(await actorContext(actor), mode));
   revalidatePath(BACK);
   redirect(BACK);
 }
 
 export async function resumeReconciliationAction(formData: FormData): Promise<void> {
-  const actor = await requireAdminActor(BACK);
-  const runId = z.string().trim().min(1).max(80).safeParse(formData.get("runId"));
-  if (!runId.success) {
-    redirect(withQuery(BACK, { error: "T-260" }));
-  }
-  try {
-    await resumeReconciliationAs(await actorContext(actor), runId.data);
-  } catch (error) {
-    redirect(withQuery(BACK, { error: rejectionMessage(error) }));
-  }
+  const actor = await requireAdminContext(BACK);
+  const runId = validInput(
+    BACK,
+    z.string().trim().min(1).max(80).safeParse(formData.get("runId")),
+    "T-260",
+  );
+  await attempt(BACK, () => resumeReconciliationAs(actor, runId));
   revalidatePath(BACK);
   redirect(BACK);
 }

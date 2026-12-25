@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireEvaluator } from "@/app/_authz/group";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, validInput } from "@/app/_lib/action";
 import { formText, idSchema } from "@/app/_lib/form";
 import { evaluateAs, evaluationInputSchema, getGroup } from "@/modules/permanence";
 
@@ -16,20 +16,17 @@ export async function evaluateAction(formData: FormData): Promise<void> {
   const termId = group?.termId ?? idSchema.parse(formData.get("termId"));
   const back = `/admin/permanencia/evaluaciones?termId=${termId}`;
   const { actor, isAdmin } = await requireEvaluator(termId, back);
-  const parsed = evaluationInputSchema.safeParse({
-    groupId,
-    personId: formText(formData, "personId"),
-    evaluation: formText(formData, "evaluation"),
-    note: formText(formData, "note"),
-  });
-  if (!parsed.success) {
-    redirect(`${back}&error=${encodeURIComponent("T-260")}`);
-  }
-  try {
-    await evaluateAs(actor, parsed.data, { isAdmin });
-  } catch (error) {
-    redirect(`${back}&error=${encodeURIComponent(rejectionMessage(error))}&grupo=${groupId}`);
-  }
+  const input = validInput(
+    back,
+    evaluationInputSchema.safeParse({
+      groupId,
+      personId: formText(formData, "personId"),
+      evaluation: formText(formData, "evaluation"),
+      note: formText(formData, "note"),
+    }),
+    "T-260",
+  );
+  await attempt(`${back}&grupo=${groupId}`, () => evaluateAs(actor, input, { isAdmin }));
   revalidatePath("/admin/permanencia/evaluaciones");
   redirect(`${back}&guardado=1&grupo=${groupId}`);
 }

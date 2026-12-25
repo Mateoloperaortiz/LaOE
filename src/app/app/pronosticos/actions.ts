@@ -3,11 +3,10 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { attempt } from "@/app/_lib/action";
+import { requireMemberContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { requireMemberActor } from "@/modules/identity";
 import { placePredictionAs } from "@/modules/predictions";
 import { t } from "@/shared/copy";
 
@@ -22,17 +21,18 @@ function pickOf(value: string) {
 }
 
 async function place(formData: FormData, picks: Array<{ marketId: string; optionId: string }>) {
-  const actor = await requireMemberActor(PAGE);
+  const actor = await requireMemberContext(PAGE);
   const occasionId = formText(formData, "occasionId");
-  try {
-    await placePredictionAs(await actorContext(actor), {
-      occasionId,
-      stake: Number.parseInt(formText(formData, "stake"), 10),
-      picks,
-    });
-  } catch (error) {
-    redirect(withQuery(PAGE, { error: rejectionMessage(error, t("T-260")) }));
-  }
+  await attempt(
+    PAGE,
+    () =>
+      placePredictionAs(actor, {
+        occasionId,
+        stake: Number.parseInt(formText(formData, "stake"), 10),
+        picks,
+      }),
+    t("T-260"),
+  );
   revalidatePath(PAGE);
   redirect(withQuery(PAGE, { listo: "1" }));
 }
@@ -42,10 +42,6 @@ export async function placeSingleAction(formData: FormData): Promise<void> {
 }
 
 export async function placeParlayAction(formData: FormData): Promise<void> {
-  const picks = formData
-    .getAll("picks")
-    .map((value) => String(value))
-    .filter(Boolean)
-    .map(pickOf);
+  const picks = formData.getAll("picks").map(String).filter(Boolean).map(pickOf);
   await place(formData, picks);
 }

@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formOptional, formText } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
@@ -28,11 +28,7 @@ async function run(
   work: () => Promise<unknown>,
 ) {
   const back = safeBack(formText(form, "back"), base, base);
-  try {
-    await work();
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error, invalid) }));
-  }
+  await attempt(back, work, invalid);
   revalidatePath(base);
   redirect(withQuery(success, { guardado: code }));
 }

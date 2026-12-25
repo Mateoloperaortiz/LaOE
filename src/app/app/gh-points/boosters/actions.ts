@@ -4,10 +4,9 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { attempt } from "@/app/_lib/action";
+import { requireActorContext } from "@/app/_lib/actor";
 import { safeBack, withQuery } from "@/app/_lib/search";
-import { requireActor } from "@/modules/identity";
 import { type BoosterTarget, setBoosterTargetAs } from "@/modules/participation";
 
 // Apuntar o soltar un booster (ADR-067): la acción traduce el objetivo del formulario
@@ -51,16 +50,14 @@ export async function setBoosterTargetAction(formData: FormData): Promise<void> 
     redirect(fallback);
   }
   const back = safeBack(parsed.data.back, "/app", fallback);
-  const actor = await requireActor(back);
+  const actor = await requireActorContext(back);
   const change = requestedChange(parsed.data);
   if (!change?.boosterId) {
     redirect(back);
   }
-  try {
-    await setBoosterTargetAs(await actorContext(actor), change);
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error), booster: change.boosterId }));
-  }
+  await attempt(withQuery(back, { booster: change.boosterId }), () =>
+    setBoosterTargetAs(actor, change),
+  );
   revalidatePath("/app/gh-points");
   revalidatePath("/app/gh-points/boosters");
   revalidatePath("/app/gh-points/retos");

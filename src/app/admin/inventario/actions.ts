@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
-import { rejectionMessage } from "@/app/_lib/action";
-import { formText } from "@/app/_lib/form";
+import { attempt } from "@/app/_lib/action";
+import { formChecked, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   adjustStockAs,
@@ -27,28 +27,18 @@ import { INVENTORY_PATHS, type InventoryTab } from "./_ui/tabs";
 // Las acciones de la VP administrativa (ADR-150). Cada una vuelve a su pestaña con lo que acaba de
 // pasar en la dirección, y con el registro abierto cuando lo hay.
 
-type Volver = { tab: InventoryTab; keep?: Record<string, string> };
+type Origin = { tab: InventoryTab; keep?: Record<string, string> };
 
 async function run<T>(
-  volver: Volver,
+  origin: Origin,
   work: () => Promise<T>,
   after?: (result: T) => Record<string, string>,
 ) {
-  const path = INVENTORY_PATHS[volver.tab];
-  let result: T;
-  try {
-    result = await work();
-  } catch (error) {
-    redirect(
-      withQuery(path, {
-        ...volver.keep,
-        error: rejectionMessage(error, t("T-4357")),
-      }),
-    );
-  }
+  const back = withQuery(INVENTORY_PATHS[origin.tab], origin.keep ?? {});
+  const result = await attempt(back, work, t("T-4357"));
   revalidatePath("/admin/inventario", "layout");
   revalidatePath("/app/inventario");
-  redirect(withQuery(path, { ...volver.keep, ...after?.(result), guardado: "1" }));
+  redirect(withQuery(back, { ...after?.(result), guardado: "1" }));
 }
 
 function selectedUnits(formData: FormData): string[] {
@@ -80,7 +70,7 @@ export async function updateItemAction(formData: FormData): Promise<void> {
       name: formText(formData, "name"),
       location: formText(formData, "location"),
       box: formText(formData, "box"),
-      active: formText(formData, "active") === "on",
+      active: formChecked(formData, "active"),
     }),
   );
 }
@@ -139,7 +129,7 @@ export async function directorAction(formData: FormData): Promise<void> {
       {
         personId: formText(formData, "personId"),
         assigned: formText(formData, "assigned") !== "false",
-        coDirector: formText(formData, "coDirector") === "on",
+        coDirector: formChecked(formData, "coDirector"),
       },
     );
   });
@@ -195,14 +185,15 @@ export async function referIncidentAction(formData: FormData): Promise<void> {
 export async function decideLoanAction(data: FormData) {
   const path = "/admin/inventario/prestamos";
   const { actor } = await requireInventoryAccess(path, "MANAGE");
-  try {
-    await decideLoanApprovalAs(actor, formText(data, "id"), {
-      decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(data, "decision")),
-      note: formText(data, "note"),
-    });
-  } catch (error) {
-    redirect(withQuery(path, { error: rejectionMessage(error, t("T-260")) }));
-  }
+  await attempt(
+    path,
+    () =>
+      decideLoanApprovalAs(actor, formText(data, "id"), {
+        decision: z.enum(["APPROVED", "REJECTED"]).parse(formText(data, "decision")),
+        note: formText(data, "note"),
+      }),
+    t("T-260"),
+  );
   revalidatePath(path);
   revalidatePath("/admin/mesa");
   revalidatePath("/app/inventario");

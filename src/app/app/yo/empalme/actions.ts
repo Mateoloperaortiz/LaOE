@@ -4,10 +4,9 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext, type CommandActor } from "@/app/_lib/actor";
+import { attempt } from "@/app/_lib/action";
+import { type CommandActor, requireMemberContext } from "@/app/_lib/actor";
 import { formRaw } from "@/app/_lib/form";
-import { requireMemberActor } from "@/modules/identity";
 import { saveHandoverAs, verifyHandoverAs } from "@/modules/people";
 import { saveEditionHandoverAs } from "@/modules/permanence";
 
@@ -21,12 +20,8 @@ async function run(
   command: (actor: CommandActor) => Promise<unknown>,
   { errorAnchor, done }: { errorAnchor: string; done: string },
 ): Promise<never> {
-  const actor = await requireMemberActor(BACK);
-  try {
-    await command(await actorContext(actor));
-  } catch (error) {
-    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}#${errorAnchor}`);
-  }
+  const actor = await requireMemberContext(BACK);
+  await attempt(`${BACK}#${errorAnchor}`, () => command(actor));
   revalidatePath(BACK);
   redirect(`${BACK}?${done}`);
 }

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { formChecked, formRaw } from "@/app/_lib/form";
+import { formChecked, formRaw, formText, recordIdSchema } from "@/app/_lib/form";
 import { getEdition } from "@/modules/events";
 import {
   addMacroeventDirectorAs,
@@ -19,32 +19,39 @@ import {
 // Asamblea; el cargo queda en el término que contiene la fecha de la edición, y si ese término
 // todavía no existe no se nombra (ADR-118).
 
-const ID = /^[a-z0-9-]{10,40}$/;
-const idSchema = z.string().regex(ID);
-
 const addSchema = z.object({
-  eventId: idSchema,
-  editionId: idSchema,
-  personId: idSchema,
+  eventId: recordIdSchema,
+  editionId: recordIdSchema,
+  personId: recordIdSchema,
   roleCode: z.enum(MACROEVENT_ROLE_CODES),
   coDirector: z.boolean(),
 });
 
 const removeSchema = z.object({
-  eventId: idSchema,
-  editionId: idSchema,
-  appointmentId: idSchema,
+  eventId: recordIdSchema,
+  editionId: recordIdSchema,
+  appointmentId: recordIdSchema,
 });
 
-function base(eventId: string, editionId: string): string {
-  return `/admin/eventos/${eventId}/ediciones/${editionId}/mesa`;
+function fail(back: string, message: string): never {
+  redirect(`${back}?error=${encodeURIComponent(message)}`);
+}
+
+function saved(back: string): never {
+  revalidatePath(back);
+  redirect(`${back}?guardado=1`);
+}
+
+/** La mesa que nombra el formulario y el ADMIN que la cambia. */
+async function boardForm(formData: FormData) {
+  const eventId = formRaw(formData, "eventId");
+  const editionId = formRaw(formData, "editionId");
+  const back = `/admin/eventos/${eventId}/ediciones/${editionId}/mesa`;
+  return { eventId, editionId, back, actor: await requireAdminContext(back) };
 }
 
 export async function addDirectorAction(formData: FormData): Promise<void> {
-  const eventId = formRaw(formData, "eventId");
-  const editionId = formRaw(formData, "editionId");
-  const back = base(eventId, editionId);
-  const actor = await requireAdminContext(back);
+  const { eventId, editionId, back, actor } = await boardForm(formData);
   const parsed = addSchema.safeParse({
     eventId,
     editionId,
@@ -52,54 +59,35 @@ export async function addDirectorAction(formData: FormData): Promise<void> {
     roleCode: formRaw(formData, "roleCode"),
     coDirector: formChecked(formData, "coDirector"),
   });
-  if (!parsed.success) {
-    redirect(`${back}?error=${encodeURIComponent("T-260")}`);
-  }
-  const edition = await getEdition(parsed.data.editionId);
-  if (!edition || edition.eventId !== parsed.data.eventId) {
-    redirect(`${back}?error=${encodeURIComponent("T-260")}`);
-  }
-  const overrideReason = formRaw(formData, "overrideReason").trim();
+  const edition = parsed.success ? await getEdition(editionId) : null;
+  if (!parsed.success || edition?.eventId !== eventId) fail(back, "T-260");
+  const overrideReason = formText(formData, "overrideReason");
   try {
     const term = await requireEditionTerm(edition.startsAt);
+    const { personId, roleCode, coDirector } = parsed.data;
     await addMacroeventDirectorAs(
       actor,
-      {
-        editionId: parsed.data.editionId,
-        termId: term.id,
-        personId: parsed.data.personId,
-        roleCode: parsed.data.roleCode,
-        coDirector: parsed.data.coDirector,
-      },
+      { editionId, termId: term.id, personId, roleCode, coDirector },
       overrideReason ? { reason: overrideReason } : undefined,
     );
   } catch (error) {
-    redirect(`${back}?error=${encodeURIComponent(rejectionMessage(error))}`);
+    fail(back, rejectionMessage(error));
   }
-  revalidatePath(back);
-  redirect(`${back}?guardado=1`);
+  saved(back);
 }
 
 export async function removeDirectorAction(formData: FormData): Promise<void> {
-  const eventId = formRaw(formData, "eventId");
-  const editionId = formRaw(formData, "editionId");
-  const back = base(eventId, editionId);
-  const actor = await requireAdminContext(back);
+  const { eventId, editionId, back, actor } = await boardForm(formData);
   const parsed = removeSchema.safeParse({
     eventId,
     editionId,
     appointmentId: formRaw(formData, "appointmentId"),
   });
-  if (!parsed.success) {
-    redirect(`${back}?error=${encodeURIComponent("T-260")}`);
-  }
+  if (!parsed.success) fail(back, "T-260");
   try {
-    await removeAppointmentAs(actor, parsed.data.appointmentId, {
-      editionId: parsed.data.editionId,
-    });
+    await removeAppointmentAs(actor, parsed.data.appointmentId, { editionId });
   } catch (error) {
-    redirect(`${back}?error=${encodeURIComponent(rejectionMessage(error))}`);
+    fail(back, rejectionMessage(error));
   }
-  revalidatePath(back);
-  redirect(`${back}?guardado=1`);
+  saved(back);
 }

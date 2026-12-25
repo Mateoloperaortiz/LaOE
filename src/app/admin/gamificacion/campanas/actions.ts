@@ -4,11 +4,10 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { attempt, firstIssue, validInput } from "@/app/_lib/action";
+import { requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { requireAdminActor } from "@/modules/identity";
 import { campaignInputSchema, cancelCampaignAs, createCampaignsAs } from "@/modules/participation";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 
@@ -26,25 +25,22 @@ function termBack(formData: FormData): string {
 
 export async function createCampaignAction(formData: FormData): Promise<void> {
   const back = termBack(formData);
-  const actor = await requireAdminActor(back);
+  const actor = await requireAdminContext(back);
   const startsRaw = formText(formData, "startsAt");
   const endsRaw = formText(formData, "endsAt");
-  const parsed = campaignInputSchema.safeParse({
-    name: formText(formData, "name"),
-    percent: formText(formData, "percent"),
-    challengeIds: formData.getAll("challengeIds"),
-    occasionIds: formData.getAll("occasionIds"),
-    startsAt: startsRaw ? bogotaInputToUtc(startsRaw) : "",
-    endsAt: endsRaw ? bogotaInputToUtc(endsRaw) : "",
-  });
-  if (!parsed.success) {
-    redirect(withQuery(back, { error: parsed.error.issues[0]?.message ?? "T-260" }));
-  }
-  try {
-    await createCampaignsAs(await actorContext(actor), parsed.data);
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
-  }
+  const input = validInput(
+    back,
+    campaignInputSchema.safeParse({
+      name: formText(formData, "name"),
+      percent: formText(formData, "percent"),
+      challengeIds: formData.getAll("challengeIds"),
+      occasionIds: formData.getAll("occasionIds"),
+      startsAt: startsRaw ? bogotaInputToUtc(startsRaw) : "",
+      endsAt: endsRaw ? bogotaInputToUtc(endsRaw) : "",
+    }),
+    firstIssue,
+  );
+  await attempt(back, () => createCampaignsAs(actor, input));
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
 }
@@ -52,12 +48,8 @@ export async function createCampaignAction(formData: FormData): Promise<void> {
 export async function cancelCampaignAction(formData: FormData): Promise<void> {
   const id = z.string().regex(ID).parse(formData.get("id"));
   const back = termBack(formData);
-  const actor = await requireAdminActor(back);
-  try {
-    await cancelCampaignAs(await actorContext(actor), id);
-  } catch (error) {
-    redirect(withQuery(back, { error: rejectionMessage(error) }));
-  }
+  const actor = await requireAdminContext(back);
+  await attempt(back, () => cancelCampaignAs(actor, id));
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
 }

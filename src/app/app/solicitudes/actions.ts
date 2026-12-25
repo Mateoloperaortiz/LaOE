@@ -3,7 +3,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { requireMemberContext } from "@/app/_lib/actor";
 import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import {
   createRequestAs,
@@ -12,14 +12,9 @@ import {
   type RequestKind,
   withdrawRequestAs,
 } from "@/modules/crm";
-import { requireMemberActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type { RequestActionState } from "./form-state";
-
-async function requireOwnActor() {
-  return actorContext(await requireMemberActor("/app/solicitudes"));
-}
 
 function requestPayload(kind: RequestKind, formData: FormData) {
   const reason = formText(formData, "reason");
@@ -62,7 +57,7 @@ export async function createRequestAction(
   _previous: RequestActionState,
   formData: FormData,
 ): Promise<RequestActionState> {
-  const actor = await requireOwnActor();
+  const actor = await requireMemberContext("/app/solicitudes");
   const requested = formText(formData, "kind");
   const kind = REQUEST_KINDS.find((item) => item === requested);
   if (!kind) return { error: t("T-1581") };
@@ -75,7 +70,7 @@ export async function createRequestAction(
       fieldErrors[field] = t(FIELD_MESSAGES[field] ?? "T-887");
     }
   }
-  if (kind === "RESIGNATION" && formData.get("confirm") !== "on") {
+  if (kind === "RESIGNATION" && !formChecked(formData, "confirm")) {
     fieldErrors.confirm = t("T-890");
   }
   if (Object.keys(fieldErrors).length > 0) {
@@ -107,7 +102,7 @@ export async function withdrawRequestAction(
   _previous: RequestActionState,
   formData: FormData,
 ): Promise<RequestActionState> {
-  const actor = await requireOwnActor();
+  const actor = await requireMemberContext("/app/solicitudes");
   const requestId = idSchema.safeParse(formData.get("requestId"));
   if (!requestId.success) return { error: t("T-032") };
   try {
