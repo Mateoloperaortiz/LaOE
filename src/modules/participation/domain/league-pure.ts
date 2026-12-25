@@ -1,5 +1,3 @@
-import { addDays } from "@/shared/lib/dates-pure";
-
 // Las ligas semanales (ADR-178): la parte pura, sin base. Cuatro ligas; al cerrar la semana los
 // primeros cinco que sumaron suben una y los últimos cinco que sumaron bajan una. Quien no sumó nada se
 // queda donde estaba.
@@ -48,10 +46,4 @@ export function nextTiers(rows: readonly LeagueRow[]): Map<string, LeagueTier> {
 /** Si la liga nueva es más alta que la anterior: el momento del ascenso. */
 export function promoted(previous: LeagueTier | null, current: LeagueTier): boolean {
   return previous !== null && LEAGUE_TIERS.indexOf(current) > LEAGUE_TIERS.indexOf(previous);
-}
-
-/** El lunes de la semana de un día "AAAA-MM-DD": la semana de la liga va de lunes a domingo. */
-export function leagueWeekOf(day: string): string {
-  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-  return addDays(day, weekday === 0 ? -6 : 1 - weekday);
 }

@@ -41,9 +41,7 @@ function Delivery({
       <section className="flex flex-col gap-2">
         <SuccessMoment momentKey={`reto:${challenge.id}`} />
         <p className="font-semibold">{t("T-2434", { n: challengePrize(challenge) })}</p>
-        {participation.reward ? (
-          <RewardBreakdown reward={participation.reward} boosterKind={challenge.boosterKind} />
-        ) : null}
+        {participation.reward ? <RewardBreakdown reward={participation.reward} /> : null}
       </section>
     );
   }

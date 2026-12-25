@@ -12,10 +12,9 @@ import {
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { startOfTodayIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, startOfTodayIn } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { applause } from "../schema";
-import { GAMIFICATION_TIMEZONE } from "./gamification-pure";
 
 // Aplausos entre miembros de un comité (ADR-176): un mensaje corto a alguien del mismo comité en el
 // semestre, hasta cinco al día. Quien lo recibe siempre lo ve; en el muro solo sale si los dos tienen
@@ -55,7 +54,7 @@ export function giveApplauseAs(
     if (!members.has(fromPersonId) || !members.has(input.toPersonId)) {
       throw new DomainError(t("T-4969"), "toPersonId");
     }
-    const startOfDay = startOfTodayIn(GAMIFICATION_TIMEZONE, now);
+    const startOfDay = startOfTodayIn(APP_TIME_ZONE, now);
     const today = await ctx.tx.$count(
       applause,
       and(eq(applause.fromPersonId, fromPersonId), gte(applause.createdAt, startOfDay)),

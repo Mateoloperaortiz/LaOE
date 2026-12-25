@@ -8,9 +8,9 @@ import type {
   ChallengeKind,
   ChallengeState,
   MemberChallengeStatus,
+  MemberReward,
   ParticipationStatus,
   RewardBreakdown,
-  RewardStatus,
 } from "../gamification-types";
 import {
   boostCampaign,
@@ -69,15 +69,7 @@ export interface MemberChallengeDetail extends MemberChallengeCard {
     evidenceText: string | null;
     files: Array<{ id: string; status: string }>;
     reason: string | null;
-    reward: {
-      base: number;
-      extra: number;
-      capped: boolean;
-      personalConsumed: boolean;
-      /** El miembro pidió booster pero la campaña lo cubrió: quedó disponible (T-2437). */
-      boosterRequested: boolean;
-      status: RewardStatus;
-    } | null;
+    reward: MemberReward | null;
   } | null;
 }
 
@@ -111,8 +103,8 @@ export function breakdownOf(row: RewardRow): RewardBreakdown {
   const extraRequested = Math.floor((row.basePoints * extraPercent(row)) / 100);
   return {
     base: row.basePoints,
-    personalPercent: row.personalPercent as RewardBreakdown["personalPercent"],
-    campaignPercent: row.campaignPercent as RewardBreakdown["campaignPercent"],
+    personalPercent: row.personalPercent,
+    campaignPercent: row.campaignPercent,
     extraRequested,
     baseGranted: row.baseGranted,
     extraGranted: row.extraPoints,
@@ -205,7 +197,7 @@ async function activeCampaignsByChallenge(
       const current = byChallenge.get(targetId);
       if (!current || campaign.percent > current.percent) {
         byChallenge.set(targetId, {
-          percent: campaign.percent as CampaignPercent,
+          percent: campaign.percent,
           endsAt: campaign.endsAt,
         });
       }
@@ -338,10 +330,8 @@ export async function getChallengeForMember(
                 base: rewardRow.baseGranted,
                 extra: rewardRow.extraPoints,
                 capped: breakdownOf(rewardRow).capped,
-                personalConsumed: rewardRow.boosterItemId !== null,
-                boosterRequested:
+                boosterReturned:
                   rewardRow.requestedPersonalPercent > 0 && rewardRow.boosterItemId === null,
-                status: rewardRow.status,
               }
             : null,
         }

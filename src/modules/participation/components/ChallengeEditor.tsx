@@ -10,8 +10,11 @@ import { LabeledField } from "@/shared/ui/LabeledField";
 import {
   CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_MAX_BASE_POINTS,
   type ChallengeAudience,
   type ChallengeKind,
+  TRIVIA_MAX_OPTIONS,
+  TRIVIA_MAX_QUESTIONS,
 } from "../gamification-types";
 
 // Editor del admin para retos (ADR-067): serializa las preguntas como JSON en un input oculto y
@@ -119,7 +122,7 @@ function Schedule({
           name="basePoints"
           type="number"
           min={0}
-          max={20}
+          max={CHALLENGE_MAX_BASE_POINTS}
           step={1}
           required
           disabled={locked}
@@ -287,7 +290,7 @@ function Question({ question, index, locked, onChange, onRemove }: QuestionProps
           ) : null}
         </div>
       ))}
-      {options.length < 6 && !locked ? (
+      {options.length < TRIVIA_MAX_OPTIONS && !locked ? (
         <button
           type="button"
           className="inline-flex items-center gap-1 self-start text-xs underline"
@@ -335,7 +338,7 @@ function Questions({ questions, locked, onChange }: QuestionsProps) {
           }
         />
       ))}
-      {questions.length < 5 && !locked ? (
+      {questions.length < TRIVIA_MAX_QUESTIONS && !locked ? (
         <button
           type="button"
           className="boton-secundario self-start min-h-8 px-3 py-1 text-xs"

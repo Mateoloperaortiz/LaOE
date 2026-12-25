@@ -32,6 +32,7 @@ describe("envío de un reto sin respuesta", () => {
 // de sus rechazos pinta el de la trivia.
 
 const EVIDENCE = "src/modules/participation/components/EvidenceUploader.tsx";
+const DENIALS = "src/modules/participation/components/submit-denial-copy.ts";
 
 function denialCopy(path: string, reason: string): string | undefined {
   return new RegExp(`\\b${reason}: "(T-\\d+)"`).exec(readFileSync(path, "utf8"))?.[1];
@@ -54,6 +55,6 @@ describe("textos del envío de una evidencia", () => {
   it("lo que la casa no acepta por su contenido y el reintento con otro contenido tienen cada uno su texto", () => {
     expect(denialCopy(EVIDENCE, "INVALID_INPUT")).toBe("T-3262");
     expect(denialCopy(EVIDENCE, "INCOMPLETE")).toBe("T-3262");
-    expect(denialCopy(SUBMISSION, "REQUEST_CONFLICT")).toBe("T-2444");
+    expect(denialCopy(DENIALS, "REQUEST_CONFLICT")).toBe("T-2444");
   });
 });

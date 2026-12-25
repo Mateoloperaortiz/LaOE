@@ -8,7 +8,12 @@ import { attempt, reject, validInput } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { createSpecialBadgeAs, grantBoosterAs, revokeBoosterAs } from "@/modules/participation";
+import {
+  BOOSTER_KINDS,
+  createSpecialBadgeAs,
+  grantBoosterAs,
+  revokeBoosterAs,
+} from "@/modules/participation";
 
 // Insignias (ADR-067): alta de ediciones especiales, y boosters que se otorgan o se retiran a mano,
 // siempre con motivo. Solo ADMIN.
@@ -18,7 +23,7 @@ const BACK = "/admin/gamificacion/insignias";
 const grantSchema = z.object({
   personId: z.string().trim().min(1).max(80),
   termId: z.string().trim().min(1).max(80),
-  kind: z.enum(["PLUS_50", "PLUS_100"]),
+  kind: z.enum(BOOSTER_KINDS),
   reason: z.string().trim().max(300),
 });
 

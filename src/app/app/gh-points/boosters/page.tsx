@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { boosterOriginText } from "@/app/_lib/point-labels";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import {
@@ -103,6 +104,7 @@ function BoosterCard({
   error: string | null;
 }) {
   const name = boosterName(booster.kind);
+  const origin = boosterOriginText(booster);
   const state = tLabels("T-2455", BOOSTER_STATES)[booster.state] ?? booster.state;
   return (
     <article className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
@@ -114,14 +116,9 @@ function BoosterCard({
         <div className="flex gap-2">
           <dd>{t("T-2456", { fecha: formatDate(booster.expiresAt) })}</dd>
         </div>
-        {booster.origin?.kind === "ACHIEVEMENT" ? (
+        {origin ? (
           <div className="flex gap-2">
-            <dd>{t("T-2467", { origen: booster.origin.label })}</dd>
-          </div>
-        ) : null}
-        {booster.origin?.kind === "MANUAL" ? (
-          <div className="flex gap-2">
-            <dd>{t("T-2468", { motivo: booster.origin.reason })}</dd>
+            <dd>{origin}</dd>
           </div>
         ) : null}
         {booster.target ? (

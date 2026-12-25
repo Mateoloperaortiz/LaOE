@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdminContext } from "@/app/_lib/actor";
-import { setGamificationEnabledAs } from "@/modules/participation";
+import { CHALLENGE_MAX_BASE_POINTS, setGamificationEnabledAs } from "@/modules/participation";
 import { setConfigAs } from "@/modules/system";
 
 // Guardado de límites y activación (ADR-067): solo ADMIN; cada clave es un comando auditado por
@@ -15,10 +15,11 @@ const capsSchema = z.object({
   daily: z.coerce.number().int().min(0).max(1000),
   weekly: z.coerce.number().int().min(0).max(5000),
 });
+const prize = z.coerce.number().int().min(0).max(CHALLENGE_MAX_BASE_POINTS);
 const defaultsSchema = z.object({
-  trivia: z.coerce.number().int().min(0).max(20),
-  presential: z.coerce.number().int().min(0).max(20),
-  evidence: z.coerce.number().int().min(0).max(20),
+  trivia: prize,
+  presential: prize,
+  evidence: prize,
   passPercent: z.coerce.number().int().min(1).max(100),
 });
 

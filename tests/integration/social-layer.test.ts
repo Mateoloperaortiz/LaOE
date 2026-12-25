@@ -20,10 +20,10 @@ import {
   listRewardClaims,
   markRewardDelivered,
 } from "@/modules/participation/domain/goals";
-import { leagueWeekOf } from "@/modules/participation/domain/league-pure";
 import { closeLeagueWeek } from "@/modules/participation/domain/leagues";
 import { setSocialVisibleAs } from "@/modules/people";
 import { t } from "@/shared/copy";
+import { mondayOf } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import {
   seedCheckIn,
@@ -224,7 +224,7 @@ describe("ligas semanales (ADR-178)", () => {
     it(`si ${first} llega primero y el otro a la vez, el resultado se aplica una sola vez`, async () => {
       const { ana, beto, nextWeek } = await openLeague();
 
-      const weekStart = leagueWeekOf(dayKeyFor(nextWeek));
+      const weekStart = mondayOf(dayKeyFor(nextWeek));
       const closing = () => closeLeagueWeek(nextWeek);
       const opening = () => myLeague(ana, nextWeek);
       // Se retiene el cierre de esa semana: los dos hacen cola y entran de a uno.

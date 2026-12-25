@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { formRaw, formText } from "@/app/_lib/form";
 import { submitCheckIn } from "@/app/_lib/submit-check-in";
 import { requireActor } from "@/modules/identity";
-import { isPublicId } from "@/modules/participation";
+import { isPublicId } from "@/shared/lib/occasion-public-id";
 
 export async function checkInAction(formData: FormData): Promise<void> {
   const publicId = formText(formData, "publicId");

@@ -1,4 +1,4 @@
-import type { CollectionFamily } from "@/modules/participation";
+import type { BoosterView, CollectionFamily } from "@/modules/participation";
 import { type CopyCode, t, tList } from "@/shared/copy";
 
 type FactFamily = CollectionFamily["family"];
@@ -22,6 +22,14 @@ export const familyDescription = (family: FactFamily) => t(FAMILY_DESCRIPTIONS[f
 export function familyProgress({ progress: { current, next }, levels }: CollectionFamily) {
   const total = next ?? levels.at(-1)?.badge.threshold ?? current;
   return { total, text: t("T-2483", { n: current, total }) };
+}
+
+/** De dónde salió un booster: el logro que lo dio o el motivo de quien lo otorgó. */
+export function boosterOriginText({ origin }: Pick<BoosterView, "origin">) {
+  if (!origin) return null;
+  return origin.kind === "MANUAL"
+    ? t("T-2468", { motivo: origin.reason })
+    : t("T-2467", { origen: origin.label });
 }
 
 export function pointLevelLabel(index: number) {

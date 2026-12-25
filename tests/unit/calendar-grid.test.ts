@@ -8,17 +8,17 @@ import {
   parseLayers,
   shiftMonth,
   weekDays,
-  weekStart,
 } from "@/app/_lib/calendar-grid";
-import { addDays } from "@/shared/lib/dates-pure";
+import { addDays, mondayOf } from "@/shared/lib/dates-pure";
 
 // La cuadrícula del Calendario de la Operación (ADR-169).
 
 describe("semanas de lunes a domingo", () => {
-  it("el lunes de la semana, también desde un domingo", () => {
-    expect(weekStart("2026-11-13")).toBe("2026-11-09");
-    expect(weekStart("2026-11-15")).toBe("2026-11-09");
-    expect(weekStart("2026-11-09")).toBe("2026-11-09");
+  it("el lunes de la semana, también desde un domingo y al cruzar el año", () => {
+    expect(mondayOf("2026-11-13")).toBe("2026-11-09");
+    expect(mondayOf("2026-11-15")).toBe("2026-11-09");
+    expect(mondayOf("2026-11-09")).toBe("2026-11-09");
+    expect(mondayOf("2027-01-01")).toBe("2026-12-28");
   });
 
   it("la semana cruza el cambio de año sin saltarse días", () => {

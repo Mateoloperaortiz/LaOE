@@ -363,14 +363,13 @@ describe("las constantes que guardan la posición de cada valor", () => {
     }
   });
 
-  it("dos tienen menos valores que piezas trae su lista: con ellas se cuentan los pares de largo distinto que quedan y los que la migración deshizo", () => {
+  it("una tiene menos valores que piezas trae su lista: con ella se cuentan los pares de largo distinto que quedan y los que la migración deshizo", () => {
     const uneven = INDEX_PAIRS.filter((pair) => Object.keys(pair.positions).length !== pair.pieces);
     expect(uneven.map(named)).toEqual([
-      "T-2473 × FAMILY_INDEX de src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
     ]);
     // Eran cuatro con el de T-801, que dejó la pestaña de permanencia (ADR-128).
-    expect(UNEVEN_PAIRS.length + uneven.length).toBe(2);
+    expect(UNEVEN_PAIRS.length + uneven.length).toBe(1);
     expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
   });
 });

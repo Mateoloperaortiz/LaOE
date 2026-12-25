@@ -20,7 +20,7 @@ const modeSchema = z.enum(["DRY_RUN", "APPLY"]);
 
 export async function startReconciliationAction(formData: FormData): Promise<void> {
   const actor = await requireAdminActor(BACK);
-  const mode = validInput(BACK, modeSchema.safeParse(formData.get("mode")), "T-260");
+  const mode = validInput(BACK, modeSchema.safeParse(formData.get("mode")));
   if (mode === "APPLY") {
     requireStepUp(actor, withQuery(BACK, { accion: "aplicar" }));
   }
@@ -31,11 +31,7 @@ export async function startReconciliationAction(formData: FormData): Promise<voi
 
 export async function resumeReconciliationAction(formData: FormData): Promise<void> {
   const actor = await requireAdminContext(BACK);
-  const runId = validInput(
-    BACK,
-    z.string().trim().min(1).max(80).safeParse(formData.get("runId")),
-    "T-260",
-  );
+  const runId = validInput(BACK, z.string().trim().min(1).max(80).safeParse(formData.get("runId")));
   await attempt(BACK, () => resumeReconciliationAs(actor, runId));
   revalidatePath(BACK);
   redirect(BACK);

@@ -30,7 +30,7 @@ export default async function GamificationPage({ searchParams }: PageProps<"/adm
   const [{ terms, term }, settings, runs] = await Promise.all([
     resolveTerm(search.termId),
     loadGamificationSettings(),
-    listReconciliationRuns(10),
+    listReconciliationRuns(),
   ]);
   if (!term) return <NoTerms title={tList("T-2405")[0]} />;
   const overview = await gamificationOverview(term.id);
@@ -103,7 +103,7 @@ export default async function GamificationPage({ searchParams }: PageProps<"/adm
         runs={runs}
         selected={selected}
         confirming={action === "aplicar"}
-        error={error === "T-260" ? t("T-260") : error}
+        error={error}
       />
     </div>
   );

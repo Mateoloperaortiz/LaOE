@@ -150,7 +150,7 @@ export async function checkInSelfAs(
 /** Alta por el organizador (anfitrión o admin): la autorización la decide la acción de la página. */
 export async function hostCheckInAs(
   actor: Actor & { personId: string },
-  input: Omit<HostCheckInInput, "now">,
+  input: HostCheckInInput,
 ): Promise<{ checkInId: string; points: number }> {
   const membership = await getMembershipRef(input.personId);
   const settings = await loadGamificationSettings();
@@ -260,7 +260,7 @@ export async function closeTermPointsAs(
       evaluatedAt: closedAt,
       committees,
     });
-    return writeTermStanding(ctx, termId, standing, { openOccasions });
+    return writeTermStanding(ctx, termId, standing);
   });
 }
 

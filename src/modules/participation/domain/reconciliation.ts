@@ -233,12 +233,13 @@ async function finishRun(runId: string): Promise<void> {
   });
 }
 
-export async function listReconciliationRuns(limit = 10): Promise<ReconciliationRunRow[]> {
+/** Las diez más recientes. */
+export async function listReconciliationRuns(): Promise<ReconciliationRunRow[]> {
   return getDb()
     .select()
     .from(badgeReconciliationRun)
     .orderBy(desc(badgeReconciliationRun.startedAt))
-    .limit(limit);
+    .limit(10);
 }
 
 export async function getReconciliationRun(id: string): Promise<ReconciliationRunRow | null> {

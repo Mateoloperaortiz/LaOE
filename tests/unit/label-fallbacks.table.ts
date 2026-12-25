@@ -114,6 +114,8 @@ export const FALLBACKS_BY_FILE: Record<
   "src/app/app/gh-points/_ui/PointsNav.tsx": [1, 0, 0, 0],
   "src/app/app/gh-points/_ui/Rankings.tsx": [0, 0, 0, 1],
   "src/app/app/gh-points/boosters/page.tsx": [1, 0, 0, 0],
+  "src/app/app/gh-points/coleccion/_ui/FamilySection.tsx": [1, 0, 0, 0],
+  "src/app/app/gh-points/retos/[id]/page.tsx": [0, 0, 0, 1],
   "src/app/app/gh-points/retos/page.tsx": [1, 0, 0, 0],
   "src/app/app/juegos/liga/page.tsx": [0, 1, 0, 1],
   "src/app/app/macroeventos/[editionId]/contratos/page.tsx": [0, 0, 0, 1],

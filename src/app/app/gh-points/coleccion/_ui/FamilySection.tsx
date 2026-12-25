@@ -1,20 +1,17 @@
 import { badgeCondition, familyDescription, familyProgress } from "@/app/_lib/point-labels";
-import type { AchievementRow, CollectionFamily } from "@/modules/participation";
+import {
+  type AchievementRow,
+  BADGE_FAMILIES,
+  type CollectionFamily,
+} from "@/modules/participation";
 import { BadgeArt } from "@/modules/participation/components/BadgeArt";
 import { Insignia, ProgressBar } from "@/shared/brand";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { setFeaturedAction } from "../actions";
 
 type FactFamily = CollectionFamily["family"];
-
-const FAMILY_INDEX: Record<FactFamily, number> = {
-  EN_PARCHE: 0,
-  EXPLORADOR: 1,
-  RELAMPAGO: 2,
-  PALABRA_A_PALABRA: 3,
-};
 
 function originText(achievement: AchievementRow, origin: string): string {
   const origins = tList("T-2576");
@@ -110,7 +107,7 @@ function LevelPiece({
 
 /** Una familia con el progreso sobre toda la historia y sus tres niveles. */
 export function FamilySection({ family, back }: { family: CollectionFamily; back: string }) {
-  const name = tList("T-2473")[FAMILY_INDEX[family.family]] ?? family.family;
+  const name = tLabels("T-2473", BADGE_FAMILIES)[family.family] ?? family.family;
   const { current } = family.progress;
   const { total, text: progress } = familyProgress(family);
   return (

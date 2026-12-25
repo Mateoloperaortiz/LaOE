@@ -4,6 +4,7 @@ import {
   atHourIn,
   dateKeyIn,
   daysBetween,
+  mondayOf,
   zonedInputToUtc,
 } from "@/shared/lib/dates-pure";
 import type {
@@ -21,13 +22,10 @@ import type {
   RewardCaps,
 } from "../gamification-types";
 import { ELIGIBLE_STATUSES, type MembershipRef } from "./check-in-pure";
-import { leagueWeekOf } from "./league-pure";
 import type { OccasionCategory, OccasionKind } from "./occasion-pure";
 
 // Reglas puras de la gamificación (ADR-067): sin I/O. Las claves de día y semana usan el día civil
-// de Colombia; la zona llega por parámetro para que el archivo no lea configuración.
-
-export const GAMIFICATION_TIMEZONE = APP_TIME_ZONE;
+// de Colombia.
 
 /**
  * Premio de una participación o de un check-in impulsado: `pct` se topa en +100 %, el extra se
@@ -73,11 +71,11 @@ export function boosterPercent(kind: BoosterKind): 50 | 100 {
 }
 
 /**
- * "AAAA-MM-DD" del día civil de `at` en la zona dada. Es el único cálculo del día de la
+ * "AAAA-MM-DD" del día civil de `at` en Colombia. Es el único cálculo del día de la
  * gamificación: la clave de los topes diarios y el `day` de las partidas (ADR-119).
  */
-export function dayKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
-  return dateKeyIn(timeZone, at);
+export function dayKeyFor(at: Date): string {
+  return dateKeyIn(APP_TIME_ZONE, at);
 }
 
 /** El primer día de la biblioteca de juegos (ADR-075): su edición 1. */
@@ -96,13 +94,13 @@ export function gameEditionFor(day: string): number {
  * Instante (ISO) en que empieza el día civil siguiente a `day`. Recibe el día y no el instante porque
  * una partida vencida anuncia el día que siguió al suyo, no el que sigue a hoy.
  */
-export function nextDayAt(day: string, timeZone = GAMIFICATION_TIMEZONE): string {
-  return atHourIn(timeZone, addDays(day, 1), 0).toISOString();
+export function nextDayAt(day: string): string {
+  return atHourIn(APP_TIME_ZONE, addDays(day, 1), 0).toISOString();
 }
 
 /** Lunes de la semana local que contiene `at`, como "AAAA-MM-DD". */
-export function weekKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
-  return leagueWeekOf(dateKeyIn(timeZone, at));
+export function weekKeyFor(at: Date): string {
+  return mondayOf(dayKeyFor(at));
 }
 
 /** Estado visible del reto: `SCHEDULED` antes de abrir, `CLOSED` desde `closesAt`. */
@@ -179,8 +177,8 @@ export function isVoluntaryOccasion(row: {
 }
 
 /** Los boosters emitidos en un término vencen a las 23:59:59.999 de su `endsOn` en Colombia. */
-export function boosterExpiresAt(term: { endsOn: string }, timeZone = GAMIFICATION_TIMEZONE): Date {
-  return new Date(zonedInputToUtc(`${term.endsOn}T23:59`, timeZone).getTime() + 59_999);
+export function boosterExpiresAt(term: { endsOn: string }): Date {
+  return new Date(zonedInputToUtc(`${term.endsOn}T23:59`, APP_TIME_ZONE).getTime() + 59_999);
 }
 
 /** `EXPIRED` es derivado: un AVAILABLE con `expiresAt` pasado; un RESERVED espera su revisión. */

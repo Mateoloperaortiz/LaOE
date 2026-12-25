@@ -181,7 +181,6 @@ export { LEAGUE_TIERS } from "./domain/league-pure";
 export { myLeague } from "./domain/leagues";
 export {
   balanceFor,
-  ghBalanceIn,
   type LedgerListRow,
   listEntriesFor,
   listEntriesForPerson,
@@ -193,7 +192,6 @@ export {
   levelCutoffsForTerm,
   levelFor,
   POINT_ENTRY_KINDS,
-  type PointEntryKind,
 } from "./domain/ledger-pure";
 export { buildLiveData, buildLiveSnapshot, checkInLink } from "./domain/live";
 export {
@@ -230,7 +228,6 @@ export { collectOwnParticipationData } from "./domain/own-data";
 export { getTodayPanal, listPanalGamesFor, startPanalAs, submitPanalWordAs } from "./domain/panal";
 export { activatePresenceNotice24hAs } from "./domain/presence-notice-policy";
 export { getPresenceStreak } from "./domain/presence-streak";
-export { isPublicId } from "./domain/public-id-pure";
 export { peopleBoards, rankCommittees } from "./domain/rankings";
 export {
   getReconciliationRun,
@@ -298,10 +295,15 @@ export {
   BADGE_FAMILIES,
   BOOSTER_KINDS,
   BOOSTER_STATES,
+  CAMPAIGN_PERCENTS,
   CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_MAX_BASE_POINTS,
   CHALLENGE_STATES,
   challengePrize,
   MEMBER_CHALLENGE_STATES,
+  TRIVIA_MAX_OPTIONS,
+  TRIVIA_MAX_QUESTIONS,
 } from "./gamification-types";
+export { PANAL_CHECKPOINT_WORDS } from "./panal-engine";
 export type { SudokuResult, SudokuStartResult } from "./sudoku-types";

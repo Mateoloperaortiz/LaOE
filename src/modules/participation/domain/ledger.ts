@@ -447,18 +447,6 @@ export async function listEntriesForPerson(personId: string): Promise<LedgerList
 export type PredictionEntryKind = "PREDICTION_STAKE" | "PREDICTION_PAYOUT" | "PREDICTION_REFUND";
 
 /**
- * El saldo GH de la persona en el término, leído dentro de la transacción del pronóstico. Quien llama
- * bloquea antes a la persona, para que dos pronósticos a la vez no gasten el mismo saldo.
- */
-export function ghBalanceIn(
-  ctx: CommandContext,
-  personId: string,
-  termId: string,
-): Promise<number> {
-  return balanceFor(personId, termId, ctx.tx);
-}
-
-/**
  * Escribe un movimiento de pronóstico en el libro de GH Points: lo apostado en negativo, lo ganado o
  * lo devuelto en positivo. Es idempotente por pronóstico y tipo; un término con los puntos cerrados no
  * acepta movimientos.

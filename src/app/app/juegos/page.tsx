@@ -28,16 +28,16 @@ import styles from "./games.module.css";
 
 export const metadata: Metadata = { title: t("T-2621") };
 
-type Estado = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
+type Status = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
 
-function statusOf({ playable, credited }: TodayGame): Estado {
+function statusOf({ playable, credited }: TodayGame): Status {
   if (!playable) return 2;
   return credited ? 1 : 0;
 }
 
-function TodayStatus({ estado }: { estado: Estado }) {
+function TodayStatus({ status }: { status: Status }) {
   const backgrounds = ["sky", "amarillo", "paper"] as const;
-  return <Insignia background={backgrounds[estado]}>{tList("T-2623")[estado]}</Insignia>;
+  return <Insignia background={backgrounds[status]}>{tList("T-2623")[status]}</Insignia>;
 }
 
 const CATALOGUE = [
@@ -61,7 +61,7 @@ function Catalogue({ games }: { games: Awaited<ReturnType<typeof getTodayGames>>
               <div className={styles.gameCopy}>
                 <h3 className={styles.gameName}>{t(name)}</h3>
                 <p className={styles.gameDescription}>{t(summary)}</p>
-                <TodayStatus estado={statusOf(games[game])} />
+                <TodayStatus status={statusOf(games[game])} />
               </div>
               <ArrowRightIcon />
             </Link>
@@ -86,11 +86,11 @@ function ColorFeature({ game }: { game: TodayGame }) {
         </Link>
         <p className={styles.featureNote}>{t("T-3491")}</p>
         <div className="mt-3">
-          <TodayStatus estado={statusOf(game)} />
+          <TodayStatus status={statusOf(game)} />
         </div>
       </div>
       <div className={styles.featureArt}>
-        <GamePreview game="COLOR" featured />
+        <GamePreview game="COLOR" />
       </div>
     </section>
   );

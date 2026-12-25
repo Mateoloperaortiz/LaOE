@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { GamerRankingMetric } from "../gamer-types";
+import { GAMER_RANKING_METRICS, type GamerRankingMetric } from "../gamer-types";
 
 export const standingGamer = z.object({
   rank: z.number().int(),
@@ -11,7 +11,7 @@ export const standingGamer = z.object({
 });
 
 export const gamerSnapshotStats = z.object({
-  gamerRankingMetric: z.enum(["POINTS", "PARTICIPATIONS"]).nullable().optional(),
+  gamerRankingMetric: z.enum(GAMER_RANKING_METRICS).nullable().optional(),
   gamerPositions: z
     .array(
       z.object({

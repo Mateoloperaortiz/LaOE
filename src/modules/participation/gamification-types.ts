@@ -2,6 +2,11 @@
 
 export const CHALLENGE_KINDS = ["PRESENTIAL", "TRIVIA", "EVIDENCE"] as const;
 export type ChallengeKind = (typeof CHALLENGE_KINDS)[number];
+/** El premio de un reto; la base de datos lo limita igual. */
+export const CHALLENGE_MAX_BASE_POINTS = 20;
+export const TRIVIA_MAX_QUESTIONS = 5;
+/** Las de cada pregunta. */
+export const TRIVIA_MAX_OPTIONS = 6;
 /** Orden de la lista T-2411. */
 export const CHALLENGE_AUDIENCES = ["ALL", "NEW", "VETERAN", "COMMITTEES"] as const;
 export type ChallengeAudience = (typeof CHALLENGE_AUDIENCES)[number];
@@ -57,9 +62,10 @@ export const BOOSTER_STATES = [
   "REVOKED",
 ] as const satisfies readonly (BoosterStoredStatus | "EXPIRED")[];
 export type BoosterState = (typeof BOOSTER_STATES)[number];
-export type RewardStatus = "RESERVED" | "GRANTED" | "RELEASED" | "REVERSED";
 export type RewardSource = "CHALLENGE" | "CHECKIN";
-export type CampaignPercent = 25 | 50 | 100;
+/** Orden de la lista T-2534. */
+export const CAMPAIGN_PERCENTS = [25, 50, 100] as const;
+export type CampaignPercent = (typeof CAMPAIGN_PERCENTS)[number];
 export type PersonalPercent = 0 | 50 | 100;
 /** Orden de la lista T-2473. */
 export const BADGE_FAMILIES = [
@@ -86,6 +92,15 @@ export interface RewardBreakdown {
   /** El booster personal solo se consume si aporta puntos por encima de la campaña. */
   personalConsumed: boolean;
   capped: boolean;
+}
+
+/** Lo que el miembro ve del premio de su reto. */
+export interface MemberReward {
+  base: number;
+  extra: number;
+  capped: boolean;
+  /** Pidió booster y la campaña o el tope lo cubrieron: quedó disponible (T-2437). */
+  boosterReturned: boolean;
 }
 
 /** Lo que se entregó o, si todavía no, lo que vale el reto. */

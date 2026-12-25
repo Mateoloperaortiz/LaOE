@@ -3,14 +3,13 @@ import type { Executor } from "@/db/tx";
 import { getMembershipRef, listCommitteeIdsForPersonInTerm } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import type { RewardCaps } from "../gamification-types";
+import type { MembershipRef } from "./check-in-pure";
 
 // Contexto del miembro para la gamificación (ADR-067): estado de la membresía, primer término
 // (nuevo o veterano) y comités vigentes del término; lo resuelve el wrapper fuera del comando o
 // dentro con ctx.tx.
 
-export interface MemberContext {
-  status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-  firstTermId: string;
+export interface MemberContext extends MembershipRef {
   committeeIds: string[];
 }
 

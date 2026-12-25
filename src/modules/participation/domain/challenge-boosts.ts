@@ -1,6 +1,5 @@
 import { and, eq, gt, lte, type SQL } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
-import type { CampaignPercent } from "../gamification-types";
 import { boostCampaign, boosterItem } from "../schema";
 import type { RewardBoosts } from "./rewards";
 
@@ -56,7 +55,7 @@ export async function activeCampaignFor(
       ),
     );
   const [best] = rows.sort((a, b) => b.percent - a.percent);
-  return best ? { ...best, percent: best.percent as CampaignPercent } : null;
+  return best ?? null;
 }
 
 /**

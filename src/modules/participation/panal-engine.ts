@@ -1,6 +1,8 @@
 // Reglas compartidas sin diccionario ni I/O. Las palabras válidas viven solo en el servidor.
 import type { PanalCheckpointId } from "./panal-types";
 
+/** Las reglas de antes de las metas. */
+export const PANAL_LEGACY_RULES_VERSION = "es-7-v1";
 export const PANAL_RULES_VERSION = "es-7-v2";
 export const PANAL_REWARD = 6;
 // Día civil de Colombia; antes del corte se conservan catálogo, reglas y premio originales.
@@ -11,15 +13,21 @@ export function hasPanalCheckpoints(day: string): boolean {
 export const PANAL_RANK_PERCENTAGES = [0, 2, 5, 8, 15, 25, 40, 50, 70] as const;
 
 export function isSupportedPanalRules(version: string): boolean {
-  return version === "es-7-v1" || version === PANAL_RULES_VERSION;
+  return version === PANAL_LEGACY_RULES_VERSION || version === PANAL_RULES_VERSION;
 }
+
+/** La tercera meta pide el puntaje de Genio, no palabras. */
+export const PANAL_CHECKPOINT_WORDS: Record<Exclude<PanalCheckpointId, 3>, number> = {
+  1: 5,
+  2: 10,
+};
 
 export function panalCheckpoints(
   geniusScore: number,
 ): { id: PanalCheckpointId; points: number; words: number; score: number }[] {
   return [
-    { id: 1, points: 1, words: 5, score: 0 },
-    { id: 2, points: 2, words: 10, score: 0 },
+    { id: 1, points: 1, words: PANAL_CHECKPOINT_WORDS[1], score: 0 },
+    { id: 2, points: 2, words: PANAL_CHECKPOINT_WORDS[2], score: 0 },
     { id: 3, points: 3, words: 0, score: geniusScore },
   ];
 }

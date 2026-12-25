@@ -10,6 +10,8 @@ import { normalizeGameWord } from "../game-word";
 import {
   hasPanalCheckpoints,
   isSupportedPanalRules,
+  PANAL_CHECKPOINT_WORDS,
+  PANAL_LEGACY_RULES_VERSION,
   PANAL_REWARD,
   PANAL_RULES_VERSION,
   panalWordError,
@@ -134,7 +136,7 @@ function pendingRewards(
 function rewardReason(day: string, checkpoint: PanalCheckpointId | null): string {
   if (checkpoint === null) return t("T-2752", { fecha: day });
   const checkpointLabel =
-    checkpoint === 3 ? t("T-3003") : t("T-3002", { n: checkpoint === 1 ? 5 : 10 });
+    checkpoint === 3 ? t("T-3003") : t("T-3002", { n: PANAL_CHECKPOINT_WORDS[checkpoint] });
   return t("T-3010", { fecha: day, meta: checkpointLabel });
 }
 
@@ -241,7 +243,7 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
           day,
           puzzleId: puzzle.id,
           dictionaryVersion: panalDictionaryVersion(day),
-          rulesVersion: hasPanalCheckpoints(day) ? PANAL_RULES_VERSION : "es-7-v1",
+          rulesVersion: hasPanalCheckpoints(day) ? PANAL_RULES_VERSION : PANAL_LEGACY_RULES_VERSION,
         })
         .returning(),
     );

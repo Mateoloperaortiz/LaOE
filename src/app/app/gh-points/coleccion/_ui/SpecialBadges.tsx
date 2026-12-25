@@ -1,6 +1,6 @@
-import type { collectionFor } from "@/modules/participation";
+import { BADGE_FAMILIES, type collectionFor } from "@/modules/participation";
 import { BadgeArt } from "@/modules/participation/components/BadgeArt";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 
 type Special = Awaited<ReturnType<typeof collectionFor>>["specials"][number];
@@ -8,7 +8,7 @@ type Special = Awaited<ReturnType<typeof collectionFor>>["specials"][number];
 export function SpecialBadges({ specials }: { specials: readonly Special[] }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-display-md">{tList("T-2473")[4]}</h2>
+      <h2 className="text-display-md">{tLabels("T-2473", BADGE_FAMILIES).SPECIAL}</h2>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {specials.map((item) => (
           <li

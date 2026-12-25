@@ -17,7 +17,6 @@ export const POINT_ENTRY_KINDS = [
   "PREDICTION_PAYOUT",
   "PREDICTION_REFUND",
 ] as const;
-export type PointEntryKind = (typeof POINT_ENTRY_KINDS)[number];
 
 export interface Level {
   /** Posición del nivel en la lista de cortes (0 = el primero). */

@@ -1,7 +1,7 @@
 // La cuadrícula del Calendario de la Operación (ADR-169): semanas de lunes a domingo y meses de
 // seis semanas, en días "AAAA-MM-DD" de la hora de la OE. Lógica pura, para probarla sin base.
 
-import { addDays, calendarOverlap } from "@/shared/lib/dates-pure";
+import { addDays, calendarOverlap, mondayOf } from "@/shared/lib/dates-pure";
 
 export type CalendarView = "semana" | "mes";
 
@@ -32,21 +32,15 @@ export function parseDayKey(raw: string | undefined | null): string | null {
   return Number.isNaN(ms) || fromUtc(ms) !== raw ? null : raw;
 }
 
-/** El lunes de la semana del día. */
-export function weekStart(day: string): string {
-  const weekday = new Date(toUtc(day)).getUTCDay();
-  return addDays(day, weekday === 0 ? -6 : 1 - weekday);
-}
-
 /** Los 7 días de la semana del día, de lunes a domingo. */
 export function weekDays(day: string): string[] {
-  const start = weekStart(day);
+  const start = mondayOf(day);
   return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }
 
 /** Los 42 días de la vista de mes: seis semanas desde el lunes de la semana del primero. */
 export function monthDays(day: string): string[] {
-  const start = weekStart(`${day.slice(0, 7)}-01`);
+  const start = mondayOf(`${day.slice(0, 7)}-01`);
   return Array.from({ length: 42 }, (_, index) => addDays(start, index));
 }
 

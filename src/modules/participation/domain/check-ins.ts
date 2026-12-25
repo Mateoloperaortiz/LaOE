@@ -225,7 +225,6 @@ export interface HostCheckInInput {
   scan?: "LIVE" | "QUEUED";
   attendanceExtent?: AttendanceExtent | undefined;
   attendanceList?: AttendanceList | null | undefined;
-  now?: Date;
 }
 
 function assertInvited(
@@ -265,7 +264,7 @@ export async function hostCheckIn(
   input: HostCheckInInput,
   context: { membership: MembershipRef | null; settings: GamificationSettings },
 ): Promise<{ checkInId: string; points: number }> {
-  const now = input.now ?? new Date();
+  const now = new Date();
   const observed = await requireOccasion(ctx, input.occasionId);
   // Lo que el escáner encoló sin conexión no aprovecha el permiso de la consola sobre lo cerrado.
   const openFor = input.scan === "QUEUED" ? "HOST" : input.source;

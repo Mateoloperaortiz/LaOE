@@ -10,6 +10,7 @@ import {
   atHourIn,
   dateKeyIn,
   midpointDay,
+  mondayOf,
   startOfNextDayIn,
   startOfTodayIn,
 } from "@/shared/lib/dates-pure";
@@ -192,7 +193,7 @@ describe("la semana y el día siguiente", () => {
       DAYS.forEach((day, index) => {
         const monday = walk(day, -((FIRST_DAY_FROM_MONDAY + index) % 7));
         for (const at of instantsOf(day, timeZone)) {
-          const got = [weekKeyFor(at, timeZone), gameWeek(at, timeZone)];
+          const got = [mondayOf(dateKeyIn(timeZone, at)), gameWeek(at, timeZone)];
           if (got.some((value) => value !== monday)) {
             different.push(`${timeZone} ${at.toISOString()}: ${got.join(" ")} y a mano ${monday}`);
           }
@@ -208,7 +209,6 @@ describe("la semana y el día siguiente", () => {
       for (const day of DAYS) {
         const expected = atHourIn(timeZone, walk(day, 1), 0).toISOString();
         const got = [
-          nextDayAt(day, timeZone),
           gameNextDay(day, timeZone),
           atHourIn(timeZone, addDays(day, 1), 0).toISOString(),
         ];
@@ -220,7 +220,20 @@ describe("la semana y el día siguiente", () => {
     expect(different).toEqual([]);
   });
 
-  it("la medianoche siguiente a un instante es la misma por las horas sumadas de comunicaciones, por el día de los juegos y por la función única", () => {
+  it("los juegos cuentan la semana y el día siguiente en la hora de Colombia, a cualquier hora del día", () => {
+    const different: string[] = [];
+    DAYS.forEach((day, index) => {
+      const monday = walk(day, -((FIRST_DAY_FROM_MONDAY + index) % 7));
+      const nextDay = atHourIn(APP_TIME_ZONE, walk(day, 1), 0).toISOString();
+      if (nextDayAt(day) !== nextDay) different.push(`${day}: ${nextDayAt(day)}`);
+      for (const at of instantsOf(day, APP_TIME_ZONE)) {
+        if (weekKeyFor(at) !== monday) different.push(`${at.toISOString()}: ${weekKeyFor(at)}`);
+      }
+    });
+    expect(different).toEqual([]);
+  });
+
+  it("la medianoche siguiente a un instante es la misma por las horas sumadas de comunicaciones y por la función única", () => {
     const different: string[] = [];
     for (const timeZone of ZONES) {
       for (const day of DAYS) {
@@ -229,7 +242,6 @@ describe("la semana y el día siguiente", () => {
           const got = [
             startOfNextDayIn(timeZone, at).toISOString(),
             commsNextDay(timeZone, at).toISOString(),
-            nextDayAt(dateKeyIn(timeZone, at), timeZone),
           ];
           if (got.some((value) => value !== expected)) {
             different.push(

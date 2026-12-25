@@ -1,5 +1,6 @@
 "use server";
 
+import "server-only";
 import { requireActorContext } from "@/app/_lib/actor";
 import { startPanalAs, submitPanalWordAs } from "@/modules/participation";
 import type { PanalResult } from "@/modules/participation/panal-types";

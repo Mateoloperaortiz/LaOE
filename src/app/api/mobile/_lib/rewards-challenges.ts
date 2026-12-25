@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { actorContext } from "@/app/_lib/actor";
 import { CHALLENGE_FILTER_KEYS, filterChallenges } from "@/app/_lib/challenge-filters";
+import { boosterOriginText } from "@/app/_lib/point-labels";
 import { loadChallengeBoosters } from "@/app/_reads/points";
 import { submitEvidenceAction, submitTriviaAction } from "@/app/app/gh-points/retos/[id]/actions";
 import type { Actor } from "@/modules/identity";
 import {
   BOOSTER_STATES,
+  type BoosterView,
   boosterName,
   CHALLENGE_KINDS,
+  type ChallengeSubmitReply,
   challengePrize,
   discardEvidenceUploadAs,
   EVIDENCE_KEY_PATTERN,
@@ -22,7 +25,9 @@ import {
   type MemberChallengeCard,
   type MemberChallengeDetail,
   setBoosterTargetAs,
+  TRIVIA_MAX_QUESTIONS,
 } from "@/modules/participation";
+import { SUBMIT_DENIAL_COPY } from "@/modules/participation/components/submit-denial-copy";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
@@ -92,8 +97,7 @@ function rewardRows(reward: Participation["reward"]): MobileRow[] {
   if (reward.extra > 0)
     rows.push(textRow("reward", t("T-2435", { base: reward.base, extra: reward.extra })));
   if (reward.capped) rows.push(textRow("cap", t("T-2436")));
-  if (reward.boosterRequested && !reward.personalConsumed)
-    rows.push(textRow("booster", t("T-2437")));
+  if (reward.boosterReturned) rows.push(textRow("booster", t("T-2437")));
   return rows;
 }
 
@@ -284,23 +288,17 @@ export async function challengeDetail(actor: Actor, id: string): Promise<MobileS
   return { title: challenge.title, subtitle: challengeRow(challenge).meta, sections };
 }
 
-type Booster = Awaited<ReturnType<typeof listBoostersFor>>[number];
-
-function originText({ origin }: Booster): string | undefined {
-  if (!origin) return undefined;
-  return origin.kind === "MANUAL"
-    ? t("T-2468", { motivo: origin.reason })
-    : t("T-2467", { origen: origin.label });
-}
-
-function boosterRows(booster: Booster, options: NonNullable<MobileField["options"]>): MobileRow[] {
+function boosterRows(
+  booster: BoosterView,
+  options: NonNullable<MobileField["options"]>,
+): MobileRow[] {
   const states = tLabels("T-2455", BOOSTER_STATES);
   const rows: MobileRow[] = [
     {
       id: booster.id,
       title: states[booster.state],
       detail: t("T-2456", { fecha: formatDate(booster.expiresAt) }),
-      meta: originText(booster),
+      meta: boosterOriginText(booster) ?? undefined,
     },
   ];
   if (booster.target) rows.push(link(booster.target.href, booster.target.title));
@@ -377,22 +375,14 @@ function parseList(value: string | undefined): string[] {
   } catch {}
   throw new DomainError(t("T-2426"));
 }
-const errors = {
-  DISABLED: "T-2442",
-  NOT_FOUND: "T-2441",
-  NOT_OPEN: "T-2438",
-  NOT_ELIGIBLE: "T-2440",
-  ALREADY: "T-2439",
-  TERM_CLOSED: "T-2443",
+/** En la app, la trivia y la evidencia comparten el texto de lo que falta. */
+const DENIAL_COPY = {
+  ...SUBMIT_DENIAL_COPY,
   INVALID_INPUT: "T-2426",
-  REQUEST_CONFLICT: "T-2444",
   INCOMPLETE: "T-2426",
 } as const;
-function pathAfterSubmit(
-  result: Awaited<ReturnType<typeof submitTriviaAction | typeof submitEvidenceAction>>,
-  challengeId: string | undefined,
-) {
-  if (!result.ok) throw new DomainError(t(errors[result.reason]));
+function pathAfterSubmit(result: ChallengeSubmitReply, challengeId: string | undefined) {
+  if (!result.ok) throw new DomainError(t(DENIAL_COPY[result.reason]));
   return `${challengesPath}/${challengeId}`;
 }
 export const challengeActions: Record<string, MobileCommand> = {
@@ -402,7 +392,7 @@ export const challengeActions: Record<string, MobileCommand> = {
       const result = await submitTriviaAction({
         challengeId: values.challengeId,
         requestId: values.requestId,
-        answers: Array.from({ length: 5 }, (_, i) => values[`q${i}`])
+        answers: Array.from({ length: TRIVIA_MAX_QUESTIONS }, (_, i) => values[`q${i}`])
           .filter((a) => a !== undefined)
           .map(Number),
       });

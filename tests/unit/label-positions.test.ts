@@ -50,8 +50,6 @@ interface Exception {
 }
 
 const UNEVEN = "Par de largo distinto, que queda fuera de `tLabels` (ADR-126 regla 2, DT-373):";
-const BY_HAND =
-  "Constante de posiciones que fija `INDEX_PAIRS` de la tabla de pares y espera su migración (DT-366):";
 const NOT_LABELS = "No empareja un enum con sus etiquetas:";
 const NOT_TEXTS =
   "Lo que llega por props no es una lista de textos, y sin tipos la regla no lo distingue (ADR-128 regla 10):";
@@ -74,18 +72,6 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     form: "positionConstant",
     read: "stateLabels[STATE_INDEX[campaign.state]]",
     reason: `${UNEVEN} los cuatro estados de una campaña leen las piezas 1 a 4 de T-2511, la lista de los estados de un reto, y \`CHALLENGE_STATES\` nombra distinto los de una campaña (DT-366).`,
-  },
-  {
-    path: "src/app/app/gh-points/coleccion/_ui/FamilySection.tsx",
-    form: "positionConstant",
-    read: 'tList("T-2473")[FAMILY_INDEX[family.family]]',
-    reason: `${UNEVEN} \`FAMILY_INDEX\` trae las cuatro familias con niveles de las cinco de T-2473 (DT-366).`,
-  },
-  {
-    path: "src/app/app/gh-points/retos/[id]/page.tsx",
-    form: "positionConstant",
-    read: 'tList("T-2409")[KIND_INDEX[challenge.kind]]',
-    reason: `${BY_HAND} el tipo de un reto en su detalle, T-2409.`,
   },
   {
     path: "src/app/admin/gamificacion/campanas/_ui/CampaignForm.tsx",
