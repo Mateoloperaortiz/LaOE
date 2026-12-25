@@ -53,7 +53,7 @@ import {
 } from "@/modules/competition";
 import { clearHubFailures } from "@/modules/competition/domain/hub";
 import { HUB_MAX_FAILURES_PER_IP, HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
-import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
+import { dayOneRounds, SCHEDULE_ISSUE_KINDS } from "@/modules/competition/domain/schedule-pure";
 import {
   competitionBase,
   competitionBet,
@@ -65,7 +65,7 @@ import {
 import { getEdition } from "@/modules/events";
 import { membership } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
-import { t } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedEdition, seedForm, seedMember, seedSubmission, seedTerm } from "../factories";
 import {
@@ -73,6 +73,7 @@ import {
   gamesMember,
   seedDirector,
   seedField,
+  seedTeams,
   seedTheGames,
 } from "../factories/competition";
 import { heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
@@ -228,15 +229,16 @@ describe("The Games", () => {
 
     it("pide el doble de equipos que de bases", async () => {
       const { id, actor } = await seedCompetition();
-      await createTeamAs(actor, id, { number: 1, name: "Solo" });
-      await saveBaseAs(actor, id, null, { day: 1, orderIndex: 0, name: "A" });
-      await expect(
-        generateDayScheduleAs(actor, id, {
-          day: 1,
-          rotations: 1,
-          plannedMinutes: 10,
-        }),
-      ).rejects.toThrow();
+      for (const [orderIndex, name] of ["A", "B", "C"].entries()) {
+        await saveBaseAs(actor, id, null, { day: 1, orderIndex, name });
+      }
+      const input = { day: 1, rotations: 1, plannedMinutes: 10 };
+      await seedTeams(actor, id, 5);
+      await expect(generateDayScheduleAs(actor, id, input)).rejects.toThrow(
+        t("T-2770", { dia: 1, hayBases: 3, hayEquipos: 5, bases: 3, equipos: 6 }),
+      );
+      await createTeamAs(actor, id, { number: 6, name: "Equipo 6" });
+      expect(await generateDayScheduleAs(actor, id, input)).toEqual({ rotations: 1, matchups: 3 });
     });
 
     it("una sola rotación en curso; cerrar deja pendientes y avanzar inicia la siguiente", async () => {
@@ -1169,7 +1171,7 @@ describe("The Games", () => {
       expect(again.saved).toBe(false);
       expect(again.errors).toEqual([]);
       expect(again.warnings).toHaveLength(225);
-      expect(again.warnings[0]).toContain(t("T-2841").split(" · ")[6] ?? "");
+      expect(again.warnings[0]).toContain(tLabels("T-2841", SCHEDULE_ISSUE_KINDS).REPEATED_PAIR);
       const confirmed = await importDayScheduleAs(actor, id, {
         day: 2,
         plannedMinutes: 45,

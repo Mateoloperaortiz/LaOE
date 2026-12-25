@@ -25,6 +25,7 @@ import {
 } from "../factories";
 import { seedBrandContract } from "../factories/brand-commitments";
 import { seedCreativePiece } from "../factories/creative";
+import { outcome } from "../helpers/locks";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -85,7 +86,7 @@ it("Mercadeo y RP coordinan la entrega, incluidos ajustes, historial, avisos y a
     step(marketingId, 0, "START"),
     step(marketingId, 0, "START"),
   ]);
-  expect(race.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(race.map(outcome).sort()).toEqual(["ok", t("T-5579")].sort());
   await expect(step(marketingId, 0, "START")).rejects.toThrow(t("T-5579"));
   await step(marketingId, 1, "DELIVER", { evidenceUrl: "https://example.test/uno" });
   await expect(step(marketingId, 2, "CONFIRM")).rejects.toThrow(t("T-5573"));

@@ -8,7 +8,7 @@ import { verifyPassword } from "@/modules/identity/domain/pure";
 import { accessGrant } from "@/modules/identity/schema";
 import { BootstrapAccessError, bootstrapAccess } from "../../scripts/lib/bootstrap-access";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
-import { auditRows } from "../helpers/records";
+import { auditRows, writtenRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Arranque del acceso (ADR-051): el único camino de vuelta cuando nadie puede entrar.
@@ -97,6 +97,7 @@ describe("bootstrapAccess", () => {
 
   it("rechaza un correo que no puede entrar y no deja rastro", async () => {
     await seedMember("retirada@eafit.edu.co", "INACTIVE");
+    const before = await writtenRows();
 
     await expect(bootstrapAccess({ email: "retirada@eafit.edu.co" })).rejects.toThrow(
       BootstrapAccessError,
@@ -105,12 +106,13 @@ describe("bootstrapAccess", () => {
       BootstrapAccessError,
     );
     expect(await db().select().from(accessGrant)).toEqual([]);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("rechaza una entrada mal formada sin decir por qué en detalle", async () => {
-    await expect(bootstrapAccess({ email: "no-es-un-correo" })).rejects.toThrow(
-      BootstrapAccessError,
-    );
-    await expect(bootstrapAccess({})).rejects.toThrow(BootstrapAccessError);
+    // Contra un error y no contra una cadena: así el mensaje tiene que ser ese completo, sin nada más.
+    const usage = new BootstrapAccessError("Uso: --email <correo institucional> [--kind RECOVERY]");
+    await expect(bootstrapAccess({ email: "no-es-un-correo" })).rejects.toThrow(usage);
+    await expect(bootstrapAccess({})).rejects.toThrow(usage);
   });
 });

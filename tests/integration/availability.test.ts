@@ -13,6 +13,7 @@ import {
 } from "@/modules/availability";
 import { anonymizePersonAs, requestDeletionAs, revokeConsentAs } from "@/modules/people";
 import { removeMemberAs, WORK_GROUP_KINDS } from "@/modules/permanence";
+import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import {
   seedCommittee,
@@ -76,8 +77,8 @@ describe("disponibilidad privada", () => {
     await seedPermission(stranger, "ADMIN");
     await expect(
       getAvailabilityAs({ personId: stranger, ip: null }, { group: { type: "COMMITTEE", id } }),
-    ).rejects.toThrow();
-    await expect(getAvailabilityAs(SYSTEM_ACTOR)).rejects.toThrow();
+    ).rejects.toThrow(t("T-4609"));
+    await expect(getAvailabilityAs(SYSTEM_ACTOR)).rejects.toThrow(t("T-4609"));
   });
 
   it.each(
@@ -99,9 +100,11 @@ describe("disponibilidad privada", () => {
     expect(
       (await getAvailabilityAs({ personId: leader, ip: null }, { group })).comparison?.total,
     ).toBe(2);
-    await expect(getAvailabilityAs({ personId: evaluator, ip: null }, { group })).rejects.toThrow();
+    await expect(getAvailabilityAs({ personId: evaluator, ip: null }, { group })).rejects.toThrow(
+      t("T-4609"),
+    );
     await removeMemberAs({ personId: leader, ip: null }, id, member);
-    await expect(getAvailabilityAs(actor, { group })).rejects.toThrow();
+    await expect(getAvailabilityAs(actor, { group })).rejects.toThrow(t("T-4609"));
   });
 
   it("consulta fechas concretas del grupo sin confundirlas con la semana habitual", async () => {
@@ -125,13 +128,15 @@ describe("disponibilidad privada", () => {
     expect(view.comparison.counts.slice(18, 20)).toEqual([0, 1]);
     expect((await getAvailabilityAs(actor)).own?.slots).toEqual([18]);
     const stranger = await seedMemberWithConsent("propuesta-ajena@example.test");
-    await expect(getMeetingPollAs({ personId: stranger, ip: null }, poll.id)).rejects.toThrow();
+    await expect(getMeetingPollAs({ personId: stranger, ip: null }, poll.id)).rejects.toThrow(
+      t("T-4609"),
+    );
     await expect(
       saveMeetingAvailabilityAs(
         { personId: stranger, ip: null },
         { pollId: poll.id, slots: [18], revision: 0 },
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4609"));
   });
 
   it("solo el creador cierra la propuesta y cada miembro puede retirar su respuesta", async () => {
@@ -155,12 +160,12 @@ describe("disponibilidad privada", () => {
       slots: [0, 47],
       revision: 0,
     });
-    await expect(closeMeetingPollAs(actor, poll.id)).rejects.toThrow();
+    await expect(closeMeetingPollAs(actor, poll.id)).rejects.toThrow(t("T-4609"));
     await closeMeetingPollAs(owner, poll.id);
     expect((await getMeetingPollAs(actor, poll.id)).poll.closed).toBe(true);
     await expect(
       saveMeetingAvailabilityAs(actor, { pollId: poll.id, slots: [], revision: response.revision }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4639"));
     await withdrawAvailabilityAs(actor, { pollId: poll.id, termId, revision: response.revision });
     expect((await getMeetingPollAs(actor, poll.id)).own).toBeNull();
     const week = await saveAvailabilityAs(actor, { termId, slots: [335], revision: 0 });
@@ -193,10 +198,10 @@ describe("disponibilidad privada", () => {
     const first = await save([18], 0);
     await withdrawAvailabilityAs(actor, { ...target, revision: first.revision });
     await save([20], 0);
-    await expect(save([18], first.revision)).rejects.toThrow();
+    await expect(save([18], first.revision)).rejects.toThrow(t("T-4611"));
     await expect(
       withdrawAvailabilityAs(actor, { ...target, revision: first.revision }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4611"));
     const view =
       mode === "weekly" ? await getAvailabilityAs(actor) : await getMeetingPollAs(actor, poll.id);
     expect(view.own?.slots).toEqual([20]);
@@ -214,7 +219,7 @@ describe("disponibilidad privada", () => {
     ]);
     await requestDeletionAs(actor);
     await anonymizePersonAs(actor, personId);
-    await expect(getAvailabilityAs(actor)).rejects.toThrow();
+    await expect(getAvailabilityAs(actor)).rejects.toThrow(t("T-4609"));
     await drainOutbox();
     expect((await exportOwnAvailabilityData(personId)).data.weeklyAvailability).toEqual([]);
   });
@@ -228,10 +233,10 @@ describe("disponibilidad privada", () => {
     const actor = { personId, ip: null };
     const response = await saveAvailabilityAs(actor, { termId, slots: [18], revision: 0 });
     await revokeConsentAs(actor, personId, "MEMBERSHIP");
-    await expect(getAvailabilityAs(actor)).rejects.toThrow();
+    await expect(getAvailabilityAs(actor)).rejects.toThrow(t("T-4609"));
     await expect(
       saveAvailabilityAs(actor, { termId, slots: [], revision: response.revision }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4609"));
     const view = await getAvailabilityAs(
       { personId: other, ip: null },
       { group: { type: "COMMITTEE", id } },
@@ -244,10 +249,14 @@ describe("disponibilidad privada", () => {
     const personId = await seedMemberWithConsent("validacion@example.test");
     const actor = { personId, ip: null };
     for (const slots of [[-1], [336], [1.5], ["18"], new Array(337).fill(0)]) {
-      await expect(saveAvailabilityAs(actor, { termId, slots, revision: 0 })).rejects.toThrow();
+      await expect(saveAvailabilityAs(actor, { termId, slots, revision: 0 })).rejects.toThrow(
+        t("T-4608"),
+      );
     }
     await saveAvailabilityAs(actor, { termId, slots: [19, 18, 18], revision: 0 });
-    await expect(saveAvailabilityAs(actor, { termId, slots: [], revision: 0 })).rejects.toThrow();
+    await expect(saveAvailabilityAs(actor, { termId, slots: [], revision: 0 })).rejects.toThrow(
+      t("T-4611"),
+    );
     expect((await getAvailabilityAs(actor)).own?.slots).toEqual([18, 19]);
   });
 
@@ -274,14 +283,16 @@ describe("disponibilidad privada", () => {
       ["2030-02-30"],
       new Array(15).fill("2030-04-11"),
     ]) {
-      await expect(createMeetingPollAs(actor, { ...input, dates })).rejects.toThrow();
+      await expect(createMeetingPollAs(actor, { ...input, dates })).rejects.toThrow(t("T-4640"));
     }
-    await expect(createMeetingPollAs(actor, { ...input, startMinute: 541 })).rejects.toThrow();
+    await expect(createMeetingPollAs(actor, { ...input, startMinute: 541 })).rejects.toThrow(
+      t("T-4640"),
+    );
     const poll = await createMeetingPollAs(actor, input);
     for (const slots of [[17], [20], [96]]) {
       await expect(
         saveMeetingAvailabilityAs(actor, { pollId: poll.id, slots, revision: 0 }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(t("T-4608"));
     }
     const response = await saveMeetingAvailabilityAs(actor, {
       pollId: poll.id,
@@ -293,11 +304,11 @@ describe("disponibilidad privada", () => {
     expect((await getMeetingPollAs(actor, poll.id)).poll.closed).toBe(true);
     await expect(
       saveMeetingAvailabilityAs(actor, { pollId: poll.id, slots: [], revision: response.revision }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4639"));
     vi.setSystemTime(new Date("2030-07-01T05:00:00Z"));
     await seedTerm();
     expect((await getAvailabilityAs(actor)).own).toBeNull();
-    await expect(getMeetingPollAs(actor, poll.id)).rejects.toThrow();
+    await expect(getMeetingPollAs(actor, poll.id)).rejects.toThrow(t("T-4609"));
   });
 
   it("permite gestionar la disponibilidad en licencia sin crear propuestas", async () => {
@@ -321,6 +332,6 @@ describe("disponibilidad privada", () => {
         startMinute: 540,
         endMinute: 600,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4660"));
   });
 });

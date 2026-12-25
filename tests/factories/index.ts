@@ -23,7 +23,7 @@ import {
 } from "@/modules/crm/schema";
 import { event, eventEdition } from "@/modules/events/schema";
 import { committeeBudget, eventApproval } from "@/modules/finance/schema";
-import { form, formSubmission } from "@/modules/forms/schema";
+import { editionRegistration, form, formSubmission } from "@/modules/forms/schema";
 import { createWalletCarnetToken } from "@/modules/identity/domain/carnet-pure";
 import { hashPassword } from "@/modules/identity/domain/pure";
 import { carnetToken, credential, permission } from "@/modules/identity/schema";
@@ -1435,6 +1435,11 @@ export async function seedEdition(
     .returning({ id: eventEdition.id });
   if (!row) throw new Error("seed edition");
   return row.id;
+}
+
+/** La persona inscrita en la edición, sin formulario ni entrada. */
+export async function seedRegistration(editionId: string, personId: string): Promise<void> {
+  await db().insert(editionRegistration).values({ editionId, personId });
 }
 
 /** Cargo en la mesa de una edición de macroevento (titular, salvo `coDirector`). */

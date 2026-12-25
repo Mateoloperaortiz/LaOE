@@ -107,10 +107,9 @@ describe("comité desactivado", () => {
     await drainOutbox();
 
     const rows = await db()
-      .select()
-      .from(committeeParticipation)
-      .where(eq(committeeParticipation.committeeId, sos));
-    expect(rows).toHaveLength(0);
+      .select({ committeeId: committeeParticipation.committeeId })
+      .from(committeeParticipation);
+    expect(rows.map((row) => row.committeeId).sort()).toEqual([a3, pixel].sort());
     const ranking = await rankCommittees(termId);
     expect(ranking.map((item) => [item.rank, item.row.committeeId])).toEqual([
       [1, a3],

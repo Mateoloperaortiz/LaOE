@@ -145,8 +145,8 @@ describe("enlace de acceso", () => {
     const issuer = await seedMember("junta@eafit.edu.co");
     const retired = await seedMember("retirada@eafit.edu.co", "INACTIVE");
 
-    await expect(issue(issuer, issuer, "RECOVERY")).rejects.toThrow();
-    await expect(issue(issuer, retired, "ACTIVATION")).rejects.toThrow();
+    await expect(issue(issuer, issuer, "RECOVERY")).rejects.toThrow(t("T-2126"));
+    await expect(issue(issuer, retired, "ACTIVATION")).rejects.toThrow(t("T-2127"));
     expect(await db().select().from(accessGrant)).toHaveLength(0);
   });
 

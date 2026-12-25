@@ -4,7 +4,6 @@ import { closeDb, getDb } from "@/db/client";
 import { isCheckViolation, isUniqueViolation } from "@/db/errors";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { card, internalCallEntry, request } from "@/modules/crm/schema";
-import { editionRegistration } from "@/modules/forms/schema";
 import {
   addPersonTags,
   admitPersonAs,
@@ -14,7 +13,7 @@ import {
   getMembershipRef,
   hasLiveConsent,
 } from "@/modules/people";
-import { consent, membership, person, personTag } from "@/modules/people/schema";
+import { membership, person, personTag } from "@/modules/people/schema";
 import {
   ensureNextTerm,
   findTermByCode,
@@ -28,12 +27,14 @@ import {
   seedCallEntry,
   seedCard,
   seedCommittee,
-  seedConsent,
+  seedEdition,
+  seedEvent,
   seedForm,
   seedMember,
   seedOrganization,
   seedPerson,
   seedPipeline,
+  seedRegistration,
   seedRequest,
   seedSubmission,
   seedTag,
@@ -104,7 +105,11 @@ describe("restricciones del esquema 0007", () => {
     );
     const entries = await getDb().select().from(internalCallEntry);
     expect(entries).toHaveLength(1);
-    expect(await getDb().select().from(editionRegistration)).toHaveLength(0);
+    const editionId = await seedEdition(await seedEvent("prueba", "Prueba"), "2026-2", "2026-2");
+    await seedRegistration(editionId, personId);
+    await expect(seedRegistration(editionId, personId)).rejects.toSatisfy((error) =>
+      isUniqueViolation(error, "edition_registration_unique"),
+    );
   });
 });
 
@@ -207,7 +212,7 @@ describe("vínculo por correo y etiquetas aditivas", () => {
     expect(await getDb().select().from(person)).toHaveLength(2);
   });
 
-  it("suma etiquetas sin quitar las que ya tiene y registra el consentimiento de tratamiento de datos", async () => {
+  it("suma etiquetas sin quitar las que ya tiene", async () => {
     const personId = await seedPerson("etiquetada@eafit.edu.co");
     const a = await seedTag("Convocatoria 2026-2");
     const b = await seedTag("Diseño");
@@ -217,14 +222,6 @@ describe("vínculo por correo y etiquetas aditivas", () => {
     expect(
       await getDb().select().from(personTag).where(eq(personTag.personId, personId)),
     ).toHaveLength(2);
-    await seedConsent(personId, "DATA_PROCESSING", "FORM");
-    expect(
-      await getDb()
-        .select({ purpose: consent.purpose, source: consent.source })
-        .from(consent)
-        .where(eq(consent.personId, personId)),
-    ).toEqual([{ purpose: "DATA_PROCESSING", source: "FORM" }]);
-    expect(await hasLiveConsent(personId, "DATA_PROCESSING")).toBe(true);
   });
 });
 

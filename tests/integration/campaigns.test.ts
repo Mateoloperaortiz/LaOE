@@ -17,9 +17,10 @@ import {
   unsubscribeByToken,
   updateCampaignAs,
 } from "@/modules/comms";
-import { campaignRecipient, message } from "@/modules/comms/schema";
+import { message } from "@/modules/comms/schema";
 import { recordConsentAs } from "@/modules/people";
 import type { MailMessage } from "@/shared/adapters/mail";
+import { t } from "@/shared/copy";
 import { seedMember, seedMemberships, seedPerson, seedSegment, seedTerm } from "../factories";
 import { optOutOfCampaigns } from "../helpers/campaigns";
 import { mailInto } from "../helpers/comms";
@@ -159,16 +160,11 @@ describe("campañas", () => {
     expect(await processCampaignBatch(2)).toBe(2);
     await cancelCampaignAs(SYSTEM_ACTOR, second.id);
     expect((await getCampaign(second.id))?.status).toBe("CANCELLED");
-    const [recipient] = await db()
-      .select()
-      .from(campaignRecipient)
-      .where(eq(campaignRecipient.campaignId, second.id));
-    expect(recipient).toBeDefined();
     const left = await listRecipients(second.id);
     expect(left.rows.filter((row) => row.status === "PENDING")).toHaveLength(0);
     expect(left.rows.filter((row) => row.skipReason === "CANCELLED")).toHaveLength(2);
     await expect(
       updateCampaignAs(SYSTEM_ACTOR, second.id, { name: "x", templateId, segmentId }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-1137"));
   });
 });

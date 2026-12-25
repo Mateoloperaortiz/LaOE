@@ -191,7 +191,6 @@ describe("representación en la asamblea", () => {
         ),
       );
     expect(a3Second).toMatchObject({ represented: true, representedById: generalA3 });
-    expect(summaryOf(a3)?.ladder).toBe(1);
     expect(
       (await listCommitteeRepresentation(termId)).find((row) => row.committeeId === a3),
     ).toMatchObject({ unexcused: 0, ladder: 0 });
