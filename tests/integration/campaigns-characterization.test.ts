@@ -33,7 +33,6 @@ import { type MailMessage, QuotaExceededError } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
 import { seedMember, seedSentEmails } from "../factories";
 import {
-  mailGate,
   optOutOfCampaigns,
   type Recipient,
   scheduleCampaignAt,
@@ -41,9 +40,8 @@ import {
   seedRecipient,
   seedRecipients,
   setPerMinute,
-  untilHeld,
 } from "../helpers/campaigns";
-import { type MailAccept, mailInto } from "../helpers/comms";
+import { type MailAccept, mailGate, mailInto, untilHeld } from "../helpers/comms";
 import {
   deferred,
   firstThenSecond,

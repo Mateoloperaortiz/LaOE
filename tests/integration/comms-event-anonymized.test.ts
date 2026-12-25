@@ -13,8 +13,15 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { fcmEndpoint, flakyNeighbour, mailInto, pushInto, subscribeDevice } from "../helpers/comms";
-import { deferred, queuedForLock } from "../helpers/locks";
+import {
+  fcmEndpoint,
+  flakyNeighbour,
+  mailGate,
+  mailInto,
+  pushInto,
+  subscribeDevice,
+  whileMailHeld,
+} from "../helpers/comms";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -31,9 +38,8 @@ const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
 const neighbour = flakyNeighbour();
-/** Si la prueba la pone, el proveedor de correo no responde hasta que se resuelva. */
-let providerHold: Promise<void> | null = null;
-let providerBusy = false;
+/** Si la prueba la pone, el proveedor retiene ahí cada correo hasta que se suelte. */
+let gate: ReturnType<typeof mailGate> | null = null;
 
 const mailsTo = (email: string) => mails.filter((mail) => mail.to === email);
 
@@ -72,12 +78,10 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
     mails.length = 0;
     pushes.length = 0;
     neighbour.reset();
-    providerHold = null;
-    providerBusy = false;
+    gate = null;
     setMailTransportsForTests({
       primary: mailInto(mails, async (_mail, call) => {
-        providerBusy = true;
-        await providerHold;
+        await gate?.hold();
         return `re_${call}`;
       }),
       overflow: null,
@@ -152,19 +156,11 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
     await requestDeletionAs({ personId, ip: null });
     await decideLeave(actor);
     await warmPool(6);
-    const hold = deferred<void>();
-    providerHold = hold.promise;
-    const sending = drainOutbox();
-    let cleaning: Promise<unknown> = Promise.resolve();
-    try {
-      await expect.poll(() => providerBusy).toBe(true);
-      cleaning = anonymizePersonAs(admin, personId).then(() => drainOutbox());
-      // El segundo worker ya hizo lo que podía: terminó, o espera la fila de la persona.
-      await queuedForLock(1, cleaning);
-    } finally {
-      hold.resolve();
-    }
-    await Promise.all([sending, cleaning]);
+    gate = mailGate();
+    await whileMailHeld(gate, drainOutbox(), async () => {
+      await anonymizePersonAs(admin, personId);
+      await drainOutbox();
+    });
     await drainOutbox();
 
     // El correo que ya estaba saliendo salió: la persona todavía no estaba anonimizada.

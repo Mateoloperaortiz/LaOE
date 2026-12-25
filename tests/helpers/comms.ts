@@ -1,6 +1,7 @@
 import { registerHandler } from "@/jobs/registry";
 import { saveSubscriptionAs, type setPushSenderForTests } from "@/modules/comms";
 import type { MailMessage, MailTransport } from "@/shared/adapters/mail";
+import { deferred, queuedForLock } from "./locks";
 
 /** Lo que comparten las pruebas de avisos: un dispositivo, un proveedor de mentira y un vecino que falla. */
 
@@ -52,6 +53,56 @@ export function mailInto(
       return { id };
     },
   };
+}
+
+/** Una compuerta del proveedor: `hold` avisa que un correo llegó y lo retiene hasta `release`. */
+export function mailGate() {
+  const reached = deferred<void>();
+  const released = deferred<void>();
+  return {
+    reached: reached.promise,
+    hold: () => {
+      reached.resolve();
+      return released.promise;
+    },
+    release: () => released.resolve(),
+  };
+}
+
+/** Espera a que `sending` deje un correo retenido en la compuerta; si termina antes, no hay escenario. */
+export function untilHeld(
+  gate: ReturnType<typeof mailGate>,
+  sending: Promise<unknown>,
+): Promise<void> {
+  return Promise.race([
+    gate.reached,
+    sending.then((outcome) => {
+      throw new Error(`El envío terminó sin dejar un correo en vuelo: ${outcome}`);
+    }),
+  ]);
+}
+
+/**
+ * Corre `meanwhile` con un correo de `sending` retenido en `gate` y suelta al proveedor cuando
+ * `meanwhile` ya hizo lo que podía: terminó, o espera un candado de quien envía. Espera a los dos,
+ * también si uno falla, y después propaga el rechazo.
+ */
+export async function whileMailHeld(
+  gate: ReturnType<typeof mailGate>,
+  sending: Promise<unknown>,
+  meanwhile: () => Promise<unknown>,
+): Promise<void> {
+  const running = [sending];
+  try {
+    await untilHeld(gate, sending);
+    const other = meanwhile();
+    running.push(other);
+    await queuedForLock(1, other);
+  } finally {
+    gate.release();
+    await Promise.allSettled(running);
+  }
+  await Promise.all(running);
 }
 
 /**
