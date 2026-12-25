@@ -27,6 +27,7 @@ export {
   creativeMentoringFor,
   leaveCreativeFeedbackAs,
 } from "./domain/creative-mentoring";
+export { DEFAULT_PREFERENCES } from "./domain/delivery-pure";
 export {
   countUnreadInbox,
   INBOX_FILTER_KEYS,
@@ -58,7 +59,6 @@ export {
   unsubscribeTokenExists,
   updatePreferencesAs,
 } from "./domain/preferences";
-export { DEFAULT_PREFERENCES } from "./domain/pure";
 export {
   type CampaignHold,
   type CampaignQuotaStatus,

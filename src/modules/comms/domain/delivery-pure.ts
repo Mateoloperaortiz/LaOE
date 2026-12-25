@@ -1,13 +1,6 @@
 import type { NotificationKind } from "@/domain-events/comms";
 
-// Reglas de comunicaciones sin I/O (ADR-023, ADR-038).
-
-type Route = "primary" | "overflow";
-
-/** Resend mientras el contador del día esté por debajo del límite; desde ahí, SES. */
-export function chooseRoute(sentTodayViaPrimary: number, dailyLimit: number): Route {
-  return sentTodayViaPrimary >= dailyLimit ? "overflow" : "primary";
-}
+// A quién le llega un aviso y qué queda escrito de su entrega, sin I/O (ADR-038).
 
 /** Lo que queda donde un texto traía una dirección de correo. */
 export const ADDRESS_MARK = "[correo]";
@@ -19,14 +12,6 @@ export const ADDRESS_MARK = "[correo]";
 export function withoutAddresses(text: string): string {
   return text.replace(/\S*(?:@|%40)\S*/gi, ADDRESS_MARK);
 }
-
-// El contrato del pedido vive en la capa neutral de eventos (ADR-084): lo emiten otros módulos.
-export {
-  NOTIFICATION_MAX_RECIPIENTS,
-  type NotificationKind,
-  type NotificationRequested,
-  notificationRequestedSchema,
-} from "@/domain-events/comms";
 
 export interface PreferenceFlags {
   emailCampaigns: boolean;

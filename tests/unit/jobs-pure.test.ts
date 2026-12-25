@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BACKOFF_MS, backoffFor, isDeadAfter, MAX_ATTEMPTS } from "@/jobs/backoff";
-import { chooseRoute } from "@/modules/comms/domain/pure";
-import { campaignCeiling, campaignRoom } from "@/modules/comms/domain/quota-pure";
+import { campaignCeiling, campaignRoom, chooseRoute } from "@/modules/comms/domain/quota-pure";
 import { buildPushPayload, PUSH_BODY_MAX, PUSH_TITLE_MAX } from "@/shared/adapters/pusher";
 import { t, tList } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type Executor, requirePersonId, runCommand } from "@/db/tx";
 import { notificationPreference } from "../schema";
-import { DEFAULT_PREFERENCES, type PreferenceFlags } from "./pure";
+import { DEFAULT_PREFERENCES, type PreferenceFlags } from "./delivery-pure";
 
 // Preferencias de notificación (ADR-038, ADR-131): la fila se crea perezosa con un token de baja
 // propio; el aviso gamer permanece apagado hasta que la propia persona lo active desde Ajustes.

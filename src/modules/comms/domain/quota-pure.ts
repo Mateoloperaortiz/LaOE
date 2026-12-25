@@ -1,7 +1,14 @@
 import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/lib/dates-pure";
 
-// El cupo de correo de las campañas y su corte, sin I/O.
+// El cupo de correo, el de las campañas y su corte, sin I/O (ADR-023).
+
+type Route = "primary" | "overflow";
+
+/** Resend mientras el contador del día esté por debajo del límite; desde ahí, SES. */
+export function chooseRoute(sentTodayViaPrimary: number, dailyLimit: number): Route {
+  return sentTodayViaPrimary >= dailyLimit ? "overflow" : "primary";
+}
 
 /** Con cuántos correos salidos hoy por el proveedor una campaña ya no manda otro (ADR-115). */
 export function campaignCeiling(dailyLimit: number, reserve: number | null): number {

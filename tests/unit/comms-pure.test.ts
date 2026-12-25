@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { NOTIFICATION_MAX_RECIPIENTS, notificationRequestedSchema } from "@/domain-events/comms";
 import {
   ADDRESS_MARK,
   DEFAULT_PREFERENCES,
-  NOTIFICATION_MAX_RECIPIENTS,
   notificationExpired,
-  notificationRequestedSchema,
   shouldDeliver,
   withoutAddresses,
-} from "@/modules/comms/domain/pure";
+} from "@/modules/comms/domain/delivery-pure";
 import {
   campaignEligibility,
   markdownToMailHtml,

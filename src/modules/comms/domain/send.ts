@@ -13,9 +13,9 @@ import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { sha256Hex } from "@/shared/lib/sha256";
 import { logger } from "@/shared/log";
 import { message } from "../schema";
+import { withoutAddresses } from "./delivery-pure";
 import { findRecordedMessage, type RecordedMessage, recordMessage } from "./messages";
-import { chooseRoute, withoutAddresses } from "./pure";
-import { providerDayStart } from "./quota-pure";
+import { chooseRoute, providerDayStart } from "./quota-pure";
 import { unlessAnonymized } from "./unless-anonymized";
 
 // Correo transaccional (OTP, puntos, recordatorios): Resend con desbordamiento automático a SES,
