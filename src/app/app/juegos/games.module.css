@@ -16,7 +16,7 @@
 }
 .intro {
   max-width: 48ch;
-  color: var(--color-tinta-suave);
+  color: var(--tinta-suave);
   font-size: 0.875rem;
 }
 .rankingLink {
@@ -30,13 +30,13 @@
   box-shadow: var(--sombra-control);
   border-radius: var(--radius-control);
   padding: 0.6rem 1rem;
-  color: var(--color-titulo);
+  color: var(--titulo);
   font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
 }
 .rankingLink:hover {
-  background: var(--color-fondo-suave);
+  background: var(--fondo-suave);
 }
 .feature {
   display: grid;
@@ -100,8 +100,8 @@
   height: 100%;
   min-width: 0;
   padding: 1.25rem 0;
-  border-bottom: 1px solid var(--color-borde);
-  color: var(--color-titulo);
+  border-bottom: 1px solid var(--borde);
+  color: var(--titulo);
   text-decoration: none;
 }
 .gameLink:hover h3 {
@@ -117,7 +117,7 @@
   min-width: 0;
 }
 .gameDescription {
-  color: var(--color-tinta-suave);
+  color: var(--tinta-suave);
   font-size: 0.8rem;
 }
 .gamer {

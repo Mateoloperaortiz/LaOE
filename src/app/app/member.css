@@ -204,21 +204,12 @@ html:has(.member-shell) {
   --fondo-suave: var(--panel);
   --tinta-suave: var(--tinta-secundaria);
   --radius-cartel: var(--radius-tarjeta);
-  /* Los alias del tema se resuelven en la raíz: se vuelven a declarar para que los hereden las hojas
-     que los leen directo (`var(--color-borde)`). */
-  --color-borde: var(--borde);
-  --color-fondo: var(--fondo);
-  --color-fondo-suave: var(--fondo-suave);
-  --color-tinta-suave: var(--tinta-suave);
 }
 /* Un tablero de juego se queda como es (inventario de pantallas): adentro valen los colores de la marca. */
 :is(.member-shell, .acceso-shell) [data-capa="juego"] {
   --borde: var(--color-oe-blue-soft);
   --fondo: var(--color-oe-paper);
   --fondo-suave: var(--color-oe-sky);
-  --color-borde: var(--borde);
-  --color-fondo: var(--fondo);
-  --color-fondo-suave: var(--fondo-suave);
 }
 /* Una caja con borde que flota sobre el fondo es una superficie: sin borde y con sombra suave (ADR-163
    regla 7). La que va dentro de otra se separa con la línea tenue, que es lo que ya vale `--borde`. El

@@ -9,11 +9,6 @@
   --fondo: var(--superficie);
   --fondo-suave: var(--panel);
   --tinta-suave: var(--tinta-secundaria);
-  /* Los alias del tema se resuelven en la raíz: se vuelven a declarar para las hojas que los leen directo. */
-  --color-borde: var(--borde);
-  --color-fondo: var(--fondo);
-  --color-fondo-suave: var(--fondo-suave);
-  --color-tinta-suave: var(--tinta-suave);
   --ancho-barra: 15rem;
   display: grid;
   grid-template-columns: var(--ancho-barra) minmax(0, 1fr);
