@@ -1,11 +1,13 @@
-import { Imagen, type MediaRef } from "@/modules/content";
+import type { MediaRef } from "@/modules/content";
 import type { PublicEdition } from "@/modules/events";
 import { TituloAcentuado } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateRange, formatDayMonth } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche, PanelGrafico, SelloRedondo } from "./Afiche";
+import { rutaEdicion } from "./eventos";
 import type { PortadaMomento } from "./momento";
+import { PanelPortada } from "./PanelPortada";
 
 type Props = {
   momento: PortadaMomento;
@@ -87,17 +89,9 @@ export function PortadaTitular({ momento, admision, proximo, portadaProximo }: P
         }
         titulo={proximo.name}
         visual={
-          <PanelGrafico elemento="estrella">
-            {portadaProximo ? (
-              <Imagen
-                asset={portadaProximo}
-                alt={t("T-315", { título: proximo.name })}
-                sizes="(min-width: 1024px) 480px, 100vw"
-                priority
-              />
-            ) : null}
+          <PanelPortada elemento="estrella" portada={portadaProximo} nombre={proximo.name}>
             {selloCuenta(momento.dias)}
-          </PanelGrafico>
+          </PanelPortada>
         }
       >
         <p className="portal-afiche-fecha">{formatDayMonth(proximo.startsAt)}</p>
@@ -112,7 +106,7 @@ export function PortadaTitular({ momento, admision, proximo, portadaProximo }: P
           ) : null}
         </dl>
         <div className="portal-afiche-acciones">
-          <Link href={`/eventos/${proximo.event.slug}/${proximo.slug}`} className="boton-primario">
+          <Link href={rutaEdicion(proximo)} className="boton-primario">
             {verEvento}
           </Link>
           <Link href="/eventos" className="boton-secundario">

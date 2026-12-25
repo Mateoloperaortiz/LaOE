@@ -2,6 +2,7 @@
 
 import "server-only";
 import { redirect } from "next/navigation";
+import { formRaw } from "@/app/_lib/form";
 import { answersFromFormData, getPublicForm, HONEYPOT_FIELD, submitFormAs } from "@/modules/forms";
 import { getActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
@@ -21,16 +22,11 @@ const ERROR_CODES = {
   POLICY_PENDING: "T-1178",
 } as const;
 
-function readString(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
-
 export async function submitAction(
   previous: SubmitState,
   formData: FormData,
 ): Promise<SubmitState> {
-  const slug = readString(formData, "slug");
+  const slug = formRaw(formData, "slug");
   const target = await getPublicForm(slug);
   if (!target) {
     return { ...previous, message: t("T-860") };
@@ -41,15 +37,15 @@ export async function submitAction(
   }
   const answers = answersFromFormData(formData, target.parsedFields);
   const identity = {
-    firstName: readString(formData, "firstName"),
-    lastName: readString(formData, "lastName"),
-    email: readString(formData, "email"),
+    firstName: formRaw(formData, "firstName"),
+    lastName: formRaw(formData, "lastName"),
+    email: formRaw(formData, "email"),
   };
   const result = await submitFormAs(actor, target, {
     identity,
     answers,
     consent: formData.get("consent") === "on",
-    honeypot: readString(formData, HONEYPOT_FIELD),
+    honeypot: formRaw(formData, HONEYPOT_FIELD),
     ip: await clientIp(),
     userAgent: await userAgent(),
   });

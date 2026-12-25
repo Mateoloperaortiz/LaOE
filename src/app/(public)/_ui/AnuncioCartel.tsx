@@ -1,8 +1,8 @@
 import { excerpt, type PublicAnnouncement } from "@/modules/content";
-import { Cartel, type CartelVariante } from "@/shared/brand";
+import { Cartel, type CartelVariante, Elemento } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
-import { AppLink as Link } from "@/shared/ui/AppLink";
+import { EnlaceTarjeta } from "./EnlaceTarjeta";
 
 type Props = {
   anuncio: PublicAnnouncement;
@@ -25,15 +25,17 @@ export function AnuncioCartel({ anuncio, variante, nivel = "h3" }: Props) {
           {anuncio.pinned ? ` · ${t("T-303")}` : null}
         </>
       }
-      titulo={
-        <Link
-          href={`/cartelera/${anuncio.id}`}
-          className="text-current no-underline after:absolute after:inset-0 after:content-[''] hover:underline"
-        >
-          {anuncio.title}
-        </Link>
-      }
+      titulo={<EnlaceTarjeta href={`/cartelera/${anuncio.id}`}>{anuncio.title}</EnlaceTarjeta>}
       {...(resumen ? { subtitulo: resumen } : {})}
     />
+  );
+}
+
+export function SinAnuncios() {
+  return (
+    <div className="portal-sin-anuncios">
+      <Elemento tipo="asterisco" className="size-12 shrink-0 text-titulo" />
+      <p>{t("T-302")}</p>
+    </div>
   );
 }

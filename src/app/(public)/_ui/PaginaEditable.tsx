@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import type { PublicPage } from "@/modules/content";
-import { Elemento } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "./Afiche";
+import { Aviso } from "./Aviso";
 
 type Props = {
   pagina: PublicPage;
@@ -24,10 +24,7 @@ export function PaginaEditable({ pagina, afiche, children }: Props) {
         {publicada ? (
           <Markdown source={pagina.body} />
         ) : afiche ? null : (
-          <div className="flex max-w-2xl items-center gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
-            <Elemento tipo="destello" className="size-12 shrink-0 text-oe-orange" />
-            <p className="text-lg">{t("T-300")}</p>
-          </div>
+          <Aviso>{t("T-300")}</Aviso>
         )}
         {children}
       </div>
