@@ -127,7 +127,7 @@ export async function listOpenCalls(termId: string, now = new Date()): Promise<C
   return withFormTitles(rows.filter((item) => isCallOpen(item, now)));
 }
 
-interface CallEntryView extends CallEntryRecord {
+export interface CallEntryView extends CallEntryRecord {
   fullName: string;
   email: string;
   answers: Record<string, unknown> | null;
@@ -347,7 +347,7 @@ async function answerCallForm(formId: string | null, raw: Record<string, unknown
   const validated = validateAnswers(form.parsedFields, raw);
   if (!validated.ok) {
     const [field, code] = Object.entries(validated.errors)[0] ?? ["", "T-853"];
-    throw new DomainError(t(code as "T-853"), field);
+    throw new DomainError(t(code), field);
   }
   return { form, answers: validated.answers };
 }

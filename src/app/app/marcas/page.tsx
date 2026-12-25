@@ -130,7 +130,8 @@ function CommitmentList({
   committeeId: string;
   status: string;
 }) {
-  const { marketing, committees } = board;
+  const { marketingCommittees, committees } = board;
+  const onlyCommittee = marketingCommittees.length === 1 ? marketingCommittees[0] : undefined;
   const rows = board.rows.filter(
     (row) =>
       (!committeeId || row.committeeId === committeeId) && (!status || row.status === status),
@@ -142,18 +143,21 @@ function CommitmentList({
         title={t("T-5561")}
         description={t("T-5562")}
         actions={
-          marketing.length === 1 && marketing[0] ? (
-            <AppLink className={buttonClass({})} href={withQuery(path, { nuevo: marketing[0].id })}>
+          onlyCommittee ? (
+            <AppLink
+              className={buttonClass({})}
+              href={withQuery(path, { nuevo: onlyCommittee.id })}
+            >
               {create}
             </AppLink>
           ) : null
         }
       />
-      {marketing.length > 1 && (
+      {marketingCommittees.length > 1 && (
         <form method="get" action={path} className="flex flex-wrap items-end gap-3">
           <Field id="nuevo" label={choose} className="flex-1">
             <Select id="nuevo" name="nuevo" required>
-              {marketing.map((item) => (
+              {marketingCommittees.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>

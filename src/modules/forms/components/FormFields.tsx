@@ -1,10 +1,10 @@
 import type { FormField } from "@/modules/forms";
+import { answerFieldName } from "../form-data";
 
 // Campos tipados de un formulario propio, pintados en el servidor con controles nativos (sin JS):
 // los mismos en el formulario público, en el de miembros y en la inscripción a una convocatoria.
 
 interface FieldLabels {
-  required: string;
   multiHelp: string;
   dateHelp: string;
   /** Extremos de una calificación de 1 a 5 ("Muy mal · Excelente"). */
@@ -164,7 +164,7 @@ function FieldItem({
   labels: FieldLabels;
   inputClass: string;
 }) {
-  const name = `f.${field.key}`;
+  const name = answerFieldName(field.key);
   const id = `campo-${field.key}`;
   const describedBy =
     [field.help ? `${id}-ayuda` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") ||

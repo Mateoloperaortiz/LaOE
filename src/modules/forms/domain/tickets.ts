@@ -19,6 +19,9 @@ export function newTicket(): { code: string; hash: string } {
   return { code, hash: sha256Hex(code) };
 }
 
+/** La forma de los códigos que genera `newTicket`. */
+export const isTicketCode = (value: string) => /^[A-Za-z0-9_-]{24}$/.test(value);
+
 /** Lo que el lector trae: el código solo o el enlace entero de la entrada. */
 function ticketCodeFrom(scanned: string): string {
   const value = scanned.trim();
@@ -38,7 +41,7 @@ interface TicketView {
 
 /** La entrada por su código, para la página pública del inscrito. */
 export async function getTicket(code: string): Promise<TicketView | null> {
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) return null;
+  if (!isTicketCode(code)) return null;
   const [row] = await getDb()
     .select({
       editionId: editionRegistration.editionId,

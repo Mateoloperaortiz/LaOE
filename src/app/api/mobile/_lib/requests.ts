@@ -1,5 +1,4 @@
-import { requestMenu } from "@/app/_lib/request-menu";
-import { requestTypes } from "@/app/_lib/request-types";
+import { type RequestMenuOption, requestMenu } from "@/app/_lib/request-menu";
 import { requestOptions } from "@/app/_reads/request-options";
 import { createRequestAction, withdrawRequestAction } from "@/app/app/solicitudes/actions";
 import type { RequestKind } from "@/modules/crm";
@@ -80,16 +79,14 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
 }
 
 function newRequestRows(
-  kind: RequestKind | undefined,
+  option: RequestMenuOption | undefined,
   occasionId: string | null,
   options: Options,
 ): MobileRow[] {
   if (!options.isActive) return [textRow("status", t("T-892"))];
-  const menu = requestMenu();
-  const option = menu.find((item) => item.kind === kind);
   if (!option)
     // En el teléfono la excusa, que en la web va de primera, cierra el menú.
-    return menu
+    return requestMenu()
       .toSorted((a, b) => Number(a.kind === "EXCUSE") - Number(b.kind === "EXCUSE"))
       .map(({ type, title, explanation }) => link(`${base}?tipo=${type}`, title, explanation));
   const intro = textRow("request", option.title, option.explanation);
@@ -139,10 +136,10 @@ function doneText({ searchParams }: URL): string | null {
 }
 
 export async function requestsScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const slug = url.searchParams.get("tipo") ?? "";
-  const kind = Object.hasOwn(requestTypes, slug) ? requestTypes[slug] : undefined;
+  const type = url.searchParams.get("tipo");
+  const option = requestMenu().find((item) => item.type === type);
   const done = doneText(url);
-  const options = await requestOptions(actor.personId, kind);
+  const options = await requestOptions(actor.personId, option?.kind);
   return {
     title: t("T-138"),
     subtitle: t("T-874"),
@@ -151,7 +148,7 @@ export async function requestsScreen(actor: Actor, url: URL): Promise<MobileScre
       {
         id: "new",
         title: t("T-1580"),
-        rows: newRequestRows(kind, url.searchParams.get("ocasion"), options),
+        rows: newRequestRows(option, url.searchParams.get("ocasion"), options),
       },
       {
         id: "solicitudes",

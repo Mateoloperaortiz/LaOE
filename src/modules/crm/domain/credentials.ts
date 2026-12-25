@@ -170,8 +170,11 @@ export function revokeCredentialAs(
   });
 }
 
+const PUBLIC_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
 /** Lo que muestra la página pública de una credencial, o `null` si no existe. */
 export async function getPublicCredential(publicId: string): Promise<PublicCredential | null> {
+  if (!PUBLIC_ID.test(publicId)) return null;
   const [row] = await getDb()
     .select()
     .from(credential)

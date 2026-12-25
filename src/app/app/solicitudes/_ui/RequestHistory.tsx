@@ -1,4 +1,4 @@
-import type { listRequestsByPerson } from "@/modules/crm";
+import type { RequestView } from "@/modules/crm";
 import { t } from "@/shared/copy";
 import { EmptyMessage } from "../../_ui/EmptyMessage";
 import { RequestCard } from "./RequestCard";
@@ -7,7 +7,7 @@ export function RequestHistory({
   requests,
   withdrawnHref,
 }: {
-  requests: Awaited<ReturnType<typeof listRequestsByPerson>>;
+  requests: readonly RequestView[];
   withdrawnHref: string;
 }) {
   return (

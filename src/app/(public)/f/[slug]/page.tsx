@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import type { SearchParams } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
 import { editionLabel, getEdition } from "@/modules/events";
-import { FORM_SLUG, getPublicForm, HONEYPOT_FIELD } from "@/modules/forms";
+import { getPublicForm, HONEYPOT_FIELD, isTicketCode, type PublicForm } from "@/modules/forms";
 import { type Actor, getActor, loginUrl } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
@@ -21,13 +21,9 @@ import { SubmissionForm } from "./SubmissionForm";
 
 export const dynamic = "force-dynamic";
 
-async function loadForm(slug: string) {
-  return FORM_SLUG.test(slug) ? getPublicForm(slug) : null;
-}
-
 export async function generateMetadata({ params }: PageProps<"/f/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const form = await loadForm(slug);
+  const form = await getPublicForm(slug);
   if (!form) {
     return {};
   }
@@ -41,16 +37,14 @@ export async function generateMetadata({ params }: PageProps<"/f/[slug]">): Prom
   };
 }
 
-type LoadedForm = NonNullable<Awaited<ReturnType<typeof loadForm>>>;
 type Receipt = Awaited<ReturnType<typeof loadReceipt>>;
 
-async function loadReceipt({ parsedActions: { editionId } }: LoadedForm, search: SearchParams) {
+async function loadReceipt({ parsedActions: { editionId } }: PublicForm, search: SearchParams) {
   const { entrada: ticketCode } = search;
   return {
     edition: search.inscrito === "1" && editionId ? await getEdition(editionId) : null,
     // La entrada recién emitida (ADR-187): solo un código con la forma de los que genera la casa.
-    ticketCode:
-      typeof ticketCode === "string" && /^[A-Za-z0-9_-]{24}$/.test(ticketCode) ? ticketCode : null,
+    ticketCode: typeof ticketCode === "string" && isTicketCode(ticketCode) ? ticketCode : null,
   };
 }
 
@@ -88,7 +82,7 @@ function FormContent({
   receipt,
   policyReady,
 }: {
-  form: LoadedForm;
+  form: PublicForm;
   actor: Actor | null;
   receipt: Receipt | null;
   policyReady: boolean;
@@ -113,7 +107,7 @@ function FormContent({
 export default async function FormPage({ params, searchParams }: PageProps<"/f/[slug]">) {
   const { slug } = await params;
   const search = await searchParams;
-  const form = await loadForm(slug);
+  const form = await getPublicForm(slug);
   if (!form) {
     notFound();
   }

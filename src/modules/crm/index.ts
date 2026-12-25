@@ -1,6 +1,13 @@
 // API pública del módulo crm.
 
-export { getBoard, getCard, listCardsByOrganization, listCardsByPerson } from "./domain/boards";
+export {
+  type BoardColumn,
+  type CardView,
+  getBoard,
+  getCard,
+  listCardsByOrganization,
+  listCardsByPerson,
+} from "./domain/boards";
 export {
   brandFormFor,
   canAccessBrandCommitments,
@@ -11,6 +18,8 @@ export {
 } from "./domain/brand-commitments";
 export {
   applyToCallAs,
+  type CallEntryView,
+  type CallListRow,
   callEntryMessage,
   decideEntryAs,
   getCall,
@@ -71,6 +80,7 @@ export {
 export { listOpenOpportunitiesFor, OPPORTUNITY_KINDS } from "./domain/opportunities";
 export {
   addContactAs,
+  type ContactView,
   createExternalContactAs,
   createOrganizationAs,
   externalContactSchema,
@@ -80,6 +90,7 @@ export {
   listOrganizationsOfPerson,
   listOrganizationTagIds,
   ORGANIZATION_KINDS,
+  type OrganizationListRow,
   removeContactAs,
   searchOrganizations,
   setOrganizationTagsAs,
@@ -94,10 +105,12 @@ export {
   listPipelineOptions,
   listStages,
   moveStageAs,
+  type PipelineListRow,
   saveStageAs,
   stageInputSchema,
 } from "./domain/pipelines";
 export {
+  daysInStage,
   PIPELINE_KINDS,
   templateStages,
 } from "./domain/pipelines-pure";
@@ -114,13 +127,14 @@ export {
 } from "./domain/recognitions";
 export {
   countPendingRequests,
+  findRequest,
   getRequest,
-  getRequestByTask,
   listPendingExcusesForCommittee,
   listRequests,
   listRequestsByPerson,
   type RequestView,
   requestKindLabel,
+  requestStatusLabel,
 } from "./domain/request-reads";
 export {
   createRequestAs,
@@ -133,7 +147,7 @@ export {
   EXCUSE_CAUSES,
   REQUEST_KINDS,
   REQUEST_PAYLOAD_SCHEMAS,
-  REQUEST_STATUSES,
+  REQUEST_STATUSES_AND_ALL,
   type RequestKind,
 } from "./domain/requests-pure";
 export {

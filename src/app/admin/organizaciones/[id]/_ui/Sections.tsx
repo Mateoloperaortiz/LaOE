@@ -1,19 +1,12 @@
 import type { ReactNode } from "react";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
-import type {
-  InteractionView,
-  listCardsByOrganization,
-  listContacts,
-  TaskRow,
-} from "@/modules/crm";
+import type { CardView, ContactView, InteractionView, TaskRow } from "@/modules/crm";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { formatMoney } from "@/shared/lib/money";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { removeContactAction, setPrimaryAction } from "../actions";
-
-type Contacts = Awaited<ReturnType<typeof listContacts>>;
 
 function Section({
   id,
@@ -73,7 +66,7 @@ export function ContactsSection({
   contacts,
 }: {
   organizationId: string;
-  contacts: Contacts;
+  contacts: readonly ContactView[];
 }) {
   const [add, link] = tList("T-954");
   return (
@@ -113,7 +106,7 @@ function ContactItem({
   contact,
 }: {
   organizationId: string;
-  contact: Contacts[number];
+  contact: ContactView;
 }) {
   const ids = { organizationId, personId: contact.personId };
   return (
@@ -226,11 +219,7 @@ export function TasksSection({
   );
 }
 
-export function CardsSection({
-  cards,
-}: {
-  cards: Awaited<ReturnType<typeof listCardsByOrganization>>;
-}) {
+export function CardsSection({ cards }: { cards: readonly CardView[] }) {
   return (
     <Section id="tarjetas" title={tList("T-951")[3]}>
       {cards.length === 0 ? (

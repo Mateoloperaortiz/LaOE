@@ -109,7 +109,7 @@ export async function listBrandCommitments(personId: string, now = new Date()) {
   ]);
   const names = new Map(committees.map((item) => [item.id, item.name]));
   return {
-    marketing: access.own.filter((row) => row.marketing),
+    marketingCommittees: access.own.filter((row) => row.marketing),
     committees: committees.filter((item) => rows.some((row) => row.committeeId === item.id)),
     rows: rows.map((row) => ({ ...row, committee: names.get(row.committeeId) })),
   };
@@ -170,7 +170,7 @@ export async function getBrandCommitment(personId: string, id: string, now = new
     .where(and(eq(brandCommitment.id, id), visibility(access)));
   if (!row) return null;
   const own = access.own.find((item) => item.id === row.committeeId);
-  const allowed = allowedBrandUpdates(row.status, Boolean(own?.marketing), Boolean(own?.liaison));
+  const allowed = allowedBrandUpdates(row.status, own);
   const history = await db
     .select()
     .from(brandCommitmentUpdate)
@@ -322,12 +322,8 @@ export async function updateBrandCommitmentAs(actor: Actor, raw: unknown, now = 
       t("T-5573"),
     );
     if (input.revision !== row.revision) throw new DomainError(t("T-5579"));
-    const role = access.own.find((item) => item.id === row.committeeId);
-    const status = allowedBrandUpdates(
-      row.status,
-      Boolean(role?.marketing),
-      Boolean(role?.liaison),
-    )[input.kind];
+    const own = access.own.find((item) => item.id === row.committeeId);
+    const status = allowedBrandUpdates(row.status, own)[input.kind];
     if (!status) throw new DomainError(t("T-5573"));
     const revision = row.revision + 1;
     await ctx.tx.insert(brandCommitmentUpdate).values({

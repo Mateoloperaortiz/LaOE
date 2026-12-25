@@ -21,7 +21,7 @@ const [pipeNameField, pipeKindField, pipeArchivedField, pipeOpenCardsField, pipe
   tList("T-963");
 const pipeKindLabels = tLabels("T-964", PIPELINE_KINDS);
 const [archiveLabel, unarchiveLabel] = tList("T-969");
-const [yesLabel, noLabel] = tList("T-1058");
+const [yes, no] = tList("T-1058");
 const pipeKindOptions = optionsOf(PIPELINE_KINDS, pipeKindLabels);
 
 export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInput> = {
@@ -43,7 +43,7 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
       key: "archived",
       label: pipeArchivedField,
       render: (row) =>
-        row.isArchived ? { text: yesLabel, badge: "paper" } : { text: noLabel, badge: "sky" },
+        row.isArchived ? { text: yes, badge: "paper" } : { text: no, badge: "sky" },
     },
     { key: "open", label: pipeOpenCardsField, render: (row) => row.openCards },
     {
@@ -58,8 +58,8 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
       key: "archived",
       label: pipeArchivedField,
       options: [
-        { value: "no", label: noLabel },
-        { value: "yes", label: yesLabel },
+        { value: "no", label: no },
+        { value: "yes", label: yes },
       ],
     },
   ],
@@ -94,7 +94,7 @@ export const pipelinesResource: ResourceDefinition<PipelineListRow, PipelineInpu
   exportRow: (row) => ({
     nombre: row.name,
     tipo: row.kind,
-    archivado: row.isArchived ? yesLabel : noLabel,
+    archivado: row.isArchived ? yes : no,
     tarjetas_abiertas: row.openCards,
   }),
 };

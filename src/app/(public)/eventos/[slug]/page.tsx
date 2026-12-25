@@ -12,17 +12,12 @@ import { CoverPanel } from "../../_ui/CoverPanel";
 import { EditionCard } from "../../_ui/EditionCard";
 import { coverOf } from "../../_ui/event-covers";
 import { Notice } from "../../_ui/Notice";
-import { isSlug } from "../../_ui/slug";
-
-async function loadEvent(slug: string) {
-  return isSlug(slug) ? getPublishedEvent(slug) : null;
-}
 
 export async function generateMetadata({
   params,
 }: PageProps<"/eventos/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const event = await loadEvent(slug);
+  const event = await getPublishedEvent(slug);
   if (!event) {
     return {};
   }
@@ -35,7 +30,7 @@ export async function generateMetadata({
 
 export default async function EventPage({ params }: PageProps<"/eventos/[slug]">) {
   const { slug } = await params;
-  const event = await loadEvent(slug);
+  const event = await getPublishedEvent(slug);
   if (!event) {
     notFound();
   }

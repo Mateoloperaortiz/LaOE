@@ -8,6 +8,7 @@ import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { generatedIdSchema } from "@/shared/lib/record-id";
+import { isSlug } from "@/shared/lib/slug";
 import { event, eventEdition } from "../schema";
 
 // Eventos permanentes (Días EAFIT, Inventiva, EnFemenino, Subsidios-OE y los que se creen): identidad,
@@ -165,6 +166,7 @@ export const listPublishedEvents = cache(
 );
 
 export const getPublishedEvent = cache(async (slug: string): Promise<PublicEvent | null> => {
+  if (!isSlug(slug)) return null;
   const [row] = await getDb()
     .select(publicColumns)
     .from(event)

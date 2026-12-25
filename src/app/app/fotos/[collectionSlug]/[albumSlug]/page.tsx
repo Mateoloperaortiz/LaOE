@@ -17,7 +17,7 @@ export default async function AlbumPage({
   const path = `/app/fotos/${encodeURIComponent(collectionSlug)}/${encodeURIComponent(albumSlug)}`;
   const actor = await requireActor(path);
   if (!(await hasLiveConsent(actor.personId, "MEMBERSHIP"))) redirect("/autorizacion");
-  const album = await getGalleryAlbum(collectionSlug, albumSlug, { page: 1, pageSize: 48 });
+  const album = await getGalleryAlbum(collectionSlug, albumSlug);
   if (!album) notFound();
   return <GalleryAlbum key={album.id} album={album} />;
 }

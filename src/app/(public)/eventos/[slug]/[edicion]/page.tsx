@@ -18,17 +18,12 @@ import { CoverPanel } from "../../../_ui/CoverPanel";
 import { EditionStatus } from "../../../_ui/EditionCard";
 import { EditionWhenWhere } from "../../../_ui/EditionWhenWhere";
 import { coverOf, editionPath, isPastEdition } from "../../../_ui/event-covers";
-import { isSlug } from "../../../_ui/slug";
-
-async function loadEdition(slug: string, editionSlug: string) {
-  return isSlug(slug) && isSlug(editionSlug) ? getPublishedEdition(slug, editionSlug) : null;
-}
 
 export async function generateMetadata({
   params,
 }: PageProps<"/eventos/[slug]/[edicion]">): Promise<Metadata> {
   const { slug, edicion: editionSlug } = await params;
-  const edition = await loadEdition(slug, editionSlug);
+  const edition = await getPublishedEdition(slug, editionSlug);
   if (!edition) {
     return {};
   }
@@ -141,7 +136,7 @@ async function Registration({ edition, now }: { edition: PublicEdition; now: Dat
 
 export default async function EditionPage({ params }: PageProps<"/eventos/[slug]/[edicion]">) {
   const { slug, edicion: editionSlug } = await params;
-  const edition = await loadEdition(slug, editionSlug);
+  const edition = await getPublishedEdition(slug, editionSlug);
   if (!edition) {
     notFound();
   }

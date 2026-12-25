@@ -53,9 +53,9 @@ export { collectOwnCommsData } from "./domain/own-data";
 export {
   getPreferences,
   type PreferencesView,
+  UNSUBSCRIBE_TOKEN,
   unsubscribeByToken,
   unsubscribeTokenExists,
-  unsubscribeTokenSchema,
   updatePreferencesAs,
 } from "./domain/preferences";
 export { DEFAULT_PREFERENCES, splitPush } from "./domain/pure";

@@ -45,9 +45,15 @@ export {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_MIN_BYTES,
   type DocumentBlock,
+  imageAssetIds,
   parseArticlesJson,
 } from "./domain/documents-pure";
-export { getGalleryAlbum, getGalleryCollection, openGalleryPhoto } from "./domain/gallery";
+export {
+  CURRENT_GALLERY_COLLECTION,
+  getGalleryAlbum,
+  getGalleryCollection,
+  openGalleryPhoto,
+} from "./domain/gallery";
 export {
   configureGalleryCollectionAs,
   findGalleryPhotoForImportAs,

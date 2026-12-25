@@ -3,7 +3,6 @@ import { OG_CONTENT_TYPE, OG_SIZE } from "@/shared/brand/og";
 import { t } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { recordImage } from "../../../_ui/og";
-import { isSlug } from "../../../_ui/slug";
 
 // Lee la base: nunca se prerrenderiza (ADR-033).
 export const dynamic = "force-dynamic";
@@ -18,8 +17,7 @@ export default async function Image({
   params: Promise<{ slug: string; edicion: string }>;
 }) {
   const { slug, edicion: editionSlug } = await params;
-  const edition =
-    isSlug(slug) && isSlug(editionSlug) ? await getPublishedEdition(slug, editionSlug) : null;
+  const edition = await getPublishedEdition(slug, editionSlug);
   return recordImage(
     edition && {
       key: edition.id,

@@ -26,7 +26,7 @@ import {
 } from "@/modules/people";
 import { requireConfig, requirePrivacyPolicyVersion } from "@/modules/system";
 import { ensureNextTerm, getCurrentTerm, type TermRow } from "@/modules/terms";
-import { t } from "@/shared/copy";
+import { type CopyCode, t } from "@/shared/copy";
 import { addBusinessDays, formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { request } from "../schema";
@@ -48,6 +48,10 @@ import {
   type TransferPayload,
 } from "./requests-pure";
 import { completeTask, openTaskForReason } from "./tasks";
+
+// Solicitudes del miembro (ADR-031, ADR-037): nada cambia hasta que GH aprueba; aprobar ejecuta en
+// la misma transacción el comando de `people` que haría a mano; rechazar exige motivo; la persona
+// puede retirar una pendiente. Una pendiente por persona y tipo.
 
 /** Hasta cuándo se presenta la excusa de una ocasión: tres días hábiles después (Anexo 1, par. 1). */
 export function excuseDeadline(startsAt: Date): Date {
@@ -75,8 +79,8 @@ function parseSubmitted(kind: RequestKind, raw: unknown): SubmittedRequest {
   const parsed = REQUEST_PAYLOAD_SCHEMAS[kind].safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const code = issue?.message.startsWith("T-") ? issue.message : "T-880";
-    throw new DomainError(t(code as "T-880"), String(issue?.path[0] ?? ""));
+    const code = issue?.message.startsWith("T-") ? (issue.message as CopyCode) : "T-880";
+    throw new DomainError(t(code), String(issue?.path[0] ?? ""));
   }
   return { kind, payload: parsed.data } as SubmittedRequest;
 }
@@ -125,7 +129,7 @@ async function requireExcusableOccasion(
     throw new DomainError(t("T-2227"), "occasionId");
   }
   if (excuseDeadline(occasion.startsAt) < new Date() && !excuse.lateSubmission) {
-    throw new DomainError(t("T-2219"), "occasionId");
+    throw new DomainError(t("T-2219"), "lateSubmission");
   }
   if (!canRequestExcuse(await findCheckIn(occasion.id, personId))) {
     throw new DomainError(t("T-2223"), "occasionId");

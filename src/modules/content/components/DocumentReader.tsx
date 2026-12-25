@@ -7,6 +7,7 @@ import {
   type DocumentBlock,
   type DocumentRow,
   getMedia,
+  imageAssetIds,
   MediaImage,
   type MediaRow,
 } from "@/modules/content";
@@ -181,15 +182,10 @@ export async function DocumentReader({
 }: Props) {
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
   const chapters = chaptersOf(detail.articles);
-  const imageIds = [
-    ...new Set(
-      detail.articles.flatMap((unit) =>
-        unit.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
-      ),
-    ),
-  ];
   const images = new Map(
-    await Promise.all(imageIds.map(async (id) => [id, await getMedia(id)] as const)),
+    await Promise.all(
+      imageAssetIds(detail.articles).map(async (id) => [id, await getMedia(id)] as const),
+    ),
   );
   const articleCount = detail.articles.filter((unit) => unit.unitType === "ARTICLE").length;
   return (

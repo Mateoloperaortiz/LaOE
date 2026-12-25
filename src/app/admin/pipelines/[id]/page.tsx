@@ -1,7 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { getBoard, getCard, getPipeline, PIPELINE_KINDS } from "@/modules/crm";
+import {
+  type BoardColumn,
+  type CardView,
+  daysInStage,
+  getBoard,
+  getCard,
+  getPipeline,
+  PIPELINE_KINDS,
+  type PipelineListRow,
+} from "@/modules/crm";
 import { assigneeOptions } from "@/modules/crm/admin";
 import { Kanban, type KanbanColumn } from "@/modules/crm/components/Kanban";
 import { requireAdminActor } from "@/modules/identity";
@@ -15,21 +24,13 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CardAdmission } from "./_ui/CardAdmission";
 import { CardPanel } from "./_ui/CardPanel";
-import {
-  type Card,
-  loadAdmissionChoices,
-  loadCardDetail,
-  loadNewCardChoices,
-} from "./_ui/card-data";
+import { loadAdmissionChoices, loadCardDetail, loadNewCardChoices } from "./_ui/card-data";
 import { NewCardPanel } from "./_ui/NewCardPanel";
 import { StagesPanel } from "./_ui/StagesPanel";
 import { moveCardAction } from "./actions";
 
 // Los paneles se abren por URL (ADR-037): ?tarjeta=<id> (con &alta=1 para dar de alta), ?nueva=1 y
 // ?etapas=1.
-
-type Pipeline = NonNullable<Awaited<ReturnType<typeof getPipeline>>>;
-type Board = Awaited<ReturnType<typeof getBoard>>;
 
 export async function generateMetadata({
   params,
@@ -39,11 +40,7 @@ export async function generateMetadata({
   return { title: pipeline?.name ?? tList("T-962")[1] };
 }
 
-function daysSince(date: Date, now: Date): number {
-  return Math.max(0, Math.floor((now.getTime() - date.getTime()) / 86_400_000));
-}
-
-function kanbanColumns(board: Board, base: string, now: Date): KanbanColumn[] {
+function kanbanColumns(board: readonly BoardColumn[], base: string, now: Date): KanbanColumn[] {
   return board.map(({ id, name, isWon, isLost, cards }) => ({
     id,
     name,
@@ -56,7 +53,7 @@ function kanbanColumns(board: Board, base: string, now: Date): KanbanColumn[] {
       edition: card.editionName,
       amount: card.amount !== null ? formatMoney(card.amount) : null,
       owner: card.ownerName,
-      days: daysSince(card.enteredStageAt, now),
+      days: daysInStage(card.enteredStageAt, now),
       closedAt: card.closedAt ? formatDate(card.closedAt) : null,
       href: `${base}?tarjeta=${card.id}`,
     })),
@@ -138,7 +135,11 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
   );
 }
 
-function doneMessage(search: SearchParams, board: Board, card: Card | null): string | null {
+function doneMessage(
+  search: SearchParams,
+  board: readonly BoardColumn[],
+  card: CardView | null,
+): string | null {
   const movedTo = board.find((column) => column.id === single(search.movida));
   if (movedTo) return t("T-992", { etapa: movedTo.name });
   if (single(search.guardado) !== "1") return null;
@@ -147,7 +148,7 @@ function doneMessage(search: SearchParams, board: Board, card: Card | null): str
     : t("T-259");
 }
 
-function PipelineHeading({ pipeline, base }: { pipeline: Pipeline; base: string }) {
+function PipelineHeading({ pipeline, base }: { pipeline: PipelineListRow; base: string }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">

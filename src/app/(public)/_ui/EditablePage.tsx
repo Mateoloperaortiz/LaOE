@@ -12,16 +12,16 @@ type Props = {
   children?: ReactNode;
 };
 
-export function EditablePage({ page, poster: afiche, children }: Props) {
+export function EditablePage({ page, poster, children }: Props) {
   const hasPublishedBody = page.status === "PUBLISHED" && page.body.trim().length > 0;
-  if (afiche && !hasPublishedBody && !children) return afiche;
+  if (poster && !hasPublishedBody && !children) return poster;
   return (
     <article>
-      {afiche ?? <Afiche variant="navy" title={page.title} />}
+      {poster ?? <Afiche variant="navy" title={page.title} />}
 
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
         {hasPublishedBody ? <Markdown source={page.body} /> : null}
-        {hasPublishedBody || afiche ? null : <Notice>{t("T-300")}</Notice>}
+        {hasPublishedBody || poster ? null : <Notice>{t("T-300")}</Notice>}
         {children}
       </div>
     </article>

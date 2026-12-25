@@ -687,7 +687,6 @@ export const clientCopyCatalog = {
     "Presupuesto de la edición · Rubro · Valor asignado en pesos · Agregar rubro · Quitar · Enviar presupuesto",
   "T-851": "Nombre · Apellido · Correo",
   "T-852": "Enviar",
-  "T-853": "Este campo es obligatorio.",
   "T-865": "Lee la política de datos",
   "T-866": "Los campos con * son obligatorios.",
   "T-870": "Puedes marcar varias.",

@@ -6,6 +6,7 @@ import { getOccasionsByIds, listOccasionsForTerm } from "@/modules/participation
 import { getPeopleByIds, listCommitteesByIds } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
 import { request } from "../schema";
 import {
   EXCUSE_CAUSES,
@@ -16,9 +17,7 @@ import {
   type RequestStatus,
 } from "./requests-pure";
 
-// Solicitudes del miembro (ADR-031, ADR-037): nada cambia hasta que GH aprueba; aprobar ejecuta en
-// la misma transacción el comando de `people` que haría a mano; rechazar exige motivo; la persona
-// puede retirar una pendiente. Una pendiente por persona y tipo.
+// Lecturas de las solicitudes, con el resumen que se muestra de cada una; los comandos, en requests.ts.
 
 export type RequestRecord = typeof request.$inferSelect;
 
@@ -62,9 +61,7 @@ async function describeExcuse(payload: unknown, occasionId: string | null): Prom
 function describeLeave(payload: unknown): string {
   const parsed = REQUEST_PAYLOAD_SCHEMAS.LEAVE.safeParse(payload);
   const [withDate, withoutDate] = tList("T-1010");
-  return parsed.success && parsed.data.until
-    ? withDate.replace("{fecha}", formatDay(parsed.data.until))
-    : withoutDate;
+  return parsed.success ? withDate.replace("{fecha}", formatDay(parsed.data.until)) : withoutDate;
 }
 
 async function describeTransfer(payload: unknown): Promise<string> {
@@ -138,9 +135,15 @@ export async function getRequest(id: string): Promise<RequestView | null> {
   return (await toViews(rows))[0] ?? null;
 }
 
-export async function getRequestByTask(taskId: string): Promise<RequestView | null> {
+async function getRequestByTask(taskId: string): Promise<RequestView | null> {
   const rows = await getDb().select().from(request).where(eq(request.taskId, taskId)).limit(1);
   return (await toViews(rows))[0] ?? null;
+}
+
+/** La solicitud que abre la URL de la bandeja: por su id o por el de su tarea. */
+export async function findRequest(requestId: string, taskId: string): Promise<RequestView | null> {
+  if (isRecordId(requestId)) return getRequest(requestId);
+  return isRecordId(taskId) ? getRequestByTask(taskId) : null;
 }
 
 /** Las solicitudes de una persona, de la más reciente a la más vieja (Mi OE y Persona 360). */

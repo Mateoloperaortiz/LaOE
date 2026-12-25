@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
+import { decidedWord } from "@/app/_lib/request-decision";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { RuleEditorPanel } from "@/app/admin/_kit/RuleEditorPanel";
@@ -185,11 +186,7 @@ function doneMessage(search: SearchParams, person: RosterMember | undefined): st
 }
 
 function excuseMessage(decision: string): string | null {
-  if (!decision) return null;
-  const [, approved, rejected] = tList("T-876");
-  return t("T-2228", {
-    estado: (decision === "APPROVED" ? approved : rejected).toLowerCase(),
-  });
+  return decision ? t("T-2228", { estado: decidedWord(decision) }) : null;
 }
 
 function TableActions({ slug, base, empty }: { slug: string; base: string; empty: boolean }) {

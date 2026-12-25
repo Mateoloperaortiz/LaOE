@@ -8,11 +8,7 @@ import { MemberAgenda } from "../_ui/MemberAgenda";
 
 export const metadata: Metadata = { title: t("T-1661") };
 
-export default async function AgendaPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function AgendaPage({ searchParams }: PageProps<"/app/agenda">) {
   const actor = await requireActor("/app/agenda");
   const participationAllowed = canParticipate(actor.membershipStatus);
   const [items, params] = await Promise.all([loadAgenda(new Date()), searchParams]);

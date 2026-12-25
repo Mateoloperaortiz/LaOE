@@ -64,7 +64,6 @@ export function SurveyForm(props: SurveyFormProps) {
         values={state.values}
         errors={state.errors}
         labels={{
-          required: t("T-853"),
           multiHelp: t("T-870"),
           dateHelp: t("T-871"),
           rating: tList("T-1102"),

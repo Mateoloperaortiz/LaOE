@@ -14,6 +14,7 @@ import {
   removeAppointmentAs,
   requireEditionTerm,
 } from "@/modules/people";
+import { t } from "@/shared/copy";
 import { recordIdSchema } from "@/shared/lib/record-id";
 
 // El cargo queda en el término que contiene la fecha de la edición; si todavía no existe, no se
@@ -60,7 +61,7 @@ export async function addDirectorAction(formData: FormData): Promise<void> {
     coDirector: formChecked(formData, "coDirector"),
   });
   const edition = parsed.success ? await getEdition(editionId) : null;
-  if (!parsed.success || edition?.eventId !== eventId) fail(back, "T-260");
+  if (!parsed.success || edition?.eventId !== eventId) fail(back, t("T-260"));
   const overrideReason = formText(formData, "overrideReason");
   try {
     const term = await requireEditionTerm(edition.startsAt);
@@ -83,7 +84,7 @@ export async function removeDirectorAction(formData: FormData): Promise<void> {
     editionId,
     appointmentId: formRaw(formData, "appointmentId"),
   });
-  if (!parsed.success) fail(back, "T-260");
+  if (!parsed.success) fail(back, t("T-260"));
   try {
     await removeAppointmentAs(actor, parsed.data.appointmentId, { editionId });
   } catch (error) {

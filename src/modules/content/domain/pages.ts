@@ -7,6 +7,7 @@ import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
+import { isSlug } from "@/shared/lib/slug";
 import { page } from "../schema";
 
 // Páginas fijas del portal (La OE, Unirse, Privacidad): cuerpo en Markdown, publicación y audiencia (ADR-033).
@@ -102,6 +103,7 @@ export const listPublishedPublicPages = cache(
 
 /** Página de audiencia pública por su slug, publicada o no; se comparte entre metadata y página. */
 export const findPublicPage = cache(async (slug: string): Promise<PublicPage | null> => {
+  if (!isSlug(slug)) return null;
   const [row] = await getDb()
     .select({
       id: page.id,

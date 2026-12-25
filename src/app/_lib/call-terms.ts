@@ -1,11 +1,9 @@
-import type { listOpenCalls } from "@/modules/crm";
+import type { CallListRow } from "@/modules/crm";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 
-export type OpenCallView = Awaited<ReturnType<typeof listOpenCalls>>[number];
-
 /** Lo que hay que saber antes de apuntarse: el cupo con el cierre y cómo se entra. */
-export function callTerms(call: Pick<OpenCallView, "capacity" | "closesAt" | "selection">) {
+export function callTerms(call: Pick<CallListRow, "capacity" | "closesAt" | "selection">) {
   const date = formatDate(call.closesAt);
   const [firstCome, manual] = tList("T-905");
   return {

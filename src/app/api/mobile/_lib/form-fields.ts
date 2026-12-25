@@ -1,4 +1,4 @@
-import { answersFromFormData, type FormField } from "@/modules/forms";
+import { answerFieldName, answersFromFormData, type FormField } from "@/modules/forms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { dots, type MobileField } from "./model";
@@ -18,7 +18,7 @@ const fieldTypes: Record<FormField["type"], MobileField["type"]> = {
 export function nativeFields(fields: FormField[]): MobileField[] {
   return fields.map((field) => {
     const result: MobileField = {
-      name: `f.${field.key}`,
+      name: answerFieldName(field.key),
       label: field.label,
       type: fieldTypes[field.type],
       required: field.required,
@@ -63,6 +63,6 @@ export function nativeFormData(values: Record<string, string>, multiFields: stri
 export function nativeAnswers(values: Record<string, string>, fields: FormField[]) {
   const multi = fields
     .filter((field) => field.type === "MULTISELECT")
-    .map((field) => `f.${field.key}`);
+    .map((field) => answerFieldName(field.key));
   return answersFromFormData(nativeFormData(values, multi), fields);
 }

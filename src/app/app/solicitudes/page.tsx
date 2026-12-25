@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { requestMenu } from "@/app/_lib/request-menu";
-import { requestTypes } from "@/app/_lib/request-types";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { requestOptions } from "@/app/_reads/request-options";
 import { requireActor } from "@/modules/identity";
@@ -29,7 +28,8 @@ function hrefFrom(search: SearchParams, extra: Record<string, string> = {}, sect
 export default async function RequestsPage({ searchParams }: PageProps<"/app/solicitudes">) {
   const actor = await requireActor("/app/solicitudes");
   const search: SearchParams = await searchParams;
-  const selected = requestTypes[single(search.tipo)];
+  const options = requestMenu();
+  const activeOption = options.find((option) => option.type === single(search.tipo));
   const error = single(search.error);
   const {
     requests,
@@ -39,9 +39,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/app/sol
     policy,
     occasionOptions,
     causeOptions,
-  } = await requestOptions(actor.personId, selected);
-  const options = requestMenu();
-  const activeOption = options.find((option) => option.kind === selected);
+  } = await requestOptions(actor.personId, activeOption?.kind);
   const initialOccasionId =
     occasionOptions.find((item) => item.id === single(search.ocasion))?.id ?? "";
 

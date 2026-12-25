@@ -7,14 +7,17 @@ import { formRaw } from "@/shared/lib/form-data";
 /** Lo que hace falta saber de un campo para leerlo; un `FormField` lo cumple. */
 type AnswerField = { key: string; type: string };
 
-/** Lee del FormData los valores de los campos tipados (con el prefijo `f.`) para validarlos. */
+/** El nombre con que un campo del formulario viaja en el FormData. */
+export const answerFieldName = (key: string) => `f.${key}`;
+
+/** Lee del FormData los valores de los campos tipados para validarlos. */
 export function answersFromFormData(
   formData: FormData,
   fields: readonly AnswerField[],
 ): Record<string, unknown> {
   const raw: Record<string, unknown> = {};
   for (const field of fields) {
-    const name = `f.${field.key}`;
+    const name = answerFieldName(field.key);
     if (field.type === "MULTISELECT") {
       raw[field.key] = formData
         .getAll(name)

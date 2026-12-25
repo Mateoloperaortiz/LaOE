@@ -1,5 +1,5 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { CALL_SELECTIONS, type getCall } from "@/modules/crm";
+import { CALL_SELECTIONS, type CallListRow } from "@/modules/crm";
 import { callStatusCell } from "@/modules/crm/admin";
 import type { getGroup } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -10,15 +10,13 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { setStatusAction } from "../actions";
 
-type Call = NonNullable<Awaited<ReturnType<typeof getCall>>>;
-
 export function CallHeading({
   call,
   group,
   accepted,
   isAdmin,
 }: {
-  call: Call;
+  call: CallListRow;
   group: Awaited<ReturnType<typeof getGroup>>;
   accepted: number;
   isAdmin: boolean;

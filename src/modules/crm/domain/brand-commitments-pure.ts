@@ -64,11 +64,15 @@ export function checkProgress(input: z.output<typeof progressSchema>) {
   }
 }
 
-export function allowedBrandUpdates(status: Status, marketing: boolean, liaison: boolean) {
+/** Lo que puede registrar una persona según el estado y sus cargos en el comité de la marca. */
+export function allowedBrandUpdates(
+  status: Status,
+  roles: { marketing: boolean; liaison: boolean } | undefined,
+) {
   const actions: Partial<Record<Kind, Status>> = { NOTE: status };
-  if (marketing && status === "PENDING") actions.START = "IN_PROGRESS";
-  if (marketing && status === "IN_PROGRESS") actions.DELIVER = "DELIVERED";
-  if (liaison && status === "DELIVERED") {
+  if (roles?.marketing && status === "PENDING") actions.START = "IN_PROGRESS";
+  if (roles?.marketing && status === "IN_PROGRESS") actions.DELIVER = "DELIVERED";
+  if (roles?.liaison && status === "DELIVERED") {
     actions.CONFIRM = "CONFIRMED";
     actions.REQUEST_CHANGES = "IN_PROGRESS";
   }

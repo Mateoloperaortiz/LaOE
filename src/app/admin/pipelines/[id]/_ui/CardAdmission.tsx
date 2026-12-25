@@ -1,4 +1,5 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import type { CardView } from "@/modules/crm";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -6,7 +7,7 @@ import { namedOptions } from "@/shared/admin-kit/options";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { admitFromCardAction } from "../actions";
-import type { AdmissionChoices, Card } from "./card-data";
+import type { AdmissionChoices } from "./card-data";
 
 /** Dar de alta desde la tarjeta: el botón y, con `choices` cargadas, el formulario. */
 export function CardAdmission({
@@ -16,7 +17,7 @@ export function CardAdmission({
   choices,
 }: {
   pipelineId: string;
-  card: Card;
+  card: CardView;
   policyReady: boolean;
   choices: AdmissionChoices | null;
 }) {

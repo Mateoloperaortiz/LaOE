@@ -25,17 +25,22 @@ import {
   TIMELINE_RULES,
   type TimelineLabels,
 } from "@/modules/crm/domain/timeline-pure";
+import { BOOSTER_KINDS } from "@/modules/participation/gamification-types";
 import { normalizePhone } from "@/modules/people/domain/person-pure";
 import { segmentFilterSchema } from "@/modules/people/domain/segments";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 
 const labels: TimelineLabels = {
   texts: tList("T-458"),
   participationTexts: tList("T-667"),
+  partialAttendanceText: "Asistió parcialmente a {ocasion}",
+  boosterNames: tLabels("T-2451", BOOSTER_KINDS),
   permanenceTexts: tList("T-832"),
   crmTexts: tList("T-1046"),
   directionTexts: tList("T-2171"),
+  sanctionTexts: tList("T-2234"),
+  sanctionKinds: {},
   stages: { PROSPECT: "prospecto", APPLICANT: "postulante", MEMBER: "miembro", ALUMNI: "egresado" },
   requestStatuses: { APPROVED: "Aprobada", REJECTED: "Rechazada", WITHDRAWN: "Retirada" },
   callEntryStatuses: { ACCEPTED: "Aceptada", WAITLISTED: "En lista de espera" },
@@ -71,7 +76,7 @@ describe("línea de tiempo", () => {
         attendanceExtent: "PARTIAL",
         attendanceList: "FIRST",
       },
-      { ...labels, partialAttendanceText: "Asistió parcialmente a {ocasion}" },
+      labels,
       lookup,
     );
     expect(entry).toMatchObject({

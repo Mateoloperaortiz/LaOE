@@ -6,8 +6,9 @@ import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { requireAdminActor } from "@/modules/identity";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { audienceCell, statusCell } from "@/shared/admin-kit/publication";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { isGeneratedId } from "@/shared/lib/record-id";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -99,10 +100,9 @@ export default async function DocumentPreviewPage({
   const search = await searchParams;
   const error = typeof search.error === "string" ? search.error : "";
   const loaded = typeof search.cargado === "string" ? search.cargado : "";
-  const [draft, published] = tList("T-288");
-  const [publicAudience, memberAudience] = tList("T-339");
   const kinds = tLabels("T-394", DOCUMENT_KINDS);
   const { document } = detail;
+  const status = statusCell(document.status);
   return (
     <div className="admin-page flex min-w-0 flex-col gap-6">
       <header className="admin-page-header flex flex-col gap-3">
@@ -111,12 +111,10 @@ export default async function DocumentPreviewPage({
         </Link>
         <h1 className="text-display-lg break-words">{document.title}</h1>
         <div className="flex flex-wrap items-center gap-3 text-sm text-tinta-suave">
-          <Insignia background={document.status === "PUBLISHED" ? "azul" : "sky"}>
-            {document.status === "PUBLISHED" ? published : draft}
-          </Insignia>
+          <Insignia background={status.badge}>{status.text}</Insignia>
           <span>{kinds[document.kind]}</span>
           <span>{t("T-395", { v: document.version })}</span>
-          <span>{document.audience === "PUBLIC" ? publicAudience : memberAudience}</span>
+          <span>{audienceCell(document.audience).text}</span>
         </div>
       </header>
       {search.subido === "1" ? <Done>{t("T-1292")}</Done> : null}

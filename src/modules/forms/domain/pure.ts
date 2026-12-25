@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizePhone } from "@/modules/people";
+import type { CopyCode } from "@/shared/copy";
 
 // Formularios propios sin I/O (ADR-013, ADR-037). Los textos de error viajan como códigos de copy y
 // los resuelve quien pinta.
@@ -23,7 +24,6 @@ export const HONEYPOT_FIELD = "sitio_web";
 export const FORM_WINDOW_MS = 15 * 60_000;
 export const FORM_MAX_PER_IP = 10;
 
-export const FORM_SLUG = /^[a-z0-9-]{2,60}$/;
 const FIELD_KEY = /^[a-z0-9_]{1,40}$/;
 
 const fieldSchema = z
@@ -114,9 +114,12 @@ export function formOpenState(
 
 export type AnswerValue = string | string[] | boolean | number;
 
+/** Por campo, el código del texto que dice qué le falta. */
+export type FieldErrors = Record<string, CopyCode>;
+
 type AnswersResult =
   | { ok: true; answers: Record<string, AnswerValue> }
-  | { ok: false; errors: Record<string, string> };
+  | { ok: false; errors: FieldErrors };
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -137,7 +140,7 @@ function isValidDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-type CheckedAnswer = { value: AnswerValue } | { error: string };
+type CheckedAnswer = { value: AnswerValue } | { error: CopyCode };
 
 const REQUIRED: CheckedAnswer = { error: "T-853" };
 
@@ -191,7 +194,7 @@ function checkAnswer(field: FormField, raw: unknown): CheckedAnswer | null {
 /** Valida las respuestas contra los campos del formulario y devuelve los valores limpios por clave. */
 export function validateAnswers(fields: FormField[], raw: Record<string, unknown>): AnswersResult {
   const answers: Record<string, AnswerValue> = {};
-  const errors: Record<string, string> = {};
+  const errors: FieldErrors = {};
   for (const field of fields) {
     const checked = checkAnswer(field, raw[field.key]);
     if (!checked) {
@@ -225,4 +228,4 @@ export const publicIdentitySchema = z.object({
   email: emailSchema,
 });
 
-export { answersFromFormData } from "../form-data";
+export { answerFieldName, answersFromFormData } from "../form-data";

@@ -46,10 +46,9 @@ export async function submitAction(
     userAgent: await userAgent(),
   });
   if (!result.ok) {
-    const errors: Record<string, string> = {};
-    for (const [key, code] of Object.entries(result.errors)) {
-      errors[key] = t(code as "T-853");
-    }
+    const errors = Object.fromEntries(
+      Object.entries(result.errors).map(([key, code]) => [key, t(code)]),
+    );
     // Con errores por campo el mensaje va junto al campo; sin ellos (o con el correo repetido, que en
     // un formulario de miembros no tiene campo), el general del código.
     const needsGeneralMessage = Object.keys(errors).length === 0 || result.code === "DUPLICATE";

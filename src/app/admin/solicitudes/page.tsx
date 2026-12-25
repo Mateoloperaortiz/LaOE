@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { decidedWord } from "@/app/_lib/request-decision";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { pageOf } from "@/app/admin/_kit/list-view";
-import {
-  getRequest,
-  getRequestByTask,
-  listRequests,
-  REQUEST_KINDS,
-  REQUEST_STATUSES,
-} from "@/modules/crm";
+import { findRequest, listRequests, REQUEST_KINDS, REQUEST_STATUSES_AND_ALL } from "@/modules/crm";
 import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
-import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { RequestPanel } from "./_ui/RequestPanel";
@@ -30,12 +24,6 @@ const PAGE_SIZE = 25;
 /** La primera página va sin parámetro. */
 function pageParam(page: number): string {
   return page > 1 ? String(page) : "";
-}
-
-/** La solicitud que abre la URL: por su id o por el de su tarea. */
-function openRequest(requestId: string, taskId: string) {
-  if (isRecordId(requestId)) return getRequest(requestId);
-  return isRecordId(taskId) ? getRequestByTask(taskId) : null;
 }
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {
@@ -55,7 +43,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
       page,
       pageSize: PAGE_SIZE,
     }),
-    openRequest(requestId, taskId),
+    findRequest(requestId, taskId),
     getCurrentTerm(),
   ]);
   const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
@@ -72,9 +60,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
     );
   }
   const listParams = { estado: status, tipo: kind, pagina: pageParam(page) };
-  const decidedLabel = decision
-    ? t("T-1008", { estado: tList("T-876")[decision === "APPROVED" ? 1 : 2].toLowerCase() })
-    : null;
+  const decidedLabel = decision ? t("T-1008", { estado: decidedWord(decision) }) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,13 +96,12 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
 
 function RequestFilters({ status, kind }: { status: string; kind: string }) {
   const columns = tList("T-998");
-  const statusValues = [...REQUEST_STATUSES, "ALL"] as const;
-  const statusFilters = tLabels("T-999", statusValues);
+  const statusFilters = tLabels("T-999", REQUEST_STATUSES_AND_ALL);
   const kindFilters = tLabels("T-1057", REQUEST_KINDS);
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4">
       <nav aria-label={columns[4]} className="flex flex-wrap gap-2">
-        {statusValues.map((value) => (
+        {REQUEST_STATUSES_AND_ALL.map((value) => (
           <Link
             key={value}
             href={buildHref(BASE, { estado: value, tipo: kind })}

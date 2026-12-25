@@ -1,5 +1,3 @@
-import type { RequestKind } from "@/modules/crm";
-
 export interface RequestActionState {
   error?: string;
   fieldErrors?: Record<string, string>;
@@ -24,10 +22,3 @@ export interface CauseOption {
   code: string;
   label: string;
 }
-
-export const requestTypes: Record<string, RequestKind> = {
-  licencia: "LEAVE",
-  cambio: "TRANSFER",
-  retiro: "RESIGNATION",
-  excusa: "EXCUSE",
-};
