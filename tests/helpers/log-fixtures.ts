@@ -15,10 +15,14 @@ export const queryError = () =>
     params: [VALUE],
   });
 
-/** `logger.error` y `logger.info` sin los tipos de pino, que no admiten cualquier cosa por línea. */
+/**
+ * `logger.error` y `logger.info` sin los tipos de pino, que no admiten cualquier cosa por línea. El
+ * método se busca en cada llamada: con un `LOG_LEVEL` alto pino deja uno vacío hasta que
+ * `redirectLogger` sube el nivel.
+ */
 export const untyped = {
-  error: logger.error.bind(logger) as (...args: unknown[]) => void,
-  info: logger.info.bind(logger) as (...args: unknown[]) => void,
+  error: (...args: unknown[]): void => Reflect.apply(logger.error, logger, args),
+  info: (...args: unknown[]): void => Reflect.apply(logger.info, logger, args),
 };
 
 /** El error de Node cuando el nombre del servidor no resuelve. */

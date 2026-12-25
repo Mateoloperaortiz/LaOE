@@ -51,9 +51,10 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
 
     const lines = await loggedAloneAndAsCause(error);
 
-    for (const { line } of lines) {
+    for (const { line, record } of lines) {
       expect(line).not.toContain("127.0.0.1");
-      expect(line).not.toContain(String(error.port));
+      // Sin la hora: sus milisegundos pueden traer por azar las cifras del puerto.
+      expect(JSON.stringify({ ...record, time: undefined })).not.toContain(String(error.port));
     }
     expect(errOf(lines[0])).toMatchObject({ code: "ECONNRESET", message: error.message });
     for (const field of ["host", "port", "path", "localAddress"]) {
