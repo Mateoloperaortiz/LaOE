@@ -50,13 +50,13 @@ const inputSchema = z.object({
 type BoardOperation = (typeof BOARD_OPERATIONS)[number];
 type GroupOperation = (typeof GROUP_OPERATIONS)[number];
 
-/** Nombra o retira un cargo de la mesa y devuelve la edición, que tiene que ser de ese macroevento. */
+/** Nombra o retira un cargo de la mesa de una edición, que tiene que ser de ese macroevento. */
 async function changeBoard(
   actor: CommandActor,
   eventId: string,
   operation: BoardOperation,
   form: FormData,
-): Promise<string> {
+): Promise<void> {
   const edition = await getMacroeventEdition(id.parse(formText(form, "editionId")));
   if (!edition || edition.eventId !== eventId) throw new DomainError(t("T-2353"));
   if (operation === "remove-director") {
@@ -64,23 +64,23 @@ async function changeBoard(
     const board = await listMacroeventBoard(edition.id);
     if (!board.some((row) => row.id === appointmentId)) throw new DomainError(t("T-2353"));
     await removeAppointmentAs(actor, appointmentId, { editionId: edition.id });
-    return edition.id;
+  } else {
+    const roleCode = z.enum(MACROEVENT_ROLE_CODES).parse(formText(form, "roleCode"));
+    const editionTerm = await requireEditionTerm(edition.startsAt);
+    const reason = formText(form, "overrideReason");
+    await addMacroeventDirectorAs(
+      actor,
+      {
+        editionId: edition.id,
+        termId: editionTerm.id,
+        personId: id.parse(formText(form, "personId")),
+        roleCode,
+        coDirector: form.get("coDirector") === "on",
+      },
+      reason ? { reason } : undefined,
+    );
   }
-  const roleCode = z.enum(MACROEVENT_ROLE_CODES).parse(formText(form, "roleCode"));
-  const editionTerm = await requireEditionTerm(edition.startsAt);
-  const reason = formText(form, "overrideReason");
-  await addMacroeventDirectorAs(
-    actor,
-    {
-      editionId: edition.id,
-      termId: editionTerm.id,
-      personId: id.parse(formText(form, "personId")),
-      roleCode,
-      coDirector: form.get("coDirector") === "on",
-    },
-    reason ? { reason } : undefined,
-  );
-  return edition.id;
+  revalidatePath(`/admin/eventos/${eventId}/ediciones/${edition.id}/mesa`);
 }
 
 async function configureGroup(actor: CommandActor, groupId: string, form: FormData): Promise<void> {
@@ -157,8 +157,7 @@ export async function macroeventAction(form: FormData): Promise<void> {
   const actor = await actorContext(identity);
   try {
     if (input.operation === "add-director" || input.operation === "remove-director") {
-      const edition = await changeBoard(actor, event.id, input.operation, form);
-      revalidatePath(`/admin/eventos/${event.id}/ediciones/${edition}/mesa`);
+      await changeBoard(actor, event.id, input.operation, form);
     } else {
       if (term.permanenceClosedAt) throw new DomainError(t("T-834"));
       const kind = input.area === "gap" ? "GAP" : "GT_MACROEVENT";

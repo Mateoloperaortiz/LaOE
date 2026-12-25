@@ -1,4 +1,5 @@
 import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
+import { Section } from "@/app/admin/_kit/Section";
 import type { BudgetSummary } from "@/modules/finance";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
@@ -6,7 +7,6 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { setLinesAction } from "../actions";
-import { Section } from "./Section";
 
 const BLANK_LINES = 3;
 

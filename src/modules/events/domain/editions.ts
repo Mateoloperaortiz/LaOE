@@ -416,13 +416,10 @@ export const listPublishedEditionsOf = cache(async (eventId: string): Promise<Pu
 
 export const getPublishedEdition = cache(
   async (eventSlug: string, editionSlug: string): Promise<PublicEdition | null> => {
-    const [row] = await selectEditions(
+    const rows = await selectEditions(
       and(isPublic, eq(event.slug, eventSlug), eq(eventEdition.slug, editionSlug)),
     ).limit(1);
-    if (!row) {
-      return null;
-    }
-    const [edition] = await withOrganizers([row]);
+    const [edition] = await withOrganizers(rows);
     return edition ?? null;
   },
 );
@@ -447,13 +444,10 @@ export const findNextPublicEditions = cache(
 /** El próximo encuentro del inicio: la edición pública más cercana en el futuro. */
 export const findNextPublicEdition = cache(
   async (now = new Date()): Promise<PublicEdition | null> => {
-    const [row] = await selectEditions(and(isPublic, gte(eventEdition.startsAt, now)))
+    const rows = await selectEditions(and(isPublic, gte(eventEdition.startsAt, now)))
       .orderBy(asc(eventEdition.startsAt))
       .limit(1);
-    if (!row) {
-      return null;
-    }
-    const [edition] = await withOrganizers([row]);
+    const [edition] = await withOrganizers(rows);
     return edition ?? null;
   },
 );
@@ -490,11 +484,7 @@ export const findUpcomingEditionsForMembers = cache(
       .where(and(isForMembers, or(gte(eventEdition.startsAt, now), gte(eventEdition.endsAt, now))))
       .orderBy(asc(eventEdition.startsAt))
       .limit(limit);
-    const editions = await withOrganizers(rows);
-    return editions.map((edition, index) => ({
-      ...edition,
-      audience: rows[index]?.audience === "MEMBERS" ? "MEMBERS" : "PUBLIC",
-    }));
+    return withOrganizers(rows);
   },
 );
 

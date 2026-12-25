@@ -1,3 +1,4 @@
+import { Section } from "@/app/admin/_kit/Section";
 import { approvalStatusLabel, type BudgetSummary } from "@/modules/finance";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
@@ -5,7 +6,6 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { civil } from "./format";
-import { Section } from "./Section";
 
 const APPROVAL_COLORS = {
   PENDING: "paper",

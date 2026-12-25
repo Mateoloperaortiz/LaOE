@@ -448,8 +448,9 @@ export async function listEventApprovals(params: {
   if (params.committeeId) {
     conditions.push(eq(eventApproval.committeeId, params.committeeId));
   }
-  if (params.status && (APPROVAL_STATUSES as readonly string[]).includes(params.status)) {
-    conditions.push(eq(eventApproval.status, params.status as EventApprovalRow["status"]));
+  const status = APPROVAL_STATUSES.find((value) => value === params.status);
+  if (status) {
+    conditions.push(eq(eventApproval.status, status));
   }
   const rows = await getDb()
     .select()

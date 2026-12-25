@@ -21,12 +21,11 @@ export default async function Page() {
   if (!roles.readsCapLog) redirect("/admin");
   const rows = await listEditionFollowUps();
   const [heading, intro, edicion, empalmes, estado, abierto, cerrado, vacio] = tList("T-5135");
-  const [, , , , , , volver] = tList("T-5130");
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={heading} description={intro} />
       <p className="text-sm">
-        <Link href="/admin/cap">{volver}</Link>
+        <Link href="/admin/cap">{tList("T-5130")[6]}</Link>
       </p>
       <WorkTable
         caption={heading}

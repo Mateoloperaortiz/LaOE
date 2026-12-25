@@ -5,7 +5,6 @@ import {
   type BoardDecision,
   boardApprovalLabel,
   getPeopleByIds,
-  listCommitteesByIds,
   notifyApproval,
   readBoardDecision,
   requireApprovalAuthority,
@@ -24,7 +23,7 @@ import {
   committeeBudget,
 } from "../schema";
 import { lockBudget, lockCommitteeBudget } from "./budget-lock";
-import { committeeFinanceUrl } from "./committees";
+import { committeeFinanceUrl, withCommittees } from "./committees";
 import {
   type MovementScope,
   type TransferInput,
@@ -62,12 +61,6 @@ export function proposalTitle(p: BudgetProposal) {
   }
 }
 
-async function withCommitteeNames(rows: Approval[]) {
-  const refs = await listCommitteesByIds([...new Set(rows.map((r) => r.committeeId))]);
-  const names = new Map(refs.map((r) => [r.id, r.name]));
-  return rows.map((r) => ({ ...r, committeeName: names.get(r.committeeId) ?? "" }));
-}
-
 /** Lo que espera la decisión de la VP. Una compra retirada por el comité ya no. */
 export async function pendingFinancialApprovals() {
   const rows = await getDb()
@@ -75,7 +68,7 @@ export async function pendingFinancialApprovals() {
     .from(budgetApproval)
     .where(and(eq(budgetApproval.status, "PENDING"), isNull(budgetApproval.cancellation)))
     .orderBy(asc(budgetApproval.requestedAt), asc(budgetApproval.id));
-  return withCommitteeNames(rows);
+  return withCommittees(rows);
 }
 
 /** Las compras aprobadas que siguen apartando saldo: sin pago y sin anular. */
@@ -92,7 +85,7 @@ export async function unpaidPurchases() {
       ),
     )
     .orderBy(desc(budgetApproval.decidedAt), asc(budgetApproval.id));
-  return withCommitteeNames(rows);
+  return withCommittees(rows);
 }
 
 export async function budgetApprovalHistory(

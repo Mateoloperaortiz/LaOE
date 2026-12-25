@@ -1,3 +1,5 @@
+import { FinancialApprovals } from "@/app/admin/_kit/FinancialApprovals";
+import { Section } from "@/app/admin/_kit/Section";
 import { APPROVERS, type BudgetSummary, LATE_BUDGET_SANCTION_PERCENT } from "@/modules/finance";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
@@ -5,7 +7,6 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { FinancialApprovals } from "../../../_kit/FinancialApprovals";
 import {
   approveAction,
   closeAction,
@@ -14,7 +15,6 @@ import {
   sanctionAction,
 } from "../actions";
 import { civil } from "./format";
-import { Section } from "./Section";
 
 type Budget = BudgetSummary["budget"];
 
@@ -67,14 +67,14 @@ function StatusForm({ budget }: { budget: Budget }) {
 }
 
 export function Approvals({ summary: { budget, financialApprovals } }: { summary: BudgetSummary }) {
-  const [, , , aprobDE, aprobVP] = tList("T-2288");
+  const campos = tList("T-2288");
   const approvedOn = (key: string | null) => (key ? civil(key) : "—");
   return (
     <Section id="aprobaciones" title={tList("T-2302")[0]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2305")}</p>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-5217")}</p>
       <p className="text-sm">
-        {aprobDE}: {approvedOn(budget.studentDevelopmentApprovedOn)} · {aprobVP}:{" "}
+        {campos[3]}: {approvedOn(budget.studentDevelopmentApprovedOn)} · {campos[4]}:{" "}
         {approvedOn(budget.vpFinanceApprovedOn)}
       </p>
       <FinancialApprovals
@@ -95,13 +95,13 @@ export function Approvals({ summary: { budget, financialApprovals } }: { summary
 export function Sanction({ budget }: { budget: Budget }) {
   const aplicarSancion = tList("T-2303")[3];
   const [, , porcentaje, motivo] = tList("T-2312");
-  const [, , , , , sancionCampo, motivoSancion] = tList("T-2288");
+  const campos = tList("T-2288");
   return (
     <Section id="sancion" title={tList("T-2302")[1]}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-2306")}</p>
       <p className="text-sm">
-        {sancionCampo}: {budget.sanctionPercent} %
-        {budget.sanctionReason ? ` · ${motivoSancion}: ${budget.sanctionReason}` : ""}
+        {campos[5]}: {budget.sanctionPercent} %
+        {budget.sanctionReason ? ` · ${campos[6]}: ${budget.sanctionReason}` : ""}
       </p>
       {budget.status === "CLOSED" ? null : (
         <ActionForm action={sanctionAction} className="flex flex-wrap items-end gap-3">

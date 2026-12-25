@@ -50,6 +50,10 @@ interface MatchView {
   parlayPool: number;
 }
 
+function totalStake(rows: readonly { stake: number }[]): number {
+  return rows.reduce((sum, row) => sum + row.stake, 0);
+}
+
 async function marketsFor(occasionIds: string[]): Promise<Map<string, MarketView[]>> {
   const result = new Map<string, MarketView[]>();
   if (occasionIds.length === 0) return result;
@@ -59,27 +63,25 @@ async function marketsFor(occasionIds: string[]): Promise<Map<string, MarketView
     .from(predictionMarket)
     .where(inArray(predictionMarket.occasionId, occasionIds))
     .orderBy(asc(predictionMarket.createdAt));
+  if (markets.length === 0) return result;
   const ids = markets.map((market) => market.id);
-  const [options, picks] =
-    ids.length === 0
-      ? [[], []]
-      : await Promise.all([
-          db
-            .select()
-            .from(predictionOption)
-            .where(inArray(predictionOption.marketId, ids))
-            .orderBy(asc(predictionOption.sortOrder)),
-          db
-            .select({
-              ticketId: predictionPick.ticketId,
-              marketId: predictionPick.marketId,
-              optionId: predictionPick.optionId,
-              stake: predictionTicket.stake,
-            })
-            .from(predictionPick)
-            .innerJoin(predictionTicket, eq(predictionTicket.id, predictionPick.ticketId))
-            .where(inArray(predictionPick.marketId, ids)),
-        ]);
+  const [options, picks] = await Promise.all([
+    db
+      .select()
+      .from(predictionOption)
+      .where(inArray(predictionOption.marketId, ids))
+      .orderBy(asc(predictionOption.sortOrder)),
+    db
+      .select({
+        ticketId: predictionPick.ticketId,
+        marketId: predictionPick.marketId,
+        optionId: predictionPick.optionId,
+        stake: predictionTicket.stake,
+      })
+      .from(predictionPick)
+      .innerJoin(predictionTicket, eq(predictionTicket.id, predictionPick.ticketId))
+      .where(inArray(predictionPick.marketId, ids)),
+  ]);
   const legs = new Map<string, number>();
   for (const pick of picks) legs.set(pick.ticketId, (legs.get(pick.ticketId) ?? 0) + 1);
   const singles = picks.filter((pick) => legs.get(pick.ticketId) === 1);
@@ -93,13 +95,9 @@ async function marketsFor(occasionIds: string[]): Promise<Map<string, MarketView
       options: own.map((option) => ({
         id: option.id,
         label: option.label,
-        pool: singles
-          .filter((pick) => pick.optionId === option.id)
-          .reduce((sum, pick) => sum + pick.stake, 0),
+        pool: totalStake(singles.filter((pick) => pick.optionId === option.id)),
       })),
-      pool: singles
-        .filter((pick) => pick.marketId === market.id)
-        .reduce((sum, pick) => sum + pick.stake, 0),
+      pool: totalStake(singles.filter((pick) => pick.marketId === market.id)),
     };
     result.set(market.occasionId, [...(result.get(market.occasionId) ?? []), view]);
   }
@@ -176,9 +174,9 @@ export async function myPredictions(personId: string, now = new Date()): Promise
     if (match.startsAt <= now || !match.markets.some((market) => market.status === "OPEN"))
       continue;
     if (!(await isRegistered(match.id, personId))) continue;
-    const spent = tickets
-      .filter((ticket) => ticket.occasionId === match.id && ticket.status !== "REFUNDED")
-      .reduce((sum, ticket) => sum + ticket.stake, 0);
+    const spent = totalStake(
+      tickets.filter((ticket) => ticket.occasionId === match.id && ticket.status !== "REFUNDED"),
+    );
     upcoming.push({ ...match, spent });
   }
   const picks =
