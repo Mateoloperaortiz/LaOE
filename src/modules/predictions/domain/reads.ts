@@ -19,7 +19,7 @@ export const SETTINGS_ID = "ATHLETIC";
 const DAY_MS = 86_400_000;
 
 /** Pronostica y cobra quien registró su asistencia al partido y no se la rechazaron. */
-export async function isRegistered(occasionId: string, personId: string): Promise<boolean> {
+export async function hasCheckedIn(occasionId: string, personId: string): Promise<boolean> {
   const checkIn = await findCheckIn(occasionId, personId);
   return checkIn?.status === "PENDING" || checkIn?.status === "APPROVED";
 }
@@ -177,7 +177,7 @@ export async function myPredictions(personId: string, now = new Date()): Promise
   for (const match of allMatches) {
     const markets = match.markets.filter((market) => market.status === "OPEN");
     if (match.startsAt <= now || markets.length === 0) continue;
-    if (!(await isRegistered(match.id, personId))) continue;
+    if (!(await hasCheckedIn(match.id, personId))) continue;
     const spent = totalStake(
       tickets.filter((ticket) => ticket.occasionId === match.id && ticket.status !== "REFUNDED"),
     );

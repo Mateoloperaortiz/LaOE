@@ -17,7 +17,7 @@ import {
   predictionTicket,
 } from "../schema";
 import { PREDICTION_MARKET_STATUSES, PREDICTION_TICKET_STATUSES } from "./predictions-pure";
-import { getMatchCap, isRegistered, SETTINGS_ID } from "./reads";
+import { getMatchCap, hasCheckedIn, SETTINGS_ID } from "./reads";
 import { reasonFor, settleParlays, settleSingles } from "./settlement";
 
 // Los pronósticos del Athletic (ADR-197): quien lidera el Athletic en el semestre los administra,
@@ -357,7 +357,7 @@ async function placePrediction(
   await lockMatch(ctx, input.occasionId);
   const match = await athleticMatch(input.occasionId);
   if (match.startsAt <= now) throw new DomainError(matchStarted);
-  if (!(await isRegistered(input.occasionId, personId))) throw new DomainError(notRegistered);
+  if (!(await hasCheckedIn(input.occasionId, personId))) throw new DomainError(notRegistered);
   await assertPicks(ctx, input);
   const { id: termId } = requireFound(await getCurrentTerm());
   // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.

@@ -4,7 +4,7 @@ import { type PredictionEntryKind, recordPredictionEntry } from "@/modules/parti
 import { tList } from "@/shared/copy";
 import { predictionMarket, predictionPick, predictionTicket } from "../schema";
 import { distributePool, parlayWon } from "./pools-pure";
-import { isRegistered } from "./reads";
+import { hasCheckedIn } from "./reads";
 
 // El reparto de las bolsas (ADR-197): cada pronóstico sencillo entra a la de su pronóstico y cada
 // parley, a la de parleys de su partido. Quien llama ya tomó el candado del partido.
@@ -37,7 +37,7 @@ async function settle(
 ): Promise<void> {
   const eligible: Settling[] = [];
   for (const item of group) {
-    if (await isRegistered(item.ticket.occasionId, item.ticket.personId)) eligible.push(item);
+    if (await hasCheckedIn(item.ticket.occasionId, item.ticket.personId)) eligible.push(item);
     else refunds.push(item.ticket);
   }
   const outcome = distributePool(eligible.map(({ ticket, won }) => ({ ...ticket, won })));
