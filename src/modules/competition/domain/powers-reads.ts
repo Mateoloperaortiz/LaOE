@@ -340,9 +340,12 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
 
 type TeamPower = HubState["powers"][number];
 
-/** El rival de un equipo en cada una de esas rotaciones. */
-async function rivalsOf(teamId: string, rotationIds: string[]) {
-  if (rotationIds.length === 0) return [];
+/** El rival de un equipo en cada una de esas rotaciones, por rotación. */
+async function rivalsOf(
+  teamId: string,
+  rotationIds: string[],
+): Promise<Map<string, TeamName | undefined>> {
+  if (rotationIds.length === 0) return new Map();
   const db = getDb();
   const matchups = await db
     .select({
@@ -357,7 +360,7 @@ async function rivalsOf(teamId: string, rotationIds: string[]) {
         or(eq(competitionMatchup.teamAId, teamId), eq(competitionMatchup.teamBId, teamId)),
       ),
     );
-  if (matchups.length === 0) return [];
+  if (matchups.length === 0) return new Map();
   const rivals = matchups.map(({ rotationId, teamAId, teamBId }) => ({
     rotationId,
     id: teamAId === teamId ? teamBId : teamAId,
@@ -367,10 +370,9 @@ async function rivalsOf(teamId: string, rotationIds: string[]) {
     .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
     .from(competitionTeam)
     .where(inArray(competitionTeam.id, rivalIds));
-  return rivals.map(({ rotationId, id }) => ({
-    rotationId,
-    ...numberAndName(teams.find((item) => item.id === id)),
-  }));
+  return new Map(
+    rivals.map(({ rotationId, id }) => [rotationId, teams.find((team) => team.id === id)]),
+  );
 }
 
 /** Las tarjetas de un equipo para su hub (ADR-096): sin ids ni las anuladas. */
@@ -431,7 +433,7 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
         ? {
             rotation: use.rotation,
             base: use.base,
-            rival: numberAndName(rivals.find((item) => item.rotationId === use.rotationId)),
+            rival: numberAndName(rivals.get(use.rotationId)),
             effect: effects.get(use.id) ?? "PENDING",
           }
         : null,
