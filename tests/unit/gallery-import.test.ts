@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   albumForSource,
   galleryObjectKey,
@@ -28,7 +29,6 @@ import {
   validateGalleryImportPlan,
   validatePreparedGalleryPhoto,
 } from "../../scripts/lib/gallery-import-remote";
-import { sha256 } from "../../scripts/lib/sha256";
 import { first } from "../helpers/ghpoints";
 
 const mocks = vi.hoisted(() => ({
@@ -143,7 +143,7 @@ async function fixture(count = 1): Promise<{ plan: Preparation; entries: SourceE
     })
       .png()
       .toBuffer();
-    const hash = sha256(source);
+    const hash = sha256Hex(source);
     const webp = await sharp(source).webp().toBuffer();
     const folder = join(directory, "photos", hash);
     await mkdir(folder, { recursive: true });
@@ -161,7 +161,7 @@ async function fixture(count = 1): Promise<{ plan: Preparation; entries: SourceE
           width: 24,
           height: 16,
           byteSize: webp.length,
-          sha256: sha256(webp),
+          sha256: sha256Hex(webp),
           contentType: "image/webp",
         },
       ],
@@ -322,7 +322,7 @@ describe("inventario de Fotos", () => {
       .toBuffer();
     await writeFile(file, bytes);
     const prepared = JSON.parse(await readFile(join(folder, "prepared.json"), "utf8"));
-    prepared.variants[0].sha256 = sha256(bytes);
+    prepared.variants[0].sha256 = sha256Hex(bytes);
     prepared.variants[0].byteSize = bytes.length;
     await writeGalleryJson(join(folder, "prepared.json"), prepared);
     await expect(validatePreparedGalleryPhoto(directory, entry, "synthetic")).rejects.toThrow(
@@ -354,7 +354,7 @@ describe("inventario de Fotos", () => {
       expectedUniqueCount: 1,
       concurrency: 1,
     });
-    const photo = await readPreparedGalleryPhoto(output, sha256(image));
+    const photo = await readPreparedGalleryPhoto(output, sha256Hex(image));
     expect([photo.width, photo.height]).toEqual([20, 40]);
     const variant = first(photo.variants);
     const metadata = await sharp(await readFile(join(output, variant.path))).metadata();

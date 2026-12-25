@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { normalizeGameWord } from "../src/modules/participation/game-word.ts";
-import { sha256 } from "./lib/sha256.ts";
+import { sha256Hex } from "../src/shared/lib/sha256.ts";
 import {
   allowedWords,
   ENGINE,
@@ -62,12 +62,12 @@ const manifest = {
   answerCount: answers.length,
   flagRemapping,
   inputs: {
-    sourceManifest: sha256(sourcesText),
-    reviewedAnswers: sha256(reviewedText),
-    excludedAnswers: sha256(excludedText),
-    acceptedAdditions: sha256(additionsText),
+    sourceManifest: sha256Hex(sourcesText),
+    reviewedAnswers: sha256Hex(reviewedText),
+    excludedAnswers: sha256Hex(excludedText),
+    acceptedAdditions: sha256Hex(additionsText),
   },
-  outputs: { "allowed.json": sha256(allowedData), "answers.json": sha256(answersData) },
+  outputs: { "allowed.json": sha256Hex(allowedData), "answers.json": sha256Hex(answersData) },
   sources,
 };
 

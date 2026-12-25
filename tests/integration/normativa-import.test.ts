@@ -22,7 +22,7 @@ import { grantPermissionAs, listSessionsFor } from "@/modules/identity";
 import { changeMembershipStatus, getMemberSummary } from "@/modules/people";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { deleteObject, getObject } from "@/shared/adapters/storage";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { leaveUntilSoon, seedMember } from "../factories";
 import { sampleDocumentPdf } from "../helpers/pdf";
 import { truncateAll } from "./db";
@@ -105,7 +105,7 @@ async function fixture(kind: "ESTATUTOS" | "REGLAMENTO" = "ESTATUTOS", wrongHash
     kind,
     source: `${name}.pdf`,
     pages: 2,
-    sha256: wrongHash ? "0".repeat(64) : sha256(pdf),
+    sha256: wrongHash ? "0".repeat(64) : sha256Hex(pdf),
     units: [
       {
         key: "art-1",
@@ -149,7 +149,7 @@ async function fixture(kind: "ESTATUTOS" | "REGLAMENTO" = "ESTATUTOS", wrongHash
       title: `${kind} sintéticos del CLI`,
       version: "2040-05-08",
       audience: "MEMBERS",
-      assets: { organigrama: { path: `${name}.png`, sha256: sha256(png) } },
+      assets: { organigrama: { path: `${name}.png`, sha256: sha256Hex(png) } },
     },
     pdf,
     png,
@@ -229,7 +229,7 @@ describe("comando operativo de normativa", () => {
         status: "DRAFT",
         articleCount: 1,
         unitCount: 2,
-        sha256: sha256(input.pdf),
+        sha256: sha256Hex(input.pdf),
         uploadedById: actorId,
       });
       expect(document.contentSha256).toMatch(/^[a-f0-9]{64}$/);
@@ -246,7 +246,7 @@ describe("comando operativo de normativa", () => {
         height: 96,
         uploadedById: actorId,
       });
-      expect(sha256(await getObject(image.objectKey))).toBe(sha256(input.png));
+      expect(sha256Hex(await getObject(image.objectKey))).toBe(sha256Hex(input.png));
       expect(detail?.articles[0]?.blocks).toContainEqual({
         type: "image",
         assetId: image.id,

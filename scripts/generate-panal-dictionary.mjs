@@ -1,5 +1,5 @@
 import { normalizeGameWord } from "../src/modules/participation/game-word.ts";
-import { sha256 } from "./lib/sha256.ts";
+import { sha256Hex } from "../src/shared/lib/sha256.ts";
 import {
   allowedWords,
   ENGINE,
@@ -87,7 +87,7 @@ for (const config of versions) {
     const selected = options[0];
     if (selected) puzzles.push({ id: `${letters}-${selected.center}`, letters, ...selected });
   }
-  puzzles.sort((a, b) => sha256(version + a.id).localeCompare(sha256(version + b.id)));
+  puzzles.sort((a, b) => sha256Hex(version + a.id).localeCompare(sha256Hex(version + b.id)));
   if (puzzles.length < config.minimumPuzzles)
     throw new Error(`Catálogo insuficiente: ${puzzles.length}`);
   const data = serialize(puzzles);
@@ -98,9 +98,9 @@ for (const config of versions) {
     puzzleCount: puzzles.length,
     dictionaryWords: allowed.size,
     normalization: "NFC; ÁÉÍÓÚÜ → AEIOUU; Ñ distinta de N; 4–32 letras; flexiones permitidas",
-    sourceManifest: sha256(sourcesText),
+    sourceManifest: sha256Hex(sourcesText),
     sources,
-    outputs: { "puzzles.json": sha256(data) },
+    outputs: { "puzzles.json": sha256Hex(data) },
   };
   await publish(
     version,

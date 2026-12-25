@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import sharp, { type Metadata } from "sharp";
 import { z } from "zod";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   GALLERY_PREPARATION_VERSION,
   GalleryImportError,
@@ -24,7 +25,6 @@ import {
   sourceIndexSchema,
 } from "./gallery-import-model";
 import { isInsideFolder } from "./inside-folder";
-import { sha256 } from "./sha256";
 
 const execute = promisify(execFile);
 const MAX_SOURCE_BYTES = 128 * 1024 * 1024;
@@ -202,7 +202,7 @@ export async function readPreparedGalleryPhoto(
       throw new GalleryImportError("Una variante sale de su carpeta privada");
     }
     const bytes = await readFile(path);
-    if (bytes.length !== variant.byteSize || sha256(bytes) !== variant.sha256) {
+    if (bytes.length !== variant.byteSize || sha256Hex(bytes) !== variant.sha256) {
       throw new GalleryImportError("Una variante local no coincide con su tamaño o SHA256");
     }
   }
@@ -282,7 +282,7 @@ async function writeVariant(
     width: info.width,
     height: info.height,
     byteSize: data.length,
-    sha256: sha256(data),
+    sha256: sha256Hex(data),
     contentType: "image/webp",
   };
 }
@@ -298,7 +298,7 @@ async function preparePhoto(
   const folder = join(output, "photos", hash);
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const bytes = await readFile(join(sourceRoot, entry.relativePath));
-  if (bytes.length !== entry.byteSize || sha256(bytes) !== hash) {
+  if (bytes.length !== entry.byteSize || sha256Hex(bytes) !== hash) {
     throw new GalleryImportError("Un original ya no coincide con el SHA256 del escaneo");
   }
   const decodeFolder = join(folder, "decode");

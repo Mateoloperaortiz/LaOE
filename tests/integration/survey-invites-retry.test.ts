@@ -11,7 +11,7 @@ import {
   getSurveyInviteForActor,
 } from "@/modules/participation";
 import { occasion, occasionSurveyInvite } from "@/modules/participation/schema";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   seedCheckIn,
   seedForm,
@@ -174,7 +174,7 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
     // Nadie se queda sin aviso, nadie lo recibe dos veces, y cada enlace es el de su invitación.
     expect(notices.map((notice) => notice.personId).sort()).toEqual([...attendees].sort());
     expect(
-      notices.map((notice) => `${notice.personId}:${sha256(tokenOf(notice.url))}`).sort(),
+      notices.map((notice) => `${notice.personId}:${sha256Hex(tokenOf(notice.url))}`).sort(),
     ).toEqual(invites.map((invite) => `${invite.personId}:${invite.tokenHash}`).sort());
   });
 
@@ -193,7 +193,7 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
       tx.insert(occasionSurveyInvite).values({
         occasionId,
         personId: ana,
-        tokenHash: sha256("enlace-de-la-otra-corrida-000001"),
+        tokenHash: sha256Hex("enlace-de-la-otra-corrida-000001"),
         sentAt: new Date(),
       }),
     );

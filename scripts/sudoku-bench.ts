@@ -4,8 +4,8 @@ import {
   SUDOKU_MAX_ATTEMPTS,
 } from "../src/modules/participation/domain/sudoku-generator";
 import { SUDOKU_DIFFICULTIES } from "../src/modules/participation/sudoku-engine";
+import { sha256Hex } from "../src/shared/lib/sha256";
 import { percentile } from "./lib/percentile";
-import { sha256 } from "./lib/sha256";
 
 // Medición del generador del Sudoku (ADR-078). Las semillas salen de un contador, así dos corridas
 // miden lo mismo.
@@ -15,7 +15,7 @@ const seeds = Number(process.argv[2] ?? 2000);
 const uniquenessSamples = Number(process.argv[3] ?? 300);
 
 function seedFor(difficulty: string, index: number): string {
-  return sha256(`${difficulty}:${index}`).slice(0, 16);
+  return sha256Hex(`${difficulty}:${index}`).slice(0, 16);
 }
 
 function summary(values: number[], digits: number): string {

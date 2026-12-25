@@ -3,7 +3,7 @@ import { contractUploadExpires } from "@/domain-events/finance";
 import { archiveReviewFile } from "@/shared/adapters/review-file";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 const storage = vi.hoisted(() => ({ headObject: vi.fn(), getObject: vi.fn(), putObject: vi.fn() }));
 vi.mock("@/shared/adapters/storage", () => storage);
@@ -12,7 +12,7 @@ describe("Contratos de edición, tres PDF privados", () => {
   beforeEach(() => vi.clearAllMocks());
   it("rechaza por contenido un archivo con extensión PDF y hash correcto, sin cambiar la regla del comité", async () => {
     const bytes = Buffer.from("no es un PDF");
-    const digest = sha256(bytes);
+    const digest = sha256Hex(bytes);
     storage.headObject.mockResolvedValue({
       byteSize: bytes.length,
       contentType: "application/octet-stream",
@@ -27,7 +27,7 @@ describe("Contratos de edición, tres PDF privados", () => {
   });
   it("la validación PDF comprueba también el hash de los mismos bytes que archiva", async () => {
     const bytes = Buffer.from("%PDF-1.7\nprueba\n%%EOF");
-    const digest = sha256(bytes);
+    const digest = sha256Hex(bytes);
     storage.headObject.mockResolvedValue({
       byteSize: bytes.length,
       contentType: "application/octet-stream",

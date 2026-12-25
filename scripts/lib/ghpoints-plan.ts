@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseParams, ruleInputSchema } from "@/modules/permanence/domain/params";
 import { stripAccents } from "@/shared/lib/accents";
 import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates-pure";
-import { sha256 } from "./sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 export class GhImportError extends Error {}
 const keySchema = z.string().regex(/^[A-Za-z0-9-]{2,80}$/);
@@ -529,7 +529,7 @@ export function planGhImport(manifest: GhManifest, snapshot: GhSnapshot) {
   const summary = summarize(activities);
   const warnings = snapshot.rules.length === 0 ? ["NO_GENERAL_PERMANENCE_RULES"] : [];
   const core = { termId: term.id, activities, summary, warnings, ruleChanges };
-  const planHash = sha256(stableJson({ manifest, core }));
+  const planHash = sha256Hex(stableJson({ manifest, core }));
   return { ...core, planHash, queriedAt: snapshot.queriedAt, environment: snapshot.environment };
 }
 export type GhPlan = ReturnType<typeof planGhImport>;

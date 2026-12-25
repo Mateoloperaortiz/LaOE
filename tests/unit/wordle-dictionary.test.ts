@@ -11,7 +11,7 @@ import {
   WORDLE_ANSWERS,
   WORDLE_DICTIONARY_VERSION,
 } from "@/modules/participation/domain/wordle-dictionary";
-import { sha256 } from "../../scripts/lib/sha256";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 const data = new URL("../../src/modules/participation/data/wordle/", import.meta.url);
 describe("diccionario versionado del Wordle", () => {
@@ -97,10 +97,10 @@ describe("diccionario versionado del Wordle", () => {
     expect(sourceManifest.rlaEs.selectedLicense).toBe("MPL-1.1");
     expect(sourceManifest.frequencyWords.license).toBe("CC-BY-SA-4.0");
     for (const source of sourceManifest.files) {
-      expect(sha256(readFileSync(new URL(source.file, data))), source.file).toBe(source.sha256);
+      expect(sha256Hex(readFileSync(new URL(source.file, data))), source.file).toBe(source.sha256);
     }
     for (const [name, expected] of Object.entries(manifestV1.outputs)) {
-      expect(sha256(readFileSync(new URL(`versions/${manifestV1.version}/${name}`, data)))).toBe(
+      expect(sha256Hex(readFileSync(new URL(`versions/${manifestV1.version}/${name}`, data)))).toBe(
         expected,
       );
     }

@@ -17,6 +17,7 @@ import {
 import { listPermissionsFor } from "@/modules/identity";
 import { getMembershipRef, getPersonRecord } from "@/modules/people";
 import { headObject, putObject } from "@/shared/adapters/storage";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   GALLERY_PREPARATION_VERSION,
   GalleryImportError,
@@ -43,7 +44,6 @@ import {
   readPreparedGalleryPhoto,
   writeGalleryJson,
 } from "./gallery-import-prepare";
-import { sha256 } from "./sha256";
 
 export interface ImportGalleryOptions {
   output: string;
@@ -98,7 +98,7 @@ export function galleryTargetHash(
   ) {
     throw new GalleryImportError("El origen elegido no coincide con APP_URL del entorno cargado");
   }
-  return sha256(
+  return sha256Hex(
     JSON.stringify([
       targetOrigin,
       environment.DATABASE_URL,
@@ -346,7 +346,7 @@ async function uploadVariant(
   local: PreparedPhoto["variants"][number],
 ): Promise<void> {
   const bytes = await readFile(resolve(output, local.path));
-  if (bytes.length !== local.byteSize || sha256(bytes) !== local.sha256) {
+  if (bytes.length !== local.byteSize || sha256Hex(bytes) !== local.sha256) {
     throw new GalleryImportError("Una copia preparada cambió antes de subirla");
   }
   await putObject(key, bytes, "image/webp");
@@ -506,7 +506,7 @@ async function readPreparation(
 
 /** Abre el checkpoint del destino: cómo guardar un cambio o anotar una foto, uno detrás de otro. */
 async function openCheckpoint(path: string, targetHash: string, plan: Preparation) {
-  const planHash = sha256(JSON.stringify(plan));
+  const planHash = sha256Hex(JSON.stringify(plan));
   const previous = await optionalGalleryJson(path, progressSchema);
   if (previous && (previous.targetHash !== targetHash || previous.planHash !== planHash)) {
     throw new GalleryImportError("El checkpoint remoto pertenece a otro destino o plan");
