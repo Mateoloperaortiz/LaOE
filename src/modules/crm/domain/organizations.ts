@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText, filterBy } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -20,6 +21,7 @@ import {
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { organization, organizationContact, organizationTag } from "../schema";
 
 // Organizaciones y contactos (02-crm.md, ADR-037): empresas, unidades de EAFIT, grupos
@@ -76,6 +78,7 @@ const contactCount =
   sql<number>`(select count(*) from organization_contact oc where oc.organization_id = organization.id)`.mapWith(
     Number,
   );
+const listColumns = { ...getTableColumns(organization), contactCount };
 
 export async function organizationNames(
   ids: string[],
@@ -116,10 +119,9 @@ async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
 export async function listOrganizations(
   params: OrganizationListParams,
 ): Promise<Page<OrganizationListRow>> {
-  const kind = ORGANIZATION_KINDS.find((item) => item === params.kind);
   const where = and(
-    params.q ? ilike(organization.name, `%${params.q}%`) : undefined,
-    kind && eq(organization.kind, kind),
+    containsText(params.q, organization.name),
+    filterBy(organization.kind, params.kind),
     params.tagId
       ? sql`exists (select 1 from organization_tag ot where ot.organization_id = organization.id and ot.tag_id = ${params.tagId})`
       : undefined,
@@ -127,27 +129,16 @@ export async function listOrganizations(
   const db = getDb();
   const { rows, total } = await readPage(
     params,
-    db
-      .select({ row: organization, contactCount })
-      .from(organization)
-      .where(where)
-      .orderBy(asc(organization.name)),
+    db.select(listColumns).from(organization).where(where).orderBy(asc(organization.name)),
     db.$count(organization, where),
   );
-  const tags = await tagsFor(rows.map((item) => item.row.id));
-  return {
-    rows: rows.map((item) => ({
-      ...item.row,
-      contactCount: item.contactCount,
-      tagNames: tags.get(item.row.id) ?? [],
-    })),
-    total,
-  };
+  const tags = await tagsFor(rows.map((row) => row.id));
+  return { rows: rows.map((row) => ({ ...row, tagNames: tags.get(row.id) ?? [] })), total };
 }
 
 export async function getOrganization(id: string): Promise<OrganizationListRow | null> {
   const [row] = await getDb()
-    .select({ row: organization, contactCount })
+    .select(listColumns)
     .from(organization)
     .where(eq(organization.id, id))
     .limit(1);
@@ -155,7 +146,7 @@ export async function getOrganization(id: string): Promise<OrganizationListRow |
     return null;
   }
   const tags = await tagsFor([id]);
-  return { ...row.row, contactCount: row.contactCount, tagNames: tags.get(id) ?? [] };
+  return { ...row, tagNames: tags.get(id) ?? [] };
 }
 
 interface ContactView {
@@ -237,17 +228,10 @@ export async function listOrganizationOptions(): Promise<Array<{ id: string; nam
 }
 
 function toValues(input: OrganizationInput) {
-  return {
-    name: input.name,
-    kind: input.kind,
-    website: input.website ?? null,
-    notes: input.notes,
-  };
+  return { ...input, website: input.website ?? null };
 }
 
-function rethrowDuplicateName(error: unknown): never {
-  throw duplicateError(error, "organization_name_unique", t("T-950"), "name");
-}
+const rejectTakenName = onDuplicate("organization_name_unique", t("T-950"), "name");
 
 export async function createOrganization(
   ctx: CommandContext,
@@ -259,7 +243,7 @@ export async function createOrganization(
       .insert(organization)
       .values({ ...values, createdById: ctx.actor.personId })
       .returning({ id: organization.id })
-      .catch(rethrowDuplicateName),
+      .catch(rejectTakenName),
   );
   await ctx.audit({
     action: "organization.created",
@@ -283,7 +267,7 @@ export async function updateOrganization(
     .update(organization)
     .set(values)
     .where(eq(organization.id, id))
-    .catch(rethrowDuplicateName);
+    .catch(rejectTakenName);
   await ctx.audit({
     action: "organization.updated",
     entityType: "organization",
@@ -338,9 +322,7 @@ async function addContact(
         isPrimary: input.isPrimary,
       })
       .returning({ id: organizationContact.id })
-      .catch((error: unknown) => {
-        throw duplicateError(error, "organization_contact_unique", t("T-957"), "personId");
-      }),
+      .catch(onDuplicate("organization_contact_unique", t("T-957"), "personId")),
   );
   await ctx.audit({
     action: "organization.contact-added",
@@ -417,7 +399,7 @@ async function setOrganizationTags(
   organizationId: string,
   tagIds: string[],
 ): Promise<void> {
-  const wanted = [...new Set(tagIds)];
+  const wanted = uniqueIds(tagIds);
   await ctx.tx.delete(organizationTag).where(eq(organizationTag.organizationId, organizationId));
   if (wanted.length > 0) {
     await ctx.tx

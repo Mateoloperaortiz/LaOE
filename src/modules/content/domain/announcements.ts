@@ -1,7 +1,8 @@
-import { and, desc, eq, ilike, inArray, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { announcementPushRequested } from "@/domain-events/content";
@@ -41,19 +42,12 @@ interface AnnouncementListParams extends PageRequest {
 export async function listAnnouncements(
   params: AnnouncementListParams,
 ): Promise<Page<AnnouncementRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(announcement.title, `%${params.q}%`));
-  }
-  if (params.audience === "PUBLIC" || params.audience === "MEMBERS") {
-    conditions.push(eq(announcement.audience, params.audience));
-  }
-  if (params.publication === "DRAFT") {
-    conditions.push(isNull(announcement.publishedAt));
-  } else if (params.publication === "PUBLISHED") {
-    conditions.push(isNotNull(announcement.publishedAt));
-  }
-  const where = and(...conditions);
+  const where = and(
+    containsText(params.q, announcement.title),
+    filterBy(announcement.audience, params.audience),
+    params.publication === "DRAFT" ? isNull(announcement.publishedAt) : undefined,
+    params.publication === "PUBLISHED" ? isNotNull(announcement.publishedAt) : undefined,
+  );
   const db = getDb();
   return readPage(
     params,

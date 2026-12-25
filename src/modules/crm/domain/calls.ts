@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText, filterBy } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -15,7 +16,6 @@ import { callEntryChanged, callOpened } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import {
   createSubmission,
-  type FormView,
   getFormsByIds,
   getFormView,
   getSubmissionsByIds,
@@ -23,8 +23,9 @@ import {
 } from "@/modules/forms";
 import { getMembershipRef, getPeopleByIds, getPersonRecord } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { internalCall, internalCallEntry } from "../schema";
 import {
   CALL_SELECTIONS,
@@ -41,11 +42,6 @@ import {
 type CallRecord = typeof internalCall.$inferSelect;
 type CallEntryRecord = typeof internalCallEntry.$inferSelect;
 
-const localDateTime = z
-  .string()
-  .trim()
-  .regex(LOCAL_INPUT, { message: t("T-298") });
-
 export const callInputSchema = z
   .object({
     termId: z.string().trim().min(1),
@@ -53,8 +49,8 @@ export const callInputSchema = z
     formId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(2).max(120),
     description: z.string().max(20_000).default(""),
-    opensAt: localDateTime.transform(bogotaInputToUtc),
-    closesAt: localDateTime.transform(bogotaInputToUtc),
+    opensAt: bogotaDateTime,
+    closesAt: bogotaDateTime,
     capacity: z.coerce.number().int().min(1).max(10_000).optional(),
     selection: z.enum(CALL_SELECTIONS).default("FIRST_COME"),
     status: z.enum(CALL_STATUSES).default("DRAFT"),
@@ -86,53 +82,49 @@ const accepted =
     Number,
   );
 
-const withCounts = { row: internalCall, entries, accepted };
+const listColumns = { ...getTableColumns(internalCall), entries, accepted };
 
-async function toListRows(
-  rows: Array<{ row: CallRecord; entries: number; accepted: number }>,
-): Promise<CallListRow[]> {
-  const forms = await getFormsByIds(rows.flatMap(({ row }) => (row.formId ? [row.formId] : [])));
-  return rows.map(({ row, ...counts }) => ({
+async function withFormTitles(rows: Omit<CallListRow, "formTitle">[]): Promise<CallListRow[]> {
+  const forms = await getFormsByIds(uniqueIds(rows.map((row) => row.formId)));
+  return rows.map((row) => ({
     ...row,
-    ...counts,
     formTitle: row.formId ? (forms.get(row.formId)?.title ?? null) : null,
   }));
 }
 
 export async function listCalls(params: CallListParams): Promise<Page<CallListRow>> {
-  const status = CALL_STATUSES.find((item) => item === params.status);
   const where = and(
-    params.q ? ilike(internalCall.title, `%${params.q}%`) : undefined,
-    params.termId ? eq(internalCall.termId, params.termId) : undefined,
-    params.groupId ? eq(internalCall.groupId, params.groupId) : undefined,
-    status && eq(internalCall.status, status),
+    containsText(params.q, internalCall.title),
+    filterBy(internalCall.termId, params.termId),
+    filterBy(internalCall.groupId, params.groupId),
+    filterBy(internalCall.status, params.status),
   );
   const db = getDb();
   const { rows, total } = await readPage(
     params,
-    db.select(withCounts).from(internalCall).where(where).orderBy(desc(internalCall.opensAt)),
+    db.select(listColumns).from(internalCall).where(where).orderBy(desc(internalCall.opensAt)),
     db.$count(internalCall, where),
   );
-  return { rows: await toListRows(rows), total };
+  return { rows: await withFormTitles(rows), total };
 }
 
 export async function getCall(id: string): Promise<CallListRow | null> {
   const rows = await getDb()
-    .select(withCounts)
+    .select(listColumns)
     .from(internalCall)
     .where(eq(internalCall.id, id))
     .limit(1);
-  return (await toListRows(rows))[0] ?? null;
+  return (await withFormTitles(rows))[0] ?? null;
 }
 
 /** Convocatorias abiertas del término (Mi OE): OPEN y dentro de la ventana, las que cierran antes primero. */
 export async function listOpenCalls(termId: string, now = new Date()): Promise<CallListRow[]> {
   const rows = await getDb()
-    .select(withCounts)
+    .select(listColumns)
     .from(internalCall)
     .where(and(eq(internalCall.termId, termId), eq(internalCall.status, "OPEN")))
     .orderBy(asc(internalCall.closesAt));
-  return toListRows(rows.filter((item) => isCallOpen(item.row, now)));
+  return withFormTitles(rows.filter((item) => isCallOpen(item, now)));
 }
 
 interface CallEntryView extends CallEntryRecord {
@@ -148,9 +140,7 @@ export async function listCallEntries(callId: string): Promise<CallEntryView[]> 
     .where(eq(internalCallEntry.callId, callId))
     .orderBy(asc(internalCallEntry.createdAt));
   const people = await getPeopleByIds(rows.map((row) => row.personId));
-  const submissions = await getSubmissionsByIds(
-    rows.flatMap((row) => (row.submissionId ? [row.submissionId] : [])),
-  );
+  const submissions = await getSubmissionsByIds(uniqueIds(rows.map((row) => row.submissionId)));
   return rows.map((row) => ({
     ...row,
     fullName: people.get(row.personId)?.fullName ?? "",
@@ -163,9 +153,9 @@ export async function listCallEntries(callId: string): Promise<CallEntryView[]> 
 export async function listMyEntries(
   personId: string,
 ): Promise<Array<CallEntryRecord & { callTitle: string; groupId: string }>> {
-  const rows = await getDb()
+  return getDb()
     .select({
-      entry: internalCallEntry,
+      ...getTableColumns(internalCallEntry),
       callTitle: internalCall.title,
       groupId: internalCall.groupId,
     })
@@ -173,36 +163,25 @@ export async function listMyEntries(
     .innerJoin(internalCall, eq(internalCall.id, internalCallEntry.callId))
     .where(eq(internalCallEntry.personId, personId))
     .orderBy(desc(internalCallEntry.createdAt));
-  return rows.map((row) => ({ ...row.entry, callTitle: row.callTitle, groupId: row.groupId }));
 }
 
 function toValues(input: CallInput) {
-  return {
-    termId: input.termId,
-    groupId: input.groupId,
-    formId: input.formId ?? null,
-    title: input.title,
-    description: input.description,
-    opensAt: input.opensAt,
-    closesAt: input.closesAt,
-    capacity: input.capacity ?? null,
-    selection: input.selection,
-    status: input.status,
-  };
+  return { ...input, formId: input.formId ?? null, capacity: input.capacity ?? null };
 }
 
 export async function createCall(ctx: CommandContext, input: CallInput): Promise<{ id: string }> {
+  const values = toValues(input);
   const row = await writtenRow(
     ctx.tx
       .insert(internalCall)
-      .values({ ...toValues(input), createdById: ctx.actor.personId })
+      .values({ ...values, createdById: ctx.actor.personId })
       .returning({ id: internalCall.id }),
   );
   await ctx.audit({
     action: "call.created",
     entityType: "internal_call",
     entityId: row.id,
-    after: toValues(input),
+    after: values,
   });
   if (input.status === "OPEN") {
     await emitCallOpened(ctx, row.id, input);
@@ -349,7 +328,7 @@ function emitEntryChanged(
 
 /** Las respuestas ya validadas, o `null` si la convocatoria no tiene formulario. */
 async function answerCallForm(formId: string | null, raw: Record<string, unknown>) {
-  const form: FormView | null = formId ? await getFormView(formId) : null;
+  const form = formId ? await getFormView(formId) : null;
   if (!form) {
     return null;
   }
@@ -431,9 +410,7 @@ export async function applyToCallAs(
           decidedAt: status === "APPLIED" ? null : now,
         })
         .returning({ id: internalCallEntry.id })
-        .catch((error: unknown) => {
-          throw duplicateError(error, "internal_call_entry_unique", t("T-903"));
-        }),
+        .catch(onDuplicate("internal_call_entry_unique", t("T-903"))),
     );
     await ctx.audit({
       action: "call.applied",

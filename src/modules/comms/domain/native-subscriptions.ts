@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { pushSubscription } from "../schema";
 import {
   addDevice,
@@ -40,7 +40,7 @@ type Device = z.infer<typeof nativeDeviceSchema>;
 
 /** El valor que comparte la tabla con las vistas web es una huella. El token solo lo lee el envío. */
 function fingerprint(device: Device) {
-  return `${device.platform}:${createHash("sha256").update(device.token).digest("hex")}`;
+  return `${device.platform}:${sha256Hex(device.token)}`;
 }
 
 export async function hasNativeDevice(personId: string, sessionId: string) {

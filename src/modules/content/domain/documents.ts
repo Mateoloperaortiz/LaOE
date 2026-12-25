@@ -1,13 +1,14 @@
-import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { document, documentArticle, mediaAsset } from "../schema";
 import {
   ARTICLES_FORMAT,
@@ -18,6 +19,7 @@ import {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_MIN_BYTES,
   documentKey,
+  imageAssetIds,
   isPdfHeader,
   parseArticlesJson,
 } from "./documents-pure";
@@ -88,7 +90,7 @@ export async function confirmDocument(
     await deleteObject(input.key);
     throw new DomainError(t("T-501"), "file");
   }
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const sha256 = sha256Hex(bytes);
   const row = await writtenRow(
     ctx.tx
       .insert(document)
@@ -133,25 +135,18 @@ const articleCount = sql<number>`(
 const unitCount = sql<number>`(
   select count(*)::int from document_article da where da.document_id = document.id
 )`;
+const listColumns = { ...getTableColumns(document), articleCount, unitCount };
 
 export async function listDocuments(
   params: PageRequest & { q: string },
 ): Promise<Page<DocumentListRow>> {
   const db = getDb();
-  const where = params.q ? ilike(document.title, `%${params.q}%`) : undefined;
-  const { rows, total } = await readPage(
+  const where = containsText(params.q, document.title);
+  return readPage(
     params,
-    db
-      .select({ row: document, articleCount, unitCount })
-      .from(document)
-      .where(where)
-      .orderBy(desc(document.createdAt)),
+    db.select(listColumns).from(document).where(where).orderBy(desc(document.createdAt)),
     db.$count(document, where),
   );
-  return {
-    rows: rows.map(({ row, ...counts }) => ({ ...row, ...counts })),
-    total,
-  };
 }
 
 async function getDocument(id: string): Promise<DocumentRow | null> {
@@ -211,33 +206,25 @@ export function unpublishDocument(ctx: CommandContext, id: string): Promise<void
 
 /** Huella independiente del nombre del archivo y de los IDs internos de las filas. */
 export function documentContentChecksum(json: ArticlesJson): string {
-  return createHash("sha256")
-    .update(
-      JSON.stringify(
-        json.articles.map((unit) => ({
-          key: unit.key,
-          chapterKey: unit.chapterKey,
-          chapterTitle: unit.chapterTitle,
-          unitType: unit.unitType,
-          number: unit.number,
-          title: unit.title,
-          pages: unit.pages,
-          blocks: unit.blocks,
-          body: unit.body,
-        })),
-      ),
-    )
-    .digest("hex");
+  return sha256Hex(
+    JSON.stringify(
+      json.articles.map((unit) => ({
+        key: unit.key,
+        chapterKey: unit.chapterKey,
+        chapterTitle: unit.chapterTitle,
+        unitType: unit.unitType,
+        number: unit.number,
+        title: unit.title,
+        pages: unit.pages,
+        blocks: unit.blocks,
+        body: unit.body,
+      })),
+    ),
+  );
 }
 
 async function validateImageReferences(ctx: CommandContext, units: Pick<ArticleRow, "blocks">[]) {
-  const ids = [
-    ...new Set(
-      units.flatMap((unit) =>
-        unit.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
-      ),
-    ),
-  ];
+  const ids = imageAssetIds(units);
   if (!ids.length) return;
   const assets = await ctx.tx
     .select({ id: mediaAsset.id })
@@ -384,13 +371,11 @@ export async function getDocumentWithArticles(
   id: string,
 ): Promise<{ document: DocumentListRow; articles: ArticleRow[] } | null> {
   const [found] = await getDb()
-    .select({ row: document, articleCount, unitCount })
+    .select(listColumns)
     .from(document)
     .where(eq(document.id, id))
     .limit(1);
-  if (!found) return null;
-  const { row, ...counts } = found;
-  return { document: { ...row, ...counts }, articles: await listArticles(id) };
+  return found ? { document: found, articles: await listArticles(id) } : null;
 }
 
 export async function getPublishedDocumentWithArticles(

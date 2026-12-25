@@ -48,29 +48,35 @@ function accepted(status: number): void {
   }
 }
 
-/** Solo se memoiza una clase asegurada con éxito; las carreras POST admiten 409. */
+type RemoteCollection = "genericClass" | "genericObject";
+
+const remotePath = (collection: RemoteCollection, id: string) =>
+  `/${collection}/${encodeURIComponent(id)}`;
+
+/** Crea el recurso remoto o lo actualiza; una carrera al crearlo responde 409 y termina actualizando. */
+async function upsertRemote(
+  collection: RemoteCollection,
+  id: string,
+  body: unknown,
+  update: "PATCH" | "PUT",
+): Promise<void> {
+  const path = remotePath(collection, id);
+  const existing = await googleWalletRequest("GET", path);
+  if (existing.status === 404) {
+    const inserted = await googleWalletRequest("POST", `/${collection}`, body);
+    if (inserted.status !== 409) return accepted(inserted.status);
+  } else {
+    accepted(existing.status);
+  }
+  accepted((await googleWalletRequest(update, path, body)).status);
+}
+
+/** Solo se memoiza una clase asegurada con éxito. */
 async function ensureGoogleClass(classId: string): Promise<void> {
   if (classMemo?.id === classId) {
     return classMemo.ready;
   }
-  const ready = (async () => {
-    const path = `/genericClass/${encodeURIComponent(classId)}`;
-    const found = await googleWalletRequest("GET", path);
-    if (found.status === 404) {
-      const inserted = await googleWalletRequest(
-        "POST",
-        "/genericClass",
-        buildGoogleClass(classId),
-      );
-      if (inserted.status !== 409) {
-        accepted(inserted.status);
-        return;
-      }
-    } else {
-      accepted(found.status);
-    }
-    accepted((await googleWalletRequest("PATCH", path, buildGoogleClass(classId))).status);
-  })();
+  const ready = upsertRemote("genericClass", classId, buildGoogleClass(classId), "PATCH");
   classMemo = { id: classId, ready };
   try {
     await ready;
@@ -94,19 +100,7 @@ async function findGooglePass(tx: Tx, personId: string): Promise<GooglePass | un
   return pass;
 }
 
-const objectPath = (id: string) => `/genericObject/${encodeURIComponent(id)}`;
-
-/** Crea el objeto remoto o lo reemplaza; una carrera al crearlo responde 409 y termina en PUT. */
-async function upsertGoogleObject(id: string, object: unknown): Promise<void> {
-  const existing = await googleWalletRequest("GET", objectPath(id));
-  if (existing.status === 404) {
-    const inserted = await googleWalletRequest("POST", "/genericObject", object);
-    if (inserted.status !== 409) return accepted(inserted.status);
-  } else {
-    accepted(existing.status);
-  }
-  accepted((await googleWalletRequest("PUT", objectPath(id), object)).status);
-}
+const objectPath = (id: string) => remotePath("genericObject", id);
 
 async function markRevoked(tx: Tx, pass: GooglePass): Promise<void> {
   await tx.update(walletPass).set({ revokedAt: new Date() }).where(eq(walletPass.id, pass.id));
@@ -196,7 +190,8 @@ export async function issueGoogleSaveUrl(personId: string): Promise<string> {
       );
     }
     await ensureGoogleClass(ids.classId);
-    await upsertGoogleObject(ids.id, buildGoogleObject(data, { ...ids, appUrl: config.appUrl }));
+    const object = buildGoogleObject(data, { ...ids, appUrl: config.appUrl });
+    await upsertRemote("genericObject", ids.id, object, "PUT");
     await recordPassIssued(tx, "GOOGLE", ids.id, data);
     if (!(await resyncIfChanged(tx, data, canParticipate))) return null;
     const jwt = signSaveJwt(buildSaveClaims({ ...ids, ...config }));

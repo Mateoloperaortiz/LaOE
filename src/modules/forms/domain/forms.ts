@@ -1,24 +1,13 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  getTableColumns,
-  ilike,
-  inArray,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
 import { form, formSubmission } from "../schema";
 import {
@@ -38,11 +27,6 @@ import {
 
 type FormRecord = typeof form.$inferSelect;
 
-const localDateTime = z
-  .string()
-  .trim()
-  .regex(LOCAL_INPUT, { message: t("T-298") });
-
 export const formInputSchema = z
   .object({
     slug: z
@@ -54,8 +38,8 @@ export const formInputSchema = z
     description: z.string().max(20_000).default(""),
     audience: z.enum(["PUBLIC", "MEMBERS"]).default("PUBLIC"),
     status: z.enum(["DRAFT", "OPEN", "CLOSED"]).default("DRAFT"),
-    opensAt: localDateTime.transform(bogotaInputToUtc).optional(),
-    closesAt: localDateTime.transform(bogotaInputToUtc).optional(),
+    opensAt: bogotaDateTime.optional(),
+    closesAt: bogotaDateTime.optional(),
     maxSubmissions: z.coerce.number().int().min(1).max(100_000).optional(),
     allowMultiple: z.boolean().default(false),
     consentRequired: z.boolean().default(true),
@@ -105,17 +89,11 @@ const submissionCount =
 const listColumns = { ...getTableColumns(form), submissionCount };
 
 export async function listForms(params: FormListParams): Promise<Page<FormListRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(or(ilike(form.title, `%${params.q}%`), ilike(form.slug, `%${params.q}%`)));
-  }
-  if (params.audience === "PUBLIC" || params.audience === "MEMBERS") {
-    conditions.push(eq(form.audience, params.audience));
-  }
-  if (params.status === "DRAFT" || params.status === "OPEN" || params.status === "CLOSED") {
-    conditions.push(eq(form.status, params.status));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(
+    containsText(params.q, form.title, form.slug),
+    filterBy(form.audience, params.audience),
+    filterBy(form.status, params.status),
+  );
   const db = getDb();
   return readPage(
     params,
@@ -227,37 +205,24 @@ export async function findOpenRegistrationForm(
 
 function toValues(input: FormInput) {
   return {
-    slug: input.slug,
-    title: input.title,
-    description: input.description,
-    audience: input.audience,
-    status: input.status,
+    ...input,
     opensAt: input.opensAt ?? null,
     closesAt: input.closesAt ?? null,
     maxSubmissions: input.maxSubmissions ?? null,
-    allowMultiple: input.allowMultiple,
-    consentRequired: input.consentRequired,
-    thanks: input.thanks?.trim() ? input.thanks.trim() : null,
+    thanks: input.thanks?.trim() || null,
   };
 }
 
-async function rejectTakenSlug<Result>(write: PromiseLike<Result>): Promise<Result> {
-  try {
-    return await write;
-  } catch (error) {
-    throw duplicateError(error, "form_slug_unique", t("T-915"), "slug");
-  }
-}
+const rejectTakenSlug = onDuplicate("form_slug_unique", t("T-915"), "slug");
 
 export async function createForm(ctx: CommandContext, input: FormInput): Promise<{ id: string }> {
   const values = toValues(input);
   const row = await writtenRow(
-    rejectTakenSlug(
-      ctx.tx
-        .insert(form)
-        .values({ ...values, createdById: ctx.actor.personId })
-        .returning({ id: form.id }),
-    ),
+    ctx.tx
+      .insert(form)
+      .values({ ...values, createdById: ctx.actor.personId })
+      .returning({ id: form.id })
+      .catch(rejectTakenSlug),
   );
   await ctx.audit({
     action: "form.created",
@@ -271,7 +236,7 @@ export async function createForm(ctx: CommandContext, input: FormInput): Promise
 export async function updateForm(ctx: CommandContext, id: string, input: FormInput): Promise<void> {
   const before = await requireRow(ctx.tx.select().from(form).where(eq(form.id, id)));
   const values = toValues(input);
-  await rejectTakenSlug(ctx.tx.update(form).set(values).where(eq(form.id, id)));
+  await ctx.tx.update(form).set(values).where(eq(form.id, id)).catch(rejectTakenSlug);
   await ctx.audit({
     action: "form.updated",
     entityType: "form",

@@ -1,4 +1,5 @@
 import type { DomainEventDefinition, EventPayload } from "@/domain-events/define";
+import { type CopyValues, fillCopy } from "@/shared/copy/format";
 import type { InteractionKind } from "../../schema";
 
 // Piezas de la línea de tiempo (02-crm.md, ADR-084). Una regla dice cómo se cuenta UN tipo de evento: su
@@ -82,15 +83,17 @@ export function rule<Definition extends DomainEventDefinition>(
   };
 }
 
-export function fill(text: string, values: Record<string, string>): string {
-  return text.replace(
-    /\{([a-zA-Zñáéíóú ]+)\}/g,
-    (match, key: string) => values[key.trim()] ?? match,
-  );
-}
-
 export function label(map: Record<string, string>, key: string): string {
   return map[key] ?? key;
+}
+
+/** El texto `index` de una lista del inventario, con sus variables puestas. */
+export function textAt(
+  texts: readonly string[] | undefined,
+  index: number,
+  values: CopyValues = {},
+): string {
+  return fillCopy(texts?.[index] ?? "", values);
 }
 
 /** El sujeto y el actor se leen igual en todos los eventos; no todos traen los tres campos. */

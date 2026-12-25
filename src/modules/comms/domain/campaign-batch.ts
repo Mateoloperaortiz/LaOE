@@ -6,6 +6,7 @@ import { listLiveConsentHolders, listMailingRefs } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { groupBy } from "@/shared/lib/group-by";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { logger } from "@/shared/log";
 import { campaign, campaignRecipient } from "../schema";
 import { type CampaignRow, lockCampaignRow, resolveAudience } from "./campaigns";
@@ -325,8 +326,8 @@ interface BatchContext {
 }
 
 async function loadBatchContext(batch: BatchItem[]): Promise<BatchContext> {
-  const personIds = [...new Set(batch.map((item) => item.personId))];
-  const campaignIds = [...new Set(batch.map((item) => item.campaignId))];
+  const personIds = uniqueIds(batch.map((item) => item.personId));
+  const campaignIds = uniqueIds(batch.map((item) => item.campaignId));
   const [committees, term, campaigns] = await Promise.all([
     loadCommitteeIndex(personIds),
     getCurrentTerm(),

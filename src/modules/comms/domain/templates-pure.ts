@@ -1,3 +1,5 @@
+import { escapeHtml } from "@/shared/copy/render";
+
 // Plantillas y correos de campaña sin I/O (ADR-038): variables por persona, un conversor propio del
 // subconjunto Markdown que admiten los correos (títulos, párrafos, negrita, cursiva, enlaces y
 // listas; el HTML crudo se escapa, como en el portal) y el envoltorio de T-207.
@@ -12,14 +14,6 @@ export function renderTemplate(text: string, values: TemplateValues): string {
   return text.replace(/\{([a-zA-Zñáéíóú]+)\}/g, (match, key: string) =>
     key in values ? values[key as TemplateVariable] : match,
   );
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
 
 const SAFE_URL = /^(https?:\/\/|mailto:|\/)/i;

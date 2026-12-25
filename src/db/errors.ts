@@ -46,6 +46,13 @@ export function duplicateError(
   return isUniqueViolation(error, constraint) ? new DomainError(message, field) : error;
 }
 
+/** El `catch` de una escritura que puede chocar con el índice único `constraint` (`duplicateError`). */
+export function onDuplicate(constraint: string, message: string, field?: string) {
+  return (error: unknown): never => {
+    throw duplicateError(error, constraint, message, field);
+  };
+}
+
 export function isCheckViolation(error: unknown, constraint?: string): boolean {
   const pgError = findPgError(error);
   return (

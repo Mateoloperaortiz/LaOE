@@ -162,5 +162,6 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/permanence/components/TeamParticipations.tsx": [0, 0, 0, 1],
   "src/modules/permanence/domain/team-areas.ts": [1, 0, 0, 0],
   "src/modules/predictions/domain/predictions.ts": [2, 0, 0, 0],
+  "src/modules/identity/admin.ts": [0, 0, 0, 1],
   "src/app/admin/inventario/_ui/InventoryFrame.tsx": [0, 0, 0, 2],
 };

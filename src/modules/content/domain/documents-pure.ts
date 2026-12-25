@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 
 // Reglas puras de la normativa (ADR-034): el PDF firmado como objeto propio del bucket y los
 // artículos como JSON del extractor (`scripts/normativa-extract.py`, formato `oe-normativa/1`).
@@ -71,6 +72,15 @@ const documentBlockSchema = z.discriminatedUnion("type", [
 ]);
 
 export type DocumentBlock = z.infer<typeof documentBlockSchema>;
+
+/** Los medios que muestran los bloques de imagen, sin repetir. */
+export function imageAssetIds(units: { blocks: DocumentBlock[] }[]): string[] {
+  return uniqueIds(
+    units.flatMap((unit) =>
+      unit.blocks.map((block) => (block.type === "image" ? block.assetId : undefined)),
+    ),
+  );
+}
 
 /** Única derivación del cuerpo buscable: texto, relaciones de tabla y descripción de imagen. */
 export function blocksText(blocks: DocumentBlock[]): string {

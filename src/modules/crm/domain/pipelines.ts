@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, ilike, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { card, pipeline, pipelineStage } from "../schema";
@@ -50,6 +51,7 @@ const openCards =
   sql<number>`(select count(*) from card c where c.pipeline_id = pipeline.id and c.closed_at is null)`.mapWith(
     Number,
   );
+const listColumns = { ...getTableColumns(pipeline), openCards };
 
 /** Ids de los pipelines de admisión activos: `/unirse` busca con ellos la convocatoria abierta. */
 export async function listAdmissionPipelineIds(): Promise<string[]> {
@@ -72,41 +74,39 @@ export async function listPipelineOptions(): Promise<
 }
 
 export async function listPipelines(params: PipelineListParams): Promise<Page<PipelineListRow>> {
-  const kind = PIPELINE_KINDS.find((item) => item === params.kind);
   const where = and(
-    params.q ? ilike(pipeline.name, `%${params.q}%`) : undefined,
-    kind && eq(pipeline.kind, kind),
+    containsText(params.q, pipeline.name),
+    filterBy(pipeline.kind, params.kind),
     params.archived === "yes" || params.archived === "no"
       ? eq(pipeline.isArchived, params.archived === "yes")
       : undefined,
   );
   const db = getDb();
-  const { rows, total } = await readPage(
+  return readPage(
     params,
     db
-      .select({ row: pipeline, openCards })
+      .select(listColumns)
       .from(pipeline)
       .where(where)
       .orderBy(asc(pipeline.isArchived), desc(pipeline.updatedAt)),
     db.$count(pipeline, where),
   );
-  return {
-    rows: rows.map((item) => ({ ...item.row, openCards: item.openCards })),
-    total,
-  };
 }
 
 export async function getPipeline(id: string): Promise<PipelineListRow | null> {
   const [row] = await getDb()
-    .select({ row: pipeline, openCards })
+    .select(listColumns)
     .from(pipeline)
     .where(eq(pipeline.id, id))
     .limit(1);
-  return row ? { ...row.row, openCards: row.openCards } : null;
+  return row ?? null;
 }
 
-export async function listStages(pipelineId: string): Promise<StageRecord[]> {
-  return getDb()
+export async function listStages(
+  pipelineId: string,
+  exec: Executor = getDb(),
+): Promise<StageRecord[]> {
+  return exec
     .select()
     .from(pipelineStage)
     .where(eq(pipelineStage.pipelineId, pipelineId))
@@ -288,11 +288,7 @@ async function moveStage(
   scope: PipelineScope,
 ): Promise<void> {
   const stage = await requireStage(ctx, stageId, scope);
-  const stages = await ctx.tx
-    .select()
-    .from(pipelineStage)
-    .where(eq(pipelineStage.pipelineId, stage.pipelineId))
-    .orderBy(asc(pipelineStage.sortOrder), asc(pipelineStage.createdAt));
+  const stages = await listStages(stage.pipelineId, ctx.tx);
   const index = stages.findIndex((item) => item.id === stageId);
   const target = direction === "up" ? index - 1 : index + 1;
   const neighbour = stages[target];

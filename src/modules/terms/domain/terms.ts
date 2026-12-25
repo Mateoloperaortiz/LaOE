@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, gte, ilike, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -38,7 +39,7 @@ interface TermListParams extends PageRequest {
 }
 
 export async function listTerms(params: TermListParams): Promise<Page<TermRow>> {
-  const where = params.q ? ilike(term.code, `%${params.q}%`) : undefined;
+  const where = containsText(params.q, term.code);
   const db = getDb();
   return readPage(
     params,
@@ -101,15 +102,7 @@ export function conventionalTermDates(code: string): { startsOn: string; endsOn:
 }
 
 function toValues(input: TermInput) {
-  return {
-    code: input.code,
-    semester: semesterFromCode(input.code),
-    startsOn: input.startsOn,
-    endsOn: input.endsOn,
-    requiredOrdinaryAssemblies: input.requiredOrdinaryAssemblies,
-    permanenceGeneralNominal: input.permanenceGeneralNominal,
-    permanenceCommitteeNominal: input.permanenceCommitteeNominal,
-  };
+  return { ...input, semester: semesterFromCode(input.code) };
 }
 
 /**
@@ -144,6 +137,8 @@ async function assertNoOverlap(tx: Tx, input: TermInput, ownId: string | null): 
   }
 }
 
+const rejectTakenCode = onDuplicate("term_code_unique", t("T-293"), "code");
+
 export async function createTerm(ctx: CommandContext, input: TermInput): Promise<{ id: string }> {
   await lockTermCalendar(ctx.tx);
   await assertNoOverlap(ctx.tx, input, null);
@@ -152,23 +147,21 @@ export async function createTerm(ctx: CommandContext, input: TermInput): Promise
     .from(pointSeparationPolicy)
     .where(eq(pointSeparationPolicy.id, "GH_GAMER"));
   if (!policy) throw new Error("Falta la frontera de separación de GH Points y Juegos");
-  try {
-    const row = await writtenRow(
-      ctx.tx
-        .insert(term)
-        .values({ ...toValues(input), gamePointsSeparated: input.code >= policy.firstTermCode })
-        .returning({ id: term.id }),
-    );
-    await ctx.audit({
-      action: "term.created",
-      entityType: "term",
-      entityId: row.id,
-      after: toValues(input),
-    });
-    return row;
-  } catch (error) {
-    throw duplicateError(error, "term_code_unique", t("T-293"), "code");
-  }
+  const values = toValues(input);
+  const row = await writtenRow(
+    ctx.tx
+      .insert(term)
+      .values({ ...values, gamePointsSeparated: input.code >= policy.firstTermCode })
+      .returning({ id: term.id })
+      .catch(rejectTakenCode),
+  );
+  await ctx.audit({
+    action: "term.created",
+    entityType: "term",
+    entityId: row.id,
+    after: values,
+  });
+  return row;
 }
 
 export async function updateTerm(ctx: CommandContext, id: string, input: TermInput): Promise<void> {
@@ -176,11 +169,7 @@ export async function updateTerm(ctx: CommandContext, id: string, input: TermInp
   const before = await requireRow(ctx.tx.select().from(term).where(eq(term.id, id)));
   await assertNoOverlap(ctx.tx, input, id);
   const values = toValues(input);
-  try {
-    await ctx.tx.update(term).set(values).where(eq(term.id, id));
-  } catch (error) {
-    throw duplicateError(error, "term_code_unique", t("T-293"), "code");
-  }
+  await ctx.tx.update(term).set(values).where(eq(term.id, id)).catch(rejectTakenCode);
   await ctx.audit({
     action: "term.updated",
     entityType: "term",

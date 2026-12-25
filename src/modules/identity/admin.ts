@@ -1,12 +1,14 @@
 import { runCommand } from "@/db/tx";
 import { listCommitteesForSelection } from "@/modules/people";
+import { optionsOf } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import {
   getPermission,
   grantPermission,
   listPermissions,
+  PERMISSION_CODES,
   type PermissionInput,
   type PermissionRow,
   permissionInputSchema,
@@ -14,14 +16,9 @@ import {
 } from "./domain/permissions";
 
 const [plural, singular] = tList("T-263");
-const [admin, leader, board] = tList("T-289");
+const codeLabels = tLabels("T-289", PERMISSION_CODES);
+const codeOptions = optionsOf(PERMISSION_CODES, codeLabels);
 const [grantedAt, grantedBy] = tList("T-295");
-
-const codeLabels: Record<PermissionRow["code"], string> = {
-  ADMIN: admin,
-  COMMITTEE_LEADER: leader,
-  BOARD: board,
-};
 
 async function fields(): Promise<FieldDefinition[]> {
   const committees = await listCommitteesForSelection();
@@ -32,11 +29,7 @@ async function fields(): Promise<FieldDefinition[]> {
       label: t("T-270"),
       type: "select",
       required: true,
-      options: [
-        { value: "ADMIN", label: admin },
-        { value: "COMMITTEE_LEADER", label: leader },
-        { value: "BOARD", label: board },
-      ],
+      options: codeOptions,
     },
     {
       name: "committeeId",
@@ -69,22 +62,12 @@ export const permissionsResource: ResourceDefinition<PermissionRow, PermissionIn
     {
       key: "code",
       label: t("T-270"),
-      options: [
-        { value: "ADMIN", label: admin },
-        { value: "COMMITTEE_LEADER", label: leader },
-        { value: "BOARD", label: board },
-      ],
+      options: codeOptions,
     },
   ],
   schema: permissionInputSchema,
   fields,
-  list: (params) =>
-    listPermissions({
-      q: params.q,
-      code: params.filters.code,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) => listPermissions({ ...params, code: filters.code }),
   get: getPermission,
   toFormValues: (row) => ({
     email: row.personEmail,

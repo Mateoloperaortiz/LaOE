@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
@@ -29,23 +29,10 @@ export const opportunityInputSchema = z.object({
 
 export type OpportunityInput = z.infer<typeof opportunityInputSchema>;
 
-type OpportunityRecord = typeof opportunity.$inferSelect;
-
-export interface OpportunityRow extends OpportunityRecord {
-  organizationName: string;
-}
+export type OpportunityRow = typeof opportunity.$inferSelect & { organizationName: string };
 
 function toValues(input: OpportunityInput) {
-  return {
-    organizationId: input.organizationId,
-    kind: input.kind,
-    audience: input.audience,
-    title: input.title,
-    description: input.description,
-    url: input.url ?? null,
-    closesOn: input.closesOn ?? null,
-    status: input.status,
-  };
+  return { ...input, url: input.url ?? null, closesOn: input.closesOn ?? null };
 }
 
 async function requireOrganization(ctx: CommandContext, organizationId: string): Promise<void> {
@@ -101,29 +88,26 @@ export async function updateOpportunity(
   });
 }
 
+const listColumns = { ...getTableColumns(opportunity), organizationName: organization.name };
+
 function rowsQuery() {
   return getDb()
-    .select({ opportunity, organizationName: organization.name })
+    .select(listColumns)
     .from(opportunity)
     .innerJoin(organization, eq(organization.id, opportunity.organizationId));
 }
 
-function flatten(rows: { opportunity: OpportunityRecord; organizationName: string }[]) {
-  return rows.map((row) => ({ ...row.opportunity, organizationName: row.organizationName }));
-}
-
 export async function listOpportunities(params: PageRequest): Promise<Page<OpportunityRow>> {
-  const { rows, total } = await readPage(
+  return readPage(
     params,
     rowsQuery().orderBy(desc(opportunity.createdAt), asc(opportunity.id)),
     getDb().$count(opportunity),
   );
-  return { rows: flatten(rows), total };
 }
 
 export async function getOpportunity(id: string): Promise<OpportunityRow | null> {
-  const rows = await rowsQuery().where(eq(opportunity.id, id));
-  return flatten(rows)[0] ?? null;
+  const [row] = await rowsQuery().where(eq(opportunity.id, id));
+  return row ?? null;
 }
 
 /**
@@ -136,7 +120,7 @@ export async function listOpenOpportunitiesFor(
 ): Promise<OpportunityRow[]> {
   const audiences: OpportunityAudience[] =
     access === "ALUMNI" ? ["ALUMNI", "BOTH"] : ["MEMBERS", "BOTH"];
-  const rows = await rowsQuery()
+  return rowsQuery()
     .where(
       and(
         eq(opportunity.status, "PUBLISHED"),
@@ -145,5 +129,4 @@ export async function listOpenOpportunitiesFor(
       ),
     )
     .orderBy(asc(opportunity.closesOn), desc(opportunity.createdAt), asc(opportunity.id));
-  return flatten(rows);
 }

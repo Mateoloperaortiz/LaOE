@@ -30,6 +30,7 @@ import {
 import { deleteObject, presignRead } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { creativeApproval } from "../schema";
 import {
   canReadMentoredPiece,
@@ -301,17 +302,11 @@ export async function listCreativeApprovals(filter: CreativeFilter, now = new Da
     .where(filterCondition(filter))
     .orderBy(desc(creativeApproval.requestedAt), desc(creativeApproval.id));
   const [committees, editions, people] = await Promise.all([
-    listCommitteesByIds([
-      ...new Set(rows.flatMap((row) => (row.committeeId ? [row.committeeId] : []))),
-    ]),
-    listEditionRefs([...new Set(rows.flatMap((row) => (row.editionId ? [row.editionId] : [])))]),
-    getPeopleByIds([
-      ...new Set(
-        rows
-          .flatMap((row) => [row.requestedById, row.decidedById, row.publishedById])
-          .filter((id) => id !== null),
-      ),
-    ]),
+    listCommitteesByIds(uniqueIds(rows.map((row) => row.committeeId))),
+    listEditionRefs(uniqueIds(rows.map((row) => row.editionId))),
+    getPeopleByIds(
+      uniqueIds(rows.flatMap((row) => [row.requestedById, row.decidedById, row.publishedById])),
+    ),
   ]);
   const names = new Map(committees.map((c) => [c.id, c.name]));
   const originNames = new Map(

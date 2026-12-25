@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { requestCreated, requestDecided, requestWithdrawn } from "@/domain-events/crm";
@@ -33,6 +34,7 @@ import { ensureNextTerm, getCurrentTerm, type TermRow } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { addBusinessDays, formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { request } from "../schema";
 import {
   EXCUSE_BUSINESS_DAYS,
@@ -134,10 +136,9 @@ async function describe(row: RequestRecord): Promise<string> {
 }
 
 async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
-  const people = await getPeopleByIds([
-    ...rows.map((row) => row.personId),
-    ...rows.flatMap((row) => (row.decidedById ? [row.decidedById] : [])),
-  ]);
+  const people = await getPeopleByIds(
+    uniqueIds(rows.flatMap((row) => [row.personId, row.decidedById])),
+  );
   return Promise.all(
     rows.map(async (row) => ({
       ...row,
@@ -160,12 +161,10 @@ interface RequestListParams extends PageRequest {
 }
 
 export async function listRequests(params: RequestListParams): Promise<Page<RequestView>> {
-  const status = REQUEST_STATUSES.find((item) => item === params.status);
-  const kind = REQUEST_KINDS.find((item) => item === params.kind);
   const where = and(
-    status && eq(request.status, status),
-    kind && eq(request.kind, kind),
-    params.personId ? eq(request.personId, params.personId) : undefined,
+    filterBy(request.status, params.status),
+    filterBy(request.kind, params.kind),
+    filterBy(request.personId, params.personId),
   );
   const db = getDb();
   const { rows, total } = await readPage(

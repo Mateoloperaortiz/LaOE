@@ -15,12 +15,14 @@ import {
   markApplicant,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { card, pipeline, pipelineStage } from "../schema";
 import { addNote, addOrganizationNote } from "./interactions";
 import { organizationNames } from "./organizations";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
+import { listStages } from "./pipelines";
 import { closedAtForStage } from "./pipelines-pure";
 import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
@@ -30,11 +32,6 @@ import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
 type CardRecord = typeof card.$inferSelect;
 
-const localDateTime = z
-  .string()
-  .trim()
-  .regex(LOCAL_INPUT, { message: t("T-298") });
-
 export const cardInputSchema = z
   .object({
     personId: z.string().trim().min(1).optional(),
@@ -42,7 +39,7 @@ export const cardInputSchema = z
     editionId: z.string().trim().min(1).optional(),
     title: z.string().trim().max(160).optional(),
     ownerId: z.string().trim().min(1).optional(),
-    dueAt: localDateTime.transform(bogotaInputToUtc).optional(),
+    dueAt: bogotaDateTime.optional(),
   })
   .refine((input) => Boolean(input.personId) !== Boolean(input.organizationId), {
     path: ["personId"],
@@ -54,7 +51,7 @@ type CardInput = z.infer<typeof cardInputSchema>;
 export const cardUpdateSchema = z.object({
   title: z.string().trim().min(1).max(160),
   ownerId: z.string().trim().min(1).optional(),
-  dueAt: localDateTime.transform(bogotaInputToUtc).optional(),
+  dueAt: bogotaDateTime.optional(),
   amount: z.coerce.number().min(0).max(999_999_999_999).optional(),
   counterpart: z.string().trim().max(2000).optional(),
 });
@@ -105,19 +102,16 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
   }
   const db = getDb();
   const [people, organizations, pipelines, stages, editions] = await Promise.all([
-    getPeopleByIds([
-      ...rows.flatMap((row) => (row.personId ? [row.personId] : [])),
-      ...rows.flatMap((row) => (row.ownerId ? [row.ownerId] : [])),
-    ]),
-    organizationNames(rows.flatMap((row) => (row.organizationId ? [row.organizationId] : []))),
+    getPeopleByIds(uniqueIds(rows.flatMap((row) => [row.personId, row.ownerId]))),
+    organizationNames(uniqueIds(rows.map((row) => row.organizationId))),
     db
       .select()
       .from(pipeline)
-      .where(inArray(pipeline.id, [...new Set(rows.map((row) => row.pipelineId))])),
+      .where(inArray(pipeline.id, uniqueIds(rows.map((row) => row.pipelineId)))),
     db
       .select()
       .from(pipelineStage)
-      .where(inArray(pipelineStage.id, [...new Set(rows.map((row) => row.stageId))])),
+      .where(inArray(pipelineStage.id, uniqueIds(rows.map((row) => row.stageId)))),
     rows.some((row) => row.editionId) ? listEditionOptions() : Promise.resolve([]),
   ]);
   const pipelineById = new Map(pipelines.map((row) => [row.id, row]));
@@ -143,11 +137,7 @@ async function decorate(rows: CardRecord[]): Promise<CardView[]> {
 /** El tablero completo: etapas en orden con sus tarjetas, las abiertas primero por antigüedad. */
 export async function getBoard(pipelineId: string): Promise<BoardColumn[]> {
   const [stages, rows] = await Promise.all([
-    getDb()
-      .select()
-      .from(pipelineStage)
-      .where(eq(pipelineStage.pipelineId, pipelineId))
-      .orderBy(asc(pipelineStage.sortOrder), asc(pipelineStage.createdAt)),
+    listStages(pipelineId),
     getDb()
       .select()
       .from(card)
@@ -236,11 +226,7 @@ async function firstStage(
   ctx: CommandContext,
   pipelineId: string,
 ): Promise<typeof pipelineStage.$inferSelect> {
-  const stages = await ctx.tx
-    .select()
-    .from(pipelineStage)
-    .where(eq(pipelineStage.pipelineId, pipelineId))
-    .orderBy(asc(pipelineStage.sortOrder), asc(pipelineStage.createdAt));
+  const stages = await listStages(pipelineId, ctx.tx);
   const chosen = stages.find(isOpenStage) ?? stages[0];
   if (!chosen) {
     throw new DomainError(t("T-032"));

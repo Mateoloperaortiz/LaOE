@@ -1,9 +1,10 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
@@ -206,9 +207,7 @@ export async function confirmUpload(
         status: "PENDING",
       })
       .returning({ id: mediaAsset.id })
-      .catch((error: unknown) => {
-        throw duplicateError(error, "media_asset_object_key_unique", t("T-363"), "file");
-      }),
+      .catch(onDuplicate("media_asset_object_key_unique", t("T-363"), "file")),
   );
   await ctx.audit({
     action: "media.uploaded",
@@ -237,14 +236,10 @@ interface MediaListParams extends PageRequest {
 }
 
 export async function listMedia(params: MediaListParams): Promise<Page<MediaRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(mediaAsset.originalFilename, `%${params.q}%`));
-  }
-  if (params.status === "PENDING" || params.status === "READY" || params.status === "FAILED") {
-    conditions.push(eq(mediaAsset.status, params.status));
-  }
-  const where = and(...conditions);
+  const where = and(
+    containsText(params.q, mediaAsset.originalFilename),
+    filterBy(mediaAsset.status, params.status),
+  );
   const db = getDb();
   return readPage(
     params,

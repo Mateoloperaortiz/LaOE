@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { duplicateError } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
 import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { recognitionGranted } from "@/domain-events/crm";
@@ -17,6 +17,7 @@ import {
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { interaction, recognition } from "../schema";
 
 // Reconocimientos (ADR-031, ADR-036): el destacado del mes que nombra el líder desde su tabla. Con
@@ -125,6 +126,31 @@ function recognitionTitle(input: RecognitionInput, personName: string, monthLabe
   }
 }
 
+/** Lo publica en la cartelera del comité; sin consentimiento o sin comité no hay noticia. */
+async function publishToCommittee(
+  ctx: CommandContext,
+  input: RecognitionInput,
+  context: RecognitionContext,
+  title: string,
+  mes: string,
+): Promise<string | null> {
+  if (!context.publish || !input.committeeId) {
+    return null;
+  }
+  const { id } = await createAnnouncement(ctx, {
+    title,
+    body:
+      input.kind === "MEMBER_OF_MONTH"
+        ? t("T-784", { comité: context.committeeName, nombre: context.personName, mes })
+        : title,
+    audience: "MEMBERS",
+    pinned: false,
+    committeeId: input.committeeId,
+  });
+  await publishAnnouncement(ctx, id);
+  return id;
+}
+
 async function grantRecognition(
   ctx: CommandContext,
   input: RecognitionInput,
@@ -134,26 +160,12 @@ async function grantRecognition(
   // llama que está en periodo de prueba o con los derechos suspendidos.
   await assertInRoster(ctx, input);
   await assertBenefitsAvailable(ctx.tx, input.personId, input.termId);
-  const isMemberOfMonth = input.kind === "MEMBER_OF_MONTH";
   const mes = monthName(input.month ?? null);
   const title = recognitionTitle(input, context.personName, mes);
   if (!title) {
     throw new DomainError(t("T-260"), "title");
   }
-  let announcementId: string | null = null;
-  if (context.publish && input.committeeId) {
-    const created = await createAnnouncement(ctx, {
-      title,
-      body: isMemberOfMonth
-        ? t("T-784", { comité: context.committeeName, nombre: context.personName, mes })
-        : title,
-      audience: "MEMBERS",
-      pinned: false,
-      committeeId: input.committeeId,
-    });
-    await publishAnnouncement(ctx, created.id);
-    announcementId = created.id;
-  }
+  const announcementId = await publishToCommittee(ctx, input, context, title, mes);
   const row = await writtenRow(
     ctx.tx
       .insert(recognition)
@@ -169,14 +181,13 @@ async function grantRecognition(
         grantedById: ctx.actor.personId,
       })
       .returning({ id: recognition.id })
-      .catch((error: unknown) => {
-        throw duplicateError(
-          error,
+      .catch(
+        onDuplicate(
           "recognition_month_unique",
           t("T-780", { comité: context.committeeName, mes }),
           "month",
-        );
-      }),
+        ),
+      ),
   );
   await ctx.audit({
     action: "recognition.granted",
@@ -195,7 +206,8 @@ async function grantRecognition(
     actorId: ctx.actor.personId,
     refType: "recognition",
     refId: row.id,
-    summary: isMemberOfMonth ? t("T-833", { mes, comité: context.committeeName }) : title,
+    summary:
+      input.kind === "MEMBER_OF_MONTH" ? t("T-833", { mes, comité: context.committeeName }) : title,
     metadata: { event: recognitionGranted.type, recognitionId: row.id, announcementId },
   });
   // Publicado: comms manda T-192 a los miembros del comité (ADR-038).
@@ -278,7 +290,7 @@ export async function listRecognitionsByPeople(
   personIds: string[],
   termId: string,
 ): Promise<Map<string, RecognitionView[]>> {
-  const ids = [...new Set(personIds)];
+  const ids = uniqueIds(personIds);
   if (ids.length === 0) {
     return new Map();
   }
