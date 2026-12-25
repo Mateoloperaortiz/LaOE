@@ -11,9 +11,6 @@ import type { SurveyFormState } from "./state";
 // Responder la encuesta de una ocasión (ADR-038): solo el asistente invitado, una vez y dentro de
 // la ventana; la respuesta se guarda sin persona.
 
-const TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
-const INVITE_ID = /^[a-z0-9]{8,64}$/;
-
 export async function answerSurveyAction(
   _previous: SurveyFormState,
   formData: FormData,
@@ -23,9 +20,6 @@ export async function answerSurveyAction(
   const token = formRaw(formData, "token");
   const back = inviteId ? `/app/encuestas/${inviteId}` : `/app/encuesta/${token}`;
   const actor = await requireMemberActor(back);
-  if (inviteId ? !INVITE_ID.test(inviteId) : !TOKEN.test(token)) {
-    return { done: false, state: "NOT_FOUND", errors: {}, values: {} };
-  }
   const key = inviteId ? { inviteId } : token;
   const invite = await getSurveyInviteForActor(actor.personId, key);
   if (invite.state !== "OPEN") {

@@ -9,6 +9,7 @@ import { canParticipate, getMembershipRef } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { roundTo2, type SurveySummary, summarizeAnswers } from "./surveys-pure";
@@ -123,7 +124,6 @@ type SurveyInviteState =
     };
 
 const TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
-const INVITE_ID = /^[a-z0-9]{8,64}$/;
 
 /**
  * Cómo se llega a una invitación: por el token del enlace o, con la sesión, por su id (ADR-174). En los
@@ -137,7 +137,7 @@ export async function getSurveyInviteForActor(
   key: SurveyKey,
   now = new Date(),
 ): Promise<SurveyInviteState> {
-  const valid = typeof key === "string" ? TOKEN.test(key) : INVITE_ID.test(key.inviteId);
+  const valid = typeof key === "string" ? TOKEN.test(key) : isGeneratedId(key.inviteId);
   if (!valid || !canParticipate((await getMembershipRef(personId))?.status)) {
     return { state: "NOT_FOUND" };
   }

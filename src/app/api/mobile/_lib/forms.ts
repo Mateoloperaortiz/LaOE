@@ -1,10 +1,11 @@
 import { getEdition } from "@/modules/events";
-import { getPublicForm, HONEYPOT_FIELD, submitFormAs } from "@/modules/forms";
+import { FORM_SLUG, getPublicForm, HONEYPOT_FIELD, submitFormAs } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
 import { answerSurveyAs, getSurveyInviteForActor } from "@/modules/participation";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { type CopyCode, t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { nativeAnswers, nativeFields } from "./form-fields";
 import {
@@ -18,9 +19,6 @@ import {
 } from "./model";
 
 const surveyState = { NOT_FOUND: "T-1101", ANSWERED: "T-1099", EXPIRED: "T-1100" } as const;
-const inviteId = /^[a-z0-9]{8,64}$/;
-const surveyToken = /^[A-Za-z0-9_-]{24,64}$/;
-const formSlug = /^[a-z0-9-]{2,60}$/;
 const statuses = {
   CLOSED: "T-860",
   FULL: "T-861",
@@ -142,13 +140,7 @@ export const formCommands: Record<string, MobileCommand> = {
     path: "/app/encuestas",
     async run(actor, v) {
       if (actor.membershipStatus === "ON_LEAVE") throw new DomainError(t("T-2041"));
-      const key =
-        v.invite && inviteId.test(v.invite)
-          ? { inviteId: v.invite }
-          : v.token && surveyToken.test(v.token)
-            ? v.token
-            : null;
-      if (!key) throw new DomainError(t("T-1101"));
+      const key = v.invite && isGeneratedId(v.invite) ? { inviteId: v.invite } : (v.token ?? "");
       const invite = await getSurveyInviteForActor(actor.personId, key);
       if (invite.state !== "OPEN") throw new DomainError(t(surveyState[invite.state]));
       const result = await answerSurveyAs(
@@ -168,7 +160,7 @@ export const formCommands: Record<string, MobileCommand> = {
     path: "/f",
     async run(actor, v) {
       const slug = v.slug ?? "";
-      const form = formSlug.test(slug) ? await getPublicForm(slug) : null;
+      const form = FORM_SLUG.test(slug) ? await getPublicForm(slug) : null;
       if (!form) throw new DomainError(t("T-860"));
       const result = await submitFormAs(actor, form, {
         answers: nativeAnswers(v, form.parsedFields),
