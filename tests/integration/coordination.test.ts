@@ -23,14 +23,9 @@ import {
   weeklyScheduleConflicts,
 } from "@/modules/participation";
 import { occasion, scheduleConflict } from "@/modules/participation/schema";
-import {
-  APPOINTMENT_KINDS,
-  createBoardEventAs,
-  listLogisticsSources,
-  updateBoardEventAs,
-} from "@/modules/people";
+import { createBoardEventAs, listLogisticsSources, updateBoardEventAs } from "@/modules/people";
 import { appointment, committeeRoleAssignment } from "@/modules/people/schema";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, utcToZonedInput } from "@/shared/lib/dates-pure";
 import {
   seedAppointment,
@@ -46,6 +41,7 @@ import {
 } from "../factories";
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -57,10 +53,6 @@ const day = "2026-09-14";
 const attempts = "Las direcciones revisaron dos horarios sin acordar uno.";
 
 const hoursAfter = (at: Date, hours: number) => new Date(+at + hours * 3_600_000);
-
-/** El rechazo a quien no ejerce el cargo que decide. */
-const onlyDecidedBy = (seat: "VP_ADMIN" | "VP_GH") =>
-  t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS)[seat] });
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

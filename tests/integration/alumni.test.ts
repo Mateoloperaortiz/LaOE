@@ -2,9 +2,9 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { recordConsentAs, revokeConsentAs } from "@/modules/people";
 import { listAlumniByYear } from "@/modules/people/domain/alumni";
 import { addAppointment } from "@/modules/people/domain/appointments";
-import { recordConsent, revokeConsent } from "@/modules/people/domain/consents";
 import { person } from "@/modules/people/schema";
 import {
   seedCommittee,
@@ -66,22 +66,16 @@ describe("galería de egresados", () => {
       addAppointment(ctx, ana, { kind: "VP_GH", termId: t2024 }, { reason: "histórico" }),
     );
     for (const id of [ana, bruno, cami]) {
-      await runCommand(SYSTEM_ACTOR, (ctx) =>
-        recordConsent(ctx, id, { purpose: "MEMORIAL", source: "ADMIN" }),
-      );
+      await recordConsentAs(SYSTEM_ACTOR, id, "MEMORIAL", "ADMIN");
     }
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, ana, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-    );
+    await recordConsentAs(SYSTEM_ACTOR, ana, "DIRECTORY_PHOTO", "SELF");
     await getDb().update(person).set({ photoAssetId: "foto-ana" }).where(eq(person.id, ana));
     await getDb().update(person).set({ photoAssetId: "foto-cami" }).where(eq(person.id, cami));
     // Bruno retiró el consentimiento; una persona activa con consentimiento no es egresada todavía.
-    await runCommand(SYSTEM_ACTOR, (ctx) => revokeConsent(ctx, bruno, "MEMORIAL"));
+    await revokeConsentAs(SYSTEM_ACTOR, bruno, "MEMORIAL");
     const active = await seedPerson("activa@eafit.edu.co", { stage: "MEMBER" });
     await seedMembership(active, t2026);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, active, { purpose: "MEMORIAL", source: "SELF" }),
-    );
+    await recordConsentAs(SYSTEM_ACTOR, active, "MEMORIAL", "SELF");
 
     const years = await listAlumniByYear();
     expect(years.map((group) => group.year)).toEqual([2024]);

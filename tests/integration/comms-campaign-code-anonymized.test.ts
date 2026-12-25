@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
@@ -12,7 +12,6 @@ import {
 import { requestOtp } from "@/modules/identity";
 import { requestDeletionAs } from "@/modules/people";
 import { anonymizePerson } from "@/modules/people/domain/membership";
-import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { withTimeout } from "@/shared/lib/timeout";
 import {
@@ -24,7 +23,7 @@ import {
 } from "../helpers/campaigns";
 import { mailGate, mailInto, untilHeld, whileMailHeld } from "../helpers/comms";
 import { anonymize } from "../helpers/gh";
-import { type Held, holdCommand, waitingOn } from "../helpers/locks";
+import { freePersons, type Held, holdCommand, waitingOn } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -171,20 +170,7 @@ describe("el correo de una campaña y el del código de ingreso mientras la pers
     let free: string[] = [];
     try {
       await waitForHeldMail(sending);
-      // Las filas que otra transacción puede tomar ahora mismo: las retenidas no aparecen.
-      free = await getDb().transaction(async (tx) => {
-        const rows = await tx
-          .select({ id: person.id })
-          .from(person)
-          .where(
-            inArray(
-              person.id,
-              members.map((member) => member.id),
-            ),
-          )
-          .for("update", { skipLocked: true });
-        return rows.map((row) => row.id);
-      });
+      free = await freePersons(members.map((member) => member.id));
     } finally {
       gate.release();
       await sending;

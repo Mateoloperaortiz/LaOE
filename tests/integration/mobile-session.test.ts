@@ -16,6 +16,7 @@ import {
   seedTerm,
 } from "../factories";
 import { seedMemberWithConsent } from "../factories/consented-member";
+import { jsonRequest } from "../helpers/json-request";
 import { truncateAll } from "./db";
 
 // Se sustituye solo la tienda HTTP de Next. El dominio comprueba la contraseña, abre la sesión en
@@ -34,16 +35,8 @@ const email = "prueba.nativa@example.org";
 const password = "credencial sintética 24";
 const API = "http://localhost/api/mobile";
 
-function jsonRequest(path: string, body: object, headers: Record<string, string> = {}) {
-  return new Request(`${API}/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify(body),
-  });
-}
-
 function post(body: object, headers?: Record<string, string>) {
-  return POST(jsonRequest("session", body, headers));
+  return POST(jsonRequest(`${API}/session`, body, headers));
 }
 
 describe("sesión del cliente nativo", () => {
@@ -110,7 +103,7 @@ describe("sesión del cliente nativo", () => {
       { personId: person, kind },
     );
     const sendGrant = (method: string, extra: Record<string, string> = {}) =>
-      grantRequest(jsonRequest("activation", { method, token, ...extra }));
+      grantRequest(jsonRequest(`${API}/activation`, { method, token, ...extra }));
     const inspection = await sendGrant("inspect");
     expect(inspection.headers.get("cache-control")).toContain("no-store");
     expect(await inspection.json()).toEqual({ kind, name: expect.any(String) });
@@ -131,7 +124,7 @@ describe("sesión del cliente nativo", () => {
     await post(login);
     const current = jar.get("oe_sesion");
     const apply = (id: string, values: Record<string, string>) =>
-      command(jsonRequest("action", { id, values }));
+      command(jsonRequest(`${API}/action`, { id, values }));
     const choices = {
       pushAnnouncements: "true",
       pushPoints: "false",

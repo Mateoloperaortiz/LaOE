@@ -11,7 +11,7 @@ import {
 } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { getConfig, setConfig } from "@/modules/system";
-import { type MailTransport, QuotaExceededError } from "@/shared/adapters/mail";
+import { QuotaExceededError } from "@/shared/adapters/mail";
 import { formatDateTime } from "@/shared/lib/dates";
 import { seedSentEmails } from "../factories";
 import {
@@ -20,6 +20,7 @@ import {
   seedRecipients,
   setPerMinute,
 } from "../helpers/campaigns";
+import { type MailAccept, mailInto } from "../helpers/comms";
 import { truncateAll } from "./db";
 
 // El cupo del día del correo se cuenta por el día del proveedor (ADR-121): Resend lo reinicia a la
@@ -43,29 +44,15 @@ const LAST_MINUTE = new Date("2031-03-10T23:59:00.000Z");
 /** Las 7:00 p. m. del 10 en Colombia: empieza el día 11 del proveedor. */
 const NEXT_PROVIDER_DAY = new Date("2031-03-11T00:00:00.000Z");
 
-/** Qué hace el proveedor con cada correo, en orden de llegada: lo acepta o lo rechaza. */
-type Accept = (call: number) => void;
-
-/** Cuántos correos le llegaron a cada transporte de pruebas, también los que rechazó. */
-const calls: Record<"resend" | "ses", number> = { resend: 0, ses: 0 };
-
-function fakeTransport(name: "resend" | "ses", accept: Accept = () => {}): MailTransport {
-  return {
-    name,
-    async send() {
-      calls[name] += 1;
-      accept(calls[name]);
-      return { id: `${name}_${calls[name]}` };
-    },
-  };
-}
-
-/** Resend solo, que es por donde salen hoy las campañas, o con SES de desbordamiento. */
-function useTransports(options: { overflow: boolean; resend?: Accept }): void {
-  setMailTransportsForTests({
-    primary: fakeTransport("resend", options.resend),
-    overflow: options.overflow ? fakeTransport("ses") : null,
-  });
+/**
+ * Resend solo, que es por donde salen hoy las campañas, o con SES de desbordamiento. Devuelve los dos,
+ * para contar lo que le llegó a cada uno.
+ */
+function useTransports(options: { overflow: boolean; resend?: MailAccept }) {
+  const resend = mailInto([], options.resend);
+  const ses = mailInto([], null, "ses");
+  setMailTransportsForTests({ primary: resend, overflow: options.overflow ? ses : null });
+  return { resend, ses };
 }
 
 /** Una campaña a todas las personas de la prueba, programada para esa hora. */
@@ -94,8 +81,6 @@ async function acceptedInProviderDay(from: Date, to: Date): Promise<number> {
 beforeEach(async () => {
   await truncateAll();
   await setPerMinute(10);
-  calls.resend = 0;
-  calls.ses = 0;
   useTransports({ overflow: false });
 });
 afterAll(async () => {
@@ -129,7 +114,7 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
     const [{ id: ana }] = await seedRecipients(1);
     // El desbordamiento a SES está apagado en todos los entornos y si vuelve es la decisión abierta 52:
     // esto no la adelanta, solo fija que el día que mira es el mismo del lote y de la pantalla.
-    useTransports({ overflow: true });
+    const { resend, ses } = useTransports({ overflow: true });
     await seedSentEmails(ana, DAILY_LIMIT, { provider: "resend", sentAt: EVENING });
     const mail = { personId: ana, to: "ana@eafit.edu.co", subject: "Hola", text: "x" };
 
@@ -138,7 +123,7 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
       provider: "ses",
     });
     expect(await sendTransactionalEmail(mail, LAST_MINUTE)).toMatchObject({ provider: "ses" });
-    expect(calls).toEqual({ resend: 0, ses: 2 });
+    expect([resend.calls, ses.calls]).toEqual([0, 2]);
 
     // Con el día nuevo del proveedor vuelve al primario.
     expect(await sendTransactionalEmail(mail, NEXT_PROVIDER_DAY)).toMatchObject({
@@ -174,12 +159,13 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
     await seedRecipients(3);
     const id = await seedCampaign(EVENING);
     let exhausted = true;
-    useTransports({
+    const { resend } = useTransports({
       overflow: false,
-      resend: (call) => {
+      resend: (_mail, call) => {
         if (call > 1 && exhausted) {
           throw new QuotaExceededError("daily_quota_exceeded: se acabó el cupo de hoy", "DAILY");
         }
+        return `resend_${call}`;
       },
     });
 
@@ -195,7 +181,7 @@ describe("el cupo del día del correo es el del día del proveedor, que va en UT
     exhausted = false;
     expect(await runCampaignTick(PAST_LOCAL_MIDNIGHT)).toEqual({ started: 0, sent: 0 });
     expect(await runCampaignTick(LAST_MINUTE)).toEqual({ started: 0, sent: 0 });
-    expect(calls.resend).toBe(2);
+    expect(resend.calls).toBe(2);
 
     expect(await runCampaignTick(NEXT_PROVIDER_DAY)).toEqual({ started: 0, sent: 2 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 3, failedCount: 0 });

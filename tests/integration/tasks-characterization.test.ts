@@ -26,6 +26,7 @@ import { t, tList } from "@/shared/copy";
 import { addBusinessDays, bogotaInputToUtc, todayKey } from "@/shared/lib/dates";
 import {
   currentTermCode,
+  leaveUntilSoon,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -34,7 +35,6 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { dateIn } from "../helpers/date-in";
 import { deliver, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
@@ -117,7 +117,7 @@ async function expiredLeave(email = "vencida@eafit.edu.co") {
 async function endingTerm() {
   const code = currentTermCode();
   const termId = await seedTerm(code);
-  const endsOn = dateIn(10);
+  const endsOn = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
   await db().update(term).set({ endsOn }).where(eq(term.id, termId));
   return { termId, code, next: nextTermCode(code), endsOn };
 }
@@ -151,7 +151,7 @@ async function activeMember() {
     lastName: "Solicita",
   });
   await seedCommitteeMembership(personId, await seedCommittee("a3", "A3"), termId);
-  return { personId, actor: { personId, ip: null }, until: dateIn(60) };
+  return { personId, actor: { personId, ip: null }, until: leaveUntilSoon(60) };
 }
 
 beforeEach(truncateAll);
@@ -641,7 +641,7 @@ describe("abrir una tarea por motivo", () => {
   it("más solicitudes a la vez que conexiones tiene el pool, con la configuración sin leer, quedan todas con su tarea", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3", "A3");
-    const until = dateIn(60);
+    const until = leaveUntilSoon(60);
     const actors: Array<{ personId: string; ip: null }> = [];
     for (let index = 0; index < BURST; index += 1) {
       const personId = await seedMember(`pide-${index}@eafit.edu.co`);

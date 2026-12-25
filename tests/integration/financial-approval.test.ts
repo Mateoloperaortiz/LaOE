@@ -19,9 +19,8 @@ import {
   submitPrerequestAs,
   updateBudgetAs,
 } from "@/modules/finance/domain/commands";
-import { APPOINTMENT_KINDS } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import {
   seedAppointment,
   seedApprovedBudgetEvent,
@@ -31,11 +30,12 @@ import {
 } from "../factories";
 import { seedAppointee } from "../factories/appointee";
 import { openDraftBudget } from "../factories/open-budget";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-13T15:00:00Z");
-const vpOnly = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE });
+const vpOnly = onlyDecidedBy("VP_FINANCE");
 
 async function fixture() {
   const termId = await seedTerm("2026-2");

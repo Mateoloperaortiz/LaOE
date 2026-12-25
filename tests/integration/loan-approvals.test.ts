@@ -11,8 +11,8 @@ import {
   reserveAs,
   setReservationGrantAs,
 } from "@/modules/inventory";
-import { APPOINTMENT_KINDS, listLogisticsSources } from "@/modules/people";
-import { t, tLabels } from "@/shared/copy";
+import { listLogisticsSources } from "@/modules/people";
+import { t } from "@/shared/copy";
 import {
   seedApprovedBudgetEvent,
   seedCommittee,
@@ -25,6 +25,7 @@ import {
 } from "../factories";
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-16T15:00:00Z");
@@ -86,7 +87,7 @@ it("la misma autorización permite reservar solo el saldo y el rechazo no habili
   await expect(reserveAs(actor(director), confirmation)).rejects.toThrow(t("T-5192"));
   await expect(
     decideLoanApprovalAs(actor(president), loan.id, { decision: "APPROVED" }),
-  ).rejects.toThrow(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN }));
+  ).rejects.toThrow(onlyDecidedBy("VP_ADMIN"));
   await decideLoanApprovalAs(actor(vp), loan.id, { decision: "APPROVED" });
   const reservation = await reserveAs(actor(director), confirmation);
   expect(await reserveAs(actor(director), confirmation)).toEqual(reservation);

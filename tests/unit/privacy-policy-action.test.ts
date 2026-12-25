@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { savePrivacyPolicyVersionAction } from "@/app/admin/sistema/politica/actions";
 import type { Actor } from "@/modules/identity";
-import type { FormState } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
-import { formData } from "../helpers/next";
+import { EMPTY_FORM, formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -28,7 +27,6 @@ vi.mock("@/modules/system", async () => {
 vi.mock("@/shared/lib/request", () => ({ clientIp: state.ip }));
 
 const path = "/admin/sistema/politica";
-const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
 function actor(overrides: Partial<Actor> = {}): Actor {
   return {
     personId: "admin-sintetico",
@@ -47,7 +45,7 @@ function actor(overrides: Partial<Actor> = {}): Actor {
   };
 }
 function save(version: string) {
-  return savePrivacyPolicyVersionAction(initial, formData({ version }));
+  return savePrivacyPolicyVersionAction(EMPTY_FORM, formData({ version }));
 }
 
 beforeEach(() => {

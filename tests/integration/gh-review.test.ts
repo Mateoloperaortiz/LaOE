@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { APPOINTMENT_KINDS, getGhReviewRubric, saveGhReviewRubricAs } from "@/modules/people";
+import { getGhReviewRubric, saveGhReviewRubricAs } from "@/modules/people";
 import { auditLog } from "@/modules/system/schema";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { seedMember, seedPermission, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { ghActor } from "../helpers/gh";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -27,9 +28,7 @@ describe("Rúbricas de avales por cargo vigente (ADR-221)", () => {
     const holder = await ghActor();
     for (const actor of [admin, president]) {
       expect(await getGhReviewRubric(actor.personId, "SANCTION")).toBeNull();
-      await expect(saveGhReviewRubricAs(actor, created)).rejects.toThrow(
-        t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH }),
-      );
+      await expect(saveGhReviewRubricAs(actor, created)).rejects.toThrow(onlyDecidedBy("VP_GH"));
     }
     expect(await getGhReviewRubric(holder.personId, "SANCTION")).toEqual(created);
     expect(await getGhReviewRubric(holder.personId, "CANDIDACY")).toEqual({

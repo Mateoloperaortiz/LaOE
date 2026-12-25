@@ -52,22 +52,9 @@ import { putOnProbation, suspendMember } from "../helpers/gh";
 import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { auditRows } from "../helpers/records";
 import { ROSTER_HEADER, rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
+import { previousTermCode } from "../helpers/terms";
 import { db, truncateAll } from "./db";
-
-async function preview(
-  actorId: string,
-  termId: string,
-  bytes: Uint8Array,
-  filename = "roster.csv",
-) {
-  const { jobId } = await createRosterPreviewAs(
-    { personId: actorId, ip: null },
-    { filename, contentType: "text/csv", bytes, termId },
-  );
-  const result = await getRosterPreview(jobId);
-  if (!result) throw new Error("sin vista previa");
-  return result;
-}
 
 describe("importación del roster", () => {
   beforeEach(truncateAll);
@@ -81,7 +68,7 @@ describe("importación del roster", () => {
     const file = rosterCsv([
       `Una;Persona;persona@eafit.edu.co;;Derecho;A3;${currentTermCode()};Activo;General de A3`,
     ]);
-    const first = await preview(adminId, termId, file);
+    const first = await previewRoster(adminId, termId, file);
     expect(first.rows[0]).toMatchObject({
       group: "ERROR",
       errors: [expect.stringMatching(copyPattern("T-5158"))],
@@ -93,7 +80,7 @@ describe("importación del roster", () => {
       { termId, committeeId, roleCode: "GENERAL" },
     );
     await decideCandidacyAs(admin, request.id, { decision: "APPROVED" });
-    const second = await preview(adminId, termId, file);
+    const second = await previewRoster(adminId, termId, file);
     expect(second.counts.ERROR).toBe(0);
     expect((await applyRosterImportAs(admin, second.jobId)).proposals).toHaveLength(1);
   });
@@ -101,8 +88,7 @@ describe("importación del roster", () => {
   it("quien vuelve de licencia como nuevo con un cargo queda en error y las demás filas se aplican", async () => {
     const termId = await seedTerm();
     const code = currentTermCode();
-    const year = Number(code.slice(0, 4));
-    const previous = code.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
+    const previous = previousTermCode(code);
     await seedCommittee("a3");
     const adminId = await seedMember("gh.regreso@eafit.edu.co");
     const back = await seedMember("vuelve.regreso@eafit.edu.co", { entryTermCode: previous });
@@ -122,7 +108,7 @@ describe("importación del roster", () => {
       `Vuelve;De Licencia;vuelve.regreso@eafit.edu.co;;Derecho;A3;${previous};Activo;General de A3`,
       `Otra;Persona;otra.regreso@eafit.edu.co;;Derecho;A3;${code};Activo;`,
     ]);
-    const draft = await preview(adminId, termId, file);
+    const draft = await previewRoster(adminId, termId, file);
     expect(draft.rows.find((row) => row.email === "vuelve.regreso@eafit.edu.co")).toMatchObject({
       group: "ERROR",
       errors: [expect.stringMatching(copyPattern("T-5158"))],
@@ -149,7 +135,7 @@ describe("importación del roster", () => {
       ],
       header,
     );
-    const draft = await preview(adminId, termId, bytes);
+    const draft = await previewRoster(adminId, termId, bytes);
     expect(draft.rows[0]).toMatchObject({
       documentType: "TI",
       documentNumber: "00123",
@@ -168,7 +154,7 @@ describe("importación del roster", () => {
       epikId: "00045",
       birthDate: "2004-02-29",
     });
-    const update = await preview(
+    const update = await previewRoster(
       adminId,
       termId,
       rosterCsv(
@@ -189,7 +175,7 @@ describe("importación del roster", () => {
       epikId: "00045",
       birthDate: "2004-02-29",
     });
-    const conflicting = await preview(
+    const conflicting = await previewRoster(
       adminId,
       termId,
       rosterCsv(["roster.campos@eafit.edu.co;2018-1"], "CORREO;ENTRADA A LA OE"),
@@ -200,7 +186,7 @@ describe("importación del roster", () => {
     ).toBe(1);
     expect(await db().select().from(term).where(eq(term.code, "2018-1"))).toHaveLength(0);
     expect((await getPerson360(created?.id ?? ""))?.membership?.firstTermCode).toBe(code);
-    const repeat = await preview(
+    const repeat = await previewRoster(
       adminId,
       termId,
       rosterCsv(
@@ -219,7 +205,7 @@ describe("importación del roster", () => {
     const termId = await seedTerm();
     await seedCommittee("a3");
     const adminId = await seedMember("admin.politica@eafit.edu.co");
-    const draft = await preview(
+    const draft = await previewRoster(
       adminId,
       termId,
       rosterCsv(["Persona;Sintética;roster.politica@eafit.edu.co;;Derecho;A3;2024-2;Activo;"]),
@@ -250,7 +236,7 @@ describe("importación del roster", () => {
       // ADR-058: varios cargos en el mismo comité y codirección de General, que también recibe propuesta.
       "Cora;Codi;prueba.cora@eafit.edu.co;;Diseño;A3;2024-2;Activo;Codirección de General de A3, Logística de A3",
     ]);
-    const first = await preview(adminId, termId, bytes);
+    const first = await previewRoster(adminId, termId, bytes);
     expect(first.counts).toEqual({ NEW: 5, CHANGED: 0, UNCHANGED: 0, ERROR: 0 });
     expect(first.missingTerms).toEqual(["2021-2", "2023-1", "2024-2"]);
     expect(first.proposals).toEqual([
@@ -295,7 +281,7 @@ describe("importación del roster", () => {
     expect(consents?.n).toBe(0);
     expect(await auditRows("person.imported")).toHaveLength(5);
 
-    const second = await preview(adminId, termId, bytes);
+    const second = await previewRoster(adminId, termId, bytes);
     expect(second.counts).toEqual({ NEW: 0, CHANGED: 0, UNCHANGED: 5, ERROR: 0 });
     const again = await applyRosterImportAs({ personId: adminId, ip: null }, second.jobId);
     expect(again).toMatchObject({ created: 0, updated: 0, unchanged: 5 });
@@ -308,7 +294,7 @@ describe("importación del roster", () => {
     const code = currentTermCode();
     await Promise.all(["a3", "pixel"].map((slug) => seedCommittee(slug)));
     const adminId = await seedMember("admin@eafit.edu.co");
-    const base = await preview(
+    const base = await previewRoster(
       adminId,
       termId,
       rosterCsv([
@@ -318,14 +304,13 @@ describe("importación del roster", () => {
     );
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
 
-    const update = await preview(
+    const update = await previewRoster(
       adminId,
       termId,
       rosterCsv(
         ["prueba.ana@eafit.edu.co;Tesorería de A3", "prueba.nadie@eafit.edu.co;General de PIXEL"],
         "CORREO;CARGO",
       ),
-      "cargos.csv",
     );
     expect(update.updateMode).toBe(true);
     expect(update.counts).toEqual({ NEW: 0, CHANGED: 1, UNCHANGED: 0, ERROR: 1 });
@@ -341,7 +326,7 @@ describe("importación del roster", () => {
     expect(ana?.committees).toEqual(["A3 · Tesorería", "PIXEL · Miembro"]);
     expect(ana?.firstName).toBe("Ana");
 
-    const retirement = await preview(
+    const retirement = await previewRoster(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
@@ -359,7 +344,7 @@ describe("importación del roster", () => {
   async function importAnaAndJuan(termId: string, code: string) {
     await Promise.all(["a3", "pixel"].map((slug) => seedCommittee(slug)));
     const adminId = await seedMember("admin@eafit.edu.co");
-    const base = await preview(
+    const base = await previewRoster(
       adminId,
       termId,
       rosterCsv([
@@ -433,7 +418,7 @@ describe("importación del roster", () => {
   it("a quien fue expulsado y figura como activo no le cambia los comités ni lo cuenta como actualizado, y el resto del archivo se aplica", async () => {
     const { termId, code, adminId, ana, juan } = await rosterWithDeparture("EXPULSION");
 
-    const other = await preview(
+    const other = await previewRoster(
       adminId,
       termId,
       rosterCsv([
@@ -475,7 +460,7 @@ describe("importación del roster", () => {
   ] as const)("a quien %s y figura como %s y General de un comité se le propone el permiso de líder solo si el roster lo deja en ese comité", async (_left, listedAs, endReason, stays) => {
     const { termId, code, adminId, juan } = await rosterWithDeparture(endReason, "2024-2");
 
-    const next = await preview(
+    const next = await previewRoster(
       adminId,
       termId,
       rosterCsv([
@@ -605,7 +590,7 @@ describe("importación del roster", () => {
       await seedJuan(email, today, { termId, entryTermId, committeeId: a3 });
     }
 
-    const shown = await preview(
+    const shown = await previewRoster(
       adminId,
       termId,
       word === null
@@ -662,7 +647,7 @@ describe("importación del roster", () => {
         `Ana;Pérez;prueba.ana@eafit.edu.co;;${anaProgram};A3;${code};Activo;`,
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;A3;${code};Activo;`,
       ]);
-    const base = await preview(adminId, termId, rows("Derecho"));
+    const base = await previewRoster(adminId, termId, rows("Derecho"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const ana = await personOf("prueba.ana@eafit.edu.co");
     const juan = await personOf("prueba.juan@eafit.edu.co");
@@ -672,7 +657,7 @@ describe("importación del roster", () => {
       events: [expect.objectContaining({ outcome: "created" })],
     });
 
-    const other = await preview(adminId, termId, rows("Ingeniería"));
+    const other = await previewRoster(adminId, termId, rows("Ingeniería"));
     expect(other.counts).toEqual({ NEW: 0, CHANGED: 1, UNCHANGED: 1, ERROR: 0 });
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
@@ -694,7 +679,7 @@ describe("importación del roster", () => {
       stage: "APPLICANT",
       program: "Economía",
     });
-    const withoutStatus = await preview(
+    const withoutStatus = await previewRoster(
       adminId,
       termId,
       rosterCsv(
@@ -753,7 +738,7 @@ describe("importación del roster", () => {
       `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3, PIXEL;${code};Activo;`,
       `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;A3;${code};Periodo de prueba;`,
     ]);
-    const base = await preview(adminId, termId, rows);
+    const base = await previewRoster(adminId, termId, rows);
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const ana = await personOf("prueba.ana@eafit.edu.co");
     const juan = await personOf("prueba.juan@eafit.edu.co");
@@ -761,7 +746,7 @@ describe("importación del roster", () => {
     expect(before.ana.audits).toBeGreaterThan(0);
     expect(before.ana.events).toBeGreaterThan(0);
 
-    const other = await preview(adminId, termId, rows);
+    const other = await previewRoster(adminId, termId, rows);
     expect(other.counts).toEqual({ NEW: 0, CHANGED: 0, UNCHANGED: 2, ERROR: 0 });
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
@@ -779,7 +764,7 @@ describe("importación del roster", () => {
     const adminId = await seedMember("admin@eafit.edu.co");
     const row = (status: string) =>
       rosterCsv([`Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};${status};`]);
-    const base = await preview(adminId, termId, row("Activo"));
+    const base = await previewRoster(adminId, termId, row("Activo"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const ana = await personOf("prueba.ana@eafit.edu.co");
     await setProbationAs({ personId: adminId, ip: null }, ana, termId, {
@@ -790,7 +775,7 @@ describe("importación del roster", () => {
       { probation: true, reason: "La decidió GH con su motivo" },
     ]);
 
-    const other = await preview(adminId, termId, row("Periodo de prueba"));
+    const other = await previewRoster(adminId, termId, row("Periodo de prueba"));
     expect(other.rows[0]).toMatchObject({ group: "UNCHANGED", changes: [] });
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
@@ -802,7 +787,7 @@ describe("importación del roster", () => {
     });
 
     // Repetido, ya no hay nada que escribir: ni la prueba ni el motivo cambian.
-    const third = await preview(adminId, termId, row("Periodo de prueba"));
+    const third = await previewRoster(adminId, termId, row("Periodo de prueba"));
     const again = await applyRosterImportAs({ personId: adminId, ip: null }, third.jobId);
     expect(again).toMatchObject({ created: 0, updated: 0, unchanged: 1 });
     expect(await importsOf(ana, third.jobId)).toEqual({ audits: [], events: [] });
@@ -815,7 +800,7 @@ describe("importación del roster", () => {
     const termId = await seedTerm();
     const adminId = await seedMember("admin@eafit.edu.co");
     const ana = await seedMember("prueba.ana@eafit.edu.co", { program: "Derecho" });
-    const draft = await preview(
+    const draft = await previewRoster(
       adminId,
       termId,
       rosterCsv(["prueba.ana@eafit.edu.co;Derecho"], "CORREO;PREGRADO"),
@@ -867,7 +852,7 @@ describe("importación del roster", () => {
     const before = await termRow(juan, termId);
     expect(before).toEqual([{ probation: false, reason: `roster ${code}` }]);
 
-    const other = await preview(
+    const other = await previewRoster(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Periodo de prueba;`]),
@@ -897,7 +882,7 @@ describe("importación del roster", () => {
     const before = await termRow(juan, termId);
     expect(before).toEqual([{ probation: true, reason: "Quedó en prueba antes de irse" }]);
 
-    const other = await preview(
+    const other = await previewRoster(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
@@ -918,12 +903,12 @@ describe("importación del roster", () => {
     const adminId = await seedMember("admin@eafit.edu.co");
     const row = (status: string) =>
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};${status};`]);
-    const base = await preview(adminId, termId, row("Periodo de prueba"));
+    const base = await previewRoster(adminId, termId, row("Periodo de prueba"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const juan = await personOf("prueba.juan@eafit.edu.co");
     expect(await termRow(juan, termId)).toEqual([{ probation: true, reason: `roster ${code}` }]);
 
-    const retirement = await preview(adminId, termId, row("Retirado"));
+    const retirement = await previewRoster(adminId, termId, row("Retirado"));
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, retirement.jobId);
 
     expect(retirement.rows[0]).toMatchObject({ group: "CHANGED", changes: ["status"] });
@@ -935,7 +920,7 @@ describe("importación del roster", () => {
   it("quien renunció y figura como activo sí vuelve, y su fila cuenta el estado como cambio", async () => {
     const { termId, code, adminId, juan } = await rosterWithDeparture("RESIGNATION");
 
-    const other = await preview(
+    const other = await previewRoster(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`]),
@@ -960,7 +945,7 @@ describe("importación del roster", () => {
       const { adminId, ana, juan } = await importAnaAndJuan(termId, code);
       await block(juan, adminId, termId);
       const before = await statusAndCommittees(juan);
-      const second = await preview(
+      const second = await previewRoster(
         adminId,
         termId,
         rosterCsv([
@@ -1070,14 +1055,13 @@ describe("importación del roster", () => {
   it("un archivo sin ESTADO avisa de quien está de baja y no le cambia los comités ni lo reactiva", async () => {
     const { termId, adminId, ana, juan } = await rosterWithDeparture("RESIGNATION");
 
-    const committees = await preview(
+    const committees = await previewRoster(
       adminId,
       termId,
       rosterCsv(
         ["prueba.ana@eafit.edu.co;A3, PIXEL", "prueba.juan@eafit.edu.co;A3"],
         "CORREO;COMITES",
       ),
-      "comites.csv",
     );
     const applied = await applyRosterImportAs({ personId: adminId, ip: null }, committees.jobId);
 
@@ -1101,7 +1085,7 @@ describe("importación del roster", () => {
     const code = currentTermCode();
     await seedCommittee("a3");
     const adminId = await seedMember("admin@eafit.edu.co");
-    const wrong = await preview(
+    const wrong = await previewRoster(
       adminId,
       termId,
       rosterCsv([
@@ -1117,7 +1101,7 @@ describe("importación del roster", () => {
     expect(wrong.proposals).toEqual([]);
 
     // Un archivo con otra cabecera: el admin la mapea a mano.
-    const odd = await preview(
+    const odd = await previewRoster(
       adminId,
       termId,
       rosterCsv([`Cuatro;Cuatro;prueba.cuatro@eafit.edu.co;A3;${code};Activo`], "N;A;MAIL;C;E;S"),

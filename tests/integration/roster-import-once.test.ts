@@ -5,7 +5,6 @@ import { runCommand } from "@/db/tx";
 import { personImported } from "@/domain-events/people";
 import {
   applyRosterImportAs,
-  createRosterPreviewAs,
   discardRosterImportAs,
   getRosterPreview,
   type RosterColumn,
@@ -28,6 +27,7 @@ import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { db, truncateAll } from "./db";
 
 // Una importación del roster sale de la vista previa una sola vez (ADR-113) y los permisos de líder
@@ -66,12 +66,7 @@ async function previewOf(lines: string[]): Promise<{ admin: Admin; jobId: string
   const termId = await seedTerm();
   await seedCommittee("a3");
   const admin = { personId: await seedMember("admin.importa@eafit.edu.co"), ip: null };
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "roster.csv",
-    contentType: "text/csv",
-    bytes: rosterCsv(lines),
-    termId,
-  });
+  const { jobId } = await previewRoster(admin.personId, termId, rosterCsv(lines));
   return { admin, jobId };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { insertTargets, looseInserts } from "../../scripts/lib/test-suite-metrics";
-import { countByKey, expectReasonedOnce, sourceFiles } from "../helpers/ratchet";
+import { countByKey, databaseTestFiles, expectReasonedOnce, sourceFiles } from "../helpers/ratchet";
 
 // La siembra de las pruebas pasa por la fábrica de `tests/factories`, que comparten integración y
 // E2E (ADR-124). Una fila escrita a mano en una prueba puede armar un estado que ningún comando
@@ -19,7 +19,6 @@ import { countByKey, expectReasonedOnce, sourceFiles } from "../helpers/ratchet"
 
 const FACTORY_TABLES = ["person", "permission", "membership", "term"];
 const SUITES = ["tests/integration", "tests/e2e"];
-const NOT_SEEDING_DIRS = ["tests/factories/", "tests/unit/"];
 
 interface Exception {
   path: string;
@@ -355,18 +354,11 @@ const EXCEPTIONS: Exception[] = [
   },
 ];
 
-/** Todo `tests/` menos la fábrica y las unitarias: donde un insert suelto es siembra a mano. */
-function seedingSources() {
-  return sourceFiles("tests").filter(
-    ({ path }) => !NOT_SEEDING_DIRS.some((dir) => path.startsWith(dir)),
-  );
-}
-
 const named = (path: string, target: string) => `${path} › ${target}`;
 
 /** Cuántos insert sueltos de cada destino hay de verdad en cada archivo. */
 function looseInsertCounts(): Record<string, number> {
-  return countByKey(insertTargets(seedingSources()), ({ path, target }) => named(path, target));
+  return countByKey(insertTargets(databaseTestFiles()), ({ path, target }) => named(path, target));
 }
 
 describe("la siembra de las pruebas", () => {

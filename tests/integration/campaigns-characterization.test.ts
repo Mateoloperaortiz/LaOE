@@ -64,13 +64,18 @@ const minute = (n: number): Date => new Date(DUE.getTime() + n * 60_000);
 
 const delivered: Record<"primary" | "overflow", MailMessage[]> = { primary: [], overflow: [] };
 
-/** Resend de primario y SES de desbordamiento, como en ADR-023; `overflow: null` deja solo a Resend. */
-function setTransports(accept: { primary?: MailAccept; overflow?: MailAccept | null } = {}): void {
+/**
+ * Resend de primario y SES de desbordamiento, como en ADR-023; `overflow: null` deja solo a Resend.
+ * Devuelve a Resend, para contar lo que le llegó.
+ */
+function setTransports(accept: { primary?: MailAccept; overflow?: MailAccept | null } = {}) {
+  const resend = mailInto(delivered.primary, accept.primary);
   setMailTransportsForTests({
-    primary: mailInto(delivered.primary, accept.primary),
+    primary: resend,
     overflow:
       accept.overflow === null ? null : mailInto(delivered.overflow, accept.overflow, "ses"),
   });
+  return resend;
 }
 
 const emails = (roster: Recipient[]): string[] => roster.map((member) => member.email).sort();
@@ -720,11 +725,9 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
     const roster = await seedRecipients(4);
     const id = await scheduleForNight(10);
     let quota = 1;
-    let calls = 0;
-    setTransports({
+    const resend = setTransports({
       overflow: null,
       primary: (_mail, call) => {
-        calls = call;
         if (quota === 0) {
           throw new QuotaExceededError("daily_quota_exceeded: se acabó el cupo de hoy");
         }
@@ -736,7 +739,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 1 });
 
     // Uno salió, al segundo lo rechazaron por cuota y a los otros dos ya no se les intentó.
-    expect(calls).toBe(2);
+    expect(resend.calls).toBe(2);
     expect(await recipientStatuses(id)).toEqual({ SENT: 1, PENDING: 3 });
     expect(await getCampaign(id)).toMatchObject({
       status: "SENDING",
@@ -753,7 +756,7 @@ describe("el cupo del día y el margen para los correos transaccionales (ADR-115
     quota = 10;
     expect(await runCampaignTick(night(1))).toEqual({ started: 0, sent: 0 });
     expect(await runCampaignTick(night(TO_MIDNIGHT - 1))).toEqual({ started: 0, sent: 0 });
-    expect(calls).toBe(2);
+    expect(resend.calls).toBe(2);
 
     expect(await runCampaignTick(night(TO_MIDNIGHT))).toEqual({ started: 0, sent: 3 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 4, failedCount: 0 });
@@ -1201,11 +1204,9 @@ describe("el cupo cuando un lote se cae, sigue vivo o cruza la medianoche (ADR-1
     await seedRecipients(6);
     const id = await scheduleForNight(2);
     const gate = mailGate();
-    let calls = 0;
-    setTransports({
+    const resend = setTransports({
       overflow: null,
       primary: async (_mail, call) => {
-        calls = Math.max(calls, call);
         if (call === 1) {
           await gate.hold();
         }
@@ -1218,13 +1219,13 @@ describe("el cupo cuando un lote se cae, sigue vivo o cruza la medianoche (ADR-1
     // Las 00:01: otro lote recibe el rechazo y deja el corte de hoy; el de las 00:02 ya no pregunta.
     expect(await runCampaignTick(night(TO_MIDNIGHT + 1))).toEqual({ started: 0, sent: 0 });
     expect(await runCampaignTick(night(TO_MIDNIGHT + 2))).toEqual({ started: 0, sent: 0 });
-    expect(calls).toBe(2);
+    expect(resend.calls).toBe(2);
 
     // Al lote de las 23:59 le llega su rechazo. Su hora es de ayer y no pisa el corte de hoy.
     gate.release();
     expect(await yesterday).toEqual({ started: 1, sent: 0 });
     expect(await runCampaignTick(night(TO_MIDNIGHT + 3))).toEqual({ started: 0, sent: 0 });
-    expect(calls).toBe(2);
+    expect(resend.calls).toBe(2);
     expect(await recipientStatuses(id)).toEqual({ PENDING: 6 });
   });
 });
@@ -1746,11 +1747,9 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
   it("se cierra también el día en que el proveedor ya cortó por cuota, sin pedirle otro correo", async () => {
     await seedRecipients(3);
     const id = await scheduleForNight(10);
-    let calls = 0;
-    setTransports({
+    const resend = setTransports({
       overflow: null,
       primary: (_mail, call) => {
-        calls = call;
         if (call > 1) {
           throw new QuotaExceededError("daily_quota_exceeded: se acabó el cupo de hoy");
         }
@@ -1763,7 +1762,7 @@ describe("una campaña en curso que se quedó sin pendientes (ADR-116 regla 16)"
 
     expect(await runCampaignTick(night(1))).toEqual({ started: 0, sent: 0 });
 
-    expect(calls).toBe(2);
+    expect(resend.calls).toBe(2);
     expect(await getCampaign(id)).toMatchObject({
       status: "SENT",
       finishedAt: night(1),

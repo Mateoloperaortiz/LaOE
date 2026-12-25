@@ -30,6 +30,7 @@ import {
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
 import { seedOpenBudget } from "../factories/open-budget";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -274,7 +275,7 @@ describe("anular una compra", () => {
     const purchase = await f.purchase(600, "Carpas");
     await f.approve(purchase.id);
     expect((await unpaidPurchases()).map((row) => row.id)).toContain(purchase.id);
-    const vpOnly = t("T-5088", { cargo: "Vicepresidencia Financiera" });
+    const vpOnly = onlyDecidedBy("VP_FINANCE");
     for (const who of [SYSTEM_ACTOR, f.adminMember, f.president, f.finance])
       await expect(
         revokePurchaseAs(who, purchase.id, { note: "Error de digitación" }, now),

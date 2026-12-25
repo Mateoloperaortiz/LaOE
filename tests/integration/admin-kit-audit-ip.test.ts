@@ -3,12 +3,10 @@ import { rowActionAction, saveResourceAction } from "@/app/admin/_kit/actions";
 import { closeDb, getDb } from "@/db/client";
 import { permission } from "@/modules/identity/schema";
 import { tag } from "@/modules/people/schema";
-import type { FormState } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
-import { adminActor } from "../factories/actor";
 import { IP } from "../helpers/admin-session";
-import { session } from "../helpers/current-actor";
-import { kitForm, settle } from "../helpers/next";
+import { signInAdmin } from "../helpers/admin-sign-in";
+import { EMPTY_FORM, kitForm, settle } from "../helpers/next";
 import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -19,25 +17,19 @@ import { truncateAll } from "./db";
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
-const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
+const ADMIN = "admin.kit@eafit.edu.co";
 const TARGET = "destino.kit@eafit.edu.co";
-
-async function seedAdminSession(): Promise<string> {
-  const adminId = await seedMember("admin.kit@eafit.edu.co");
-  await seedMember(TARGET);
-  session.actor = adminActor(adminId);
-  return adminId;
-}
 
 describe("auditoría de lo que se escribe por el admin kit", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("conceder un permiso por el kit deja en la auditoría la IP de quien lo concedió", async () => {
-    const adminId = await seedAdminSession();
+    const adminId = await signInAdmin(ADMIN);
+    await seedMember(TARGET);
 
     const saved = saveResourceAction(
-      initial,
+      EMPTY_FORM,
       kitForm("permisos", { email: TARGET, code: "BOARD" }),
     );
 
@@ -46,13 +38,13 @@ describe("auditoría de lo que se escribe por el admin kit", () => {
   });
 
   it("editar por el kit deja en la auditoría la IP de quien editó", async () => {
-    const adminId = await seedAdminSession();
-    await settle(saveResourceAction(initial, kitForm("etiquetas", { name: "Egresados" })));
+    const adminId = await signInAdmin(ADMIN);
+    await settle(saveResourceAction(EMPTY_FORM, kitForm("etiquetas", { name: "Egresados" })));
     const [created] = await getDb().select({ id: tag.id }).from(tag);
     if (!created) throw new Error("la etiqueta no se creó");
 
     const saved = saveResourceAction(
-      initial,
+      EMPTY_FORM,
       kitForm("etiquetas", { __id: created.id, name: "Egresadas" }),
     );
 
@@ -61,9 +53,10 @@ describe("auditoría de lo que se escribe por el admin kit", () => {
   });
 
   it("revocar un permiso desde la fila deja en la auditoría la IP de quien lo revocó", async () => {
-    const adminId = await seedAdminSession();
+    const adminId = await signInAdmin(ADMIN);
+    await seedMember(TARGET);
     await settle(
-      saveResourceAction(initial, kitForm("permisos", { email: TARGET, code: "BOARD" })),
+      saveResourceAction(EMPTY_FORM, kitForm("permisos", { email: TARGET, code: "BOARD" })),
     );
     const [granted] = await getDb().select({ id: permission.id }).from(permission);
     if (!granted) throw new Error("el permiso no se concedió");

@@ -5,7 +5,6 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs } from "@/modules/crm";
 import { interaction } from "@/modules/crm/schema";
 import {
-  APPOINTMENT_KINDS,
   decideSanctionAs,
   leaveCommitteeAs,
   listSanctionsForPerson,
@@ -25,7 +24,7 @@ import {
   recomputeSnapshots,
 } from "@/modules/permanence";
 import { closeTermPoints } from "@/modules/terms";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -42,6 +41,7 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
+import { onlyDecidedBy } from "../helpers/decided-by";
 import { ghActor } from "../helpers/gh";
 import { outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
@@ -864,7 +864,7 @@ describe("las faltas por avalar", () => {
 
   it("ni ADMIN ni la dirección del comité la avalan; sin VP de GH, la avala la Presidencia", async () => {
     const pending = await recordedSanction();
-    const withoutPosition = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
+    const withoutPosition = onlyDecidedBy("VP_GH");
     const adminId = await seedPerson("admin.faltas@eafit.edu.co");
     await seedPermission(adminId, "ADMIN");
 
@@ -903,7 +903,7 @@ describe("las faltas por avalar", () => {
       } as unknown as SanctionScope),
     ).rejects.toMatchObject({ name: "DomainError", message: t("T-032") });
     await expect(recordSanctionAs(SYSTEM_ACTOR, personId, input, asGh)).rejects.toThrow(
-      t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH }),
+      onlyDecidedBy("VP_GH"),
     );
     expect(await listSanctionsForPerson(personId)).toEqual([]);
   });

@@ -3,11 +3,10 @@ import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { closeBudgetAs, createBudgetAs } from "@/modules/finance/domain/commands";
 import { tList } from "@/shared/copy";
-import { seedCommittee, seedMember } from "../factories";
-import { adminActor } from "../factories/actor";
+import { seedCommittee } from "../factories";
 import { seedOpenBudget } from "../factories/open-budget";
 import { requestExport } from "../helpers/admin-export";
-import { session } from "../helpers/current-actor";
+import { signInAdmin } from "../helpers/admin-sign-in";
 import { truncateAll } from "./db";
 
 // El CSV de presupuestos sale de la casa con el tipo y el estado de cada presupuesto escritos con
@@ -33,8 +32,7 @@ describe("el CSV de presupuestos", () => {
   afterAll(() => closeDb());
 
   it("lleva en cada fila la etiqueta de su tipo y la de su estado, y no el código", async () => {
-    const adminId = await seedMember("admin.presupuestos@eafit.edu.co");
-    session.actor = adminActor(adminId);
+    await signInAdmin("admin.presupuestos@eafit.edu.co");
     const [draftCommittee, openCommittee, closedCommittee] = await Promise.all([
       seedCommittee("borrador", "Comité Borrador"),
       seedCommittee("abierto", "Comité Abierto"),

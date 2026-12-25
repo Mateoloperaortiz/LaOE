@@ -1,6 +1,11 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: los casos son código fuente escrito como texto.
 import { describe, expect, it } from "vitest";
-import { countByKey, expectReasonedOnce, sourceFiles, type TextFile } from "../helpers/ratchet";
+import {
+  countByKey,
+  databaseTestFiles,
+  expectReasonedOnce,
+  type TextFile,
+} from "../helpers/ratchet";
 
 // Una membresía inactiva de una prueba sale de la fábrica (`seedMemberships`, que siembra la fila que
 // deja una baja y lanza si la persona no es egresada) o del comando de la baja (`endMembershipAs`).
@@ -39,8 +44,6 @@ import { countByKey, expectReasonedOnce, sourceFiles, type TextFile } from "../h
 //
 // No comparte su cuenta con `npm run audit:metrics`, y por eso el lector vive acá y no en
 // `scripts/lib/test-suite-metrics.ts`.
-
-const NOT_SCANNED_DIRS = ["tests/factories/", "tests/unit/"];
 
 interface Finding {
   path: string;
@@ -202,19 +205,12 @@ function inactiveMembershipWrites(files: TextFile[]): Finding[] {
   return found;
 }
 
-/** Los archivos de código de `tests/` menos la fábrica y las unitarias. */
-function scannedSources(): TextFile[] {
-  return sourceFiles("tests").filter(
-    ({ path }) => !NOT_SCANNED_DIRS.some((dir) => path.startsWith(dir)),
-  );
-}
-
 const sample = (text: string) => inactiveMembershipWrites([{ path: "muestra.ts", text }]);
 const writesOf = (text: string) => sample(text).map(({ write }) => write);
 
 describe("la membresía inactiva de una prueba", () => {
   it("sale de la fábrica o del comando de la baja, con su fecha de salida: fuera de la fábrica quedan solo los `update` de la lista de excepciones, ni uno más ni uno menos", () => {
-    const counts = countByKey(inactiveMembershipWrites(scannedSources()), ({ path }) => path);
+    const counts = countByKey(inactiveMembershipWrites(databaseTestFiles()), ({ path }) => path);
 
     expect(counts).toEqual(
       Object.fromEntries(EXCEPTIONS.map(({ path, writes }) => [path, writes])),
@@ -226,14 +222,12 @@ describe("la membresía inactiva de una prueba", () => {
   });
 
   it("el lector recorre las pruebas de integración, las de la E2E y sus ayudantes, y deja fuera la fábrica y las unitarias", () => {
-    const paths = scannedSources().map(({ path }) => path);
+    const paths = databaseTestFiles().map(({ path }) => path);
 
     expect(paths).toContain("tests/integration/membership-concurrency.test.ts");
     expect(paths).toContain("tests/e2e/acceso.spec.ts");
     expect(paths).toContain("tests/helpers/locks.ts");
-    expect(paths.filter((path) => NOT_SCANNED_DIRS.some((dir) => path.startsWith(dir)))).toEqual(
-      [],
-    );
+    expect(paths.filter((path) => /^tests\/(factories|unit)\//.test(path))).toEqual([]);
   });
 });
 

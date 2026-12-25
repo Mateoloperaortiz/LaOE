@@ -31,6 +31,14 @@ export function sourceFiles(dir: string, pattern: RegExp = CODE_FILE): TextFile[
   return sourcePaths(dir, pattern).map((path) => ({ path, text: readFileSync(path, "utf8") }));
 }
 
+/**
+ * Todo `tests/` menos la fábrica, que es la que siembra, y las unitarias, que no tocan la base y traen
+ * código de muestra en sus cadenas.
+ */
+export function databaseTestFiles(): TextFile[] {
+  return sourceFiles("tests").filter(({ path }) => !/^tests\/(factories|unit)\//.test(path));
+}
+
 /** Cuántas veces sale cada clave. */
 export function countByKey<T>(
   items: readonly T[],
