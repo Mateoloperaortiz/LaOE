@@ -34,13 +34,10 @@ test("un ADMIN edita y publica La OE desde el panel y el visitante la ve", async
     .first()
     .click();
   const panel = page.getByRole("dialog");
-  const body = panel.getByLabel(t("T-336"));
-  const status = panel.getByLabel(t("T-279"));
-  const originalBody = await body.inputValue();
-  const originalStatus = await status.inputValue();
-
-  await body.fill(`## Historia de prueba\n\nTexto ${stamp} escrito desde el admin.`);
-  await status.selectOption("PUBLISHED");
+  await panel
+    .getByLabel(t("T-336"))
+    .fill(`## Historia de prueba\n\nTexto ${stamp} escrito desde el admin.`);
+  await panel.getByLabel(t("T-279")).selectOption("PUBLISHED");
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
 
@@ -49,18 +46,6 @@ test("un ADMIN edita y publica La OE desde el panel y el visitante la ve", async
   await expect(page.getByText(`Texto ${stamp}`)).toBeVisible();
   await expect(page.getByRole("heading", { name: t("T-321") })).toBeVisible();
   await expectNoViolations(page);
-
-  // Deja la página como estaba.
-  await page.goto("/admin/paginas?q=la-oe");
-  await page
-    .getByRole("link", { name: t("T-252") })
-    .first()
-    .click();
-  const reopened = page.getByRole("dialog");
-  await reopened.getByLabel(t("T-336")).fill(originalBody);
-  await reopened.getByLabel(t("T-279")).selectOption(originalStatus);
-  await reopened.getByRole("button", { name: t("T-253") }).click();
-  await expect(page.getByText(t("T-259"))).toBeVisible();
 });
 
 test("un ADMIN publica y fija un anuncio y el visitante lo ve en el inicio, la cartelera y su página", async ({

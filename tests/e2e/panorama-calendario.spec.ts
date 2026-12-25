@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { CALENDAR_LAYERS } from "@/app/_lib/calendar-grid";
 import { t, tLabels, tList } from "@/shared/copy";
+import { APP_TIME_ZONE, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
 import { seedOccasion } from "../factories";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
@@ -31,9 +32,12 @@ test("el Panorama de ADMIN trae los bloques de junta, gestión humana y comunica
 
 test("el Calendario muestra lo de hoy por semana y por mes, y apaga una capa", async ({ page }) => {
   const termRow = await currentTerm();
-  await seedOccasion(termRow.id, { title: "e2e-Calendario actividad" });
+  // A las 0:00 van primero: la vista por mes solo enseña los primeros del día.
+  const startsAt = atHourIn(APP_TIME_ZONE, dateKeyIn(APP_TIME_ZONE, new Date()), 0);
+  await seedOccasion(termRow.id, { title: "e2e-Calendario actividad", startsAt });
   await seedOccasion(termRow.id, {
     title: "e2e-Calendario asamblea",
+    startsAt,
     kind: "ASSEMBLY",
     assemblyKind: "ORDINARY",
     points: 0,
@@ -49,7 +53,8 @@ test("el Calendario muestra lo de hoy por semana y por mes, y apaga una capa", a
   await page.getByRole("link", { name: monthLabel, exact: true }).click();
   await expect(page).toHaveURL(/vista=mes/);
   await expect(page.locator(".admin-calendar-day")).toHaveCount(42);
-  await expect(today.getByText(/e2e-Calendario|más/).first()).toBeVisible();
+  await expect(today.getByRole("link", { name: /e2e-Calendario actividad/ })).toBeVisible();
+  await expect(today.getByRole("link", { name: /e2e-Calendario asamblea/ })).toBeVisible();
 
   await page.getByRole("checkbox", { name: layers.ACTIVITY, exact: true }).uncheck();
   await page.getByRole("button", { name: apply, exact: true }).click();

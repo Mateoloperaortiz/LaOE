@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { setGamificationEnabledAs } from "@/modules/participation";
@@ -7,6 +7,7 @@ import { adjustPointsAs } from "@/modules/participation/domain/commands";
 import { creditGame } from "@/modules/participation/domain/ledger";
 import { membership, person } from "@/modules/people/schema";
 import { lockOpenTermPoints } from "@/modules/terms";
+import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 import { seedMember, seedWordleGame } from "../factories";
@@ -60,6 +61,12 @@ async function seedGamerHistory() {
     .innerJoin(membership, eq(membership.personId, person.id))
     .where(eq(person.email, E2E_MEMBER_EMAIL));
   if (!member) throw new Error("Falta la identidad sintética de miembro");
+  // La racha no cruza de semestre: en sus dos primeros días, el término empieza antes para que quepa.
+  const firstDay = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), -2);
+  await getDb()
+    .update(term)
+    .set({ startsOn: sql`least(${term.startsOn}, ${firstDay}::date)` })
+    .where(eq(term.id, member.termId));
   await seedGamerCredits(member.personId, member.termId, 3);
   await adjustPointsAs(
     { personId: member.personId, ip: null },

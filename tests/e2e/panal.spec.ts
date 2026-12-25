@@ -46,7 +46,9 @@ async function capture(page: Page, name: string) {
   });
 }
 
-test("biblioteca, teclado, guardado, pangrama y premio único hasta completar", async ({ page }) => {
+test("biblioteca, teclado, guardado, pangrama y un premio por meta hasta completar", async ({
+  page,
+}) => {
   await page.goto("/app/juegos");
   await expect(
     page.getByRole("link").filter({ has: page.getByRole("heading", { name: t("T-2722") }) }),

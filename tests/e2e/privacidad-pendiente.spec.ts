@@ -4,8 +4,9 @@ import { getDb } from "@/db/client";
 import { formSubmission } from "@/modules/forms/schema";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { seedConfig, seedForm } from "../factories";
+import { seedConfig, seedConsent, seedForm } from "../factories";
 import { test } from "./fixtures";
+import { memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -26,6 +27,7 @@ test.beforeEach(async () => {
 test("la política pendiente mantiene Mi OE y deshabilita nuevas autorizaciones y formularios", async ({
   page,
 }) => {
+  await seedConsent((await memberPerson()).id, "COMMUNICATIONS");
   await seedConfig("privacy.policyVersion", "pendiente");
   await page.goto("/app");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
@@ -38,7 +40,8 @@ test("la política pendiente mantiene Mi OE y deshabilita nuevas autorizaciones 
   expect(await grants.count()).toBeGreaterThan(0);
   for (const button of await grants.all()) await expect(button).toBeDisabled();
   const withdrawals = consents.getByRole("button", { name: tList("T-413")[1], exact: true });
-  for (const button of await withdrawals.all()) await expect(button).toBeEnabled();
+  await expect(withdrawals).toHaveCount(1);
+  await expect(withdrawals).toBeEnabled();
   await page.goto(`/f/${slug}`);
   await expect(page.getByText(t("T-1178"), { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: t("T-852"), exact: true })).toHaveCount(0);

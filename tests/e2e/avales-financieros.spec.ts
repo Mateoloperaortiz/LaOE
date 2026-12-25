@@ -131,31 +131,35 @@ test("el comité solicita la reasignación y los saldos cambian cuando la VP la 
   page,
   browser,
 }) => {
+  const eventOn = `${year}-12-31`;
+  test.skip(
+    E2E_CALENDAR.day === eventOn,
+    "Reasignar exige un evento futuro del mismo año: el 31 de diciembre ya no hay ninguno",
+  );
   const vp = await appointVp();
   const committeeId = await seedCommittee("teatro-finanzas", "Teatro financiero");
   const id = await openOrdinary(committeeId, vp.id, [
     { name: "Luces", assigned: 100 },
     { name: "Sonido", assigned: 25 },
   ]);
-  const eventOn = `${year}-12-31`;
-  const event = await seedApprovedBudgetEvent({
-    committeeId,
-    budgetId: id,
-    title: "Cierre teatral",
-    eventOn,
-    decidedAt: new Date(),
-  });
+  const seedBudgetEvent = (title: string, on: string) =>
+    seedApprovedBudgetEvent({
+      committeeId,
+      budgetId: id,
+      title,
+      eventOn: on,
+      decidedAt: new Date(),
+    });
+  const event = await seedBudgetEvent("Cierre teatral", eventOn);
+  await seedBudgetEvent("Función de hoy", E2E_CALENDAR.day);
   await page.goto("/admin/comites/teatro-finanzas?area=finanzas");
   const form = page
     .locator("form")
     .filter({ has: page.getByRole("heading", { name: t("T-2193"), exact: true }) });
   const [from, to, amount, reason] = tList("T-2195");
   const eventSelector = form.getByLabel(t("T-2334"), { exact: true });
-  if (E2E_CALENDAR.day === eventOn) {
-    // Al cierre del año ya no queda un evento futuro de este presupuesto por seleccionar.
-    await expect(eventSelector.locator("option")).toHaveCount(1);
-    return;
-  }
+  // La opción en blanco y el evento futuro: el de hoy ya no respalda una reasignación.
+  await expect(eventSelector.locator("option")).toHaveCount(2);
   await form.getByLabel(from, { exact: true }).selectOption({ label: "Luces" });
   await form.getByLabel(to, { exact: true }).selectOption({ label: "Sonido" });
   await form.getByLabel(amount, { exact: true }).fill("40");

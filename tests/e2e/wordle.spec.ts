@@ -6,6 +6,7 @@ import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { waitForHydration } from "./hydration";
 import { memberPerson } from "./identities";
 import { expectNoOverflow } from "./overflow";
 import { exportedOwnData } from "./own-data";
@@ -26,15 +27,33 @@ test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una 
 }) => {
   await page.goto("/app/juegos/wordle");
   const game = page.locator("#wordle");
+  let started = "";
+  await page.route(
+    "**/app/juegos/wordle",
+    async (route) => {
+      const response = await route.fetch();
+      started = await response.text();
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await game.getByRole("button", { name: t("T-1232") }).click();
   const word = game.getByRole("textbox", { name: t("T-1236") });
   await expect(word).toBeVisible();
   const saved = await savedGame();
-  expect(await page.content()).not.toContain(`"answer":"${saved.answer}"`);
+  // La partida llega al navegador por la acción que la empieza y, al recargar, con la página.
+  const reloaded = (await (await page.reload())?.text()) ?? "";
+  // Como palabra suelta: «TURBO» es una respuesta posible y el HTML de Next trae «TURBOPACK».
+  const answer = new RegExp(`(?<!\\p{L})${saved.answer}(?!\\p{L})`, "u");
+  for (const received of [started, reloaded]) {
+    expect(received).toContain(saved.id);
+    expect(received).not.toMatch(answer);
+  }
   const exported = await exportedOwnData(page);
   expect(
     exported.wordleGames.find((item: { id: string }) => item.id === saved.id),
   ).not.toHaveProperty("answer");
+  await waitForHydration(page, "#wordle input");
   await word.fill("ZZZZZ");
   await game.getByRole("button", { name: t("T-1237") }).click();
   await expect(game.getByRole("status")).toContainText(t("T-1244"));
