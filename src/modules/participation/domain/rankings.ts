@@ -173,7 +173,7 @@ interface CommitteeRates {
 async function committeeRates(
   termId: string,
   exec: Executor,
-  committees: { has(id: string): boolean },
+  population: ReadonlyMap<string, unknown>,
 ): Promise<Map<string, CommitteeRates>> {
   const rows = await exec
     .select({
@@ -192,7 +192,7 @@ async function committeeRates(
     );
   const byCommittee = new Map<string, CommitteeRates>();
   for (const row of rows) {
-    if (!committees.has(row.committeeId)) {
+    if (!population.has(row.committeeId)) {
       continue;
     }
     const bucket = byCommittee.get(row.committeeId) ?? { smoothed: [], raw: [] };
