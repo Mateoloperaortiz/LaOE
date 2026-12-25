@@ -4,6 +4,9 @@ import { bogotaHourToUtc, formatDate } from "@/shared/lib/dates";
 import { addDays } from "@/shared/lib/dates-pure";
 import { recordTrainingAction } from "./actions";
 
+const [addWorkshop, topicLabel, workshopDay, saveWorkshop, complete] = tList("T-5865");
+const [meetings, meetingDay, agreement, saveMeeting, nextMeeting, noMeetings] = tList("T-5866");
+
 type TrainingData = NonNullable<Awaited<ReturnType<typeof communicationsTrainingFor>>>;
 const localDate = (day: string) => formatDate(bogotaHourToUtc(day, 12));
 
@@ -19,17 +22,16 @@ function WorkshopForm({
   personId: string;
   topics: Topic[];
 }) {
-  const [add, topic, when, record] = tList("T-5865");
   return (
     <form
       action={recordTrainingAction}
       className="grid min-w-0 gap-3 rounded-control bg-relleno p-3"
     >
-      <h3 className="font-semibold">{add}</h3>
+      <h3 className="font-semibold">{addWorkshop}</h3>
       <input type="hidden" name="person" value={personId} />
       <input type="hidden" name="kind" value="workshop" />
       <label className="grid min-w-0 gap-1">
-        {topic}
+        {topicLabel}
         <select name="workshop" className="campo w-full min-w-0" required>
           {topics.map((row) => (
             <option key={row.number} value={row.number}>
@@ -39,7 +41,7 @@ function WorkshopForm({
         </select>
       </label>
       <label className="grid min-w-0 gap-1">
-        {when}
+        {workshopDay}
         <input
           type="date"
           className="campo w-full min-w-0"
@@ -50,20 +52,19 @@ function WorkshopForm({
         />
       </label>
       <button type="submit" className="boton-primario justify-self-start">
-        {record}
+        {saveWorkshop}
       </button>
     </form>
   );
 }
 
 function MeetingForm({ data, personId }: { data: TrainingData; personId: string }) {
-  const [, date, agreement, save] = tList("T-5866");
   return (
     <form action={recordTrainingAction} className="grid min-w-0 gap-3">
       <input type="hidden" name="person" value={personId} />
       <input type="hidden" name="kind" value="meeting" />
       <label className="grid min-w-0 gap-1">
-        {date}
+        {meetingDay}
         <input
           type="date"
           name="day"
@@ -88,24 +89,23 @@ function MeetingForm({ data, personId }: { data: TrainingData; personId: string 
         {t("T-5872")}
       </p>
       <button className="boton-secundario justify-self-start" type="submit">
-        {save}
+        {saveMeeting}
       </button>
     </form>
   );
 }
 
 function Meetings({ data, person }: { data: TrainingData; person: Participant }) {
-  const [meetings, , , , next, empty] = tList("T-5866");
   const last = person.meetings[0];
   return (
     <>
       <h3 className="font-semibold">{meetings}</h3>
       {last ? (
         <p>
-          {next} · {localDate(addDays(last.day, 14))}
+          {nextMeeting} · {localDate(addDays(last.day, 14))}
         </p>
       ) : (
-        <p>{empty}</p>
+        <p>{noMeetings}</p>
       )}
       <ul className="grid gap-2">
         {person.meetings.map((row) => (
@@ -148,7 +148,7 @@ function ParticipantDetails({
           {[person.committee && committee, person.macro && macro, person.ccm && ccm]
             .filter(Boolean)
             .join(" · ")}{" "}
-          · {remaining.length ? t("T-5864", { n: person.completed.length }) : tList("T-5865")[4]}
+          · {remaining.length ? t("T-5864", { n: person.completed.length }) : complete}
         </span>
       </summary>
       <div className="grid gap-4 pb-5">

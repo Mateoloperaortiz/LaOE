@@ -6,6 +6,10 @@ import { bogotaHourToUtc, formatDate, todayKey } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 import { editionFinanceAction } from "./actions";
 
+const [order, concept, price, reference, submit, orders, noOrders] = tList("T-6045");
+const [payDay, pay, paid] = tList("T-6046");
+const [authorize, authorizedOn, record, missing, open] = tList("T-6047");
+
 type Budget = Awaited<ReturnType<typeof editionBudgetsFor>>[number];
 const fmt = (day: string) => formatDate(bogotaHourToUtc(day, 12));
 
@@ -57,13 +61,12 @@ function BudgetLine({ line }: { line: Budget["lines"][number] }) {
 }
 
 function AuthorizationForm({ budgetId }: { budgetId: string }) {
-  const [, date, record] = tList("T-6047");
   return (
     <form action={editionFinanceAction} className="grid gap-2">
       <input type="hidden" name="operation" value="authorize" />
       <input type="hidden" name="id" value={budgetId} />
       <label className="grid gap-1">
-        {date}
+        {authorizedOn}
         <input type="date" name="day" className="campo w-full" required max={todayKey()} />
       </label>
       <button type="submit" className="boton-secundario justify-self-start">
@@ -74,14 +77,13 @@ function AuthorizationForm({ budgetId }: { budgetId: string }) {
 }
 
 function PaymentForm({ item, editionId }: { item: Purchase; editionId: string }) {
-  const [day, pay] = tList("T-6046");
   return (
     <form action={editionFinanceAction} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="operation" value="pay" />
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="edition" value={editionId} />
       <label className="grid min-w-0 gap-1">
-        {day}
+        {payDay}
         <input
           className="campo w-full"
           type="date"
@@ -118,9 +120,7 @@ function PurchaseOrder({
         {item.line} · {item.prerequest}
       </p>
       <strong>
-        {item.paidOn
-          ? `${tList("T-6046")[2]} · ${fmt(item.paidOn)}`
-          : boardApprovalLabel(item.status)}
+        {item.paidOn ? `${paid} · ${fmt(item.paidOn)}` : boardApprovalLabel(item.status)}
       </strong>
       {item.note && <p>{item.note}</p>}
       {decides && item.status === "PENDING" && <Decision id={item.id} kind="purchase" />}
@@ -132,7 +132,6 @@ function PurchaseOrder({
 }
 
 function PurchaseForm({ row }: { row: Budget }) {
-  const [order, concept, price, reference, submit] = tList("T-6045");
   return (
     <details>
       <summary className="cursor-pointer py-3 font-semibold text-enlace">{order}</summary>
@@ -188,8 +187,6 @@ export function BudgetPanel({
   admin?: boolean;
   decides?: boolean;
 }) {
-  const [authorize, , , missing, open] = tList("T-6047");
-  const [, , , , , orders, empty] = tList("T-6045");
   const active = row.authorizedOn !== null && row.status === "APPROVED";
   return (
     <article
@@ -219,7 +216,7 @@ export function BudgetPanel({
         <>
           <h3 className="font-semibold">{orders}</h3>
           <p>{t("T-6056")}</p>
-          {!row.purchases.length && <p>{empty}</p>}
+          {!row.purchases.length && <p>{noOrders}</p>}
           {row.purchases.map((item) => (
             <PurchaseOrder
               key={item.id}
