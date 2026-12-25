@@ -2,7 +2,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { setMailTransportsForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
 import {
   admitFromCardAs,
   createCardAs,
@@ -39,7 +38,7 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import { openForm } from "../helpers/forms";
 import { heldThenSettled, holdCommand, outcome, whileHeld } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows, outboxRows } from "../helpers/records";
+import { auditRows, messagesOf, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Pipelines y tarjetas (ADR-037): plantillas por tipo, un sujeto por tarjeta, mover con cierre y
@@ -470,7 +469,7 @@ describe("pipelines y tarjetas", () => {
     ).rejects.toThrow(t("T-988"));
     // Al drenar: la bienvenida sale por el mailer y queda en `message`; la línea de tiempo anota el alta.
     await drainOutbox();
-    const mails = await getDb().select().from(message).where(eq(message.personId, personId));
+    const mails = await messagesOf(personId);
     expect(mails).toHaveLength(1);
     expect(mails[0]).toMatchObject({ status: "SENT", provider: "resend" });
     expect(mails[0]?.subject).toMatch(itemPattern(tList("T-200")[0]));

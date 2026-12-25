@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import type { Actor } from "@/db/tx";
@@ -27,7 +27,6 @@ import { decideCheckIn } from "@/modules/participation/domain/check-ins";
 import { challenge, checkIn } from "@/modules/participation/schema";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t, tLabels } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
@@ -43,7 +42,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { outboxRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-116: dos decisiones a la vez sobre la misma asistencia se esperan. Toda transición de una
@@ -124,11 +123,7 @@ async function requestExcuse(
 
 /** Recálculos del puntaje de la ocasión que siguen pendientes en el outbox (`score:<ocasión>`). */
 async function pendingScoreRecomputes(occasionId: string): Promise<number> {
-  const rows = await getDb()
-    .select({ id: outbox.id })
-    .from(outbox)
-    .where(and(eq(outbox.dedupeKey, `score:${occasionId}`), isNull(outbox.processedAt)));
-  return rows.length;
+  return (await pendingEvents(undefined, `score:${occasionId}`)).length;
 }
 
 /** Cancelar la ocasión con la aprobación escrita y sin confirmar: hace cola y anula lo aprobado. */

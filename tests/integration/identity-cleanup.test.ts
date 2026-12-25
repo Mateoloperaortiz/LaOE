@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { membershipChanged, personAnonymized } from "@/domain-events/people";
 import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
@@ -81,8 +80,7 @@ describe("retiro y anonimización retiran la credencial", () => {
   it("una licencia no toca la credencial: la persona vuelve", async () => {
     const personId = await seedMember("en-licencia@eafit.edu.co");
 
-    await enqueueEvent(
-      db(),
+    await deliver(
       eventOf(membershipChanged, {
         actorId: null,
         personId,
@@ -91,7 +89,6 @@ describe("retiro y anonimización retiran la credencial", () => {
         reason: null,
       }),
     );
-    await drainOutbox();
 
     expect(await findPasswordHash(personId)).not.toBeNull();
   });
@@ -106,8 +103,7 @@ describe("retiro y anonimización retiran la credencial", () => {
     await createSession(db(), { personId, remember: true, userAgent: null, ip: null });
     expect(await sessionRowsOf(personId)).toHaveLength(1);
 
-    await enqueueEvent(
-      db(),
+    await deliver(
       eventOf(membershipChanged, {
         actorId: null,
         personId,
@@ -116,7 +112,6 @@ describe("retiro y anonimización retiran la credencial", () => {
         reason: null,
       }),
     );
-    await drainOutbox();
 
     expect(await sessionRowsOf(personId)).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -23,7 +23,7 @@ import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
 import { anonymize } from "../helpers/gh";
 import { deferred, waitingForLock } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { messagesOf, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 const MINUTE = 60_000;
@@ -107,7 +107,7 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
     expect(await listMessagesFor(personId)).toEqual([
       expect.objectContaining({ id: first?.id, status: "SENT", kind: "TRANSACTIONAL" }),
     ]);
-    const [saved] = await db().select().from(message).where(eq(message.personId, personId));
+    const [saved] = await messagesOf(personId);
     expect(saved?.dedupeKey).toBe(`access-grant:${personId}:${pending?.id}`);
     expect(saved?.error).toBeNull();
   });
