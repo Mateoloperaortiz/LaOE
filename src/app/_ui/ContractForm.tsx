@@ -3,6 +3,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useState } from "react";
+import { tList } from "@/shared/copy/client";
 import { Button } from "@/shared/ui/Button";
 import { uploadReviewFile } from "@/shared/ui/bucket-upload";
 import { Field, TextInput as Input } from "@/shared/ui/Field";
@@ -15,27 +16,26 @@ export function ContractForm({
   uploadPath,
   successPath,
   submitAction,
+  area,
   pdfOnly = false,
   slots,
-  fields,
   invalid,
-  progress,
 }: {
   id: string;
   maxBytes: number;
   uploadPath: string;
   successPath: string;
   submitAction: (raw: unknown) => Promise<{ error?: string }>;
+  area: "mi-oe" | "operation";
   pdfOnly?: boolean;
   slots: { slot: string; label: string }[];
-  fields: readonly string[];
   invalid: string;
-  progress: readonly string[];
 }) {
   const router = useRouter();
   const [id, setId] = useState(initialId);
-  const { loading, error, fail, run } = useReviewSubmit(progress[1] ?? "");
-  const [, title, supplier, amount, send] = fields;
+  const [, title, supplier, amount, send] = tList("T-5171");
+  const [progress, fallback] = tList("T-5177");
+  const { loading, error, fail, run } = useReviewSubmit(fallback);
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -97,13 +97,8 @@ export function ContractForm({
           </Field>
         ))}
         {error && <p role="alert">{error}</p>}
-        <Button
-          type="submit"
-          disabled={loading}
-          area={pdfOnly ? "mi-oe" : "operation"}
-          className="justify-self-start"
-        >
-          {loading ? progress[0] : send}
+        <Button type="submit" disabled={loading} area={area} className="justify-self-start">
+          {loading ? progress : send}
         </Button>
       </fieldset>
     </form>

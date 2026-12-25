@@ -80,11 +80,10 @@ export default async function EditionContractsPage({
               uploadPath={`/api/contratos/ediciones/${editionId}/subidas`}
               successPath={`${path}?guardado=contrato`}
               submitAction={submitEditionContractAction.bind(null, editionId)}
-              slots={CONTRACT_FILE_SLOTS.map((slot) => ({ slot, label: labels[slot] }))}
-              fields={tList("T-5171")}
-              invalid={t("T-5973")}
-              progress={tList("T-5177")}
+              area="mi-oe"
               pdfOnly
+              slots={CONTRACT_FILE_SLOTS.map((slot) => ({ slot, label: labels[slot] }))}
+              invalid={t("T-5973")}
             />
           </section>
         )}
