@@ -30,6 +30,7 @@ export {
   type BoardDecision,
   boardApprovalLabel,
   boardSeatLabel,
+  isPresidency,
   notifyApproval,
   notifySeat,
   readBoardDecision,

@@ -31,6 +31,14 @@ export function boardSeatLabel(seat: BoardSeat, decidedAs?: string | null) {
   return tLabels("T-444", APPOINTMENT_KINDS)[decidedAs === "PRESIDENCY" ? "PRESIDENT" : seat];
 }
 
+/** Si quien actúa ocupa hoy la Presidencia. */
+export async function isPresidency(ctx: CommandContext): Promise<boolean> {
+  return (
+    ctx.actor.personId !== null &&
+    (await currentSeatAuthority(ctx.actor.personId, "PRESIDENT", ctx.tx)) === "HOLDER"
+  );
+}
+
 export async function requireApprovalAuthority(ctx: CommandContext, seat: BoardSeat, now: Date) {
   const authority =
     ctx.actor.personId && (await currentSeatAuthority(ctx.actor.personId, seat, ctx.tx, now));

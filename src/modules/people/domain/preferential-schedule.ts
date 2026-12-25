@@ -11,8 +11,8 @@ import {
 } from "../schema";
 import { APPOINTMENT_KINDS, withEditionLabels } from "./appointments";
 import { blockedBenefits } from "./benefits";
+import { BOARD_SEATS } from "./board-seats";
 import { assignedRoleLabel } from "./committee-direction-pure";
-import { BOARD_KINDS } from "./inhabilities";
 
 // Horario preferencial (Regl. art. 73; ADR-060): junta, mesas directivas (máximo seis por comité,
 // titulares antes que codirecciones) y directores de macroevento del término. Es un exporte con
@@ -69,7 +69,7 @@ export async function listPreferentialSchedule(termId: string): Promise<Preferen
       .where(
         and(
           eq(appointment.termId, termId),
-          inArray(appointment.kind, [...BOARD_KINDS, "MACROEVENT_DIRECTOR"]),
+          inArray(appointment.kind, [...BOARD_SEATS, "MACROEVENT_DIRECTOR"]),
         ),
       ),
     db

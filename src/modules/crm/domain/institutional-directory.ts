@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import { currentSeatAuthority, getPeopleByIds } from "@/modules/people";
+import { getPeopleByIds, isPresidency } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { uniqueIds } from "@/shared/lib/unique-ids";
@@ -17,10 +17,7 @@ import { createExternalContact, createOrganization, externalContactSchema } from
 const guard = (index: number) => tList("T-5143")[index] ?? "";
 
 async function assertPresidency(ctx: CommandContext) {
-  const ok =
-    ctx.actor.personId !== null &&
-    (await currentSeatAuthority(ctx.actor.personId, "PRESIDENT", ctx.tx)) === "HOLDER";
-  if (!ok) throw new DomainError(guard(0));
+  if (!(await isPresidency(ctx))) throw new DomainError(guard(0));
 }
 
 async function assertUnit(ctx: CommandContext, organizationId: string) {

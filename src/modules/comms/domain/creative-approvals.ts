@@ -13,12 +13,11 @@ import {
   getPeopleByIds,
   listCommitteesByIds,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
   requireEditionOfficer,
-  seatDeciders,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import {
   archiveReviewFile,
   ownsReviewUpload,
@@ -161,14 +160,12 @@ export async function requestCreativeAs(
       entityId: id,
       after: values,
     });
-    const term = await getCurrentTerm(now, ctx.tx);
-    if (term)
-      await notifyApproval(ctx, await seatDeciders("VP_COMMUNICATIONS", term.id, ctx.tx), {
-        title: tList("T-5179")[0],
-        body: title,
-        url: `/admin/avales?pieza=${id}`,
-        dedupeKey: `pieza-pedida:${id}`,
-      });
+    await notifySeat(ctx, "VP_COMMUNICATIONS", now, {
+      title: tList("T-5179")[0],
+      body: title,
+      url: `/admin/avales?pieza=${id}`,
+      dedupeKey: `pieza-pedida:${id}`,
+    });
     return { id };
   }).catch(async (error: unknown) => {
     // La copia se archiva antes del cierre. Si la transacción falla, también al confirmarse, se borra.

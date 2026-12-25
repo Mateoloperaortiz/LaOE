@@ -20,7 +20,8 @@ import { scopeId } from "@/shared/lib/scope-id";
 import { appointment, committee, macroeventRole, person } from "../schema";
 import { canParticipate } from "./access-pure";
 import { APPOINTMENT_KINDS, type AppointmentKind } from "./appointment-kinds";
-import { assertNoInhabilities, BOARD_KINDS, type Override } from "./inhabilities";
+import { BOARD_SEATS } from "./board-seats";
+import { assertNoInhabilities, type Override } from "./inhabilities";
 import { lockMacroeventGovernance } from "./macroevent-lock";
 import { getMembershipRef } from "./people-reads";
 import { lockMembershipCycles } from "./wallet-member";
@@ -211,7 +212,7 @@ export async function addAppointment(
   override?: Override,
 ): Promise<{ id: string }> {
   // Junta y mesa de un comité no conviven (Regl. art. 11; ADR-060).
-  if (BOARD_KINDS.some((kind) => kind === input.kind)) {
+  if (BOARD_SEATS.some((seat) => seat === input.kind)) {
     await assertNoInhabilities(ctx, {
       personId,
       termId: input.termId,

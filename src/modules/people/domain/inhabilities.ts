@@ -11,6 +11,7 @@ import {
   membership,
   membershipTerm,
 } from "../schema";
+import { BOARD_SEATS } from "./board-seats";
 import {
   type HeldRole,
   INHABILITY_CODES,
@@ -24,16 +25,6 @@ import { sanctionStateFor } from "./sanctions";
 
 // Inhabilidades y topes al nombrar cargos (ADR-060): las guardas releen los datos en la transacción;
 // el motivo de excepción solo llega desde caminos de ADMIN y queda auditado.
-
-/** Los seis cargos de la Junta Directiva (Est. art. 21); GH no es junta. */
-export const BOARD_KINDS = [
-  "PRESIDENT",
-  "VP_GH",
-  "VP_PUBLIC_RELATIONS",
-  "VP_ADMIN",
-  "VP_FINANCE",
-  "VP_COMMUNICATIONS",
-] as const;
 
 export interface Override {
   reason: string;
@@ -105,7 +96,7 @@ export async function leadershipContext(
   ];
   return {
     existing,
-    hasBoardAppointment: appointments.some((row) => BOARD_KINDS.some((kind) => kind === row.kind)),
+    hasBoardAppointment: appointments.some((row) => BOARD_SEATS.some((seat) => seat === row.kind)),
     isNew,
     officeBan: sanctions.officeBan,
   };
