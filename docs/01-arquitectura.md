@@ -87,8 +87,9 @@ Lo que usa una sola ruta vive junto a ella. Lo que comparten varias tiene un sol
 | Un permiso que junta varios módulos | `src/app/_authz/` |
 | Un componente que usan varias pantallas | `src/app/_ui/`; si es solo del admin, `src/app/admin/_kit/`; si es solo de Mi OE, `src/app/app/_ui/` |
 | La respuesta de una ruta del API | `src/app/api/_lib/` y `src/app/api/mobile/_lib/` |
-| Encontrar una fila o fallar, paginar, buscar por texto, tomar un candado | `src/db/` (`rows.ts`, `filters.ts`, `locks.ts`) |
-| Fechas, dinero, texto, identificadores y la dirección del sitio | `src/shared/lib/` |
+| Abrir la transacción de un comando con su auditoría y sus eventos | `src/db/tx.ts` (`runCommand`, y `asCommand` para el que solo la abre) |
+| Encontrar una fila o fallar, contar, paginar, filtrar una lista, tomar un candado | `src/db/` (`rows.ts`, `filters.ts`, `locks.ts`) |
+| Fechas, dinero, texto, identificadores y la dirección del sitio | `src/shared/lib/`; las cuentas de días y el día civil de Colombia, en `dates-pure.ts` |
 | Un componente sin negocio | `src/shared/ui/` |
 
 Nada de esto importa de la carpeta de una pantalla: lo impide la regla `lo-comun-no-entra-a-pantallas` de `.dependency-cruiser.cjs`.
