@@ -6,9 +6,11 @@ import { redirect } from "next/navigation";
 import { rejectionMessage } from "@/app/_lib/action";
 import { requireMemberContext } from "@/app/_lib/actor";
 import { boundedIdSchema } from "@/app/_lib/form";
+import { withQuery } from "@/app/_lib/search";
 import { claimRewardAs } from "@/modules/participation";
 
 const BACK = "/app/gh-points";
+const REWARDS = `${BACK}#recompensas`;
 
 export async function claimRewardAction(formData: FormData): Promise<void> {
   const actor = await requireMemberContext(BACK);
@@ -16,8 +18,8 @@ export async function claimRewardAction(formData: FormData): Promise<void> {
   try {
     await claimRewardAs(actor, rewardId);
   } catch (error) {
-    redirect(`${BACK}?recompensa_error=${encodeURIComponent(rejectionMessage(error))}#recompensas`);
+    redirect(withQuery(REWARDS, { recompensa_error: rejectionMessage(error) }));
   }
   revalidatePath(BACK);
-  redirect(`${BACK}?recompensa=1#recompensas`);
+  redirect(withQuery(REWARDS, { recompensa: "1" }));
 }
