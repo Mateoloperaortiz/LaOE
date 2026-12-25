@@ -97,7 +97,7 @@ interface ClosingView {
 }
 
 export const CLOSING_FILTERS = ["ALL", "UNDECIDED", "CHANGED", "EXITS"] as const;
-export type ClosingFilter = (typeof CLOSING_FILTERS)[number];
+type ClosingFilter = (typeof CLOSING_FILTERS)[number];
 
 /** Evaluaciones pendientes en los criterios de grupo de una persona: al cerrar cuentan como no logradas. */
 function pendingOf(result: PersonPermanence): number {

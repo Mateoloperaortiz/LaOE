@@ -12,7 +12,6 @@ export {
 export {
   applyDecisions,
   CLOSING_FILTERS,
-  type ClosingFilter,
   type ClosingPersonRow,
   closeTermPermanenceAs,
   confirmAllProposedAs,
