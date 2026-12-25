@@ -1,4 +1,4 @@
-import { dateKeyIn, hourIn } from "@/shared/lib/dates-pure";
+import { addDays, dateKeyIn, hourIn } from "@/shared/lib/dates-pure";
 import type { OccasionCategory, OccasionKind, OccasionStatus } from "./occasion-pure";
 
 // Recordatorios de participación sin I/O (ADR-038): qué ocasiones abiertas merecen aviso en este
@@ -25,7 +25,6 @@ export interface DueReminder {
 }
 
 const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
 
 /**
  * A la hora `today`, las actividades de hoy que aún no empezaron (las reuniones de comité no: tienen
@@ -40,7 +39,7 @@ export function reminderSlots(
 ): DueReminder[] {
   const hour = hourIn(timeZone, now);
   const today = dateKeyIn(timeZone, now);
-  const tomorrow = dateKeyIn(timeZone, new Date(now.getTime() + DAY_MS));
+  const tomorrow = addDays(today, 1);
   const due: DueReminder[] = [];
   for (const occasion of occasions) {
     if (occasion.status !== "OPEN") {
