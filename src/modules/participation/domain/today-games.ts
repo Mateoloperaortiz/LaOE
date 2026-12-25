@@ -1,5 +1,4 @@
 import type { GamerGame } from "../gamer-types";
-import type { TodayPanal } from "../panal-types";
 import { getTodayColor } from "./color";
 import { getTodayGame2048 } from "./game2048";
 import { getTodayPanal } from "./panal";
@@ -7,7 +6,7 @@ import { getTodaySudoku } from "./sudoku";
 import { getTodayWordle } from "./wordle";
 
 export interface TodayGame {
-  availability: TodayPanal["availability"];
+  playable: boolean;
   /** Ya le sumó hoy a la persona. */
   credited: boolean;
 }
@@ -21,8 +20,8 @@ export async function getTodayGames(personId: string): Promise<Record<GamerGame,
     getTodayPanal(personId),
     getTodayColor(personId),
   ]);
-  const state = ({ availability }: Pick<TodayGame, "availability">, credit: unknown) => ({
-    availability,
+  const state = (today: { availability: string }, credit: unknown) => ({
+    playable: today.availability === "AVAILABLE",
     credited: Boolean(credit),
   });
   return {

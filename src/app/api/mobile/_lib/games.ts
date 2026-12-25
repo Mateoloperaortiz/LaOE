@@ -28,13 +28,13 @@ function gameRow(
   slug: string,
   title: string,
   detail: string,
-  { availability, credited }: TodayGame,
+  { playable, credited }: TodayGame,
 ): MobileRow {
   const [available, done, unavailable] = tList("T-2623");
   const state = credited ? done : available;
   return {
     ...link(`/app/juegos/${slug}`, title, detail),
-    meta: availability === "AVAILABLE" ? state : unavailable,
+    meta: playable ? state : unavailable,
   };
 }
 

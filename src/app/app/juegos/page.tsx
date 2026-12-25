@@ -30,8 +30,8 @@ export const metadata: Metadata = { title: t("T-2621") };
 
 type Estado = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
 
-function estadoDe({ availability, credited }: TodayGame): Estado {
-  if (availability !== "AVAILABLE") return 2;
+function estadoDe({ playable, credited }: TodayGame): Estado {
+  if (!playable) return 2;
   return credited ? 1 : 0;
 }
 
