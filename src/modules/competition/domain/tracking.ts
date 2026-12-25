@@ -11,6 +11,7 @@ import {
   competitionSupport,
   competitionTeam,
 } from "../schema";
+import { numberAndName } from "./public-team-pure";
 import type { Day } from "./schedule-pure";
 import type { BaseKind } from "./scoring-pure";
 import {
@@ -205,10 +206,6 @@ function listDebts(
 ): RecordingTracker["debts"] {
   const rotationById = new Map(rotations.map((rotation) => [rotation.id, rotation]));
   const teamById = new Map(teams.map((team) => [team.id, team]));
-  const teamOf = (id: string): TrackerTeam => ({
-    number: teamById.get(id)?.number ?? 0,
-    name: teamById.get(id)?.name ?? "",
-  });
   return matchups
     .flatMap((row) => {
       const rotation = rotationById.get(row.rotationId);
@@ -218,8 +215,8 @@ function listDebts(
           matchupId: row.id,
           rotation: { day: rotation.day, number: rotation.number },
           base: baseOf(row.baseId),
-          teamA: teamOf(row.teamAId),
-          teamB: teamOf(row.teamBId),
+          teamA: numberAndName(teamById.get(row.teamAId)),
+          teamB: numberAndName(teamById.get(row.teamBId)),
         },
       ];
     })

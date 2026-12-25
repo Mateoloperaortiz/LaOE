@@ -26,6 +26,7 @@ import {
   powerNotices,
   resolvePowers,
 } from "./powers-pure";
+import { numberAndName } from "./public-team-pure";
 import type { Day } from "./schedule-pure";
 import { type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
 
@@ -314,21 +315,18 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
   });
   return {
     teams: board,
-    uses: uses.map((use) => {
-      const team = teamById.get(use.teamId);
-      return {
-        id: use.id,
-        day: use.day,
-        rotation: use.rotation,
-        base: use.base,
-        team: { number: team?.number ?? 0, name: team?.name ?? "" },
-        power: use.power,
-        status: use.status,
-        receivedAt: use.receivedAt,
-        revertReason: use.revertReason,
-        effect: use.status === "ACTIVE" ? (effects.get(use.id) ?? null) : null,
-      };
-    }),
+    uses: uses.map((use) => ({
+      id: use.id,
+      day: use.day,
+      rotation: use.rotation,
+      base: use.base,
+      team: numberAndName(teamById.get(use.teamId)),
+      power: use.power,
+      status: use.status,
+      receivedAt: use.receivedAt,
+      revertReason: use.revertReason,
+      effect: use.status === "ACTIVE" ? (effects.get(use.id) ?? null) : null,
+    })),
     totals: {
       grants: board.reduce((sum, team) => sum + team.dayOne + team.dayTwo, 0),
       delivered: board.reduce((sum, team) => sum + team.delivered, 0),
@@ -369,10 +367,10 @@ async function rivalsOf(teamId: string, rotationIds: string[]) {
     .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
     .from(competitionTeam)
     .where(inArray(competitionTeam.id, rivalIds));
-  return rivals.map(({ rotationId, id }) => {
-    const team = teams.find((item) => item.id === id);
-    return { rotationId, number: team?.number ?? 0, name: team?.name ?? "" };
-  });
+  return rivals.map(({ rotationId, id }) => ({
+    rotationId,
+    ...numberAndName(teams.find((item) => item.id === id)),
+  }));
 }
 
 /** Las tarjetas de un equipo para su hub (ADR-096): sin ids ni las anuladas. */
@@ -424,7 +422,6 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
   const effects = await effectsOf(uses);
   return grants.map((grant): TeamPower => {
     const use = uses.find((item) => item.grantId === grant.id);
-    const rival = rivals.find((item) => item.rotationId === use?.rotationId);
     const state = grantState(grant, use !== undefined, finished);
     return {
       power: grant.power,
@@ -434,7 +431,7 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
         ? {
             rotation: use.rotation,
             base: use.base,
-            rival: { number: rival?.number ?? 0, name: rival?.name ?? "" },
+            rival: numberAndName(rivals.find((item) => item.rotationId === use.rotationId)),
             effect: effects.get(use.id) ?? "PENDING",
           }
         : null,
