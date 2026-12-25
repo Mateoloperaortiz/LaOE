@@ -1,8 +1,7 @@
 import { and, eq, gte } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, SYSTEM_ACTOR } from "@/db/tx";
+import type { Executor } from "@/db/tx";
 import { getEnv } from "@/env";
-import { getConfig, readConfigNow, reviseConfig } from "@/modules/system";
 import {
   createMailTransports,
   type MailMessage,
@@ -15,19 +14,8 @@ import { sha256Hex } from "@/shared/lib/sha256";
 import { logger } from "@/shared/log";
 import { message } from "../schema";
 import { findRecordedMessage, type RecordedMessage, recordMessage } from "./messages";
-import {
-  campaignCeiling,
-  chooseRoute,
-  latestQuotaCut,
-  providerDayStart,
-  type QuotaCut,
-  quotaCutFor,
-  quotaCutInEffect,
-  quotaCutReplaces,
-  readQuotaCut,
-  storeQuotaCut,
-  withoutAddresses,
-} from "./pure";
+import { chooseRoute, withoutAddresses } from "./pure";
+import { providerDayStart } from "./quota-pure";
 import { unlessAnonymized } from "./unless-anonymized";
 
 // Correo transaccional (OTP, puntos, recordatorios): Resend con desbordamiento automático a SES,
@@ -228,82 +216,6 @@ function campaignTransport(): MailTransport {
 /** El proveedor por el que salen las campañas: el del cupo y el del corte. */
 export function campaignProvider(): string {
   return campaignTransport().name;
-}
-
-/** El cupo del día de ese proveedor, o `null` si acá no lleva uno: solo lo lleva Resend. */
-export function campaignDailyLimit(): number | null {
-  return campaignProvider() === "resend" ? getEnv().RESEND_DAILY_LIMIT : null;
-}
-
-export interface CampaignQuota {
-  /** El proveedor por el que salen las campañas, que es el del cupo. */
-  provider: string;
-  /** Con cuántos correos salidos hoy por ese proveedor una campaña ya no manda otro. */
-  ceiling: number;
-}
-
-/** El cupo que rige hoy para las campañas, o `null` si salen por un transporte sin cupo diario. */
-export async function campaignQuota(): Promise<CampaignQuota | null> {
-  const limit = campaignDailyLimit();
-  if (limit === null) {
-    return null;
-  }
-  return {
-    provider: campaignProvider(),
-    ceiling: campaignCeiling(limit, await getConfig("campaigns.transactionalReserve")),
-  };
-}
-
-/** La clave de `AppConfig` donde queda el corte por cuota, con su causa. */
-const QUOTA_CUT_KEY = "campaigns.quotaCut";
-
-/**
- * Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Se lee para que ese corte
- * siga rigiendo, y nunca se escribe.
- */
-const LEGACY_QUOTA_CUT_KEY = "campaigns.quotaExhaustedAt";
-
-/**
- * El corte guardado que rige, esté vigente o no. `fresh` lee la base y no la caché: es para quien lo
- * muestra o lo va a reemplazar.
- */
-export async function storedQuotaCut(options: { fresh: boolean }): Promise<QuotaCut | null> {
-  const timeZone = getEnv().APP_TIMEZONE;
-  const [stored, legacy] = options.fresh
-    ? await Promise.all([readConfigNow(QUOTA_CUT_KEY), readConfigNow(LEGACY_QUOTA_CUT_KEY)])
-    : await Promise.all([getConfig(QUOTA_CUT_KEY), getConfig(LEGACY_QUOTA_CUT_KEY)]);
-  return latestQuotaCut(readQuotaCut(stored, timeZone), readQuotaCut(legacy, timeZone));
-}
-
-/** El corte que a esa hora detiene los lotes, tenga o no el proveedor un cupo diario que contar acá. */
-export async function campaignQuotaCut(now: Date): Promise<QuotaCut | null> {
-  return quotaCutInEffect(await storedQuotaCut({ fresh: false }), campaignProvider(), now);
-}
-
-/** Cambia el corte guardado bajo el candado de su clave: `decide` recibe el que rige y responde el nuevo. */
-export async function reviseQuotaCut(
-  actor: Actor,
-  decide: (current: QuotaCut | null) => QuotaCut | undefined,
-): Promise<void> {
-  const timeZone = getEnv().APP_TIMEZONE;
-  // Fuera del candado: esta versión no lo escribe. Lo reemplaza el que queda en la clave de hoy, con su
-  // misma hora o una posterior.
-  const legacy = readQuotaCut(await readConfigNow(LEGACY_QUOTA_CUT_KEY), timeZone);
-  await reviseConfig(actor, QUOTA_CUT_KEY, (stored) => {
-    const cut = decide(latestQuotaCut(readQuotaCut(stored, timeZone), legacy));
-    return cut && storeQuotaCut(cut);
-  });
-}
-
-/** Escribe el corte de un rechazo por cuota; uno vigente no se acorta. */
-export async function markCampaignQuotaExhausted(
-  deferral: CampaignDeferral,
-  at: Date,
-): Promise<void> {
-  const cut = quotaCutFor(deferral, at, getEnv().APP_TIMEZONE);
-  await reviseQuotaCut(SYSTEM_ACTOR, (current) =>
-    quotaCutReplaces(current, cut) ? cut : undefined,
-  );
 }
 
 export interface CampaignEmail extends TransactionalEmail {

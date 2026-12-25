@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { providerDayEnd } from "@/modules/comms/domain/pure";
+import { providerDayEnd } from "@/modules/comms/domain/quota-pure";
 import { nextDayAt, weekKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { leaveWindow } from "@/modules/people/domain/leave-pure";
 import { deriveDates, SUSPENSION_DAYS } from "@/modules/people/domain/sanction-pure";
