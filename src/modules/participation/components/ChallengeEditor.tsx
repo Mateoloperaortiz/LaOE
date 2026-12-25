@@ -47,8 +47,8 @@ interface EditorState {
   questions: ChallengeQuestionDraft[];
 }
 
-// No hay tupla canónica de las audiencias: el orden vive acá, y lo cuida la tabla de
-// tests/unit/enum-label-pairs.test.ts.
+// No hay tupla canónica de las audiencias: el orden vive acá y en `ChallengeCard`, y lo cuida la tabla
+// de tests/unit/enum-label-pairs.test.ts.
 const AUDIENCES = [
   "ALL",
   "NEW",

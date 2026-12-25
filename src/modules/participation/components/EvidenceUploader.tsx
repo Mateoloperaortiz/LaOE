@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
+import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { inputClass } from "@/shared/ui/field-class";
 import { XIcon } from "@/shared/ui/icons/XIcon";
-import type { SubmitDenial } from "../gamification-types";
 import {
   type SubmissionProps,
   SubmissionStatus,
@@ -16,20 +15,6 @@ import {
 // Evidencia de una misión (ADR-067): texto acotado y hasta tres imágenes que suben directo al
 // bucket con presign y sin confirmación (`uploadToBucket`, ADR-121). La imagen que se quita de la
 // lista se borra del bucket (ADR-122).
-
-const ERROR_COPY: Record<SubmitDenial, ClientCopyCode> = {
-  DISABLED: "T-2442",
-  NOT_FOUND: "T-2441",
-  NOT_OPEN: "T-2438",
-  NOT_ELIGIBLE: "T-2440",
-  ALREADY: "T-2439",
-  TERM_CLOSED: "T-2443",
-  // El formulario no tiene preguntas: ninguno de sus rechazos pinta el texto de la trivia.
-  // `INCOMPLETE` es de la trivia y acá no llega; el tipo pide todas las razones.
-  INVALID_INPUT: "T-3262",
-  REQUEST_CONFLICT: "T-2444",
-  INCOMPLETE: "T-3262",
-};
 
 interface UploadedFile {
   key: string;
@@ -188,7 +173,9 @@ export function EvidenceUploader({
   const [text, setText] = useState("");
   const { ready, pending, message, setMessage, reply, send } = useChallengeSubmission(
     { challengeId, onSubmit },
-    ERROR_COPY,
+    // El formulario no tiene preguntas: ninguno de sus rechazos pinta el texto de la trivia.
+    // `INCOMPLETE` es de la trivia y acá no llega; el tipo pide las dos razones.
+    { INVALID_INPUT: "T-3262", INCOMPLETE: "T-3262" },
   );
   const { files, uploading, addFile, removeFile } = useEvidenceFiles(limits, onDiscard, setMessage);
   const cleanText = text.trim();

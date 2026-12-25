@@ -11,13 +11,26 @@ export type SubmissionProps = {
   onSubmit: (input: unknown) => Promise<ChallengeSubmitReply>;
 };
 
+/** Las negativas por lo que se escribió: cada formulario trae su texto. */
+type ContentDenial = "INVALID_INPUT" | "INCOMPLETE";
+
+const ERROR_COPY: Record<Exclude<SubmitDenial, ContentDenial>, ClientCopyCode> = {
+  DISABLED: "T-2442",
+  NOT_FOUND: "T-2441",
+  NOT_OPEN: "T-2438",
+  NOT_ELIGIBLE: "T-2440",
+  ALREADY: "T-2439",
+  TERM_CLOSED: "T-2443",
+  REQUEST_CONFLICT: "T-2444",
+};
+
 /**
  * El envío de un reto (ADR-067). El `requestId` se guarda en `sessionStorage` para que un reintento
  * sea la misma entrega y no una doble; llega vacío hasta que el navegador lo lee.
  */
 export function useChallengeSubmission(
   { challengeId, onSubmit }: SubmissionProps,
-  errorCopy: Record<SubmitDenial, ClientCopyCode>,
+  contentCopy: Record<ContentDenial, ClientCopyCode>,
 ) {
   const router = useRouter();
   const [requestId, setRequestId] = useState("");
@@ -39,7 +52,7 @@ export function useChallengeSubmission(
         const result = await onSubmit({ challengeId, requestId, ...content });
         setReply(result);
         if (result.ok) router.refresh();
-        else setMessage(t(errorCopy[result.reason]));
+        else setMessage(t({ ...ERROR_COPY, ...contentCopy }[result.reason]));
       } catch {
         // La acción no respondió (ADR-118): no es que falten respuestas.
         setMessage(t("T-3253"));
