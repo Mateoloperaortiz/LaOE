@@ -1,18 +1,19 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { evaluationRecorded } from "@/domain-events/permanence";
-import { getPeopleByIds } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
+import { type GroupRef, liveMembersOf } from "./groups";
 import { loadPersonNames } from "./names";
 import { evaluationWindow } from "./permanence-pure";
+import type { Evaluation } from "./permanence-types";
 import { requestRecompute } from "./recompute";
 
 // Evaluaciones de desempeño (ADR-028, ADR-036): el evaluador del grupo dentro de la ventana, ADMIN
@@ -123,13 +124,11 @@ export async function loadEvaluationContext(
     .select({ personId: workGroupEvaluator.personId })
     .from(workGroupEvaluator)
     .where(eq(workGroupEvaluator.groupId, group.id));
-  const evaluator = actor.personId
-    ? (await getPeopleByIds([actor.personId])).get(actor.personId)
-    : null;
+  const name = await loadPersonNames([actor.personId]);
   return {
     isAdmin: editor.isAdmin,
     evaluatorIds: evaluators.map((row) => row.personId),
-    evaluatorName: evaluator?.fullName ?? "",
+    evaluatorName: name(actor.personId),
     windowOpen: evaluationWindow(term, config, new Date()).open,
     closed: term.permanenceClosedAt !== null,
   };
@@ -147,7 +146,7 @@ export async function evaluateAs(
 interface TrayMember {
   personId: string;
   name: string;
-  evaluation: "PENDING" | "GOOD" | "INSUFFICIENT";
+  evaluation: Evaluation;
   note: string | null;
   evaluatedByName: string;
   evaluatedAt: Date | null;
@@ -156,7 +155,7 @@ interface TrayMember {
 interface TrayGroup {
   id: string;
   name: string;
-  kind: (typeof workGroup.$inferSelect)["kind"];
+  kind: GroupRef["kind"];
   code: string | null;
   pending: number;
   members: TrayMember[];
@@ -184,15 +183,7 @@ export async function listEvaluationTray(
   const members = await db
     .select()
     .from(workGroupMembership)
-    .where(
-      and(
-        inArray(
-          workGroupMembership.groupId,
-          groups.map((group) => group.id),
-        ),
-        isNull(workGroupMembership.leftAt),
-      ),
-    )
+    .where(liveMembersOf(groups.map((group) => group.id)))
     .orderBy(asc(workGroupMembership.evaluation), asc(workGroupMembership.joinedAt));
   const name = await loadPersonNames(members.flatMap((row) => [row.personId, row.evaluatedById]));
   return groups.map((group) => {
@@ -226,18 +217,11 @@ export async function countPendingFor(personId: string, termId: string): Promise
   if (groups.length === 0) {
     return 0;
   }
-  const rows = await db
-    .select({ id: workGroupMembership.id })
-    .from(workGroupMembership)
-    .where(
-      and(
-        inArray(
-          workGroupMembership.groupId,
-          groups.map((row) => row.groupId),
-        ),
-        isNull(workGroupMembership.leftAt),
-        eq(workGroupMembership.evaluation, "PENDING"),
-      ),
-    );
-  return rows.length;
+  return db.$count(
+    workGroupMembership,
+    and(
+      liveMembersOf(groups.map((row) => row.groupId)),
+      eq(workGroupMembership.evaluation, "PENDING"),
+    ),
+  );
 }

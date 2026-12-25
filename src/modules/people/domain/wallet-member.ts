@@ -67,10 +67,10 @@ export async function lockMembershipCycle(
  */
 export async function lockMembershipCycles(
   tx: Tx,
-  personIds: readonly string[],
+  personIds: Iterable<string | null>,
 ): Promise<Map<string, WalletMemberState | null>> {
   const states = new Map<string, WalletMemberState | null>();
-  for (const personId of [...new Set(personIds)].sort()) {
+  for (const personId of [...new Set(personIds)].filter((id) => id !== null).sort()) {
     states.set(personId, await lockMembershipCycle(tx, personId));
   }
   return states;

@@ -2,7 +2,7 @@ import { and, asc, count, eq, ilike, inArray, isNull, ne, sql } from "drizzle-or
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { duplicateError, isUniqueViolation } from "@/db/errors";
-import { type Page, type PageRequest, requireRow, writtenRow } from "@/db/rows";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { workGroupMembershipChanged } from "@/domain-events/permanence";
@@ -19,6 +19,7 @@ import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } fr
 import { resolveGroupEvent } from "./group-links";
 import { loadCommitteeNames, loadPersonNames } from "./names";
 import { GROUP_CODE, groupParamsSchema, WORK_GROUP_KINDS } from "./params";
+import type { Evaluation } from "./permanence-types";
 import { requestRecompute } from "./recompute";
 
 export { hasCurrentCmlMembership } from "./work-committees";
@@ -39,6 +40,11 @@ const REF_COLUMNS = {
   kind: workGroup.kind,
   code: workGroup.code,
 };
+
+/** Quienes siguen en esos grupos. */
+export function liveMembersOf(groupIds: string[]) {
+  return and(inArray(workGroupMembership.groupId, groupIds), isNull(workGroupMembership.leftAt));
+}
 
 export interface MyGroupRoles {
   /** Grupos que la persona lidera en el término. */
@@ -113,7 +119,7 @@ export interface GroupMemberView {
   joinedAt: Date;
   leftAt: Date | null;
   areas: string[];
-  evaluation: "PENDING" | "GOOD" | "INSUFFICIENT";
+  evaluation: Evaluation;
   evaluatedById: string | null;
   evaluatedByName: string;
   evaluatedAt: Date | null;
@@ -410,10 +416,7 @@ export async function removeMember(
   now = new Date(),
 ): Promise<boolean> {
   // Retirar del CML y confirmar movimientos comparten la barrera del operador. Se toma antes de filas.
-  await lockMembershipCycles(ctx.tx, [
-    personId,
-    ...(ctx.actor.personId ? [ctx.actor.personId] : []),
-  ]);
+  await lockMembershipCycles(ctx.tx, [personId, ctx.actor.personId]);
   const group = await requireRow(ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId)));
   const [row] = await ctx.tx
     .update(workGroupMembership)
@@ -496,15 +499,11 @@ export async function listGroups(params: GroupListParams): Promise<Page<GroupLis
     kind ? eq(workGroup.kind, kind) : undefined,
     params.q ? ilike(workGroup.name, `%${params.q}%`) : undefined,
   );
-  const rows = await db
-    .select()
-    .from(workGroup)
-    .where(where)
-    .orderBy(asc(workGroup.kind), asc(workGroup.name))
-    .limit(params.pageSize)
-    .offset((params.page - 1) * params.pageSize);
-  const counted = await db.$count(workGroup, where);
-  const total = counted;
+  const { rows, total } = await readPage(
+    params,
+    db.select().from(workGroup).where(where).orderBy(asc(workGroup.kind), asc(workGroup.name)),
+    db.$count(workGroup, where),
+  );
   if (rows.length === 0) {
     return { rows: [], total };
   }
@@ -513,10 +512,10 @@ export async function listGroups(params: GroupListParams): Promise<Page<GroupLis
     .select({
       groupId: workGroupMembership.groupId,
       total: count(),
-      pending: sql<number>`count(*) filter (where ${workGroupMembership.evaluation} = 'PENDING' and ${workGroupMembership.leftAt} is null)`,
+      pending: sql<number>`count(*) filter (where ${workGroupMembership.evaluation} = 'PENDING')`,
     })
     .from(workGroupMembership)
-    .where(and(inArray(workGroupMembership.groupId, ids), isNull(workGroupMembership.leftAt)))
+    .where(liveMembersOf(ids))
     .groupBy(workGroupMembership.groupId);
   const evaluators = await db
     .select({ groupId: workGroupEvaluator.groupId, total: count() })

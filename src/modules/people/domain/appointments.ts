@@ -6,6 +6,7 @@ import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { appointmentChanged } from "@/domain-events/people";
 import {
+  editionLabel,
   getMacroeventEdition,
   isMacroeventSlug,
   listEditionRefs,
@@ -119,10 +120,10 @@ export interface AppointmentView {
   createdAt: Date;
 }
 
-/** "Evento · Edición" por id de edición, para etiquetar cargos de macroevento. */
+/** El nombre de cada edición por su id, para etiquetar cargos de macroevento. */
 export async function editionLabelsFor(ids: Iterable<string | null>): Promise<Map<string, string>> {
   const refs = await listEditionRefs(ids);
-  return new Map([...refs.values()].map((ref) => [ref.id, `${ref.eventName} · ${ref.name}`]));
+  return new Map([...refs].map(([id, ref]) => [id, editionLabel(ref)]));
 }
 
 export async function listAppointments(personId: string): Promise<AppointmentView[]> {
@@ -263,10 +264,7 @@ export async function removeAppointment(
     if (edition) await lockMacroeventGovernance(ctx.tx, edition.eventId);
   }
   // Quien reserva u opera bajo ese cargo termina primero (ADR-150); después se relee el dueño bajo la barrera.
-  await lockMembershipCycles(ctx.tx, [
-    reference.personId,
-    ...(ctx.actor.personId ? [ctx.actor.personId] : []),
-  ]);
+  await lockMembershipCycles(ctx.tx, [reference.personId, ctx.actor.personId]);
   const [row] = await ctx.tx.select().from(appointment).where(eq(appointment.id, id)).for("update");
   if (!row || !ownsAppointment(row, owner)) throw new DomainError(t("T-032"));
   await ctx.tx.delete(appointment).where(eq(appointment.id, id));

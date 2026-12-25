@@ -190,12 +190,16 @@ interface EditionOption {
   startsAt: Date;
 }
 
-/** Ediciones como opciones de un select ("Evento · Edición"), de la más reciente a la más vieja. */
+/** Cómo se nombra una edición: "Evento · Edición". */
+export const editionLabel = (edition: { eventName: string; name: string }) =>
+  `${edition.eventName} · ${edition.name}`;
+
+/** Ediciones como opciones de un select, de la más reciente a la más vieja. */
 export async function listEditionOptions(limit = 200): Promise<EditionOption[]> {
   const rows = await selectEditions(refColumns).orderBy(desc(eventEdition.startsAt)).limit(limit);
   return rows.map((row) => ({
     id: row.id,
-    label: `${row.eventName} · ${row.name}`,
+    label: editionLabel(row),
     startsAt: row.startsAt,
   }));
 }

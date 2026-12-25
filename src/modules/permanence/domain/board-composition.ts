@@ -1,8 +1,8 @@
-import { and, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { BOARD_SEATS, type BoardSeat, listAppointmentsForTerm } from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
-import { WORK_COMMITTEES } from "./groups";
+import { liveMembersOf, WORK_COMMITTEES } from "./groups";
 import { loadPersonNames } from "./names";
 import { isOperative } from "./work-committees";
 
@@ -78,15 +78,7 @@ async function loadCommitteeGroups(termId: string, codes: string[]) {
   const counts = await db
     .select({ groupId: workGroupMembership.groupId, n: count() })
     .from(workGroupMembership)
-    .where(
-      and(
-        inArray(
-          workGroupMembership.groupId,
-          groups.map((group) => group.id),
-        ),
-        isNull(workGroupMembership.leftAt),
-      ),
-    )
+    .where(liveMembersOf(groups.map((group) => group.id)))
     .groupBy(workGroupMembership.groupId);
   return groups.map((group) => ({
     ...group,

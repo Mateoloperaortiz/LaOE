@@ -1,6 +1,7 @@
 // API pública del módulo events: lo que otros módulos y src/app pueden usar.
 export {
   createEdition,
+  editionLabel,
   findNextPublicEdition,
   findNextPublicEditions,
   findUpcomingEditionsForMembers,
