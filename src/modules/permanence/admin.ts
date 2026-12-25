@@ -28,8 +28,8 @@ import { COMPLIANCE_STATES } from "./domain/snapshot-pure";
 // Recursos del kit de permanencia (ADR-017, ADR-036): el exporte de cumplimiento con datos
 // personales (step-up), los grupos de trabajo y el exporte agregado de la junta (ADMIN o BOARD).
 
-type Empty = Record<string, never>;
-const emptySchema = z.object({}) as unknown as z.ZodType<Empty, unknown>;
+const emptySchema = z.object({});
+type Empty = z.infer<typeof emptySchema>;
 
 async function termOptions() {
   return (await listAllTerms()).map((term) => ({ value: term.id, label: term.code }));
