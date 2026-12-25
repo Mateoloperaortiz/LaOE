@@ -16,7 +16,10 @@ const PATHS: Record<string, string> = {
 };
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
-  const enlaces = tList("T-038").filter((nombre) => nombre in PATHS);
+  const destinations = tList("T-038").flatMap((name) => {
+    const href = PATHS[name];
+    return href ? [{ name, href }] : [];
+  });
   return (
     // El portal es capa de marca (ADR-158): conserva la línea gráfica del manual y lo declara.
     <div className="portal-shell" data-capa="marca">
@@ -26,7 +29,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       >
         {t("T-035")}
       </a>
-      <PublicHeader destinations={enlaces.map((name) => ({ name, href: PATHS[name] ?? "/" }))} />
+      <PublicHeader destinations={destinations} />
       <main id="contenido" tabIndex={-1} className="flex-1">
         {children}
       </main>

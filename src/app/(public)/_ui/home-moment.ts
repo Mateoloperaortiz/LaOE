@@ -26,9 +26,9 @@ export function homeMoment(input: {
     return { kind: "convocatoria" };
   }
   if (input.nextStart) {
-    const dias = daysUntil(input.nextStart, input.now, input.timeZone);
-    if (dias >= 0 && dias <= EVENT_WEEK_DAYS) {
-      return { kind: "evento", days: dias };
+    const days = daysUntil(input.nextStart, input.now, input.timeZone);
+    if (days >= 0 && days <= EVENT_WEEK_DAYS) {
+      return { kind: "evento", days };
     }
   }
   return { kind: "semestre" };
