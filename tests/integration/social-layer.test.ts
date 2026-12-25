@@ -4,23 +4,23 @@ import { shortAdvisoryLock } from "@/db/locks";
 import { runCommand } from "@/db/tx";
 import {
   adjustPointsAs,
-  claimRewardAs,
+  claimThresholdRewardAs,
   giveApplauseAs,
   listActiveGoals,
   listApplauseReceived,
   listCommitteeApplause,
-  listRewardsFor,
+  listThresholdRewardsFor,
   myLeague,
 } from "@/modules/participation";
 import { deleteApplauseFor } from "@/modules/participation/domain/applause";
 import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
-import {
-  createGoal,
-  createReward,
-  listRewardClaims,
-  markRewardDelivered,
-} from "@/modules/participation/domain/goals";
+import { createGoal } from "@/modules/participation/domain/goals";
 import { closeLeagueWeek } from "@/modules/participation/domain/leagues";
+import {
+  createThresholdReward,
+  listThresholdRewardClaims,
+  markThresholdRewardDelivered,
+} from "@/modules/participation/domain/threshold-rewards";
 import { setSocialVisibleAs } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { mondayOf } from "@/shared/lib/dates-pure";
@@ -154,18 +154,19 @@ describe("metas colectivas y recompensas (ADR-177)", () => {
     const termId = await seedTerm();
     const ana = await seedMember("ana.recompensa@eafit.edu.co");
     const { id: rewardId } = await runCommand(actor(ana), (ctx) =>
-      createReward(ctx, { termId, points: 10, title: "Camiseta de la OE" }),
+      createThresholdReward(ctx, { termId, points: 10, title: "Camiseta de la OE" }),
     );
 
-    await expect(claimRewardAs(actor(ana), rewardId)).rejects.toThrow(t("T-4980"));
+    await expect(claimThresholdRewardAs(actor(ana), rewardId)).rejects.toThrow(t("T-4980"));
     await adjustPointsAs(actor(ana), { personId: ana, termId, points: 10, reason: "Sintético" });
-    await claimRewardAs(actor(ana), rewardId);
-    await expect(claimRewardAs(actor(ana), rewardId)).rejects.toThrow(t("T-4981"));
+    await claimThresholdRewardAs(actor(ana), rewardId);
+    await expect(claimThresholdRewardAs(actor(ana), rewardId)).rejects.toThrow(t("T-4981"));
 
-    const [claim] = (await listRewardClaims({ pending: true, page: 1, pageSize: 10 })).rows;
+    const [claim] = (await listThresholdRewardClaims({ pending: true, page: 1, pageSize: 10 }))
+      .rows;
     if (!claim) throw new Error("no quedó la entrega");
-    await runCommand(actor(ana), (ctx) => markRewardDelivered(ctx, claim.id));
-    expect((await listRewardsFor(ana, termId))[0]?.deliveredAt).toBeInstanceOf(Date);
+    await runCommand(actor(ana), (ctx) => markThresholdRewardDelivered(ctx, claim.id));
+    expect((await listThresholdRewardsFor(ana, termId))[0]?.deliveredAt).toBeInstanceOf(Date);
   });
 });
 

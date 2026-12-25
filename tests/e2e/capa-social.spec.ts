@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import { runCommand } from "@/db/tx";
 import { adjustPointsAs, giveApplauseAs } from "@/modules/participation";
-import { createGoal, createReward } from "@/modules/participation/domain/goals";
+import { createGoal } from "@/modules/participation/domain/goals";
+import { createThresholdReward } from "@/modules/participation/domain/threshold-rewards";
 import { tList } from "@/shared/copy";
 import { seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { expectNoViolations } from "./axe";
@@ -64,7 +65,7 @@ test("la meta del parche sale en «Hoy» y una recompensa alcanzada se reclama",
     }),
   );
   await runCommand(actor, (ctx) =>
-    createReward(ctx, { termId, points: 1, title: "e2e-Social sticker" }),
+    createThresholdReward(ctx, { termId, points: 1, title: "e2e-Social sticker" }),
   );
   await adjustPointsAs(actor, {
     personId: memberId,

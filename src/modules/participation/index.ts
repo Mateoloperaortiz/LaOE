@@ -176,12 +176,7 @@ export {
 export { getGamificationLaunch, setGamificationEnabledAs } from "./domain/gamification-launch";
 export { gamificationOverview } from "./domain/gamification-metrics";
 export { dayKeyFor, gameEditionFor, isVoluntaryOccasion } from "./domain/gamification-pure";
-export {
-  COLLECTIVE_GOAL_METRICS,
-  claimRewardAs,
-  listActiveGoals,
-  listRewardsFor,
-} from "./domain/goals";
+export { COLLECTIVE_GOAL_METRICS, listActiveGoals } from "./domain/goals";
 export { LEAGUE_TIERS } from "./domain/league-pure";
 export { myLeague } from "./domain/leagues";
 export {
@@ -287,6 +282,7 @@ export {
   surveySummaryForCommittee,
 } from "./domain/surveys";
 export { SURVEY_TEXT_MIN } from "./domain/surveys-pure";
+export { claimThresholdRewardAs, listThresholdRewardsFor } from "./domain/threshold-rewards";
 export { getTodayGames, type TodayGame } from "./domain/today-games";
 export {
   getTodayWordle,
