@@ -467,7 +467,7 @@ export const PAIRS: readonly LabelPair[] = [
       "src/modules/permanence/components/Desglose.tsx",
       "src/modules/permanence/admin.ts",
       "src/app/admin/permanencia/cumplimiento/page.tsx",
-      "src/app/admin/comites/[slug]/permanencia/page.tsx",
+      "src/app/admin/permanencia/_ui/compliance.ts",
     ],
   },
   {
@@ -1594,13 +1594,13 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/comites/[slug]/permanencia/page.tsx",
+      file: "src/app/admin/permanencia/_ui/compliance.ts",
       order: "CONDITIONS",
       code: "T-792",
       own: true,
     },
     {
-      file: "src/app/admin/comites/[slug]/permanencia/page.tsx",
+      file: "src/app/admin/comites/[slug]/permanencia/_ui/MemberProgress.tsx",
       order: "COMPLIANCE_STATES",
       code: "T-791",
       own: false,
