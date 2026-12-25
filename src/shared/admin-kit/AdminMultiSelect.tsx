@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
-import { adminInputClass } from "@/shared/ui/field-class";
+import { resourceInputClass } from "@/shared/ui/field-class";
 import { type FieldDefinition, MULTI_SEPARATOR } from "./types";
 
 export type FieldProps = {
@@ -59,7 +59,7 @@ export function ResourceMultiSelect({ field, value, error, editing, onChange }: 
           onChange={(event) => setQuery(event.target.value)}
           aria-label={`${t("T-1428")} · ${field.label}`}
           placeholder={t("T-1428")}
-          className={adminInputClass}
+          className={resourceInputClass}
         />
       ) : null}
       <p className="text-xs text-tinta-suave" aria-live="polite">
