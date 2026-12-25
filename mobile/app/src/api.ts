@@ -40,6 +40,8 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : t("T-033");
 type Options = { method?: "GET" | "POST" | "DELETE"; body?: unknown; signal?: AbortSignal };
 async function send<T>(path: string, init: Options = {}, remember?: boolean): Promise<T> {
   if (

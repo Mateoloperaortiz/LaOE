@@ -1,0 +1,116 @@
+import { Platform } from "react-native";
+import type { Row, Screen, Section } from "../api";
+import { supportsAppleWallet } from "../appleWallet";
+import { isTabletCatalogueSection } from "../TabletCatalogue";
+import { usesTabletDirectory } from "../TabletDirectory";
+import { usesTabletMemberCard } from "../TabletMemberCards";
+import { tabletPhotoRows } from "../TabletPhotos";
+import { isTabletLinkCollection, tabletLinkRows } from "../tabletPageLayout";
+import type { Layout } from "./layout";
+
+export type RowLine = {
+  kind: "row";
+  key: string;
+  section: Section;
+  row: Row;
+  first: boolean;
+  last: boolean;
+};
+export type Line =
+  | RowLine
+  | { kind: "section" | "directory" | "member-card"; key: string; section: Section }
+  | { kind: "catalogue"; key: string; section: Section; catalogue: "games" | "profile" }
+  | { kind: "attendance"; key: string; section: Section; card: Section }
+  | { kind: "tablet-links"; key: string; section: Section; rows: Row[] }
+  | {
+      kind: "photo-strip";
+      key: string;
+      section: Section;
+      group: ReturnType<typeof tabletPhotoRows>[number];
+    };
+
+/** Las líneas de la lista; lo que ya pinta la cabecera o la barra lateral no se repite. */
+export function screenLines(layout: Layout, screen: Screen | null): Line[] {
+  if (!screen || layout.home || layout.agenda) return [];
+  const sections = screen.sections.filter((section) => !paintedByHeader(layout, section));
+  const attendance = attendanceLine(layout, sections);
+  return sections.flatMap((section) => {
+    if (section === attendance?.card) return [];
+    return section === attendance?.section ? [attendance] : sectionLines(layout, section);
+  });
+}
+
+/** En una tableta ancha, el escáner y el carnet van en una misma fila. */
+function attendanceLine({ page, desktop, metrics }: Layout, sections: Section[]) {
+  if (!desktop || page !== "/app/asistencia" || !metrics.columns) return undefined;
+  const cards = sections.filter((section) => usesTabletMemberCard(page, section));
+  const section = cards.find(({ id }) => id === "scanner");
+  const card = cards.find(({ id }) => id === "card");
+  return section && card
+    ? ({ kind: "attendance", key: section.id, section, card } as const)
+    : undefined;
+}
+
+function paintedByHeader(layout: Layout, section: Section) {
+  return (
+    section === layout.polls ||
+    section === layout.reservation ||
+    layout.tools.includes(section) ||
+    (layout.gallery && ["cover", "featured", "albums", "empty"].includes(section.id))
+  );
+}
+
+function sectionLines(layout: Layout, section: Section): Line[] {
+  const { page, desktop, games, innerWidth } = layout;
+  const { id } = section;
+  if (layout.album && id === "photos")
+    return tabletPhotoRows(section.rows, innerWidth).map((group) => ({
+      kind: "photo-strip",
+      key: "strip-" + group.id,
+      section,
+      group,
+    }));
+  if (layout.memberCards && usesTabletMemberCard(page, section))
+    return [{ kind: "member-card", key: id, section }];
+  if (desktop && usesTabletDirectory(page, section))
+    return [{ kind: "directory", key: id, section }];
+  const catalogue = games ? "games" : page === "/app/yo" ? "profile" : null;
+  if (desktop && catalogue && isTabletCatalogueSection(catalogue, section))
+    return [{ kind: "catalogue", key: id, section, catalogue }];
+
+  const heading: Line[] =
+    (section.title || id === "scanner" || id === "native-push") && !(games && id === "color")
+      ? [{ kind: "section", key: `${id}-header`, section }]
+      : [];
+  const rows = id === "wallet" ? section.rows.filter(worksOnThisPhone) : section.rows;
+  if (desktop && isTabletLinkCollection(section))
+    return [
+      ...heading,
+      ...tabletLinkRows(rows, innerWidth, layout.fontScale).map(
+        (group): Line => ({
+          kind: "tablet-links",
+          key: `${id}/links/${group[0].id}`,
+          section,
+          rows: group,
+        }),
+      ),
+    ];
+  return [
+    ...heading,
+    ...rows.map(
+      (row, i): Line => ({
+        kind: "row",
+        key: `${id}/${row.id}`,
+        section,
+        row,
+        first: i === 0,
+        last: i === rows.length - 1,
+      }),
+    ),
+  ];
+}
+
+function worksOnThisPhone({ href }: Row) {
+  if (href === "/api/wallet/apple") return supportsAppleWallet();
+  return href !== "/api/wallet/google" || Platform.OS === "android";
+}
