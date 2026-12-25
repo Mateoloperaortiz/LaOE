@@ -75,7 +75,7 @@ export function ChangePanel({
           name={`comite:${committee.committeeId}`}
           subject={committee.committeeName}
           decisions={COMMITTEE_DECISIONS}
-          value={committee.decision?.decision ?? committee.proposed}
+          value={committee.effective}
         />
       ))}
       <DecisionSelect

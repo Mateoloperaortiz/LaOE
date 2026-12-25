@@ -90,9 +90,7 @@ function CommitteeDecisions({ committees }: { committees: ClosingPersonRow["comm
             </span>{" "}
             <span className="text-tinta-suave">{complianceLabel(committee.finalState)}</span>
           </span>
-          <span className="font-semibold">
-            {decisionLabel(committee.decision?.decision ?? committee.proposed)}
-          </span>
+          <span className="font-semibold">{decisionLabel(committee.effective)}</span>
         </li>
       ))}
     </ul>
