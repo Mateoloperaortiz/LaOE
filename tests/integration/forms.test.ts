@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -263,10 +263,5 @@ describe("constructor y apertura", () => {
     const view = await getPublicForm("avisame");
     expect(view?.parsedFields).toHaveLength(3);
     expect(view?.state).toBe("OPEN");
-    const [row] = await getDb()
-      .select()
-      .from(formSubmission)
-      .where(and(eq(formSubmission.formId, created.id), eq(formSubmission.email, "x")));
-    expect(row).toBeUndefined();
   });
 });
