@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { parseDayKey } from "@/app/_lib/calendar-grid";
-import { inventoryRange } from "@/app/_lib/inventory-range";
+import { spaceRequest } from "@/app/_lib/space-request";
 import {
   bookingActions,
   loadConflicts,
@@ -15,7 +15,6 @@ import {
   addSpaceAs,
   cancelSpaceAs,
   decideSpaceAs,
-  INVENTORY_SOURCE_KINDS,
   requestSpaceAs,
   revokeSpaceAs,
   SPACE_BOOKING_RELEASES,
@@ -35,9 +34,8 @@ import {
   boardSeatLabel,
 } from "@/modules/people";
 import { namedOptions } from "@/shared/admin-kit/options";
-import { t, tLabels, tList } from "@/shared/copy";
+import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import {
   actionRow,
   dots,
@@ -309,20 +307,12 @@ export const coordinationCommands: Record<string, MobileCommand> = {
   "coordination.space.active": command((a, v) =>
     setSpaceActiveAs(a, v.id ?? "", z.enum(["0", "1"]).parse(v.active) === "1"),
   ),
-  "coordination.space.request": command((a, v) => {
-    const range = inventoryRange(v.startsAt ?? "", v.endsAt ?? "");
-    if (!range) throw new DomainError(t("T-4201"));
-    const [kind, id] = (v.source ?? "").split(":");
-    return requestSpaceAs(a, {
-      id: v.id ?? "",
-      spaceId: v.space ?? "",
-      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(kind),
-      sourceId: id ?? "",
-      startsAt: range.start,
-      endsAt: range.end,
-      purpose: v.purpose ?? "",
-    });
-  }),
+  "coordination.space.request": command((a, v) =>
+    requestSpaceAs(
+      a,
+      spaceRequest((name) => v[name] ?? ""),
+    ),
+  ),
   "coordination.space.decide": command((a, v) =>
     decideSpaceAs(a, v.id ?? "", {
       decision: z.enum(BOARD_DECISIONS).parse(v.decision),

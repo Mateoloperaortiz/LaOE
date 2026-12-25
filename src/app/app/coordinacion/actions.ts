@@ -7,12 +7,11 @@ import { rejectionMessage } from "@/app/_lib/action";
 import { type CommandActor, requireActorContext } from "@/app/_lib/actor";
 import { formBoardDecision } from "@/app/_lib/board-decision";
 import { formText } from "@/app/_lib/form";
-import { inventoryRange } from "@/app/_lib/inventory-range";
+import { spaceRequest } from "@/app/_lib/space-request";
 import {
   addSpaceAs,
   cancelSpaceAs,
   decideSpaceAs,
-  INVENTORY_SOURCE_KINDS,
   requestSpaceAs,
   revokeSpaceAs,
   setSpaceActiveAs,
@@ -20,7 +19,6 @@ import {
 } from "@/modules/inventory";
 import { reportConflictAs, resolveConflictAs } from "@/modules/participation";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 const path = "/app/coordinacion";
 async function submit(form: FormData, command: (actor: CommandActor) => Promise<unknown>) {
@@ -54,20 +52,12 @@ export async function setSpaceAction(form: FormData) {
   );
 }
 export async function requestSpaceAction(form: FormData) {
-  return submit(form, (actor) => {
-    const [kind, id] = formText(form, "source").split(":");
-    const range = inventoryRange(formText(form, "startsAt"), formText(form, "endsAt"));
-    if (!range) throw new DomainError(t("T-4201"));
-    return requestSpaceAs(actor, {
-      id: formText(form, "id"),
-      spaceId: formText(form, "space"),
-      sourceKind: z.enum(INVENTORY_SOURCE_KINDS).parse(kind),
-      sourceId: id ?? "",
-      startsAt: range.start,
-      endsAt: range.end,
-      purpose: formText(form, "purpose"),
-    });
-  });
+  return submit(form, (actor) =>
+    requestSpaceAs(
+      actor,
+      spaceRequest((name) => formText(form, name)),
+    ),
+  );
 }
 export async function decideSpaceAction(form: FormData) {
   return submit(form, (actor) =>
