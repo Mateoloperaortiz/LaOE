@@ -29,15 +29,6 @@ export async function operationScreen(actor: Actor, url: URL): Promise<MobileScr
         })),
       ],
     };
-  // Estos destinos los autoriza su dominio. Un resultado vacío debe conservar el 404.
-  if (
-    url.pathname === "/admin/campo" ||
-    url.pathname === "/admin/solicitudes" ||
-    url.pathname === "/admin/inventario/entregas" ||
-    /^\/admin\/the-games\/[^/]+\/juez$/.test(url.pathname) ||
-    /^\/admin\/ocasiones\/[a-z0-9-]+(?:\/anfitrion)?$/.test(url.pathname)
-  )
-    return null;
   const candidates = [...shared, ...groups.flatMap((group) => group.items)];
   const href = activeHref(
     url.pathname,

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { HREFS } from "@/app/_lib/point-routes";
-import { resolveRewardsScreen } from "@/app/api/mobile/_lib/rewards";
+import { badgesScreen, rewardsScreen } from "@/app/api/mobile/_lib/rewards";
+import { boosterScreen, challengeList } from "@/app/api/mobile/_lib/rewards-challenges";
 import { closeDb } from "@/db/client";
 import { adjustPointsAs, collectionFor, unseenBadgesFor } from "@/modules/participation";
 import type { achievement } from "@/modules/participation/schema";
@@ -189,8 +190,8 @@ describe("GH Points: lo que la vista muestra", () => {
     const own = await seedAchievement(personId, termId, occasionId);
     const other = await seedAchievement(otherId, termId, occasionId);
     const [challenges, boosters, badges] = await Promise.all(
-      HREFS.slice(1).map((path) =>
-        resolveRewardsScreen(actor, new URL(path, "https://example.org")),
+      [challengeList, boosterScreen, badgesScreen].map((screen) =>
+        rewardsScreen(actor, new URL("https://example.org"), screen),
       ),
     );
     const challengePaths = challenges?.sections.flatMap((section) =>

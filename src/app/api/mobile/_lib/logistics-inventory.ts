@@ -161,7 +161,6 @@ function reservationForm(inventory: MemberInventory, canReserve: boolean) {
 }
 
 export async function inventoryScreen(actor: Actor, url: URL) {
-  if (url.pathname !== path) return null;
   const context = await getInventoryContext(actor.personId);
   const inventory = await getMemberInventory(
     actor.personId,

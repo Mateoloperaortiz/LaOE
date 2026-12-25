@@ -94,11 +94,7 @@ function deliveriesSection(reservations: InventoryReservationView[]): MobileSect
     })),
   );
 }
-export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
-  const hostId = /^\/admin\/ocasiones\/([a-z0-9-]{1,64})\/anfitrion$/.exec(url.pathname)?.[1];
-  if (hostId)
-    return hostScreen(actor, hostId, url.searchParams.get("q")?.trim().slice(0, 160) ?? "");
-  if (url.pathname !== fieldPath) return null;
+export async function fieldScreen(actor: Actor): Promise<MobileScreen | null> {
   const roles = await adminAreaRoles(actor);
   if (!roles.any) return null;
   const day = await getFieldDay(roles);
@@ -139,9 +135,10 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
       : {}),
   };
 }
-async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileScreen | null> {
+export async function hostScreen(actor: Actor, id: string, url: URL): Promise<MobileScreen | null> {
   const occasion = await fieldOccasion(actor, id);
   if (!occasion) return null;
+  const q = url.searchParams.get("q")?.trim().slice(0, 160) ?? "";
   const { canRegister, results, latest, pending, people } = await loadHostMode(actor, occasion, q);
   const [approve, reject] = tList("T-592");
   const sections: MobileSection[] = [];

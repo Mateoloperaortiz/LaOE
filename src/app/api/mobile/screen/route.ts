@@ -1,6 +1,8 @@
 import { type Actor, ForbiddenError } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { mobileActor, mobileJson } from "../_lib/access";
+import { handoverScreen, trajectoryScreen } from "../_lib/account-history";
+import { adminRequests } from "../_lib/admin-requests";
 import { assemblyScreen } from "../_lib/assembly";
 import { attendanceScreen, cardScreen, checkInScreen } from "../_lib/attendance";
 import { callScreen, callsScreen } from "../_lib/calls";
@@ -18,18 +20,33 @@ import {
   institutionScreen,
   peopleScreen,
 } from "../_lib/directory";
-import { resolveFieldOperationScreen } from "../_lib/field-operations";
+import { fieldScreen, hostScreen } from "../_lib/field";
+import { judgeScreen } from "../_lib/field-judge";
+import { deliveriesScreen } from "../_lib/field-operations";
 import { publicFormScreen, surveyScreen } from "../_lib/forms";
 import { gamesScreen, leagueScreen } from "../_lib/games";
 import { albumScreen, documentScreen, galleryScreen, libraryScreen } from "../_lib/library";
-import { resolveLogisticsScreen } from "../_lib/logistics";
+import { meetingScreen, weekScreen } from "../_lib/logistics-availability";
+import { inventoryScreen } from "../_lib/logistics-inventory";
 import { agendaScreen, homeScreen, inboxScreen, profileScreen } from "../_lib/member";
 import type { MobileScreen } from "../_lib/model";
+import { occasionConsole } from "../_lib/occasion-console";
 import { operationScreen } from "../_lib/operation";
 import { predictionsScreen } from "../_lib/predictions";
 import { requestsScreen } from "../_lib/requests";
-import { resolveRewardsScreen } from "../_lib/rewards";
-import { resolveAccountScreen } from "../_lib/settings";
+import { badgesScreen, pointsScreen, rewardsScreen } from "../_lib/rewards";
+import { boosterScreen, challengeDetail, challengeList } from "../_lib/rewards-challenges";
+import { permanenceScreen, semesterScreen } from "../_lib/rewards-semester";
+import {
+  calendarScreen,
+  consentsScreen,
+  dataScreen,
+  notificationScreen,
+  privacyScreen,
+  sessionsScreen,
+  settingsScreen,
+  stepScreen,
+} from "../_lib/settings";
 import { wallScreen } from "../_lib/wall";
 
 type Resolved = MobileScreen | null | Promise<MobileScreen | null>;
@@ -57,9 +74,33 @@ const screens = new Map<string, (actor: Actor, url: URL) => Resolved>([
   ["/app/padrinos", mentorshipScreen],
   ["/app/oportunidades", opportunitiesScreen],
   ["/autorizacion", consentScreen],
+  ["/app/inventario", inventoryScreen],
+  ["/app/disponibilidad", weekScreen],
+  ["/app/permanencia", permanenceScreen],
+  ["/app/semestre", semesterScreen],
+  ["/app/gh-points", (actor, url) => rewardsScreen(actor, url, pointsScreen)],
+  ["/app/gh-points/retos", (actor, url) => rewardsScreen(actor, url, challengeList)],
+  ["/app/gh-points/boosters", (actor, url) => rewardsScreen(actor, url, boosterScreen)],
+  ["/app/gh-points/coleccion", (actor, url) => rewardsScreen(actor, url, badgesScreen)],
+  ["/app/ajustes", settingsScreen],
+  ["/app/ajustes/mis-datos", dataScreen],
+  ["/app/ajustes/notificaciones", notificationScreen],
+  ["/app/ajustes/calendario", calendarScreen],
+  ["/app/ajustes/sesiones", sessionsScreen],
+  ["/app/ajustes/consentimientos", consentsScreen],
+  ["/app/ajustes/privacidad", privacyScreen],
+  ["/app/ajustes/verificar", (_, url) => stepScreen(url)],
+  ["/app/yo/trayectoria", trajectoryScreen],
+  ["/app/yo/empalme", handoverScreen],
+  ["/admin/campo", fieldScreen],
+  ["/admin/solicitudes", adminRequests],
+  ["/admin/inventario/entregas", deliveriesScreen],
 ]);
 
-/** Las rutas con parámetros: la pantalla recibe lo que captura el patrón. */
+/**
+ * Las rutas con parámetros: la pantalla recibe lo que captura el patrón. Los de `/admin` son más
+ * anchos que un id: uno mal formado es un 404 de su pantalla, no un enlace al navegador.
+ */
 const patterns: [RegExp, (actor: Actor, url: URL, ...params: string[]) => Resolved][] = [
   [/^\/app\/comites\/([a-z0-9-]{1,80})\/muro$/, (actor, _, slug) => wallScreen(actor, slug)],
   [/^\/app\/asamblea\/([a-z0-9-]{1,64})$/, (actor, _, id) => assemblyScreen(actor, id)],
@@ -78,8 +119,17 @@ const patterns: [RegExp, (actor: Actor, url: URL, ...params: string[]) => Resolv
   [/^\/app\/convocatorias\/([a-z0-9-]{10,40})$/, (actor, _, id) => callScreen(actor, id)],
   [/^\/a\/([a-z0-9]{10})$/, (actor, url, id) => checkInScreen(actor, id, url)],
   [/^\/app\/cartelera\/([a-z0-9]{10,40})$/, (actor, _, id) => announcementScreen(actor, id)],
+  [/^\/app\/disponibilidad\/reuniones\/([^/]{1,100})$/, (actor, _, id) => meetingScreen(actor, id)],
+  [
+    /^\/app\/gh-points\/retos\/([a-z0-9]{10,40})$/,
+    (actor, url, id) => rewardsScreen(actor, url, () => challengeDetail(actor, id)),
+  ],
+  [/^\/admin\/ocasiones\/([a-z0-9-]+)$/, (actor, url, id) => occasionConsole(actor, id, url)],
+  [/^\/admin\/ocasiones\/([a-z0-9-]+)\/anfitrion$/, (actor, url, id) => hostScreen(actor, id, url)],
+  [/^\/admin\/the-games\/([^/]+)\/juez$/, (actor, _, id) => judgeScreen(actor, id)],
 ];
 
+/** Null es un 404. Lo que no está en las tablas puede ser una herramienta de escritorio. */
 async function resolveScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   const screen = screens.get(url.pathname);
   if (screen) return screen(actor, url);
@@ -87,13 +137,7 @@ async function resolveScreen(actor: Actor, url: URL): Promise<MobileScreen | nul
     const match = pattern.exec(url.pathname);
     if (match) return resolve(actor, url, ...match.slice(1));
   }
-  return (
-    (await resolveFieldOperationScreen(actor, url)) ??
-    (await resolveLogisticsScreen(actor, url)) ??
-    (await resolveRewardsScreen(actor, url)) ??
-    (await resolveAccountScreen(actor, url)) ??
-    operationScreen(actor, url)
-  );
+  return operationScreen(actor, url);
 }
 
 export async function GET(request: Request) {

@@ -1,9 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fieldOperationActions,
-  resolveFieldOperationScreen,
-} from "@/app/api/mobile/_lib/field-operations";
+import { deliveriesScreen, fieldOperationActions } from "@/app/api/mobile/_lib/field-operations";
 import { inventoryScreen } from "@/app/api/mobile/_lib/logistics-inventory";
 import { closeDb, getDb } from "@/db/client";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
@@ -74,16 +71,11 @@ describe("inventario y préstamos de la OE", () => {
     });
     const url = new URL(`https://mi-oe.test/admin/inventario/entregas?reserva=${reservation.id}`);
     const director = memberActor(world.director, { isAdmin: true });
-    expect(await resolveFieldOperationScreen(director, url)).toBeNull();
+    expect(await deliveriesScreen(director, url)).toBeNull();
     expect(
-      await resolveFieldOperationScreen(
-        memberActor(world.cml, { membershipStatus: "ON_LEAVE" }),
-        url,
-      ),
+      await deliveriesScreen(memberActor(world.cml, { membershipStatus: "ON_LEAVE" }), url),
     ).toBeNull();
-    expect(
-      (await resolveFieldOperationScreen(memberActor(world.cml), url))?.delivery,
-    ).toMatchObject({
+    expect((await deliveriesScreen(memberActor(world.cml), url))?.delivery).toMatchObject({
       id: reservation.id,
       scope: world.cml,
       status: "CONFIRMED",

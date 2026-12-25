@@ -32,7 +32,7 @@ Los parámetros entre dos puntos representan un registro autorizado. Los filtros
 | Operación nativa | `/admin`, `/admin/campo`, `/admin/solicitudes`, `/admin/ocasiones/:id`, `/admin/ocasiones/:id/anfitrion`, `/admin/inventario/entregas` con reserva opcional, `/admin/the-games/:id/juez` | Índice por atribuciones, modo de campo y solicitudes, consola con proyección, lector y búsqueda del anfitrión, Bodega con revisión de materiales y juez con temporizador. Una ventana estrecha apila el trabajo y su contexto. |
 | Operación en navegador | Mesa, Calendario y los demás destinos o subrutas que admite la navegación administrativa para ese rol | La app presenta el acceso en una página de tableta. Al abrirlo, el navegador carga la herramienta de escritorio y la casa vuelve a comprobar la sesión web. |
 
-El inventario de las familias delegadas está en los resolutores de [cuenta](../../src/app/api/mobile/_lib/settings.ts), [recompensas](../../src/app/api/mobile/_lib/rewards.ts), [disponibilidad y reuniones](../../src/app/api/mobile/_lib/logistics-availability.ts), [logística](../../src/app/api/mobile/_lib/logistics.ts), [Bodega y juez](../../src/app/api/mobile/_lib/field-operations.ts) y [navegación administrativa autorizada](../../src/app/api/mobile/_lib/operation.ts).
+El inventario de los destinos que dibuja la app es la [tabla de pantallas](../../src/app/api/mobile/screen/route.ts). Los demás salen de la [navegación administrativa autorizada](../../src/app/api/mobile/_lib/operation.ts).
 
 ## Hojas, cámara y servicios del sistema
 

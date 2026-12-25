@@ -10,16 +10,21 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../_lib/access";
 import { accountActions } from "../_lib/account-commands";
+import { adminRequestActions } from "../_lib/admin-requests";
 import { voteCommand } from "../_lib/assembly";
 import { applyCommand } from "../_lib/calls";
 import { commandAt, invalid } from "../_lib/commands";
 import { coordinationActions } from "../_lib/coordination";
 import { directoryActions } from "../_lib/directory";
+import { fieldActions } from "../_lib/field";
+import { judgeActions } from "../_lib/field-judge";
 import { fieldOperationActions } from "../_lib/field-operations";
 import { formCommands } from "../_lib/forms";
 import { libraryActions } from "../_lib/library";
-import { logisticsActions } from "../_lib/logistics";
+import { availabilityActions } from "../_lib/logistics-availability";
+import { inventoryActions } from "../_lib/logistics-inventory";
 import type { MobileCommand } from "../_lib/model";
+import { consoleActions } from "../_lib/occasion-actions";
 import { placePredictionCommand } from "../_lib/predictions";
 import { requestCommands } from "../_lib/requests";
 import { rewardsActions } from "../_lib/rewards";
@@ -29,7 +34,12 @@ const commands: Record<string, MobileCommand> = {
   ...accountActions,
   ...directoryActions,
   ...rewardsActions,
-  ...logisticsActions,
+  ...availabilityActions,
+  ...inventoryActions,
+  ...fieldActions,
+  ...consoleActions,
+  ...adminRequestActions,
+  ...judgeActions,
   ...fieldOperationActions,
   ...coordinationActions,
   ...wallCommands,

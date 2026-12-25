@@ -14,7 +14,7 @@ import type { Actor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
 import { civilNoon, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { link, type MobileCommand, rowsOr } from "./model";
+import { link, type MobileCommand, type MobileScreen, rowsOr } from "./model";
 
 const path = "/app/disponibilidad";
 const meetingPath = `${path}/reuniones/`;
@@ -30,15 +30,9 @@ function nullIfRejected(error: unknown): null {
   throw error;
 }
 
-export async function availabilityScreen(actor: Actor, url: URL) {
+export async function weekScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   const who = { personId: actor.personId, ip: null };
-  if (url.pathname === path) return weekScreen(who, url.searchParams.get("grupo"));
-  return url.pathname.startsWith(meetingPath)
-    ? meetingScreen(who, url.pathname.slice(meetingPath.length))
-    : null;
-}
-
-async function weekScreen(who: CommandActor, raw: string | null) {
+  const raw = url.searchParams.get("grupo");
   const selected = raw ? parseGroup(raw) : undefined;
   if (selected === null) return null;
   const data = await getAvailabilityAs(who, selected ? { group: selected } : {}).catch(
@@ -65,7 +59,7 @@ async function weekScreen(who: CommandActor, raw: string | null) {
         ]
       : [],
     logistics: {
-      kind: "availability" as const,
+      kind: "availability",
       path: group ? groupHref(group) : path,
       termId: data.term.id,
       termLabel: t("T-4641", { semestre: data.term.code }),
@@ -86,8 +80,8 @@ async function weekScreen(who: CommandActor, raw: string | null) {
   };
 }
 
-async function meetingScreen(who: CommandActor, pollId: string) {
-  if (!pollId || pollId.length > 100 || pollId.includes("/")) return null;
+export async function meetingScreen(actor: Actor, pollId: string): Promise<MobileScreen | null> {
+  const who = { personId: actor.personId, ip: null };
   const data = await getMeetingPollAs(who, pollId).catch(nullIfRejected);
   if (!data) return null;
   const { poll, group } = data;
@@ -103,7 +97,7 @@ async function meetingScreen(who: CommandActor, pollId: string) {
     links: [{ id: "week", href: groupHref(group), title: t("T-4659") }],
     sections: [],
     logistics: {
-      kind: "availability" as const,
+      kind: "availability",
       path: meetingPath + pollId,
       termId: data.termId,
       termLabel: null,
