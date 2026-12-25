@@ -1,16 +1,10 @@
 import { posix } from "node:path";
 import ts from "typescript";
-import type { TextFile } from "./test-suite-metrics";
+import { lineOf, parse, type TextFile } from "./test-suite-metrics";
 
-// La interfaz pública de los módulos (spec #238, DT-012): qué exporta el `index.ts` de cada módulo de
-// `src/modules` y quién se lo importa por nombre. La comparten `npm run audit:metrics` y la prueba que
-// no deja que un `index.ts` gane un export sin consumidor (`tests/unit/module-public-interface.test.ts`).
-// Solo lee texto: quien llama decide qué archivos le pasa, y por eso se puede probar con archivos que
-// no existen.
-//
-// El criterio de uso es el de la spec: un nombre se queda si lo importa por nombre un archivo de
-// producción (`src`, `scripts`, `.railway`) de fuera del módulo, o un componente del propio módulo, que
-// no puede importar `domain/` (regla `componentes-sin-servidor`). Los tipos siguen el mismo criterio.
+// Qué exporta el `index.ts` de cada módulo de `src/modules` y quién se lo importa por nombre (spec #238).
+// Un nombre se queda si lo importa un archivo de producción de fuera del módulo, o un componente del
+// propio módulo, que no puede importar `domain/` (regla `componentes-sin-servidor`).
 
 interface IndexUse {
   path: string;
@@ -59,10 +53,6 @@ interface Uses {
 
 const INDEX = /^src\/modules\/([^/]+)\/index\.ts$/;
 
-function parse(file: TextFile): ts.SourceFile {
-  return ts.createSourceFile(file.path, file.text, ts.ScriptTarget.ES2022, true);
-}
-
 /** El archivo del repo al que apunta un import, sin extensión ni `/index`; `null` si es un paquete. */
 function resolved(from: string, specifier: string): string | null {
   const path = specifier.startsWith("@/")
@@ -90,7 +80,7 @@ function modifiersOf(statement: ts.Statement): ts.SyntaxKind[] {
   return modifiers.map((modifier) => modifier.kind);
 }
 
-/** El nombre de una declaración exportada que no es una variable; `null` si no tiene uno que se pueda leer. */
+/** El nombre de una declaración que no es una variable; nulo si no tiene uno que se pueda leer. */
 function declaredName(statement: ts.Statement): string | null {
   const named =
     ts.isFunctionDeclaration(statement) ||
@@ -101,6 +91,36 @@ function declaredName(statement: ts.Statement): string | null {
     ts.isModuleDeclaration(statement) ||
     ts.isImportEqualsDeclaration(statement);
   return named && statement.name && ts.isIdentifier(statement.name) ? statement.name.text : null;
+}
+
+function variableNames(path: string, statement: ts.VariableStatement): string[] {
+  return statement.declarationList.declarations.map(({ name }) => {
+    if (!ts.isIdentifier(name)) {
+      throw new Error(`${path} exporta una desestructuración: no se pueden contar sus nombres`);
+    }
+    return name.text;
+  });
+}
+
+/** Los nombres que exporta una declaración escrita en el archivo; ninguno si no sale exportada. */
+function exportedHere(path: string, statement: ts.Statement): string[] {
+  const modifiers = modifiersOf(statement);
+  if (!ts.isExportAssignment(statement) && !modifiers.includes(ts.SyntaxKind.ExportKeyword)) {
+    return [];
+  }
+  if (ts.isVariableStatement(statement)) {
+    return variableNames(path, statement);
+  }
+  // Un `export default …` es el nombre `default`; un `export =` no tiene nombre que alguien importe.
+  const byDefault = ts.isExportAssignment(statement)
+    ? !statement.isExportEquals
+    : modifiers.includes(ts.SyntaxKind.DefaultKeyword);
+  const name = byDefault ? "default" : declaredName(statement);
+  if (name === null) {
+    const [how = ""] = statement.getText().split("\n");
+    throw new Error(`${path} exporta algo que la cuenta no sabe nombrar: \`${how.trim()}\``);
+  }
+  return [name];
 }
 
 /**
@@ -118,54 +138,25 @@ function namesExported(
   if (!file) {
     throw new Error(`No está ${path} entre los archivos leídos: no se pueden contar sus exports`);
   }
-  const names: string[] = [];
-  const source = parse(file);
-  for (const statement of source.statements) {
-    if (ts.isExportDeclaration(statement)) {
-      const clause = statement.exportClause;
-      if (clause && ts.isNamedExports(clause)) {
-        names.push(...clause.elements.map((element) => element.name.text));
-      } else if (clause) {
-        names.push(clause.name.text);
-      } else {
-        const specifier = (statement.moduleSpecifier as ts.StringLiteral).text;
-        const next = fileAt(resolved(path, specifier), files);
-        if (!next || trail.includes(next)) {
-          throw new Error(
-            `${path} reexporta con \`export *\` de "${specifier}", que no se pudo seguir`,
-          );
-        }
-        names.push(
-          ...namesExported(next, files, [...trail, path]).filter((name) => name !== "default"),
-        );
-      }
-      continue;
+  return parse(file).statements.flatMap((statement) => {
+    if (!ts.isExportDeclaration(statement)) {
+      return exportedHere(path, statement);
     }
-    const modifiers = modifiersOf(statement);
-    if (!ts.isExportAssignment(statement) && !modifiers.includes(ts.SyntaxKind.ExportKeyword)) {
-      continue;
+    const clause = statement.exportClause;
+    if (clause) {
+      return ts.isNamedExports(clause)
+        ? clause.elements.map((element) => element.name.text)
+        : [clause.name.text];
     }
-    if (ts.isVariableStatement(statement)) {
-      for (const { name } of statement.declarationList.declarations) {
-        if (!ts.isIdentifier(name)) {
-          throw new Error(`${path} exporta una desestructuración: no se pueden contar sus nombres`);
-        }
-        names.push(name.text);
-      }
-      continue;
+    const specifier = (statement.moduleSpecifier as ts.StringLiteral).text;
+    const next = fileAt(resolved(path, specifier), files);
+    if (!next || trail.includes(next)) {
+      throw new Error(
+        `${path} reexporta con \`export *\` de "${specifier}", que no se pudo seguir`,
+      );
     }
-    // Un `export default …` es el nombre `default`; un `export =` no tiene nombre que alguien importe.
-    const byDefault = ts.isExportAssignment(statement)
-      ? !statement.isExportEquals
-      : modifiers.includes(ts.SyntaxKind.DefaultKeyword);
-    const name = byDefault ? "default" : declaredName(statement);
-    if (name === null) {
-      const [how = ""] = statement.getText(source).split("\n");
-      throw new Error(`${path} exporta algo que la cuenta no sabe nombrar: \`${how.trim()}\``);
-    }
-    names.push(name);
-  }
-  return names;
+    return namesExported(next, files, [...trail, path]).filter((name) => name !== "default");
+  });
 }
 
 /** Los nombres de un `import { … }` o de un `export { … } from`; `null` si trae otra cosa. */
@@ -383,6 +374,21 @@ function isModuleLoad(call: ts.CallExpression): boolean {
   );
 }
 
+/** `import("@/modules/x").Nombre` usa un nombre; `typeof import("@/modules/x")`, el módulo entero. */
+function qualifiedName(node: ts.ImportTypeNode): string[] | null {
+  let name = node.isTypeOf ? undefined : node.qualifier;
+  while (name && ts.isQualifiedName(name)) {
+    name = name.left;
+  }
+  return name ? [name.text] : null;
+}
+
+/** Lo que simula un `vi.mock`: la ruta escrita o la del `import()` que lleva de primer argumento. */
+function mockedPath(call: ts.CallExpression): ts.Expression | undefined {
+  const [first] = call.arguments;
+  return first && ts.isCallExpression(first) && isModuleLoad(first) ? first.arguments[0] : first;
+}
+
 /**
  * Cómo usa un archivo los `index.ts` de los módulos. Solo mira donde se carga un módulo (import,
  * `export … from`, `import()`, `require`, `vi.importActual`, `vi.importMock`, `typeof import()` y
@@ -400,23 +406,34 @@ function usesOf(
     const module = node && ts.isStringLiteralLike(node) ? moduleBehind(file.path, node.text) : null;
     return module && modules.has(module) ? module : null;
   };
-  /** Dónde está escrito un uso del `index.ts` de un módulo. */
-  const locate = (node: ts.Node, module: string) => ({
-    path: file.path,
-    module,
-    line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-  });
   /** Anota un uso: con sus nombres o, si no se pueden leer (`null`), como opaco con su renglón. */
   const record = (node: ts.Node, module: string, names: string[] | null) => {
-    const use = locate(node, module);
+    const use = { path: file.path, module, line: lineOf(node) };
     if (names) {
       uses.named.push(...names.map((name) => ({ ...use, name })));
     } else {
-      const [how = ""] = source.text.slice(node.getStart(source), node.end).split("\n");
+      const [how = ""] = node.getText().split("\n");
       uses.opaque.push({ ...use, how: how.trim() });
     }
   };
   // `mocked` es el módulo cuya carga no cuenta en este tramo: el que simula el `vi.mock` de afuera.
+  // Devuelve el que no cuenta de ahí para adentro.
+  const visitCall = (call: ts.CallExpression, mocked: string | null): string | null => {
+    if (isViCall(call, "mock", "doMock")) {
+      const module = moduleAt(mockedPath(call));
+      if (module) {
+        const names = mockedNames(call.arguments[1], { source, module, files });
+        uses.mocks.push({ path: file.path, module, line: lineOf(call), names });
+      }
+      return module ?? mocked;
+    }
+    const module = isModuleLoad(call) ? moduleAt(call.arguments[0]) : null;
+    if (module && module !== mocked) {
+      record(call, module, destructured(call));
+    }
+    // El tipo que acompaña a la carga (`vi.importActual<typeof import("…")>("…")`) no es otro uso.
+    return module ?? mocked;
+  };
   const visit = (node: ts.Node, mocked: string | null): void => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       const module = moduleAt(node.moduleSpecifier);
@@ -425,41 +442,14 @@ function usesOf(
       }
       return;
     }
-    if (ts.isCallExpression(node) && isViCall(node, "mock", "doMock")) {
-      const [first, factory] = node.arguments;
-      const module =
-        moduleAt(first) ??
-        (first && ts.isCallExpression(first) && isModuleLoad(first)
-          ? moduleAt(first.arguments[0])
-          : null);
-      if (module) {
-        const names = mockedNames(factory, { source, module, files });
-        uses.mocks.push({ ...locate(node, module), names });
-        ts.forEachChild(node, (child) => visit(child, module));
-        return;
-      }
-    } else if (ts.isCallExpression(node) && isModuleLoad(node)) {
-      const module = moduleAt(node.arguments[0]);
-      if (module) {
-        if (module !== mocked) {
-          record(node, module, destructured(node));
-        }
-        // El tipo que acompaña a la carga (`vi.importActual<typeof import("…")>("…")`) no es otro uso.
-        ts.forEachChild(node, (child) => visit(child, module));
-        return;
-      }
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       const module = moduleAt(node.argument.literal);
       if (module && module !== mocked) {
-        // `import("@/modules/x").Nombre` usa un nombre; `typeof import("@/modules/x")`, el módulo entero.
-        let name = node.isTypeOf ? undefined : node.qualifier;
-        while (name && ts.isQualifiedName(name)) {
-          name = name.left;
-        }
-        record(node, module, name ? [name.text] : null);
+        record(node, module, qualifiedName(node));
       }
     }
-    ts.forEachChild(node, (child) => visit(child, mocked));
+    const inside = ts.isCallExpression(node) ? visitCall(node, mocked) : mocked;
+    ts.forEachChild(node, (child) => visit(child, inside));
   };
   visit(source, null);
   return uses;

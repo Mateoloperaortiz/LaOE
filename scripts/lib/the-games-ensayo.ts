@@ -8,11 +8,9 @@ import { permission } from "@/modules/identity/schema";
 import { membership, person } from "@/modules/people/schema";
 import { buildTheGamesRehearsal } from "./seed-the-games";
 
-// Ensayo de The Games en un entorno con datos reales (ADR-089): la competencia de ensayo se opera
-// igual que la real y se archiva después. Si falta, crea la edición 2026 de Días EAFIT en borrador,
-// con las fechas que confirmó la OE (del lunes 28 de septiembre a las 8:00 al viernes 2 de octubre
-// a las 20:00). Los equipos y las bases son de ensayo, sin personas sintéticas: el ADMIN que lo
-// corre queda como juez de la base 1 del jueves. Idempotente por slug.
+// Ensayo de The Games en un entorno con datos reales (ADR-089): equipos y bases de ensayo, sin personas
+// sintéticas; el ADMIN que lo corre queda como juez de la base 1 del jueves. Si falta la edición 2026
+// de Días EAFIT, la crea en borrador con las fechas que confirmó la OE. Idempotente por slug.
 
 export class RehearsalError extends Error {}
 

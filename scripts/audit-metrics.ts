@@ -5,6 +5,7 @@ import { positionalLabelCounts } from "./lib/label-position-metrics";
 import { moduleInterfaces } from "./lib/module-interface-metrics";
 import {
   looseInserts,
+  parse,
   schemaTables,
   tableNamesWritten,
   unguardedConcurrencyTests,
@@ -52,32 +53,31 @@ function count(files: SourceFile[], pattern: RegExp): number {
   return files.reduce((total, file) => total + (file.text.match(pattern)?.length ?? 0), 0);
 }
 
+const BRANCHES = new Set([
+  ts.SyntaxKind.IfStatement,
+  ts.SyntaxKind.ForStatement,
+  ts.SyntaxKind.ForOfStatement,
+  ts.SyntaxKind.ForInStatement,
+  ts.SyntaxKind.WhileStatement,
+  ts.SyntaxKind.DoStatement,
+  ts.SyntaxKind.CaseClause,
+  ts.SyntaxKind.CatchClause,
+  ts.SyntaxKind.ConditionalExpression,
+]);
+const SHORT_CIRCUITS = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+]);
+
 function complexityOf(node: ts.Node): number {
   let total = 1;
   const visit = (child: ts.Node) => {
-    switch (child.kind) {
-      case ts.SyntaxKind.IfStatement:
-      case ts.SyntaxKind.ForStatement:
-      case ts.SyntaxKind.ForOfStatement:
-      case ts.SyntaxKind.ForInStatement:
-      case ts.SyntaxKind.WhileStatement:
-      case ts.SyntaxKind.DoStatement:
-      case ts.SyntaxKind.CaseClause:
-      case ts.SyntaxKind.CatchClause:
-      case ts.SyntaxKind.ConditionalExpression:
-        total += 1;
-        break;
-      case ts.SyntaxKind.BinaryExpression: {
-        const operator = (child as ts.BinaryExpression).operatorToken.kind;
-        if (
-          operator === ts.SyntaxKind.AmpersandAmpersandToken ||
-          operator === ts.SyntaxKind.BarBarToken ||
-          operator === ts.SyntaxKind.QuestionQuestionToken
-        ) {
-          total += 1;
-        }
-        break;
-      }
+    if (
+      BRANCHES.has(child.kind) ||
+      (ts.isBinaryExpression(child) && SHORT_CIRCUITS.has(child.operatorToken.kind))
+    ) {
+      total += 1;
     }
     ts.forEachChild(child, visit);
   };
@@ -100,14 +100,8 @@ function analyze(files: SourceFile[]): Analysis {
   const functions: FunctionStats[] = [];
   const topLevelNames = new Map<string, Set<string>>();
   for (const file of files) {
-    const source = ts.createSourceFile(
-      file.path,
-      file.text,
-      ts.ScriptTarget.ES2022,
-      true,
-      file.path.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-    const lineOf = (position: number) => source.getLineAndCharacterOfPosition(position).line;
+    const source = parse(file);
+    const lineAt = (position: number) => source.getLineAndCharacterOfPosition(position).line;
     for (const statement of source.statements) {
       if (ts.isFunctionDeclaration(statement) && statement.name) {
         const owners = topLevelNames.get(statement.name.text) ?? new Set<string>();
@@ -123,7 +117,7 @@ function analyze(files: SourceFile[]): Analysis {
         ts.isMethodDeclaration(node);
       if (isFunction && node.body) {
         functions.push({
-          length: lineOf(node.end) - lineOf(node.getStart(source)) + 1,
+          length: lineAt(node.end) - lineAt(node.getStart(source)) + 1,
           complexity: complexityOf(node.body),
         });
       }
@@ -140,6 +134,7 @@ const app = src.filter((file) => file.path.startsWith("src/app/"));
 const modules = src.filter((file) => file.path.startsWith("src/modules/"));
 const clientFiles = src.filter((file) => /^\s*["']use client["']/.test(file.text));
 const { functions, topLevelNames } = analyze([...src, ...scripts]);
+const linesOf = (files: SourceFile[]) => files.reduce((total, file) => total + file.lines, 0);
 const longer = (limit: number) => functions.filter((fn) => fn.length > limit).length;
 const bigger = (limit: number) => [...src, ...scripts].filter((file) => file.lines > limit).length;
 const helperCopies = ACTION_HELPERS.map((name) => {
@@ -181,14 +176,8 @@ const unguarded = unguardedConcurrencyTests(
 const positional = positionalLabelCounts(src);
 
 const rows: [string, string | number][] = [
-  [
-    "Archivos y líneas en `src` (sin el catálogo de textos)",
-    `${src.length} · ${src.reduce((n, f) => n + f.lines, 0)}`,
-  ],
-  [
-    "Líneas en `src/app` · `src/modules`",
-    `${app.reduce((n, f) => n + f.lines, 0)} · ${modules.reduce((n, f) => n + f.lines, 0)}`,
-  ],
+  ["Archivos y líneas en `src` (sin el catálogo de textos)", `${src.length} · ${linesOf(src)}`],
+  ["Líneas en `src/app` · `src/modules`", `${linesOf(app)} · ${linesOf(modules)}`],
   [
     "Funciones de más de 100 · 200 · 300 líneas (`src` y `scripts`)",
     `${longer(100)} · ${longer(200)} · ${longer(300)}`,

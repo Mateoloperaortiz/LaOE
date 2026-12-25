@@ -114,6 +114,26 @@ export function safeRelativePath(path: string): string {
   return clean;
 }
 
+// El primer patrón que coincide con la carpeta, sin tildes ni mayúsculas, decide el álbum.
+const folderAlbums: [RegExp, string][] = [
+  [/^oe (?:jueves|viernes)(?:\/|$)/, "la-oe-en-dias"],
+  [/dias - viernes\/camara [123](?:\/|$)/, "viernes"],
+  [/the show/, "the-show"],
+  [/the games/, "the-games"],
+  [/the challenge/, "the-challenge"],
+  [/carnival/, "carnival"],
+  [/taller de suenos/, "taller-de-suenos"],
+  [/taller de carnes/, "taller-de-carnes"],
+  [/fotos partidos/, "partidos"],
+];
+
+function slugFor(folder: string): string {
+  const slug = normalized(folder)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug || "general";
+}
+
 /** La procedencia editorial no se convierte en una fecha de captura. */
 export function albumForSource(path: string): { slug: string; title: string; sortOrder: number } {
   const parts = safeRelativePath(path).split("/").slice(0, -1);
@@ -121,28 +141,13 @@ export function albumForSource(path: string): { slug: string; title: string; sor
     throw new GalleryImportError("Una foto pertenece a una carpeta de jugadores excluida");
   }
   const folders = normalized(parts.join("/"));
-  let slug: string;
-  if (/^oe (?:jueves|viernes)(?:\/|$)/.test(folders)) slug = "la-oe-en-dias";
-  else if (/dias - viernes\/camara [123](?:\/|$)/.test(folders)) slug = "viernes";
-  else if (folders.includes("the show")) slug = "the-show";
-  else if (folders.includes("the games")) slug = "the-games";
-  else if (folders.includes("the challenge")) slug = "the-challenge";
-  else if (folders.includes("carnival")) slug = "carnival";
-  else if (folders.includes("taller de suenos")) slug = "taller-de-suenos";
-  else if (folders.includes("taller de carnes")) slug = "taller-de-carnes";
-  else if (folders.includes("fotos partidos")) slug = "partidos";
-  else
-    slug =
-      normalized(parts.at(-1) ?? "General")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") || "general";
-  const found = albumDefinitions.find(([key]) => key === slug);
+  const folder = parts.at(-1) ?? "General";
+  const slug = folderAlbums.find(([pattern]) => pattern.test(folders))?.[1] ?? slugFor(folder);
+  const position = albumDefinitions.findIndex(([key]) => key === slug);
   return {
     slug,
-    title: found?.[1] ?? parts.at(-1) ?? "General",
-    sortOrder: found
-      ? albumDefinitions.findIndex(([key]) => key === slug)
-      : albumDefinitions.length,
+    title: albumDefinitions[position]?.[1] ?? folder,
+    sortOrder: position < 0 ? albumDefinitions.length : position,
   };
 }
 

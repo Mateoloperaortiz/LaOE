@@ -1,5 +1,4 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { getDb } from "@/db/client";
 import { requestKindLabel, templateStages } from "@/modules/crm";
 import {
   card,
@@ -12,21 +11,24 @@ import {
   request,
   task,
 } from "@/modules/crm/schema";
-import { event, eventEdition } from "@/modules/events/schema";
 import { editionRegistration, form, formSubmission } from "@/modules/forms/schema";
 import { person } from "@/modules/people/schema";
 import { workGroup, workGroupMembership } from "@/modules/permanence/schema";
 import { t, tList } from "@/shared/copy";
 import { addBusinessDays } from "@/shared/lib/dates";
+import {
+  DAY,
+  type Db,
+  demoEditionId,
+  demoEmail,
+  personByEmail,
+  requireSeedAdmin,
+} from "./seed-common";
 
 // Datos sintéticos de la fase 5 (ADR-037): formularios, pipeline de admisión con tarjetas, organizaciones
 // con contactos externos y un pipeline de patrocinio por edición, solicitudes y convocatorias. Todo
 // "de prueba": correos oe.demo.*@eafit.edu.co para estudiantes y oe.demo.*@example.com para contactos
 // externos. Idempotente por slug, nombre o título; nunca corre en producción (lo verifica seed.ts).
-
-type Db = ReturnType<typeof getDb>;
-
-const DAY = 24 * 60 * 60_000;
 
 interface Stage {
   id: string;
@@ -40,32 +42,11 @@ interface Pipe {
   stages: Stage[];
 }
 
-interface PersonRef {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-}
+type PersonRef = NonNullable<Awaited<ReturnType<typeof personByEmail>>>;
 
-async function personByEmail(db: Db, email: string): Promise<PersonRef | null> {
-  const [who] = await db
-    .select({
-      id: person.id,
-      email: person.email,
-      firstName: person.firstName,
-      lastName: person.lastName,
-    })
-    .from(person)
-    .where(eq(person.email, email))
-    .limit(1);
-  return who ?? null;
-}
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
 
 const PROGRAMS = ["Ingeniería de Sistemas", "Derecho", "Diseño", "Economía"];
-
-function demoEmail(n: number): string {
-  return `oe.demo.${String(n).padStart(2, "0")}@eafit.edu.co`;
-}
 
 async function seedPipeline(
   db: Db,
@@ -106,35 +87,100 @@ async function seedPipeline(
   return { id: pipelineId, stages };
 }
 
-interface FormSeed {
-  slug: string;
-  title: string;
-  description: string;
+type FormSeed = Pick<typeof form.$inferInsert, "slug" | "title" | "description"> & {
   audience: "PUBLIC" | "MEMBERS";
   thanks?: string;
   fields: unknown[];
-  actions: Record<string, unknown>;
-}
+};
 
-async function seedForm(db: Db, admin: string, input: FormSeed): Promise<string> {
-  const values = {
-    slug: input.slug,
-    title: input.title,
-    description: input.description,
-    audience: input.audience,
-    status: "OPEN" as const,
-    thanks: input.thanks ?? null,
-    fields: input.fields,
-    actions: input.actions,
-    createdById: admin,
-  };
+const HOW_THEY_HEARD = ["Redes sociales", "Un amigo", "Días EAFIT", "Otro"];
+
+const APPLICATION_FORM: FormSeed = {
+  slug: "postulacion",
+  title: "Postulación a la OE (prueba)",
+  description:
+    "Formulario **sintético** de admisión: las preguntas reales las define GH (11-contenido-pendiente.md).",
+  audience: "PUBLIC",
+  thanks: "Recibimos tu postulación. Te escribimos al correo para la entrevista.",
+  fields: [
+    { key: "phone", label: "Celular", type: "PHONE", required: true },
+    { key: "program", label: "Programa", type: "TEXT", required: true },
+    {
+      key: "motivacion",
+      label: "¿Por qué querés entrar a la OE?",
+      type: "TEXTAREA",
+      required: true,
+    },
+    {
+      key: "como_supiste",
+      label: "¿Cómo supiste de la OE?",
+      type: "SELECT",
+      required: false,
+      options: HOW_THEY_HEARD,
+    },
+  ],
+};
+
+const PROSPECT_FORM: FormSeed = {
+  slug: "quiero-saber-mas",
+  title: "Quiero saber más de la OE (prueba)",
+  description: "Dejanos tu correo y te contamos cuándo abre la próxima convocatoria.",
+  audience: "PUBLIC",
+  fields: [
+    {
+      key: "interes",
+      label: "¿Qué te interesa?",
+      type: "MULTISELECT",
+      required: false,
+      options: ["Eventos", "Voluntariado", "Deporte", "Cultura"],
+    },
+  ],
+};
+
+const GAP_FORM: FormSeed = {
+  slug: "gap-dias-eafit",
+  title: "Disponibilidad para el GAP de Días EAFIT (prueba)",
+  description: "Contanos en qué jornadas podés apoyar.",
+  audience: "MEMBERS",
+  fields: [
+    {
+      key: "disponibilidad",
+      label: "Jornadas en las que podés estar",
+      type: "MULTISELECT",
+      required: true,
+      options: ["Mañana", "Tarde", "Noche"],
+    },
+  ],
+};
+
+const REGISTRATION_FORM: FormSeed = {
+  slug: "inscripcion-dias-eafit",
+  title: "Inscripción a Días EAFIT (prueba)",
+  description: "Inscribite a la edición de prueba desde Mi OE.",
+  audience: "MEMBERS",
+  fields: [
+    {
+      key: "turno",
+      label: "Turno",
+      type: "SELECT",
+      required: true,
+      options: ["Mañana", "Tarde"],
+    },
+    { key: "restricciones", label: "Restricciones alimentarias", type: "TEXTAREA" },
+  ],
+};
+
+async function seedForm(
+  db: Db,
+  admin: string,
+  input: FormSeed,
+  actions: Record<string, unknown>,
+): Promise<string> {
+  const { title, fields } = input;
   const [row] = await db
     .insert(form)
-    .values(values)
-    .onConflictDoUpdate({
-      target: form.slug,
-      set: { title: values.title, fields: values.fields, actions: values.actions, status: "OPEN" },
-    })
+    .values({ ...input, actions, status: "OPEN", createdById: admin })
+    .onConflictDoUpdate({ target: form.slug, set: { title, fields, actions, status: "OPEN" } })
     .returning({ id: form.id });
   if (!row) throw new Error("No se pudo crear el formulario");
   return row.id;
@@ -145,7 +191,7 @@ async function seedSubmission(
   formId: string,
   who: PersonRef,
   answers: Record<string, unknown>,
-  daysAgo: number,
+  days: number,
 ): Promise<string> {
   const [existing] = await db
     .select({ id: formSubmission.id })
@@ -153,7 +199,7 @@ async function seedSubmission(
     .where(and(eq(formSubmission.formId, formId), eq(formSubmission.email, who.email)))
     .limit(1);
   if (existing) return existing.id;
-  const at = new Date(Date.now() - daysAgo * DAY);
+  const at = daysAgo(days);
   const [row] = await db
     .insert(formSubmission)
     .values({
@@ -175,26 +221,15 @@ async function seedSubmission(
 
 async function upsertPerson(
   db: Db,
-  input: {
-    email: string;
-    firstName: string;
-    lastName: string;
+  input: Pick<PersonRef, "email" | "firstName" | "lastName"> & {
     kind: "STUDENT" | "EXTERNAL";
     stage: "PROSPECT" | "APPLICANT";
-    program?: string | undefined;
+    program?: string;
   },
 ): Promise<PersonRef> {
   const [row] = await db
     .insert(person)
-    .values({
-      email: input.email,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      kind: input.kind,
-      stage: input.stage,
-      program: input.program ?? null,
-      source: "SEED",
-    })
+    .values({ ...input, source: "SEED" })
     .onConflictDoUpdate({ target: person.email, set: { firstName: input.firstName } })
     .returning({
       id: person.id,
@@ -206,126 +241,107 @@ async function upsertPerson(
   return row;
 }
 
+/** Una tarjeta por persona u organización en cada pipeline. */
 async function upsertCard(
   db: Db,
   pipe: Pipe,
   stage: Stage,
-  values: {
-    title: string;
-    personId?: string | undefined;
-    organizationId?: string | undefined;
-    submissionId?: string | undefined;
-    editionId?: string | undefined;
-    ownerId?: string | undefined;
-    amount?: number | undefined;
-    fields?: Record<string, unknown> | undefined;
-    daysAgo: number;
-  },
+  subject: { personId: string } | { organizationId: string },
+  values: Pick<
+    typeof card.$inferInsert,
+    "title" | "submissionId" | "editionId" | "ownerId" | "amount" | "fields"
+  >,
+  at: Date,
 ): Promise<void> {
-  const subject = values.personId
-    ? eq(card.personId, values.personId)
-    : values.organizationId
-      ? eq(card.organizationId, values.organizationId)
-      : sql`false`;
   const [existing] = await db
     .select({ id: card.id })
     .from(card)
-    .where(and(eq(card.pipelineId, pipe.id), subject))
+    .where(
+      and(
+        eq(card.pipelineId, pipe.id),
+        "personId" in subject
+          ? eq(card.personId, subject.personId)
+          : eq(card.organizationId, subject.organizationId),
+      ),
+    )
     .limit(1);
   if (existing) return;
-  const at = new Date(Date.now() - values.daysAgo * DAY);
   await db.insert(card).values({
+    ...subject,
+    ...values,
     pipelineId: pipe.id,
     stageId: stage.id,
-    personId: values.personId ?? null,
-    organizationId: values.organizationId ?? null,
-    submissionId: values.submissionId ?? null,
-    editionId: values.editionId ?? null,
-    ownerId: values.ownerId ?? null,
-    title: values.title,
-    fields: values.fields ?? {},
-    amount: values.amount ?? null,
     enteredStageAt: at,
     closedAt: stage.isWon || stage.isLost ? at : null,
     createdAt: at,
   });
 }
 
-// Postulantes y prospectos sintéticos: respuesta al formulario público y tarjeta en el pipeline.
-async function seedAdmission(
-  db: Db,
-  admin: string,
-  admission: Pipe,
-  postulacionId: string,
-  prospectoId: string,
-): Promise<void> {
+const APPLICANTS = [
+  { firstName: "Valeria", lastName: "Zuluaga", stage: "recibida", days: 1 },
+  { firstName: "Samuel", lastName: "Vélez", stage: "recibida", days: 2 },
+  { firstName: "Laura", lastName: "Montoya", stage: "recibida", days: 4 },
+  { firstName: "Andrés", lastName: "Correa", stage: "entrevista", days: 6 },
+  { firstName: "Manuela", lastName: "Bedoya", stage: "entrevista", days: 8 },
+  { firstName: "Santiago", lastName: "Ríos", stage: "admitida", days: 12 },
+  { firstName: "Juliana", lastName: "Salazar", stage: "noAdmitida", days: 20 },
+] as const;
+
+// Dos que solo pidieron información.
+const PROSPECTS = [
+  { firstName: "Carolina", lastName: "Ochoa", interests: ["Eventos", "Voluntariado"] },
+  { firstName: "Esteban", lastName: "Vargas", interests: ["Eventos"] },
+];
+
+// Postulantes sintéticos: respuesta al formulario público y tarjeta en el pipeline.
+async function seedApplicants(db: Db, admin: string, admission: Pipe, formId: string) {
   const [recibida, entrevista, admitida, , noAdmitida] = admission.stages;
   if (!recibida || !entrevista || !admitida || !noAdmitida) throw new Error("faltan etapas");
-  const applicants: Array<{ n: number; stage: Stage; daysAgo: number }> = [
-    { n: 1, stage: recibida, daysAgo: 1 },
-    { n: 2, stage: recibida, daysAgo: 2 },
-    { n: 3, stage: recibida, daysAgo: 4 },
-    { n: 4, stage: entrevista, daysAgo: 6 },
-    { n: 5, stage: entrevista, daysAgo: 8 },
-    { n: 6, stage: admitida, daysAgo: 12 },
-    { n: 7, stage: noAdmitida, daysAgo: 20 },
-  ];
-  const names: Array<[string, string]> = [
-    ["Valeria", "Zuluaga"],
-    ["Samuel", "Vélez"],
-    ["Laura", "Montoya"],
-    ["Andrés", "Correa"],
-    ["Manuela", "Bedoya"],
-    ["Santiago", "Ríos"],
-    ["Juliana", "Salazar"],
-  ];
-  for (const item of applicants) {
-    const [firstName, lastName] = names[item.n - 1] ?? ["Persona", "Sintética"];
+  const stages = { recibida, entrevista, admitida, noAdmitida };
+  for (const [index, { firstName, lastName, stage, days }] of APPLICANTS.entries()) {
+    const n = index + 1;
+    const program = PROGRAMS[n % 4] ?? "Derecho";
     const who = await upsertPerson(db, {
-      email: `oe.demo.aspirante.${String(item.n).padStart(2, "0")}@eafit.edu.co`,
+      email: `oe.demo.aspirante.0${n}@eafit.edu.co`,
       firstName,
       lastName,
       kind: "STUDENT",
       stage: "APPLICANT",
-      program: PROGRAMS[item.n % 4] ?? "Derecho",
+      program,
     });
-    const submissionId = await seedSubmission(
+    const answers = {
+      phone: `300987650${n}`,
+      program,
+      motivacion:
+        "Quiero aportar a los eventos de la universidad y conocer gente (dato sintético).",
+      como_supiste: HOW_THEY_HEARD[n % 4],
+    };
+    const submissionId = await seedSubmission(db, formId, who, answers, days);
+    await upsertCard(
       db,
-      postulacionId,
-      who,
+      admission,
+      stages[stage],
+      { personId: who.id },
       {
-        phone: `30098765${String(item.n).padStart(2, "0")}`,
-        program: PROGRAMS[item.n % 4] ?? "Derecho",
-        motivacion:
-          "Quiero aportar a los eventos de la universidad y conocer gente (dato sintético).",
-        como_supiste: ["Redes sociales", "Un amigo", "Días EAFIT", "Otro"][item.n % 4],
+        title: `${who.firstName} ${who.lastName}`,
+        submissionId,
+        ownerId: stage === "entrevista" ? admin : null,
       },
-      item.daysAgo,
+      daysAgo(days),
     );
-    await upsertCard(db, admission, item.stage, {
-      title: `${who.firstName} ${who.lastName}`,
-      personId: who.id,
-      submissionId,
-      ownerId: item.stage === entrevista ? admin : undefined,
-      daysAgo: item.daysAgo,
-    });
   }
-  // Dos prospectos que solo pidieron información.
-  for (const n of [1, 2]) {
+}
+
+async function seedProspects(db: Db, formId: string) {
+  for (const [index, { interests, ...name }] of PROSPECTS.entries()) {
+    const n = index + 1;
     const who = await upsertPerson(db, {
-      email: `oe.demo.prospecto.${String(n).padStart(2, "0")}@eafit.edu.co`,
-      firstName: n === 1 ? "Carolina" : "Esteban",
-      lastName: n === 1 ? "Ochoa" : "Vargas",
+      ...name,
+      email: `oe.demo.prospecto.0${n}@eafit.edu.co`,
       kind: "STUDENT",
       stage: "PROSPECT",
     });
-    await seedSubmission(
-      db,
-      prospectoId,
-      who,
-      { interes: n === 1 ? ["Eventos", "Voluntariado"] : ["Eventos"] },
-      n * 3,
-    );
+    await seedSubmission(db, formId, who, { interes: interests }, n * 3);
   }
 }
 
@@ -348,6 +364,45 @@ async function seedRegistrations(db: Db, formId: string, editionId: string): Pro
   }
 }
 
+const ORGANIZATIONS = [
+  {
+    name: "Empresa de prueba S.A.S.",
+    kind: "COMPANY",
+    website: "https://example.com",
+    notes: "Aliado **sintético** para revisar el detalle de una organización en local.",
+    contacts: [
+      { n: 1, firstName: "Patricia", lastName: "Gómez", role: "Gerente de mercadeo" },
+      { n: 2, firstName: "Jorge", lastName: "Álvarez", role: "Analista" },
+    ],
+    stage: "negociacion",
+    amount: 2_500_000,
+    fields: { counterpart: "Logo en la camiseta y mención en redes" },
+    days: 5,
+  },
+  {
+    name: "Unidad EAFIT de prueba",
+    kind: "EAFIT_UNIT",
+    website: null,
+    notes: "Dependencia de la universidad, sintética.",
+    contacts: [{ n: 3, firstName: "Marta", lastName: "Suárez", role: "Coordinadora" }],
+    stage: "cerrado",
+    amount: 800_000,
+    fields: { counterpart: "Préstamo del auditorio" },
+    days: 15,
+  },
+  {
+    name: "Grupo estudiantil de prueba",
+    kind: "STUDENT_GROUP",
+    website: null,
+    notes: "",
+    contacts: [{ n: 4, firstName: "Diego", lastName: "Pérez", role: "Representante" }],
+    stage: "contacto",
+    amount: null,
+    fields: {},
+    days: 1,
+  },
+] as const;
+
 // Organizaciones aliadas de prueba con contactos externos y tarjetas de patrocinio por edición.
 async function seedOrganizations(
   db: Db,
@@ -357,55 +412,8 @@ async function seedOrganizations(
 ): Promise<void> {
   const [contacto, propuesta, negociacion, cerrado] = sponsorship.stages;
   if (!contacto || !propuesta || !negociacion || !cerrado) throw new Error("faltan etapas");
-  const rows: Array<{
-    name: string;
-    kind: "COMPANY" | "EAFIT_UNIT" | "STUDENT_GROUP";
-    website: string | null;
-    notes: string;
-    contacts: Array<{ n: number; firstName: string; lastName: string; role: string }>;
-    stage: Stage;
-    amount: number | null;
-    counterpart: string | null;
-    daysAgo: number;
-  }> = [
-    {
-      name: "Empresa de prueba S.A.S.",
-      kind: "COMPANY",
-      website: "https://example.com",
-      notes: "Aliado **sintético** para revisar el detalle de una organización en local.",
-      contacts: [
-        { n: 1, firstName: "Patricia", lastName: "Gómez", role: "Gerente de mercadeo" },
-        { n: 2, firstName: "Jorge", lastName: "Álvarez", role: "Analista" },
-      ],
-      stage: negociacion,
-      amount: 2_500_000,
-      counterpart: "Logo en la camiseta y mención en redes",
-      daysAgo: 5,
-    },
-    {
-      name: "Unidad EAFIT de prueba",
-      kind: "EAFIT_UNIT",
-      website: null,
-      notes: "Dependencia de la universidad, sintética.",
-      contacts: [{ n: 3, firstName: "Marta", lastName: "Suárez", role: "Coordinadora" }],
-      stage: cerrado,
-      amount: 800_000,
-      counterpart: "Préstamo del auditorio",
-      daysAgo: 15,
-    },
-    {
-      name: "Grupo estudiantil de prueba",
-      kind: "STUDENT_GROUP",
-      website: null,
-      notes: "",
-      contacts: [{ n: 4, firstName: "Diego", lastName: "Pérez", role: "Representante" }],
-      stage: contacto,
-      amount: null,
-      counterpart: null,
-      daysAgo: 1,
-    },
-  ];
-  for (const item of rows) {
+  const stages = { contacto, negociacion, cerrado };
+  for (const item of ORGANIZATIONS) {
     const [found] = await db
       .select({ id: organization.id })
       .from(organization)
@@ -424,33 +432,32 @@ async function seedOrganizations(
           })
           .returning({ id: organization.id });
     if (!own) continue;
-    for (const [index, contact] of item.contacts.entries()) {
+    for (const [index, { n, role, ...name }] of item.contacts.entries()) {
       const who = await upsertPerson(db, {
-        email: `oe.demo.aliado.${String(contact.n).padStart(2, "0")}@example.com`,
-        firstName: contact.firstName,
-        lastName: contact.lastName,
+        ...name,
+        email: `oe.demo.aliado.0${n}@example.com`,
         kind: "EXTERNAL",
         stage: "PROSPECT",
       });
       await db
         .insert(organizationContact)
-        .values({
-          organizationId: own.id,
-          personId: who.id,
-          role: contact.role,
-          isPrimary: index === 0,
-        })
+        .values({ organizationId: own.id, personId: who.id, role, isPrimary: index === 0 })
         .onConflictDoNothing();
     }
-    await upsertCard(db, sponsorship, item.stage, {
-      title: editionId ? `${item.name} · Días EAFIT` : item.name,
-      organizationId: own.id,
-      editionId: editionId ?? undefined,
-      ownerId: admin,
-      amount: item.amount ?? undefined,
-      fields: item.counterpart ? { counterpart: item.counterpart } : {},
-      daysAgo: item.daysAgo,
-    });
+    await upsertCard(
+      db,
+      sponsorship,
+      stages[item.stage],
+      { organizationId: own.id },
+      {
+        title: editionId ? `${item.name} · Días EAFIT` : item.name,
+        editionId,
+        ownerId: admin,
+        amount: item.amount,
+        fields: item.fields,
+      },
+      daysAgo(item.days),
+    );
   }
 }
 
@@ -464,54 +471,44 @@ async function seedTasks(db: Db, admin: string): Promise<void> {
     .limit(1);
   const applicant = await personByEmail(db, "oe.demo.aspirante.04@eafit.edu.co");
   const vpGh = await personByEmail(db, demoEmail(2));
-  const rows: Array<{
-    title: string;
-    assigneeId: string | null;
-    dueInDays: number;
-    personId?: string | undefined;
-    organizationId?: string | undefined;
-  }> = [
+  const rows = [
     {
       title: "Enviar la propuesta de patrocinio (prueba)",
       assigneeId: admin,
       dueInDays: 2,
-      organizationId: company?.id,
+      personId: null,
+      organizationId: company?.id ?? null,
     },
     {
       title: "Agendar la entrevista (prueba)",
       assigneeId: vpGh?.id ?? null,
       dueInDays: -3,
-      personId: applicant?.id,
+      personId: applicant?.id ?? null,
+      organizationId: null,
     },
   ];
-  for (const item of rows) {
-    if (!item.personId && !item.organizationId) continue;
+  for (const { dueInDays, ...values } of rows) {
+    if (!values.personId && !values.organizationId) continue;
     const [existing] = await db
       .select({ id: task.id })
       .from(task)
-      .where(eq(task.title, item.title))
+      .where(eq(task.title, values.title))
       .limit(1);
     if (existing) continue;
-    await db.insert(task).values({
-      title: item.title,
-      kind: "GENERAL",
-      assigneeId: item.assigneeId,
-      dueAt: new Date(Date.now() + item.dueInDays * DAY),
-      personId: item.personId ?? null,
-      organizationId: item.organizationId ?? null,
-      createdById: admin,
-    });
+    await db
+      .insert(task)
+      .values({ ...values, kind: "GENERAL", dueAt: daysAgo(-dueInDays), createdById: admin });
   }
 }
 
 // Una licencia pendiente (con su tarea sin asignar) y una aprobada por el admin.
 async function seedRequests(db: Db, admin: string, termId: string): Promise<void> {
-  const rows: Array<{ email: string; status: "PENDING" | "APPROVED"; daysAgo: number }> = [
-    { email: "oe.demo.12@eafit.edu.co", status: "PENDING", daysAgo: 1 },
-    { email: "oe.demo.07@eafit.edu.co", status: "APPROVED", daysAgo: 20 },
+  const rows = [
+    { n: 12, done: false, days: 1 },
+    { n: 7, done: true, days: 20 },
   ];
-  for (const item of rows) {
-    const who = await personByEmail(db, item.email);
+  for (const { n, done, days } of rows) {
+    const who = await personByEmail(db, demoEmail(n));
     if (!who) continue;
     const [existing] = await db
       .select({ id: request.id })
@@ -519,8 +516,9 @@ async function seedRequests(db: Db, admin: string, termId: string): Promise<void
       .where(and(eq(request.personId, who.id), eq(request.kind, "LEAVE")))
       .limit(1);
     if (existing) continue;
-    const at = new Date(Date.now() - item.daysAgo * DAY);
-    const done = item.status === "APPROVED";
+    const at = daysAgo(days);
+    const decidedAt = done ? new Date(at.getTime() + 2 * DAY) : null;
+    const decidedById = done ? admin : null;
     const [opened] = await db
       .insert(task)
       .values({
@@ -533,8 +531,8 @@ async function seedRequests(db: Db, admin: string, termId: string): Promise<void
         createdById: who.id,
         dueAt: addBusinessDays(at, 5),
         status: done ? "DONE" : "OPEN",
-        completedAt: done ? new Date(at.getTime() + 2 * DAY) : null,
-        completedById: done ? admin : null,
+        completedAt: decidedAt,
+        completedById: decidedById,
         createdAt: at,
       })
       .returning({ id: task.id });
@@ -546,102 +544,105 @@ async function seedRequests(db: Db, admin: string, termId: string): Promise<void
         reason: "Intercambio académico este semestre (dato sintético)",
         until: "2026-12-05",
       },
-      status: item.status,
+      status: done ? "APPROVED" : "PENDING",
       taskId: opened?.id ?? null,
-      decidedById: done ? admin : null,
-      decidedAt: done ? new Date(at.getTime() + 2 * DAY) : null,
+      decidedById,
+      decidedAt,
       createdAt: at,
     });
   }
 }
 
 // Dos convocatorias abiertas: una por orden de llegada con cupo (y lista de espera) y una manual con formulario.
+const CALLS: Array<{
+  title: string;
+  group: string;
+  withForm: boolean;
+  selection: "FIRST_COME" | "MANUAL";
+  capacity: number | null;
+  entries: Array<[number, "APPLIED" | "ACCEPTED" | "WAITLISTED"]>;
+}> = [
+  {
+    title: "Convocatoria GT Inventiva (prueba)",
+    group: "GT Inventiva 2026-2",
+    withForm: false,
+    selection: "FIRST_COME",
+    capacity: 2,
+    entries: [
+      [20, "ACCEPTED"],
+      [24, "ACCEPTED"],
+      [25, "WAITLISTED"],
+    ],
+  },
+  {
+    title: "Convocatoria GAP Días EAFIT (prueba)",
+    group: "GAP Días EAFIT",
+    withForm: true,
+    selection: "MANUAL",
+    capacity: null,
+    entries: [
+      [27, "APPLIED"],
+      [29, "APPLIED"],
+    ],
+  },
+];
+type CallSeed = (typeof CALLS)[number];
+
+async function seedCall(
+  db: Db,
+  admin: string,
+  termId: string,
+  item: CallSeed,
+  formId: string | null,
+): Promise<{ id: string; groupId: string } | null> {
+  const [group] = await db
+    .select({ id: workGroup.id })
+    .from(workGroup)
+    .where(and(eq(workGroup.termId, termId), eq(workGroup.name, item.group)))
+    .limit(1);
+  if (!group) return null;
+  const [found] = await db
+    .select({ id: internalCall.id })
+    .from(internalCall)
+    .where(eq(internalCall.title, item.title))
+    .limit(1);
+  const [own] = found
+    ? [found]
+    : await db
+        .insert(internalCall)
+        .values({
+          termId,
+          groupId: group.id,
+          formId,
+          title: item.title,
+          description:
+            "Convocatoria **sintética** para revisar Mi OE y el admin en local; el cupo y las fechas no son datos de la OE.",
+          opensAt: daysAgo(1),
+          closesAt: daysAgo(-14),
+          capacity: item.capacity,
+          selection: item.selection,
+          status: "OPEN",
+          createdById: admin,
+        })
+        .returning({ id: internalCall.id });
+  return own ? { id: own.id, groupId: group.id } : null;
+}
+
 async function seedCalls(db: Db, admin: string, termId: string, gapFormId: string): Promise<void> {
-  const groupId = async (name: string) => {
-    const [row] = await db
-      .select({ id: workGroup.id })
-      .from(workGroup)
-      .where(and(eq(workGroup.termId, termId), eq(workGroup.name, name)))
-      .limit(1);
-    return row?.id ?? null;
-  };
-  const calls: Array<{
-    title: string;
-    group: string;
-    formId: string | null;
-    selection: "FIRST_COME" | "MANUAL";
-    capacity: number | null;
-    entries: Array<[number, "APPLIED" | "ACCEPTED" | "WAITLISTED"]>;
-  }> = [
-    {
-      title: "Convocatoria GT Inventiva (prueba)",
-      group: "GT Inventiva 2026-2",
-      formId: null,
-      selection: "FIRST_COME",
-      capacity: 2,
-      entries: [
-        [20, "ACCEPTED"],
-        [24, "ACCEPTED"],
-        [25, "WAITLISTED"],
-      ],
-    },
-    {
-      title: "Convocatoria GAP Días EAFIT (prueba)",
-      group: "GAP Días EAFIT",
-      formId: gapFormId,
-      selection: "MANUAL",
-      capacity: null,
-      entries: [
-        [27, "APPLIED"],
-        [29, "APPLIED"],
-      ],
-    },
-  ];
-  for (const item of calls) {
-    const group = await groupId(item.group);
-    if (!group) continue;
-    const [found] = await db
-      .select({ id: internalCall.id })
-      .from(internalCall)
-      .where(eq(internalCall.title, item.title))
-      .limit(1);
-    const [own] = found
-      ? [found]
-      : await db
-          .insert(internalCall)
-          .values({
-            termId,
-            groupId: group,
-            formId: item.formId,
-            title: item.title,
-            description:
-              "Convocatoria **sintética** para revisar Mi OE y el admin en local; el cupo y las fechas no son datos de la OE.",
-            opensAt: new Date(Date.now() - DAY),
-            closesAt: new Date(Date.now() + 14 * DAY),
-            capacity: item.capacity,
-            selection: item.selection,
-            status: "OPEN",
-            createdById: admin,
-          })
-          .returning({ id: internalCall.id });
-    if (!own) continue;
+  for (const item of CALLS) {
+    const formId = item.withForm ? gapFormId : null;
+    const call = await seedCall(db, admin, termId, item, formId);
+    if (!call) continue;
     for (const [index, [n, status]] of item.entries.entries()) {
       const who = await personByEmail(db, demoEmail(n));
       if (!who) continue;
       const at = new Date(Date.now() - (item.entries.length - index) * 3_600_000);
-      const submissionId = item.formId
-        ? await seedSubmission(
-            db,
-            item.formId,
-            who,
-            { disponibilidad: n % 2 === 0 ? ["Mañana"] : ["Mañana", "Tarde"] },
-            0,
-          )
-        : null;
+      const answers = { disponibilidad: n % 2 === 0 ? ["Mañana"] : ["Mañana", "Tarde"] };
+      const submissionId = formId ? await seedSubmission(db, formId, who, answers, 0) : null;
       await db
         .insert(internalCallEntry)
         .values({
-          callId: own.id,
+          callId: call.id,
           personId: who.id,
           submissionId,
           status,
@@ -653,7 +654,7 @@ async function seedCalls(db: Db, admin: string, termId: string, gapFormId: strin
         // Lo que haría el handler de permanence al drenar el outbox.
         await db
           .insert(workGroupMembership)
-          .values({ groupId: group, personId: who.id })
+          .values({ groupId: call.groupId, personId: who.id })
           .onConflictDoNothing();
       }
     }
@@ -662,14 +663,8 @@ async function seedCalls(db: Db, admin: string, termId: string, gapFormId: strin
 
 /** Siembra todo lo de la fase 5; espera personas, comités, grupos, ediciones y el admin ya sembrados. */
 export async function seedFase5(db: Db, termId: string): Promise<void> {
-  const admin = (await personByEmail(db, "oe.demo.admin@eafit.edu.co"))?.id;
-  if (!admin) throw new Error("falta el admin sintético");
-  const [edition] = await db
-    .select({ id: eventEdition.id })
-    .from(eventEdition)
-    .innerJoin(event, eq(event.id, eventEdition.eventId))
-    .where(and(eq(event.slug, "dias-eafit"), eq(eventEdition.slug, "prueba")))
-    .limit(1);
+  const admin = await requireSeedAdmin(db);
+  const editionId = await demoEditionId(db);
 
   const admission = await seedPipeline(db, admin, "Admisión 2026-2", "ADMISSION", tList("T-965"));
   const sponsorship = await seedPipeline(
@@ -680,87 +675,22 @@ export async function seedFase5(db: Db, termId: string): Promise<void> {
     tList("T-966"),
   );
 
-  const postulacion = await seedForm(db, admin, {
-    slug: "postulacion",
-    title: "Postulación a la OE (prueba)",
-    description:
-      "Formulario **sintético** de admisión: las preguntas reales las define GH (11-contenido-pendiente.md).",
-    audience: "PUBLIC",
-    thanks: "Recibimos tu postulación. Te escribimos al correo para la entrevista.",
-    fields: [
-      { key: "phone", label: "Celular", type: "PHONE", required: true },
-      { key: "program", label: "Programa", type: "TEXT", required: true },
-      {
-        key: "motivacion",
-        label: "¿Por qué querés entrar a la OE?",
-        type: "TEXTAREA",
-        required: true,
-      },
-      {
-        key: "como_supiste",
-        label: "¿Cómo supiste de la OE?",
-        type: "SELECT",
-        required: false,
-        options: ["Redes sociales", "Un amigo", "Días EAFIT", "Otro"],
-      },
-    ],
-    actions: { createPerson: true, pipelineId: admission.id, tagIds: [] },
+  const applicationForm = await seedForm(db, admin, APPLICATION_FORM, {
+    createPerson: true,
+    pipelineId: admission.id,
+    tagIds: [],
   });
-  const prospecto = await seedForm(db, admin, {
-    slug: "quiero-saber-mas",
-    title: "Quiero saber más de la OE (prueba)",
-    description: "Dejanos tu correo y te contamos cuándo abre la próxima convocatoria.",
-    audience: "PUBLIC",
-    fields: [
-      {
-        key: "interes",
-        label: "¿Qué te interesa?",
-        type: "MULTISELECT",
-        required: false,
-        options: ["Eventos", "Voluntariado", "Deporte", "Cultura"],
-      },
-    ],
-    actions: { createPerson: true, tagIds: [] },
-  });
-  const gapForm = await seedForm(db, admin, {
-    slug: "gap-dias-eafit",
-    title: "Disponibilidad para el GAP de Días EAFIT (prueba)",
-    description: "Contanos en qué jornadas podés apoyar.",
-    audience: "MEMBERS",
-    fields: [
-      {
-        key: "disponibilidad",
-        label: "Jornadas en las que podés estar",
-        type: "MULTISELECT",
-        required: true,
-        options: ["Mañana", "Tarde", "Noche"],
-      },
-    ],
-    actions: { createPerson: false, tagIds: [] },
-  });
+  const prospectForm = await seedForm(db, admin, PROSPECT_FORM, { createPerson: true, tagIds: [] });
+  const gapForm = await seedForm(db, admin, GAP_FORM, { createPerson: false, tagIds: [] });
 
-  await seedAdmission(db, admin, admission, postulacion, prospecto);
-  if (edition) {
-    const inscripcion = await seedForm(db, admin, {
-      slug: "inscripcion-dias-eafit",
-      title: "Inscripción a Días EAFIT (prueba)",
-      description: "Inscribite a la edición de prueba desde Mi OE.",
-      audience: "MEMBERS",
-      fields: [
-        {
-          key: "turno",
-          label: "Turno",
-          type: "SELECT",
-          required: true,
-          options: ["Mañana", "Tarde"],
-        },
-        { key: "restricciones", label: "Restricciones alimentarias", type: "TEXTAREA" },
-      ],
-      actions: { createPerson: true, editionId: edition.id, tagIds: [] },
-    });
-    await seedRegistrations(db, inscripcion, edition.id);
+  await seedApplicants(db, admin, admission, applicationForm);
+  await seedProspects(db, prospectForm);
+  if (editionId) {
+    const actions = { createPerson: true, editionId, tagIds: [] };
+    const registrationForm = await seedForm(db, admin, REGISTRATION_FORM, actions);
+    await seedRegistrations(db, registrationForm, editionId);
   }
-  await seedOrganizations(db, admin, sponsorship, edition?.id ?? null);
+  await seedOrganizations(db, admin, sponsorship, editionId);
   await seedTasks(db, admin);
   await seedRequests(db, admin, termId);
   await seedCalls(db, admin, termId, gapForm);

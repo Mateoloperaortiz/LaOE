@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, type Stats } from "node:fs";
 import { mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,10 +23,14 @@ import {
   type SourceEntry,
   sourceIndexSchema,
 } from "./gallery-import-model";
+import { sha256 as galleryHash } from "./lib/sha256";
+
+export { galleryHash };
 
 const execute = promisify(execFile);
 const MAX_SOURCE_BYTES = 128 * 1024 * 1024;
-const IMAGE_OPTIONS = { failOn: "warning", limitInputPixels: 80_000_000 } as const;
+export const IMAGE_OPTIONS = { failOn: "warning", limitInputPixels: 80_000_000 } as const;
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 interface PrepareGalleryOptions {
   source: string;
@@ -38,10 +42,6 @@ interface PrepareGalleryOptions {
   expectedUniqueCount?: number;
   concurrency: number;
   maxPhotos?: number;
-}
-
-export function galleryHash(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
 }
 
 export async function writeGalleryJson(path: string, value: unknown): Promise<void> {
@@ -60,8 +60,16 @@ export async function readGalleryJson<T>(path: string, schema: z.ZodType<T>): Pr
   return parsed.data;
 }
 
-function missing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
+export function failedWith(error: unknown, code: string): boolean {
+  return error instanceof Error && "code" in error && error.code === code;
+}
+
+function isWithin(path: string, folder: string): boolean {
+  return path === folder || path.startsWith(`${folder}${sep}`);
+}
+
+export function isInRepository(path: string): boolean {
+  return isWithin(path, REPO_ROOT);
 }
 
 export async function optionalGalleryJson<T>(
@@ -71,7 +79,7 @@ export async function optionalGalleryJson<T>(
   try {
     return await readGalleryJson(path, schema);
   } catch (error) {
-    if (missing(error)) return null;
+    if (failedWith(error, "ENOENT")) return null;
     throw error;
   }
 }
@@ -79,16 +87,15 @@ export async function optionalGalleryJson<T>(
 async function galleryConcurrent<T>(
   items: readonly T[],
   concurrency: number,
-  action: (item: T, index: number) => Promise<void>,
+  action: (item: T) => Promise<void>,
 ): Promise<void> {
   let cursor = 0;
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
       for (;;) {
-        const index = cursor++;
-        const item = items[index];
+        const item = items[cursor++];
         if (item === undefined) return;
-        await action(item, index);
+        await action(item);
       }
     }),
   );
@@ -116,6 +123,35 @@ async function hashSource(path: string): Promise<string> {
   return hash.digest("hex");
 }
 
+type FileStamp = Pick<SourceEntry, "byteSize" | "mtimeMs" | "ctimeMs">;
+
+function stampOf({ size, mtimeMs, ctimeMs }: Stats): FileStamp {
+  return { byteSize: size, mtimeMs, ctimeMs };
+}
+
+function sameStamp(a: FileStamp, b: FileStamp): boolean {
+  return a.byteSize === b.byteSize && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
+}
+
+/** El SHA256 de un original; el del escaneo anterior vale mientras el archivo no haya cambiado. */
+async function scanSource(
+  path: string,
+  relativePath: string,
+  cached: SourceEntry | undefined,
+): Promise<SourceEntry> {
+  const info = await stat(path);
+  if (!info.isFile() || info.size < 1 || info.size > MAX_SOURCE_BYTES) {
+    throw new GalleryImportError("Un original no es regular o supera el límite de 128 MiB");
+  }
+  const stamp = stampOf(info);
+  const sourceHash =
+    cached && sameStamp(cached, stamp) ? cached.sourceHash : await hashSource(path);
+  if (!sameStamp(stampOf(await stat(path)), stamp)) {
+    throw new GalleryImportError("Un original cambió durante el escaneo; repetí la preparación");
+  }
+  return { relativePath, sourceHash, ...stamp };
+}
+
 async function scanSources(sourceRoot: string, output: string): Promise<SourceEntry[]> {
   const indexPath = join(output, "source-index.json");
   const previous = await optionalGalleryJson(indexPath, sourceIndexSchema);
@@ -125,51 +161,24 @@ async function scanSources(sourceRoot: string, output: string): Promise<SourceEn
   const cached = new Map(previous?.entries.map((entry) => [entry.relativePath, entry]));
   const paths = await scanPaths(sourceRoot);
   const entries: SourceEntry[] = [];
+  const saveIndex = (complete: boolean) =>
+    writeGalleryJson(indexPath, {
+      version: GALLERY_PREPARATION_VERSION,
+      sourceRoot,
+      complete,
+      entries,
+    });
   process.stdout.write(`Escaneo local: ${paths.length} fotos; se excluyen jugadores y videos.\n`);
   for (const relativePath of paths) {
-    const path = join(sourceRoot, relativePath);
-    const info = await stat(path);
-    if (!info.isFile() || info.size < 1 || info.size > MAX_SOURCE_BYTES) {
-      throw new GalleryImportError("Un original no es regular o supera el límite de 128 MiB");
-    }
-    const entry = cached.get(relativePath);
-    const unchanged =
-      entry &&
-      entry.byteSize === info.size &&
-      entry.mtimeMs === info.mtimeMs &&
-      entry.ctimeMs === info.ctimeMs;
-    const sourceHash = unchanged ? entry.sourceHash : await hashSource(path);
-    const after = await stat(path);
-    if (
-      after.size !== info.size ||
-      after.mtimeMs !== info.mtimeMs ||
-      after.ctimeMs !== info.ctimeMs
-    ) {
-      throw new GalleryImportError("Un original cambió durante el escaneo; repetí la preparación");
-    }
-    entries.push({
-      relativePath,
-      sourceHash,
-      byteSize: info.size,
-      mtimeMs: info.mtimeMs,
-      ctimeMs: info.ctimeMs,
-    });
+    entries.push(
+      await scanSource(join(sourceRoot, relativePath), relativePath, cached.get(relativePath)),
+    );
     if (entries.length % 100 === 0) {
-      await writeGalleryJson(indexPath, {
-        version: GALLERY_PREPARATION_VERSION,
-        sourceRoot,
-        complete: false,
-        entries,
-      });
+      await saveIndex(false);
       process.stdout.write(`SHA256 verificado: ${entries.length}/${paths.length}.\n`);
     }
   }
-  await writeGalleryJson(indexPath, {
-    version: GALLERY_PREPARATION_VERSION,
-    sourceRoot,
-    complete: true,
-    entries,
-  });
+  await saveIndex(true);
   return entries;
 }
 
@@ -196,52 +205,101 @@ export async function readPreparedGalleryPhoto(
   return photo;
 }
 
+/** Si la foto ya quedó preparada en una corrida anterior, para esta misma colección. */
+async function alreadyPrepared(output: string, slug: string, hash: string): Promise<boolean> {
+  const manifest = join(output, "photos", hash, "prepared.json");
+  if (!(await optionalGalleryJson(manifest, preparedPhotoSchema))) return false;
+  const existing = await readPreparedGalleryPhoto(output, hash);
+  if (
+    existing.variants.some((variant) => variant.key !== galleryObjectKey(slug, hash, variant.width))
+  ) {
+    throw new GalleryImportError("El checkpoint de las variantes pertenece a otra colección");
+  }
+  return true;
+}
+
+/** Los bytes que sharp puede leer: en macOS, un HEIC que no se deja decodificar pasa por `sips`. */
+async function decodeSource(
+  source: Buffer,
+  relativePath: string,
+  decodeFolder: string,
+): Promise<{ input: Buffer; metadata: Metadata }> {
+  const heic = /\.hei[cf]$/i.test(relativePath);
+  try {
+    const metadata = await sharp(source, IMAGE_OPTIONS).metadata();
+    if (heic) {
+      // La cabecera HEIF puede leerse aunque libvips no tenga el códec HEVC.
+      await sharp(source, IMAGE_OPTIONS).resize({ width: 1, height: 1 }).png().toBuffer();
+    }
+    return { input: source, metadata };
+  } catch (error) {
+    if (!heic || process.platform !== "darwin") throw error;
+    await mkdir(decodeFolder, { mode: 0o700 });
+    const heicPath = join(decodeFolder, `source${extname(relativePath).toLowerCase()}`);
+    const pngPath = join(decodeFolder, "decoded.png");
+    await writeFile(heicPath, source, { mode: 0o600 });
+    await execute("sips", ["-s", "format", "png", heicPath, "--out", pngPath], {
+      timeout: 120_000,
+      maxBuffer: 64_000,
+    });
+    const input = await readFile(pngPath);
+    return { input, metadata: await sharp(input, IMAGE_OPTIONS).metadata() };
+  }
+}
+
+function webpQuality(width: number): number {
+  if (width <= 480) return 72;
+  if (width <= 960) return 76;
+  return width <= 1600 ? 80 : 82;
+}
+
+async function writeVariant(
+  input: Buffer,
+  target: number,
+  original: { folder: string; slug: string; hash: string; width: number },
+): Promise<PreparedPhoto["variants"][number]> {
+  // sharp elimina EXIF, GPS, IPTC y XMP por defecto; no se usa keepMetadata.
+  const { data, info } = await sharp(input, IMAGE_OPTIONS)
+    .rotate()
+    .resize({ width: target, withoutEnlargement: true })
+    .webp({ quality: webpQuality(target), effort: 4 })
+    .toBuffer({ resolveWithObject: true });
+  const check = await sharp(data).metadata();
+  if (check.exif || check.xmp || check.iptc || info.width > original.width) {
+    throw new GalleryImportError("Una variante conservó metadatos o agrandó el original");
+  }
+  const filename = `w${info.width}.webp`;
+  const temporary = join(original.folder, `${filename}.tmp`);
+  await writeFile(temporary, data, { mode: 0o600 });
+  await rename(temporary, join(original.folder, filename));
+  return {
+    path: `photos/${original.hash}/${filename}`,
+    key: galleryObjectKey(original.slug, original.hash, info.width),
+    width: info.width,
+    height: info.height,
+    byteSize: data.length,
+    sha256: galleryHash(data),
+    contentType: "image/webp",
+  };
+}
+
 async function preparePhoto(
   sourceRoot: string,
   output: string,
   slug: string,
   entry: SourceEntry,
 ): Promise<void> {
-  const folder = join(output, "photos", entry.sourceHash);
-  if (await optionalGalleryJson(join(folder, "prepared.json"), preparedPhotoSchema)) {
-    const existing = await readPreparedGalleryPhoto(output, entry.sourceHash);
-    if (
-      existing.variants.some(
-        (variant) => variant.key !== galleryObjectKey(slug, entry.sourceHash, variant.width),
-      )
-    ) {
-      throw new GalleryImportError("El checkpoint de las variantes pertenece a otra colección");
-    }
-    return;
-  }
+  const hash = entry.sourceHash;
+  if (await alreadyPrepared(output, slug, hash)) return;
+  const folder = join(output, "photos", hash);
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const bytes = await readFile(join(sourceRoot, entry.relativePath));
-  if (bytes.length !== entry.byteSize || galleryHash(bytes) !== entry.sourceHash) {
+  if (bytes.length !== entry.byteSize || galleryHash(bytes) !== hash) {
     throw new GalleryImportError("Un original ya no coincide con el SHA256 del escaneo");
   }
-  let input = bytes;
   const decodeFolder = join(folder, "decode");
   try {
-    let metadata: Metadata;
-    try {
-      metadata = await sharp(input, IMAGE_OPTIONS).metadata();
-      if (/\.hei[cf]$/i.test(entry.relativePath)) {
-        // La cabecera HEIF puede leerse aunque libvips no tenga el códec HEVC.
-        await sharp(input, IMAGE_OPTIONS).resize({ width: 1, height: 1 }).png().toBuffer();
-      }
-    } catch (error) {
-      if (!/\.hei[cf]$/i.test(entry.relativePath) || process.platform !== "darwin") throw error;
-      await mkdir(decodeFolder, { mode: 0o700 });
-      const heicPath = join(decodeFolder, `source${extname(entry.relativePath).toLowerCase()}`);
-      const pngPath = join(decodeFolder, "decoded.png");
-      await writeFile(heicPath, bytes, { mode: 0o600 });
-      await execute("sips", ["-s", "format", "png", heicPath, "--out", pngPath], {
-        timeout: 120_000,
-        maxBuffer: 64_000,
-      });
-      input = await readFile(pngPath);
-      metadata = await sharp(input, IMAGE_OPTIONS).metadata();
-    }
+    const { input, metadata } = await decodeSource(bytes, entry.relativePath, decodeFolder);
     if (!metadata.width || !metadata.height)
       throw new GalleryImportError("No se pudieron leer las dimensiones de una foto");
     const rotated = [5, 6, 7, 8].includes(metadata.orientation ?? 1);
@@ -249,34 +307,11 @@ async function preparePhoto(
     const height = rotated ? metadata.width : metadata.height;
     const variants: PreparedPhoto["variants"] = [];
     for (const target of galleryVariantWidths(width)) {
-      const quality = target <= 480 ? 72 : target <= 960 ? 76 : target <= 1600 ? 80 : 82;
-      // sharp elimina EXIF, GPS, IPTC y XMP por defecto; no se usa keepMetadata.
-      const result = await sharp(input, IMAGE_OPTIONS)
-        .rotate()
-        .resize({ width: target, withoutEnlargement: true })
-        .webp({ quality, effort: 4 })
-        .toBuffer({ resolveWithObject: true });
-      const check = await sharp(result.data).metadata();
-      if (check.exif || check.xmp || check.iptc || result.info.width > width) {
-        throw new GalleryImportError("Una variante conservó metadatos o agrandó el original");
-      }
-      const filename = `w${result.info.width}.webp`;
-      const temporary = join(folder, `${filename}.tmp`);
-      await writeFile(temporary, result.data, { mode: 0o600 });
-      await rename(temporary, join(folder, filename));
-      variants.push({
-        path: `photos/${entry.sourceHash}/${filename}`,
-        key: galleryObjectKey(slug, entry.sourceHash, result.info.width),
-        width: result.info.width,
-        height: result.info.height,
-        byteSize: result.data.length,
-        sha256: galleryHash(result.data),
-        contentType: "image/webp",
-      });
+      variants.push(await writeVariant(input, target, { folder, slug, hash, width }));
     }
     await writeGalleryJson(join(folder, "prepared.json"), {
       version: GALLERY_PREPARATION_VERSION,
-      sourceHash: entry.sourceHash,
+      sourceHash: hash,
       sourceByteSize: entry.byteSize,
       width,
       height,
@@ -289,129 +324,152 @@ async function preparePhoto(
 
 const highlightsSchema = z.object({ images: z.array(z.object({ source: z.string() })) });
 
-export async function prepareGallery(options: PrepareGalleryOptions): Promise<void> {
-  const sourceRoot = await realpath(resolve(options.source));
-  const requestedOutput = resolve(options.output);
-  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  if (
-    requestedOutput === repoRoot ||
-    requestedOutput.startsWith(`${repoRoot}${sep}`) ||
-    requestedOutput.startsWith(`${sourceRoot}${sep}`) ||
-    requestedOutput === sourceRoot
-  ) {
+/** Crea la carpeta privada y comprueba que quede fuera del repositorio y del origen, enlaces incluidos. */
+async function openPrivateOutput(path: string, sourceRoot: string): Promise<string> {
+  const exposed = (folder: string) => isInRepository(folder) || isWithin(folder, sourceRoot);
+  const requested = resolve(path);
+  if (exposed(requested)) {
     throw new GalleryImportError(
       "Las copias privadas deben quedar fuera del repositorio y del origen",
     );
   }
-  await mkdir(requestedOutput, { recursive: true, mode: 0o700 });
-  const output = await realpath(requestedOutput);
-  if (
-    output === repoRoot ||
-    output === sourceRoot ||
-    output.startsWith(`${repoRoot}${sep}`) ||
-    output.startsWith(`${sourceRoot}${sep}`)
-  ) {
+  await mkdir(requested, { recursive: true, mode: 0o700 });
+  const output = await realpath(requested);
+  if (exposed(output)) {
     throw new GalleryImportError("La carpeta privada resuelve dentro del repositorio o del origen");
   }
-  const lockPath = join(output, "prepare.lock");
+  return output;
+}
+
+export async function writeLock(path: string): Promise<void> {
+  await writeFile(path, String(process.pid), { flag: "wx", mode: 0o600 });
+}
+
+async function lockPreparation(path: string): Promise<void> {
   try {
-    await writeFile(lockPath, String(process.pid), { flag: "wx", mode: 0o600 });
+    await writeLock(path);
   } catch {
-    const pid = Number(await readFile(lockPath, "utf8"));
+    const pid = Number(await readFile(path, "utf8"));
     try {
       process.kill(pid, 0);
-      throw new GalleryImportError("Hay otra preparación activa en esta carpeta");
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
-      await rm(lockPath);
-      await writeFile(lockPath, String(process.pid), { flag: "wx", mode: 0o600 });
+      if (!failedWith(error, "ESRCH")) throw error;
+      await rm(path);
+      await writeLock(path);
+      return;
     }
+    throw new GalleryImportError("Hay otra preparación activa en esta carpeta");
   }
+}
+
+async function planPreparation(
+  options: PrepareGalleryOptions,
+  sourceRoot: string,
+  entries: SourceEntry[],
+  uniqueCount: number,
+): Promise<Preparation> {
+  const { expectedSourceCount, expectedUniqueCount } = options;
+  if (expectedSourceCount && entries.length !== expectedSourceCount)
+    throw new GalleryImportError("El conteo de archivos no coincide con el inventario esperado");
+  if (expectedUniqueCount && uniqueCount !== expectedUniqueCount)
+    throw new GalleryImportError(
+      "El conteo de fotos únicas no coincide con el inventario esperado",
+    );
+  const byPath = new Map(
+    entries.map((entry) => [resolve(sourceRoot, entry.relativePath), entry.sourceHash]),
+  );
+  const heroSourceHash = byPath.get(resolve(sourceRoot, options.banner));
+  if (!heroSourceHash)
+    throw new GalleryImportError("La portada elegida no aparece en las fotos incluidas");
+  const highlights = options.highlights
+    ? await readGalleryJson(resolve(options.highlights), highlightsSchema)
+    : { images: [] };
+  const featured = highlights.images.map((image) => {
+    const hash = byPath.get(resolve(image.source));
+    if (!hash) throw new GalleryImportError("Una foto destacada no aparece en las fotos incluidas");
+    return hash;
+  });
+  return {
+    version: GALLERY_PREPARATION_VERSION,
+    sourceRoot,
+    collection: options.collection,
+    sourceCount: entries.length,
+    uniqueCount,
+    ...(expectedSourceCount ? { expectedSourceCount } : {}),
+    ...(expectedUniqueCount ? { expectedUniqueCount } : {}),
+    preparedCount: 0,
+    complete: false,
+    heroSourceHash,
+    featuredSourceHashes: [...new Set(featured)],
+    albums: planGalleryAlbums(entries),
+  };
+}
+
+/** Prepara las fotos del plan, sube su `preparedCount` y devuelve las que fallaron. */
+async function preparePhotos(
+  options: PrepareGalleryOptions,
+  output: string,
+  plan: Preparation,
+  groups: Map<string, SourceEntry[]>,
+): Promise<{ sourceHash: string; errorType: string }[]> {
+  const ordered = [
+    ...new Set([plan.heroSourceHash, ...plan.featuredSourceHashes, ...groups.keys()]),
+  ];
+  const selected = options.maxPhotos ? ordered.slice(0, options.maxPhotos) : ordered;
+  const failures: { sourceHash: string; errorType: string }[] = [];
+  sharp.cache(false);
+  sharp.concurrency(1);
+  process.stdout.write(
+    `Preparación: ${plan.uniqueCount} fotos únicas; ${plan.sourceCount - plan.uniqueCount} copias conservan sus álbumes.\n`,
+  );
+  await galleryConcurrent(selected, options.concurrency, async (hash) => {
+    const entry = groups.get(hash)?.[0];
+    if (!entry) throw new GalleryImportError("Una foto del plan no tiene original");
+    try {
+      await preparePhoto(plan.sourceRoot, output, plan.collection.slug, entry);
+      plan.preparedCount++;
+    } catch (error) {
+      failures.push({
+        sourceHash: hash,
+        errorType:
+          error instanceof GalleryImportError
+            ? error.message
+            : "No se pudo decodificar o escribir la foto",
+      });
+      process.stderr.write(`Foto ${hash.slice(0, 12)}: preparación pendiente.\n`);
+    }
+    if ((plan.preparedCount + failures.length) % 25 === 0) {
+      await writeGalleryJson(join(output, "progress.json"), {
+        preparedCount: plan.preparedCount,
+        uniqueCount: plan.uniqueCount,
+        failures: failures.length,
+        updatedAt: new Date().toISOString(),
+      });
+      process.stdout.write(
+        `WebP preparadas: ${plan.preparedCount}/${plan.uniqueCount}; pendientes por error: ${failures.length}.\n`,
+      );
+    }
+  });
+  return failures;
+}
+
+export async function prepareGallery(options: PrepareGalleryOptions): Promise<void> {
+  const sourceRoot = await realpath(resolve(options.source));
+  const output = await openPrivateOutput(options.output, sourceRoot);
+  const lockPath = join(output, "prepare.lock");
+  await lockPreparation(lockPath);
   try {
     const entries = await scanSources(sourceRoot, output);
     const groups = groupGallerySources(entries);
-    if (options.expectedSourceCount && entries.length !== options.expectedSourceCount)
-      throw new GalleryImportError("El conteo de archivos no coincide con el inventario esperado");
-    if (options.expectedUniqueCount && groups.size !== options.expectedUniqueCount)
-      throw new GalleryImportError(
-        "El conteo de fotos únicas no coincide con el inventario esperado",
-      );
-    const byPath = new Map(
-      entries.map((entry) => [resolve(sourceRoot, entry.relativePath), entry.sourceHash]),
-    );
-    const heroSourceHash = byPath.get(resolve(sourceRoot, options.banner));
-    if (!heroSourceHash)
-      throw new GalleryImportError("La portada elegida no aparece en las fotos incluidas");
-    const highlights = options.highlights
-      ? await readGalleryJson(resolve(options.highlights), highlightsSchema)
-      : { images: [] };
-    const featuredSourceHashes = [
-      ...new Set(
-        highlights.images.map((image) => {
-          const hash = byPath.get(resolve(image.source));
-          if (!hash)
-            throw new GalleryImportError("Una foto destacada no aparece en las fotos incluidas");
-          return hash;
-        }),
-      ),
-    ];
-    const plan: Preparation = {
-      version: GALLERY_PREPARATION_VERSION,
-      sourceRoot,
-      collection: options.collection,
-      sourceCount: entries.length,
-      uniqueCount: groups.size,
-      ...(options.expectedSourceCount ? { expectedSourceCount: options.expectedSourceCount } : {}),
-      ...(options.expectedUniqueCount ? { expectedUniqueCount: options.expectedUniqueCount } : {}),
-      preparedCount: 0,
-      complete: false,
-      heroSourceHash,
-      featuredSourceHashes,
-      albums: planGalleryAlbums(entries),
-    };
+    const plan = await planPreparation(options, sourceRoot, entries, groups.size);
     preparationSchema.parse(plan);
     await writeGalleryJson(join(output, "manifest.json"), plan);
-    const orderedHashes = [...new Set([heroSourceHash, ...featuredSourceHashes, ...groups.keys()])];
-    const selected = options.maxPhotos ? orderedHashes.slice(0, options.maxPhotos) : orderedHashes;
-    const failures: { sourceHash: string; errorType: string }[] = [];
-    sharp.cache(false);
-    sharp.concurrency(1);
-    process.stdout.write(
-      `Preparación: ${groups.size} fotos únicas; ${entries.length - groups.size} copias conservan sus álbumes.\n`,
-    );
-    await galleryConcurrent(selected, options.concurrency, async (hash) => {
-      const entry = groups.get(hash)?.[0];
-      if (!entry) throw new GalleryImportError("Una foto del plan no tiene original");
-      try {
-        await preparePhoto(sourceRoot, output, plan.collection.slug, entry);
-        plan.preparedCount++;
-      } catch (error) {
-        failures.push({
-          sourceHash: hash,
-          errorType:
-            error instanceof GalleryImportError
-              ? error.message
-              : "No se pudo decodificar o escribir la foto",
-        });
-        process.stderr.write(`Foto ${hash.slice(0, 12)}: preparación pendiente.\n`);
-      }
-      if ((plan.preparedCount + failures.length) % 25 === 0) {
-        await writeGalleryJson(join(output, "progress.json"), {
-          preparedCount: plan.preparedCount,
-          uniqueCount: plan.uniqueCount,
-          failures: failures.length,
-          updatedAt: new Date().toISOString(),
-        });
-        process.stdout.write(
-          `WebP preparadas: ${plan.preparedCount}/${groups.size}; pendientes por error: ${failures.length}.\n`,
-        );
-      }
-    });
+    const failures = await preparePhotos(options, output, plan, groups);
     plan.complete = plan.preparedCount === plan.uniqueCount && failures.length === 0;
     await writeGalleryJson(join(output, "manifest.json"), plan);
     await writeGalleryJson(join(output, "failures.json"), failures);
     process.stdout.write(
-      `Preparación ${plan.complete ? "completa" : "parcial"}: ${plan.preparedCount}/${groups.size}. No se consultó la base ni se subió ningún archivo.\n`,
+      `Preparación ${plan.complete ? "completa" : "parcial"}: ${plan.preparedCount}/${plan.uniqueCount}. No se consultó la base ni se subió ningún archivo.\n`,
     );
     if (failures.length)
       throw new GalleryImportError(

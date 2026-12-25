@@ -1,10 +1,16 @@
-import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { GhImportError, type GhManifest } from "./ghpoints-plan";
+import { sha256 } from "./sha256";
 
-export const sha256 = (bytes: Uint8Array | string) =>
-  createHash("sha256").update(bytes).digest("hex");
+export { sha256 };
+
+function contentTypeOf(file: string) {
+  if (file.endsWith(".xlsx"))
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (/\.jpe?g$/i.test(file)) return "image/jpeg";
+  return file.endsWith(".json") ? "application/json" : "text/plain; charset=utf-8";
+}
 
 /** Mantiene el paquete acotado y no sigue rutas ni enlaces fuera del directorio de evidencia. */
 export async function loadGhEvidence(manifest: Pick<GhManifest, "sources">, sourceRoot: string) {
@@ -25,14 +31,7 @@ export async function loadGhEvidence(manifest: Pick<GhManifest, "sources">, sour
     const bytes = await readFile(actual);
     if (bytes.length !== info.size || sha256(bytes) !== source.sha256)
       throw new GhImportError(`Cambió la evidencia ${source.key}`);
-    const contentType = actual.endsWith(".xlsx")
-      ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      : /\.jpe?g$/i.test(actual)
-        ? "image/jpeg"
-        : actual.endsWith(".json")
-          ? "application/json"
-          : "text/plain; charset=utf-8";
-    files.set(source.key, { bytes, path: source.path, contentType });
+    files.set(source.key, { bytes, path: source.path, contentType: contentTypeOf(actual) });
   }
   return files;
 }

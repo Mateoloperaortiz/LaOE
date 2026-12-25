@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createId } from "@paralleldrive/cuid2";
 import { count, eq, inArray, sql } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR, type Tx } from "@/db/tx";
 import { getEnv } from "@/env";
 import { page } from "@/modules/content/schema";
 import { event, eventEdition } from "@/modules/events/schema";
@@ -118,26 +118,30 @@ function semesterAt(day: string) {
 
 let seedStage = "target";
 
-async function main() {
-  const target = inventoryReviewTarget(process.env.DATABASE_URL ?? "", process.env.APP_URL ?? "");
-  seedStage = "access-file";
-  const accessFile = await accessDestination(process.argv.slice(2));
-  const env = getEnv();
-  // getEnv valida el entorno completo; se comprueba otra vez su destino ya normalizado.
-  inventoryReviewTarget(env.DATABASE_URL, env.APP_URL);
-  seedStage = "connection";
+type Account = (typeof ACCOUNTS)[number] & {
+  email: string;
+  password: string;
+  passwordHash: string;
+};
+type AccountKey = Account["key"];
+
+const POLICY_VERSION = "revision-sintetica-inventario-v1";
+const DAY = 86400000;
+const HOUR = 3600000;
+
+/** Confirma que la conexión es la de revisión pedida y que está vacía. */
+async function requireEmptyReviewDatabase(databaseName: string) {
   const db = getDb();
   const actual = await db.execute<{ database: string }>(sql`select current_database() as database`);
-  if (actual.rows[0]?.database !== target.databaseName)
+  if (actual.rows[0]?.database !== databaseName)
     throw new Error("La conexión no corresponde a la base de revisión solicitada.");
   const [existing] = await db.select({ n: count() }).from(person);
   if (existing?.n)
     throw new Error("La base ya contiene personas; el seed no la modifica ni se repite.");
+}
 
-  seedStage = "credentials";
-  const accounts: Array<
-    (typeof ACCOUNTS)[number] & { email: string; password: string; passwordHash: string }
-  > = [];
+async function createAccounts(): Promise<Account[]> {
+  const accounts: Account[] = [];
   for (const entry of ACCOUNTS) {
     const password = randomBytes(24).toString("base64url");
     accounts.push({
@@ -147,6 +151,374 @@ async function main() {
       passwordHash: await hashPassword(password),
     });
   }
+  return accounts;
+}
+
+/** Los semestres de revisión, por código: el actual, el anterior y el de la edición. */
+async function seedTerms(tx: Tx, semesters: Array<ReturnType<typeof semesterAt>>) {
+  const [policy] = await tx.select().from(pointSeparationPolicy);
+  if (!policy) throw new Error("Aplica las migraciones antes del seed.");
+  seedStage = "terms";
+  const terms = new Map<string, string>();
+  for (const item of semesters) {
+    if (terms.has(item.code)) continue;
+    await tx
+      .insert(term)
+      .values({ ...item, gamePointsSeparated: item.code >= policy.firstTermCode })
+      .onConflictDoNothing({ target: term.code });
+    const [stored] = await tx.select({ id: term.id }).from(term).where(eq(term.code, item.code));
+    if (!stored) throw new Error("No se pudo preparar el semestre sintético.");
+    terms.set(item.code, stored.id);
+  }
+  return terms;
+}
+
+async function seedPrivacy(tx: Tx) {
+  await tx
+    .insert(appConfig)
+    .values({ key: "privacy.policyVersion", value: POLICY_VERSION })
+    .onConflictDoUpdate({ target: appConfig.key, set: { value: POLICY_VERSION } });
+  const content = {
+    title: "Privacidad de la revisión sintética",
+    body: "Entorno temporal de revisión con cuentas y materiales ficticios. No ingreses datos personales reales.",
+    status: "PUBLISHED" as const,
+  };
+  await tx
+    .insert(page)
+    .values({ slug: "privacidad", ...content })
+    .onConflictDoUpdate({ target: page.slug, set: content });
+}
+
+/** Una cuenta con su membresía, su acceso y su pertenencia; la de soporte es General y ADMIN. */
+async function seedAccount(
+  tx: Tx,
+  entry: Account,
+  place: { committeeId: string; termId: string; firstTermId: string; joinedAt: Date },
+): Promise<string> {
+  const { committeeId, termId, firstTermId, joinedAt } = place;
+  const roleCode = entry.key === "soporte" ? "GENERAL" : "MIEMBRO";
+  const [who] = await tx
+    .insert(person)
+    .values({
+      firstName: entry.firstName,
+      lastName: entry.lastName,
+      email: entry.email,
+      kind: "STUDENT",
+      stage: "MEMBER",
+      cardUid: entry.uid,
+      source: "INVENTORY_REVIEW",
+    })
+    .returning({ id: person.id });
+  if (!who) throw new Error("No se pudo crear una cuenta ficticia.");
+  await tx.insert(membership).values({ personId: who.id, status: "ACTIVE", firstTermId });
+  await tx.insert(credential).values({ personId: who.id, passwordHash: entry.passwordHash });
+  await tx.insert(consent).values({
+    personId: who.id,
+    purpose: "MEMBERSHIP",
+    source: "ADMIN",
+    policyVersion: POLICY_VERSION,
+  });
+  const [entryMembership] = await tx
+    .insert(committeeMembership)
+    .values({
+      personId: who.id,
+      committeeId,
+      termId,
+      roleCode,
+      joinedAt,
+    })
+    .returning({ id: committeeMembership.id });
+  if (!entryMembership) throw new Error("No se pudo preparar la pertenencia ficticia.");
+  if (roleCode === "GENERAL") {
+    await tx.insert(committeeRoleAssignment).values({
+      membershipId: entryMembership.id,
+      personId: who.id,
+      committeeId,
+      termId,
+      roleCode,
+    });
+    await tx.insert(permission).values({ personId: who.id, code: "ADMIN" });
+  }
+  return who.id;
+}
+
+/** El CML con la VP al frente y la persona que opera la bodega. */
+async function seedWarehouse(tx: Tx, termId: string, vp: string, cml: string) {
+  await tx.insert(appointment).values({ personId: vp, termId, kind: "VP_ADMIN" });
+  const [warehouse] = await tx
+    .insert(workGroup)
+    .values({
+      termId,
+      kind: "WORK_COMMITTEE",
+      code: "CML",
+      name: "CML ficticio",
+      leaderPersonId: vp,
+      createdById: vp,
+    })
+    .returning({ id: workGroup.id });
+  if (!warehouse) throw new Error("No se pudo preparar el CML ficticio.");
+  await tx.insert(workGroupMembership).values({ groupId: warehouse.id, personId: cml });
+}
+
+async function seedEdition(tx: Tx, startsAt: Date): Promise<string> {
+  // Las migraciones traen el catálogo de macroeventos: se reutiliza sin cambiar su ficha.
+  await tx
+    .insert(event)
+    .values({ slug: "inventiva", name: "Macroevento ficticio" })
+    .onConflictDoNothing({ target: event.slug });
+  const [macroevent] = await tx
+    .select({ id: event.id })
+    .from(event)
+    .where(eq(event.slug, "inventiva"));
+  if (!macroevent) throw new Error("No se pudo preparar el macroevento ficticio.");
+  const [edition] = await tx
+    .insert(eventEdition)
+    .values({
+      eventId: macroevent.id,
+      slug: "edicion-revision",
+      name: "Edición ficticia",
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 4 * HOUR),
+      publicationStatus: "PUBLISHED",
+    })
+    .returning({ id: eventEdition.id });
+  if (!edition) throw new Error("No se pudo preparar la edición ficticia.");
+  return edition.id;
+}
+
+type ReviewBase = {
+  people: Record<AccountKey, string>;
+  committeeId: string;
+  termId: string;
+  editionId: string;
+};
+
+/** Personas, comité, semestres y edición: lo que se escribe directo, en una sola transacción. */
+async function seedBase(accounts: Account[], editionStart: Date): Promise<ReviewBase> {
+  const now = new Date();
+  const current = semesterAt(todayKey(now));
+  const year = Number(current.code.slice(0, 4));
+  const previous = semesterAt(current.semester === 1 ? `${year - 1}-07-01` : `${year}-01-01`);
+  return getDb().transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended('inventory-review-seed', 0))`,
+    );
+    const [occupied] = await tx.select({ n: count() }).from(person);
+    if (occupied?.n) throw new Error("La base ya contiene personas de revisión.");
+    const terms = await seedTerms(tx, [previous, current, semesterAt(todayKey(editionStart))]);
+    const termId = terms.get(current.code);
+    const firstTermId = terms.get(previous.code);
+    if (!termId || !firstTermId) throw new Error("Faltan semestres de revisión.");
+    seedStage = "privacy";
+    await seedPrivacy(tx);
+    const [group] = await tx
+      .insert(committee)
+      .values({
+        slug: "comite-demostracion",
+        name: "Comité ficticio",
+        status: "ACTIVE",
+        publicationStatus: "PUBLISHED",
+      })
+      .returning({ id: committee.id });
+    if (!group) throw new Error("No se pudo crear el comité ficticio.");
+    seedStage = "people";
+    const place = { committeeId: group.id, termId, firstTermId, joinedAt: now };
+    const people = {} as ReviewBase["people"];
+    for (const entry of accounts) people[entry.key] = await seedAccount(tx, entry, place);
+    await seedWarehouse(tx, termId, people.vp, people.cml);
+    seedStage = "macroevent";
+    const editionId = await seedEdition(tx, editionStart);
+    return { people, committeeId: group.id, termId, editionId };
+  });
+}
+
+const as = (personId: string) => ({ personId, ip: null });
+
+async function logisticsSource(personId: string) {
+  const [source] = await listLogisticsSources(personId);
+  if (!source) throw new Error("No se pudo preparar la fuente logística ficticia.");
+  return { sourceKind: source.kind, sourceId: source.id };
+}
+
+/** Los dos cargos logísticos, con permiso para reservar. */
+async function grantLogistics({ people, committeeId, termId, editionId }: ReviewBase) {
+  const manager = { ...as(people.vp), isAdmin: false };
+  await setLogisticsDirectorAs(
+    manager,
+    { kind: "COMMITTEE", committeeId, termId },
+    { personId: people.director, assigned: true, coDirector: false },
+  );
+  await setLogisticsDirectorAs(
+    manager,
+    { kind: "MACROEVENT", editionId },
+    { personId: people.macroevento, assigned: true, coDirector: false },
+  );
+  for (const personId of [people.director, people.macroevento])
+    await setReservationGrantAs(manager, { ...(await logisticsSource(personId)), enabled: true });
+}
+
+async function createCatalog(manager: Parameters<typeof createItemAs>[0]) {
+  const microphone = await createItemAs(manager, {
+    name: "Micrófono ficticio",
+    mode: "UNIT",
+    total: 1,
+    location: "Bodega de demostración · estante A",
+    box: "Caja A1",
+  });
+  const extension = await createItemAs(manager, {
+    name: "Extensión ficticia",
+    mode: "UNIT",
+    total: 1,
+    location: "Bodega de demostración · estante B",
+    box: "Caja B1",
+  });
+  const tape = await createItemAs(manager, {
+    name: "Cintas ficticias",
+    mode: "QUANTITY",
+    total: 20,
+    location: "Bodega de demostración · estante C",
+    box: "Caja C1",
+  });
+  return { microphone, extension, tape };
+}
+
+/** Pide el préstamo, la VP lo aprueba y queda reservado. */
+async function reserveReview(
+  vp: string,
+  actorId: string,
+  input: Omit<Parameters<typeof reserveAs>[1], "requestKey" | "approvalId" | "endsAt">,
+) {
+  const actor = as(actorId);
+  const endsAt = new Date(new Date(input.startsAt).getTime() + HOUR).toISOString();
+  const loan = await requestLoanApprovalAs(actor, {
+    id: createId(),
+    sourceKind: input.sourceKind,
+    sourceId: input.sourceId,
+    purpose: "OTHER",
+    title: "Préstamo de revisión",
+    minutes: "Acta sintética del recorrido",
+    supportingRecord: "Revisión local de inventario",
+    eventStartsOn: input.startsAt.slice(0, 10),
+    eventEndsOn: endsAt.slice(0, 10),
+    startsAt: input.startsAt,
+    returnAt: endsAt,
+    lines: input.lines,
+  });
+  await decideLoanApprovalAs(as(vp), loan.id, { decision: "APPROVED" });
+  return reserveAs(actor, { ...input, endsAt, approvalId: loan.id, requestKey: createId() });
+}
+
+/** Solo esta base ficticia necesita representar préstamos ya iniciados. No dependemos de que tres
+ *  transacciones de una conexión remota terminen dentro de unos milisegundos. */
+async function startReservations(ids: string[]) {
+  const fixtureWindow = {
+    startsAt: new Date(Date.now() - 300000),
+    endsAt: new Date(Date.now() + 6 * HOUR),
+  };
+  await runCommand(SYSTEM_ACTOR, async (ctx) => {
+    await ctx.tx
+      .update(inventoryReservation)
+      .set(fixtureWindow)
+      .where(inArray(inventoryReservation.id, ids));
+    for (const id of ids) {
+      await ctx.audit({
+        action: "inventory.review-fixture-prepared",
+        entityType: "inventory_reservation",
+        entityId: id,
+        after: fixtureWindow,
+      });
+    }
+  });
+}
+
+/** Un préstamo devuelto completo y otro que volvió a medias, con una novedad. */
+async function moveMaterial(
+  people: ReviewBase["people"],
+  returnedId: string,
+  incidentId: string,
+  tapeId: string,
+) {
+  const operator = as(people.cml);
+  const reservations = await listReservations(people.vp);
+  const lineOf = (id: string) => reservations.find((entry) => entry.id === id)?.lines[0];
+  const returnedLine = lineOf(returnedId);
+  const incidentLine = lineOf(incidentId);
+  if (!returnedLine || !incidentLine) throw new Error("Faltan las líneas de revisión.");
+  await checkoutAs(operator, {
+    reservationId: returnedId,
+    collectorId: people.cml,
+    requestId: "inventory-review-returned-checkout",
+    barcodes: returnedLine.units.map((unit) => unit.barcode),
+  });
+  await returnAs(operator, {
+    reservationId: returnedId,
+    requestId: "inventory-review-returned-return",
+    lines: [
+      { lineId: returnedLine.id, quantity: 1, unitIds: returnedLine.units.map((unit) => unit.id) },
+    ],
+  });
+  const tapeBarcode = (await readCatalog()).find((entry) => entry.id === tapeId)?.barcode;
+  if (!tapeBarcode) throw new Error("Falta la etiqueta del material por cantidad.");
+  await checkoutAs(operator, {
+    reservationId: incidentId,
+    collectorId: people.director,
+    requestId: "inventory-review-incident-checkout",
+    barcodes: [tapeBarcode],
+  });
+  await returnAs(operator, {
+    reservationId: incidentId,
+    requestId: "inventory-review-incident-partial",
+    note: "Ejemplo ficticio: regresaron tres cintas, una averiada; dos siguen pendientes.",
+    lines: [{ lineId: incidentLine.id, quantity: 3, damagedQuantity: 1 }],
+  });
+}
+
+async function seedReview(accounts: Account[]) {
+  const editionStart = new Date(Date.now() + 2 * DAY);
+  seedStage = "base-transaction";
+  const base = await seedBase(accounts, editionStart);
+  const { people } = base;
+  seedStage = "logistics-and-grants";
+  await grantLogistics(base);
+  seedStage = "catalog";
+  const { microphone, extension, tape } = await createCatalog(as(people.vp));
+  const directorSource = await logisticsSource(people.director);
+  const macroSource = await logisticsSource(people.macroevento);
+  seedStage = "reservations";
+  const startsAt = new Date(Date.now() + DAY).toISOString();
+  const returned = await reserveReview(people.vp, people.director, {
+    ...directorSource,
+    collectorId: people.cml,
+    startsAt,
+    lines: [{ itemId: extension.id, quantity: 1 }],
+  });
+  const incident = await reserveReview(people.vp, people.director, {
+    ...directorSource,
+    startsAt,
+    lines: [{ itemId: tape.id, quantity: 5 }],
+  });
+  const pending = await reserveReview(people.vp, people.macroevento, {
+    ...macroSource,
+    startsAt: editionStart.toISOString(),
+    lines: [{ itemId: microphone.id, quantity: 1 }],
+  });
+  await startReservations([returned.id, incident.id]);
+  seedStage = "movements";
+  await moveMaterial(people, returned.id, incident.id, tape.id);
+  return { pending: pending.id, returned: returned.id, incident: incident.id };
+}
+
+async function main() {
+  const target = inventoryReviewTarget(process.env.DATABASE_URL ?? "", process.env.APP_URL ?? "");
+  seedStage = "access-file";
+  const accessFile = await accessDestination(process.argv.slice(2));
+  const env = getEnv();
+  // getEnv valida el entorno completo; se comprueba otra vez su destino ya normalizado.
+  inventoryReviewTarget(env.DATABASE_URL, env.APP_URL);
+  seedStage = "connection";
+  await requireEmptyReviewDatabase(target.databaseName);
+  seedStage = "credentials";
+  const accounts = await createAccounts();
   const access = await open(accessFile, "wx", 0o600);
   await access.chmod(0o600);
   const privateData = {
@@ -158,347 +530,9 @@ async function main() {
   await access.writeFile(`${JSON.stringify(privateData, null, 2)}\n`);
   await access.sync();
   try {
-    const now = new Date();
-    const current = semesterAt(todayKey(now));
-    const previous = semesterAt(
-      `${Number(current.code.slice(0, 4)) - (current.semester === 1 ? 1 : 0)}-${current.semester === 1 ? "07-01" : "01-01"}`,
-    );
-    const editionStart = new Date(now.getTime() + 2 * 86400000);
-    const editionSemester = semesterAt(todayKey(editionStart));
-    const policyVersion = "revision-sintetica-inventario-v1";
-    seedStage = "base-transaction";
-    const ids = await db.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended('inventory-review-seed', 0))`,
-      );
-      const [occupied] = await tx.select({ n: count() }).from(person);
-      if (occupied?.n) throw new Error("La base ya contiene personas de revisión.");
-      const [policy] = await tx.select().from(pointSeparationPolicy);
-      if (!policy) throw new Error("Aplica las migraciones antes del seed.");
-      seedStage = "terms";
-      const terms = new Map<string, string>();
-      for (const item of [previous, current, editionSemester]) {
-        if (terms.has(item.code)) continue;
-        await tx
-          .insert(term)
-          .values({ ...item, gamePointsSeparated: item.code >= policy.firstTermCode })
-          .onConflictDoNothing({ target: term.code });
-        const [stored] = await tx
-          .select({ id: term.id })
-          .from(term)
-          .where(eq(term.code, item.code));
-        if (!stored) throw new Error("No se pudo preparar el semestre sintético.");
-        terms.set(item.code, stored.id);
-      }
-      const currentId = terms.get(current.code);
-      const previousId = terms.get(previous.code);
-      if (!currentId || !previousId) throw new Error("Faltan semestres de revisión.");
-      seedStage = "privacy";
-      await tx
-        .insert(appConfig)
-        .values({ key: "privacy.policyVersion", value: policyVersion })
-        .onConflictDoUpdate({ target: appConfig.key, set: { value: policyVersion } });
-      await tx
-        .insert(page)
-        .values({
-          slug: "privacidad",
-          title: "Privacidad de la revisión sintética",
-          body: "Entorno temporal de revisión con cuentas y materiales ficticios. No ingreses datos personales reales.",
-          status: "PUBLISHED",
-        })
-        .onConflictDoUpdate({
-          target: page.slug,
-          set: {
-            title: "Privacidad de la revisión sintética",
-            body: "Entorno temporal de revisión con cuentas y materiales ficticios. No ingreses datos personales reales.",
-            status: "PUBLISHED",
-          },
-        });
-      const [group] = await tx
-        .insert(committee)
-        .values({
-          slug: "comite-demostracion",
-          name: "Comité ficticio",
-          status: "ACTIVE",
-          publicationStatus: "PUBLISHED",
-        })
-        .returning({ id: committee.id });
-      if (!group) throw new Error("No se pudo crear el comité ficticio.");
-      seedStage = "people";
-      const people = new Map<string, string>();
-      for (const entry of accounts) {
-        const [who] = await tx
-          .insert(person)
-          .values({
-            firstName: entry.firstName,
-            lastName: entry.lastName,
-            email: entry.email,
-            kind: "STUDENT",
-            stage: "MEMBER",
-            cardUid: entry.uid,
-            source: "INVENTORY_REVIEW",
-          })
-          .returning({ id: person.id });
-        if (!who) throw new Error("No se pudo crear una cuenta ficticia.");
-        people.set(entry.key, who.id);
-        await tx
-          .insert(membership)
-          .values({ personId: who.id, status: "ACTIVE", firstTermId: previousId });
-        await tx.insert(credential).values({ personId: who.id, passwordHash: entry.passwordHash });
-        await tx
-          .insert(consent)
-          .values({ personId: who.id, purpose: "MEMBERSHIP", source: "ADMIN", policyVersion });
-        const [entryMembership] = await tx
-          .insert(committeeMembership)
-          .values({
-            personId: who.id,
-            committeeId: group.id,
-            termId: currentId,
-            roleCode: entry.key === "soporte" ? "GENERAL" : "MIEMBRO",
-            joinedAt: now,
-          })
-          .returning({ id: committeeMembership.id });
-        if (!entryMembership) throw new Error("No se pudo preparar la pertenencia ficticia.");
-        if (entry.key === "soporte") {
-          await tx.insert(committeeRoleAssignment).values({
-            membershipId: entryMembership.id,
-            personId: who.id,
-            committeeId: group.id,
-            termId: currentId,
-            roleCode: "GENERAL",
-          });
-          await tx.insert(permission).values({ personId: who.id, code: "ADMIN" });
-        }
-      }
-      const vp = people.get("vp");
-      const cml = people.get("cml");
-      const director = people.get("director");
-      const macro = people.get("macroevento");
-      if (!vp || !cml || !director || !macro) throw new Error("Faltan cuentas ficticias.");
-      await tx.insert(appointment).values({ personId: vp, termId: currentId, kind: "VP_ADMIN" });
-      const [warehouse] = await tx
-        .insert(workGroup)
-        .values({
-          termId: currentId,
-          kind: "WORK_COMMITTEE",
-          code: "CML",
-          name: "CML ficticio",
-          leaderPersonId: vp,
-          createdById: vp,
-        })
-        .returning({ id: workGroup.id });
-      if (!warehouse) throw new Error("No se pudo preparar el CML ficticio.");
-      await tx.insert(workGroupMembership).values({ groupId: warehouse.id, personId: cml });
-      seedStage = "macroevent";
-      // Las migraciones traen el catálogo de macroeventos: se reutiliza sin cambiar su ficha.
-      await tx
-        .insert(event)
-        .values({ slug: "inventiva", name: "Macroevento ficticio" })
-        .onConflictDoNothing({ target: event.slug });
-      const [macroevent] = await tx
-        .select({ id: event.id })
-        .from(event)
-        .where(eq(event.slug, "inventiva"));
-      if (!macroevent) throw new Error("No se pudo preparar el macroevento ficticio.");
-      const [edition] = await tx
-        .insert(eventEdition)
-        .values({
-          eventId: macroevent.id,
-          slug: "edicion-revision",
-          name: "Edición ficticia",
-          startsAt: editionStart,
-          endsAt: new Date(editionStart.getTime() + 4 * 3600000),
-          publicationStatus: "PUBLISHED",
-        })
-        .returning({ id: eventEdition.id });
-      if (!edition) throw new Error("No se pudo preparar la edición ficticia.");
-      return {
-        vp,
-        cml,
-        director,
-        macro,
-        committeeId: group.id,
-        termId: currentId,
-        editionId: edition.id,
-      };
-    });
-
-    seedStage = "logistics-and-grants";
-    const manager = { personId: ids.vp, isAdmin: false, ip: null };
-    await setLogisticsDirectorAs(
-      manager,
-      { kind: "COMMITTEE", committeeId: ids.committeeId, termId: ids.termId },
-      { personId: ids.director, assigned: true, coDirector: false },
-    );
-    await setLogisticsDirectorAs(
-      manager,
-      { kind: "MACROEVENT", editionId: ids.editionId },
-      { personId: ids.macro, assigned: true, coDirector: false },
-    );
-    for (const personId of [ids.director, ids.macro]) {
-      const [source] = await listLogisticsSources(personId);
-      if (!source) throw new Error("No se pudo preparar la fuente logística ficticia.");
-      await setReservationGrantAs(manager, {
-        sourceKind: source.kind,
-        sourceId: source.id,
-        enabled: true,
-      });
-    }
-    seedStage = "catalog";
-    const microphone = await createItemAs(manager, {
-      name: "Micrófono ficticio",
-      mode: "UNIT",
-      total: 1,
-      location: "Bodega de demostración · estante A",
-      box: "Caja A1",
-    });
-    const extension = await createItemAs(manager, {
-      name: "Extensión ficticia",
-      mode: "UNIT",
-      total: 1,
-      location: "Bodega de demostración · estante B",
-      box: "Caja B1",
-    });
-    const tape = await createItemAs(manager, {
-      name: "Cintas ficticias",
-      mode: "QUANTITY",
-      total: 20,
-      location: "Bodega de demostración · estante C",
-      box: "Caja C1",
-    });
-    const [directorSource] = await listLogisticsSources(ids.director);
-    const [macroSource] = await listLogisticsSources(ids.macro);
-    if (!directorSource || !macroSource) throw new Error("Faltan los cargos logísticos ficticios.");
-    seedStage = "reservations";
-    const start = new Date(Date.now() + 86400000);
-    const end = new Date(start.getTime() + 3600000);
-    async function reserveReview(
-      actor: Parameters<typeof reserveAs>[0],
-      input: Omit<Parameters<typeof reserveAs>[1], "requestKey" | "approvalId">,
-    ) {
-      const loan = await requestLoanApprovalAs(actor, {
-        id: createId(),
-        sourceKind: input.sourceKind,
-        sourceId: input.sourceId,
-        purpose: "OTHER",
-        title: "Préstamo de revisión",
-        minutes: "Acta sintética del recorrido",
-        supportingRecord: "Revisión local de inventario",
-        eventStartsOn: input.startsAt.slice(0, 10),
-        eventEndsOn: input.endsAt.slice(0, 10),
-        startsAt: input.startsAt,
-        returnAt: input.endsAt,
-        lines: input.lines,
-      });
-      await decideLoanApprovalAs(manager, loan.id, { decision: "APPROVED" });
-      return reserveAs(actor, { ...input, approvalId: loan.id, requestKey: createId() });
-    }
-    const returned = await reserveReview(
-      { personId: ids.director, ip: null },
-      {
-        sourceKind: directorSource.kind,
-        sourceId: directorSource.id,
-        collectorId: ids.cml,
-        startsAt: start.toISOString(),
-        endsAt: end.toISOString(),
-        lines: [{ itemId: extension.id, quantity: 1 }],
-      },
-    );
-    const incident = await reserveReview(
-      { personId: ids.director, ip: null },
-      {
-        sourceKind: directorSource.kind,
-        sourceId: directorSource.id,
-        startsAt: start.toISOString(),
-        endsAt: end.toISOString(),
-        lines: [{ itemId: tape.id, quantity: 5 }],
-      },
-    );
-    const pending = await reserveReview(
-      { personId: ids.macro, ip: null },
-      {
-        sourceKind: macroSource.kind,
-        sourceId: macroSource.id,
-        startsAt: editionStart.toISOString(),
-        endsAt: new Date(editionStart.getTime() + 3600000).toISOString(),
-        lines: [{ itemId: microphone.id, quantity: 1 }],
-      },
-    );
-    // Solo esta base ficticia necesita representar dos préstamos ya iniciados. No dependemos de
-    // que tres transacciones de una conexión remota terminen dentro de unos milisegundos.
-    const fixtureWindow = {
-      startsAt: new Date(Date.now() - 300000),
-      endsAt: new Date(Date.now() + 6 * 3600000),
-    };
-    await runCommand(SYSTEM_ACTOR, async (ctx) => {
-      await ctx.tx
-        .update(inventoryReservation)
-        .set(fixtureWindow)
-        .where(inArray(inventoryReservation.id, [returned.id, incident.id]));
-      for (const id of [returned.id, incident.id]) {
-        await ctx.audit({
-          action: "inventory.review-fixture-prepared",
-          entityType: "inventory_reservation",
-          entityId: id,
-          after: fixtureWindow,
-        });
-      }
-    });
-    seedStage = "movements";
-    const reservations = await listReservations(ids.vp);
-    const returnedLine = reservations.find((entry) => entry.id === returned.id)?.lines[0];
-    const incidentLine = reservations.find((entry) => entry.id === incident.id)?.lines[0];
-    if (!returnedLine || !incidentLine) throw new Error("Faltan las líneas de revisión.");
-    await checkoutAs(
-      { personId: ids.cml, ip: null },
-      {
-        reservationId: returned.id,
-        collectorId: ids.cml,
-        requestId: "inventory-review-returned-checkout",
-        barcodes: returnedLine.units.map((unit) => unit.barcode),
-      },
-    );
-    await returnAs(
-      { personId: ids.cml, ip: null },
-      {
-        reservationId: returned.id,
-        requestId: "inventory-review-returned-return",
-        lines: [
-          {
-            lineId: returnedLine.id,
-            quantity: 1,
-            unitIds: returnedLine.units.map((unit) => unit.id),
-          },
-        ],
-      },
-    );
-    const catalog = await readCatalog();
-    const tapeBarcode = catalog.find((entry) => entry.id === tape.id)?.barcode;
-    if (!tapeBarcode) throw new Error("Falta la etiqueta del material por cantidad.");
-    await checkoutAs(
-      { personId: ids.cml, ip: null },
-      {
-        reservationId: incident.id,
-        collectorId: ids.director,
-        requestId: "inventory-review-incident-checkout",
-        barcodes: [tapeBarcode],
-      },
-    );
-    await returnAs(
-      { personId: ids.cml, ip: null },
-      {
-        reservationId: incident.id,
-        requestId: "inventory-review-incident-partial",
-        note: "Ejemplo ficticio: regresaron tres cintas, una averiada; dos siguen pendientes.",
-        lines: [{ lineId: incidentLine.id, quantity: 3, damagedQuantity: 1 }],
-      },
-    );
+    const scenarios = await seedReview(accounts);
     seedStage = "access-ready";
-    const report = {
-      ...privateData,
-      status: "ready",
-      scenarios: { pending: pending.id, returned: returned.id, incident: incident.id },
-    };
+    const report = { ...privateData, status: "ready", scenarios };
     await access.truncate(0);
     await access.write(`${JSON.stringify(report, null, 2)}\n`, 0, "utf8");
     await access.sync();
