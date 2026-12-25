@@ -46,7 +46,7 @@ export function TableSelectAll({
           item.dispatchEvent(new Event("change", { bubbles: true }));
         }
       }}
-      className="size-4 accent-[var(--accion)]"
+      className="size-4 accent-accion"
     />
   );
 }

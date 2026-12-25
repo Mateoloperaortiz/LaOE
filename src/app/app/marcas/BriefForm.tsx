@@ -107,7 +107,7 @@ function ContentFields({ bind, signedOn }: { bind: Bind; signedOn: string | unde
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-cuerpo">
         <input
           type="checkbox"
-          className="size-5 accent-[var(--accion)]"
+          className="size-5 accent-accion"
           name="freeRein"
           checked={freeRein}
           onChange={(event) => setFreeRein(event.currentTarget.checked)}
