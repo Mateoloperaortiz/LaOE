@@ -25,8 +25,8 @@ import {
   withdrawSpaceAs,
 } from "@/modules/inventory";
 import {
+  type ReportedConflictView,
   reportConflictAs,
-  type reportedConflictsFor,
   resolveConflictAs,
 } from "@/modules/participation";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
@@ -240,9 +240,7 @@ function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection
   ];
 }
 
-type Conflict = Awaited<ReturnType<typeof reportedConflictsFor>>[number];
-
-function conflictRow(conflict: Conflict, day: string): MobileRow {
+function conflictRow(conflict: ReportedConflictView, day: string): MobileRow {
   const [, , , , , , , prompt, save, pending, resolved] = tList("T-5195");
   const [closed, closedText] = tList("T-5210");
   const settled = conflict.resolvedById ? resolved : closed;

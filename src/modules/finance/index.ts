@@ -54,6 +54,7 @@ export {
 } from "./domain/commands";
 export {
   CONTRACT_FILE_MAX_BYTES,
+  type ContractView,
   contractFileUrl,
   contractRequestSchema,
   contractStatusLabel,

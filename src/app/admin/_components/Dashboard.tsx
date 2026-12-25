@@ -3,8 +3,12 @@ import { listActiveCampaigns } from "@/modules/comms";
 import { campaignStatusLabel } from "@/modules/comms/admin";
 import { dashboardForAdmin, type TaskRow } from "@/modules/crm";
 import { recentSubmissionCounts } from "@/modules/forms";
-import { listCommitteeViability, listOccasions } from "@/modules/participation";
-import { listCommitteesMissingRequiredRoles } from "@/modules/people";
+import {
+  type CommitteeViability,
+  listCommitteeViability,
+  listOccasions,
+} from "@/modules/participation";
+import { listCommitteesMissingRequiredRoles, type MissingRequiredRoles } from "@/modules/people";
 import { listGroupRefs } from "@/modules/permanence";
 import { countDeadLetters, getBackupStatus } from "@/modules/system";
 import { Insignia } from "@/shared/brand";
@@ -134,8 +138,8 @@ function CommitteeAlerts({
   viability,
   missing,
 }: {
-  viability: Awaited<ReturnType<typeof listCommitteeViability>>;
-  missing: Awaited<ReturnType<typeof listCommitteesMissingRequiredRoles>>;
+  viability: CommitteeViability[];
+  missing: MissingRequiredRoles[];
 }) {
   return (
     <>

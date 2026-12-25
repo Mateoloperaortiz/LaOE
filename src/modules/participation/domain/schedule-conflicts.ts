@@ -461,3 +461,5 @@ export async function reportedConflictsFor(
     resolvedByName: people.get(r.resolvedById ?? "")?.fullName,
   }));
 }
+
+export type ReportedConflictView = Awaited<ReturnType<typeof reportedConflictsFor>>[number];

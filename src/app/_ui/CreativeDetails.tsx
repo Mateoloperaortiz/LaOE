@@ -1,13 +1,9 @@
-import type { listCreativeApprovals } from "@/modules/comms";
+import type { CreativeApprovalView } from "@/modules/comms";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 
-export function CreativeDetails({
-  piece,
-}: {
-  piece: Awaited<ReturnType<typeof listCreativeApprovals>>[number];
-}) {
+export function CreativeDetails({ piece }: { piece: CreativeApprovalView }) {
   const [, , channel, , file] = tList("T-5178");
   const [, , , author] = tList("T-5085");
   return (

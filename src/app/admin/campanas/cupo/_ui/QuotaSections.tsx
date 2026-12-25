@@ -1,5 +1,5 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import type { getCampaignQuotaStatus } from "@/modules/comms";
+import type { CampaignQuotaStatus } from "@/modules/comms";
 import { quotaProviderLabel, quotaReasonLabel } from "@/modules/comms/admin";
 import { kitInputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -9,10 +9,8 @@ import { LabeledControl } from "@/shared/ui/LabeledField";
 import { CampaignCard } from "../../_ui/CampaignCard";
 import { liftCutAction, resetReserveAction, saveReserveAction } from "../actions";
 
-type QuotaStatus = Awaited<ReturnType<typeof getCampaignQuotaStatus>>;
-
 /** El margen que se guarda para lo transaccional. */
-export function ReserveSection({ status }: { status: QuotaStatus }) {
+export function ReserveSection({ status }: { status: CampaignQuotaStatus }) {
   const [fieldLabel, submitLabel] = tList("T-3232");
   return (
     <CampaignCard id="cupo-margen" title={tList("T-3228")[1]} color="naranja">
@@ -47,7 +45,7 @@ export function ReserveSection({ status }: { status: QuotaStatus }) {
   );
 }
 
-export function CutSection({ cut }: { cut: QuotaStatus["cut"] }) {
+export function CutSection({ cut }: { cut: CampaignQuotaStatus["cut"] }) {
   return (
     <CampaignCard id="cupo-corte" title={tList("T-3228")[2]} color="azul">
       {cut ? (

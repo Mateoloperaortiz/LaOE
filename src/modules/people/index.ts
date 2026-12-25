@@ -94,6 +94,7 @@ export {
   listCommitteesMissingRequiredRoles,
   listMyCommitteeCapabilities,
   listScopeDirectorIds,
+  type MissingRequiredRoles,
 } from "./domain/committee-capabilities";
 export {
   type RosterActorContext,

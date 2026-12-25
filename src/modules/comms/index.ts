@@ -14,6 +14,7 @@ export {
   updateCampaignAs,
 } from "./domain/campaigns";
 export {
+  type CreativeApprovalView,
   creativeFileUrl,
   creativeRequestSchema,
   decideCreativeAs,
@@ -59,6 +60,7 @@ export {
 export { DEFAULT_PREFERENCES, splitPush } from "./domain/pure";
 export {
   type CampaignHold,
+  type CampaignQuotaStatus,
   getCampaignBacklog,
   getCampaignQuotaStatus,
   liftCampaignQuotaCutAs,

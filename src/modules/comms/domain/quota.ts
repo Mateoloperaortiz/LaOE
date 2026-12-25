@@ -58,7 +58,7 @@ interface DailyQuotaStatus {
   resetsAt: Date;
 }
 
-interface CampaignQuotaStatus {
+export interface CampaignQuotaStatus {
   /** El proveedor por el que salen hoy las campañas. */
   provider: string;
   /** El margen fijado en la configuración, o `null` si rige el de por defecto. */

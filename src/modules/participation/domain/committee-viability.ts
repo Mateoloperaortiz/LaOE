@@ -20,7 +20,7 @@ import {
 // dirección), de participation (eventos propios y representación en asambleas) y de la ficha del
 // comité (estado y prueba) para el tablero de ADMIN y la cabecera de cada comité.
 
-interface CommitteeViability {
+export interface CommitteeViability {
   committeeId: string;
   committeeSlug: string;
   committeeName: string;

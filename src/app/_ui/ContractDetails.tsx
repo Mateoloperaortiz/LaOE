@@ -1,14 +1,10 @@
-import { CONTRACT_FILE_SLOTS, contractStatusLabel, type listContracts } from "@/modules/finance";
+import { CONTRACT_FILE_SLOTS, type ContractView, contractStatusLabel } from "@/modules/finance";
 import { boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
 
-export function ContractDetails({
-  row,
-}: {
-  row: Awaited<ReturnType<typeof listContracts>>[number];
-}) {
+export function ContractDetails({ row }: { row: ContractView }) {
   const labels = tLabels("T-5172", CONTRACT_FILE_SLOTS);
   const [, , supplier, amount] = tList("T-5171");
   return (

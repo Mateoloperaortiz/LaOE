@@ -1,9 +1,9 @@
-import type { listCreativeApprovals } from "@/modules/comms";
+import type { CreativeApprovalView } from "@/modules/comms";
 import {
   approvalStatusLabel,
+  type ContractView,
   contractStatusLabel,
   type EventApprovalListRow,
-  type listContracts,
   type pendingFinancialApprovals,
   proposalTitle,
   type RiskLevel,
@@ -19,8 +19,6 @@ import type { ApprovalKind } from "./kinds";
 export type FinancialApproval = Awaited<ReturnType<typeof pendingFinancialApprovals>>[number];
 export type SanctionApproval = Awaited<ReturnType<typeof listPendingSanctions>>[number];
 export type CandidacyApproval = Awaited<ReturnType<typeof pendingCandidacies>>[number];
-type ContractApproval = Awaited<ReturnType<typeof listContracts>>[number];
-type CreativeApproval = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
 
 /** Una fila de la lista, venga del aval que venga; solo los de evento llevan semáforo. */
 export type ApprovalRow = {
@@ -30,7 +28,7 @@ export type ApprovalRow = {
   committee: string;
   /** «AAAA-MM-DD». */
   date: string;
-  status: "PENDING" | "APPROVED" | "REJECTED" | "RETURNED";
+  status: EventApprovalListRow["status"];
   statusLabel: string;
   risk?: RiskLevel | null;
 };
@@ -77,9 +75,9 @@ export const candidacyRow = (row: CandidacyApproval) =>
 export const financialRow = (row: FinancialApproval) =>
   boardRow(row.proposal.kind, proposalTitle(row.proposal), row);
 
-export const creativeRow = (row: CreativeApproval) => boardRow("CREATIVE", row.title, row);
+export const creativeRow = (row: CreativeApprovalView) => boardRow("CREATIVE", row.title, row);
 
-export const contractRow = (row: ContractApproval): ApprovalRow => ({
+export const contractRow = (row: ContractView): ApprovalRow => ({
   kind: "CONTRACT",
   id: row.id,
   title: row.title,

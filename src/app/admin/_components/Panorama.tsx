@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
-import { getCampaignQuotaStatus, listActiveCampaigns } from "@/modules/comms";
+import {
+  type CampaignQuotaStatus,
+  getCampaignQuotaStatus,
+  listActiveCampaigns,
+} from "@/modules/comms";
 import { listOccasionsBetween, listPendingReviews } from "@/modules/participation";
 import { listCommitteesMissingRequiredRoles } from "@/modules/people";
 import { boardIndicators, countPendingFor } from "@/modules/permanence";
@@ -239,7 +243,7 @@ function CampaignsBlock({
   quota,
 }: {
   campaigns: Awaited<ReturnType<typeof listActiveCampaigns>>;
-  quota: Awaited<ReturnType<typeof getCampaignQuotaStatus>>;
+  quota: CampaignQuotaStatus;
 }) {
   const [active, left, noQuota, none] = tList("T-4926");
   const { daily } = quota;
