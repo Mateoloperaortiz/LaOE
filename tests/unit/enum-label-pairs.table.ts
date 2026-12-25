@@ -445,7 +445,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "EVALUATIONS",
     positions: { PENDING: 0, GOOD: 1, INSUFFICIENT: 2 },
     copies: [
-      "src/modules/permanence/components/Desglose.tsx",
+      "src/modules/permanence/components/criterion-text.ts",
       "src/modules/permanence/components/TeamParticipations.tsx",
       "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
       "src/app/admin/permanencia/_ui/groups.tsx",

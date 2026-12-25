@@ -1,17 +1,9 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
-import { getOnboarding, listInteractions } from "@/modules/crm";
+import { loadPermanence } from "@/app/_reads/permanence";
 import { requireActor } from "@/modules/identity";
-import {
-  getPeopleByIds,
-  listCommitteesByIds,
-  listSanctionsForPerson,
-  sanctionStateFor,
-} from "@/modules/people";
-import { getPersonPermanence, resultEvaluatorIds } from "@/modules/permanence";
 import { Desglose } from "@/modules/permanence/components/Desglose";
 import { hasProjection, visibleNotices } from "@/modules/permanence/components/projection";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { NoTerm } from "../_ui/NoTerm";
@@ -31,31 +23,15 @@ export const metadata: Metadata = { title: t("T-110") };
 export default async function PermanenciaPage({ searchParams }: PageProps<"/app/permanencia">) {
   const actor = await requireActor("/app/permanencia");
   const search = await searchParams;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.semestre)) ?? current;
-  if (!term) {
+  const loaded = await loadPermanence(actor.personId, single(search.semestre));
+  if (!loaded) {
     return <NoTerm title={t("T-110")} />;
   }
-  const view = await getPersonPermanence(actor.personId, term);
+  const { terms, term, closed, view, committeeNames, personNames } = loaded;
+  const { pendingSteps, history, sanctions, suspendedUntil } = loaded;
   const notices = actor.membershipStatus === "ON_LEAVE" || !view ? [] : visibleNotices(view);
   const result = view?.result;
-  const committeeIds = result?.results.map((item) => item.committeeId) ?? [];
-  // La suspensión de derechos se lee de people, que es quien la decide (ADR-060): la página no la
-  // recalcula a partir de la lista de sanciones.
-  const [committees, people, onboarding, history, sanctions, { suspendedUntil }] =
-    await Promise.all([
-      listCommitteesByIds(committeeIds),
-      getPeopleByIds(result ? resultEvaluatorIds(result) : []),
-      result?.isNew && term.id === current?.id ? getOnboarding(actor.personId, term.id) : null,
-      listInteractions(actor.personId, "PERMANENCE", 30),
-      listSanctionsForPerson(actor.personId),
-      sanctionStateFor(actor.personId),
-    ]);
-  const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
-  const personNames = new Map([...people.values()].map((item) => [item.id, item.fullName]));
-  const closed = term.permanenceClosedAt !== null;
   const projected = result?.results.filter((item) => hasProjection(result, item, closed)) ?? [];
-  const pendingSteps = onboarding?.filter((step) => !step.doneAt) ?? [];
 
   return (
     <div className="flex flex-col gap-6">
