@@ -22,7 +22,8 @@ import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./m
 
 type Approval = typeof budgetApproval.$inferSelect;
 
-const [stale, noteRequired, alreadyPaid, cancelled] = tList("T-5214");
+/** Por qué no se anula o no se paga una compra. */
+const [stale, noteRequired, alreadyPaid, purchaseCancelled] = tList("T-5214");
 
 const PURCHASE_FIELDS = [
   "lineId",
@@ -105,7 +106,7 @@ export function recordPurchasePaymentAs(
     const budget = await lockCommitteeBudget(ctx, input.budgetId, scope);
     const [row] = await purchaseOf(ctx, budget, input.purchaseId);
     if (!row || row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
-    if (row.cancellation) throw new DomainError(cancelled);
+    if (row.cancellation) throw new DomainError(purchaseCancelled);
     if (row.status !== "APPROVED" || !row.decidedAt) throw new DomainError(t("T-5167"));
     if (row.expenseId) {
       const [paid] = await ctx.tx

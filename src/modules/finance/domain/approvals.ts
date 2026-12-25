@@ -77,13 +77,13 @@ export interface EventApprovalDetail extends EventApprovalListRow {
 
 /** Por qué no avanza un aval que va y vuelve con comentarios. */
 const [
-  isReturned,
-  notReturned,
-  noteRequired,
+  awaitingNewVersion,
+  onlyReturnedResubmits,
+  returnNoteRequired,
   riskNoteRequired,
-  riskClosed,
+  rejectedKeepsRisk,
   sameRisk,
-  riskUnjustified,
+  riskReasonRequired,
 ] = tList("T-5113");
 
 export function riskLevelLabel(level: RiskLevel): string {
@@ -93,7 +93,7 @@ export function riskLevelLabel(level: RiskLevel): string {
 /** El comité declara por qué ese nivel. */
 function assertJustified(input: { riskJustification: string }) {
   if (input.riskJustification.length < 2) {
-    throw new DomainError(riskUnjustified, "riskJustification");
+    throw new DomainError(riskReasonRequired, "riskJustification");
   }
 }
 
@@ -126,7 +126,7 @@ async function lockApproval(ctx: CommandContext, id: string): Promise<EventAppro
 async function lockPendingApproval(ctx: CommandContext, id: string): Promise<EventApprovalRow> {
   const row = await lockApproval(ctx, id);
   if (row.status === "RETURNED") {
-    throw new DomainError(isReturned);
+    throw new DomainError(awaitingNewVersion);
   }
   if (row.status !== "PENDING") {
     throw new DomainError(t("T-2296"));
@@ -240,7 +240,7 @@ export async function returnEventApproval(
   const input = approvalReturnSchema.parse(raw);
   await requireApprovalAuthority(ctx, "PRESIDENT", now);
   if (input.note.length < 2) {
-    throw new DomainError(noteRequired, "note");
+    throw new DomainError(returnNoteRequired, "note");
   }
   const row = await lockPendingApproval(ctx, id);
   await ctx.tx.update(eventApproval).set({ status: "RETURNED" }).where(eq(eventApproval.id, id));
@@ -283,7 +283,7 @@ export async function resubmitEventApproval(
     throw new DomainError(t("T-032"));
   }
   if (row.status !== "RETURNED") {
-    throw new DomainError(notReturned);
+    throw new DomainError(onlyReturnedResubmits);
   }
   await assertBudgetFits(ctx, row.committeeId, row.budgetId, input.eventOn);
   const version = row.version + 1;
@@ -328,7 +328,7 @@ export async function changeEventApprovalRisk(
   }
   const row = await lockApproval(ctx, id);
   if (row.status === "REJECTED") {
-    throw new DomainError(riskClosed);
+    throw new DomainError(rejectedKeepsRisk);
   }
   if (row.riskLevel === input.riskLevel) {
     throw new DomainError(sameRisk, "riskLevel");

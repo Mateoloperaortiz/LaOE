@@ -28,6 +28,9 @@ export const SPACE_BOOKING_RELEASES = spaceBookingRelease.enumValues;
 const unreleased = isNull(spaceBooking.release);
 type Booking = typeof spaceBooking.$inferSelect;
 
+/** Por qué no se retira, cancela o revoca una solicitud de espacio. */
+const [stale, onlyRequester, ended, revokeNoteRequired] = tList("T-5209");
+
 const bookingInput = z.object({
   id: z.cuid2(),
   spaceId: z.cuid2(),
@@ -158,7 +161,7 @@ export function decideSpaceAs(actor: Actor, id: string, raw: BoardDecision, now 
       if (repeatsDecision(row, actor, input)) return;
       throw new DomainError(t("T-5169"));
     }
-    if (row.release) throw new DomainError(tList("T-5209")[0]);
+    if (row.release) throw new DomainError(stale);
     // Todas las decisiones del mismo espacio comparten este bloqueo, incluso si las piden direcciones distintas.
     const space = await lockSpace(ctx.tx, row.spaceId);
     if (input.decision === "APPROVED") {
@@ -247,7 +250,6 @@ async function release(
  */
 function releaseAsRequester(actor: Actor, id: string, kind: "WITHDRAWN" | "CANCELLED", now: Date) {
   return runCommand(actor, async (ctx) => {
-    const [stale, onlyRequester, ended] = tList("T-5209");
     const personId = await lockActors(ctx.tx, actor);
     const row = await lockBooking(ctx.tx, id);
     if (row.requesterId !== personId) throw new DomainError(onlyRequester);
@@ -278,9 +280,8 @@ export function cancelSpaceAs(actor: Actor, id: string, now = new Date()) {
 
 /** Quien decide por la VP Administrativa revoca una aprobada con su motivo; repetirlo no cambia nada. */
 export function revokeSpaceAs(actor: Actor, id: string, rawNote: string, now = new Date()) {
-  const [stale, , , noteRequired] = tList("T-5209");
   const note = z.string().trim().max(500).parse(rawNote);
-  if (note.length < 2) throw new DomainError(noteRequired, "note");
+  if (note.length < 2) throw new DomainError(revokeNoteRequired, "note");
   return runCommand(actor, async (ctx) => {
     const as = await requireApprovalAuthority(ctx, "VP_ADMIN", now);
     const row = await lockBooking(ctx.tx, id);
