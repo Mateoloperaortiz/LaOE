@@ -3,6 +3,7 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@/env";
 import { isApplePassConfigured, signPass } from "@/shared/adapters/apple-pass";
@@ -193,6 +194,9 @@ describe("adaptador Google Wallet", () => {
     expect(requests.find((request) => request.init.method === "PUT")?.init.body).toBe(
       '{"state":"ACTIVE"}',
     );
+    vi.setSystemTime(new Date("2026-09-07T00:58:59Z"));
+    await googleWalletRequest("GET", "genericObject/1234567890.persona");
+    expect(oauthRequests()).toHaveLength(1);
     vi.setSystemTime(new Date("2026-09-07T00:59:01Z"));
     await googleWalletRequest("GET", "genericObject/1234567890.persona");
     expect(oauthRequests()).toHaveLength(2);
@@ -216,26 +220,28 @@ describe("adaptador Google Wallet", () => {
   });
 
   it("sanitiza errores de OAuth y transporte y permite reintentar", async () => {
+    const failure = () => googleWalletRequest("GET", "genericClass/test").catch((error) => error);
     setGoogleWalletTransportForTests(async () =>
       Response.json({ error: "secreto" }, { status: 400 }),
     );
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toThrow(
-      "autorización HTTP 400",
-    );
     // Una credencial que Google no acepta y un Google que no responde llevan motivos distintos.
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toMatchObject({
+    const rejected = await failure();
+    expect(rejected).toMatchObject({
+      message: "Google Wallet: autorización HTTP 400",
       reason: "PROVIDER_AUTH",
       status: 400,
     });
+    // `inspect` también escribe la causa y los campos del error.
+    expect(inspect(rejected)).not.toContain("secreto");
     setGoogleWalletTransportForTests(async () => {
       throw new Error("secreto-del-transporte");
     });
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toThrow(
-      "Google Wallet no respondió dentro del plazo",
-    );
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toMatchObject({
+    const unreachable = await failure();
+    expect(unreachable).toMatchObject({
+      message: "Google Wallet no respondió dentro del plazo",
       reason: "PROVIDER_UNREACHABLE",
     });
+    expect(inspect(unreachable)).not.toContain("secreto");
   });
 
   it("limita también OAuth a diez segundos mediante AbortSignal", async () => {
