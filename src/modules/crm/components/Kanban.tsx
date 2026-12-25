@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { type Ref, useRef, useState, useTransition } from "react";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy/client";
@@ -38,13 +38,79 @@ interface KanbanProps {
   moveAction: (formData: FormData) => Promise<void>;
 }
 
+function CardSummary({ card }: { card: KanbanCard }) {
+  const [, , cerrada] = tList("T-981");
+  return (
+    <>
+      <AppLink href={card.href} className="font-semibold text-titulo no-underline hover:underline">
+        {card.title}
+      </AppLink>
+      {card.subject !== card.title || card.edition || card.amount ? (
+        <p className="text-sm text-tinta-suave">
+          {[card.subject !== card.title ? card.subject : null, card.edition, card.amount]
+            .filter((item) => item)
+            .join(" · ")}
+        </p>
+      ) : null}
+      <p className="text-xs text-tinta-suave">
+        {card.closedAt ? cerrada.replace("{fecha}", card.closedAt) : t("T-982", { n: card.days })}
+        {card.owner ? ` · ${card.owner}` : ` · ${t("T-1060")}`}
+      </p>
+    </>
+  );
+}
+
+interface MoveFormProps {
+  formRef: Ref<HTMLFormElement>;
+  cardId: string;
+  stageId: string;
+  stages: KanbanColumn[];
+  returnTo: string;
+  action: KanbanProps["moveAction"];
+}
+
+/** "Mover a…": el selector que funciona sin JS y que también envía el arrastre. */
+function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFormProps) {
+  const [moverA, mover] = tList("T-971");
+  return (
+    <details className="mt-1">
+      <summary className="cursor-pointer rounded-lg py-2 text-sm font-semibold text-titulo">
+        {moverA}
+      </summary>
+      <ActionForm ref={formRef} action={action} className="flex items-center gap-2 pt-2">
+        <AdminFormBody>
+          <input type="hidden" name="cardId" value={cardId} />
+          <input type="hidden" name="returnTo" value={returnTo} />
+          <label htmlFor={`mover-${cardId}`} className="sr-only">
+            {moverA}
+          </label>
+          <select
+            id={`mover-${cardId}`}
+            name="stageId"
+            defaultValue={stageId}
+            className="min-w-0 flex-1 rounded-lg border border-borde bg-fondo px-2 py-1 text-sm"
+          >
+            {stages.map((target) => (
+              <option key={target.id} value={target.id}>
+                {target.name}
+              </option>
+            ))}
+          </select>
+          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-xs">
+            {mover}
+          </AdminSubmitButton>
+        </AdminFormBody>
+      </ActionForm>
+    </details>
+  );
+}
+
 export function Kanban({ columns, returnTo, moveAction }: KanbanProps) {
   const forms = useRef(new Map<string, HTMLFormElement>());
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [moverA, mover] = tList("T-971");
-  const [ganada, perdida, cerrada] = tList("T-981");
+  const [ganada, perdida] = tList("T-981");
 
   function drop(stageId: string) {
     const cardId = dragging;
@@ -121,64 +187,18 @@ export function Kanban({ columns, returnTo, moveAction }: KanbanProps) {
                   dragging === card.id ? "opacity-50" : ""
                 }`}
               >
-                <AppLink
-                  href={card.href}
-                  className="font-semibold text-titulo no-underline hover:underline"
-                >
-                  {card.title}
-                </AppLink>
-                {card.subject !== card.title || card.edition || card.amount ? (
-                  <p className="text-sm text-tinta-suave">
-                    {[card.subject !== card.title ? card.subject : null, card.edition, card.amount]
-                      .filter((item) => item)
-                      .join(" · ")}
-                  </p>
-                ) : null}
-                <p className="text-xs text-tinta-suave">
-                  {card.closedAt
-                    ? cerrada.replace("{fecha}", card.closedAt)
-                    : t("T-982", { n: card.days })}
-                  {card.owner ? ` · ${card.owner}` : ` · ${t("T-1060")}`}
-                </p>
-                <details className="mt-1">
-                  <summary className="cursor-pointer rounded-lg py-2 text-sm font-semibold text-titulo">
-                    {moverA}
-                  </summary>
-                  <ActionForm
-                    ref={(form) => {
-                      if (form) forms.current.set(card.id, form);
-                      else forms.current.delete(card.id);
-                    }}
-                    action={moveAction}
-                    className="flex items-center gap-2 pt-2"
-                  >
-                    <AdminFormBody>
-                      <input type="hidden" name="cardId" value={card.id} />
-                      <input type="hidden" name="returnTo" value={returnTo} />
-                      <label htmlFor={`mover-${card.id}`} className="sr-only">
-                        {moverA}
-                      </label>
-                      <select
-                        id={`mover-${card.id}`}
-                        name="stageId"
-                        defaultValue={column.id}
-                        className="min-w-0 flex-1 rounded-lg border border-borde bg-fondo px-2 py-1 text-sm"
-                      >
-                        {columns.map((target) => (
-                          <option key={target.id} value={target.id}>
-                            {target.name}
-                          </option>
-                        ))}
-                      </select>
-                      <AdminSubmitButton
-                        type="submit"
-                        className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                      >
-                        {mover}
-                      </AdminSubmitButton>
-                    </AdminFormBody>
-                  </ActionForm>
-                </details>
+                <CardSummary card={card} />
+                <MoveForm
+                  formRef={(form) => {
+                    if (form) forms.current.set(card.id, form);
+                    else forms.current.delete(card.id);
+                  }}
+                  cardId={card.id}
+                  stageId={column.id}
+                  stages={columns}
+                  returnTo={returnTo}
+                  action={moveAction}
+                />
               </li>
             ))}
           </ul>
