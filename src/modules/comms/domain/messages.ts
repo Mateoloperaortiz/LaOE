@@ -186,21 +186,12 @@ export async function deleteMessagesFor(personId: string): Promise<number> {
 
 // Registro de mensajes del admin: cada envío con su persona, canal, tipo y campaña.
 
-export interface MessageAdminRow {
-  id: string;
+export interface MessageAdminRow extends MessageView {
   personId: string;
   personName: string;
   email: string;
-  channel: MessageChannel;
-  kind: MessageKind;
-  subject: string;
-  status: MessageStatus;
-  provider: string;
   error: string | null;
-  campaignId: string | null;
   campaignName: string | null;
-  sentAt: Date | null;
-  createdAt: Date;
 }
 
 interface MessageListParams {
@@ -256,18 +247,10 @@ export async function listMessages(
   const [rows, [total]] = await Promise.all([
     db
       .select({
-        id: message.id,
+        ...messageViewColumns,
         personId: message.personId,
-        channel: message.channel,
-        kind: message.kind,
-        subject: message.subject,
-        status: message.status,
-        provider: message.provider,
         error: message.error,
-        campaignId: message.campaignId,
         campaignName: campaign.name,
-        sentAt: message.sentAt,
-        createdAt: message.createdAt,
       })
       .from(message)
       .leftJoin(campaign, eq(campaign.id, message.campaignId))

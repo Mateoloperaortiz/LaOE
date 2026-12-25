@@ -9,7 +9,7 @@ import { logger } from "@/shared/log";
 import { campaign, campaignRecipient } from "../schema";
 import { type CampaignRow, lockCampaignRow, resolveAudience } from "./campaigns";
 import { recordInbox } from "./inbox";
-import { ensurePreferencesFor } from "./preferences";
+import { ensureUnsubscribeToken } from "./preferences";
 import { campaignRoom } from "./pure";
 import {
   type CampaignDeferral,
@@ -199,6 +199,31 @@ async function claimRecipients(
   });
 }
 
+/**
+ * Recuenta desde los destinatarios y cierra la campaña en curso sin pendientes; a la cancelada la
+ * recuenta sin tocarle el estado. Pide la fila de la campaña ya tomada: así dos lotes no recuentan a
+ * la vez.
+ */
+async function refreshCounters(tx: Tx, row: CampaignRow, now: Date): Promise<void> {
+  const rows = await tx
+    .select({ status: campaignRecipient.status, n: count() })
+    .from(campaignRecipient)
+    .where(eq(campaignRecipient.campaignId, row.id))
+    .groupBy(campaignRecipient.status);
+  const by = (status: (typeof rows)[number]["status"]) =>
+    rows.find((item) => item.status === status)?.n ?? 0;
+  const closes = row.status === "SENDING" && by("PENDING") === 0;
+  await tx
+    .update(campaign)
+    .set({
+      sentCount: by("SENT"),
+      failedCount: by("FAILED"),
+      skippedCount: by("SKIPPED"),
+      ...(closes ? { status: "SENT" as const, finishedAt: now } : {}),
+    })
+    .where(eq(campaign.id, row.id));
+}
+
 /** Pide la fila de la campaña ya tomada. */
 async function closeIfDrained(tx: Tx, row: CampaignRow, now: Date): Promise<void> {
   const [pending] = await tx
@@ -341,7 +366,7 @@ async function prepareEmail(
   }
   // El enlace de baja se pide recién acá: a quien se omite no se le vuelve a crear la fila de
   // preferencias que comms le borró al salir o al anonimizarse (ADR-030).
-  const token = (await ensurePreferencesFor([personId])).get(personId);
+  const token = await ensureUnsubscribeToken(personId);
   const base = getEnv().APP_URL.replace(/\/$/, "");
   const unsubscribeUrl = token ? `${base}/baja/${token}` : null;
   const { subject, text, html } = renderEmail(
@@ -370,11 +395,11 @@ async function prepareEmail(
 }
 
 /**
- * Manda hasta `limit` correos pendientes, las campañas más antiguas primero, y responde cuántos
- * salieron. Visita todas las campañas en curso aunque el lote ya esté lleno o haya un corte vigente:
- * a esas no les reclama a nadie, pero cierra la que se quedó sin pendientes (ADR-116).
+ * Reclama hasta `limit` destinatarios, las campañas más antiguas primero. Visita todas las que están en
+ * curso aunque el lote ya esté lleno o haya un corte vigente: a esas no les reclama a nadie, pero cierra
+ * la que se quedó sin pendientes (ADR-116).
  */
-export async function processCampaignBatch(limit: number, now = new Date()): Promise<number> {
+async function claimBatch(limit: number, now: Date): Promise<BatchItem[]> {
   const [quota, cut] = await Promise.all([campaignQuota(), campaignQuotaCut(now)]);
   const room = cut ? 0 : limit;
   const sending = await getDb()
@@ -386,6 +411,12 @@ export async function processCampaignBatch(limit: number, now = new Date()): Pro
   for (const row of sending) {
     batch.push(...(await claimRecipients(row.id, room - batch.length, now, quota)));
   }
+  return batch;
+}
+
+/** Manda hasta `limit` correos pendientes y responde cuántos salieron. */
+export async function processCampaignBatch(limit: number, now = new Date()): Promise<number> {
+  const batch = await claimBatch(limit, now);
   if (batch.length === 0) {
     return 0;
   }
@@ -430,31 +461,6 @@ export async function processCampaignBatch(limit: number, now = new Date()): Pro
     }
   }
   return sent;
-}
-
-/**
- * Recuenta desde los destinatarios y cierra la campaña en curso sin pendientes; a la cancelada la
- * recuenta sin tocarle el estado. Pide la fila de la campaña ya tomada: así dos lotes no recuentan a
- * la vez.
- */
-async function refreshCounters(tx: Tx, row: CampaignRow, now: Date): Promise<void> {
-  const rows = await tx
-    .select({ status: campaignRecipient.status, n: count() })
-    .from(campaignRecipient)
-    .where(eq(campaignRecipient.campaignId, row.id))
-    .groupBy(campaignRecipient.status);
-  const by = (status: (typeof rows)[number]["status"]) =>
-    rows.find((item) => item.status === status)?.n ?? 0;
-  const closes = row.status === "SENDING" && by("PENDING") === 0;
-  await tx
-    .update(campaign)
-    .set({
-      sentCount: by("SENT"),
-      failedCount: by("FAILED"),
-      skippedCount: by("SKIPPED"),
-      ...(closes ? { status: "SENT" as const, finishedAt: now } : {}),
-    })
-    .where(eq(campaign.id, row.id));
 }
 
 /** Un tick del programado `campaigns`: arranca las vencidas y manda un lote. */

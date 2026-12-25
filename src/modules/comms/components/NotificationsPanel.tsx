@@ -203,10 +203,7 @@ export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels 
         setStatus("failed");
         return;
       }
-      const saved = await activateSubscription(
-        registration,
-        vapidKeyToBytes(vapidPublicKey) as BufferSource,
-      );
+      const saved = await activateSubscription(registration, vapidKeyToBytes(vapidPublicKey));
       setStatus(saved ? "just-enabled" : "failed");
       router.refresh();
     } catch {

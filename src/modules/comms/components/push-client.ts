@@ -37,7 +37,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 }
 
 /** La clave pública VAPID (base64url) como bytes, que es lo que pide `pushManager.subscribe`. */
-export function vapidKeyToBytes(base64url: string): Uint8Array {
+export function vapidKeyToBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64url.length % 4)) % 4);
   const base64 = (base64url + padding).replace(/-/g, "+").replace(/_/g, "/");
   const raw = window.atob(base64);

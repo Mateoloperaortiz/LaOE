@@ -18,8 +18,6 @@ const preferencesInputSchema = z.object({
   pushGamerStreak: z.boolean(),
 });
 
-type PreferencesInput = z.infer<typeof preferencesInputSchema>;
-
 export interface PreferencesView extends PreferenceFlags {
   personId: string;
   unsubscribeToken: string | null;
@@ -82,46 +80,38 @@ export async function listPreferencesFor(
   return result;
 }
 
-/** Tokens de baja de varias personas de una vez; crea con los valores por defecto las filas que faltan. */
-export async function ensurePreferencesFor(
-  personIds: string[],
+/** El token de baja de la persona; si le falta la fila, la crea con los valores por defecto. */
+export async function ensureUnsubscribeToken(
+  personId: string,
   exec: Executor = getDb(),
-): Promise<Map<string, string>> {
-  const ids = [...new Set(personIds)];
-  if (ids.length === 0) {
-    return new Map();
-  }
-  const readTokens = async (wanted: string[]) => {
-    const rows = await exec
-      .select({
-        personId: notificationPreference.personId,
-        token: notificationPreference.unsubscribeToken,
-      })
+): Promise<string | undefined> {
+  const readToken = async () => {
+    const [row] = await exec
+      .select({ token: notificationPreference.unsubscribeToken })
       .from(notificationPreference)
-      .where(inArray(notificationPreference.personId, wanted));
-    return rows.map((row) => [row.personId, row.token] as const);
+      .where(eq(notificationPreference.personId, personId));
+    return row?.token;
   };
-  const tokens = new Map(await readTokens(ids));
-  const missing = ids.filter((id) => !tokens.has(id));
-  if (missing.length === 0) {
-    return tokens;
+  const existing = await readToken();
+  if (existing !== undefined) {
+    return existing;
   }
   await exec
     .insert(notificationPreference)
-    .values(missing.map((personId) => ({ personId, unsubscribeToken: newToken() })))
+    .values({ personId, unsubscribeToken: newToken() })
     .onConflictDoNothing({ target: notificationPreference.personId });
-  return new Map([...tokens, ...(await readTokens(missing))]);
+  return readToken();
 }
 
 /** La persona cambia sus propias preferencias (Ajustes). */
-export async function updatePreferencesAs(actor: Actor, input: PreferencesInput): Promise<void> {
+export async function updatePreferencesAs(actor: Actor, input: PreferenceFlags): Promise<void> {
   const personId = actor.personId;
   if (!personId) {
     throw new Error("Sin persona");
   }
   const parsed = preferencesInputSchema.parse(input);
   await runCommand(actor, async (ctx) => {
-    await ensurePreferencesFor([personId], ctx.tx);
+    await ensureUnsubscribeToken(personId, ctx.tx);
     const [before] = await ctx.tx
       .select()
       .from(notificationPreference)
