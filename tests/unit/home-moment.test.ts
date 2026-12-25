@@ -39,7 +39,7 @@ describe("homeMoment", () => {
   });
 });
 
-describe("diasHasta", () => {
+describe("daysUntil", () => {
   it("cuenta días civiles de la zona de la app, no periodos de 24 horas", () => {
     // 11:30 p. m. del martes en Bogotá ya es miércoles en UTC: sigue siendo hoy.
     expect(daysUntil(new Date("2026-03-11T04:30:00Z"), now, timeZone)).toBe(0);

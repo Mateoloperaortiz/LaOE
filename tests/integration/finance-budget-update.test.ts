@@ -19,6 +19,9 @@ import { db, truncateAll } from "./db";
 // fijada como está hoy porque espera la decisión abierta 58: un presupuesto cerrado sigue aceptando
 // cambios.
 
+/** El rechazo de un extraordinario sin actividad, y de nada más. */
+const activityMissing = { issues: [{ path: ["title"], message: t("T-260") }] };
+
 type BudgetInput = Parameters<NonNullable<typeof budgetsResource.update>>[2];
 
 function create(personId: string, input: BudgetInput): Promise<{ id: string }> {
@@ -146,7 +149,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
 
     await expect(
       update(f.admin, id, { committeeId: f.a3, year: 2026, kind: "EXTRAORDINARY", title: " " }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject(activityMissing);
     expect(await budgetsResource.get(id)).toMatchObject({ kind: "ORDINARY", title: "" });
     expect(await updatesOf(id)).toHaveLength(1);
   });
@@ -239,7 +242,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
     // La entrada se sigue validando con el tipo que llega: extraordinaria y sin actividad no pasa.
     await expect(
       update(f.admin, id, { committeeId: f.a3, year: 2026, kind: "EXTRAORDINARY" }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject(activityMissing);
     expect(await updatesOf(id)).toHaveLength(1);
   });
 

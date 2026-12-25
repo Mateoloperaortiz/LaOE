@@ -43,6 +43,14 @@ const ghSnapshot = (): GhSnapshot => ({
   generalTableLocked: false,
 });
 
+/** El mismo JSON con las claves de cada objeto en el orden contrario. */
+const keysReversed = <T>(value: T): T =>
+  JSON.parse(JSON.stringify(value), (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).reverse())
+      : item,
+  );
+
 /** Lo que vuelve asamblea a una actividad del lote. */
 const assemblyFields = (
   { date }: GhActivity,
@@ -451,7 +459,7 @@ describe("preparación de GH Points", () => {
     expect(row({ ...ghSnapshot(), people: [] })?.reason).toBe("PERSON_MISSING");
     expect(() =>
       planGhImport({ ...ghManifest(), targetTermId: "different" }, ghSnapshot()),
-    ).toThrow();
+    ).toThrow("El término no corresponde a la base de destino revisada");
   });
   it("reconoce el crédito existente y no reactiva uno revertido", () => {
     const snapshot = ghSnapshot();
@@ -551,8 +559,11 @@ describe("preparación de GH Points", () => {
   it("el hash ignora la hora de consulta y el orden de claves JSON", () => {
     const snapshot = ghSnapshot();
     const manifest = ghManifest();
-    expect(planGhImport(manifest, snapshot).planHash).toBe(
-      planGhImport(manifest, { ...snapshot, queriedAt: "2025-09-14T19:00:00Z" }).planHash,
-    );
+    const { planHash } = planGhImport(manifest, snapshot);
+    const later = { ...snapshot, queriedAt: "2025-09-14T19:00:00Z" };
+    expect(planGhImport(manifest, later).planHash).toBe(planHash);
+    const reordered = keysReversed(manifest);
+    expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(manifest));
+    expect(planGhImport(reordered, keysReversed(snapshot)).planHash).toBe(planHash);
   });
 });

@@ -47,7 +47,7 @@ import {
 } from "../factories";
 import { badgeIdOf, participationOf } from "../helpers/challenge-reads";
 import { decideInOwnOccasion, seedImportedCheckIn } from "../helpers/check-ins";
-import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
+import { acceptPushes, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
@@ -458,11 +458,16 @@ describe("ediciones especiales", () => {
 });
 
 describe("flujo en vivo por el outbox", () => {
-  const delivered: string[] = [];
+  // Lo que salió hacia cada dispositivo: la fila de `message` nace antes de enviar y no lo prueba.
+  const delivered: { endpoint: string; title: string }[] = [];
   beforeEach(async () => {
     await truncateAll();
     delivered.length = 0;
-    setPushSenderForTests(pushInto(delivered));
+    setPushSenderForTests(
+      acceptPushes((endpoint, { title }) => {
+        delivered.push({ endpoint, title });
+      }),
+    );
   });
   afterAll(async () => {
     setPushSenderForTests(undefined);
@@ -493,6 +498,10 @@ describe("flujo en vivo por el outbox", () => {
     // Puntos del check-in + insignia desbloqueada.
     const badgePush = messages.find((item) => item.dedupeKey?.startsWith("badge:"));
     expect(badgePush?.subject).toContain(tList("T-2569")[0]);
+    expect(delivered).toContainEqual({
+      endpoint: fcmEndpoint("flujo1"),
+      title: badgePush?.subject,
+    });
     const interactions = await interactionsOf(personId);
     const badgeInteraction = interactions.find((item) =>
       item.summary.includes(fillCopy(tList("T-667")[9], { insignia: "En parche", nivel: 1 })),
@@ -560,6 +569,8 @@ describe("flujo en vivo por el outbox", () => {
     );
     expect(newcomerPush).toBeTruthy();
     expect(newcomerPush?.subject).toMatch(itemPattern(tList("T-2566")[0]));
+    // Al dispositivo del veterano no le llega nada.
+    expect(delivered).toEqual([{ endpoint: fcmEndpoint("nuevo"), title: newcomerPush?.subject }]);
     expect(
       (await messagesOf(veteran)).filter((item) => item.dedupeKey === `challenge:${challengeId}`),
     ).toHaveLength(0);
@@ -577,7 +588,11 @@ describe("flujo en vivo por el outbox", () => {
     const completePush = (await messagesOf(newcomer)).find((item) =>
       item.dedupeKey?.startsWith(`challenge:${completed?.id}`),
     );
-    expect(completePush).toBeTruthy();
+    expect(completePush?.subject).toMatch(itemPattern(tList("T-2567")[0]));
+    expect(delivered).toContainEqual({
+      endpoint: fcmEndpoint("nuevo"),
+      title: completePush?.subject,
+    });
     const interactions = await interactionsOf(newcomer);
     expect(interactions.some((item) => itemPattern(tList("T-667")[8]).test(item.summary))).toBe(
       true,
@@ -607,7 +622,8 @@ describe("flujo en vivo por el outbox", () => {
     const rejectionPush = (await messagesOf(personId)).find((item) =>
       item.dedupeKey?.endsWith(":rejected"),
     );
-    expect(rejectionPush).toBeTruthy();
+    expect(rejectionPush?.subject).toMatch(itemPattern(tList("T-2568")[0]));
+    expect(delivered).toEqual([{ endpoint: fcmEndpoint("flujo4"), title: rejectionPush?.subject }]);
     const interactions = await interactionsOf(personId);
     expect(
       interactions.some(
