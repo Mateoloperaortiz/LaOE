@@ -14,11 +14,18 @@ const ORDER: Game2048Move[] = ["L", "U", "R", "D"];
  */
 export const SEED_OVER_THRESHOLD = "36e7e815ffd7e027";
 
-/** Juega de verdad con una heurística simple: las listas de prueba son siempre reproducibles. */
-export function playOut(seed: string): { state: Game2048State; moves: string } {
+/**
+ * Juega la semilla hasta que no quede jugada, con una heurística simple: la misma semilla da siempre la
+ * misma partida. `moves` son los `steps` como los recibe la casa.
+ */
+export function playOut(seed: string): {
+  state: Game2048State;
+  steps: Game2048Move[];
+  moves: string;
+} {
   let state = newGame2048(seed);
-  const moves: Game2048Move[] = [];
-  while (!state.over && moves.length < GAME2048_MAX_MOVES) {
+  const steps: Game2048Move[] = [];
+  while (!state.over && steps.length < GAME2048_MAX_MOVES) {
     let best: { move: Game2048Move; next: Game2048State; value: number } | null = null;
     for (const move of ORDER) {
       const next = applyGame2048Move(state, move);
@@ -28,7 +35,7 @@ export function playOut(seed: string): { state: Game2048State; moves: string } {
     }
     if (!best) break;
     state = best.next;
-    moves.push(best.move);
+    steps.push(best.move);
   }
-  return { state, moves: moves.join("") };
+  return { state, steps, moves: steps.join("") };
 }
