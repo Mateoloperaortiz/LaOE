@@ -57,6 +57,7 @@ export {
 export {
   currentSeatAuthority,
   currentSeatDeciders,
+  seatAuthorityInTerm,
   seatDeciders,
   seatsDecidedBy,
 } from "./domain/board-seats";
@@ -187,9 +188,6 @@ export {
 } from "./domain/honorary-pure";
 export { leaveUntilError, leaveWindow } from "./domain/leave-pure";
 export {
-  currentInventoryManagerRole,
-  type InventoryManagerRole,
-  inventoryManagerRoleInTerm,
   type LogisticsSourceView,
   listLogisticsSources,
   resolveLogisticsSource,

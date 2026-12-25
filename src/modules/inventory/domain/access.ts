@@ -3,13 +3,13 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor, Tx } from "@/db/tx";
 import {
-  currentInventoryManagerRole,
-  inventoryManagerRoleInTerm,
+  currentSeatAuthority,
   isOperative,
   listLogisticsSources,
   lockMembershipCycles,
   lockPersonAnonymization,
   resolveLogisticsSource,
+  seatAuthorityInTerm,
 } from "@/modules/people";
 import { hasCmlMembershipInTerm } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
@@ -29,7 +29,7 @@ export async function getInventoryContext(
   const current = await getCurrentTerm(new Date(), exec);
   const managerRole =
     operational && current !== null
-      ? await inventoryManagerRoleInTerm(personId, current.id, exec)
+      ? await seatAuthorityInTerm(personId, "VP_ADMIN", current.id, exec)
       : null;
   const canManage = managerRole !== null;
   const isCml =
@@ -65,7 +65,7 @@ export async function lockActors(tx: Tx, actor: Actor, ids: string[] = []): Prom
 }
 
 export async function assertManager(personId: string, exec: Executor): Promise<void> {
-  if (!(await currentInventoryManagerRole(personId, exec))) throw new DomainError(t("T-4200"));
+  if (!(await currentSeatAuthority(personId, "VP_ADMIN", exec))) throw new DomainError(t("T-4200"));
 }
 
 /** Bloquea a quien actúa y exige que administre el inventario. */

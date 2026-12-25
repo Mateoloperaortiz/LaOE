@@ -18,7 +18,7 @@ import {
 } from "../schema";
 import { canParticipate } from "./access-pure";
 import { removeAppointment } from "./appointments";
-import { seatAuthorityInTerm } from "./board-seats";
+import { currentSeatAuthority } from "./board-seats";
 import { changeRoles, requireLiveCommitteeMembership } from "./committee-memberships";
 import { listLiveRolesByMembership } from "./committee-role-assignments";
 import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
@@ -38,32 +38,6 @@ export interface LogisticsSourceView extends LogisticsSource {
   editionId: string | null;
   label: string;
   live: boolean;
-}
-
-/**
- * Quién administra el inventario y sus cargos logísticos (ADR-193): la VP administrativa vigente y, si
- * el término no tiene ninguna con membresía operativa, la Presidencia (Reglamento art. 54).
- */
-export type InventoryManagerRole = "VP" | "PRESIDENCY";
-
-export async function currentInventoryManagerRole(
-  personId: string,
-  exec: Executor = getDb(),
-  now = new Date(),
-): Promise<InventoryManagerRole | null> {
-  const current = await getCurrentTerm(now, exec);
-  if (!current) return null;
-  return inventoryManagerRoleInTerm(personId, current.id, exec);
-}
-
-/** Quién decide por la VP Administrativa en un término que ya se conoce (ADR-195). */
-export async function inventoryManagerRoleInTerm(
-  personId: string,
-  termId: string,
-  exec: Executor = getDb(),
-): Promise<InventoryManagerRole | null> {
-  const authority = await seatAuthorityInTerm(personId, "VP_ADMIN", termId, exec);
-  return authority === "HOLDER" ? "VP" : authority;
 }
 
 async function resolveCommitteeSource(
@@ -325,7 +299,7 @@ async function setDirector(
   await lockMembershipCycles(ctx.tx, [actor.personId, input.personId]);
   if (
     !(await isOperative(actor.personId, ctx.tx)) ||
-    (!actor.isAdmin && !(await currentInventoryManagerRole(actor.personId, ctx.tx, now)))
+    (!actor.isAdmin && !(await currentSeatAuthority(actor.personId, "VP_ADMIN", ctx.tx, now)))
   )
     throw new DomainError(t("T-4106"));
   const member = await requireRow(
