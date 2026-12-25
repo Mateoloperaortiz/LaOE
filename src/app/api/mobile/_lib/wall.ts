@@ -13,10 +13,17 @@ import { listCommitteeMates, listInternalRoster } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { type MobileCommand, type MobileScreen, type MobileSection, textRow } from "./model";
+import { dots, type MobileCommand, type MobileScreen, type MobileSection, rowsOr } from "./model";
 
 const path = "/app/comites";
 const slugPattern = /^[a-z0-9-]{1,80}$/;
+export function goalDetail(goal: Awaited<ReturnType<typeof listActiveGoals>>[number]): string {
+  return dots(
+    t("T-4976", { n: goal.progress, meta: goal.target }),
+    tLabels("T-4977", COLLECTIVE_GOAL_METRICS)[goal.metric],
+    goal.done && tList("T-4975")[1],
+  );
+}
 async function committeeFor(actor: Actor, slug: string) {
   if (!slugPattern.test(slug)) return null;
   const roster = await listInternalRoster(slug);
@@ -36,8 +43,6 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
     listActiveGoals([committee.id], dayKeyFor(new Date())),
   ]);
   const [give, who, message, received, awards, targets, empty, remove] = tList("T-4972");
-  const [, done] = tList("T-4975");
-  const metricLabels = tLabels("T-4977", COLLECTIVE_GOAL_METRICS);
   const sections: MobileSection[] = [];
   const options = mates
     .filter((mate) => mate.id !== actor.personId)
@@ -69,30 +74,25 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
       rows: ownGoals.map((goal) => ({
         id: goal.id,
         title: goal.title,
-        detail: [
-          t("T-4976", { n: goal.progress, meta: goal.target }),
-          metricLabels[goal.metric],
-          goal.done ? done : "",
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        detail: goalDetail(goal),
       })),
     });
   sections.push({
     id: "applause",
     title: received,
-    rows: applause.length
-      ? applause.map((item) => ({
-          id: item.id,
-          title: t("T-4973", { de: item.fromName, a: item.toName }),
-          detail: item.message,
-          meta: formatDateTime(item.createdAt),
-          action:
-            item.fromPersonId === actor.personId
-              ? { id: "wall.remove", label: remove, values: { slug, id: item.id } }
-              : undefined,
-        }))
-      : [textRow("empty", empty)],
+    rows: rowsOr(
+      applause.map((item) => ({
+        id: item.id,
+        title: t("T-4973", { de: item.fromName, a: item.toName }),
+        detail: item.message,
+        meta: formatDateTime(item.createdAt),
+        action:
+          item.fromPersonId === actor.personId
+            ? { id: "wall.remove", label: remove, values: { slug, id: item.id } }
+            : undefined,
+      })),
+      empty,
+    ),
   });
   const published = recognitions.filter((item) => item.announcementId !== null);
   if (published.length)
@@ -120,7 +120,7 @@ export const wallCommands: Record<string, MobileCommand> = {
         toPersonId: v.toPersonId ?? "",
         message: v.message ?? "",
       });
-      return path + "/" + slug + "/muro";
+      return `${path}/${slug}/muro`;
     },
   },
   "wall.remove": {
@@ -129,7 +129,7 @@ export const wallCommands: Record<string, MobileCommand> = {
       const slug = v.slug ?? "";
       if (!(await committeeFor(actor, slug))) throw new DomainError(t("T-412"));
       await deleteApplauseAs(await actorContext(actor), v.id ?? "");
-      return path + "/" + slug + "/muro";
+      return `${path}/${slug}/muro`;
     },
   },
 };
