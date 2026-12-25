@@ -3,7 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import type { SearchParams } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
 import { editionLabel, getEdition } from "@/modules/events";
-import { getPublicForm, HONEYPOT_FIELD, isTicketCode, type PublicForm } from "@/modules/forms";
+import {
+  getPublicForm,
+  HONEYPOT_FIELD,
+  isTicketCode,
+  type PublicForm,
+  REJECTION_COPY,
+} from "@/modules/forms";
 import { type Actor, getActor, loginUrl } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
@@ -89,8 +95,7 @@ function FormContent({
 }) {
   if (actor?.membershipStatus === "ON_LEAVE") return <Notice>{t("T-2041")}</Notice>;
   if (receipt) return <SubmittedMessage thanks={form.thanks} receipt={receipt} />;
-  if (form.state === "FULL") return <Notice>{t("T-861")}</Notice>;
-  if (form.state === "CLOSED") return <Notice>{t("T-860")}</Notice>;
+  if (form.state !== "OPEN") return <Notice>{t(REJECTION_COPY[form.state])}</Notice>;
   if (form.consentRequired && !policyReady) return <PrivacyPolicyNotice />;
   return (
     <SubmissionForm
