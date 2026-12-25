@@ -1,5 +1,6 @@
 import { runCommand } from "@/db/tx";
 import { listPermissions } from "@/modules/identity";
+import { optionsOf } from "@/shared/admin-kit/options";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
@@ -8,6 +9,7 @@ import {
   createTask,
   getTask,
   listTasks,
+  TASK_KINDS,
   type TaskInput,
   type TaskRow,
   taskInputSchema,
@@ -18,13 +20,15 @@ import {
 const [plural, singular] = tList("T-423");
 const [titleField, assigneeField, dueField, statusField, personField, kindField] = tList("T-459");
 const [openLabel, doneLabel] = tList("T-460");
-const [
-  generalLabel,
-  deletionRequestLabel,
-  memberRequestLabel,
-  committeeRemovalLabel,
-  leaveExpiredLabel,
-] = tList("T-461");
+const [general, deletionRequest, memberRequest, committeeRemoval, leaveExpired] = tList("T-461");
+const taskKindLabels: Record<(typeof TASK_KINDS)[number], string> = {
+  GENERAL: general,
+  DELETION_REQUEST: deletionRequest,
+  REQUEST: memberRequest,
+  COMMITTEE_REMOVAL: committeeRemoval,
+  LEAVE_EXPIRED: leaveExpired,
+  INVENTORY_INCIDENT: t("T-4501"),
+};
 const [mineLabel, unassignedLabel, allLabel] = tList("T-463");
 
 /** Las tareas se asignan a quien tiene permiso ADMIN. */
@@ -43,14 +47,7 @@ async function taskFields(): Promise<FieldDefinition[]> {
       label: kindField,
       type: "select",
       required: true,
-      options: [
-        { value: "GENERAL", label: generalLabel },
-        { value: "DELETION_REQUEST", label: deletionRequestLabel },
-        { value: "REQUEST", label: memberRequestLabel },
-        { value: "COMMITTEE_REMOVAL", label: committeeRemovalLabel },
-        { value: "LEAVE_EXPIRED", label: leaveExpiredLabel },
-        { value: "INVENTORY_INCIDENT", label: t("T-4501") },
-      ],
+      options: optionsOf(TASK_KINDS, taskKindLabels),
     },
   ];
 }
@@ -65,20 +62,20 @@ function taskKindCell(row: TaskRow) {
     case "INVENTORY_INCIDENT":
       return row.inventoryIncidentId
         ? {
-            text: t("T-4501"),
+            text: taskKindLabels.INVENTORY_INCIDENT,
             href: `/admin/inventario?incidencia=${encodeURIComponent(row.inventoryIncidentId)}&persona=${encodeURIComponent(row.personId ?? "")}`,
           }
-        : t("T-4501");
+        : taskKindLabels.INVENTORY_INCIDENT;
     case "REQUEST":
       return { text: t("T-1013"), href: `/admin/solicitudes?tarea=${row.id}` };
     case "COMMITTEE_REMOVAL":
-      return membershipCell(row, committeeRemovalLabel);
+      return membershipCell(row, taskKindLabels.COMMITTEE_REMOVAL);
     case "LEAVE_EXPIRED":
-      return membershipCell(row, leaveExpiredLabel);
+      return membershipCell(row, taskKindLabels.LEAVE_EXPIRED);
     case "DELETION_REQUEST":
-      return deletionRequestLabel;
+      return taskKindLabels.DELETION_REQUEST;
     default:
-      return generalLabel;
+      return taskKindLabels.GENERAL;
   }
 }
 

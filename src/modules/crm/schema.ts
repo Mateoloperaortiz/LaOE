@@ -229,7 +229,6 @@ export const task = pgTable(
   {
     id: id(),
     title: text().notNull(),
-    // GENERAL, DELETION_REQUEST, REQUEST, COMMITTEE_REMOVAL, LEAVE_EXPIRED
     kind: text().notNull().default("GENERAL"),
     assigneeId: text().references(() => person.id, { onDelete: "set null" }),
     dueAt: timestampTz(),

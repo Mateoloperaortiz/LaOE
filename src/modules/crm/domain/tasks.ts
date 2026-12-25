@@ -19,7 +19,7 @@ import { type PersonScope, scopedPersonId } from "./person-scope";
 // por dos entradas (ADR-115): `createTask`, a mano desde una ficha, y `openTaskForReason`, la que
 // abre el sistema, una sola por motivo y sujeto mientras siga abierta.
 
-const TASK_KINDS = [
+export const TASK_KINDS = [
   "GENERAL",
   "DELETION_REQUEST",
   "REQUEST",
