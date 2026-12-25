@@ -29,7 +29,7 @@ function phoneLabel(phone: string): string {
   return `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`;
 }
 
-function Capitanes({ list }: { list: CaptainRow[] }) {
+function TeamCaptains({ list }: { list: CaptainRow[] }) {
   if (list.length === 0) return <>—</>;
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -97,7 +97,7 @@ function TeamTable({
             <td className="py-2">{team.status === "ACTIVE" ? activo : retirado}</td>
             <td className="py-2">{codeState(team)}</td>
             <td className="py-2">
-              <Capitanes list={captains.filter((captain) => captain.teamId === team.id)} />
+              <TeamCaptains list={captains.filter((captain) => captain.teamId === team.id)} />
             </td>
             <td className="py-2 text-xs">
               {team.hubTermsVersion && team.hubTermsAcceptedAt
@@ -127,7 +127,7 @@ function TeamTable({
 }
 
 /** Los capitanes de la edición, solo para ADMIN: publicarlos, borrarlos y cargarlos desde la hoja. */
-function Captains({
+function CaptainsAdmin({
   context,
   captains,
   published,
@@ -260,7 +260,7 @@ export function Equipos({
       )}
 
       {isAdmin && teams.length > 0 ? (
-        <Captains context={context} captains={captains} published={showCaptains} />
+        <CaptainsAdmin context={context} captains={captains} published={showCaptains} />
       ) : null}
 
       <h3 className="text-titulo-md">{t("T-2813")}</h3>

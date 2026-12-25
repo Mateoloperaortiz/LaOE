@@ -20,7 +20,7 @@ type StaffTables = {
 
 /** Una persona del personal con su botón para quitarla; el nombre va en el botón para el lector de
  *  pantalla. */
-function PersonaQuitable({
+function RemovablePerson({
   context,
   name,
   operation,
@@ -99,7 +99,7 @@ function BaseCrew({
           {leaders
             .filter((row) => row.baseId === base.id)
             .map((row) => (
-              <PersonaQuitable
+              <RemovablePerson
                 key={row.id}
                 context={context}
                 name={row.fullName}
@@ -114,7 +114,7 @@ function BaseCrew({
             {helpers
               .filter((row) => row.baseId === base.id && row.role === role)
               .map((row) => (
-                <PersonaQuitable
+                <RemovablePerson
                   key={row.id}
                   context={context}
                   name={row.fullName}
@@ -235,7 +235,7 @@ export function Personal({
           <h3 className="font-semibold">{t("T-3154")}</h3>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {operators.map((row) => (
-              <PersonaQuitable
+              <RemovablePerson
                 key={row.id}
                 context={context}
                 name={row.fullName}
