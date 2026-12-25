@@ -35,8 +35,7 @@ import { legacyGamerKind } from "./ledger-classification";
  */
 function creditRows(
   exec: Executor,
-  termId?: string,
-  personId?: string,
+  filter: { termId?: string; personId?: string },
 ): Promise<Array<GamerCredit & { termId: string }>> {
   return exec
     .select({
@@ -54,8 +53,8 @@ function creditRows(
     .leftJoin(colorRun, eq(colorRun.id, pointEntry.colorRunId))
     .where(
       and(
-        termId ? eq(pointEntry.termId, termId) : undefined,
-        personId ? eq(pointEntry.personId, personId) : undefined,
+        filter.termId ? eq(pointEntry.termId, filter.termId) : undefined,
+        filter.personId ? eq(pointEntry.personId, filter.personId) : undefined,
         gt(pointEntry.points, 0),
         or(
           inArray(pointEntry.kind, GAMER_GAMES),
@@ -75,16 +74,15 @@ function participationsOf(credits: readonly GamerCredit[]): GamerParticipation[]
 export async function loadGamerParticipations(
   termId: string,
   exec: Executor = getDb(),
-  personId?: string,
 ): Promise<GamerParticipation[]> {
-  return participationsOf(await creditRows(exec, termId, personId));
+  return participationsOf(await creditRows(exec, { termId }));
 }
 
 /** Historia propia, sin nombres ni puestos de otras personas, para Mis datos y Persona 360. */
 export async function listGamerHistoryFor(
   personId: string,
 ): Promise<Array<{ termId: string; day: string; game: GamerGame }>> {
-  const rows = await creditRows(getDb(), undefined, personId);
+  const rows = await creditRows(getDb(), { personId });
   const unique = new Map<string, { termId: string; day: string; game: GamerGame }>();
   for (const { termId, day, game } of rows)
     unique.set(`${termId}:${day}:${game}`, { termId, day, game });
@@ -113,7 +111,7 @@ export async function rankGamerFromMembers(
   termId: string,
   members: readonly ActiveMemberRef[],
 ): Promise<GamerStanding[]> {
-  return rankMembers(members, await creditRows(exec, termId));
+  return rankMembers(members, await creditRows(exec, { termId }));
 }
 
 interface GamerSeason {
@@ -161,7 +159,7 @@ async function frozenSeason(termId: string): Promise<GamerSeason> {
 const seasonForRender = cache(async (termId: string) => {
   const [members, credits, term, launch] = await Promise.all([
     listActiveMemberRefs(true),
-    creditRows(getDb(), termId),
+    creditRows(getDb(), { termId }),
     getTerm(termId),
     getGamificationLaunch(),
   ]);

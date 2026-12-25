@@ -15,12 +15,12 @@ import type { ColorDenial, ColorResult, ColorRunView, TodayColor } from "../colo
 import { colorRun } from "../schema";
 import {
   type DailyGameRules,
+  gameRequestId,
   hasCreditedRun,
   lockDailyGame,
   type MemberActor,
   readToday,
   refusalToContinue,
-  gameRequestId as requestId,
   startDailyGame,
   visibleStatus,
 } from "./daily-game-guard";
@@ -28,7 +28,7 @@ import { nextDayAt } from "./gamification-pure";
 import { creditGame } from "./ledger";
 
 type RunRow = typeof colorRun.$inferSelect;
-const startSchema = z.object({ requestId }).strict();
+const startSchema = z.object({ requestId: gameRequestId }).strict();
 const nextSchema = startSchema.extend({ runId: z.string().min(1).max(80) });
 const answerSchema = z
   .object({
@@ -190,7 +190,10 @@ async function mutateRun(
   });
 }
 
-async function refusal(
+/**
+ * Por qué la partida no puede seguir, o null. Si es por la guardia o por las reglas, la deja vencida.
+ */
+async function expireIfRefused(
   ctx: CommandContext,
   row: RunRow,
   open: boolean,
@@ -219,7 +222,7 @@ export async function nextColorRoundAs(actor: MemberActor, input: unknown): Prom
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   return mutateRun(actor, parsed.data.runId, async (ctx, row, open, now) => {
     if (row.nextRoundRequests.includes(parsed.data.requestId)) return played(row, now);
-    const reason = await refusal(ctx, row, open, now);
+    const reason = await expireIfRefused(ctx, row, open, now);
     if (reason) return { ok: false, reason };
     if (row.results.length !== row.round || row.round >= COLOR_ROUNDS)
       return { ok: false, reason: "ROUND_NOT_READY" };
@@ -254,7 +257,7 @@ export async function submitColorRoundAs(actor: MemberActor, input: unknown): Pr
       const same = previous.round === round && h === answer.h && s === answer.s && l === answer.l;
       return same ? played(row, now) : { ok: false, reason: "REQUEST_CONFLICT" };
     }
-    const reason = await refusal(ctx, row, open, now);
+    const reason = await expireIfRefused(ctx, row, open, now);
     if (reason) return { ok: false, reason };
     if (round !== row.round || row.results.length !== round - 1)
       return { ok: false, reason: "ROUND_NOT_READY" };

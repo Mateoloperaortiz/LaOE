@@ -35,6 +35,9 @@ const LINE_UNITS = SUDOKU_UNITS.slice(0, 18);
 const rowOf = (cell: number) => Math.floor(cell / 9);
 const columnOf = (cell: number) => cell % 9;
 const boxOf = (cell: number) => Math.floor(rowOf(cell) / 3) * 3 + Math.floor(columnOf(cell) / 3);
+const rowUnitOf = (cell: number) => ROW_UNITS[rowOf(cell)] as readonly number[];
+const columnUnitOf = (cell: number) => COLUMN_UNITS[columnOf(cell)] as readonly number[];
+const boxUnitOf = (cell: number) => BOX_UNITS[boxOf(cell)] as readonly number[];
 
 type Draw = (bound: number) => number;
 
@@ -150,15 +153,19 @@ function strike(board: Board, cell: number, mask: number): boolean {
   return true;
 }
 
-/** Si dentro de `from` el dígito solo cabe en el cruce con `into`, lo quita del resto de `into`. */
+/** Si dentro de `from` el dígito solo cabe en el cruce con otra unidad, lo quita del resto de esa. */
 function strikeBeyond(
   board: Board,
   bit: number,
   from: readonly number[],
-  into: readonly number[],
+  unitOf: (cell: number) => readonly number[],
 ): boolean {
   const cells = from.filter((cell) => (board.candidates[cell] as number) & bit);
-  if (cells.length < 2 || !cells.every((cell) => into.includes(cell))) {
+  if (cells.length < 2) {
+    return false;
+  }
+  const into = unitOf(cells[0] as number);
+  if (!cells.every((cell) => into.includes(cell))) {
     return false;
   }
   let progress = false;
@@ -173,24 +180,14 @@ function strikeBeyond(
 /** Candidatos bloqueados: apuntar (de la caja a la línea) y reclamar (de la línea a la caja). */
 function strikeLocked(board: Board): boolean {
   let progress = false;
-  const strikeFrom = (
-    bit: number,
-    from: readonly number[],
-    intoOf: (cell: number) => readonly number[],
-  ) => {
-    const first = from.find((cell) => (board.candidates[cell] as number) & bit);
-    if (first !== undefined && strikeBeyond(board, bit, from, intoOf(first))) {
-      progress = true;
-    }
-  };
   for (let digit = 1; digit <= 9; digit += 1) {
     const bit = 1 << (digit - 1);
     for (const box of BOX_UNITS) {
-      strikeFrom(bit, box, (cell) => ROW_UNITS[rowOf(cell)] as readonly number[]);
-      strikeFrom(bit, box, (cell) => COLUMN_UNITS[columnOf(cell)] as readonly number[]);
+      if (strikeBeyond(board, bit, box, rowUnitOf)) progress = true;
+      if (strikeBeyond(board, bit, box, columnUnitOf)) progress = true;
     }
     for (const line of LINE_UNITS) {
-      strikeFrom(bit, line, (cell) => BOX_UNITS[boxOf(cell)] as readonly number[]);
+      if (strikeBeyond(board, bit, line, boxUnitOf)) progress = true;
     }
   }
   return progress;

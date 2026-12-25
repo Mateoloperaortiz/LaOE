@@ -23,12 +23,12 @@ import type {
 import { game2048Run } from "../schema";
 import {
   type DailyGameRules,
+  gameRequestId,
   hasCreditedRun,
   lockDailyGame,
   type MemberActor,
   readToday,
   refusalToContinue,
-  gameRequestId as requestId,
   startDailyGame,
   visibleStatus,
 } from "./daily-game-guard";
@@ -41,14 +41,14 @@ import { creditGame } from "./ledger";
 
 type RunRow = typeof game2048Run.$inferSelect;
 
-const startSchema = z.object({ requestId });
+const startSchema = z.object({ requestId: gameRequestId });
 const finishSchema = z.object({
   runId: z.string().min(1).max(80),
   moves: z
     .string()
     .max(GAME2048_MAX_MOVES)
     .regex(/^[UDLR]*$/),
-  requestId,
+  requestId: gameRequestId,
 });
 
 /** Lo que el 2048 le declara a la guardia de la partida diaria (ADR-119). */
@@ -104,9 +104,6 @@ export async function getTodayGame2048(personId: string): Promise<TodayGame2048>
 }
 
 async function expireRun(ctx: CommandContext, row: RunRow, now: Date): Promise<RunRow> {
-  if (row.status !== "IN_PROGRESS") {
-    return row;
-  }
   await ctx.tx
     .update(game2048Run)
     .set({ status: "EXPIRED", finishedAt: now })
