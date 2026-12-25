@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, count, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { CommandContext, Executor } from "@/db/tx";
@@ -11,21 +11,14 @@ import { DomainError } from "@/shared/lib/errors";
 import type { CommitteeStanding } from "../committee-ranking-types";
 import type { GamerRankingMetric } from "../gamer-types";
 import type { PresenceRecognitionSnapshot } from "../presence-types";
-import {
-  challenge,
-  challengeParticipation,
-  checkIn,
-  occasion,
-  pointEntry,
-  termStanding,
-} from "../schema";
+import { checkIn, occasion, pointEntry, termStanding } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { storedCommitteeRanking } from "./committee-snapshot";
 import { rankGamerFromMembers } from "./gamer";
 import { gamerSnapshotStats, standingGamer, storedGamerMetric } from "./gamer-snapshot";
 import { ghPointCondition } from "./ledger-classification";
 import { rankCurrentCommittees, rankPeopleFromMembers } from "./rankings";
-import { countPendingGamification } from "./rewards";
+import { countPendingGamification, countTermParticipations } from "./rewards";
 
 // Cierre de puntos del término (ADR-004, ADR-035): snapshot de los tableros con ids y nombres
 // congelados; el término se estampa en `terms` dentro de la misma transacción.
@@ -69,6 +62,36 @@ interface TermStandingView {
 
 const TOP_SIZE = 10;
 
+async function sumPoints(exec: Executor, termId: string, condition: SQL | undefined) {
+  const [row] = await exec
+    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
+    .from(pointEntry)
+    .where(and(eq(pointEntry.termId, termId), condition));
+  return row?.total ?? 0;
+}
+
+async function termTotals(exec: Executor, termId: string) {
+  const [occasions] = await exec
+    .select({ n: count() })
+    .from(occasion)
+    .where(and(eq(occasion.termId, termId), ne(occasion.status, "CANCELLED")));
+  const termOccasions = exec
+    .select({ id: occasion.id })
+    .from(occasion)
+    .where(eq(occasion.termId, termId));
+  const [approved] = await exec
+    .select({ n: count() })
+    .from(checkIn)
+    .where(and(inArray(checkIn.occasionId, termOccasions), approvedCompleteAttendanceCondition()));
+  return {
+    occasions: occasions?.n ?? 0,
+    checkIns: approved?.n ?? 0,
+    pointsAwarded: await sumPoints(exec, termId, ghPointCondition),
+    challengesCompleted: await countTermParticipations(exec, termId, "COMPLETED"),
+    boostPoints: await sumPoints(exec, termId, eq(pointEntry.kind, "BOOST")),
+  };
+}
+
 /** Agregados definitivos, dentro de la transacción que mantiene el término bloqueado. */
 export async function buildStanding(
   termId: string,
@@ -92,53 +115,21 @@ export async function buildStanding(
     context = { exec: getDb(), members, gamerMembers, committees };
   }
   const { exec: db, members, committees } = context;
-  const nuevos = await rankPeopleFromMembers(db, termId, "NEW", members);
-  const veteranos = await rankPeopleFromMembers(db, termId, "VETERAN", members);
+  const newMembers = await rankPeopleFromMembers(db, termId, "NEW", members);
+  const veterans = await rankPeopleFromMembers(db, termId, "VETERAN", members);
   const gamers = await rankGamerFromMembers(db, termId, context.gamerMembers ?? members);
   // El cierre pasa los comités releídos tras su barrera, por la misma conexión (ADR-136).
   const term = await getTerm(termId, db);
   if (!term) throw new Error("No existe el término del cierre");
-  const comites = await rankCurrentCommittees(
+  const committeeRanking = await rankCurrentCommittees(
     term,
     db,
     new Set(committees.filter((item) => item.status !== "INACTIVE").map((item) => item.id)),
     context.evaluatedAt,
   );
   const committeeName = new Map(committees.map((item) => [item.id, item.name]));
-  const [occasions] = await db
-    .select({ n: count() })
-    .from(occasion)
-    .where(and(eq(occasion.termId, termId), ne(occasion.status, "CANCELLED")));
-  const termOccasions = db
-    .select({ id: occasion.id })
-    .from(occasion)
-    .where(eq(occasion.termId, termId));
-  const [approved] = await db
-    .select({ n: count() })
-    .from(checkIn)
-    .where(and(inArray(checkIn.occasionId, termOccasions), approvedCompleteAttendanceCondition()));
-  const [points] = await db
-    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
-    .from(pointEntry)
-    .where(and(eq(pointEntry.termId, termId), ghPointCondition));
-  const termChallenges = db
-    .select({ id: challenge.id })
-    .from(challenge)
-    .where(eq(challenge.termId, termId));
-  const [challengesDone] = await db
-    .select({ n: count() })
-    .from(challengeParticipation)
-    .where(
-      and(
-        inArray(challengeParticipation.challengeId, termChallenges),
-        eq(challengeParticipation.status, "COMPLETED"),
-      ),
-    );
-  const [boost] = await db
-    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
-    .from(pointEntry)
-    .where(and(eq(pointEntry.termId, termId), eq(pointEntry.kind, "BOOST")));
-  const top = (rows: typeof nuevos) =>
+  const totals = await termTotals(db, termId);
+  const top = (rows: typeof newMembers) =>
     rows
       .filter((item) => item.total > 0)
       .slice(0, TOP_SIZE)
@@ -149,8 +140,8 @@ export async function buildStanding(
         total: item.total,
       }));
   return {
-    topNew: top(nuevos),
-    topVeteran: top(veteranos),
+    topNew: top(newMembers),
+    topVeteran: top(veterans),
     topGamer: gamers.slice(0, TOP_SIZE).map((item) => ({
       rank: item.rank,
       personId: item.personId,
@@ -159,7 +150,7 @@ export async function buildStanding(
       participations: item.participations,
       activeDays: item.activeDays,
     })),
-    topCommittees: comites.map((item) => ({
+    topCommittees: committeeRanking.map((item) => ({
       ...item.row,
       rank: item.rank,
       name: committeeName.get(item.row.committeeId) ?? "",
@@ -167,11 +158,7 @@ export async function buildStanding(
     stats: {
       activeMembers: members.length,
       newMembers: members.filter((member) => member.firstTermId === termId).length,
-      occasions: occasions?.n ?? 0,
-      checkIns: approved?.n ?? 0,
-      pointsAwarded: points?.total ?? 0,
-      challengesCompleted: challengesDone?.n ?? 0,
-      boostPoints: boost?.total ?? 0,
+      ...totals,
       committeeRankingMetric: "COMBINED",
       gamerParticipants: gamers.length,
       gamerParticipations: gamers.reduce((sum, item) => sum + item.participations, 0),
@@ -256,42 +243,30 @@ export async function getTermStanding(termId: string): Promise<TermStandingView 
   };
 }
 
+/** La lista con el nombre de la persona borrado, o `undefined` si no hay nada que borrar. */
+function scrubNames<Entry extends { personId: string; name: string }>(
+  schema: z.ZodType<Entry>,
+  stored: unknown,
+  personId: string,
+): Entry[] | undefined {
+  const parsed = z.array(schema).safeParse(stored);
+  const named = (item: Entry) => item.personId === personId && item.name !== t("T-223");
+  if (!parsed.success || !parsed.data.some(named)) return undefined;
+  return parsed.data.map((item) => (named(item) ? { ...item, name: t("T-223") } : item));
+}
+
 /** Al anonimizar a una persona, su nombre congelado en los standings pasa a T-223 (ADR-030). */
 export async function scrubStandingName(personId: string): Promise<number> {
   const rows = await getDb().select().from(termStanding);
   let changed = 0;
   for (const row of rows) {
-    const scrub = (value: unknown) => {
-      const parsed = z.array(standingPerson).safeParse(value);
-      if (!parsed.success) return { value, touched: false };
-      let touched = false;
-      const next = parsed.data.map((item) => {
-        if (item.personId !== personId || item.name === t("T-223")) return item;
-        touched = true;
-        return { ...item, name: t("T-223") };
-      });
-      return { value: next, touched };
-    };
-    const topNew = scrub(row.topNew);
-    const topVeteran = scrub(row.topVeteran);
-    const topGamer = z.array(standingGamer).safeParse(row.topGamer);
-    const gamerTouched =
-      topGamer.success &&
-      topGamer.data.some((item) => item.personId === personId && item.name !== t("T-223"));
-    if (topNew.touched || topVeteran.touched || gamerTouched) {
+    const topNew = scrubNames(standingPerson, row.topNew, personId);
+    const topVeteran = scrubNames(standingPerson, row.topVeteran, personId);
+    const topGamer = scrubNames(standingGamer, row.topGamer, personId);
+    if (topNew || topVeteran || topGamer) {
       await getDb()
         .update(termStanding)
-        .set({
-          topNew: topNew.value,
-          topVeteran: topVeteran.value,
-          ...(gamerTouched && topGamer.success
-            ? {
-                topGamer: topGamer.data.map((item) =>
-                  item.personId === personId ? { ...item, name: t("T-223") } : item,
-                ),
-              }
-            : {}),
-        })
+        .set({ topNew, topVeteran, topGamer })
         .where(eq(termStanding.id, row.id));
       changed += 1;
     }
@@ -325,17 +300,12 @@ export async function closingSummary(termId: string): Promise<{
     .select({ n: sql<number>`count(distinct ${pointEntry.personId})::int` })
     .from(pointEntry)
     .where(and(eq(pointEntry.termId, termId), ghPointCondition));
-  const [points] = await db
-    .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
-    .from(pointEntry)
-    .where(and(eq(pointEntry.termId, termId), ghPointCondition));
-  const gamification = await countPendingGamification(termId, db);
+  const pointsAwarded = await sumPoints(db, termId, ghPointCondition);
   return {
     openOccasions: open?.n ?? 0,
     pendingCheckIns: pending?.n ?? 0,
-    pendingParticipations: gamification.pendingParticipations,
-    reservedRewards: gamification.reservedRewards,
+    ...(await countPendingGamification(termId, db)),
     membersWithPoints: members?.n ?? 0,
-    pointsAwarded: points?.total ?? 0,
+    pointsAwarded,
   };
 }
