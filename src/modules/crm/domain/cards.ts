@@ -16,12 +16,12 @@ import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
 import { DomainError } from "@/shared/lib/errors";
 import { card, pipeline, pipelineStage } from "../schema";
-import { type CardRecord, isOpenStage } from "./boards";
+import type { CardRecord } from "./boards";
 import { addNote, addOrganizationNote } from "./interactions";
 import { organizationNames } from "./organizations";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import { listStages } from "./pipelines";
-import { closedAtForStage } from "./pipelines-pure";
+import { closedAtForStage, isOpenStage } from "./pipelines-pure";
 import { createTask, openTaskForReason, taskInputSchema } from "./tasks";
 
 export const cardInputSchema = z

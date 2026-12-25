@@ -10,6 +10,7 @@ import { card, pipeline, pipelineStage } from "../schema";
 import { assertInPipeline, type PipelineScope } from "./pipeline-scope";
 import {
   closedAtForStage,
+  isOpenStage,
   PIPELINE_KINDS,
   type PipelineKind,
   templateStages,
@@ -211,7 +212,7 @@ async function updateStage(
     .update(pipelineStage)
     .set({ name: input.name, isWon: input.isWon, isLost: input.isLost })
     .where(eq(pipelineStage.id, stageId));
-  const closes = input.isWon || input.isLost;
+  const closes = !isOpenStage(input);
   const touched = await ctx.tx
     .update(card)
     .set({ closedAt: closedAtForStage(input) })

@@ -27,12 +27,15 @@ export function templateStages(kind: PipelineKind, names: string[]): StageTempla
   }));
 }
 
+export const isOpenStage = (stage: { isWon: boolean; isLost: boolean }) =>
+  !stage.isWon && !stage.isLost;
+
 /** `closedAt` de una tarjeta según su etapa: la fecha si es ganada o perdida, nulo si es abierta (ADR-118). */
 export function closedAtForStage(
   stage: { isWon: boolean; isLost: boolean },
   now = new Date(),
 ): Date | null {
-  return stage.isWon || stage.isLost ? now : null;
+  return isOpenStage(stage) ? null : now;
 }
 
 /** Días completos que la tarjeta lleva en su etapa (T-982). */
