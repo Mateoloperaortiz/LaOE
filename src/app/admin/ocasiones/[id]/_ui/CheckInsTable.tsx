@@ -4,7 +4,7 @@ import {
   CHECK_IN_STATUSES,
   type CheckInRow,
   type CheckInStatus,
-  canRequestExcuse,
+  canExcuseMissedList,
 } from "@/modules/participation";
 import { attendanceCell, excuseCell } from "@/modules/participation/admin";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -127,7 +127,7 @@ export function CheckInsTable({
                     </td>
                     <td data-label={t("T-3577")} className="py-2 pr-4 sm:min-w-48">
                       <span className="whitespace-nowrap">{attendanceCell(checkIn)}</span>
-                      {checkIn.attendanceExtent === "PARTIAL" && canRequestExcuse(checkIn) ? (
+                      {canExcuseMissedList(checkIn) ? (
                         <p className="mt-1 max-w-prose text-xs text-tinta-suave">{t("T-3588")}</p>
                       ) : null}
                     </td>

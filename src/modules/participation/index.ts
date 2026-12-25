@@ -77,6 +77,7 @@ export {
   type CheckInDecision,
   type CheckInSource,
   type CheckInStatus,
+  canExcuseMissedList,
   canRequestExcuse,
   isCompleteAttendance,
   type SelfCheckInEligibilityDenial,

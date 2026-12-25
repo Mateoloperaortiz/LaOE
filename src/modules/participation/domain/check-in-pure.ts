@@ -40,6 +40,11 @@ export function canRequestExcuse(existing: AttendanceFact | null | undefined): b
   return !existing || (existing.status !== "EXCUSED" && !isCompleteAttendance(existing));
 }
 
+/** Asistió a una sola toma y todavía puede excusar la que le faltó. */
+export function canExcuseMissedList(existing: AttendanceFact | null): boolean {
+  return existing?.attendanceExtent === "PARTIAL" && canRequestExcuse(existing);
+}
+
 const TRANSITIONS: Record<CheckInStatus, readonly CheckInStatus[]> = {
   PENDING: ["APPROVED", "REJECTED", "EXCUSED"],
   APPROVED: ["CANCELLED"],

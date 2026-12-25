@@ -6,8 +6,8 @@ import {
   CHECK_IN_STATUSES,
   type CheckInDecision,
   type CheckInRow,
+  canExcuseMissedList,
   canOpenOccasion,
-  canRequestExcuse,
   type OccasionListRow,
   type OccasionSurveySummary,
   SURVEY_TEXT_MIN,
@@ -219,10 +219,7 @@ function registrationRows(
   const record = {
     id: check.id,
     title: name,
-    detail: dots(
-      ...cells,
-      check.attendanceExtent === "PARTIAL" && canRequestExcuse(check) && t("T-3588"),
-    ),
+    detail: dots(...cells, canExcuseMissedList(check) && t("T-3588")),
   };
   if (!actor.isAdmin) return [record];
   const [approve, , annul] = tList("T-592");
