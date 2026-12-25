@@ -32,6 +32,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { seedOpenBudget } from "../factories/open-budget";
 import { copyPattern } from "../helpers/copy";
 import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
@@ -48,20 +49,6 @@ async function presidency(): Promise<{ personId: string; ip: null }> {
     await seedAppointment(personId, await seedTerm(code), "PRESIDENT");
   }
   return { personId, ip: null };
-}
-
-async function openBudgetFor(committeeId: string): Promise<string> {
-  const { id } = await createBudgetAs(SYSTEM_ACTOR, { committeeId, year: 2026 });
-  await setBudgetLinesAs(SYSTEM_ACTOR, id, {
-    lines: [
-      { name: "Logística", assigned: 1000, sortOrder: 1 },
-      { name: "Alimentación", assigned: 500, sortOrder: 2 },
-    ],
-  });
-  await approveBudgetAs(SYSTEM_ACTOR, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  await recordVpFinanceApprovalDate(id, "2026-01-10");
-  await openBudgetAs(SYSTEM_ACTOR, id);
-  return id;
 }
 
 /** Un evento de rutina en noviembre: lo que pide su aval, salvo el comité y el título. */
@@ -81,10 +68,7 @@ type Transfer = Parameters<typeof requestTransferAs>[1];
 async function openDesk() {
   const a3 = await seedCommittee("a3", "A3");
   const actor = { personId: await seedMember("fin@eafit.edu.co"), ip: null };
-  const id = await openBudgetFor(a3);
-  const lines = (await getBudgetSummary(id))?.rawLines ?? [];
-  const logistics = lines.find((line) => line.name === "Logística")?.id ?? "";
-  const catering = lines.find((line) => line.name === "Alimentación")?.id ?? "";
+  const { id, logistics, catering } = await seedOpenBudget(a3);
   const page = { committeeId: a3 };
   const buy = (purchase: Omit<Purchase, "budgetId" | "lineId" | "plannedOn"> & Partial<Purchase>) =>
     requestPurchaseAs(

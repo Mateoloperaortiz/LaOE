@@ -1,16 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import {
-  approveBudgetAs,
-  closeBudgetAs,
-  createBudgetAs,
-  openBudgetAs,
-  setBudgetLinesAs,
-} from "@/modules/finance/domain/commands";
+import { closeBudgetAs, createBudgetAs } from "@/modules/finance/domain/commands";
 import { tList } from "@/shared/copy";
-import { recordVpFinanceApprovalDate, seedCommittee, seedMember } from "../factories";
+import { seedCommittee, seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
+import { seedOpenBudget } from "../factories/open-budget";
 import { requestExport } from "../helpers/admin-export";
 import { session } from "../helpers/current-actor";
 import { truncateAll } from "./db";
@@ -48,16 +43,7 @@ describe("el CSV de presupuestos", () => {
     // Uno por estado: en borrador, abierto con sus dos aprobaciones y cerrado. El cerrado es además
     // el extraordinario, para que las dos piezas de los tipos salgan en el archivo.
     await createBudgetAs(SYSTEM_ACTOR, { committeeId: draftCommittee, year: 2026 });
-    const open = await createBudgetAs(SYSTEM_ACTOR, { committeeId: openCommittee, year: 2026 });
-    await setBudgetLinesAs(SYSTEM_ACTOR, open.id, {
-      lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
-    });
-    await approveBudgetAs(SYSTEM_ACTOR, open.id, {
-      approver: "STUDENT_DEVELOPMENT",
-      on: "2026-01-09",
-    });
-    await recordVpFinanceApprovalDate(open.id, "2026-01-10");
-    await openBudgetAs(SYSTEM_ACTOR, open.id);
+    await seedOpenBudget(openCommittee);
     const closed = await createBudgetAs(SYSTEM_ACTOR, {
       committeeId: closedCommittee,
       year: 2026,

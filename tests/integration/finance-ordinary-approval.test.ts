@@ -17,13 +17,13 @@ import {
 } from "@/modules/finance/domain/commands";
 import { t } from "@/shared/copy";
 import {
-  recordVpFinanceApprovalDate,
   seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
   seedMember,
   seedTerm,
 } from "../factories";
+import { openDraftBudget } from "../factories/open-budget";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -183,14 +183,8 @@ describe("el ordinario abierto conserva los montos aprobados", () => {
 
   async function opened() {
     const f = await fixture();
-    await setBudgetLinesAs(SYSTEM_ACTOR, f.id, { lines });
-    await approveBudgetAs(SYSTEM_ACTOR, f.id, {
-      approver: "STUDENT_DEVELOPMENT",
-      on: "2026-01-09",
-    });
-    // Una fecha que ADMIN anotó antes de ADR-208: se conserva y sirve para abrir.
-    await recordVpFinanceApprovalDate(f.id, "2026-01-10");
-    await openBudgetAs(SYSTEM_ACTOR, f.id);
+    // La fecha de la VP que ADMIN anotó antes de ADR-208 se conserva y sirve para abrir.
+    await openDraftBudget(f.id, lines);
     expect((await getBudgetSummary(f.id))?.budget.vpFinanceApprovedOn).toBe("2026-01-10");
     return { ...f, current: await rawLines(f.id) };
   }

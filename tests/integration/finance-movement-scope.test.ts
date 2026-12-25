@@ -1,15 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { SYSTEM_ACTOR } from "@/db/tx";
-import { getBudgetSummary, requestPurchaseAs, requestTransferAs } from "@/modules/finance";
+import { requestPurchaseAs, requestTransferAs } from "@/modules/finance";
 import {
-  approveBudgetAs,
-  createBudgetAs,
   decideEventApprovalAs,
-  openBudgetAs,
   requestEventApprovalAs,
-  setBudgetLinesAs,
   submitPrerequestAs,
 } from "@/modules/finance/domain/commands";
 import type { MovementScope } from "@/modules/finance/domain/movements";
@@ -22,13 +17,8 @@ import {
 } from "@/modules/finance/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
-import {
-  recordVpFinanceApprovalDate,
-  seedAppointment,
-  seedCommittee,
-  seedMember,
-  seedTerm,
-} from "../factories";
+import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedOpenBudget } from "../factories/open-budget";
 import { holdTransaction, whileHeld } from "../helpers/locks";
 import { truncateAll } from "./db";
 
@@ -36,25 +26,6 @@ import { truncateAll } from "./db";
 // presolicitud, el gasto y el traslado (ADR-122). Los tres comandos reciben el comité de la página y
 // lo comprueban: el presupuesto de otro comité responde como uno que no existe (T-032), no se toma y
 // no deja movimiento ni auditoría.
-
-async function openBudgetFor(committeeId: string) {
-  const { id } = await createBudgetAs(SYSTEM_ACTOR, { committeeId, year: 2026 });
-  await setBudgetLinesAs(SYSTEM_ACTOR, id, {
-    lines: [
-      { name: "Logística", assigned: 1000, sortOrder: 1 },
-      { name: "Alimentación", assigned: 500, sortOrder: 2 },
-    ],
-  });
-  await approveBudgetAs(SYSTEM_ACTOR, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  await recordVpFinanceApprovalDate(id, "2026-01-10");
-  await openBudgetAs(SYSTEM_ACTOR, id);
-  const lines = (await getBudgetSummary(id))?.rawLines ?? [];
-  return {
-    id,
-    logistics: lines.find((line) => line.name === "Logística")?.id ?? "",
-    catering: lines.find((line) => line.name === "Alimentación")?.id ?? "",
-  };
-}
 
 /**
  * Dos comités con su presupuesto abierto. El de PIXEL ya tiene la presolicitud del mes y un aval
@@ -64,8 +35,8 @@ async function setup() {
   const a3 = await seedCommittee("a3", "A3");
   const pixel = await seedCommittee("pixel", "PIXEL");
   const actor = { personId: await seedMember("fin.movimientos@eafit.edu.co"), ip: null };
-  const own = await openBudgetFor(a3);
-  const other = await openBudgetFor(pixel);
+  const own = await seedOpenBudget(a3);
+  const other = await seedOpenBudget(pixel);
   const { id: approvalId } = await requestEventApprovalAs(actor, {
     committeeId: pixel,
     budgetId: other.id,

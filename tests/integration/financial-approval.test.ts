@@ -23,13 +23,13 @@ import { APPOINTMENT_KINDS } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { t, tLabels } from "@/shared/copy";
 import {
-  recordVpFinanceApprovalDate,
   seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
   seedMember,
   seedTerm,
 } from "../factories";
+import { openDraftBudget } from "../factories/open-budget";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -53,17 +53,16 @@ describe("avales de la VP Financiera", () => {
     await seedAppointment(f.vp.personId, f.termId, "VP_FINANCE");
     const scope = { committeeId: f.committeeId };
     const { id: budgetId } = await createBudgetAs(f.actor, { ...scope, year: 2026 });
-    await setBudgetLinesAs(f.actor, budgetId, { lines: [{ name: "Escenario", assigned: 50 }] });
-    await approveBudgetAs(f.actor, budgetId, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
-    await recordVpFinanceApprovalDate(budgetId, "2026-09-01");
-    await openBudgetAs(f.actor, budgetId);
+    const [lineId] = await openDraftBudget(
+      budgetId,
+      [{ name: "Escenario", assigned: 50 }],
+      f.actor,
+    );
     await submitPrerequestAs(f.actor, { budgetId, month: "2026-09" }, scope);
-    const [line] = (await getBudgetSummary(budgetId))?.rawLines ?? [];
-    if (!line) throw new Error("Falta el rubro");
     const input = {
       requestId: createId(),
       budgetId,
-      lineId: line.id,
+      lineId,
       plannedOn: "2026-09-13",
       amount: 0.01,
       description: "Cinta de muestra",
@@ -140,17 +139,14 @@ describe("avales de la VP Financiera", () => {
     const f = await fixture();
     await seedAppointment(f.vp.personId, f.termId, "VP_FINANCE");
     const { id } = await createBudgetAs(f.actor, { committeeId: f.committeeId, year: 2026 });
-    await setBudgetLinesAs(f.actor, id, {
-      lines: [
+    const [fromLineId, toLineId] = await openDraftBudget(
+      id,
+      [
         { name: "Luces", assigned: 100 },
         { name: "Sonido", assigned: 20 },
       ],
-    });
-    await approveBudgetAs(f.actor, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
-    await recordVpFinanceApprovalDate(id, "2026-09-01");
-    await openBudgetAs(f.actor, id);
-    const [from, to] = (await getBudgetSummary(id))?.rawLines ?? [];
-    if (!from || !to) throw new Error("Faltan rubros");
+      f.actor,
+    );
     const event = await seedApprovedBudgetEvent({
       title: "Obra",
       committeeId: f.committeeId,
@@ -163,8 +159,8 @@ describe("avales de la VP Financiera", () => {
         f.actor,
         {
           budgetId: id,
-          fromLineId: from.id,
-          toLineId: to.id,
+          fromLineId,
+          toLineId,
           amount: 80,
           reason,
           approvalId: event.id,

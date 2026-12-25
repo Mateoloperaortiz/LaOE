@@ -15,18 +15,11 @@ import {
   unpaidPurchases,
   withdrawPurchaseAs,
 } from "@/modules/finance";
-import {
-  approveBudgetAs,
-  createBudgetAs,
-  openBudgetAs,
-  setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
+import { submitPrerequestAs } from "@/modules/finance/domain/commands";
 import { budgetApproval } from "@/modules/finance/schema";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
 import {
-  recordVpFinanceApprovalDate,
   seedAppointment,
   seedApprovedBudgetEvent,
   seedCommittee,
@@ -34,6 +27,7 @@ import {
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedOpenBudget } from "../factories/open-budget";
 import { auditRows, requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -56,20 +50,8 @@ async function fixture({ withVp = true } = {}) {
   await seedAppointment(president.personId, termId, "PRESIDENT");
   if (withVp) await seedAppointment(vp.personId, termId, "VP_FINANCE");
   const scope = { committeeId };
-  const { id: budgetId } = await createBudgetAs(finance, { committeeId, year: 2026 });
-  await setBudgetLinesAs(finance, budgetId, {
-    lines: [
-      { name: "Logística", assigned: 1000, sortOrder: 1 },
-      { name: "Alimentación", assigned: 500, sortOrder: 2 },
-    ],
-  });
-  await approveBudgetAs(finance, budgetId, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-01" });
-  await recordVpFinanceApprovalDate(budgetId, "2026-09-01");
-  await openBudgetAs(finance, budgetId);
+  const { id: budgetId, logistics, catering } = await seedOpenBudget(committeeId, finance);
   await submitPrerequestAs(finance, { budgetId, month: "2026-09" }, scope);
-  const summary = await getBudgetSummary(budgetId);
-  const logistics = summary?.rawLines.find((line) => line.name === "Logística")?.id ?? "";
-  const catering = summary?.rawLines.find((line) => line.name === "Alimentación")?.id ?? "";
   const purchase = (amount: number, description: string) =>
     requestPurchaseAs(
       finance,
