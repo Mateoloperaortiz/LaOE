@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useAdminFormState } from "@/shared/admin-kit/AdminFormDrafts";
 import { t, tLabels, tList } from "@/shared/copy/client";
+import { inputClass as baseInputClass } from "@/shared/ui/field-class";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { CHALLENGE_KINDS, type ChallengeAudience, type ChallengeKind } from "../gamification-types";
@@ -54,8 +55,20 @@ const AUDIENCES = [
   "VETERAN",
   "COMMITTEES",
 ] as const satisfies readonly ChallengeAudience[];
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none disabled:opacity-60";
+const inputClass = `${baseInputClass} disabled:opacity-60`;
+const [
+  kindLabel,
+  titleLabel,
+  descriptionLabel,
+  audienceLabel,
+  committeesLabel,
+  opensLabel,
+  closesLabel,
+  pointsLabel,
+  passLabel,
+  occasionLabel,
+] = tList("T-2504");
+const [, , , addQuestionLabel, removeQuestionLabel, addOptionLabel] = tList("T-2508");
 
 /** Un campo con su rótulo encima. */
 function Labeled({ label, children }: { label: string | undefined; children: ReactNode }) {
@@ -89,7 +102,6 @@ function Schedule({
   locked,
   defaults,
 }: Pick<ChallengeEditorProps, "initial" | "locked" | "defaults">) {
-  const [, , , , , opensLabel, closesLabel, pointsLabel] = tList("T-2504");
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -147,7 +159,6 @@ function KindFields({
   locked,
   defaults,
 }: Omit<ChallengeEditorProps, "committees"> & { kind: ChallengeKind }) {
-  const [, , , , , , , , passLabel, occasionLabel] = tList("T-2504");
   if (kind === "TRIVIA") {
     return (
       <Labeled label={passLabel}>
@@ -190,17 +201,16 @@ function KindFields({
 }
 
 type CommitteesProps = {
-  label: string | undefined;
   committees: ChallengeEditorProps["committees"];
   selected: string[];
   locked: boolean;
   onChange: (selected: string[]) => void;
 };
 
-function Committees({ label, committees, selected, locked, onChange }: CommitteesProps) {
+function Committees({ committees, selected, locked, onChange }: CommitteesProps) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="eyebrow text-xs">{label}</legend>
+      <legend className="eyebrow text-xs">{committeesLabel}</legend>
       {committees.map((committee) => (
         <label key={committee.id} className="flex items-center gap-2 text-sm">
           <input
@@ -244,7 +254,6 @@ type QuestionProps = {
 };
 
 function Question({ question, index, locked, onChange, onRemove }: QuestionProps) {
-  const [, , , , quitarPregunta, agregarOpcion] = tList("T-2508");
   const { options } = question;
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-borde p-3">
@@ -298,7 +307,7 @@ function Question({ question, index, locked, onChange, onRemove }: QuestionProps
           onClick={() => onChange({ ...question, options: [...options, ""] })}
         >
           <PlusIcon />
-          {agregarOpcion}
+          {addOptionLabel}
         </button>
       ) : null}
       {onRemove ? (
@@ -308,7 +317,7 @@ function Question({ question, index, locked, onChange, onRemove }: QuestionProps
           onClick={onRemove}
         >
           <XIcon />
-          {quitarPregunta}
+          {removeQuestionLabel}
         </button>
       ) : null}
     </div>
@@ -322,7 +331,6 @@ type QuestionsProps = {
 };
 
 function Questions({ questions, locked, onChange }: QuestionsProps) {
-  const [, , , agregarPregunta] = tList("T-2508");
   return (
     <fieldset className="flex flex-col gap-4">
       <legend className="eyebrow text-xs">{t("T-2509")}</legend>
@@ -349,7 +357,7 @@ function Questions({ questions, locked, onChange }: QuestionsProps) {
           }
         >
           <PlusIcon />
-          {agregarPregunta}
+          {addQuestionLabel}
         </button>
       ) : null}
     </fieldset>
@@ -363,7 +371,6 @@ export function ChallengeEditor({
   locked,
   defaults,
 }: ChallengeEditorProps) {
-  const [kindLabel, titleLabel, descriptionLabel, audienceLabel, committeesLabel] = tList("T-2504");
   const kinds = tLabels("T-2409", CHALLENGE_KINDS);
   const audiences = tLabels("T-2411", AUDIENCES);
   // Tras un error el formulario se remonta: se retoma lo elegido para que el borrador encaje.
@@ -453,7 +460,6 @@ export function ChallengeEditor({
 
       {audience === "COMMITTEES" ? (
         <Committees
-          label={committeesLabel}
           committees={committees}
           selected={committeeIds}
           locked={locked}
