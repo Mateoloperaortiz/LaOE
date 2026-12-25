@@ -32,6 +32,7 @@ import {
 import {
   createCommitteeMembership,
   emitCommitteesChanged,
+  findCommitteeMembership,
   liveCommitteesPayload,
   lockCommitteeChanges,
 } from "./committee-memberships";
@@ -509,27 +510,13 @@ async function targetPerson(exec: Executor, personId: string): Promise<TargetPer
   return { id: row.id, fullName: row.fullName?.trim() ?? "", status: row.status };
 }
 
-async function membershipIn(exec: Executor, personId: string, scope: RosterScope) {
-  const [row] = await exec
-    .select()
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, personId),
-        eq(committeeMembership.committeeId, scope.committeeId),
-        eq(committeeMembership.termId, scope.termId),
-      ),
-    );
-  return row ?? null;
-}
-
 /** La pertenencia viva de la persona al comité, o T-2173. */
 async function requireLiveMembership(
   exec: Executor,
   personId: string,
   scope: RosterScope,
 ): Promise<MembershipRef> {
-  const row = await membershipIn(exec, personId, scope);
+  const row = await findCommitteeMembership(exec, { personId, ...scope });
   if (!row || row.leftAt !== null) {
     throw new DomainError(t("T-2173"), "personId");
   }
@@ -583,7 +570,7 @@ export async function addCommitteeMember(
   if (who.status !== "ACTIVE") {
     throw new DomainError(t("T-2164"), "personId");
   }
-  const existing = await membershipIn(ctx.tx, who.id, scope);
+  const existing = await findCommitteeMembership(ctx.tx, { personId: who.id, ...scope });
   if (existing && existing.leftAt === null) {
     throw new DomainError(t("T-2165", { nombre: who.fullName }), "personId");
   }

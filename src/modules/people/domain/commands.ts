@@ -8,6 +8,7 @@ import {
   type MacroeventDirectorInput,
   removeAppointment,
 } from "./appointments";
+import type { BoardDecision } from "./board-approval";
 import {
   addCommitteeMember,
   type RemovalRequestInput,
@@ -34,13 +35,7 @@ import { type OwnContactInput, requestDeletion, setOwnPhoto, updateOwnContact } 
 import { createPerson, type PersonInput, updatePerson } from "./persons";
 import { type RepresentativeInput, setRepresentative } from "./representatives";
 import type { SanctionScope } from "./sanction-pure";
-import {
-  decideSanction,
-  recordSanction,
-  revokeSanction,
-  type SanctionDecisionInput,
-  type SanctionInput,
-} from "./sanctions";
+import { decideSanction, recordSanction, revokeSanction, type SanctionInput } from "./sanctions";
 import { setPersonTags } from "./tags";
 import { leaveCommittee, type ProbationInput, setProbation } from "./term-outcomes";
 import { lockMembershipCycle } from "./wallet-member";
@@ -260,7 +255,7 @@ export function recordSanctionAs(
 export function decideSanctionAs(
   actor: Actor,
   sanctionId: string,
-  input: SanctionDecisionInput,
+  input: BoardDecision,
 ): Promise<void> {
   return runCommand(actor, (ctx) => decideSanction(ctx, sanctionId, input));
 }

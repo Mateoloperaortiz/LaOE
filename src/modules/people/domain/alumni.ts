@@ -36,6 +36,26 @@ interface AlumniYear {
   entries: AlumniEntry[];
 }
 
+/** El año en que salió: por la fecha de la baja, por su último término o, sin ninguno, el de hoy. */
+function exitYear(endedAt: Date | null, lastTermCode: string | null, timeZone: string): number {
+  const key = endedAt ? dateKeyIn(timeZone, endedAt) : lastTermCode;
+  return key ? Number.parseInt(key.slice(0, 4), 10) : new Date().getUTCFullYear();
+}
+
+/** Una línea por comité, con el cargo más alto que tuvo ahí. */
+function committeeLines(
+  rows: ReadonlyArray<{ name: string; role: string; isLeadership: boolean }>,
+): string[] {
+  const lines = new Map<string, string>();
+  for (const { name, role, isLeadership } of rows) {
+    const current = lines.get(name);
+    if (!current || (isLeadership && !current.includes(role))) {
+      lines.set(name, `${name} · ${role}`);
+    }
+  }
+  return [...lines.values()];
+}
+
 export async function listAlumniByYear(): Promise<AlumniYear[]> {
   const db = getDb();
   const timeZone = getEnv().APP_TIMEZONE;
@@ -93,49 +113,33 @@ export async function listAlumniByYear(): Promise<AlumniYear[]> {
       .where(inArray(appointment.personId, ids)),
   ]);
   const editions = await editionLabelsFor(appointments.map((item) => item.editionId));
-  const termById = new Map(terms.map((term) => [term.id, term]));
+  const termCodes = new Map(terms.map((term) => [term.id, term.code]));
+  const held = appointments.map((item) => ({
+    ...item,
+    termCode: termCodes.get(item.termId) ?? "",
+    editionLabel: editions.get(item.editionId ?? "") ?? null,
+  }));
   const years = new Map<number, AlumniEntry[]>();
   for (const row of people) {
-    const lastTerm = row.lastTermId ? termById.get(row.lastTermId) : undefined;
-    const year = row.endedAt
-      ? Number.parseInt(dateKeyIn(timeZone, row.endedAt).slice(0, 4), 10)
-      : lastTerm
-        ? Number.parseInt(lastTerm.code.slice(0, 4), 10)
-        : new Date().getUTCFullYear();
-    const seen = new Map<string, string>();
-    for (const item of committees.filter((c) => c.personId === row.id)) {
-      // Se conserva el cargo más alto que tuvo en ese comité.
-      const current = seen.get(item.name);
-      if (!current || (item.isLeadership && !current.includes(item.role))) {
-        seen.set(item.name, `${item.name} · ${item.role}`);
-      }
-    }
+    const toTermCode = termCodes.get(row.lastTermId ?? "") ?? null;
+    const year = exitYear(row.endedAt, toTermCode, timeZone);
+    const own = held.filter((item) => item.personId === row.id);
     const entry: AlumniEntry = {
       personId: row.id,
       fullName: row.fullName?.trim() ?? "",
       photoAssetId: row.photoAllowed ? row.photoAssetId : null,
-      committees: [...seen.values()],
-      appointments: appointments
-        .filter((a) => a.personId === row.id)
-        .map((a) => ({
-          kind: a.kind,
-          title: a.title,
-          roleLabel: a.roleLabel,
-          editionLabel: a.editionId ? (editions.get(a.editionId) ?? null) : null,
-          coDirector: a.coDirector,
-          termCode: termById.get(a.termId)?.code ?? "",
-        })),
-      roleHistory: appointments
-        .filter((a) => a.personId === row.id)
-        .map((a) =>
-          appointmentHistoryEntry({
-            ...a,
-            termCode: termById.get(a.termId)?.code ?? "",
-            editionLabel: a.editionId ? (editions.get(a.editionId) ?? null) : null,
-          }),
-        ),
-      fromTermCode: termById.get(row.firstTermId)?.code ?? null,
-      toTermCode: lastTerm?.code ?? null,
+      committees: committeeLines(committees.filter((item) => item.personId === row.id)),
+      appointments: own.map((item) => ({
+        kind: item.kind,
+        title: item.title,
+        roleLabel: item.roleLabel,
+        editionLabel: item.editionLabel,
+        coDirector: item.coDirector,
+        termCode: item.termCode,
+      })),
+      roleHistory: own.map((item) => appointmentHistoryEntry(item)),
+      fromTermCode: termCodes.get(row.firstTermId) ?? null,
+      toTermCode,
     };
     years.set(year, [...(years.get(year) ?? []), entry]);
   }

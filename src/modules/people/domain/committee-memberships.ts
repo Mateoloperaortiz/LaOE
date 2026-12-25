@@ -246,6 +246,24 @@ export async function emitCommitteesChanged(
   );
 }
 
+/** La pertenencia de la persona a ese comité en el término, viva o cerrada. */
+export async function findCommitteeMembership(
+  exec: Executor,
+  ref: { personId: string; committeeId: string; termId: string },
+): Promise<typeof committeeMembership.$inferSelect | null> {
+  const [row] = await exec
+    .select()
+    .from(committeeMembership)
+    .where(
+      and(
+        eq(committeeMembership.personId, ref.personId),
+        eq(committeeMembership.committeeId, ref.committeeId),
+        eq(committeeMembership.termId, ref.termId),
+      ),
+    );
+  return row ?? null;
+}
+
 export async function createCommitteeMembership(
   exec: Executor,
   values: Omit<MembershipRef, "id"> & { transferredIn: boolean; joinedAt: Date },

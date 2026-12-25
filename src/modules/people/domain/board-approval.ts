@@ -37,7 +37,7 @@ export async function requireApprovalAuthority(ctx: CommandContext, seat: BoardS
 export async function notifyApproval(
   ctx: CommandContext,
   personIds: readonly string[],
-  notice: { title: string; body: string; url: string; dedupeKey: string },
+  notice: { title: string; body: string; url: string; tag?: string; dedupeKey: string },
 ) {
   if (personIds.length === 0) return;
   await ctx.emit(

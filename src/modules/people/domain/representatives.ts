@@ -65,16 +65,10 @@ export async function setRepresentative(
     return;
   }
   if (input.personId) {
-    // La elegibilidad se lee bajo candado y se escribe en la misma transacción (ADR-118): primero
-    // la membresía, que la baja y el cambio de comités toman antes de cerrar nada, y después la
-    // pertenencia, que todo cierre actualiza. Es el orden de ellos. Quien llega segundo espera: el
-    // nombramiento ve la salida confirmada y responde T-2255, o el cierre ve el nombramiento y lo
-    // retira.
-    //
-    // Antes que la membresía, el consultivo del ciclo de membresía (ADR-123): la representación que
-    // se escribe abajo referencia la fila de `person`, que una anonimización toma antes que la
-    // membresía. Sin él, el nombramiento y la anonimización de la misma persona se quedaban
-    // esperándose.
+    // La elegibilidad se lee bajo candado, en el orden de la baja y del cambio de comités (ADR-118):
+    // el consultivo del ciclo de membresía, la membresía y la pertenencia. El consultivo va antes
+    // porque la representación referencia la fila de `person`, que una anonimización toma primero
+    // (ADR-123).
     await lockMembershipCycle(ctx.tx, input.personId);
     const [member] = await ctx.tx
       .select({ status: membership.status })

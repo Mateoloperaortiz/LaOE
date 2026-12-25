@@ -4,6 +4,7 @@ import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
 import { type AppointmentView, appointmentLabel } from "./appointments";
+import { assignedRoleLabel } from "./committee-direction-pure";
 
 /** Presentación del cargo: no cambia su tipo, sus permisos ni la acreditación institucional. */
 export interface RoleHistoryEntry {
@@ -34,11 +35,9 @@ export function appointmentHistoryEntry(
   let label = appointmentLabel(item);
   if (item.kind === "MACROEVENT_DIRECTOR") {
     scope = item.editionLabel ?? t("T-2266");
-    label = item.roleLabel
-      ? item.coDirector
-        ? t("T-2401", { cargo: item.roleLabel })
-        : item.roleLabel
-      : label;
+    if (item.roleLabel) {
+      label = item.coDirector ? t("T-2401", { cargo: item.roleLabel }) : item.roleLabel;
+    }
   } else if (item.kind === "OTHER") {
     scope = item.committeeName ?? t("T-2395");
     // Algunos títulos históricos ya contienen «cargo · ámbito». Solo se separa su presentación:
@@ -61,8 +60,7 @@ export function appointmentHistoryEntry(
 
 /** Incluye cargos cerrados, que no aparecen en la lectura del roster vigente. */
 export async function listCommitteeRoleHistory(personId: string): Promise<RoleHistoryEntry[]> {
-  const terms = await listAllTerms();
-  const termsById = new Map(terms.map((term) => [term.id, term.code]));
+  const termCodes = new Map((await listAllTerms()).map((term) => [term.id, term.code]));
   const rows = await getDb()
     .select({
       id: committeeRoleAssignment.id,
@@ -88,9 +86,9 @@ export async function listCommitteeRoleHistory(personId: string): Promise<RoleHi
       id: `committee-role:${row.id}`,
       appointmentId: null,
       termId: row.termId,
-      termCode: termsById.get(row.termId) ?? "",
+      termCode: termCodes.get(row.termId) ?? "",
       scope: row.scope,
-      label: row.coDirector ? t("T-2144", { cargo: row.label }) : row.label,
+      label: assignedRoleLabel(row.label, row.coDirector),
       endedAt: row.endedAt ?? row.leftAt,
     }));
 }
@@ -104,17 +102,13 @@ export function partitionRoleHistory(
   const past: RoleHistoryEntry[] = [];
   const upcoming: RoleHistoryEntry[] = [];
   for (const entry of entries) {
-    if (membershipLive && currentTerm && !entry.endedAt) {
-      if (entry.termId === currentTerm.id) {
-        current.push(entry);
-        continue;
-      }
-      if (entry.termCode > currentTerm.code) {
-        upcoming.push(entry);
-        continue;
-      }
+    if (!membershipLive || !currentTerm || entry.endedAt) {
+      past.push(entry);
+    } else if (entry.termId === currentTerm.id) {
+      current.push(entry);
+    } else {
+      (entry.termCode > currentTerm.code ? upcoming : past).push(entry);
     }
-    past.push(entry);
   }
   return { current, past, upcoming };
 }
