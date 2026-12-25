@@ -9,9 +9,7 @@ import { truncateAll } from "./db";
 // de ediciones y la action de guardar. `events` no importa `people` (ADR-110): las opciones de comité
 // las pone el registro.
 
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next; de él los
-// recursos solo usan el separador de las listas, que vive en `types`.
-vi.mock("@/shared/admin-kit", () => import("@/shared/admin-kit/types"));
+vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
 
 describe("formulario de ediciones del admin", () => {
   beforeEach(() => truncateAll());

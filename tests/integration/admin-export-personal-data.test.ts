@@ -25,11 +25,7 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
 }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next.
-vi.mock("@/shared/admin-kit", async () => ({
-  ...(await import("@/shared/admin-kit/types")),
-  ...(await import("@/shared/admin-kit/csv")),
-}));
+vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   getActor: session.getActor,

@@ -1,24 +1,26 @@
 // Lo que las pruebas reemplazan de Next para llamar una pantalla o una action sin servidor. Cada
 // archivo enchufa el módulo que necesite: `vi.mock("next/navigation", () => import("../helpers/next"))`.
+// knip no sigue esa carga: por eso llevan `@public`.
 
 /** `next/font/local`: las piezas de marca cargan ahí sus fuentes, y fuera de Next no existe. */
 export default function localFont() {
   return { className: "", variable: "" };
 }
 
-/** `next/headers`: un request sin cabeceras. */
+/** @public `next/headers`: un request sin cabeceras. */
 export async function headers(): Promise<Headers> {
   return new Headers();
 }
 
-/** `next/cache`. */
+/** @public `next/cache`. */
 export function revalidatePath(): void {}
 
-/** `next/navigation`: Next también corta la ejecución con una excepción; acá dice a dónde iba. */
+/** @public `next/navigation`: Next también corta la ejecución con una excepción; acá dice a dónde iba. */
 export function redirect(path: string): never {
   throw new Error(`redirect:${path}`);
 }
 
+/** @public `next/navigation`. */
 export function notFound(): never {
   throw new Error("notFound");
 }
