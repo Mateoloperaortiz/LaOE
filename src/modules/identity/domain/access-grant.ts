@@ -129,7 +129,8 @@ export function issueAccessGrantAs(
  * Quien emite ve el enlace y puede entrar como su destinatario: si este tiene algún permiso que
  * quien emite no, solo ADMIN emite (ADR-113). De quien emite cuentan los que hoy operan; del
  * destinatario, todos los guardados, porque vuelven a operar con él. Se leen después del
- * `wallet-member` de quien emite, para que una revocación en vuelo termine primero.
+ * `wallet-member` de quien emite, para que una revocación en vuelo termine primero; ese candado va
+ * siempre después de `lockAccessGrantsOf`.
  */
 async function assertNoPrivilegeGain(
   ctx: CommandContext,
