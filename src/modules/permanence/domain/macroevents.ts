@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { getEventRef, isMacroeventSlug } from "@/modules/events";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
@@ -55,6 +55,15 @@ export function prepareMacroeventGroupAs(
   return runCommand(actor, (ctx) => prepareMacroeventGroup(ctx, eventId, termId, kind));
 }
 
+/** El grupo de un macroevento, mientras su semestre siga abierto. */
+export async function requireOpenMacroeventGroup(tx: Tx, groupId: string) {
+  const [group] = await tx.select().from(workGroup).where(eq(workGroup.id, groupId));
+  if (!group?.eventId || !isMacroeventGroup(group.kind)) throw new DomainError(t("T-2353"));
+  const term = await getTerm(group.termId);
+  if (!term || term.permanenceClosedAt) throw new DomainError(t("T-834"));
+  return { ...group, eventId: group.eventId };
+}
+
 export function configureMacroeventGroupAs(
   actor: Actor,
   groupId: string,
@@ -65,14 +74,10 @@ export function configureMacroeventGroupAs(
   },
 ) {
   return runCommand(actor, async (ctx) => {
-    const [group] = await ctx.tx.select().from(workGroup).where(eq(workGroup.id, groupId));
-    if (!group?.eventId || !isMacroeventGroup(group.kind)) throw new DomainError(t("T-2353"));
-    const term = await getTerm(group.termId);
-    if (!term || term.permanenceClosedAt) throw new DomainError(t("T-834"));
+    const group = await requireOpenMacroeventGroup(ctx.tx, groupId);
     await updateGroup(ctx, groupId, {
       ...group,
       code: group.code ?? undefined,
-      eventId: group.eventId,
       leaderPersonId: input.leaderPersonId,
       editionId: input.editionId,
     });

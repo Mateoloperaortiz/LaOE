@@ -5,14 +5,14 @@ import { shortAdvisoryLock } from "@/db/locks";
 import { requireRow } from "@/db/rows";
 import { type Actor, runCommand, type Tx } from "@/db/tx";
 import { getEventRef, isMacroeventSlug, listMacroevents } from "@/modules/events";
-import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
 import { workGroup, workGroupMembership } from "../schema";
 import { evaluate, loadEvaluationContext } from "./evaluations";
 import { addMembers, loadAddMembersContext } from "./groups";
-import { isMacroeventGroup, MACROEVENT_GROUP_KINDS } from "./params";
+import { requireOpenMacroeventGroup } from "./macroevents";
+import { MACROEVENT_GROUP_KINDS } from "./params";
 import type { Evaluation } from "./permanence-types";
 import { requestRecompute } from "./recompute";
 import { macroeventAreas, TEAM_AREA_CODES, teamAreaLabel } from "./team-areas";
@@ -29,12 +29,7 @@ export const teamMemberInputSchema = z.object({
 
 /** El término del equipo, si el grupo es de un macroevento, el término sigue abierto y las áreas son suyas. */
 async function requireOpenTeam(tx: Tx, groupId: string, areas: string[]): Promise<string> {
-  const [group] = await tx.select().from(workGroup).where(eq(workGroup.id, groupId));
-  if (!group?.eventId || !isMacroeventGroup(group.kind)) {
-    throw new DomainError(t("T-2353"));
-  }
-  const term = await getTerm(group.termId);
-  if (!term || term.permanenceClosedAt) throw new DomainError(t("T-834"));
+  const group = await requireOpenMacroeventGroup(tx, groupId);
   const event = await getEventRef(group.eventId, tx);
   if (!event || !isMacroeventSlug(event.slug)) throw new DomainError(t("T-2384"));
   const known = macroeventAreas(event.slug);
