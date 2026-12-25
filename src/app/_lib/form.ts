@@ -1,20 +1,16 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { formRaw } from "@/shared/lib/form-data";
 import { isRecordId } from "@/shared/lib/record-id";
 
 // Lectura de FormData en las server actions (ADR-082).
 
 /** Campo de texto recortado; ausente o archivo cuenta como vacío. */
 export function formText(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value.trim() : "";
+  return formRaw(formData, name).trim();
 }
 
-/** Campo tal como llegó, sin recortar: contraseñas y cualquier valor donde un espacio es parte del dato. */
-export function formRaw(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
+export { formRaw };
 
 /** Campo recortado, o `undefined` si quedó vacío: para opcionales que Zod no debe ver como `""`. */
 export function formOptional(formData: FormData, name: string): string | undefined {

@@ -5,8 +5,9 @@ import type { FormField } from "@/modules/forms";
 import { answersFromFormData } from "@/modules/forms/components/answers";
 import { FormFields } from "@/modules/forms/components/FormFields";
 import { t, tList } from "@/shared/copy/client";
+import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { submitAction } from "./actions";
 import { initialSubmitState, type SubmitState } from "./state";
 
@@ -86,9 +87,9 @@ export function FormularioPublico(props: FormularioPublicoProps) {
       errors: {},
       message,
       values: {
-        firstName: submittedText(payload, "firstName"),
-        lastName: submittedText(payload, "lastName"),
-        email: submittedText(payload, "email"),
+        firstName: formRaw(payload, "firstName"),
+        lastName: formRaw(payload, "lastName"),
+        email: formRaw(payload, "email"),
         ...answersFromFormData(payload, props.fields),
       },
     }),

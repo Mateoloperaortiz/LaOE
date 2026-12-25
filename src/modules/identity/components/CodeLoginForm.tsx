@@ -1,8 +1,8 @@
 "use client";
 
+import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
-
-import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type CodeLoginState, codeLoginAction } from "../actions";
 import { CodeField, EmailField } from "./SignInFields";
 
@@ -30,7 +30,7 @@ export function CodeLoginForm({ initialState, labels }: Props) {
     initialState,
     ({ previous, payload, message }) =>
       previous.step === "email"
-        ? { ...previous, email: submittedText(payload, "email"), fieldError: message }
+        ? { ...previous, email: formRaw(payload, "email"), fieldError: message }
         : { ...previous, error: message },
   );
 

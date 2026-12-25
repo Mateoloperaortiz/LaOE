@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { submittedText } from "@/shared/ui/use-guarded-action-state";
 import { SheetErrors, SheetField, SheetHelp, useSheetAction } from "./SheetFields";
 
 // Cargar el personal de una jornada desde la hoja del GAP (ADR-101): se pega, se revisa y se guarda.
@@ -201,7 +201,7 @@ export function ImportarPersonal({ competitionId, action, labels }: Props) {
     IMPORT_STAFF_IDLE,
     // Sin respuesta no hay vista previa que valga: se vuelve a pedir con la hoja que quedó escrita.
     (payload) => ({
-      day: submittedText(payload, "day") === "2" ? ("2" as const) : ("1" as const),
+      day: formRaw(payload, "day") === "2" ? ("2" as const) : ("1" as const),
       notice: null,
       fingerprint: null,
       preview: null,

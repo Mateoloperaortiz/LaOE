@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { formRaw } from "@/shared/lib/form-data";
 
 // Contratos del admin kit (ADR-017). Un módulo declara su recurso; el kit lo lista, edita y exporta.
 // El kit no conoce a los módulos: recibe estas definiciones por parámetro.
@@ -217,9 +218,7 @@ export function formDataToInput(
         .filter((item): item is string => typeof item === "string" && item.trim() !== "");
       continue;
     }
-    const raw = formData.get(field.name);
-    const value = typeof raw === "string" ? raw.trim() : "";
-    input[field.name] = value === "" ? undefined : value;
+    input[field.name] = formRaw(formData, field.name).trim() || undefined;
   }
   return input;
 }
@@ -237,8 +236,7 @@ export function formDataToValues(
         .join(MULTI_SEPARATOR);
       continue;
     }
-    const raw = formData.get(field.name);
-    values[field.name] = typeof raw === "string" ? raw : "";
+    values[field.name] = formRaw(formData, field.name);
   }
   return values;
 }
