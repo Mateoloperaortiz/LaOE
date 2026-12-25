@@ -42,7 +42,13 @@ export class ApiError extends Error {
 }
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : t("T-033");
-type Options = { method?: "GET" | "POST" | "DELETE"; body?: unknown; signal?: AbortSignal };
+type Options = {
+  method?: "GET" | "POST" | "DELETE";
+  body?: unknown;
+  signal?: AbortSignal;
+  /** Solo el ingreso: guarda la sesión que responde la casa, en el equipo o solo en memoria. */
+  remember?: boolean;
+};
 const jsonRoutes = ["/api/media/presign", "/api/media/confirm", "/api/retos/evidencia/presign"];
 
 /** El error de la casa; si la sesión enviada ya no vale, la olvida y avisa. */
@@ -65,11 +71,9 @@ async function keepSession(res: Response, remember: boolean) {
 }
 const failureText = { GET: "T-033", POST: "T-3252", DELETE: "T-3263" } as const;
 
-/** `remember` solo lo pasa el ingreso: guarda la sesión que responde la casa, en el equipo o no. */
 export async function request<T>(
   path: string,
-  { method = "GET", body, signal }: Options = {},
-  remember?: boolean,
+  { method = "GET", body, signal, remember }: Options = {},
 ): Promise<T> {
   if (!localRoute(path) || !(path.startsWith("/api/mobile/") || jsonRoutes.includes(path)))
     throw new Error(t("T-032"));
@@ -150,22 +154,19 @@ export function login(
   secret: string,
   remember: boolean,
 ) {
-  return request(
-    "/api/mobile/session",
-    {
-      method: "POST",
-      body: {
-        method,
-        email,
-        ...(method === "password"
-          ? { password: secret, remember }
-          : method === "code"
-            ? { code: secret, remember }
-            : {}),
-      },
+  return request("/api/mobile/session", {
+    method: "POST",
+    body: {
+      method,
+      email,
+      ...(method === "password"
+        ? { password: secret, remember }
+        : method === "code"
+          ? { code: secret, remember }
+          : {}),
     },
-    method === "requestCode" ? undefined : remember,
-  );
+    remember: method === "requestCode" ? undefined : remember,
+  });
 }
 export type Grant = { kind: "ACTIVATION" | "RECOVERY"; name: string };
 export function inspectGrant(token: string, signal: AbortSignal) {
@@ -176,11 +177,11 @@ export function inspectGrant(token: string, signal: AbortSignal) {
   });
 }
 export function activateGrant(token: string, password: string, confirmation: string) {
-  return request(
-    "/api/mobile/activation",
-    { method: "POST", body: { method: "activate", token, password, confirmation } },
-    true,
-  );
+  return request("/api/mobile/activation", {
+    method: "POST",
+    body: { method: "activate", token, password, confirmation },
+    remember: true,
+  });
 }
 export type Member = {
   personId: string;

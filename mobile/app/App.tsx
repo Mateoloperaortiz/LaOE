@@ -16,6 +16,7 @@ import {
   request,
 } from "./src/api";
 import { t } from "./src/copy";
+import { LoadError } from "./src/LoadError";
 import { Login } from "./src/Login";
 import { useLoanReminderSession } from "./src/logistics/loanReminders";
 import { MemberApp } from "./src/MemberApp";
@@ -23,7 +24,7 @@ import { useNativePush } from "./src/Push";
 import { verifiedDestination } from "./src/routes";
 import { useSportsSession } from "./src/sports/feed";
 import { isTabletDevice } from "./src/tabletDevice";
-import { Background, Button, ErrorText, ThemeOverride, useColors } from "./src/theme";
+import { Background, ThemeOverride, useColors } from "./src/theme";
 
 function House({ toggleTheme }: { toggleTheme: () => void }) {
   const [member, setMember] = useState<Member | null>(null);
@@ -124,12 +125,7 @@ function Opening({
   retry: () => void;
 }) {
   const c = useColors();
-  const failure = (
-    <>
-      <ErrorText text={error} />
-      <Button onPress={retry} label={t("T-245")} />
-    </>
-  );
+  const failure = <LoadError error={error} retry={retry} />;
   if (isTabletDevice)
     return (
       <AccessLayout title={t(busy ? "T-3020" : "T-040")}>

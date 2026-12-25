@@ -46,8 +46,8 @@ export function ScreenView({
     () => screenFrame(path, { sidePane, viewportWidth, width, height, fontScale }),
     [path, sidePane, viewportWidth, width, height, fontScale],
   );
-  const source = useScreen({ path, source: frame.source, focused, open, refreshRef });
-  const { screen, loading, refresh } = source;
+  const loaded = useScreen({ path, requestPath: frame.requestPath, focused, open, refreshRef });
+  const { screen, loading, refresh } = loaded;
   const layout = useMemo(() => screenLayout(frame, screen), [frame, screen]);
   const lines = useMemo(() => screenLines(layout, screen), [layout, screen]);
   const scroll = useLineScroll(lines, focused);
@@ -60,7 +60,7 @@ export function ScreenView({
     refresh,
     scroll,
   });
-  const { form, photo, busy, activate, pressRow } = actions;
+  const { form, photo } = actions;
   const { desktop, album, sidebar } = layout;
 
   const [visibleSection, onSectionsVisible] = useVisibleSection(sidebar);
@@ -68,15 +68,10 @@ export function ScreenView({
   const pageHeading = layout.workspace && screen && (
     <TabletPageHeading
       screen={screen}
-      tools={layout.tools}
-      sections={layout.anchors}
-      selected={visibleSection}
-      sidebar={sidebar}
+      layout={layout}
+      actions={actions}
       path={path}
-      busy={!!busy}
-      pressRow={pressRow}
-      jump={(id) => void activate("#" + id)}
-      open={activate}
+      selected={visibleSection}
     />
   );
   return (
@@ -86,13 +81,8 @@ export function ScreenView({
           screen={screen}
           initialActivity={new URLSearchParams(path.split("?")[1]).get("actividad")}
           focused={focused}
-          open={activate}
-          onRowPress={pressRow}
-          busy={busy}
-          loading={loading}
-          refresh={refresh}
-          error={source.error}
-          actionError={form ? null : actions.error}
+          loaded={loaded}
+          actions={actions}
         />
       ) : (
         <View
@@ -128,13 +118,7 @@ export function ScreenView({
             }
             contentContainerStyle={listStyle(layout)}
             ListHeaderComponent={
-              <ScreenHeader
-                path={path}
-                layout={layout}
-                source={source}
-                focused={focused}
-                actions={actions}
-              >
+              <ScreenHeader layout={layout} loaded={loaded} focused={focused} actions={actions}>
                 {!sidebar && pageHeading}
               </ScreenHeader>
             }
@@ -167,7 +151,7 @@ export function ScreenView({
         <CommandForm
           command={form}
           context={screen?.title}
-          busy={!!busy}
+          busy={!!actions.busy}
           error={actions.error}
           onClose={actions.closeForm}
           onSubmit={(values) => actions.execute(form, values)}
