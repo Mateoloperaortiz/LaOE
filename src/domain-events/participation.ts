@@ -153,66 +153,54 @@ export const boosterGranted = defineEvent(
 
 // Juegos.
 
+/** Lo que cuenta toda jugada que paga: de quién es, de qué término y día, y cuántos puntos dio. */
+const dayPlay = { personId: id, termId: id, day: z.string(), points: z.number().int() };
+
 export const wordleCompleted = defineEvent(
   "wordle.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     gameId: id,
-    day: z.string(),
     attempts: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
 export const game2048Completed = defineEvent(
   "game2048.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     runId: id,
-    day: z.string(),
     score: z.number().int(),
     maxTile: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
 export const sudokuCompleted = defineEvent(
   "sudoku.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     runId: id,
-    day: z.string(),
     difficulty: z.string(),
     assisted: z.boolean(),
-    points: z.number().int(),
   }),
 );
 
 export const panalCompleted = defineEvent(
   "panal.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     gameId: id,
-    day: z.string(),
     score: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
 export const panalCheckpointReached = defineEvent(
   "panal.checkpoint-reached",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     gameId: id,
-    day: z.string(),
     checkpoint: z.number().int().min(1).max(2),
     words: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
