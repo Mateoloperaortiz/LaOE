@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { t } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
@@ -66,46 +67,42 @@ export function SheetField({
 const MAX_SHOWN = 20;
 
 /** Los primeros problemas de una hoja pegada y cuántos más hay. */
-export function Issues({ items, more }: { items: string[]; more: string }) {
+export function Issues({ items }: { items: string[] }) {
   return (
     <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
       {items.slice(0, MAX_SHOWN).map((item) => (
         <li key={item}>{item}</li>
       ))}
       {items.length > MAX_SHOWN ? (
-        <li className="list-none">{more.replace("{n}", String(items.length - MAX_SHOWN))}</li>
+        <li className="list-none">{t("T-2922", { n: items.length - MAX_SHOWN })}</li>
       ) : null}
     </ul>
   );
 }
 
 /** Lo que impide guardar la hoja, si hay algo. */
-export function SheetErrors({
-  errors,
-  labels,
-}: {
-  errors: string[];
-  labels: { blocked: string; more: string };
-}) {
+export function SheetErrors({ errors }: { errors: string[] }) {
   if (errors.length === 0) return null;
   return (
     <div role="alert" className="flex flex-col gap-2 text-oe-orange">
-      <p className="font-semibold">{labels.blocked}</p>
-      <Issues items={errors} more={labels.more} />
+      <p className="font-semibold">{t("T-2924")}</p>
+      <Issues items={errors} />
     </div>
   );
 }
 
 export function SheetSubmit({
   pending,
-  labels,
+  label,
+  pendingLabel = t("T-3020"),
 }: {
   pending: boolean;
-  labels: { submit: string; pending: string };
+  label: string;
+  pendingLabel?: string;
 }) {
   return (
     <button type="submit" className="boton-primario min-h-11 self-start" disabled={pending}>
-      {pending ? labels.pending : labels.submit}
+      {pending ? pendingLabel : label}
     </button>
   );
 }

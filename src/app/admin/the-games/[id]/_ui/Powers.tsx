@@ -258,9 +258,6 @@ export function Powers({ context, board }: { context: PanelContext; board: Power
             help: t("T-3065"),
             sheet: t("T-3066"),
             submit: t("T-3067"),
-            pending: t("T-3020"),
-            blocked: t("T-2924"),
-            more: t("T-2922"),
           }}
         />
         {totals.grants > 0 ? <Distribution context={context} teams={board.teams} /> : null}

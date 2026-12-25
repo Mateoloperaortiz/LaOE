@@ -1,6 +1,7 @@
 "use client";
 
 import type { IssuedCode } from "@/modules/competition";
+import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
@@ -14,27 +15,20 @@ type State = { codes: IssuedCode[]; error: string | null };
 type Props = {
   competitionId: string;
   action: (state: State, form: FormData) => Promise<State>;
-  labels: {
-    missing: string;
-    all: string;
-    warning: string;
-    card: string; // con {n} y {nombre}
-    print: string;
-    pending: string;
-    /** Dónde apuesta el capitán con este código (ADR-096), impreso en cada tarjeta. */
-    hub?: string;
-  };
+  /** Dónde apuesta el capitán con este código (ADR-096), impreso en cada tarjeta. */
+  hub?: string | undefined;
 };
 
-export function TeamCodeCards({ competitionId, action, labels }: Props) {
+export function TeamCodeCards({ competitionId, action, hub }: Props) {
   const [state, submit, pending] = useGuardedActionState(
     action,
     { codes: [], error: null },
     ({ previous, message }) => ({ ...previous, error: message }),
   );
+  const [issueMissing, issueAll] = tList("T-2818");
   return (
     <div className="flex flex-col gap-4">
-      <p className="max-w-prose text-sm text-tinta-suave">{labels.warning}</p>
+      <p className="max-w-prose text-sm text-tinta-suave">{t("T-2819")}</p>
       <ActionForm action={submit} className="flex flex-wrap gap-3 print:hidden">
         <input type="hidden" name="competitionId" value={competitionId} />
         <button
@@ -44,7 +38,7 @@ export function TeamCodeCards({ competitionId, action, labels }: Props) {
           value="missing"
           disabled={pending}
         >
-          {pending ? labels.pending : labels.missing}
+          {pending ? t("T-1501") : issueMissing}
         </button>
         <button
           type="submit"
@@ -53,7 +47,7 @@ export function TeamCodeCards({ competitionId, action, labels }: Props) {
           value="all"
           disabled={pending}
         >
-          {labels.all}
+          {issueAll}
         </button>
       </ActionForm>
       <ErrorNotice look="small">{state.error}</ErrorNotice>
@@ -64,7 +58,7 @@ export function TeamCodeCards({ competitionId, action, labels }: Props) {
             className="boton-primario self-start print:hidden"
             onClick={() => window.print()}
           >
-            {labels.print}
+            {t("T-2821")}
           </button>
           <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 print:grid-cols-2">
             {state.codes.map((item) => (
@@ -73,10 +67,10 @@ export function TeamCodeCards({ competitionId, action, labels }: Props) {
                 className="flex break-inside-avoid flex-col gap-2 rounded-xl border-2 border-dashed border-borde p-4"
               >
                 <span className="text-sm font-semibold">
-                  {labels.card.replace("{n}", String(item.number)).replace("{nombre}", item.name)}
+                  {t("T-2820", { n: item.number, nombre: item.name })}
                 </span>
                 <span className="font-mono text-2xl tracking-widest">{item.code}</span>
-                {labels.hub ? <span className="text-sm">{labels.hub}</span> : null}
+                {hub ? <span className="text-sm">{hub}</span> : null}
               </li>
             ))}
           </ul>

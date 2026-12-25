@@ -210,23 +210,7 @@ export function Staff({
   return (
     <Section title={tList("T-2805")[3]}>
       {canImport ? (
-        <ImportStaff
-          competitionId={context.competitionId}
-          action={importStaffAction}
-          labels={{
-            title: t("T-3124"),
-            help: t("T-3125"),
-            sheet: t("T-3126"),
-            day: t("T-3127"),
-            days: tList("T-3048"),
-            review: t("T-3128"),
-            pending: t("T-3020"),
-            blocked: t("T-2924"),
-            more: t("T-2922"),
-            partial: t("T-3132"),
-            removals: t("T-3134"),
-          }}
-        />
+        <ImportStaff competitionId={context.competitionId} action={importStaffAction} />
       ) : null}
       {staff.length === 0 && support.length === 0 ? (
         <p className="text-tinta-suave">{t("T-2887")}</p>

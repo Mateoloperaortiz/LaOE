@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { t, tList } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { SheetErrors, SheetField, SheetHelp, useSheetAction } from "./SheetFields";
@@ -48,21 +49,6 @@ const IMPORT_STAFF_IDLE: ImportStaffState = {
 type Props = {
   competitionId: string;
   action: (state: ImportStaffState, form: FormData) => Promise<ImportStaffState>;
-  labels: {
-    title: string;
-    help: string;
-    sheet: string;
-    day: string;
-    /** Jueves y viernes. */
-    days: string[];
-    review: string;
-    pending: string;
-    blocked: string;
-    /** Con {n}. */
-    more: string;
-    partial: string;
-    removals: string;
-  };
 };
 
 function PreviewList({ title, items }: { title: string; items: string[] }) {
@@ -79,7 +65,7 @@ function PreviewList({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function Preview({ preview, labels }: { preview: StaffPreviewState; labels: Props["labels"] }) {
+function Preview({ preview }: { preview: StaffPreviewState }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="font-semibold">{preview.summary}</p>
@@ -91,8 +77,8 @@ function Preview({ preview, labels }: { preview: StaffPreviewState; labels: Prop
           ))}
         </ul>
       ) : null}
-      <PreviewList title={labels.partial} items={preview.partial} />
-      <PreviewList title={labels.removals} items={preview.removals} />
+      <PreviewList title={t("T-3132")} items={preview.partial} />
+      <PreviewList title={t("T-3134")} items={preview.removals} />
       <ol className="m-0 flex list-none flex-col divide-y divide-borde p-0 text-sm">
         {preview.bases.map((base) => (
           <li key={base.name} className="flex flex-col gap-1 py-2">
@@ -122,13 +108,11 @@ function StaffForm({
   state,
   submit,
   pending,
-  labels,
 }: {
   competitionId: string;
   state: ImportStaffState;
   submit: (form: FormData) => void;
   pending: boolean;
-  labels: Props["labels"];
 }) {
   // Lo revisado vale solo para lo que se pegó y la jornada elegida: si cambian, se revisa otra vez.
   const [dirty, setDirty] = useState(false);
@@ -137,9 +121,9 @@ function StaffForm({
     <ActionForm action={submit} className="mt-3 flex flex-col gap-3">
       <input type="hidden" name="competitionId" value={competitionId} />
       <input type="hidden" name="fingerprint" value={dirty ? "" : (state.fingerprint ?? "")} />
-      <SheetHelp id="personal">{labels.help}</SheetHelp>
+      <SheetHelp id="personal">{t("T-3125")}</SheetHelp>
       <label htmlFor="personal-jornada" className="flex max-w-xs flex-col gap-1">
-        <span className="font-semibold">{labels.day}</span>
+        <span className="font-semibold">{t("T-3127")}</span>
         <select
           id="personal-jornada"
           name="day"
@@ -147,7 +131,7 @@ function StaffForm({
           onChange={() => setDirty(true)}
           className={adminFieldClass}
         >
-          {labels.days.map((label, index) => (
+          {tList("T-3048").map((label, index) => (
             <option key={label} value={String(index + 1)}>
               {label}
             </option>
@@ -156,19 +140,19 @@ function StaffForm({
       </label>
       <SheetField
         id="personal"
-        label={labels.sheet}
+        label={t("T-3126")}
         rows={10}
         autoComplete="off"
         defaultValue={state.text}
         onChange={() => setDirty(true)}
       />
-      <SheetErrors errors={state.errors} labels={labels} />
+      <SheetErrors errors={state.errors} />
       {state.notice && !dirty ? (
         <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
           {state.notice}
         </output>
       ) : null}
-      {preview ? <Preview preview={preview} labels={labels} /> : null}
+      {preview ? <Preview preview={preview} /> : null}
       <div className="flex flex-wrap gap-3">
         <button
           type="submit"
@@ -177,7 +161,7 @@ function StaffForm({
           className={`${preview?.canSave ? "boton-secundario" : "boton-primario"} min-h-11`}
           disabled={pending}
         >
-          {pending ? labels.pending : labels.review}
+          {pending ? t("T-3020") : t("T-3128")}
         </button>
         {preview?.canSave ? (
           <button
@@ -195,7 +179,7 @@ function StaffForm({
   );
 }
 
-export function ImportStaff({ competitionId, action, labels }: Props) {
+export function ImportStaff({ competitionId, action }: Props) {
   const [state, submit, pending] = useSheetAction(
     action,
     IMPORT_STAFF_IDLE,
@@ -209,14 +193,13 @@ export function ImportStaff({ competitionId, action, labels }: Props) {
   );
   return (
     <details className="rounded-xl border border-borde p-4" open={state.attempt > 0}>
-      <summary className="cursor-pointer font-semibold">{labels.title}</summary>
+      <summary className="cursor-pointer font-semibold">{t("T-3124")}</summary>
       <StaffForm
         key={state.attempt}
         competitionId={competitionId}
         state={state}
         submit={submit}
         pending={pending}
-        labels={labels}
       />
     </details>
   );

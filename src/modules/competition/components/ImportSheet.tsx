@@ -24,10 +24,6 @@ type Props = {
     help: string;
     sheet: string;
     submit: string;
-    pending: string;
-    blocked: string;
-    /** Con {n}. */
-    more: string;
   };
   open?: boolean;
 };
@@ -41,8 +37,8 @@ export function ImportSheet({ id, competitionId, action, labels, open = false }:
         <input type="hidden" name="competitionId" value={competitionId} />
         <SheetHelp id={id}>{labels.help}</SheetHelp>
         <SheetField id={id} label={labels.sheet} autoComplete="off" defaultValue={state.text} />
-        <SheetErrors errors={state.errors} labels={labels} />
-        <SheetSubmit pending={pending} labels={labels} />
+        <SheetErrors errors={state.errors} />
+        <SheetSubmit pending={pending} label={labels.submit} />
       </ActionForm>
     </details>
   );

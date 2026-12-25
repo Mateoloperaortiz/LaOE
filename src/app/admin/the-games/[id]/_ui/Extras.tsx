@@ -192,15 +192,6 @@ function JuryBlock({
           competitionId={context.competitionId}
           extraId={extra.id}
           action={importJuryAction}
-          labels={{
-            help: t("T-3164"),
-            judge: t("T-3165"),
-            sheet: t("T-3166"),
-            submit: t("T-3167"),
-            pending: t("T-3020"),
-            blocked: t("T-2924"),
-            more: t("T-2922"),
-          }}
         />
         {jury ? (
           <>
