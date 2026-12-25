@@ -240,6 +240,21 @@ export function formDataToValues(
   return values;
 }
 
+/** Escribe el valor guardado de un campo; el de un multiselect va una vez por opción. */
+function setStoredValue(
+  data: FormData,
+  { name, type }: FieldDefinition,
+  storedValues: Record<string, string>,
+): void {
+  const value = storedValues[name] ?? "";
+  data.delete(name);
+  if (type !== "multiselect") {
+    data.set(name, value);
+  } else if (value) {
+    for (const selected of value.split(MULTI_SEPARATOR)) data.append(name, selected);
+  }
+}
+
 /** Los campos inmutables conservan el valor del servidor, aunque el cliente los omita o cambie. */
 export function withLockedFormValues(
   formData: FormData,
@@ -249,16 +264,7 @@ export function withLockedFormValues(
   const result = new FormData();
   for (const [key, value] of formData) result.append(key, value);
   for (const field of fields) {
-    if (!field.lockedOnEdit) continue;
-    result.delete(field.name);
-    const value = storedValues[field.name] ?? "";
-    if (field.type === "multiselect") {
-      for (const selected of value ? value.split(MULTI_SEPARATOR) : []) {
-        result.append(field.name, selected);
-      }
-    } else {
-      result.set(field.name, value);
-    }
+    if (field.lockedOnEdit) setStoredValue(result, field, storedValues);
   }
   return result;
 }
@@ -289,15 +295,11 @@ export function storedFormData(
 ): FormData {
   const data = new FormData();
   for (const field of fields) {
-    const value = storedValues[field.name] ?? "";
-    if (field.type === "multiselect") {
-      for (const selected of value ? value.split(MULTI_SEPARATOR) : []) {
-        data.append(field.name, selected);
-      }
-    } else if (field.type === "checkbox") {
+    if (field.type === "checkbox") {
+      const value = storedValues[field.name];
       if (value === "true" || value === "on") data.set(field.name, "on");
     } else {
-      data.set(field.name, value);
+      setStoredValue(data, field, storedValues);
     }
   }
   return data;
