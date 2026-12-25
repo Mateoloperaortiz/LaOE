@@ -15,8 +15,16 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/modules/people", async () => {
-  const { canParticipate } = await import("@/modules/people/domain/access-pure");
-  return { canParticipate, getMembershipRef: state.membership, lockMembershipCycle: state.lock };
+  const { belongsToday, canParticipate, participatesToday } = await import(
+    "@/modules/people/domain/access-pure"
+  );
+  return {
+    belongsToday,
+    canParticipate,
+    participatesToday,
+    getMembershipRef: state.membership,
+    lockMembershipCycle: state.lock,
+  };
 });
 vi.mock("@/db/client", () => ({ getDb: () => state.db }));
 vi.mock("@/db/tx", () => ({

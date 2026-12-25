@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { getDb } from "@/db/client";
 import { getEnv } from "@/env";
 import { getOrCreateCarnetCredential } from "@/modules/identity";
-import { canParticipate, getWalletMemberState, lockMembershipCycle } from "@/modules/people";
+import { getWalletMemberState, lockMembershipCycle, participatesToday } from "@/modules/people";
 import { isApplePassConfigured, signPass } from "@/shared/adapters/apple-pass";
 import { WalletError } from "@/shared/adapters/wallet-error";
 import { loadCarnetData } from "./carnet-data";
@@ -58,12 +58,7 @@ export async function buildApplePass(personId: string): Promise<Buffer> {
   await getDb().transaction(async (tx) => {
     await lockMembershipCycle(tx, personId);
     const state = await getWalletMemberState(tx, personId);
-    if (
-      !state ||
-      state.anonymizedAt ||
-      !canParticipate(state.status) ||
-      state.walletEpoch !== data.walletEpoch
-    ) {
+    if (!participatesToday(state) || state.walletEpoch !== data.walletEpoch) {
       throw issueError("CHANGED_DURING_ISSUE", "La membresía cambió durante la emisión");
     }
     const current = await loadCarnetData(personId, tx);

@@ -1,10 +1,12 @@
 // API pública del módulo people.
 
 export {
+  belongsToday,
   canParticipate,
   MEMBERSHIP_STATUSES,
   type MembershipStatus,
   membershipStatusLabel,
+  participatesToday,
   SIGN_IN_STATUSES,
   type SignInAccess,
   signInAccess,

@@ -2,6 +2,7 @@ import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { getCarnetCredential } from "@/modules/identity";
 import {
+  belongsToday,
   committeeRolesLabel,
   getCurrentMembership,
   getMembershipRef,
@@ -21,13 +22,7 @@ export async function loadCarnetData(
 ): Promise<CarnetData> {
   const state = await getWalletMemberState(exec, personId);
   const credential = await getCarnetCredential(personId, exec);
-  if (
-    !state ||
-    state.anonymizedAt ||
-    state.status === "INACTIVE" ||
-    !credential ||
-    credential.walletEpoch !== state.walletEpoch
-  ) {
+  if (!belongsToday(state) || !credential || credential.walletEpoch !== state.walletEpoch) {
     throw new DomainError(t("T-1207"));
   }
   const person = await getPersonRecord(personId, exec);

@@ -6,7 +6,7 @@ import { eventOf } from "@/domain-events/define";
 import { walletSync } from "@/domain-events/wallet";
 import { getEnv } from "@/env";
 import { getCarnetCredential, getOrCreateCarnetCredential } from "@/modules/identity";
-import { canParticipate, getWalletMemberState, type MembershipStatus } from "@/modules/people";
+import { belongsToday, getWalletMemberState, participatesToday } from "@/modules/people";
 import type { GoogleTransport } from "@/shared/adapters/google-auth";
 import {
   googleWalletRequest,
@@ -127,35 +127,28 @@ async function erasePass(tx: Tx, pass: GooglePass, classId: string): Promise<voi
   await tx.delete(walletPass).where(eq(walletPass.id, pass.id));
 }
 
-type StatusRule = (status: MembershipStatus) => boolean;
-
-/** Refrescar conserva el pase en ON_LEAVE, aunque emitir no lo admita ni el anfitrión su check-in. */
-const keepsPass: StatusRule = (status) => status !== "INACTIVE";
-
 /** Si lo que se mandó a Google sigue siendo lo que dice la base. */
 async function isCurrentSnapshot(
   tx: Tx,
   data: CarnetData,
-  statusAllowed: StatusRule,
+  keepsPass: typeof belongsToday,
 ): Promise<boolean> {
   const member = await getWalletMemberState(tx, data.personId);
   const credential = await getCarnetCredential(data.personId, tx);
-  return Boolean(
-    member &&
-      !member.anonymizedAt &&
-      statusAllowed(member.status) &&
-      member.walletEpoch === data.walletEpoch &&
-      credential?.walletEpoch === data.walletEpoch &&
-      credential.revision === data.revision,
+  return (
+    keepsPass(member) &&
+    member.walletEpoch === data.walletEpoch &&
+    credential?.walletEpoch === data.walletEpoch &&
+    credential.revision === data.revision
   );
 }
 
 async function resyncIfChanged(
   tx: Tx,
   data: CarnetData,
-  statusAllowed: StatusRule,
+  keepsPass: typeof belongsToday,
 ): Promise<boolean> {
-  const current = await isCurrentSnapshot(tx, data, statusAllowed);
+  const current = await isCurrentSnapshot(tx, data, keepsPass);
   if (!current) {
     await enqueueEvent(tx, eventOf(walletSync, { personId: data.personId }));
   }
@@ -182,7 +175,7 @@ export async function issueGoogleSaveUrl(personId: string): Promise<string> {
   const url = await getDb().transaction(async (tx) => {
     await lockGoogle(tx, personId);
     const data = await loadCarnetData(personId, tx);
-    if (!(await isCurrentSnapshot(tx, data, canParticipate))) return null;
+    if (!(await isCurrentSnapshot(tx, data, participatesToday))) return null;
     const pass = await findGooglePass(tx, personId);
     if (!pass || pass.externalId !== ids.id) {
       // Cambiar emisor/sufijo con pases existentes requiere conservar y migrar los IDs anteriores.
@@ -195,7 +188,7 @@ export async function issueGoogleSaveUrl(personId: string): Promise<string> {
     const object = buildGoogleObject(data, { ...ids, appUrl: config.appUrl });
     await upsertRemote("genericObject", ids.id, object, "PUT");
     await recordPassIssued(tx, "GOOGLE", ids.id, data);
-    if (!(await resyncIfChanged(tx, data, canParticipate))) return null;
+    if (!(await resyncIfChanged(tx, data, participatesToday))) return null;
     const jwt = signSaveJwt(buildSaveClaims({ ...ids, ...config }));
     const saveUrl = `https://pay.google.com/gp/v/save/${jwt}`;
     if (saveUrl.length > 1800)
@@ -257,7 +250,8 @@ export async function refreshGooglePass(personId: string): Promise<void> {
         ...(pass.issuedAt ? {} : { issuedAt: now, lastIssuedAt: now }),
       })
       .where(eq(walletPass.id, pass.id));
-    await resyncIfChanged(tx, data, keepsPass);
+    // Refrescar conserva el pase en ON_LEAVE, aunque emitir no lo admita ni el anfitrión su check-in.
+    await resyncIfChanged(tx, data, belongsToday);
   });
 }
 
