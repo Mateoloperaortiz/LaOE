@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { requireAdminForAction, requireStepUpForAction } from "@/app/admin/_kit/admin-action";
+import { requireAdminForAction, requireStepUp } from "@/app/admin/_kit/admin-action";
 import { closeTermPointsAs } from "@/modules/participation";
 
 // Cierre de puntos del término (ADR-004, ADR-035): ADMIN con step-up; sin reapertura.
@@ -17,7 +17,7 @@ export async function closeTermAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
   const back = `/admin/cierre?termId=${termId}`;
   const actor = await requireAdminForAction(back);
-  requireStepUpForAction(actor, `${back}&accion=cerrar`);
+  requireStepUp(actor, `${back}&accion=cerrar`);
   try {
     await closeTermPointsAs(await actorContext(actor), termId);
   } catch (error) {

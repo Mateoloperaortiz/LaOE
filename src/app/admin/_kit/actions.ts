@@ -20,7 +20,7 @@ import {
 import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { requireAdminForAction, requireStepUpForAction } from "./admin-action";
+import { requireAdminForAction, requireStepUp } from "./admin-action";
 import { BATCH_LIMIT } from "./list-view";
 import { getResource } from "./registry";
 import { resourceFields } from "./resource-fields";
@@ -31,7 +31,7 @@ import { resourceFields } from "./resource-fields";
 /** ADMIN y, si el recurso lo pide, el paso de seguridad reciente. */
 async function requireResourceActor(resource: AnyResource, returnTo: string) {
   const actor = await requireAdminForAction(returnTo);
-  if (resource.stepUp) requireStepUpForAction(actor, returnTo);
+  if (resource.stepUp) requireStepUp(actor, returnTo);
   return actor;
 }
 

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import { closingSummary, getTermStanding } from "@/modules/participation";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { requireStepUp } from "../_kit/admin-action";
 import { PanelForm } from "../_kit/PanelForm";
 import { StatCard } from "../_kit/StatCard";
 import { StandingBoards } from "./_ui/StandingBoards";
@@ -79,9 +79,7 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
   if (!term) return <NoTerms title={t("T-644", { término: "" })} />;
   const base = `/admin/cierre?termId=${term.id}`;
   const closing = single(search.accion) === "cerrar" && !term.pointsClosedAt;
-  if (closing && !hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(`${base}&accion=cerrar`)}`);
-  }
+  if (closing) requireStepUp(actor, `${base}&accion=cerrar`);
   const [summary, standing] = await Promise.all([
     closingSummary(term.id),
     getTermStanding(term.id),
