@@ -1,4 +1,4 @@
-import { personNames } from "@/app/admin/_kit/person-names";
+import { personNames } from "@/app/_lib/person-names";
 import { noticeText } from "@/app/app/_ui/avisos";
 import { STOP_STATES, stopState } from "@/app/app/permanencia/_ui/route-stops";
 import { SEMESTER_CARDS, semesterCards } from "@/app/app/semestre/semester-cards";

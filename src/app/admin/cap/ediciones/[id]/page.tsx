@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { holdsPresidency } from "@/app/_authz/seats";
-import { personNames } from "@/app/admin/_kit/person-names";
+import { personNames } from "@/app/_lib/person-names";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
 import { Section } from "@/app/admin/_kit/Section";
 import { editionLabel, listEditionRefs } from "@/modules/events";

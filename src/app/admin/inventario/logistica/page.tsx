@@ -1,5 +1,5 @@
 import { requireInventoryAccess } from "@/app/_authz/inventory";
-import { personNames } from "@/app/admin/_kit/person-names";
+import { personNames } from "@/app/_lib/person-names";
 import { editionLabel, listEditions, listMacroevents } from "@/modules/events";
 import { type ActiveMemberRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";

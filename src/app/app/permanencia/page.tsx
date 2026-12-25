@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { personNames } from "@/app/_lib/person-names";
 import { single } from "@/app/_lib/search";
-import { personNames } from "@/app/admin/_kit/person-names";
 import { getOnboarding, listInteractions } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listCommitteesByIds, listSanctionsForPerson, sanctionStateFor } from "@/modules/people";
