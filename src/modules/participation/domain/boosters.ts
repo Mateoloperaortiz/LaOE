@@ -437,7 +437,7 @@ export async function grantBoosterManually(
   return row;
 }
 
-/** Booster que nace de una insignia, si da: idempotente por `sourceAchievementId`. */
+/** Otorga el booster de una insignia, o `null` si su familia no da; idempotente por `sourceAchievementId`. */
 export async function grantBoosterForAchievement(
   ctx: CommandContext,
   input: {

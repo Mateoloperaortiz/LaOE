@@ -30,7 +30,10 @@ export function occasionEnding(
   return null;
 }
 
-/** Cómo se nombra una ocasión ante un miembro: asamblea con su tipo, actividad por su categoría. */
+/**
+ * El tipo de una ocasión en la Operación y su CSV: asamblea con su tipo, actividad por su categoría.
+ * La agenda del miembro no dice el tipo de asamblea (`agendaItems`).
+ */
 export function occasionKindLabel(row: {
   kind: (typeof OCCASION_KINDS)[number];
   assemblyKind: (typeof ASSEMBLY_KINDS)[number] | null;
