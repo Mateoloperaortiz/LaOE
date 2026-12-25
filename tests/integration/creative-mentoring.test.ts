@@ -3,7 +3,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { creativeMentoringFor, leaveCreativeFeedbackAs, publishCreativeAs } from "@/modules/comms";
-import { creativeApproval } from "@/modules/comms/schema";
 import { listMarketingDirectors } from "@/modules/people";
 import { committeeRoleAssignment } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
@@ -79,7 +78,6 @@ it("cada dirección tiene sus tres publicaciones, las piezas sin atribución no 
   expect(
     (await creativeMentoringFor(one, now)).pieces.find((row) => row.id === first)?.notes,
   ).toHaveLength(1);
-  await getDb().delete(creativeApproval).where(eq(creativeApproval.id, fourth));
 });
 
 it("pasar de titular a codirección no reinicia las tres primeras y el CCM y Mercadeo reciben los avisos", async () => {

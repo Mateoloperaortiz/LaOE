@@ -78,6 +78,13 @@ const EXCEPTIONS: Exception[] = [
       "Son la reserva y el corte del cupo como los deja otro proceso: van directo a la base, sin pasar por `setConfig`, para que la caché de configuración de este proceso no se entere, que es lo que la prueba mira.",
   },
   {
+    path: "tests/integration/crm-forms-schema.test.ts",
+    target: "editionRegistration",
+    inserts: 1,
+    reason:
+      "Es la inscripción repetida de una persona a una edición, que la prueba espera ver rechazada por `edition_registration_unique`: el comando que inscribe la descarta sin error y no llega a escribirla.",
+  },
+  {
     path: "tests/integration/crm.test.ts",
     target: "interaction",
     inserts: 1,
