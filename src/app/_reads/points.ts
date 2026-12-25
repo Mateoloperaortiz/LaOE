@@ -4,6 +4,7 @@ import { committeeEntries } from "@/app/_reads/committee-entries";
 import {
   assemblyStatusFor,
   balanceFor,
+  challengeTakesBooster,
   getPresenceStreak,
   levelCutoffsForTerm,
   levelFor,
@@ -94,12 +95,13 @@ export async function loadPoints(
 
 /** Los boosters para un reto: solo con premio, sin participación y antes de que cierre. */
 export async function loadChallengeBoosters(personId: string, challenge: MemberChallengeDetail) {
-  const { id, state, basePoints, participation } = challenge;
-  const canBoost = (state === "OPEN" || state === "SCHEDULED") && basePoints > 0 && !participation;
+  const canBoost = challengeTakesBooster(challenge) && !challenge.participation;
   const boosters = canBoost ? await listBoostersFor(personId) : [];
   const available = boosters.filter((item) => item.state === "AVAILABLE");
   return {
     available,
-    targeted: available.find((item) => item.target?.kind === "CHALLENGE" && item.target.id === id),
+    targeted: available.find(
+      (item) => item.target?.kind === "CHALLENGE" && item.target.id === challenge.id,
+    ),
   };
 }

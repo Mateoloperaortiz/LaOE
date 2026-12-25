@@ -5,7 +5,7 @@ import { type boosterItem, reward } from "../schema";
 import { activeCampaignFor, findTargetedBooster } from "./challenge-boosts";
 import type { CheckInHookOutcome } from "./check-in-pure";
 import type { CheckInRow } from "./check-in-reads";
-import { isVoluntaryOccasion } from "./gamification-pure";
+import { occasionTakesBoost } from "./gamification-pure";
 import type { GamificationSettings } from "./member-context";
 import type { OccasionRow } from "./occasion-reads";
 import {
@@ -105,7 +105,7 @@ async function findBoost(
   settings: GamificationSettings,
 ): Promise<ReserveRewardInput | null> {
   // La bandera frena reservas nuevas; confirmar, liberar y revertir una anterior sigue válido.
-  if (!settings.enabled || !isVoluntaryOccasion(row) || row.points <= 0) {
+  if (!settings.enabled || !occasionTakesBoost(row)) {
     return null;
   }
   const target = { occasionId: row.id };

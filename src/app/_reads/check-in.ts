@@ -10,10 +10,10 @@ import {
   getOccasion,
   getOccasionByPublicId,
   isCompleteAttendance,
-  isVoluntaryOccasion,
   listBoostersFor,
   loadGamificationSettings,
   type OccasionRow,
+  occasionTakesBoost,
   type SelfCheckInEligibilityDenial,
   type SelfCheckInFacts,
   selfCheckInEligibilityDenial,
@@ -161,8 +161,8 @@ export async function resolveOccasion(publicId: string) {
 }
 
 /**
- * El selector de booster (ADR-067): solo en ocasiones voluntarias con puntos y con la gamificación
- * activa. `appliedId` es el que acaba de aplicarse, para nombrarlo en el aviso.
+ * El selector de booster (ADR-067): solo en ocasiones que lo admiten y con la gamificación activa.
+ * `appliedId` es el que acaba de aplicarse, para nombrarlo en el aviso.
  */
 async function boosterChoices(
   actor: Actor,
@@ -170,10 +170,7 @@ async function boosterChoices(
   offersForm: boolean,
   appliedId: string,
 ) {
-  const eligible =
-    isVoluntaryOccasion(occasion) &&
-    occasion.points > 0 &&
-    (await loadGamificationSettings()).enabled;
+  const eligible = occasionTakesBoost(occasion) && (await loadGamificationSettings()).enabled;
   const boosters =
     eligible && (offersForm || appliedId) ? await listBoostersFor(actor.personId) : [];
   const targetsOccasion = ({ target }: BoosterView) =>

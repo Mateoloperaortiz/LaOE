@@ -174,7 +174,12 @@ export {
 } from "./domain/gamification-commands";
 export { getGamificationLaunch, setGamificationEnabledAs } from "./domain/gamification-launch";
 export { gamificationOverview } from "./domain/gamification-metrics";
-export { dayKeyFor, gameEditionFor, isVoluntaryOccasion } from "./domain/gamification-pure";
+export {
+  challengeTakesBooster,
+  dayKeyFor,
+  gameEditionFor,
+  occasionTakesBoost,
+} from "./domain/gamification-pure";
 export { COLLECTIVE_GOAL_METRICS, listActiveGoals } from "./domain/goals";
 export { LEAGUE_TIERS } from "./domain/league-pure";
 export { myLeague } from "./domain/leagues";

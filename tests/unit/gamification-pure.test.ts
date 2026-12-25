@@ -5,15 +5,21 @@ import {
   boosterPercent,
   boosterState,
   challengeState,
+  challengeTakesBooster,
   computeReward,
   dayKeyFor,
   gradeTrivia,
   isVoluntaryOccasion,
   memberChallengeStatus,
   nextDayAt,
+  occasionTakesBoost,
   weekKeyFor,
 } from "@/modules/participation/domain/gamification-pure";
-import type { RewardBreakdown } from "@/modules/participation/gamification-types";
+import {
+  CHALLENGE_STATES,
+  type ChallengeState,
+  type RewardBreakdown,
+} from "@/modules/participation/gamification-types";
 
 const CAPS = { daily: 20, weekly: 60 };
 
@@ -251,6 +257,20 @@ describe("economía de la gamificación (ADR-067)", () => {
     expect(isVoluntaryOccasion({ kind: "ACTIVITY", category: "COMMITTEE_MEETING" })).toBe(false);
     expect(isVoluntaryOccasion({ kind: "EDITION_SESSION", category: "INDUCTION" })).toBe(false);
     expect(isVoluntaryOccasion({ kind: "ASSEMBLY", category: "OTHER" })).toBe(false);
+  });
+
+  it("admite booster un reto por abrir o abierto con puntos", () => {
+    const takes = (state: ChallengeState, basePoints = 10) =>
+      challengeTakesBooster({ state, basePoints });
+    expect(CHALLENGE_STATES.filter((state) => takes(state))).toEqual(["SCHEDULED", "OPEN"]);
+    expect(takes("OPEN", 0)).toBe(false);
+  });
+
+  it("admite booster o campaña una actividad voluntaria con puntos", () => {
+    const social = { kind: "ACTIVITY", category: "SOCIAL", points: 5 } as const;
+    expect(occasionTakesBoost(social)).toBe(true);
+    expect(occasionTakesBoost({ ...social, points: 0 })).toBe(false);
+    expect(occasionTakesBoost({ ...social, category: "INDUCTION" })).toBe(false);
   });
 
   it("vence el booster a las 23:59:59.999 del último día del término en Bogotá", () => {

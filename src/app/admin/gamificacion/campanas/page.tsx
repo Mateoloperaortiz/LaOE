@@ -3,10 +3,10 @@ import { single } from "@/app/_lib/search";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
-  isVoluntaryOccasion,
   listCampaignsAdmin,
   listChallengesAdmin,
   listOccasionsForTerm,
+  occasionTakesBoost,
 } from "@/modules/participation";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
@@ -100,7 +100,7 @@ export default async function CampaignsPage({
       <CampaignForm
         termId={term.id}
         challenges={challenges.rows.filter((row) => row.status !== "CANCELLED")}
-        occasions={occasions.filter((row) => isVoluntaryOccasion(row) && row.points > 0)}
+        occasions={occasions.filter(occasionTakesBoost)}
       />
     </div>
   );

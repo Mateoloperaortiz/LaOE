@@ -34,7 +34,8 @@ import {
   boosterExpiresAt,
   boosterState,
   challengeState,
-  isVoluntaryOccasion,
+  challengeTakesBooster,
+  occasionTakesBoost,
 } from "./gamification-pure";
 import { listChallengesForMember, type MemberChallengeCard } from "./member-challenges";
 import type { GamificationSettings, MemberContext } from "./member-context";
@@ -187,7 +188,7 @@ export async function listBoostersForTerm(
 
 // Apuntar un booster: un objetivo por booster y un booster por objetivo.
 
-/** Un reto publicado, por abrir o abierto, con puntos, de su audiencia y en el que no participa. */
+/** Un reto que admite booster, de su audiencia y en el que no participa. */
 async function assertChallengeTargetable(
   tx: Tx,
   challengeId: string,
@@ -197,9 +198,11 @@ async function assertChallengeTargetable(
 ): Promise<void> {
   const [target] = await tx.select().from(challenge).where(eq(challenge.id, challengeId)).limit(1);
   if (
-    target?.status !== "PUBLISHED" ||
-    !["SCHEDULED", "OPEN"].includes(challengeState(target, now)) ||
-    target.basePoints <= 0 ||
+    !target ||
+    !challengeTakesBooster({
+      state: challengeState(target, now),
+      basePoints: target.basePoints,
+    }) ||
     !audienceIncludes(target, member)
   ) {
     throw new DomainError(boosterErrors().notApplicable);
@@ -219,7 +222,7 @@ async function assertChallengeTargetable(
   }
 }
 
-/** Una actividad voluntaria con puntos, con el check-in sin cerrar y sin asistencia propia. */
+/** Una ocasión que admite booster, con el check-in sin cerrar y sin asistencia propia. */
 async function assertOccasionTargetable(
   tx: Tx,
   occasionId: string,
@@ -231,8 +234,7 @@ async function assertOccasionTargetable(
   if (
     !target ||
     (target.status !== "DRAFT" && target.status !== "OPEN") ||
-    !isVoluntaryOccasion(target) ||
-    target.points <= 0 ||
+    !occasionTakesBoost(target) ||
     target.checkInClosesAt <= now
   ) {
     throw new DomainError(boosterErrors().notApplicable);
@@ -362,14 +364,11 @@ export async function listBoosterTargetsForMember(
 }> {
   const cards = await listChallengesForMember(personId, termId, now);
   const challenges = cards.filter(
-    (card) =>
-      (card.state === "OPEN" || card.state === "SCHEDULED") &&
-      card.basePoints > 0 &&
-      card.status === "AVAILABLE",
+    (card) => challengeTakesBooster(card) && card.status === "AVAILABLE",
   );
   const agenda = await listMemberAgenda(termId, now, 50);
-  const voluntary = agenda.filter((row) => isVoluntaryOccasion(row) && row.points > 0);
-  const occasionIds = voluntary.map((row) => row.id);
+  const boostable = agenda.filter(occasionTakesBoost);
+  const occasionIds = boostable.map((row) => row.id);
   const checked = occasionIds.length
     ? await getDb()
         .select({ occasionId: checkIn.occasionId })
@@ -386,7 +385,7 @@ export async function listBoosterTargetsForMember(
   const used = new Set(checked.map((row) => row.occasionId));
   return {
     challenges,
-    occasions: voluntary
+    occasions: boostable
       .filter((row) => !used.has(row.id))
       .map((row) => ({
         id: row.id,
