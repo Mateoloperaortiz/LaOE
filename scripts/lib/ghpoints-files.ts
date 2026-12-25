@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { GhImportError, type GhManifest } from "./ghpoints-plan";
+import { sha256 } from "./sha256";
 
-export const sha256 = (bytes: Uint8Array | string) =>
-  createHash("sha256").update(bytes).digest("hex");
+export { sha256 };
 
 function contentTypeOf(file: string) {
   if (file.endsWith(".xlsx"))

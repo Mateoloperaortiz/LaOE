@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -37,6 +36,7 @@ import {
   normativaImportIntent,
   normativaManifestSchema,
 } from "./lib/normativa-import";
+import { sha256 } from "./lib/sha256";
 
 // El manifiesto, los PDF y los JSON revisados permanecen fuera del repositorio (ADR-034).
 // No carga.env automáticamente: el operador elige el entorno y sus variables explícitamente.
@@ -76,10 +76,6 @@ interface PlannedDocument {
   intent: ReturnType<typeof normativaImportIntent>;
 }
 
-function hash(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
 async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
   const info = await stat(path);
   if (!info.isFile() || info.size > maxBytes) {
@@ -89,6 +85,76 @@ async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
   if (bytes.length > maxBytes)
     throw new NormativaImportError("Un archivo supera el tamaño permitido");
   return bytes;
+}
+
+async function readPdf(path: string): Promise<Buffer> {
+  const bytes = await readBounded(path, DOCUMENT_MAX_BYTES);
+  if (
+    extname(path).toLowerCase() !== ".pdf" ||
+    bytes.length < DOCUMENT_MIN_BYTES ||
+    bytes.subarray(0, 5).toString("ascii") !== "%PDF-"
+  ) {
+    throw new NormativaImportError("El archivo original no cumple el formato o tamaño de un PDF");
+  }
+  return bytes;
+}
+
+async function readArticles(
+  path: string,
+  pdfSha256: string,
+): Promise<{ json: ArticlesJson; kind: LocalDocument["kind"] }> {
+  const parsed = parseArticlesJson((await readBounded(path, 10 * 1024 * 1024)).toString("utf8"));
+  if (!parsed.ok) throw new NormativaImportError(`JSON de normativa inválido: ${parsed.detail}`);
+  const json = parsed.data;
+  if (json.format !== "oe-normativa/2" || !json.kind || json.sha256 !== pdfSha256) {
+    throw new NormativaImportError(
+      "La importación exige JSON v2 con tipo y SHA256 del PDF original",
+    );
+  }
+  return { json, kind: json.kind };
+}
+
+async function readAsset(path: string, expectedSha256: string): Promise<LocalAsset> {
+  const bytes = await readBounded(path, MEDIA_LIMITS.maxBytes);
+  if (sha256(bytes) !== expectedSha256 || bytes.length < MEDIA_LIMITS.minBytes) {
+    throw new NormativaImportError("Una imagen no coincide con su SHA256 o tamaño permitido");
+  }
+  const { format, width, height } = await sharp(bytes).metadata();
+  if (!format || !["png", "jpeg", "webp"].includes(format) || !width || !height) {
+    throw new NormativaImportError("Una imagen no tiene un formato o dimensiones admitidos");
+  }
+  return {
+    bytes,
+    sha256: expectedSha256,
+    filename: `normativa-${expectedSha256}.${format === "jpeg" ? "jpg" : format}`,
+    contentType: `image/${format}`,
+  };
+}
+
+/** Las imágenes del manifiesto, que deben ser exactamente las que el JSON referencia. */
+async function readAssets(
+  base: string,
+  manifest: NormativaManifestDocument,
+  json: ArticlesJson,
+): Promise<Map<string, LocalAsset>> {
+  const references = new Set(
+    json.articles.flatMap((article) =>
+      article.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
+    ),
+  );
+  const assets = new Map<string, LocalAsset>();
+  for (const [placeholder, asset] of Object.entries(manifest.assets)) {
+    if (!references.has(placeholder)) {
+      throw new NormativaImportError("El manifiesto incluye una imagen que no aparece en el JSON");
+    }
+    assets.set(placeholder, await readAsset(resolve(base, asset.path), asset.sha256));
+  }
+  if ([...references].some((reference) => !assets.has(reference))) {
+    throw new NormativaImportError(
+      "Cada imagen del JSON debe tener archivo y SHA256 en el manifiesto",
+    );
+  }
+  return assets;
 }
 
 async function readLocalDocuments(inputPath: string): Promise<LocalDocument[]> {
@@ -102,75 +168,22 @@ async function readLocalDocuments(inputPath: string): Promise<LocalDocument[]> {
   const identities = new Set<string>();
   for (const manifest of parsedManifest.data.documents) {
     const pdfPath = resolve(base, manifest.pdf);
-    const bytes = await readBounded(pdfPath, DOCUMENT_MAX_BYTES);
-    if (
-      extname(pdfPath).toLowerCase() !== ".pdf" ||
-      bytes.length < DOCUMENT_MIN_BYTES ||
-      bytes.subarray(0, 5).toString("ascii") !== "%PDF-"
-    ) {
-      throw new NormativaImportError("El archivo original no cumple el formato o tamaño de un PDF");
-    }
-    const parsed = parseArticlesJson(
-      (await readBounded(resolve(base, manifest.json), 10 * 1024 * 1024)).toString("utf8"),
-    );
-    if (!parsed.ok) throw new NormativaImportError(`JSON de normativa inválido: ${parsed.detail}`);
-    const json = parsed.data;
-    const sha256 = hash(bytes);
-    if (json.format !== "oe-normativa/2" || !json.kind || json.sha256 !== sha256) {
-      throw new NormativaImportError(
-        "La importación exige JSON v2 con tipo y SHA256 del PDF original",
-      );
-    }
-    const identity = `${json.kind}:${manifest.version}`;
+    const bytes = await readPdf(pdfPath);
+    const pdfSha256 = sha256(bytes);
+    const { json, kind } = await readArticles(resolve(base, manifest.json), pdfSha256);
+    const identity = `${kind}:${manifest.version}`;
     if (identities.has(identity)) {
       throw new NormativaImportError("El manifiesto repite un tipo y versión de documento");
     }
     identities.add(identity);
-    const references = new Set(
-      json.articles.flatMap((article) =>
-        article.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
-      ),
-    );
-    const assets = new Map<string, LocalAsset>();
-    for (const [placeholder, asset] of Object.entries(manifest.assets)) {
-      if (!references.has(placeholder)) {
-        throw new NormativaImportError(
-          "El manifiesto incluye una imagen que no aparece en el JSON",
-        );
-      }
-      const assetBytes = await readBounded(resolve(base, asset.path), MEDIA_LIMITS.maxBytes);
-      if (hash(assetBytes) !== asset.sha256 || assetBytes.length < MEDIA_LIMITS.minBytes) {
-        throw new NormativaImportError("Una imagen no coincide con su SHA256 o tamaño permitido");
-      }
-      const metadata = await sharp(assetBytes).metadata();
-      const format = metadata.format === "jpeg" ? "jpg" : metadata.format;
-      if (
-        !format ||
-        !["png", "jpg", "webp"].includes(format) ||
-        !metadata.width ||
-        !metadata.height
-      ) {
-        throw new NormativaImportError("Una imagen no tiene un formato o dimensiones admitidos");
-      }
-      assets.set(placeholder, {
-        bytes: assetBytes,
-        sha256: asset.sha256,
-        filename: `normativa-${asset.sha256}.${format}`,
-        contentType: metadata.format === "jpeg" ? "image/jpeg" : `image/${format}`,
-      });
-    }
-    if ([...references].some((reference) => !assets.has(reference))) {
-      throw new NormativaImportError(
-        "Cada imagen del JSON debe tener archivo y SHA256 en el manifiesto",
-      );
-    }
+    const assets = await readAssets(base, manifest, json);
     documents.push({
       manifest,
       filename: basename(pdfPath),
       bytes,
       json,
-      kind: json.kind,
-      sha256,
+      kind,
+      sha256: pdfSha256,
       assets,
       checksum: normativaContentChecksum(
         json.articles,
@@ -206,7 +219,7 @@ async function reusableAsset(asset: LocalAsset): Promise<MediaRow | undefined> {
       (a, b) =>
         Number(b.status === "READY") - Number(a.status === "READY") || a.id.localeCompare(b.id),
     )[0];
-  if (existing && hash(await getObject(existing.objectKey)) !== asset.sha256) {
+  if (existing && sha256(await getObject(existing.objectKey)) !== asset.sha256) {
     throw new NormativaImportError("La imagen existente en el bucket no coincide con su SHA256");
   }
   return existing;
@@ -226,7 +239,7 @@ async function persistedChecksum(id: string): Promise<string> {
           "El documento existente referencia una imagen privada no disponible",
         );
       }
-      images.set(block.assetId, hash(await getObject(asset.objectKey)));
+      images.set(block.assetId, sha256(await getObject(asset.objectKey)));
     }
   }
   return normativaContentChecksum(detail.articles, images);
@@ -243,7 +256,7 @@ async function planDocuments(
       { ...local.manifest, kind: local.kind, sha256: local.sha256 },
       rows,
     );
-    if (existing && hash(await getObject(existing.fileKey)) !== local.sha256) {
+    if (existing && sha256(await getObject(existing.fileKey)) !== local.sha256) {
       throw new NormativaImportError("El PDF del bucket no coincide con el original revisado");
     }
     const identical = existing
