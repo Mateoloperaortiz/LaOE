@@ -37,8 +37,6 @@ import {
 // Recurso del admin para las ocasiones (ADR-017, ADR-035): listado con filtros y acciones Abrir y
 // Cerrar; la consola y el modo anfitrión son pantallas a medida.
 
-const occasionFieldLabels = tList("T-563");
-
 const [openLabel, closeLabel, consoleLabel] = tList("T-569");
 
 const occasionColumnLabels = tList("T-571");
@@ -86,53 +84,60 @@ async function occasionFields(): Promise<FieldDefinition[]> {
     listEditionOptions(),
     listSurveyFormOptions(),
   ]);
-  const label = (index: number) => occasionFieldLabels[index] ?? "";
+  const labels = tList("T-563");
+  const [sportLabel, opponentLabel, scoreModeLabel] = tList("T-5250");
   return [
-    { name: "title", label: label(0), type: "text", required: true },
-    { name: "kind", label: label(1), type: "select", required: true, options: kindOptions },
-    { name: "assemblyKind", label: label(2), type: "select", options: assemblyOptions },
-    { name: "category", label: label(3), type: "select", required: true, options: categoryOptions },
-    { name: "sport", label: tList("T-5250")[0], type: "text", help: t("T-5257") },
-    { name: "opponent", label: tList("T-5250")[1], type: "text" },
+    { name: "title", label: labels[0], type: "text", required: true },
+    { name: "kind", label: labels[1], type: "select", required: true, options: kindOptions },
+    { name: "assemblyKind", label: labels[2], type: "select", options: assemblyOptions },
+    {
+      name: "category",
+      label: labels[3],
+      type: "select",
+      required: true,
+      options: categoryOptions,
+    },
+    { name: "sport", label: sportLabel, type: "text", help: t("T-5257") },
+    { name: "opponent", label: opponentLabel, type: "text" },
     {
       name: "scoreMode",
-      label: tList("T-5250")[2],
+      label: scoreModeLabel,
       type: "select",
       options: sportScoreModeOptions,
     },
-    { name: "newMembersOnly", label: label(4), type: "checkbox" },
+    { name: "newMembersOnly", label: labels[4], type: "checkbox" },
     {
       name: "description",
-      label: label(5),
+      label: labels[5],
       type: "textarea",
       textVariant: "code",
       rows: 8,
       help: t("T-337"),
     },
-    { name: "location", label: label(6), type: "text" },
-    { name: "startsAt", label: label(7), type: "datetime", required: true },
-    { name: "endsAt", label: label(8), type: "datetime" },
-    { name: "checkInOpensAt", label: label(9), type: "datetime", help: t("T-580") },
-    { name: "checkInClosesAt", label: label(10), type: "datetime" },
-    { name: "points", label: label(11), type: "number" },
+    { name: "location", label: labels[6], type: "text" },
+    { name: "startsAt", label: labels[7], type: "datetime", required: true },
+    { name: "endsAt", label: labels[8], type: "datetime" },
+    { name: "checkInOpensAt", label: labels[9], type: "datetime", help: t("T-580") },
+    { name: "checkInClosesAt", label: labels[10], type: "datetime" },
+    { name: "points", label: labels[11], type: "number" },
     {
       name: "approval",
-      label: label(12),
+      label: labels[12],
       type: "select",
       required: true,
       options: approvalOptions,
     },
-    { name: "requireRotatingCode", label: label(13), type: "checkbox", help: t("T-581") },
+    { name: "requireRotatingCode", label: labels[13], type: "checkbox", help: t("T-581") },
     {
       name: "committeeId",
-      label: label(14),
+      label: labels[14],
       type: "select",
       emptyOption: t("T-582"),
       options: namedOptions(committees),
     },
     {
       name: "editionId",
-      label: label(15),
+      label: labels[15],
       type: "select",
       emptyOption: t("T-583"),
       options: labeledOptions(editions),

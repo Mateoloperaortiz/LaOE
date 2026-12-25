@@ -60,7 +60,6 @@ export const BOOSTER_STATES = [
   "REVOKED",
 ] as const satisfies readonly (BoosterStoredStatus | "EXPIRED")[];
 export type BoosterState = (typeof BOOSTER_STATES)[number];
-export type RewardStatus = "RESERVED" | "GRANTED" | "RELEASED" | "REVERSED";
 export type RewardSource = "CHALLENGE" | "CHECKIN";
 /** Orden de la lista T-2534. */
 export const CAMPAIGN_PERCENTS = [25, 50, 100] as const;
@@ -91,6 +90,15 @@ export interface RewardBreakdown {
   /** El booster personal solo se consume si aporta puntos por encima de la campaña. */
   personalConsumed: boolean;
   capped: boolean;
+}
+
+/** Lo que el miembro ve del premio de su reto. */
+export interface MemberReward {
+  base: number;
+  extra: number;
+  capped: boolean;
+  /** Pidió booster y la campaña o el tope lo cubrieron: quedó disponible (T-2437). */
+  boosterReturned: boolean;
 }
 
 /** Lo que se entregó o, si todavía no, lo que vale el reto. */

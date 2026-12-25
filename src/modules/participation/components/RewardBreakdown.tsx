@@ -1,11 +1,9 @@
 import { t } from "@/shared/copy";
-import type { MemberChallengeDetail } from "../domain/member-challenges";
+import type { MemberReward } from "../gamification-types";
 
 // Desglose del premio de un reto completado (ADR-067).
 
-type Reward = NonNullable<NonNullable<MemberChallengeDetail["participation"]>["reward"]>;
-
-export function RewardBreakdown({ reward }: { reward: Reward }) {
+export function RewardBreakdown({ reward }: { reward: MemberReward }) {
   if (reward.extra <= 0 && !reward.capped && !reward.boosterReturned) {
     return null;
   }

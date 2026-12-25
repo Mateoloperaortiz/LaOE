@@ -8,7 +8,6 @@ import { termPointsClosed } from "@/domain-events/participation";
 import type { ActiveMemberRef } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import type { CommitteeStanding } from "../committee-ranking-types";
 import type { GamerRankingMetric, GamerStanding } from "../gamer-types";
 import type { PresenceRecognitionSnapshot } from "../presence-types";
@@ -170,16 +169,12 @@ export async function buildStanding(
   };
 }
 
-/** Escribe el snapshot (una vez por término) y emite `term.points-closed`. Exige que no haya ocasiones abiertas. */
+/** Escribe el snapshot (una vez por término) y emite `term.points-closed`. */
 export async function writeTermStanding(
   ctx: CommandContext,
   termId: string,
   standing: Omit<TermStandingView, "termId" | "createdAt">,
-  context: { openOccasions: number },
 ): Promise<{ id: string }> {
-  if (context.openOccasions > 0) {
-    throw new DomainError(t("T-646", { n: context.openOccasions }));
-  }
   const row = await writtenRow(
     ctx.tx
       .insert(termStanding)

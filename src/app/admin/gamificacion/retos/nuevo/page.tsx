@@ -31,9 +31,10 @@ export default async function NewChallengePage({
   const occasions = term
     ? (await listOccasionsForTerm(term.id, ["DRAFT", "OPEN"])).filter((item) => item.points > 0)
     : [];
-  const back = `/admin/gamificacion/retos${term ? `?termId=${term.id}` : ""}`;
+  const query = term ? `?termId=${term.id}` : "";
+  const back = `/admin/gamificacion/retos${query}`;
   // Un error del servidor vuelve a este formulario, que recupera lo escrito (AdminFormBody).
-  const retry = `/admin/gamificacion/retos/nuevo${term ? `?termId=${term.id}` : ""}`;
+  const retry = `/admin/gamificacion/retos/nuevo${query}`;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">

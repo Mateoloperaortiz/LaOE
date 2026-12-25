@@ -8,6 +8,7 @@ import type {
   ChallengeKind,
   ChallengeState,
   MemberChallengeStatus,
+  MemberReward,
   ParticipationStatus,
   RewardBreakdown,
 } from "../gamification-types";
@@ -68,13 +69,7 @@ export interface MemberChallengeDetail extends MemberChallengeCard {
     evidenceText: string | null;
     files: Array<{ id: string; status: string }>;
     reason: string | null;
-    reward: {
-      base: number;
-      extra: number;
-      capped: boolean;
-      /** Pidió booster y la campaña o el tope lo cubrieron: quedó disponible (T-2437). */
-      boosterReturned: boolean;
-    } | null;
+    reward: MemberReward | null;
   } | null;
 }
 

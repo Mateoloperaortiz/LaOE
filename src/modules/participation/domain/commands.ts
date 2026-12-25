@@ -260,7 +260,7 @@ export async function closeTermPointsAs(
       evaluatedAt: closedAt,
       committees,
     });
-    return writeTermStanding(ctx, termId, standing, { openOccasions });
+    return writeTermStanding(ctx, termId, standing);
   });
 }
 

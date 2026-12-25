@@ -6,6 +6,7 @@ import type { CommandContext } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { CAMPAIGN_PERCENTS, type CampaignPercent } from "../gamification-types";
 import { boostCampaign, challenge, occasion } from "../schema";
 import { type BoosterTargetView, challengeTarget, occasionTarget } from "./boosters";
@@ -38,8 +39,8 @@ export async function createCampaigns(
   context: { termId: string },
 ): Promise<{ ids: string[] }> {
   const errors = tList("T-2539");
-  const challengeIds = [...new Set(input.challengeIds)];
-  const occasionIds = [...new Set(input.occasionIds)];
+  const challengeIds = uniqueIds(input.challengeIds);
+  const occasionIds = uniqueIds(input.occasionIds);
   if (challengeIds.length + occasionIds.length === 0) {
     throw new DomainError(errors[0], "challengeIds");
   }

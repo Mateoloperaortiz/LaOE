@@ -69,12 +69,9 @@ export async function updateChallengeAs(
   input: ChallengeInput,
 ): Promise<void> {
   const settings = await loadGamificationSettings();
-  const row = requireFound(await findChallenge(id));
+  requireFound(await findChallenge(id));
   return runCommand(actor, (ctx) =>
-    updateChallenge(ctx, id, input, {
-      termId: row.termId,
-      defaultPassPercent: settings.defaults.passPercent,
-    }),
+    updateChallenge(ctx, id, input, { defaultPassPercent: settings.defaults.passPercent }),
   );
 }
 

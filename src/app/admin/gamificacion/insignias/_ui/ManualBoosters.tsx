@@ -1,3 +1,4 @@
+import { boosterOriginText } from "@/app/_lib/point-labels";
 import {
   BOOSTER_KINDS,
   BOOSTER_STATES,

@@ -200,7 +200,7 @@ export async function updateChallenge(
   ctx: CommandContext,
   id: string,
   input: ChallengeInput,
-  context: ChallengeWriteContext,
+  context: Pick<ChallengeWriteContext, "defaultPassPercent">,
 ): Promise<void> {
   const row = await lockChallenge(ctx, id);
   if (row.status === "CANCELLED") {
