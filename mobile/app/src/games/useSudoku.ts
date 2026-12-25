@@ -15,45 +15,37 @@ import type {
   SudokuStartResult,
 } from "@domain/participation/sudoku-types";
 import { randomUUID } from "expo-crypto";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Alert } from "react-native";
 import { t, tList } from "../copy";
 import { sudokuError } from "./errors";
 import { useGame } from "./game";
-import { clearGame, readGame, saveGame } from "./savedGame";
+import { clearGame, saveGame, useSavedRun } from "./savedGame";
 
-export type SudokuBoard = { run: SudokuStartedView; play: SudokuPlay; history: SudokuPlay[] };
+export type SudokuBoard = {
+  run: SudokuStartedView;
+  play: SudokuPlay;
+  history: SudokuPlay[];
+  selected: number;
+  pencil: boolean;
+};
 export type SudokuGame = ReturnType<typeof useSudoku>;
+
+function restoreBoard(run: SudokuStartedView, saved: unknown): SudokuBoard {
+  const play = restoreSudokuPlay(saved, run.givens) ?? newSudokuPlay(run.givens);
+  return { run, play, history: [], selected: Math.max(play.values.indexOf("0"), 0), pencil: false };
+}
 
 export function useSudoku(onSessionExpired: () => void) {
   const c = useGame("sudoku", onSessionExpired);
   const { locked } = c;
   const [difficulty, setDifficulty] = useState<SudokuDifficulty>("EASY");
   const [assisted, setAssisted] = useState(false);
-  const [pencil, setPencil] = useState(false);
-  const [board, setBoard] = useState<SudokuBoard | null>(null);
-  const [selected, setSelected] = useState(0);
   const [finished, setFinished] = useState<SudokuRunView | null>(null);
   const run = c.day?.open;
-  const adopted = board?.run.id;
-  useEffect(() => {
-    if (!run) {
-      setBoard(null);
-      return;
-    }
-    if (adopted === run.id) return;
-    let mounted = true;
-    void readGame("sudoku", run.id).then((raw) => {
-      if (!mounted || run.rulesVersion !== SUDOKU_RULES_VERSION) return;
-      const play = restoreSudokuPlay(raw, run.givens) ?? newSudokuPlay(run.givens);
-      setBoard((previous) => (previous?.run.id === run.id ? previous : { run, play, history: [] }));
-      setSelected(Math.max(play.values.indexOf("0"), 0));
-      setPencil(false);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [run, adopted]);
+  const [board, setBoard] = useSavedRun("sudoku", SUDOKU_RULES_VERSION, run, restoreBoard);
+  const selected = board?.selected ?? 0;
+  const pencil = board?.pencil ?? false;
   function finish(result: SudokuResult) {
     if (!result.ok) {
       c.setMessage(t(sudokuError[result.reason]));
@@ -134,9 +126,9 @@ export function useSudoku(onSessionExpired: () => void) {
     assisted,
     setAssisted,
     pencil,
-    togglePencil: () => setPencil(!pencil),
+    togglePencil: () => setBoard(board && { ...board, pencil: !pencil }),
     selected,
-    setSelected,
+    setSelected: (cell: number) => setBoard(board && { ...board, selected: cell }),
     editable:
       board !== null && !locked && !isSudokuCellLocked(board.play, board.run.givens, selected),
     act,

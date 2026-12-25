@@ -15,11 +15,11 @@ import type {
   Game2048State,
 } from "@domain/participation/game2048-types";
 import { randomUUID } from "expo-crypto";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { t } from "../copy";
 import { tilesError } from "./errors";
 import { useGame } from "./game";
-import { clearGame, readGame, saveGame } from "./savedGame";
+import { clearGame, saveGame, useSavedRun } from "./savedGame";
 
 export type LiveTiles = {
   run: Game2048StartedView;
@@ -29,39 +29,23 @@ export type LiveTiles = {
 };
 export type TilesGame = ReturnType<typeof useTiles>;
 
+function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
+  const moves = typeof saved === "string" ? saved : "";
+  const state = moves.length <= GAME2048_MAX_MOVES ? replayGame2048(run.seed, moves) : null;
+  return {
+    run,
+    state: state ?? newGame2048(run.seed),
+    moves: state ? moves : "",
+    resuming: true,
+  };
+}
+
 export function useTiles(onSessionExpired: () => void) {
   const c = useGame("2048", onSessionExpired);
   const { locked } = c;
-  const [live, setLive] = useState<LiveTiles | null>(null);
   const [finished, setFinished] = useState<Game2048RunView | null>(null);
   const run = c.day?.open;
-  const adopted = live?.run.id;
-  useEffect(() => {
-    if (!run) {
-      setLive(null);
-      return;
-    }
-    if (adopted === run.id) return;
-    let current = true;
-    void readGame("2048", run.id).then((raw) => {
-      if (!current || run.rulesVersion !== GAME2048_RULES_VERSION) return;
-      const moves = typeof raw === "string" ? raw : "";
-      const restored = moves.length <= GAME2048_MAX_MOVES ? replayGame2048(run.seed, moves) : null;
-      setLive((previous) =>
-        previous?.run.id === run.id
-          ? previous
-          : {
-              run,
-              state: restored ?? newGame2048(run.seed),
-              moves: restored ? moves : "",
-              resuming: true,
-            },
-      );
-    });
-    return () => {
-      current = false;
-    };
-  }, [run, adopted]);
+  const [live, setLive] = useSavedRun("2048", GAME2048_RULES_VERSION, run, restoreTiles);
   function finish(board: LiveTiles) {
     c.send<Game2048Result>(
       "finish",
