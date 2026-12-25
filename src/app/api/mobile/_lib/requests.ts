@@ -89,28 +89,30 @@ function newRequestRows(
 ): MobileRow[] {
   if (!options.isActive) return [textRow("status", t("T-892"))];
   const menu = requestMenu();
-  if (!kind)
-    // En el teléfono la excusa, que en la web va de primera, cierra el menú.
-    return [...menu.slice(1), ...menu.slice(0, 1)].map(({ type, title, explanation }) =>
-      link(`${base}?tipo=${type}`, title, explanation),
-    );
   const option = menu.find((item) => item.kind === kind);
-  const intro = textRow("request", option?.title ?? "", option?.explanation);
-  if (options.pending.has(kind))
-    return [intro, textRow("pending", t("T-891", { tipo: option?.label ?? "" }))];
-  if (kind === "EXCUSE" && !options.occasionOptions.length)
+  if (!option)
+    // En el teléfono la excusa, que en la web va de primera, cierra el menú.
+    return menu
+      .toSorted((a, b) => Number(a.kind === "EXCUSE") - Number(b.kind === "EXCUSE"))
+      .map(({ type, title, explanation }) => link(`${base}?tipo=${type}`, title, explanation));
+  const intro = textRow("request", option.title, option.explanation);
+  if (options.pending.has(option.kind))
+    return [intro, textRow("pending", t("T-891", { tipo: option.label }))];
+  if (option.kind === "EXCUSE" && !options.occasionOptions.length)
     return [intro, textRow("empty", t("T-2224"))];
-  const values: Record<string, string> = { kind };
+  const values: Record<string, string> = { kind: option.kind };
   if (occasionId && options.occasionOptions.some((o) => o.id === occasionId))
     values.occasionId = occasionId;
   return [
     intro,
-    ...(kind === "RESIGNATION" && !options.policy.ready ? [textRow("policy", t("T-1178"))] : []),
+    ...(option.kind === "RESIGNATION" && !options.policy.ready
+      ? [textRow("policy", t("T-1178"))]
+      : []),
     actionRow("apply", t("T-893"), {
       id: "request.create",
       label: t("T-893"),
       values,
-      fields: fieldsFor(kind, options),
+      fields: fieldsFor(option.kind, options),
     }),
   ];
 }
