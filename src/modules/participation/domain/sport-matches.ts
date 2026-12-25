@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type Executor, runCommand } from "@/db/tx";
+import { type Actor, type Executor, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sportsMatchUpdated } from "@/domain-events/participation";
 import {
@@ -276,6 +276,80 @@ function zeros(mode: SportMatch["scoreMode"]): SportScore {
   return { home: 0, away: 0, homeSets: sets, awaySets: sets, period: "" };
 }
 
+async function changeFollow(tx: Tx, match: SportMatch, personId: string, follow: boolean) {
+  if (follow === match.following) return;
+  if (!follow) {
+    await tx
+      .delete(sportMatchFollower)
+      .where(
+        and(eq(sportMatchFollower.matchId, match.id), eq(sportMatchFollower.personId, personId)),
+      );
+    return;
+  }
+  if (match.status === "final") throw new SportMatchError(409, t("T-5253"));
+  await tx.insert(sportMatchFollower).values({ matchId: match.id, personId });
+}
+
+/** Suma un punto al lado que dice la acción, o quita el último que se anotó. */
+async function countPoint(
+  tx: Tx,
+  match: SportMatch,
+  action: "point-home" | "point-away" | "undo-point",
+): Promise<SportScore> {
+  const { score } = match;
+  if (match.status !== "live" || !score) throw new SportMatchError(409, t("T-5253"));
+  if (action === "undo-point") {
+    const last = await getLatestVersionedAuditFact(
+      "occasion",
+      match.id,
+      scoreActions,
+      match.version,
+      tx,
+    );
+    const side = pointSide(last?.action);
+    if (!side || score[side] < 1) throw new SportMatchError(409, t("T-5252"));
+    return { ...score, [side]: score[side] - 1 };
+  }
+  const side = action === "point-home" ? "home" : "away";
+  if (score[side] >= 999) throw new SportMatchError(422, t("T-5232"));
+  return { ...score, [side]: score[side] + 1 };
+}
+
+/** Cómo queda el tablero después de la acción de quien reporta, o el error de por qué no se puede. */
+async function nextBoard(
+  tx: Tx,
+  match: SportMatch,
+  personId: string,
+  input: Command,
+): Promise<{ status: SportMatch["status"]; score: SportScore | null; reporterId: string | null }> {
+  const { status, score } = match;
+  const { action } = input;
+  if (action === "claim") {
+    if (match.claimed) throw new SportMatchError(409, t("T-5252"));
+    return { status, score, reporterId: personId };
+  }
+  if (!match.mine) throw new SportMatchError(403, t("T-5254"));
+  if (action === "release") {
+    if (status !== "scheduled") throw new SportMatchError(409, t("T-5253"));
+    return { status, score, reporterId: null };
+  }
+  if (Date.parse(match.startsAt) > Date.now()) throw new SportMatchError(422, t("T-5255"));
+  const board = { status, reporterId: personId };
+  if (action === "start") {
+    if (status !== "scheduled") throw new SportMatchError(409, t("T-5253"));
+    return { ...board, status: "live", score: zeros(match.scoreMode) };
+  }
+  if (action === "point-home" || action === "point-away" || action === "undo-point") {
+    return { ...board, score: await countPoint(tx, match, action) };
+  }
+  if (action === "score" && status !== "live") throw new SportMatchError(409, t("T-5253"));
+  return {
+    ...board,
+    status: action === "finish" ? "final" : status,
+    score: checkedScore(match.scoreMode, input.score),
+  };
+}
+
 export async function changeSportMatchAs(
   actor: Actor & { personId: string },
   input: Command,
@@ -294,73 +368,14 @@ export async function changeSportMatchAs(
     if (!row || !scope) throw new SportMatchError(404, t("T-032"));
     const match = project(row, scope);
     if (input.action === "follow" || input.action === "unfollow") {
-      const follow = input.action === "follow";
-      if (follow === match.following) return detail(match, row.reporterId, tx);
-      if (follow) {
-        if (match.status === "final") throw new SportMatchError(409, t("T-5253"));
-        await tx.insert(sportMatchFollower).values({ matchId: row.id, personId: actor.personId });
-      } else {
-        await tx
-          .delete(sportMatchFollower)
-          .where(
-            and(
-              eq(sportMatchFollower.matchId, row.id),
-              eq(sportMatchFollower.personId, actor.personId),
-            ),
-          );
-      }
-      return detail({ ...match, following: follow }, row.reporterId, tx);
+      const following = input.action === "follow";
+      await changeFollow(tx, match, actor.personId, following);
+      return detail({ ...match, following }, row.reporterId, tx);
     }
     if (!match.canReport) throw new SportMatchError(403, t("T-412"));
     if (input.version !== match.version) throw new SportMatchError(409, t("T-5252"));
     if (match.status === "final") throw new SportMatchError(409, t("T-5253"));
-    let reporterId = row.reporterId;
-    let status: SportMatch["status"] = match.status;
-    let score = match.score;
-    if (input.action === "claim") {
-      if (match.claimed) throw new SportMatchError(409, t("T-5252"));
-      reporterId = actor.personId;
-    } else {
-      if (!match.mine) throw new SportMatchError(403, t("T-5254"));
-      if (input.action === "release") {
-        if (status !== "scheduled") throw new SportMatchError(409, t("T-5253"));
-        reporterId = null;
-      } else {
-        if (row.startsAt.getTime() > Date.now()) throw new SportMatchError(422, t("T-5255"));
-        if (input.action === "start") {
-          if (status !== "scheduled") throw new SportMatchError(409, t("T-5253"));
-          status = "live";
-          score = zeros(match.scoreMode);
-        } else if (
-          input.action === "point-home" ||
-          input.action === "point-away" ||
-          input.action === "undo-point"
-        ) {
-          if (status !== "live" || !score) throw new SportMatchError(409, t("T-5253"));
-          if (input.action === "undo-point") {
-            const last = await getLatestVersionedAuditFact(
-              "occasion",
-              row.id,
-              scoreActions,
-              match.version,
-              tx,
-            );
-            const side = pointSide(last?.action);
-            if (!side || score[side] < 1) throw new SportMatchError(409, t("T-5252"));
-            score = { ...score, [side]: score[side] - 1 };
-          } else {
-            const side = input.action === "point-home" ? "home" : "away";
-            if (score[side] >= 999) throw new SportMatchError(422, t("T-5232"));
-            score = { ...score, [side]: score[side] + 1 };
-          }
-        } else {
-          if (input.action === "score" && status !== "live")
-            throw new SportMatchError(409, t("T-5253"));
-          score = checkedScore(match.scoreMode, input.score);
-          if (input.action === "finish") status = "final";
-        }
-      }
-    }
+    const { status, score, reporterId } = await nextBoard(tx, match, actor.personId, input);
     const version = match.version + 1;
     const state = { status, score, reporterId, version };
     await tx
