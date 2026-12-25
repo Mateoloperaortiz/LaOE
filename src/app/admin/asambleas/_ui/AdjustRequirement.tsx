@@ -35,9 +35,12 @@ export function AdjustRequirement({
   const [title, ordinary, election, runoff, reason] = tList("T-640");
   const { requirement } = target;
   return (
-    <PanelForm title={title} closeHref={base} action={adjustRequirementAction}>
-      <input type="hidden" name="termId" value={termId} />
-      <input type="hidden" name="personId" value={target.personId} />
+    <PanelForm
+      title={title}
+      closeHref={base}
+      action={adjustRequirementAction}
+      hidden={{ termId, personId: target.personId }}
+    >
       <p className="font-semibold">{target.name}</p>
       <ErrorNotice>{error}</ErrorNotice>
       <LabeledField label={ordinary}>

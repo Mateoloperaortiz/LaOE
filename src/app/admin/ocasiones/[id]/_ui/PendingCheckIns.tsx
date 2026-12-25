@@ -1,8 +1,6 @@
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import type { CheckInRow } from "@/modules/participation";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { approveAllAction } from "../actions";
 import { DecideCheckIn } from "./DecideCheckIn";
 
@@ -20,14 +18,9 @@ export function PendingCheckIns({
     <section aria-label={t("T-591")} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-display-md">{t("T-591")}</h2>
-        <ActionForm action={approveAllAction}>
-          <AdminFormBody>
-            <input type="hidden" name="occasionId" value={occasionId} />
-            <AdminSubmitButton type="submit" className="boton-primario">
-              {t("T-593")}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordButton action={approveAllAction} hidden={{ occasionId }} className="boton-primario">
+          {t("T-593")}
+        </RecordButton>
       </div>
       <ul className="flex list-none flex-col gap-2 p-0">
         {pending.map((item) => (

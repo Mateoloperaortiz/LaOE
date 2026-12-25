@@ -1,9 +1,8 @@
+import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { Actor } from "@/modules/identity";
 import { canOpenOccasion, type OccasionListRow } from "@/modules/participation";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { lifecycleAction, rotatingAction } from "../actions";
@@ -12,18 +11,13 @@ import { canRegisterByHand } from "../manual-check-in";
 function LifecycleButton({ occasionId, op }: { occasionId: string; op: "open" | "close" }) {
   const [open, close] = tList("T-589");
   return (
-    <ActionForm action={lifecycleAction}>
-      <AdminFormBody>
-        <input type="hidden" name="occasionId" value={occasionId} />
-        <input type="hidden" name="op" value={op} />
-        <AdminSubmitButton
-          type="submit"
-          className={op === "open" ? "boton-calido" : "boton-secundario"}
-        >
-          {op === "open" ? open : close}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordButton
+      action={lifecycleAction}
+      hidden={{ occasionId, op }}
+      className={op === "open" ? "boton-calido" : "boton-secundario"}
+    >
+      {op === "open" ? open : close}
+    </RecordButton>
   );
 }
 
@@ -36,22 +30,17 @@ function RotatingCodeButtons({ occasion }: { occasion: OccasionListRow }) {
       ]
     : [{ op: "enable", label: enable }];
   return (
-    <ActionForm action={rotatingAction} className="flex flex-wrap gap-2">
-      <AdminFormBody>
-        <input type="hidden" name="occasionId" value={occasion.id} />
-        {ops.map(({ op, label }) => (
-          <AdminSubmitButton
-            key={op}
-            type="submit"
-            name="op"
-            value={op}
-            className="boton-secundario"
-          >
-            {label}
-          </AdminSubmitButton>
-        ))}
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={rotatingAction}
+      className="flex flex-wrap gap-2"
+      hidden={{ occasionId: occasion.id }}
+    >
+      {ops.map(({ op, label }) => (
+        <AdminSubmitButton key={op} type="submit" name="op" value={op} className="boton-secundario">
+          {label}
+        </AdminSubmitButton>
+      ))}
+    </RecordForm>
   );
 }
 

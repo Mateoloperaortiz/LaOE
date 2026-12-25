@@ -6,6 +6,7 @@ import { buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
 import type { RowAction } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { batchRowAction, saveResourceAction } from "./actions";
 import { BATCH_LIMIT, type ListView, rowName } from "./list-view";
 import { resourceFields } from "./resource-fields";
@@ -49,9 +50,9 @@ export async function batchPanel(
           ))}
         </ul>
         <form action={batchRowAction} className="flex flex-wrap gap-2">
-          <input type="hidden" name="__resource" value={resource.key} />
-          <input type="hidden" name="__action" value={action.key} />
-          <input type="hidden" name="__returnTo" value={href} />
+          <HiddenFields
+            values={{ __resource: resource.key, __action: action.key, __returnTo: href }}
+          />
           {applies.map((row) => (
             <input key={row.id} type="hidden" name="ids" value={row.id} />
           ))}

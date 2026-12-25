@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { getEdition } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { addDirectorAction, removeDirectorAction } from "./actions";
 
@@ -70,19 +69,13 @@ function BoardTable({
                 </Link>
               </td>
               <td className="px-3 py-2 text-right">
-                <ActionForm action={removeDirectorAction}>
-                  <AdminFormBody>
-                    <input type="hidden" name="eventId" value={eventId} />
-                    <input type="hidden" name="editionId" value={editionId} />
-                    <input type="hidden" name="appointmentId" value={row.id} />
-                    <AdminSubmitButton
-                      type="submit"
-                      className="boton-secundario min-h-8 px-3 py-1 text-xs"
-                    >
-                      {quitar}
-                    </AdminSubmitButton>
-                  </AdminFormBody>
-                </ActionForm>
+                <RecordButton
+                  action={removeDirectorAction}
+                  hidden={{ eventId, editionId, appointmentId: row.id }}
+                  className="boton-secundario min-h-8 px-3 py-1 text-xs"
+                >
+                  {quitar}
+                </RecordButton>
               </td>
             </tr>
           ))}
@@ -106,51 +99,39 @@ function AddDirectorForm({
   const [cargo, persona, agregar] = tList("T-2270");
   const [excepcion, excepcionAyuda] = tList("T-2283");
   return (
-    <ActionForm action={addDirectorAction} className="flex max-w-xl flex-col gap-4">
-      <AdminFormBody>
-        <input type="hidden" name="eventId" value={eventId} />
-        <input type="hidden" name="editionId" value={editionId} />
-        <Campo id="mesa-roleCode" label={cargo}>
-          <select
-            id="mesa-roleCode"
-            name="roleCode"
-            required
-            className={inputClass}
-            defaultValue=""
-          >
-            <option value="">—</option>
-            {roles.map((role) => (
-              <option key={role.code} value={role.code}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo id="mesa-personId" label={persona}>
-          <select
-            id="mesa-personId"
-            name="personId"
-            required
-            className={inputClass}
-            defaultValue=""
-          >
-            <option value="">—</option>
-            {members.map((member) => (
-              <option key={member.personId} value={member.personId}>
-                {member.fullName}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
-        <Campo id="mesa-overrideReason" label={excepcion} help={excepcionAyuda}>
-          <input id="mesa-overrideReason" name="overrideReason" className={inputClass} />
-        </Campo>
-        <AdminSubmitButton type="submit" className="boton-primario self-start">
-          {agregar}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={addDirectorAction}
+      className="flex max-w-xl flex-col gap-4"
+      hidden={{ eventId, editionId }}
+    >
+      <Campo id="mesa-roleCode" label={cargo}>
+        <select id="mesa-roleCode" name="roleCode" required className={inputClass} defaultValue="">
+          <option value="">—</option>
+          {roles.map((role) => (
+            <option key={role.code} value={role.code}>
+              {role.label}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Campo id="mesa-personId" label={persona}>
+        <select id="mesa-personId" name="personId" required className={inputClass} defaultValue="">
+          <option value="">—</option>
+          {members.map((member) => (
+            <option key={member.personId} value={member.personId}>
+              {member.fullName}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
+      <Campo id="mesa-overrideReason" label={excepcion} help={excepcionAyuda}>
+        <input id="mesa-overrideReason" name="overrideReason" className={inputClass} />
+      </Campo>
+      <AdminSubmitButton type="submit" className="boton-primario self-start">
+        {agregar}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 

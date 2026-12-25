@@ -31,9 +31,9 @@ export function OperationForm({
 }) {
   return (
     <ActionForm action={competitionAction} className={className}>
-      <input type="hidden" name="competitionId" value={context.competitionId} />
-      <input type="hidden" name="area" value={context.area} />
-      <input type="hidden" name="operation" value={operation} />
+      <HiddenFields
+        values={{ competitionId: context.competitionId, area: context.area, operation }}
+      />
       <HiddenFields values={hidden} />
       {children}
     </ActionForm>

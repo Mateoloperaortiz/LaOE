@@ -1,9 +1,8 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { getGroupDetail } from "@/modules/permanence";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { setEvaluatorsAction } from "../actions";
 
@@ -36,18 +35,19 @@ export function EvaluatorsSection({
         </ul>
       )}
       {editable ? (
-        <ActionForm action={setEvaluatorsAction} className="flex flex-col gap-2">
-          <AdminFormBody>
-            <input type="hidden" name="groupId" value={groupId} />
-            <label htmlFor="emails" className="eyebrow text-xs">
-              {t("T-847")}
-            </label>
-            <textarea id="emails" name="emails" rows={3} className={inputClass} />
-            <AdminSubmitButton type="submit" className="boton-secundario self-start">
-              {tList("T-748")[2]}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordForm
+          action={setEvaluatorsAction}
+          className="flex flex-col gap-2"
+          hidden={{ groupId }}
+        >
+          <label htmlFor="emails" className="eyebrow text-xs">
+            {t("T-847")}
+          </label>
+          <textarea id="emails" name="emails" rows={3} className={inputClass} />
+          <AdminSubmitButton type="submit" className="boton-secundario self-start">
+            {tList("T-748")[2]}
+          </AdminSubmitButton>
+        </RecordForm>
       ) : null}
     </section>
   );

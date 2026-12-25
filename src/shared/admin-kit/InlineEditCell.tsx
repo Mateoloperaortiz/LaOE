@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { t, tList } from "@/shared/copy/client";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { PencilIcon } from "@/shared/ui/icons/PencilIcon";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type FieldDefinition, INPUT_TYPES } from "./types";
@@ -90,10 +91,9 @@ export function InlineEditCell({
         }
       }}
     >
-      <input type="hidden" name="__resource" value={resourceKey} />
-      <input type="hidden" name="__id" value={id} />
-      <input type="hidden" name="__field" value={field.name} />
-      <input type="hidden" name="__returnTo" value={returnTo} />
+      <HiddenFields
+        values={{ __resource: resourceKey, __id: id, __field: field.name, __returnTo: returnTo }}
+      />
       <label htmlFor={inputId} className="sr-only">
         {field.label}
       </label>

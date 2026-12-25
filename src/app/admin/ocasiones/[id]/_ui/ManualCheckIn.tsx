@@ -1,10 +1,10 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import {
   ATTENDANCE_EXTENTS,
   ATTENDANCE_LISTS,
   type OccasionListRow,
 } from "@/modules/participation";
 import type { searchMembersByName } from "@/modules/people";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -75,20 +75,19 @@ export function ManualCheckIn({
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-2"
               >
                 <span className="font-semibold">{item.fullName.trim()}</span>
-                <ActionForm action={registerAction} className="flex flex-wrap items-end gap-3">
-                  <AdminFormBody>
-                    <input type="hidden" name="occasionId" value={occasion.id} />
-                    <input type="hidden" name="personId" value={item.id} />
-                    <input type="hidden" name="back" value="consola" />
-                    {isAssembly ? <AttendanceChoice /> : null}
-                    <AdminSubmitButton
-                      type="submit"
-                      className="boton-primario min-h-9 px-4 py-1 text-sm"
-                    >
-                      {register}
-                    </AdminSubmitButton>
-                  </AdminFormBody>
-                </ActionForm>
+                <RecordForm
+                  action={registerAction}
+                  className="flex flex-wrap items-end gap-3"
+                  hidden={{ occasionId: occasion.id, personId: item.id, back: "consola" }}
+                >
+                  {isAssembly ? <AttendanceChoice /> : null}
+                  <AdminSubmitButton
+                    type="submit"
+                    className="boton-primario min-h-9 px-4 py-1 text-sm"
+                  >
+                    {register}
+                  </AdminSubmitButton>
+                </RecordForm>
               </li>
             ))}
           </ul>

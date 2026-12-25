@@ -14,16 +14,13 @@ type Props = {
   q: string;
   filters: FilterDefinition[];
   filterValues: Record<string, string>;
-  labels: { search: string; create: string; exportCsv: string; all: string };
-  createHref: string;
   exportHref: string;
-  canCreate: boolean;
   /** Las columnas de la tabla, para elegir cuáles se ven (ADR-167). */
-  columns?: { key: string; label: string }[];
+  columns: { key: string; label: string }[];
   /** Las visibles; `null` cuando se ven todas. */
-  visibleColumns?: string[] | null;
+  visibleColumns: string[] | null;
   /** Vistas guardadas de esta tabla (ADR-170) y cómo guardar la actual. */
-  views?: SavedViews;
+  views: SavedViews;
 };
 
 type Chip = { key: string; text: string; href: string };
@@ -96,12 +93,10 @@ function FilterFields({
   id,
   filters,
   values,
-  allLabel,
 }: {
   id: string;
   filters: FilterDefinition[];
   values: Record<string, string>;
-  allLabel: string;
 }) {
   return (
     <div className="admin-filter-fields flex min-w-0 flex-wrap items-end gap-3 pb-3">
@@ -116,7 +111,7 @@ function FilterFields({
             defaultValue={values[filter.key] ?? ""}
             className="admin-input min-h-11 w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo"
           >
-            <option value="">{allLabel}</option>
+            <option value="">{t("T-1434")}</option>
             {filter.options.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -139,12 +134,9 @@ export function ResourceToolbar({
   q,
   filters,
   filterValues,
-  labels,
-  createHref,
   exportHref,
-  canCreate,
-  columns = [],
-  visibleColumns = null,
+  columns,
+  visibleColumns,
   views,
 }: Props) {
   const id = useId();
@@ -166,18 +158,18 @@ export function ResourceToolbar({
         {columnsParam ? <input type="hidden" name={COLUMNS_PARAM} value={columnsParam} /> : null}
         <div className="admin-resource-search flex min-w-0 items-center gap-2">
           <label htmlFor={`${id}-q`} className="sr-only">
-            {labels.search}
+            {t("T-250")}
           </label>
           <input
             id={`${id}-q`}
             name="q"
             type="search"
             defaultValue={q}
-            placeholder={labels.search}
+            placeholder={t("T-250")}
             className="admin-input min-w-0 flex-1 rounded-control border border-linea bg-superficie px-3 py-2 text-tinta placeholder:text-tinta-secundaria"
           />
           <button type="submit" className="boton-secundario">
-            {labels.search}
+            {t("T-250")}
           </button>
         </div>
         {visibleFilters.length > 0 ? (
@@ -186,12 +178,7 @@ export function ResourceToolbar({
               {t("T-1420")}
               {activeFilters ? ` (${activeFilters})` : ""}
             </summary>
-            <FilterFields
-              id={id}
-              filters={visibleFilters}
-              values={filterValues}
-              allLabel={labels.all}
-            />
+            <FilterFields id={id} filters={visibleFilters} values={filterValues} />
           </details>
         ) : null}
       </ActionForm>
@@ -199,7 +186,7 @@ export function ResourceToolbar({
         <ActiveFilters chips={chips} clearHref={buildHref(basePath, keep)} />
       ) : null}
       <div className="admin-resource-tools" ref={tools}>
-        {views ? <SavedViewsMenu id={id} basePath={basePath} views={views} /> : null}
+        <SavedViewsMenu id={id} basePath={basePath} views={views} />
         {columns.length > 1 ? (
           <ColumnsMenu
             id={id}
@@ -210,13 +197,8 @@ export function ResourceToolbar({
           />
         ) : null}
         <a href={exportHref} className="boton-secundario min-h-11 px-4 py-2 text-sm">
-          {labels.exportCsv}
+          {t("T-255")}
         </a>
-        {canCreate ? (
-          <Link href={createHref} className="boton-calido min-h-11 px-4 py-2 text-sm">
-            {labels.create}
-          </Link>
-        ) : null}
       </div>
     </div>
   );

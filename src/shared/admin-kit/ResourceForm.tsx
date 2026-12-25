@@ -5,6 +5,7 @@ import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { adminInputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { describedBy, type FieldProps, ResourceMultiSelect } from "./AdminMultiSelect";
 import { type FieldDefinition, type FormState, INPUT_TYPES } from "./types";
@@ -195,9 +196,7 @@ export function ResourceForm({
         if (pending) event.preventDefault();
       }}
     >
-      <input type="hidden" name="__resource" value={resourceKey} />
-      <input type="hidden" name="__id" value={id ?? ""} />
-      <input type="hidden" name="__returnTo" value={returnTo} />
+      <HiddenFields values={{ __resource: resourceKey, __id: id ?? "", __returnTo: returnTo }} />
       {state.message ? (
         <div
           ref={feedback}

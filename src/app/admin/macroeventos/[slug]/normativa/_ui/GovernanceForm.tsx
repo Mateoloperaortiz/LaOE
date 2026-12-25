@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { governanceAction } from "../actions";
 
 /** El macroevento y el año que se están mirando: los lleva cada formulario. */
@@ -25,20 +24,16 @@ export function GovernanceForm({
   children: ReactNode;
 }) {
   return (
-    <ActionForm
+    <RecordForm
       action={governanceAction}
       className={`${className} flex max-w-2xl flex-col gap-4`.trim()}
+      hidden={{ slug: target.slug, year: String(target.year), operation }}
     >
-      <AdminFormBody>
-        <input type="hidden" name="slug" value={target.slug} />
-        <input type="hidden" name="year" value={target.year} />
-        <input type="hidden" name="operation" value={operation} />
-        {children}
-        <AdminSubmitButton className="boton-primario self-start" type="submit">
-          {submit}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+      {children}
+      <AdminSubmitButton className="boton-primario self-start" type="submit">
+        {submit}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 

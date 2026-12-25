@@ -5,6 +5,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ScrollRegion } from "../../_ui/ScrollRegion";
 import { grantBoosterAction, revokeBoosterAction } from "../actions";
 
@@ -74,8 +75,7 @@ export function GrantBoosterForm({
   const kinds = tLabels("T-2451", BOOSTER_KINDS);
   return (
     <ActionForm action={grantBoosterAction} className="flex flex-wrap items-end gap-3">
-      <input type="hidden" name="personId" value={personId} />
-      <input type="hidden" name="termId" value={termId} />
+      <HiddenFields values={{ personId, termId }} />
       <p className="w-full text-sm">
         {person}: <span className="font-semibold">{name}</span>
       </p>
@@ -145,8 +145,7 @@ export function BoosterTable({
               <td className="py-2">
                 {item.state === "AVAILABLE" ? (
                   <ActionForm action={revokeBoosterAction} className="flex items-center gap-2">
-                    <input type="hidden" name="boosterId" value={item.id} />
-                    <input type="hidden" name="termId" value={termId} />
+                    <HiddenFields values={{ boosterId: item.id, termId }} />
                     <input
                       name="reason"
                       required

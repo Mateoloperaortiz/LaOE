@@ -12,6 +12,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { deliveryStatusLabel, evidenceUnavailableReason } from "../_ui/delivery-labels";
 import { AnnulPanel } from "../_ui/ReasonPanel";
@@ -28,17 +29,13 @@ function ReviewForms({ participationId, back }: { participationId: string; back:
   return (
     <div className="flex flex-wrap items-start gap-4">
       <ActionForm action={reviewAction}>
-        <input type="hidden" name="participationId" value={participationId} />
-        <input type="hidden" name="decision" value="APPROVE" />
-        <input type="hidden" name="back" value={back} />
+        <HiddenFields values={{ participationId, decision: "APPROVE", back }} />
         <AdminSubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
           {approve}
         </AdminSubmitButton>
       </ActionForm>
       <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
-        <input type="hidden" name="participationId" value={participationId} />
-        <input type="hidden" name="decision" value="REJECT" />
-        <input type="hidden" name="back" value={back} />
+        <HiddenFields values={{ participationId, decision: "REJECT", back }} />
         <label className="flex flex-col gap-1">
           <span className="eyebrow text-xs">{t("T-2526")}</span>
           <input name="reason" required className={inputClass} />

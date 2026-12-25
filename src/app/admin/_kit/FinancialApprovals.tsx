@@ -4,12 +4,11 @@ import {
   proposalTitle,
 } from "@/modules/finance";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
+import { TextField } from "./fields";
+import { RecordButton, RecordForm } from "./RecordForm";
 
 type Row = BudgetSummary["financialApprovals"][number];
 type Action = (data: FormData) => Promise<void>;
@@ -22,54 +21,40 @@ type PurchaseActions = Partial<Record<"pay" | "withdraw" | "desist", Action | un
 function CancelForm({ row, slug, budgetId, action, label }: FormProps & { label: string }) {
   const motivo = tList("T-5212")[3];
   return (
-    <ActionForm action={action}>
-      <AdminFormBody>
-        <input type="hidden" name="slug" value={slug} />
-        <input type="hidden" name="budgetId" value={budgetId} />
-        <input type="hidden" name="purchaseId" value={row.id} />
-        <Campo id={`anular-${row.id}`} label={motivo}>
-          <input
-            id={`anular-${row.id}`}
-            className={inputClass}
-            name="note"
-            required
-            minLength={2}
-            maxLength={500}
-          />
-        </Campo>
-        <AdminSubmitButton type="submit" className="boton-secundario self-start">
-          {label}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm action={action} hidden={{ slug, budgetId, purchaseId: row.id }}>
+      <TextField
+        id={`anular-${row.id}`}
+        label={motivo}
+        name="note"
+        required
+        minLength={2}
+        maxLength={500}
+      />
+      <AdminSubmitButton type="submit" className="boton-secundario self-start">
+        {label}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 
 function PaymentForm({ row, slug, budgetId, action }: FormProps) {
   const [register, dateLabel] = tList("T-5165");
   return (
-    <ActionForm action={action}>
-      <AdminFormBody>
-        <input type="hidden" name="slug" value={slug} />
-        <input type="hidden" name="budgetId" value={budgetId} />
-        <input type="hidden" name="purchaseId" value={row.id} />
-        <Campo id={`pago-${row.id}`} label={dateLabel}>
-          <input
-            id={`pago-${row.id}`}
-            className={inputClass}
-            name="paidOn"
-            type="date"
-            required
-            min={row.decidedAt ? todayKey(row.decidedAt) : undefined}
-            max={todayKey()}
-            defaultValue={todayKey()}
-          />
-        </Campo>
-        <AdminSubmitButton type="submit" className="boton-secundario self-start">
-          {register}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm action={action} hidden={{ slug, budgetId, purchaseId: row.id }}>
+      <TextField
+        id={`pago-${row.id}`}
+        label={dateLabel}
+        name="paidOn"
+        type="date"
+        required
+        min={row.decidedAt ? todayKey(row.decidedAt) : undefined}
+        max={todayKey()}
+        defaultValue={todayKey()}
+      />
+      <AdminSubmitButton type="submit" className="boton-secundario self-start">
+        {register}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 
@@ -187,16 +172,17 @@ export function FinancialApprovals({
         </ul>
       )}
       {canRequest && (
-        <ActionForm action={action}>
-          <AdminFormBody>
-            <input type="hidden" name="budgetId" value={budget.id} />
-            <input type="hidden" name="committeeId" value={budget.committeeId} />
-            {slug && <input type="hidden" name="slug" value={slug} />}
-            <AdminSubmitButton type="submit" className="boton-secundario">
-              {ask}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordButton
+          action={action}
+          hidden={{
+            budgetId: budget.id,
+            committeeId: budget.committeeId,
+            ...(slug ? { slug } : {}),
+          }}
+          className="boton-secundario"
+        >
+          {ask}
+        </RecordButton>
       )}
     </section>
   );

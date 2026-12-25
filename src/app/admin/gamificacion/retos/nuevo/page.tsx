@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { listOccasionsForTerm, loadGamificationSettings } from "@/modules/participation";
 import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
 import { listCommitteesForSelection } from "@/modules/people";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { defaultWindow } from "../../_ui/default-window";
@@ -42,37 +41,38 @@ export default async function NuevoRetoPage({
         <h1 className="text-display-lg">{t("T-2503")}</h1>
         <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
-      <ActionForm action={saveChallengeAction} className="flex flex-col gap-6">
-        <AdminFormBody>
-          <input type="hidden" name="back" value={retry} />
-          <ChallengeEditor
-            initial={{
-              kind: "TRIVIA",
-              title: "",
-              description: "",
-              audience: "ALL",
-              audienceCommitteeIds: [],
-              ...defaultWindow(),
-              basePoints: settings.defaults.trivia,
-              passPercent: settings.defaults.passPercent,
-              occasionId: null,
-              questions: [{ prompt: "", options: ["", ""], correctIndex: 0 }],
-            }}
-            occasions={occasions.map((item) => ({ id: item.id, label: item.title }))}
-            committees={committees.map((item) => ({ id: item.id, name: item.name }))}
-            locked={false}
-            defaults={settings.defaults}
-          />
-          <div className="flex items-center gap-3">
-            <AdminSubmitButton type="submit" className="boton-primario">
-              {tList("T-2510")[0]}
-            </AdminSubmitButton>
-            <Link href={back} className="boton-secundario">
-              {t("T-254")}
-            </Link>
-          </div>
-        </AdminFormBody>
-      </ActionForm>
+      <RecordForm
+        action={saveChallengeAction}
+        className="flex flex-col gap-6"
+        hidden={{ back: retry }}
+      >
+        <ChallengeEditor
+          initial={{
+            kind: "TRIVIA",
+            title: "",
+            description: "",
+            audience: "ALL",
+            audienceCommitteeIds: [],
+            ...defaultWindow(),
+            basePoints: settings.defaults.trivia,
+            passPercent: settings.defaults.passPercent,
+            occasionId: null,
+            questions: [{ prompt: "", options: ["", ""], correctIndex: 0 }],
+          }}
+          occasions={occasions.map((item) => ({ id: item.id, label: item.title }))}
+          committees={committees.map((item) => ({ id: item.id, name: item.name }))}
+          locked={false}
+          defaults={settings.defaults}
+        />
+        <div className="flex items-center gap-3">
+          <AdminSubmitButton type="submit" className="boton-primario">
+            {tList("T-2510")[0]}
+          </AdminSubmitButton>
+          <Link href={back} className="boton-secundario">
+            {t("T-254")}
+          </Link>
+        </div>
+      </RecordForm>
     </div>
   );
 }

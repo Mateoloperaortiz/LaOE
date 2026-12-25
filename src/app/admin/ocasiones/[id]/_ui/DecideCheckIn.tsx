@@ -1,8 +1,8 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { CheckInRow } from "@/modules/participation";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { decideAction } from "../actions";
 
 /** Los campos de una decisión; `seen` es el estado que se estaba viendo al decidir. */
@@ -15,10 +15,14 @@ export function DecisionFields({
 }) {
   return (
     <>
-      <input type="hidden" name="occasionId" value={checkIn.occasionId} />
-      <input type="hidden" name="checkInId" value={checkIn.id} />
-      <input type="hidden" name="decision" value={decision} />
-      <input type="hidden" name="seen" value={checkIn.status} />
+      <HiddenFields
+        values={{
+          occasionId: checkIn.occasionId,
+          checkInId: checkIn.id,
+          decision,
+          seen: checkIn.status,
+        }}
+      />
     </>
   );
 }
@@ -38,14 +42,12 @@ export function DecideCheckIn({
 }) {
   const [approve, reject] = tList("T-592");
   return (
-    <ActionForm action={decideAction}>
-      <AdminFormBody>
-        <DecisionFields checkIn={checkIn} decision={decision} />
-        {back ? <input type="hidden" name="back" value={back} /> : null}
-        <AdminSubmitButton type="submit" className={className}>
-          {decision === "APPROVE" ? approve : reject}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm action={decideAction}>
+      <DecisionFields checkIn={checkIn} decision={decision} />
+      {back ? <input type="hidden" name="back" value={back} /> : null}
+      <AdminSubmitButton type="submit" className={className}>
+        {decision === "APPROVE" ? approve : reject}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }

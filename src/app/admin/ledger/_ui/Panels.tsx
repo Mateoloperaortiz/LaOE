@@ -20,9 +20,12 @@ export function AdjustPanel({
 }) {
   const [personLabel, semester, points, reason] = tList("T-626");
   return (
-    <PanelForm title={t("T-625")} closeHref={back} action={adjustAction}>
-      <input type="hidden" name="personId" value={person.id} />
-      <input type="hidden" name="back" value={back} />
+    <PanelForm
+      title={t("T-625")}
+      closeHref={back}
+      action={adjustAction}
+      hidden={{ personId: person.id, back }}
+    >
       <div className="flex flex-col gap-1">
         <span className="eyebrow text-xs">{personLabel}</span>
         <p className="font-semibold">{person.name}</p>
@@ -51,9 +54,14 @@ export function AdjustPanel({
 
 export function ReversePanel({ entry, name, back }: { entry: Entry; name: string; back: string }) {
   return (
-    <PanelForm title={t("T-630")} closeHref={back} action={reverseAction} submit={t("T-630")} warm>
-      <input type="hidden" name="entryId" value={entry.id} />
-      <input type="hidden" name="back" value={back} />
+    <PanelForm
+      title={t("T-630")}
+      closeHref={back}
+      action={reverseAction}
+      submit={t("T-630")}
+      warm
+      hidden={{ entryId: entry.id, back }}
+    >
       <p>{t("T-631", { puntos: entry.points, nombre: name, motivo: entry.reason })}</p>
       <ReasonField label={tList("T-626")[3]} />
     </PanelForm>

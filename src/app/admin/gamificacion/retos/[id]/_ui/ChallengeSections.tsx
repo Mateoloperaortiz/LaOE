@@ -1,13 +1,14 @@
 import type { ComponentProps } from "react";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { getChallengeAdmin, listOccasionsForTerm } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { AnnulPanel, ReasonPanel } from "../../../_ui/ReasonPanel";
 import { reviewAction } from "../../../revision/actions";
 import {
@@ -36,46 +37,46 @@ export function ChallengeForm({
 }) {
   const locked = challenge.status !== "DRAFT";
   return (
-    <ActionForm action={saveChallengeAction} className="flex flex-col gap-6">
-      <AdminFormBody>
-        <input type="hidden" name="id" value={challenge.id} />
-        <input type="hidden" name="back" value={back} />
-        {locked ? <p className="text-sm text-tinta-suave">{t("T-2512")}</p> : null}
-        <ChallengeEditor
-          initial={{
-            kind: challenge.kind,
-            title: challenge.title,
-            description: challenge.description,
-            audience: challenge.audience,
-            audienceCommitteeIds: challenge.audienceCommitteeIds,
-            opensAt: utcToBogotaInput(challenge.opensAt),
-            closesAt: utcToBogotaInput(challenge.closesAt),
-            basePoints: challenge.basePoints,
-            passPercent: challenge.passPercent,
-            occasionId: challenge.occasionId,
-            questions: questions.map((question) => ({
-              prompt: question.prompt,
-              options: question.options,
-              correctIndex: question.correctIndex,
-            })),
-          }}
-          occasions={occasions
-            .filter((item) => item.points > 0)
-            .map((item) => ({ id: item.id, label: item.title }))}
-          committees={committees.map((item) => ({ id: item.id, name: item.name }))}
-          locked={locked}
-          defaults={defaults}
-        />
-        <div className="flex flex-wrap items-center gap-3">
-          <AdminSubmitButton type="submit" className="boton-primario">
-            {tList("T-2510")[0]}
-          </AdminSubmitButton>
-          <Link href="/admin/gamificacion/retos" className="boton-secundario">
-            {t("T-254")}
-          </Link>
-        </div>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={saveChallengeAction}
+      className="flex flex-col gap-6"
+      hidden={{ id: challenge.id, back }}
+    >
+      {locked ? <p className="text-sm text-tinta-suave">{t("T-2512")}</p> : null}
+      <ChallengeEditor
+        initial={{
+          kind: challenge.kind,
+          title: challenge.title,
+          description: challenge.description,
+          audience: challenge.audience,
+          audienceCommitteeIds: challenge.audienceCommitteeIds,
+          opensAt: utcToBogotaInput(challenge.opensAt),
+          closesAt: utcToBogotaInput(challenge.closesAt),
+          basePoints: challenge.basePoints,
+          passPercent: challenge.passPercent,
+          occasionId: challenge.occasionId,
+          questions: questions.map((question) => ({
+            prompt: question.prompt,
+            options: question.options,
+            correctIndex: question.correctIndex,
+          })),
+        }}
+        occasions={occasions
+          .filter((item) => item.points > 0)
+          .map((item) => ({ id: item.id, label: item.title }))}
+        committees={committees.map((item) => ({ id: item.id, name: item.name }))}
+        locked={locked}
+        defaults={defaults}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <AdminSubmitButton type="submit" className="boton-primario">
+          {tList("T-2510")[0]}
+        </AdminSubmitButton>
+        <Link href="/admin/gamificacion/retos" className="boton-secundario">
+          {t("T-254")}
+        </Link>
+      </div>
+    </RecordForm>
   );
 }
 
@@ -85,8 +86,7 @@ export function ChallengeActions({ challenge, back }: { challenge: Challenge; ba
     <div className="flex flex-wrap gap-3">
       {challenge.status === "DRAFT" ? (
         <ActionForm action={publishChallengeAction}>
-          <input type="hidden" name="id" value={challenge.id} />
-          <input type="hidden" name="back" value={back} />
+          <HiddenFields values={{ id: challenge.id, back }} />
           <AdminSubmitButton type="submit" className="boton-calido">
             {publish}
           </AdminSubmitButton>
@@ -99,8 +99,7 @@ export function ChallengeActions({ challenge, back }: { challenge: Challenge; ba
         </Link>
       ) : null}
       <ActionForm action={duplicateChallengeAction}>
-        <input type="hidden" name="id" value={challenge.id} />
-        <input type="hidden" name="back" value={back} />
+        <HiddenFields values={{ id: challenge.id, back }} />
         <AdminSubmitButton type="submit" className="boton-secundario">
           {duplicate}
         </AdminSubmitButton>
@@ -179,9 +178,9 @@ export function ParticipantActions({
       {participation.status === "PENDING" && kind === "EVIDENCE" ? (
         <>
           <ActionForm action={reviewAction}>
-            <input type="hidden" name="participationId" value={participation.id} />
-            <input type="hidden" name="decision" value="APPROVE" />
-            <input type="hidden" name="back" value={back} />
+            <HiddenFields
+              values={{ participationId: participation.id, decision: "APPROVE", back }}
+            />
             <AdminSubmitButton className="boton-primario min-h-8 px-3 py-1 text-xs">
               {approve}
             </AdminSubmitButton>
@@ -228,8 +227,7 @@ export function ActionPanel({
         action={cancelChallengeAction}
         back={back}
       >
-        <input type="hidden" name="id" value={challenge.id} />
-        <input type="hidden" name="back" value={back} />
+        <HiddenFields values={{ id: challenge.id, back }} />
         {granted ? (
           <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 text-oe-navy">{t("T-2515")}</p>
         ) : null}
@@ -239,9 +237,7 @@ export function ActionPanel({
   if (action === "rechazar" && participationId) {
     return (
       <ReasonPanel title={t("T-2526")} submit={t("T-253")} action={reviewAction} back={back}>
-        <input type="hidden" name="participationId" value={participationId} />
-        <input type="hidden" name="decision" value="REJECT" />
-        <input type="hidden" name="back" value={back} />
+        <HiddenFields values={{ participationId, decision: "REJECT", back }} />
       </ReasonPanel>
     );
   }

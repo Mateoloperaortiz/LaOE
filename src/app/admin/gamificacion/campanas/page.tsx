@@ -12,6 +12,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CampaignForm } from "./_ui/CampaignForm";
 import { cancelCampaignAction } from "./actions";
@@ -88,8 +89,7 @@ export default async function CampanasPage({
                   <td className="py-2">
                     {campaign.state === "ACTIVE" || campaign.state === "SCHEDULED" ? (
                       <ActionForm action={cancelCampaignAction}>
-                        <input type="hidden" name="id" value={campaign.id} />
-                        <input type="hidden" name="termId" value={term.id} />
+                        <HiddenFields values={{ id: campaign.id, termId: term.id }} />
                         <AdminSubmitButton
                           type="submit"
                           className="boton-secundario min-h-8 px-3 py-1 text-sm"

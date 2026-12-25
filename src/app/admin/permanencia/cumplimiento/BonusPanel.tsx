@@ -8,6 +8,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { grantBonusAction } from "./actions";
 import { BonusForm } from "./BonusForm";
 
@@ -32,9 +33,7 @@ async function PersonPicker({ termId, filter }: { termId: string; filter: string
   if (people.length === 0) return <p className="text-sm text-tinta-suave">{t("T-4883")}</p>;
   return (
     <ActionForm action={path} method="get" className="flex flex-col gap-3">
-      <input type="hidden" name="termId" value={termId} />
-      <input type="hidden" name="filtro" value={filter} />
-      <input type="hidden" name="bono" value="1" />
+      <HiddenFields values={{ termId, filtro: filter, bono: "1" }} />
       <Campo id="bonus-person" label={t("T-4861")}>
         <select id="bonus-person" name="persona" defaultValue="" required className={inputClass}>
           <option value="" disabled>

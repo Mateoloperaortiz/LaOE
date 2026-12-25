@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { requireAdminActor } from "@/modules/identity";
 import { getGamificationLaunch, loadGamificationSettings } from "@/modules/participation";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { saveLimitsAction } from "./actions";
@@ -51,34 +50,32 @@ export default async function LimitesPage({
         <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
 
-      <ActionForm action={saveLimitsAction} className="flex flex-col gap-5">
-        <AdminFormBody>
-          {fields.map((field) => (
-            <label key={field.name} className="flex flex-col gap-1">
-              <span className="eyebrow text-xs">{field.label}</span>
-              <input
-                name={field.name}
-                type="number"
-                min={field.min}
-                max={field.max}
-                step={1}
-                required
-                defaultValue={field.value}
-                className={inputClass}
-              />
-            </label>
-          ))}
-          <label className="flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" name="enabled" value="1" defaultChecked={settings.enabled} />
-            {t("T-2552")}
+      <RecordForm action={saveLimitsAction} className="flex flex-col gap-5">
+        {fields.map((field) => (
+          <label key={field.name} className="flex flex-col gap-1">
+            <span className="eyebrow text-xs">{field.label}</span>
+            <input
+              name={field.name}
+              type="number"
+              min={field.min}
+              max={field.max}
+              step={1}
+              required
+              defaultValue={field.value}
+              className={inputClass}
+            />
           </label>
-          <div className="flex items-center gap-3">
-            <AdminSubmitButton type="submit" className="boton-primario">
-              {t("T-253")}
-            </AdminSubmitButton>
-          </div>
-        </AdminFormBody>
-      </ActionForm>
+        ))}
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" name="enabled" value="1" defaultChecked={settings.enabled} />
+          {t("T-2552")}
+        </label>
+        <div className="flex items-center gap-3">
+          <AdminSubmitButton type="submit" className="boton-primario">
+            {t("T-253")}
+          </AdminSubmitButton>
+        </div>
+      </RecordForm>
     </div>
   );
 }

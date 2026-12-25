@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LayoutColumnsIcon } from "@/shared/ui/icons/LayoutColumnsIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { COLUMNS_PARAM } from "./table-view";
@@ -87,8 +88,7 @@ export function SavedViewsMenu({
                 </Link>
                 {view.mine ? (
                   <form action={views.remove}>
-                    <input type="hidden" name="__id" value={view.id} />
-                    <input type="hidden" name="__returnTo" value={views.returnTo} />
+                    <HiddenFields values={{ __id: view.id, __returnTo: views.returnTo }} />
                     <button
                       type="submit"
                       className="admin-inline-trigger opacity-100"
@@ -104,8 +104,7 @@ export function SavedViewsMenu({
           </ul>
         ) : null}
         <form action={views.save} className="flex flex-col gap-2 border-t border-borde pt-2">
-          <input type="hidden" name="__basePath" value={basePath} />
-          <input type="hidden" name="__query" value={views.query} />
+          <HiddenFields values={{ __basePath: basePath, __query: views.query }} />
           <p className="text-sm font-semibold">{saveTitle}</p>
           <label htmlFor={`${id}-vista`} className="sr-only">
             {nameLabel}

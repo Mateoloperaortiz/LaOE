@@ -125,8 +125,8 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
           action={closeTermAction}
           submit={t("T-647")}
           warm
+          hidden={{ termId: term.id }}
         >
-          <input type="hidden" name="termId" value={term.id} />
           <p>{t("T-163", { término: term.code })}</p>
         </PanelForm>
       ) : null}

@@ -9,6 +9,7 @@ import type { FieldDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { BatchBar } from "@/shared/ui/BatchBar";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ListShortcuts } from "@/shared/ui/ListShortcuts";
 import { inlineEditAction, rowActionAction } from "./actions";
 import { batchActionsOf, batchFormId, type ListView, rowName } from "./list-view";
@@ -54,10 +55,14 @@ export function ResourceRows({
         rowLinks={resource.rowLinks ?? []}
         rowActionForm={(row, action) => (
           <ActionForm action={rowActionAction}>
-            <input type="hidden" name="__resource" value={resource.key} />
-            <input type="hidden" name="__action" value={action.key} />
-            <input type="hidden" name="__id" value={row.id} />
-            <input type="hidden" name="__returnTo" value={href} />
+            <HiddenFields
+              values={{
+                __resource: resource.key,
+                __action: action.key,
+                __id: row.id,
+                __returnTo: href,
+              }}
+            />
             <ResourceSubmitButton label={action.label} />
           </ActionForm>
         )}

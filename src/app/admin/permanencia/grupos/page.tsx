@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { workGroupsResource } from "@/modules/permanence/admin";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { ResourcePage } from "../../_kit/ResourcePage";
 import { seedWorkCommitteesAction } from "./actions";
@@ -28,17 +27,15 @@ export default async function Page({ searchParams }: PageProps<"/admin/permanenc
           <DoneNotice look="box">
             {sembrados ? t("T-756", { n: sembrados, término: single(search.termino) }) : null}
           </DoneNotice>
-          <ActionForm action={seedWorkCommitteesAction} className="flex items-center gap-2">
-            <AdminFormBody>
-              <input type="hidden" name="termId" value={term.id} />
-              <AdminSubmitButton
-                type="submit"
-                className="boton-secundario min-h-9 px-3 py-1 text-sm"
-              >
-                {tList("T-746")[1]} · {term.code}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+          <RecordForm
+            action={seedWorkCommitteesAction}
+            className="flex items-center gap-2"
+            hidden={{ termId: term.id }}
+          >
+            <AdminSubmitButton type="submit" className="boton-secundario min-h-9 px-3 py-1 text-sm">
+              {tList("T-746")[1]} · {term.code}
+            </AdminSubmitButton>
+          </RecordForm>
         </section>
       ) : null}
     </div>

@@ -1,16 +1,9 @@
 import { isDownloadPending } from "@/app/_lib/download";
+import type { SearchParams } from "@/app/_lib/search";
 import { t } from "@/shared/copy";
-
-type Props = { searchParams: Record<string, string | string[] | undefined> };
+import { feedback } from "./feedback";
 
 /** Aviso de la pantalla del admin a la que se volvió por una descarga que no salió (ADR-113). */
-export function DownloadNotice({ searchParams }: Props) {
-  if (!isDownloadPending(searchParams)) {
-    return null;
-  }
-  return (
-    <output className="admin-feedback block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-3 text-sm font-semibold text-oe-navy">
-      {t("T-3211")}
-    </output>
-  );
+export function DownloadNotice({ searchParams }: { searchParams: SearchParams }) {
+  return feedback(isDownloadPending(searchParams) ? t("T-3211") : null);
 }

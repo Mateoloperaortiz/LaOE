@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { estimateAudience, getCampaign, getCampaignBacklog, listRecipients } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
 import { requireConfig } from "@/modules/system";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { AudienceSection } from "./_ui/AudienceSection";
 import { BacklogNote, CampaignSummary } from "./_ui/CampaignSummary";
@@ -90,14 +89,15 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
       ) : null}
 
       {campaign.status === "SCHEDULED" || campaign.status === "SENDING" ? (
-        <ActionForm action={cancelAction} className="self-start">
-          <AdminFormBody>
-            <input type="hidden" name="campaignId" value={campaign.id} />
-            <AdminSubmitButton type="submit" className="boton-secundario">
-              {t("T-1132")}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordForm
+          action={cancelAction}
+          className="self-start"
+          hidden={{ campaignId: campaign.id }}
+        >
+          <AdminSubmitButton type="submit" className="boton-secundario">
+            {t("T-1132")}
+          </AdminSubmitButton>
+        </RecordForm>
       ) : null}
 
       {recipients ? <RecipientsSection campaignId={id} recipients={recipients} /> : null}

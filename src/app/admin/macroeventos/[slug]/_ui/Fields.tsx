@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { t } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { macroeventAction } from "../actions";
 
 export interface MacroContext {
@@ -25,14 +24,12 @@ export function MacroForm({
   children: ReactNode;
 }) {
   return (
-    <ActionForm action={macroeventAction} className={className}>
-      <AdminFormBody>
-        {Object.entries({ ...context, operation }).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
-        {children}
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm action={macroeventAction} className={className}>
+      {Object.entries({ ...context, operation }).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      {children}
+    </RecordForm>
   );
 }
 

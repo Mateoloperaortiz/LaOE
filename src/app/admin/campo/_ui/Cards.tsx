@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { occasionStatusCell } from "@/modules/participation/admin";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../../solicitudes/actions";
 import { type getFieldDay, isLate } from "../data";
@@ -77,16 +75,13 @@ export function ExcuseCard({ excuse: row }: { excuse: FieldDay["excuses"]["rows"
       <p className="text-sm text-tinta-secundaria">{row.detail}</p>
       <div className="admin-campo-acciones">
         {isLate(row.payload) ? null : (
-          <ActionForm action={decideRequestAction}>
-            <AdminFormBody>
-              <input type="hidden" name="requestId" value={row.id} />
-              <input type="hidden" name="returnTo" value="/admin/campo" />
-              <input type="hidden" name="decision" value="APPROVED" />
-              <AdminSubmitButton type="submit" className="boton-primario">
-                {approve}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+          <RecordButton
+            action={decideRequestAction}
+            hidden={{ requestId: row.id, returnTo: "/admin/campo", decision: "APPROVED" }}
+            className="boton-primario"
+          >
+            {approve}
+          </RecordButton>
         )}
         <Link href={`/admin/solicitudes?solicitud=${row.id}`} className="boton-secundario">
           {view}

@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { requireAdminActor } from "@/modules/identity";
 import { listOutbox, type OutboxRow } from "@/modules/system";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { BarraTitulo, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { retryOutboxAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-241") };
@@ -66,17 +64,13 @@ function Tabla({ rows, retry }: { rows: OutboxRow[]; retry: boolean }) {
               </td>
               {retry ? (
                 <td data-label={t("T-245")} className="px-3 py-2 text-right">
-                  <ActionForm action={retryOutboxAction}>
-                    <AdminFormBody>
-                      <input type="hidden" name="id" value={row.id} />
-                      <AdminSubmitButton
-                        type="submit"
-                        className="boton-secundario min-h-9 px-4 py-1 text-sm"
-                      >
-                        {t("T-245")}
-                      </AdminSubmitButton>
-                    </AdminFormBody>
-                  </ActionForm>
+                  <RecordButton
+                    action={retryOutboxAction}
+                    hidden={{ id: row.id }}
+                    className="boton-secundario min-h-9 px-4 py-1 text-sm"
+                  >
+                    {t("T-245")}
+                  </RecordButton>
                 </td>
               ) : null}
             </tr>

@@ -1,10 +1,9 @@
+import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { estimateAudience } from "@/modules/comms";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { CampaignCard } from "../../_ui/CampaignCard";
 import { scheduleAction, sendNowAction, sendTestFromCampaignAction } from "../actions";
@@ -14,51 +13,50 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
   const [fieldLabel, submitLabel] = tList("T-1129");
   const inOneHour = new Date(Date.now() + 60 * 60_000);
   return (
-    <ActionForm action={scheduleAction} className="flex flex-wrap items-end gap-3">
-      <AdminFormBody>
-        <input type="hidden" name="campaignId" value={campaign.id} />
-        <div className="flex flex-col gap-1">
-          <label htmlFor="scheduledAt" className="eyebrow text-xs">
-            {fieldLabel}
-          </label>
-          <input
-            id="scheduledAt"
-            name="scheduledAt"
-            type="datetime-local"
-            required
-            defaultValue={utcToBogotaInput(campaign.scheduledAt ?? inOneHour)}
-            className={inputClass}
-          />
-        </div>
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {submitLabel}
-        </AdminSubmitButton>
-      </AdminFormBody>
-    </ActionForm>
+    <RecordForm
+      action={scheduleAction}
+      className="flex flex-wrap items-end gap-3"
+      hidden={{ campaignId: campaign.id }}
+    >
+      <div className="flex flex-col gap-1">
+        <label htmlFor="scheduledAt" className="eyebrow text-xs">
+          {fieldLabel}
+        </label>
+        <input
+          id="scheduledAt"
+          name="scheduledAt"
+          type="datetime-local"
+          required
+          defaultValue={utcToBogotaInput(campaign.scheduledAt ?? inOneHour)}
+          className={inputClass}
+        />
+      </div>
+      <AdminSubmitButton type="submit" className="boton-secundario">
+        {submitLabel}
+      </AdminSubmitButton>
+    </RecordForm>
   );
 }
 
 function ConfirmSend({ campaign, eligible }: { campaign: Campaign; eligible: number }) {
   return (
-    <ActionForm
+    <RecordForm
       action={sendNowAction}
       className="flex basis-full flex-col gap-3 rounded-lg border border-borde bg-fondo-suave p-4"
+      hidden={{ campaignId: campaign.id }}
     >
-      <AdminFormBody>
-        <input type="hidden" name="campaignId" value={campaign.id} />
-        <p className="max-w-prose">
-          {t("T-1131", { plantilla: campaign.templateName, n: eligible })}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <AdminSubmitButton type="submit" className="boton-calido" disabled={eligible === 0}>
-            {t("T-1130")}
-          </AdminSubmitButton>
-          <Link href={`/admin/campanas/${campaign.id}`} className="boton-secundario">
-            {t("T-254")}
-          </Link>
-        </div>
-      </AdminFormBody>
-    </ActionForm>
+      <p className="max-w-prose">
+        {t("T-1131", { plantilla: campaign.templateName, n: eligible })}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <AdminSubmitButton type="submit" className="boton-calido" disabled={eligible === 0}>
+          {t("T-1130")}
+        </AdminSubmitButton>
+        <Link href={`/admin/campanas/${campaign.id}`} className="boton-secundario">
+          {t("T-254")}
+        </Link>
+      </div>
+    </RecordForm>
   );
 }
 
@@ -95,15 +93,13 @@ export function AudienceSection({
             {t("T-1130")}
           </Link>
         )}
-        <ActionForm action={sendTestFromCampaignAction}>
-          <AdminFormBody>
-            <input type="hidden" name="campaignId" value={campaign.id} />
-            <input type="hidden" name="templateId" value={campaign.templateId} />
-            <AdminSubmitButton type="submit" className="boton-secundario">
-              {t("T-1120")}
-            </AdminSubmitButton>
-          </AdminFormBody>
-        </ActionForm>
+        <RecordButton
+          action={sendTestFromCampaignAction}
+          hidden={{ campaignId: campaign.id, templateId: campaign.templateId }}
+          className="boton-secundario"
+        >
+          {t("T-1120")}
+        </RecordButton>
       </div>
     </CampaignCard>
   );

@@ -13,8 +13,8 @@ export function CancelOccasionPanel({ occasion }: { occasion: OccasionListRow })
       action={cancelAction}
       submit={t("T-590")}
       warm
+      hidden={{ occasionId: occasion.id }}
     >
-      <input type="hidden" name="occasionId" value={occasion.id} />
       <p>{t("T-161", { actividad: occasion.title, n: occasion.approvedCount })}</p>
       <ReasonField label={t("T-434")} />
     </PanelForm>

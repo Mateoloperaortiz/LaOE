@@ -16,7 +16,8 @@ import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { deleteViewAction, saveViewAction } from "./actions";
 import { DownloadNotice } from "./DownloadNotice";
-import { batchActionsOf, readListView } from "./list-view";
+import { feedback } from "./feedback";
+import { batchActionsOf, type ListView, readListView } from "./list-view";
 import { BatchControls, ResourceRows } from "./ResourceRows";
 import { resourceFields } from "./resource-fields";
 import { batchPanel, formPanel } from "./resource-panels";
@@ -43,6 +44,58 @@ function doneText(searchParams: SearchParams): string | null {
   return single(searchParams.guardado) === "1" ? t("T-259") : null;
 }
 
+/** Las vistas guardadas de la tabla (ADR-170), las propias y las compartidas, con la actual marcada. */
+async function savedViewsOf({ basePath, params, href }: ListView, personId: string) {
+  const query = savedViewQuery(new URLSearchParams(params).toString());
+  const saved = await listSavedViews(personId, basePath);
+  return {
+    items: saved.map((view) => ({
+      id: view.id,
+      name: view.name,
+      href: view.query ? `${basePath}?${view.query}` : basePath,
+      shared: view.shared,
+      mine: view.ownerId === personId,
+      current: view.query === query,
+    })),
+    query,
+    returnTo: href,
+    save: saveViewAction,
+    remove: deleteViewAction,
+  };
+}
+
+function Header({
+  title,
+  total,
+  createHref,
+}: {
+  title: string;
+  total: number;
+  createHref: string | null;
+}) {
+  return (
+    <div className="admin-resource-header flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-display-lg">{title}</h1>
+        <p className="mt-2 text-sm text-tinta-suave" aria-live="polite">
+          {t("T-1423", { n: total })}
+        </p>
+      </div>
+      {createHref ? (
+        <Link
+          href={createHref}
+          scroll={false}
+          data-admin-panel-trigger
+          data-shortcut="crear-aqui"
+          className="boton-calido min-h-11 px-5 py-2 text-sm"
+        >
+          {t("T-251")}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
 // Página de recurso: listado y panel por URL, con los mismos comandos y permisos del módulo.
 export async function ResourcePage({
   resource,
@@ -53,7 +106,7 @@ export async function ResourcePage({
 }: Props) {
   const actor = await requireAdminActor(basePath);
   const view = await readListView({ resource, searchParams, basePath, fixedFilters });
-  const { q, page, filters, filtered, visible, params, href: listHref } = view;
+  const { q, page, filters, params } = view;
   const editId = single(searchParams.editar) || null;
   const creating = !editId && single(searchParams.nuevo) === "1";
   const rowError = single(searchParams.error);
@@ -81,15 +134,12 @@ export async function ResourcePage({
       }),
     );
   }
-  const createHref = buildHref(basePath, { ...params, nuevo: "1" });
   const inlineFields =
     resource.update && resource.inlineEdit
       ? (await resourceFields(resource)).filter(isInlineField)
       : [];
 
-  // Vistas guardadas (ADR-170): las propias y las compartidas de esta tabla.
-  const viewQuery = savedViewQuery(new URLSearchParams(params).toString());
-  const savedViews = await listSavedViews(actor.personId, basePath);
+  const views = await savedViewsOf(view, actor.personId);
   const batchKey = single(searchParams.lote);
   const batchAction = batchActionsOf(resource).find((item) => item.key === batchKey);
 
@@ -99,33 +149,14 @@ export async function ResourcePage({
   } else if (creating || editId) {
     panel = await formPanel(view, actor, editId, fixedFilters);
   }
-  const done = doneText(searchParams);
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="admin-resource-header flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-display-lg">{title}</h1>
-          <p className="mt-2 text-sm text-tinta-suave" aria-live="polite">
-            {t("T-1423", { n: total })}
-          </p>
-        </div>
-        {resource.create ? (
-          <Link
-            href={createHref}
-            scroll={false}
-            data-admin-panel-trigger
-            data-shortcut="crear-aqui"
-            className="boton-calido min-h-11 px-5 py-2 text-sm"
-          >
-            {t("T-251")}
-          </Link>
-        ) : null}
-      </div>
-      {done ? (
-        <output className="admin-feedback block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-3 text-sm font-semibold text-oe-navy">
-          {done}
-        </output>
-      ) : null}
+      <Header
+        title={title}
+        total={total}
+        createHref={resource.create ? buildHref(basePath, { ...params, nuevo: "1" }) : null}
+      />
+      {feedback(doneText(searchParams))}
       <DownloadNotice searchParams={searchParams} />
       {exportLimitNotice(total)}
       {rowError ? (
@@ -136,43 +167,22 @@ export async function ResourcePage({
           {rowError}
         </p>
       ) : null}
-      {total > 0 || filtered || visible || savedViews.length > 0 ? (
+      {total > 0 || view.filtered || view.visible || views.items.length > 0 ? (
         <ResourceToolbar
           basePath={basePath}
           q={q}
           filters={view.filterDefinitions}
           filterValues={filters}
-          labels={{
-            search: t("T-250"),
-            create: t("T-251"),
-            exportCsv: t("T-255"),
-            all: t("T-1434"),
-          }}
-          createHref={createHref}
           columns={resource.columns.map((column) => ({ key: column.key, label: column.label }))}
-          visibleColumns={visible}
-          views={{
-            items: savedViews.map((saved) => ({
-              id: saved.id,
-              name: saved.name,
-              href: saved.query ? `${basePath}?${saved.query}` : basePath,
-              shared: saved.shared,
-              mine: saved.ownerId === actor.personId,
-              current: saved.query === viewQuery,
-            })),
-            query: viewQuery,
-            returnTo: listHref,
-            save: saveViewAction,
-            remove: deleteViewAction,
-          }}
+          visibleColumns={view.visible}
+          views={views}
           exportHref={buildHref(`/api/export/${resource.key}`, {
             q,
             ...filters,
             ...fixedFilters,
             // El exporte vuelve a esta pantalla si pide sesión o paso de seguridad (ADR-113).
-            [DOWNLOAD_SCREEN_PARAM]: listHref,
+            [DOWNLOAD_SCREEN_PARAM]: view.href,
           })}
-          canCreate={false}
         />
       ) : null}
       <ResourceRows view={view} rows={rows} caption={title} inlineFields={inlineFields} />
