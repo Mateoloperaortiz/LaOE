@@ -225,7 +225,7 @@ function CartItem({
           className="boton-secundario min-h-11 min-w-11 px-0"
           aria-label={t("T-5067", { material: item.name })}
           disabled={value === 0}
-          onClick={() => onChange(value - 1)}
+          onClick={() => onChange(Math.min(item.available, value - 1))}
         >
           −
         </button>
