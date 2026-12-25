@@ -13,3 +13,5 @@ export function requestMenu() {
     ] as const
   ).map((option) => ({ ...option, label: requestKindLabel(option.kind) }));
 }
+
+export type RequestMenuOption = ReturnType<typeof requestMenu>[number];

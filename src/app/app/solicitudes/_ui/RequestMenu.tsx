@@ -1,3 +1,4 @@
+import type { RequestMenuOption } from "@/app/_lib/request-menu";
 import type { RequestKind } from "@/modules/crm";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -8,7 +9,7 @@ export function RequestMenu({
   pendingKinds,
   hrefFor,
 }: {
-  options: readonly { type: string; kind: RequestKind; title: string; label: string }[];
+  options: readonly RequestMenuOption[];
   pendingKinds: ReadonlySet<RequestKind>;
   hrefFor: (extra: Record<string, string>) => string;
 }) {

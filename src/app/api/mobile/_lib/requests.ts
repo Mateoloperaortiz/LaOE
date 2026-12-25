@@ -1,4 +1,4 @@
-import { requestMenu } from "@/app/_lib/request-menu";
+import { type RequestMenuOption, requestMenu } from "@/app/_lib/request-menu";
 import { requestOptions } from "@/app/_reads/request-options";
 import { createRequestAction, withdrawRequestAction } from "@/app/app/solicitudes/actions";
 import type { RequestKind } from "@/modules/crm";
@@ -79,7 +79,7 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
 }
 
 function newRequestRows(
-  option: ReturnType<typeof requestMenu>[number] | undefined,
+  option: RequestMenuOption | undefined,
   occasionId: string | null,
   options: Options,
 ): MobileRow[] {
