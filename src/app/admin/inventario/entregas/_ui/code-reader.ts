@@ -3,10 +3,6 @@
 
 type OnRead = (code: string) => void;
 
-export interface OpenReader {
-  stop: () => void;
-}
-
 interface NativeDetector {
   detect(source: CanvasImageSource): Promise<Array<{ rawValue: string }>>;
 }
@@ -31,27 +27,20 @@ async function nativeDetector(): Promise<NativeDetector | null> {
   }
 }
 
-/** Abre la cámara trasera en `video` y llama a `onRead` con cada código, hasta que se detenga. */
-export async function openReader(video: HTMLVideoElement, onRead: OnRead): Promise<OpenReader> {
+/** Prepara la lectura del video, que devuelve cómo detenerla. */
+async function loadDecoder(): Promise<(video: HTMLVideoElement, onRead: OnRead) => () => void> {
   const detector = await nativeDetector();
   if (detector) {
-    const stream = await navigator.mediaDevices.getUserMedia(REAR_CAMERA);
-    video.srcObject = stream;
-    await video.play();
-    const timer = window.setInterval(async () => {
-      if (video.readyState < 2) return;
-      try {
-        for (const found of await detector.detect(video)) onRead(found.rawValue);
-      } catch {
-        // Un cuadro que no se pudo leer no detiene el lector.
-      }
-    }, 250);
-    return {
-      stop: () => {
-        window.clearInterval(timer);
-        for (const track of stream.getTracks()) track.stop();
-        video.srcObject = null;
-      },
+    return (video, onRead) => {
+      const timer = window.setInterval(async () => {
+        if (video.readyState < 2) return;
+        try {
+          for (const found of await detector.detect(video)) onRead(found.rawValue);
+        } catch {
+          // Un cuadro que no se pudo leer no detiene el lector.
+        }
+      }, 250);
+      return () => window.clearInterval(timer);
     };
   }
   const { BrowserMultiFormatReader } = await import("@zxing/browser");
@@ -59,15 +48,38 @@ export async function openReader(video: HTMLVideoElement, onRead: OnRead): Promi
     delayBetweenScanAttempts: 250,
     delayBetweenScanSuccess: 1200,
   });
-  const controls = await reader.decodeFromConstraints(REAR_CAMERA, video, (result) => {
-    if (result) onRead(result.getText());
-  });
-  return {
-    stop: () => {
-      controls.stop();
-      const stream = video.srcObject;
-      if (stream instanceof MediaStream) for (const track of stream.getTracks()) track.stop();
-      video.srcObject = null;
-    },
+  return (video, onRead) =>
+    reader.scan(video, (result) => {
+      if (result) onRead(result.getText());
+    }).stop;
+}
+
+/**
+ * Abre la cámara trasera en `video` y llama a `onRead` con cada código. `signal` la apaga, también si
+ * todavía espera el permiso (como ADR-127 regla 5 en el lector del carnet).
+ */
+export async function openReader(
+  video: HTMLVideoElement,
+  onRead: OnRead,
+  signal: AbortSignal,
+): Promise<void> {
+  const decode = await loadDecoder();
+  const stream = await navigator.mediaDevices.getUserMedia(REAR_CAMERA);
+  const turnOff = () => {
+    for (const track of stream.getTracks()) track.stop();
+    // Otro arranque pudo poner ya su flujo en el mismo video.
+    if (video.srcObject === stream) video.srcObject = null;
   };
+  if (signal.aborted) return turnOff();
+  signal.addEventListener("abort", turnOff);
+  video.srcObject = stream;
+  try {
+    await video.play();
+  } catch (error) {
+    // Apagarla mientras el video arranca también rechaza `play`, y eso no es un fallo.
+    if (signal.aborted) return;
+    turnOff();
+    throw error;
+  }
+  if (!signal.aborted) signal.addEventListener("abort", decode(video, onRead));
 }
