@@ -37,15 +37,21 @@ export function pushInto(
 /** Qué hace el proveedor con cada correo, en orden de llegada: devuelve su id, espera o lo rechaza. */
 export type MailAccept = (mail: MailMessage, call: number) => string | Promise<string>;
 
-/** Un proveedor de correo que deja en `inbox` lo que aceptó, en el orden en que salió. */
+/**
+ * Un proveedor de correo que deja en `inbox` lo que aceptó, en el orden en que salió, y cuenta en
+ * `calls` todo lo que le llegó, también lo que rechazó.
+ */
 export function mailInto(
   inbox: MailMessage[],
   accept: MailAccept | null = null,
   name: MailTransport["name"] = "resend",
-): MailTransport {
+): MailTransport & { readonly calls: number } {
   let calls = 0;
   return {
     name,
+    get calls() {
+      return calls;
+    },
     async send(mail) {
       calls += 1;
       const id = accept ? await accept(mail, calls) : `${name}_${calls}`;

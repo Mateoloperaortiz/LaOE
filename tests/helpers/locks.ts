@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { person } from "@/modules/people/schema";
@@ -48,6 +48,18 @@ export function holdPerson(personId: string): Promise<Held> {
   return holdTransaction((tx) =>
     tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
   );
+}
+
+/** Cuáles de esas personas puede tomar otra transacción ahora mismo: las retenidas no aparecen. */
+export function freePersons(personIds: string[]): Promise<string[]> {
+  return getDb().transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: person.id })
+      .from(person)
+      .where(inArray(person.id, personIds))
+      .for("update", { skipLocked: true });
+    return rows.map((row) => row.id);
+  });
 }
 
 /** Retiene la fila del término, como la retiene su cierre. */

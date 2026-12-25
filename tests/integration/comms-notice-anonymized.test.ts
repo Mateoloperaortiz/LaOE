@@ -1,4 +1,3 @@
-import { inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { enqueueEvent, SYSTEM_ACTOR } from "@/db/tx";
@@ -8,7 +7,6 @@ import { checkinApproved } from "@/domain-events/participation";
 import { permanenceDecided } from "@/domain-events/permanence";
 import { listMessagesFor, setMailTransportsForTests, setPushSenderForTests } from "@/modules/comms";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
-import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { seedMember, seedTerm } from "../factories";
 import {
@@ -19,6 +17,7 @@ import {
   untilHeld,
   whileMailHeld,
 } from "../helpers/comms";
+import { freePersons } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -177,15 +176,7 @@ describe("avisos mientras la persona se anonimiza", () => {
     let free: string[] = [];
     try {
       await untilHeld(gate, sending);
-      // Las filas que otra transacción puede tomar ahora mismo: las retenidas no aparecen.
-      free = await getDb().transaction(async (tx) => {
-        const rows = await tx
-          .select({ id: person.id })
-          .from(person)
-          .where(inArray(person.id, [first, second, third]))
-          .for("update", { skipLocked: true });
-        return rows.map((row) => row.id);
-      });
+      free = await freePersons([first, second, third]);
     } finally {
       gate.release();
     }
