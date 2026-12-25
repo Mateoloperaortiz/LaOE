@@ -1,19 +1,23 @@
-import { WORK_GROUP_KINDS, type WorkGroupKind } from "@/modules/permanence";
+import {
+  type Evaluation,
+  evaluationLabel,
+  groupKindLabel,
+  type WorkGroupKind,
+} from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 
-const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
-
 export function GroupKindBadge({ kind }: { kind: WorkGroupKind }) {
-  return <Insignia background="sky">{tLabels("T-725", WORK_GROUP_KINDS)[kind] ?? ""}</Insignia>;
+  return <Insignia background="sky">{groupKindLabel(kind)}</Insignia>;
 }
 
 const EVALUATION_TONES = { PENDING: "paper", GOOD: "amarillo", INSUFFICIENT: "naranja" } as const;
 
-export function EvaluationBadge({ evaluation }: { evaluation: (typeof EVALUATIONS)[number] }) {
-  const labels = tLabels("T-750", EVALUATIONS);
-  return <Insignia background={EVALUATION_TONES[evaluation]}>{labels[evaluation] ?? ""}</Insignia>;
+export function EvaluationBadge({ evaluation }: { evaluation: Evaluation }) {
+  return (
+    <Insignia background={EVALUATION_TONES[evaluation]}>{evaluationLabel(evaluation)}</Insignia>
+  );
 }
 
 export function evaluatedBy(evaluator: string, at: Date): string {

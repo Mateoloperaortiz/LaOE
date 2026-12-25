@@ -1,14 +1,16 @@
-import type { ClosingPersonRow } from "@/modules/permanence";
+import {
+  type ClosingPersonRow,
+  COMMITTEE_DECISIONS,
+  type DecisionKind,
+  decisionLabel,
+  PERSON_DECISIONS,
+} from "@/modules/permanence";
 import type { TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { PanelForm } from "../../../_kit/PanelForm";
 import { applyAction, confirmAction, confirmAllAction } from "../actions";
-import { type Decision, decisionLabel } from "./decisions";
 import type { ClosingSummary } from "./Summary";
-
-const COMMITTEE_DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE"] as const;
-const PERSON_DECISIONS = ["CONTINUES", "EXIT_OE"] as const;
 
 const controlClass = "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta";
 
@@ -23,8 +25,8 @@ function DecisionSelect({
   name: string;
   /** Sobre quién se decide: un comité o la persona. */
   subject: string;
-  decisions: readonly Decision[];
-  value: Decision;
+  decisions: readonly DecisionKind[];
+  value: DecisionKind;
 }) {
   return (
     <LabeledControl

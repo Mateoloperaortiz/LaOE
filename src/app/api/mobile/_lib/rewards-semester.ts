@@ -1,5 +1,6 @@
 import { noticeText } from "@/app/_lib/notices";
 import { STOP_STATES, stopState } from "@/app/_lib/permanence-stops";
+import { statusLabel } from "@/app/_lib/person-labels";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { loadPermanence } from "@/app/_reads/permanence";
 import { loadSemester } from "@/app/_reads/semester";
@@ -116,8 +117,7 @@ function resultSections(
 ): MobileSection[] {
   if (!result) return [emptySection(t("T-548"))];
   if (!result.evaluated) {
-    const statuses = tLabels("T-381", ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const);
-    const status = t("T-680", { estado: statuses[result.status] });
+    const status = t("T-680", { estado: statusLabel(result.status) });
     return [{ id: "status", rows: [textRow("status", status)] }];
   }
   const { attended, total } = mandatoryCounts(result.mandatory);

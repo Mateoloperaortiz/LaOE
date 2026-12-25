@@ -7,7 +7,6 @@ import {
   reconciliationStatus,
   rewardStatus,
 } from "@/modules/participation/schema";
-import { COMPLIANCE_STATES } from "@/modules/permanence/domain/snapshot-pure";
 import {
   FALLBACK_SHAPES,
   type LabelCall,
@@ -631,7 +630,6 @@ const TABLE = [...PAIRS, ...UNSEEN_PAIRS];
 // los usa: acá va la tupla de verdad, y lo que se compara son sus valores. Con `path`, el nombre es
 // de ese archivo y de ningún otro.
 const NAMED_OTHERWISE: { order: string; path?: string; tuple: readonly string[] }[] = [
-  { order: "COMPLIANCE_STATES", tuple: COMPLIANCE_STATES },
   { order: "MARKET_STATUSES", tuple: MARKET_STATUSES },
   {
     order: "challengeParticipationStatus.enumValues",

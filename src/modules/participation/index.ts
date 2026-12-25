@@ -206,6 +206,7 @@ export {
 export { type GamificationSettings, loadGamificationSettings } from "./domain/member-context";
 export {
   ASSEMBLY_KINDS,
+  type AssemblyKind,
   canOpenOccasion,
   OCCASION_CATEGORIES,
   type OccasionCategory,

@@ -1,11 +1,4 @@
 import type { CommitteeResult } from "@/modules/permanence";
-import { tLabels } from "@/shared/copy";
-
-const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
-
-export function conditionLabel(condition: (typeof CONDITIONS)[number]): string {
-  return tLabels("T-792", CONDITIONS)[condition] ?? "";
-}
 
 export function complianceTone(state: CommitteeResult["state"]): "naranja" | "amarillo" | "sky" {
   switch (state) {

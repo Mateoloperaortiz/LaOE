@@ -125,6 +125,13 @@ import { CLOSING_FILTERS } from "@/modules/permanence/domain/closing";
 import { COMPLIANCE_FILTERS } from "@/modules/permanence/domain/compliance";
 import { FOLLOW_UP_KINDS } from "@/modules/permanence/domain/follow-up-pure";
 import {
+  complianceLabel,
+  conditionLabel,
+  decisionLabel,
+  evaluationLabel,
+  groupKindLabel,
+} from "@/modules/permanence/domain/labels";
+import {
   APPLIES_TO,
   COMMITTEE_FILTERS,
   COMPUTATIONS,
@@ -132,7 +139,12 @@ import {
   NEW_MEMBERS_FILTERS,
   WORK_GROUP_KINDS,
 } from "@/modules/permanence/domain/params";
-import { COMPLIANCE_STATES } from "@/modules/permanence/domain/snapshot-pure";
+import {
+  COMPLIANCE_STATES,
+  CONDITIONS,
+  DECISION_KINDS,
+  EVALUATIONS,
+} from "@/modules/permanence/domain/permanence-types";
 import { TEAM_AREA_CODES, teamAreaLabel } from "@/modules/permanence/domain/team-areas";
 import { marketStatusLabel, ticketStatusLabel } from "@/modules/predictions/domain/predictions";
 import {
@@ -154,7 +166,12 @@ const LABELS = {
   campaignStatus: (value) => campaignStatusLabel(value),
   channel: (value) => channelLabel(value),
   checkInStatus: (value) => checkInStatusLabel(value as never),
+  compliance: (value) => complianceLabel(value as never),
+  condition: (value) => conditionLabel(value as never),
+  decision: (value) => decisionLabel(value as never),
+  evaluation: (value) => evaluationLabel(value as never),
   excuseCause: (value) => excuseCauseLabel(value),
+  groupKind: (value) => groupKindLabel(value as never),
   inhability: (value) =>
     inhabilityLabels([value as never], tLabels("T-2281", INHABILITY_CODES))[0] ?? "",
   memberStatus: (value) => memberStatusLabel(value),
@@ -444,44 +461,35 @@ export const PAIRS: readonly LabelPair[] = [
       NEW_MEMBER_TASK: 5,
     },
     canonical: WORK_GROUP_KINDS,
+    label: LABELS.groupKind,
   },
   {
     code: "T-750",
     order: "EVALUATIONS",
     positions: { PENDING: 0, GOOD: 1, INSUFFICIENT: 2 },
-    copies: [
-      "src/modules/permanence/components/criterion-text.ts",
-      "src/modules/permanence/components/TeamParticipations.tsx",
-      "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
-      "src/app/admin/_kit/group-badges.tsx",
-    ],
+    canonical: EVALUATIONS,
+    label: LABELS.evaluation,
   },
   {
     code: "T-791",
-    order: "STATES",
+    order: "COMPLIANCE_STATES",
     positions: { EN_CAMINO: 0, EN_RIESGO: 1, NO_ALCANZA: 2, CUMPLE: 3, PRUEBA: 4, NO_CUMPLE: 5 },
     canonical: COMPLIANCE_STATES,
-    copies: ["src/modules/permanence/domain/snapshot-pure.ts"],
+    label: LABELS.compliance,
   },
   {
     code: "T-792",
     order: "CONDITIONS",
     positions: { ACTIVE: 0, NEW: 1, PROBATION: 2, TRANSFER: 3 },
-    copies: [
-      "src/modules/permanence/components/PermanenceBreakdown.tsx",
-      "src/modules/permanence/admin.ts",
-      "src/app/admin/_kit/compliance-labels.ts",
-    ],
+    canonical: CONDITIONS,
+    label: LABELS.condition,
   },
   {
     code: "T-802",
-    order: "DECISIONS",
+    order: "DECISION_KINDS",
     positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2, EXIT_OE: 3 },
-    copies: [
-      "src/app/admin/permanencia/cierre/_ui/decisions.ts",
-      "src/app/admin/personas/[id]/_ui/PermanenceTab.tsx",
-      "src/modules/crm/jobs.ts",
-    ],
+    canonical: DECISION_KINDS,
+    label: LABELS.decision,
   },
   {
     code: "T-876",
@@ -1439,7 +1447,8 @@ export const DOMAIN_REASONS: {
  * Los pares de largo distinto que la migración deshizo: sus valores son parte de los de un par uno
  * a uno de la misma lista y leen en él la misma pieza. La página del cierre leía los tres estados
  * finales con `3 + FINAL_STATES.indexOf` de subíndice: las tres últimas piezas de los seis estados
- * de cumplimiento. Ahora lee T-791 por valor con la tupla de los seis (ticket #319). El formulario
+ * de cumplimiento. Ahora lee T-791 por valor con la tupla de los seis (ticket #319), por
+ * `complianceLabel`. El formulario
  * de reglas recorría por índice las siete categorías que admite una regla, las ocho de una ocasión
  * menos `INDUCTION`: ahora lee T-566 por valor con la tupla de las ocho (revisión de la rama). Acá
  * queda la posición literal que leía cada valor, para que siga leyendo esa.
@@ -1462,12 +1471,12 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
   {
     code: "T-791",
     order: "FINAL_STATES",
-    file: "src/app/admin/permanencia/cierre/_ui/PersonDecision.tsx",
+    file: "src/modules/permanence/domain/labels.ts",
     by: "COMPLIANCE_STATES",
     canonical: COMPLIANCE_STATES,
     positions: { CUMPLE: 3, PRUEBA: 4, NO_CUMPLE: 5 },
-    read: "stateLabels[committee.finalState]",
-    gone: ["FINAL_STATES", ".indexOf(committee.finalState)"],
+    read: 'tLabels("T-791", COMPLIANCE_STATES)[state] ?? state',
+    gone: ["FINAL_STATES", ".indexOf("],
     seen: true,
   },
   {
@@ -1527,7 +1536,7 @@ export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode; o
   { key: "stages", order: "STAGE_CODES", code: "T-1047", own: true },
   { key: "requestStatuses", order: "REQUEST_STATUSES", code: "T-876", own: false },
   { key: "callEntryStatuses", order: "CALL_ENTRY_STATUSES", code: "T-899", own: false },
-  { key: "decisions", order: "DECISION_KINDS", code: "T-802", own: true },
+  { key: "decisions", order: "DECISION_KINDS", code: "T-802", own: false },
   { key: "statuses", order: "STATUS_CODES", code: "T-381", own: true },
   { key: "appointmentKinds", order: "APPOINTMENT_KINDS", code: "T-444", own: false },
   { key: "permissions", order: "PERMISSION_CODES", code: "T-289", own: true },
@@ -1560,12 +1569,6 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/modules/permanence/components/TeamParticipations.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
-    },
-    {
       file: "src/modules/people/domain/sanctions.ts",
       order: "SANCTION_STATES",
       code: "T-2243",
@@ -1596,28 +1599,10 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/_kit/compliance-labels.ts",
-      order: "CONDITIONS",
-      code: "T-792",
-      own: true,
-    },
-    {
-      file: "src/app/admin/comites/[slug]/permanencia/_ui/MemberProgress.tsx",
+      file: "src/modules/permanence/domain/labels.ts",
       order: "COMPLIANCE_STATES",
       code: "T-791",
       own: false,
-    },
-    {
-      file: "src/app/admin/permanencia/cierre/_ui/PersonDecision.tsx",
-      order: "COMPLIANCE_STATES",
-      code: "T-791",
-      own: false,
-    },
-    {
-      file: "src/app/admin/_kit/group-badges.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
     },
     {
       file: "src/modules/participation/components/Game2048.tsx",
@@ -1669,12 +1654,6 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       file: "src/app/admin/macroeventos/[slug]/page.tsx",
       order: "MACROEVENT_TABS",
       code: "T-2375",
-      own: true,
-    },
-    {
-      file: "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
       own: true,
     },
     {

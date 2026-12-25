@@ -15,7 +15,6 @@ import { permanenceDecision } from "../schema";
 import { loadCommitteeNames, loadPersonNames, type NameOf } from "./names";
 import {
   allCriteria,
-  type CommitteeDecision,
   DECISION_BY_FINAL_STATE,
   exitEndReason,
   PROPOSAL_REASON,
@@ -23,7 +22,16 @@ import {
   proposalReason,
   proposeDecisions,
 } from "./permanence-pure";
-import type { DecisionKind, FinalState, PersonPermanence, TermLike } from "./permanence-types";
+import {
+  COMMITTEE_DECISIONS,
+  type CommitteeDecision,
+  type DecisionKind,
+  type FinalState,
+  PERSON_DECISIONS,
+  type PersonDecision,
+  type PersonPermanence,
+  type TermLike,
+} from "./permanence-types";
 import {
   freezeSnapshots,
   getSnapshot,
@@ -58,7 +66,7 @@ export interface ClosingPersonRow {
   mandatoryMet: boolean;
   pendingEvaluations: number;
   committees: ClosingCommitteeRow[];
-  personProposed: "CONTINUES" | "EXIT_OE";
+  personProposed: PersonDecision;
   personReason: ProposalReason;
   personDecision: DecisionRow | null;
   /** Quién confirmó la fila de la persona (T-817). */
@@ -70,7 +78,7 @@ export interface ClosingPersonRow {
   /** La propuesta actual difiere de la que se confirmó: rige la confirmada (T-806). */
   drifted: boolean;
   /** Lo que rige hoy para la persona: la confirmada o, si no hay, la propuesta. */
-  effective: "CONTINUES" | "EXIT_OE";
+  effective: PersonDecision;
 }
 
 interface ClosingSummary {
@@ -282,12 +290,12 @@ export async function listClosingRows(
 
 export const decisionInputSchema = z.object({
   personId: z.string().min(1),
-  person: z.enum(["CONTINUES", "EXIT_OE"]),
+  person: z.enum(PERSON_DECISIONS),
   committees: z
     .array(
       z.object({
         committeeId: z.string().min(1),
-        decision: z.enum(["CONTINUES", "PROBATION", "EXIT_COMMITTEE"]),
+        decision: z.enum(COMMITTEE_DECISIONS),
       }),
     )
     .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") }),

@@ -1,15 +1,33 @@
+import type { AssemblyKind, OccasionKind } from "@/modules/participation";
+import type { MembershipStatus } from "@/modules/people";
 import type { Computation, Rule, WorkGroupKind } from "./params";
 
 // Los hechos que entran al cálculo de permanencia y los resultados que salen de él.
 
-export type Condition = "ACTIVE" | "NEW" | "PROBATION" | "TRANSFER";
-type OpenState = "EN_CAMINO" | "EN_RIESGO" | "NO_ALCANZA";
-export type FinalState = "CUMPLE" | "PRUEBA" | "NO_CUMPLE";
-export type PermanenceState = OpenState | FinalState;
-type MembershipStatus = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-export type Evaluation = "PENDING" | "GOOD" | "INSUFFICIENT";
-export type AssemblyKindName = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
-export type DecisionKind = "CONTINUES" | "PROBATION" | "EXIT_COMMITTEE" | "EXIT_OE";
+export const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
+export type Condition = (typeof CONDITIONS)[number];
+
+export const FINAL_STATES = ["CUMPLE", "PRUEBA", "NO_CUMPLE"] as const;
+export type FinalState = (typeof FINAL_STATES)[number];
+export const COMPLIANCE_STATES = ["EN_CAMINO", "EN_RIESGO", "NO_ALCANZA", ...FINAL_STATES] as const;
+export type PermanenceState = (typeof COMPLIANCE_STATES)[number];
+
+export const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
+export type Evaluation = (typeof EVALUATIONS)[number];
+
+export const ASSEMBLY_KINDS = [
+  "ORDINARY",
+  "BOARD_ELECTION",
+  "RUNOFF",
+] as const satisfies readonly AssemblyKind[];
+
+/** Lo que el cierre decide de un comité y lo que decide de la persona. */
+export const COMMITTEE_DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE"] as const;
+export type CommitteeDecision = (typeof COMMITTEE_DECISIONS)[number];
+export const PERSON_DECISIONS = ["CONTINUES", "EXIT_OE"] as const;
+export type PersonDecision = (typeof PERSON_DECISIONS)[number];
+export const DECISION_KINDS = [...COMMITTEE_DECISIONS, "EXIT_OE"] as const;
+export type DecisionKind = (typeof DECISION_KINDS)[number];
 
 export interface PermanenceConfig {
   thresholds: { active: number; new: number; probation: number; transfer: number };
@@ -37,8 +55,8 @@ export interface OccasionFact {
   id: string;
   title: string;
   location: string;
-  kind: "ACTIVITY" | "ASSEMBLY" | "EDITION_SESSION";
-  assemblyKind: AssemblyKindName | null;
+  kind: OccasionKind;
+  assemblyKind: AssemblyKind | null;
   category: string;
   committeeId: string | null;
   newMembersOnly: boolean;
@@ -224,12 +242,12 @@ export interface MandatoryView {
     runoffCount?: number | undefined;
   };
   met: boolean;
-  missing: AssemblyKindName[];
+  missing: AssemblyKind[];
   /** Obligatorias perdidas; cada vuelta exige su propia asistencia o excusa. */
-  lost: AssemblyKindName[];
+  lost: AssemblyKind[];
   /** Tipos de obligatoria con una excusa aceptada. */
-  excused: AssemblyKindName[];
-  upcoming: Array<UpcomingOccasion & { assemblyKind: AssemblyKindName }>;
+  excused: AssemblyKind[];
+  upcoming: Array<UpcomingOccasion & { assemblyKind: AssemblyKind }>;
   /** Inducción de nuevos (Regl. art. 48; ADR-060): informa, no expulsa. */
   induction: { required: boolean; attended: boolean; excused: boolean; pending: boolean };
 }

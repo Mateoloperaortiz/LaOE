@@ -78,6 +78,13 @@ export {
   setEvaluatorsAs,
 } from "./domain/groups";
 export {
+  complianceLabel,
+  conditionLabel,
+  decisionLabel,
+  evaluationLabel,
+  groupKindLabel,
+} from "./domain/labels";
+export {
   grantManualCreditAs,
   leaderScoreInputSchema,
   listLeaderScores,
@@ -114,12 +121,18 @@ export {
   type Notice,
   resultEvaluatorIds,
 } from "./domain/permanence-pure";
-export type {
-  CommitteeResult,
-  CriterionResult,
-  GroupStanding,
-  MandatoryView,
-  PersonPermanence,
+export {
+  COMMITTEE_DECISIONS,
+  type CommitteeResult,
+  type CriterionResult,
+  DECISION_KINDS,
+  type DecisionKind,
+  EVALUATIONS,
+  type Evaluation,
+  type GroupStanding,
+  type MandatoryView,
+  PERSON_DECISIONS,
+  type PersonPermanence,
 } from "./domain/permanence-types";
 export {
   applyTemplateAs,
@@ -136,7 +149,7 @@ export {
   type TableView,
   updateRuleAs,
 } from "./domain/rules";
-export { COMPLIANCE_STATES, parseResults } from "./domain/snapshot-pure";
+export { parseResults } from "./domain/snapshot-pure";
 export {
   freezeSnapshots,
   getSnapshot,

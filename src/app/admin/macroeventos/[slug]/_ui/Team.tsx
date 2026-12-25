@@ -1,25 +1,23 @@
 import { SelectField, TextAreaField } from "@/app/admin/_kit/fields";
 import { EvaluationBadge, evaluatedBy } from "@/app/admin/_kit/group-badges";
 import { memberOptions } from "@/app/admin/_kit/members";
-import { type getGroupDetail, teamAreaLabel } from "@/modules/permanence";
+import {
+  EVALUATIONS,
+  evaluationLabel,
+  type getGroupDetail,
+  teamAreaLabel,
+} from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { namedOptions } from "@/shared/admin-kit/options";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Areas } from "./Areas";
 import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
-
-// Las tres evaluaciones de un integrante, en el orden de T-750.
-const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
 
 type Detail = NonNullable<Awaited<ReturnType<typeof getGroupDetail>>>;
 type Member = Detail["members"][number];
 type MemberRef = { personId: string; fullName: string };
 type Edition = { id: string; name: string };
-
-function evaluationLabel(value: (typeof EVALUATIONS)[number]): string {
-  return tLabels("T-750", EVALUATIONS)[value] ?? value;
-}
 
 function MissingGroup({
   context,
@@ -82,7 +80,7 @@ function MemberActions({ context, member }: { context: MacroContext; member: Mem
             defaultValue={member.evaluation === "PENDING" ? "" : member.evaluation}
             required
             blank="—"
-            options={(["GOOD", "INSUFFICIENT"] as const).map((value) => ({
+            options={EVALUATIONS.filter((value) => value !== "PENDING").map((value) => ({
               value,
               label: evaluationLabel(value),
             }))}

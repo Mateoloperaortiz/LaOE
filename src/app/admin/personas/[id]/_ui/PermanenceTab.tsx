@@ -4,6 +4,7 @@ import { PanelForm } from "@/app/admin/_kit/PanelForm";
 import { TermFilter } from "@/app/admin/_kit/terms";
 import { listCommitteesByIds } from "@/modules/people";
 import {
+  decisionLabel,
   getPersonPermanence,
   listManualCredits,
   listPersonDecisions,
@@ -14,14 +15,12 @@ import { PermanenceBreakdown } from "@/modules/permanence/components/PermanenceB
 import type { TermRow } from "@/modules/terms";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { grantCreditAction } from "../actions";
 import { personHref } from "./person";
-
-const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 
 type Props = {
   personId: string;
@@ -59,7 +58,6 @@ export async function PermanenceTab({ personId, termId, terms, action, error }: 
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const closed = view.term.permanenceClosedAt !== null;
   const [resultTitle, , decisionsTitle] = tList("T-829");
-  const decisionLabels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
   const reasonLabels = tList("T-801");
   return (
     <div className="flex flex-col gap-6">
@@ -94,7 +92,7 @@ export async function PermanenceTab({ personId, termId, terms, action, error }: 
                   <span className="font-semibold">{decision.committeeName} · </span>
                 ) : null}
                 {t("T-831", {
-                  decisión: decisionLabels[decision.decision] ?? decision.decision,
+                  decisión: decisionLabel(decision.decision),
                   motivo: decision.reason || reasonLabels[decision.proposalReason],
                   quien: decision.decidedByName,
                   fecha: formatDateTime(decision.decidedAt),

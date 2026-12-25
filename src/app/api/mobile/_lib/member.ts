@@ -25,6 +25,7 @@ import {
 } from "@/modules/participation";
 import { challengeNotes } from "@/modules/participation/components/ChallengeCard";
 import { canParticipate, getMyMembership } from "@/modules/people";
+import { evaluationLabel } from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
 import {
@@ -233,10 +234,9 @@ function permanenceSection(personId: string, home: Home): MobileSection[] {
   const { showPermanence, permanence, committeeNames, teams } = home;
   if (!showPermanence || !permanence) return [];
   const { result, notices } = permanence;
-  const evaluations = tLabels("T-750", ["PENDING", "GOOD", "INSUFFICIENT"] as const);
   const rows: MobileRow[] = [
     ...(teams?.get(personId) ?? []).map((group) =>
-      textRow(`${group.groupId}-${group.label}`, group.label, evaluations[group.evaluation]),
+      textRow(`${group.groupId}-${group.label}`, group.label, evaluationLabel(group.evaluation)),
     ),
     ...notices.map((notice) => ({
       id: [notice.kind, notice.committeeId, notice.occasionId].join("-"),

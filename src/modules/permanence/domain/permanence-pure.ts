@@ -9,6 +9,7 @@ import { criterionResult, round2, sum } from "./criteria-pure";
 import { mandatoryFor } from "./mandatory-pure";
 import type { AppliesTo, Rule } from "./params";
 import type {
+  CommitteeDecision,
   CommitteeFact,
   CommitteeResult,
   Condition,
@@ -18,6 +19,7 @@ import type {
   MandatoryView,
   PermanenceConfig,
   PermanenceState,
+  PersonDecision,
   PersonFacts,
   PersonPermanence,
   SnapshotResults,
@@ -280,8 +282,6 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
   };
 }
 
-export type CommitteeDecision = Exclude<DecisionKind, "EXIT_OE">;
-
 /**
  * Los motivos automáticos de una propuesta del cierre. Cada número es la posición de su texto en T-801
  * y lo que guarda `permanence_decision.proposal_reason`: moverlo cambia qué muestra una decisión ya
@@ -314,7 +314,7 @@ export const DECISION_BY_FINAL_STATE = {
 
 interface Proposal {
   committees: Array<{ committeeId: string; proposed: CommitteeDecision; reason: ProposalReason }>;
-  person: { proposed: "CONTINUES" | "EXIT_OE"; reason: ProposalReason };
+  person: { proposed: PersonDecision; reason: ProposalReason };
 }
 
 /**

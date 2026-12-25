@@ -1,8 +1,9 @@
 import { ASSEMBLY_KINDS } from "@/modules/participation";
 import {
-  COMPLIANCE_STATES,
   type CommitteeResult,
   type CriterionResult,
+  complianceLabel,
+  conditionLabel,
   type GroupStanding,
   type MandatoryView,
   mandatoryCounts,
@@ -53,7 +54,6 @@ export function ProjectionPending({
   );
 }
 
-const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
 const MEMBER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
 const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 
@@ -285,7 +285,7 @@ function ProjectedCommittee({
         <Insignia
           background={total >= threshold || item.state === "EN_CAMINO" ? "azul" : "naranja"}
         >
-          {tLabels("T-791", COMPLIANCE_STATES)[item.state] ?? item.state}
+          {complianceLabel(item.state)}
         </Insignia>
       </div>
       <h3 className="text-display-md">{t("T-113", { comité: committee, n })}</h3>
@@ -360,7 +360,7 @@ export function PermanenceBreakdown({
           >
             <div className="flex flex-wrap items-center gap-2">
               <Insignia background={item.condition === "ACTIVE" ? "sky" : "amarillo"}>
-                {tLabels("T-792", CONDITIONS)[item.condition] ?? item.condition}
+                {conditionLabel(item.condition)}
               </Insignia>
             </div>
             {hasProjection(result, item, closed) ? (

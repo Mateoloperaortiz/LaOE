@@ -23,7 +23,7 @@ import {
   personNameOf,
   SANCTION_KINDS,
 } from "@/modules/people";
-import { isOfficeDecorationGroup } from "@/modules/permanence";
+import { DECISION_KINDS, isOfficeDecorationGroup } from "@/modules/permanence";
 import { termCodesById } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { atHourIn, bogotaHourToUtc, formatDate, todayKey } from "@/shared/lib/dates";
@@ -48,7 +48,6 @@ import {
 const STATUS_CODES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
 const STAGE_CODES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as const;
 const PERMISSION_CODES = ["ADMIN", "COMMITTEE_LEADER", "BOARD"] as const;
-const DECISION_KINDS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 
 // T-427 trae once piezas y los campos de un evento de persona son ocho: no es un par uno a uno y no
 // entra a `tLabels` (ADR-126). Sin prototipo, como el `Record` de `tLabels`: un campo que no está acá

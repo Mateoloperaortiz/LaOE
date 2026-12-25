@@ -1,15 +1,14 @@
 import {
   type CommitteeResult,
   type CriterionResult,
+  evaluationLabel,
   type GroupStanding,
-  WORK_GROUP_KINDS,
+  groupKindLabel,
 } from "@/modules/permanence";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 
-// Las frases del desglose de permanencia: las dibujan Desglose y la pantalla de la app móvil.
-
-const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
+// Las frases del desglose de permanencia: las usan `PermanenceBreakdown` y la app móvil.
 
 export function stateText(item: CommitteeResult, committee: string, closed: boolean): string {
   const values = { n: Math.round(item.remaining), umbral: item.threshold, comité: committee };
@@ -57,14 +56,10 @@ export function groupTexts(
   const { equivalentKind } = group;
   const evaluators = group.evaluatorIds.map((id) => personNames.get(id)).filter(Boolean);
   const texts: [string, ...string[]] = [
-    t("T-689", {
-      grupo: group.name,
-      evaluacion: tLabels("T-750", EVALUATIONS)[group.evaluation] ?? "",
-    }),
+    t("T-689", { grupo: group.name, evaluacion: evaluationLabel(group.evaluation) }),
   ];
   if (equivalentKind) {
-    const tipo = tLabels("T-725", WORK_GROUP_KINDS)[equivalentKind] ?? equivalentKind;
-    texts.push(t("T-2617", { tipo }));
+    texts.push(t("T-2617", { tipo: groupKindLabel(equivalentKind) }));
   }
   if (group.evaluation === "PENDING") {
     texts.push(t("T-123", { evaluador: evaluators.join(", ") || "GH" }));

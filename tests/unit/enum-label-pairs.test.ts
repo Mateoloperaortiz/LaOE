@@ -384,7 +384,7 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
   it("nueve de los diez pares se leen por valor y el de largo distinto ya no pasa por un zip", () => {
     const source = sourceOf(JOBS);
     expect(ZIP_PAIRS).toHaveLength(10);
-    expect(ZIP_PAIRS.filter((pair) => pair.own)).toHaveLength(4);
+    expect(ZIP_PAIRS.filter((pair) => pair.own)).toHaveLength(3);
     for (const { key, order, code } of ZIP_PAIRS) {
       expect(source).toContain(
         squash(
@@ -420,7 +420,7 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
     if (own) {
       expect(source).toContain(`const${order}=${literal(values)}asconst;`);
     } else {
-      // El orden es una tupla exportada, de `people` o del propio `crm`: la fila de la tabla lo
+      // El orden es una tupla exportada, de otro módulo o del propio `crm`: la fila de la tabla lo
       // compara con ella.
       expect(pair?.canonical).toBeDefined();
       expect(source).not.toContain(`const${order}=`);

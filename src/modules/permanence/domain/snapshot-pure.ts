@@ -1,17 +1,21 @@
 import { z } from "zod";
 import { COMPUTATIONS, WORK_GROUP_KINDS } from "./params";
-import type {
-  CommitteeResult,
-  CriterionResult,
-  MandatoryView,
-  SnapshotResults,
+import {
+  ASSEMBLY_KINDS,
+  COMPLIANCE_STATES,
+  CONDITIONS,
+  type CommitteeResult,
+  type CriterionResult,
+  EVALUATIONS,
+  FINAL_STATES,
+  type MandatoryView,
+  type SnapshotResults,
 } from "./permanence-types";
 
 // Esquemas de los JSON del snapshot (03-modelo): se validan al leer con `.catch` para que una fila
 // vieja o dañada degrade a vacío en vez de romper la pantalla.
 
-const evaluation = z.enum(["PENDING", "GOOD", "INSUFFICIENT"]);
-const assemblyKind = z.enum(["ORDINARY", "BOARD_ELECTION", "RUNOFF"]);
+const assemblyKind = z.enum(ASSEMBLY_KINDS);
 const upcoming = z.object({
   occasionId: z.string(),
   title: z.string(),
@@ -23,7 +27,7 @@ const groupRef = z.object({
   name: z.string(),
   // Los snapshots congelados antes de ADR-071 no lo traen: degradan a nulo en vez de romper.
   equivalentKind: z.enum(WORK_GROUP_KINDS).nullable().default(null).catch(null),
-  evaluation,
+  evaluation: z.enum(EVALUATIONS),
   evaluatorIds: z.array(z.string()),
 });
 
@@ -99,23 +103,10 @@ export const criterionSchema: z.ZodType<CriterionResult> = z.object({
     .optional(),
 });
 
-/**
- * Los seis estados de cumplimiento en el orden de T-791: la tupla que comparten el esquema del
- * snapshot y quien lee sus etiquetas (ADR-126).
- */
-export const COMPLIANCE_STATES = [
-  "EN_CAMINO",
-  "EN_RIESGO",
-  "NO_ALCANZA",
-  "CUMPLE",
-  "PRUEBA",
-  "NO_CUMPLE",
-] as const;
-
 export const committeeResultSchema: z.ZodType<CommitteeResult> = z.object({
   committeeId: z.string(),
   transferredIn: z.boolean(),
-  condition: z.enum(["ACTIVE", "NEW", "PROBATION", "TRANSFER"]),
+  condition: z.enum(CONDITIONS),
   threshold: z.number(),
   committeeTotal: z.number(),
   committeeMax: z.number(),
@@ -123,7 +114,7 @@ export const committeeResultSchema: z.ZodType<CommitteeResult> = z.object({
   remaining: z.number(),
   margin: z.number(),
   state: z.enum(COMPLIANCE_STATES),
-  finalState: z.enum(["CUMPLE", "PRUEBA", "NO_CUMPLE"]),
+  finalState: z.enum(FINAL_STATES),
   criteria: z.array(criterionSchema),
 });
 

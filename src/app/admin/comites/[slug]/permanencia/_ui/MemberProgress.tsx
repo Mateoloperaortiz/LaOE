@@ -1,8 +1,8 @@
-import { complianceTone, conditionLabel } from "@/app/admin/_kit/compliance-labels";
+import { complianceTone } from "@/app/admin/_kit/compliance-tone";
 import type { RosterMember } from "@/modules/people";
-import { COMPLIANCE_STATES, type CommitteeResult } from "@/modules/permanence";
+import { type CommitteeResult, complianceLabel, conditionLabel } from "@/modules/permanence";
 import { Insignia } from "@/shared/brand";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { Section } from "../../../../_kit/Section";
 import { PlainTable } from "../../../../_kit/table";
 
@@ -40,7 +40,6 @@ function ResultCells({ result }: { result: CommitteeResult | undefined }) {
       </>
     );
   }
-  const stateLabels = tLabels("T-791", COMPLIANCE_STATES);
   const meetings = result.criteria
     .map((criterion) => criterion.detail)
     .find((detail) => detail.type === "CHECKIN_RATE");
@@ -55,7 +54,7 @@ function ResultCells({ result }: { result: CommitteeResult | undefined }) {
       </td>
       <td className="py-2 pr-3">
         <Insignia background={complianceTone(result.state)}>
-          {stateLabels[result.state] ?? ""}
+          {complianceLabel(result.state)}
         </Insignia>
       </td>
     </>
