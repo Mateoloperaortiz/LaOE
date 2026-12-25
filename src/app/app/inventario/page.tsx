@@ -10,7 +10,7 @@ import { Carrito } from "./_ui/Carrito";
 import { LoanCard } from "./_ui/LoanCard";
 import { ReservationCard } from "./_ui/ReservationCard";
 import { requestLoanAction } from "./actions";
-import { getMemberInventory, withPendingLines } from "./member-inventory";
+import { getMemberInventory, type Reservation, withPendingLines } from "./member-inventory";
 
 // El inventario en Mi OE (ADR-150, ADR-191), pensado para el celular.
 
@@ -70,6 +70,61 @@ function AvailableItems({
   );
 }
 
+function Header({ canManage, canOperate }: { canManage: boolean; canOperate: boolean }) {
+  return (
+    <header className="flex flex-col gap-2">
+      <h1>{t("T-4300")}</h1>
+      <p className="text-tinta-secundaria">{t("T-4304")}</p>
+      <Link href="/app/coordinacion#espacios">{tList("T-5196")[0]}</Link>
+      {canManage || canOperate ? (
+        <div className="flex flex-wrap gap-2">
+          {canManage ? (
+            <Link href="/admin/inventario" className={buttonClass({ variant: "secundaria" })}>
+              {t("T-4303")}
+            </Link>
+          ) : null}
+          {canOperate ? (
+            <Link
+              href="/admin/inventario/entregas"
+              className={buttonClass({ variant: "secundaria" })}
+            >
+              {t("T-4301")}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </header>
+  );
+}
+
+/** Una lista de reservas; las que pidió `requesterId` se pueden cancelar desde aquí. */
+function Reservations({
+  id,
+  title,
+  rows,
+  requesterId,
+}: {
+  id: string;
+  title: string;
+  rows: Reservation[];
+  requesterId?: string;
+}) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id}>{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-tinta-secundaria">{t("T-4321")}</p>
+      ) : (
+        <ul className="flex list-none flex-col gap-2 p-0">
+          {rows.map((row) => (
+            <ReservationCard key={row.id} row={row} own={row.requesterId === requesterId} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default async function InventarioPage({ searchParams }: PageProps<"/app/inventario">) {
   const { session, context } = await requireInventoryAccess("/app/inventario");
   const query = await searchParams;
@@ -87,28 +142,7 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
   const error = single(query.error) || (range ? "" : t("T-4408"));
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1>{t("T-4300")}</h1>
-        <p className="text-tinta-secundaria">{t("T-4304")}</p>
-        <Link href="/app/coordinacion#espacios">{tList("T-5196")[0]}</Link>
-        {context.canManage || context.canOperate ? (
-          <div className="flex flex-wrap gap-2">
-            {context.canManage ? (
-              <Link href="/admin/inventario" className={buttonClass({ variant: "secundaria" })}>
-                {t("T-4303")}
-              </Link>
-            ) : null}
-            {context.canOperate ? (
-              <Link
-                href="/admin/inventario/entregas"
-                className={buttonClass({ variant: "secundaria" })}
-              >
-                {t("T-4301")}
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-      </header>
+      <Header canManage={context.canManage} canOperate={context.canOperate} />
       {error ? (
         <Banner tone="error" title={error} />
       ) : saved ? (
@@ -147,27 +181,14 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
           ))}
         </section>
       )}
-      <section aria-labelledby="reservadas" className="flex flex-col gap-3">
-        <h2 id="reservadas">{t("T-4320")}</h2>
-        {inRange.length === 0 ? (
-          <p className="text-tinta-secundaria">{t("T-4321")}</p>
-        ) : (
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {inRange.map((row) => (
-              <ReservationCard key={row.id} row={row} own={false} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <Reservations id="reservadas" title={t("T-4320")} rows={inRange} />
       {mine.length > 0 ? (
-        <section aria-labelledby="mis-reservas" className="flex flex-col gap-3">
-          <h2 id="mis-reservas">{t("T-4405")}</h2>
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {mine.map((row) => (
-              <ReservationCard key={row.id} row={row} own={row.requesterId === session.personId} />
-            ))}
-          </ul>
-        </section>
+        <Reservations
+          id="mis-reservas"
+          title={t("T-4405")}
+          rows={mine}
+          requesterId={session.personId}
+        />
       ) : null}
     </div>
   );

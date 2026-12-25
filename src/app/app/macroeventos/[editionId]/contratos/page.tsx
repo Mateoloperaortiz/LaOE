@@ -1,7 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { single, withQuery } from "@/app/_lib/search";
+import { single } from "@/app/_lib/search";
 import { ContractDetails } from "@/app/admin/_kit/ContractDetails";
 import { ContractForm } from "@/app/admin/comites/[slug]/_ui/ContractForm";
 import { getMacroeventEdition } from "@/modules/events";
@@ -14,16 +14,16 @@ import {
 import { requireActor } from "@/modules/identity";
 import { reviewId } from "@/shared/adapters/review-file";
 import { t, tLabels, tList } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { buttonClass } from "@/shared/ui/Button";
-import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
+import { EditionHeader } from "../_ui/EditionHeader";
+import { STATUS_TONE } from "../_ui/status-tone";
 import { submitEditionContractAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-5970") };
-const tones = { PENDING: "aviso", APPROVED: "exito", REJECTED: "error" } as const;
 
 export default async function EditionContractsPage({
   params,
@@ -34,10 +34,7 @@ export default async function EditionContractsPage({
   const path = `/app/macroeventos/${editionId}/contratos`;
   const actor = await requireActor(path);
   const contracts = await listContracts({ editionId, personId: actor.personId }).catch(
-    (error: unknown) => {
-      if (error instanceof DomainError) notFound();
-      throw error;
-    },
+    notFoundOnRefusal,
   );
   const edition = await getMacroeventEdition(editionId);
   if (!edition) notFound();
@@ -47,22 +44,11 @@ export default async function EditionContractsPage({
   const labels = tLabels("T-5172", CONTRACT_FILE_SLOTS);
   return (
     <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
-      <Link
-        href="/app/macroeventos"
-        className={buttonClass({ variant: "enlace", className: "self-start" })}
-      >
-        {t("T-5976")}
-      </Link>
-      <ScreenHeader
+      <EditionHeader
         title={t("T-5970")}
-        description={`${edition.eventName} · ${edition.name}`}
-        actions={
-          !opened && (
-            <Link href={withQuery(path, { nueva: "1" })} className={buttonClass({})}>
-              {t("T-5971")}
-            </Link>
-          )
-        }
+        edition={edition}
+        back={t("T-5976")}
+        request={opened ? null : { path, label: t("T-5971") }}
       />
       {saved && <Banner tone="exito" title={tList("T-5175")[2]} />}
       <p className="max-w-prose text-secundario text-tinta-secundaria">{t("T-5972")}</p>
@@ -112,7 +98,7 @@ export default async function EditionContractsPage({
             >
               <summary className="cursor-pointer font-semibold">
                 {row.title}{" "}
-                <Badge tone={tones[row.status]}>{contractStatusLabel(row.status)}</Badge>
+                <Badge tone={STATUS_TONE[row.status]}>{contractStatusLabel(row.status)}</Badge>
               </summary>
               <ContractDetails row={row} />
               {row.status === "REJECTED" && <p className="mt-2 text-sm">{t("T-5978")}</p>}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BarSection } from "@/app/_ui/BarSection";
 import { getEnv } from "@/env";
 import { listPublicAnnouncements } from "@/modules/content";
 import {
@@ -7,12 +8,11 @@ import {
   listPublishedEvents,
 } from "@/modules/events";
 import { listPublishedCommittees } from "@/modules/people";
-import { BarraTitulo, feedVariant } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
-import { AnuncioCartel, SinAnuncios } from "./_ui/AnuncioCartel";
+import { AnnouncementGrid } from "./_ui/AnnouncementGrid";
 import { EventosLista } from "./_ui/EventosLista";
 import { conPortadas, portadaDe, rutaEdicion } from "./_ui/eventos";
 import { portadaMomento } from "./_ui/momento";
@@ -109,38 +109,22 @@ export default async function HomePage() {
           <ProximoEncuentro edicion={proximo} portada={portadaProximo} />
         ) : null}
 
-        <section aria-labelledby="macroeventos" className="flex flex-col gap-8">
-          <BarraTitulo color="azul" className="self-start">
-            <span id="macroeventos">{t("T-006")}</span>
-          </BarraTitulo>
+        <BarSection id="macroeventos" color="azul" title={t("T-006")} gap={8}>
           <p className="max-w-prose text-lg">{t("T-014")}</p>
           <EventosLista eventos={conPortada} proximas={proximas} />
           <Link href="/eventos" className="boton-secundario self-start">
             {t("T-317")}
           </Link>
-        </section>
+        </BarSection>
 
-        <section aria-labelledby="cartelera" className="flex flex-col gap-8">
-          <BarraTitulo color="amarillo" className="self-start">
-            <span id="cartelera">{t("T-007")}</span>
-          </BarraTitulo>
-          {anuncios.length === 0 ? (
-            <SinAnuncios />
-          ) : (
-            <>
-              <ul className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
-                {anuncios.map((anuncio, index) => (
-                  <li key={anuncio.id}>
-                    <AnuncioCartel anuncio={anuncio} variante={feedVariant(index + 1)} />
-                  </li>
-                ))}
-              </ul>
-              <Link href="/cartelera" className="boton-secundario self-start">
-                {t("T-316")}
-              </Link>
-            </>
-          )}
-        </section>
+        <BarSection id="cartelera" color="amarillo" title={t("T-007")} gap={8}>
+          <AnnouncementGrid anuncios={anuncios} colorOffset={1} />
+          {anuncios.length > 0 ? (
+            <Link href="/cartelera" className="boton-secundario self-start">
+              {t("T-316")}
+            </Link>
+          ) : null}
+        </BarSection>
       </div>
       <PortalCierre
         admision={admision}

@@ -1,7 +1,7 @@
+import { reservationTone, statusLabel } from "@/app/admin/inventario/_ui/estado";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { Badge } from "@/shared/ui/Badge";
-import { reservationTone, statusLabel } from "../../../admin/inventario/_ui/estado";
 import { cancelReservationAction } from "../actions";
 import type { Reservation } from "../member-inventory";
 

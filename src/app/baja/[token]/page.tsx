@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
+import { AccessPage } from "@/app/_ui/AccessPage";
 import { unsubscribeTokenExists } from "@/modules/comms";
-import { LogoOE } from "@/shared/brand";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { AppLink as Link } from "@/shared/ui/AppLink";
 import { unsubscribeAction } from "./actions";
 
 // Dejar de recibir campañas (ADR-038): página pública que llega desde el pie del correo. El token
@@ -19,12 +18,8 @@ export default async function BajaPage({ params, searchParams }: PageProps<"/baj
   const estado = typeof search.estado === "string" ? search.estado : "";
   const valido =
     TOKEN.test(token) && estado !== "invalido" && (await unsubscribeTokenExists(token));
-  const [inicio] = tList("T-038");
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-md flex-1 flex-col justify-center gap-8 px-4 py-12">
-      <Link href="/" className="self-start text-titulo" aria-label={inicio}>
-        <LogoOE height={88} />
-      </Link>
+    <AccessPage>
       <div className="flex flex-col gap-4">
         <h1 className="text-display-lg">{t("T-1103")}</h1>
         {!valido ? (
@@ -45,6 +40,6 @@ export default async function BajaPage({ params, searchParams }: PageProps<"/baj
           </ActionForm>
         )}
       </div>
-    </main>
+    </AccessPage>
   );
 }

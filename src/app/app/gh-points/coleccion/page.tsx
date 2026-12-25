@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
-import { collectionFor, loadGamificationSettings } from "@/modules/participation";
+import { collectionFor } from "@/modules/participation";
 import { BadgeUnlock } from "@/modules/participation/components/BadgeUnlock";
 import { listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { controlClass } from "@/shared/ui/field-class";
 import { Vacio } from "../../_ui/Vacio";
+import { requireGamification } from "../_ui/require-gamification";
 import { unseenCards } from "../unseen-cards";
 import { FamilySection } from "./_ui/FamilySection";
 import { SpecialBadges } from "./_ui/SpecialBadges";
@@ -24,10 +24,7 @@ export default async function ColeccionPage({
   searchParams,
 }: PageProps<"/app/gh-points/coleccion">) {
   const actor = await requireActor("/app/gh-points/coleccion");
-  const settings = await loadGamificationSettings();
-  if (!settings.enabled) {
-    redirect("/app/gh-points");
-  }
+  await requireGamification();
   const params = await searchParams;
   const semester = single(params.semestre);
   const [collection, allTerms] = await Promise.all([

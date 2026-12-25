@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { DeadEnd } from "@/app/_ui/DeadEnd";
 import { requireActor } from "@/modules/identity";
-import { Elemento, LogoOE, MomentoExito } from "@/shared/brand";
+import { LogoOE, MomentoExito } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -30,14 +31,12 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
   }
   if (!row) {
     return (
-      <main className="mx-auto flex max-w-2xl flex-1 flex-col items-start justify-center gap-6 px-4 py-16">
-        <Elemento tipo="destello" className="size-16 text-oe-orange" />
-        <h1 className="text-display-lg">{t("T-558")}</h1>
+      <DeadEnd title={t("T-558")}>
         <p className="text-lg">{t("T-527")}</p>
         <Link href="/app" className="boton-primario">
           {t("T-004")}
         </Link>
-      </main>
+      </DeadEnd>
     );
   }
 

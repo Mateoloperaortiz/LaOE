@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { requireActor } from "@/modules/identity";
-import {
-  getChallengeForMember,
-  listBoostersFor,
-  loadGamificationSettings,
-} from "@/modules/participation";
+import { getChallengeForMember, listBoostersFor } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
 import { Cartel, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { Vacio } from "../../../_ui/Vacio";
+import { NoTerm } from "../../../_ui/NoTerm";
+import { requireGamification } from "../../_ui/require-gamification";
 import { BoosterSelector } from "./_ui/BoosterSelector";
 import { ChallengeAction } from "./_ui/ChallengeAction";
 
@@ -29,22 +26,14 @@ export default async function RetoDetallePage({
   searchParams,
 }: PageProps<"/app/gh-points/retos/[id]">) {
   const actor = await requireActor("/app/gh-points/retos");
-  const settings = await loadGamificationSettings();
-  if (!settings.enabled) {
-    redirect("/app/gh-points");
-  }
+  await requireGamification();
   const { id } = await params;
   const search = await searchParams;
   const boosterError = typeof search.error === "string" ? search.error : "";
   const boosterSaved = typeof search.guardado === "string" ? search.guardado : "";
   const term = await getCurrentTerm();
   if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-2406")}</h1>
-        <Vacio texto={t("T-548")} />
-      </div>
-    );
+    return <NoTerm title={t("T-2406")} />;
   }
   const challenge = await getChallengeForMember(id, actor.personId);
   if (!challenge) {

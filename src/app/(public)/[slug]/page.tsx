@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BarSection } from "@/app/_ui/BarSection";
 import { excerpt, findPublicPage } from "@/modules/content";
 import { findOpenProspectForm } from "@/modules/forms";
-import { BarraTitulo, Elemento } from "@/shared/brand";
-import { t, tList } from "@/shared/copy";
-import { formatDate } from "@/shared/lib/dates";
+import { Elemento } from "@/shared/brand";
+import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche } from "../_ui/Afiche";
+import { ContactItem, publicContacts } from "../_ui/ContactItem";
+import { OpenAdmissionLabel } from "../_ui/OpenAdmissionLabel";
 import { PaginaEditable } from "../_ui/PaginaEditable";
 import { findOpenAdmission } from "../_ui/PortalCierre";
 import { isSlug } from "../_ui/slug";
@@ -36,18 +38,16 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
 }
 
 function ContactoOE() {
-  const contacto = tList("T-013").filter((item) => item !== "redes"); // redes: por confirmar (T-013)
   return (
-    <section aria-labelledby="contacto" className="flex flex-col gap-5">
-      <BarraTitulo color="amarillo" className="self-start">
-        <span id="contacto">{t("T-321")}</span>
-      </BarraTitulo>
+    <BarSection id="contacto" color="amarillo" title={t("T-321")} gap={5}>
       <ul className="flex list-none flex-col gap-1 p-0 text-lg">
-        {contacto.map((item) => (
-          <li key={item}>{item.includes("@") ? <a href={`mailto:${item}`}>{item}</a> : item}</li>
+        {publicContacts().map((item) => (
+          <li key={item}>
+            <ContactItem value={item} />
+          </li>
         ))}
       </ul>
-    </section>
+    </BarSection>
   );
 }
 
@@ -55,9 +55,6 @@ function ContactoOE() {
 async function Unirse({ title }: { title: string }) {
   const admision = await findOpenAdmission();
   const prospecto = admision ? null : await findOpenProspectForm();
-  const [abierta, cierre] = t("T-5034", {
-    fecha: admision?.closesAt ? formatDate(admision.closesAt) : "",
-  }).split(" · ");
   const formulario = admision ?? prospecto;
   return (
     <Afiche
@@ -66,10 +63,11 @@ async function Unirse({ title }: { title: string }) {
       visual={<Elemento tipo="asterisco" className="portal-join-emblem" />}
       titulo={title}
       eyebrow={
-        <>
-          <span className="portal-afiche-etiqueta">{admision ? abierta : t("T-5550")}</span>
-          {admision?.closesAt ? <span>{cierre}</span> : null}
-        </>
+        admision ? (
+          <OpenAdmissionLabel closesAt={admision.closesAt} />
+        ) : (
+          <span className="portal-afiche-etiqueta">{t("T-5550")}</span>
+        )
       }
       bajada={admision ? null : t(prospecto ? "T-028" : "T-1548")}
     >

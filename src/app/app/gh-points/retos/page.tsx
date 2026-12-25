@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
-import {
-  listChallengesForMember,
-  loadGamificationSettings,
-  type MemberChallengeCard,
-} from "@/modules/participation";
+import { listChallengesForMember, type MemberChallengeCard } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { NoTerm } from "../../_ui/NoTerm";
 import { Vacio } from "../../_ui/Vacio";
 import { PillLink } from "../_ui/PillLink";
+import { requireGamification } from "../_ui/require-gamification";
 
 // Retos del miembro (ADR-067): los del semestre actual filtrados por su público y por su entrega.
-// Con la bandera apagada la ruta vuelve al resumen.
 
 export const metadata: Metadata = { title: t("T-2406") };
 
@@ -35,20 +31,12 @@ function matches(card: MemberChallengeCard, filtro: Filtro): boolean {
 
 export default async function RetosPage({ searchParams }: PageProps<"/app/gh-points/retos">) {
   const actor = await requireActor("/app/gh-points/retos");
-  const settings = await loadGamificationSettings();
-  if (!settings.enabled) {
-    redirect("/app/gh-points");
-  }
+  await requireGamification();
   const search = await searchParams;
   const filtro = FILTROS.find((value) => value === single(search.filtro)) ?? "abiertos";
   const term = await getCurrentTerm();
   if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-2406")}</h1>
-        <Vacio texto={t("T-548")} />
-      </div>
-    );
+    return <NoTerm title={t("T-2406")} />;
   }
   const cards = await listChallengesForMember(actor.personId, term.id);
   const filtered = cards.filter((card) => matches(card, filtro));

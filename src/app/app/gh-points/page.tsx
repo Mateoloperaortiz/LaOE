@@ -25,19 +25,20 @@ import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { Numeral } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { NoTerm } from "../_ui/NoTerm";
+import { TermForm } from "../_ui/TermForm";
 import { Vacio } from "../_ui/Vacio";
 import { AssemblyList } from "./_ui/AssemblyList";
 import { GamesInvite } from "./_ui/GamesInvite";
+import { LevelCutoffs } from "./_ui/LevelCutoffs";
 import { Movements } from "./_ui/Movements";
 import { NextChallenge } from "./_ui/NextChallenge";
 import { PointsSummary } from "./_ui/PointsSummary";
 import { Rankings } from "./_ui/Rankings";
 import { Rewards } from "./_ui/Rewards";
-import { TermSelect } from "./_ui/TermSelect";
 import { CommitteePodium, type CommitteePodiumEntry } from "./CommitteePodium";
 import { markSeenAction } from "./coleccion/actions";
 import { committeeEntries } from "./committee-entries";
-import { pointLevelLabel } from "./point-labels";
 import { BOARDS } from "./point-routes";
 import { unseenCards } from "./unseen-cards";
 
@@ -72,13 +73,11 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
   const term = terms.find((item) => item.id === single(search.semestre)) ?? current;
   if (!term) {
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-080")}</h1>
-        <Vacio texto={t("T-548")} />
+      <NoTerm title={t("T-080")}>
         <Link href="/app/juegos" className="boton-secundario">
           {t("T-2625")}
         </Link>
-      </div>
+      </NoTerm>
     );
   }
 
@@ -87,7 +86,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
   const [total, entries, position, assemblies, presenceStreak, rewards] = await Promise.all([
     balanceFor(actor.personId, term.id),
     listEntriesFor(actor.personId, term.id),
-    membership ? boards.position(actor.personId, membership.firstTermId) : Promise.resolve(null),
+    membership ? boards.position(actor.personId, membership.firstTermId) : null,
     assemblyStatusFor(actor.personId, term),
     getPresenceStreak(actor.personId, term.id),
     listRewardsFor(actor.personId, term.id),
@@ -108,7 +107,21 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
       <BadgeUnlock unseen={unseenCards(unseen)} onSeen={markSeenAction} />
       <header className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-080")}</h1>
-        {terms.length > 1 ? <TermSelect terms={terms} selected={term.id} board={tablero} /> : null}
+        {terms.length > 1 ? (
+          <TermForm
+            terms={terms}
+            selected={term.id}
+            action="/app/gh-points"
+            look={{
+              form: "flex items-center gap-2 text-sm",
+              label: "eyebrow text-xs",
+              select: "rounded-xl border-2 border-borde bg-fondo px-3 py-1",
+              button: "boton-secundario min-h-8 px-3 py-1 text-sm",
+            }}
+          >
+            <input type="hidden" name="tablero" value={tablero} />
+          </TermForm>
+        ) : null}
       </header>
 
       <PointsSummary term={term} total={total} level={level}>
@@ -129,17 +142,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
         />
       ) : null}
 
-      <details className="text-sm">
-        <summary className="cursor-pointer font-semibold">{t("T-3435")}</summary>
-        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
-          {cutoffs.map((cutoff, index) => (
-            <div key={cutoff}>
-              <dt className="font-semibold">{pointLevelLabel(index)}</dt>
-              <dd className="text-tinta-suave">{t("T-3436", { n: cutoff })}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+      <LevelCutoffs cutoffs={cutoffs} />
 
       {showNextChallenge ? <NextChallenge card={nextChallenge} /> : null}
 

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { getMeetingPollAs } from "@/modules/availability";
 import { AvailabilityEditor } from "@/modules/availability/components/AvailabilityEditor";
 import styles from "@/modules/availability/components/availability.module.css";
@@ -8,9 +7,9 @@ import { CloseMeetingPoll } from "@/modules/availability/components/MeetingPollF
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { civilNoon } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
+import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
 import { closeMeetingPollAction, saveAvailabilityAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +20,7 @@ export default async function MeetingPollPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const actor = await requireActor(`/app/disponibilidad/reuniones/${id}`);
   const data = await getMeetingPollAs({ personId: actor.personId, ip: null }, id).catch(
-    (error: unknown) => {
-      if (error instanceof DomainError) notFound();
-      throw error;
-    },
+    notFoundOnRefusal,
   );
   const days = data.poll.dates.map((date) =>
     new Intl.DateTimeFormat("es-CO", {

@@ -6,6 +6,7 @@ import { listCommitteeMembershipsByTerm } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import { Cartel, Numeral, SelloOE } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
+import { Section } from "../_ui/Section";
 import { SEMESTER_CARDS, semesterCards } from "./semester-cards";
 
 // «Tu semestre en la OE» (ADR-173): el resumen de un semestre cerrado, en la capa de marca. Se abre
@@ -61,10 +62,7 @@ export default async function SemestrePage({ searchParams }: PageProps<"/app/sem
         ))}
       </ul>
       {committees.length > 0 ? (
-        <section aria-labelledby="semestre-comites" className="flex flex-col gap-2">
-          <h2 id="semestre-comites" className="titulo-seccion">
-            {t("T-4963")}
-          </h2>
+        <Section id="semestre-comites" title={t("T-4963")}>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {committees.map((item) => (
               <li key={item.id} className="font-semibold">
@@ -77,7 +75,7 @@ export default async function SemestrePage({ searchParams }: PageProps<"/app/sem
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       ) : null}
       <SelloOE tamano="lg" />
     </div>

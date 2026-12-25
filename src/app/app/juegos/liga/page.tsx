@@ -4,6 +4,8 @@ import { LEAGUE_TIERS, myLeague } from "@/modules/participation";
 import { MomentoExito } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { PageHeader } from "../../_ui/PageHeader";
+import { Section } from "../../_ui/Section";
 
 // «Tu liga» (ADR-178): la tabla de la semana de la liga de la persona, con quienes tienen la actividad
 // prendida (ADR-175). Si subió, la casa lo celebra esa semana con el momento de marca, que vibra una vez.
@@ -28,24 +30,25 @@ export default async function LigaPage() {
   }
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">
-          {titulo} · {tiers[league.tier]}
-        </h1>
-        <p className="text-secundario text-tinta-secundaria">
-          {t("T-4985", { n: league.myPoints })} · {comoSubir}
-        </p>
-      </header>
+      <PageHeader
+        title={
+          <>
+            {titulo} · {tiers[league.tier]}
+          </>
+        }
+        intro={
+          <>
+            {t("T-4985", { n: league.myPoints })} · {comoSubir}
+          </>
+        }
+      />
       {league.promoted ? (
         <section aria-live="polite" className="flex flex-col items-start gap-2">
           <p className="text-display-md">{t("T-4984", { liga: tiers[league.tier] ?? "" })}</p>
           <MomentoExito clave={`liga:${league.weekStart}`} />
         </section>
       ) : null}
-      <section aria-labelledby="liga-tabla" className="flex flex-col gap-2">
-        <h2 id="liga-tabla" className="titulo-seccion">
-          {tablaTitulo}
-        </h2>
+      <Section id="liga-tabla" title={tablaTitulo}>
         <ol className="m-0 flex list-none flex-col gap-1 p-0">
           {league.table.map((row, index) => (
             <li
@@ -64,7 +67,7 @@ export default async function LigaPage() {
             </li>
           ))}
         </ol>
-      </section>
+      </Section>
     </div>
   );
 }

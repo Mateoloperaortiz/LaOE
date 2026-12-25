@@ -9,6 +9,7 @@ import { MomentoExito } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { GoalProgress } from "../../../_ui/GoalProgress";
+import { Section } from "../../../_ui/Section";
 import { ApplauseCard } from "./_ui/ApplauseCard";
 import { ApplauseForm } from "./_ui/ApplauseForm";
 
@@ -60,10 +61,7 @@ export default async function MuroPage({
       </section>
 
       {committeeGoals.length > 0 ? (
-        <section aria-labelledby="muro-metas" className="flex flex-col gap-3">
-          <h2 id="muro-metas" className="titulo-seccion">
-            {goalsTitle}
-          </h2>
+        <Section id="muro-metas" title={goalsTitle} gap={3}>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {committeeGoals.map((goal) => (
               <li key={goal.id} className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
@@ -72,13 +70,10 @@ export default async function MuroPage({
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       ) : null}
 
-      <section aria-labelledby="muro-aplausos" className="flex flex-col gap-3">
-        <h2 id="muro-aplausos" className="titulo-seccion">
-          {applauseTitle}
-        </h2>
+      <Section id="muro-aplausos" title={applauseTitle} gap={3}>
         {applause.length === 0 ? (
           <p className="text-tinta-secundaria">{noApplause}</p>
         ) : (
@@ -93,13 +88,10 @@ export default async function MuroPage({
             ))}
           </ul>
         )}
-      </section>
+      </Section>
 
       {recognitions.length > 0 ? (
-        <section aria-labelledby="muro-reconocimientos" className="flex flex-col gap-3">
-          <h2 id="muro-reconocimientos" className="titulo-seccion">
-            {recognitionsTitle}
-          </h2>
+        <Section id="muro-reconocimientos" title={recognitionsTitle} gap={3}>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {recognitions.map((item) => (
               <li key={item.id} className="font-semibold">
@@ -107,7 +99,7 @@ export default async function MuroPage({
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       ) : null}
     </div>
   );

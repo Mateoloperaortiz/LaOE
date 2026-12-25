@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { t, tLabels } from "@/shared/copy";
+import { Section } from "../../_ui/Section";
 import { BOARDS } from "../point-routes";
 import { PillLink } from "./PillLink";
 
@@ -16,10 +17,7 @@ export function Rankings({
 }) {
   const labels = tLabels("T-083", BOARDS);
   return (
-    <section aria-labelledby="rankings" className="flex flex-col gap-4">
-      <h2 id="rankings" className="text-display-md">
-        {t("T-539")}
-      </h2>
+    <Section id="rankings" title={t("T-539")} gap={4} display>
       <nav aria-label={t("T-539")} className="flex flex-wrap gap-2">
         {BOARDS.map((key) => (
           <PillLink
@@ -33,6 +31,6 @@ export function Rankings({
       </nav>
       {board !== "comites" && <p className="max-w-prose text-sm text-tinta-suave">{t("T-551")}</p>}
       {children}
-    </section>
+    </Section>
   );
 }

@@ -23,7 +23,7 @@ import { CommitmentDetail } from "./CommitmentDetail";
 
 const path = "/app/marcas";
 const labels = tLabels("T-5563", BRAND_STATUSES);
-const [create, back, submit, showAll, expired, empty, help] = tList("T-5565");
+const [create, back, , showAll, expired, empty, help] = tList("T-5565");
 const fields = tList("T-5566");
 const sections = tList("T-5582");
 const [, , choose, all, filter, any, state] = tList("T-5581");
@@ -215,13 +215,6 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
             options={options}
             today={todayKey()}
             actorId={actor.personId}
-            labels={{
-              fields,
-              sections,
-              hints: tList("T-5567"),
-              instructions: tList("T-5568"),
-              submit,
-            }}
           />
         )}
       </div>

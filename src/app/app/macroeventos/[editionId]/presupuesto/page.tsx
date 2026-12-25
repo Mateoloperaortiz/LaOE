@@ -5,8 +5,8 @@ import { getMacroeventEdition } from "@/modules/events";
 import { editionBudgetsFor } from "@/modules/finance";
 import { requireActor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
 import { BudgetPanel } from "../../Budget";
 import { NewBudget } from "../../NewBudget";
 
@@ -16,10 +16,7 @@ export default async function Page({
 }: PageProps<"/app/macroeventos/[editionId]/presupuesto">) {
   const { editionId } = await params;
   const actor = await requireActor(`/app/macroeventos/${editionId}/presupuesto`);
-  const budgets = await editionBudgetsFor(actor.personId, editionId).catch((error) => {
-    if (error instanceof DomainError) notFound();
-    throw error;
-  });
+  const budgets = await editionBudgetsFor(actor.personId, editionId).catch(notFoundOnRefusal);
   const edition = await getMacroeventEdition(editionId);
   if (!edition) notFound();
   const query = await searchParams;

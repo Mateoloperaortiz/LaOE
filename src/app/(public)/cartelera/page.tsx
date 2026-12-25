@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { listPublicAnnouncements } from "@/modules/content";
-import { feedVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { Afiche } from "../_ui/Afiche";
-import { AnuncioCartel, SinAnuncios } from "../_ui/AnuncioCartel";
+import { AnnouncementGrid } from "../_ui/AnnouncementGrid";
 import { findOpenAdmission, PortalCierre } from "../_ui/PortalCierre";
 
 export const metadata: Metadata = paginaMetadata({
@@ -23,17 +22,7 @@ export default async function CarteleraPage() {
     <>
       <Afiche variante="amarillo" titulo={t("T-301")} />
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
-        {anuncios.length === 0 ? (
-          <SinAnuncios />
-        ) : (
-          <ul className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {anuncios.map((anuncio, index) => (
-              <li key={anuncio.id}>
-                <AnuncioCartel anuncio={anuncio} variante={feedVariant(index)} nivel="h2" />
-              </li>
-            ))}
-          </ul>
-        )}
+        <AnnouncementGrid anuncios={anuncios} nivel="h2" />
       </div>
       <PortalCierre admision={admision} />
     </>

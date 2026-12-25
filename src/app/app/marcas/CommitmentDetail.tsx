@@ -4,6 +4,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea, TextInput } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { updateBrandAction } from "./actions";
 
@@ -31,13 +32,7 @@ const [summary, share] = tList("T-5581");
 const [contract] = tList("T-5582");
 
 function Context({ row, kind }: { row: RecordView; kind: (typeof BRAND_UPDATES)[number] }) {
-  return (
-    <>
-      <input type="hidden" name="id" value={row.id} />
-      <input type="hidden" name="revision" value={row.revision} />
-      <input type="hidden" name="kind" value={kind} />
-    </>
-  );
+  return <HiddenFields values={{ id: row.id, revision: String(row.revision), kind }} />;
 }
 
 function NextStep({ row }: { row: RecordView }) {

@@ -5,6 +5,8 @@ import { myPredictions, ticketStatusLabel } from "@/modules/predictions";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { PageHeader } from "../_ui/PageHeader";
+import { Section } from "../_ui/Section";
 import { placeParlayAction, placeSingleAction } from "./actions";
 
 // Los pronósticos del Athletic en Mi OE (ADR-197): quien registró su asistencia a un partido
@@ -139,21 +141,16 @@ export default async function Page({ searchParams }: PageProps<"/app/pronosticos
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">{titulo}</h1>
-        <p className="text-secundario text-tinta-secundaria">{intro}</p>
+      <PageHeader title={titulo} intro={intro}>
         <p className="font-semibold">{saldo.replace("{n}", String(mine.balance))}</p>
-      </header>
+      </PageHeader>
       <ErrorNotice>{error}</ErrorNotice>
       <DoneNotice>{!error && single(query.listo) === "1" ? listo : null}</DoneNotice>
       {mine.matches.length === 0 ? <p className="text-tinta-secundaria">{sinPartidos}</p> : null}
       {mine.matches.map((match) => (
         <MatchCard key={match.id} match={match} cap={mine.cap ?? 0} />
       ))}
-      <section aria-labelledby="tus-pronosticos" className="flex flex-col gap-3">
-        <h2 id="tus-pronosticos" className="titulo-seccion">
-          {tuyos}
-        </h2>
+      <Section id="tus-pronosticos" title={tuyos} gap={3}>
         {mine.tickets.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
         <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
           {mine.tickets.map((ticket) => (
@@ -168,7 +165,7 @@ export default async function Page({ searchParams }: PageProps<"/app/pronosticos
             </li>
           ))}
         </ul>
-      </section>
+      </Section>
     </div>
   );
 }

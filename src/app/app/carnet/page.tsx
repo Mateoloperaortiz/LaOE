@@ -9,6 +9,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice } from "@/shared/ui/Notice";
+import { PageHeader } from "../_ui/PageHeader";
 import { cargoEnComite } from "../_ui/PersonaTarjeta";
 import { Wallets } from "./_ui/Wallets";
 
@@ -49,10 +50,7 @@ export default async function CarnetPage({ searchParams }: PageProps<"/app/carne
   const comites = mine.committees.map((item) => cargoEnComite(item, item.committeeName));
   return (
     <div className="member-carnet mx-auto flex max-w-2xl flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">{t("T-131")}</h1>
-        <p className="text-secundario text-tinta-secundaria">{t("T-132")}</p>
-      </header>
+      <PageHeader title={t("T-131")} intro={t("T-132")} />
       <section className="member-ticket" data-capa="marca" aria-labelledby="member-name">
         <figure data-token={carnet.token}>
           <div

@@ -2,16 +2,14 @@ import { type listEntriesFor, POINT_ENTRY_KINDS } from "@/modules/participation"
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { Section } from "../../_ui/Section";
 import { Vacio } from "../../_ui/Vacio";
 
 export function Movements({ entries }: { entries: Awaited<ReturnType<typeof listEntriesFor>> }) {
   const kindLabels = tLabels("T-085", POINT_ENTRY_KINDS);
   const [date, movement, points] = tList("T-552");
   return (
-    <section aria-labelledby="movimientos" className="flex flex-col gap-4">
-      <h2 id="movimientos" className="text-display-md">
-        {t("T-538")}
-      </h2>
+    <Section id="movimientos" title={t("T-538")} gap={4} display>
       {entries.length === 0 ? (
         <Vacio texto={t("T-086")} elemento="estrella" color="text-oe-yellow" />
       ) : (
@@ -45,6 +43,6 @@ export function Movements({ entries }: { entries: Awaited<ReturnType<typeof list
           </table>
         </div>
       )}
-    </section>
+    </Section>
   );
 }

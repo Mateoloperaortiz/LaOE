@@ -5,6 +5,8 @@ import { listHandoverDocsFor } from "@/modules/people";
 import { myEditionHandovers } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { PageHeader } from "../../_ui/PageHeader";
+import { Section } from "../../_ui/Section";
 import { CommitteeHandover } from "./_ui/CommitteeHandover";
 import { EditionHandover } from "./_ui/EditionHandover";
 
@@ -24,10 +26,7 @@ export default async function EmpalmePage({ searchParams }: PageProps<"/app/yo/e
   const [titulo, intro, vacio] = tList("T-4954");
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">{titulo}</h1>
-        <p className="text-secundario text-tinta-secundaria">{intro}</p>
-      </header>
+      <PageHeader title={titulo} intro={intro} />
       <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
       <DoneNotice>{single(search.entregado) === "1" ? entregado : null}</DoneNotice>
       <ErrorNotice>{single(search.error)}</ErrorNotice>
@@ -38,14 +37,11 @@ export default async function EmpalmePage({ searchParams }: PageProps<"/app/yo/e
         <CommitteeHandover key={`${doc.committeeId}-${doc.roleCode}`} doc={doc} />
       ))}
       {macro.length > 0 ? (
-        <section aria-labelledby="empalme-macro" className="flex flex-col gap-4">
-          <h2 id="empalme-macro" className="titulo-seccion">
-            {macroTitulo}
-          </h2>
+        <Section id="empalme-macro" title={macroTitulo} gap={4}>
           {macro.map((item) => (
             <EditionHandover key={`${item.editionId}-${item.roleCode}`} handover={item} />
           ))}
-        </section>
+        </Section>
       ) : null}
     </div>
   );

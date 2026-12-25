@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isId } from "@/app/_ui/record-id";
 import { excerpt, getPublicAnnouncement } from "@/modules/content";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
@@ -10,10 +11,8 @@ import { Afiche } from "../../_ui/Afiche";
 
 // Un anuncio de la cartelera: la URL que se comparte (y que usará el push de la fase 6).
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 async function cargar(id: string) {
-  return ID.test(id) ? getPublicAnnouncement(id) : null;
+  return isId(id) ? getPublicAnnouncement(id) : null;
 }
 
 export async function generateMetadata({

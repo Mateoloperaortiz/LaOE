@@ -10,13 +10,12 @@ import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
 import { Aviso } from "../../_ui/Aviso";
+import { isCommitteeSlug } from "../../_ui/slug";
 
 // Ficha editorial de un comité: logo, presentación en Markdown y contacto. Sin roster (ADR-014).
 
-const SLUG = /^[a-z0-9-]{2,40}$/;
-
 async function cargar(slug: string) {
-  return SLUG.test(slug) ? getPublishedCommittee(slug) : null;
+  return isCommitteeSlug(slug) ? getPublishedCommittee(slug) : null;
 }
 
 export async function generateMetadata({

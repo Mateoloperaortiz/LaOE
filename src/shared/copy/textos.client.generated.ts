@@ -14,6 +14,9 @@ export const textosCliente = {
   "T-1081": "Los correos sobre tu ingreso, tus solicitudes y tu permanencia llegan siempre.",
   "T-1082": "Listo pues, guardamos tus preferencias.",
   "T-1083": "Guardar preferencias",
+  "T-1097": "Enviar respuestas",
+  "T-1098": "¡Gracias, parce! Tus respuestas ayudan a que la próxima salga mejor. ¡OE OE OE!",
+  "T-1102": "Muy mal · Excelente",
   "T-1230": "Wordle de hoy",
   "T-1231":
     "Una palabra distinta para ti cada día. Hágale: resuélvela y suma puntos gamer según tus intentos.",
@@ -77,6 +80,7 @@ export const textosCliente = {
   "T-1474": "Limpiar búsqueda",
   "T-1489": "Quitar archivo",
   "T-1501": "Procesando…",
+  "T-154": "Acepto la política de tratamiento de datos de la OE.",
   "T-1540": "Navegación del portal",
   "T-1541": "Menú",
   "T-1542": "Cerrar menú",
@@ -105,6 +109,10 @@ export const textosCliente = {
   "T-1663": "Navegación de Mi OE",
   "T-2090": "Cambiar a Administración",
   "T-2091": "Cambiar a Mi OE (vista de miembro)",
+  "T-2103": "Contraseña nueva",
+  "T-2104": "Repite la contraseña",
+  "T-2105": "Mínimo 10 caracteres. Usa algo que solo tú sepas y que no uses en otro lado.",
+  "T-2106": "Guardar y entrar",
   "T-2119": "Emitir enlace de acceso",
   "T-2120": "Primera contraseña",
   "T-2121": "Recuperación (perdió la contraseña)",
@@ -598,6 +606,16 @@ export const textosCliente = {
     "Evento de comité · Macroevento · Préstamo sin evento · Evento autorizado por fuerza mayor",
   "T-5306": "Plazo ordinario hasta el {fecha}.",
   "T-5311": "Elige la actividad",
+  "T-5565":
+    "Nuevo compromiso · Volver a los compromisos · Registrar compromiso · Ver todos · Vencido · Sin compromisos · Los contenidos del semestre aparecerán aquí.",
+  "T-5566":
+    "Comité · Marca · Minuta firmada · Contrato firmado en la casa · Referencia de la minuta externa · Fecha de firma · Contenido pactado · Canal de entrega · Fecha límite · Responsable de Mercadeo · Responsable de RP",
+  "T-5567":
+    "Usa un contrato firmado de este comité o la referencia de una minuta externa. Si eliges un contrato, usamos su fecha de firma. · Sin contrato en la casa · Indica la pieza, la cantidad y el formato acordados.",
+  "T-5568":
+    "Instrucciones de la marca · La marca dio libertad creativa · Requisitos de la marca · Escribe los requisitos o marca la opción de libertad creativa.",
+  "T-5582":
+    "Contrato firmado · Contenido y entrega · Responsables · Sin resultados con estos filtros",
   "T-5760": "Revisar con la rúbrica de GH",
   "T-5761":
     "Puedes contrastar el aval con la rúbrica aquí. Si quieres una segunda lectura, prepara una consulta para Claude. La decisión final es tuya.",
@@ -648,6 +666,14 @@ export const textosCliente = {
   "T-585": "Registrados · Pendientes · Rechazados · Anulados",
   "T-6043":
     "Presupuesto de la edición · Rubro · Valor asignado en pesos · Agregar rubro · Quitar · Enviar presupuesto",
+  "T-851": "Nombre · Apellido · Correo",
+  "T-852": "Enviar",
+  "T-853": "Este campo es obligatorio.",
+  "T-865": "Lee la política de datos",
+  "T-866": "Los campos con * son obligatorios.",
+  "T-870": "Puedes marcar varias.",
+  "T-871": "Día, mes y año.",
+  "T-873": "No llenes este campo",
   "T-878": "Retirar solicitud",
   "T-880": "Cuéntanos por qué",
   "T-881": "Hasta cuándo vuelves",

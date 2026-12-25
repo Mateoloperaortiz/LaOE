@@ -1,6 +1,7 @@
 import type { listSanctionsForPerson } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
+import { Section } from "../../_ui/Section";
 
 type Sanction = Awaited<ReturnType<typeof listSanctionsForPerson>>[number];
 
@@ -20,10 +21,7 @@ export function Sanctions({
         </p>
       ) : null}
       {sanctions.length > 0 ? (
-        <section aria-labelledby="sanciones" className="flex flex-col gap-2">
-          <h2 id="sanciones" className="text-display-md">
-            {t("T-2235")}
-          </h2>
+        <Section id="sanciones" title={t("T-2235")} display>
           {liveSanctions.length === 0 ? (
             <p className="text-sm text-tinta-suave">{t("T-2245")}</p>
           ) : (
@@ -40,7 +38,7 @@ export function Sanctions({
               ))}
             </ul>
           )}
-        </section>
+        </Section>
       ) : null}
     </>
   );

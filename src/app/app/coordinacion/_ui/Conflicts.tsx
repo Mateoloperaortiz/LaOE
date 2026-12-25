@@ -3,6 +3,7 @@ import { APPOINTMENT_KINDS } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { reportConflictAction, resolveConflictAction } from "../actions";
+import { LabeledText } from "./LabeledText";
 
 /** Un cruce de la semana que todavía no se ha enviado. */
 export function PendingConflict({
@@ -25,16 +26,7 @@ export function PendingConflict({
       </p>
       <input type="hidden" name="fecha" value={day} />
       <input type="hidden" name="pairKey" value={conflict.pairKey} />
-      <label>
-        {attempts}
-        <textarea
-          className="campo w-full"
-          name="attempts"
-          required
-          minLength={3}
-          maxLength={2000}
-        />
-      </label>
+      <LabeledText label={attempts} name="attempts" required minLength={3} maxLength={2000} />
       <button type="submit" className="boton-secundario justify-self-start">
         {send}
       </button>
@@ -83,16 +75,13 @@ export function ReportedConflict({
         <form action={resolveConflictAction} className="grid gap-2">
           <input type="hidden" name="id" value={conflict.id} />
           <input type="hidden" name="fecha" value={day} />
-          <label>
-            {resolution}
-            <textarea
-              className="campo w-full"
-              name="resolution"
-              required
-              minLength={3}
-              maxLength={2000}
-            />
-          </label>
+          <LabeledText
+            label={resolution}
+            name="resolution"
+            required
+            minLength={3}
+            maxLength={2000}
+          />
           <button type="submit" className="boton-primario justify-self-start">
             {saveResolution}
           </button>

@@ -1,6 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import {
+  type ButtonHTMLAttributes,
+  Fragment,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { t, tList } from "@/shared/copy/client";
 import styles from "./committee-podium.module.css";
 
@@ -96,6 +104,84 @@ function EntryBreakdown({ entry, id }: { entry: CommitteePodiumEntry; id: string
   );
 }
 
+type TriggerProps = (entry: CommitteePodiumEntry) => ButtonHTMLAttributes<HTMLButtonElement>;
+
+function PodiumStep({
+  rank,
+  entries,
+  triggerProps,
+}: {
+  rank: number;
+  entries: CommitteePodiumEntry[];
+  triggerProps: TriggerProps;
+}) {
+  return (
+    <fieldset className={styles.podiumGroup} data-rank={rank} aria-label={t("T-2604", { n: rank })}>
+      <div className={styles.winners}>
+        {entries.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            className={styles.winner}
+            {...triggerProps(entry)}
+            aria-label={buttonLabel(entry)}
+          >
+            <span className={styles.winnerName}>{entry.name}</span>
+            <span className={styles.winnerScore}>{entry.score}</span>
+            <span className={styles.winnerHint}>{t("T-2602")}</span>
+          </button>
+        ))}
+        {entries.length > 1 && <span className={styles.tie}>{t("T-2605")}</span>}
+      </div>
+      <div className={styles.step} aria-hidden="true">
+        {rank}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Del cuarto puesto en adelante. */
+function RankingList({
+  entries,
+  combined,
+  triggerProps,
+}: {
+  entries: CommitteePodiumEntry[];
+  combined: boolean;
+  triggerProps: TriggerProps;
+}) {
+  return (
+    <>
+      <div className={styles.listHeading} aria-hidden="true">
+        <span>{t("T-2611")}</span>
+        <span>{combined ? t("T-3557") : tList("T-2608")[2]}</span>
+      </div>
+      <ol className={styles.list} start={entries[0]?.rank} aria-label={t("T-2611")}>
+        {entries.map((entry) => (
+          <li key={entry.id} value={entry.rank}>
+            <button
+              type="button"
+              className={styles.listButton}
+              aria-label={buttonLabel(entry)}
+              {...triggerProps(entry)}
+            >
+              <span className={styles.listRank}>{entry.rank}</span>
+              <span className={styles.listName}>{entry.name}</span>
+              <span className={styles.listScore}>{entry.score}</span>
+              <span className={styles.listHint}>{t("T-2602")}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+const HELP = {
+  combined: ["T-3566", "T-3567", "T-3570", "T-3571"],
+  attendance: ["T-3572", "T-2613", "T-2614"],
+} as const;
+
 export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }) {
   const id = useId();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -115,10 +201,15 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
     }
   }, [selectedId]);
 
-  function select(entry: CommitteePodiumEntry, trigger: HTMLButtonElement) {
-    triggerRef.current = trigger;
-    setSelectedId((current) => (current === entry.id ? null : entry.id));
-  }
+  /** Lo que lleva cada botón que abre el detalle de un comité. */
+  const triggerProps = (entry: CommitteePodiumEntry) => ({
+    "aria-expanded": selectedId === entry.id,
+    "aria-controls": `${id}-detail`,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      triggerRef.current = event.currentTarget;
+      setSelectedId((current) => (current === entry.id ? null : entry.id));
+    },
+  });
 
   return (
     <section className={styles.root} aria-labelledby={`${id}-title`}>
@@ -130,34 +221,7 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
         {combined && <p className={styles.weights}>{t("T-3558")}</p>}
         <div className={styles.podium} data-single={groups.length === 1}>
           {groups.map((group) => (
-            <fieldset
-              className={styles.podiumGroup}
-              data-rank={group.rank}
-              key={group.rank}
-              aria-label={t("T-2604", { n: group.rank })}
-            >
-              <div className={styles.winners}>
-                {group.entries.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={styles.winner}
-                    aria-expanded={selectedId === entry.id}
-                    aria-controls={`${id}-detail`}
-                    aria-label={buttonLabel(entry)}
-                    onClick={(event) => select(entry, event.currentTarget)}
-                  >
-                    <span className={styles.winnerName}>{entry.name}</span>
-                    <span className={styles.winnerScore}>{entry.score}</span>
-                    <span className={styles.winnerHint}>{t("T-2602")}</span>
-                  </button>
-                ))}
-                {group.entries.length > 1 && <span className={styles.tie}>{t("T-2605")}</span>}
-              </div>
-              <div className={styles.step} aria-hidden="true">
-                {group.rank}
-              </div>
-            </fieldset>
+            <PodiumStep key={group.rank} {...group} triggerProps={triggerProps} />
           ))}
         </div>
       </div>
@@ -187,48 +251,13 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
           <p className={styles.note}>{t("T-2610")}</p>
         </section>
         {remaining.length > 0 && (
-          <>
-            <div className={styles.listHeading} aria-hidden="true">
-              <span>{t("T-2611")}</span>
-              <span>{combined ? t("T-3557") : tList("T-2608")[2]}</span>
-            </div>
-            <ol className={styles.list} start={remaining[0]?.rank} aria-label={t("T-2611")}>
-              {remaining.map((entry) => (
-                <li key={entry.id} value={entry.rank}>
-                  <button
-                    type="button"
-                    className={styles.listButton}
-                    aria-label={buttonLabel(entry)}
-                    aria-expanded={selectedId === entry.id}
-                    aria-controls={`${id}-detail`}
-                    onClick={(event) => select(entry, event.currentTarget)}
-                  >
-                    <span className={styles.listRank}>{entry.rank}</span>
-                    <span className={styles.listName}>{entry.name}</span>
-                    <span className={styles.listScore}>{entry.score}</span>
-                    <span className={styles.listHint}>{t("T-2602")}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </>
+          <RankingList entries={remaining} combined={combined} triggerProps={triggerProps} />
         )}
         <details className={styles.help}>
           <summary>{t("T-2612")}</summary>
-          {combined ? (
-            <>
-              <p>{t("T-3566")}</p>
-              <p>{t("T-3567")}</p>
-              <p>{t("T-3570")}</p>
-              <p>{t("T-3571")}</p>
-            </>
-          ) : (
-            <>
-              <p>{t("T-3572")}</p>
-              <p>{t("T-2613")}</p>
-              <p>{t("T-2614")}</p>
-            </>
-          )}
+          {HELP[combined ? "combined" : "attendance"].map((code) => (
+            <p key={code}>{t(code)}</p>
+          ))}
         </details>
       </div>
     </section>
