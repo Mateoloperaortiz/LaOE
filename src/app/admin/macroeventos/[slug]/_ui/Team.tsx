@@ -81,7 +81,7 @@ function MemberActions({ context, member }: { context: MacroContext; member: Mem
             defaultValue={member.evaluation === "PENDING" ? "" : member.evaluation}
             required
             blank="—"
-            options={EVALUATIONS.slice(1).map((value) => ({
+            options={(["GOOD", "INSUFFICIENT"] as const).map((value) => ({
               value,
               label: evaluationLabel(value),
             }))}

@@ -23,6 +23,7 @@ export function ProposalForm({
   roles: Roles;
   members: Members;
 }) {
+  const memberChoices = memberOptions(members.filter((member) => !member.anonymized));
   return (
     <details className="rounded-xl border border-borde p-4">
       <summary className="cursor-pointer font-semibold">{t("T-4834")}</summary>
@@ -53,7 +54,7 @@ export function ProposalForm({
               required
               defaultValue=""
               blank="—"
-              options={memberOptions(members.filter((member) => !member.anonymized))}
+              options={memberChoices}
             />
           ))}
         </fieldset>
@@ -64,8 +65,12 @@ export function ProposalForm({
 
 function DecisionForm({ target, proposalId }: { target: GovernanceTarget; proposalId: string }) {
   return (
-    <GovernanceForm target={target} operation="decision" submit={t("T-4839")}>
-      <input type="hidden" name="proposalId" value={proposalId} />
+    <GovernanceForm
+      target={target}
+      operation="decision"
+      submit={t("T-4839")}
+      hidden={{ proposalId }}
+    >
       <SelectField
         id={`decisionKind-${proposalId}`}
         label={t("T-4839")}

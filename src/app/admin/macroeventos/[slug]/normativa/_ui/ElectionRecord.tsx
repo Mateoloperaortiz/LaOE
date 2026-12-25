@@ -25,8 +25,13 @@ export function ElectionRecord({
         {roleLabel(roles, row.roleCode)} · {row.fullName} · {row.editionName} ·{" "}
         {row.origin ? origins[row.origin] : t("T-4853")}
       </summary>
-      <GovernanceForm target={target} operation="election" submit={t("T-4829")} className="mt-4">
-        <input type="hidden" name="appointmentId" value={row.id} />
+      <GovernanceForm
+        target={target}
+        operation="election"
+        submit={t("T-4829")}
+        hidden={{ appointmentId: row.id }}
+        className="mt-4"
+      >
         <SelectField
           id={`origin-${row.id}`}
           label={t("T-4854")}

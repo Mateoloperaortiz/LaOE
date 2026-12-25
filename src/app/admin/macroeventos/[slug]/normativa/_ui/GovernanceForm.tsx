@@ -14,12 +14,14 @@ export function GovernanceForm({
   target,
   operation,
   submit,
+  hidden,
   className = "",
   children,
 }: {
   target: GovernanceTarget;
   operation: "election" | "review" | "proposal" | "decision";
   submit: string;
+  hidden?: Readonly<Record<string, string>>;
   className?: string;
   children: ReactNode;
 }) {
@@ -27,7 +29,7 @@ export function GovernanceForm({
     <RecordForm
       action={governanceAction}
       className={`${className} flex max-w-2xl flex-col gap-4`.trim()}
-      hidden={{ slug: target.slug, year: String(target.year), operation }}
+      hidden={{ slug: target.slug, year: String(target.year), operation, ...hidden }}
     >
       {children}
       <AdminSubmitButton className="boton-primario self-start" type="submit">
