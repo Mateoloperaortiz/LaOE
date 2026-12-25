@@ -11,6 +11,7 @@ import {
 } from "@/modules/participation";
 import { getPeopleByIds, searchPeople } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { BadgeCatalog } from "./_ui/BadgeCatalog";
 import { BoosterTable, GrantBoosterForm, PersonSearch } from "./_ui/ManualBoosters";
@@ -40,7 +41,7 @@ export default async function InsigniasPage({
     listRevokedWithUsedBooster(term.id),
   ]);
   const people = await getPeopleByIds(
-    [...new Set([persona, ...boosters.map((item) => item.personId)])].filter(Boolean),
+    uniqueIds([persona, ...boosters.map((item) => item.personId)]),
   );
   const [created, granted, revoked] = tList("T-2548");
 

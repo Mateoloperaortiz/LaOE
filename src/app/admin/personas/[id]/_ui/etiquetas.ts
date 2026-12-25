@@ -19,10 +19,6 @@ export const TABS = [
 
 export type Tab = (typeof TABS)[number];
 
-export function isTab(value: string): value is Tab {
-  return (TABS as readonly string[]).includes(value);
-}
-
 export function tabLabels(): Record<Tab, string> {
   const names = tLabels("T-432", TABS);
   return Object.fromEntries(TABS.map((tab) => [tab, names[tab] ?? tab])) as Record<Tab, string>;
@@ -76,7 +72,3 @@ export const MAIN_KINDS: InteractionKind[] = TIMELINE_FILTERS.filter(
 );
 
 export type TimelineFilterKey = (typeof TIMELINE_FILTERS)[number];
-
-export function isTimelineFilter(value: string): value is TimelineFilterKey {
-  return (TIMELINE_FILTERS as readonly string[]).includes(value);
-}

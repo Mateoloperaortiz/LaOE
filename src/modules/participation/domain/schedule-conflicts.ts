@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -24,6 +23,8 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, atHourIn, calendarOverlap } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { occasion, scheduleConflict } from "../schema";
 
 const path = "/app/coordinacion";
@@ -66,10 +67,9 @@ const isInvolved = (scope: Scope, group: string | null) =>
 
 /** De qué macroevento es cada edición; las que no son de uno quedan en `null`. */
 async function macroeventsOf(editionIds: (string | null)[], exec: Executor) {
-  const ids = [...new Set(editionIds.filter((id) => id !== null))];
   return new Map(
     await Promise.all(
-      ids.map(async (id) => {
+      uniqueIds(editionIds).map(async (id) => {
         const slug = (await getMacroeventEdition(id, exec))?.eventSlug;
         return [id, slug && isMacroeventSlug(slug) ? slug : null] as const;
       }),
@@ -136,7 +136,7 @@ function conflictPair(a: Activity, b: Activity, endsAt: Date) {
     first.macro && second.macro && first.macro !== second.macro ? "VP_GH" : "VP_ADMIN";
   const withBoard = first.ref.startsWith("j:") || second.ref.startsWith("j:");
   return {
-    pairKey: createHash("sha256").update(JSON.stringify(signature)).digest("hex"),
+    pairKey: sha256Hex(JSON.stringify(signature)),
     firstRef: first.ref,
     secondRef: second.ref,
     firstTitle: first.title,

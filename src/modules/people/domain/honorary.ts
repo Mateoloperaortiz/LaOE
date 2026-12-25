@@ -72,7 +72,7 @@ export async function honoraryFacts(
       })
       .map((row) => row.termId),
     boardTermIds: appointments
-      .filter((row) => (BOARD_KINDS as readonly string[]).includes(row.kind))
+      .filter((row) => BOARD_KINDS.some((kind) => kind === row.kind))
       .map((row) => row.termId),
   };
 }

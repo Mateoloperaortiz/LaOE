@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireFound, requireRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
   inventoryIncident,
   inventoryItem,
@@ -63,8 +63,7 @@ type Movement = {
   actorId: string;
 };
 
-const fingerprintOf = (facts: unknown) =>
-  createHash("sha256").update(JSON.stringify(facts)).digest("hex");
+const fingerprintOf = (facts: unknown) => sha256Hex(JSON.stringify(facts));
 
 const sorted = (ids: string[]) => [...ids].sort();
 

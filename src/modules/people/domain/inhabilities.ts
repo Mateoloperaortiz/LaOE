@@ -105,9 +105,7 @@ export async function leadershipContext(
   ];
   return {
     existing,
-    hasBoardAppointment: appointments.some((row) =>
-      (BOARD_KINDS as readonly string[]).includes(row.kind),
-    ),
+    hasBoardAppointment: appointments.some((row) => BOARD_KINDS.some((kind) => kind === row.kind)),
     isNew,
     officeBan: sanctions.officeBan,
   };

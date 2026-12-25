@@ -10,6 +10,7 @@ import { getTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import {
   BOOSTER_STATES,
   type BoosterKind,
@@ -89,8 +90,6 @@ function boosterOrigin({ item, badgeName, badgeLevel }: BoosterFetchRow): Booste
   }
   return item.grantedById ? { kind: "MANUAL", reason: item.grantReason ?? "" } : null;
 }
-
-const uniqueIds = (ids: (string | null)[]) => [...new Set(ids.filter((id) => id !== null))];
 
 /** Junta los títulos de los objetivos apuntados y arma las vistas. */
 async function decorateBoosters(rows: BoosterFetchRow[], now: Date): Promise<BoosterView[]> {

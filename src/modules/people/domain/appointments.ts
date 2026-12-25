@@ -211,7 +211,7 @@ export async function addAppointment(
   override?: Override,
 ): Promise<{ id: string }> {
   // Junta y mesa de un comité no conviven (Regl. art. 11; ADR-060).
-  if ((BOARD_KINDS as readonly string[]).includes(input.kind)) {
+  if (BOARD_KINDS.some((kind) => kind === input.kind)) {
     await assertNoInhabilities(ctx, {
       personId,
       termId: input.termId,

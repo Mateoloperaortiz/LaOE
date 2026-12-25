@@ -52,7 +52,7 @@ export async function saveFieldAction(formData: FormData): Promise<void> {
   const field = {
     key,
     label: formText(formData, "label"),
-    type: (FIELD_TYPES as readonly string[]).includes(type) ? type : "TEXT",
+    type: FIELD_TYPES.find((item) => item === type) ?? "TEXT",
     required: formChecked(formData, "required"),
     help: formText(formData, "help") || undefined,
     options: formLines(formData, "options"),

@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { listEntityAuditFacts } from "@/modules/system";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import {
   appointment,
   committee,
@@ -41,7 +42,7 @@ export async function getPeopleByIds(
   ids: Iterable<string | null>,
   exec: Executor = getDb(),
 ): Promise<Map<string, PersonRef>> {
-  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  const wanted = uniqueIds(ids);
   if (wanted.length === 0) {
     return new Map();
   }
