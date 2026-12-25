@@ -11,9 +11,9 @@ import { Switch, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label } from "../theme";
+import { prizeLabel } from "./prizeLabel";
 import { Button, GameWorkspace, Stage, styles } from "./Stage";
 import { SudokuGrid } from "./SudokuGrid";
-import { reward } from "./useGame";
 import { type SudokuBoard, type SudokuGame, useSudoku } from "./useSudoku";
 
 const keypad = [
@@ -108,7 +108,9 @@ function Options({ game }: { game: SudokuGame }) {
   return (
     <>
       {done && (
-        <Label>{done.points ? t("T-2708", { premio: reward(done.points) }) : t("T-2709")}</Label>
+        <Label>
+          {done.points ? t("T-2708", { premio: prizeLabel(done.points) }) : t("T-2709")}
+        </Label>
       )}
       <Label kind="section">{t("T-2680")}</Label>
       <View style={styles.row}>
@@ -139,7 +141,7 @@ function Start({ game, credited }: { game: SudokuGame; credited: boolean }) {
       <Label>
         {credited
           ? t("T-2710")
-          : t("T-2686", { premio: reward(sudokuReward(difficulty, assisted)) })}
+          : t("T-2686", { premio: prizeLabel(sudokuReward(difficulty, assisted)) })}
       </Label>
       <Button label={t("T-2687")} disabled={game.locked} onPress={game.begin} />
     </>

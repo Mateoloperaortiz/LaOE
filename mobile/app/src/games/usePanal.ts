@@ -9,7 +9,8 @@ import {
 import type { PanalResult } from "@domain/participation/panal-types";
 import { useEffect, useState } from "react";
 import { t } from "../copy";
-import { reward, useGame } from "./useGame";
+import { prizeLabel } from "./prizeLabel";
+import { useGame } from "./useGame";
 
 export type PanalGame = ReturnType<typeof usePanal>;
 
@@ -40,7 +41,7 @@ export function usePanal() {
     }
     setDraft("");
     const gained = result.game.points - (game?.points ?? 0);
-    const gain = gained > 0 ? t("T-3009", { premio: reward(gained) }) : "";
+    const gain = gained > 0 ? t("T-3009", { premio: prizeLabel(gained) }) : "";
     const confirmation = word ? wordMessage(word, result.added) : "";
     controller.setMessage([confirmation, gain].filter(Boolean).join(" "));
   }

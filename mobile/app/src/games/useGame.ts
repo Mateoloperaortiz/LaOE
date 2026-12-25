@@ -120,7 +120,3 @@ export function useGame<G extends GameSlug>(game: G) {
     send,
   };
 }
-
-export function reward(n: number) {
-  return t(n === 1 ? "T-3478" : "T-3479", { n });
-}

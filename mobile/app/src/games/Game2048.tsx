@@ -5,8 +5,8 @@ import { PanResponder, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
+import { prizeLabel } from "./prizeLabel";
 import { Button, GameWorkspace, Stage, styles } from "./Stage";
-import { reward } from "./useGame";
 import { type Game2048Play, type LiveTiles, useGame2048 } from "./useGame2048";
 
 const moves: Game2048Move[] = ["U", "D", "L", "R"];
@@ -159,7 +159,7 @@ function Prizes({ game: { done }, day }: { game: Game2048Play; day: TodayGame204
       {done && (
         <Label>
           {done.points > 0
-            ? t("T-2651", { premio: reward(done.points) })
+            ? t("T-2651", { premio: prizeLabel(done.points) })
             : t(day.credited ? "T-2653" : "T-2652")}
         </Label>
       )}
@@ -168,7 +168,7 @@ function Prizes({ game: { done }, day }: { game: Game2048Play; day: TodayGame204
       <Label kind="secondary">{t(isTabletDevice ? "T-5296" : "T-2632")}</Label>
       {GAME2048_REWARDS.map(([score, points]) => (
         <Label key={score}>
-          {t("T-2640", { puntaje: score })} · {reward(points)}
+          {t("T-2640", { puntaje: score })} · {prizeLabel(points)}
         </Label>
       ))}
     </>

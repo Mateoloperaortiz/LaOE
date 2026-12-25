@@ -15,8 +15,8 @@ import { Pressable, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
+import { prizeLabel } from "./prizeLabel";
 import { Button, GameWorkspace, Input, Stage, styles } from "./Stage";
-import { reward } from "./useGame";
 import { useWordle, type WordleGame } from "./useWordle";
 
 const stateStyles = {
@@ -126,7 +126,7 @@ function Guess({ game }: { game: WordleGame }) {
   const known = knownWordleLetters(attempts);
   return (
     <>
-      <Label>{t("T-1264", { premio: reward(wordleReward(attempts.length + 1)) })}</Label>
+      <Label>{t("T-1264", { premio: prizeLabel(wordleReward(attempts.length + 1)) })}</Label>
       <Input
         label={t("T-1236")}
         value={game.draft}
@@ -162,7 +162,9 @@ function Outcome({ game: { status, attempts, points, answer } }: { game: WordleG
   return (
     <>
       {status === "WON" && (
-        <Label kind="section">{t("T-1245", { n: attempts.length, premio: reward(points) })}</Label>
+        <Label kind="section">
+          {t("T-1245", { n: attempts.length, premio: prizeLabel(points) })}
+        </Label>
       )}
       {status === "LOST" && <Label>{t("T-1246")}</Label>}
       {status === "EXPIRED" && <Label>{t("T-1252")}</Label>}

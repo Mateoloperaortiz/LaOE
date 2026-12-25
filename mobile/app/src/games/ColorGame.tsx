@@ -6,9 +6,9 @@ import { View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label, useColors } from "../theme";
+import { prizeLabel } from "./prizeLabel";
 import { Button, GameWorkspace, Stage } from "./Stage";
 import { type ColorGameState, useColorGame } from "./useColorGame";
-import { reward } from "./useGame";
 
 const channels = ["h", "s", "l"] as const;
 const oneDecimal = new Intl.NumberFormat("es-CO", {
@@ -51,7 +51,9 @@ function RunSummary({ run }: { run: ColorRunView }) {
     <>
       <Label kind="section">{t("T-3514")}</Label>
       <Label>{t("T-3526", { n: oneDecimal.format(run.average ?? 0) })}</Label>
-      <Label>{run.points > 0 ? t("T-3523", { premio: reward(run.points) }) : t("T-3548")}</Label>
+      <Label>
+        {run.points > 0 ? t("T-3523", { premio: prizeLabel(run.points) }) : t("T-3548")}
+      </Label>
       {run.results.map((result) => (
         <View key={result.round} style={{ gap: 6 }}>
           <Label>
@@ -191,7 +193,7 @@ export function ColorGame() {
           <Label kind="secondary">{tList("T-3535").join("\n")}</Label>
           {COLOR_POINT_THRESHOLDS.map(({ minAverage, points }) => (
             <Label key={minAverage}>
-              {t("T-3539", { minimo: minAverage })} · {reward(points)}
+              {t("T-3539", { minimo: minAverage })} · {prizeLabel(points)}
             </Label>
           ))}
         </GameWorkspace>

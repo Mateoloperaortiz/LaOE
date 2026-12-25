@@ -10,8 +10,8 @@ import Svg, { Polygon } from "react-native-svg";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
+import { prizeLabel } from "./prizeLabel";
 import { Button, GameWorkspace, Input, Stage, styles } from "./Stage";
-import { reward } from "./useGame";
 import { type PanalGame, usePanal } from "./usePanal";
 
 const positions = [
@@ -166,7 +166,7 @@ function Checkpoints({
       <Label kind="section">{t("T-3000")}</Label>
       {panalCheckpoints(geniusScore).map((item) => (
         <Label key={item.id}>
-          {item.words ? t("T-3002", { n: item.words }) : t("T-3003")} · {reward(item.points)}{" "}
+          {item.words ? t("T-3002", { n: item.words }) : t("T-3003")} · {prizeLabel(item.points)}{" "}
           {awarded.includes(item.id) ? "✓" : ""}
         </Label>
       ))}
