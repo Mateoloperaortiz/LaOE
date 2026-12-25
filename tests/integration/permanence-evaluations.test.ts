@@ -42,6 +42,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { itemPattern } from "../helpers/copy";
+import { dateIn } from "../helpers/date-in";
 import { formData } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
 import { auditActors } from "../helpers/records";
@@ -68,7 +69,7 @@ describe("evaluaciones", () => {
     // La precondición sigue cerrada aunque la suite corra al final del semestre.
     await getDb()
       .update(term)
-      .set({ endsOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) })
+      .set({ endsOn: dateIn(30) })
       .where(eq(term.id, termId));
     await expect(
       evaluateAs(
@@ -88,7 +89,7 @@ describe("evaluaciones", () => {
     // Abrimos la ventana acercando el fin del término.
     await getDb()
       .update(term)
-      .set({ endsOn: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) })
+      .set({ endsOn: dateIn(5) })
       .where(eq(term.id, termId));
     await expect(
       evaluateAs(

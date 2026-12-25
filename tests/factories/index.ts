@@ -73,6 +73,7 @@ import { conventionalTermDates } from "@/modules/terms";
 import { pointSeparationPolicy, term } from "@/modules/terms/schema";
 import { walletPass } from "@/modules/wallet/schema";
 import { todayKey } from "@/shared/lib/dates";
+import { dateIn } from "../helpers/date-in";
 import { TEST_POLICY_VERSION } from "./policy-version";
 
 // Fábricas de datos sintéticos para las pruebas de integración y de la E2E: nunca datos reales.
@@ -1076,7 +1077,7 @@ export async function seedCallEntry(
 
 /** Regreso previsto de una licencia dentro de la ventana de un año: en `days` días. */
 export function leaveUntilSoon(days = 90): string {
-  return new Date(Date.now() + days * 24 * 60 * 60_000).toISOString().slice(0, 10);
+  return dateIn(days);
 }
 
 // Gamificación (ADR-067): retos, participaciones y boosters.

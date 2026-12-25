@@ -34,6 +34,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { dateIn } from "../helpers/date-in";
 import { deliver, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
@@ -46,10 +47,6 @@ const director = { isAdmin: false, allCapabilities: false };
 const MINUTE = 60_000;
 /** Más comandos a la vez que conexiones tiene el pool, que son 10 (`src/db/client.ts`). */
 const BURST = 24;
-
-/** La fecha UTC de acá a esos días. */
-const dateIn = (days: number) =>
-  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 /** El vencimiento se calcula con el reloj del handler: se compara con un minuto de margen. */
 function near(actual: Date | null | undefined, expected: Date): boolean {

@@ -40,6 +40,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { first } from "../helpers/first";
 import { manager } from "../helpers/inventory";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
@@ -81,8 +82,7 @@ describe("dirección logística con alcance limitado", () => {
     await setLogistics(world, { personId: world.candidate, assigned: true });
     const sources = await listLogisticsSources(world.candidate);
     expect(sources).toHaveLength(1);
-    const source = sources[0];
-    if (!source) throw new Error("Falta la fuente logística sintética");
+    const source = first(sources);
     expect(source).toMatchObject({
       kind: "COMMITTEE_ASSIGNMENT",
       personId: world.candidate,
@@ -164,8 +164,7 @@ describe("dirección logística con alcance limitado", () => {
     expect(await setLogisticsDirectorAs(manager(world.vp), scope, input)).toEqual({
       changed: false,
     });
-    const before = sources[0];
-    if (!before) throw new Error("Falta el cargo de macroevento sintético");
+    const before = first(sources);
     await setLogisticsDirectorAs(manager(world.vp), scope, { ...input, assigned: false });
     expect(await resolveLogisticsSource(before)).toBeNull();
     expect(

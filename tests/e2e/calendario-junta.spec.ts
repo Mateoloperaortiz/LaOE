@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { boardCalendarEvent } from "@/modules/people/schema";
 import { tList } from "@/shared/copy";
 import { seedAppointment } from "../factories";
+import { dateIn } from "../helpers/date-in";
 import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
@@ -16,7 +17,7 @@ import { currentTerm, memberPerson } from "./identities";
 
 const stamp = randomBytes(3).toString("hex");
 // Un día dentro de cinco semanas: la pantalla muestra lo de los próximos meses.
-const day = new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const day = dateIn(35);
 const visibleDay = new Intl.DateTimeFormat("es-CO", {
   timeZone: "UTC",
   day: "numeric",

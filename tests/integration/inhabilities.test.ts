@@ -9,7 +9,6 @@ import {
   setMemberRolesAs,
 } from "@/modules/people";
 import { leadershipContext } from "@/modules/people/domain/inhabilities";
-import { loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -25,6 +24,7 @@ import {
   seedTerm,
 } from "../factories";
 import { ghActor } from "../helpers/gh";
+import { personFacts } from "../helpers/person-facts";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -280,10 +280,8 @@ describe("quién es nuevo en el término, para la guarda de cargos y para la per
     }
 
     // La permanencia: con qué condición llega la persona al cálculo.
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw new Error("sin hechos");
-    const [person] = await loadPeopleFacts(facts, [personId]);
-    expect(person?.isNew).toBe(scene.isNew);
+    const { person } = await personFacts(termId, personId);
+    expect(person.isNew).toBe(scene.isNew);
 
     // La guarda de cargos: lo que lee, y lo que hace el comando con eso. Un nuevo no recibe cargo de
     // mesa sin aval.

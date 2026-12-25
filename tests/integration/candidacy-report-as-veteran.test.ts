@@ -11,7 +11,6 @@ import { leadershipContext } from "@/modules/people/domain/inhabilities";
 import { applyRosterImportAs } from "@/modules/people/domain/roster-apply";
 import { createRosterPreviewAs, getRosterPreview } from "@/modules/people/domain/roster-preview";
 import { committeeRoleAssignment, membership, person } from "@/modules/people/schema";
-import { loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import {
@@ -24,6 +23,7 @@ import {
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { ghActor } from "../helpers/gh";
+import { personFacts } from "../helpers/person-facts";
 import { rosterCsv } from "../helpers/roster";
 import { truncateAll } from "./db";
 
@@ -32,7 +32,7 @@ import { truncateAll } from "./db";
 // permanencia la marca sí vale.
 
 const admin = { personId: null, ip: null };
-const newMemberReason = tList("T-2281")[2] ?? "";
+const newMemberReason = tList("T-2281")[2];
 
 async function preview(actorId: string, termId: string, bytes: Uint8Array) {
   const { jobId } = await createRosterPreviewAs(
@@ -48,13 +48,6 @@ function previousTermCode(): string {
   const code = currentTermCode();
   const year = Number(code.slice(0, 4));
   return code.endsWith("-2") ? `${year}-1` : `${year - 1}-2`;
-}
-
-async function permanenceIsNew(termId: string, personId: string) {
-  const facts = await loadTermFacts(termId);
-  if (!facts) throw new Error("sin hechos");
-  const [row] = await loadPeopleFacts(facts, [personId]);
-  return row?.isNew;
 }
 
 describe("«reportar como activo» frente al aval de postulación", () => {
@@ -77,7 +70,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
       );
 
     expect((await leadershipContext(getDb(), personId, termId)).isNew).toBe(true);
-    expect(await permanenceIsNew(termId, personId)).toBe(false);
+    expect((await personFacts(termId, personId)).person.isNew).toBe(false);
     // ADMIN no lo nombra, ni con motivo de excepción: el aval es de la VP de Gestión Humana.
     await expect(appoint()).rejects.toThrow(t("T-2282", { motivos: newMemberReason }));
     await expect(appoint({ reason: "Mesa de un comité nuevo" })).rejects.toThrow(
@@ -98,7 +91,7 @@ describe("«reportar como activo» frente al aval de postulación", () => {
       .where(eq(committeeRoleAssignment.personId, personId));
     expect(roles.map((row) => row.roleCode)).toContain("LOGISTICA");
     // La condición y el umbral de la permanencia no cambian.
-    expect(await permanenceIsNew(termId, personId)).toBe(false);
+    expect((await personFacts(termId, personId)).person.isNew).toBe(false);
   });
 
   it("los cargos que ya se ejercen se conservan al editar; uno nuevo pide el aval", async () => {

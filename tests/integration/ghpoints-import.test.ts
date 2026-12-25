@@ -12,7 +12,7 @@ import {
 import * as ledger from "@/modules/participation/domain/ledger";
 import { checkIn, occasion, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { computePerson, loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
+import { computePerson } from "@/modules/permanence";
 import { referenceGeneralRules } from "@/modules/permanence/domain/templates";
 import { permanenceRule, workGroupMembership } from "@/modules/permanence/schema";
 import { applyGhImport, previewGhImport } from "../../scripts/lib/ghpoints-db";
@@ -25,8 +25,10 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { first, ghManifest } from "../helpers/ghpoints";
+import { first } from "../helpers/first";
+import { ghManifest } from "../helpers/ghpoints";
 import { rejectionsOf } from "../helpers/locks";
+import { personFacts } from "../helpers/person-facts";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -240,13 +242,8 @@ describe("importación administrativa de GH Points", () => {
     expect(events).toHaveLength(3);
     for (const e of events)
       expect(e.payload).toMatchObject({ kind: "ASSEMBLY", source: "IMPORT", points: 0 });
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw new Error("Faltan hechos");
-    const result = computePerson(
-      facts,
-      first(await loadPeopleFacts(facts, [personId])),
-      new Date("2025-10-01T15:00:00Z"),
-    );
+    const { facts, person } = await personFacts(termId, personId);
+    const result = computePerson(facts, person, new Date("2025-10-01T15:00:00Z"));
     expect(result.general.find((r) => r.key === "asambleas")?.achieved).toBe(10);
     expect(result.mandatory.attended.ordinary).toBe(3);
     const recheck = await previewGhImport(manifest, "test");
@@ -277,10 +274,8 @@ describe("importación administrativa de GH Points", () => {
       });
     const preview = await previewGhImport(manifest, "test");
     await applyGhImport(manifest, opts(preview.planHash));
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw new Error("Faltan hechos");
-    const personFacts = first(await loadPeopleFacts(facts, [personId]));
-    const result = computePerson(facts, personFacts, new Date("2025-10-01T15:00:00Z"));
+    const { facts, person } = await personFacts(termId, personId);
+    const result = computePerson(facts, person, new Date("2025-10-01T15:00:00Z"));
     expect(result.generalTotal).toBe(19);
     const values = result.general
       .filter((r) => r.achieved > 0)

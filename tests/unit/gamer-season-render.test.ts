@@ -9,6 +9,7 @@ import {
 import type { GamerProfile, GamerStanding } from "@/modules/participation/gamer-types";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
+import { first } from "../helpers/first";
 
 const profile = (overrides: Partial<GamerProfile> = {}): GamerProfile => ({
   launched: true,
@@ -160,14 +161,13 @@ describe("podio por puestos reales", () => {
 
   it("conserva diez primeros visibles, declara el alcance y respeta el anonimato", () => {
     const rows = Array.from({ length: 10 }, (_, index) => standing(`sintetica-${index}`, 1));
-    const first = rows[0];
-    if (!first) throw new Error("Falta la primera persona sintética");
-    first.anonymized = true;
+    const leader = first(rows);
+    leader.anonymized = true;
     const html = renderPodium(rows);
     expect(html).toContain(t("T-3551"));
     expect(html).toContain(t("T-3550"));
     expect(html).toContain(t("T-223"));
-    expect(html).not.toContain(first.name);
+    expect(html).not.toContain(leader.name);
     for (const row of rows.slice(1)) expect(html).toContain(row.name);
     expect(html).not.toContain(t("T-3407", { n: 2 }));
     expect(html).not.toContain(t("T-3407", { n: 3 }));

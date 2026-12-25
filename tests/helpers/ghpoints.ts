@@ -26,10 +26,3 @@ export const ghManifest = (overrides: Partial<GhManifest> = {}): GhManifest =>
     ],
     ...overrides,
   });
-
-/** El primero de una lista que no puede venir vacía. */
-export function first<T>(items: T[]): T {
-  const item = items[0];
-  if (item === undefined) throw new Error("Falta dato sintético");
-  return item;
-}

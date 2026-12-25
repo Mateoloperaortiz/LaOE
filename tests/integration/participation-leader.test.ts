@@ -28,6 +28,7 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { first } from "../helpers/first";
 import { drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
@@ -146,8 +147,7 @@ describe("vista de líder, exportes y alias", () => {
     ]);
     const assemblies = await assembliesResource.list(params);
     expect(assemblies.rows).toHaveLength(2);
-    const firstRow = assemblies.rows[0];
-    if (!firstRow) throw new Error("sin filas");
+    const firstRow = first(assemblies.rows);
     expect(assembliesResource.exportRow(firstRow).cumple).toBe("no");
     expect(
       checkInsResource.personalData &&
