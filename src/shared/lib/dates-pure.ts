@@ -31,24 +31,30 @@ function isWeekendIn(timeZone: string, at: Date): boolean {
   return weekday === 0 || weekday === 6;
 }
 
-/** "AAAA-MM-DD" de un instante en la zona dada. */
-export function dateKeyIn(timeZone: string, at: Date): string {
+/** Lee cada parte de un instante (año, mes, día, hora de 0 a 23 y minuto) en la zona dada. */
+function zonedParts(timeZone: string, at: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
+    hourCycle: "h23",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   }).formatToParts(at);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  return (type: "year" | "month" | "day" | "hour" | "minute") =>
+    parts.find((part) => part.type === type)?.value ?? "00";
+}
+
+/** "AAAA-MM-DD" de un instante en la zona dada. */
+export function dateKeyIn(timeZone: string, at: Date): string {
+  const part = zonedParts(timeZone, at);
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 /** Hora (0 a 23) de un instante en la zona dada. */
 export function hourIn(timeZone: string, at: Date): number {
-  const value = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", hour: "2-digit" })
-    .formatToParts(at)
-    .find((part) => part.type === "hour")?.value;
-  return Number(value ?? "0");
+  return Number(zonedParts(timeZone, at)("hour"));
 }
 
 /** Medianoche de hoy en la zona dada, como instante UTC. Colombia no tiene horario de verano. */
@@ -60,17 +66,14 @@ export function startOfTodayIn(timeZone: string, now = new Date()): Date {
 }
 
 function zoneOffsetMinutes(timeZone: string, at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(at);
-  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  const part = zonedParts(timeZone, at);
+  const asUtc = Date.UTC(
+    Number(part("year")),
+    Number(part("month")) - 1,
+    Number(part("day")),
+    Number(part("hour")),
+    Number(part("minute")),
+  );
   return Math.round((asUtc - at.getTime()) / 60_000);
 }
 
@@ -138,17 +141,8 @@ export function startOfNextDayIn(timeZone: string, at: Date): Date {
 
 /** Instante UTC → "AAAA-MM-DDTHH:mm" en la zona dada, para rellenar un `datetime-local`. */
 export function utcToZonedInput(date: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
-  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+  const part = zonedParts(timeZone, date);
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 }
 
 /** Dos actividades coinciden al empezar juntas o si la segunda comienza antes de terminar la primera. */
