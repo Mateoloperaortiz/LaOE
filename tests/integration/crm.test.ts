@@ -2,6 +2,7 @@ import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { membershipChanged } from "@/domain-events/people";
 import {
   addNote,
   editNote,
@@ -25,7 +26,7 @@ import { tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import { DomainError } from "@/shared/lib/errors";
 import { leaveUntilSoon, seedCommittee, seedMember, seedTerm } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { drainOutbox, redeliver } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -54,18 +55,7 @@ describe("línea de tiempo por outbox", () => {
         motivo: "Intercambio",
       }),
     });
-    // Misma referencia del outbox, otra vez: no duplica.
-    const [row] = await db().select().from(interaction);
-    await db()
-      .insert(interaction)
-      .values({
-        personId,
-        kind: "MEMBERSHIP",
-        refType: row?.refType,
-        refId: row?.refId,
-        summary: "repetida",
-      })
-      .onConflictDoNothing();
+    await redeliver(membershipChanged.type);
     const [total] = await db().select({ n: count() }).from(interaction);
     expect(total?.n).toBe(1);
     expect(await latestContact(personId)).not.toBeNull();

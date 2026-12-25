@@ -448,8 +448,16 @@ describe("evidencias de retos", () => {
     });
     const bytes = await syntheticImage();
     const key = await uploadEvidence(personId, "archivo6prueba", bytes);
-    await seedChallengeEvidenceFile(participationId, key, { byteSize: bytes.length });
+    const fileId = await seedChallengeEvidenceFile(participationId, key, {
+      byteSize: bytes.length,
+      status: "READY",
+    });
+    // Procesada, pero con el original todavía sin borrar: los dos objetos existen.
+    const processedKey = processedEvidenceKey(fileId);
+    keys.push(processedKey);
+    await putObject(processedKey, bytes, "image/webp");
     expect(await headObject(key)).not.toBeNull();
+    expect(await headObject(processedKey)).not.toBeNull();
 
     await deliver(eventOf(personAnonymized, { actorId: null, personId }));
 
@@ -465,5 +473,6 @@ describe("evidencias de retos", () => {
       .where(eq(challengeParticipation.id, participationId));
     expect(participation?.evidenceText).toBeNull();
     expect(await headObject(key)).toBeNull();
+    expect(await headObject(processedKey)).toBeNull();
   });
 });

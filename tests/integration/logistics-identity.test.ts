@@ -25,6 +25,7 @@ import { removeMemberAs } from "@/modules/permanence";
 import { hasWorkCommitteeMembership } from "@/modules/permanence/domain/work-committees";
 import { workGroupMembership } from "@/modules/permanence/schema";
 import { auditLog } from "@/modules/system/schema";
+import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   seedCommittee,
@@ -317,8 +318,7 @@ describe("barreras de retiro de cargos y pertenencias logísticas", () => {
       tx.select().from(appointment).where(eq(appointment.id, world.source.id)).for("update"),
     );
     const results = await firstThenSecond(held, world.remove, world.reserve);
-    expect(results[0]?.status).toBe("fulfilled");
-    expect(results[1]?.status).toBe("rejected");
+    expect(results.map(outcome)).toEqual(["ok", t("T-4206")]);
     expect(await getDb().select().from(inventoryReservation)).toEqual([]);
     expect(await resolveLogisticsSource(world.source)).toBeNull();
   });

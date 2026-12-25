@@ -503,7 +503,7 @@ describe("retos: trivia", () => {
     const member = await resolveMemberContext(personId, termId);
     const settings = await loadGamificationSettings();
     await warmPool();
-    const results = await Promise.allSettled(
+    const results = await Promise.all(
       ["req-c-1", "req-c-2"].map((requestId) =>
         runCommand({ personId, ip: null }, (ctx) =>
           submitTrivia(
@@ -517,9 +517,10 @@ describe("retos: trivia", () => {
     const participation = await participationOf(challengeId, personId);
     expect(participation?.status).toBe("COMPLETED");
     expect(await balanceFor(personId, termId)).toBe(5);
-    expect(results.filter((result) => result.status === "fulfilled").length).toBeGreaterThanOrEqual(
-      1,
-    );
+    expect(results.map((result) => (result.ok ? "ok" : result.reason)).sort()).toEqual([
+      "ALREADY",
+      "ok",
+    ]);
   });
 
   it("bandera apagada, no elegible y reto programado se rechazan sin escribir", async () => {

@@ -15,6 +15,7 @@ import { appConfig } from "@/modules/system/schema";
 import { pointSeparationPolicy } from "@/modules/terms/schema";
 import { seedCheckIn, seedOccasion, seedTerm, seedVeteran } from "../factories";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
+import { auditRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 const at = (day: string) => new Date(`${day}T17:00:00Z`);
@@ -76,6 +77,8 @@ describe("primer lanzamiento efectivo de gamificación", () => {
       Array.from({ length: 4 }, () => setGamificationEnabledAs(SYSTEM_ACTOR, true)),
     );
     expect(await getGamificationLaunch()).toEqual({ launchedAt: at("2026-09-25").toISOString() });
+    // El reloj está quieto: solo la auditoría dice si otra activación volvió a escribir el instante.
+    expect(await auditRows("config.updated", "gamification.launch")).toHaveLength(1);
     expect(await balanceFor(personId, termId)).toBe(0);
     vi.setSystemTime(at("2026-09-30"));
     await checkInOn("2026-09-29", personId, termId);

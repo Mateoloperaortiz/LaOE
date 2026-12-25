@@ -66,13 +66,12 @@ describe("ayudante que cuenta las consultas de una lectura", () => {
 
   it("deja de contar al terminar, también cuando la función falla", async () => {
     const original = Client.prototype.query;
-    const seen: string[] = [];
 
     await expect(
       countQueries(async () => {
         await db().execute(sql`select 1`);
         throw new Error("falla de la lectura");
-      }).then(({ queries }) => seen.push(...queries.map((query) => query.text))),
+      }),
     ).rejects.toThrow("falla de la lectura");
     expect(Client.prototype.query).toBe(original);
 
@@ -81,7 +80,6 @@ describe("ayudante que cuenta las consultas de una lectura", () => {
     });
     await db().execute(sql`select 3`);
 
-    expect(seen).toEqual([]);
     expect(queries.map((query) => query.text)).toEqual(["select 2"]);
   });
 

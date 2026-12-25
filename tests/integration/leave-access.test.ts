@@ -10,6 +10,7 @@ import { onboardingProgress } from "@/modules/crm/schema";
 import { getPublicForm, submitFormAs } from "@/modules/forms";
 import { editionRegistration, formSubmission } from "@/modules/forms/schema";
 import { issueCarnet } from "@/modules/identity/domain/carnet";
+import { ForbiddenError } from "@/modules/identity/domain/errors";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { permission } from "@/modules/identity/schema";
 import { checkInSelfAs, hostCheckInAs } from "@/modules/participation/domain/commands";
@@ -89,7 +90,7 @@ describe("consulta de Mi OE en licencia", () => {
       phone: "+573001234567",
       personalEmail: "propia@example.com",
     });
-    await expect(issueCarnet(personId)).rejects.toThrow();
+    await expect(issueCarnet(personId)).rejects.toThrow(ForbiddenError);
     await db()
       .update(person)
       .set({ sessionsRevokedAt: new Date(Date.now() + 1000) })
