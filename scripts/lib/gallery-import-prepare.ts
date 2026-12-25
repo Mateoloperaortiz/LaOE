@@ -23,13 +23,13 @@ import {
   type SourceEntry,
   sourceIndexSchema,
 } from "./gallery-import-model";
-import { isInsideFolder } from "./lib/inside-folder";
-import { sha256 } from "./lib/sha256";
+import { isInsideFolder } from "./inside-folder";
+import { sha256 } from "./sha256";
 
 const execute = promisify(execFile);
 const MAX_SOURCE_BYTES = 128 * 1024 * 1024;
 export const IMAGE_OPTIONS = { failOn: "warning", limitInputPixels: 80_000_000 } as const;
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 interface PrepareGalleryOptions {
   source: string;

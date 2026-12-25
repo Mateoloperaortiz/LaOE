@@ -44,7 +44,7 @@ import {
   writeGalleryJson,
   writeLock,
 } from "./gallery-import-prepare";
-import { sha256 } from "./lib/sha256";
+import { sha256 } from "./sha256";
 
 export interface ImportGalleryOptions {
   output: string;

@@ -13,18 +13,19 @@ import {
   type Preparation,
   planGalleryAlbums,
   type SourceEntry,
-} from "../../scripts/gallery-import-model";
+} from "../../scripts/lib/gallery-import-model";
 import {
+  isInRepository,
   prepareGallery,
   readPreparedGalleryPhoto,
   writeGalleryJson,
-} from "../../scripts/gallery-import-prepare";
+} from "../../scripts/lib/gallery-import-prepare";
 import {
   galleryTargetHash,
   importGallery,
   validateGalleryImportPlan,
   validatePreparedGalleryPhoto,
-} from "../../scripts/gallery-import-remote";
+} from "../../scripts/lib/gallery-import-remote";
 import { sha256 } from "../../scripts/lib/sha256";
 import { first } from "../helpers/ghpoints";
 
@@ -259,6 +260,11 @@ describe("inventario de Fotos", () => {
         DATABASE_URL: "postgresql://synthetic@localhost/other",
       }),
     );
+  });
+
+  it("reconoce las rutas del repositorio, donde no van las copias privadas", () => {
+    expect(isInRepository(join(process.cwd(), "src", "app"))).toBe(true);
+    expect(isInRepository(directory)).toBe(false);
   });
 
   it("detecta bytes alterados y enlaces externos antes de escribir", async () => {
