@@ -103,12 +103,12 @@ interface NewBase {
 
 /** Qué equipo de la competencia es cada nombre de la hoja. Sin equipos, se crean todos, con un id
  *  provisional hasta guardarlos. */
-function matchTeams(sheetTeams: ScheduleSheet["teams"], teams: readonly CaptainsTeam[]) {
+function matchTeams(named: ScheduleSheet["teams"], teams: readonly CaptainsTeam[]) {
   const ids = new Map<string, string>();
   const created: NewTeam[] = [];
   const errors: string[] = [];
   const byKey = new Map(teams.map((team) => [teamKey(team.name), team.id]));
-  for (const [index, { key, name }] of sheetTeams.entries()) {
+  for (const [index, { key, name }] of named.entries()) {
     const id = teams.length > 0 ? byKey.get(key) : `nuevo-equipo-${index + 1}`;
     if (!id) {
       errors.push(t("T-2917", { nombre: name }));
