@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import {
   type ComponentType,
   type ReactNode,
-  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -46,6 +45,7 @@ import type { CreateItem } from "../_kit/create-items";
 import { CreateMenu } from "./CreateMenu";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
 import { FavoriteToggle, PinnedLists, RecentTracker } from "./PinnedPages";
+import { useDismissibleMenu } from "./use-dismissible-menu";
 
 // El marco de la Operación (ADR-159, con los patrones de escritorio de ADR-167). Desde 1280 px la barra
 // lateral se recoge a pedido, y así queda en ese navegador; entre 1024 y 1279 px es un riel de iconos;
@@ -88,33 +88,6 @@ function writeCollapsed(collapsed: boolean) {
   } catch {
     // Sin almacenamiento, la barra solo vuelve a abrirse al recargar.
   }
-}
-
-/** Cierra un menú desplegable al tocar afuera, y con Escape devolviéndole el foco a su botón. */
-function useDismissibleMenu(menu: RefObject<HTMLDetailsElement | null>) {
-  useEffect(() => {
-    function dismiss(event: PointerEvent) {
-      if (event.target instanceof Node && !menu.current?.contains(event.target)) {
-        menu.current?.removeAttribute("open");
-      }
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (
-        event.key === "Escape" &&
-        menu.current?.open &&
-        menu.current.contains(document.activeElement)
-      ) {
-        menu.current.open = false;
-        menu.current.querySelector("summary")?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [menu]);
 }
 
 function NavLink({
@@ -298,7 +271,7 @@ export function AdminShell({
   useEffect(() => {
     setCollapsed(readCollapsed());
   }, []);
-  useDismissibleMenu(accountMenu);
+  useDismissibleMenu(accountMenu, { escapeNeedsFocus: true });
   function openDrawer(space: string | null) {
     setDrawerSpace(space);
     drawer.current?.showModal();
