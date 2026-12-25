@@ -98,9 +98,8 @@ onEvent(checkinExcused, async ({ personId, termId }, ctx) => {
   });
 });
 
-// Handlers del outbox de participación (ADR-012, ADR-035): el recompute del score corre fuera del
-// request, una vez por ráfaga (clave por ocasión) y bajo advisory lock.
-
+// El recompute del score corre fuera del request (ADR-012, ADR-035), una vez por ráfaga (clave por
+// ocasión) y bajo advisory lock.
 onEvent(scoreRecompute, async ({ occasionId }, ctx) => {
   const row = await getOccasion(occasionId);
   if (!row) {

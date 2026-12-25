@@ -794,7 +794,6 @@ export const PAIRS: readonly LabelPair[] = [
     order: "MEMBER_CHALLENGE_STATES",
     positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
     canonical: MEMBER_CHALLENGE_STATES,
-    copies: ["src/app/admin/gamificacion/_ui/delivery-labels.ts"],
   },
   {
     code: "T-2411",
@@ -1721,9 +1720,9 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/admin/gamificacion/_ui/delivery-labels.ts",
-      order: "MEMBER_STATES",
+      order: "MEMBER_CHALLENGE_STATES",
       code: "T-2410",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/gamificacion/retos/page.tsx",

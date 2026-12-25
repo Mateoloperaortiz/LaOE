@@ -12,11 +12,6 @@ export function legacyGamerKind(column: SQLWrapper): SQL<GamerGame | null> {
     else null end`;
 }
 
-/**
- * Una sola clasificación para todos los saldos GH. El puntaje interno de los juegos conserva su
- * historial; una reversión pertenece a la misma competencia que su entrada original. No se
- * adivina el origen de un ajuste por su motivo.
- */
 const nonColorOrigin = sql`not exists (
   select 1 from point_entry color_origin
   where color_origin.id = coalesce(point_entry.reversal_of_id, point_entry.id)
@@ -35,6 +30,11 @@ const nonOriginalGamerOrigin = sql`not exists (
 /** Separa los juegos en todos los semestres, también en los que `ghPointCondition` deja mezclados. */
 export const strictGhPointCondition = sql`(${nonColorOrigin} and ${nonOriginalGamerOrigin})`;
 
+/**
+ * Una sola clasificación para todos los saldos GH. El puntaje interno de los juegos conserva su
+ * historial; una reversión pertenece a la misma competencia que su entrada original. No se
+ * adivina el origen de un ajuste por su motivo.
+ */
 export const ghPointCondition = sql`(
   ${nonColorOrigin}
   and (
