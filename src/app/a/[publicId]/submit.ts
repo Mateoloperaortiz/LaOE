@@ -22,20 +22,22 @@ const inputSchema = z.object({
     .transform((value) => (value ? value : null)),
 });
 
-export type CheckInResultCode =
-  | "puntos"
-  | "registrado"
-  | "pendiente"
-  | "repetido"
-  | "codigo"
-  | "falta-codigo"
-  | "cerrado"
-  | "no-abre"
-  | "nuevos"
-  | "inactivo"
-  | "sin-semestre"
-  | "no-existe"
-  | "booster";
+export const CHECK_IN_RESULTS = [
+  "puntos",
+  "registrado",
+  "pendiente",
+  "repetido",
+  "codigo",
+  "falta-codigo",
+  "cerrado",
+  "no-abre",
+  "nuevos",
+  "inactivo",
+  "sin-semestre",
+  "no-existe",
+  "booster",
+] as const;
+export type CheckInResultCode = (typeof CHECK_IN_RESULTS)[number];
 
 function codeFor(result: SelfCheckInResult): CheckInResultCode {
   if (result.ok) {
