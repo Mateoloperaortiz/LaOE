@@ -1,0 +1,88 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { type RefObject, useEffect, useRef, useState, useTransition } from "react";
+import { type ClientCopyCode, t } from "@/shared/copy/client";
+
+/**
+ * Los pedidos de un juego a la casa, de a uno. Si la respuesta se pierde conserva en `retry` la
+ * solicitud exacta: repetir el mismo `requestId` no acredita dos veces.
+ */
+export function useGameRequest<Request>(lostCopy: ClientCopyCode) {
+  const busy = useRef(false);
+  const [message, setMessage] = useState("");
+  const [retry, setRetry] = useState<Request | null>(null);
+  const [sending, setSending] = useState<Request | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function ask(work: () => Promise<void>, request: Request | null = null) {
+    if (busy.current) return;
+    busy.current = true;
+    setMessage("");
+    setSending(request);
+    startTransition(async () => {
+      try {
+        await work();
+      } catch {
+        if (request) setRetry(request);
+        setMessage(t(lostCopy));
+      } finally {
+        busy.current = false;
+        setSending(null);
+      }
+    });
+  }
+
+  return { busy, message, setMessage, retry, setRetry, sending, pending, ask };
+}
+
+/** `true` cuando se acaba el día del juego. Al volver a la pestaña pide a la casa el estado actual. */
+export function useNewDay(nextAvailableAt: string, busy: RefObject<boolean>): boolean {
+  const router = useRouter();
+  const [newDay, setNewDay] = useState(false);
+  useEffect(() => {
+    const end = Date.parse(nextAvailableAt);
+    const timer = setTimeout(() => setNewDay(true), Math.max(0, end - Date.now()));
+    const sync = () => {
+      if (Date.now() >= end) setNewDay(true);
+      if (!busy.current && document.visibilityState === "visible") router.refresh();
+    };
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [nextAvailableAt, router, busy]);
+  return newDay;
+}
+
+/**
+ * La partida del tablero. Retoma la que quedó abierta en la casa y pregunta antes de seguirla
+ * (`resuming`). `restore` va fuera del componente: es dependencia del efecto.
+ */
+export function useLiveRun<Run extends { id: string }, Live extends { run: Run }>(
+  open: Run | null,
+  restore: (run: Run) => Live,
+) {
+  // Evita que un refresco del servidor reabra el aviso sobre la partida que se está jugando.
+  const adopted = useRef<string | null>(null);
+  const [live, setLive] = useState<Live | null>(null);
+  const [resuming, setResuming] = useState(false);
+
+  useEffect(() => {
+    if (!open || adopted.current === open.id) return;
+    adopted.current = open.id;
+    setLive(restore(open));
+    setResuming(true);
+  }, [open, restore]);
+
+  function startRun(run: Run) {
+    adopted.current = run.id;
+    setLive(restore(run));
+    setResuming(false);
+  }
+
+  return { live, setLive, resuming, setResuming, startRun };
+}

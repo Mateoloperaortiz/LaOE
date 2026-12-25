@@ -36,6 +36,74 @@ function votesText(template: string, n: number): string {
   return template.replace("{n}", String(n));
 }
 
+type ResultsProps = { results: NonNullable<LivePoll["results"]>; votes: string };
+
+function Results({ results, votes }: ResultsProps) {
+  const total = results.reduce((sum, item) => sum + item.votes, 0);
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      {results.map((item) => {
+        const share = total > 0 ? Math.round((item.votes / total) * 100) : 0;
+        return (
+          <li key={item.option} className={styles.opcion}>
+            <span className="flex justify-between gap-3">
+              <span>{item.option}</span>
+              <span className="tabular-nums">{votesText(votes, item.votes)}</span>
+            </span>
+            <span className={styles.barra} aria-hidden="true">
+              <span style={{ width: `${share}%` }} />
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+type FormProps = { occasionId: string; poll: LivePoll };
+
+function OperatorForm({
+  operator,
+  occasionId,
+  poll,
+}: FormProps & { operator: NonNullable<Props["operator"]> }) {
+  return (
+    <form action={operator.action}>
+      <input type="hidden" name="occasionId" value={occasionId} />
+      <input type="hidden" name="pollId" value={poll.id} />
+      <input type="hidden" name="to" value={poll.status === "DRAFT" ? "OPEN" : "CLOSED"} />
+      <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
+        {poll.status === "DRAFT" ? operator.open : operator.close}
+      </button>
+    </form>
+  );
+}
+
+function VoteForm({
+  member,
+  occasionId,
+  poll,
+}: FormProps & { member: NonNullable<Props["member"]> }) {
+  return (
+    <form action={member.action} className="flex flex-col gap-2">
+      <input type="hidden" name="occasionId" value={occasionId} />
+      <input type="hidden" name="pollId" value={poll.id} />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="sr-only">{poll.question}</legend>
+        {poll.options.map((option, index) => (
+          <label key={option} className={styles.eleccion}>
+            <input type="radio" name="optionIndex" value={index} required />
+            {option}
+          </label>
+        ))}
+      </fieldset>
+      <button type="submit" className="boton-primario min-h-11 self-start px-5 py-2">
+        {member.vote}
+      </button>
+    </form>
+  );
+}
+
 export function ConsultasEnVivo({
   url,
   initial,
@@ -64,81 +132,36 @@ export function ConsultasEnVivo({
   }
   return (
     <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-live="polite">
-      {polls.map((poll) => {
-        const total = poll.results?.reduce((sum, item) => sum + item.votes, 0) ?? poll.voters;
-        return (
-          <li
-            key={poll.id}
-            className={styles.consulta}
-            data-estado={poll.status}
-            data-grande={big ? "true" : undefined}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className={styles.pregunta}>{poll.question}</p>
-              <span className="etiqueta-corta text-tinta-secundaria">
-                {labels.statuses[poll.status] ?? poll.status} ·{" "}
-                {votesText(labels.votes, poll.voters)}
-              </span>
-            </div>
-            {poll.results ? (
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {poll.results.map((item) => {
-                  const share = total > 0 ? Math.round((item.votes / total) * 100) : 0;
-                  return (
-                    <li key={item.option} className={styles.opcion}>
-                      <span className="flex justify-between gap-3">
-                        <span>{item.option}</span>
-                        <span className="tabular-nums">{votesText(labels.votes, item.votes)}</span>
-                      </span>
-                      <span className={styles.barra} aria-hidden="true">
-                        <span style={{ width: `${share}%` }} />
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : poll.secret ? (
-              <p className="text-secundario text-tinta-secundaria">{labels.secret}</p>
-            ) : null}
-            {operator && poll.status !== "CLOSED" ? (
-              <form action={operator.action}>
-                <input type="hidden" name="occasionId" value={occasionId} />
-                <input type="hidden" name="pollId" value={poll.id} />
-                <input
-                  type="hidden"
-                  name="to"
-                  value={poll.status === "DRAFT" ? "OPEN" : "CLOSED"}
-                />
-                <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
-                  {poll.status === "DRAFT" ? operator.open : operator.close}
-                </button>
-              </form>
-            ) : null}
-            {member && poll.status === "OPEN" ? (
-              poll.voted ? (
-                <p className="font-semibold">{member.voted}</p>
-              ) : (
-                <form action={member.action} className="flex flex-col gap-2">
-                  <input type="hidden" name="occasionId" value={occasionId} />
-                  <input type="hidden" name="pollId" value={poll.id} />
-                  <fieldset className="flex flex-col gap-2">
-                    <legend className="sr-only">{poll.question}</legend>
-                    {poll.options.map((option, index) => (
-                      <label key={option} className={styles.eleccion}>
-                        <input type="radio" name="optionIndex" value={index} required />
-                        {option}
-                      </label>
-                    ))}
-                  </fieldset>
-                  <button type="submit" className="boton-primario min-h-11 self-start px-5 py-2">
-                    {member.vote}
-                  </button>
-                </form>
-              )
-            ) : null}
-          </li>
-        );
-      })}
+      {polls.map((poll) => (
+        <li
+          key={poll.id}
+          className={styles.consulta}
+          data-estado={poll.status}
+          data-grande={big ? "true" : undefined}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className={styles.pregunta}>{poll.question}</p>
+            <span className="etiqueta-corta text-tinta-secundaria">
+              {labels.statuses[poll.status] ?? poll.status} · {votesText(labels.votes, poll.voters)}
+            </span>
+          </div>
+          {poll.results ? (
+            <Results results={poll.results} votes={labels.votes} />
+          ) : poll.secret ? (
+            <p className="text-secundario text-tinta-secundaria">{labels.secret}</p>
+          ) : null}
+          {operator && poll.status !== "CLOSED" ? (
+            <OperatorForm operator={operator} occasionId={occasionId} poll={poll} />
+          ) : null}
+          {member && poll.status === "OPEN" ? (
+            poll.voted ? (
+              <p className="font-semibold">{member.voted}</p>
+            ) : (
+              <VoteForm member={member} occasionId={occasionId} poll={poll} />
+            )
+          ) : null}
+        </li>
+      ))}
     </ul>
   );
 }

@@ -10,9 +10,8 @@ import type {
   MemberChallengeStatus,
 } from "../gamification-types";
 
-// Tarjeta de un reto como la ve un miembro (ADR-067): la misma en la lista de Mi OE (G-T3) y en
-// la vista previa del editor del admin. Los datos del miembro (estado, premio, campaña) son
-// opcionales: sin ellos queda la tarjeta genérica de la vista previa.
+// Tarjeta de un reto como la ve un miembro (ADR-067), en la lista de Mi OE y en la vista previa del
+// editor del admin, que no trae los datos del miembro.
 
 const KIND_INDEX: Record<ChallengeKind, number> = {
   PRESENTIAL: 0,
@@ -61,7 +60,7 @@ export interface ChallengeCardData {
   status?: MemberChallengeStatus;
   campaignPercent?: 0 | CampaignPercent;
   campaignEndsAt?: Date | null;
-  /** Booster del miembro apuntado al reto (G-T4: el selector llega después). */
+  /** Booster del miembro apuntado al reto. */
   boosterKind?: BoosterKind | null;
   /** Premio entregado (COMPLETED). */
   rewardPoints?: number | null;
@@ -69,31 +68,37 @@ export interface ChallengeCardData {
   pendingPoints?: number | null;
 }
 
-export function ChallengeCard({ card }: { card: ChallengeCardData }) {
+function Tags({ card }: { card: ChallengeCardData }) {
   const kinds = tList("T-2409");
   const audiences = tList("T-2411");
   const states = tList("T-2511");
   const memberStates = tList("T-2410");
+  return (
+    <header className="flex flex-wrap items-center gap-2">
+      <span className="eyebrow rounded-full border border-borde px-2 py-0.5 text-xs">
+        {kinds[KIND_INDEX[card.kind]] ?? card.kind}
+      </span>
+      <span className="eyebrow text-xs text-tinta-suave">
+        {audiences[AUDIENCE_INDEX[card.audience]] ?? card.audience}
+      </span>
+      <span className="eyebrow text-xs text-tinta-suave">
+        {states[STATE_INDEX[card.state]] ?? card.state}
+      </span>
+      {card.status ? (
+        <Insignia fondo={STATUS_STYLE[card.status]}>
+          {memberStates[STATUS_INDEX[card.status]] ?? card.status}
+        </Insignia>
+      ) : null}
+    </header>
+  );
+}
+
+export function ChallengeCard({ card }: { card: ChallengeCardData }) {
   const points =
     card.status === "COMPLETED" && card.rewardPoints != null ? card.rewardPoints : card.basePoints;
   return (
     <article className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
-      <header className="flex flex-wrap items-center gap-2">
-        <span className="eyebrow rounded-full border border-borde px-2 py-0.5 text-xs">
-          {kinds[KIND_INDEX[card.kind]] ?? card.kind}
-        </span>
-        <span className="eyebrow text-xs text-tinta-suave">
-          {audiences[AUDIENCE_INDEX[card.audience]] ?? card.audience}
-        </span>
-        <span className="eyebrow text-xs text-tinta-suave">
-          {states[STATE_INDEX[card.state]] ?? card.state}
-        </span>
-        {card.status ? (
-          <Insignia fondo={STATUS_STYLE[card.status]}>
-            {memberStates[STATUS_INDEX[card.status]] ?? card.status}
-          </Insignia>
-        ) : null}
-      </header>
+      <Tags card={card} />
       <h3 className="font-semibold text-titulo">{card.title}</h3>
       <p className="text-sm text-tinta-suave">
         {t("T-2412", { fecha: formatDateTime(card.closesAt) })}
