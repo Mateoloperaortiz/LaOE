@@ -18,7 +18,6 @@ import {
 } from "@/modules/permanence";
 import type { ImportState } from "@/modules/permanence/components/ImportadorGrupo";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import type { AltaOutcome } from "./alta";
 
 // Operar un grupo (ADR-036): el líder del grupo o ADMIN agrega y quita miembros e importa desde
@@ -31,11 +30,13 @@ function back(groupId: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/permanencia/grupos/${groupId}`, extra);
 }
 
-function failed(groupId: string, error: unknown): never {
-  if (error instanceof DomainError) {
-    redirect(back(groupId, { error: error.message }));
-  }
-  throw error;
+function rejected(groupId: string, error: unknown): never {
+  redirect(back(groupId, { error: rejectionMessage(error) }));
+}
+
+function saved(groupId: string, extra: Record<string, string> = { guardado: "1" }): never {
+  revalidatePath(back(groupId));
+  redirect(back(groupId, extra));
 }
 
 export async function addMemberAction(formData: FormData): Promise<void> {
@@ -48,10 +49,9 @@ export async function addMemberAction(formData: FormData): Promise<void> {
     const result = await addMembersAs(actor, groupId, [personId]);
     outcome = result.added === 0 ? "ya-estaba" : result.returned.length > 0 ? "volvio" : "entro";
   } catch (error) {
-    failed(groupId, error);
+    rejected(groupId, error);
   }
-  revalidatePath(`/admin/permanencia/grupos/${groupId}`);
-  redirect(back(groupId, { alta: outcome }));
+  saved(groupId, { alta: outcome });
 }
 
 export async function removeMemberAction(formData: FormData): Promise<void> {
@@ -61,10 +61,9 @@ export async function removeMemberAction(formData: FormData): Promise<void> {
   try {
     await removeMemberAs(actor, groupId, personId);
   } catch (error) {
-    failed(groupId, error);
+    rejected(groupId, error);
   }
-  revalidatePath(`/admin/permanencia/grupos/${groupId}`);
-  redirect(back(groupId, { guardado: "1" }));
+  saved(groupId);
 }
 
 export async function setEvaluatorsAction(formData: FormData): Promise<void> {
@@ -75,7 +74,7 @@ export async function setEvaluatorsAction(formData: FormData): Promise<void> {
   }
   const emails = formText(formData, "emails")
     .split(/[\s,;]+/)
-    .map((email) => email.trim().toLowerCase())
+    .map((email) => email.toLowerCase())
     .filter(Boolean);
   const found = await findMembersByEmails(emails);
   const unknown = emails.filter((email) => !found.has(email));
@@ -89,10 +88,21 @@ export async function setEvaluatorsAction(formData: FormData): Promise<void> {
       [...found.values()].map((person) => person.id),
     );
   } catch (error) {
-    failed(groupId, error);
+    rejected(groupId, error);
   }
-  revalidatePath(`/admin/permanencia/grupos/${groupId}`);
-  redirect(back(groupId, { guardado: "1" }));
+  saved(groupId);
+}
+
+/** Lo que la pantalla muestra de una importación, revisada o aplicada. */
+function importState(result: Awaited<ReturnType<typeof previewMemberImport>>): ImportState {
+  const { rows, add, already, inactive, unknown } = result;
+  return {
+    csv: "",
+    rows: rows.map(({ email, name, outcome }) => ({ email, name, outcome })),
+    summary: { add, already, inactive, unknown },
+    error: null,
+    applied: null,
+  };
 }
 
 /** Dos pasos en el cliente: `preview` lee el archivo y clasifica; `apply` agrega las filas nuevas. */
@@ -102,33 +112,18 @@ export async function importAction(
 ): Promise<ImportState> {
   const groupId = idSchema.parse(formData.get("groupId"));
   const { actor } = await requireGroupOperator(groupId, back(groupId));
-  const step = formText(formData, "step");
-  const outcomes = (state: Awaited<ReturnType<typeof previewMemberImport>>) => ({
-    csv: "",
-    rows: state.rows.map((row) => ({ email: row.email, name: row.name, outcome: row.outcome })),
-    summary: {
-      add: state.add,
-      already: state.already,
-      inactive: state.inactive,
-      unknown: state.unknown,
-    },
-    error: null,
-    applied: null,
-  });
   try {
-    if (step === "preview") {
+    if (formText(formData, "step") === "preview") {
       const file = formData.get("archivo");
       if (!(file instanceof File) || file.size === 0 || file.size > MAX_CSV_BYTES) {
         return { ...previous, error: t("T-755"), summary: null, rows: [] };
       }
       const csv = await file.text();
-      const preview = await previewMemberImport(groupId, csv);
-      return { ...outcomes(preview), csv };
+      return { ...importState(await previewMemberImport(groupId, csv)), csv };
     }
-    const csv = formText(formData, "csv");
-    const result = await applyMemberImportAs(actor, groupId, csv);
-    revalidatePath(`/admin/permanencia/grupos/${groupId}`);
-    return { ...outcomes(result), applied: result.added };
+    const result = await applyMemberImportAs(actor, groupId, formText(formData, "csv"));
+    revalidatePath(back(groupId));
+    return { ...importState(result), applied: result.added };
   } catch (error) {
     return { ...previous, error: rejectionMessage(error), summary: null, rows: [] };
   }

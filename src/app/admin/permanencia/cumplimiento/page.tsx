@@ -4,22 +4,15 @@ import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
-import { statusLabel } from "@/modules/people/admin";
-import {
-  COMPLIANCE_FILTERS,
-  COMPLIANCE_STATES,
-  type ComplianceFilter,
-  complianceSummary,
-  listCompliance,
-} from "@/modules/permanence";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { COMPLIANCE_FILTERS, complianceSummary, listCompliance } from "@/modules/permanence";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
-import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { FilterNav } from "../_ui/FilterNav";
+import { ActionButton } from "../_ui/forms";
+import { HeadCells } from "../_ui/HeadCells";
+import { BonusLink, ComplianceCells } from "./_ui/ComplianceCells";
 import { recomputeAction } from "./actions";
 import { BonusPanel } from "./BonusPanel";
 
@@ -28,42 +21,29 @@ import { BonusPanel } from "./BonusPanel";
 
 export const metadata: Metadata = { title: t("T-788") };
 
-const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
-
 export default async function CumplimientoPage({
   searchParams,
 }: PageProps<"/admin/permanencia/cumplimiento">) {
   await requireAdminActor("/admin/permanencia/cumplimiento");
   const search = await searchParams;
   const { terms, term } = await resolveTerm(search.termId);
-  const filterParam = single(search.filtro);
-  const filter: ComplianceFilter = COMPLIANCE_FILTERS.includes(filterParam as ComplianceFilter)
-    ? (filterParam as ComplianceFilter)
-    : "todos";
-  const recalculando = single(search.recalculando) === "1";
-  const filterLabels = tList("T-789");
-  const filterNames = tLabels("T-789", COMPLIANCE_FILTERS);
-  const columns = tList("T-790");
-  const stateLabels: Readonly<Record<string, string>> = tLabels("T-791", COMPLIANCE_STATES);
-  const conditionLabels: Readonly<Record<string, string>> = tLabels("T-792", CONDITIONS);
   if (!term) return <NoTerms title={t("T-788")} />;
+  const filter = COMPLIANCE_FILTERS.find((key) => key === single(search.filtro)) ?? "todos";
   const [rows, summary] = await Promise.all([
     listCompliance(term.id, filter),
     complianceSummary(term.id),
   ]);
   const base = `/admin/permanencia/cumplimiento?termId=${term.id}`;
-  const bonusOpen = term.permanenceClosedAt === null && single(search.bono) === "1";
+  const bonusHref =
+    term.permanenceClosedAt === null ? withQuery(base, { filtro: filter, bono: "1" }) : null;
+  const filterNames = tLabels("T-789", COMPLIANCE_FILTERS);
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-788")}</h1>
           <p className="text-sm text-tinta-suave">
-            {recalculando
-              ? t("T-795")
-              : summary.computedAt
-                ? t("T-796", { fecha: formatDateTime(summary.computedAt) })
-                : t("T-797")}
+            {freshness(single(search.recalculando) === "1", summary.computedAt)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -73,20 +53,16 @@ export default async function CumplimientoPage({
             term={term}
             terms={terms}
           />
-          <ActionForm action={recomputeAction}>
-            <AdminFormBody>
-              <input type="hidden" name="termId" value={term.id} />
-              <AdminSubmitButton
-                type="submit"
-                className="boton-secundario min-h-8 px-3 py-1 text-sm"
-              >
-                {t("T-794")}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
-          {term.permanenceClosedAt === null ? (
+          <ActionButton
+            action={recomputeAction}
+            fields={{ termId: term.id }}
+            className="boton-secundario min-h-8 px-3 py-1 text-sm"
+          >
+            {t("T-794")}
+          </ActionButton>
+          {bonusHref ? (
             <Link
-              href={withQuery(base, { filtro: filter, bono: "1" })}
+              href={bonusHref}
               scroll={false}
               className="boton-calido min-h-8 px-3 py-1 text-sm"
             >
@@ -105,18 +81,15 @@ export default async function CumplimientoPage({
       <DownloadNotice searchParams={search} />
       {single(search.bonoGuardado) === "1" ? <output>{t("T-4875")}</output> : null}
       {exportLimitNotice(rows.length)}
-      <nav aria-label={filterLabels[0]} className="flex flex-wrap gap-2">
-        {COMPLIANCE_FILTERS.map((key) => (
-          <Link
-            key={key}
-            href={`${base}&filtro=${key}`}
-            aria-current={filter === key ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm font-semibold no-underline ${filter === key ? "bg-oe-navy text-oe-paper" : "bg-fondo-suave text-titulo"}`}
-          >
-            {filterNames[key] ?? key}
-          </Link>
-        ))}
-      </nav>
+      <FilterNav
+        label={tList("T-789")[0]}
+        options={COMPLIANCE_FILTERS.map((key) => ({
+          key,
+          label: filterNames[key] ?? key,
+          href: `${base}&filtro=${key}`,
+        }))}
+        current={filter}
+      />
 
       {rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-797")}</p>
@@ -125,11 +98,7 @@ export default async function CumplimientoPage({
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left">
-                {columns.map((column) => (
-                  <th scope="col" key={column} className="eyebrow py-2 pr-3 text-xs">
-                    {column}
-                  </th>
-                ))}
+                <HeadCells columns={tList("T-790")} />
               </tr>
             </thead>
             <tbody>
@@ -143,48 +112,10 @@ export default async function CumplimientoPage({
                       >
                         {row.personName}
                       </Link>
-                      {term.permanenceClosedAt === null && row.status === "ACTIVE" && row.state ? (
-                        <Link
-                          href={withQuery(base, {
-                            filtro: filter,
-                            bono: "1",
-                            persona: row.personId,
-                          })}
-                          prefetch={false}
-                          scroll={false}
-                          className="text-xs font-medium underline"
-                          aria-label={t("T-4880", { nombre: row.personName })}
-                        >
-                          {t("T-4881")}
-                        </Link>
-                      ) : null}
+                      {bonusHref ? <BonusLink row={row} bonusHref={bonusHref} /> : null}
                     </div>
                   </td>
-                  <td className="py-2 pr-3">
-                    {row.condition
-                      ? (conditionLabels[row.condition] ?? "")
-                      : t("T-793", { estado: statusLabel(row.status) })}
-                  </td>
-                  <td className="py-2 pr-3">{row.committeeName}</td>
-                  <td className="py-2 pr-3 tabular-nums">{row.generalTotal}</td>
-                  <td className="py-2 pr-3 tabular-nums">{row.committeeTotal}</td>
-                  <td className="py-2 pr-3 font-semibold tabular-nums">{row.total}</td>
-                  <td className="py-2 pr-3 tabular-nums">{row.threshold || ""}</td>
-                  <td className="py-2 pr-3">
-                    {row.state ? (
-                      <Insignia
-                        fondo={
-                          row.state === "NO_ALCANZA" || row.state === "NO_CUMPLE"
-                            ? "naranja"
-                            : row.state === "EN_RIESGO" || row.state === "PRUEBA"
-                              ? "amarillo"
-                              : "sky"
-                        }
-                      >
-                        {stateLabels[row.state] ?? row.state}
-                      </Insignia>
-                    ) : null}
-                  </td>
+                  <ComplianceCells row={row} />
                   <td className="py-2 pr-3 tabular-nums">
                     {row.state ? `${row.mandatoryAttended} / ${row.mandatoryTotal}` : ""}
                   </td>
@@ -194,9 +125,14 @@ export default async function CumplimientoPage({
           </table>
         </AdminTableRegion>
       )}
-      {bonusOpen ? (
+      {bonusHref && single(search.bono) === "1" ? (
         <BonusPanel termId={term.id} personId={single(search.persona)} filter={filter} />
       ) : null}
     </div>
   );
+}
+
+function freshness(recomputing: boolean, computedAt: Date | null): string {
+  if (recomputing) return t("T-795");
+  return computedAt ? t("T-796", { fecha: formatDateTime(computedAt) }) : t("T-797");
 }

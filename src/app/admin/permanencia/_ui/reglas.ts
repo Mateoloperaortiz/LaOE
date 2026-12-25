@@ -1,5 +1,5 @@
 import "server-only";
-import { formText } from "@/app/_lib/form";
+import { formOptional, formText } from "@/app/_lib/form";
 import { OCCASION_CATEGORIES } from "@/modules/participation";
 import {
   APPLIES_TO,
@@ -16,8 +16,7 @@ import type { ReglaFormLabels, ReglaFormValues } from "@/modules/permanence/comp
 import { t, tLabels, tList } from "@/shared/copy";
 
 // Ayudas del editor de reglas compartidas por GH (/admin/permanencia/reglas) y el líder
-// (/admin/comites/[slug]/permanencia): textos del formulario, valores desde una regla y el
-// armado de `params` desde el formulario según el cálculo.
+// (/admin/comites/[slug]/permanencia).
 
 // Las siete categorías que admite una regla (`src/modules/permanence/domain/params.ts`): las de una
 // ocasión menos `INDUCTION`. Su etiqueta se lee por valor con el par de las ocho (ADR-126).
@@ -71,8 +70,27 @@ export function reglaFormLabels(): ReglaFormLabels {
   };
 }
 
-function str(value: unknown): string {
+type Params = Record<string, unknown>;
+
+function paramText(key: string, value: unknown): string {
+  if (key === "tiers" && Array.isArray(value)) {
+    return (value as Array<{ count: number; value: number }>)
+      .map((tier) => `${tier.count} ${tier.value}`)
+      .join("\n");
+  }
   return value === undefined || value === null ? "" : String(value);
+}
+
+function paramTexts(params: Params): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [key, paramText(key, value)]),
+  );
+}
+
+function ruleParamTexts(rule: Rule): Record<string, string> {
+  if (rule.computation !== "COMPOSITE") return paramTexts(rule.params);
+  const { checkIns, group, eitherEvidence } = rule.params;
+  return { ...paramTexts(checkIns), ...paramTexts(group), ...paramTexts({ eitherEvidence }) };
 }
 
 /** Valores del formulario a partir de una regla guardada (los tramos se muestran como líneas "cantidad valor"). */
@@ -90,29 +108,6 @@ export function reglaFormValues(rule: Rule | null): ReglaFormValues {
       params: {},
     };
   }
-  const params: Record<string, string> = {};
-  const raw = rule.params as Record<string, unknown>;
-  if (rule.computation === "COMPOSITE") {
-    const checkIns = raw.checkIns as Record<string, unknown>;
-    const group = raw.group as Record<string, unknown>;
-    for (const [key, value] of Object.entries(checkIns)) params[key] = str(value);
-    for (const [key, value] of Object.entries(group)) params[key] = str(value);
-    params.eitherEvidence = str(rule.params.eitherEvidence);
-  } else {
-    for (const [key, value] of Object.entries(raw)) {
-      params[key] =
-        key === "tiers" && Array.isArray(value)
-          ? value
-              .map(
-                (tier) =>
-                  `${(tier as { count: number }).count} ${(tier as { value: number }).value}`,
-              )
-              .join("\n")
-          : key === "alsoCounts" && Array.isArray(value)
-            ? value.join(",")
-            : str(value);
-    }
-  }
   return {
     id: rule.id,
     key: rule.key,
@@ -122,7 +117,7 @@ export function reglaFormValues(rule: Rule | null): ReglaFormValues {
     appliesTo: rule.appliesTo,
     computation: rule.computation,
     sortOrder: String(rule.sortOrder),
-    params,
+    params: ruleParamTexts(rule),
   };
 }
 
@@ -131,17 +126,12 @@ function optionalNumber(formData: FormData, name: string): number | undefined {
   return value === "" ? undefined : Number(value);
 }
 
-function optionalText(formData: FormData, name: string): string | undefined {
-  const value = formText(formData, name);
-  return value === "" ? undefined : value;
-}
-
 function occasionFilter(formData: FormData, committeeScoped: boolean) {
   return {
-    category: optionalText(formData, "category"),
-    kind: optionalText(formData, "kind"),
-    committee: committeeScoped ? optionalText(formData, "committee") : "ANY",
-    newMembersOnly: optionalText(formData, "newMembersOnly"),
+    category: formOptional(formData, "category"),
+    kind: formOptional(formData, "kind"),
+    committee: committeeScoped ? formOptional(formData, "committee") : "ANY",
+    newMembersOnly: formOptional(formData, "newMembersOnly"),
     expectedCount: optionalNumber(formData, "expectedCount"),
   };
 }
@@ -157,71 +147,70 @@ function tiers(formData: FormData) {
     });
 }
 
-/** Arma la entrada de la regla desde el formulario; la validación final es de `ruleInputSchema`. */
-export function ruleInputFromForm(formData: FormData, committeeScoped: boolean): RuleInputValues {
-  const computation = formText(formData, "computation") as Computation;
-  let params: Record<string, unknown> = {};
+function paramsFromForm(
+  formData: FormData,
+  computation: Computation,
+  committeeScoped: boolean,
+): Params {
   switch (computation) {
     case "CHECKIN_COUNT":
-      params = {
+      return {
         ...occasionFilter(formData, committeeScoped),
         perUnit: optionalNumber(formData, "perUnit"),
       };
-      break;
     case "CHECKIN_THRESHOLD":
-      params = {
+      return {
         ...occasionFilter(formData, committeeScoped),
         minCount: optionalNumber(formData, "minCount"),
       };
-      break;
     case "CHECKIN_RATE":
-      params = {
-        category: optionalText(formData, "category") ?? "COMMITTEE_MEETING",
+      return {
+        category: formOptional(formData, "category") ?? "COMMITTEE_MEETING",
         committee: "OWN",
       };
-      break;
     case "GROUP_EVALUATED": {
-      const mode = optionalText(formData, "mode") ?? "FIXED";
-      params = {
-        groupKind: optionalText(formData, "groupKind"),
-        code: optionalText(formData, "code"),
+      const mode = formOptional(formData, "mode") ?? "FIXED";
+      return {
+        groupKind: formOptional(formData, "groupKind"),
+        code: formOptional(formData, "code"),
         mode,
         perGroup: mode === "PER_GROUP" ? optionalNumber(formData, "perGroup") : undefined,
         tiers: mode === "TIERS" ? tiers(formData) : undefined,
-        alsoCounts: formData
-          .getAll("alsoCounts")
-          .filter((value): value is string => typeof value === "string"),
+        alsoCounts: formData.getAll("alsoCounts").filter((value) => typeof value === "string"),
       };
-      break;
     }
     case "COMPOSITE":
-      params = {
+      return {
         eitherEvidence: formData.get("eitherEvidence") === "on" ? true : undefined,
         checkIns: {
           ...occasionFilter(formData, committeeScoped),
           minCount: optionalNumber(formData, "minCount"),
         },
         group: {
-          groupKind: optionalText(formData, "groupKind"),
-          code: optionalText(formData, "code"),
+          groupKind: formOptional(formData, "groupKind"),
+          code: formOptional(formData, "code"),
         },
       };
-      break;
     case "LEADER_SCORE":
-      params = { mandatory: formData.get("mandatory") === "on" };
-      break;
+      return { mandatory: formData.get("mandatory") === "on" };
     default:
-      params = {};
+      return {};
   }
-  const cleaned = JSON.parse(JSON.stringify(params)) as Record<string, unknown>;
+}
+
+/** Arma la entrada de la regla desde el formulario; la validación final es de `ruleInputSchema`. */
+export function ruleInputFromForm(formData: FormData, committeeScoped: boolean): RuleInputValues {
+  const computation = formText(formData, "computation") as Computation;
+  const params = paramsFromForm(formData, computation, committeeScoped);
   return {
     key: formText(formData, "key"),
     label: formText(formData, "label"),
     description: formText(formData, "description"),
     weight: Number(formText(formData, "weight")),
-    appliesTo: (optionalText(formData, "appliesTo") ?? "ALL") as RuleInputValues["appliesTo"],
+    appliesTo: (formOptional(formData, "appliesTo") ?? "ALL") as RuleInputValues["appliesTo"],
     computation,
-    params: cleaned,
+    // Por JSON se van las claves sin valor, también las anidadas.
+    params: JSON.parse(JSON.stringify(params)) as Params,
     sortOrder: Number(formText(formData, "sortOrder") || "0"),
   };
 }

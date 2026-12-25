@@ -448,8 +448,7 @@ export const PAIRS: readonly LabelPair[] = [
       "src/modules/permanence/components/Desglose.tsx",
       "src/modules/permanence/components/TeamParticipations.tsx",
       "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
-      "src/app/admin/permanencia/evaluaciones/page.tsx",
-      "src/app/admin/permanencia/grupos/[id]/page.tsx",
+      "src/app/admin/permanencia/_ui/groups.tsx",
     ],
   },
   {
@@ -466,8 +465,7 @@ export const PAIRS: readonly LabelPair[] = [
     copies: [
       "src/modules/permanence/components/Desglose.tsx",
       "src/modules/permanence/admin.ts",
-      "src/app/admin/permanencia/cumplimiento/page.tsx",
-      "src/app/admin/comites/[slug]/permanencia/page.tsx",
+      "src/app/admin/permanencia/_ui/compliance.ts",
     ],
   },
   {
@@ -475,7 +473,7 @@ export const PAIRS: readonly LabelPair[] = [
     order: "DECISIONS",
     positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2, EXIT_OE: 3 },
     copies: [
-      "src/app/admin/permanencia/cierre/page.tsx",
+      "src/app/admin/permanencia/cierre/_ui/decisions.ts",
       "src/app/admin/personas/[id]/_ui/TabPermanencia.tsx",
       "src/modules/crm/jobs.ts",
     ],
@@ -1461,7 +1459,7 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
   {
     code: "T-791",
     order: "FINAL_STATES",
-    file: "src/app/admin/permanencia/cierre/page.tsx",
+    file: "src/app/admin/permanencia/cierre/_ui/PersonDecision.tsx",
     by: "COMPLIANCE_STATES",
     canonical: COMPLIANCE_STATES,
     positions: { CUMPLE: 3, PRUEBA: 4, NO_CUMPLE: 5 },
@@ -1594,31 +1592,25 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/comites/[slug]/permanencia/page.tsx",
+      file: "src/app/admin/permanencia/_ui/compliance.ts",
       order: "CONDITIONS",
       code: "T-792",
       own: true,
     },
     {
-      file: "src/app/admin/comites/[slug]/permanencia/page.tsx",
+      file: "src/app/admin/comites/[slug]/permanencia/_ui/MemberProgress.tsx",
       order: "COMPLIANCE_STATES",
       code: "T-791",
       own: false,
     },
     {
-      file: "src/app/admin/permanencia/cierre/page.tsx",
+      file: "src/app/admin/permanencia/cierre/_ui/PersonDecision.tsx",
       order: "COMPLIANCE_STATES",
       code: "T-791",
       own: false,
     },
     {
-      file: "src/app/admin/permanencia/evaluaciones/page.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
-    },
-    {
-      file: "src/app/admin/permanencia/grupos/[id]/page.tsx",
+      file: "src/app/admin/permanencia/_ui/groups.tsx",
       order: "EVALUATIONS",
       code: "T-750",
       own: true,

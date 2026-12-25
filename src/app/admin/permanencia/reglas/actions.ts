@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireAdminContext } from "@/app/_lib/actor";
+import { type CommandActor, requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { listCommitteesForSelection } from "@/modules/people";
 import {
@@ -20,7 +20,7 @@ import {
   updateRuleAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { redirectRejected } from "../_lib/rejected";
 import { ruleInputFromForm } from "../_ui/reglas";
 
 // Editor de reglas de GH (ADR-036): ADMIN edita cualquier tabla, salta el bloqueo, comenta y
@@ -51,11 +51,25 @@ function refFrom(formData: FormData): { ref: TableRef; back: string } {
   };
 }
 
-function failed(back: string, error: unknown, extra = ""): never {
-  if (error instanceof DomainError) {
-    redirect(`${back}${extra}&error=${encodeURIComponent(error.message)}`);
+function saved(back: string, extra = ""): never {
+  revalidatePath("/admin/permanencia/reglas");
+  redirect(`${back}&guardado=1${extra}`);
+}
+
+/** Un cambio de la tabla que muestra la página; `panel` es el que se reabre si el dominio lo rechaza. */
+async function changeTable(
+  formData: FormData,
+  change: (actor: CommandActor, ref: TableRef) => Promise<unknown>,
+  panel = "",
+): Promise<never> {
+  const { ref, back } = refFrom(formData);
+  const actor = await requireAdminContext(back);
+  try {
+    await change(actor, ref);
+  } catch (error) {
+    redirectRejected(`${back}${panel}`, error);
   }
-  throw error;
+  saved(back);
 }
 
 export async function saveRuleAction(formData: FormData): Promise<void> {
@@ -75,34 +89,21 @@ export async function saveRuleAction(formData: FormData): Promise<void> {
       await createRuleAs(actor, ref, parsed.data, { bypassLock: true });
     }
   } catch (error) {
-    failed(back, error, panel);
+    redirectRejected(`${back}${panel}`, error);
   }
-  revalidatePath("/admin/permanencia/reglas");
-  redirect(`${back}&guardado=1`);
+  saved(back);
 }
 
 export async function deleteRuleAction(formData: FormData): Promise<void> {
-  const { ref, back } = refFrom(formData);
-  const actor = await requireAdminContext(back);
-  try {
-    await deleteRuleAs(actor, ref, idSchema.parse(formText(formData, "id")), { bypassLock: true });
-  } catch (error) {
-    failed(back, error);
-  }
-  revalidatePath("/admin/permanencia/reglas");
-  redirect(`${back}&guardado=1`);
+  await changeTable(formData, (actor, ref) =>
+    deleteRuleAs(actor, ref, idSchema.parse(formText(formData, "id")), { bypassLock: true }),
+  );
 }
 
 export async function copyPreviousAction(formData: FormData): Promise<void> {
-  const { ref, back } = refFrom(formData);
-  const actor = await requireAdminContext(back);
-  try {
-    await copyFromPreviousTermAs(actor, ref, { bypassLock: true });
-  } catch (error) {
-    failed(back, error);
-  }
-  revalidatePath("/admin/permanencia/reglas");
-  redirect(`${back}&guardado=1`);
+  await changeTable(formData, (actor, ref) =>
+    copyFromPreviousTermAs(actor, ref, { bypassLock: true }),
+  );
 }
 
 export async function applyTemplateAction(formData: FormData): Promise<void> {
@@ -112,35 +113,23 @@ export async function applyTemplateAction(formData: FormData): Promise<void> {
   try {
     n = await applyTemplateAs(actor, ref, { bypassLock: true });
   } catch (error) {
-    failed(back, error);
+    redirectRejected(back, error);
   }
-  revalidatePath("/admin/permanencia/reglas");
-  redirect(`${back}&guardado=1&referencia=${n}`);
+  saved(back, `&referencia=${n}`);
 }
 
 export async function lockTableAction(formData: FormData): Promise<void> {
-  const { ref, back } = refFrom(formData);
-  const actor = await requireAdminContext(back);
-  const locked = formText(formData, "locked") === "1";
-  try {
-    await setTableLockAs(actor, ref, locked);
-  } catch (error) {
-    failed(back, error);
-  }
-  revalidatePath("/admin/permanencia/reglas");
-  redirect(`${back}&guardado=1`);
+  await changeTable(formData, (actor, ref) =>
+    setTableLockAs(actor, ref, formText(formData, "locked") === "1"),
+  );
 }
 
 export async function commentTableAction(formData: FormData): Promise<void> {
-  const { ref, back } = refFrom(formData);
-  const actor = await requireAdminContext(back);
-  try {
-    await commentTableAs(actor, ref, formText(formData, "comment").slice(0, 1000));
-  } catch (error) {
-    failed(back, error, "&accion=comentar");
-  }
-  revalidatePath("/admin/permanencia/reglas");
-  redirect(`${back}&guardado=1`);
+  await changeTable(
+    formData,
+    (actor, ref) => commentTableAs(actor, ref, formText(formData, "comment").slice(0, 1000)),
+    "&accion=comentar",
+  );
 }
 
 export async function lockAllAction(formData: FormData): Promise<void> {
@@ -156,8 +145,7 @@ export async function lockAllAction(formData: FormData): Promise<void> {
       committees.map((item) => item.id),
     );
   } catch (error) {
-    failed(back, error);
+    redirectRejected(back, error);
   }
-  revalidatePath("/admin/permanencia/reglas");
-  redirect(`${back}&guardado=1&bloqueadas=${n}`);
+  saved(back, `&bloqueadas=${n}`);
 }

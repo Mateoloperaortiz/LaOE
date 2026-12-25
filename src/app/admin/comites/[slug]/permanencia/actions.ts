@@ -28,7 +28,6 @@ import {
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { ruleInputFromForm } from "../../../permanencia/_ui/reglas";
 
 // Tabla de permanencia del comité (ADR-026, ADR-036, ADR-058): quien tiene la capacidad PERMANENCE
@@ -43,7 +42,7 @@ function back(slug: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/comites/${slug}/permanencia`, extra);
 }
 
-async function leaderOf(slug: string, returnTo: string) {
+async function tableEditor(slug: string, returnTo: string) {
   const access = await requireCommitteeCapability(slug, "PERMANENCE", returnTo);
   const term = await getCurrentTerm();
   if (!term) {
@@ -61,12 +60,30 @@ async function leaderOf(slug: string, returnTo: string) {
   };
 }
 
-function failed(returnTo: string, error: unknown): never {
-  if (error instanceof DomainError) {
-    const separator = returnTo.includes("?") ? "&" : "?";
-    redirect(`${returnTo}${separator}error=${encodeURIComponent(error.message)}`);
+function rejected(returnTo: string, message: string): never {
+  const separator = returnTo.includes("?") ? "&" : "?";
+  redirect(`${returnTo}${separator}error=${encodeURIComponent(message)}`);
+}
+
+function saved(slug: string, extra: Record<string, string> = {}): never {
+  revalidatePath(back(slug));
+  redirect(back(slug, { guardado: "1", ...extra }));
+}
+
+/** Un cambio de la tabla que no sale de un panel; lo que devuelve va a la URL de vuelta. */
+async function changeTable(
+  formData: FormData,
+  change: (table: Awaited<ReturnType<typeof tableEditor>>) => Promise<Record<string, string>>,
+): Promise<never> {
+  const slug = slugSchema.parse(formData.get("slug"));
+  const table = await tableEditor(slug, back(slug));
+  let extra: Record<string, string>;
+  try {
+    extra = await change(table);
+  } catch (error) {
+    rejected(back(slug), rejectionMessage(error));
   }
-  throw error;
+  saved(slug, extra);
 }
 
 export async function saveCommitteeRuleAction(formData: FormData): Promise<void> {
@@ -74,11 +91,11 @@ export async function saveCommitteeRuleAction(formData: FormData): Promise<void>
   const id = formText(formData, "id");
   const panel = id ? { accion: "editar", regla: id } : { accion: "nueva" };
   const returnTo = back(slug, panel);
-  const { actor, editor, ref } = await leaderOf(slug, returnTo);
+  const { actor, editor, ref } = await tableEditor(slug, returnTo);
   const parsed = ruleInputSchema.safeParse(ruleInputFromForm(formData, true));
   if (!parsed.success) {
     const detail = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
-    redirect(`${returnTo}&error=${encodeURIComponent(t("T-730", { detalle: detail }))}`);
+    rejected(returnTo, t("T-730", { detalle: detail }));
   }
   try {
     if (id) {
@@ -87,47 +104,29 @@ export async function saveCommitteeRuleAction(formData: FormData): Promise<void>
       await createRuleAs(actor, ref, parsed.data, editor);
     }
   } catch (error) {
-    failed(returnTo, error);
+    rejected(returnTo, rejectionMessage(error));
   }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+  saved(slug);
 }
 
 export async function deleteCommitteeRuleAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, editor, ref } = await leaderOf(slug, back(slug));
-  try {
+  await changeTable(formData, async ({ actor, editor, ref }) => {
     await deleteRuleAs(actor, ref, idSchema.parse(formText(formData, "id")), editor);
-  } catch (error) {
-    failed(back(slug), error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+    return {};
+  });
 }
 
 export async function copyCommitteeRulesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, editor, ref } = await leaderOf(slug, back(slug));
-  try {
+  await changeTable(formData, async ({ actor, editor, ref }) => {
     await copyFromPreviousTermAs(actor, ref, editor);
-  } catch (error) {
-    failed(back(slug), error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+    return {};
+  });
 }
 
 export async function applyCommitteeTemplateAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, editor, ref } = await leaderOf(slug, back(slug));
-  let n = 0;
-  try {
-    n = await applyTemplateAs(actor, ref, editor);
-  } catch (error) {
-    failed(back(slug), error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1", referencia: String(n) }));
+  await changeTable(formData, async ({ actor, editor, ref }) => ({
+    referencia: String(await applyTemplateAs(actor, ref, editor)),
+  }));
 }
 
 // ── Puntajes del líder y destacado del mes (F4-T5) ───────────────────────────────────────────
@@ -137,7 +136,7 @@ export async function scoreAction(formData: FormData): Promise<void> {
   const personId = idSchema.parse(formData.get("personId"));
   const ruleId = idSchema.parse(formData.get("ruleId"));
   const returnTo = back(slug, { accion: "puntaje", persona: personId, regla: ruleId });
-  const { actor, ref } = await leaderOf(slug, returnTo);
+  const { actor, ref } = await tableEditor(slug, returnTo);
   const roster = await listInternalRoster(slug);
   const member = roster?.members.find((item) => item.personId === personId);
   const parsed = leaderScoreInputSchema.safeParse({
@@ -147,7 +146,7 @@ export async function scoreAction(formData: FormData): Promise<void> {
     note: formText(formData, "note"),
   });
   if (!parsed.success) {
-    redirect(`${returnTo}&error=${encodeURIComponent(t("T-260"))}`);
+    rejected(returnTo, t("T-260"));
   }
   try {
     await scoreCriterionAs(actor, ref, parsed.data, {
@@ -155,16 +154,15 @@ export async function scoreAction(formData: FormData): Promise<void> {
       committeeName: roster?.committee.name ?? slug,
     });
   } catch (error) {
-    failed(returnTo, error);
+    rejected(returnTo, rejectionMessage(error));
   }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+  saved(slug);
 }
 
 export async function recognizeAction(formData: FormData): Promise<void> {
   const slug = slugSchema.parse(formData.get("slug"));
   const returnTo = back(slug, { accion: "destacado" });
-  const { actor, ref } = await leaderOf(slug, returnTo);
+  const { actor, ref } = await tableEditor(slug, returnTo);
   const roster = await listInternalRoster(slug);
   const parsed = recognitionInputSchema.safeParse({
     personId: formText(formData, "personId"),
@@ -174,23 +172,19 @@ export async function recognizeAction(formData: FormData): Promise<void> {
     month: formText(formData, "month"),
   });
   if (!parsed.success || !roster?.members.some((item) => item.personId === parsed.data.personId)) {
-    redirect(`${returnTo}&error=${encodeURIComponent(t("T-260"))}`);
+    rejected(returnTo, t("T-260"));
   }
   let published = false;
   try {
     published = (await grantRecognitionAs(actor, parsed.data)).published;
   } catch (error) {
-    failed(returnTo, error);
+    rejected(returnTo, rejectionMessage(error));
   }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(
-    back(slug, {
-      guardado: "1",
-      destacado: published ? "publicado" : "registrado",
-      persona: parsed.data.personId,
-      mes: String(parsed.data.month ?? ""),
-    }),
-  );
+  saved(slug, {
+    destacado: published ? "publicado" : "registrado",
+    persona: parsed.data.personId,
+    mes: String(parsed.data.month ?? ""),
+  });
 }
 
 // Excusas sobre las ocasiones del comité (ADR-060): quien tiene PERMANENCE en el comité las acepta
@@ -251,6 +245,5 @@ export async function recordCommitteeSanctionAction(formData: FormData): Promise
   } catch (error) {
     redirect(back(slug, { error: rejectionMessage(error) }));
   }
-  revalidatePath(returnTo);
-  redirect(back(slug, { guardado: "1", sancion: "1" }));
+  saved(slug, { sancion: "1" });
 }

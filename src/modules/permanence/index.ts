@@ -12,7 +12,6 @@ export {
 export {
   applyDecisions,
   CLOSING_FILTERS,
-  type ClosingFilter,
   type ClosingPersonRow,
   closeTermPermanenceAs,
   confirmAllProposedAs,
@@ -24,7 +23,6 @@ export {
 } from "./domain/closing";
 export {
   COMPLIANCE_FILTERS,
-  type ComplianceFilter,
   complianceSummary,
   listCompliance,
 } from "./domain/compliance";

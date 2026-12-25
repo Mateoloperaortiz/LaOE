@@ -75,7 +75,7 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
     lists: ["T-2250"],
   },
   {
-    path: "src/app/admin/permanencia/cierre/page.tsx",
+    path: "src/app/admin/permanencia/cierre/_ui/PersonDecision.tsx",
     read: "reasonLabels[row.personReason]",
     reason: `${DOMAIN_NUMBER} el motivo automático de una propuesta del cierre, una de las seis piezas de T-801.`,
     lists: ["T-801"],

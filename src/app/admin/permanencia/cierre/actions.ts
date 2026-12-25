@@ -12,7 +12,7 @@ import {
   confirmDecisionsAs,
   decisionInputSchema,
 } from "@/modules/permanence";
-import { DomainError } from "@/shared/lib/errors";
+import { redirectRejected } from "../_lib/rejected";
 
 // Cierre de permanencia (ADR-036): confirmar por persona, confirmar en bloque y aplicar; las dos
 // últimas con step-up. Solo ADMIN.
@@ -21,13 +21,6 @@ const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
 function baseFor(termId: string, filtro: string): string {
   return `/admin/permanencia/cierre?termId=${termId}${filtro ? `&filtro=${filtro}` : ""}`;
-}
-
-function fail(back: string, error: unknown, extra = ""): never {
-  if (error instanceof DomainError) {
-    redirect(`${back}${extra}&error=${encodeURIComponent(error.message)}`);
-  }
-  throw error;
 }
 
 /** Confirmar la propuesta tal cual o con cambios: el formulario trae la decisión por comité y la de la persona. */
@@ -49,15 +42,14 @@ export async function confirmAction(formData: FormData): Promise<void> {
     committees,
     reason: formData.get("reason") ?? "",
   });
-  const changing = formData.get("cambiar") === "1";
-  const extra = changing ? `&persona=${personId}` : "";
+  const panel = formData.get("cambiar") === "1" ? `&persona=${personId}` : "";
   if (!parsed.success) {
-    redirect(`${back}${extra}&error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "")}`);
+    redirect(`${back}${panel}&error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "")}`);
   }
   try {
     await confirmDecisionsAs(await actorContext(actor), termId, parsed.data);
   } catch (error) {
-    fail(back, error, extra);
+    redirectRejected(`${back}${panel}`, error);
   }
   revalidatePath("/admin/permanencia/cierre");
   redirect(`${back}&guardado=1`);
@@ -74,7 +66,7 @@ export async function confirmAllAction(formData: FormData): Promise<void> {
   try {
     count = await confirmAllProposedAs(await actorContext(actor), termId);
   } catch (error) {
-    fail(back, error);
+    redirectRejected(back, error);
   }
   revalidatePath("/admin/permanencia/cierre");
   redirect(`${back}&bloque=${count}`);
@@ -90,7 +82,7 @@ export async function applyAction(formData: FormData): Promise<void> {
   try {
     await closeTermPermanenceAs(await actorContext(actor), termId);
   } catch (error) {
-    fail(back, error);
+    redirectRejected(back, error);
   }
   revalidatePath("/admin/permanencia/cierre");
   revalidatePath("/admin/cierre");
