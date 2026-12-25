@@ -3,14 +3,12 @@ import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
+import { loadOccasionConsole } from "@/app/_reads/occasion-console";
 import { getEnv } from "@/env";
-import { listExcuseStates } from "@/modules/crm";
 import {
   buildLiveSnapshot,
   CHECK_IN_STATUSES,
   getOccasion,
-  listCheckIns,
-  listOccasionScores,
   type OccasionListRow,
   surveySummary,
 } from "@/modules/participation";
@@ -20,16 +18,9 @@ import {
   occasionStatusCell,
 } from "@/modules/participation/admin";
 import { ConsolaEnVivo } from "@/modules/participation/components/ConsolaEnVivo";
-import {
-  getPeopleByIds,
-  listAllCommittees,
-  listTermCommitteeMembers,
-  searchMembersByName,
-} from "@/modules/people";
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
-import { groupBy } from "@/shared/lib/group-by";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { AssemblyPolls } from "./_ui/AssemblyPolls";
 import { CancelCheckInPanel, CancelOccasionPanel } from "./_ui/CancelPanels";
@@ -92,18 +83,6 @@ function OccasionHeader({
   );
 }
 
-/** Los comités de cada persona en el término, sin aquellos de los que salió. */
-function committeesByPerson(
-  roster: Awaited<ReturnType<typeof listTermCommitteeMembers>>,
-  committeeName: ReadonlyMap<string, string>,
-): Map<string, string[]> {
-  return groupBy(
-    roster.filter((member) => !member.leftAt),
-    (member) => member.personId,
-    (member) => committeeName.get(member.committeeId) ?? "",
-  );
-}
-
 function consoleLabels() {
   return {
     qrTitle: t("T-586"),
@@ -138,22 +117,11 @@ export default async function ConsolaPage({
   if (accion === "cancelar" && liveCredits) requireStepUp(actor, `${base}?accion=cancelar`);
 
   const status = CHECK_IN_STATUSES.find((item) => item === single(search.estado));
-  const [snapshot, checkIns, roster, committees, scores, results, excuses] = await Promise.all([
-    buildLiveSnapshot(occasion),
-    listCheckIns(id, status && [status]),
-    listTermCommitteeMembers(occasion.termId),
-    listAllCommittees(),
-    listOccasionScores(id),
-    q ? searchMembersByName(q) : [],
-    listExcuseStates({ occasionId: id }),
-  ]);
-  const excuseStates = new Map(excuses.map((item) => [item.personId, item.status]));
-  const people = await getPeopleByIds(checkIns.map((item) => item.personId));
-  const committeeName = new Map(committees.map((item) => [item.id, item.name]));
-  const committeesOf = committeesByPerson(roster, committeeName);
-  const nameOf = (personId: string) => people.get(personId)?.fullName.trim();
-  const pending = checkIns.filter((item) => item.status === "PENDING");
-  const toCancel = checkInParam ? checkIns.find((item) => item.id === checkInParam) : undefined;
+  const [snapshot, { people, committeeNames, scores, results, entries, pending }] =
+    await Promise.all([buildLiveSnapshot(occasion), loadOccasionConsole(occasion, { q, status })]);
+  const toCancel = checkInParam
+    ? entries.find(({ checkIn }) => checkIn.id === checkInParam)
+    : undefined;
 
   return (
     <div className="flex flex-col gap-8" data-imprime-solo>
@@ -177,23 +145,13 @@ export default async function ConsolaPage({
         <ManualCheckIn occasion={occasion} q={q} results={results} />
       ) : null}
       {occasion.points > 0 ? (
-        <OccasionScores scores={scores} committeeName={committeeName} />
+        <OccasionScores scores={scores} committeeName={committeeNames} />
       ) : null}
-      <CheckInsTable
-        occasionId={id}
-        entries={checkIns.map((item) => ({
-          checkIn: item,
-          name: nameOf(item.personId),
-          committees: committeesOf.get(item.personId) ?? [],
-          excuse: excuseStates.get(item.personId),
-        }))}
-        status={status}
-        canDecide={actor.isAdmin}
-      />
+      <CheckInsTable occasionId={id} entries={entries} status={status} canDecide={actor.isAdmin} />
       {occasion.kind === "ASSEMBLY" ? <AssemblyPolls occasionId={id} /> : null}
       {accion === "cancelar" && actor.isAdmin ? <CancelOccasionPanel occasion={occasion} /> : null}
       {accion === "anular" && actor.isAdmin && toCancel ? (
-        <CancelCheckInPanel checkIn={toCancel} name={nameOf(toCancel.personId)} />
+        <CancelCheckInPanel checkIn={toCancel.checkIn} name={toCancel.name} />
       ) : null}
       {occasion.status === "CLOSED" ? <SurveyResults survey={survey} /> : null}
     </div>
