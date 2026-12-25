@@ -7,6 +7,7 @@ import { listPermissionsFor } from "@/modules/identity";
 import {
   type BoardDecision,
   boardApprovalLabel,
+  canParticipate,
   currentSeatAuthority,
   getMembershipRef,
   notifyApproval,
@@ -59,10 +60,8 @@ function sender(actor: Actor) {
   return actor.personId;
 }
 async function isOperator(personId: string, exec: Executor) {
-  const member = await getMembershipRef(personId, exec);
   return (
-    !!member &&
-    ["ACTIVE", "HONORARY"].includes(member.status) &&
+    canParticipate((await getMembershipRef(personId, exec))?.status) &&
     (await listPermissionsFor(personId, exec)).some((p) => p.code === "ADMIN")
   );
 }

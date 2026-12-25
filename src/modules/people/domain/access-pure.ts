@@ -2,9 +2,12 @@ import type { membership } from "../schema";
 
 export type MembershipStatus = (typeof membership.$inferSelect)["status"];
 
+/** Quien participa y ejerce cargos: la membresía activa u honoraria. */
+export const OPERATING_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "HONORARY"];
+
 /** Entrar en Mi OE no habilita la participación ni la emisión de credenciales. */
 export function canParticipate(status: MembershipStatus | null | undefined): boolean {
-  return status === "ACTIVE" || status === "HONORARY";
+  return status != null && OPERATING_STATUSES.includes(status);
 }
 
 /** Con qué entra una persona: como miembro, como egresado (ADR-184) o no entra. */

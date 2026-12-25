@@ -12,6 +12,7 @@ import {
   membership,
   person,
 } from "../schema";
+import { OPERATING_STATUSES } from "./access-pure";
 import { liveIn } from "./committees";
 import { lockMembershipCycle } from "./wallet-member";
 
@@ -169,7 +170,7 @@ export async function listLiveDirectionForTerm(termId: string): Promise<Directio
         eq(committeeRoleAssignment.termId, termId),
         isNull(committeeRoleAssignment.endedAt),
         eq(committeeRole.isLeadership, true),
-        inArray(membership.status, ["ACTIVE", "HONORARY"]),
+        inArray(membership.status, OPERATING_STATUSES),
       ),
     );
 }

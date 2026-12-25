@@ -17,7 +17,12 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { committee, committeeMembership, membership, mentorship, person } from "../schema";
-import { canParticipate, type MembershipStatus, signInAccess } from "./access-pure";
+import {
+  canParticipate,
+  type MembershipStatus,
+  OPERATING_STATUSES,
+  signInAccess,
+} from "./access-pure";
 import { liveIn } from "./committees";
 import { termCodesById } from "./persons";
 
@@ -278,10 +283,7 @@ export async function listMentorshipOptions(): Promise<{
     .where(
       and(
         isNull(person.anonymizedAt),
-        or(
-          inArray(membership.status, ["ACTIVE", "HONORARY"]),
-          eq(membership.endReason, "GRADUATION"),
-        ),
+        or(inArray(membership.status, OPERATING_STATUSES), eq(membership.endReason, "GRADUATION")),
       ),
     )
     .orderBy(asc(person.fullName), asc(person.id));

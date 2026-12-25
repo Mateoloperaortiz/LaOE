@@ -12,6 +12,7 @@ import {
   membershipTerm,
   person,
 } from "../schema";
+import { OPERATING_STATUSES } from "./access-pure";
 import { LIVE_COMMITTEE_STATUSES, liveIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 import {
@@ -256,7 +257,7 @@ export async function listActiveMemberRefs(includeHonorary = false): Promise<Act
     .innerJoin(person, eq(person.id, membership.personId))
     .where(
       includeHonorary
-        ? inArray(membership.status, ["ACTIVE", "HONORARY"])
+        ? inArray(membership.status, OPERATING_STATUSES)
         : eq(membership.status, "ACTIVE"),
     );
   return rows.map(({ anonymizedAt, ...row }) => ({

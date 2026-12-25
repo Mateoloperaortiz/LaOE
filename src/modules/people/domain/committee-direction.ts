@@ -18,6 +18,7 @@ import {
   membership,
   person,
 } from "../schema";
+import { OPERATING_STATUSES } from "./access-pure";
 import {
   COMMITTEE_CAPABILITIES,
   type CommitteeCapability,
@@ -60,7 +61,6 @@ import { inCommittee } from "./persons";
 // la haya comprobado (ADR-011). `people` no conoce `Permission`: ADMIN y el líder técnico llegan desde
 // `src/app` con todas las capacidades.
 
-const OPERATING_STATUSES = ["ACTIVE", "HONORARY"] as const;
 /** Quien está en licencia conserva las capacidades de su cargo de mesa (Regl. art. 27 par. 9; ADR-060). */
 const DIRECTION_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 

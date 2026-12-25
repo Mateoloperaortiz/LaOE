@@ -8,6 +8,19 @@ import {
   membership,
   person,
 } from "../schema";
+import { OPERATING_STATUSES } from "./access-pure";
+
+const isEligible = and(inArray(membership.status, OPERATING_STATUSES), isNull(person.anonymizedAt));
+
+/** Dirige el Mercadeo de un comité en el término, con el cargo y la pertenencia vivos. */
+const directsMarketing = (termId: string) =>
+  and(
+    eq(committeeRoleAssignment.termId, termId),
+    eq(committeeRoleAssignment.roleCode, "MERCADEO"),
+    isNull(committeeRoleAssignment.endedAt),
+    isNull(committeeMembership.leftAt),
+    isEligible,
+  );
 
 export function listMarketingDirectors(
   committeeId: string,
@@ -23,26 +36,12 @@ export function listMarketingDirectors(
     )
     .innerJoin(membership, eq(membership.personId, committeeRoleAssignment.personId))
     .innerJoin(person, eq(person.id, committeeRoleAssignment.personId))
-    .where(
-      and(
-        eq(committeeRoleAssignment.roleCode, "MERCADEO"),
-        eq(committeeRoleAssignment.committeeId, committeeId),
-        eq(committeeRoleAssignment.termId, termId),
-        isNull(committeeRoleAssignment.endedAt),
-        isNull(committeeMembership.leftAt),
-        isNull(person.anonymizedAt),
-        inArray(membership.status, ["ACTIVE", "HONORARY"]),
-      ),
-    )
+    .where(and(eq(committeeRoleAssignment.committeeId, committeeId), directsMarketing(termId)))
     .orderBy(asc(person.fullName));
 }
 
 /** Direcciones elegibles para formación, incluso en codirección (ADR-222). */
 export async function marketingParticipants(termId: string, exec: Executor = getDb()) {
-  const eligible = and(
-    inArray(membership.status, ["ACTIVE", "HONORARY"]),
-    isNull(person.anonymizedAt),
-  );
   const committees = await exec
     .selectDistinct({ id: person.id })
     .from(committeeRoleAssignment)
@@ -52,15 +51,7 @@ export async function marketingParticipants(termId: string, exec: Executor = get
     )
     .innerJoin(person, eq(person.id, committeeRoleAssignment.personId))
     .innerJoin(membership, eq(membership.personId, person.id))
-    .where(
-      and(
-        eq(committeeRoleAssignment.termId, termId),
-        eq(committeeRoleAssignment.roleCode, "MERCADEO"),
-        isNull(committeeRoleAssignment.endedAt),
-        isNull(committeeMembership.leftAt),
-        eligible,
-      ),
-    );
+    .where(directsMarketing(termId));
   const editions = await exec
     .selectDistinct({ id: person.id })
     .from(appointment)
@@ -71,7 +62,7 @@ export async function marketingParticipants(termId: string, exec: Executor = get
         eq(appointment.termId, termId),
         eq(appointment.kind, "MACROEVENT_DIRECTOR"),
         eq(appointment.roleCode, "MERCADEO"),
-        eligible,
+        isEligible,
       ),
     );
   return { committee: committees.map((row) => row.id), macro: editions.map((row) => row.id) };
