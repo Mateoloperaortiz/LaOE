@@ -13,17 +13,7 @@ import { safeNextPath } from "./domain/pure";
 import { closeOtherSessions } from "./domain/session";
 import { loginUrl } from "./require-actor";
 import { closeCurrentSession, writeSessionCookie } from "./session-cookie";
-
-export interface LoginState {
-  email: string;
-  next: string;
-  error: string | null;
-  fieldError: string | null;
-}
-
-export async function initialLoginState(next: string): Promise<LoginState> {
-  return { email: "", next: safeNextPath(next), error: null, fieldError: null };
-}
+import type { CodeLoginState, LoginState, StepUpState } from "./sign-in-state";
 
 /**
  * Ingreso con la contraseña propia (ADR-051). El error es el mismo para un correo que no existe,
@@ -57,26 +47,6 @@ export async function loginAction(previous: LoginState, formData: FormData): Pro
   }
   await writeSessionCookie({ token: result.token, expiresAt: result.expiresAt, remember });
   redirect(next);
-}
-
-export interface CodeLoginState {
-  step: "email" | "code";
-  email: string;
-  next: string;
-  message: string | null;
-  error: string | null;
-  fieldError: string | null;
-}
-
-export async function initialCodeLoginState(next: string): Promise<CodeLoginState> {
-  return {
-    step: "email",
-    email: "",
-    next: safeNextPath(next),
-    message: null,
-    error: null,
-    fieldError: null,
-  };
 }
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
@@ -168,17 +138,6 @@ export async function closeOtherSessionsAction(): Promise<CloseOthersState> {
   await closeOtherSessions(actor);
   revalidatePath("/app/ajustes");
   return { done: true };
-}
-
-export interface StepUpState {
-  /** La contraseña es el camino principal; el código queda para cuando el correo llegue. */
-  mode: "password" | "code";
-  next: string;
-  error: string | null;
-}
-
-export async function initialStepUpState(next: string): Promise<StepUpState> {
-  return { mode: "password", next: safeNextPath(next, "/admin"), error: null };
 }
 
 /** Step-up: la contraseña del actor, o un código al correo si llega. */

@@ -5,7 +5,8 @@ import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { type CodeLoginState, codeLoginAction } from "../actions";
+import { codeLoginAction } from "../actions";
+import type { CodeLoginState } from "../sign-in-state";
 import { CodeField, EmailField } from "./SignInFields";
 
 // Método alterno en dos pasos (ADR-051): correo → código.

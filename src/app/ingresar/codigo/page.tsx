@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getActor, loginUrl, safeNextPath } from "@/modules/identity";
-import { initialCodeLoginState } from "@/modules/identity/actions";
+import { getActor, initialCodeLoginState, loginUrl, safeNextPath } from "@/modules/identity";
 import { CodeLoginForm } from "@/modules/identity/components/CodeLoginForm";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -19,7 +18,7 @@ export default async function CodeLoginPage({ searchParams }: PageProps<"/ingres
   }
   return (
     <SignIn title={t("T-5553")}>
-      <CodeLoginForm initialState={await initialCodeLoginState(next)} />
+      <CodeLoginForm initialState={initialCodeLoginState(next)} />
       <Link href={loginUrl(next)} className="boton-secundario">
         {t("T-2133")}
       </Link>

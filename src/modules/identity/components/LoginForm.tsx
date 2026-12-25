@@ -4,7 +4,8 @@ import { t } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { type LoginState, loginAction } from "../actions";
+import { loginAction } from "../actions";
+import type { LoginState } from "../sign-in-state";
 import { CurrentPassword } from "./CurrentPassword";
 import { EmailField } from "./SignInFields";
 

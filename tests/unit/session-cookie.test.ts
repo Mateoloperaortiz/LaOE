@@ -3,13 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activateAction } from "@/app/activar/[token]/actions";
-import {
-  codeLoginAction,
-  initialCodeLoginState,
-  initialLoginState,
-  loginAction,
-  signOutAction,
-} from "@/modules/identity/actions";
+import { codeLoginAction, loginAction, signOutAction } from "@/modules/identity/actions";
+import { initialCodeLoginState, initialLoginState } from "@/modules/identity/sign-in-state";
 import { t } from "@/shared/copy";
 import { formData } from "../helpers/next";
 import { sourceFiles } from "../helpers/ratchet";
@@ -58,7 +53,7 @@ const opened = { ok: true, token, sessionId: "sesion-sintetica", expiresAt, pers
 
 async function enterWithPassword(remember: boolean): Promise<unknown> {
   return loginAction(
-    await initialLoginState("/app/ajustes"),
+    initialLoginState("/app/ajustes"),
     formData({
       email: "persona@eafit.edu.co",
       password: "contraseña-sintetica",
@@ -69,7 +64,7 @@ async function enterWithPassword(remember: boolean): Promise<unknown> {
 
 async function enterWithCode(remember: boolean): Promise<unknown> {
   return codeLoginAction(
-    await initialCodeLoginState("/app/ajustes"),
+    initialCodeLoginState("/app/ajustes"),
     formData({
       intent: "verify",
       email: "persona@eafit.edu.co",

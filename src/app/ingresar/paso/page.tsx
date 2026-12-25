@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getActor, hasRecentStepUp, loginUrl, safeNextPath } from "@/modules/identity";
-import { initialStepUpState } from "@/modules/identity/actions";
+import {
+  getActor,
+  hasRecentStepUp,
+  initialStepUpState,
+  loginUrl,
+  safeNextPath,
+} from "@/modules/identity";
 import { StepUpForm } from "@/modules/identity/components/StepUpForm";
 import { t } from "@/shared/copy";
 
@@ -24,7 +29,7 @@ export default async function StepUpPage({ searchParams }: PageProps<"/ingresar/
   }
   return (
     <SignIn title={t("T-2141")}>
-      <StepUpForm initialState={await initialStepUpState(next)} />
+      <StepUpForm initialState={initialStepUpState(next)} />
     </SignIn>
   );
 }
