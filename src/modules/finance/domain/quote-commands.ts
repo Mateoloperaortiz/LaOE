@@ -17,6 +17,7 @@ import {
 } from "../schema";
 import { lockCommitteeBudget } from "./budget-lock";
 import { eventFitsBudget } from "./event-approvals";
+import { amountInput } from "./movements";
 import { type QuoteGrants, quoteAccess, reviewerAccess } from "./quote-access";
 import {
   QUOTE_FEEDBACK,
@@ -40,7 +41,7 @@ const quoteInput = z.object({
   eventId: id,
   lineId: id,
   supplier,
-  amount: z.coerce.number().positive().max(9_999_999_999.99).multipleOf(0.01),
+  amount: amountInput,
   concept: z.string().trim().min(2).max(500),
   supportUrl: z.string().trim(),
 });

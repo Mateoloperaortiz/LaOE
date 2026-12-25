@@ -25,7 +25,8 @@ import { eventFitsBudget } from "./event-approvals";
 
 type Budget = typeof committeeBudget.$inferSelect;
 
-const money = z.coerce.number().positive().max(9_999_999_999.99).multipleOf(0.01);
+/** Un monto en pesos, con centavos; el tope es el de `numeric(12,2)`. */
+export const amountInput = z.coerce.number().positive().max(9_999_999_999.99).multipleOf(0.01);
 
 export const prerequestInputSchema = z.object({
   budgetId: z.string().trim().min(1),
@@ -39,7 +40,7 @@ export const purchaseRequestSchema = z.object({
   budgetId: z.string().trim().min(1),
   lineId: z.string().trim().min(1),
   plannedOn: z.iso.date(),
-  amount: money,
+  amount: amountInput,
   description: z.string().trim().min(2).max(500),
   supplier: z.string().trim().max(200).default(""),
   approvalId: z.string().trim().min(1).optional(),
@@ -49,7 +50,7 @@ export const transferInputSchema = z.object({
   budgetId: z.string().trim().min(1),
   fromLineId: z.string().trim().min(1),
   toLineId: z.string().trim().min(1),
-  amount: money,
+  amount: amountInput,
   reason: z.string().trim().min(2).max(500),
   approvalId: z.string().trim().min(1).optional(),
 });

@@ -34,6 +34,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { CONTRACT_FILE_SLOTS, type ContractFileSlot, financeContract } from "../schema";
 import { committeeFinanceUrl } from "./committees";
+import { amountInput } from "./movements";
 
 export const CONTRACT_FILE_MAX_BYTES = REVIEW_FILE_MAX_BYTES;
 const storedFiles = z.object({ contract: reviewFile, legal: reviewFile, coordinator: reviewFile });
@@ -42,7 +43,7 @@ export const contractRequestSchema = z.object({
   id: reviewId,
   title: z.string().trim().min(2).max(200),
   supplier: z.string().trim().min(1).max(200),
-  amount: z.coerce.number().positive().max(9_999_999_999.99).multipleOf(0.01),
+  amount: amountInput,
   files: z.object({
     contract: submittedReviewFile,
     legal: submittedReviewFile,
