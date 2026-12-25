@@ -1,11 +1,11 @@
 import { PlainTableHead } from "@/app/admin/_kit/table";
-import { type listLedger, POINT_ENTRY_KINDS, type PointEntryKind } from "@/modules/participation";
+import { type LedgerListRow, POINT_ENTRY_KINDS } from "@/modules/participation";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import type { HrefFor, Term } from "./Filters";
 
-export type Entry = Awaited<ReturnType<typeof listLedger>>["rows"][number];
+export type Entry = LedgerListRow;
 
 /** Se revierte lo que se registró a mano y sigue en pie. */
 function ReverseCell({ entry, hrefFor }: { entry: Entry; hrefFor: HrefFor }) {
@@ -57,7 +57,7 @@ export function EntriesTable({
                 {termCode.get(row.termId) ?? ""}
               </td>
               <td data-label={columns[3]} className="py-2 pr-4">
-                {kindLabels[row.kind as PointEntryKind] ?? row.kind}
+                {kindLabels[row.kind] ?? row.kind}
               </td>
               <td
                 data-label={columns[4]}

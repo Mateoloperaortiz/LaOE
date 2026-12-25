@@ -192,7 +192,6 @@ export {
   levelCutoffsForTerm,
   levelFor,
   POINT_ENTRY_KINDS,
-  type PointEntryKind,
 } from "./domain/ledger-pure";
 export { buildLiveData, buildLiveSnapshot, checkInLink } from "./domain/live";
 export {
