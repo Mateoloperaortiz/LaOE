@@ -17,7 +17,15 @@ import { membership } from "@/modules/people/schema";
 import { loadTermFacts } from "@/modules/permanence/domain/facts";
 import { recomputeSnapshots } from "@/modules/permanence/domain/snapshots";
 import { term } from "@/modules/terms/schema";
-import { seedEdition, seedEvent, seedMember, seedTerm } from "../factories";
+import { t } from "@/shared/copy";
+import {
+  seedCommittee,
+  seedCommitteeMembership,
+  seedEdition,
+  seedEvent,
+  seedMember,
+  seedTerm,
+} from "../factories";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -63,6 +71,10 @@ describe("normativa actualizada en la base", () => {
     const current = await seedTerm("2026-2");
     expect((await loadTermFacts(previous))?.config.probationMargins.active).toBe(20);
     expect((await loadTermFacts(current))?.config.probationMargins.active).toBe(10);
+    const committeeId = await seedCommittee("a3", "A3");
+    const personId = await seedMember("cerrada@example.com", { entryTermCode: "2026-1" });
+    await seedCommitteeMembership(personId, committeeId, previous);
+    expect(await recomputeSnapshots(previous)).toBe(1);
     await getDb()
       .update(term)
       .set({ permanenceClosedAt: new Date("2026-06-30T12:00:00Z") })
@@ -73,7 +85,7 @@ describe("normativa actualizada en la base", () => {
     const { eventId, add, review, editionId } = await setup();
     const general = await add("GENERAL");
     const logistics = await add("LOGISTICA");
-    await expect(review()).rejects.toThrow();
+    await expect(review()).rejects.toThrow(t("T-4804"));
     await recordMacroeventElectionAs(SYSTEM_ACTOR, eventId, general.id, evidence);
     await recordMacroeventElectionAs(SYSTEM_ACTOR, eventId, logistics.id, evidence);
     expect((await review()).status).toBe("ENABLED");
@@ -82,7 +94,7 @@ describe("normativa actualizada en la base", () => {
     expect(state.viability.status).toBe("DISABLED");
     expect(state.review?.status).toBe("ENABLED");
     expect(state.review?.electedRoles).toHaveLength(2);
-    await expect(review()).rejects.toThrow();
+    await expect(review()).rejects.toThrow(t("T-4805"));
   });
   it("un cambio en la codirección invalida la constancia de la candidatura conjunta", async () => {
     const { eventId, add } = await setup();
@@ -95,15 +107,16 @@ describe("normativa actualizada en la base", () => {
   it("no permite clasificar el nombramiento desde otro evento ni omitir el permiso tardío", async () => {
     const { eventId, add } = await setup();
     const general = await add("GENERAL");
+    const otherEventId = await seedEvent("enfemenino", "EnFemenino");
     await expect(
-      recordMacroeventElectionAs(SYSTEM_ACTOR, "otro-evento", general.id, evidence),
-    ).rejects.toThrow();
+      recordMacroeventElectionAs(SYSTEM_ACTOR, otherEventId, general.id, evidence),
+    ).rejects.toThrow(t("T-2353"));
     await expect(
       recordMacroeventElectionAs(SYSTEM_ACTOR, eventId, general.id, {
         ...evidence,
         lateCandidacy: true,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4802"));
     expect((await getMacroeventGovernance(eventId, 2026)).viability.unverified).toBe(1);
   });
   it("reactiva solo con mesa completa vigente, aprobación y aviso; conserva propuesta y auditoría", async () => {
@@ -123,9 +136,9 @@ describe("normativa actualizada en la base", () => {
     };
     await expect(
       proposeMacroeventReactivationAs(SYSTEM_ACTOR, { ...input, roster: roster.slice(0, 2) }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4806"));
     const proposal = await proposeMacroeventReactivationAs(SYSTEM_ACTOR, input);
-    await expect(proposeMacroeventReactivationAs(SYSTEM_ACTOR, input)).rejects.toThrow();
+    await expect(proposeMacroeventReactivationAs(SYSTEM_ACTOR, input)).rejects.toThrow(t("T-4808"));
     const approval = {
       eventId,
       proposalId: proposal.id,
@@ -135,14 +148,16 @@ describe("normativa actualizada en la base", () => {
     };
     await expect(
       decideMacroeventReactivationAs(SYSTEM_ACTOR, { ...approval, assemblyNotice: "" }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ issues: [{ path: ["assemblyNotice"] }] });
     const rosterPersonId = roster[0]?.personId;
     if (!rosterPersonId) throw new Error("Falta integrante de prueba");
     await getDb()
       .update(membership)
       .set({ status: "ON_LEAVE" })
       .where(eq(membership.personId, rosterPersonId));
-    await expect(decideMacroeventReactivationAs(SYSTEM_ACTOR, approval)).rejects.toThrow();
+    await expect(decideMacroeventReactivationAs(SYSTEM_ACTOR, approval)).rejects.toThrow(
+      t("T-4809"),
+    );
     expect((await getMacroeventGovernance(eventId, 2027)).approved).toBe(false);
     await getDb()
       .update(membership)
@@ -158,6 +173,6 @@ describe("normativa actualizada en la base", () => {
         decisionMinutes: "Otra acta de Junta",
         assemblyNotice: "Otra comunicación",
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-4808"));
   });
 });

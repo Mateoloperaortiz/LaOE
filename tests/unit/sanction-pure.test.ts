@@ -5,6 +5,7 @@ import {
   hasOfficeBan,
   isLive,
   SANCTION_KINDS,
+  SANCTION_STATES,
   type SanctionLike,
   sanctionState,
   suspendedUntil,
@@ -60,10 +61,10 @@ describe("fechas derivadas", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
   });
 
-  it("los tipos tienen su etiqueta en T-2229 en el mismo orden", () => {
+  // Qué etiqueta le toca a cada tipo lo fija enum-label-pairs.test.ts.
+  it("T-2229 trae una etiqueta por cada tipo y T-2243 una por cada estado", () => {
     expect(tList("T-2229")).toHaveLength(SANCTION_KINDS.length);
-    // Vigente, vencida, revocada, por avalar y rechazada (ADR-196).
-    expect(tList("T-2243")).toHaveLength(5);
+    expect(tList("T-2243")).toHaveLength(SANCTION_STATES.length);
   });
 });
 

@@ -17,6 +17,7 @@ import {
   seedCommitteeMembership,
   seedEdition,
   seedEvent,
+  seedMacroeventDirector,
   seedTerm,
   seedVeteran,
 } from "../factories";
@@ -140,12 +141,27 @@ describe("menores de la normativa 2026", () => {
         { personId: seventh, roles: [{ roleCode: "GENERAL", coDirector: true }] },
       ),
     );
+    const eventId = await seedEvent("inventiva", "Inventiva");
+    const editionId = await seedEdition(eventId, "2026", "Edición de prueba");
+    const director = await seedVeteran("macroevento@eafit.edu.co", {
+      firstName: "Dana",
+      lastName: "Directora",
+    });
+    await seedMacroeventDirector(director, termId, editionId, "LOGISTICA");
     const rows = await listPreferentialSchedule(termId);
     expect(rows.filter((row) => row.kind === "BOARD").map((row) => row.name)).toEqual([
       "Pía Presi",
     ]);
     expect(rows.filter((row) => row.kind === "COMMITTEE")).toHaveLength(6);
     expect(rows.some((row) => row.name === "Sara Séptima")).toBe(false);
+    expect(rows.filter((row) => row.kind === "MACROEVENT")).toEqual([
+      expect.objectContaining({
+        personId: director,
+        name: "Dana Directora",
+        email: "macroevento@eafit.edu.co",
+        scope: expect.stringContaining("Edición de prueba"),
+      }),
+    ]);
     expect(rows[0]?.roleLabel).toBe(t("T-444").split(" · ")[0]);
   });
 });
