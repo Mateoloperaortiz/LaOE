@@ -107,27 +107,19 @@ const listColumns = {
 };
 
 export async function listBudgets(params: BudgetListParams): Promise<Page<BudgetListRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(
-      or(
-        ilike(committeeBudget.title, `%${params.q}%`),
-        ilike(committeeBudget.notes, `%${params.q}%`),
-      ),
-    );
-  }
-  if (params.committeeId) {
-    conditions.push(eq(committeeBudget.committeeId, params.committeeId));
-  }
   const status = BUDGET_STATUSES.find((value) => value === params.status);
-  if (status) {
-    conditions.push(eq(committeeBudget.status, status));
-  }
   const kind = BUDGET_KINDS.find((value) => value === params.kind);
-  if (kind) {
-    conditions.push(eq(committeeBudget.kind, kind));
-  }
-  const where = and(...conditions);
+  const where = and(
+    params.q
+      ? or(
+          ilike(committeeBudget.title, `%${params.q}%`),
+          ilike(committeeBudget.notes, `%${params.q}%`),
+        )
+      : undefined,
+    params.committeeId ? eq(committeeBudget.committeeId, params.committeeId) : undefined,
+    status && eq(committeeBudget.status, status),
+    kind && eq(committeeBudget.kind, kind),
+  );
   const db = getDb();
   const { rows, total } = await readPage(
     params,
@@ -514,8 +506,9 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
         .where(eq(eventApproval.committeeId, budget.committeeId))
         .orderBy(desc(eventApproval.requestedAt)),
     ]);
-  const lineName = new Map(rawLines.map((line) => [line.id, line.name]));
-  const approvalTitle = new Map(approvals.map((item) => [item.id, item.title]));
+  const lineName = (lineId: string) => rawLines.find((line) => line.id === lineId)?.name ?? "";
+  const approvalTitle = (approvalId: string | null) =>
+    approvals.find((item) => item.id === approvalId)?.title ?? null;
   // El disponible ya descuenta lo que apartan las compras aprobadas sin pago (ADR-207).
   const lines = summarizeLines(
     rawLines,
@@ -550,20 +543,20 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
     expenses: expenses.map((item) => ({
       id: item.id,
       lineId: item.lineId,
-      lineName: lineName.get(item.lineId) ?? "",
+      lineName: lineName(item.lineId),
       spentOn: item.spentOn,
       amount: item.amount,
       description: item.description,
       supplier: item.supplier,
-      approvalTitle: item.approvalId ? (approvalTitle.get(item.approvalId) ?? null) : null,
+      approvalTitle: approvalTitle(item.approvalId),
     })),
     transfers: transfers.map((item) => ({
       id: item.id,
-      fromLineName: lineName.get(item.fromLineId) ?? "",
-      toLineName: lineName.get(item.toLineId) ?? "",
+      fromLineName: lineName(item.fromLineId),
+      toLineName: lineName(item.toLineId),
       amount: item.amount,
       reason: item.reason,
-      approvalTitle: item.approvalId ? (approvalTitle.get(item.approvalId) ?? null) : null,
+      approvalTitle: approvalTitle(item.approvalId),
       createdAt: item.createdAt,
     })),
   };
