@@ -882,7 +882,7 @@ async function applyRow(ctx: CommandContext, row: PreviewRow, run: RosterRun): P
   }
   const status = row.status ?? "ACTIVE";
   const stage = status === "INACTIVE" ? "ALUMNI" : "MEMBER";
-  // La fila se cuenta por lo que escribe acá, y no solo por lo que anotó el diff sin candados.
+  // El diff se calculó sin candados: lo que se escriba acá también cuenta como cambio.
   let changed = row.group !== "UNCHANGED";
   if (existing && (await updateRosterPerson(ctx, existing, row))) {
     changed = true;
