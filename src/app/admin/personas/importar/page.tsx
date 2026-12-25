@@ -6,6 +6,7 @@ import { type SearchParams, single } from "@/app/_lib/search";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { type Actor, requireAdminActor } from "@/modules/identity";
 import {
+  assignedRoleLabel,
   committeeRolesLabel,
   getRosterPreview,
   HEADER_ALIASES,
@@ -272,7 +273,7 @@ function Confirmacion({
                   <span>
                     {proposal.personName} ·{" "}
                     {t("T-370", {
-                      cargo: proposal.coDirector ? t("T-2144", { cargo: "General" }) : "General",
+                      cargo: assignedRoleLabel("General", proposal.coDirector),
                       comité: proposal.committeeName,
                     })}
                   </span>

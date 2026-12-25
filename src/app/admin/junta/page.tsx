@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
 import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
@@ -8,6 +7,7 @@ import { boardExportRows, boardIndicators } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { pct } from "../_kit/figures";
+import { Section } from "../_kit/Section";
 import { StatCard } from "../_kit/StatCard";
 import { PlainTable } from "../_kit/table";
 
@@ -19,17 +19,6 @@ export const metadata: Metadata = { title: t("T-821") };
 type Indicators = NonNullable<Awaited<ReturnType<typeof boardIndicators>>>;
 
 const cellClass = "py-2 pr-3 tabular-nums";
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-display-md">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 function Cards({ cards }: { cards: Indicators["cards"] }) {
   const [

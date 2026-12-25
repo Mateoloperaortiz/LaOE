@@ -1,6 +1,7 @@
 import { PanelForm } from "@/app/admin/_kit/PanelForm";
+import { personNames } from "@/app/admin/_kit/person-names";
 import { TermFilter } from "@/app/admin/_kit/terms";
-import { getPeopleByIds, listCommitteesByIds } from "@/modules/people";
+import { listCommitteesByIds } from "@/modules/people";
 import {
   getPersonPermanence,
   listManualCredits,
@@ -43,9 +44,9 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
     return <p className="text-tinta-suave">{t("T-548")}</p>;
   }
   const committeeIds = view.result.results.map((item) => item.committeeId);
-  const [committees, people, credits, rules, decisions] = await Promise.all([
+  const [committees, evaluators, credits, rules, decisions] = await Promise.all([
     listCommitteesByIds(committeeIds),
-    getPeopleByIds(resultEvaluatorIds(view.result)),
+    personNames(resultEvaluatorIds(view.result)),
     listManualCredits(termId, personId),
     loadRules(termId),
     listPersonDecisions(personId, termId, view),
@@ -57,9 +58,6 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
   );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
   const closed = view.term.permanenceClosedAt !== null;
-  const [resultado, , decisiones] = tList("T-829");
-  const decisionLabels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
-  const reasonLabels = tList("T-801");
   return (
     <div className="flex flex-col gap-6">
       <TermFilter
@@ -72,12 +70,12 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
       >
         <input type="hidden" name="pestana" value="permanencia" />
       </TermFilter>
-      <Bloque titulo={resultado}>
+      <Bloque titulo={tList("T-829")[0]}>
         <Desglose
           result={view.result}
           closed={closed}
           committeeNames={committeeNames}
-          personNames={new Map([...people.values()].map((item) => [item.id, item.fullName]))}
+          personNames={evaluators}
           generalMissing={view.result.evaluated && view.result.general.length === 0}
           voice="admin"
         />
@@ -85,25 +83,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
           {t("T-796", { fecha: formatDateTime(view.computedAt) })}
         </p>
       </Bloque>
-      {decisions.length > 0 ? (
-        <Bloque titulo={decisiones}>
-          <ul className="flex list-none flex-col gap-2 p-0">
-            {decisions.map((decision) => (
-              <li key={decision.committeeId ?? "persona"} className="text-sm">
-                {decision.committeeName ? (
-                  <span className="font-semibold">{decision.committeeName} · </span>
-                ) : null}
-                {t("T-831", {
-                  decisión: decisionLabels[decision.decision] ?? decision.decision,
-                  motivo: decision.reason || reasonLabels[decision.proposalReason],
-                  quien: decision.decidedByName,
-                  fecha: formatDateTime(decision.decidedAt),
-                })}
-              </li>
-            ))}
-          </ul>
-        </Bloque>
-      ) : null}
+      <Decisions decisions={decisions} />
       <Credits personId={personId} credits={credits} canGrant={!closed && manualRules.length > 0} />
       {accion === "credito" && !closed ? (
         <CreditPanel
@@ -116,6 +96,31 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
         />
       ) : null}
     </div>
+  );
+}
+
+function Decisions({ decisions }: { decisions: Awaited<ReturnType<typeof listPersonDecisions>> }) {
+  if (decisions.length === 0) return null;
+  const labels: Readonly<Record<string, string>> = tLabels("T-802", DECISIONS);
+  const reasons = tList("T-801");
+  return (
+    <Bloque titulo={tList("T-829")[2]}>
+      <ul className="flex list-none flex-col gap-2 p-0">
+        {decisions.map((decision) => (
+          <li key={decision.committeeId ?? "persona"} className="text-sm">
+            {decision.committeeName ? (
+              <span className="font-semibold">{decision.committeeName} · </span>
+            ) : null}
+            {t("T-831", {
+              decisión: labels[decision.decision] ?? decision.decision,
+              motivo: decision.reason || reasons[decision.proposalReason],
+              quien: decision.decidedByName,
+              fecha: formatDateTime(decision.decidedAt),
+            })}
+          </li>
+        ))}
+      </ul>
+    </Bloque>
   );
 }
 

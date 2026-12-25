@@ -2,11 +2,12 @@
 
 import { createId } from "@paralleldrive/cuid2";
 import { useRouter } from "next/navigation";
-import { type SubmitEvent, useRef, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Button } from "@/shared/ui/Button";
 import { uploadReviewFile } from "@/shared/ui/bucket-upload";
 import { Field, TextInput as Input } from "@/shared/ui/Field";
-import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
+import { UploadError } from "@/shared/ui/upload-error";
+import { pickedFile, useReviewSubmit } from "./use-review-submit";
 
 export function ContractForm({
   id: initialId,
@@ -33,35 +34,21 @@ export function ContractForm({
 }) {
   const router = useRouter();
   const [id, setId] = useState(initialId);
-  const busy = useRef(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const { loading, error, fail, run } = useReviewSubmit(progress[1] ?? "");
   const [, title, supplier, amount, send] = fields;
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current) return;
     const form = event.currentTarget;
     const data = new FormData(form);
-    const selected = slots.map(({ slot }) => ({ slot, file: data.get(slot) }));
-    if (
-      selected.some(
-        ({ file }) =>
-          !(file instanceof File) ||
-          !file.size ||
-          file.size > maxBytes ||
-          (pdfOnly && !/\.pdf$/i.test(file.name)),
-      )
-    ) {
-      setError(invalid);
-      return;
+    const selected: { slot: string; file: File }[] = [];
+    for (const { slot } of slots) {
+      const file = pickedFile(data, slot, maxBytes);
+      if (!file || (pdfOnly && !/\.pdf$/i.test(file.name))) return fail(invalid);
+      selected.push({ slot, file });
     }
-    busy.current = true;
-    setLoading(true);
-    setError("");
-    try {
+    await run(async () => {
       const files: Record<string, { name: string; digest: string; key: string }> = {};
       for (const { slot, file } of selected) {
-        if (!(file instanceof File)) throw new UploadError(invalid);
         files[slot] = await uploadReviewFile(file, uploadPath, { id, slot });
       }
       const response = await submitAction({
@@ -76,12 +63,7 @@ export function ContractForm({
       setId(createId());
       router.replace(successPath, { scroll: false });
       router.refresh();
-    } catch (cause) {
-      setError(uploadErrorMessage(cause, progress[1] ?? ""));
-    } finally {
-      busy.current = false;
-      setLoading(false);
-    }
+    });
   }
   return (
     <form method="post" onSubmit={submit}>
