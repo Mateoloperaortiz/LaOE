@@ -1,6 +1,11 @@
 import { PANAL_DENIAL_COPY } from "@domain/participation/denial-copy";
 import { normalizeGameWord } from "@domain/participation/game-word";
-import { isPanalPangram, panalWordError, panalWordScore } from "@domain/participation/panal-engine";
+import {
+  isPanalPangram,
+  PANAL_MAX_WORD_LENGTH,
+  panalWordError,
+  panalWordScore,
+} from "@domain/participation/panal-engine";
 import type { PanalResult } from "@domain/participation/panal-types";
 import { useEffect, useState } from "react";
 import { t } from "../copy";
@@ -69,8 +74,8 @@ export function usePanal(onSessionExpired: () => void) {
     locked: controller.locked,
     active,
     draft,
-    write: (value: string) => setDraft(normalizeGameWord(value).slice(0, 32)),
-    add: (letter: string) => setDraft((value) => (value + letter).slice(0, 32)),
+    write: (value: string) => setDraft(normalizeGameWord(value).slice(0, PANAL_MAX_WORD_LENGTH)),
+    add: (letter: string) => setDraft((value) => (value + letter).slice(0, PANAL_MAX_WORD_LENGTH)),
     erase: () => setDraft(draft.slice(0, -1)),
     outer,
     shuffle,

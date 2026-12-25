@@ -30,6 +30,9 @@ export function reachedPanalCheckpoints(words: number, score: number, geniusScor
   );
 }
 
+/** El tope de letras del patrón de `panalWordError`, para cortar lo tecleado. */
+export const PANAL_MAX_WORD_LENGTH = 32;
+
 export function panalWordError(word: string, letters: string, center: string) {
   if (word.length < 4) return "TOO_SHORT";
   if (!/^[A-ZÑ]{4,32}$/.test(word)) return "INVALID_INPUT";

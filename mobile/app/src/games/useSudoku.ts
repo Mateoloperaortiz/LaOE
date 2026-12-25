@@ -6,6 +6,7 @@ import {
   newSudokuPlay,
   restoreSudokuPlay,
   type SudokuAction,
+  sudokuKeptAfter,
 } from "@domain/participation/sudoku-play";
 import type {
   SudokuDifficulty,
@@ -49,7 +50,7 @@ export function useSudoku(onSessionExpired: () => void) {
   function finish(result: SudokuResult) {
     if (!result.ok) {
       controller.setMessage(t(SUDOKU_DENIAL_COPY[result.reason]));
-      if (["INVALID_INPUT", "NOT_SOLVED", "REQUEST_CONFLICT"].includes(result.reason)) return;
+      if (sudokuKeptAfter(result.reason)) return;
     }
     const solved = result.ok && result.run.status === "SOLVED" ? result.run : null;
     clearGame("sudoku");

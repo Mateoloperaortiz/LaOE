@@ -1,5 +1,5 @@
 import { isSudokuGivens, respectsGivens, SUDOKU_PEERS } from "./sudoku-engine";
-import type { SudokuPlay } from "./sudoku-types";
+import type { SudokuDenial, SudokuPlay } from "./sudoku-types";
 
 // Estado de juego del Sudoku (ADR-078) como reductor puro, fuera del componente para que lo cubran
 // las unitarias. Nada de aquí conoce la solución: una pista llega con su dígito.
@@ -13,6 +13,11 @@ export type SudokuAction =
   | { type: "erase"; cell: number }
   /** Solo con ayudas: quien llama conoce la solución y pasa el dígito de esa casilla. */
   | { type: "hint"; cell: number; digit: number };
+
+/** La partida sigue abierta con estas negativas: el tablero no se suelta. */
+export function sudokuKeptAfter(reason: SudokuDenial): boolean {
+  return reason === "NOT_SOLVED" || reason === "INVALID_INPUT" || reason === "REQUEST_CONFLICT";
+}
 
 export function newSudokuPlay(givens: string): SudokuPlay {
   return { values: givens, notes: new Array<number>(CELLS).fill(0), hinted: [] };

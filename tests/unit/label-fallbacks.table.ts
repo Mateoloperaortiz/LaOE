@@ -149,6 +149,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/participation/components/Game2048.tsx": [1, 0, 0, 0],
   "src/modules/participation/components/LiveConsole.tsx": [3, 0, 0, 2],
   "src/modules/participation/components/Sudoku.tsx": [1, 0, 0, 0],
+  "src/modules/participation/components/Wordle.tsx": [0, 0, 0, 3],
   "src/modules/participation/domain/boosters.ts": [2, 0, 0, 0],
   "src/modules/participation/domain/challenge-review.ts": [1, 0, 0, 0],
   "src/modules/participation/domain/check-in-transition.ts": [1, 0, 0, 0],

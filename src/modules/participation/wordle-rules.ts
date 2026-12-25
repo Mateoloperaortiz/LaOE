@@ -1,3 +1,4 @@
+import { normalizeGameWord } from "./game-word";
 import type { WordleGameView, WordleLetterState } from "./wordle-types";
 
 /** Reglas públicas compartidas por la validación del servidor y la explicación del premio. */
@@ -5,6 +6,13 @@ export const WORDLE_MAX_ATTEMPTS = 6;
 
 export function isWordleWord(value: string): boolean {
   return /^[A-ZÑ]{5}$/.test(value);
+}
+
+/** Lo que queda de lo tecleado: hasta cinco letras del juego. */
+export function typedWordleWord(value: string): string {
+  return normalizeGameWord(value)
+    .replace(/[^A-ZÑ]/g, "")
+    .slice(0, 5);
 }
 
 export function wordleReward(attempt: number): number {

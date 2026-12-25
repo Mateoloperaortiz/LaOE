@@ -10,6 +10,7 @@ import { PANAL_DENIAL_COPY } from "../denial-copy";
 import { normalizeGameWord } from "../game-word";
 import {
   isPanalPangram,
+  PANAL_MAX_WORD_LENGTH,
   PANAL_REWARD,
   panalCheckpoints,
   panalRank,
@@ -30,7 +31,6 @@ import { dayLabel, prizeLabel } from "./game-copy";
 import styles from "./Panal.module.css";
 import { useDailyGame } from "./use-game";
 
-const MAX_DRAFT = 32;
 // Con estas negativas el tablero queda quieto hasta pedir el estado actual.
 const BLOCKING: ReadonlySet<PanalDenial> = new Set([
   "NO_TERM",
@@ -356,7 +356,9 @@ function WordForm({ play, puzzle }: WordFormProps) {
         id={inputId}
         value={play.draft}
         disabled={!editable}
-        onChange={(event) => setDraft(normalizeGameWord(event.target.value).slice(0, MAX_DRAFT))}
+        onChange={(event) =>
+          setDraft(normalizeGameWord(event.target.value).slice(0, PANAL_MAX_WORD_LENGTH))
+        }
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
@@ -366,7 +368,7 @@ function WordForm({ play, puzzle }: WordFormProps) {
       <Hive
         letters={[puzzle.center, ...outer]}
         disabled={!editable}
-        onLetter={(letter) => setDraft((value) => (value + letter).slice(0, MAX_DRAFT))}
+        onLetter={(letter) => setDraft((value) => (value + letter).slice(0, PANAL_MAX_WORD_LENGTH))}
       />
       <p className="text-center text-sm font-semibold">{t("T-2760", { letra: puzzle.center })}</p>
       {game ? (

@@ -2,17 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { type Dispatch, type SetStateAction, useEffect, useId, useRef } from "react";
-import { t, tList } from "@/shared/copy/client";
+import { t, tLabels, tList } from "@/shared/copy/client";
 import { civilNoon } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { ArrowsHorizontalIcon } from "@/shared/ui/icons/ArrowsHorizontalIcon";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { WORDLE_DENIAL_COPY } from "../denial-copy";
-import { normalizeGameWord } from "../game-word";
 import {
   isWordleWord,
   knownWordleLetters,
+  typedWordleWord,
   WORDLE_KEYBOARD,
   WORDLE_LETTER_STATES,
   WORDLE_MAX_ATTEMPTS,
@@ -44,8 +44,7 @@ const MARKS: Record<WordleLetterState, typeof CheckIcon> = {
   present: ArrowsHorizontalIcon,
   absent: XIcon,
 };
-const [correct, present, absent] = tList("T-1240");
-const LABELS: Record<WordleLetterState, string> = { correct, present, absent };
+const LABELS = tLabels("T-1240", WORDLE_LETTER_STATES);
 const UNMARKED = "border-borde bg-fondo text-tinta";
 // Con estas negativas ya no se puede seguir jugando hoy.
 const BLOCKING: ReadonlySet<WordleDenial> = new Set([
@@ -54,12 +53,6 @@ const BLOCKING: ReadonlySet<WordleDenial> = new Set([
   "NOT_ELIGIBLE",
   "EXPIRED",
 ]);
-
-function keyboardWord(value: string): string {
-  return normalizeGameWord(value)
-    .replace(/[^A-ZÑ]/g, "")
-    .slice(0, 5);
-}
 
 type Attempts = WordleGameView["attempts"];
 
@@ -193,7 +186,7 @@ function GuessForm({ attempts, draft, onDraft, pending, retrying, onSubmit }: Gu
         ref={input}
         id={inputId}
         value={draft}
-        onChange={(event) => onDraft(keyboardWord(event.target.value))}
+        onChange={(event) => onDraft(typedWordleWord(event.target.value))}
         disabled={!editable}
         autoComplete="off"
         autoCapitalize="characters"
@@ -204,7 +197,7 @@ function GuessForm({ attempts, draft, onDraft, pending, retrying, onSubmit }: Gu
       <Keyboard
         attempts={attempts}
         disabled={!editable}
-        onLetter={(letter) => onDraft((value) => keyboardWord(value + letter))}
+        onLetter={(letter) => onDraft((value) => typedWordleWord(value + letter))}
       />
       <div className="flex flex-wrap gap-2">
         <button

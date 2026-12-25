@@ -1,5 +1,5 @@
 import { WORDLE_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { normalizeGameWord } from "@domain/participation/game-word";
+import { typedWordleWord } from "@domain/participation/wordle-rules";
 import type { WordleResult } from "@domain/participation/wordle-types";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
@@ -34,7 +34,7 @@ export function useWordle(onSessionExpired: () => void) {
     attempts,
     active,
     draft,
-    write: (value: string) => edit(() => normalizeGameWord(value).replace(/[^A-ZÑ]/g, "")),
+    write: (value: string) => edit(() => typedWordleWord(value)),
     add: (letter: string) => edit((word) => word + letter),
     erase: () => edit((word) => word.slice(0, -1)),
     start: () => controller.send("start", {}, apply),

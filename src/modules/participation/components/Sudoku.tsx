@@ -6,7 +6,12 @@ import { t, tLabels, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { SUDOKU_DENIAL_COPY } from "../denial-copy";
 import { looksSolved, SUDOKU_DIFFICULTIES, SUDOKU_REWARDS, sudokuReward } from "../sudoku-engine";
-import { countSudokuEmptyCells, newSudokuPlay, restoreSudokuPlay } from "../sudoku-play";
+import {
+  countSudokuEmptyCells,
+  newSudokuPlay,
+  restoreSudokuPlay,
+  sudokuKeptAfter,
+} from "../sudoku-play";
 import type {
   AbandonSudokuInput,
   FinishSudokuInput,
@@ -193,9 +198,7 @@ function useSudokuGame({ initial, onStart, onFinish, onAbandon }: Props) {
 
   function fail(reason: SudokuDenial) {
     setMessage(t(SUDOKU_DENIAL_COPY[reason]));
-    if (reason === "NOT_SOLVED" || reason === "INVALID_INPUT" || reason === "REQUEST_CONFLICT") {
-      return;
-    }
+    if (sudokuKeptAfter(reason)) return;
     // Con OPEN_RUN el refresco trae la partida abierta y el aviso de seguirla o abandonarla.
     if (reason !== "OPEN_RUN") leave();
     router.refresh();
