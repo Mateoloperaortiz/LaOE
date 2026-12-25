@@ -41,7 +41,7 @@ import {
   termsSection,
   textRow,
 } from "./model";
-import { challengeActions, challengeRow } from "./rewards-challenges";
+import { challengeCommands, challengeRow } from "./rewards-challenges";
 
 const [base, , , collection] = HREFS;
 
@@ -382,8 +382,8 @@ export async function rewardsScreen(
   return { ...screen, links: HREFS.map((path) => ({ id: path, title: names[path], href: path })) };
 }
 
-export const rewardsActions: Record<string, MobileCommand> = {
-  ...challengeActions,
+export const rewardsCommands: Record<string, MobileCommand> = {
+  ...challengeCommands,
   "rewards.claim": commandAt(base, async (who, v) => {
     if (!v.rewardId || v.rewardId.length > 64) throw new DomainError(t("T-032"));
     await claimRewardAs(who, v.rewardId);

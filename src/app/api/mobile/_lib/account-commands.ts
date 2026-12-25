@@ -17,16 +17,18 @@ import {
   canParticipate,
   getPersonRecord,
   OPTIONAL_PURPOSES,
+  ownContactSchema,
   recordConsentAs,
   requestDeletionAs,
   revokeConsentAs,
   setOwnPhotoAs,
   setSocialVisibleAs,
+  updateOwnContactAs,
 } from "@/modules/people";
 import { getPrivacyPolicyState, PrivacyPolicyPendingError } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { historyActions } from "./account-history";
+import { historyCommands } from "./account-history";
 import { commandAt, denied, invalid } from "./commands";
 import type { MobileCommand } from "./model";
 import { stepDestination, stepReturnKey } from "./step-return";
@@ -53,8 +55,8 @@ function checked(value: string | undefined) {
   return value === "true";
 }
 
-export const accountActions: Record<string, MobileCommand> = {
-  ...historyActions,
+export const accountCommands: Record<string, MobileCommand> = {
+  ...historyCommands,
   "wallet.rotate": {
     path: "/app/carnet",
     async run(actor, v) {
@@ -137,6 +139,11 @@ export const accountActions: Record<string, MobileCommand> = {
       return stepDestination(v.volver);
     },
   },
+  contact: commandAt(base, async (who, values) => {
+    const contact = ownContactSchema.safeParse(values);
+    if (!contact.success) throw new DomainError(t("T-1632"));
+    await updateOwnContactAs(who, contact.data);
+  }),
   "settings.photo": commandAt(ownDataPath, async (who, v) => {
     const assetId = cuidSchema.safeParse(v.assetId).data;
     if (!assetId) throw invalid();

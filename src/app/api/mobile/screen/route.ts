@@ -13,7 +13,7 @@ import {
   mentorshipScreen,
   opportunitiesScreen,
 } from "../_lib/community";
-import { coordinationScreen, marketingScreen } from "../_lib/coordination";
+import { coordinationScreen } from "../_lib/coordination";
 import {
   committeeScreen,
   committeesScreen,
@@ -28,6 +28,7 @@ import { gamesScreen, leagueScreen } from "../_lib/games";
 import { albumScreen, documentScreen, galleryScreen, libraryScreen } from "../_lib/library";
 import { meetingScreen, weekScreen } from "../_lib/logistics-availability";
 import { inventoryScreen } from "../_lib/logistics-inventory";
+import { marketingScreen } from "../_lib/marketing";
 import { agendaScreen, homeScreen, inboxScreen, profileScreen } from "../_lib/member";
 import type { MobileScreen } from "../_lib/model";
 import { occasionConsole } from "../_lib/occasion-console";

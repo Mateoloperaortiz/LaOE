@@ -1,5 +1,6 @@
 import { passState } from "@/app/_lib/pass-state";
 import { roleInCommittee } from "@/app/_lib/person-labels";
+import { submitCheckIn } from "@/app/_lib/submit-check-in";
 import { type CheckIn, checkInView, resolveOccasion } from "@/app/_reads/check-in";
 import { type Actor, getCarnetMetadata, issueCarnet } from "@/modules/identity";
 import { boosterName, boosterOptions, type OccasionRow } from "@/modules/participation";
@@ -8,11 +9,13 @@ import { canParticipate, getCurrentMembership, getPersonRecord } from "@/modules
 import { listPassesFor, walletAvailability } from "@/modules/wallet";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
+import { invalid } from "./commands";
 import {
   dots,
   field,
   filledSection,
   link,
+  type MobileCommand,
   type MobileField,
   type MobileRow,
   type MobileScreen,
@@ -174,3 +177,16 @@ export async function checkInScreen(actor: Actor, id: string, url: URL): Promise
     ],
   };
 }
+
+export const checkInCommand: MobileCommand = {
+  path: "/app/asistencia",
+  async run(actor, values) {
+    const path = await submitCheckIn(actor, {
+      publicId: values.publicId ?? "",
+      code: values.code,
+      boosterId: values.boosterId,
+    });
+    if (!path) throw invalid();
+    return path;
+  },
+};

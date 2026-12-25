@@ -270,7 +270,7 @@ function materialCommand(
     },
   };
 }
-export const inventoryActions: Record<string, MobileCommand> = {
+export const inventoryCommands: Record<string, MobileCommand> = {
   "inventory.cancel": commandAt(path, async (who, v) => {
     await cancelReservationAs(who, {
       reservationId: v.reservationId ?? "",

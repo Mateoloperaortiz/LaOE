@@ -182,7 +182,7 @@ export async function adminRequests(actor: Actor, url: URL): Promise<MobileScree
     ...(selected ? { links: [{ id: "close", href: href(filters), title: t("T-291") }] } : {}),
   };
 }
-export const adminRequestActions: Record<string, MobileCommand> = {
+export const adminRequestCommands: Record<string, MobileCommand> = {
   "admin.request.decide": {
     path,
     async run(actor, v) {

@@ -142,7 +142,7 @@ function command(
   };
 }
 
-export const availabilityActions: Record<string, MobileCommand> = {
+export const availabilityCommands: Record<string, MobileCommand> = {
   "availability.save": command(async (who, v) => {
     const slots = parseJson(v.slots);
     if (v.pollId)

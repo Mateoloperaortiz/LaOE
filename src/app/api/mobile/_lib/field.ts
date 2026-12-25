@@ -217,7 +217,7 @@ function hostCommand(
     },
   };
 }
-export const fieldActions: Record<string, MobileCommand> = {
+export const fieldCommands: Record<string, MobileCommand> = {
   "field.register": hostCommand(async (actor, occasionId, v) => {
     const personId = v.personId ?? "";
     const person = (await getPeopleByIds([personId])).get(personId);

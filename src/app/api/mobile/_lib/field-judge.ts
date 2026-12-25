@@ -308,7 +308,7 @@ function command(
     },
   };
 }
-export const judgeActions: Record<string, MobileCommand> = {
+export const judgeCommands: Record<string, MobileCommand> = {
   "judge.declare": command((actor, id, v, matchupId) =>
     declarePowerAs(actor, id, {
       matchupId,

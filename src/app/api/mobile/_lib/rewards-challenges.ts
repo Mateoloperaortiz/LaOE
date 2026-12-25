@@ -385,7 +385,7 @@ function pathAfterSubmit(result: ChallengeSubmitReply, challengeId: string | und
   if (!result.ok) throw new DomainError(t(DENIAL_COPY[result.reason]));
   return `${challengesPath}/${challengeId}`;
 }
-export const challengeActions: Record<string, MobileCommand> = {
+export const challengeCommands: Record<string, MobileCommand> = {
   "rewards.trivia": {
     path: challengesPath,
     async run(_, values) {

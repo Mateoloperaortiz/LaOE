@@ -33,7 +33,7 @@ import {
 
 const documentsPath = "/app/normativa";
 const photosPath = "/app/fotos";
-export const libraryActions: Record<string, MobileCommand> = {
+export const libraryCommands: Record<string, MobileCommand> = {
   "library.search": {
     path: documentsPath,
     run: async (_, values) => filteredPath(documentsPath, { q: values.q?.trim() ?? "" }),

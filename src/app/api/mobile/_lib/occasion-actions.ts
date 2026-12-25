@@ -125,6 +125,6 @@ async function operateOccasion(actor: Actor, v: Record<string, string>) {
   revalidatePath("/admin/campo");
   return path;
 }
-export const consoleActions: Record<string, MobileCommand> = {
+export const consoleCommands: Record<string, MobileCommand> = {
   "occasion.operate": { path: "/admin/campo", run: operateOccasion },
 };

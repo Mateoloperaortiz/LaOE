@@ -53,7 +53,7 @@ const logo = (key: string | null | undefined) => (key ? `/logos/committees/${key
 const committeesPath = "/app/comites";
 const peoplePath = "/app/personas";
 const institutionPath = "/app/directorio-institucional";
-export const directoryActions: Record<string, MobileCommand> = {
+export const directoryCommands: Record<string, MobileCommand> = {
   "directory.people": {
     path: peoplePath,
     run: async (_, v) => filteredPath(peoplePath, { q: v.q ?? "", comite: v.comite ?? "" }),

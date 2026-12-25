@@ -151,7 +151,7 @@ export async function handoverScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 
-export const historyActions: Record<string, MobileCommand> = {
+export const historyCommands: Record<string, MobileCommand> = {
   "credential.publish": commandAt(trajectoryPath, async (who, v) => {
     if (
       (v.kind !== "COMMITTEE" && v.kind !== "RECOGNITION") ||

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deliveriesScreen, fieldOperationActions } from "@/app/api/mobile/_lib/field-operations";
+import { deliveriesScreen, deliveryCommands } from "@/app/api/mobile/_lib/field-operations";
 import { inventoryScreen } from "@/app/api/mobile/_lib/logistics-inventory";
 import { closeDb, getDb } from "@/db/client";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
@@ -82,7 +82,7 @@ describe("inventario y préstamos de la OE", () => {
       items: [{ name: "Cables sintéticos", place: "Bodega sintética · Caja A", quantity: 3 }],
     });
     await expect(
-      fieldOperationActions["delivery.incident"]?.run(director, {
+      deliveryCommands["delivery.incident"]?.run(director, {
         reservationId: reservation.id,
         note: "Incidente de prueba",
       }),

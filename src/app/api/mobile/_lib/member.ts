@@ -5,8 +5,15 @@ import { TODO_KINDS } from "@/app/_lib/today-items";
 import { loadAgenda } from "@/app/_reads/agenda";
 import { loadMemberHome, type MemberHome } from "@/app/_reads/member-home";
 import { getEnv } from "@/env";
-import { INBOX_FILTER_KEYS, kindFilter, listInbox } from "@/modules/comms";
+import {
+  INBOX_FILTER_KEYS,
+  kindFilter,
+  listInbox,
+  markInboxRead,
+  openInboxItem,
+} from "@/modules/comms";
 import { excerpt } from "@/modules/content";
+import { markOnboardingStepAs } from "@/modules/crm";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
 import {
@@ -28,12 +35,14 @@ import { canParticipate, getCurrentMembership } from "@/modules/people";
 import { evaluationLabel } from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
+import { commandAt, invalid } from "./commands";
 import {
   actionRow,
   dots,
   emblem,
   filledSection,
   link,
+  type MobileCommand,
   type MobileRow,
   type MobileScreen,
   type MobileSection,
@@ -441,6 +450,7 @@ export async function profileScreen(actor: Actor): Promise<MobileScreen> {
   return { title: actor.name, subtitle: mine.term?.code, sections };
 }
 
+const inboxPath = "/app/avisos";
 export async function inboxScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const filter = INBOX_FILTER_KEYS.find((k) => k === url.searchParams.get("tipo")) ?? null;
   const items = await listInbox(actor.personId, filter);
@@ -448,7 +458,6 @@ export async function inboxScreen(actor: Actor, url: URL): Promise<MobileScreen>
   const [all, mark, unread] = tList("T-4887");
   const [empty, emptyText] = tList("T-4888");
   const labels = tLabels("T-4886", INBOX_FILTER_KEYS);
-  const inboxPath = "/app/avisos";
   return {
     title,
     subtitle,
@@ -488,3 +497,24 @@ export async function inboxScreen(actor: Actor, url: URL): Promise<MobileScreen>
     ],
   };
 }
+
+export const memberCommands: Record<string, MobileCommand> = {
+  "inbox.read": {
+    path: inboxPath,
+    async run(actor) {
+      await markInboxRead(actor.personId);
+      return inboxPath;
+    },
+  },
+  "inbox.open": {
+    path: inboxPath,
+    async run(actor, values) {
+      if (!values.id) throw invalid();
+      return (await openInboxItem(actor.personId, values.id))?.href ?? inboxPath;
+    },
+  },
+  onboarding: commandAt("/app", async (who, values) => {
+    if (!values.termId || !values.stepKey || values.stepKey.length > 40) throw invalid();
+    await markOnboardingStepAs(who, values.termId, values.stepKey);
+  }),
+};

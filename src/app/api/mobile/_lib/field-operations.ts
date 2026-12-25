@@ -111,7 +111,7 @@ export async function deliveriesScreen(actor: Actor, url: URL): Promise<MobileSc
     });
   return screen;
 }
-export const fieldOperationActions: Record<string, MobileCommand> = {
+export const deliveryCommands: Record<string, MobileCommand> = {
   "delivery.incident": {
     path: deliveryPath,
     async run(actor, v) {
