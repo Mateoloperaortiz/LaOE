@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { canReadCreativeBoard } from "@/app/_authz/creative";
+import { loadCommittee } from "@/app/_reads/committee";
 import { BarSection } from "@/app/_ui/BarSection";
-import { listCommitteeAnnouncements } from "@/modules/content";
-import { listRecognitionsByPeople } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listInternalRoster } from "@/modules/people";
 import { Cartel } from "@/shared/brand";
@@ -12,7 +10,6 @@ import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { cargoEnComite, PersonaTarjeta } from "../../_ui/PersonaTarjeta";
-import { recognitionBadges } from "../../_ui/recognition-badges";
 import { Vacio } from "../../_ui/Vacio";
 
 // Comité interno (06-mapa-del-sitio.md): presentación, contacto y quiénes están este semestre, con la
@@ -29,20 +26,9 @@ export async function generateMetadata({
 export default async function ComiteInternoPage({ params }: PageProps<"/app/comites/[slug]">) {
   const { slug } = await params;
   const actor = await requireActor(`/app/comites/${slug}`);
-  const roster = await listInternalRoster(slug);
-  if (!roster) {
-    notFound();
-  }
-  const { committee, term, members } = roster;
-  const [announcements, recognitions] = await Promise.all([
-    listCommitteeAnnouncements(committee.id, 6, await canReadCreativeBoard(actor, committee.id)),
-    term
-      ? listRecognitionsByPeople(
-          members.map((member) => member.personId),
-          term.id,
-        )
-      : null,
-  ]);
+  const loaded = await loadCommittee(actor, slug);
+  if (!loaded) notFound();
+  const { committee, term, members, announcements, badgesOf, wall } = loaded;
   return (
     <div className="flex flex-col gap-10">
       <Cartel
@@ -56,10 +42,7 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
           : {})}
         {...(term ? { eyebrow: term.code } : {})}
       />
-      <Presentation
-        committee={committee}
-        wall={term !== null && members.some((member) => member.personId === actor.personId)}
-      />
+      <Presentation committee={committee} wall={wall} />
       <BarSection
         id="cartelera-comite"
         color="naranja"
@@ -98,7 +81,7 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
                   estado={member.status}
                   comites={[cargoEnComite(member, committee.name)]}
                   cargos={[]}
-                  insignias={recognitionBadges(recognitions?.get(member.personId))}
+                  insignias={badgesOf(member.personId)}
                 />
               </li>
             ))}
@@ -132,7 +115,6 @@ function Presentation({ committee, wall }: { committee: Roster["committee"]; wal
           {t("T-024")}
         </a>
       ) : null}
-      {/* El muro es de quienes están en el comité este semestre (ADR-176). */}
       {wall ? (
         <Link href={`/app/comites/${committee.slug}/muro`} className="boton-primario self-start">
           {t("T-4967", { comité: committee.name })}

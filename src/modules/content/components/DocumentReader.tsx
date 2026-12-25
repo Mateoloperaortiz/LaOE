@@ -32,7 +32,7 @@ function blocksOf(unit: ArticleRow): DocumentBlock[] {
   return unit.blocks.length > 0 ? unit.blocks : [{ type: "text", text: unit.body }];
 }
 
-function unitTitle(unit: ArticleRow): string {
+export function unitTitle(unit: ArticleRow): string {
   return unit.unitType === "SECTION"
     ? unit.title
     : `${t("T-397", { n: unit.number ?? "" })}${unit.title ? ` · ${unit.title}` : ""}`;

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import {
-  BOOSTER_KINDS,
   BOOSTER_STATES,
   type BoosterState,
   type BoosterView,
+  boosterName,
   listActiveCampaignsForMember,
   listBoostersFor,
   listBoosterTargetsForMember,
@@ -104,7 +104,7 @@ function BoosterCard({
   guardado: boolean;
   error: string | null;
 }) {
-  const name = tLabels("T-2451", BOOSTER_KINDS)[booster.kind] ?? booster.kind;
+  const name = boosterName(booster.kind);
   const state = tLabels("T-2455", BOOSTER_STATES)[booster.state] ?? booster.state;
   return (
     <article className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">

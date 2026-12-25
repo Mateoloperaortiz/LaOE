@@ -187,9 +187,20 @@ interface SubmitInput {
   userAgent?: string | null;
 }
 
+/** El aviso de cada rechazo. */
+export const REJECTION_COPY = {
+  CLOSED: "T-860",
+  FULL: "T-861",
+  DUPLICATE: "T-862",
+  RATE_LIMITED: "T-863",
+  CONSENT: "T-858",
+  INVALID: "T-866",
+  POLICY_PENDING: "T-1178",
+} as const;
+
 interface SubmitRejection {
   ok: false;
-  code: "CLOSED" | "FULL" | "DUPLICATE" | "RATE_LIMITED" | "CONSENT" | "INVALID" | "POLICY_PENDING";
+  code: keyof typeof REJECTION_COPY;
   errors: Record<string, string>;
 }
 

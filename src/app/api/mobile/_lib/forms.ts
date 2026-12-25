@@ -1,5 +1,11 @@
 import { getEdition } from "@/modules/events";
-import { FORM_SLUG, getPublicForm, HONEYPOT_FIELD, submitFormAs } from "@/modules/forms";
+import {
+  FORM_SLUG,
+  getPublicForm,
+  HONEYPOT_FIELD,
+  REJECTION_COPY,
+  submitFormAs,
+} from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
 import { answerSurveyAs, getSurveyInviteForActor } from "@/modules/participation";
 import { getPrivacyPolicyState } from "@/modules/system";
@@ -18,15 +24,6 @@ import {
 } from "./model";
 
 const surveyState = { NOT_FOUND: "T-1101", ANSWERED: "T-1099", EXPIRED: "T-1100" } as const;
-const statuses = {
-  CLOSED: "T-860",
-  FULL: "T-861",
-  DUPLICATE: "T-862",
-  RATE_LIMITED: "T-863",
-  CONSENT: "T-858",
-  INVALID: "T-866",
-  POLICY_PENDING: "T-1178",
-} as const;
 
 export async function surveyScreen(
   actor: Actor,
@@ -126,7 +123,7 @@ export async function publicFormScreen(
   let rows: MobileRow[];
   if (actor.membershipStatus === "ON_LEAVE") rows = [textRow("leave", t("T-2041"))];
   else if (url.searchParams.get("ok") === "1") rows = await thanksRows(form, url.searchParams);
-  else if (form.state !== "OPEN") rows = [textRow("closed", t(statuses[form.state]))];
+  else if (form.state !== "OPEN") rows = [textRow("closed", t(REJECTION_COPY[form.state]))];
   else if (form.consentRequired && !policy.ready) rows = [textRow("policy", t("T-1178"))];
   else rows = answerRows(actor, slug, form);
   if (form.description.trim())
@@ -176,8 +173,8 @@ export const formCommands: Record<string, MobileCommand> = {
       if (!result.ok) {
         const message =
           result.code === "DUPLICATE"
-            ? statuses.DUPLICATE
-            : (Object.values(result.errors)[0] ?? statuses[result.code]);
+            ? REJECTION_COPY.DUPLICATE
+            : (Object.values(result.errors)[0] ?? REJECTION_COPY[result.code]);
         throw new DomainError(t(message as CopyCode));
       }
       const query = new URLSearchParams({ ok: "1" });

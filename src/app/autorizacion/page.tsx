@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { findPublicPage } from "@/modules/content";
+import { loadPublishedPolicy } from "@/app/_reads/privacy-policy";
 import { requireSignedIn } from "@/modules/identity";
 import { SignOutForm } from "@/modules/identity/components/SignOutForm";
 import { consentText, hasLiveConsent } from "@/modules/people";
-import { getPrivacyPolicyState } from "@/modules/system";
 import { LogoOE } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -21,19 +20,15 @@ export default async function AutorizacionPage() {
   if (await hasLiveConsent(actor.personId, "MEMBERSHIP")) {
     redirect("/app");
   }
-  const [policy, pagina] = await Promise.all([
-    getPrivacyPolicyState(),
-    findPublicPage("privacidad"),
-  ]);
-  const publicada = policy.ready && pagina?.status === "PUBLISHED" && pagina.body.trim().length > 0;
+  const { version, page: pagina } = await loadPublishedPolicy();
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12">
       <LogoOE height={72} />
       <div className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-2085")}</h1>
-        <p className="max-w-prose text-lg">{publicada ? t("T-2086") : t("T-2088")}</p>
+        <p className="max-w-prose text-lg">{pagina ? t("T-2086") : t("T-2088")}</p>
       </div>
-      {publicada && pagina ? (
+      {pagina ? (
         <>
           <section aria-labelledby="politica-titulo" className="flex flex-col gap-4">
             <h2 id="politica-titulo" className="text-display-md">
@@ -42,7 +37,7 @@ export default async function AutorizacionPage() {
             <Markdown source={pagina.body} />
           </section>
           <div className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
-            <p className="max-w-prose text-sm">{consentText("MEMBERSHIP", policy.version)}</p>
+            <p className="max-w-prose text-sm">{consentText("MEMBERSHIP", version)}</p>
             <ActionForm action={autorizarAction}>
               <button type="submit" className="boton-primario">
                 {t("T-2087")}

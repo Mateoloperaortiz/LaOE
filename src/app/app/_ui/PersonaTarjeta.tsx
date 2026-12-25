@@ -1,10 +1,4 @@
-import {
-  type AppointmentLabelInput,
-  appointmentLabel,
-  committeeRolesLabel,
-  type MembershipStatus,
-  type RoleView,
-} from "@/modules/people";
+import { committeeRolesLabel, type MembershipStatus, type RoleView } from "@/modules/people";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
 import { mediaUrl } from "@/shared/lib/media";
@@ -22,10 +16,6 @@ const STATUS_CODES = [
 
 export function estadoEtiqueta(status: MembershipStatus): string {
   return tLabels("T-381", STATUS_CODES)[status] ?? status;
-}
-
-export function cargoEtiqueta(item: AppointmentLabelInput): string {
-  return appointmentLabel(item);
 }
 
 /** "{cargos} de {comité}" (T-370): todos los cargos vivos, con codirección; Miembro si no hay ninguno. */

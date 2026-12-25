@@ -45,6 +45,8 @@ export {
 export {
   type BoosterTarget,
   type BoosterView,
+  boosterName,
+  boosterOptions,
   campaignInputSchema,
   listActiveCampaignsForMember,
   listBoostersFor,
@@ -284,7 +286,6 @@ export {
 export { runWordleReminder } from "./domain/wordle-reminder";
 export type { Game2048Result, Game2048StartResult } from "./game2048-types";
 export type {
-  BoosterKind,
   BoosterState,
   ChallengeState,
   ChallengeSubmitReply,
@@ -294,5 +295,7 @@ export {
   BOOSTER_KINDS,
   BOOSTER_STATES,
   CHALLENGE_KINDS,
+  challengePrize,
+  MEMBER_CHALLENGE_STATES,
 } from "./gamification-types";
 export type { SudokuResult, SudokuStartResult } from "./sudoku-types";

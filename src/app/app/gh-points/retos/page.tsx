@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
-import { listChallengesForMember, type MemberChallengeCard } from "@/modules/participation";
+import { listChallengesForMember } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
@@ -10,37 +10,25 @@ import { NoTerm } from "../../_ui/NoTerm";
 import { Vacio } from "../../_ui/Vacio";
 import { PillLink } from "../_ui/PillLink";
 import { requireGamification } from "../_ui/require-gamification";
+import { CHALLENGE_FILTER_KEYS, filterChallenges } from "./challenge-filters";
 
 // Retos del miembro (ADR-067): los del semestre actual filtrados por su público y por su entrega.
 
 export const metadata: Metadata = { title: t("T-2406") };
 
-const FILTROS = ["abiertos", "mios", "cerrados"] as const;
-type Filtro = (typeof FILTROS)[number];
-
-function matches(card: MemberChallengeCard, filtro: Filtro): boolean {
-  switch (filtro) {
-    case "abiertos":
-      return card.status === "AVAILABLE" || card.status === "PENDING";
-    case "mios":
-      return card.status === "PENDING" || card.status === "COMPLETED" || card.status === "REJECTED";
-    case "cerrados":
-      return card.status === "COMPLETED" || card.status === "REJECTED" || card.status === "EXPIRED";
-  }
-}
-
 export default async function RetosPage({ searchParams }: PageProps<"/app/gh-points/retos">) {
   const actor = await requireActor("/app/gh-points/retos");
   await requireGamification();
   const search = await searchParams;
-  const filtro = FILTROS.find((value) => value === single(search.filtro)) ?? "abiertos";
   const term = await getCurrentTerm();
   if (!term) {
     return <NoTerm title={t("T-2406")} />;
   }
-  const cards = await listChallengesForMember(actor.personId, term.id);
-  const filtered = cards.filter((card) => matches(card, filtro));
-  const labels = tLabels("T-2448", FILTROS);
+  const { filter, cards } = filterChallenges(
+    await listChallengesForMember(actor.personId, term.id),
+    single(search.filtro),
+  );
+  const labels = tLabels("T-2448", CHALLENGE_FILTER_KEYS);
 
   return (
     <div className="flex flex-col gap-8">
@@ -50,22 +38,22 @@ export default async function RetosPage({ searchParams }: PageProps<"/app/gh-poi
       </header>
 
       <nav aria-label={t("T-2406")} className="flex flex-wrap gap-2">
-        {FILTROS.map((value) => (
+        {CHALLENGE_FILTER_KEYS.map((value) => (
           <PillLink
             key={value}
             href={`/app/gh-points/retos?filtro=${value}`}
-            current={value === filtro}
+            current={value === filter}
           >
             {labels[value] ?? value}
           </PillLink>
         ))}
       </nav>
 
-      {filtered.length === 0 ? (
+      {cards.length === 0 ? (
         <Vacio texto={t("T-2408")} elemento="estrella" color="text-oe-yellow" />
       ) : (
         <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
-          {filtered.map((card) => (
+          {cards.map((card) => (
             <li key={card.id}>
               <Link
                 href={`/app/gh-points/retos/${card.id}`}

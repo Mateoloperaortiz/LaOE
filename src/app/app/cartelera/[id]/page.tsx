@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { canReadCreativeBoard } from "@/app/_authz/creative";
-import { getMemberAnnouncement } from "@/modules/content";
+import { readAnnouncement } from "@/app/_authz/creative";
 import { getActor, requireActor } from "@/modules/identity";
 import { listCommitteesByIds } from "@/modules/people";
 import { BarraTitulo, Insignia } from "@/shared/brand";
@@ -14,14 +13,9 @@ import { Markdown } from "@/shared/ui/Markdown";
 
 // Un anuncio de miembros o de comité dentro de Mi OE (ADR-038): la URL que abre su push.
 
-const cargar = cache(async (id: string) => {
-  const row = isGeneratedId(id) ? await getMemberAnnouncement(id) : null;
-  if (!row?.creativeApprovalId) return row;
-  const actor = await getActor();
-  return actor && row.committeeId && (await canReadCreativeBoard(actor, row.committeeId))
-    ? row
-    : null;
-});
+const cargar = cache(async (id: string) =>
+  isGeneratedId(id) ? readAnnouncement(await getActor(), id) : null,
+);
 
 export async function generateMetadata({
   params,

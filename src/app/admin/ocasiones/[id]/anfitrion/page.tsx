@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/app/_authz/occasion";
 import { single } from "@/app/_lib/search";
+import { loadHostMode } from "@/app/_reads/occasion-console";
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
-import { getOccasion, listCheckIns } from "@/modules/participation";
+import { getOccasion, type listCheckIns } from "@/modules/participation";
 import { LectorCarnet } from "@/modules/participation/components/LectorCarnet";
-import { getPeopleByIds, searchMembersByName } from "@/modules/people";
+import type { getPeopleByIds, searchMembersByName } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
@@ -15,7 +16,6 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { DecideCheckIn } from "../_ui/DecideCheckIn";
 import { registerAction, scanAction } from "../actions";
-import { canRegisterByHand } from "../manual-check-in";
 
 // Modo anfitrión (ADR-035): móvil primero, buscar por nombre o escanear el carnet, que valida el
 // servidor.
@@ -183,15 +183,7 @@ export default async function AnfitrionPage({
   const found = await requireOperator(id, `/admin/ocasiones/${id}/anfitrion`);
   if (!found) notFound();
   const { actor, occasion } = found;
-  const canRegister = canRegisterByHand(actor, occasion);
-  // Los pendientes, para quien los decide (ADR-168): ADMIN, como en la consola completa.
-  const [results, recent, pending] = await Promise.all([
-    q && canRegister ? searchMembersByName(q) : [],
-    listCheckIns(id, ["APPROVED"]),
-    actor.isAdmin ? listCheckIns(id, ["PENDING"]) : [],
-  ]);
-  const latest = recent.slice(0, 10);
-  const people = await getPeopleByIds([...latest, ...pending].map((item) => item.personId));
+  const { canRegister, results, latest, pending, people } = await loadHostMode(actor, occasion, q);
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-6">
       <header className="flex flex-col gap-2">

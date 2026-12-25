@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { DeadEnd } from "@/app/_ui/DeadEnd";
 import { requireActor } from "@/modules/identity";
+import { boosterName } from "@/modules/participation";
 import { LogoOE, MomentoExito } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
@@ -47,7 +48,7 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
     single(search.b),
     single(search.m),
   );
-  const { existing, view } = checkIn;
+  const { view } = checkIn;
   const [cuando, donde, puntosLabel] = tList("T-528");
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10">
@@ -71,13 +72,7 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
           ) : null}
           <div className="flex gap-2">
             <dt className="shrink-0 font-semibold">{puntosLabel}</dt>
-            <dd>
-              {existing?.attendanceExtent === "PARTIAL" || existing?.status === "EXCUSED"
-                ? t("T-3598")
-                : row.points > 0
-                  ? t("T-529", { n: row.points })
-                  : t("T-530")}
-            </dd>
+            <dd>{checkIn.pointsText}</dd>
           </div>
         </dl>
         <div className="mt-4 flex flex-col items-start gap-4" aria-live="polite">
@@ -91,10 +86,10 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
               >
                 {view.text}
               </p>
-              <PartialExcuse occasionId={row.id} checkIn={checkIn} />
+              <PartialExcuse checkIn={checkIn} />
               {checkIn.applied ? (
                 <p className="text-base font-semibold">
-                  {t("T-2462", { booster: checkIn.boosterName(checkIn.applied.kind) })}
+                  {t("T-2462", { booster: boosterName(checkIn.applied.kind) })}
                 </p>
               ) : null}
               {view.success && view.points ? <MomentoExito clave={`asistencia:${row.id}`} /> : null}

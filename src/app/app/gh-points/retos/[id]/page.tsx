@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { loadChallengeBoosters } from "@/app/_reads/points";
 import { requireActor } from "@/modules/identity";
-import { getChallengeForMember, listBoostersFor } from "@/modules/participation";
+import { challengePrize, getChallengeForMember } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
 import { Cartel, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
@@ -40,14 +41,7 @@ export default async function RetoDetallePage({
     notFound();
   }
   const kindLabel = tList("T-2409")[KIND_INDEX[challenge.kind]];
-  const points = challenge.rewardPoints ?? challenge.basePoints;
-  // Selector de booster: reto abierto con premio y sin participación.
-  const canBoost =
-    (challenge.state === "OPEN" || challenge.state === "SCHEDULED") &&
-    challenge.basePoints > 0 &&
-    !challenge.participation;
-  const boosters = canBoost ? await listBoostersFor(actor.personId) : [];
-  const available = boosters.filter((item) => item.state === "AVAILABLE");
+  const { available, targeted } = await loadChallengeBoosters(actor.personId, challenge);
 
   return (
     <div className="flex flex-col gap-8">
@@ -56,7 +50,7 @@ export default async function RetoDetallePage({
         nivel="h1"
         eyebrow={kindLabel}
         titulo={challenge.title}
-        subtitulo={`${t("T-2412", { fecha: formatDateTime(challenge.closesAt) })} · ${t("T-2413", { n: points })}`}
+        subtitulo={`${t("T-2412", { fecha: formatDateTime(challenge.closesAt) })} · ${t("T-2413", { n: challengePrize(challenge) })}`}
         elemento={null}
       >
         <div className="mt-6 flex flex-wrap gap-2">
@@ -71,10 +65,11 @@ export default async function RetoDetallePage({
 
       {challenge.description ? <Markdown source={challenge.description} /> : null}
 
-      {canBoost && available.length > 0 ? (
+      {available.length > 0 ? (
         <BoosterSelector
           challengeId={challenge.id}
           available={available}
+          targeted={targeted}
           saved={boosterSaved !== ""}
           error={boosterError}
         />

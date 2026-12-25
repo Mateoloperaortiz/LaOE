@@ -1,4 +1,9 @@
-import { BOOSTER_KINDS, BOOSTER_STATES, type listBoostersForTerm } from "@/modules/participation";
+import {
+  BOOSTER_KINDS,
+  BOOSTER_STATES,
+  boosterName,
+  type listBoostersForTerm,
+} from "@/modules/participation";
 import type { getPeopleByIds, searchPeople } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -117,7 +122,6 @@ export function BoosterTable({
 }) {
   const states = tLabels("T-2455", BOOSTER_STATES);
   const [person, kind, reason] = tList("T-2546");
-  const kinds = tLabels("T-2451", BOOSTER_KINDS);
   const [revoke, revokeReason] = tList("T-2547");
   return (
     <ScrollRegion>
@@ -138,7 +142,7 @@ export function BoosterTable({
               <td className="py-2 pr-4 font-semibold">
                 {people.get(item.personId)?.fullName?.trim() ?? item.personId}
               </td>
-              <td className="py-2 pr-4">{kinds[item.kind] ?? item.kind}</td>
+              <td className="py-2 pr-4">{boosterName(item.kind)}</td>
               <td className="py-2 pr-4">{states[item.state] ?? item.state}</td>
               <td className="py-2 pr-4">{formatDate(item.expiresAt)}</td>
               <td className="py-2 pr-4">{originText(item.origin)}</td>

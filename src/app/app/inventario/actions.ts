@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { attempt, reject } from "@/app/_lib/action";
 import { formOptional, formText } from "@/app/_lib/form";
+import { refreshReservations } from "@/app/_lib/inventory-refresh";
 import { withQuery } from "@/app/_lib/search";
 import { cancelReservationAs, requestLoanApprovalAs, reserveAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
@@ -19,12 +20,6 @@ const sourceSchema = z.object({
   sourceKind: z.enum(["COMMITTEE_ASSIGNMENT", "MACROEVENT_APPOINTMENT"]),
   sourceId: z.string().min(1).max(80),
 });
-
-function refresh() {
-  revalidatePath("/app", "layout");
-  revalidatePath("/admin/inventario", "layout");
-  revalidatePath("/admin/calendario");
-}
 
 /** Lo que comparten la reserva y la solicitud de préstamo; `back` conserva el rango pedido. */
 async function materialsForm(formData: FormData) {
@@ -51,7 +46,7 @@ async function finishMaterials(
   command: () => Promise<unknown>,
 ): Promise<never> {
   await attempt(back, command, t("T-4357"));
-  refresh();
+  refreshReservations();
   revalidatePath("/admin/mesa");
   redirect(withQuery(back, { guardado }));
 }
@@ -105,6 +100,6 @@ export async function cancelReservationAction(formData: FormData): Promise<void>
       }),
     t("T-4357"),
   );
-  refresh();
+  refreshReservations();
   redirect("/app/inventario?guardado=1");
 }

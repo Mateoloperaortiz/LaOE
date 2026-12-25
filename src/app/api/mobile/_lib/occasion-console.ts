@@ -1,5 +1,5 @@
+import { loadOccasionConsole } from "@/app/_reads/occasion-console";
 import { canRegisterByHand } from "@/app/admin/ocasiones/[id]/manual-check-in";
-import { listExcuseStates } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
   ATTENDANCE_EXTENTS,
@@ -8,8 +8,6 @@ import {
   CHECK_IN_STATUSES,
   canOpenOccasion,
   canRequestExcuse,
-  listCheckIns,
-  listOccasionScores,
   type OccasionListRow,
   SURVEY_TEXT_MIN,
   surveySummary,
@@ -18,17 +16,11 @@ import {
   attendanceCell,
   excuseCell,
   occasionKindLabel,
+  occasionPointsText,
   occasionStatusCell,
 } from "@/modules/participation/admin";
-import {
-  getPeopleByIds,
-  listAllCommittees,
-  listTermCommitteeMembers,
-  searchMembersByName,
-} from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
-import { groupBy } from "@/shared/lib/group-by";
 import { fieldOccasion } from "./field";
 import {
   dots,
@@ -44,8 +36,8 @@ import {
 import { cancelStepPath, consolePath } from "./occasion-actions";
 import { occasionLive } from "./occasion-live";
 
-type Check = Awaited<ReturnType<typeof listCheckIns>>[number];
-type People = Awaited<ReturnType<typeof getPeopleByIds>>;
+type Console = Awaited<ReturnType<typeof loadOccasionConsole>>;
+type Check = Console["entries"][number]["checkIn"];
 type Survey = NonNullable<Awaited<ReturnType<typeof surveySummary>>>;
 type Polls = Awaited<ReturnType<typeof occasionLive>>["polls"];
 
@@ -82,7 +74,7 @@ function summary(occasion: OccasionListRow): string {
     occasionKindLabel(occasion),
     formatDateRange(occasion.startsAt, occasion.endsAt),
     occasion.location,
-    occasion.points ? t("T-529", { n: occasion.points }) : t("T-530"),
+    occasionPointsText(occasion),
     occasion.status === "CLOSED" &&
       occasion.closedAt &&
       t("T-612", { fecha: formatDateTime(occasion.closedAt) }),
@@ -137,8 +129,10 @@ function managementSection(
   return rows.length ? [{ id: "manage", rows }] : [];
 }
 
-function pendingSection(id: string, checks: Check[], people: People): MobileSection[] {
-  const pending = checks.filter((c) => c.status === "PENDING");
+function pendingSection(
+  id: string,
+  { pending, people }: Pick<Console, "pending" | "people">,
+): MobileSection[] {
   if (!pending.length) return [];
   const [approve, reject] = tList("T-592");
   return [
@@ -173,7 +167,7 @@ function attendanceField(): MobileField {
 function registerSection(
   occasion: OccasionListRow,
   q: string,
-  found: Awaited<ReturnType<typeof searchMembersByName>>,
+  found: Console["results"],
 ): MobileSection {
   const [title, register] = tList("T-598");
   const fields = occasion.kind === "ASSEMBLY" ? [attendanceField()] : [];
@@ -191,10 +185,10 @@ function registerSection(
   };
 }
 
-function scoresSection(
-  scores: Awaited<ReturnType<typeof listOccasionScores>>,
-  committeeNames: ReadonlyMap<string, string>,
-): MobileSection {
+function scoresSection({
+  scores,
+  committeeNames,
+}: Pick<Console, "scores" | "committeeNames">): MobileSection {
   const [, present, eligible, rate, smoothedRate] = tList("T-605");
   return {
     id: "scores",
@@ -309,40 +303,22 @@ function surveyRows(survey: Survey | null): MobileRow[] {
   ];
 }
 
-/** Los comités vigentes de cada persona, en el orden de la nómina. */
-function committeesByPerson(
-  roster: Awaited<ReturnType<typeof listTermCommitteeMembers>>,
-  committeeNames: ReadonlyMap<string, string>,
-) {
-  return groupBy(
-    roster.filter((member) => !member.leftAt),
-    (member) => member.personId,
-    (member) => committeeNames.get(member.committeeId) ?? "",
-  );
-}
-
 type Registration = { check: Check; name: string; cells: string[] };
 
 /** Cada registro con las celdas que van en la lista y en la hoja impresa. */
-function registrations(
-  checks: Check[],
-  people: People,
-  committeesOf: ReadonlyMap<string, string[]>,
-  excuses: Awaited<ReturnType<typeof listExcuseStates>>,
-): Registration[] {
+function registrations(entries: Console["entries"]): Registration[] {
   const statuses = tLabels("T-597", CHECK_IN_STATUSES),
-    sources = tLabels("T-596", CHECK_IN_SOURCES),
-    excusesById = new Map(excuses.map((e) => [e.personId, e.status]));
-  return checks.map((check) => ({
+    sources = tLabels("T-596", CHECK_IN_SOURCES);
+  return entries.map(({ checkIn: check, name = "", committees, excuse }) => ({
     check,
-    name: people.get(check.personId)?.fullName.trim() ?? "",
+    name,
     cells: [
-      committeesOf.get(check.personId)?.join(", ") ?? "",
+      committees.join(", "),
       formatDateTime(check.at),
       sources[check.source],
       statuses[check.status],
       attendanceCell(check),
-      excuseCell(check, excusesById.get(check.personId)),
+      excuseCell(check, excuse),
     ],
   }));
 }
@@ -356,22 +332,14 @@ export async function occasionConsole(
   if (!occasion) return null;
   const operation = url.searchParams.get("accion"),
     q = url.searchParams.get("q")?.trim().slice(0, 160) ?? "",
-    filter = CHECK_IN_STATUSES.find((s) => s === url.searchParams.get("estado")),
+    status = CHECK_IN_STATUSES.find((s) => s === url.searchParams.get("estado")),
     registers = canRegisterByHand(actor, occasion);
-  const [live, checks, roster, committees, scores, found, excuses, survey] = await Promise.all([
+  const [live, loaded, survey] = await Promise.all([
     occasionLive(occasion),
-    listCheckIns(id, filter ? [filter] : undefined),
-    listTermCommitteeMembers(occasion.termId),
-    listAllCommittees(),
-    listOccasionScores(id),
-    q && registers ? searchMembersByName(q) : [],
-    listExcuseStates({ occasionId: id }),
+    loadOccasionConsole(occasion, { q: registers ? q : "", status }),
     occasion.status === "CLOSED" ? surveySummary(id) : null,
   ]);
-  const people = await getPeopleByIds(checks.map((c) => c.personId));
-  const committeeNames = new Map(committees.map((c) => [c.id, c.name])),
-    committeesOf = committeesByPerson(roster, committeeNames),
-    records = registrations(checks, people, committeesOf, excuses);
+  const records = registrations(loaded.entries);
   const title = t("T-584", { título: occasion.title }),
     subtitle = summary(occasion),
     columns = [...tList("T-595"), t("T-3577"), t("T-3581")],
@@ -396,13 +364,13 @@ export async function occasionConsole(
     },
     sections: [
       ...managementSection(actor, occasion, operation === "cancelar"),
-      ...(actor.isAdmin ? pendingSection(id, checks, people) : []),
-      ...(registers ? [registerSection(occasion, q, found)] : []),
-      ...(occasion.points ? [scoresSection(scores, committeeNames)] : []),
+      ...(actor.isAdmin ? pendingSection(id, loaded) : []),
+      ...(registers ? [registerSection(occasion, q, loaded.results)] : []),
+      ...(occasion.points ? [scoresSection(loaded)] : []),
       filtersSection(id),
       {
         id: "registrations",
-        title: `${t("T-594")} · ${checks.length}`,
+        title: `${t("T-594")} · ${records.length}`,
         rows: rowsOr(
           records.flatMap((record) => registrationRows(actor, record, annulling)),
           t("T-671"),

@@ -8,9 +8,11 @@ import { eventOf } from "@/domain-events/define";
 import { boosterGranted } from "@/domain-events/participation";
 import { getTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
+import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import {
+  BOOSTER_KINDS,
   BOOSTER_STATES,
   type BoosterKind,
   type BoosterState,
@@ -61,6 +63,24 @@ export interface BoosterView {
   expiresAt: Date;
   target: BoosterTargetView | null;
   origin: BoosterOrigin | null;
+}
+
+export function boosterName(kind: BoosterKind): string {
+  return tLabels("T-2451", BOOSTER_KINDS)[kind] ?? kind;
+}
+
+/** Las opciones para elegir un booster: ninguno, o cada uno con su vencimiento. */
+export function boosterOptions(boosters: readonly BoosterView[]) {
+  const [none, option] = tList("T-2578");
+  return [
+    { value: "", label: none },
+    ...boosters.map(({ id, kind, expiresAt }) => ({
+      value: id,
+      label: option
+        .replace("{booster}", boosterName(kind))
+        .replace("{fecha}", formatDate(expiresAt)),
+    })),
+  ];
 }
 
 const boosterErrors = () => {

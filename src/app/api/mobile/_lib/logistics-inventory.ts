@@ -2,15 +2,21 @@ import { createId } from "@paralleldrive/cuid2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
-import { statusLabel } from "@/app/admin/inventario/_ui/estado";
-import { getMemberInventory, type Reservation } from "@/app/app/inventario/member-inventory";
+import { refreshReservations } from "@/app/_lib/inventory-refresh";
+import { outstandingText, statusLabel } from "@/app/admin/inventario/_ui/estado";
+import {
+  getMemberInventory,
+  type MemberLoan,
+  type Reservation,
+  withPendingLines,
+} from "@/app/app/inventario/member-inventory";
 import { inventoryRange } from "@/app/app/inventario/range";
 import type { Actor } from "@/modules/identity";
 import {
   cancelReservationAs,
   getInventoryContext,
   LOAN_PURPOSES,
-  remainingLoanLines,
+  loanEnd,
   requestLoanApprovalAs,
   reserveAs,
 } from "@/modules/inventory";
@@ -36,15 +42,7 @@ function reservation(row: Reservation, own: boolean): MobileRow {
     `${formatDateTime(row.startsAt)} · ${formatDateTime(row.endsAt)}`,
     `${t("T-4323")}: ${row.requesterName}`,
     `${t("T-4324")}: ${row.collectorName}`,
-    ...row.lines.map(
-      (line) =>
-        line.quantity +
-        " × " +
-        line.itemName +
-        (row.status === "OUT" && line.outstanding > 0
-          ? ` · ${t("T-4377")}: ${line.outstanding}`
-          : ""),
-    ),
+    ...row.lines.map((line) => `${line.quantity} × ${line.itemName}${outstandingText(row, line)}`),
   ].join("\n");
   return {
     id: row.id,
@@ -63,20 +61,16 @@ function reservation(row: Reservation, own: boolean): MobileRow {
   };
 }
 type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
-type Approval = MemberInventory["ownApprovals"][number];
-type Source = MemberInventory["sources"][number];
 
-function approvalDetail(row: Approval): string {
+function approvalDetail(row: MemberLoan["row"]): string {
   const seats = tLabels("T-444", APPOINTMENT_KINDS),
     purposes = tLabels("T-5220", LOAN_PURPOSES);
   const [, , , , , , , , , , starts, , minutes, record, late] = tList("T-5189");
-  // Un préstamo de evento termina a medianoche: se muestra el último día y no el siguiente.
-  const endsAt = new Date(row.endsAt.getTime() - (row.purpose === "OTHER" ? 0 : 1));
   return lines(
     `${row.scopeLabel} · ${row.requesterName} · ${purposes[row.purpose]}`,
     `${row.eventStartsOn} – ${row.eventEndsOn}`,
     `${starts} · ${formatDateTime(row.startsAt)}`,
-    `${tList("T-5194")[0]} · ${formatDateTime(endsAt)}`,
+    `${tList("T-5194")[0]} · ${formatDateTime(loanEnd(row))}`,
     `${minutes} · ${row.minutes}`,
     row.supportingRecord && `${record} · ${row.supportingRecord}`,
     row.lateReason && `${late} · ${row.lateReason}`,
@@ -92,13 +86,8 @@ function approvalDetail(row: Approval): string {
 }
 
 /** Reservar lo que le queda a un aval aprobado y vigente. */
-async function reserveAction(
-  row: Approval,
-  source: Source | undefined,
-): Promise<MobileAction | undefined> {
-  if (row.status !== "APPROVED" || !source || row.endsAt <= new Date()) return undefined;
-  const remaining = (await remainingLoanLines(row)).filter((l) => l.remaining > 0);
-  if (!remaining.length) return undefined;
+function reserveAction({ row, source, pending }: MemberLoan): MobileAction | undefined {
+  if (!source || !pending.length) return undefined;
   return {
     id: "inventory.reserve",
     label: tList("T-5189")[16],
@@ -108,7 +97,7 @@ async function reserveAction(
       source: source.value,
       startsAt: utcToBogotaInput(row.startsAt),
       endsAt: utcToBogotaInput(row.endsAt),
-      lines: JSON.stringify(remaining.map((l) => ({ itemId: l.itemId, quantity: l.remaining }))),
+      lines: JSON.stringify(pending.map((l) => ({ itemId: l.itemId, quantity: l.remaining }))),
     },
     fields: [
       {
@@ -121,14 +110,14 @@ async function reserveAction(
   };
 }
 
-async function approvalRow(row: Approval, sources: Source[]): Promise<MobileRow> {
-  const source = sources.find((s) => s.value === `${row.sourceKind}:${row.sourceId}`);
+function approvalRow(loan: MemberLoan): MobileRow {
+  const { row } = loan;
   return {
     id: row.id,
     title: row.title,
     meta: boardApprovalLabel(row.status),
     detail: approvalDetail(row),
-    action: await reserveAction(row, source),
+    action: reserveAction(loan),
   };
 }
 
@@ -202,7 +191,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
       ...filledSection(
         "approvals",
         tList("T-5189")[0],
-        await Promise.all(d.ownApprovals.map((row) => approvalRow(row, d.sources))),
+        (await withPendingLines(d)).map(approvalRow),
       ),
       {
         id: "calendar",
@@ -254,10 +243,8 @@ function materialInputs(values: Record<string, string>) {
 function rangePath(v: Record<string, string>) {
   return `${path}?${new URLSearchParams({ desde: v.startsAt ?? "", hasta: v.endsAt ?? "" })}`;
 }
-function refreshReservations() {
-  revalidatePath("/app", "layout");
-  revalidatePath("/admin/inventario", "layout");
-  revalidatePath("/admin/calendario");
+function refreshWithDesk() {
+  refreshReservations();
   revalidatePath("/admin/mesa");
 }
 /** Un comando sobre el material elegido: vuelve a las mismas fechas. */
@@ -272,7 +259,7 @@ function materialCommand(
     path,
     async run(actor, values) {
       await run(actor, materialInputs(values), values);
-      refreshReservations();
+      refreshWithDesk();
       return rangePath(values);
     },
   };
@@ -283,7 +270,7 @@ export const inventoryActions: Record<string, MobileCommand> = {
       reservationId: v.reservationId ?? "",
       reason: v.reason ?? "",
     });
-    refreshReservations();
+    refreshWithDesk();
   }),
   "inventory.reserve": materialCommand(async (actor, material, v) =>
     reserveAs(await actorContext(actor), {

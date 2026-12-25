@@ -1,4 +1,4 @@
-import type { InventoryReservationView } from "./types";
+import { type InventoryReservationView, isLiveReservation } from "./types";
 
 /** El fin de lo que no tiene fecha de regreso: la última que admite `Date`. */
 export const FOREVER = new Date(8640000000000000);
@@ -93,7 +93,7 @@ export function conflictedReservationIds(
   const byUnit = new Map(units.map((row) => [row.id, row]));
   const allocations = lines.flatMap((line) => {
     const reservation = byReservation.get(line.reservationId);
-    return reservation?.status === "CONFIRMED" || reservation?.status === "OUT"
+    return reservation && isLiveReservation(reservation)
       ? [allocationOf(line, reservation, now)]
       : [];
   });

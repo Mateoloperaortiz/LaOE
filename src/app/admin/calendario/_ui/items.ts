@@ -1,7 +1,7 @@
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { type CalendarLayer, daysCovered } from "@/app/admin/_kit/calendar-grid";
 import { listEditionsBetween } from "@/modules/events";
-import { listReservations } from "@/modules/inventory";
+import { isLiveReservation, listReservations } from "@/modules/inventory";
 import { dayKeyFor, listOccasionsBetween } from "@/modules/participation";
 import { type BoardCalendarArea, listBoardEventsBetween } from "@/modules/people";
 import { formatTime } from "@/shared/lib/dates";
@@ -70,12 +70,7 @@ async function editionItems({ from, to, days }: Range) {
 /** Las reservas son de toda la OE: cualquiera ve quién reservó y para qué frente (ADR-150). */
 async function reservationItems(roles: AdminAreaRoles, { from, to, days }: Range) {
   return (await listReservations(roles.actor.personId))
-    .filter(
-      (row) =>
-        (row.status === "CONFIRMED" || row.status === "OUT") &&
-        row.startsAt < to &&
-        row.endsAt > from,
-    )
+    .filter((row) => isLiveReservation(row) && row.startsAt < to && row.endsAt > from)
     .map((row) => ({
       id: row.id,
       layer: "RESERVATION" as const,

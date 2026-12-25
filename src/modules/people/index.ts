@@ -10,7 +10,6 @@ export {
 export { listAlumniByYear } from "./domain/alumni";
 export {
   APPOINTMENT_KINDS,
-  type AppointmentLabelInput,
   appointmentInputSchema,
   appointmentLabel,
   BOARD_APPOINTMENT_KINDS,
@@ -122,6 +121,7 @@ export {
   listCommitteeMembershipsByTerm,
   listCommitteeRoles,
   type MyMembership as MyMembershipView,
+  membershipTitle,
   setCommitteeMemberships,
 } from "./domain/committee-memberships";
 export {

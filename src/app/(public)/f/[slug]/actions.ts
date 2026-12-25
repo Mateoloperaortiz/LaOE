@@ -3,7 +3,13 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { formChecked, formRaw } from "@/app/_lib/form";
-import { answersFromFormData, getPublicForm, HONEYPOT_FIELD, submitFormAs } from "@/modules/forms";
+import {
+  answersFromFormData,
+  getPublicForm,
+  HONEYPOT_FIELD,
+  REJECTION_COPY,
+  submitFormAs,
+} from "@/modules/forms";
 import { getActor, loginUrl } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { clientIp, userAgent } from "@/shared/lib/request";
@@ -11,16 +17,6 @@ import type { SubmitState } from "./state";
 
 // Envío de un formulario propio (ADR-037): la respuesta vuelve a la misma página con los errores
 // por campo o con `?ok=1`; el estado viaja por `useActionState` para conservar lo escrito.
-
-const ERROR_CODES = {
-  CLOSED: "T-860",
-  FULL: "T-861",
-  DUPLICATE: "T-862",
-  RATE_LIMITED: "T-863",
-  CONSENT: "T-858",
-  INVALID: "T-866",
-  POLICY_PENDING: "T-1178",
-} as const;
 
 export async function submitAction(
   previous: SubmitState,
@@ -59,7 +55,7 @@ export async function submitAction(
     const general = Object.keys(errors).length === 0 || result.code === "DUPLICATE";
     return {
       errors: result.code === "DUPLICATE" ? {} : errors,
-      message: general ? t(ERROR_CODES[result.code]) : null,
+      message: general ? t(REJECTION_COPY[result.code]) : null,
       values: { ...identity, ...answers },
     };
   }

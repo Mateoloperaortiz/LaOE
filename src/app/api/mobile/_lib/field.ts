@@ -3,13 +3,13 @@ import { revalidatePath } from "next/cache";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
 import { actorContext } from "@/app/_lib/actor";
+import { loadHostMode } from "@/app/_reads/occasion-console";
 import { getFieldDay, isLate } from "@/app/admin/campo/data";
-import { canRegisterByHand } from "@/app/admin/ocasiones/[id]/manual-check-in";
 import { decideRequestAs, getRequest } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
-import { decideCheckInAs, getOccasion, hostCheckInAs, listCheckIns } from "@/modules/participation";
+import { decideCheckInAs, getOccasion, hostCheckInAs } from "@/modules/participation";
 import { occasionStatusCell } from "@/modules/participation/admin";
-import { getPeopleByIds, searchMembersByName } from "@/modules/people";
+import { getPeopleByIds } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -138,18 +138,11 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
 async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileScreen | null> {
   const occasion = await fieldOccasion(actor, id);
   if (!occasion) return null;
-  const registers = canRegisterByHand(actor, occasion);
-  const [results, recent, pending] = await Promise.all([
-    q && registers ? searchMembersByName(q) : [],
-    listCheckIns(id, ["APPROVED"]),
-    actor.isAdmin ? listCheckIns(id, ["PENDING"]) : [],
-  ]);
-  const latest = recent.slice(0, 10);
-  const people = await getPeopleByIds([...latest, ...pending].map((c) => c.personId));
+  const { canRegister, results, latest, pending, people } = await loadHostMode(actor, occasion, q);
   const nameOf = (c: { personId: string }) => people.get(c.personId)?.fullName.trim() ?? "";
   const [approve, reject] = tList("T-592");
   const sections: MobileSection[] = [];
-  if (q && registers)
+  if (q && canRegister)
     sections.push({
       id: "results",
       rows: rowsOr(
@@ -203,7 +196,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
       kind: "host",
       occasionId: id,
       operatorId: actor.personId,
-      canRegister: registers,
+      canRegister,
       q,
     },
     sections,

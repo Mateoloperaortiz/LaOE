@@ -23,7 +23,7 @@ import {
   inventoryReservationLine,
 } from "../schema";
 import { grantedSource, idInput, lockActors, repeatsDecision } from "./access";
-import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES } from "./types";
+import { INVENTORY_SOURCE_KINDS, LOAN_PURPOSES, type LoanPurpose } from "./types";
 
 const lineSchema = z.object({
   itemId: idInput,
@@ -233,6 +233,11 @@ export async function listLoanApprovals(
     requesterName: people.get(row.requesterId)?.fullName,
     decidedByName: people.get(row.decidedById ?? "")?.fullName,
   }));
+}
+
+/** El fin que se muestra: un préstamo de evento termina a medianoche y se dice su último día. */
+export function loanEnd({ purpose, endsAt }: { purpose: LoanPurpose; endsAt: Date }): Date {
+  return new Date(endsAt.getTime() - (purpose === "OTHER" ? 0 : 1));
 }
 
 async function consumedQuantities(approvalId: string, exec: Executor) {

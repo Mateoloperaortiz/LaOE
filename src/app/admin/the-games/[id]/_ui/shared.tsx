@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { MatchupView, Outcome, TeamRow } from "@/modules/competition";
+import { type MatchupView, type Outcome, outcomeLabel, type TeamRow } from "@/modules/competition";
 import { Cronometro } from "@/modules/competition/components/Cronometro";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
@@ -118,19 +118,6 @@ export function RotationClock({
       className={className}
     />
   );
-}
-
-/** Los tres desenlaces en el orden en que se ofrecen. */
-export const OUTCOME_BUTTON_ORDER = [
-  "A_WIN",
-  "DRAW",
-  "B_WIN",
-] as const satisfies readonly Outcome[];
-
-export function outcomeLabel(matchup: MatchupView, outcome: Outcome): string {
-  if (outcome === "DRAW") return t("T-2847");
-  const winner = outcome === "A_WIN" ? matchup.teamA : matchup.teamB;
-  return t("T-2846", { equipo: winner.name });
 }
 
 /** El mismo desenlace en minúscula, para dentro de una frase. */

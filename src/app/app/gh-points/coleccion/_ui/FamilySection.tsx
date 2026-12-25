@@ -1,10 +1,10 @@
 import type { AchievementRow, CollectionFamily } from "@/modules/participation";
 import { BadgeArt } from "@/modules/participation/components/BadgeArt";
 import { Insignia, Progreso } from "@/shared/brand";
-import { type CopyCode, t, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { badgeCondition } from "../../point-labels";
+import { badgeCondition, familyDescription, familyProgress } from "../../point-labels";
 import { setFeaturedAction } from "../actions";
 
 type FactFamily = CollectionFamily["family"];
@@ -14,13 +14,6 @@ const FAMILY_INDEX: Record<FactFamily, number> = {
   EXPLORADOR: 1,
   RELAMPAGO: 2,
   PALABRA_A_PALABRA: 3,
-};
-
-const FAMILY_DESCRIPTION: Record<FactFamily, CopyCode> = {
-  EN_PARCHE: "T-2474",
-  EXPLORADOR: "T-2476",
-  RELAMPAGO: "T-2478",
-  PALABRA_A_PALABRA: "T-2480",
 };
 
 /** El origen del logro con los textos de T-2576 según `sourceKind`. */
@@ -60,7 +53,7 @@ function LevelStatus({
   if (achievement.revokedAt) {
     return (
       <p className="text-sm text-tinta-suave">
-        {t("T-2488", { motivo: t(FAMILY_DESCRIPTION[family]) })}
+        {t("T-2488", { motivo: familyDescription(family) })}
       </p>
     );
   }
@@ -119,14 +112,13 @@ function LevelPiece({
 /** Una familia con el progreso sobre toda la historia y sus tres niveles. */
 export function FamilySection({ family, back }: { family: CollectionFamily; back: string }) {
   const name = tList("T-2473")[FAMILY_INDEX[family.family]] ?? family.family;
-  const { current, next } = family.progress;
-  const total = next ?? family.levels.at(-1)?.badge.threshold ?? current;
-  const progress = t("T-2483", { n: current, total });
+  const { current } = family.progress;
+  const { total, text: progress } = familyProgress(family);
   return (
     <section className="flex flex-col gap-3">
       <header className="flex flex-col gap-1">
         <h2 className="text-display-md">{name}</h2>
-        <p className="text-sm text-tinta-suave">{t(FAMILY_DESCRIPTION[family.family])}</p>
+        <p className="text-sm text-tinta-suave">{familyDescription(family.family)}</p>
       </header>
       <div className="flex flex-col gap-1">
         <Progreso valor={current} maximo={total} nombre={name} etiqueta={progress} />

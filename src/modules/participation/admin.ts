@@ -174,6 +174,11 @@ export function liveConsoleLabels(): {
   };
 }
 
+/** Lo que vale una ocasión: sus puntos o que no da. */
+export function occasionPointsText({ points }: { points: number }): string {
+  return points > 0 ? t("T-529", { n: points }) : t("T-530");
+}
+
 /** Cómo se nombra una ocasión ante un miembro: asamblea con su tipo, actividad por su categoría. */
 export function occasionKindLabel(row: {
   kind: (typeof OCCASION_KINDS)[number];

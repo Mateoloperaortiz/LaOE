@@ -1,3 +1,4 @@
+import { isLiveReservation } from "@/modules/inventory";
 import { addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 
 // La línea de tiempo del inventario (ADR-191): una fila por material y una columna por día, con
@@ -107,7 +108,7 @@ export function buildTimeline(
   timeZone: string,
   now = new Date(),
 ): TimelineRow[] {
-  const live = reservations.filter((row) => row.status === "CONFIRMED" || row.status === "OUT");
+  const live = reservations.filter(isLiveReservation);
   return items.map((item) => ({
     itemId: item.id,
     itemName: item.name,

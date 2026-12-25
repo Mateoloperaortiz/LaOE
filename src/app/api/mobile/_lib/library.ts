@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { actorContext } from "@/app/_lib/actor";
 import {
+  type ArticleRow,
   DOCUMENT_KINDS,
   type GalleryPhoto,
   getGalleryAlbum,
@@ -10,6 +11,7 @@ import {
   listPublishedDocuments,
   searchArticles,
 } from "@/modules/content";
+import { unitTitle } from "@/modules/content/components/DocumentReader";
 import { recordOnboardingEvidence } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -83,15 +85,8 @@ export async function libraryScreen(url: URL): Promise<MobileScreen> {
   });
   return { title: t("T-389"), subtitle: t("T-130"), sections };
 }
-type Article = NonNullable<
-  Awaited<ReturnType<typeof getPublishedDocumentWithArticles>>
->["articles"][number];
 
-function articleTitle(a: Article): string {
-  return a.unitType === "SECTION" ? a.title : dots(t("T-397", { n: a.number ?? "" }), a.title);
-}
-
-function articleRows(item: Article): MobileRow[] {
+function articleRows(item: ArticleRow): MobileRow[] {
   const rows = item.blocks.flatMap((block, i): MobileRow[] => {
     if (block.type === "text") return [textRow(String(i), block.text)];
     if (block.type === "image")
@@ -118,7 +113,7 @@ export async function documentScreen(
   const { document, articles } = data,
     base = `${documents}/${id}`,
     selected = url.searchParams.get("articulo") ?? url.hash.slice(1);
-  const hrefOf = (a: Article) => `${base}?articulo=${encodeURIComponent(a.articleKey)}`;
+  const hrefOf = (a: ArticleRow) => `${base}?articulo=${encodeURIComponent(a.articleKey)}`;
   const index = articles.findIndex((a) => a.articleKey === selected),
     item = articles[index],
     prev = articles[index - 1],
@@ -126,7 +121,7 @@ export async function documentScreen(
     [back, forward] = tList("T-258");
   if (item)
     return {
-      title: articleTitle(item),
+      title: unitTitle(item),
       subtitle: document.title,
       sections: [
         { id: item.articleKey, rows: articleRows(item) },
@@ -136,7 +131,7 @@ export async function documentScreen(
               link: { href: base, title: t("T-398") },
               rows: articles
                 .slice(Math.max(0, index - 3), index + 4)
-                .map((a) => link(hrefOf(a), articleTitle(a))),
+                .map((a) => link(hrefOf(a), unitTitle(a))),
             }
           : {
               id: "navigate",
@@ -160,7 +155,7 @@ export async function documentScreen(
           articles.map((a) =>
             link(
               hrefOf(a),
-              articleTitle(a),
+              unitTitle(a),
               a.pages.length ? t("T-1280", { paginas: a.pages.join(", ") }) : undefined,
             ),
           ),

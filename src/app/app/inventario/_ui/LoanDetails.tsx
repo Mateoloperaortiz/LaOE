@@ -1,4 +1,4 @@
-import { LOAN_PURPOSES, type listLoanApprovals } from "@/modules/inventory";
+import { LOAN_PURPOSES, type listLoanApprovals, loanEnd } from "@/modules/inventory";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -22,8 +22,7 @@ export function LoanDetails({
       <p>
         {l[10]} · {formatDateTime(row.startsAt)}
         <br />
-        {tList("T-5194")[0]} ·{" "}
-        {formatDateTime(new Date(row.endsAt.getTime() - (row.purpose === "OTHER" ? 0 : 1)))}
+        {tList("T-5194")[0]} · {formatDateTime(loanEnd(row))}
       </p>
       <p className="whitespace-pre-wrap">
         {l[12]} · {row.minutes}

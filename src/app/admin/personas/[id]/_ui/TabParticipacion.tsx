@@ -2,9 +2,9 @@ import { type ExcuseState, listExcuseStates } from "@/modules/crm";
 import {
   type AchievementRow,
   type BadgeRow,
-  BOOSTER_KINDS,
   BOOSTER_STATES,
   type BoosterView,
+  boosterName,
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
   type CheckInRow,
@@ -182,7 +182,6 @@ function Achievements({
   achievements: Array<AchievementRow & { badge: BadgeRow }>;
   boosters: BoosterView[];
 }) {
-  const boosterKinds = tLabels("T-2451", BOOSTER_KINDS);
   const boosterStates = tLabels("T-2455", BOOSTER_STATES);
   return (
     <Bloque titulo={tList("T-2404")[4]}>
@@ -197,7 +196,7 @@ function Achievements({
         ))}
         {boosters.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">{boosterKinds[item.kind] ?? item.kind}</span>
+            <span className="font-semibold">{boosterName(item.kind)}</span>
             <span>{boosterStates[item.state] ?? item.state}</span>
             <span className="text-tinta-suave">
               {t("T-2456", { fecha: formatDateTime(item.expiresAt) })}

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   type ChallengeState,
+  challengePrize,
   EVIDENCE_MAX_BYTES,
   EVIDENCE_MAX_FILES,
   EVIDENCE_MIN_BYTES,
@@ -39,9 +40,7 @@ function Delivery({
     return (
       <section className="flex flex-col gap-2">
         <MomentoExito clave={`reto:${challenge.id}`} />
-        <p className="font-semibold">
-          {t("T-2434", { n: challenge.rewardPoints ?? challenge.basePoints })}
-        </p>
+        <p className="font-semibold">{t("T-2434", { n: challengePrize(challenge) })}</p>
         {participation.reward ? (
           <RewardBreakdown reward={participation.reward} boosterKind={challenge.boosterKind} />
         ) : null}

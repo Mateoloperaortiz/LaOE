@@ -83,7 +83,6 @@ const EXCEPTIONS: Exceptions = {
       ImportDayResult
       ImportPowersResult
       JudgeNudge
-      JudgeStage
       JuryTeamResult
       MarketStatus
       POINTS

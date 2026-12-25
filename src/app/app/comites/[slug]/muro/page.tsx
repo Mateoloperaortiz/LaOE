@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
-import { listCommitteeRecognitions } from "@/modules/crm";
+import { loadCommitteeWall } from "@/app/_reads/committee";
 import { requireActor } from "@/modules/identity";
-import { dayKeyFor, listActiveGoals, listCommitteeApplause } from "@/modules/participation";
-import { listCommitteeMates, listInternalRoster } from "@/modules/people";
 import { MomentoExito } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -25,20 +23,9 @@ export default async function MuroPage({
   const { slug } = await params;
   const search = await searchParams;
   const actor = await requireActor(`/app/comites/${slug}/muro`);
-  const roster = await listInternalRoster(slug);
-  if (!roster?.term) notFound();
-  const { committee, term, members } = roster;
-  if (!members.some((member) => member.personId === actor.personId)) notFound();
-  const [applause, recognitions, goals, mates] = await Promise.all([
-    listCommitteeApplause(committee.id, term.id),
-    // Solo los reconocimientos ya publicados en la cartelera: esos ya son públicos.
-    listCommitteeRecognitions(committee.id, term.id).then((rows) =>
-      rows.filter((row) => row.announcementId !== null),
-    ),
-    listActiveGoals([committee.id], dayKeyFor(new Date())),
-    listCommitteeMates(committee.id, term.id),
-  ]);
-  const committeeGoals = goals.filter((goal) => goal.committeeId === committee.id);
+  const wall = await loadCommitteeWall(actor.personId, slug);
+  if (!wall) notFound();
+  const { committee, applause, recognitions, goals, mates } = wall;
   const [applaud, , , applauseTitle, recognitionsTitle, goalsTitle, noApplause] = tList("T-4972");
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -53,17 +40,13 @@ export default async function MuroPage({
         </h2>
         <DoneNotice>{single(search.aplauso) === "1" ? t("T-259") : null}</DoneNotice>
         <ErrorNotice>{single(search.error)}</ErrorNotice>
-        <ApplauseForm
-          slug={slug}
-          committeeId={committee.id}
-          mates={mates.filter((mate) => mate.id !== actor.personId)}
-        />
+        <ApplauseForm slug={slug} committeeId={committee.id} mates={mates} />
       </section>
 
-      {committeeGoals.length > 0 ? (
+      {goals.length > 0 ? (
         <Section id="muro-metas" title={goalsTitle} gap={3}>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {committeeGoals.map((goal) => (
+            {goals.map((goal) => (
               <li key={goal.id} className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">
                 <GoalProgress goal={goal} />
                 {goal.done ? <MomentoExito clave={`meta:${goal.id}`} tamano="md" /> : null}

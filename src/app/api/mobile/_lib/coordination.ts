@@ -2,7 +2,8 @@ import { createId } from "@paralleldrive/cuid2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { parseDayKey, visibleDays } from "@/app/admin/_kit/calendar-grid";
+import { bookingActions, loadConflicts, loadSpaces, weekStart } from "@/app/_reads/coordination";
+import { parseDayKey } from "@/app/admin/_kit/calendar-grid";
 import { inventoryRange } from "@/app/app/inventario/range";
 import { creativeMentoringFor, leaveCreativeFeedbackAs } from "@/modules/comms";
 import type { Actor } from "@/modules/identity";
@@ -14,21 +15,17 @@ import {
   revokeSpaceAs,
   SPACE_BOOKING_RELEASES,
   setSpaceActiveAs,
-  spaceBookingsFor,
-  spaceCatalogFor,
   withdrawSpaceAs,
 } from "@/modules/inventory";
 import {
   reportConflictAs,
-  reportedConflictsFor,
+  type reportedConflictsFor,
   resolveConflictAs,
-  weeklyScheduleConflicts,
 } from "@/modules/participation";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDateTime, todayKey } from "@/shared/lib/dates";
-import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { commandAt } from "./commands";
 import {
@@ -103,8 +100,8 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
       : [emptySection(empty)],
   };
 }
-type Spaces = Awaited<ReturnType<typeof spaceCatalogFor>>;
-type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
+type Spaces = Awaited<ReturnType<typeof loadSpaces>>;
+type Booking = Spaces["bookings"][number];
 
 const period = (range: { startsAt: Date; endsAt: Date }) =>
   `${formatDateTime(range.startsAt)} – ${formatDateTime(range.endsAt)}`;
@@ -129,8 +126,7 @@ function catalogSection(day: string, spaces: Spaces["spaces"]): MobileSection {
   };
 }
 
-function requestSection(day: string, { spaces, sources }: Spaces): MobileSection[] {
-  const offered = spaces.filter((s) => s.active);
+function requestSection(day: string, { offered, sources }: Spaces): MobileSection[] {
   if (!sources.length || !offered.length) return [];
   const [title, space, logistics, starts, ends, purpose, send] = tList("T-5197");
   return [
@@ -180,14 +176,11 @@ function bookingRow(b: Booking): MobileRow {
   };
 }
 
-/** Lo que la persona puede hacer con una reserva viva: quien la pidió y quien maneja los espacios. */
-function bookingActions(b: Booking, day: string, own: boolean, manager: boolean): MobileRow[] {
-  if (b.release) return [];
+function bookingActionRows(b: Booking, day: string, actor: Actor, manager: boolean): MobileRow[] {
+  const can = bookingActions(b, actor.personId, manager);
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207"),
     [, , , , , , , , , note, approve, reject] = tList("T-5197"),
-    values = { id: b.id, fecha: day },
-    pending = b.status === "PENDING",
-    approved = b.status === "APPROVED";
+    values = { id: b.id, fecha: day };
   const decide = (decision: "APPROVED" | "REJECTED", label: string) => ({
     ...action("space.decide", label, { ...values, decision }, [
       field("note", note, "multiline", false),
@@ -195,24 +188,18 @@ function bookingActions(b: Booking, day: string, own: boolean, manager: boolean)
     id: b.id + decision,
   });
   return [
-    ...(own && pending ? [action("space.withdraw", withdraw, values)] : []),
-    ...(own && approved && b.endsAt > new Date() ? [action("space.cancel", cancel, values)] : []),
-    ...(manager && approved
+    ...(can.withdraw ? [action("space.withdraw", withdraw, values)] : []),
+    ...(can.cancel ? [action("space.cancel", cancel, values)] : []),
+    ...(can.revoke
       ? [action("space.revoke", revoke, values, [field("note", revokeNote, "multiline")])]
       : []),
-    ...(manager && pending ? [decide("APPROVED", approve), decide("REJECTED", reject)] : []),
+    ...(can.decide ? [decide("APPROVED", approve), decide("REJECTED", reject)] : []),
   ];
 }
 
-function spaceSections(
-  actor: Actor,
-  day: string,
-  catalog: Spaces,
-  bookings: Booking[],
-): MobileSection[] {
-  const { sources, spaces, booked } = catalog,
-    manager = !!catalog.manager;
-  if (!manager && !sources.length && !bookings.length) return [];
+function spaceSections(actor: Actor, day: string, loaded: Spaces): MobileSection[] {
+  const { spaces, booked, bookings, manager, empty } = loaded;
+  if (empty) return [];
   const [, , , , , , , title, none] = tList("T-5197");
   return [
     ...(manager ? [catalogSection(day, spaces)] : []),
@@ -224,15 +211,12 @@ function spaceSections(
       tList("T-5202")[0],
       booked.map((s) => textRow(s.id, s.name, period(s))),
     ),
-    ...requestSection(day, catalog),
+    ...requestSection(day, loaded),
     {
       id: "bookings",
       title,
       rows: rowsOr(
-        bookings.flatMap((b) => [
-          bookingRow(b),
-          ...bookingActions(b, day, b.requesterId === actor.personId, manager),
-        ]),
+        bookings.flatMap((b) => [bookingRow(b), ...bookingActionRows(b, day, actor, manager)]),
         none,
       ),
     },
@@ -274,24 +258,14 @@ function conflictRow(r: Conflict, day: string): MobileRow {
 }
 
 export async function coordinationScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const requested = parseDayKey(url.searchParams.get("fecha") ?? undefined) ?? todayKey(),
-    day = visibleDays("semana", requested)[0] ?? requested,
-    id = actor.personId;
-  const [pairs, reported, catalog, bookings] = await Promise.all([
-    weeklyScheduleConflicts(id, day),
-    reportedConflictsFor(id),
-    spaceCatalogFor(
-      id,
-      atHourIn(APP_TIME_ZONE, day, 0),
-      atHourIn(APP_TIME_ZONE, addDays(day, 7), 0),
-    ),
-    spaceBookingsFor(id),
+  const day = weekStart(url.searchParams.get("fecha"));
+  const [{ open, reported }, spaces] = await Promise.all([
+    loadConflicts(actor.personId, day),
+    loadSpaces(actor.personId, day),
   ]);
   const [title, week, weekOf, show, attempts, send, reports, , , , , noPairs, , noReports] =
     tList("T-5195");
-  const seats = tLabels("T-444", APPOINTMENT_KINDS),
-    known = new Set(reported.map((r) => r.pairKey)),
-    open = pairs.filter((p) => !known.has(p.pairKey));
+  const seats = tLabels("T-444", APPOINTMENT_KINDS);
   return {
     title,
     sections: [
@@ -320,7 +294,7 @@ export async function coordinationScreen(actor: Actor, url: URL): Promise<Mobile
           noReports,
         ),
       },
-      ...spaceSections(actor, day, catalog, bookings),
+      ...spaceSections(actor, day, spaces),
     ],
   };
 }

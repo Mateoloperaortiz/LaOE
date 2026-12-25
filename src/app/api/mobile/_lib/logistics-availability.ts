@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
+import { parseGroup } from "@/app/app/disponibilidad/group-param";
 import {
   type AvailabilityGroup,
   closeMeetingPollAs,
@@ -30,11 +31,6 @@ function ownData(own: { slots: number[]; revision: string } | null) {
 function nullIfRejected(error: unknown): null {
   if (error instanceof DomainError) return null;
   throw error;
-}
-function parseGroup(raw: string): GroupRef | null {
-  const [type, id, extra] = raw.split(":");
-  if ((type !== "COMMITTEE" && type !== "WORK_GROUP") || !id || id.length > 100) return null;
-  return extra === undefined ? { type, id } : null;
 }
 
 export async function availabilityScreen(actor: Actor, url: URL) {

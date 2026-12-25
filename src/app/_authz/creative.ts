@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { getMemberAnnouncement } from "@/modules/content";
 import type { Actor } from "@/modules/identity";
 import { listCommitteeIdsForPersonInTerm } from "@/modules/people";
 import { adminAreaRoles } from "./admin-area";
@@ -27,4 +28,13 @@ export async function canReadCreativeBoard(actor: Actor, committeeId: string) {
     access.committees.includes(committeeId) ||
     access.readableCommittees.includes(committeeId)
   );
+}
+
+/** Un anuncio de miembros o de comité; el que lleva una pieza solo lo lee quien puede ver ese tablero. */
+export async function readAnnouncement(actor: Actor | null, id: string) {
+  const row = await getMemberAnnouncement(id);
+  if (!row?.creativeApprovalId) return row;
+  return actor && row.committeeId && (await canReadCreativeBoard(actor, row.committeeId))
+    ? row
+    : null;
 }

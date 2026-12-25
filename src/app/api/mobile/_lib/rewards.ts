@@ -1,36 +1,28 @@
 import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
-import { committeeEntries } from "@/app/app/gh-points/committee-entries";
-import { badgeCondition, pointLevelLabel } from "@/app/app/gh-points/point-labels";
+import { loadPoints } from "@/app/_reads/points";
+import {
+  badgeCondition,
+  familyDescription,
+  familyProgress,
+  pointLevelLabel,
+} from "@/app/app/gh-points/point-labels";
 import { BOARDS, HREFS } from "@/app/app/gh-points/point-routes";
 import type { Actor } from "@/modules/identity";
 import {
   ASSEMBLY_KINDS,
-  assemblyStatusFor,
   attendedRequired,
   BADGE_FAMILIES,
-  balanceFor,
   claimRewardAs,
   collectionFor,
-  getPresenceStreak,
-  levelCutoffsForTerm,
-  levelFor,
-  listEntriesFor,
-  listRewardsFor,
   loadGamificationSettings,
   markSeenAs,
-  nextChallengeForMember,
   POINT_ENTRY_KINDS,
-  peopleBoards,
-  rankCommittees,
   requiredTotal,
   setFeaturedAs,
-  unseenBadgesFor,
 } from "@/modules/participation";
-import { presencePauseText } from "@/modules/participation/components/PresenceStreak";
-import { getMembershipRef, listCommitteesByIds } from "@/modules/people";
-import { requireConfig } from "@/modules/system";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { presenceTexts } from "@/modules/participation/components/PresenceStreak";
+import { listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -61,13 +53,10 @@ import { permanenceScreen, semesterScreen } from "./rewards-semester";
 const [base, challengesPath, boostersPath, collection] = HREFS;
 
 type Loaded<Read extends (...args: never[]) => unknown> = Awaited<ReturnType<Read>>;
-type Committees = Loaded<typeof rankCommittees>;
-type Term = Loaded<typeof listAllTerms>[number];
-type Cutoffs = ReturnType<typeof levelCutoffsForTerm>;
-type Position = Loaded<ReturnType<typeof peopleBoards>["position"]>;
+type Points = NonNullable<Loaded<typeof loadPoints>>;
 type Collection = Loaded<typeof collectionFor>;
 
-function unseenSection(items: Loaded<typeof unseenBadgesFor>): MobileSection[] {
+function unseenSection(items: Collection["unseen"]): MobileSection[] {
   return filledSection(
     "new-badges",
     t("T-2471"),
@@ -85,7 +74,7 @@ function unseenSection(items: Loaded<typeof unseenBadgesFor>): MobileSection[] {
   );
 }
 
-function levelText({ index, remaining }: ReturnType<typeof levelFor>): string {
+function levelText({ index, remaining }: Points["level"]): string {
   return dots(
     t("T-535", { nivel: pointLevelLabel(index) }),
     remaining === null
@@ -94,7 +83,7 @@ function levelText({ index, remaining }: ReturnType<typeof levelFor>): string {
   );
 }
 
-function rewardsSection(rewards: Loaded<typeof listRewardsFor>, balance: number): MobileSection[] {
+function rewardsSection(rewards: Points["rewards"], balance: number): MobileSection[] {
   const [title, claim, claimed, delivered] = tList("T-4978");
   return filledSection(
     "rewards",
@@ -120,37 +109,19 @@ function rewardsSection(rewards: Loaded<typeof listRewardsFor>, balance: number)
   );
 }
 
-const weekStates = {
-  COMPLETED: "T-3443",
-  PENDING: "T-3444",
-  PAUSED: "T-3445",
-  MISSED: "T-3446",
-} as const;
-
-function streakRows(streak: Loaded<typeof getPresenceStreak>): MobileRow[] {
-  if (!streak.recognitionAvailable) return [textRow("empty", t("T-3469"))];
-  if (!streak.launched) return [textRow("empty", t("T-3462"))];
-  const weeks = (n: number) => t(n === 1 ? "T-3456" : "T-3442", { n });
-  const reasons = streak.weekPauseReasons ?? [];
+function streakRows(streak: Points["streak"]): MobileRow[] {
+  const texts = presenceTexts(streak);
+  if (texts.unavailable) return [textRow("empty", texts.unavailable)];
   return [
-    textRow("current", t("T-3411"), weeks(streak.currentStreak)),
-    textRow("best", t("T-3412"), weeks(streak.longestStreak)),
-    textRow(
-      "week",
-      t(weekStates[streak.weekStatus]),
-      streak.weekStatus === "COMPLETED"
-        ? t("T-3447", { n: streak.bonus })
-        : t("T-3448", { n: streak.nextBonus }),
-    ),
-    ...(streak.weekStatus === "PAUSED"
-      ? reasons.map((reason) => textRow(reason, presencePauseText(reason)))
-      : []),
-    ...(streak.weekStatus === "PAUSED" && !reasons.length ? [textRow("pause", t("T-3475"))] : []),
+    textRow("current", t("T-3411"), texts.current),
+    textRow("best", t("T-3412"), texts.longest),
+    textRow("week", texts.week, texts.bonus),
+    ...texts.pause.map(({ id, text }) => textRow(id, text)),
     textRow("how", t("T-3449"), t("T-3450")),
   ];
 }
 
-function entriesSection(entries: Loaded<typeof listEntriesFor>): MobileSection {
+function entriesSection(entries: Points["entries"]): MobileSection {
   const kinds = tLabels("T-085", POINT_ENTRY_KINDS);
   return {
     id: "entries",
@@ -171,7 +142,7 @@ function assembliesSection({
   requirement,
   compliance,
   assemblies,
-}: Loaded<typeof assemblyStatusFor>): MobileSection {
+}: Points["assemblies"]): MobileSection {
   const kinds = tLabels("T-546", ASSEMBLY_KINDS),
     [signed, pending, absent] = tList("T-547");
   return {
@@ -198,20 +169,17 @@ function assembliesSection({
   };
 }
 
-function peopleRanking(people: Loaded<ReturnType<typeof peopleBoards>["rank"]>): MobileRow[] {
-  return people
-    .filter((p) => p.total > 0)
-    .slice(0, 10)
-    .map((p) =>
-      textRow(
-        p.row.personId,
-        `${p.rank}. ${p.row.anonymized ? t("T-223") : p.row.name}`,
-        t("T-3436", { n: p.total }),
-      ),
-    );
+function peopleRanking(people: Points["people"]): MobileRow[] {
+  return people.map((p) =>
+    textRow(
+      p.row.personId,
+      `${p.rank}. ${p.row.anonymized ? t("T-223") : p.row.name}`,
+      t("T-3436", { n: p.total }),
+    ),
+  );
 }
 
-function scoreLines(entry: ReturnType<typeof committeeEntries>[number]): string {
+function scoreLines(entry: Points["committees"][number]): string {
   const [raw, adjustment, score, occasions] = tList("T-2608");
   const members = t("T-3568"),
     attendance = t("T-3569"),
@@ -237,11 +205,8 @@ function scoreLines(entry: ReturnType<typeof committeeEntries>[number]): string 
   return rows.map(([label, value]) => `${label} · ${value ?? t("T-3574")}`).join("\n");
 }
 
-async function committeeRanking(committees: Committees): Promise<MobileRow[]> {
-  if (!committees.length) return [];
-  const current = await listCommitteesByIds(committees.map((v) => v.row.committeeId));
-  const names = new Map(current.map((c) => [c.id, c.name]));
-  return committeeEntries(committees, names).map((entry) => ({
+function committeeRanking(committees: Points["committees"]): MobileRow[] {
+  return committees.map((entry) => ({
     id: entry.id,
     title: `${entry.rank}. ${entry.name}`,
     meta: entry.score,
@@ -249,15 +214,10 @@ async function committeeRanking(committees: Committees): Promise<MobileRow[]> {
   }));
 }
 
-function balanceSection(
-  term: Term,
-  balance: number,
-  position: Position | null,
-  cutoffs: Cutoffs,
-): MobileSection {
+function balanceSection({ term, balance, position, level }: Points): MobileSection {
   const standing = term.pointsClosedAt
     ? t("T-549", { fecha: formatDate(term.pointsClosedAt) })
-    : levelText(levelFor(balance, cutoffs));
+    : levelText(level);
   return {
     id: "balance",
     style: "feature",
@@ -271,52 +231,30 @@ function balanceSection(
   };
 }
 
-async function points(actor: Actor, url: URL, enabled: boolean): Promise<MobileScreen> {
-  const id = actor.personId;
-  const [terms, current, member, config] = await Promise.all([
-    listAllTerms(),
-    getCurrentTerm(),
-    getMembershipRef(id),
-    requireConfig("points.levels"),
-  ]);
-  const term = terms.find((item) => item.id === url.searchParams.get("semestre")) ?? current;
-  if (!term)
+async function points(actor: Actor, url: URL): Promise<MobileScreen> {
+  const board = url.searchParams.get("tablero");
+  const loaded = await loadPoints(actor.personId, url.searchParams.get("semestre"), board);
+  if (!loaded)
     return {
       title: t("T-080"),
       sections: [
         { id: "empty", rows: [textRow("empty", t("T-548")), link("/app/juegos", t("T-2625"))] },
       ],
     };
-  const board = url.searchParams.get("tablero");
-  const ranks = peopleBoards(term.id);
-  const [balance, entries, position, assembly, streak, rewards, next, unseen, people, committees] =
-    await Promise.all([
-      balanceFor(id, term.id),
-      listEntriesFor(id, term.id),
-      member ? ranks.position(id, member.firstTermId) : null,
-      assemblyStatusFor(id, term),
-      getPresenceStreak(id, term.id),
-      listRewardsFor(id, term.id),
-      enabled && member ? nextChallengeForMember(id, term.id) : null,
-      enabled ? unseenBadgesFor(id) : [],
-      board === "comites" ? [] : ranks.rank(board === "veteranos" ? "VETERAN" : "NEW"),
-      board === "comites" ? rankCommittees(term.id) : [],
-    ]);
-  const cutoffs = levelCutoffsForTerm(term, config),
-    boards = tLabels("T-083", BOARDS);
-  const ranking = board === "comites" ? await committeeRanking(committees) : peopleRanking(people);
+  const { terms, term, cutoffs, nextChallenge } = loaded;
+  const boards = tLabels("T-083", BOARDS);
   return {
     title: t("T-080"),
     eyebrow: term.code,
     sections: [
-      ...unseenSection(unseen),
-      balanceSection(term, balance, position, cutoffs),
+      ...unseenSection(loaded.unseen),
+      balanceSection(loaded),
       ...termsSection(
         "semester",
         terms,
         ({ id }) => `${base}?semestre=${id}&tablero=${board ?? "nuevos"}`,
       ),
-      ...rewardsSection(rewards, balance),
+      ...rewardsSection(loaded.rewards, loaded.balance),
       {
         id: "levels",
         title: t("T-3435"),
@@ -324,13 +262,13 @@ async function points(actor: Actor, url: URL, enabled: boolean): Promise<MobileS
           textRow(String(i), pointLevelLabel(i), t("T-3436", { n: limit })),
         ),
       },
-      { id: "streak", title: t("T-3440"), rows: streakRows(streak) },
-      ...(enabled && member
+      { id: "streak", title: t("T-3440"), rows: streakRows(loaded.streak) },
+      ...(loaded.showNextChallenge
         ? [
             {
               id: "next",
               title: t("T-2445"),
-              rows: [next ? challengeRow(next) : textRow("empty", t("T-2447"))],
+              rows: [nextChallenge ? challengeRow(nextChallenge) : textRow("empty", t("T-2447"))],
             },
           ]
         : []),
@@ -342,24 +280,23 @@ async function points(actor: Actor, url: URL, enabled: boolean): Promise<MobileS
           link("/app/juegos/wordle", t("T-1257")),
         ],
       },
-      entriesSection(entries),
-      assembliesSection(assembly),
+      entriesSection(loaded.entries),
+      assembliesSection(loaded.assemblies),
       {
         id: "boards",
         title: t("T-539"),
         rows: BOARDS.map((key) => link(`${base}?semestre=${term.id}&tablero=${key}`, boards[key])),
       },
-      { id: "ranking", rows: rowsOr(ranking, t("T-542")) },
+      {
+        id: "ranking",
+        rows: rowsOr(
+          [...committeeRanking(loaded.committees), ...peopleRanking(loaded.people)],
+          t("T-542"),
+        ),
+      },
     ],
   };
 }
-
-const familyDescriptions = {
-  EN_PARCHE: "T-2474",
-  EXPLORADOR: "T-2476",
-  RELAMPAGO: "T-2478",
-  PALABRA_A_PALABRA: "T-2480",
-} as const;
 
 function levelDetail(
   family: Collection["families"][number]["family"],
@@ -368,7 +305,7 @@ function levelDetail(
   if (!achievement) return t("T-2484", { condición: badgeCondition(family, badge.level) });
   if (achievement.revokedAt)
     return t("T-2488", {
-      motivo: achievement.revokeReason ?? t(familyDescriptions[family]),
+      motivo: achievement.revokeReason ?? familyDescription(family),
     });
   return t("T-2485", { fecha: formatDate(achievement.unlockedAt), origen: origin });
 }
@@ -399,18 +336,13 @@ async function badges(actor: Actor, url: URL): Promise<MobileScreen> {
           .map((term) => link(`${collection}?semestre=${term.id}`, term.code)),
       ],
     });
-  for (const { family, levels, progress } of data.families)
+  for (const item of data.families) {
+    const { family, levels } = item;
     sections.push({
       id: family,
       title: names[family],
       rows: [
-        textRow(
-          "progress",
-          t("T-2483", {
-            n: progress.current,
-            total: progress.next ?? levels.at(-1)?.badge.threshold ?? progress.current,
-          }),
-        ),
+        textRow("progress", familyProgress(item).text),
         ...levels.map((level) => {
           const { badge, achievement } = level;
           const live = achievement && !achievement.revokedAt ? achievement : null;
@@ -425,6 +357,7 @@ async function badges(actor: Actor, url: URL): Promise<MobileScreen> {
         }),
       ],
     });
+  }
   if (data.specials.length)
     sections.push({
       id: "special",
@@ -476,7 +409,7 @@ export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<Mobi
   if (!HREFS.some((path) => path === url.pathname) && !detail) return null;
   const enabled = (await loadGamificationSettings()).enabled;
   let screen: MobileScreen | null = null;
-  if (url.pathname === base || !enabled) screen = await points(actor, url, enabled);
+  if (url.pathname === base || !enabled) screen = await points(actor, url);
   else if (url.pathname === challengesPath) screen = await challengeList(actor, url);
   else if (url.pathname === boostersPath) screen = await boosterScreen(actor);
   else if (url.pathname === collection) screen = await badges(actor, url);

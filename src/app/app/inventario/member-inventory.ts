@@ -3,6 +3,7 @@ import { listEventApprovals } from "@/modules/finance";
 import {
   getAvailability,
   type getInventoryContext,
+  isLiveReservation,
   listLoanApprovals,
   listReservations,
   remainingLoanLines,
@@ -66,14 +67,14 @@ export async function getMemberInventory(
   ]);
   const sources = await loanSources(personId, context.sources);
   const ownApprovals = await listLoanApprovals({ requesterId: personId });
-  const live = (row: Reservation) => row.status === "CONFIRMED" || row.status === "OUT";
   const inRange = range
     ? reservations.filter(
-        (row) => live(row) && row.startsAt < range.end && row.endsAt > range.start,
+        (row) => isLiveReservation(row) && row.startsAt < range.end && row.endsAt > range.start,
       )
     : [];
   const mine = reservations.filter(
-    (row) => live(row) && (row.requesterId === personId || row.collectorId === personId),
+    (row) =>
+      isLiveReservation(row) && (row.requesterId === personId || row.collectorId === personId),
   );
   return {
     startsAt,

@@ -1,5 +1,5 @@
 import type { CollectionFamily } from "@/modules/participation";
-import { type CopyCode, tList } from "@/shared/copy";
+import { type CopyCode, t, tList } from "@/shared/copy";
 
 type FactFamily = CollectionFamily["family"];
 const FAMILY_CONDITIONS: Record<FactFamily, CopyCode> = {
@@ -8,6 +8,21 @@ const FAMILY_CONDITIONS: Record<FactFamily, CopyCode> = {
   RELAMPAGO: "T-2479",
   PALABRA_A_PALABRA: "T-2481",
 };
+
+const FAMILY_DESCRIPTIONS: Record<FactFamily, CopyCode> = {
+  EN_PARCHE: "T-2474",
+  EXPLORADOR: "T-2476",
+  RELAMPAGO: "T-2478",
+  PALABRA_A_PALABRA: "T-2480",
+};
+
+export const familyDescription = (family: FactFamily) => t(FAMILY_DESCRIPTIONS[family]);
+
+/** Cuánto va una familia hacia el nivel que sigue o, si ya los tiene todos, el último. */
+export function familyProgress({ progress: { current, next }, levels }: CollectionFamily) {
+  const total = next ?? levels.at(-1)?.badge.threshold ?? current;
+  return { total, text: t("T-2483", { n: current, total }) };
+}
 
 export function pointLevelLabel(index: number) {
   return tList("T-082")[index] ?? "";

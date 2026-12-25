@@ -1,15 +1,13 @@
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { listCommitteeRecognitions } from "@/modules/crm";
+import { findOwnWall, loadCommitteeWall } from "@/app/_reads/committee";
 import type { Actor } from "@/modules/identity";
 import {
   COLLECTIVE_GOAL_METRICS,
-  dayKeyFor,
   deleteApplauseAs,
   giveApplauseAs,
-  listActiveGoals,
-  listCommitteeApplause,
+  type listActiveGoals,
 } from "@/modules/participation";
-import { isCommitteeSlug, listCommitteeMates, listInternalRoster } from "@/modules/people";
+import { isCommitteeSlug } from "@/modules/people";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -33,27 +31,14 @@ export function goalDetail(goal: Awaited<ReturnType<typeof listActiveGoals>>[num
     goal.done && tList("T-4975")[1],
   );
 }
-async function committeeFor(actor: Actor, slug: string) {
-  if (!isCommitteeSlug(slug)) return null;
-  const roster = await listInternalRoster(slug);
-  if (!roster?.term || !roster.members.some((member) => member.personId === actor.personId))
-    return null;
-  return { committee: roster.committee, term: roster.term };
-}
 
 export async function wallScreen(actor: Actor, slug: string): Promise<MobileScreen | null> {
-  const roster = await committeeFor(actor, slug);
-  if (!roster) return null;
-  const { committee, term } = roster;
-  const [mates, applause, recognitions, goals] = await Promise.all([
-    listCommitteeMates(committee.id, term.id),
-    listCommitteeApplause(committee.id, term.id),
-    listCommitteeRecognitions(committee.id, term.id),
-    listActiveGoals([committee.id], dayKeyFor(new Date())),
-  ]);
+  const wall = await loadCommitteeWall(actor.personId, slug);
+  if (!wall) return null;
+  const { committee, mates, applause, recognitions, goals } = wall;
   const [give, who, message, received, awards, targets, empty, remove] = tList("T-4972");
   const sections: MobileSection[] = [];
-  const options = namedOptions(mates.filter((mate) => mate.id !== actor.personId));
+  const options = namedOptions(mates);
   if (options.length)
     sections.push({
       id: "give",
@@ -69,12 +54,11 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
         }),
       ],
     });
-  const ownGoals = goals.filter((goal) => goal.committeeId === committee.id);
   sections.push(
     ...filledSection(
       "goals",
       targets,
-      ownGoals.map((goal) => textRow(goal.id, goal.title, goalDetail(goal))),
+      goals.map((goal) => textRow(goal.id, goal.title, goalDetail(goal))),
     ),
   );
   sections.push({
@@ -94,12 +78,11 @@ export async function wallScreen(actor: Actor, slug: string): Promise<MobileScre
       empty,
     ),
   });
-  const published = recognitions.filter((item) => item.announcementId !== null);
   sections.push(
     ...filledSection(
       "awards",
       awards,
-      published.map((item) => textRow(item.id, item.title, item.award ?? undefined)),
+      recognitions.map((item) => textRow(item.id, item.title, item.award ?? undefined)),
     ),
   );
   return { title: t("T-4967", { comité: committee.name }), sections };
@@ -113,9 +96,9 @@ function wallCommand(
     path,
     async run(actor, values) {
       const slug = values.slug ?? "";
-      const roster = await committeeFor(actor, slug);
-      if (!roster) throw denied();
-      await run(await actorContext(actor), roster.committee.id, values);
+      const wall = isCommitteeSlug(slug) && (await findOwnWall(actor.personId, slug));
+      if (!wall) throw denied();
+      await run(await actorContext(actor), wall.committee.id, values);
       return `${path}/${slug}/muro`;
     },
   };

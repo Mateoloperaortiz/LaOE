@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/modules/identity";
-import { listDirectory, listInternalCommittees } from "@/modules/people";
+import { appointmentLabel, listDirectory, listInternalCommittees } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { cargoEnComite, cargoEtiqueta, PersonaTarjeta } from "../_ui/PersonaTarjeta";
+import { cargoEnComite, PersonaTarjeta } from "../_ui/PersonaTarjeta";
 import { Vacio } from "../_ui/Vacio";
 import { DirectoryFilter } from "./_ui/DirectoryFilter";
 import { loadCardDetails } from "./_ui/load-card-details";
@@ -65,7 +65,7 @@ export default async function PersonasPage({ searchParams }: PageProps<"/app/per
                 fotoId={entry.photoAssetId}
                 estado={entry.status}
                 comites={entry.committees.map((item) => cargoEnComite(item, item.name))}
-                cargos={entry.appointments.map(cargoEtiqueta)}
+                cargos={entry.appointments.map(appointmentLabel)}
                 {...detailsOf(entry.personId)}
               />
             </li>

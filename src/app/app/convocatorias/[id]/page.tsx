@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { loadCall } from "@/app/_reads/calls";
 import { getCall } from "@/modules/crm";
-import { getFormView } from "@/modules/forms";
 import { FormFields } from "@/modules/forms/components/FormFields";
 import { requireActor } from "@/modules/identity";
-import { listGroupRefs } from "@/modules/permanence";
-import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { BarraTitulo } from "@/shared/brand";
 import { t } from "@/shared/copy";
@@ -34,18 +32,13 @@ export default async function ConvocatoriaPage({
 }: PageProps<"/app/convocatorias/[id]">) {
   const { id } = await params;
   const actor = await requireActor(`/app/convocatorias/${id}`);
-  const call = isRecordId(id) ? await getCall(id) : null;
-  if (!call) {
+  const loaded = await loadCall(id);
+  if (!loaded) {
     notFound();
   }
+  const { call, group, form, policyBlocked } = loaded;
   const search: SearchParams = await searchParams;
   const error = single(search.error);
-  const [groups, form, policy] = await Promise.all([
-    listGroupRefs([call.groupId]),
-    call.formId ? getFormView(call.formId) : null,
-    getPrivacyPolicyState(),
-  ]);
-  const policyBlocked = form?.consentRequired === true && !policy.ready;
   const terms = callTerms(call);
   return (
     <div className="flex flex-col gap-8">
@@ -53,7 +46,7 @@ export default async function ConvocatoriaPage({
         <BarraTitulo nivel="h1" color="amarillo" className="self-start">
           {call.title}
         </BarraTitulo>
-        <p className="text-tinta-suave">{groups.get(call.groupId)?.name ?? ""}</p>
+        <p className="text-tinta-suave">{group}</p>
         <p className="text-sm">
           {terms.places}
           {" · "}

@@ -1,20 +1,18 @@
-import { canReadCreativeBoard } from "@/app/_authz/creative";
-import { cargoEnComite, cargoEtiqueta, estadoEtiqueta } from "@/app/app/_ui/PersonaTarjeta";
-import { recognitionBadges } from "@/app/app/_ui/recognition-badges";
-import { excerpt, listCommitteeAnnouncements } from "@/modules/content";
-import { listInstitutionalDirectory, listRecognitionsByPeople } from "@/modules/crm";
+import { loadCommittee } from "@/app/_reads/committee";
+import { cargoEnComite, estadoEtiqueta } from "@/app/app/_ui/PersonaTarjeta";
+import { loadCardDetails } from "@/app/app/personas/_ui/load-card-details";
+import { excerpt } from "@/modules/content";
+import { listInstitutionalDirectory } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
-import { listFeaturedBadgesFor, loadGamificationSettings } from "@/modules/participation";
 import {
+  appointmentLabel,
   boardApprovalLabel,
   getMyMembership,
   listDirectory,
   listInternalCommittees,
-  listInternalRoster,
   myCandidacies,
   requestCandidacyAs,
 } from "@/modules/people";
-import { listTeamParticipations } from "@/modules/permanence";
 import { codedOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { stripAccents } from "@/shared/lib/accents";
@@ -106,38 +104,36 @@ export async function institutionScreen(url: URL): Promise<MobileScreen> {
 type Directory = Awaited<ReturnType<typeof listDirectory>>;
 type InternalCommittees = Awaited<ReturnType<typeof listInternalCommittees>>;
 
-async function personRows({ rows, term }: Directory, showsBadges: boolean): Promise<MobileRow[]> {
-  const ids = rows.map((p) => p.personId);
-  const [teams, recognitions, badges] = await Promise.all([
-    term ? listTeamParticipations(ids, term.id) : null,
-    term ? listRecognitionsByPeople(ids, term.id) : null,
-    showsBadges ? listFeaturedBadgesFor(ids) : null,
-  ]);
-  return rows.map((p) => ({
-    id: p.personId,
-    title: p.fullName,
-    meta: estadoEtiqueta(p.status),
-    ...avatar(p.photoAssetId),
-    detail: [
-      ...p.committees.map((c) => cargoEnComite(c, c.name)),
-      ...p.appointments.map(cargoEtiqueta),
-      ...(teams?.get(p.personId) ?? []).map((r) => r.label),
-      ...recognitionBadges(recognitions?.get(p.personId)),
-      ...(badges?.get(p.personId) ?? []).map(
-        (b) => `${b.name} · ${t("T-2482", { nivel: b.level })}`,
-      ),
-    ].join("\n"),
-  }));
+async function personRows({ rows, term }: Directory): Promise<MobileRow[]> {
+  const detailsOf = await loadCardDetails(
+    rows.map((p) => p.personId),
+    term?.id ?? null,
+  );
+  return rows.map((p) => {
+    const { equipos, insignias, destacadas } = detailsOf(p.personId);
+    return {
+      id: p.personId,
+      title: p.fullName,
+      meta: estadoEtiqueta(p.status),
+      ...avatar(p.photoAssetId),
+      detail: [
+        ...p.committees.map((c) => cargoEnComite(c, c.name)),
+        ...p.appointments.map(appointmentLabel),
+        ...equipos,
+        ...insignias,
+        ...destacadas,
+      ].join("\n"),
+    };
+  });
 }
 export async function peopleScreen(url: URL): Promise<MobileScreen> {
   const q = url.searchParams.get("q")?.trim() ?? "",
     committeeId = url.searchParams.get("comite") ?? "";
   const raw = Number(url.searchParams.get("pagina") ?? "1"),
     page = Number.isSafeInteger(raw) && raw > 0 && raw < 90000000 ? raw : 1;
-  const [directory, committees, games] = await Promise.all([
+  const [directory, committees] = await Promise.all([
     listDirectory({ q, committeeId: committeeId || null, page, pageSize: 24 }),
     listInternalCommittees(),
-    loadGamificationSettings(),
   ]);
   const values = { q, comite: committeeId },
     pages = Math.max(1, Math.ceil(directory.total / 24));
@@ -153,7 +149,7 @@ export async function peopleScreen(url: URL): Promise<MobileScreen> {
     ]),
   ];
   const noMatches = q || committeeId ? "T-371" : "T-1679";
-  const rows = await personRows(directory, games.enabled);
+  const rows = await personRows(directory);
   sections.push({
     id: "people",
     title: t("T-1678", { n: directory.total }),
@@ -249,18 +245,9 @@ export async function committeesScreen(actor: Actor, url: URL): Promise<MobileSc
   return { title: t("T-309"), subtitle: t("T-073"), sections };
 }
 export async function committeeScreen(actor: Actor, slug: string): Promise<MobileScreen | null> {
-  const roster = await listInternalRoster(slug);
-  if (!roster) return null;
-  const { committee, term, members } = roster;
-  const [announcements, recognitions] = await Promise.all([
-    listCommitteeAnnouncements(committee.id, 6, await canReadCreativeBoard(actor, committee.id)),
-    term
-      ? listRecognitionsByPeople(
-          members.map((p) => p.personId),
-          term.id,
-        )
-      : null,
-  ]);
+  const loaded = await loadCommittee(actor, slug);
+  if (!loaded) return null;
+  const { committee, term, members, announcements, badgesOf, wall } = loaded;
   const sections: MobileSection[] = [
     {
       id: "committee",
@@ -273,7 +260,7 @@ export async function committeeScreen(actor: Actor, slug: string): Promise<Mobil
           markdown: committee.presentation || t("T-310"),
         },
         ...(committee.contactUrl ? [link(committee.contactUrl, t("T-024"))] : []),
-        ...(term && members.some((m) => m.personId === actor.personId)
+        ...(wall
           ? [link(`${committeesPath}/${slug}/muro`, t("T-4967", { comité: committee.name }))]
           : []),
       ],
@@ -299,10 +286,7 @@ export async function committeeScreen(actor: Actor, slug: string): Promise<Mobil
         title: p.fullName,
         ...avatar(p.photoAssetId),
         meta: estadoEtiqueta(p.status),
-        detail: [
-          cargoEnComite(p, committee.name),
-          ...recognitionBadges(recognitions?.get(p.personId)),
-        ].join(" · "),
+        detail: [cargoEnComite(p, committee.name), ...badgesOf(p.personId)].join(" · "),
       })),
       t("T-384"),
     ),

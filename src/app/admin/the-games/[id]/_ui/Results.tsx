@@ -1,11 +1,14 @@
-import type { MatchupView, RotationView } from "@/modules/competition";
+import {
+  type MatchupView,
+  OUTCOME_BUTTON_ORDER,
+  outcomeLabel,
+  type RotationView,
+} from "@/modules/competition";
 import { t, tList } from "@/shared/copy";
 import {
   formatPoints,
   OperationForm,
-  OUTCOME_BUTTON_ORDER,
   outcomeInline,
-  outcomeLabel,
   type PanelContext,
   RotationClock,
   Section,

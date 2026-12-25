@@ -38,6 +38,7 @@ export {
   getSubmissionsByIds,
   listSubmissions,
   listSubmissionsByPerson,
+  REJECTION_COPY,
   type SubmissionListRow,
   submitFormAs,
 } from "./domain/submissions";

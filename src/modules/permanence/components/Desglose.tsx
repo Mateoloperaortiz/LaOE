@@ -7,11 +7,11 @@ import {
   type MandatoryView,
   mandatoryCounts,
   type PersonPermanence,
-  WORK_GROUP_KINDS,
 } from "@/modules/permanence";
 import { Insignia, Progreso } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
+import { groupTexts, progressText, stateText } from "./criterion-text";
 import { hasProjection } from "./projection";
 
 // Desglose de permanencia compartido por /app/permanencia y la pestaña Permanencia de la Persona 360.
@@ -54,53 +54,14 @@ export function ProjectionPending({
 }
 
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
-const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
 const MEMBER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
 const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
-
-function stateText(item: CommitteeResult, committee: string, closed: boolean): string {
-  const values = { n: Math.round(item.remaining), umbral: item.threshold, comité: committee };
-  if (closed) {
-    if (item.finalState === "CUMPLE") return t("T-117", values);
-    return item.finalState === "PRUEBA" ? t("T-118", values) : t("T-119", values);
-  }
-  if (item.total >= item.threshold) return t("T-681", values);
-  if (item.state === "EN_CAMINO") return t("T-114", values);
-  return item.state === "EN_RIESGO" ? t("T-115", values) : t("T-116", values);
-}
-
-type DetailOf<T extends CriterionResult["detail"]["type"]> = Extract<
-  CriterionResult["detail"],
-  { type: T }
->;
-
-function CheckInDetail({
-  detail,
-  closed,
-}: {
-  detail: DetailOf<"CHECKIN_COUNT" | "CHECKIN_THRESHOLD">;
-  closed: boolean;
-}) {
-  const { attended, upcoming } = detail;
-  const next = upcoming[0];
-  const pending = detail.opportunities ?? upcoming.length;
-  return (
-    <p>
-      {detail.type === "CHECKIN_THRESHOLD"
-        ? `${t("T-686", { n: attended, minimo: detail.minCount })} `
-        : ""}
-      {!closed && pending > 0 && next
-        ? t("T-684", { n: attended, m: pending, fecha: formatDate(new Date(next.startsAt)) })
-        : t("T-685", { n: attended })}
-    </p>
-  );
-}
 
 function CompositeDetail({
   detail,
   personNames,
 }: {
-  detail: DetailOf<"COMPOSITE">;
+  detail: Extract<CriterionResult["detail"], { type: "COMPOSITE" }>;
   personNames: Names;
 }) {
   return (
@@ -140,58 +101,41 @@ function CriterionDetailText({
   personNames: Names;
   closed: boolean;
 }) {
-  const { detail, weight: peso } = criterion;
+  const { detail, weight } = criterion;
   switch (detail.type) {
-    case "CHECKIN_COUNT":
-    case "CHECKIN_THRESHOLD":
-      return <CheckInDetail detail={detail} closed={closed} />;
-    case "CHECKIN_RATE": {
-      const { attended, held, rate, future } = detail;
-      return <p>{t("T-687", { n: attended, m: held, tasa: Math.round(rate * 100), k: future })}</p>;
-    }
     case "GROUP_EVALUATED":
       return <GroupsDetail groups={detail.groups} personNames={personNames} />;
     case "COMPOSITE":
       return <CompositeDetail detail={detail} personNames={personNames} />;
+    case "CHECKIN_THRESHOLD":
+      return (
+        <p>
+          {`${t("T-686", { n: detail.attended, minimo: detail.minCount })} `}
+          {progressText(detail, weight, closed)}
+        </p>
+      );
     case "LEADER_SCORE":
       return (
         <div className="flex flex-col gap-1">
-          <p>{detail.value === null ? t("T-691") : t("T-690", { valor: detail.value, peso })}</p>
+          <p>{progressText(detail, weight, closed)}</p>
           {detail.note ? <p className="text-tinta-suave italic">{detail.note}</p> : null}
         </div>
       );
-    case "MANUAL":
-      return (
-        <p>
-          {detail.credited === null ? t("T-693") : t("T-692", { valor: detail.credited, peso })}
-        </p>
-      );
+    default:
+      return <p>{progressText(detail, weight, closed)}</p>;
   }
 }
 
 function GroupLine({ group, personNames }: { group: GroupStanding; personNames: Names }) {
-  const { equivalentKind } = group;
-  const evaluators = group.evaluatorIds.map((id) => personNames.get(id)).filter(Boolean);
+  const [standing, ...notes] = groupTexts(group, personNames);
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <span>
-        {t("T-689", {
-          grupo: group.name,
-          evaluacion: tLabels("T-750", EVALUATIONS)[group.evaluation] ?? "",
-        })}
-      </span>
-      {equivalentKind ? (
-        <span className="text-sm text-tinta-suave">
-          {t("T-2617", {
-            tipo: tLabels("T-725", WORK_GROUP_KINDS)[equivalentKind] ?? equivalentKind,
-          })}
+      <span>{standing}</span>
+      {notes.map((note) => (
+        <span key={note} className="text-sm text-tinta-suave">
+          {note}
         </span>
-      ) : null}
-      {group.evaluation === "PENDING" ? (
-        <span className="text-sm text-tinta-suave">
-          {t("T-123", { evaluador: evaluators.join(", ") || "GH" })}
-        </span>
-      ) : null}
+      ))}
     </span>
   );
 }

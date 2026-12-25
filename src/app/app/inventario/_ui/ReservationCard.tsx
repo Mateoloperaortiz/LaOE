@@ -1,4 +1,4 @@
-import { ReservationBadge } from "@/app/admin/inventario/_ui/estado";
+import { outstandingText, ReservationBadge } from "@/app/admin/inventario/_ui/estado";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { cancelReservationAction } from "../actions";
@@ -24,9 +24,7 @@ export function ReservationCard({ row, own }: { row: Reservation; own: boolean }
         {row.lines.map((line) => (
           <li key={line.id}>
             {line.quantity} × {line.itemName}
-            {row.status === "OUT" && line.outstanding > 0
-              ? ` · ${t("T-4377")}: ${line.outstanding}`
-              : ""}
+            {outstandingText(row, line)}
           </li>
         ))}
       </ul>

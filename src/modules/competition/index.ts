@@ -30,9 +30,9 @@ export {
   type HubState,
   hubStateSchema,
 } from "./domain/hub-pure";
-export { type JudgeStage, judgeStage } from "./domain/judge-pure";
+export { matchupStage } from "./domain/judge-pure";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
-export { dayName, powerName } from "./domain/labels";
+export { dayName, OUTCOME_BUTTON_ORDER, outcomeLabel, powerName } from "./domain/labels";
 export type { PlaceBetResult } from "./domain/markets";
 export type { RotationMatchupsResult } from "./domain/play";
 export type { ImportPowersResult } from "./domain/powers";

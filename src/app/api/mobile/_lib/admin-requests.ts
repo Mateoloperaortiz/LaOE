@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
+import { approvalEffect } from "@/app/admin/solicitudes/_ui/approval-effect";
 import {
   decideRequestAs,
   getRequest,
@@ -41,18 +42,6 @@ async function selectedRequest(id: string | null, task: string | null) {
   return task && isRecordId(task) ? getRequestByTask(task) : null;
 }
 
-/** Qué va a pasar si se aprueba. */
-function effectText(r: AdminRequest, nextTerm: string | null): string {
-  const name = r.personName;
-  if (r.kind === "LEAVE") return t("T-1004", { nombre: name });
-  if (r.kind === "RESIGNATION") return t("T-1005", { nombre: name });
-  if (r.kind === "EXCUSE") return t("T-2217", { nombre: name, detalle: r.detail });
-  const [leaving = "", joining = ""] = r.detail
-    .split(" · ")
-    .map((part) => part.replace(/^[^:]*:\s*/, ""));
-  return t("T-1006", { nombre: name, término: nextTerm ?? "", deja: leaving, entra: joining });
-}
-
 function decisionRows(
   r: AdminRequest,
   nextTerm: string | null,
@@ -72,7 +61,7 @@ function decisionRows(
       fields,
     });
   return [
-    textRow("effect", effectText(r, nextTerm)),
+    textRow("effect", approvalEffect(r, nextTerm)),
     ...(r.kind === "TRANSFER" && nextTerm
       ? [textRow("term", t("T-1014", { término: nextTerm }))]
       : []),

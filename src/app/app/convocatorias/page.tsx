@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { loadCalls } from "@/app/_reads/calls";
 import { BarSection } from "@/app/_ui/BarSection";
 import { CallEntryBadge } from "@/app/_ui/status-badges";
-import { callEntryMessage, getCall, listMyEntries, listOpenCalls } from "@/modules/crm";
+import { callEntryMessage, getCall, type listMyEntries } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
-import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
-import { getCurrentTerm } from "@/modules/terms";
 import { SelloOE } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { Vacio } from "../_ui/Vacio";
@@ -33,19 +32,8 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
   const search = await searchParams;
   const inscrita = single(search.inscrita);
   const convocatoriaId = single(search.convocatoria);
-  const [term, mine, myGroups] = await Promise.all([
-    getCurrentTerm(),
-    listMyEntries(actor.personId),
-    listGroupIdsOf(actor.personId),
-  ]);
-  const open = term ? await listOpenCalls(term.id) : [];
-  const groups = await listGroupRefs([
-    ...open.map((call) => call.groupId),
-    ...mine.map((entry) => entry.groupId),
-  ]);
+  const { open, mine, groupName } = await loadCalls(actor);
   const justApplied = inscrita && convocatoriaId ? await getCall(convocatoriaId) : null;
-  const appliedIds = new Set(mine.map((entry) => entry.callId));
-  const groupName = (id: string) => groups.get(id)?.name ?? "";
   const message = justApplied ? callEntryMessage(inscrita, groupName(justApplied.groupId)) : null;
 
   return (
@@ -71,11 +59,7 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
                 <OpenCall
                   call={call}
                   group={groupName(call.groupId)}
-                  standing={{
-                    onLeave: actor.membershipStatus === "ON_LEAVE",
-                    inGroup: myGroups.includes(call.groupId),
-                    applied: appliedIds.has(call.id),
-                  }}
+                  onLeave={actor.membershipStatus === "ON_LEAVE"}
                 />
               </li>
             ))}
