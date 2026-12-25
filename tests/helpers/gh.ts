@@ -30,7 +30,7 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
   const personId =
     existing?.id ??
     (await seedMember(GH_EMAIL, { firstName: "Vicepresidencia", lastName: "de Gestión Humana" }));
-  const [position] = await getDb()
+  const [current] = await getDb()
     .select({ id: appointment.id })
     .from(appointment)
     .where(
@@ -40,7 +40,7 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
         eq(appointment.kind, "VP_GH"),
       ),
     );
-  if (!position) await seedAppointment(personId, term.id, "VP_GH");
+  if (!current) await seedAppointment(personId, term.id, "VP_GH");
   return { personId, ip: null };
 }
 
@@ -68,8 +68,8 @@ export function putOnProbation(gh: Actor, personId: string, termId: string): Pro
   });
 }
 
-/** Una persona pide que borren sus datos y GH la anonimiza. */
-export async function anonymize(personId: string): Promise<void> {
+/** Una persona pide que borren sus datos y se la anonimiza; firma el sistema si no se dice quién. */
+export async function anonymize(personId: string, by: Actor = SYSTEM_ACTOR): Promise<void> {
   await requestDeletionAs({ personId, ip: null });
-  await anonymizePersonAs(SYSTEM_ACTOR, personId);
+  await anonymizePersonAs(by, personId);
 }

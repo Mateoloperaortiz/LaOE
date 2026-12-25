@@ -18,6 +18,7 @@ import {
 } from "@/modules/people";
 import { membership } from "@/modules/people/schema";
 import { leaveUntilSoon, seedMember } from "../factories";
+import { anonymize } from "../helpers/gh";
 import {
   backendPid,
   deferred,
@@ -219,8 +220,7 @@ describe("el token del calendario se retira con la persona", () => {
     const kept = await getOrCreateCalendarToken(board);
     const onLeave = await getOrCreateCalendarToken(away);
     await endMembershipAs({ personId: board, ip: null }, gone, DEPARTURE);
-    await requestDeletionAs({ personId: erased, ip: null });
-    await anonymizePersonAs({ personId: board, ip: null }, erased);
+    await anonymize(erased, { personId: board, ip: null });
     await changeMembershipStatusAs({ personId: board, ip: null }, away, {
       to: "ON_LEAVE",
       reason: "Intercambio",
