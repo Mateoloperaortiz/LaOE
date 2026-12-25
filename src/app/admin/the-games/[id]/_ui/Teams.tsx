@@ -7,7 +7,7 @@ import {
 } from "@/modules/competition";
 import { ImportSheet } from "@/modules/competition/components/ImportSheet";
 import { TeamCodeCards } from "@/modules/competition/components/TeamCodeCards";
-import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { HeadCells } from "../../../_kit/table";
@@ -213,7 +213,7 @@ function PendingRegistrations({
                 min={1}
                 max={99}
                 required
-                className={`${inputClass} w-24`}
+                className={`${adminFieldClass} w-24`}
                 defaultValue={nextNumber + index}
               />
             </AdminField>
@@ -276,7 +276,7 @@ export function Teams({
         />
         <TextField id="team-name" label={columns[1]} name="name" required maxLength={60} />
         <AdminField id="team-color" label={columns[2]}>
-          <input id="team-color" name="color" type="color" className={`${inputClass} h-11`} />
+          <input id="team-color" name="color" type="color" className={`${adminFieldClass} h-11`} />
         </AdminField>
         <Submit variant="primario">{t("T-2813")}</Submit>
       </OperationForm>

@@ -18,10 +18,7 @@ import {
 import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { loadCarnetData } from "@/modules/wallet/domain/carnet-data";
-import {
-  issueGoogleSaveUrl,
-  setGoogleWalletTransportForTests,
-} from "@/modules/wallet/domain/google";
+import { issueGoogleSaveUrl, resetGoogleWalletForTests } from "@/modules/wallet/domain/google";
 import { listPassesFor, recordPassIssued } from "@/modules/wallet/domain/passes";
 import "@/modules/wallet/jobs";
 import { eventOf } from "@/domain-events/define";
@@ -55,11 +52,11 @@ describe("wallet por outbox y reconciliación diaria", () => {
   beforeEach(async () => {
     original = { ...getEnv() };
     server = new FakeGoogleWallet();
-    setGoogleWalletTransportForTests(server.transport);
+    resetGoogleWalletForTests(server.transport);
     await truncateAll();
   });
   afterEach(() => {
-    setGoogleWalletTransportForTests();
+    resetGoogleWalletForTests();
     Object.assign(getEnv(), original);
     vi.useRealTimers();
   });

@@ -1,6 +1,7 @@
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { decidesAs, holdsPresidency } from "@/app/_authz/seats";
 import { t, tList } from "@/shared/copy";
+import { isUnder } from "@/shared/lib/internal-path";
 import { adminNavGroups } from "./nav";
 
 interface OwnLink {
@@ -91,11 +92,7 @@ export function operationNavigation(roles: AdminAreaRoles) {
             // ADMIN no administra el inventario: es de la VP.
             (item) => item.href !== "/admin/inventario" || roles.managesInventory,
           )
-        : ownLinks.filter((link) =>
-            group.items.some(
-              (item) => link.href === item.href || link.href.startsWith(`${item.href}/`),
-            ),
-          ),
+        : ownLinks.filter((link) => group.items.some((item) => isUnder(link.href, item.href))),
     }))
     .filter((group) => group.items.length > 0);
 }

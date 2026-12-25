@@ -106,7 +106,7 @@ function FieldControl({ field, value, locked, onChange, attributes }: ControlPro
   }
 }
 
-function Field(props: FieldProps) {
+function ResourceField(props: FieldProps) {
   const { field, value, error, editing, onChange } = props;
   const id = useId();
   if (field.type === "multiselect") return <ResourceMultiSelect {...props} />;
@@ -209,7 +209,7 @@ export function ResourceForm({
       ) : null}
       <fieldset disabled={pending} className="flex min-w-0 flex-col gap-5 disabled:opacity-70">
         {fields.map((field) => (
-          <Field
+          <ResourceField
             key={field.name}
             field={field}
             value={values[field.name] ?? ""}

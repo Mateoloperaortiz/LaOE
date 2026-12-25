@@ -2,6 +2,7 @@ import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { operationNavigation } from "@/app/admin/_kit/role-navigation";
 import type { Actor } from "@/modules/identity";
 import { t, tList } from "@/shared/copy";
+import { isUnder } from "@/shared/lib/internal-path";
 import { link, type MobileScreen } from "./model";
 
 /** Las herramientas de escritorio conservan su destino y vuelven a verificar la sesión web. */
@@ -38,7 +39,7 @@ export async function operationScreen(actor: Actor, url: URL): Promise<MobileScr
     return null;
   const candidates = [...shared, ...groups.flatMap((group) => group.items)];
   const target = candidates
-    .filter((item) => url.pathname === item.href || url.pathname.startsWith(`${item.href}/`))
+    .filter((item) => isUnder(url.pathname, item.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
   if (!target) return null;
   return {
