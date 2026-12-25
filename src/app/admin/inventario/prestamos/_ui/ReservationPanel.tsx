@@ -2,13 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { listReservations } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DetailPanel } from "@/shared/ui/DetailPanel";
 import { Field, TextInput } from "@/shared/ui/Field";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { Fact } from "../../../_kit/facts";
-import { reservationTone, statusLabel } from "../../_ui/estado";
+import { ReservationBadge } from "../../_ui/estado";
 import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
 import { INVENTORY_PATHS } from "../../_ui/tabs";
 import { cancelReservationAction, writeOffAction } from "../../actions";
@@ -21,11 +20,7 @@ export function ReservationPanel({ reservation }: { reservation: Reservation }) 
   return (
     <DetailPanel
       title={reservation.scopeLabel}
-      eyebrow={
-        <Badge tone={reservationTone(reservation)} className="whitespace-nowrap">
-          {statusLabel(reservation)}
-        </Badge>
-      }
+      eyebrow={<ReservationBadge row={reservation} className="whitespace-nowrap" />}
       closeHref={INVENTORY_PATHS.prestamos}
       closeLabel={t("T-4407")}
     >

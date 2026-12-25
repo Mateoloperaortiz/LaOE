@@ -4,11 +4,10 @@ import { RecordLink } from "@/app/admin/_kit/RecordLink";
 import { listLoanApprovals, listReservations, readCatalog } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, formatDateTime, todayKey } from "@/shared/lib/dates";
-import { Badge } from "@/shared/ui/Badge";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { reservationTone, statusLabel } from "../_ui/estado";
+import { ReservationBadge } from "../_ui/estado";
 import { InventoryFrame } from "../_ui/InventoryFrame";
 import { ReservationTimeline } from "../_ui/ReservationTimeline";
 import { INVENTORY_PATHS } from "../_ui/tabs";
@@ -83,11 +82,7 @@ export default async function InventarioPrestamosPage({
                 recoge: row.collectorName,
                 desde: formatDateTime(row.startsAt),
                 hasta: formatDateTime(row.endsAt),
-                estado: (
-                  <Badge tone={reservationTone(row)} className="whitespace-nowrap">
-                    {statusLabel(row)}
-                  </Badge>
-                ),
+                estado: <ReservationBadge row={row} className="whitespace-nowrap" />,
               },
             }))}
             empty={<EmptyState title={t("T-4321")} />}

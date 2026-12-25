@@ -1,4 +1,5 @@
 import { t } from "@/shared/copy";
+import { Badge } from "@/shared/ui/Badge";
 
 type Reservation = {
   status: "CONFIRMED" | "OUT" | "RETURNED" | "CANCELLED";
@@ -17,8 +18,21 @@ export function statusLabel(row: Reservation): string {
   return t(row.status === "OUT" && row.overdue ? "T-4331" : LABELS[row.status]);
 }
 
-export function reservationTone(row: Reservation): "error" | "info" | "exito" | "neutral" {
+function tone(row: Reservation) {
   if (row.status === "OUT") return row.overdue ? "error" : "info";
-  if (row.status === "CONFIRMED") return "exito";
-  return "neutral";
+  return row.status === "CONFIRMED" ? "exito" : "neutral";
+}
+
+export function ReservationBadge({
+  row,
+  className = "",
+}: {
+  row: Reservation;
+  className?: string;
+}) {
+  return (
+    <Badge tone={tone(row)} className={className}>
+      {statusLabel(row)}
+    </Badge>
+  );
 }
