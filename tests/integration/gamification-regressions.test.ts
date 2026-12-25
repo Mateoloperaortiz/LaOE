@@ -65,6 +65,19 @@ async function presential(approval: "MANUAL" | "AUTO" = "AUTO") {
   return { termId, personId, challengeId, checkInId: result.checkInId };
 }
 
+/** Una foto de ruido, que pesa lo que una evidencia de verdad. */
+function noisyPhoto() {
+  return sharp({
+    create: {
+      width: 300,
+      height: 300,
+      channels: 3,
+      background: "red",
+      noise: { type: "gaussian", mean: 128, sigma: 40 },
+    },
+  });
+}
+
 it("revisión: reaprueba una asistencia rechazada con reto presencial", async () => {
   const { personId, checkInId, termId } = await presential("MANUAL");
   await decideInOwnOccasion(
@@ -133,17 +146,7 @@ it("reintenta la evidencia con las mismas claves aunque el original ya se haya e
   await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const key = `evidence/${personId}/replayevidenciaprueba.jpg`;
-  const bytes = await sharp({
-    create: {
-      width: 300,
-      height: 300,
-      channels: 3,
-      background: "red",
-      noise: { type: "gaussian", mean: 128, sigma: 40 },
-    },
-  })
-    .jpeg()
-    .toBuffer();
+  const bytes = await noisyPhoto().jpeg().toBuffer();
   let processed = "";
   try {
     await putObject(key, bytes, "image/jpeg");
@@ -334,15 +337,7 @@ it("revisión: una evidencia READY no puede sobrescribirse usando el POST origin
   const personId = await seedMember("revision.webp@eafit.edu.co");
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const participationId = await seedParticipation(challengeId, personId);
-  const bytes = await sharp({
-    create: {
-      width: 300,
-      height: 300,
-      channels: 3,
-      background: "red",
-      noise: { type: "gaussian", mean: 128, sigma: 40 },
-    },
-  })
+  const bytes = await noisyPhoto()
     .webp()
     .withMetadata({ exif: { IFD0: { Copyright: "prueba" } } })
     .toBuffer();

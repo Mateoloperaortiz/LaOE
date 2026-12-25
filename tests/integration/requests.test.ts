@@ -308,8 +308,9 @@ describe("solicitudes", () => {
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
   });
 
-  it("aprobar un cambio de comité que dejaría a la persona sin comités responde el rango y no escribe nada", async () => {
-    const { termId, personId, actor, a3 } = await activeMember("sin.comites@eafit.edu.co");
+  /** Pide salir de A3 quedándose en PIXEL; antes de decidir, GH la saca de PIXEL y le queda solo A3. */
+  async function transferLeftWithoutCommittees(email: string) {
+    const { termId, personId, actor, a3 } = await activeMember(email);
     const pixel = await seedCommittee("pixel", "PIXEL");
     await seedCommitteeMembership(personId, pixel, termId);
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
@@ -318,8 +319,14 @@ describe("solicitudes", () => {
       leaveCommitteeIds: [a3],
       joinCommitteeIds: [],
     });
-    // Al pedir quedaba en PIXEL; antes de decidir, GH la saca de PIXEL y le queda solo A3.
     await setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roles: [] }]);
+    return { termId, personId, gh, created };
+  }
+
+  it("aprobar un cambio de comité que dejaría a la persona sin comités responde el rango y no escribe nada", async () => {
+    const { personId, gh, created } = await transferLeftWithoutCommittees(
+      "sin.comites@eafit.edu.co",
+    );
     await expect(decideRequestAs(gh, created.id, { decision: "APPROVED" })).rejects.toThrow(
       t("T-886", { min: 1, max: 3 }),
     );
@@ -334,16 +341,9 @@ describe("solicitudes", () => {
   // calendario antes que la fila de la membresía (ADR-121): si fallan las dos cosas, gana la del
   // término.
   it("si el término siguiente se cruza con el vigente, aprobar un cambio de comité responde ese error antes que el del conjunto", async () => {
-    const { termId, personId, actor, a3 } = await activeMember("termino.cruzado@eafit.edu.co");
-    const pixel = await seedCommittee("pixel", "PIXEL");
-    await seedCommitteeMembership(personId, pixel, termId);
-    const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
-    const created = await createRequestAs(actor, "TRANSFER", {
-      reason: "Me quedo con uno",
-      leaveCommitteeIds: [a3],
-      joinCommitteeIds: [],
-    });
-    await setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roles: [] }]);
+    const { termId, gh, created } = await transferLeftWithoutCommittees(
+      "termino.cruzado@eafit.edu.co",
+    );
     // El vigente termina el mismo día en que empezaría el siguiente.
     const nextStart = conventionalTermDates(nextTermCode(currentTermCode())).startsOn;
     await getDb().update(term).set({ endsOn: nextStart }).where(eq(term.id, termId));

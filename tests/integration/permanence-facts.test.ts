@@ -555,6 +555,41 @@ describe("cargador de hechos: el requisito de asambleas de cada persona", () => 
   });
 });
 
+/**
+ * Un término con una asamblea celebrada. Cada miembro que `grow` agrega suma una fila a cada lectura
+ * que podría crecer con la OE: su membresía activa, su asistencia a la asamblea y su ajuste del requisito.
+ */
+async function growingTerm() {
+  const termId = await seedTerm();
+  const committeeId = await seedCommittee("a3");
+  const actor = { personId: await seedVeteran("gh@eafit.edu.co"), ip: null };
+  const assembly = await seedOccasion(termId, {
+    kind: "ASSEMBLY",
+    assemblyKind: "ORDINARY",
+    points: 0,
+    status: "CLOSED",
+  });
+  const grow = async (from: number, to: number) => {
+    const ids: string[] = [];
+    for (let n = from; n < to; n += 1) {
+      const personId = await seedVeteran(`miembro-${n}@eafit.edu.co`);
+      await seedCommitteeMembership(personId, committeeId, termId);
+      await seedCheckIn(assembly.id, personId);
+      await adjustRequirementAs(actor, {
+        termId,
+        personId,
+        requiredOrdinary: 2,
+        requiresBoardElection: false,
+        requiresRunoff: false,
+        reason: "Ajuste sintético",
+      });
+      ids.push(personId);
+    }
+    return ids;
+  };
+  return { termId, grow };
+}
+
 // DT-223: la permanencia de una persona se arma con sus filas. Antes leía a todos los miembros
 // activos, todos los ajustes del término y todas las asistencias a sus asambleas para quedarse con un
 // requisito.
@@ -568,35 +603,7 @@ describe("la permanencia de una persona no carga a toda la OE", () => {
   });
 
   it("pedirla y recalcularla manda las mismas consultas y lee las mismas filas con 5 miembros que con 200", async () => {
-    const termId = await seedTerm();
-    const committeeId = await seedCommittee("a3");
-    const actor = { personId: await seedVeteran("gh@eafit.edu.co"), ip: null };
-    const assembly = await seedOccasion(termId, {
-      kind: "ASSEMBLY",
-      assemblyKind: "ORDINARY",
-      points: 0,
-      status: "CLOSED",
-    });
-    // Cada miembro suma una fila a cada lectura que crecía con la OE: su membresía activa, su
-    // asistencia a la asamblea del término y su ajuste del requisito.
-    const grow = async (from: number, to: number) => {
-      const ids: string[] = [];
-      for (let n = from; n < to; n += 1) {
-        const personId = await seedVeteran(`miembro-${n}@eafit.edu.co`);
-        await seedCommitteeMembership(personId, committeeId, termId);
-        await seedCheckIn(assembly.id, personId);
-        await adjustRequirementAs(actor, {
-          termId,
-          personId,
-          requiredOrdinary: 2,
-          requiresBoardElection: false,
-          requiresRunoff: false,
-          reason: "Ajuste sintético",
-        });
-        ids.push(personId);
-      }
-      return ids;
-    };
+    const { termId, grow } = await growingTerm();
     const [target = ""] = await grow(0, 5);
     const now = new Date();
     const measure = async () => {
@@ -633,33 +640,8 @@ describe("la permanencia de una persona lee las ocasiones del término una sola 
     queries.reduce((total, query) => total + query.rows, 0);
 
   it("pedirla y recalcularla no vuelven a leer las asambleas para el requisito: una consulta menos cada una", async () => {
-    const termId = await seedTerm();
-    const committeeId = await seedCommittee("a3");
-    const actor = { personId: await seedVeteran("gh@eafit.edu.co"), ip: null };
-    const assembly = await seedOccasion(termId, {
-      kind: "ASSEMBLY",
-      assemblyKind: "ORDINARY",
-      points: 0,
-      status: "CLOSED",
-    });
-    // La misma escena chica de la prueba de arriba: cinco miembros, cada uno con su asistencia a la
-    // asamblea del término y su ajuste del requisito.
-    const ids: string[] = [];
-    for (let n = 0; n < 5; n += 1) {
-      const personId = await seedVeteran(`miembro-${n}@eafit.edu.co`);
-      await seedCommitteeMembership(personId, committeeId, termId);
-      await seedCheckIn(assembly.id, personId);
-      await adjustRequirementAs(actor, {
-        termId,
-        personId,
-        requiredOrdinary: 2,
-        requiresBoardElection: false,
-        requiresRunoff: false,
-        reason: "Ajuste sintético",
-      });
-      ids.push(personId);
-    }
-    const [target = ""] = ids;
+    const { termId, grow } = await growingTerm();
+    const [target = ""] = await grow(0, 5);
     const now = new Date();
     // La primera corrida deja escrito el snapshot y lo que el proceso guarde en memoria: no se mide.
     await recomputeSnapshots(termId, target, now);

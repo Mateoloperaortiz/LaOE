@@ -15,7 +15,6 @@ import {
   runCampaignTick,
   scheduleCampaignAs,
   setMailTransportsForTests,
-  updatePreferencesAs,
 } from "@/modules/comms";
 import {
   campaign,
@@ -36,6 +35,7 @@ import { withTimeout } from "@/shared/lib/timeout";
 import { seedMember, seedSentEmails } from "../factories";
 import {
   mailGate,
+  optOutOfCampaigns,
   type Recipient,
   scheduleCampaignAt,
   seedCampaignParts,
@@ -89,20 +89,6 @@ async function recipientStatuses(campaignId: string): Promise<Record<string, num
     counts[row.status] = (counts[row.status] ?? 0) + 1;
   }
   return counts;
-}
-
-function optOutOfCampaigns(personId: string): Promise<void> {
-  return updatePreferencesAs(
-    { personId, ip: null },
-    {
-      emailCampaigns: false,
-      pushAnnouncements: true,
-      pushPoints: true,
-      pushReminders: true,
-      pushWordle: true,
-      pushGamerStreak: false,
-    },
-  );
 }
 
 function campaignsEntry() {

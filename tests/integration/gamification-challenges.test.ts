@@ -88,6 +88,23 @@ async function seedTrivia(termId: string, overrides: Parameters<typeof seedChall
   return challengeId;
 }
 
+/** Un reto presencial de 5 puntos en una ocasión de 10 que se aprueba a mano, y la persona ya registrada. */
+async function presentialPending(personId: string, termId: string) {
+  const occasion = await seedOccasion(termId, { points: 10, approval: "MANUAL" });
+  const challengeId = await seedChallenge(termId, {
+    kind: "PRESENTIAL",
+    occasionId: occasion.id,
+    passPercent: null,
+    basePoints: 5,
+  });
+  const checkInResult = await checkInSelfAs(
+    { personId, ip: null },
+    { publicId: occasion.publicId },
+  );
+  if (!checkInResult.ok) throw new Error("check-in manual falló");
+  return { challengeId, checkInId: checkInResult.checkInId };
+}
+
 describe("retos: ciclo de vida", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -755,20 +772,7 @@ describe("retos: presencial con check-in", () => {
     const adminId = await seedMember("retos.mesa@eafit.edu.co");
     const personId = await seedMember("retos.manual@eafit.edu.co");
     await enableGamification(adminId);
-    const occasion = await seedOccasion(termId, { points: 10, approval: "MANUAL" });
-    const challengeId = await seedChallenge(termId, {
-      kind: "PRESENTIAL",
-      occasionId: occasion.id,
-      passPercent: null,
-      basePoints: 5,
-    });
-
-    const checkInResult = await checkInSelfAs(
-      { personId, ip: null },
-      { publicId: occasion.publicId },
-    );
-    expect(checkInResult.ok).toBe(true);
-    if (!checkInResult.ok) return;
+    const { challengeId, checkInId } = await presentialPending(personId, termId);
     const participation = await participationOf(challengeId, personId);
     expect(participation?.status).toBe("PENDING");
     const [reserved] = await db()
@@ -778,10 +782,7 @@ describe("retos: presencial con check-in", () => {
     expect(reserved?.status).toBe("RESERVED");
     expect(await balanceFor(personId, termId)).toBe(0);
 
-    await decideInOwnOccasion(
-      { personId: adminId, ip: null },
-      { checkInId: checkInResult.checkInId, decision: "APPROVE" },
-    );
+    await decideInOwnOccasion({ personId: adminId, ip: null }, { checkInId, decision: "APPROVE" });
     const approved = await participationOf(challengeId, personId);
     expect(approved?.status).toBe("COMPLETED");
     expect(await balanceFor(personId, termId)).toBe(15);
@@ -945,27 +946,13 @@ describe("retos: presencial con check-in", () => {
     const adminId = await seedMember("retos.anula@eafit.edu.co");
     const personId = await seedMember("retos.anulado@eafit.edu.co");
     await enableGamification(adminId);
-    const occasion = await seedOccasion(termId, { points: 10, approval: "MANUAL" });
-    const challengeId = await seedChallenge(termId, {
-      kind: "PRESENTIAL",
-      occasionId: occasion.id,
-      passPercent: null,
-      basePoints: 5,
-    });
-    const checkInResult = await checkInSelfAs(
-      { personId, ip: null },
-      { publicId: occasion.publicId },
-    );
-    if (!checkInResult.ok) throw new Error("check-in manual falló");
-    await decideInOwnOccasion(
-      { personId: adminId, ip: null },
-      { checkInId: checkInResult.checkInId, decision: "APPROVE" },
-    );
+    const { challengeId, checkInId } = await presentialPending(personId, termId);
+    await decideInOwnOccasion({ personId: adminId, ip: null }, { checkInId, decision: "APPROVE" });
     expect(await balanceFor(personId, termId)).toBe(15);
 
     await decideInOwnOccasion(
       { personId: adminId, ip: null },
-      { checkInId: checkInResult.checkInId, decision: "CANCEL", reason: "Error de registro" },
+      { checkInId, decision: "CANCEL", reason: "Error de registro" },
     );
     const participation = await participationOf(challengeId, personId);
     expect(participation?.status).toBe("ANNULLED");

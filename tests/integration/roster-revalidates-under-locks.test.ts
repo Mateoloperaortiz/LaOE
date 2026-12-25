@@ -8,7 +8,6 @@ import {
   endMembershipAs,
   getRosterPreview,
   lockMembershipCycle,
-  recordSanctionAs,
   setProbationAs,
   updatePersonAs,
 } from "@/modules/people";
@@ -20,7 +19,6 @@ import {
   membershipTerm,
   person,
 } from "@/modules/people/schema";
-import { todayKey } from "@/shared/lib/dates";
 import {
   seedAppointment,
   seedCommittee,
@@ -29,6 +27,7 @@ import {
   seedTerm,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
+import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
   holdPerson,
@@ -107,26 +106,6 @@ async function stateOf(personId: string) {
     .where(and(eq(committeeMembership.personId, personId), isNull(committeeMembership.leftAt)));
   return { status: row?.status, committees: open.map((item) => item.slug).sort() };
 }
-
-const suspend = (admin: Admin, personId: string, termId: string): Promise<unknown> =>
-  recordSanctionAs(
-    admin,
-    personId,
-    {
-      termId,
-      kind: "SUSPENSION",
-      cause: "Uso indebido de la oficina, con descargos",
-      occurredOn: todayKey(),
-      suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
-    },
-    { by: "GH" },
-  );
-
-const putOnProbation = (admin: Admin, personId: string, termId: string): Promise<unknown> =>
-  setProbationAs(admin, personId, termId, {
-    probation: true,
-    reason: "Bajo desempeño el semestre pasado",
-  });
 
 /** La fila de quien pasaba a honoraria quedó saltada con T-3265 y a ella no se le escribió nada. */
 async function expectRowSkipped(scene: Scenario, imported: PromiseSettledResult<unknown>) {
@@ -216,7 +195,7 @@ describe("la importación del roster vuelve a validar con los candados de las pe
   afterAll(() => closeDb());
 
   it.each([
-    ["una suspensión", suspend],
+    ["una suspensión", suspendMember],
     ["el periodo de prueba", putOnProbation],
   ] as const)("%s que se confirma después de validar y antes de los candados deja esa fila en error y el resto del archivo se aplica", async (_arrives, block) => {
     const scene = await scenario();
@@ -425,7 +404,7 @@ describe("la importación del roster vuelve a validar con los candados de las pe
 
   const IN_PROGRESS: Array<{
     written: string;
-    block: typeof suspend;
+    block: typeof suspendMember;
     prepare: (scene: Scenario) => Promise<void>;
     take: (scene: Scenario) => (tx: Tx) => Promise<unknown>;
   }> = [
@@ -433,7 +412,7 @@ describe("la importación del roster vuelve a validar con los candados de las pe
       // Registrar la sanción referencia la fila de `person`: retenida, el comando queda escrito a
       // medias con su consultivo tomado.
       written: "una suspensión",
-      block: suspend,
+      block: suspendMember,
       prepare: async () => {},
       take: (scene) => (tx) =>
         tx

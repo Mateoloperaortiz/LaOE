@@ -44,6 +44,7 @@ import {
   seedTerm,
 } from "../factories";
 import { ghActor } from "../helpers/gh";
+import { outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { outboxRows } from "../helpers/records";
@@ -540,6 +541,36 @@ describe("faltas y sanciones", () => {
     return { audits: audits.length, events: events.length };
   }
 
+  const ALL_FULFILLED = Array.from({ length: 4 }, () => "ok");
+  const ALL_MISSING = Array.from({ length: 4 }, () => t("T-032"));
+
+  /** Cuatro revocaciones de la junta y cuatro de quien no puede, intercaladas y a la vez. */
+  async function raceRevocations(
+    board: (reason: string) => Promise<unknown>,
+    other: (reason: string) => Promise<unknown>,
+  ) {
+    const attempts = await Promise.allSettled(
+      Array.from({ length: 8 }, (_, index) =>
+        index % 2 === 0
+          ? board(`Revisión de la junta ${index}`)
+          : other(`Desde donde no se revoca ${index}`),
+      ),
+    );
+    const outcomes = attempts.map(outcome);
+    return {
+      board: outcomes.filter((_, index) => index % 2 === 0),
+      other: outcomes.filter((_, index) => index % 2 === 1),
+    };
+  }
+
+  /** Quedó revocada una sola vez, con un motivo de la junta. */
+  async function expectRevokedByBoard(personId: string, sanctionId: string): Promise<void> {
+    const [view] = await listSanctionsForPerson(personId);
+    expect(view?.state).toBe("REVOKED");
+    expect(view?.revokeReason).toMatch(/^Revisión de la junta [0246]$/);
+    expect(await revocationTraces(sanctionId)).toEqual({ audits: 1, events: 1 });
+  }
+
   async function sanctionedAndBystander() {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
@@ -641,31 +672,12 @@ describe("faltas y sanciones", () => {
     const { actor, sanctioned, bystander, id } = await sanctionedAndBystander();
 
     await warmPool(8);
-    const attempts = await Promise.allSettled(
-      Array.from({ length: 8 }, (_, index) =>
-        revokeSanctionAs(
-          actor,
-          index % 2 === 0 ? sanctioned : bystander,
-          id,
-          index % 2 === 0 ? `Revisión de la junta ${index}` : `Desde la ficha ajena ${index}`,
-          asGh,
-        ),
-      ),
+    const race = await raceRevocations(
+      (reason) => revokeSanctionAs(actor, sanctioned, id, reason, asGh),
+      (reason) => revokeSanctionAs(actor, bystander, id, reason, asGh),
     );
-
-    expect(attempts.filter((_, index) => index % 2 === 0).map((item) => item.status)).toEqual(
-      Array.from({ length: 4 }, () => "fulfilled"),
-    );
-    for (const attempt of attempts.filter((_, index) => index % 2 === 1)) {
-      expect(attempt).toMatchObject({
-        status: "rejected",
-        reason: { name: "DomainError", message: t("T-032") },
-      });
-    }
-    const [view] = await listSanctionsForPerson(sanctioned);
-    expect(view?.state).toBe("REVOKED");
-    expect(view?.revokeReason).toMatch(/^Revisión de la junta [0246]$/);
-    expect(await revocationTraces(id)).toEqual({ audits: 1, events: 1 });
+    expect(race).toEqual({ board: ALL_FULFILLED, other: ALL_MISSING });
+    await expectRevokedByBoard(sanctioned, id);
   });
 
   // Revocar declara desde dónde se revoca (ADR-116, ADR-112): el alcance es obligatorio y solo
@@ -763,31 +775,12 @@ describe("faltas y sanciones", () => {
     const { actor, gh, personId, id, scope } = await sanctionFromCommittee();
     await warmPool(8);
 
-    const attempts = await Promise.allSettled(
-      Array.from({ length: 8 }, (_, index) =>
-        revokeSanctionAs(
-          index % 2 === 0 ? gh : actor,
-          personId,
-          id,
-          index % 2 === 0 ? `Revisión de la junta ${index}` : `Desde el comité ${index}`,
-          index % 2 === 0 ? asGh : scope,
-        ),
-      ),
+    const race = await raceRevocations(
+      (reason) => revokeSanctionAs(gh, personId, id, reason, asGh),
+      (reason) => revokeSanctionAs(actor, personId, id, reason, scope),
     );
-
-    expect(attempts.filter((_, index) => index % 2 === 0).map((item) => item.status)).toEqual(
-      Array.from({ length: 4 }, () => "fulfilled"),
-    );
-    for (const attempt of attempts.filter((_, index) => index % 2 === 1)) {
-      expect(attempt).toMatchObject({
-        status: "rejected",
-        reason: { name: "DomainError", message: t("T-032") },
-      });
-    }
-    const [view] = await listSanctionsForPerson(personId);
-    expect(view?.state).toBe("REVOKED");
-    expect(view?.revokeReason).toMatch(/^Revisión de la junta [0246]$/);
-    expect(await revocationTraces(id)).toEqual({ audits: 1, events: 1 });
+    expect(race).toEqual({ board: ALL_FULFILLED, other: ALL_MISSING });
+    await expectRevokedByBoard(personId, id);
   });
 });
 

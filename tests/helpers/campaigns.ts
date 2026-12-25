@@ -1,5 +1,10 @@
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { createCampaignAs, createTemplate, scheduleCampaignAs } from "@/modules/comms";
+import {
+  createCampaignAs,
+  createTemplate,
+  scheduleCampaignAs,
+  updatePreferencesAs,
+} from "@/modules/comms";
 import { setConfig } from "@/modules/system";
 import { seedMember, seedSegment } from "../factories";
 import { deferred } from "./locks";
@@ -87,4 +92,19 @@ export function untilHeld(
       throw new Error(`El envío terminó sin dejar un correo en vuelo: ${outcome}`);
     }),
   ]);
+}
+
+/** La persona apaga los correos de campaña y deja los demás avisos como nacen. */
+export function optOutOfCampaigns(personId: string): Promise<void> {
+  return updatePreferencesAs(
+    { personId, ip: null },
+    {
+      emailCampaigns: false,
+      pushAnnouncements: true,
+      pushPoints: true,
+      pushReminders: true,
+      pushWordle: true,
+      pushGamerStreak: false,
+    },
+  );
 }

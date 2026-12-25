@@ -1,14 +1,20 @@
 import { scheduledJobs } from "croner";
-import { sql } from "drizzle-orm";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { describe, expect, it, vi } from "vitest";
-import { getEnv } from "@/env";
 import { startPoller } from "@/jobs/poller";
 import { startScheduler } from "@/jobs/scheduler";
 import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
+import {
+  connectionFailure,
+  NOBODY,
+  NOWHERE,
+  PRIVATE_VALUE,
+  UNREACHABLE,
+  withHouseAt,
+} from "../helpers/broken-db";
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 
 // Un fallo al conectar con la base, como lo registran el poller y el programador (DT-295 inciso k,
@@ -18,70 +24,22 @@ import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 // responde a una conexión que ya se autenticó (un tope, una base cerrada, un rol sin permiso) pide
 // roles y bases propios: `log-connection-refusals.test.ts`.
 
-const USER = "usuario_sintetico_c8";
-const DATABASE = "base_sintetica_c8";
-const VALUE = "valor.privado@eafit.edu.co";
 const SQL = "select $1::text";
-
-function testDatabaseWith(change: (url: URL) => void): string {
-  const url = new URL(getEnv().DATABASE_URL);
-  change(url);
-  return url.toString();
-}
+const CLOSED_PORT = `postgres://${NOBODY}:clave-sintetica@127.0.0.1:1/${NOWHERE}`;
 
 async function failureOf(connectionString: string, how: "consulta" | "transacción") {
   const pool = new Pool({ connectionString, connectionTimeoutMillis: 5_000 });
-  const db = drizzle({ client: pool });
   try {
-    if (how === "consulta") {
-      await db.execute(sql`select ${VALUE}::text`);
-    } else {
-      await db.transaction(async (tx) => {
-        await tx.execute(sql`select 1`);
-      });
-    }
-  } catch (error) {
-    if (error instanceof Error) {
-      return error;
-    }
+    return await connectionFailure(drizzle({ client: pool }), how);
   } finally {
     await pool.end();
   }
-  throw new Error("la conexión abrió y no debía");
 }
-
-const FAILURES: [string, () => string, RegExp, string][] = [
-  [
-    "el puerto no responde",
-    () => `postgres://${USER}:clave-sintetica@127.0.0.1:1/${DATABASE}`,
-    /^ECONNREFUSED$/,
-    "connect ECONNREFUSED",
-  ],
-  [
-    "la base no existe",
-    () =>
-      testDatabaseWith((url) => {
-        url.pathname = `/${DATABASE}`;
-      }),
-    /^3D000$/,
-    "does not exist",
-  ],
-  [
-    "el usuario no entra",
-    () =>
-      testDatabaseWith((url) => {
-        url.username = USER;
-        url.password = "clave-sintetica";
-      }),
-    /^28/,
-    '"[oculto]"',
-  ],
-];
 
 describe("un fallo al conectar con la base en el registro", () => {
   describe.each(["consulta", "transacción"] as const)("por una %s", (how) => {
     it.each(
-      FAILURES,
+      UNREACHABLE,
     )("si %s, la línea no trae usuario, base, host ni puerto, y el código sigue legible", async (_name, connectionString, code, rest) => {
       const error = await failureOf(connectionString(), how);
       const { lines } = await captureLogs(async () => {
@@ -91,7 +49,7 @@ describe("un fallo al conectar con la base en el registro", () => {
       });
       expect(lines).toHaveLength(2);
       for (const { line, record } of lines) {
-        for (const written of [USER, DATABASE, "127.0.0.1", VALUE]) {
+        for (const written of [NOBODY, NOWHERE, "127.0.0.1", PRIVATE_VALUE]) {
           expect(line).not.toContain(written);
         }
         const err = record.err as Record<string, unknown>;
@@ -110,7 +68,7 @@ describe("un fallo al conectar con la base en el registro", () => {
       expect(error instanceof DrizzleQueryError).toBe(how === "consulta");
       // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119).
       const stored = withoutQueryValues(error, error.message);
-      for (const written of [USER, DATABASE, "127.0.0.1", VALUE]) {
+      for (const written of [NOBODY, NOWHERE, "127.0.0.1", PRIVATE_VALUE]) {
         expect(stored).not.toContain(written);
       }
     });
@@ -121,26 +79,11 @@ describe("un fallo al conectar con la base en el registro", () => {
 // el poller y el programador de verdad con la casa apuntando a una base que no abre: si una de esas
 // líneas deja de registrar el error por `err`, acá se nota.
 describe("las líneas del poller y del programador con la base sin abrir", () => {
-  /** Corre `run` con el pool de la casa contra un puerto cerrado, y le devuelve el suyo al terminar. */
-  async function withUnreachableDatabase<T>(run: () => Promise<T>): Promise<T> {
-    const house = globalThis as typeof globalThis & { __casaDigitalDb?: unknown };
-    const original = house.__casaDigitalDb;
-    const pool = new Pool({
-      connectionString: `postgres://${USER}:clave-sintetica@127.0.0.1:1/${DATABASE}`,
-      connectionTimeoutMillis: 5_000,
-    });
-    house.__casaDigitalDb = drizzle({ client: pool, casing: "snake_case" });
-    try {
-      return await run();
-    } finally {
-      house.__casaDigitalDb = original;
-      await pool.end();
-    }
-  }
+  const withUnreachableDatabase = <T>(run: () => Promise<T>) => withHouseAt(CLOSED_PORT, run);
 
   function expectNoTarget(failures: LoggedLine[]): void {
     for (const { line, record } of failures) {
-      for (const written of [USER, DATABASE, "127.0.0.1"]) {
+      for (const written of [NOBODY, NOWHERE, "127.0.0.1"]) {
         expect(line).not.toContain(written);
       }
       const err = record.err as Record<string, unknown>;

@@ -36,6 +36,20 @@ async function start(personId: string) {
 }
 const credits = () => db().select().from(pointEntry).where(eq(pointEntry.kind, "PANAL"));
 
+/** Encuentra palabras hasta que la que sigue, `puzzle.words[next]`, llega a Genio. */
+async function playUpToGenius(id: string, game: { id: string; day: string }) {
+  const puzzle = panalPuzzleForDay(game.day);
+  const threshold = panalPuzzleView(puzzle).geniusScore;
+  let score = 0;
+  let i = 0;
+  while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
+    const word = puzzle.words[i++] ?? "";
+    await submit(id, game.id, word);
+    score += panalWordScore(word);
+  }
+  return { puzzle, next: i };
+}
+
 describe("Panal diario persistido", () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -167,15 +181,7 @@ describe("Panal diario persistido", () => {
   it("dos palabras cruzando Genio a la vez no duplican el premio", async () => {
     const id = await seedMember("panal.concurrente@eafit.edu.co");
     const game = await start(id);
-    const puzzle = panalPuzzleForDay(game.day);
-    const threshold = panalPuzzleView(puzzle).geniusScore;
-    let score = 0;
-    let i = 0;
-    while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
-      const word = puzzle.words[i++] ?? "";
-      await submit(id, game.id, word);
-      score += panalWordScore(word);
-    }
+    const { puzzle, next: i } = await playUpToGenius(id, game);
     await warmPool();
     const result = await Promise.all(
       puzzle.words.slice(i).map((word) => submit(id, game.id, word)),
@@ -245,15 +251,7 @@ describe("Panal diario persistido", () => {
   it("acreditar a la vez que se cierra queda en el snapshot o se rechaza sin crédito", async () => {
     const id = await seedMember("panal.cierreconcurrente@eafit.edu.co");
     const game = await start(id);
-    const puzzle = panalPuzzleForDay(game.day);
-    const threshold = panalPuzzleView(puzzle).geniusScore;
-    let score = 0;
-    let i = 0;
-    while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
-      const word = puzzle.words[i++] ?? "";
-      await submit(id, game.id, word);
-      score += panalWordScore(word);
-    }
+    const { puzzle, next: i } = await playUpToGenius(id, game);
     const [row] = await db().select().from(panalGame).where(eq(panalGame.id, game.id));
     if (!row) throw new Error("Falta partida");
     await warmPool();

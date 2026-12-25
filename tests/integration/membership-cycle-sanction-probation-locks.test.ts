@@ -6,13 +6,11 @@ import {
   applyRosterImportAs,
   createRosterPreviewAs,
   endMembershipAs,
-  recordSanctionAs,
   requestDeletionAs,
-  setProbationAs,
 } from "@/modules/people";
 import { membership, membershipTerm, sanction } from "@/modules/people/schema";
-import { todayKey } from "@/shared/lib/dates";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
+import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
   holdPerson,
@@ -87,28 +85,12 @@ async function stateOf(personId: string, termId: string) {
 const COMMANDS = [
   {
     name: "registrar una suspensión",
-    run: (admin: Admin, personId: string, termId: string): Promise<unknown> =>
-      recordSanctionAs(
-        admin,
-        personId,
-        {
-          termId,
-          kind: "SUSPENSION",
-          cause: "Uso indebido de la oficina, con descargos",
-          occurredOn: todayKey(),
-          suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
-        },
-        { by: "GH" },
-      ),
+    run: suspendMember,
     leaves: { sanctions: 1, onProbation: false },
   },
   {
     name: "fijar el periodo de prueba",
-    run: (admin: Admin, personId: string, termId: string): Promise<unknown> =>
-      setProbationAs(admin, personId, termId, {
-        probation: true,
-        reason: "Bajo desempeño el semestre pasado",
-      }),
+    run: putOnProbation,
     leaves: { sanctions: 0, onProbation: true },
   },
 ];

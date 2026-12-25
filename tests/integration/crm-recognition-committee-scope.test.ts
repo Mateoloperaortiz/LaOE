@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { type Actor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { grantRecognitionAs } from "@/modules/crm";
 import { recognition } from "@/modules/crm/schema";
@@ -36,6 +36,28 @@ async function memberWithConsent(email: string): Promise<string> {
   return personId;
 }
 
+/** A3 pide el destacado de agosto para esa persona. */
+function memberOfMonth(actor: Actor, f: Awaited<ReturnType<typeof setup>>, personId: string) {
+  return grantRecognitionAs(actor, {
+    personId,
+    kind: "MEMBER_OF_MONTH",
+    committeeId: f.a3,
+    termId: f.termId,
+    month: 8,
+    title: "",
+  });
+}
+
+function onProbationIn(personId: string, committeeId: string, termId: string) {
+  return runCommand(SYSTEM_ACTOR, (ctx) =>
+    setProbation(ctx, personId, termId, {
+      committeeId,
+      probation: true,
+      reason: "Prueba sintética",
+    }),
+  );
+}
+
 async function written(): Promise<{ recognitions: number; audits: number; events: number }> {
   const db = getDb();
   return {
@@ -55,16 +77,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     await seedCommitteeMembership(outsider, f.pixel, f.termId);
     const before = await written();
 
-    await expect(
-      grantRecognitionAs(leader, {
-        personId: outsider,
-        kind: "MEMBER_OF_MONTH",
-        committeeId: f.a3,
-        termId: f.termId,
-        month: 8,
-        title: "",
-      }),
-    ).rejects.toThrow(t("T-032"));
+    await expect(memberOfMonth(leader, f, outsider)).rejects.toThrow(t("T-032"));
 
     expect(await listCommitteeAnnouncements(f.a3)).toEqual([]);
     expect(await written()).toEqual(before);
@@ -76,25 +89,10 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const f = await setup();
     const outsider = await memberWithConsent("otro.en.prueba@eafit.edu.co");
     await seedCommitteeMembership(outsider, f.pixel, f.termId);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setProbation(ctx, outsider, f.termId, {
-        committeeId: f.pixel,
-        probation: true,
-        reason: "Prueba sintética",
-      }),
-    );
+    await onProbationIn(outsider, f.pixel, f.termId);
     const before = await written();
 
-    await expect(
-      grantRecognitionAs(leader, {
-        personId: outsider,
-        kind: "MEMBER_OF_MONTH",
-        committeeId: f.a3,
-        termId: f.termId,
-        month: 8,
-        title: "",
-      }),
-    ).rejects.toThrow(t("T-032"));
+    await expect(memberOfMonth(leader, f, outsider)).rejects.toThrow(t("T-032"));
 
     expect(await written()).toEqual(before);
   });
@@ -103,24 +101,9 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const f = await setup();
     const member = await memberWithConsent("propio.en.prueba@eafit.edu.co");
     await seedCommitteeMembership(member, f.a3, f.termId);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setProbation(ctx, member, f.termId, {
-        committeeId: f.a3,
-        probation: true,
-        reason: "Prueba sintética",
-      }),
-    );
+    await onProbationIn(member, f.a3, f.termId);
 
-    await expect(
-      grantRecognitionAs(leader, {
-        personId: member,
-        kind: "MEMBER_OF_MONTH",
-        committeeId: f.a3,
-        termId: f.termId,
-        month: 8,
-        title: "",
-      }),
-    ).rejects.toThrow(t("T-2331"));
+    await expect(memberOfMonth(leader, f, member)).rejects.toThrow(t("T-2331"));
   });
 
   it("con alguien que está vivo en el comité, el destacado se publica en su cartelera", async () => {
@@ -128,14 +111,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const member = await memberWithConsent("miembro.comite@eafit.edu.co");
     await seedCommitteeMembership(member, f.a3, f.termId);
 
-    const granted = await grantRecognitionAs(leader, {
-      personId: member,
-      kind: "MEMBER_OF_MONTH",
-      committeeId: f.a3,
-      termId: f.termId,
-      month: 8,
-      title: "",
-    });
+    const granted = await memberOfMonth(leader, f, member);
 
     expect(granted.published).toBe(true);
     expect(await listCommitteeAnnouncements(f.a3)).toHaveLength(1);
