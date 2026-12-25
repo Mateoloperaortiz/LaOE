@@ -15,16 +15,14 @@ import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { withTimeout } from "@/shared/lib/timeout";
 import {
-  mailGate,
   type Recipient,
   scheduleCampaignAt,
   seedCampaignParts,
   seedRecipient,
   setPerMinute,
-  untilHeld,
 } from "../helpers/campaigns";
-import { mailInto } from "../helpers/comms";
-import { type Held, holdCommand, queuedForLock, waitingOn } from "../helpers/locks";
+import { mailGate, mailInto, untilHeld, whileMailHeld } from "../helpers/comms";
+import { type Held, holdCommand, waitingOn } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -75,18 +73,10 @@ async function waitForHeldMail(sending: Promise<unknown>): Promise<void> {
 
 /** Anonimiza y limpia mientras `sending` tiene su correo retenido en el proveedor, y después lo suelta. */
 async function anonymizeWhileInFlight(personId: string, sending: Promise<unknown>): Promise<void> {
-  let cleaning: Promise<unknown> = Promise.resolve();
-  try {
-    await waitForHeldMail(sending);
-    cleaning = anonymizeAndClean(personId);
-    // La otra llamada ya hizo lo que podía: terminó, o espera un candado de quien envía.
-    await queuedForLock(1, cleaning);
-  } finally {
-    gate.release();
-    // Espera a las dos incluso si una falla; después propaga el rechazo, si lo hubo.
-    await Promise.allSettled([sending, cleaning]);
-    await Promise.all([sending, cleaning]);
-  }
+  await whileMailHeld(gate, sending, () => {
+    expect(held).toHaveLength(1);
+    return anonymizeAndClean(personId);
+  });
   await drainOutbox();
 }
 

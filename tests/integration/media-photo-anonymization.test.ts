@@ -21,14 +21,14 @@ import {
 } from "@/modules/people";
 import { anonymizePerson } from "@/modules/people/domain/membership";
 import { person } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedForm, seedMember, seedSubmission } from "../factories";
 import { memberActor } from "../factories/actor";
-import { holdCommand, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { noisePng, uploadAsBrowser } from "../helpers/media";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116): con el
@@ -249,22 +249,11 @@ describe("la foto propia al anonimizar", () => {
     await requestDeletionAs({ personId: leaving, ip: null });
     // La anonimización queda escrita y sin confirmar: quien confirma todavía lee a la persona viva.
     const held = await holdCommand(admin, (ctx) => anonymizePerson(ctx, leaving));
-    const confirming = confirmUploadAs(
-      { personId: leaving, ip: null },
-      input,
-      { by: "SELF" },
-      ownerCheck,
+    const { during, after } = await heldThenSettled(held, () =>
+      confirmUploadAs({ personId: leaving, ip: null }, input, { by: "SELF" }, ownerCheck),
     );
-    void confirming.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      await expect(confirming).rejects.toThrow(t("T-363"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, confirming]);
-    }
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe(t("T-363"));
     await drainOutbox();
     expect(await registered(input.key)).toBe(0);
     expect(await stillStored([input.key])).toEqual([]);
@@ -278,17 +267,9 @@ describe("la foto propia al anonimizar", () => {
     const held = await holdCommand({ personId: leaving, ip: null }, (ctx) =>
       confirmUpload(ctx, input, { by: "SELF" }, ownerCheck),
     );
-    const anonymizing = anonymizePersonAs(admin, leaving);
-    void anonymizing.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      await anonymizing;
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, anonymizing]);
-    }
+    const { during, after } = await heldThenSettled(held, () => anonymizePersonAs(admin, leaving));
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
     expect(await registered(input.key)).toBe(1);
     await drainOutbox();
     expect(await registered(input.key)).toBe(0);
@@ -438,10 +419,7 @@ describe("la foto propia al anonimizar", () => {
   }
 
   async function processError(): Promise<string | null> {
-    const [row] = await getDb()
-      .select({ lastError: outbox.lastError })
-      .from(outbox)
-      .where(eq(outbox.eventType, mediaProcess.type));
+    const [row] = await outboxRows(mediaProcess.type);
     return row?.lastError ?? null;
   }
 

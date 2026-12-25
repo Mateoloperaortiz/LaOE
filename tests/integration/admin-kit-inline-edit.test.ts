@@ -3,13 +3,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { inlineEditAction, saveResourceAction } from "@/app/admin/_kit/actions";
 import { closeDb, getDb } from "@/db/client";
 import { committeeRole, tag } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
 import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
 import { formData, settle } from "../helpers/next";
+import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Edición en línea de una celda del kit (ADR-167): pasa por el mismo esquema y el mismo `update`
@@ -63,11 +63,7 @@ describe("edición en línea por el admin kit", () => {
     expect(result).toMatchObject({ ok: true, message: null });
     const [row] = await getDb().select().from(tag).where(eq(tag.id, id));
     expect(row).toMatchObject({ name: "Egresadas", color: "#123456" });
-    const audits = await getDb()
-      .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-      .from(auditLog)
-      .where(eq(auditLog.action, "tag.updated"));
-    expect(audits).toEqual([{ actorId: adminId, ip: IP }]);
+    expect(await auditActors("tag.updated")).toEqual([{ actorId: adminId, ip: IP }]);
   });
 
   it("valida con el mismo esquema: un nombre vacío no se guarda y el error vuelve a la celda", async () => {

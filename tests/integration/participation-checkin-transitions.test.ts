@@ -25,11 +25,11 @@ import {
 import type { CheckInStatus } from "@/modules/participation/domain/check-in-pure";
 import { transitionCheckIn } from "@/modules/participation/domain/check-in-transition";
 import { occasion, pointEntry, reward } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -77,7 +77,7 @@ async function setup(approval: "AUTO" | "MANUAL", targeted = true) {
   const personId = await seedMember("miembro.matriz@eafit.edu.co");
   const admin = { personId: adminId, ip: null };
   const member = { personId, ip: null };
-  await setConfigAs(admin, "gamification.enabled", true);
+  await enableGamification(admin.personId);
   const occasion = await seedOccasion(termId, { title: TITLE, points: POINTS, approval });
   await seedChallenge(termId, {
     kind: "PRESENTIAL",

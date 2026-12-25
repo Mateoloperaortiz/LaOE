@@ -22,7 +22,6 @@ import {
 import { getOccasion } from "@/modules/participation/domain/occasions";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { membership, person } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import { getTerm } from "@/modules/terms/domain/terms";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
@@ -37,7 +36,7 @@ import {
 } from "../factories";
 import { copyExact } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
-import { outboxRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -126,11 +125,7 @@ describe("asambleas", () => {
       reason: "licencia",
     });
     expect(adjusted.compliance.compliant).toBe(true);
-    const [audits] = await db()
-      .select({ n: count() })
-      .from(auditLog)
-      .where(eq(auditLog.action, "assembly-requirement.adjusted"));
-    expect(audits?.n).toBe(2);
+    expect(await auditRows("assembly-requirement.adjusted")).toHaveLength(2);
 
     const overview = await assemblyOverview(current);
     expect(

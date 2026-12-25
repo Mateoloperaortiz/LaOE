@@ -33,8 +33,6 @@ import {
   checkIn,
 } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { setConfig } from "@/modules/system";
-import { auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -52,7 +50,7 @@ import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { itemPattern } from "../helpers/copy";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows, outboxRows } from "../helpers/records";
+import { auditActors, auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Colección de insignias (ADR-067): los hechos que sostienen cada familia, el desbloqueo
@@ -82,14 +80,6 @@ async function badgeOf(code: string) {
   return row;
 }
 
-/** Quién firma cada auditoría de una acción: el actor del sistema no tiene persona ni IP. */
-async function auditSignersOf(action: string) {
-  return db()
-    .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-    .from(auditLog)
-    .where(eq(auditLog.action, action));
-}
-
 async function messagesOf(personId: string) {
   return db().select().from(message).where(eq(message.personId, personId));
 }
@@ -109,7 +99,7 @@ async function seedImportedCheckIn(occasionId: string, personId: string, at: Dat
 describe("insignias: hechos", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -180,7 +170,7 @@ describe("insignias: hechos", () => {
 describe("insignias: desbloqueo y revocación", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -336,22 +326,22 @@ describe("insignias: desbloqueo y revocación", () => {
     const checkInId = await seedCheckIn((await seedOccasion(termId)).id, personId);
 
     await recomputeBadgesFor(personId, { historical: false });
-    expect(await auditSignersOf("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
+    expect(await auditActors("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
 
     await decideInOwnOccasion(
       { personId: adminId, ip: null },
       { checkInId, decision: "CANCEL", reason: "error de registro" },
     );
     await recomputeBadgesFor(personId, { historical: false });
-    expect(await auditSignersOf("achievement.revoked")).toEqual([{ actorId: null, ip: null }]);
-    expect(await auditSignersOf("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
+    expect(await auditActors("achievement.revoked")).toEqual([{ actorId: null, ip: null }]);
+    expect(await auditActors("achievement.unlocked")).toEqual([{ actorId: null, ip: null }]);
   });
 });
 
 describe("insignias: destacadas, vistas y colección", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -427,7 +417,7 @@ describe("insignias: destacadas, vistas y colección", () => {
 describe("ediciones especiales", () => {
   beforeEach(async () => {
     await truncateAll();
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
   });
   afterAll(closeDb);
 
@@ -542,7 +532,7 @@ describe("flujo en vivo por el outbox", () => {
   });
 
   it("un Wordle ganado desbloquea Palabra a palabra 1 al drenar sin entregar boosters GH", async () => {
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
     const termId = await seedTerm();
     const personId = await seedMember("flujo2@test.dev");
     const gameId = await seedWordleGame(personId, termId, "2024-06-01", {

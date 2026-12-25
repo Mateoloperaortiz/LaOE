@@ -227,11 +227,38 @@ export async function heldThenSettled<T>(
   const during = await whileHeld(held, async () => {
     settled.push(...(await Promise.allSettled([command()])));
   });
+  // Si lo retenido no llegó a confirmar, no hubo cruce que mirar: que caiga con su error.
+  await held.done;
   const [after] = settled;
   if (!after) {
     throw new Error("El comando no llegó a terminar");
   }
   return { during, after };
+}
+
+/**
+ * Lanza `command`, espera a que se detenga en lo que `held` retiene, corre `meanwhile` en ese rato y
+ * recién entonces suelta. Devuelve cómo terminó; si no llegó a esperar, falla.
+ */
+export async function queuedWhile<T>(
+  held: Held,
+  command: () => Promise<T>,
+  meanwhile: () => unknown,
+): Promise<PromiseSettledResult<T>> {
+  const running = launch(command());
+  try {
+    await until(
+      async () => (await waitingOn(held.pid)) === 1,
+      "El comando no llegó a esperar lo retenido",
+    );
+    await meanwhile();
+  } finally {
+    held.release();
+    await Promise.allSettled([held.done, running]);
+  }
+  await held.done;
+  const [result] = await Promise.allSettled([running]);
+  return result;
 }
 
 /** «ok» o el mensaje del error, con su causa: el del driver trae ahí lo que dijo PostgreSQL. */

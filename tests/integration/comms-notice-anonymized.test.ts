@@ -11,8 +11,14 @@ import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { seedMember, seedTerm } from "../factories";
-import { fcmEndpoint, mailInto, subscribeDevice } from "../helpers/comms";
-import { deferred, queuedForLock } from "../helpers/locks";
+import {
+  fcmEndpoint,
+  mailGate,
+  mailInto,
+  subscribeDevice,
+  untilHeld,
+  whileMailHeld,
+} from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -28,16 +34,14 @@ const admin = { personId: null, ip: null };
 
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
-/** Si la prueba la pone, el proveedor no responde hasta que se resuelva. */
-let providerHold: Promise<void> | null = null;
+/** Si la prueba la pone, el proveedor retiene ahí lo que le llega hasta que se suelte. */
+let gate: ReturnType<typeof mailGate> | null = null;
 /** Solo se retiene el push a este dispositivo; `null`, cualquiera. */
 let heldEndpoint: string | null = null;
-let providerBusy = false;
 
 async function throughProvider(endpoint: string | null): Promise<void> {
-  if (providerHold && (heldEndpoint === null || heldEndpoint === endpoint)) {
-    providerBusy = true;
-    await providerHold;
+  if (gate && (heldEndpoint === null || heldEndpoint === endpoint)) {
+    await gate.hold();
   }
 }
 
@@ -49,22 +53,14 @@ async function memberWithDevice(name: string): Promise<string> {
 
 /**
  * Dos workers. El primero drena con el proveedor retenido; el segundo, apenas el aviso está saliendo,
- * anonimiza a la persona y drena lo que eso dejó. Cuando el segundo ya hizo lo que podía (terminó, o
- * espera la fila de la persona) se suelta al proveedor y se espera a los dos.
+ * anonimiza a la persona y drena lo que eso dejó.
  */
 async function anonymizeWhileSending(personId: string): Promise<void> {
-  const hold = deferred<void>();
-  providerHold = hold.promise;
-  const sending = drainOutbox();
-  let cleaning: Promise<unknown> = Promise.resolve();
-  try {
-    await expect.poll(() => providerBusy).toBe(true);
-    cleaning = anonymizePersonAs(admin, personId).then(() => drainOutbox());
-    await queuedForLock(1, cleaning);
-  } finally {
-    hold.resolve();
-  }
-  await Promise.all([sending, cleaning]);
+  gate = mailGate();
+  await whileMailHeld(gate, drainOutbox(), async () => {
+    await anonymizePersonAs(admin, personId);
+    await drainOutbox();
+  });
   await drainOutbox();
 }
 
@@ -86,9 +82,8 @@ describe("avisos mientras la persona se anonimiza", () => {
     await truncateAll();
     mails.length = 0;
     pushes.length = 0;
-    providerHold = null;
+    gate = null;
     heldEndpoint = null;
-    providerBusy = false;
     setMailTransportsForTests({
       primary: mailInto(mails, async (_mail, call) => {
         await throughProvider(null);
@@ -178,13 +173,12 @@ describe("avisos mientras la persona se anonimiza", () => {
       }),
     );
     await warmPool(6);
-    const hold = deferred<void>();
-    providerHold = hold.promise;
+    gate = mailGate();
     heldEndpoint = fcmEndpoint("segunda");
     const sending = drainOutbox();
     let free: string[] = [];
     try {
-      await expect.poll(() => providerBusy).toBe(true);
+      await untilHeld(gate, sending);
       // Las filas que otra transacción puede tomar ahora mismo: las retenidas no aparecen.
       free = await getDb().transaction(async (tx) => {
         const rows = await tx
@@ -195,7 +189,7 @@ describe("avisos mientras la persona se anonimiza", () => {
         return rows.map((row) => row.id);
       });
     } finally {
-      hold.resolve();
+      gate.release();
     }
     await sending;
 

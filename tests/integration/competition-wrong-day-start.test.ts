@@ -24,10 +24,10 @@ import {
   competitionMatchup,
   competitionRotation,
 } from "@/modules/competition/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
 import { gamesAdmin, seedTheGames } from "../factories/competition";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // El error del operador, de punta a punta y por los comandos: con la jornada 1 a medias y sin
@@ -175,10 +175,7 @@ describe("The Games: el operador inicia a mano una rotación de otra jornada (DT
       dayOneCards: { EXPIRED: DAY_ONE_CARDS },
     });
     // Lo único que queda del clic es un inicio como cualquier otro en la auditoría.
-    const starts = await getDb()
-      .select({ entityId: auditLog.entityId })
-      .from(auditLog)
-      .where(eq(auditLog.action, "competition.rotation.start"));
+    const starts = await auditRows("competition.rotation.start");
     expect(starts.map((row) => row.entityId).sort()).toEqual([idOf("J1-R1"), idOf("J2-R1")].sort());
   });
 

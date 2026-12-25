@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { auditLog } from "@/modules/system/schema";
 import {
   createTerm,
   ensureNextTerm,
@@ -14,7 +13,8 @@ import {
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { holdCommand, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Dos términos no comparten un día (ADR-118): el término vigente se deriva de la fecha (ADR-004),
@@ -41,14 +41,6 @@ async function codes(): Promise<string[]> {
   return (await listAllTerms()).map((row) => row.code).sort();
 }
 
-async function audits(action: string): Promise<number> {
-  const rows = await getDb()
-    .select({ id: auditLog.id })
-    .from(auditLog)
-    .where(eq(auditLog.action, action));
-  return rows.length;
-}
-
 describe("términos sin solape", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -64,7 +56,7 @@ describe("términos sin solape", () => {
     await expect(inside).rejects.toBeInstanceOf(DomainError);
     await expect(inside).rejects.toThrow(overlap("2026-1"));
     expect(await codes()).toEqual(["2026-1"]);
-    expect(await audits("term.created")).toBe(1);
+    expect(await auditRows("term.created")).toHaveLength(1);
   });
 
   it("editar un término para que pise a otro responde el mismo error y no lo mueve", async () => {
@@ -77,27 +69,21 @@ describe("términos sin solape", () => {
       startsOn: "2026-07-13",
       endsOn: "2026-11-28",
     });
-    expect(await audits("term.updated")).toBe(0);
+    expect(await auditRows("term.updated")).toHaveLength(0);
   });
 
   it("dos altas a la vez sobre las mismas fechas: la segunda espera a la primera y recibe el error", async () => {
     const held = await holdCommand(SYSTEM_ACTOR, (ctx) =>
       createTerm(ctx, input("2026-1", "2026-01-20", "2026-06-06")),
     );
-    const second = create("2026-2", "2026-06-01", "2026-11-28");
-    void second.catch(() => undefined);
-    try {
-      // Hace cola por el candado del calendario: todavía no puede ver el término sin confirmar.
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      await expect(second).rejects.toThrow(overlap("2026-1"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, second]);
-    }
+    const { during, after } = await heldThenSettled(held, () =>
+      create("2026-2", "2026-06-01", "2026-11-28"),
+    );
+    // Hace cola por el candado del calendario: todavía no puede ver el término sin confirmar.
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe(overlap("2026-1"));
     expect(await codes()).toEqual(["2026-1"]);
-    expect(await audits("term.created")).toBe(1);
+    expect(await auditRows("term.created")).toHaveLength(1);
   });
 
   it("dos ediciones a la vez que solo se pisan entre sí: la segunda recibe el error", async () => {
@@ -107,20 +93,14 @@ describe("términos sin solape", () => {
     const held = await holdCommand(SYSTEM_ACTOR, (ctx) =>
       updateTerm(ctx, first.id, input("2026-1", "2026-01-20", "2026-06-30")),
     );
-    const other = update(second.id, "2026-2", "2026-06-15", "2026-11-28");
-    void other.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      await expect(other).rejects.toThrow(overlap("2026-1"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, other]);
-    }
+    const { during, after } = await heldThenSettled(held, () =>
+      update(second.id, "2026-2", "2026-06-15", "2026-11-28"),
+    );
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe(overlap("2026-1"));
     expect(await getTerm(first.id)).toMatchObject({ endsOn: "2026-06-30" });
     expect(await getTerm(second.id)).toMatchObject({ startsOn: "2026-07-13" });
-    expect(await audits("term.updated")).toBe(1);
+    expect(await auditRows("term.updated")).toHaveLength(1);
   });
 
   // Decisión abierta 27: si se admiten huecos entre términos y qué campos de un término cerrado se

@@ -6,7 +6,7 @@ import { committeeMembership, membership, membershipEvent } from "@/modules/peop
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember, seedPerson, seedTerm } from "../factories";
-import { holdTransaction, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -104,21 +104,17 @@ describe("dar de alta y dar de baja a la misma persona a la vez", () => {
     const held = await holdTransaction((tx) =>
       tx.update(membership).set({ status: "INACTIVE" }).where(eq(membership.id, before.id)),
     );
-    const ending = endMembershipAs(admin, personId, {
-      endReason: "OTHER",
-      memorialConsent: false,
-      contactConsent: false,
-    });
-    void ending.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, ending]);
-    }
+    const { during, after: ended } = await heldThenSettled(held, () =>
+      endMembershipAs(admin, personId, {
+        endReason: "OTHER",
+        memorialConsent: false,
+        contactConsent: false,
+      }),
+    );
 
+    expect(during).toBe("hizo cola");
     // Sin la fila bajo candado la baja lee «activa», espera en su `update` y da de baja encima.
-    expect(await ending).toBe(false);
+    expect(ended).toEqual({ status: "fulfilled", value: false });
     const [after] = await membershipsOf(personId);
     expect(after).toMatchObject({
       status: "INACTIVE",

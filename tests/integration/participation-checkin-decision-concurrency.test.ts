@@ -27,12 +27,13 @@ import { decideCheckIn } from "@/modules/participation/domain/check-ins";
 import { challenge, checkIn } from "@/modules/participation/schema";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { setConfigAs } from "@/modules/system";
 import { outbox } from "@/modules/system/schema";
 import { t, tLabels } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
 import {
+  firstThenSecond,
   heldThenSettled,
   holdCommand,
   holdTerm,
@@ -42,6 +43,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // ADR-116: dos decisiones a la vez sobre la misma asistencia se esperan. Toda transición de una
@@ -120,14 +122,6 @@ async function requestExcuse(
   return created.id;
 }
 
-async function approvedEvents(): Promise<number> {
-  const rows = await getDb()
-    .select({ id: outbox.id })
-    .from(outbox)
-    .where(eq(outbox.eventType, checkinApproved.type));
-  return rows.length;
-}
-
 /** Recálculos del puntaje de la ocasión que siguen pendientes en el outbox (`score:<ocasión>`). */
 async function pendingScoreRecomputes(occasionId: string): Promise<number> {
   const rows = await getDb()
@@ -158,7 +152,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
 
   it("aprobar mientras se acepta la excusa: gana la excusa y la aprobación recibe el error de transición", async () => {
     const f = await setup();
-    await setConfigAs(f.admin, "gamification.enabled", true);
+    await enableGamification(f.admin.personId);
     const occasion = await manualOccasion(f);
     await seedChallenge(f.termId, {
       kind: "PRESENTIAL",
@@ -190,25 +184,13 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
         .where(eq(checkIn.id, attendance.checkInId))
         .for("no key update"),
     );
-    const excusing = decideRequestAs(f.other, requestId, { decision: "APPROVED" });
-    void excusing.catch(() => undefined);
-    let approving: Promise<unknown> | undefined;
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      approving = decideInOwnOccasion(f.admin, {
-        checkInId: attendance.checkInId,
-        decision: "APPROVE",
-      });
-      void approving.catch(() => undefined);
-      await expect.poll(() => waitingForLock()).toBe(2);
-      held.release();
-      await held.done;
-      await excusing;
-      await expect(approving).rejects.toThrow(notApplicable("EXCUSED"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, excusing, approving]);
-    }
+    const [excused, approved] = await firstThenSecond(
+      held,
+      () => decideRequestAs(f.other, requestId, { decision: "APPROVED" }),
+      () => decideInOwnOccasion(f.admin, { checkInId: attendance.checkInId, decision: "APPROVE" }),
+    );
+    expect(outcome(excused)).toBe("ok");
+    expect(outcome(approved)).toBe(notApplicable("EXCUSED"));
 
     expect((await findCheckIn(occasion.id, personId))?.status).toBe("EXCUSED");
     expect(await balanceFor(personId, f.termId)).toBe(0);
@@ -223,7 +205,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     expect(await listParticipationsForPerson(personId)).toEqual([
       expect.objectContaining({ status: "REJECTED" }),
     ]);
-    expect(await approvedEvents()).toBe(0);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(0);
   });
 
   it("aceptar la excusa de una asistencia que otro está aprobando espera y recibe que ya tiene asistencia", async () => {
@@ -309,7 +291,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     expect(outcome(after)).toBe(notApplicable("REJECTED"));
     expect((await findCheckIn(a.occasion.id, a.personId))?.status).toBe("REJECTED");
     expect(await balanceFor(a.personId, f.termId)).toBe(0);
-    expect(await approvedEvents()).toBe(0);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(0);
 
     // Quien ve el rechazo en su fila sí lo puede corregir.
     await decideInOwnOccasion(f.admin, {
@@ -357,7 +339,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     expect((await settled).map(outcome).sort()).toEqual(["ok", notApplicable("APPROVED")].sort());
     expect((await findCheckIn(a.occasion.id, a.personId))?.status).toBe("APPROVED");
     expect(await balanceFor(a.personId, f.termId)).toBe(POINTS);
-    expect(await approvedEvents()).toBe(1);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(1);
   });
 
   it("«Aprobar todos» aprueba y acredita cada pendiente", async () => {
@@ -370,7 +352,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     expect(await listCheckIns(occasion.id, ["APPROVED"])).toHaveLength(2);
     expect(await balanceFor(one.personId, f.termId)).toBe(POINTS);
     expect(await balanceFor(two.personId, f.termId)).toBe(POINTS);
-    expect(await approvedEvents()).toBe(2);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(2);
   });
 
   it("«Aprobar todos» decide lo que sigue pendiente: no reaprueba la asistencia que otro rechazó después de listarla y aprueba las demás", async () => {
@@ -389,7 +371,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     expect((await findCheckIn(occasion.id, one.personId))?.status).toBe("APPROVED");
     expect(await balanceFor(one.personId, f.termId)).toBe(POINTS);
     expect(await balanceFor(two.personId, f.termId)).toBe(0);
-    expect(await approvedEvents()).toBe(1);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(1);
   });
 
   it("«Aprobar todos» espera a quien está aprobando una de su lista desde la fila y aprueba las demás", async () => {
@@ -407,7 +389,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     expect(await listCheckIns(occasion.id, ["APPROVED"])).toHaveLength(2);
     expect(await balanceFor(one.personId, f.termId)).toBe(POINTS);
     expect(await balanceFor(two.personId, f.termId)).toBe(POINTS);
-    expect(await approvedEvents()).toBe(2);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(2);
   });
 
   it("«Aprobar todos» decide una sola vez la asistencia que llega repetida en la lista", async () => {
@@ -426,7 +408,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
 
     expect((await findCheckIn(occasion.id, one.personId))?.status).toBe("APPROVED");
     expect(await balanceFor(one.personId, f.termId)).toBe(POINTS);
-    expect(await approvedEvents()).toBe(1);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(1);
   });
 
   it("«Aprobar todos» con una asistencia que no existe responde que no existe y no aprueba ninguna", async () => {
@@ -440,7 +422,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
 
     expect((await findCheckIn(occasion.id, one.personId))?.status).toBe("PENDING");
     expect(await balanceFor(one.personId, f.termId)).toBe(0);
-    expect(await approvedEvents()).toBe(0);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(0);
   });
 
   it("«Aprobar todos» toma todas sus asistencias antes de decidir ninguna: quien aprueba una del lote desde su fila espera y recibe el error de transición", async () => {
@@ -466,26 +448,17 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
     const last = ordered[1]?.id ?? "";
     // Con el reto retenido, el lote se detiene después de aprobar la primera y encolar el recálculo.
     const held = await holdPresentialChallenge(occasion.id);
-    const batch = decideManyAs(f.admin, occasion.id, [two.checkInId, one.checkInId], "APPROVE");
-    void batch.catch(() => undefined);
-    let single: Promise<void> = Promise.resolve();
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      single = decideInOwnOccasion(f.other, { checkInId: last, decision: "APPROVE" });
-      void single.catch(() => undefined);
-      await expect.poll(waitingForLock).toBe(2);
-      held.release();
-      await held.done;
-      expect(await batch).toBe(2);
-      await expect(single).rejects.toThrow(notApplicable("APPROVED"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, batch, single]);
-    }
+    const [batch, single] = await firstThenSecond(
+      held,
+      () => decideManyAs(f.admin, occasion.id, [two.checkInId, one.checkInId], "APPROVE"),
+      () => decideInOwnOccasion(f.other, { checkInId: last, decision: "APPROVE" }),
+    );
+    expect(batch).toEqual({ status: "fulfilled", value: 2 });
+    expect(outcome(single)).toBe(notApplicable("APPROVED"));
     expect(await listCheckIns(occasion.id, ["APPROVED"])).toHaveLength(2);
     expect(await balanceFor(one.personId, f.termId)).toBe(POINTS);
     expect(await balanceFor(two.personId, f.termId)).toBe(POINTS);
-    expect(await approvedEvents()).toBe(2);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(2);
   });
 
   it("el registro del organizador no reaprueba un rechazo que se está excusando", async () => {
@@ -629,7 +602,7 @@ describe("dos decisiones a la vez sobre la misma asistencia", () => {
       expect.objectContaining({ personId, status: "APPROVED" }),
     ]);
     expect(await balanceFor(personId, f.termId)).toBe(POINTS);
-    expect(await approvedEvents()).toBe(1);
+    expect(await outboxRows(checkinApproved.type)).toHaveLength(1);
   });
 
   it("la excusa se acepta con los puntos del término ya cerrados y no toca lo que el cierre congeló", async () => {

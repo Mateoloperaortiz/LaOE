@@ -6,7 +6,6 @@ import { listTermRoster, probationInputSchema, setProbationAs } from "@/modules/
 import { membershipTerm } from "@/modules/people/schema";
 import { getSnapshot, recomputeSnapshots } from "@/modules/permanence";
 import { permanenceSnapshot } from "@/modules/permanence/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -17,6 +16,7 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Condición del semestre desde la Persona 360 (ADR-056): el comando exige motivo, es idempotente,
@@ -71,20 +71,14 @@ describe("condición del semestre (ADR-056)", () => {
       probation: true,
       reason: "Roster mal cargado",
     });
-    const audits = await db()
-      .select({ before: auditLog.before, after: auditLog.after, actorId: auditLog.actorId })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "membership-term.set"), eq(auditLog.entityId, personId)));
+    const audits = await auditRows("membership-term.set", personId);
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({
       actorId: gh,
       before: null,
       after: { termId, probation: true, reason: "Roster mal cargado", decidedById: gh },
     });
-    const events = await db()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "membership-term.changed"));
+    const events = await outboxRows("membership-term.changed");
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).toMatchObject({
       personId,

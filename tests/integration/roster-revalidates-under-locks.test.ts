@@ -1,5 +1,5 @@
 import { and, eq, getTableName, isNull } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import type { Tx } from "@/db/tx";
 import {
@@ -30,11 +30,11 @@ import { copyPattern } from "../helpers/copy";
 import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
+  type Held,
   holdPerson,
   holdTransaction,
-  launch,
   outcome,
-  waitingOn,
+  queuedWhile,
   waitingWithWritesTo,
 } from "../helpers/locks";
 import { truncateAll } from "./db";
@@ -166,28 +166,21 @@ async function newGeneralScenario() {
 }
 
 /**
- * Aplica la importación con la fila de `person` de alguien del archivo retenida. La importación ya
- * tomó sus consultivos y validó por segunda vez, y hace cola al aplicar esa fila: `meanwhile` corre
- * en ese rato, con las demás filas todavía sin aplicar.
+ * Aplica la importación con algo suyo retenido y corre `meanwhile` cuando ella ya hace cola. Con la
+ * fila de `person` de alguien del archivo retenida, ya tomó sus consultivos y validó por segunda vez;
+ * con el consultivo de esa persona, todavía no.
  */
-async function applyWithRowHeld(
-  admin: Admin,
-  jobId: string,
-  personId: string,
-  meanwhile: () => Promise<unknown>,
-): Promise<PromiseSettledResult<Awaited<ReturnType<typeof applyRosterImportAs>>>> {
-  const held = await holdPerson(personId);
-  try {
-    const importing = launch(applyRosterImportAs(admin, jobId));
-    await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-    await meanwhile();
-    held.release();
-    const [imported] = await Promise.allSettled([importing]);
-    return imported;
-  } finally {
-    held.release();
-    await held.done;
-  }
+function applyWhileHeld(
+  held: Held,
+  { admin, jobId }: { admin: Admin; jobId: string },
+  meanwhile: () => unknown,
+) {
+  return queuedWhile(held, () => applyRosterImportAs(admin, jobId), meanwhile);
+}
+
+/** Retiene el consultivo del ciclo de membresía de la persona, que la importación toma antes de aplicar. */
+function holdCycle(personId: string): Promise<Held> {
+  return holdTransaction((tx) => lockMembershipCycle(tx, personId));
 }
 
 describe("la importación del roster vuelve a validar con los candados de las personas tomados", () => {
@@ -206,18 +199,9 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     expect(before?.proposals).toEqual([expect.objectContaining({ email: honorary.email })]);
     expect(before?.unknownRoles).toEqual(["Cronista"]);
 
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, first.id));
-    let imported: PromiseSettledResult<unknown>;
-    try {
-      const importing = launch(applyRosterImportAs(admin, jobId));
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-      await block(admin, honorary.id, termId);
-      held.release();
-      [imported] = await Promise.allSettled([importing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
+    const imported = await applyWhileHeld(await holdCycle(first.id), scene, () =>
+      block(admin, honorary.id, termId),
+    );
 
     await expectRowSkipped(scene, imported);
     // El cargo que solo pedía esa fila queda creado y contado, como el de cualquier fila con error
@@ -236,26 +220,18 @@ describe("la importación del roster vuelve a validar con los candados de las pe
   // de baja, su fila ya no le deja escrito ningún comité (`committeesToWrite`) y por eso el resumen
   // no la propone.
   it("la expulsión que se confirma después de validar y antes de los candados deja a esa persona sin comités y sin propuesta de líder, y el resto del archivo se aplica", async () => {
-    const { admin, first, honorary, jobId } = await scenario();
+    const scene = await scenario();
+    const { admin, first, honorary, jobId } = scene;
     const before = await getRosterPreview(jobId);
     expect(before?.proposals).toEqual([expect.objectContaining({ email: honorary.email })]);
 
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, first.id));
-    let imported: PromiseSettledResult<unknown>;
-    try {
-      const importing = launch(applyRosterImportAs(admin, jobId));
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-      await endMembershipAs(admin, honorary.id, {
+    const imported = await applyWhileHeld(await holdCycle(first.id), scene, () =>
+      endMembershipAs(admin, honorary.id, {
         endReason: "EXPULSION",
         memorialConsent: false,
         contactConsent: false,
-      });
-      held.release();
-      [imported] = await Promise.allSettled([importing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
+      }),
+    );
 
     expect(outcome(imported)).toBe("ok");
     // Sin propuesta de líder en el resumen: es de ahí de donde la acción concede el permiso.
@@ -289,7 +265,7 @@ describe("la importación del roster vuelve a validar con los candados de las pe
       errors: [],
     });
 
-    const imported = await applyWithRowHeld(admin, jobId, member.id, async () => {});
+    const imported = await applyWhileHeld(await holdPerson(member.id), { admin, jobId }, () => {});
 
     expect(outcome(imported)).toBe("ok");
     const proposal = {
@@ -325,7 +301,7 @@ describe("la importación del roster vuelve a validar con los candados de las pe
     const before = await getRosterPreview(jobId);
     expect(before?.proposals).toEqual([expect.objectContaining({ email: incoming })]);
 
-    const imported = await applyWithRowHeld(admin, jobId, member.id, () =>
+    const imported = await applyWhileHeld(await holdPerson(member.id), { admin, jobId }, () =>
       updatePersonAs(admin, expelledId, {
         firstName: "Equis",
         lastName: "Vieja",
@@ -355,20 +331,12 @@ describe("la importación del roster vuelve a validar con los candados de las pe
   // recién después cada persona.
   it("el cargo que el archivo trae nuevo ya está escrito cuando la importación espera el primer consultivo", async () => {
     const { admin, first, jobId } = await scenario();
+    const held = await holdCycle(first.id);
+    let wroteRoles = 0;
 
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, first.id));
-    let imported: PromiseSettledResult<unknown>;
-    let wroteRoles: number;
-    try {
-      const importing = launch(applyRosterImportAs(admin, jobId));
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
+    const imported = await applyWhileHeld(held, { admin, jobId }, async () => {
       wroteRoles = await waitingWithWritesTo(held.pid, getTableName(committeeRole));
-      held.release();
-      [imported] = await Promise.allSettled([importing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
+    });
 
     expect(wroteRoles).toBe(1);
     expect(outcome(imported)).toBe("ok");
@@ -377,25 +345,16 @@ describe("la importación del roster vuelve a validar con los candados de las pe
 
   it("la fila que ya era un error antes de los candados sigue saltada aunque le levanten la prueba mientras la importación espera", async () => {
     const scene = await scenario();
-    const { termId, admin, first, honorary, jobId } = scene;
+    const { termId, admin, first, honorary } = scene;
     await putOnProbation(admin, honorary.id, termId);
 
     // Su consultivo no se tomó con los demás, en orden de `id`: aplicarla ahora sería tomarlo tarde.
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, first.id));
-    let imported: PromiseSettledResult<unknown>;
-    try {
-      const importing = launch(applyRosterImportAs(admin, jobId));
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-      await setProbationAs(admin, honorary.id, termId, {
+    const imported = await applyWhileHeld(await holdCycle(first.id), scene, () =>
+      setProbationAs(admin, honorary.id, termId, {
         probation: false,
         reason: "Cumplió el plan de mejora",
-      });
-      held.release();
-      [imported] = await Promise.allSettled([importing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
+      }),
+    );
 
     await expectRowSkipped(scene, imported);
   });

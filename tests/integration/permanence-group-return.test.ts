@@ -27,7 +27,7 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
-import { holdCommand, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
@@ -190,21 +190,16 @@ describe("volver a un grupo de trabajo", () => {
     // El alta a mano queda escrita y sin confirmar: la vista previa del archivo todavía la ofrece.
     const statuses = new Map([[persona, { name: "", status: "ACTIVE" }]]);
     const held = await holdCommand(admin, (ctx) => addMembers(ctx, id, [persona], { statuses }));
-    const applying = applyMemberImportAs(admin, id, csv);
-    void applying.catch(() => undefined);
-    try {
-      // El archivo hace cola por la fila de la pertenencia y la encuentra viva.
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      const result = await applying;
-      // Lo que la pantalla dice: nadie entró por el archivo y la fila pasó de «agregar» a «ya estaba».
-      expect(result).toMatchObject({ added: 0, add: 0, already: 1 });
-      expect(result.rows.map((row) => row.outcome)).toEqual(["ALREADY"]);
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, applying]);
-    }
+    const { during, after } = await heldThenSettled(held, () =>
+      applyMemberImportAs(admin, id, csv),
+    );
+    // El archivo hace cola por la fila de la pertenencia y la encuentra viva.
+    expect(during).toBe("hizo cola");
+    // Lo que la pantalla dice: nadie entró por el archivo y la fila pasó de «agregar» a «ya estaba».
+    expect(after).toMatchObject({
+      status: "fulfilled",
+      value: { added: 0, add: 0, already: 1, rows: [{ outcome: "ALREADY" }] },
+    });
     expect(await returnAudits()).toHaveLength(1);
     expect(await memberOf(id, persona)).toMatchObject({ leftAt: null });
   });
@@ -320,21 +315,11 @@ describe("volver a un grupo de trabajo", () => {
     await addMembersAs(admin, id, [persona]);
     // El retiro queda escrito y sin confirmar: quien evalúa todavía lee a la persona en el grupo.
     const held = await holdCommand(admin, (ctx) => removeMember(ctx, id, persona));
-    const evaluating = evaluateAs(
-      admin,
-      { groupId: id, personId: persona, evaluation: "GOOD", note: "" },
-      asAdmin,
+    const { during, after } = await heldThenSettled(held, () =>
+      evaluateAs(admin, { groupId: id, personId: persona, evaluation: "GOOD", note: "" }, asAdmin),
     );
-    void evaluating.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      await expect(evaluating).rejects.toThrow(t("T-3213"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, evaluating]);
-    }
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe(t("T-3213"));
     const member = await memberOf(id, persona);
     expect(member).toMatchObject({ evaluation: "PENDING" });
     expect(member?.leftAt).toBeInstanceOf(Date);

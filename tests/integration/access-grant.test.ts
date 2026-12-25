@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantPermission, grantPermissionAs, revokePermission } from "@/modules/identity";
@@ -21,7 +21,6 @@ import {
 } from "@/modules/people";
 import { endMembership } from "@/modules/people/domain/membership";
 import { membership, person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -30,10 +29,10 @@ import {
   backendPid,
   deferred,
   firstThenSecond,
+  heldThenSettled,
   holdCommand,
   holdPerson,
   outcome,
-  waitingOn,
   whileHeld,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
@@ -125,11 +124,7 @@ describe("enlace de acceso", () => {
       kind: "RECOVERY",
       name: "Camila",
     });
-    const auditorias = await db()
-      .select({ action: auditLog.action })
-      .from(auditLog)
-      .where(eq(auditLog.action, "access-grant.issued"));
-    expect(auditorias).toHaveLength(2);
+    expect(await auditRows("access-grant.issued")).toHaveLength(2);
   });
 
   it("nunca guarda el token en claro", async () => {
@@ -426,29 +421,12 @@ describe("enlace de acceso", () => {
         const colega = await seedMemberWith("colega@eafit.edu.co", "BOARD");
 
         const held = await leavingOnHold(junta);
-        const emision = issueAccessGrantAs(
-          { personId: junta, ip: null },
-          { personId: colega, kind: "RECOVERY" },
+        const { during, after } = await heldThenSettled(held, () =>
+          issueAccessGrantAs({ personId: junta, ip: null }, { personId: colega, kind: "RECOVERY" }),
         );
-        const sinEsperar = emision.then(
-          () => "emitió sin esperar",
-          () => "rechazó sin esperar",
-        );
-        const enCola = vi
-          .waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 })
-          .then(
-            () => "espera",
-            () => "nunca hizo cola",
-          );
-        try {
-          expect(await Promise.race([sinEsperar, enCola])).toBe("espera");
-        } finally {
-          held.release();
-          await held.done;
-        }
 
-        await expect(emision).rejects.toBeInstanceOf(DomainError);
-        await expect(emision).rejects.toThrow(t("T-3206"));
+        expect(during).toBe("hizo cola");
+        expect(after).toEqual({ status: "rejected", reason: new DomainError(t("T-3206")) });
         expect(await db().select().from(accessGrant)).toHaveLength(0);
       });
 
@@ -470,20 +448,17 @@ describe("enlace de acceso", () => {
           throw new Error("la licencia no confirma");
         });
         void licencia.catch(ready.reject);
-        const pid = await ready.promise;
-        const emision = issueAccessGrantAs(
-          { personId: junta, ip: null },
-          { personId: colega, kind: "RECOVERY" },
+        const held = {
+          pid: await ready.promise,
+          release: () => release.resolve(),
+          done: licencia.catch(() => undefined),
+        };
+        const { during, after } = await heldThenSettled(held, () =>
+          issueAccessGrantAs({ personId: junta, ip: null }, { personId: colega, kind: "RECOVERY" }),
         );
-        void emision.catch(() => undefined);
-        try {
-          await vi.waitFor(async () => expect(await waitingOn(pid)).toBe(1), { timeout: 5_000 });
-        } finally {
-          release.resolve();
-          await licencia.catch(() => undefined);
-        }
 
-        await emision;
+        expect(during).toBe("hizo cola");
+        expect(outcome(after)).toBe("ok");
         expect(await db().select().from(accessGrant)).toHaveLength(1);
       });
 
@@ -575,21 +550,12 @@ describe("enlace de acceso", () => {
       const held = await holdCommand(SYSTEM_ACTOR, (ctx) =>
         grantPermission(ctx, { email: DESTINO, code: "ADMIN" }),
       );
-      const emision = issueAccessGrantAs(
-        { personId: junta, ip: null },
-        { personId: destino, kind: "RECOVERY" },
+      const { during, after } = await heldThenSettled(held, () =>
+        issueAccessGrantAs({ personId: junta, ip: null }, { personId: destino, kind: "RECOVERY" }),
       );
-      void emision.catch(() => undefined);
-      try {
-        await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), {
-          timeout: 5_000,
-        });
-      } finally {
-        held.release();
-        await held.done;
-      }
 
-      await expect(emision).rejects.toThrow(t("T-3206"));
+      expect(during).toBe("hizo cola");
+      expect(outcome(after)).toBe(t("T-3206"));
       expect(await linksOf(destino)).toBe(0);
     });
 
@@ -601,18 +567,12 @@ describe("enlace de acceso", () => {
       const held = await holdCommand({ personId: junta, ip: null }, async (ctx) => {
         token = (await issueAccessGrant(ctx, { personId: destino, kind: "RECOVERY" })).token;
       });
-      const concesion = grantPermissionAs(SYSTEM_ACTOR, { email: DESTINO, code: "ADMIN" });
-      void concesion.catch(() => undefined);
-      try {
-        await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), {
-          timeout: 5_000,
-        });
-      } finally {
-        held.release();
-        await held.done;
-      }
-      await concesion;
+      const { during, after } = await heldThenSettled(held, () =>
+        grantPermissionAs(SYSTEM_ACTOR, { email: DESTINO, code: "ADMIN" }),
+      );
 
+      expect(during).toBe("hizo cola");
+      expect(outcome(after)).toBe("ok");
       expect(token).not.toBe("");
       expect(await resolveAccessGrant(token)).toBeNull();
       expect(await linksOf(destino)).toBe(0);
@@ -799,14 +759,8 @@ describe("enlace de acceso", () => {
 
     /** Cuántas veces quedó dicho que ese permiso se revocó: en la auditoría y en los eventos. */
     async function revocations(permissionId: string) {
-      const audits = await db()
-        .select({ id: auditLog.id })
-        .from(auditLog)
-        .where(and(eq(auditLog.action, "permission.revoked"), eq(auditLog.entityId, permissionId)));
-      const events = await db()
-        .select({ id: outbox.id })
-        .from(outbox)
-        .where(eq(outbox.eventType, "permission.revoked"));
+      const audits = await auditRows("permission.revoked", permissionId);
+      const events = await outboxRows("permission.revoked");
       return { audits: audits.length, events: events.length };
     }
 

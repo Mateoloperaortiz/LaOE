@@ -36,7 +36,7 @@ import {
   pointEntry,
   reward,
 } from "@/modules/participation/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -51,6 +51,7 @@ import {
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Retos (ADR-067): ciclo de vida, entregas de trivia y evidencia, revisión, anulación y el gancho
@@ -863,11 +864,7 @@ describe("retos: presencial con check-in", () => {
       expect(error).toBeInstanceOf(DomainError);
       expect((error as DomainError).message).toBe(t("T-032"));
     }
-    const reviewed = await db()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "challenge.reviewed"), eq(auditLog.entityId, pending.id)));
-    expect(reviewed).toHaveLength(0);
+    expect(await auditRows("challenge.reviewed", pending.id)).toHaveLength(0);
     const emitted = await outboxTypes();
     expect(emitted).not.toContain("challenge.completed");
     expect(emitted).not.toContain("challenge.rejected");
@@ -916,16 +913,7 @@ describe("retos: presencial con check-in", () => {
       ).rejects.toThrow(t("T-676", { estado: (tList("T-3266")[1] ?? "").toLowerCase() }));
     }
 
-    const reviewed = await db()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(
-        and(
-          eq(auditLog.action, "challenge.reviewed"),
-          eq(auditLog.entityId, result.participation.id),
-        ),
-      );
-    expect(reviewed).toHaveLength(0);
+    expect(await auditRows("challenge.reviewed", result.participation.id)).toHaveLength(0);
     expect(await balanceFor(personId, termId)).toBe(5);
   });
 

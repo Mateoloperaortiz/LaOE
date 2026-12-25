@@ -1,5 +1,5 @@
 import { and, count, eq, isNull, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { personImported } from "@/domain-events/people";
@@ -49,7 +49,8 @@ import {
 } from "../factories";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { putOnProbation, suspendMember } from "../helpers/gh";
-import { holdTransaction, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdTransaction } from "../helpers/locks";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -301,11 +302,7 @@ describe("importación del roster", () => {
       .from(consent)
       .where(eq(consent.purpose, "MEMBERSHIP"));
     expect(consents?.n).toBe(0);
-    const [imported] = await db()
-      .select({ n: count() })
-      .from(auditLog)
-      .where(eq(auditLog.action, "person.imported"));
-    expect(imported?.n).toBe(5);
+    expect(await auditRows("person.imported")).toHaveLength(5);
 
     const second = await preview(adminId, termId, bytes);
     expect(second.counts).toEqual({ NEW: 0, CHANGED: 0, UNCHANGED: 5, ERROR: 0 });
@@ -842,18 +839,15 @@ describe("importación del roster", () => {
       await lockMembershipCycle(tx, ana);
       await tx.update(person).set({ program: "Economía" }).where(eq(person.id, ana));
     });
-    let applied: Awaited<ReturnType<typeof applyRosterImportAs>>;
-    try {
-      const importing = applyRosterImportAs({ personId: adminId, ip: null }, draft.jobId);
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-      held.release();
-      applied = await importing;
-    } finally {
-      held.release();
-      await held.done;
-    }
+    const { during, after } = await heldThenSettled(held, () =>
+      applyRosterImportAs({ personId: adminId, ip: null }, draft.jobId),
+    );
 
-    expect(applied).toMatchObject({ created: 0, updated: 1, unchanged: 0 });
+    expect(during).toBe("hizo cola");
+    expect(after).toMatchObject({
+      status: "fulfilled",
+      value: { created: 0, updated: 1, unchanged: 0 },
+    });
     const [quedo] = await db()
       .select({ program: person.program })
       .from(person)

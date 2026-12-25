@@ -24,8 +24,9 @@ import { auditLog, importJob, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { currentTermCode, seedCommittee, seedMember, seedTerm } from "../factories";
-import { holdTransaction } from "../helpers/locks";
+import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Una importación del roster sale de la vista previa una sola vez (ADR-113) y los permisos de líder
@@ -100,11 +101,7 @@ async function statusOf(jobId: string): Promise<string | undefined> {
 
 /** Cuántas veces se reescribió el trabajo: cada escritura deja su auditoría. */
 async function rewritesOf(jobId: string): Promise<number> {
-  const [found] = await db()
-    .select({ n: count() })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "import.updated"), eq(auditLog.entityId, jobId)));
-  return found?.n ?? 0;
+  return (await auditRows("import.updated", jobId)).length;
 }
 
 /** Cómo quedó todo tras unas llamadas: quién se rechazó y con qué texto, el estado y lo aplicado. */
@@ -133,35 +130,15 @@ async function warmUp(jobId: string): Promise<void> {
   await Promise.all([getRosterPreview(jobId), getRosterPreview(jobId)]);
 }
 
-function settled<T>(promise: Promise<T>): Promise<PromiseSettledResult<T>> {
-  return Promise.allSettled([promise]).then(([result]) => result);
-}
-
 /**
- * Lanza `late` con la aplicación a medias: retiene la fila de Ana, espera a que la aplicación, que ya
- * tomó el trabajo, se detenga ahí, y suelta cuando `late` termina o hace cola detrás de ella.
+ * Lanza `late` con la aplicación a medias: se detiene en la fila de Ana, que la prueba retiene, ya con
+ * el trabajo tomado, y sigue cuando `late` hace cola detrás de ella.
  */
 async function whileApplying(admin: Admin, jobId: string, late: () => Promise<void>) {
   const held = await holdTransaction((tx) =>
     tx.select({ id: person.id }).from(person).where(eq(person.email, ANA)).for("update"),
   );
-  const applying = settled(applyRosterImportAs(admin, jobId));
-  let arriving: Promise<PromiseSettledResult<void>> | undefined;
-  try {
-    await expect.poll(async () => blockedBy(held.pid), { timeout: 10_000 }).toHaveLength(1);
-    const [applyingPid = 0] = await blockedBy(held.pid);
-    let over = false;
-    arriving = settled(late()).finally(() => {
-      over = true;
-    });
-    await expect
-      .poll(async () => over || (await blockedBy(applyingPid)).length > 0, { timeout: 10_000 })
-      .toBe(true);
-  } finally {
-    held.release();
-    await held.done;
-  }
-  return [await applying, await arriving] as const;
+  return firstThenSecond(held, () => applyRosterImportAs(admin, jobId), late);
 }
 
 /** Dos aplicaciones de la misma importación a la vez. */
@@ -179,15 +156,6 @@ function holdJob(jobId: string) {
   return holdTransaction((tx) =>
     tx.select({ id: importJob.id }).from(importJob).where(eq(importJob.id, jobId)).for("update"),
   );
-}
-
-/** Evidencia de PostgreSQL de quién espera detrás de una transacción: se espera un hecho, no un tiempo. */
-async function blockedBy(pid: number): Promise<number[]> {
-  const result = await db().execute<{ pid: number }>(sql`
-    select pid from pg_stat_activity
-    where datname = current_database() and ${pid} = any(pg_blocking_pids(pid))
-  `);
-  return result.rows.map((found) => found.pid);
 }
 
 afterAll(() => closeDb());
@@ -326,23 +294,15 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
 
   it("aplica con las columnas del trabajo que toma: un cambio que confirma justo antes es el que vale", async () => {
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
-    const held = await holdJob(jobId);
-    let remapping: Promise<PromiseSettledResult<void>> | undefined;
-    let applying: Promise<PromiseSettledResult<unknown>> | undefined;
-    try {
-      // El cambio de columnas llega primero y hace fila detrás de quien retiene el trabajo.
-      remapping = settled(remapRosterPreviewAs(admin, jobId, SWAPPED));
-      await expect.poll(async () => blockedBy(held.pid), { timeout: 10_000 }).toHaveLength(1);
-      const [remappingPid = 0] = await blockedBy(held.pid);
-      // La aplicación lee el trabajo, todavía con las columnas de antes, y queda detrás del cambio.
-      applying = settled(applyRosterImportAs(admin, jobId));
-      await expect.poll(async () => blockedBy(remappingPid), { timeout: 10_000 }).toHaveLength(1);
-    } finally {
-      held.release();
-      await held.done;
-    }
+    // El cambio de columnas llega primero y hace fila detrás de quien retiene el trabajo. La
+    // aplicación lo lee, todavía con las columnas de antes, y queda detrás del cambio.
+    const results = await firstThenSecond(
+      await holdJob(jobId),
+      () => remapRosterPreviewAs(admin, jobId, SWAPPED),
+      () => applyRosterImportAs(admin, jobId),
+    );
 
-    expect(rejections([await remapping, await applying])).toEqual([]);
+    expect(rejections(results)).toEqual([]);
     const applied = await getRosterPreview(jobId);
     expect(applied).toMatchObject({ status: "APPLIED", mapping: SWAPPED });
     // Las columnas cruzadas dicen que el nombre viene de APELLIDO: eso es lo que quedó en la persona.

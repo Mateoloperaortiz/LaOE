@@ -42,6 +42,8 @@ import { copyPattern, itemPattern } from "../helpers/copy";
 import {
   backendPid,
   deferred,
+  firstThenSecond,
+  heldThenSettled,
   holdCommand,
   holdTerm,
   holdTransaction,
@@ -50,6 +52,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Cierre de permanencia (ADR-036): precondiciones, propuestas derivadas, motivo al cambiar,
@@ -432,24 +435,16 @@ describe("cierre de permanencia", () => {
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
     await confirmAllProposedAs(GH, termId);
     const held = await holdTerm(termId);
-    const closing = closeTermPermanenceAs(GH, termId);
-    void closing.catch(() => undefined);
-    let recompute: Promise<number> = Promise.resolve(0);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      recompute = recomputeSnapshots(termId);
-      void recompute.catch(() => undefined);
-      // Hace cola por el candado del término, que el cierre tomó antes de tocar nada (ADR-116).
-      await expect.poll(waitingForLock).toBe(2);
-      held.release();
-      await held.done;
-      await closing;
-      // Cuando le toca, el término ya cerró: no escribe ninguna fila.
-      expect(await recompute).toBe(0);
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, closing, recompute]);
-    }
+    // El recálculo hace cola por el candado del término, que el cierre tomó antes de tocar nada
+    // (ADR-116).
+    const [closed, recomputed] = await firstThenSecond(
+      held,
+      () => closeTermPermanenceAs(GH, termId),
+      () => recomputeSnapshots(termId),
+    );
+    expect(outcome(closed)).toBe("ok");
+    // Cuando le toca, el término ya cerró: no escribe ninguna fila.
+    expect(recomputed).toEqual({ status: "fulfilled", value: 0 });
     const frozen = await listSnapshots(termId);
     expect(frozen).toHaveLength(3);
     for (const snapshot of frozen) expect(snapshot.frozenAt).toBeInstanceOf(Date);
@@ -572,12 +567,7 @@ describe("cierre de permanencia", () => {
     expect((await getTerm(termId))?.permanenceClosedAt).toBeNull();
     expect(await getDb().select({ id: term.id }).from(term)).toHaveLength(termsBefore);
     for (const snapshot of await listSnapshots(termId)) expect(snapshot.frozenAt).toBeNull();
-    expect(
-      await getDb()
-        .select({ id: outbox.id })
-        .from(outbox)
-        .where(eq(outbox.eventType, permanenceClosed.type)),
-    ).toHaveLength(0);
+    expect(await outboxRows(permanenceClosed.type)).toHaveLength(0);
     const { summary } = await listClosingRows(termId);
     expect(summary).toMatchObject({ undecided: 1, applied: 0 });
   });
@@ -660,15 +650,6 @@ describe("cierre de permanencia", () => {
     expect((await ofTerm()).filter((row) => row.frozenAt === null)).toEqual([]);
   });
 
-  /** Cuántas auditorías del cierre tiene el término. */
-  async function closingAudits(termId: string): Promise<number> {
-    const rows = await getDb()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "term.permanence-closed"), eq(auditLog.entityId, termId)));
-    return rows.length;
-  }
-
   // ADR-118: el cierre toma la fila del término antes de leerla, como el cierre de puntos.
   it("dos cierres de permanencia a la vez sobre el término: el segundo espera la fila y recibe que ya cerró", async () => {
     const { termId } = await setup();
@@ -676,24 +657,16 @@ describe("cierre de permanencia", () => {
     const first = new Date("2025-01-10T15:00:00Z");
     const later = new Date("2025-01-10T15:00:05Z");
     const held = await holdCommand(GH, (ctx) => closeTermPermanence(ctx, termId, first));
-    const second = runCommand(GH, (ctx) => closeTermPermanence(ctx, termId, later));
-    void second.catch(() => undefined);
-    let settled: PromiseSettledResult<unknown>[] = [];
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-    } finally {
-      held.release();
-      settled = await Promise.allSettled([second, held.done]);
-    }
-    const [result] = settled;
-    if (!result) throw new Error("sin resultado");
+    const { during, after } = await heldThenSettled(held, () =>
+      runCommand(GH, (ctx) => closeTermPermanence(ctx, termId, later)),
+    );
     expect({
-      second: outcome(result),
+      during,
+      second: outcome(after),
       closedAt: (await getTerm(termId))?.permanenceClosedAt?.toISOString(),
-      audits: await closingAudits(termId),
+      audits: (await auditRows("term.permanence-closed", termId)).length,
     }).toEqual({
+      during: "hizo cola",
       second: expect.stringMatching(copyPattern("T-808")),
       closedAt: first.toISOString(),
       audits: 1,
@@ -724,12 +697,8 @@ describe("cierre de permanencia", () => {
       held.release();
       await Promise.allSettled([held.done, first, second]);
     }
-    expect(await closingAudits(termId)).toBe(1);
-    const events = await getDb()
-      .select({ id: outbox.id })
-      .from(outbox)
-      .where(eq(outbox.eventType, permanenceClosed.type));
-    expect(events).toHaveLength(1);
+    expect(await auditRows("term.permanence-closed", termId)).toHaveLength(1);
+    expect(await outboxRows(permanenceClosed.type)).toHaveLength(1);
   });
 
   // DT-025: `applyDecisions` aplica cada consecuencia en su transacción y marca la decisión en otra.

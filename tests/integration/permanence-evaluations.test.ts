@@ -25,7 +25,6 @@ import {
   updateRuleAs,
 } from "@/modules/permanence";
 import { leaderScore } from "@/modules/permanence/schema";
-import { auditLog } from "@/modules/system/schema";
 import { closeTermPermanence, closeTermPoints } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
@@ -45,6 +44,7 @@ import {
 import { itemPattern } from "../helpers/copy";
 import { formData } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
+import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Evaluaciones, puntajes, créditos y reconocimientos (ADR-026, ADR-028, ADR-036).
@@ -147,12 +147,7 @@ describe("evaluaciones", () => {
     expect(row?.n).toBe(1);
     // La marcó un trabajo del poller, que no tiene request: a nombre de la persona y sin IP
     // (ADR-123).
-    expect(
-      await getDb()
-        .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-        .from(auditLog)
-        .where(eq(auditLog.action, "onboarding.step-done")),
-    ).toEqual([{ actorId: newcomer, ip: null }]);
+    expect(await auditActors("onboarding.step-done")).toEqual([{ actorId: newcomer, ip: null }]);
   });
 
   it("acredita 5 por asistencia o por evaluar el grupo de integración y reserva el paso para decoración", async () => {

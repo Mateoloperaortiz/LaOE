@@ -1,5 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs } from "@/modules/crm";
@@ -34,10 +34,7 @@ import {
   holdCommand,
   holdPerson,
   holdTransaction,
-  launch,
   outcome,
-  waitingForLock,
-  waitingOn,
 } from "../helpers/locks";
 import { truncateAll } from "./db";
 
@@ -223,42 +220,14 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       const f = await onLeaveOnProbation();
       await prepare(f);
       const held = await betweenFirstAndSecondRead();
-      let queued = false;
-      let results: PromiseSettledResult<unknown>[];
-      try {
-        const requesting = launch(request(f));
-        await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), {
-          timeout: 5_000,
-        });
-        const behind = launch(run(f));
-        let finished = false;
-        void behind.then(
-          () => {
-            finished = true;
-          },
-          () => {
-            finished = true;
-          },
-        );
-        // Sin el candado, lo que llega detrás confirma acá mismo y el beneficio sigue leyendo después.
-        await vi.waitFor(
-          async () => expect(finished || (await waitingForLock()) === 2).toBe(true),
-          {
-            timeout: 5_000,
-          },
-        );
-        queued = !finished;
-        held.release();
-        results = await Promise.allSettled([requesting, behind]);
-      } finally {
-        held.release();
-        await held.done;
-      }
+      // Sin el candado, lo que llega detrás confirma acá mismo y el beneficio sigue leyendo después.
+      const results = await firstThenSecond(
+        held,
+        () => request(f),
+        () => run(f),
+      );
 
-      expect({ queued, results: results.map(outcome) }).toEqual({
-        queued: true,
-        results: [t("T-2331"), "ok"],
-      });
+      expect(results.map(outcome)).toEqual([t("T-2331"), "ok"]);
       expect(await written(f)).toBe(0);
       expect(await stateOf(f)).toEqual(leaves);
     });

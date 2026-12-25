@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { closeDb, getDb } from "@/db/client";
 import { interaction, task } from "@/modules/crm/schema";
@@ -20,7 +20,7 @@ import { addCommitteeMember } from "@/modules/people/domain/committee-direction"
 import { getMyMembership } from "@/modules/people/domain/committee-memberships";
 import { endMembership } from "@/modules/people/domain/membership";
 import { committeeMembership, committeeRoleAssignment } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -36,13 +36,13 @@ import { memberActor } from "../factories/actor";
 import { copyPattern } from "../helpers/copy";
 import {
   firstThenSecond,
+  heldThenSettled,
   holdCommand,
   holdTransaction,
   outcome,
-  waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La dirección del comité por áreas (ADR-058): capacidades derivadas de los cargos, alerta de cargos
@@ -220,10 +220,7 @@ describe("agregar, cargos y pedido de retiro", () => {
       .orderBy(desc(auditLog.at))
       .limit(1);
     expect(audit?.entityId).toBe(co);
-    const events = await db()
-      .select({ type: outbox.eventType })
-      .from(outbox)
-      .where(eq(outbox.eventType, "committee-membership.changed"));
+    const events = await outboxRows("committee-membership.changed");
     expect(events.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -239,31 +236,19 @@ describe("agregar, cargos y pedido de retiro", () => {
     return rows.map((row) => row.committeeId).sort();
   }
 
-  async function enCola(held: { pid: number; release: () => void; done: Promise<unknown> }) {
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
-  }
-
   it("si la baja entra primero, el «Agregar» que hacía cola responde que la persona no está activa", async () => {
     const f = await fixture();
     const scope = { committeeId: f.a3, termId: f.termId };
     const held = await holdCommand(actor(f.gh), (ctx) => endMembership(ctx, f.newbie, BAJA));
-    const agregar = addCommitteeMemberAs(actor(f.gh), scope, director, {
-      personId: f.newbie,
-      roles: [],
-    }).then(
-      () => "agregada",
-      (error: unknown) => error,
+    const { during, after } = await heldThenSettled(held, () =>
+      addCommitteeMemberAs(actor(f.gh), scope, director, { personId: f.newbie, roles: [] }),
     );
-    await enCola(held);
 
-    expect(await agregar).toEqual(new DomainError(t("T-2164"), "personId"));
+    expect(during).toBe("hizo cola");
+    expect(after).toEqual({
+      status: "rejected",
+      reason: new DomainError(t("T-2164"), "personId"),
+    });
     expect(await vivasDe(f.newbie)).toEqual([]);
   });
 
@@ -273,10 +258,12 @@ describe("agregar, cargos y pedido de retiro", () => {
     const held = await holdCommand(actor(f.gh), (ctx) =>
       addCommitteeMember(ctx, scope, director, { personId: f.newbie, roles: [] }),
     );
-    const baja = endMembershipAs(actor(f.gh), f.newbie, BAJA);
-    await enCola(held);
-    await baja;
+    const { during, after } = await heldThenSettled(held, () =>
+      endMembershipAs(actor(f.gh), f.newbie, BAJA),
+    );
 
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
     expect(await vivasDe(f.newbie)).toEqual([]);
   });
 
@@ -287,16 +274,18 @@ describe("agregar, cargos y pedido de retiro", () => {
     const held = await holdCommand(actor(f.gh), (ctx) =>
       setCommitteeMemberships(ctx, f.member, f.termId, [{ committeeId: f.pixel }]),
     );
-    const cambio = setMemberRolesAs(actor(f.gh), scope, admin, {
-      personId: f.member,
-      roles: [{ roleCode: "MERCADEO", coDirector: false }],
-    }).then(
-      () => "cambiados",
-      (error: unknown) => error,
+    const { during, after } = await heldThenSettled(held, () =>
+      setMemberRolesAs(actor(f.gh), scope, admin, {
+        personId: f.member,
+        roles: [{ roleCode: "MERCADEO", coDirector: false }],
+      }),
     );
-    await enCola(held);
 
-    expect(await cambio).toEqual(new DomainError(t("T-2173"), "personId"));
+    expect(during).toBe("hizo cola");
+    expect(after).toEqual({
+      status: "rejected",
+      reason: new DomainError(t("T-2173"), "personId"),
+    });
     const live = await db()
       .select({ roleCode: committeeRoleAssignment.roleCode })
       .from(committeeRoleAssignment)
@@ -358,20 +347,15 @@ describe("agregar, cargos y pedido de retiro", () => {
         roles: [],
       }),
     );
-    const segundo = addCommitteeMemberAs(
-      actor(f.gh),
-      { committeeId: eco, termId: f.termId },
-      admin,
-      { personId: f.member, roles: [] },
-    ).then(
-      () => "agregada",
-      (error: unknown) => error,
+    const { during, after } = await heldThenSettled(held, () =>
+      addCommitteeMemberAs(actor(f.gh), { committeeId: eco, termId: f.termId }, admin, {
+        personId: f.member,
+        roles: [],
+      }),
     );
-    await enCola(held);
 
-    expect(await segundo).toMatchObject({
-      message: expect.stringMatching(copyPattern("T-2166", { max: 3 })),
-    });
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toMatch(copyPattern("T-2166", { max: 3 }));
     expect(await vivasDe(f.member)).toEqual([f.a3, f.pixel, cigma].sort());
   });
 
@@ -443,10 +427,7 @@ describe("agregar, cargos y pedido de retiro", () => {
         ),
       );
     expect(live.every((row) => row.endedAt !== null)).toBe(true);
-    const audits = await db()
-      .select({ action: auditLog.action })
-      .from(auditLog)
-      .where(eq(auditLog.action, "committee-roles.set"));
+    const audits = await auditRows("committee-roles.set");
     expect(audits.length).toBe(3);
   });
 

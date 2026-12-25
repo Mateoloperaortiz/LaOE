@@ -20,7 +20,8 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { holdTransaction, waitingOn } from "../helpers/locks";
+import { enableGamification } from "../helpers/gamification";
+import { holdTransaction, queuedWhile } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 const NOW = new Date("2026-11-02T15:00:00Z");
@@ -128,7 +129,7 @@ describe("activación única del aviso presencial de 24 horas", () => {
     });
     vi.setSystemTime(NOW);
     const activated = await activatePresenceNotice24hAs(SYSTEM_ACTOR);
-    await setConfigAs(actor, "gamification.enabled", true);
+    await enableGamification(actor.personId);
     await setConfigAs(actor, "gamification.enabled", false);
     // Incluso una fila ajena con el mismo nombre no es la configuración propia de participation.
     await seedConfig("presenceStreak.notice24h", { effectiveAt: "2099-01-01T00:00:00Z" });
@@ -176,23 +177,20 @@ describe("activación única del aviso presencial de 24 horas", () => {
     const held = await holdTransaction((tx) =>
       tx.select().from(occasion).where(eq(occasion.id, row.id)).for("update"),
     );
-    const activation = activatePresenceNotice24hAs(SYSTEM_ACTOR);
-    void activation.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      vi.setSystemTime(new Date("2026-11-02T15:02:00Z"));
-      held.release();
-      await held.done;
-      expect(await activation).toMatchObject({
+    const activation = await queuedWhile(
+      held,
+      () => activatePresenceNotice24hAs(SYSTEM_ACTOR),
+      () => vi.setSystemTime(new Date("2026-11-02T15:02:00Z")),
+    );
+    expect(activation).toMatchObject({
+      status: "fulfilled",
+      value: {
         effectiveAt: "2026-11-02T15:02:00.000Z",
         activated: true,
         normalized: 0,
         unknown: 0,
-      });
-      expect((await getOccasion(row.id))?.openedAt).toEqual(openedAt);
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, activation]);
-    }
+      },
+    });
+    expect((await getOccasion(row.id))?.openedAt).toEqual(openedAt);
   });
 });

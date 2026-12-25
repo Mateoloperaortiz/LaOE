@@ -38,7 +38,7 @@ import {
   seedTerm,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
-import { heldThenSettled, holdCommand, outcome, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome, queuedWhile } from "../helpers/locks";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
@@ -104,25 +104,22 @@ describe("cierre transaccional de participación", () => {
     const held = await holdCommand({ personId, ip: null }, (ctx) =>
       lockOpenTermPoints(ctx.tx, termId),
     );
-    const closing = closeTermPointsAs({ personId, ip: null }, termId);
-    void closing.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBeGreaterThan(0);
-      if (!committeesResource.update) throw new Error("No existe el comando público del comité");
-      await committeesResource.update({ personId, ip: null }, committeeId, {
-        slug: "cierre-comite-carrera",
-        name: "Comité desactivado sintético",
-        status: "INACTIVE",
-        deactivatedOn: todayKey(),
-        lifecycleReason: "Decisión sintética de la junta",
-      });
-      held.release();
-      await Promise.all([held.done, closing]);
-      expect((await getTermStanding(termId))?.topCommittees).toEqual([]);
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, closing]);
-    }
+    const closing = await queuedWhile(
+      held,
+      () => closeTermPointsAs({ personId, ip: null }, termId),
+      () => {
+        if (!committeesResource.update) throw new Error("No existe el comando público del comité");
+        return committeesResource.update({ personId, ip: null }, committeeId, {
+          slug: "cierre-comite-carrera",
+          name: "Comité desactivado sintético",
+          status: "INACTIVE",
+          deactivatedOn: todayKey(),
+          lifecycleReason: "Decisión sintética de la junta",
+        });
+      },
+    );
+    expect(outcome(closing)).toBe("ok");
+    expect((await getTermStanding(termId))?.topCommittees).toEqual([]);
   });
 
   it("permite dos escritores del mismo término a la vez", async () => {

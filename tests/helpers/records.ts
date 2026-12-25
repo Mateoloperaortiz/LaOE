@@ -11,6 +11,16 @@ export function auditRows(action: string, entityId?: string) {
     .where(entityId === undefined ? ofAction : and(ofAction, eq(auditLog.entityId, entityId)));
 }
 
+/** Quién firma cada auditoría de esa acción y desde dónde: el actor del sistema no tiene persona ni IP. */
+export function auditActors(
+  action: string,
+): Promise<{ actorId: string | null; ip: string | null }[]> {
+  return getDb()
+    .select({ actorId: auditLog.actorId, ip: auditLog.ip })
+    .from(auditLog)
+    .where(eq(auditLog.action, action));
+}
+
 /** Los eventos de ese tipo que quedaron en el outbox, procesados o no. */
 export function outboxRows(type: string) {
   return getDb().select().from(outbox).where(eq(outbox.eventType, type));

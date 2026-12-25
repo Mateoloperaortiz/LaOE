@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
@@ -7,9 +6,9 @@ import { consumeAccessGrant } from "@/modules/identity/domain/access-grant";
 import { findPasswordHash } from "@/modules/identity/domain/password";
 import { verifyPassword } from "@/modules/identity/domain/pure";
 import { accessGrant } from "@/modules/identity/schema";
-import { auditLog } from "@/modules/system/schema";
 import { BootstrapAccessError, bootstrapAccess } from "../../scripts/lib/bootstrap-access";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Arranque del acceso (ADR-051): el único camino de vuelta cuando nadie puede entrar.
@@ -68,10 +67,7 @@ describe("bootstrapAccess", () => {
 
     await bootstrapAccess({ email: "arranque@eafit.edu.co" });
 
-    const [auditoria] = await db()
-      .select({ action: auditLog.action, actorId: auditLog.actorId })
-      .from(auditLog)
-      .where(eq(auditLog.action, "access-grant.issued"));
+    const [auditoria] = await auditRows("access-grant.issued");
     expect(auditoria?.actorId).toBeNull();
     const [fila] = await db().select().from(accessGrant);
     expect(fila?.issuedById).toBeNull();

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
@@ -16,7 +16,6 @@ import {
   getSurveyInviteForActor,
 } from "@/modules/participation";
 import { occasion, occasionSurveyInvite } from "@/modules/participation/schema";
-import { outbox } from "@/modules/system/schema";
 import {
   seedCheckIn,
   seedForm,
@@ -26,9 +25,10 @@ import {
   seedTerm,
 } from "../factories";
 import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
-import { holdTransaction, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdTransaction } from "../helpers/locks";
 import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Las invitaciones a la encuesta toleran el reintento (ADR-118). El enlace de cada persona solo
@@ -70,10 +70,7 @@ async function acceptSurveyNotices(): Promise<void> {
 
 /** Cada destinatario de los avisos de encuesta que quedaron en el outbox, entregados o no. */
 async function surveyNotices(occasionId: string): Promise<{ personId: string; url: string }[]> {
-  const rows = await db()
-    .select({ payload: outbox.payload })
-    .from(outbox)
-    .where(eq(outbox.eventType, notificationRequested.type));
+  const rows = await outboxRows(notificationRequested.type);
   return rows
     .map((row) => notificationRequestedSchema.parse(row.payload))
     .filter((notice) => notice.kind === "SURVEY" && notice.tag === `survey-${occasionId}`)
@@ -209,18 +206,12 @@ describe("las invitaciones a la encuesta toleran el reintento", () => {
         sentAt: new Date(),
       }),
     );
-    const running = createSurveyInvites(occasionId);
-    try {
-      // Esta corrida no vio esa invitación y hace cola detrás de ella en el índice único.
-      await vi.waitFor(async () => expect(await waitingOn(other.pid)).toBe(1), { timeout: 5_000 });
-    } finally {
-      other.release();
-      await other.done;
-    }
-    const { created } = await running;
+    // Esta corrida no vio esa invitación y hace cola detrás de ella en el índice único.
+    const { during, after } = await heldThenSettled(other, () => createSurveyInvites(occasionId));
 
+    expect(during).toBe("hizo cola");
     // A Ana le va el aviso de la corrida que se quedó con su invitación; esta solo lleva a Bruno.
-    expect(created.map((item) => item.personId)).toEqual([bruno]);
+    expect(after).toMatchObject({ status: "fulfilled", value: { created: [{ personId: bruno }] } });
     const notices = await surveyNotices(occasionId);
     expect(notices.map((notice) => notice.personId)).toEqual([bruno]);
     expect(await getSurveyInviteForActor(bruno, tokenOf(notices[0]?.url ?? ""))).toMatchObject({

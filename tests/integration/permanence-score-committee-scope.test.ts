@@ -4,7 +4,6 @@ import { closeDb, getDb } from "@/db/client";
 import { committeeMembership, person } from "@/modules/people/schema";
 import { listLeaderScores, scoreCriterionAs } from "@/modules/permanence";
 import { leaderScore } from "@/modules/permanence/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCommittee,
@@ -15,6 +14,7 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-146 inciso (c), ADR-122: el líder puntúa a quien está vivo en su comité en el término de la
@@ -46,13 +46,10 @@ async function setup() {
   };
 }
 
-async function written(): Promise<{ scores: number; audits: number; events: number }> {
-  const db = getDb();
-  return {
-    scores: (await db.select({ id: leaderScore.ruleId }).from(leaderScore)).length,
-    audits: (await db.select({ id: auditLog.id }).from(auditLog)).length,
-    events: (await db.select({ id: outbox.id }).from(outbox)).length,
-  };
+/** Lo que hay escrito: lo que no cambia si algo se rechaza. */
+async function written() {
+  const rows = await getDb().select({ id: leaderScore.ruleId }).from(leaderScore);
+  return { scores: rows.length, ...(await writtenRows()) };
 }
 
 describe("el puntaje del líder comprueba que la persona sea de su comité", () => {

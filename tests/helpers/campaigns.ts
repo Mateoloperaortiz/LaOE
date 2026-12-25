@@ -7,7 +7,6 @@ import {
 } from "@/modules/comms";
 import { setConfig } from "@/modules/system";
 import { seedMember, seedSegment } from "../factories";
-import { deferred } from "./locks";
 
 /**
  * Deja el lote de las campañas en `value` correos por minuto. Va por el comando `setConfig` y no por
@@ -65,33 +64,6 @@ export async function scheduleCampaignAt(
   const { id } = await createCampaignAs(SYSTEM_ACTOR, { name, ...parts });
   await scheduleCampaignAs(SYSTEM_ACTOR, id, at);
   return id;
-}
-
-/** Una compuerta del proveedor: `hold` avisa que un correo llegó y lo retiene hasta `release`. */
-export function mailGate() {
-  const reached = deferred<void>();
-  const released = deferred<void>();
-  return {
-    reached: reached.promise,
-    hold: () => {
-      reached.resolve();
-      return released.promise;
-    },
-    release: () => released.resolve(),
-  };
-}
-
-/** Espera a que `sending` deje un correo retenido en la compuerta; si termina antes, no hay escenario. */
-export function untilHeld(
-  gate: ReturnType<typeof mailGate>,
-  sending: Promise<unknown>,
-): Promise<void> {
-  return Promise.race([
-    gate.reached,
-    sending.then((outcome) => {
-      throw new Error(`El envío terminó sin dejar un correo en vuelo: ${outcome}`);
-    }),
-  ]);
 }
 
 /** La persona apaga los correos de campaña y deja los demás avisos como nacen. */

@@ -1,14 +1,13 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { rowActionAction, saveResourceAction } from "@/app/admin/_kit/actions";
 import { closeDb, getDb } from "@/db/client";
 import { permission } from "@/modules/identity/schema";
 import { tag } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import type { FormState } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
 import { adminActor } from "../factories/actor";
 import { formData, settle } from "../helpers/next";
+import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Lo que se escribe por el admin kit se audita con la IP del request (ADR-082; ADR-116 regla
@@ -35,13 +34,6 @@ function kitForm(values: Record<string, string>, resource = "permisos"): FormDat
   return formData({ __resource: resource, __returnTo: `/admin/${resource}`, ...values });
 }
 
-function audits(action: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-    .from(auditLog)
-    .where(eq(auditLog.action, action));
-}
-
 async function seedAdminSession(): Promise<string> {
   const adminId = await seedMember("admin.kit@eafit.edu.co");
   await seedMember(TARGET);
@@ -59,7 +51,7 @@ describe("auditoría de lo que se escribe por el admin kit", () => {
     const saved = saveResourceAction(initial, kitForm({ email: TARGET, code: "BOARD" }));
 
     expect(await settle(saved)).toBe("redirect:/admin/permisos?guardado=1");
-    expect(await audits("permission.granted")).toEqual([{ actorId: adminId, ip: IP }]);
+    expect(await auditActors("permission.granted")).toEqual([{ actorId: adminId, ip: IP }]);
   });
 
   it("editar por el kit deja en la auditoría la IP de quien editó", async () => {
@@ -74,7 +66,7 @@ describe("auditoría de lo que se escribe por el admin kit", () => {
     );
 
     expect(await settle(saved)).toBe("redirect:/admin/etiquetas?guardado=1");
-    expect(await audits("tag.updated")).toEqual([{ actorId: adminId, ip: IP }]);
+    expect(await auditActors("tag.updated")).toEqual([{ actorId: adminId, ip: IP }]);
   });
 
   it("revocar un permiso desde la fila deja en la auditoría la IP de quien lo revocó", async () => {
@@ -86,6 +78,6 @@ describe("auditoría de lo que se escribe por el admin kit", () => {
     const revoked = rowActionAction(kitForm({ __action: "revoke", __id: granted.id }));
 
     expect(await settle(revoked)).toBe("redirect:/admin/permisos");
-    expect(await audits("permission.revoked")).toEqual([{ actorId: adminId, ip: IP }]);
+    expect(await auditActors("permission.revoked")).toEqual([{ actorId: adminId, ip: IP }]);
   });
 });

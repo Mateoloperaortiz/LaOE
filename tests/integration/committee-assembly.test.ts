@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
@@ -23,7 +23,6 @@ import { endMembership } from "@/modules/people/domain/membership";
 import { setRepresentative } from "@/modules/people/domain/representatives";
 import { leaveCommittee } from "@/modules/people/domain/term-outcomes";
 import { committeeMembership } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -37,8 +36,9 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { holdCommand, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Representación de los comités ante la Asamblea Directiva (ADR-060): titular y suplente activos
@@ -265,10 +265,7 @@ describe("representación en la asamblea", () => {
     expect(fila).toMatchObject({ represented: false, representedById: null });
     expect(await listRepresentatives(termId, a3)).toEqual([]);
     // El retiro queda en la auditoría del comité, igual que un nombramiento.
-    const rastro = await db()
-      .select({ after: auditLog.after })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "committee-representative.set"), eq(auditLog.entityId, a3)));
+    const rastro = await auditRows("committee-representative.set", a3);
     expect(rastro.map((row) => (row.after as { personId: string | null }).personId)).toEqual(
       expect.arrayContaining([titular, null]),
     );
@@ -333,25 +330,20 @@ describe("representación en la asamblea", () => {
   )("si %s entra primero, el nombramiento que hacía cola responde que la persona no es elegible", async (_caso, cerrar) => {
     const salida = await porNombrar();
     const held = await holdCommand(salida.gh, (ctx) => cerrar(ctx, salida));
-    const nombramiento = setRepresentativeAs(salida.gh, {
-      committeeId: salida.a3,
-      termId: salida.termId,
-      role: "TITULAR",
-      personId: salida.titular,
-    }).then(
-      () => "nombrada",
-      (error: unknown) => error,
+    const { during, after } = await heldThenSettled(held, () =>
+      setRepresentativeAs(salida.gh, {
+        committeeId: salida.a3,
+        termId: salida.termId,
+        role: "TITULAR",
+        personId: salida.titular,
+      }),
     );
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
 
-    expect(await nombramiento).toEqual(new DomainError(t("T-2255"), "personId"));
+    expect(during).toBe("hizo cola");
+    expect(after).toEqual({
+      status: "rejected",
+      reason: new DomainError(t("T-2255"), "personId"),
+    });
     expect(await sigueEnElComite(salida)).toBe(false);
     expect(await listRepresentatives(salida.termId, salida.a3)).toEqual([]);
   });
@@ -368,16 +360,10 @@ describe("representación en la asamblea", () => {
         personId: salida.titular,
       }),
     );
-    const cierre = cerrarAs(salida);
-    try {
-      await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBeGreaterThan(0), {
-        timeout: 5_000,
-      });
-    } finally {
-      held.release();
-      await held.done;
-    }
-    await cierre;
+    const { during, after } = await heldThenSettled(held, () => cerrarAs(salida));
+
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
 
     expect(await sigueEnElComite(salida)).toBe(false);
     expect(await listRepresentatives(salida.termId, salida.a3)).toEqual([]);
@@ -401,14 +387,11 @@ describe("representación en la asamblea", () => {
     (await listRepresentatives(termId, committeeId)).map((row) => [row.role, row.personId]);
 
   /** Los retiros por cierre de pertenencia que anotó la auditoría: comité y rol. */
-  async function retirosPorCierre(): Promise<Array<[string | null, string]>> {
-    const rastro = await db()
-      .select({ committeeId: auditLog.entityId, before: auditLog.before, after: auditLog.after })
-      .from(auditLog)
-      .where(eq(auditLog.action, "committee-representative.set"));
+  async function retirosPorCierre(): Promise<Array<[string, string]>> {
+    const rastro = await auditRows("committee-representative.set");
     return rastro
       .filter((row) => (row.after as { cause?: string }).cause === "membership-closed")
-      .map((row) => [row.committeeId, (row.before as { role: string }).role]);
+      .map((row) => [row.entityId, (row.before as { role: string }).role]);
   }
 
   it.each(

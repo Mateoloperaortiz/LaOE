@@ -26,10 +26,10 @@ import {
 } from "../factories";
 import {
   firstThenSecond,
+  heldThenSettled,
   holdCommand,
   holdTransaction,
   outcome,
-  waitingOn,
   whileHeld,
 } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
@@ -182,17 +182,12 @@ describe("aprobar un cambio de comité mientras otro comando cambia los comités
       setCommitteeMemberships(ctx, personId, termId, [{ committeeId: pixel }]),
     );
 
-    const approving = decideRequestAs(gh, requestId, { decision: "APPROVED" });
-    void approving.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-    } finally {
-      held.release();
-      await held.done;
-    }
-    const [approved] = await Promise.allSettled([approving]);
+    const { during, after } = await heldThenSettled(held, () =>
+      decideRequestAs(gh, requestId, { decision: "APPROVED" }),
+    );
 
-    expect(approved && outcome(approved)).toBe("ok");
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
     const next = await findTermByCode(nextTermCode(currentTermCode()));
     const rows = await db()
       .select({

@@ -19,12 +19,12 @@ import {
 import { runGamerStreakReminder } from "@/modules/participation/domain/gamer-streak-reminder";
 import { wordleGame } from "@/modules/participation/schema";
 import { writeConfig } from "@/modules/system";
-import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedMember, seedPerson, seedTerm } from "../factories";
 import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const NOW = new Date("2026-10-14T01:00:00Z"); // Martes 13, 20:00 de Colombia.
@@ -113,10 +113,7 @@ describe("aviso nocturno de racha gamer", () => {
       audience: 3,
       enqueued: 2,
     });
-    const queued = await db()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "notification.requested"));
+    const queued = await outboxRows("notification.requested");
     const request = queued.find((row) => {
       const payload = row.payload;
       return (

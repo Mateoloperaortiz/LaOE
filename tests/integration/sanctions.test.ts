@@ -25,7 +25,6 @@ import {
   listClosingRows,
   recomputeSnapshots,
 } from "@/modules/permanence";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { closeTermPoints } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
@@ -47,7 +46,7 @@ import { ghActor } from "../helpers/gh";
 import { outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { outboxRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Faltas y sanciones (Regl. cap. 9; ADR-060; ADR-196): registro con fechas derivadas y línea de
@@ -528,16 +527,10 @@ describe("faltas y sanciones", () => {
 
   /** Lo que deja una revocación: la entrada de auditoría y el evento que escribe la línea de tiempo. */
   async function revocationTraces(sanctionId: string) {
-    const audits = await db()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "sanction.revoked"), eq(auditLog.entityId, sanctionId)));
-    const events = (
-      await db()
-        .select({ payload: outbox.payload })
-        .from(outbox)
-        .where(eq(outbox.eventType, "sanction.revoked"))
-    ).filter((event) => event.payload.sanctionId === sanctionId);
+    const audits = await auditRows("sanction.revoked", sanctionId);
+    const events = (await outboxRows("sanction.revoked")).filter(
+      (event) => event.payload.sanctionId === sanctionId,
+    );
     return { audits: audits.length, events: events.length };
   }
 

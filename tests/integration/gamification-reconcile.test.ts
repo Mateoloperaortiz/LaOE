@@ -13,12 +13,11 @@ import {
   startReconciliation,
 } from "@/modules/participation/domain/reconciliation";
 import { achievement, boosterItem, checkIn } from "@/modules/participation/schema";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWordleGame } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { auditRows } from "../helpers/records";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Conciliación histórica (ADR-067): el barrido por lotes reconoce insignias por hechos de cualquier
@@ -154,12 +153,9 @@ describe("conciliación histórica", () => {
     const first = await processReconciliationBatch(runId, 2);
     expect(first).toEqual({ processed: 2, done: false });
 
-    const keys = await db()
-      .select({ key: outbox.dedupeKey })
-      .from(outbox)
-      .where(eq(outbox.eventType, "gamification.reconcile"));
-    expect(new Set(keys.map((row) => row.key)).size).toBe(keys.length);
-    expect(keys.map((row) => row.key).sort()).toEqual([
+    const jobs = await outboxRows("gamification.reconcile");
+    expect(new Set(jobs.map((row) => row.dedupeKey)).size).toBe(jobs.length);
+    expect(jobs.map((row) => row.dedupeKey).sort()).toEqual([
       `reconcile:${runId}:0`,
       `reconcile:${runId}:1`,
     ]);

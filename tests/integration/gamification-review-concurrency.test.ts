@@ -8,10 +8,10 @@ import {
   submitEvidenceAs,
 } from "@/modules/participation";
 import { challenge, challengeParticipation, reward } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedChallenge, seedMember, seedTerm } from "../factories";
+import { enableGamification } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { auditRows } from "../helpers/records";
@@ -37,7 +37,7 @@ async function pendingDelivery() {
   const reviewer = { personId: await seedMember("retos.revisora@eafit.edu.co"), ip: null };
   const second = { personId: await seedMember("retos.revisor.dos@eafit.edu.co"), ip: null };
   const personId = await seedMember("retos.entrega@eafit.edu.co");
-  await setConfigAs(reviewer, "gamification.enabled", true);
+  await enableGamification(reviewer.personId);
   const challengeId = await seedChallenge(termId, {
     kind: "EVIDENCE",
     passPercent: null,
