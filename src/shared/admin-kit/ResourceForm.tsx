@@ -4,9 +4,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { adminInputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { resourceInputClass } from "./AdminFields";
 import { describedBy, type FieldProps, ResourceMultiSelect } from "./AdminMultiSelect";
 import { type FieldDefinition, type FormState, INPUT_TYPES } from "./types";
 
@@ -47,7 +47,7 @@ function FieldControl({ field, value, locked, onChange, attributes }: ControlPro
           onChange={(event) => onChange(event.target.value)}
           readOnly={locked}
           rows={field.rows ?? 5}
-          className={`${adminInputClass} ${field.textVariant === "code" ? "font-mono text-sm" : "font-sans"}`}
+          className={`${resourceInputClass} ${field.textVariant === "code" ? "font-mono text-sm" : "font-sans"}`}
         />
       );
     case "select":
@@ -58,7 +58,7 @@ function FieldControl({ field, value, locked, onChange, attributes }: ControlPro
             value={value}
             onChange={(event) => onChange(event.target.value)}
             disabled={locked}
-            className={adminInputClass}
+            className={resourceInputClass}
           >
             <option value="">{field.emptyOption ?? "—"}</option>
             {(field.options ?? []).map((option) => (
@@ -100,7 +100,7 @@ function FieldControl({ field, value, locked, onChange, attributes }: ControlPro
           readOnly={locked}
           placeholder={field.type === "color" ? "#94B6F0" : field.placeholder}
           pattern={field.type === "color" ? "#[0-9a-fA-F]{6}" : undefined}
-          className={adminInputClass}
+          className={resourceInputClass}
         />
       );
   }
