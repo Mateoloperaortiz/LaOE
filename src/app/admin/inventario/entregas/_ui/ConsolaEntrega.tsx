@@ -1,24 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { t } from "@/shared/copy/client";
+import type { checkoutAction, returnAction } from "../actions";
 import {
   type Candidate,
-  type CheckoutInput,
   candidatesOf,
   type Draft,
   type Place,
   type Reservation,
-  type ReturnInput,
   returnLinesOf,
   type UpdateDraft,
   useDraft,
 } from "./draft";
-import { useScanner } from "./useScanner";
+import { useScanner } from "./use-scanner";
 
 type Line = Reservation["lines"][number];
-type Result = { ok: boolean; error?: string };
 
 // La consola de entregas y devoluciones del CML (ADR-191). Leer un código no mueve nada: el
 // movimiento se guarda al confirmar, con una clave que el servidor no repite, y la confirmación que
@@ -31,8 +29,8 @@ export function ConsolaEntrega({
 }: {
   reservation: Reservation;
   places: Record<string, Place>;
-  checkout: (input: CheckoutInput) => Promise<Result>;
-  receive: (input: ReturnInput) => Promise<Result>;
+  checkout: typeof checkoutAction;
+  receive: typeof returnAction;
 }) {
   const router = useRouter();
   const { draft, restored, update, clear } = useDraft(
@@ -107,12 +105,10 @@ export function ConsolaEntrega({
     }
   }
 
-  const retry = useRef(() => {});
-  retry.current = () => {
+  const onOnline = useEffectEvent(() => {
     if (draft.pending) void confirm();
-  };
+  });
   useEffect(() => {
-    const onOnline = () => retry.current();
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, []);
