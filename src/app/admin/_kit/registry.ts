@@ -38,7 +38,7 @@ import {
 } from "@/modules/people/admin";
 import { listGroupOptions, listGroupRefs } from "@/modules/permanence";
 import { boardResource, complianceResource, workGroupsResource } from "@/modules/permanence/admin";
-import { listAllTerms } from "@/modules/terms";
+import { termCodesById } from "@/modules/terms";
 import { termsResource } from "@/modules/terms/admin";
 import type { AnyResource } from "@/shared/admin-kit";
 import { namedOptions } from "@/shared/admin-kit/options";
@@ -121,12 +121,11 @@ type CallRowWithGroup = Parameters<typeof callsResource.exportRow>[0] & { groupN
 export const convocatoriasResource = {
   ...callsResource,
   fields: async () => {
-    const [fields, groups, terms] = await Promise.all([
+    const [fields, groups, termCode] = await Promise.all([
       resourceFields(callsResource),
       listGroupOptions(),
-      listAllTerms(),
+      termCodesById(),
     ]);
-    const termCode = new Map(terms.map((term) => [term.id, term.code]));
     const groupField = {
       name: "groupId",
       label: tList("T-1017")[1],

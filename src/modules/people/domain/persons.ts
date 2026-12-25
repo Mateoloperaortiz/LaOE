@@ -6,7 +6,7 @@ import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { personEmailChanged, personUpdated } from "@/domain-events/people";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { getCurrentTerm, termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { groupBy } from "@/shared/lib/group-by";
@@ -247,11 +247,6 @@ interface PersonListParams extends PageRequest {
   committeeId?: string | undefined;
   /** Ids de personas a las que se acota el listado (un segmento); vacío devuelve nada. */
   personIds?: string[] | undefined;
-}
-
-/** Códigos de término por id: los términos son pocos y viven en otro módulo (sin join entre esquemas). */
-export async function termCodesById(): Promise<Map<string, string>> {
-  return new Map((await listAllTerms()).map((row) => [row.id, row.code]));
 }
 
 /** La persona de la consulta tiene una pertenencia viva a ese comité en el término. */

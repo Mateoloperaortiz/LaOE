@@ -10,7 +10,7 @@ import {
   listCommitteesForSelection,
 } from "@/modules/people";
 import { createAlias, getAlias, type LegacyAliasRow, listAliases } from "@/modules/system";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { getCurrentTerm, listAllTerms, termCodesById } from "@/modules/terms";
 import { labeledOptions, namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type {
   Badge,
@@ -462,17 +462,16 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
     },
   ],
   list: async (params) => {
-    const [result, terms] = await Promise.all([
+    const [result, termCode] = await Promise.all([
       listLedger({
         ...params,
         personId: params.filters.personId,
         termId: params.filters.termId,
         kind: params.filters.kind,
       }),
-      listAllTerms(),
+      termCodesById(),
     ]);
     const people = await getPeopleByIds(result.rows.map((row) => row.personId));
-    const termCode = new Map(terms.map((term) => [term.id, term.code]));
     return {
       total: result.total,
       rows: result.rows.map((row) => ({
