@@ -1,4 +1,5 @@
 import { sha256Hex } from "@/shared/lib/sha256";
+import type { competitionSupport } from "../schema";
 import type { Day } from "./schedule-pure";
 import { cellWords, cleanCell, namedBases, trimCells } from "./sheet-pure";
 
@@ -14,7 +15,13 @@ const SECOND_DAY_OFFSET = 15;
 const MAX_SUGGESTIONS = 3;
 const SUGGESTION_THRESHOLD = 0.5;
 
-export const STAFF_SHEET_ROLES = ["LEADER", "GRADER", "OVERSEER", "VAR"] as const;
+/** Las funciones de apoyo, en el orden en que se muestran. */
+export const SUPPORT_ROLES = [
+  "GRADER",
+  "OVERSEER",
+  "VAR",
+] as const satisfies readonly (typeof competitionSupport.$inferSelect)["role"][];
+export const STAFF_SHEET_ROLES = ["LEADER", ...SUPPORT_ROLES] as const;
 /** El líder queda como `JUDGE` en `competition_staff`; los demás, como apoyo de la base. */
 export type StaffSheetRole = (typeof STAFF_SHEET_ROLES)[number];
 

@@ -1,11 +1,10 @@
 import { t, tLabels, tList } from "@/shared/copy";
-import { SUPPORT_ROLES } from "./crew";
 import type { BaseCrew } from "./crew-reads";
 import { POWER_TYPES, type Power } from "./powers-pure";
 import { SCHEDULE_ISSUE_KINDS, type ScheduleIssue } from "./schedule-pure";
 import type { MatchupView } from "./schedule-reads";
 import type { Outcome } from "./scoring-pure";
-import { STAFF_SHEET_ROLES } from "./staff-import-pure";
+import { STAFF_SHEET_ROLES, SUPPORT_ROLES } from "./staff-import-pure";
 
 export function powerName(power: Power): string {
   return tLabels("T-3040", POWER_TYPES)[power] ?? power;

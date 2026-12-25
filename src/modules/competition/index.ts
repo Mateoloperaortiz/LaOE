@@ -15,7 +15,7 @@ export {
   type CompetitionStatus,
   isClosedCompetition,
 } from "./domain/competition-status-pure";
-export { STAFF_ROLES, SUPPORT_ROLES } from "./domain/crew";
+export { STAFF_ROLES } from "./domain/crew";
 export {
   type BaseCrew,
   type CaptainRow,
@@ -145,7 +145,7 @@ export {
   showcaseSchema,
 } from "./domain/showcase-pure";
 export type { ImportStaffResult, StaffPreviewBase } from "./domain/staff-import";
-export { STAFF_SHEET_ROLES } from "./domain/staff-import-pure";
+export { STAFF_SHEET_ROLES, SUPPORT_ROLES } from "./domain/staff-import-pure";
 export type { StandingRow } from "./domain/standings-pure";
 export { teamLabel } from "./domain/team-pure";
 export { type IssuedCode, TEAM_STATUSES } from "./domain/teams";
