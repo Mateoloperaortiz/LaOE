@@ -14,20 +14,12 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { PlainTableHead, TableHead } from "../../../_kit/table";
+import { formatScore, formatShare } from "../../../_kit/figures";
+import { PlainTable, TableHead } from "../../../_kit/table";
+import { AreaSection, DatedList } from "./AreaSection";
 import type { AreaProps } from "./area-props";
 import { areaHref } from "./href";
 import { NewOccasionPanel, SeriesPanel } from "./OccasionPanels";
-
-const decimal = new Intl.NumberFormat("es-CO", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const percentage = new Intl.NumberFormat("es-CO", {
-  style: "percent",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 
 /** Actividades: la participación del comité, sus ocasiones y encuestas, y las ediciones que organiza. */
 export function Activities({ access, term, search }: AreaProps) {
@@ -83,32 +75,26 @@ async function Score({ committee, term }: { committee: InternalCommittee; term: 
     : [[], []];
   const mine = ranking.find((item) => item.row.committeeId === committee.id);
   return (
-    <section aria-label={participacion} className="flex flex-col gap-3">
-      <h2 className="text-display-md">{participacion}</h2>
+    <AreaSection title={participacion}>
       {mine ? <RankingScore {...mine} /> : null}
       {scores.length === 0 ? (
         <p className="text-tinta-suave">{t("T-606")}</p>
       ) : (
-        <AdminTableRegion label={committee.name} className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <PlainTableHead columns={tList("T-657")} />
-            <tbody>
-              {scores.map((row) => (
-                <tr key={row.id} className="border-borde border-t">
-                  <td className="py-2 pr-4 font-semibold">
-                    <Link href={`/admin/ocasiones/${row.occasionId}`}>{row.occasionTitle}</Link>
-                  </td>
-                  <td className="py-2 pr-4">{formatDateTime(row.occasionStartsAt)}</td>
-                  <td className="py-2 pr-4">{row.present}</td>
-                  <td className="py-2 pr-4">{row.eligible}</td>
-                  <td className="py-2 pr-4">{Math.round(row.rate * 100)} %</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdminTableRegion>
+        <PlainTable label={committee.name} columns={tList("T-657")}>
+          {scores.map((row) => (
+            <tr key={row.id} className="border-borde border-t">
+              <td className="py-2 pr-4 font-semibold">
+                <Link href={`/admin/ocasiones/${row.occasionId}`}>{row.occasionTitle}</Link>
+              </td>
+              <td className="py-2 pr-4">{formatDateTime(row.occasionStartsAt)}</td>
+              <td className="py-2 pr-4">{row.present}</td>
+              <td className="py-2 pr-4">{row.eligible}</td>
+              <td className="py-2 pr-4">{Math.round(row.rate * 100)} %</td>
+            </tr>
+          ))}
+        </PlainTable>
       )}
-    </section>
+    </AreaSection>
   );
 }
 
@@ -116,25 +102,25 @@ function RankingScore({ row, total }: Awaited<ReturnType<typeof rankCommittees>>
   if (row.rankingMetric !== "COMBINED") {
     return (
       <p className="font-semibold">
-        {percentage.format(row.score)} · {tList("T-543")[2]}: {percentage.format(row.rawScore)}
+        {formatShare(row.score)} · {tList("T-543")[2]}: {formatShare(row.rawScore)}
       </p>
     );
   }
   return (
     <>
       <p className="font-semibold">
-        {t("T-3557")}: {t("T-3565", { n: decimal.format(total / 100) })}
+        {t("T-3557")}: {t("T-3565", { n: formatScore(total / 100) })}
       </p>
       <p className="text-sm text-tinta-suave">{t("T-3558")}</p>
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 text-sm">
         <dt>{t("T-3559")}</dt>
         <dd className="text-right tabular-nums">
-          {row.ghAverage === null ? t("T-3574") : decimal.format(row.ghAverage)}
+          {row.ghAverage === null ? t("T-3574") : formatScore(row.ghAverage)}
         </dd>
         <dt>{t("T-3560")}</dt>
         <dd className="text-right tabular-nums">{row.activeMembers ?? t("T-3574")}</dd>
         <dt>{t("T-3562")}</dt>
-        <dd className="text-right tabular-nums">{percentage.format(row.attendanceScore)}</dd>
+        <dd className="text-right tabular-nums">{formatShare(row.attendanceScore)}</dd>
       </dl>
     </>
   );
@@ -154,8 +140,7 @@ async function Occasions({
     ? await listOccasions({ q: "", termId: term.id, committeeId, page: 1, pageSize: 100 })
     : { rows: [] };
   return (
-    <section aria-label={titulo} className="flex flex-col gap-3">
-      <h2 className="text-display-md">{titulo}</h2>
+    <AreaSection title={titulo}>
       {rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-256")}</p>
       ) : (
@@ -186,7 +171,7 @@ async function Occasions({
           })}
         </ul>
       )}
-    </section>
+    </AreaSection>
   );
 }
 
@@ -205,8 +190,7 @@ async function Surveys({
 }) {
   const summary = term ? await surveySummaryForCommittee(term.id, committee.id) : null;
   return (
-    <section aria-label={t("T-1167")} className="flex flex-col gap-3">
-      <h2 className="text-display-md">{t("T-1167")}</h2>
+    <AreaSection title={t("T-1167")}>
       {!summary || summary.rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1170")}</p>
       ) : (
@@ -244,32 +228,22 @@ async function Surveys({
           </AdminTableRegion>
         </>
       )}
-    </section>
+    </AreaSection>
   );
 }
 
 async function Editions({ committeeId }: { committeeId: string }) {
   const editions = await listEditionsByCommittee(committeeId);
   return (
-    <section aria-label={t("T-2185")} className="flex flex-col gap-3">
-      <h2 className="text-display-md">{t("T-2185")}</h2>
-      {editions.length === 0 ? (
-        <p className="text-tinta-suave">{t("T-256")}</p>
-      ) : (
-        <ul className="flex list-none flex-col gap-2 p-0">
-          {editions.map((row) => (
-            <li
-              key={row.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-borde bg-fondo px-4 py-2"
-            >
-              <span className="font-semibold">
-                {row.eventName} · {row.name}
-              </span>
-              <span className="text-sm text-tinta-suave">{formatDate(row.startsAt)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <AreaSection title={t("T-2185")}>
+      <DatedList
+        empty={t("T-256")}
+        items={editions.map((row) => ({
+          id: row.id,
+          title: `${row.eventName} · ${row.name}`,
+          date: formatDate(row.startsAt),
+        }))}
+      />
+    </AreaSection>
   );
 }

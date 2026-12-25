@@ -6,6 +6,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "../../../../_kit/fields";
 import { PanelForm } from "../../../../_kit/PanelForm";
+import { Section } from "../../../../_kit/Section";
 import { scoreAction } from "../actions";
 
 type LeaderScore = Awaited<ReturnType<typeof listLeaderScores>>[number];
@@ -31,10 +32,7 @@ export function Scores({
   const title = tList("T-819")[1];
   const membersByName = members.toSorted((a, b) => a.fullName.localeCompare(b.fullName, "es"));
   return (
-    <section aria-labelledby="puntajes" className="flex flex-col gap-3">
-      <h2 id="puntajes" className="text-display-md">
-        {title}
-      </h2>
+    <Section id="puntajes" title={title}>
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-772")}</p>
       {rules.length === 0 ? (
         <p className="text-tinta-suave">{t("T-777")}</p>
@@ -81,7 +79,7 @@ export function Scores({
           </table>
         </AdminTableRegion>
       )}
-    </section>
+    </Section>
   );
 }
 
