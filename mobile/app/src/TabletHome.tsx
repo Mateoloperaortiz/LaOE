@@ -6,23 +6,23 @@ import { origin, type Row, type Screen, type Section } from "./api";
 import { t } from "./copy";
 import { Icon } from "./Icon";
 import { MemberHomeHeader } from "./MemberHomeHeader";
+import type { ScreenActions } from "./screen/useScreenActions";
 import { Button, Card, Label, useColors } from "./theme";
 
-type Actions = { onRowPress: (row: Row) => void; busy: string | null };
+type ActionsProp = { actions: ScreenActions };
 
 function Target({
   row,
-  onRowPress,
-  busy,
+  actions,
   style,
   children,
-}: Actions & { row: Row; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+}: ActionsProp & { row: Row; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   if (!row.href && !row.action) return <View style={style}>{children}</View>;
   return (
     <Pressable
       accessibilityRole={row.action ? "button" : "link"}
-      disabled={!!busy}
-      onPress={() => onRowPress(row)}
+      disabled={!!actions.busy}
+      onPress={() => actions.pressRow(row)}
       style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}
     >
       {children}
@@ -30,12 +30,12 @@ function Target({
   );
 }
 
-function ListRow({ row, ...actions }: Actions & { row: Row }) {
+function ListRow({ row, actions }: ActionsProp & { row: Row }) {
   const c = useColors();
   return (
     <Target
       row={row}
-      {...actions}
+      actions={actions}
       style={{
         minHeight: 48,
         paddingHorizontal: 12,
@@ -64,10 +64,14 @@ function ListRow({ row, ...actions }: Actions & { row: Row }) {
   );
 }
 
-function NextActivity({ row, ...actions }: Actions & { row: Row }) {
+function NextActivity({ row, actions }: ActionsProp & { row: Row }) {
   const c = useColors();
   return (
-    <Target row={row} {...actions} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+    <Target
+      row={row}
+      actions={actions}
+      style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+    >
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           {row.meta && (
@@ -110,7 +114,7 @@ function NextActivity({ row, ...actions }: Actions & { row: Row }) {
   );
 }
 
-function Upcoming({ rows, ...actions }: Actions & { rows: Row[] }) {
+function Upcoming({ rows, actions }: ActionsProp & { rows: Row[] }) {
   return (
     <Card style={{ padding: 16, gap: 10 }}>
       {rows.map((row) =>
@@ -119,11 +123,11 @@ function Upcoming({ rows, ...actions }: Actions & { rows: Row[] }) {
             <Button
               label={row.title}
               disabled={!!actions.busy}
-              onPress={() => actions.onRowPress(row)}
+              onPress={() => actions.pressRow(row)}
             />
           </View>
         ) : (
-          <NextActivity key={row.id} row={row} {...actions} />
+          <NextActivity key={row.id} row={row} actions={actions} />
         ),
       )}
     </Card>
@@ -174,13 +178,13 @@ function Progress({ progress }: { progress: NonNullable<Row["progress"]> }) {
   );
 }
 
-function Notice({ row, ...actions }: Actions & { row: Row }) {
+function Notice({ row, actions }: ActionsProp & { row: Row }) {
   const warning = row.noticeTone === "warning";
   const color = "#001f3e";
   return (
     <Target
       row={row}
-      {...actions}
+      actions={actions}
       style={{
         padding: 16,
         borderRadius: 14,
@@ -217,7 +221,7 @@ function Notice({ row, ...actions }: Actions & { row: Row }) {
   );
 }
 
-function ProgressRows({ rows, ...actions }: Actions & { rows: Row[] }) {
+function ProgressRows({ rows, actions }: ActionsProp & { rows: Row[] }) {
   const measures = rows.filter((row) => row.progress);
   return (
     <>
@@ -225,10 +229,10 @@ function ProgressRows({ rows, ...actions }: Actions & { rows: Row[] }) {
         .filter((row) => !row.progress)
         .map((row) =>
           row.noticeTone ? (
-            <Notice key={row.id} row={row} {...actions} />
+            <Notice key={row.id} row={row} actions={actions} />
           ) : (
             <Card key={row.id} style={{ padding: 4 }}>
-              <ListRow row={row} {...actions} />
+              <ListRow row={row} actions={actions} />
             </Card>
           ),
         )}
@@ -247,7 +251,7 @@ function ProgressRows({ rows, ...actions }: Actions & { rows: Row[] }) {
   );
 }
 
-function Tiles({ rows, committees, ...actions }: Actions & { rows: Row[]; committees: boolean }) {
+function Tiles({ rows, committees, actions }: ActionsProp & { rows: Row[]; committees: boolean }) {
   const c = useColors();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
@@ -268,7 +272,7 @@ function Tiles({ rows, committees, ...actions }: Actions & { rows: Row[]; commit
         >
           <Target
             row={row}
-            {...actions}
+            actions={actions}
             style={{
               flex: 1,
               padding: 16,
@@ -417,7 +421,7 @@ function headingRowOf({ id, rows }: Section) {
   return undefined;
 }
 
-function Challenge({ row, ...actions }: Actions & { row: Row }) {
+function Challenge({ row, actions }: ActionsProp & { row: Row }) {
   const c = useColors();
   return (
     <View style={{ gap: 12, alignItems: "flex-start" }}>
@@ -429,38 +433,34 @@ function Challenge({ row, ...actions }: Actions & { row: Row }) {
         secondary
         label={t("T-2446")}
         disabled={!!actions.busy}
-        onPress={() => actions.onRowPress(row)}
+        onPress={() => actions.pressRow(row)}
       />
     </View>
   );
 }
 
-function BlockContent({ section, rows, ...actions }: Actions & { section: Section; rows: Row[] }) {
+function BlockContent({ section, rows, actions }: ActionsProp & { section: Section; rows: Row[] }) {
   switch (section.id) {
     case "next":
-      return <Upcoming rows={rows} {...actions} />;
+      return <Upcoming rows={rows} actions={actions} />;
     case "permanencia":
     case "goal":
-      return <ProgressRows rows={rows} {...actions} />;
+      return <ProgressRows rows={rows} actions={actions} />;
     case "board":
     case "committees":
-      return <Tiles rows={rows} committees={section.id === "committees"} {...actions} />;
+      return <Tiles rows={rows} committees={section.id === "committees"} actions={actions} />;
     default:
       return (
         <Card style={{ padding: 4, gap: 0 }}>
           {rows.map((row) => (
-            <ListRow row={row} key={row.id} {...actions} />
+            <ListRow row={row} key={row.id} actions={actions} />
           ))}
         </Card>
       );
   }
 }
 
-function Block({
-  section,
-  open,
-  ...actions
-}: Actions & { section: Section; open: (href: string) => void }) {
+function Block({ section, actions }: ActionsProp & { section: Section }) {
   const c = useColors();
   if (section.id === "done") return <Completed section={section} />;
   const headingRow = headingRowOf(section);
@@ -484,7 +484,7 @@ function Block({
           <Pressable
             accessibilityRole="link"
             hitSlop={8}
-            onPress={() => header.href && open(header.href)}
+            onPress={() => header.href && actions.activate(header.href)}
           >
             <Label kind="secondary" color={c.ink} style={{ textDecorationLine: "underline" }}>
               {header.title}
@@ -498,9 +498,9 @@ function Block({
         </Label>
       )}
       {section.id === "games" && headingRow && rows[0] ? (
-        <Challenge row={rows[0]} {...actions} />
+        <Challenge row={rows[0]} actions={actions} />
       ) : (
-        <BlockContent section={section} rows={rows} {...actions} />
+        <BlockContent section={section} rows={rows} actions={actions} />
       )}
     </View>
   );
@@ -508,31 +508,32 @@ function Block({
 
 export function TabletHome({
   screen,
-  open,
   width,
-  ...actions
-}: Actions & { screen: Screen; open: (href: string) => void; width: number }) {
+  actions,
+}: ActionsProp & { screen: Screen; width: number }) {
   const { fontScale } = useWindowDimensions();
   const next = screen.sections.find((section) => section.id === "next");
   const tasks = screen.sections.find((section) => section.id === "tasks");
   const paired = next && tasks && width >= 840 * Math.max(1, fontScale);
   return (
     <View style={{ gap: 32 }}>
-      {screen.home && <MemberHomeHeader desktop screen={screen} home={screen.home} open={open} />}
+      {screen.home && (
+        <MemberHomeHeader desktop screen={screen} home={screen.home} open={actions.activate} />
+      )}
       {paired && (
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 28 }}>
           <View style={{ flex: 1.2, minWidth: 0 }}>
-            <Block section={next} open={open} {...actions} />
+            <Block section={next} actions={actions} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Block section={tasks} open={open} {...actions} />
+            <Block section={tasks} actions={actions} />
           </View>
         </View>
       )}
       {screen.sections
         .filter((s) => !paired || (s !== next && s !== tasks))
         .map((section) => (
-          <Block key={section.id} section={section} open={open} {...actions} />
+          <Block key={section.id} section={section} actions={actions} />
         ))}
     </View>
   );

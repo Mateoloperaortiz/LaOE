@@ -12,6 +12,8 @@ import { errorMessage, type Row, request, type Screen } from "./api";
 import { t } from "./copy";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
+import type { LoadedScreen } from "./screen/useScreen";
+import type { ScreenActions } from "./screen/useScreenActions";
 import { desktopPageWidth } from "./tabletLayout";
 import { Button, Card, ErrorText, Label, useColors } from "./theme";
 
@@ -54,23 +56,18 @@ function TabletAgendaHeader({ screen, open }: { screen: Screen; open: (href: str
   );
 }
 
-type AgendaActions = {
-  open: (path: string) => void;
-  onRowPress: (row: Row) => void;
-  busy: string | null;
-};
-
 function AgendaDetail({
   row,
   detail,
   error,
   retry,
-  ...actions
-}: AgendaActions & {
+  actions,
+}: {
   row: Row;
   detail: Screen | null;
   error: string | null;
   retry: () => void;
+  actions: ScreenActions;
 }) {
   const c = useColors();
   const entries = detail?.sections.find((section) => section.id === row.id)?.rows;
@@ -112,7 +109,7 @@ function AgendaDetail({
       ) : entries ? (
         entries
           .filter((entry) => entry.id !== "when")
-          .map((entry) => <AgendaEntry key={entry.id} entry={entry} {...actions} />)
+          .map((entry) => <AgendaEntry key={entry.id} entry={entry} actions={actions} />)
       ) : (
         <Label kind="secondary">{t("T-1687")}</Label>
       )}
@@ -120,16 +117,16 @@ function AgendaDetail({
   );
 }
 
-function AgendaEntry({ entry, open, onRowPress, busy }: AgendaActions & { entry: Row }) {
-  if (entry.markdown) return <Markdown source={entry.markdown} open={open} />;
+function AgendaEntry({ entry, actions }: { entry: Row; actions: ScreenActions }) {
+  if (entry.markdown) return <Markdown source={entry.markdown} open={actions.activate} />;
   if (entry.href || entry.action)
     return (
       <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
         <Button
           label={entry.action?.label ?? entry.title}
           secondary={!entry.primary}
-          disabled={!!busy}
-          onPress={() => onRowPress(entry)}
+          disabled={!!actions.busy}
+          onPress={() => actions.pressRow(entry)}
         />
       </View>
     );
@@ -313,19 +310,14 @@ export function TabletAgenda({
   screen,
   initialActivity,
   focused,
-  loading,
-  error,
-  actionError,
-  refresh,
-  ...actions
-}: AgendaActions & {
+  loaded: { loading, error, refresh },
+  actions,
+}: {
   screen: Screen;
   initialActivity: string | null;
   focused: boolean;
-  loading: boolean;
-  error: string | null;
-  actionError: string | null;
-  refresh: () => void;
+  loaded: LoadedScreen;
+  actions: ScreenActions;
 }) {
   const c = useColors();
   const { width, height, fontScale } = useWindowDimensions();
@@ -338,14 +330,14 @@ export function TabletAgenda({
     rows.find((row) => row.href && row.id === selectedId) ?? rows.find((row) => row.href);
   const scroll = useAgendaScroll(rows, selectedId, wide);
   const activity = useActivityDetail(selected, focused);
-  const detail = selected && <AgendaDetail row={selected} {...actions} {...activity} />;
+  const detail = selected && <AgendaDetail row={selected} actions={actions} {...activity} />;
   const header = (
     <View style={{ gap: 10, marginBottom: 16 }}>
-      <TabletAgendaHeader screen={screen} open={actions.open} />
+      <TabletAgendaHeader screen={screen} open={actions.activate} />
       {initialActivity && !rows.some((row) => row.id === initialActivity) && (
         <Label kind="secondary">{t("T-1687")}</Label>
       )}
-      <ErrorText text={actionError} />
+      <ErrorText text={actions.form ? null : actions.error} />
       <ErrorText text={error} />
       {error && <SmallRetry onPress={refresh} />}
     </View>
